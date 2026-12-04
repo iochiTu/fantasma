@@ -1,4 +1,5 @@
 import { generationLevelLabels } from "@workbench/constant/labels";
+import { t } from "@workbench/lib/i18n";
 import { audioFormatOptions, audioSpeedLabel, audioVoiceOptions } from "./audio-generation";
 import { mediaRatioOptions, mediaScaleOptions, videoRatioOptions } from "./media-size";
 
@@ -27,39 +28,39 @@ const ratioLabel = (value: string) => value === "auto" ? "自动" : value;
 
 export const generationOptionCatalog: Record<GenerationOptionCategory, { label: string; options: { value: string; label: string }[] }> = {
     quality: {
-        label: "图片质量",
+        get label() { return t("workbench:generationOptions.quality"); },
         options: qualityValues.map((value) => ({ value, label: generationLevelLabels[value] ?? value })),
     },
     imageScale: {
-        label: "图片分辨率",
+        get label() { return t("workbench:generationOptions.imageScale"); },
         options: mediaScaleOptions.map((value) => ({ value, label: value === "auto" ? "自动" : value.toUpperCase() })),
     },
     imageRatio: {
-        label: "图片宽高比",
+        get label() { return t("workbench:generationOptions.imageRatio"); },
         options: mediaRatioOptions.map((item) => ({ value: item.value, label: ratioLabel(item.value) })),
     },
     imageCount: {
-        label: "图片张数",
+        get label() { return t("workbench:generationOptions.imageCount"); },
         options: imageCountValues.map((value) => ({ value, label: `${value} 张` })),
     },
     videoResolution: {
-        label: "视频清晰度",
+        get label() { return t("workbench:generationOptions.videoResolution"); },
         options: videoResolutionValues.map((value) => ({ value, label: `${value}p` })),
     },
     videoRatio: {
-        label: "视频比例",
+        get label() { return t("workbench:generationOptions.videoRatio"); },
         options: videoRatioOptions.map((item) => ({ value: item.value, label: ratioLabel(item.value) })),
     },
     audioVoice: {
-        label: "音频声音",
+        get label() { return t("workbench:generationOptions.audioVoice"); },
         options: audioVoiceOptions,
     },
     audioFormat: {
-        label: "音频格式",
+        get label() { return t("workbench:generationOptions.audioFormat"); },
         options: audioFormatOptions,
     },
     audioSpeed: {
-        label: "音频语速",
+        get label() { return t("workbench:generationOptions.audioSpeed"); },
         options: audioSpeedValues.map((value) => ({ value, label: audioSpeedLabel(value) })),
     },
 };

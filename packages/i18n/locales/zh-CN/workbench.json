@@ -687,5 +687,57 @@
     "retrySave": "重试保存",
     "saveAsNew": "另存为新画布",
     "discardReload": "放弃修改并重新加载"
+  },
+  "genSettings": {
+    "size": "尺寸",
+    "image": {
+      "title": "图像设置",
+      "quality": "质量",
+      "snap": "16 倍数对齐",
+      "snapHint": "输入完成后自动向上补成 16 的倍数",
+      "scale": "分辨率",
+      "ratio": "宽高比",
+      "transparent": "透明背景",
+      "transparentHint": "开启后生成无背景的透明图像（仅部分模型可用）",
+      "count": "生成张数"
+    },
+    "video": {
+      "title": "视频设置",
+      "resolution": "清晰度",
+      "ratio": "比例",
+      "seconds": "秒数",
+      "mode": "模式",
+      "modes": {
+        "frames": "首尾帧模式",
+        "reference": "全能参考模式"
+      },
+      "adaptive": "自适应",
+      "smart": "智能",
+      "secondsLabel": "视频秒数",
+      "secondsValue_other": "{{count}} 秒"
+    },
+    "audio": {
+      "title": "音频设置",
+      "voice": "声音",
+      "format": "格式",
+      "speed": "语速",
+      "instructions": "声音指令",
+      "instructionsPlaceholder": "例如：自然、温暖、适合旁白。"
+    },
+    "text": {
+      "title": "文本设置",
+      "reasoning": "推理强度"
+    }
+  },
+  "generationOptions": {
+    "quality": "图片质量",
+    "imageScale": "图片分辨率",
+    "imageRatio": "图片宽高比",
+    "imageCount": "图片张数",
+    "videoResolution": "视频清晰度",
+    "videoRatio": "视频比例",
+    "audioVoice": "音频声音",
+    "audioFormat": "音频格式",
+    "audioSpeed": "音频语速"
   }
 }

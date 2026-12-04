@@ -704,5 +704,58 @@
     "retrySave": "Retry save",
     "saveAsNew": "Save as new canvas",
     "discardReload": "Discard changes and reload"
+  },
+  "genSettings": {
+    "size": "Size",
+    "image": {
+      "title": "Image settings",
+      "quality": "Quality",
+      "snap": "Snap to multiples of 16",
+      "snapHint": "After you finish typing, rounds up to a multiple of 16",
+      "scale": "Resolution",
+      "ratio": "Aspect ratio",
+      "transparent": "Transparent background",
+      "transparentHint": "Generates images with no background (only some models support it)",
+      "count": "Number of images"
+    },
+    "video": {
+      "title": "Video settings",
+      "resolution": "Resolution",
+      "ratio": "Aspect ratio",
+      "seconds": "Duration",
+      "mode": "Mode",
+      "modes": {
+        "frames": "First/last frame",
+        "reference": "Omni reference"
+      },
+      "adaptive": "Adaptive",
+      "smart": "Smart",
+      "secondsLabel": "Video duration",
+      "secondsValue_one": "{{count}} second",
+      "secondsValue_other": "{{count}} seconds"
+    },
+    "audio": {
+      "title": "Audio settings",
+      "voice": "Voice",
+      "format": "Format",
+      "speed": "Speed",
+      "instructions": "Voice instructions",
+      "instructionsPlaceholder": "For example: natural, warm, suited to narration."
+    },
+    "text": {
+      "title": "Text settings",
+      "reasoning": "Reasoning effort"
+    }
+  },
+  "generationOptions": {
+    "quality": "Image quality",
+    "imageScale": "Image resolution",
+    "imageRatio": "Image aspect ratio",
+    "imageCount": "Number of images",
+    "videoResolution": "Video resolution",
+    "videoRatio": "Video aspect ratio",
+    "audioVoice": "Audio voice",
+    "audioFormat": "Audio format",
+    "audioSpeed": "Audio speed"
   }
 }

@@ -1,5 +1,7 @@
 import { generationLevelLabels } from "@workbench/constant/labels";
 import { type ReactNode, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { t as translate } from "@workbench/lib/i18n";
 import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 
 import { type CanvasTheme } from "@workbench/lib/canvas-theme";
@@ -8,18 +10,11 @@ import { computeMediaSize, inferMediaRatio, inferMediaScale, mediaRatioOptions, 
 import { ArrowLeftRight } from "lucide-react";
 import type { AiConfig } from "@workbench/stores/use-config-store";
 
-export const imageQualityOptions = [
-    { value: "auto", label: "自动" },
-    { value: "low", label: "低" },
-    { value: "medium", label: "中" },
-    { value: "high", label: "高" },
-    { value: "xhigh", label: "极高" },
-    { value: "max", label: "最高" },
-];
+export const imageQualityOptions = ["auto", "low", "medium", "high", "xhigh", "max"].map((value) => ({ value, get label() { return generationLevelLabels[value]; } }));
 const DIMENSION_STEP = 16;
 
-export const imageAspectOptions = mediaRatioOptions.map((item) => ({ value: item.value, label: item.value === "auto" ? "自动" : item.value }));
-export const imageScaleOptions = mediaScaleOptions.map((value) => ({ value, label: value === "auto" ? "自动" : value }));
+export const imageAspectOptions = mediaRatioOptions.map((item) => ({ value: item.value, get label() { return item.value === "auto" ? generationLevelLabels.auto : item.value; } }));
+export const imageScaleOptions = mediaScaleOptions.map((value) => ({ value, get label() { return value === "auto" ? generationLevelLabels.auto : value; } }));
 
 type ImageSettingsPanelProps = {
     config: AiConfig;
@@ -32,6 +27,7 @@ type ImageSettingsPanelProps = {
 };
 
 export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = true, fixedRatio, className = "w-[320px] space-y-4 rounded-2xl px-1 py-0.5" }: ImageSettingsPanelProps) {
+    const { t } = useTranslation(["workbench", "common"]);
     const [snapDimensionToStep, setSnapDimensionToStep] = useState(true);
     const quality = config.quality || "auto";
     const count = Math.max(1, Math.floor(Math.abs(Number(config.count)) || 1));
@@ -47,7 +43,7 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
     const ratioList = visibleOptions(ratioEntries.filter((option) => option.enabled), selectedRatio)
         .map((option) => ({ ...option, ...(parseAspectRatio(option.value) ?? { width: 0, height: 0 }) }));
     const countList = visibleOptions(options.imageCount.filter((option) => option.enabled), String(count))
-        .map((option) => option.label === option.value ? { ...option, label: `${option.value} 张` } : option)
+        .map((option) => option.label === option.value ? { ...option, label: t("composer.imageCount", { count: Number(option.value) }) } : option)
         .sort((a, b) => Number(a.value) - Number(b.value));
     const applySize = (scale: string, ratio: string) => onConfigChange("size", computeMediaSize(scale, ratio));
     const selectScale = (scale: string) => applySize(scale, fixedRatio ?? (selectedRatio === "auto" ? "1:1" : selectedRatio));
@@ -69,9 +65,9 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
                 if (document.activeElement instanceof HTMLInputElement && event.currentTarget.contains(document.activeElement)) document.activeElement.blur();
             }}
         >
-            {showTitle ? <div className="text-lg font-semibold">图像设置</div> : null}
+            {showTitle ? <div className="text-lg font-semibold">{t("genSettings.image.title")}</div> : null}
             <div className="space-y-2.5">
-                <SettingTitle color={theme.node.muted}>质量</SettingTitle>
+                <SettingTitle color={theme.node.muted}>{t("genSettings.image.quality")}</SettingTitle>
                 <div className="grid grid-cols-3 gap-2.5 @min-[22rem]:grid-cols-6">
                     {qualityList.map((item) => (
                         <OptionPill key={item.value} selected={quality === item.value} theme={theme} onClick={() => onConfigChange("quality", item.value)}>
@@ -82,13 +78,13 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
             </div>
             {fixedRatio ? null : <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-3">
-                        <SettingTitle color={theme.node.muted}>尺寸</SettingTitle>
+                        <SettingTitle color={theme.node.muted}>{t("genSettings.size")}</SettingTitle>
                         <div className="flex items-center gap-2">
                             <span className="text-xs font-medium" style={{ color: theme.node.muted }}>
-                                16 倍数对齐
+                                {t("genSettings.image.snap")}
                             </span>
-                            <span title="输入完成后自动向上补成 16 的倍数" onMouseDown={(event) => event.stopPropagation()}>
-                                <ParameterSwitch label="16 倍数对齐" checked={snapDimensionToStep} onChange={setSnapDimensionToStep} />
+                            <span title={t("genSettings.image.snapHint")} onMouseDown={(event) => event.stopPropagation()}>
+                                <ParameterSwitch label={t("genSettings.image.snap")} checked={snapDimensionToStep} onChange={setSnapDimensionToStep} />
                             </span>
                         </div>
                     </div>
@@ -99,7 +95,7 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
                     </div>
                 </div>}
             <div className="space-y-2.5">
-                <SettingTitle color={theme.node.muted}>分辨率</SettingTitle>
+                <SettingTitle color={theme.node.muted}>{t("genSettings.image.scale")}</SettingTitle>
                 <div className="grid grid-cols-4 gap-2.5">
                     {scaleList.map((item) => (
                         <OptionPill key={item.value} selected={selectedScale === item.value} theme={theme} onClick={() => selectScale(item.value)}>
@@ -109,7 +105,7 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
                 </div>
             </div>
             {fixedRatio ? null : <div className="space-y-2.5">
-                    <SettingTitle color={theme.node.muted}>宽高比</SettingTitle>
+                    <SettingTitle color={theme.node.muted}>{t("genSettings.image.ratio")}</SettingTitle>
                     <div className="grid grid-cols-4 gap-2.5 @min-[22rem]:grid-cols-5">
                         {ratioList.map((item) => (
                             <button
@@ -121,22 +117,22 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
                                 onClick={() => selectRatio(item.value)}
                             >
                                 <AspectIcon width={item.width} height={item.height} color={theme.node.text} />
-                                <span>{item.value === "auto" ? "自动" : item.value}</span>
+                                <span>{item.value === "auto" ? t("labels.level.auto") : item.value}</span>
                             </button>
                         ))}
                     </div>
                 </div>}
             <div className="flex items-center gap-3">
-                <div className="shrink-0"><SettingTitle color={theme.node.muted}>透明背景</SettingTitle></div>
+                <div className="shrink-0"><SettingTitle color={theme.node.muted}>{t("genSettings.image.transparent")}</SettingTitle></div>
                 <span className="min-w-0 flex-1 text-xs @min-[22rem]:truncate" style={{ color: theme.node.muted, opacity: 0.75 }}>
-                    开启后生成无背景的透明图像（仅部分模型可用）
+                    {t("genSettings.image.transparentHint")}
                 </span>
                 <span className="shrink-0" onMouseDown={(event) => event.stopPropagation()}>
-                    <ParameterSwitch label="透明背景" checked={transparentBackground} onChange={(checked) => onConfigChange("background", checked ? "transparent" : "")} />
+                    <ParameterSwitch label={t("genSettings.image.transparent")} checked={transparentBackground} onChange={(checked) => onConfigChange("background", checked ? "transparent" : "")} />
                 </span>
             </div>
             {fixedRatio ? null : <div className="space-y-2.5">
-                    <SettingTitle color={theme.node.muted}>生成张数</SettingTitle>
+                    <SettingTitle color={theme.node.muted}>{t("genSettings.image.count")}</SettingTitle>
                     <div className="grid grid-cols-4 gap-2.5 @min-[22rem]:grid-cols-6">
                         {countList.map((item) => (
                             <OptionPill key={item.value} selected={count === Number(item.value)} theme={theme} onClick={() => onConfigChange("count", item.value)}>
@@ -164,7 +160,7 @@ export function imageQualityLabel(value: string) {
 export function imageSizeLabel(size: string) {
     const scale = inferMediaScale(size);
     const ratio = inferMediaRatio(size);
-    if (ratio === "auto" || size === "auto") return "自动";
+    if (ratio === "auto" || size === "auto") return translate("workbench:labels.level.auto");
     if (scale === "auto") return ratio;
     return `${scale} · ${ratio}`;
 }
