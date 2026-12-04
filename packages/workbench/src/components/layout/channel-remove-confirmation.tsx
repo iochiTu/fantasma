@@ -2,9 +2,11 @@ import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { CircleAlert } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useId, useState, type ReactElement, type RefObject } from "react";
+import { useTranslation } from "react-i18next";
 import styles from "./app-config-modal.module.css";
 
-export function ChannelRemoveConfirmation({ question, description, action = "确定", fallbackFocus, onConfirm, children }: { question: string; description?: string; action?: "确定" | "移除"; fallbackFocus?: RefObject<HTMLInputElement | null>; onConfirm: () => void | Promise<void>; children: ReactElement }) {
+export function ChannelRemoveConfirmation({ question, description, action = "confirm", fallbackFocus, onConfirm, children }: { question: string; description?: string; action?: "confirm" | "remove"; fallbackFocus?: RefObject<HTMLInputElement | null>; onConfirm: () => void | Promise<void>; children: ReactElement }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
     const [open, setOpen] = useState(false);
     const [pending, setPending] = useState(false);
@@ -25,8 +27,8 @@ export function ChannelRemoveConfirmation({ question, description, action = "确
                 <div className="flex items-start gap-2"><CircleAlert aria-hidden className="mt-1 size-3.5 shrink-0 fill-[light-dark(#faad14,#d89614)] text-(--workbench-elevated-panel)" /><span className="min-w-0 break-words">{question}</span></div>
                 {description && <p id={descriptionId} className="mt-1 ml-[22px]">{description}</p>}
                 <div className="mt-2 flex justify-end gap-2">
-                    <Popover.Close asChild><Button type="button" variant="outline" size="xs" aria-label="取消">取 消</Button></Popover.Close>
-                    <Button type="button" variant={action === "移除" ? "destructive" : "default"} size="xs" aria-label={action} disabled={pending} onClick={async (event) => {
+                    <Popover.Close asChild><Button type="button" variant="outline" size="xs" aria-label={t("common:actions.cancel")}>{t("channels.confirmPopover.cancel")}</Button></Popover.Close>
+                    <Button type="button" variant={action === "remove" ? "destructive" : "default"} size="xs" aria-label={t(`channels.confirmPopover.${action}`)} disabled={pending} onClick={async (event) => {
                         const button = event.currentTarget;
                         const saved = onConfirm();
                         if (saved) {
@@ -34,7 +36,7 @@ export function ChannelRemoveConfirmation({ question, description, action = "确
                             try { await saved; } finally { setPending(false); }
                         }
                         if (button.isConnected) setOpen(false);
-                    }}>{action === "移除" ? "移 除" : "确 定"}</Button>
+                    }}>{t(`channels.confirmPopover.${action}`)}</Button>
                 </div>
                 <Popover.Arrow width={14} height={7} className="fill-(--workbench-elevated-panel)" />
             </Popover.Content>

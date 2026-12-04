@@ -8,6 +8,7 @@ import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { CircleDot, Grid2x2, Info, Moon, Square, Sun } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { canvasThemes, type CanvasBackgroundMode, type CanvasColorTheme } from "@workbench/lib/canvas-theme";
 import type { CanvasSession } from "@workbench/lib/canvas/canvas-session";
@@ -19,12 +20,13 @@ import { AnimatedThemeToggler } from "@workbench/components/ui/animated-theme-to
 import { useCanvasToolbar, type CanvasToolbarPanel } from "@workbench/components/canvas/use-canvas-toolbar";
 
 const backgroundOptions = [
-    { value: "dots", label: "点", Icon: CircleDot },
-    { value: "lines", label: "线", Icon: Grid2x2 },
-    { value: "blank", label: "空白", Icon: Square },
+    { value: "dots", Icon: CircleDot },
+    { value: "lines", Icon: Grid2x2 },
+    { value: "blank", Icon: Square },
 ] as const;
 
 export function CanvasToolbar({ session, view }: { session: CanvasSession; view: CanvasViewController }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const rootRef = useRef<HTMLDivElement>(null);
     const project = useCanvasStore((state) => state.projects.find((item) => item.id === session.projectId));
     const colorTheme = useThemeStore((state) => state.theme);
@@ -42,7 +44,7 @@ export function CanvasToolbar({ session, view }: { session: CanvasSession; view:
     const dockStyle = { background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.toolbar.item, boxShadow: colorTheme === "dark" ? "0 18px 45px rgba(0,0,0,.32)" : "0 16px 40px rgba(28,25,23,.12)" };
     const failed = (error: unknown) => {
         console.error("[canvas] preferences", error);
-        if (!view.scope.signal.aborted && !(error instanceof PluginError && ["PLUGIN_INACTIVE", "PLUGIN_SCOPE_CLOSED", "PLUGIN_PROJECT_CHANGED"].includes(error.code))) toast.error("暂时无法保存画布外观，请重试。", workbenchMessageOptions.error);
+        if (!view.scope.signal.aborted && !(error instanceof PluginError && ["PLUGIN_INACTIVE", "PLUGIN_SCOPE_CLOSED", "PLUGIN_PROJECT_CHANGED"].includes(error.code))) toast.error(t("canvasToolbar.saveFailed"), workbenchMessageOptions.error);
     };
 
     // Close extension-node and canvas-appearance popovers when clicking outside the toolbar and its panels.
@@ -71,7 +73,7 @@ export function CanvasToolbar({ session, view }: { session: CanvasSession; view:
                     style={{ left: panelX || "50%", background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.toolbar.item }}
                 >
                     <CanvasMenuContent
-                        title="扩展节点与工具"
+                        title={t("canvasToolbar.extensions")}
                         target={{ location: "canvas.extensions" }}
                         items={[]}
                         onClose={() => setToolbarPanel(null)}
@@ -84,33 +86,33 @@ export function CanvasToolbar({ session, view }: { session: CanvasSession; view:
                     className="pointer-events-auto absolute bottom-[72px] z-30 w-[248px] -translate-x-1/2 rounded-xl border p-2.5 shadow-xl backdrop-blur"
                     style={{ left: panelX || "50%", background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.toolbar.item }}
                 >
-                    <div className="px-1 pb-2 text-sm font-medium opacity-65">画布外观</div>
-                    <div className="px-1 pb-1.5 text-[11px] font-medium opacity-50">主题模式</div>
+                    <div className="px-1 pb-2 text-sm font-medium opacity-65">{t("canvasToolbar.appearance")}</div>
+                    <div className="px-1 pb-1.5 text-[11px] font-medium opacity-50">{t("canvasToolbar.themeMode")}</div>
                     <div className="grid grid-cols-2 gap-1 rounded-lg p-1" style={{ background: theme.toolbar.itemHover }}>
                         <CanvasThemeButton targetTheme="light" signal={view.scope.signal}>
                             <Sun className="size-4" />
-                            浅色
+                            {t("canvasToolbar.light")}
                         </CanvasThemeButton>
                         <CanvasThemeButton targetTheme="dark" signal={view.scope.signal}>
                             <Moon className="size-4" />
-                            深色
+                            {t("canvasToolbar.dark")}
                         </CanvasThemeButton>
                     </div>
-                    <div className="mt-3 px-1 pb-1.5 text-[11px] font-medium opacity-50">网格样式</div>
-                    <RadioGroup.Root aria-label="网格样式" orientation="horizontal" value={project.backgroundMode} className="grid grid-cols-3 rounded-lg p-1" style={{ background: theme.toolbar.itemHover }}
+                    <div className="mt-3 px-1 pb-1.5 text-[11px] font-medium opacity-50">{t("canvasToolbar.grid")}</div>
+                    <RadioGroup.Root aria-label={t("canvasToolbar.grid")} orientation="horizontal" value={project.backgroundMode} className="grid grid-cols-3 rounded-lg p-1" style={{ background: theme.toolbar.itemHover }}
                         onValueChange={(value) => { void setCanvasPreferences(session, { backgroundMode: value as CanvasBackgroundMode }).catch(failed); }}>
-                        {backgroundOptions.map(({ value, label, Icon }) => <RadioGroup.Item key={value} value={value}
+                        {backgroundOptions.map(({ value, Icon }) => <RadioGroup.Item key={value} value={value}
                             className="flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md text-sm data-[state=checked]:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-current"
                             style={project.backgroundMode === value ? { background: theme.toolbar.panel, color: theme.node.text } : { color: theme.toolbar.item }}>
-                            <Icon className="size-4" />{label}
+                            <Icon className="size-4" />{t(`canvasToolbar.grids.${value}`)}
                         </RadioGroup.Item>)}
                     </RadioGroup.Root>
                     <div className="mt-3 flex items-center justify-between gap-3 rounded-lg px-1.5 py-1">
                         <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-medium opacity-65">
                             <Info className="size-3.5" />
-                            图片信息
+                            {t("canvasToolbar.imageInfo")}
                         </span>
-                        <Switch aria-label="图片信息" size="sm" checked={project.showImageInfo} onCheckedChange={(showImageInfo) => { void setCanvasPreferences(session, { showImageInfo }).catch(failed); }} />
+                        <Switch aria-label={t("canvasToolbar.imageInfo")} size="sm" checked={project.showImageInfo} onCheckedChange={(showImageInfo) => { void setCanvasPreferences(session, { showImageInfo }).catch(failed); }} />
                     </div>
                 </div>
             ) : null}
@@ -119,13 +121,14 @@ export function CanvasToolbar({ session, view }: { session: CanvasSession; view:
 }
 
 function CanvasThemeButton({ targetTheme, signal, children }: { targetTheme: CanvasColorTheme; signal: AbortSignal; children: ReactNode }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const colorTheme = useThemeStore((state) => state.theme);
     const setTheme = useThemeStore((state) => state.setTheme);
     const theme = canvasThemes[colorTheme];
     const active = colorTheme === targetTheme;
     const activeStyle = colorTheme === "light" ? { background: "#111111", color: "#ffffff" } : { background: theme.toolbar.activeBg, color: theme.toolbar.activeText };
 
-    const label = targetTheme === "dark" ? "切换到深色主题" : "切换到浅色主题";
+    const label = targetTheme === "dark" ? t("common:theme.toDark") : t("common:theme.toLight");
 
     return (
         <AnimatedThemeToggler

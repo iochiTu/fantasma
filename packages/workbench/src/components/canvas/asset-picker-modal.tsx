@@ -1,6 +1,7 @@
 import { assetKindLabels } from "@workbench/constant/labels";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronRight, Folder, Music2, Search, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { CanvasDialog } from "./canvas-dialog";
@@ -26,6 +27,7 @@ type Props = {
 type PickAsset = (asset: Asset) => Promise<void>;
 
 export function AssetPickerModal({ open, parentSignal, onInsert, onClose }: Props) {
+    const { t } = useTranslation(["workbench", "common"]);
     const current = useRef<AbortController | null>(null);
     const pending = useRef<AbortController | null>(null);
     const [view, setView] = useState<{ parentSignal?: AbortSignal; controller: AbortController } | null>(null);
@@ -62,7 +64,7 @@ export function AssetPickerModal({ open, parentSignal, onInsert, onClose }: Prop
         }
     };
     return (
-        <CanvasDialog title="选择资产" open={open} width={860} top onClose={() => { current.current?.abort(); onClose(); }}>
+        <CanvasDialog title={t("assets.picker.title")} open={open} width={860} top onClose={() => { current.current?.abort(); onClose(); }}>
             <div className="min-h-[min(480px,60dvh)]"><MyAssetsTab onInsert={insert} /></div>
         </CanvasDialog>
     );
@@ -73,6 +75,7 @@ const PAGE_SIZE = 8;
 const kindOptions = ["all", "text", "image", "video", "audio"];
 
 function PickerCard({ asset, onPick }: { asset: Asset; onPick: PickAsset }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const [failed, setFailed] = useState<string>();
     const { title, kind } = asset;
     const cover = assetCoverUrl(asset);
@@ -93,12 +96,13 @@ function PickerCard({ asset, onPick }: { asset: Asset; onPick: PickAsset }) {
                     <span className="shrink-0 rounded border border-border bg-muted px-1.5 text-[10px]">{assetKindLabels[kind]}</span>
                 </div>
             </div>
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-stone-950/0 text-sm font-medium text-white opacity-0 transition group-hover:bg-stone-950/55 group-hover:opacity-100">插入</div>
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-stone-950/0 text-sm font-medium text-white opacity-0 transition group-hover:bg-stone-950/55 group-hover:opacity-100">{t("assets.picker.insert")}</div>
         </button>
     );
 }
 
 function MyAssetsTab({ onInsert }: { onInsert: PickAsset }) {
+    const { t } = useTranslation(["workbench", "common"]);
     useSyncExternalStore(subscribeImagePreviews, getImagePreviewRevision);
     const assets = useAssetStore((state) => state.assets);
     const folders = useAssetStore((state) => state.folders);
@@ -147,21 +151,21 @@ function MyAssetsTab({ onInsert }: { onInsert: PickAsset }) {
             <div className="flex flex-wrap items-center gap-2">
                 <label className="relative flex w-56 max-w-full items-center">
                     <Search aria-hidden className="pointer-events-none absolute left-2 size-3.5 text-muted-foreground" />
-                    <Input aria-label="搜索资产" className="h-7 pl-7 pr-7 text-sm" placeholder="搜索资产" value={keyword} onChange={(event) => { setPage(1); setKeyword(event.target.value); }} />
-                    {keyword && <button type="button" aria-label="清除搜索" className="absolute right-1.5 p-0.5 text-muted-foreground" onClick={(event) => { setPage(1); setKeyword(""); event.currentTarget.parentElement?.querySelector("input")?.focus(); }}><X className="size-3.5" /></button>}
+                    <Input aria-label={t("assets.picker.search")} className="h-7 pl-7 pr-7 text-sm" placeholder={t("assets.picker.search")} value={keyword} onChange={(event) => { setPage(1); setKeyword(event.target.value); }} />
+                    {keyword && <button type="button" aria-label={t("channels.editor.clearSearch")} className="absolute right-1.5 p-0.5 text-muted-foreground" onClick={(event) => { setPage(1); setKeyword(""); event.currentTarget.parentElement?.querySelector("input")?.focus(); }}><X className="size-3.5" /></button>}
                 </label>
                 <div className="flex gap-1.5">
                     {kindOptions.map((option) => (
                         <button type="button" key={option} aria-pressed={kindFilter === option} className={cn("prompt-filter-tag", kindFilter === option && "is-active")}
                             onClick={() => { setPage(1); setKindFilter(option); }}>
-                            {option === "all" ? "全部" : assetKindLabels[option]}
+                            {option === "all" ? t("common:actions.viewAll") : assetKindLabels[option]}
                         </button>
                     ))}
                 </div>
             </div>
 
             {folder !== allAssetsFolderId ? <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-                <button type="button" className="cursor-pointer hover:text-foreground" onClick={() => { setFolder(allAssetsFolderId); setKeyword(""); setPage(1); }}>全部资产</button>
+                <button type="button" className="cursor-pointer hover:text-foreground" onClick={() => { setFolder(allAssetsFolderId); setKeyword(""); setPage(1); }}>{t("assets.allAssets")}</button>
                 {breadcrumb.map((item) => <span key={item.id} className="flex min-w-0 items-center gap-1">
                     <span aria-hidden>/</span>
                     <button type="button" aria-current={item.id === folder ? "page" : undefined} className="max-w-40 cursor-pointer truncate hover:text-foreground" onClick={() => openFolder(item.id)}>{item.name}</button>
@@ -175,7 +179,7 @@ function MyAssetsTab({ onInsert }: { onInsert: PickAsset }) {
                         <ChevronRight aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                     </span>
                     <Folder aria-hidden className="my-2 size-9 self-center text-muted-foreground" strokeWidth={1.4} />
-                    <span className="text-xs text-muted-foreground">{counts.get(item.id) ?? 0} 项</span>
+                    <span className="text-xs text-muted-foreground">{t("assets.items", { count: counts.get(item.id) ?? 0 })}</span>
                 </button>)}
             </div> : null}
 
@@ -183,7 +187,7 @@ function MyAssetsTab({ onInsert }: { onInsert: PickAsset }) {
                 {visible.map((asset) => <PickerCard key={asset.id} asset={asset} onPick={onInsert} />)}
             </div> : null}
 
-            {!visibleFolders.length && !visible.length ? <ListEmpty text={keyword.trim() ? "没有找到资产" : "这个文件夹没有资产"} className="py-10" /> : null}
+            {!visibleFolders.length && !visible.length ? <ListEmpty text={keyword.trim() ? t("assets.noAssetsFound") : t("assets.picker.emptyFolder")} className="py-10" /> : null}
 
             {filtered.length > PAGE_SIZE && <div className="flex justify-center">
                 <ListPagination current={page} pageSize={PAGE_SIZE} total={filtered.length} onChange={setPage} showSizeChanger={false} />

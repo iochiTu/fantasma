@@ -2,6 +2,7 @@ import { useLayoutEffect } from "react";
 import { useNavigate, type NavigateFunction } from "react-router-dom";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
+import { t } from "@workbench/lib/i18n";
 import { Home, Images, Redo2, Undo2 } from "lucide-react";
 import type { PluginMenuItem } from "@infinite-canvas/plugin-sdk";
 import { canvasUndo, canvasRedo, menus } from "@infinite-canvas/plugin-sdk/builtin";
@@ -26,22 +27,22 @@ export function registerCanvasProjectMenu(session: CanvasSession, navigate: Navi
                     feedback.error(text, workbenchMessageOptions.error);
                 };
                 const defaults: PluginMenuItem[] = [
-                    { id: "builtin:home", type: "action", icon: <Home />, title: "主页", run: () => navigate("/") },
-                    { id: "builtin:projects", type: "action", icon: <Images />, title: "我的画布", run: () => navigate("/canvas") },
+                    { id: "builtin:home", type: "action", icon: <Home />, title: t("workbench:projectMenu.home"), run: () => navigate("/") },
+                    { id: "builtin:projects", type: "action", icon: <Images />, title: t("workbench:projectMenu.canvases"), run: () => navigate("/canvas") },
                     { id: "builtin:project:separator", type: "separator" },
                     { id: "builtin:history:separator", type: "separator" },
                     {
-                        id: "builtin:undo", type: "action", disabled: !snapshot.canUndo || !ctx.commands.canExecute(canvasUndo, undefined, options), icon: <Undo2 />, title: "撤销", shortcut: "⌘ Z",
+                        id: "builtin:undo", type: "action", disabled: !snapshot.canUndo || !ctx.commands.canExecute(canvasUndo, undefined, options), icon: <Undo2 />, title: t("workbench:canvasShortcuts.actions.undo"), shortcut: "⌘ Z",
                         run: async () => {
                             try { await ctx.commands.execute(canvasUndo, undefined, options); }
-                            catch (error) { report(error, "暂时无法撤销，请重试。"); }
+                            catch (error) { report(error, t("workbench:canvasToolbar.undoFailed")); }
                         },
                     },
                     {
-                        id: "builtin:redo", type: "action", disabled: !snapshot.canRedo || !ctx.commands.canExecute(canvasRedo, undefined, options), icon: <Redo2 />, title: "重做", shortcut: "⌘ ⇧ Z / ⌘ Y",
+                        id: "builtin:redo", type: "action", disabled: !snapshot.canRedo || !ctx.commands.canExecute(canvasRedo, undefined, options), icon: <Redo2 />, title: t("workbench:canvasShortcuts.actions.redo"), shortcut: "⌘ ⇧ Z / ⌘ Y",
                         run: async () => {
                             try { await ctx.commands.execute(canvasRedo, undefined, options); }
-                            catch (error) { report(error, "暂时无法重做，请重试。"); }
+                            catch (error) { report(error, t("workbench:canvasToolbar.redoFailed")); }
                         },
                     },
                 ];

@@ -1,4 +1,5 @@
 import { Group, ImageIcon, List, Music2, Type, Video } from "lucide-react";
+import { t } from "@workbench/lib/i18n";
 import type { CanvasNodeDefinition, PluginMenuItem } from "@infinite-canvas/plugin-sdk";
 import { menus, nodeCreate } from "@infinite-canvas/plugin-sdk/builtin";
 import { CanvasNodeType, type Position } from "@infinite-canvas/shared/canvas/schema/canvas";
@@ -17,17 +18,17 @@ export function registerCanvasCreationMenus(session: CanvasSession, getCanvasCen
                 if (session.signal.aborted || canvas.projectId !== session.projectId) return items;
                 let choices: Pick<CanvasNodeDefinition, "type" | "title" | "description" | "icon" | "showInCreateMenu">[];
                 if (target.location === "canvas.connectionCreate") choices = [
-                    { type: CanvasNodeType.Text, icon: <List />, title: "文本生成", description: "脚本、广告词、品牌文案" },
-                    { type: CanvasNodeType.Image, icon: <ImageIcon />, title: "图片生成", description: "海报、插画、产品图" },
-                    { type: CanvasNodeType.Video, icon: <Video />, title: "视频生成", description: "短片、动态广告、动画" },
-                    { type: CanvasNodeType.Audio, icon: <Music2 />, title: "音频生成", description: "配音、音乐、音效" },
+                    { type: CanvasNodeType.Text, icon: <List />, title: t("workbench:nodeCreate.text"), description: t("workbench:nodeCreate.textHint") },
+                    { type: CanvasNodeType.Image, icon: <ImageIcon />, title: t("workbench:nodeCreate.image"), description: t("workbench:nodeCreate.imageHint") },
+                    { type: CanvasNodeType.Video, icon: <Video />, title: t("workbench:nodeCreate.video"), description: t("workbench:nodeCreate.videoHint") },
+                    { type: CanvasNodeType.Audio, icon: <Music2 />, title: t("workbench:nodeCreate.audio"), description: t("workbench:nodeCreate.audioHint") },
                 ];
                 else if (target.location === "canvas.toolbar") choices = [
-                    { type: CanvasNodeType.Text, title: "文本", icon: <Type /> },
-                    { type: CanvasNodeType.Image, title: "图片", icon: <ImageIcon /> },
-                    { type: CanvasNodeType.Video, title: "视频", icon: <Video /> },
-                    { type: CanvasNodeType.Audio, title: "音频", icon: <Music2 /> },
-                    { type: CanvasNodeType.Group, title: "组", icon: <Group /> },
+                    { type: CanvasNodeType.Text, title: t("workbench:labels.kind.text"), icon: <Type /> },
+                    { type: CanvasNodeType.Image, title: t("workbench:labels.kind.image"), icon: <ImageIcon /> },
+                    { type: CanvasNodeType.Video, title: t("workbench:labels.kind.video"), icon: <Video /> },
+                    { type: CanvasNodeType.Audio, title: t("workbench:labels.kind.audio"), icon: <Music2 /> },
+                    { type: CanvasNodeType.Group, title: t("workbench:nodeInfo.group"), icon: <Group /> },
                 ];
                 else if (target.location === "canvas.create") choices = listNodeDefinitions().filter((definition) => (getNodePluginId(definition.type) !== "builtin") === Boolean(target.extensions));
                 else if (target.location === "canvas.extensions") choices = listNodeDefinitions().filter((definition) => getNodePluginId(definition.type) !== "builtin");

@@ -4,6 +4,7 @@ import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@infinite-canvas/plugin-sdk/ui/tooltip";
 import { CanvasDialog } from "./canvas-dialog";
 import { Ellipsis, Image as ImageIcon, Settings2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { CanvasNodeToolbarItem } from "@infinite-canvas/plugin-sdk";
 import { isImageToolbarToolVisible } from "./canvas-image-toolbar-preferences";
@@ -29,6 +30,7 @@ type ImageToolSettingsModalProps = {
 };
 
 export function ImageToolSettingsModal({ open, tools, visibility, showLabels, onToggle, onShowLabelsChange, onCancel, onSave }: ImageToolSettingsModalProps) {
+    const { t } = useTranslation(["workbench", "common"]);
 
     const previewToolbarRef = useRef<HTMLDivElement>(null);
     const scrollbarTrackRef = useRef<HTMLInputElement>(null);
@@ -36,7 +38,7 @@ export function ImageToolSettingsModal({ open, tools, visibility, showLabels, on
     const selectedTools = useMemo(() => tools.filter((tool) => isImageToolbarToolVisible(tool, visibility)), [tools, visibility]);
     const previewTools: PreviewTool[] = [
         ...selectedTools,
-        { id: "more", title: "配置快捷工具", label: "更多", icon: <Ellipsis className="size-4" />, active: true },
+        { id: "more", title: t("nodeInfo.configureTools"), label: t("nodeInfo.more"), icon: <Ellipsis className="size-4" />, active: true },
     ];
 
     const syncPreviewScroll = useCallback(() => {
@@ -92,10 +94,10 @@ export function ImageToolSettingsModal({ open, tools, visibility, showLabels, on
     const scrollbarThumbWidth = previewScroll.max > 0 ? Math.min(scrollbarWidth, Math.max(64, (previewScroll.viewport / previewScroll.content) * scrollbarWidth)) : scrollbarWidth;
 
     return (
-        <CanvasDialog title="自定义工具栏" open={open} width={760} onClose={onCancel}>
-            <p className="mb-4 text-sm text-muted-foreground">选择你想在图片节点编辑栏中使用的快捷工具。</p>
+        <CanvasDialog title={t("toolbarSettings.title")} open={open} width={760} onClose={onCancel}>
+            <p className="mb-4 text-sm text-muted-foreground">{t("toolbarSettings.description")}</p>
             <section className="mb-4 overflow-hidden rounded-lg border border-border text-sm">
-                <h3 className="flex items-center gap-1.5 border-b border-border px-3 py-2 font-semibold"><Settings2 className="size-4" />节点预览</h3>
+                <h3 className="flex items-center gap-1.5 border-b border-border px-3 py-2 font-semibold"><Settings2 className="size-4" />{t("toolbarSettings.preview")}</h3>
                 <div className="relative m-3 flex min-h-[300px] justify-center pt-20 pb-9">
                     <div
                         ref={previewToolbarRef}
@@ -110,12 +112,12 @@ export function ImageToolSettingsModal({ open, tools, visibility, showLabels, on
                         className="flex h-48 w-full max-w-[360px] flex-col items-center justify-center rounded-xl border border-border bg-muted/50 text-muted-foreground"
                     >
                         <ImageIcon className="mb-2 size-8" />
-                        <span>图片节点</span>
+                        <span>{t("toolbarSettings.imageNode")}</span>
                     </div>
                     <input
                         ref={scrollbarTrackRef}
                         type="range"
-                        aria-label="预览工具栏滚动位置"
+                        aria-label={t("toolbarSettings.scrollPosition")}
                         min={0}
                         max={Math.max(previewScroll.max, 1)}
                         value={Math.min(previewScroll.left, Math.max(previewScroll.max, 1))}
@@ -128,7 +130,7 @@ export function ImageToolSettingsModal({ open, tools, visibility, showLabels, on
                 </div>
             </section>
             <fieldset className="mb-4">
-                <legend className="mb-2 flex items-center gap-2 text-sm">快捷工具 <span className="rounded border border-border px-1.5 text-xs">{selectedTools.length}/{tools.length}</span></legend>
+                <legend className="mb-2 flex items-center gap-2 text-sm">{t("toolbarSettings.tools")} <span className="rounded border border-border px-1.5 text-xs">{selectedTools.length}/{tools.length}</span></legend>
                 <div className="grid w-full gap-3 md:grid-cols-3">
                     {tools.map(tool => <label key={tool.id} className="inline-flex items-center gap-2 text-sm">
                         <input type="checkbox" checked={isImageToolbarToolVisible(tool, visibility)} onChange={event => onToggle(tool.id, event.target.checked)} />
@@ -137,10 +139,10 @@ export function ImageToolSettingsModal({ open, tools, visibility, showLabels, on
                 </div>
             </fieldset>
             <footer className="flex items-center justify-between gap-3">
-                <label className="flex items-center gap-2 text-sm">显示按钮文字<Switch checked={showLabels} onCheckedChange={onShowLabelsChange} /></label>
+                <label className="flex items-center gap-2 text-sm">{t("toolbarSettings.showLabels")}<Switch checked={showLabels} onCheckedChange={onShowLabelsChange} /></label>
                 <div className="flex gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={onCancel}>取消</Button>
-                    <Button type="button" size="sm" onClick={onSave}>保存</Button>
+                    <Button type="button" variant="outline" size="sm" onClick={onCancel}>{t("common:actions.cancel")}</Button>
+                    <Button type="button" size="sm" onClick={onSave}>{t("common:actions.save")}</Button>
                 </div>
             </footer>
         </CanvasDialog>

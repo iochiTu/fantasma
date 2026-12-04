@@ -1,5 +1,7 @@
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from "react";
 import { Slider } from "radix-ui";
+import { useTranslation } from "react-i18next";
+import { t as translate } from "@workbench/lib/i18n";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@infinite-canvas/plugin-sdk/ui/tooltip";
 
 import { type CanvasTheme } from "@workbench/lib/canvas-theme";
@@ -8,10 +10,7 @@ import { clampVideoSeconds, computeVideoSize, inferVideoRatio, parseAspectRatio,
 import { ArrowLeftRight } from "lucide-react";
 import { type AiConfig } from "@workbench/stores/use-config-store";
 
-const videoModeOptions = [
-    { value: "frames", label: "首尾帧模式" },
-    { value: "reference", label: "全能参考模式" },
-];
+const videoModeOptions = ["frames", "reference"] as const;
 const resolutionOptions = [
     { value: "480", label: "480p" },
     { value: "720", label: "720p" },
@@ -19,7 +18,7 @@ const resolutionOptions = [
 ];
 
 export const videoResolutionOptions = resolutionOptions.map((item) => ({ value: item.value, label: item.label }));
-export const videoSizeOptions = videoRatioOptions.map((item) => ({ value: item.value, label: item.value === "auto" ? "自动" : item.value }));
+export const videoSizeOptions = videoRatioOptions.map((item) => ({ value: item.value, get label() { return item.value === "auto" ? translate("workbench:labels.level.auto") : item.value; } }));
 export const videoSecondsRange = { min: VIDEO_SECONDS_MIN, max: VIDEO_SECONDS_MAX };
 
 type VideoSettingsPanelProps = {
@@ -31,6 +30,7 @@ type VideoSettingsPanelProps = {
 };
 
 export function VideoSettingsPanel({ config, onConfigChange, theme, showTitle = true, className = "w-[320px] space-y-4 rounded-2xl px-1 py-0.5" }: VideoSettingsPanelProps) {
+    const { t } = useTranslation(["workbench", "common"]);
     const seconds = Number(clampVideoSeconds(config.videoSeconds || "6"));
     const videoMode = normalizeVideoModeValue(config.videoMode);
     const resolution = parseVideoResolution(config.vquality);
@@ -52,8 +52,8 @@ export function VideoSettingsPanel({ config, onConfigChange, theme, showTitle = 
 
     return (
         <div className={className} style={{ color: theme.node.text }} onMouseDown={(event) => event.stopPropagation()}>
-            {showTitle ? <div className="text-lg font-semibold">视频设置</div> : null}
-            <SettingGroup title="清晰度" color={theme.node.muted}>
+            {showTitle ? <div className="text-lg font-semibold">{t("genSettings.video.title")}</div> : null}
+            <SettingGroup title={t("genSettings.video.resolution")} color={theme.node.muted}>
                 <div className="grid grid-cols-4 gap-2.5">
                     {resolutionList.map((item) => (
                         <OptionPill key={item.value} selected={resolution === item.value} theme={theme} onClick={() => selectResolution(item.value)}>
@@ -63,14 +63,14 @@ export function VideoSettingsPanel({ config, onConfigChange, theme, showTitle = 
                     <ResolutionInput value={resolution} theme={theme} onChange={selectResolution} />
                 </div>
             </SettingGroup>
-            <SettingGroup title="尺寸" color={theme.node.muted}>
+            <SettingGroup title={t("genSettings.size")} color={theme.node.muted}>
                 <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
                     <DimensionInput prefix="W" value={dimensions.width} disabled={selectedRatio === "auto"} theme={theme} onChange={(value) => updateDimension("width", value, dimensions, onConfigChange)} />
                     <ArrowLeftRight className="size-4 opacity-45" aria-hidden="true" />
                     <DimensionInput prefix="H" value={dimensions.height} disabled={selectedRatio === "auto"} theme={theme} onChange={(value) => updateDimension("height", value, dimensions, onConfigChange)} />
                 </div>
             </SettingGroup>
-            <SettingGroup title="比例" color={theme.node.muted}>
+            <SettingGroup title={t("genSettings.video.ratio")} color={theme.node.muted}>
                 <div className="grid grid-cols-4 gap-2.5">
                     {ratioList.map((item) => (
                         <button
@@ -82,23 +82,23 @@ export function VideoSettingsPanel({ config, onConfigChange, theme, showTitle = 
                             onClick={() => applySize(resolution, item.value)}
                         >
                             <SizePreview width={item.width} height={item.height} color={theme.node.text} />
-                            <span>{item.value === "auto" ? "自动" : item.value}</span>
+                            <span>{item.value === "auto" ? t("labels.level.auto") : item.value}</span>
                         </button>
                     ))}
                 </div>
             </SettingGroup>
-            <SettingGroup title="秒数" color={theme.node.muted}>
+            <SettingGroup title={t("genSettings.video.seconds")} color={theme.node.muted}>
                 <div className="flex items-center gap-3" onMouseDown={(event) => event.stopPropagation()}>
                     <DurationSlider seconds={seconds} theme={theme} onChange={(value) => onConfigChange("videoSeconds", String(value))} />
                     <SecondsInput value={seconds} theme={theme} onCommit={(value) => onConfigChange("videoSeconds", String(value))} />
                     <span className="shrink-0 text-sm" style={{ color: theme.node.muted }}>s</span>
                 </div>
             </SettingGroup>
-            <SettingGroup title="模式" color={theme.node.muted}>
+            <SettingGroup title={t("genSettings.video.mode")} color={theme.node.muted}>
                 <div className="grid grid-cols-2 gap-2.5">
-                    {videoModeOptions.map((item) => (
-                        <OptionPill key={item.value} selected={videoMode === item.value} theme={theme} onClick={() => onConfigChange("videoMode", item.value)}>
-                            {item.label}
+                    {videoModeOptions.map((value) => (
+                        <OptionPill key={value} selected={videoMode === value} theme={theme} onClick={() => onConfigChange("videoMode", value)}>
+                            {t(`genSettings.video.modes.${value}`)}
                         </OptionPill>
                     ))}
                 </div>
@@ -113,16 +113,16 @@ export function videoResolutionLabel(value: string) {
 
 export function videoSizeLabel(value: string) {
     const ratio = inferVideoRatio(value);
-    return ratio === "auto" ? "自适应" : ratio;
+    return ratio === "auto" ? translate("workbench:genSettings.video.adaptive") : ratio;
 }
 
 export function videoSecondsLabel(value: string) {
-    if (String(value).trim() === "-1") return "智能";
+    if (String(value).trim() === "-1") return translate("workbench:genSettings.video.smart");
     return `${value || "6"}s`;
 }
 
 export function videoModeLabel(value: string) {
-    return ({ "frames": "首尾帧模式", "reference": "全能参考模式" } as Record<string, string>)[normalizeVideoModeValue(value)];
+    return translate(`workbench:genSettings.video.modes.${normalizeVideoModeValue(value)}`);
 }
 
 export function normalizeVideoModeValue(value: string | undefined) {
@@ -225,7 +225,7 @@ function DurationSlider({ seconds, theme, onChange }: { seconds: number; theme: 
             </Slider.Track>
             <Tooltip open={tipOpen || tipInteraction !== null} onOpenChange={setTipOpen}>
                 <TooltipTrigger asChild>
-                    <Slider.Thumb aria-label="视频秒数" aria-valuetext={`${seconds} 秒`}
+                    <Slider.Thumb aria-label={translate("workbench:genSettings.video.secondsLabel")} aria-valuetext={translate("workbench:genSettings.video.secondsValue", { count: seconds })}
                         style={{ translate: `${(seconds - VIDEO_SECONDS_MIN) / span * 100 - 50}%` }}
                         onPointerDown={(event) => { if (event.button === 0) drag.current = { pointerId: event.pointerId, seconds, x: pointerX(event) }; }}
                         onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setTipInteraction("keyboard"); }} onBlur={() => setTipInteraction(null)}

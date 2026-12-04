@@ -1,5 +1,6 @@
 import { generationLevelLabels } from "@workbench/constant/labels";
 import { type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import { type CanvasTheme } from "@workbench/lib/canvas-theme";
 import type { AiConfig } from "@workbench/stores/use-config-store";
@@ -15,12 +16,13 @@ type TextSettingsPanelProps = {
 };
 
 export function TextSettingsPanel({ config, onConfigChange, theme, className = "space-y-4" }: TextSettingsPanelProps) {
+    const { t } = useTranslation(["workbench", "common"]);
     return (
         <div className={className} style={{ color: theme.node.text }} onMouseDown={(event) => event.stopPropagation()}>
-            <div className="text-lg font-semibold">文本设置</div>
+            <div className="text-lg font-semibold">{t("genSettings.text.title")}</div>
             <div className="space-y-2.5">
                 <div className="text-sm font-medium" style={{ color: theme.node.muted }}>
-                    推理强度
+                    {t("genSettings.text.reasoning")}
                 </div>
                 <div className="grid grid-cols-5 gap-2">
                     {reasoningEffortOptions.map((value) => (

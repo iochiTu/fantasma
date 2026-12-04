@@ -1,5 +1,6 @@
 import { Download, FolderPlus, ImagePlus, LoaderCircle, RotateCcw } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import type { StoredOutputAudio, StoredOutputImage, StoredOutputVideo } from "@infinite-canvas/shared/sync-records";
@@ -14,6 +15,7 @@ import { Shimmer } from "@workbench/components/ai-elements/shimmer";
 import { modelOptionName } from "@workbench/stores/use-config-store";
 import type { ReferenceImage } from "@workbench/types/image";
 import type { AudioLog, CreateLog, ImageLog, VideoLog } from "@workbench/services/create/logs";
+import { t as translate } from "@workbench/lib/i18n";
 
 export type CreateEntryActions = {
     signal: AbortSignal;
@@ -31,6 +33,7 @@ export type CreateEntryActions = {
 };
 
 export function CreateEntry({ log, actions, hidePrompt = false }: { log: CreateLog; actions: CreateEntryActions; hidePrompt?: boolean }) {
+    const { t, i18n } = useTranslation(["workbench", "common"]);
     return (
         <article>
             {hidePrompt ? null : <div className="mb-1 flex justify-end">
@@ -38,7 +41,7 @@ export function CreateEntry({ log, actions, hidePrompt = false }: { log: CreateL
                     {log.references.length ? (
                         <div className="mb-2 ml-auto flex max-w-[360px] flex-wrap justify-end gap-2">
                             {log.references.map((reference) => (
-                                <button key={reference.id} type="button" className="size-20 cursor-zoom-in overflow-hidden rounded-xl bg-muted transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`查看参考图 ${reference.name}`} onClick={() => actions.onPreviewReference(reference, log.references)}>
+                                <button key={reference.id} type="button" className="size-20 cursor-zoom-in overflow-hidden rounded-xl bg-muted transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={t("create.viewReference", { name: reference.name })} onClick={() => actions.onPreviewReference(reference, log.references)}>
                                     {reference.storageKey ? <ImageThumbnail storageKey={reference.storageKey} alt={reference.name} className="size-full" /> : reference.url || reference.dataUrl ? <img src={reference.url || reference.dataUrl} alt={reference.name} className="size-full object-cover" /> : null}
                                 </button>
                             ))}
@@ -48,11 +51,11 @@ export function CreateEntry({ log, actions, hidePrompt = false }: { log: CreateL
                 </div>
             </div>}
             <div className={cn("mb-3 flex min-w-0 items-center gap-2 overflow-hidden", hidePrompt ? "justify-start" : "justify-end")}>
-                <time className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">{new Date(log.createdAt).toLocaleString("zh-CN", { hour12: false })}</time>
+                <time className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">{new Date(log.createdAt).toLocaleString(i18n.language, { hour12: false })}</time>
                 <div className="flex min-w-0 items-center gap-x-2 overflow-hidden whitespace-nowrap text-[11px] text-muted-foreground">
                     {entrySummary(log).map((value) => <span key={value} className="truncate">{value}</span>)}
                 </div>
-                <Button variant="ghost" size="xs" className="shrink-0" onClick={() => actions.onReuse(log)}><RotateCcw data-icon="inline-start" />复用提示词</Button>
+                <Button variant="ghost" size="xs" className="shrink-0" onClick={() => actions.onReuse(log)}><RotateCcw data-icon="inline-start" />{t("create.reusePrompt")}</Button>
             </div>
             <CreateEntryResults log={log} actions={actions} />
         </article>
@@ -64,6 +67,7 @@ export function CreateEntryResults({ log, actions }: { log: CreateLog; actions: 
 }
 
 function ImageResults({ log, actions }: { log: ImageLog; actions: CreateEntryActions }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const count = log.slots.length;
     return (
         <>
@@ -79,12 +83,12 @@ function ImageResults({ log, actions }: { log: ImageLog; actions: CreateEntryAct
                         const image = log.images.find((item) => item.id === slot.id);
                         if (image) return <ImageResult key={slot.id} log={log} image={image} index={index} actions={actions} />;
                         if (slot.error) return <ResultMessage key={slot.id} tone="error" text={slot.error} />;
-                        if (log.status === "interrupted") return <ResultMessage key={slot.id} tone="error" text="页面已重新打开，无法确认这张图片的结果。" />;
+                        if (log.status === "interrupted") return <ResultMessage key={slot.id} tone="error" text={t("create.interruptedImage")} />;
                         return <PendingResult key={slot.id} kind="image" />;
                     })}
                 </div>
             </div>
-            {log.slots.some((slot) => slot.error) || log.status === "failed" || log.status === "interrupted" ? <div className="mt-2"><Button variant="ghost" size="xs" onClick={() => actions.onRegenerate(log)}>重新生成</Button></div> : null}
+            {log.slots.some((slot) => slot.error) || log.status === "failed" || log.status === "interrupted" ? <div className="mt-2"><Button variant="ghost" size="xs" onClick={() => actions.onRegenerate(log)}>{t("create.regenerate")}</Button></div> : null}
         </>
     );
 }
@@ -92,39 +96,41 @@ function ImageResults({ log, actions }: { log: ImageLog; actions: CreateEntryAct
 function ImageResult({ log, image, index, actions }: { log: ImageLog; image: StoredOutputImage; index: number; actions: CreateEntryActions }) {
     const [saving, setSaving] = useState(false);
     const [referencing, setReferencing] = useState(false);
+    const { t } = useTranslation(["workbench", "common"]);
     return (
         <div className="flex min-w-0 flex-col gap-1.5">
-            <button type="button" className="relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-xl bg-muted" aria-label={`查看生成结果 ${index + 1}`} onClick={() => actions.onPreviewImage(image, log.images)}>
-                {image.storageKey ? <ImageThumbnail storageKey={image.storageKey} alt={`生成结果 ${index + 1}`} className="size-full" /> : <img src={image.dataUrl} alt={`生成结果 ${index + 1}`} className="size-full object-cover" />}
+            <button type="button" className="relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-xl bg-muted" aria-label={t("create.viewResult", { index: index + 1 })} onClick={() => actions.onPreviewImage(image, log.images)}>
+                {image.storageKey ? <ImageThumbnail storageKey={image.storageKey} alt={t("create.resultAlt", { index: index + 1 })} className="size-full" /> : <img src={image.dataUrl} alt={t("create.resultAlt", { index: index + 1 })} className="size-full object-cover" />}
             </button>
             <p className="truncate px-1 text-[11px] tabular-nums text-muted-foreground">
                 {image.width && image.height ? `${image.width} × ${image.height}` : "— × —"} · {formatBytes(image.bytes)} · {formatDuration(image.durationMs)}
             </p>
             <div className="flex gap-1">
-                <ResultButton label="加入资产" busy={saving} icon={<FolderPlus className="size-3.5" />} onClick={async () => {
+                <ResultButton label={t("create.addToAssets")} busy={saving} icon={<FolderPlus className="size-3.5" />} onClick={async () => {
                     setSaving(true);
                     try { await actions.onSaveImage(log, image); } finally { setSaving(false); }
                 }} />
-                <ResultButton label="加入参考" busy={referencing} icon={<ImagePlus className="size-3.5" />} onClick={async () => {
+                <ResultButton label={t("create.addAsReference")} busy={referencing} icon={<ImagePlus className="size-3.5" />} onClick={async () => {
                     setReferencing(true);
                     try { await actions.onAddReference(image); } finally { setReferencing(false); }
                 }} />
-                <ResultButton label="下载" icon={<Download className="size-3.5" />} onClick={() => void actions.onDownloadImage(image)} />
+                <ResultButton label={t("common:actions.download")} icon={<Download className="size-3.5" />} onClick={() => void actions.onDownloadImage(image)} />
             </div>
         </div>
     );
 }
 
 function VideoResults({ log, actions }: { log: VideoLog; actions: CreateEntryActions }) {
+    const { t } = useTranslation(["workbench", "common"]);
     if (log.video) return <VideoResult log={log} video={log.video} actions={actions} />;
-    if (hasUnverifiedVideoTask(log)) return <div className="max-w-[480px] rounded-xl border p-4 text-sm text-muted-foreground">无法核实这项视频任务的原连接。请到提交时的渠道查看任务结果。</div>;
+    if (hasUnverifiedVideoTask(log)) return <div className="max-w-[480px] rounded-xl border p-4 text-sm text-muted-foreground">{t("create.unverifiedVideoTask")}</div>;
     if (log.status === "pending" && !log.error) return <div className="max-w-[480px]"><PendingResult kind="video" /></div>;
-    if (log.status === "pending") return <div className="max-w-[480px]"><div className="grid aspect-video place-items-center rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">{log.error || "等待查询结果"}<Button className="mt-3" variant="outline" size="xs" onClick={() => actions.onWaitVideo(log)}>查询原任务</Button></div></div>;
+    if (log.status === "pending") return <div className="max-w-[480px]"><div className="grid aspect-video place-items-center rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">{log.error || t("create.awaitingResult")}<Button className="mt-3" variant="outline" size="xs" onClick={() => actions.onWaitVideo(log)}>{t("create.checkTask")}</Button></div></div>;
     return (
         <div className="max-w-[480px]">
-            <ResultMessage tone="error" text={log.status === "interrupted" ? "页面已重新打开，无法确认这次生成的结果。" : log.error || "生成失败"} />
+            <ResultMessage tone="error" text={log.status === "interrupted" ? t("create.interruptedVideo") : log.error || t("create.generationFailed")} />
             <div className="mt-2 flex gap-1">
-                <Button variant="ghost" size="xs" onClick={() => actions.onRegenerate(log)}>重新生成</Button>
+                <Button variant="ghost" size="xs" onClick={() => actions.onRegenerate(log)}>{t("create.regenerate")}</Button>
             </div>
         </div>
     );
@@ -132,17 +138,18 @@ function VideoResults({ log, actions }: { log: VideoLog; actions: CreateEntryAct
 
 function VideoResult({ log, video, actions }: { log: VideoLog; video: StoredOutputVideo; actions: CreateEntryActions }) {
     const [saving, setSaving] = useState(false);
+    const { t } = useTranslation(["workbench", "common"]);
     return (
         <div className="max-w-[480px] overflow-hidden rounded-xl border bg-background">
             <MediaPlayer source={{ kind: "video", storageKey: video.storageKey, url: video.url, signal: actions.signal }} className="aspect-video w-full bg-black object-contain" />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2.5">
                 <p className="min-w-0 truncate text-[11px] tabular-nums text-muted-foreground">{`${video.width} × ${video.height} · ${formatBytes(video.bytes)} · ${formatDuration(video.durationMs)}`}</p>
                 <div className="flex shrink-0 gap-1">
-                    <ResultButton label="加入资产" busy={saving} icon={<FolderPlus className="size-3.5" />} onClick={async () => {
+                    <ResultButton label={t("create.addToAssets")} busy={saving} icon={<FolderPlus className="size-3.5" />} onClick={async () => {
                         setSaving(true);
                         try { await actions.onSaveVideo(log, video); } finally { setSaving(false); }
                     }} />
-                    <ResultButton label="下载" icon={<Download className="size-3.5" />} onClick={() => void actions.onDownloadVideo(video)} />
+                    <ResultButton label={t("common:actions.download")} icon={<Download className="size-3.5" />} onClick={() => void actions.onDownloadVideo(video)} />
                 </div>
             </div>
         </div>
@@ -150,19 +157,21 @@ function VideoResult({ log, video, actions }: { log: VideoLog; video: StoredOutp
 }
 
 function AudioResults({ log, actions }: { log: AudioLog; actions: CreateEntryActions }) {
+    const { t } = useTranslation(["workbench", "common"]);
     if (log.audio) return <AudioResult log={log} audio={log.audio} actions={actions} />;
     if (log.status === "pending" && !log.error) return <div className="max-w-[480px]"><PendingResult kind="audio" /></div>;
     return (
         <div className="max-w-[480px]">
-            <ResultMessage tone="error" text={log.status === "interrupted" ? "页面已重新打开，这次音频结果无法确认。" : log.error || "生成失败"} />
+            <ResultMessage tone="error" text={log.status === "interrupted" ? t("create.interruptedAudio") : log.error || t("create.generationFailed")} />
             <div className="mt-2 flex gap-1">
-                <Button variant="ghost" size="xs" onClick={() => actions.onRegenerate(log)}>重新生成</Button>
+                <Button variant="ghost" size="xs" onClick={() => actions.onRegenerate(log)}>{t("create.regenerate")}</Button>
             </div>
         </div>
     );
 }
 
 function AudioResult({ log, audio, actions }: { log: AudioLog; audio: StoredOutputAudio; actions: CreateEntryActions }) {
+    const { t } = useTranslation(["workbench", "common"]);
     return (
         <div className="max-w-[480px] overflow-hidden rounded-xl border bg-background">
             <div className="p-3">
@@ -171,7 +180,7 @@ function AudioResult({ log, audio, actions }: { log: AudioLog; audio: StoredOutp
             <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2.5">
                 <p className="min-w-0 truncate text-[11px] tabular-nums text-muted-foreground">{`${formatBytes(audio.bytes)} · ${audioFormatLabel(log.config.audioFormat)} · ${audioVoiceLabel(log.config.audioVoice)}`}</p>
                 <div className="flex shrink-0 gap-1">
-                    <ResultButton label="下载" icon={<Download className="size-3.5" />} onClick={() => void actions.onDownloadAudio(audio)} />
+                    <ResultButton label={t("common:actions.download")} icon={<Download className="size-3.5" />} onClick={() => void actions.onDownloadAudio(audio)} />
                 </div>
             </div>
         </div>
@@ -183,9 +192,10 @@ function ResultButton({ label, icon, busy, onClick }: { label: string; icon: Rea
 }
 
 function PendingResult({ kind }: { kind: "image" | "video" | "audio" }) {
+    const { t } = useTranslation(["workbench", "common"]);
     return (
         <div className={cn("grid place-items-center rounded-xl border border-dashed bg-muted/50 text-sm text-muted-foreground", kind === "image" ? "aspect-square" : kind === "video" ? "aspect-video" : "h-24")}>
-            <Shimmer className="text-sm">正在生成…</Shimmer>
+            <Shimmer className="text-sm">{t("create.generating")}</Shimmer>
         </div>
     );
 }
@@ -205,13 +215,13 @@ function entrySummary(log: CreateLog) {
         modelOptionName(log.config.imageModel || log.model),
         imageQualityLabel(log.config.quality),
         imageSizeLabel(log.config.size),
-        `${log.imageCount} 张`,
+        translate("workbench:composer.imageCount", { count: log.imageCount }),
     ].filter(Boolean);
     return [
         modelOptionName(log.config.videoModel || log.model),
         videoResolutionLabel(log.config.vquality),
         videoSizeLabel(log.config.size),
         videoSecondsLabel(log.config.videoSeconds),
-        log.config.videoGenerateAudio === "true" ? "有声" : "",
+        log.config.videoGenerateAudio === "true" ? translate("workbench:create.withSound") : "",
     ].filter(Boolean);
 }
