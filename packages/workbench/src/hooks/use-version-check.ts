@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { APP_VERSION } from "@workbench/constant/env";
+import { t } from "@workbench/lib/i18n";
 import { parseChangelog, type ReleaseInfo } from "@workbench/lib/release";
 
 const latestVersionUrl = "https://raw.githubusercontent.com/basketikun/infinite-canvas/main/VERSION";
@@ -57,12 +58,12 @@ export function useVersionCheck() {
                 const [version, changelog] = await Promise.all([versionResponse.text(), changelogResponse.text()]);
                 setLatestVersion(version.trim() || currentVersion);
                 if (changelog.trim()) setReleases(parseChangelog(changelog));
-                if (showMessage) toast.success("已获取最新版本信息", workbenchMessageOptions.success);
+                if (showMessage) toast.success(t("workbench:release.fetched"), workbenchMessageOptions.success);
                 return true;
             } catch {
                 setLatestVersion(currentVersion);
                 setReleases(localReleases);
-                if (showMessage) toast.error("获取最新版本信息失败", workbenchMessageOptions.error);
+                if (showMessage) toast.error(t("workbench:release.fetchFailed"), workbenchMessageOptions.error);
                 return false;
             } finally {
                 setChecking(false);

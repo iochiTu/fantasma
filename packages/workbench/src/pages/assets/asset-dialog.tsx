@@ -2,6 +2,7 @@ import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { type ReactNode, useRef } from "react";
+import { useTranslation } from "react-i18next";
 
 type AssetDialogProps = {
     open: boolean;
@@ -18,6 +19,7 @@ type AssetDialogProps = {
 };
 
 export function AssetDialog({ open, title, width, trigger, descriptionId, onDismiss, onClosed, onEscapeKeyDown, action, leadingAction, children }: AssetDialogProps) {
+    const { t } = useTranslation(["workbench", "common"]);
     const closeButton = useRef<HTMLButtonElement>(null);
     const opener = useRef<HTMLElement | null>(null);
     return <Dialog.Root open={open} onOpenChange={(next) => { if (!next) onDismiss(); }}>
@@ -36,12 +38,12 @@ export function AssetDialog({ open, title, width, trigger, descriptionId, onDism
                         if (opener.current?.isConnected && (document.activeElement === document.body || event.currentTarget instanceof HTMLElement && event.currentTarget.contains(document.activeElement))) opener.current.focus({ preventScroll: true });
                         onClosed?.();
                     }}>
-                    <Dialog.Close ref={closeButton} aria-label="关闭" className="absolute right-3 top-3 grid size-8 cursor-pointer place-items-center rounded text-current/50 hover:bg-muted hover:text-current"><X aria-hidden className="size-5" strokeWidth={1.7} /></Dialog.Close>
+                    <Dialog.Close ref={closeButton} aria-label={t("common:actions.close")} className="absolute right-3 top-3 grid size-8 cursor-pointer place-items-center rounded text-current/50 hover:bg-muted hover:text-current"><X aria-hidden className="size-5" strokeWidth={1.7} /></Dialog.Close>
                     <Dialog.Title className="mb-2 text-base font-semibold leading-6">{title}</Dialog.Title>
                     {children}
                     <footer className="mt-3 flex items-center gap-2">
                         {leadingAction ? <div className="mr-auto flex gap-2">{leadingAction}</div> : null}
-                        <Dialog.Close asChild><Button type="button" variant="outline" aria-label="取消">取 消</Button></Dialog.Close>
+                        <Dialog.Close asChild><Button type="button" variant="outline" aria-label={t("common:actions.cancel")}>{t("channels.confirmPopover.cancel")}</Button></Dialog.Close>
                         {action}
                     </footer>
                 </Dialog.Content>
