@@ -62,3 +62,29 @@ test("video clip credits use per-second pricing by resolution", () => {
     assert.equal(videoClipCredits(h3, 6, "768p"), 54);
     assert.equal(videoClipCredits(h3, 6, "4k"), null);
 });
+
+test("requests are checked against what the model supports, and priced", async () => {
+    const { estimateCredits, requestIssues, requiredCapability, requestAssetIds } = await import("../src/index.ts");
+    const flux = modelCatalogEntrySchema.parse({
+        id: "flux-2-pro", displayName: "FLUX.2 Pro", provider: "bfl", capabilities: ["text_to_image", "image_edit_multi_ref"], tier: "quality",
+        aspectRatios: ["1:1", "16:9", "9:16"], maxReferenceImages: 2, pricing: { unit: "image", credits: 7.5 }, enabled: true,
+    });
+    const image = generationRequestSchema.parse({ kind: "image", modelId: "flux-2-pro", prompt: "fox", count: 3 });
+    assert.deepEqual(requestIssues(flux, image), {});
+    assert.equal(estimateCredits(flux, image), 24, "per-image price rounds up, then multiplies by count");
+    const tooMany = generationRequestSchema.parse({ kind: "image", modelId: "flux-2-pro", prompt: "fox", referenceAssetIds: ["a", "b", "c"] });
+    assert.equal(requiredCapability(tooMany), "image_edit_multi_ref");
+    assert.deepEqual(requestIssues(flux, tooMany), { referenceAssetIds: ["too_many"] });
+
+    const h3 = modelCatalogEntrySchema.parse({
+        id: "minimax-h3", displayName: "MiniMax H3", provider: "minimax", capabilities: ["text_to_video", "image_to_video_first"], tier: "quality",
+        durationsSec: [6, 10], resolutions: ["768p"], aspectRatios: ["16:9"], pricing: { unit: "second", creditsByResolution: { "768p": 12 } }, enabled: true,
+    });
+    const clip = generationRequestSchema.parse({ kind: "video", modelId: "minimax-h3", prompt: "pan", durationSec: 6, resolution: "768p", firstFrameAssetId: "f1" });
+    assert.deepEqual(requestIssues(h3, clip), {});
+    assert.equal(estimateCredits(h3, clip), 72);
+    assert.deepEqual(requestAssetIds(clip), ["f1"]);
+    const bad = generationRequestSchema.parse({ kind: "video", modelId: "minimax-h3", prompt: "pan", durationSec: 8, resolution: "2k", aspectRatio: "9:16", firstFrameAssetId: "f1", lastFrameAssetId: "l1" });
+    assert.deepEqual(requestIssues(h3, bad), { modelId: ["unsupported"], aspectRatio: ["unsupported"], durationSec: ["unsupported"], resolution: ["unsupported"] });
+    assert.equal(estimateCredits(flux, clip), null, "an image model can't price a clip");
+});

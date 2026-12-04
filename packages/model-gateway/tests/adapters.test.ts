@@ -1,0 +1,150 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createBflAdapter, createMinimaxAdapter, createMockAdapter, GatewayError, type FetchLike, type ImageTask, type VideoTask } from "../src/index.ts";
+
+type Call = { url: string; method: string; headers: Record<string, string>; body?: unknown };
+
+/** A fetch that answers from a script and records every request. */
+function scriptedFetch(responses: Array<{ status?: number; body: unknown }>) {
+    const calls: Call[] = [];
+    const fetch: FetchLike = async (input, init = {}) => {
+        const headers = Object.fromEntries(Object.entries(init.headers ?? {}).map(([key, value]) => [key.toLowerCase(), String(value)]));
+        calls.push({ url: String(input), method: init.method ?? "GET", headers, body: init.body ? JSON.parse(String(init.body)) : undefined });
+        const next = responses.shift();
+        if (!next) throw new Error(`unexpected request to ${String(input)}`);
+        return new Response(typeof next.body === "string" ? next.body : JSON.stringify(next.body), { status: next.status ?? 200 });
+    };
+    return { fetch, calls };
+}
+
+const imageTask: ImageTask = {
+    kind: "image", model: "flux-2-pro", prompt: "a red fox", width: 1360, height: 768, seed: 7,
+    references: [{ url: "https://cdn.example/a.png" }, { url: "data:image/png;base64,AAAA" }], endUserId: "u_1",
+};
+
+test("BFL: submits FLUX.2 with x-key and reference images, then polls the returned URL", async () => {
+    const { fetch, calls } = scriptedFetch([
+        { body: { id: "t1", polling_url: "https://api.us1.bfl.ai/v1/get_result?id=t1", cost: 3 } },
+        { body: { id: "t1", status: "Pending" } },
+        { body: { id: "t1", status: "Ready", result: { sample: "https://delivery-us1.bfl.ai/r/t1.jpeg" } } },
+    ]);
+    const bfl = createBflAdapter({ apiKey: "secret", fetch });
+    const handle = await bfl.submit(imageTask);
+    assert.deepEqual(handle, { id: "t1", pollingUrl: "https://api.us1.bfl.ai/v1/get_result?id=t1" });
+    assert.equal(calls[0].url, "https://api.bfl.ai/v1/flux-2-pro");
+    assert.equal(calls[0].method, "POST");
+    assert.equal(calls[0].headers["x-key"], "secret");
+    assert.deepEqual(calls[0].body, {
+        prompt: "a red fox", width: 1360, height: 768, output_format: "jpeg", safety_tolerance: 2, seed: 7, user: "u_1",
+        input_image: "https://cdn.example/a.png", input_image_2: "data:image/png;base64,AAAA",
+    });
+    assert.deepEqual(await bfl.poll(handle), { state: "pending" });
+    const done = await bfl.poll(handle);
+    assert.equal(done.state, "succeeded");
+    assert.equal(done.state === "succeeded" && done.output.url, "https://delivery-us1.bfl.ai/r/t1.jpeg");
+    assert.equal(calls[2].headers["x-key"], "secret");
+});
+
+test("BFL: moderation, failures and HTTP errors are normalized", async () => {
+    const { fetch } = scriptedFetch([
+        { body: { status: "Content Moderated" } },
+        { body: { status: "Error" } },
+        { status: 429, body: { detail: "Too many active tasks" } },
+        { status: 402, body: { detail: "Insufficient credits" } },
+        { status: 422, body: { detail: [{ loc: ["body", "width"], msg: "too small", type: "value_error" }] } },
+    ]);
+    const bfl = createBflAdapter({ apiKey: "k", fetch });
+    const handle = { id: "t", pollingUrl: "https://api.bfl.ai/v1/get_result?id=t" };
+    const moderated = await bfl.poll(handle);
+    assert.equal(moderated.state === "failed" && moderated.error.code, "MODERATION_BLOCKED");
+    const failed = await bfl.poll(handle);
+    assert.equal(failed.state === "failed" && failed.error.retryable, false);
+    await assert.rejects(bfl.submit(imageTask), (error: GatewayError) => error.code === "RATE_LIMITED" && error.retryable);
+    await assert.rejects(bfl.submit(imageTask), (error: GatewayError) => error.code === "PROVIDER_BALANCE" && !error.retryable);
+    await assert.rejects(bfl.submit(imageTask), (error: GatewayError) => error.code === "INVALID_INPUT" && error.detail === "too small");
+});
+
+test("BFL: never sends the key to a polling URL outside bfl.ai", async () => {
+    const { fetch, calls } = scriptedFetch([{ body: { id: "t1", polling_url: "https://evil.example/steal" } }]);
+    const bfl = createBflAdapter({ apiKey: "secret", fetch });
+    await assert.rejects(bfl.submit(imageTask), /untrusted host/);
+    await assert.rejects(bfl.poll({ id: "t1", pollingUrl: "https://bfl.ai.evil.example/x" }), /untrusted host/);
+    assert.equal(calls.length, 1, "the bad host was never requested");
+});
+
+const videoTask: VideoTask = {
+    kind: "video", model: "MiniMax-H3", prompt: "slow push in", durationSec: 6, resolution: "768p", aspectRatio: "9:16",
+    references: [], generateAudio: false,
+};
+
+test("MiniMax: text-to-video names a ratio; image-to-video tags frames and lets the image set the shape", async () => {
+    const { fetch, calls } = scriptedFetch([
+        { body: { task_id: "424" } },
+        { body: { task_id: "425" } },
+    ]);
+    const minimax = createMinimaxAdapter({ apiKey: "mm", fetch });
+    assert.deepEqual(await minimax.submit(videoTask), { taskId: "424" });
+    assert.equal(calls[0].url, "https://api.minimax.io/v2/video_generation");
+    assert.equal(calls[0].headers.authorization, "Bearer mm");
+    assert.deepEqual(calls[0].body, {
+        model: "MiniMax-H3", content: [{ type: "text", text: "slow push in" }], resolution: "768P", duration: 6, ratio: "9:16", generate_audio: false,
+    });
+    await minimax.submit({ ...videoTask, resolution: "2k", firstFrame: { url: "https://cdn.example/f.png" }, lastFrame: { url: "https://cdn.example/l.png" } });
+    assert.deepEqual(calls[1].body, {
+        model: "MiniMax-H3",
+        content: [
+            { type: "text", text: "slow push in" },
+            { type: "image_url", image_url: { url: "https://cdn.example/f.png" }, role: "first_frame" },
+            { type: "image_url", image_url: { url: "https://cdn.example/l.png" }, role: "last_frame" },
+        ],
+        resolution: "2K", duration: 6, ratio: "adaptive", generate_audio: false,
+    });
+    await assert.rejects(minimax.submit({ ...videoTask, firstFrame: { url: "x" }, references: [{ url: "y" }] }), (error: GatewayError) => error.code === "INVALID_INPUT");
+    await assert.rejects(minimax.submit({ ...videoTask, resolution: "4k" }), (error: GatewayError) => error.code === "INVALID_INPUT");
+});
+
+test("MiniMax: polls task status and maps errors", async () => {
+    const { fetch, calls } = scriptedFetch([
+        { body: { task: { id: "424", status: "running" } } },
+        { body: { task: { id: "424", status: "succeeded", duration: 6, content: { url: "https://minimax-cdn.example/v.mp4" } } } },
+        { body: { task: { id: "425", status: "failed", error: { code: "1027", message: "output sensitive" } } } },
+        { status: 422, body: { type: "error", error: { type: "unprocessable_entity_error", message: "sensitive (1026)", http_code: 422 } } },
+        { status: 529, body: { type: "error", error: { type: "overloaded_error", message: "busy" } } },
+        { body: { task_id: "", base_resp: { status_code: 1008, status_msg: "insufficient balance" } } },
+    ]);
+    const minimax = createMinimaxAdapter({ apiKey: "mm", fetch });
+    assert.deepEqual(await minimax.poll({ taskId: "424" }), { state: "pending" });
+    assert.equal(calls[0].url, "https://api.minimax.io/v2/query/video_generation/424");
+    assert.deepEqual(await minimax.poll({ taskId: "424" }), { state: "succeeded", output: { url: "https://minimax-cdn.example/v.mp4", contentType: "video/mp4", durationSec: 6 } });
+    const moderated = await minimax.poll({ taskId: "425" });
+    assert.equal(moderated.state === "failed" && moderated.error.code, "MODERATION_BLOCKED");
+    await assert.rejects(minimax.submit(videoTask), (error: GatewayError) => error.code === "MODERATION_BLOCKED" && error.status === 422);
+    await assert.rejects(minimax.submit(videoTask), (error: GatewayError) => error.code === "PROVIDER_FAILED" && error.retryable);
+    await assert.rejects(minimax.submit(videoTask), (error: GatewayError) => error.code === "PROVIDER_BALANCE");
+});
+
+test("network failures are retryable", async () => {
+    const bfl = createBflAdapter({ apiKey: "k", fetch: async () => { throw new TypeError("fetch failed"); } });
+    await assert.rejects(bfl.submit(imageTask), (error: GatewayError) => error.code === "PROVIDER_FAILED" && error.retryable);
+});
+
+test("mock: waits, then returns a real PNG scaled to at most 768px", async () => {
+    let clock = 1_000;
+    const mock = createMockAdapter({ provider: "bfl", delayMs: 500, now: () => clock });
+    const handle = await mock.submit(imageTask);
+    assert.deepEqual(await mock.poll(handle), { state: "pending" });
+    clock += 500;
+    const done = await mock.poll(handle);
+    assert.equal(done.state, "succeeded");
+    if (done.state !== "succeeded") return;
+    assert.equal(done.output.width, 768);
+    assert.equal(done.output.height, 434);
+    const png = Buffer.from(done.output.url.replace("data:image/png;base64,", ""), "base64");
+    assert.deepEqual([...png.subarray(1, 4)].map((byte) => String.fromCharCode(byte)).join(""), "PNG");
+    assert.equal(png.readUInt32BE(16), 768, "IHDR width");
+
+    const moderated = await mock.poll({ ...(await mock.submit({ ...imageTask, prompt: "x mock:moderated" })), readyAt: "0" });
+    assert.equal(moderated.state === "failed" && moderated.error.code, "MODERATION_BLOCKED");
+    await assert.rejects(mock.submit({ ...imageTask, prompt: "mock:reject" }), (error: GatewayError) => error.code === "MODERATION_BLOCKED");
+    await assert.rejects(mock.submit(videoTask), (error: GatewayError) => error.code === "INVALID_INPUT");
+});

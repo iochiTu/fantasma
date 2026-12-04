@@ -30,7 +30,11 @@
     "fast": "Fast",
     "quality": "Quality",
     "aspect": "Aspect ratio",
-    "empty": "Your images will appear here."
+    "empty": "Your images will appear here.",
+    "generateCost": "Generate · {{credits}}",
+    "generating": "Generating…",
+    "noModel": "No image model is available right now.",
+    "resultLabel": "Generated image: {{prompt}}"
   },
   "short": {
     "title": "Short video",
@@ -57,7 +61,9 @@
   "library": {
     "title": "Library",
     "empty": "Your library is empty",
-    "emptyHint": "Images and videos you generate are saved here."
+    "emptyHint": "Images and videos you generate are saved here.",
+    "videoLabel": "Video: {{prompt}}",
+    "imageLabel": "Image: {{prompt}}"
   },
   "profile": {
     "title": "Profile",
@@ -65,6 +71,9 @@
     "signIn": "Sign in",
     "signInHint": "Sign in to sync projects and credits across devices.",
     "about": "About",
-    "version": "Version {{version}}"
+    "version": "Version {{version}}",
+    "devAccount": "Developer account",
+    "devAccountHint": "Signed in automatically for local development. Real sign-in comes later.",
+    "credits": "Credits"
   }
 }

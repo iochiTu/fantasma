@@ -1,0 +1,39 @@
+import { z } from "zod";
+
+export const ASSET_KINDS = ["image", "video"] as const;
+export const assetKindSchema = z.enum(ASSET_KINDS);
+export type AssetKind = z.infer<typeof assetKindSchema>;
+
+export const ASSET_SOURCES = ["generated", "upload"] as const;
+
+/**
+ * A stored image or video. Assets are owned by the server (PLAN.md §4.4): canvases and stories reference
+ * them by id, and the bytes live in object storage behind a signed URL.
+ */
+export const assetSchema = z.object({
+    id: z.string(),
+    kind: assetKindSchema,
+    contentType: z.string(),
+    /** Signed, time-limited URL. Fetch the asset again for a fresh one after `urlExpiresAt`. */
+    url: z.string(),
+    urlExpiresAt: z.string(),
+    bytes: z.number().int().nonnegative(),
+    width: z.number().int().positive().optional(),
+    height: z.number().int().positive().optional(),
+    durationSec: z.number().positive().optional(),
+    source: z.enum(ASSET_SOURCES),
+    prompt: z.string().optional(),
+    modelId: z.string().optional(),
+    jobId: z.string().optional(),
+    /** Lineage: the assets this one was made from. */
+    parentAssetIds: z.array(z.string()).default([]),
+    createdAt: z.string(),
+});
+export type Asset = z.infer<typeof assetSchema>;
+
+export const assetListSchema = z.object({
+    assets: z.array(assetSchema),
+    /** Pass as `?cursor=` for the next page; null on the last page. */
+    nextCursor: z.string().nullable(),
+});
+export type AssetList = z.infer<typeof assetListSchema>;

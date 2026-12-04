@@ -49,6 +49,9 @@ export const modelCatalogEntrySchema = z.object({
 });
 export type ModelCatalogEntry = z.infer<typeof modelCatalogEntrySchema>;
 
+/** GET /v1/models */
+export const modelListSchema = z.object({ models: z.array(modelCatalogEntrySchema) });
+
 /** Credits for one video clip, or null if the model doesn't price that resolution. */
 export function videoClipCredits(entry: ModelCatalogEntry, seconds: number, resolution: string): number | null {
     if (entry.pricing.unit !== "second") return null;

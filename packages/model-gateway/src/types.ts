@@ -1,0 +1,65 @@
+import type { GatewayError } from "./errors";
+
+/** An input image the provider downloads: an https URL it can reach, or a `data:` URI. */
+export type MediaInput = { url: string };
+
+export type ImageTask = {
+    kind: "image";
+    /** The provider's model id, e.g. "flux-2-pro". */
+    model: string;
+    prompt: string;
+    width: number;
+    height: number;
+    seed?: number;
+    references: MediaInput[];
+    /** Opaque id of the end user, for the provider's abuse tooling. Never an email. */
+    endUserId?: string;
+};
+
+export type VideoTask = {
+    kind: "video";
+    model: string;
+    prompt: string;
+    durationSec: number;
+    /** Catalog resolution, e.g. "768p" or "2k". */
+    resolution: string;
+    aspectRatio: string;
+    firstFrame?: MediaInput;
+    lastFrame?: MediaInput;
+    references: MediaInput[];
+    generateAudio: boolean;
+};
+
+export type GenerationTask = ImageTask | VideoTask;
+
+/** What an adapter needs to find a submitted task again. Stored as JSON, so strings only. */
+export type ProviderHandle = Record<string, string>;
+
+export type ProviderOutput = {
+    /** Short-lived provider URL or a `data:` URI. Copy it to storage right away: provider URLs expire. */
+    url: string;
+    contentType?: string;
+    width?: number;
+    height?: number;
+    durationSec?: number;
+};
+
+export type PollResult =
+    | { state: "pending" }
+    | { state: "succeeded"; output: ProviderOutput }
+    | { state: "failed"; error: GatewayError };
+
+export interface ProviderAdapter {
+    readonly provider: string;
+    /** "mock" adapters make placeholder output locally and never call a provider. */
+    readonly mode: "live" | "mock";
+    readonly kinds: readonly GenerationTask["kind"][];
+    /** Tasks this adapter may have in flight at once (provider concurrency limit, with headroom). */
+    readonly maxConcurrent: number;
+    /** How long to wait between polls of one task. */
+    readonly pollIntervalMs: number;
+    submit(task: GenerationTask): Promise<ProviderHandle>;
+    poll(handle: ProviderHandle): Promise<PollResult>;
+}
+
+export type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;

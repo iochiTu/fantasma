@@ -1,0 +1,357 @@
+import { randomUUID } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+import type { ApiErrorCode, AssetKind, CreditBalance, CreditEntry, CreditReason, GenerationRequest, GenerationStatus } from "@fantasmai/contracts";
+import type { Locale } from "@fantasmai/i18n";
+import { transaction } from "./db";
+
+export type UserRow = { id: string; externalId: string; email?: string; displayName: string; locale: Locale; createdAt: string };
+
+export type JobRow = {
+    id: string;
+    userId: string;
+    kind: "image" | "video";
+    modelId: string;
+    provider: string;
+    status: GenerationStatus;
+    prompt: string;
+    request: GenerationRequest;
+    parentAssetIds: string[];
+    heldCredits: number;
+    holdActive: boolean;
+    chargedCredits?: number;
+    errorCode?: ApiErrorCode;
+    deadlineAt: number;
+    createdAt: string;
+    updatedAt: string;
+    finishedAt?: string;
+};
+
+export type TaskStatus = "queued" | "submitted" | "succeeded" | "failed";
+
+export type TaskRow = {
+    id: string;
+    jobId: string;
+    idx: number;
+    provider: string;
+    status: TaskStatus;
+    unitCredits: number;
+    handle?: Record<string, string>;
+    attempts: number;
+    nextAt: number;
+    assetId?: string;
+    errorCode?: ApiErrorCode;
+    errorDetail?: string;
+};
+
+export type AssetRow = {
+    id: string;
+    userId: string;
+    kind: AssetKind;
+    contentType: string;
+    storageKey: string;
+    bytes: number;
+    width?: number;
+    height?: number;
+    durationSec?: number;
+    source: "generated" | "upload";
+    prompt?: string;
+    modelId?: string;
+    jobId?: string;
+    parentAssetIds: string[];
+    createdAt: string;
+};
+
+export type NewJob = Omit<JobRow, "id" | "status" | "holdActive" | "chargedCredits" | "errorCode" | "createdAt" | "updatedAt" | "finishedAt"> & {
+    taskCredits: number[];
+    maxActiveJobs: number;
+};
+
+export type CreateJobResult = { ok: true; job: JobRow } | { ok: false; reason: "insufficient_credits" | "too_many_jobs" };
+
+type Row = Record<string, unknown>;
+
+const iso = (ms: number) => new Date(ms).toISOString();
+const opt = <T>(value: unknown): T | undefined => (value === null || value === undefined ? undefined : value as T);
+
+function toUser(row: Row): UserRow {
+    return { id: String(row.id), externalId: String(row.external_id), email: opt(row.email), displayName: String(row.display_name), locale: row.locale as Locale, createdAt: String(row.created_at) };
+}
+
+function toJob(row: Row): JobRow {
+    return {
+        id: String(row.id),
+        userId: String(row.user_id),
+        kind: row.kind as JobRow["kind"],
+        modelId: String(row.model_id),
+        provider: String(row.provider),
+        status: row.status as GenerationStatus,
+        prompt: String(row.prompt),
+        request: JSON.parse(String(row.request_json)),
+        parentAssetIds: JSON.parse(String(row.parent_asset_ids_json)),
+        heldCredits: Number(row.held_credits),
+        holdActive: Boolean(row.hold_active),
+        chargedCredits: opt<number>(row.charged_credits),
+        errorCode: opt(row.error_code),
+        deadlineAt: Number(row.deadline_at),
+        createdAt: String(row.created_at),
+        updatedAt: String(row.updated_at),
+        finishedAt: opt(row.finished_at),
+    };
+}
+
+function toTask(row: Row): TaskRow {
+    return {
+        id: String(row.id),
+        jobId: String(row.job_id),
+        idx: Number(row.idx),
+        provider: String(row.provider),
+        status: row.status as TaskStatus,
+        unitCredits: Number(row.unit_credits),
+        handle: row.handle_json ? JSON.parse(String(row.handle_json)) : undefined,
+        attempts: Number(row.attempts),
+        nextAt: Number(row.next_at),
+        assetId: opt(row.asset_id),
+        errorCode: opt(row.error_code),
+        errorDetail: opt(row.error_detail),
+    };
+}
+
+function toAsset(row: Row): AssetRow {
+    return {
+        id: String(row.id),
+        userId: String(row.user_id),
+        kind: row.kind as AssetKind,
+        contentType: String(row.content_type),
+        storageKey: String(row.storage_key),
+        bytes: Number(row.bytes),
+        width: opt(row.width),
+        height: opt(row.height),
+        durationSec: opt(row.duration_sec),
+        source: row.source as AssetRow["source"],
+        prompt: opt(row.prompt),
+        modelId: opt(row.model_id),
+        jobId: opt(row.job_id),
+        parentAssetIds: JSON.parse(String(row.parent_asset_ids_json)),
+        createdAt: String(row.created_at),
+    };
+}
+
+const placeholders = (count: number) => Array.from({ length: count }, () => "?").join(", ");
+
+/**
+ * All reads and writes of server-owned data. Methods are coarse (one transaction each) and async, so a
+ * Postgres implementation can replace this one without touching callers.
+ */
+export class Store {
+    constructor(private readonly db: DatabaseSync, private readonly now: () => number = Date.now) {}
+
+    private one(sql: string, ...params: (string | number | null)[]): Row | undefined {
+        return this.db.prepare(sql).get(...params) as Row | undefined;
+    }
+
+    private all(sql: string, ...params: (string | number | null)[]): Row[] {
+        return this.db.prepare(sql).all(...params) as Row[];
+    }
+
+    private run(sql: string, ...params: (string | number | null)[]) {
+        return this.db.prepare(sql).run(...params);
+    }
+
+    // ── Users ────────────────────────────────────────────────────────────────
+
+    /** Finds the user for an auth identity, creating it (with its signup grant) on first sight. */
+    async ensureUser({ externalId, email, locale, signupCredits }: { externalId: string; email?: string; locale: Locale; signupCredits: number }): Promise<UserRow> {
+        const existing = this.one("SELECT * FROM users WHERE external_id = ?", externalId);
+        if (existing) return toUser(existing);
+        return transaction(this.db, () => {
+            const raced = this.one("SELECT * FROM users WHERE external_id = ?", externalId);
+            if (raced) return toUser(raced);
+            const id = `u_${randomUUID()}`;
+            const createdAt = iso(this.now());
+            this.run("INSERT INTO users (id, external_id, email, locale, created_at) VALUES (?, ?, ?, ?, ?)", id, externalId, email ?? null, locale, createdAt);
+            if (signupCredits > 0) this.addEntry(id, signupCredits, "signup_grant");
+            return toUser(this.one("SELECT * FROM users WHERE id = ?", id)!);
+        });
+    }
+
+    async updateUser(id: string, patch: { displayName?: string; locale?: Locale }): Promise<UserRow> {
+        if (patch.displayName !== undefined) this.run("UPDATE users SET display_name = ? WHERE id = ?", patch.displayName, id);
+        if (patch.locale !== undefined) this.run("UPDATE users SET locale = ? WHERE id = ?", patch.locale, id);
+        return toUser(this.one("SELECT * FROM users WHERE id = ?", id)!);
+    }
+
+    // ── Credits ──────────────────────────────────────────────────────────────
+
+    private addEntry(userId: string, delta: number, reason: CreditReason, jobId?: string) {
+        this.run("INSERT INTO credit_entries (id, user_id, delta, reason, job_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            `ce_${randomUUID()}`, userId, delta, reason, jobId ?? null, iso(this.now()));
+    }
+
+    private balanceSync(userId: string): CreditBalance {
+        const balance = Number(this.one("SELECT COALESCE(SUM(delta), 0) AS total FROM credit_entries WHERE user_id = ?", userId)!.total);
+        const held = Number(this.one("SELECT COALESCE(SUM(held_credits), 0) AS total FROM jobs WHERE user_id = ? AND hold_active = 1", userId)!.total);
+        return { balance, held, available: balance - held };
+    }
+
+    async balance(userId: string): Promise<CreditBalance> {
+        return this.balanceSync(userId);
+    }
+
+    async creditEntries(userId: string, limit = 50): Promise<CreditEntry[]> {
+        return this.all("SELECT * FROM credit_entries WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?", userId, limit).map((row) => ({
+            id: String(row.id), delta: Number(row.delta), reason: row.reason as CreditReason, jobId: opt(row.job_id), createdAt: String(row.created_at),
+        }));
+    }
+
+    async grantCredits(userId: string, delta: number, reason: CreditReason): Promise<void> {
+        this.addEntry(userId, delta, reason);
+    }
+
+    // ── Jobs ─────────────────────────────────────────────────────────────────
+
+    /** Creates a job, its tasks and its credit hold, or refuses if the user can't afford it or has too many running. */
+    async createJob(input: NewJob): Promise<CreateJobResult> {
+        return transaction(this.db, (): CreateJobResult => {
+            const active = Number(this.one("SELECT COUNT(*) AS n FROM jobs WHERE user_id = ? AND status IN ('queued', 'running')", input.userId)!.n);
+            if (active >= input.maxActiveJobs) return { ok: false, reason: "too_many_jobs" };
+            if (this.balanceSync(input.userId).available < input.heldCredits) return { ok: false, reason: "insufficient_credits" };
+            const id = `job_${randomUUID()}`;
+            const now = this.now();
+            this.run(`INSERT INTO jobs (id, user_id, kind, model_id, provider, status, prompt, request_json, parent_asset_ids_json, held_credits, hold_active, deadline_at, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, 1, ?, ?, ?)`,
+            id, input.userId, input.kind, input.modelId, input.provider, input.prompt, JSON.stringify(input.request), JSON.stringify(input.parentAssetIds), input.heldCredits, input.deadlineAt, iso(now), iso(now));
+            input.taskCredits.forEach((credits, idx) => {
+                this.run("INSERT INTO job_tasks (id, job_id, idx, provider, status, unit_credits, next_at, updated_at) VALUES (?, ?, ?, ?, 'queued', ?, ?, ?)",
+                    `task_${randomUUID()}`, id, idx, input.provider, credits, now, iso(now));
+            });
+            return { ok: true, job: toJob(this.one("SELECT * FROM jobs WHERE id = ?", id)!) };
+        });
+    }
+
+    async getJob(jobId: string, userId?: string): Promise<JobRow | undefined> {
+        const row = userId ? this.one("SELECT * FROM jobs WHERE id = ? AND user_id = ?", jobId, userId) : this.one("SELECT * FROM jobs WHERE id = ?", jobId);
+        return row ? toJob(row) : undefined;
+    }
+
+    async listJobs(userId: string, limit: number): Promise<JobRow[]> {
+        return this.all("SELECT * FROM jobs WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?", userId, limit).map(toJob);
+    }
+
+    async tasksForJobs(jobIds: string[]): Promise<TaskRow[]> {
+        if (!jobIds.length) return [];
+        return this.all(`SELECT * FROM job_tasks WHERE job_id IN (${placeholders(jobIds.length)}) ORDER BY idx`, ...jobIds).map(toTask);
+    }
+
+    /** Tasks of unfinished jobs that are due to be submitted or polled. */
+    async dueTasks(now: number, limit: number): Promise<TaskRow[]> {
+        return this.all(`SELECT t.* FROM job_tasks t JOIN jobs j ON j.id = t.job_id
+            WHERE t.status IN ('queued', 'submitted') AND t.next_at <= ? AND j.status IN ('queued', 'running')
+            ORDER BY t.next_at LIMIT ?`, now, limit).map(toTask);
+    }
+
+    async submittedCount(provider: string): Promise<number> {
+        return Number(this.one("SELECT COUNT(*) AS n FROM job_tasks t JOIN jobs j ON j.id = t.job_id WHERE t.provider = ? AND t.status = 'submitted' AND j.status IN ('queued', 'running')", provider)!.n);
+    }
+
+    async markSubmitted(task: TaskRow, handle: Record<string, string>, nextAt: number): Promise<void> {
+        const now = iso(this.now());
+        transaction(this.db, () => {
+            this.run("UPDATE job_tasks SET status = 'submitted', handle_json = ?, next_at = ?, updated_at = ? WHERE id = ?", JSON.stringify(handle), nextAt, now, task.id);
+            this.run("UPDATE jobs SET status = 'running', updated_at = ? WHERE id = ? AND status = 'queued'", now, task.jobId);
+        });
+    }
+
+    async reschedule(task: TaskRow, nextAt: number, { countAttempt = false }: { countAttempt?: boolean } = {}): Promise<void> {
+        this.run("UPDATE job_tasks SET next_at = ?, attempts = attempts + ?, updated_at = ? WHERE id = ?", nextAt, countAttempt ? 1 : 0, iso(this.now()), task.id);
+    }
+
+    /** Records a task's output. Returns false (and stores nothing) if the task already ended, e.g. its job expired. */
+    async completeTask(task: TaskRow, asset: Omit<AssetRow, "createdAt">): Promise<boolean> {
+        return transaction(this.db, () => {
+            const current = this.one("SELECT status FROM job_tasks WHERE id = ?", task.id);
+            if (current?.status !== "submitted") return false;
+            this.insertAsset(asset);
+            this.run("UPDATE job_tasks SET status = 'succeeded', asset_id = ?, updated_at = ? WHERE id = ?", asset.id, iso(this.now()), task.id);
+            return true;
+        });
+    }
+
+    async failTask(task: TaskRow, code: ApiErrorCode, detail: string): Promise<void> {
+        this.run("UPDATE job_tasks SET status = 'failed', error_code = ?, error_detail = ?, updated_at = ? WHERE id = ? AND status IN ('queued', 'submitted')",
+            code, detail.slice(0, 500), iso(this.now()), task.id);
+    }
+
+    /**
+     * Ends a job once every task has finished: charges for the outputs that succeeded, releases the rest
+     * of the hold and sets the final status. Returns the job if this call finished it.
+     */
+    async finishIfDone(jobId: string): Promise<JobRow | undefined> {
+        return transaction(this.db, () => {
+            const job = this.one("SELECT * FROM jobs WHERE id = ? AND status IN ('queued', 'running')", jobId);
+            if (!job) return undefined;
+            const tasks = this.all("SELECT * FROM job_tasks WHERE job_id = ? ORDER BY idx", jobId).map(toTask);
+            if (tasks.some((task) => task.status === "queued" || task.status === "submitted")) return undefined;
+            const succeeded = tasks.filter((task) => task.status === "succeeded");
+            const charged = succeeded.reduce((sum, task) => sum + task.unitCredits, 0);
+            const status: GenerationStatus = succeeded.length ? "succeeded" : "failed";
+            const errorCode = succeeded.length ? null : tasks.find((task) => task.errorCode)?.errorCode ?? "PROVIDER_FAILED";
+            const now = iso(this.now());
+            if (charged > 0) this.addEntry(String(job.user_id), -charged, "generation", jobId);
+            this.run("UPDATE jobs SET status = ?, hold_active = 0, charged_credits = ?, error_code = ?, updated_at = ?, finished_at = ? WHERE id = ?",
+                status, charged, errorCode, now, now, jobId);
+            return toJob(this.one("SELECT * FROM jobs WHERE id = ?", jobId)!);
+        });
+    }
+
+    /** Unfinished jobs whose deadline has passed. */
+    async overdueJobs(now: number): Promise<JobRow[]> {
+        return this.all("SELECT * FROM jobs WHERE status IN ('queued', 'running') AND deadline_at <= ?", now).map(toJob);
+    }
+
+    /** Fails every unfinished task of a job (deadline passed), then finishes it. */
+    async expireJob(jobId: string): Promise<JobRow | undefined> {
+        this.run("UPDATE job_tasks SET status = 'failed', error_code = 'PROVIDER_FAILED', error_detail = 'deadline passed', updated_at = ? WHERE job_id = ? AND status IN ('queued', 'submitted')",
+            iso(this.now()), jobId);
+        return this.finishIfDone(jobId);
+    }
+
+    // ── Assets ───────────────────────────────────────────────────────────────
+
+    private insertAsset(asset: Omit<AssetRow, "createdAt">) {
+        this.run(`INSERT INTO assets (id, user_id, kind, content_type, storage_key, bytes, width, height, duration_sec, source, prompt, model_id, job_id, parent_asset_ids_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        asset.id, asset.userId, asset.kind, asset.contentType, asset.storageKey, asset.bytes, asset.width ?? null, asset.height ?? null, asset.durationSec ?? null,
+        asset.source, asset.prompt ?? null, asset.modelId ?? null, asset.jobId ?? null, JSON.stringify(asset.parentAssetIds), iso(this.now()));
+    }
+
+    async createAsset(asset: Omit<AssetRow, "createdAt">): Promise<AssetRow> {
+        this.insertAsset(asset);
+        return toAsset(this.one("SELECT * FROM assets WHERE id = ?", asset.id)!);
+    }
+
+    /** The user's assets among `ids` (others' assets are simply not returned). */
+    async assetsByIds(userId: string, ids: string[]): Promise<AssetRow[]> {
+        if (!ids.length) return [];
+        return this.all(`SELECT * FROM assets WHERE user_id = ? AND id IN (${placeholders(ids.length)})`, userId, ...ids).map(toAsset);
+    }
+
+    async assetsForJobs(jobIds: string[]): Promise<AssetRow[]> {
+        if (!jobIds.length) return [];
+        return this.all(`SELECT * FROM assets WHERE job_id IN (${placeholders(jobIds.length)}) ORDER BY created_at, id`, ...jobIds).map(toAsset);
+    }
+
+    /** Newest first. The cursor is the last row's (createdAt, id). */
+    async listAssets(userId: string, { kind, cursor, limit }: { kind?: AssetKind; cursor?: { createdAt: string; id: string }; limit: number }): Promise<AssetRow[]> {
+        const where = ["user_id = ?"];
+        const params: (string | number)[] = [userId];
+        if (kind) {
+            where.push("kind = ?");
+            params.push(kind);
+        }
+        if (cursor) {
+            where.push("(created_at < ? OR (created_at = ? AND id < ?))");
+            params.push(cursor.createdAt, cursor.createdAt, cursor.id);
+        }
+        return this.all(`SELECT * FROM assets WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT ?`, ...params, limit).map(toAsset);
+    }
+}

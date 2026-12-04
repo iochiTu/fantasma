@@ -7,7 +7,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 ## Layout
 - Upstream (keep diffs small so `git merge upstream/main` stays easy): `apps/web`, `apps/cli`, `apps/desktop`,
   `packages/workbench`, `packages/shared`, `packages/model-runtime`, `packages/server`, `plugins/*`.
-- Fantasmai: `packages/i18n`, `packages/contracts`, `apps/api`, `apps/mobile`. Prefer adding new
+- Fantasmai: `packages/i18n`, `packages/contracts`, `packages/model-gateway`, `apps/api`, `apps/mobile`. Prefer adding new
   folders, plugins and adapters over editing upstream files.
 
 ## Multilingual from day one
@@ -27,6 +27,10 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 ## Commands
 - Install: `pnpm install` (pnpm switches itself to the version in `packageManager`).
 - Web dev: the "web" entry in `.claude/launch.json` (Vite on port 3100; port 3000 is taken locally).
-- API dev: `pnpm --filter @fantasmai/api dev` (port 8787). Mobile: `pnpm --filter @fantasmai/mobile start`.
+- API dev: `pnpm --filter @fantasmai/api dev` (port 8787). Settings come from `apps/api/.env` (see `.env.example`);
+  data lives in `apps/api/.data` (SQLite + files). Without `BFL_API_KEY` image models use a local mock
+  (prompts with `mock:moderated` / `mock:fail` / `mock:reject` exercise failures); without `MINIMAX_API_KEY` video is off.
+  Sign-in is a dev stub (`Authorization: Bearer dev_<id>`), so the API refuses to start with `NODE_ENV=production`.
+- Mobile: `pnpm --filter @fantasmai/mobile start`. It finds the API on the dev machine at port 8787, or `EXPO_PUBLIC_API_URL`.
 - Tests: `pnpm test` (runs every package's `test`). Type check a package with `npx tsc --noEmit -p <dir>`.
   `packages/workbench` already has upstream type errors; only make sure you add no new ones.

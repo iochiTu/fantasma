@@ -1,9 +1,11 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { useLocales } from "expo-localization";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { i18n, restoreLocalePreference, syncDeviceLocale } from "../i18n";
+import { queryClient } from "../queries";
 import { useTheme } from "../theme";
 
 function RootStack() {
@@ -32,7 +34,9 @@ export default function RootLayout() {
     const [ready, setReady] = useState(false);
     useEffect(() => { void restoreLocalePreference().finally(() => setReady(true)); }, []);
     if (!ready) return null;
-    return <I18nextProvider i18n={i18n}>
-        <RootStack />
-    </I18nextProvider>;
+    return <QueryClientProvider client={queryClient}>
+        <I18nextProvider i18n={i18n}>
+            <RootStack />
+        </I18nextProvider>
+    </QueryClientProvider>;
 }

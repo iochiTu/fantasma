@@ -1,0 +1,19 @@
+{
+  "name": "@fantasmai/model-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Server-side adapters for third-party generation models (FLUX.2, MiniMax H3) behind one submit/poll interface",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --import tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "tsx": "^4.19.0",
+    "typescript": "^5"
+  }
+}

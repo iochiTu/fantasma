@@ -1,20 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { apiErrorSchema } from "@fantasmai/contracts";
-import { createApp } from "../src/app.ts";
-import { loadCatalog } from "../src/catalog.ts";
+import { apiErrorSchema, creditsResponseSchema, meResponseSchema, modelCatalogEntrySchema } from "@fantasmai/contracts";
 import { requestLocale } from "../src/i18n.ts";
-
-const app = createApp({ catalog: loadCatalog({}) });
+import { setup } from "./helpers.ts";
 
 test("health check", async () => {
+    const { app } = setup();
     const res = await app.request("/health");
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), { ok: true });
 });
 
 test("errors are localized from Accept-Language", async () => {
-    const zh = await app.request("/v1/missing", { headers: { "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8" } });
+    const { call } = setup();
+    const zh = await call("/v1/missing", { headers: { "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8" } });
     assert.equal(zh.status, 404);
     assert.equal(zh.headers.get("Content-Language"), "zh-CN");
     const body = apiErrorSchema.parse(await zh.json());
@@ -22,16 +21,18 @@ test("errors are localized from Accept-Language", async () => {
     assert.equal(body.error.message, "没有找到你要的内容。");
     assert.ok(body.error.requestId);
 
-    const en = apiErrorSchema.parse(await (await app.request("/v1/missing", { headers: { "Accept-Language": "fr-FR, en-GB;q=0.5" } })).json());
+    const en = apiErrorSchema.parse(await (await call("/v1/missing", { headers: { "Accept-Language": "fr-FR, en-GB;q=0.5" } })).json());
     assert.equal(en.error.message, "We couldn't find what you were looking for.");
 });
 
 test("?locale= overrides Accept-Language", async () => {
+    const { app } = setup();
     const res = await app.request("/v1/missing?locale=zh-CN", { headers: { "Accept-Language": "en" } });
     assert.equal(res.headers.get("Content-Language"), "zh-CN");
 });
 
-test("lists supported locales", async () => {
+test("lists supported locales without signing in", async () => {
+    const { app } = setup();
     const res = await app.request("/v1/locales", { headers: { "Accept-Language": "zh" } });
     const body = await res.json() as { current: string; locales: { tag: string; name: string }[] };
     assert.equal(body.current, "zh-CN");
@@ -39,36 +40,62 @@ test("lists supported locales", async () => {
     assert.equal(body.locales[1].name, "简体中文");
 });
 
-test("generation requests are validated with field codes", async () => {
-    const res = await app.request("/v1/generations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept-Language": "zh-CN" },
-        body: JSON.stringify({ kind: "image", modelId: "flux-2-pro", prompt: "" }),
-    });
-    assert.equal(res.status, 422);
-    const body = apiErrorSchema.parse(await res.json());
-    assert.equal(body.error.code, "VALIDATION_FAILED");
-    assert.equal(body.error.message, "部分内容填写有误，请检查后重试。");
-    assert.ok(body.error.fields?.prompt);
+test("everything else needs a signed-in user", async () => {
+    const { app } = setup();
+    for (const token of [undefined, "Bearer nope", "Bearer dev_x"]) {
+        const res = await app.request("/v1/me", { headers: token ? { Authorization: token, "Accept-Language": "zh-CN" } : { "Accept-Language": "zh-CN" } });
+        assert.equal(res.status, 401);
+        assert.equal(apiErrorSchema.parse(await res.json()).error.message, "请先登录后再继续。");
+    }
 });
 
-test("models without provider keys are unavailable", async () => {
-    const res = await app.request("/v1/generations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "video", modelId: "minimax-h3", prompt: "slow dolly in", durationSec: 6, resolution: "768p" }),
-    });
-    assert.equal(res.status, 503);
-    assert.equal(apiErrorSchema.parse(await res.json()).error.code, "MODEL_UNAVAILABLE");
+test("a new account gets its signup credits once", async () => {
+    const { call } = setup({ config: { signupCredits: 150 } });
+    const first = meResponseSchema.parse(await (await call("/v1/me", { headers: { "Accept-Language": "zh-CN" } })).json());
+    assert.deepEqual(first.credits, { balance: 150, held: 0, available: 150 });
+    assert.equal(first.user.locale, "zh-CN", "the locale the account was created in");
+    const again = meResponseSchema.parse(await (await call("/v1/me")).json());
+    assert.equal(again.user.id, first.user.id);
+    assert.equal(again.credits.balance, 150);
+    const credits = creditsResponseSchema.parse(await (await call("/v1/credits")).json());
+    assert.deepEqual(credits.entries.map((entry) => [entry.reason, entry.delta]), [["signup_grant", 150]]);
+
+    const other = meResponseSchema.parse(await (await call("/v1/me", { user: "bob0001" })).json());
+    assert.notEqual(other.user.id, first.user.id);
 });
 
-test("catalog enables a model only when its key is configured", () => {
-    assert.deepEqual(loadCatalog({ MINIMAX_API_KEY: "x" }).filter((entry) => entry.enabled).map((entry) => entry.id), ["minimax-h3"]);
+test("profile updates are validated", async () => {
+    const { call } = setup();
+    const ok = await call("/v1/me", { method: "PATCH", body: JSON.stringify({ displayName: "Ada", locale: "zh-CN" }) });
+    assert.equal(ok.status, 200);
+    const body = meResponseSchema.parse(await ok.json());
+    assert.equal(body.user.displayName, "Ada");
+    assert.equal(body.user.locale, "zh-CN");
+    const bad = await call("/v1/me", { method: "PATCH", body: JSON.stringify({ locale: "xx" }) });
+    assert.equal(bad.status, 422);
 });
 
-test("requestLocale order: query, profile, header, default", () => {
-    assert.equal(requestLocale({ query: "zh-CN", profileLocale: "en", acceptLanguage: "en" }), "zh-CN");
+test("the model list shows what can run, without provider model ids", async () => {
+    const { app } = setup();
+    const { models } = await (await app.request("/v1/models")).json() as { models: Record<string, unknown>[] };
+    const parsed = models.map((model) => modelCatalogEntrySchema.parse(model));
+    assert.deepEqual(parsed.map((model) => [model.id, model.enabled]), [["flux-2-pro", true], ["minimax-h3", false]]);
+    assert.ok(models.every((model) => !("providerModel" in model)));
+});
+
+test("request locale prefers ?locale, then the profile, then Accept-Language", () => {
+    assert.equal(requestLocale({ query: "zh-CN", acceptLanguage: "en" }), "zh-CN");
     assert.equal(requestLocale({ profileLocale: "zh-CN", acceptLanguage: "en" }), "zh-CN");
-    assert.equal(requestLocale({ query: "xx", acceptLanguage: "zh-TW" }), "zh-CN");
-    assert.equal(requestLocale({}), "en");
+    assert.equal(requestLocale({ acceptLanguage: "zh-TW,zh;q=0.9" }), "zh-CN");
+    assert.equal(requestLocale({ acceptLanguage: "de-DE" }), "en");
+});
+
+test("CORS allows local dev origins by default, and only the configured ones when set", async () => {
+    const preflight = (app: ReturnType<typeof setup>["app"], origin: string) => app.request("/v1/me", { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "GET" } });
+    const dev = setup().app;
+    assert.equal((await preflight(dev, "http://localhost:8091")).headers.get("access-control-allow-origin"), "http://localhost:8091");
+    assert.equal((await preflight(dev, "https://evil.example")).headers.get("access-control-allow-origin"), null);
+    const strict = setup({ config: { corsOrigins: ["https://app.fantasmai.example"] } }).app;
+    assert.equal((await preflight(strict, "https://app.fantasmai.example")).headers.get("access-control-allow-origin"), "https://app.fantasmai.example");
+    assert.equal((await preflight(strict, "http://localhost:8091")).headers.get("access-control-allow-origin"), null);
 });

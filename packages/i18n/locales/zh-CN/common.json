@@ -48,6 +48,8 @@
   },
   "credits": {
     "label": "积分",
-    "amount_other": "{{count}} 积分"
+    "amount_other": "{{count}} 积分",
+    "available": "可用 {{credits}}",
+    "held": "{{credits}} 正被进行中的任务占用"
   }
 }

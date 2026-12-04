@@ -49,6 +49,8 @@
   "credits": {
     "label": "Credits",
     "amount_one": "{{count}} credit",
-    "amount_other": "{{count}} credits"
+    "amount_other": "{{count}} credits",
+    "available": "{{credits}} available",
+    "held": "{{credits}} reserved for running jobs"
   }
 }

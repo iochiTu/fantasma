@@ -1,9 +1,16 @@
 import { z } from "zod";
-import { aspectRatioSchema } from "./catalog";
+import { assetSchema } from "./assets";
+import { aspectRatioSchema, videoClipCredits, type ModelCapability, type ModelCatalogEntry } from "./catalog";
+import { apiErrorCodeSchema } from "./errors";
 
 export const GENERATION_STATUSES = ["queued", "running", "succeeded", "failed", "canceled"] as const;
 export const generationStatusSchema = z.enum(GENERATION_STATUSES);
 export type GenerationStatus = z.infer<typeof generationStatusSchema>;
+
+/** Statuses after which a job never changes again. */
+export function isFinishedStatus(status: GenerationStatus): boolean {
+    return status === "succeeded" || status === "failed" || status === "canceled";
+}
 
 const assetIdSchema = z.string().min(1);
 
@@ -16,6 +23,7 @@ export const imageGenerationRequestSchema = z.object({
     count: z.number().int().min(1).max(4).default(1),
     seed: z.number().int().optional(),
 });
+export type ImageGenerationRequest = z.infer<typeof imageGenerationRequestSchema>;
 
 export const videoGenerationRequestSchema = z.object({
     kind: z.literal("video"),
@@ -23,29 +31,80 @@ export const videoGenerationRequestSchema = z.object({
     prompt: z.string().trim().min(1).max(4000),
     firstFrameAssetId: assetIdSchema.optional(),
     lastFrameAssetId: assetIdSchema.optional(),
-    referenceAssetIds: z.array(assetIdSchema).max(5).default([]),
+    referenceAssetIds: z.array(assetIdSchema).max(9).default([]),
     aspectRatio: aspectRatioSchema.default("16:9"),
-    durationSec: z.number().positive().max(30),
+    durationSec: z.number().int().positive().max(30),
     resolution: z.string().min(1),
     generateAudio: z.boolean().default(false),
 }).refine((value) => !value.lastFrameAssetId || value.firstFrameAssetId, { message: "LAST_FRAME_NEEDS_FIRST_FRAME", path: ["lastFrameAssetId"] });
+export type VideoGenerationRequest = z.infer<typeof videoGenerationRequestSchema>;
 
 export const generationRequestSchema = z.union([imageGenerationRequestSchema, videoGenerationRequestSchema]);
 export type GenerationRequest = z.infer<typeof generationRequestSchema>;
+
+/** Every asset a request reads (references and frames), in a stable order. Becomes the result's lineage. */
+export function requestAssetIds(request: GenerationRequest): string[] {
+    const ids = request.kind === "video"
+        ? [request.firstFrameAssetId, request.lastFrameAssetId, ...request.referenceAssetIds]
+        : request.referenceAssetIds;
+    return [...new Set(ids.filter((id): id is string => Boolean(id)))];
+}
+
+/** The capability a request needs from its model. */
+export function requiredCapability(request: GenerationRequest): ModelCapability {
+    if (request.kind === "image") return request.referenceAssetIds.length ? "image_edit_multi_ref" : "text_to_image";
+    if (request.referenceAssetIds.length) return "reference_to_video";
+    if (request.lastFrameAssetId) return "image_to_video_first_last";
+    if (request.firstFrameAssetId) return "image_to_video_first";
+    return "text_to_video";
+}
+
+/**
+ * Checks a request against what its model supports. Returns field → issue codes ("unsupported",
+ * "too_many", "conflict"), empty when the request is fine. The API rejects with these as
+ * VALIDATION_FAILED fields; clients can use the same check to disable options.
+ */
+export function requestIssues(entry: ModelCatalogEntry, request: GenerationRequest): Record<string, string[]> {
+    const issues: Record<string, string[]> = {};
+    const add = (field: string, code: string) => (issues[field] ??= []).push(code);
+    if (!entry.capabilities.includes(requiredCapability(request))) add(request.referenceAssetIds.length ? "referenceAssetIds" : "modelId", "unsupported");
+    if (entry.aspectRatios && !entry.aspectRatios.includes(request.aspectRatio)) add("aspectRatio", "unsupported");
+    if (entry.maxReferenceImages !== undefined && request.referenceAssetIds.length > entry.maxReferenceImages) add("referenceAssetIds", "too_many");
+    if (request.kind === "video") {
+        if (request.referenceAssetIds.length && request.firstFrameAssetId) add("referenceAssetIds", "conflict");
+        if (entry.durationsSec && !entry.durationsSec.includes(request.durationSec)) add("durationSec", "unsupported");
+        if (entry.resolutions && !entry.resolutions.includes(request.resolution)) add("resolution", "unsupported");
+    }
+    return issues;
+}
+
+/** Credits a request holds when accepted, or null when the model can't price it. */
+export function estimateCredits(entry: ModelCatalogEntry, request: GenerationRequest): number | null {
+    if (request.kind === "image") return entry.pricing.unit === "image" ? Math.ceil(entry.pricing.credits) * request.count : null;
+    return videoClipCredits(entry, request.durationSec, request.resolution);
+}
 
 export const generationJobSchema = z.object({
     id: z.string(),
     kind: z.enum(["image", "video"]),
     status: generationStatusSchema,
     modelId: z.string(),
-    /** Credits held when the job was accepted; settled or refunded when it ends. */
+    prompt: z.string(),
+    /** Credits held when the job was accepted; settled or returned when it ends. */
     heldCredits: z.number().int().nonnegative(),
+    /** Credits actually charged, once the job has finished. Only outputs that succeeded are charged. */
     chargedCredits: z.number().int().nonnegative().optional(),
-    resultAssetIds: z.array(z.string()).default([]),
+    /** Outputs requested and outputs finished (succeeded or failed) so far. */
+    progress: z.object({ done: z.number().int().nonnegative(), total: z.number().int().positive() }),
+    results: z.array(assetSchema).default([]),
     /** Lineage: assets this job was made from (references, first/last frames). */
     parentAssetIds: z.array(z.string()).default([]),
-    errorCode: z.string().optional(),
+    errorCode: apiErrorCodeSchema.optional(),
     createdAt: z.string(),
     updatedAt: z.string(),
+    finishedAt: z.string().optional(),
 });
 export type GenerationJob = z.infer<typeof generationJobSchema>;
+
+export const generationJobResponseSchema = z.object({ job: generationJobSchema });
+export const generationJobListSchema = z.object({ jobs: z.array(generationJobSchema) });

@@ -3,22 +3,23 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Fantasmai platform API: accounts, model catalog, generation jobs, credits (Phase 1 scaffold)",
+  "description": "Fantasmai platform API: accounts, model catalog, generation jobs, credits, assets",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "start": "tsx src/index.ts",
+    "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
+    "start": "tsx --env-file-if-exists=.env src/index.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@fantasmai/contracts": "workspace:*",
     "@fantasmai/i18n": "workspace:*",
+    "@fantasmai/model-gateway": "workspace:*",
     "@hono/node-server": "^2.1.11",
     "hono": "^4.13.13",
     "zod": "^3.25.76"
   },
   "devDependencies": {
-    "@types/node": "^20",
+    "@types/node": "^24",
     "tsx": "^4.19.0",
     "typescript": "^5"
   }
