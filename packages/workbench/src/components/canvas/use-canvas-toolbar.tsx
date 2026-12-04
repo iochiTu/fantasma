@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { toast } from "sonner";
+import { t } from "@workbench/lib/i18n";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { Hand, LocateFixed, MousePointer2, Palette, Puzzle, Redo2, Trash2, Undo2, Upload } from "lucide-react";
 import type { PluginMenu, PluginMenuItem } from "@infinite-canvas/plugin-sdk";
@@ -42,22 +43,22 @@ export function registerCanvasToolbar(session: CanvasSession, view: CanvasViewCo
                 reportError(text);
             };
             const defaults: PluginMenuItem[] = [
-                { id: "builtin:tool", type: "action", title: tool === "select" ? "选择" : "移动", active: true, icon: tool === "select" ? <MousePointer2 /> : <Hand />, run: () => view.setTool(view.getSnapshot().tool === "select" ? "pan" : "select") },
-                { id: "builtin:undo", type: "action", title: "撤销", disabled: !snapshot.canUndo, icon: <Undo2 />, run: () => ctx.commands.execute(canvasUndo, undefined, options).catch((error) => failed(error, "暂时无法撤销，请重试。")) },
-                { id: "builtin:redo", type: "action", title: "重做", disabled: !snapshot.canRedo, icon: <Redo2 />, run: () => ctx.commands.execute(canvasRedo, undefined, options).catch((error) => failed(error, "暂时无法重做，请重试。")) },
-                { id: "builtin:focus", type: "action", title: "居中聚焦", disabled: !snapshot.selection.nodeIds.length, icon: <LocateFixed />, run: () => {
+                { id: "builtin:tool", type: "action", title: tool === "select" ? t("workbench:canvasToolbar.select") : t("workbench:canvasToolbar.move"), active: true, icon: tool === "select" ? <MousePointer2 /> : <Hand />, run: () => view.setTool(view.getSnapshot().tool === "select" ? "pan" : "select") },
+                { id: "builtin:undo", type: "action", title: t("workbench:canvasShortcuts.actions.undo"), disabled: !snapshot.canUndo, icon: <Undo2 />, run: () => ctx.commands.execute(canvasUndo, undefined, options).catch((error) => failed(error, t("workbench:canvasToolbar.undoFailed"))) },
+                { id: "builtin:redo", type: "action", title: t("workbench:canvasShortcuts.actions.redo"), disabled: !snapshot.canRedo, icon: <Redo2 />, run: () => ctx.commands.execute(canvasRedo, undefined, options).catch((error) => failed(error, t("workbench:canvasToolbar.redoFailed"))) },
+                { id: "builtin:focus", type: "action", title: t("workbench:canvasToolbar.focus"), disabled: !snapshot.selection.nodeIds.length, icon: <LocateFixed />, run: () => {
                     const nodeId = canvas.getSelectedIds()[0];
-                    if (nodeId) return ctx.commands.execute(canvasFocusNode, { nodeId }, options).catch((error) => failed(error, "暂时无法定位节点，请重试。"));
+                    if (nodeId) return ctx.commands.execute(canvasFocusNode, { nodeId }, options).catch((error) => failed(error, t("workbench:canvasToolbar.focusFailed")));
                 } },
-                { id: "builtin:upload", type: "action", title: "上传资产", icon: <Upload />, run: () => hostActions.canvasOpenMediaPicker({ position: view.getCenter() }).catch((error) => failed(error, "暂时无法选择媒体文件，请重试。")) },
+                { id: "builtin:upload", type: "action", title: t("workbench:canvasToolbar.upload"), icon: <Upload />, run: () => hostActions.canvasOpenMediaPicker({ position: view.getCenter() }).catch((error) => failed(error, t("workbench:canvasToolbar.uploadFailed"))) },
                 { id: "builtin:create:separator", type: "separator" },
-                { id: "builtin:extensions", type: "action", title: "扩展节点与工具", icon: <Puzzle />, hidden: !hasExtensions, active: panel === "extensions", run: () => setPanel(getPanel() === "extensions" ? null : "extensions") },
+                { id: "builtin:extensions", type: "action", title: t("workbench:canvasToolbar.extensions"), icon: <Puzzle />, hidden: !hasExtensions, active: panel === "extensions", run: () => setPanel(getPanel() === "extensions" ? null : "extensions") },
             ];
             const trailing: PluginMenuItem[] = [
                 { id: "builtin:appearance:separator", type: "separator" },
-                { id: "builtin:appearance", type: "action", title: "画布外观", icon: <Palette />, active: panel === "appearance", run: () => setPanel(getPanel() === "appearance" ? null : "appearance") },
+                { id: "builtin:appearance", type: "action", title: t("workbench:canvasToolbar.appearance"), icon: <Palette />, active: panel === "appearance", run: () => setPanel(getPanel() === "appearance" ? null : "appearance") },
                 { id: "builtin:selection:separator", type: "separator", hidden: !snapshot.selection.nodeIds.length },
-                { id: "builtin:delete", type: "action", title: "删除选中", icon: <Trash2 />, hidden: !snapshot.selection.nodeIds.length, disabled: !snapshot.selection.nodeIds.length, danger: true, run: () => ctx.commands.execute(canvasDeleteNodes, { nodeIds: [...canvas.getSelectedIds()] }, options).catch((error) => failed(error, "暂时无法删除选中内容，请重试。")) },
+                { id: "builtin:delete", type: "action", title: t("workbench:canvasShortcuts.actions.delete"), icon: <Trash2 />, hidden: !snapshot.selection.nodeIds.length, disabled: !snapshot.selection.nodeIds.length, danger: true, run: () => ctx.commands.execute(canvasDeleteNodes, { nodeIds: [...canvas.getSelectedIds()] }, options).catch((error) => failed(error, t("workbench:canvasToolbar.deleteFailed"))) },
             ];
             return [...defaults, ...items, ...trailing];
         },

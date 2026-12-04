@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Popover, PopoverContent, PopoverTrigger } from "@infinite-canvas/plugin-sdk/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@infinite-canvas/plugin-sdk/ui/tooltip";
 import { Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { t as translate } from "@workbench/lib/i18n";
 import type { PluginContext } from "@infinite-canvas/plugin-sdk";
 import type { ScopeBinding } from "@infinite-canvas/plugin-sdk/runtime";
 import { applicationActions } from "@infinite-canvas/plugin-sdk/builtin";
@@ -26,9 +28,9 @@ export function registerBuiltinCanvasLeadingActions() {
                 if (target.region !== "canvas-leading") return [...items];
                 const canvasScope = target.canvasScope!;
                 return [
-                    { id: "builtin:side-panel", type: "content", title: "画布面板", content: <CanvasSidePanelAction ctx={ctx} canvasScope={canvasScope} /> },
-                    { id: "builtin:project-menu", type: "content", title: "画布菜单", content: <CanvasProjectMenu ctx={ctx} canvasScope={canvasScope} /> },
-                    { id: "builtin:project-title", type: "content", title: "画布名称与保存状态", content: <CanvasProjectTitle ctx={ctx} canvasScope={canvasScope} /> },
+                    { id: "builtin:side-panel", type: "content", title: translate("workbench:canvasLeading.sidePanel"), content: <CanvasSidePanelAction ctx={ctx} canvasScope={canvasScope} /> },
+                    { id: "builtin:project-menu", type: "content", title: translate("workbench:canvasLeading.menu"), content: <CanvasProjectMenu ctx={ctx} canvasScope={canvasScope} /> },
+                    { id: "builtin:project-title", type: "content", title: translate("workbench:canvasLeading.titleAndStatus"), content: <CanvasProjectTitle ctx={ctx} canvasScope={canvasScope} /> },
                     ...items,
                 ];
             },
@@ -37,6 +39,7 @@ export function registerBuiltinCanvasLeadingActions() {
 }
 
 function CanvasSidePanelAction({ ctx, canvasScope }: CanvasActionProps) {
+    const { t } = useTranslation(["workbench", "common"]);
     const open = useCanvasSidePanelStore((state) => state.panelOpen);
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     return <TooltipProvider delayDuration={200} skipDelayDuration={0}><Tooltip><TooltipTrigger asChild>
@@ -47,16 +50,17 @@ function CanvasSidePanelAction({ ctx, canvasScope }: CanvasActionProps) {
                 if (panel.panelOpen) panel.closePanel();
                 else panel.openPanel();
             }}
-            aria-label={open ? "收起面板" : "展开面板"}
+            aria-label={open ? t("canvasLeading.collapsePanel") : t("canvasLeading.expandPanel")}
             className="grid size-7 shrink-0 place-items-center rounded-full transition hover:bg-black/5 dark:hover:bg-white/10"
             style={{ color: theme.node.text }}
         >
             {open ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
         </button>
-    </TooltipTrigger><TooltipContent side="bottom">{open ? "收起面板" : "展开面板"}</TooltipContent></Tooltip></TooltipProvider>;
+    </TooltipTrigger><TooltipContent side="bottom">{open ? t("canvasLeading.collapsePanel") : t("canvasLeading.expandPanel")}</TooltipContent></Tooltip></TooltipProvider>;
 }
 
 function CanvasProjectMenu({ ctx, canvasScope }: CanvasActionProps) {
+    const { t } = useTranslation(["workbench", "common"]);
     const [menuOpen, setMenuOpen] = useState(false);
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     useLayoutEffect(() => {
@@ -68,17 +72,18 @@ function CanvasProjectMenu({ ctx, canvasScope }: CanvasActionProps) {
         open={menuOpen}
         onOpenChange={(open) => { if (!open || !ctx.signal.aborted && !canvasScope.signal.aborted) setMenuOpen(open); }}>
         <PopoverTrigger asChild>
-            <button type="button" className="grid size-7 shrink-0 place-items-center rounded-full transition hover:bg-black/5 dark:hover:bg-white/10" style={{ color: theme.node.text }} aria-label="打开画布菜单">
+            <button type="button" className="grid size-7 shrink-0 place-items-center rounded-full transition hover:bg-black/5 dark:hover:bg-white/10" style={{ color: theme.node.text }} aria-label={t("canvasLeading.openMenu")}>
                 <Menu className="size-4" />
             </button>
         </PopoverTrigger>
-        <PopoverContent align="start" sideOffset={4} aria-label="画布菜单" data-canvas-shortcuts-ignore className="z-[1000] w-auto max-w-[calc(100vw_-_16px)] rounded-xl border p-1.5 shadow-lg" style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border }}>
+        <PopoverContent align="start" sideOffset={4} aria-label={t("canvasLeading.menu")} data-canvas-shortcuts-ignore className="z-[1000] w-auto max-w-[calc(100vw_-_16px)] rounded-xl border p-1.5 shadow-lg" style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border }}>
             <CanvasMenuContent target={{ location: "canvas.projectMenu" }} items={[]} onClose={() => setMenuOpen(false)} />
         </PopoverContent>
     </Popover>;
 }
 
 function CanvasProjectTitle({ ctx, canvasScope }: CanvasActionProps) {
+    const { t } = useTranslation(["workbench", "common"]);
     const projectId = canvasScope.projectId!;
     const project = useCanvasStore((state) => state.projects.find((item) => item.id === projectId));
     const saveStatus = useCanvasStore((state) => state.saveStatus[projectId]);
@@ -135,10 +140,10 @@ function CanvasProjectTitle({ ctx, canvasScope }: CanvasActionProps) {
                 setDraft(project.title);
                 setEditing(true);
             }}
-            title="双击修改画布名称"
+            title={t("canvasLeading.renameHint")}
         >
-            {project.title || "未命名画布"}
+            {project.title || t("sidebar.untitledCanvas")}
         </button>}
-        {saveStatus ? <span role="status" className="shrink-0 text-xs opacity-60">{{ saved: "已保存", pending: "待保存", saving: "保存中", error: "未保存" }[saveStatus]}</span> : null}
+        {saveStatus ? <span role="status" className="shrink-0 text-xs opacity-60">{t(`canvasLeading.saveStatus.${saveStatus}`)}</span> : null}
     </div>;
 }

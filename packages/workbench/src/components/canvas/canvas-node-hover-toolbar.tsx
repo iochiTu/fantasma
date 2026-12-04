@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CanvasDialog } from "./canvas-dialog";
 import { CanvasSegments } from "./canvas-segments";
 import { Ellipsis } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { canvasThemes } from "@workbench/lib/canvas-theme";
 import { getNodeDefinition, readNodeResource } from "@workbench/lib/canvas/node-registry";
@@ -24,6 +25,7 @@ type CanvasNodeHoverToolbarProps = {
 };
 
 export function CanvasNodeHoverToolbar({ node, viewport, onKeep, onLeave, extraTools = [] }: CanvasNodeHoverToolbarProps) {
+    const { t } = useTranslation(["workbench", "common"]);
     const [preferences, setPreferences] = useState<ImageToolbarPreferences>(() => {
         const stored = window.localStorage.getItem(IMAGE_TOOLBAR_PREFERENCES_KEY);
         return stored ? JSON.parse(stored) : { visibility: {}, showLabels: false };
@@ -52,7 +54,7 @@ export function CanvasNodeHoverToolbar({ node, viewport, onKeep, onLeave, extraT
 
     const toolbarTools: PluginMenuItem[] = [
         ...extraTools.map((tool): PluginMenuItem => ({ id: tool.id, type: "action", title: tool.label, tooltip: tool.title, icon: tool.icon, active: tool.active, danger: tool.danger, disabled: tool.disabled, hidden: isImage && !isImageToolbarToolVisible(tool, preferences.visibility), run: tool.onClick })),
-        { id: "builtin:more", type: "action", title: "更多", tooltip: "配置快捷工具", icon: <Ellipsis />, hidden: !hasImage, active: imageToolSettingsOpen, run: openImageToolSettings },
+        { id: "builtin:more", type: "action", title: t("nodeInfo.more"), tooltip: t("nodeInfo.configureTools"), icon: <Ellipsis />, hidden: !hasImage, active: imageToolSettingsOpen, run: openImageToolSettings },
     ];
 
     const closeImageToolSettings = () => {
@@ -102,6 +104,7 @@ export function CanvasNodeHoverToolbar({ node, viewport, onKeep, onLeave, extraT
 }
 
 export function CanvasNodeInfoModal({ node, open, onClose }: { node: CanvasNodeData | null; open: boolean; onClose: () => void }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
 
     const [view, setView] = useState<"info" | "json">("info");
@@ -126,26 +129,26 @@ export function CanvasNodeInfoModal({ node, open, onClose }: { node: CanvasNodeD
     }, [node?.id, open]);
 
     return (
-        <CanvasDialog title="节点信息" hideTitle width={520} open={open && Boolean(node)} onClose={onClose}>
+        <CanvasDialog title={t("nodeInfo.title")} hideTitle width={520} open={open && Boolean(node)} onClose={onClose}>
             <div className="mb-2 flex items-center justify-between gap-4 pr-12">
-                <h2 className="text-base font-semibold">节点信息</h2>
-                <CanvasSegments<"info" | "json"> label="信息视图" compact value={view} onChange={setView}
-                    options={[{ label: "信息", value: "info" }, { label: "JSON", value: "json" }]} />
+                <h2 className="text-base font-semibold">{t("nodeInfo.title")}</h2>
+                <CanvasSegments<"info" | "json"> label={t("nodeInfo.view")} compact value={view} onChange={setView}
+                    options={[{ label: t("nodeInfo.info"), value: "info" }, { label: "JSON", value: "json" }]} />
             </div>
             {node ? (
                 <div className="h-[56vh] min-h-[360px] select-text text-sm" data-canvas-shortcuts-ignore>
                     {view === "info" ? (
                         <div className="thin-scrollbar h-full space-y-3 overflow-auto pr-1">
                             <InfoRow label="ID" value={node.id} />
-                            <InfoRow label="名称" value={node.title || "未命名节点"} />
-                            <InfoRow label="类型" value={node.type === CanvasNodeType.Group ? "组" : [CanvasNodeType.Image, CanvasNodeType.Video, CanvasNodeType.Audio, CanvasNodeType.Text].includes(node.type as CanvasNodeType) ? assetKindLabels[node.type] : getNodeDefinition(node.type)?.title || node.type} />
-                            <InfoRow label="尺寸" value={`${Math.round(node.width)} x ${Math.round(node.height)}`} />
-                            <InfoRow label="位置" value={`${Math.round(node.position.x)}, ${Math.round(node.position.y)}`} />
-                            <InfoRow label="状态" value={node.metadata?.status || "idle"} />
-                            {batchCount > 1 ? <InfoRow label="图片组" value={`${batchCount} 张`} /> : null}
-                            {node.metadata?.prompt ? <InfoRow label="提示词" value={node.metadata.prompt} /> : null}
-                            {node.metadata?.webVideoTask ? <InfoRow label="任务 ID" value={node.metadata.webVideoTask.id} /> : null}
-                            {imageBytes ? <InfoRow label="图片大小" value={formatBytes(imageBytes)} /> : null}
+                            <InfoRow label={t("nodeInfo.name")} value={node.title || t("nodeInfo.untitled")} />
+                            <InfoRow label={t("nodeInfo.type")} value={node.type === CanvasNodeType.Group ? t("nodeInfo.group") : [CanvasNodeType.Image, CanvasNodeType.Video, CanvasNodeType.Audio, CanvasNodeType.Text].includes(node.type as CanvasNodeType) ? assetKindLabels[node.type] : getNodeDefinition(node.type)?.title || node.type} />
+                            <InfoRow label={t("nodeInfo.size")} value={`${Math.round(node.width)} x ${Math.round(node.height)}`} />
+                            <InfoRow label={t("nodeInfo.position")} value={`${Math.round(node.position.x)}, ${Math.round(node.position.y)}`} />
+                            <InfoRow label={t("nodeInfo.status")} value={node.metadata?.status || "idle"} />
+                            {batchCount > 1 ? <InfoRow label={t("nodeInfo.imageGroup")} value={t("composer.imageCount", { count: batchCount })} /> : null}
+                            {node.metadata?.prompt ? <InfoRow label={t("nodeInfo.prompt")} value={node.metadata.prompt} /> : null}
+                            {node.metadata?.webVideoTask ? <InfoRow label={t("nodeInfo.taskId")} value={node.metadata.webVideoTask.id} /> : null}
+                            {imageBytes ? <InfoRow label={t("nodeInfo.imageSize")} value={formatBytes(imageBytes)} /> : null}
                             {node.metadata?.errorDetails ? (
                                 <div className="rounded-lg border p-3 text-red-400" style={{ borderColor: theme.node.stroke }}>
                                     {node.metadata.errorDetails}

@@ -10,12 +10,13 @@ import type { CanvasViewController } from "@workbench/lib/canvas/canvas-view";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import { hostActions, hostContext } from "@workbench/lib/canvas/host-actions";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
+import { t } from "@workbench/lib/i18n";
 
 function CanvasZoomScale({ ctx, canvas, theme, setZoom }: PluginMenuItemContentProps & { setZoom: (scale: number) => void }) {
     const scale = useSyncExternalStore(canvas.subscribe, canvas.getSnapshot).viewport.k;
     const failed = (error: unknown) => {
         console.error("[canvas] viewport controls", error);
-        if (!ctx.signal.aborted && !canvas.signal.aborted && !(error instanceof PluginError && ["PLUGIN_INACTIVE", "PLUGIN_SCOPE_CLOSED", "PLUGIN_PROJECT_CHANGED"].includes(error.code))) toast.error("暂时无法调整画布视图，请重试。", workbenchMessageOptions.error);
+        if (!ctx.signal.aborted && !canvas.signal.aborted && !(error instanceof PluginError && ["PLUGIN_INACTIVE", "PLUGIN_SCOPE_CLOSED", "PLUGIN_PROJECT_CHANGED"].includes(error.code))) toast.error(t("workbench:zoom.failed"), workbenchMessageOptions.error);
     };
     return <>
         <Tooltip>
@@ -28,9 +29,9 @@ function CanvasZoomScale({ ctx, canvas, theme, setZoom }: PluginMenuItemContentP
                 className="w-24"
                 style={{ accentColor: theme.node.activeStroke }}
                 onChange={(event) => { try { setZoom(Number(event.target.value) / 100); } catch (error) { failed(error); } }}
-                aria-label="放大/缩小画布"
+                aria-label={t("workbench:zoom.zoom")}
             /></TooltipTrigger>
-            <TooltipContent side="top" className="z-[1100]" data-canvas-no-zoom>放大/缩小画布</TooltipContent>
+            <TooltipContent side="top" className="z-[1100]" data-canvas-no-zoom>{t("workbench:zoom.zoom")}</TooltipContent>
         </Tooltip>
         <span className="w-10 text-right text-xs tabular-nums" style={{ color: theme.node.muted }}>{Math.round(scale * 100)}%</span>
     </>;
@@ -49,10 +50,10 @@ export function registerCanvasZoomControls(session: CanvasSession, view: CanvasV
             if (signal.aborted || canvas.projectId !== session.projectId) return items;
             const { miniMapOpen } = view.getSnapshot();
             return [
-                { id: "builtin:zoom:minimap", type: "action", title: miniMapOpen ? "关闭小地图" : "打开小地图", active: miniMapOpen, icon: <Compass className="size-4" />, run: () => view.setMiniMap(!view.getSnapshot().miniMapOpen) },
-                { id: "builtin:zoom:reset", type: "action", title: "重置视图", icon: <Focus className="size-4" />, run: () => view.resetViewport(hostContext(session).canvas!) },
-                { id: "builtin:zoom:scale", type: "content", title: "画布缩放", Content: Scale },
-                { id: "builtin:zoom:shortcuts", type: "action", title: "快捷键", active: getShortcutsOpen(), icon: <HelpCircle className="size-4" />, run: () => hostActions.canvasOpenShortcuts() },
+                { id: "builtin:zoom:minimap", type: "action", title: miniMapOpen ? t("workbench:zoom.closeMinimap") : t("workbench:zoom.openMinimap"), active: miniMapOpen, icon: <Compass className="size-4" />, run: () => view.setMiniMap(!view.getSnapshot().miniMapOpen) },
+                { id: "builtin:zoom:reset", type: "action", title: t("workbench:zoom.reset"), icon: <Focus className="size-4" />, run: () => view.resetViewport(hostContext(session).canvas!) },
+                { id: "builtin:zoom:scale", type: "content", title: t("workbench:zoom.scale"), Content: Scale },
+                { id: "builtin:zoom:shortcuts", type: "action", title: t("workbench:canvasShortcuts.title"), active: getShortcutsOpen(), icon: <HelpCircle className="size-4" />, run: () => hostActions.canvasOpenShortcuts() },
                 ...items,
             ];
         },
