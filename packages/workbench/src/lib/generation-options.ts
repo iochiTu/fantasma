@@ -1,4 +1,4 @@
-import { generationLevelLabels } from "@workbench/constant/labels";
+import { SUPPORTED_LOCALES } from "@fantasmai/i18n";
 import { t } from "@workbench/lib/i18n";
 import { audioFormatOptions, audioSpeedLabel, audioVoiceOptions } from "./audio-generation";
 import { mediaRatioOptions, mediaScaleOptions, videoRatioOptions } from "./media-size";
@@ -19,29 +19,39 @@ export type GenerationOption = { value: string; label: string; enabled: boolean 
 
 export type GenerationOptions = Record<GenerationOptionCategory, GenerationOption[]>;
 
-const qualityValues = ["auto", "low", "medium", "high", "xhigh", "max"];
+const qualityValues = ["auto", "low", "medium", "high", "xhigh", "max"] as const;
 const imageCountValues = ["1", "2", "3", "4", "5", "6"];
 const videoResolutionValues = ["480", "720", "1080"];
 const audioSpeedValues = ["0.75", "1", "1.25", "1.5"];
 
-const ratioLabel = (value: string) => value === "auto" ? "自动" : value;
+/** 内置选项的默认标签。可按语言生成，用来认出旧配置里保存的默认标签并改用当前语言显示。 */
+function builtinLabel(category: GenerationOptionCategory, value: string, lng?: string): string | undefined {
+    const auto = () => t("workbench:labels.level.auto", { lng });
+    if (category === "quality") return (qualityValues as readonly string[]).includes(value) ? t(`workbench:labels.level.${value as (typeof qualityValues)[number]}`, { lng }) : undefined;
+    if (category === "imageScale") return value === "auto" ? auto() : value.toUpperCase();
+    if (category === "imageRatio" || category === "videoRatio") return value === "auto" ? auto() : value;
+    if (category === "imageCount") return t("workbench:composer.imageCount", { count: Number(value), lng });
+    return undefined;
+}
+
+const builtinOption = (category: GenerationOptionCategory, value: string) => ({ value, get label() { return builtinLabel(category, value) ?? value; } });
 
 export const generationOptionCatalog: Record<GenerationOptionCategory, { label: string; options: { value: string; label: string }[] }> = {
     quality: {
         get label() { return t("workbench:generationOptions.quality"); },
-        options: qualityValues.map((value) => ({ value, label: generationLevelLabels[value] ?? value })),
+        options: qualityValues.map((value) => builtinOption("quality", value)),
     },
     imageScale: {
         get label() { return t("workbench:generationOptions.imageScale"); },
-        options: mediaScaleOptions.map((value) => ({ value, label: value === "auto" ? "自动" : value.toUpperCase() })),
+        options: mediaScaleOptions.map((value) => builtinOption("imageScale", value)),
     },
     imageRatio: {
         get label() { return t("workbench:generationOptions.imageRatio"); },
-        options: mediaRatioOptions.map((item) => ({ value: item.value, label: ratioLabel(item.value) })),
+        options: mediaRatioOptions.map((item) => builtinOption("imageRatio", item.value)),
     },
     imageCount: {
         get label() { return t("workbench:generationOptions.imageCount"); },
-        options: imageCountValues.map((value) => ({ value, label: `${value} 张` })),
+        options: imageCountValues.map((value) => builtinOption("imageCount", value)),
     },
     videoResolution: {
         get label() { return t("workbench:generationOptions.videoResolution"); },
@@ -49,7 +59,7 @@ export const generationOptionCatalog: Record<GenerationOptionCategory, { label: 
     },
     videoRatio: {
         get label() { return t("workbench:generationOptions.videoRatio"); },
-        options: videoRatioOptions.map((item) => ({ value: item.value, label: ratioLabel(item.value) })),
+        options: videoRatioOptions.map((item) => builtinOption("videoRatio", item.value)),
     },
     audioVoice: {
         get label() { return t("workbench:generationOptions.audioVoice"); },
@@ -84,7 +94,9 @@ export function normalizeGenerationOptions(value?: Partial<GenerationOptions> | 
             const byValue = new Map(saved.map((entry) => [entry.value, entry]));
             const options: GenerationOption[] = item.options.map((option) => {
                 const current = byValue.get(option.value);
-                return { value: option.value, label: current?.label || option.label, enabled: current?.enabled !== false };
+                const label = current?.label;
+                const builtIn = !label || label === option.value || SUPPORTED_LOCALES.some((lng) => label === builtinLabel(key, option.value, lng));
+                return { value: option.value, label: builtIn ? option.label : label, enabled: current?.enabled !== false };
             });
             for (const entry of saved) if (!options.some((option) => option.value === entry.value)) options.push(entry);
             if (!options.some((option) => option.enabled)) options[0] = { ...options[0], enabled: true };

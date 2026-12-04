@@ -928,13 +928,13 @@
       "dropMedia": "Drop image/video/audio"
     },
     "actions": {
-      "pan": "Temporarily switch select / move",
+      "pan": "Switch select / move while held",
       "zoom": "Zoom the canvas",
       "zoomExact": "Fine-tune zoom",
       "marquee": "Box-select nodes",
       "addSelection": "Add nodes to selection",
       "selectAll": "Select all nodes",
-      "copyPaste": "Copy / paste nodes, or paste clipboard text/images",
+      "copyPaste": "Copy / paste nodes or clipboard text and images",
       "group": "Group selected nodes",
       "ungroup": "Ungroup selected group",
       "undo": "Undo",

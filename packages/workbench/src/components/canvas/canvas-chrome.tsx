@@ -54,7 +54,7 @@ export function CanvasChrome({ session, view }: { session: CanvasSession; view: 
                     <Dialog.Title className="mb-2 shrink-0 text-base font-semibold">{t("canvasShortcuts.title")}</Dialog.Title>
                     <Dialog.Close aria-label={t("common:actions.close")} className="absolute right-3 top-3 grid size-8 cursor-pointer place-items-center rounded text-current/50 transition hover:bg-muted hover:text-current"><X aria-hidden className="size-5" /></Dialog.Close>
                     <div className="thin-scrollbar min-h-0 space-y-2 overflow-y-auto border-t pt-4 text-sm" style={{ borderColor: theme.node.stroke }}>
-                        {shortcuts.map(({ keys, value }) => <div key={keys.join("+")} className="grid grid-cols-[minmax(0,1fr)_120px] items-center gap-6 rounded-lg px-1 py-1.5">
+                        {shortcuts.map(({ keys, value }) => <div key={keys.join("+")} className="grid grid-cols-[minmax(0,1fr)_160px] items-center gap-6 rounded-lg px-1 py-1.5">
                             <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                                 {keys.map((key, index) => <span key={key} className="flex items-center gap-1.5">
                                     {index ? <span className="text-xs opacity-35">+</span> : null}
