@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { ArrowDownLeft, ArrowUpRight, Brain, Database, Gauge, CheckCircle2, Circle, CircleDot, Sparkles } from "lucide-react";
 import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import type { CreateLog } from "@workbench/services/create/logs";
@@ -13,15 +14,8 @@ import { Message, MessageContent, MessageResponse } from "@workbench/components/
 import { Reasoning, ReasoningContent, ReasoningTrigger } from "@workbench/components/ai-elements/reasoning";
 import { Tool, ToolContent, ToolHeader, ToolInput, ToolOutput } from "@workbench/components/ai-elements/tool";
 
-const toolLabels: Record<string, string> = {
-    generate_image: "生成图片",
-    generate_video: "提交视频",
-    generate_audio: "生成音频",
-    list_models: "查询模型",
-    search_prompts: "搜索提示词",
-    add_asset: "写入资产",
-    update_plan: "任务规划",
-};
+const toolLabels = ["generate_image", "generate_video", "generate_audio", "list_models", "search_prompts", "add_asset", "update_plan"] as const;
+const isToolLabel = (name: string): name is (typeof toolLabels)[number] => (toolLabels as readonly string[]).includes(name);
 
 const numberFormat = new Intl.NumberFormat("zh-CN");
 
@@ -37,6 +31,7 @@ export function CreateAgentConversation({ thread, logs, actions, running, agentM
     onConfirmGeneration: (item: Extract<CreateAgentItem, { role: "tool" }>, overrides: Partial<AiConfig>) => Promise<void>;
     onRejectGeneration: (item: Extract<CreateAgentItem, { role: "tool" }>) => void;
 }) {
+    const { t } = useTranslation(["workbench", "common"]);
     // 生成结果已经挂在发起它的工具卡片里，不再作为独立记录重复插入时间线。
     const attached = new Set(thread.items.flatMap((item) => item.role === "tool" && item.logId ? [item.logId] : []));
     const timeline = [
@@ -59,8 +54,8 @@ export function CreateAgentConversation({ thread, logs, actions, running, agentM
             {timeline.map((entry) => "log" in entry
                 ? <CreateEntry key={entry.log.id} log={entry.log} actions={actions} />
                 : <AgentItem key={entry.item.id} item={entry.item} logs={logs} config={config} actions={actions} onConfirmGeneration={onConfirmGeneration} onRejectGeneration={onRejectGeneration} />)}
-            {waiting && !running ? <p role="status" className="text-sm text-muted-foreground">等待你在生成卡片中确认后继续…</p> : null}
-            {showStatus ? <AgentStatus label={compacting ? "正在压缩上下文…" : "正在思考…"} /> : null}
+            {waiting && !running ? <p role="status" className="text-sm text-muted-foreground">{t("create.agent.waitingConfirm")}</p> : null}
+            {showStatus ? <AgentStatus label={compacting ? t("create.agent.compacting") : t("create.agent.thinking")} /> : null}
             {answered ? <UsageSummary usage={usage} contextTokens={thread.contextTokens} contextWindow={contextWindow} /> : null}
         </div>
     );
@@ -82,6 +77,7 @@ function AgentItem({ item, logs, config, actions, onConfirmGeneration, onRejectG
     onConfirmGeneration: (item: Extract<CreateAgentItem, { role: "tool" }>, overrides: Partial<AiConfig>) => Promise<void>;
     onRejectGeneration: (item: Extract<CreateAgentItem, { role: "tool" }>) => void;
 }) {
+    const { t } = useTranslation(["workbench", "common"]);
     if (item.role === "user") return <Message from="user" className="max-w-[85%]"><MessageContent className="whitespace-pre-wrap break-words text-[15px] leading-7">{item.text}</MessageContent></Message>;
     if (item.role === "error") return <p role="status" className="text-sm leading-6 text-muted-foreground">{item.text}</p>;
     if (item.role === "notice") return (
@@ -96,7 +92,7 @@ function AgentItem({ item, logs, config, actions, onConfirmGeneration, onRejectG
     return (
         <Message from="assistant" className="max-w-full">
             {item.reasoning ? <Reasoning isStreaming={item.status === "running"}><ReasoningTrigger /><ReasoningContent>{item.reasoning}</ReasoningContent></Reasoning> : null}
-            {item.text ? <MessageResponse className="agent-streamdown" isAnimating={item.status === "running"} lineNumbers={false} controls={{ code: { copy: true, download: false }, table: { copy: true, download: false, fullscreen: false } }} translations={{ copyCode: "复制代码", copied: "已复制", copyLink: "复制链接" }}>{item.text}</MessageResponse> : null}
+            {item.text ? <MessageResponse className="agent-streamdown" isAnimating={item.status === "running"} lineNumbers={false} controls={{ code: { copy: true, download: false }, table: { copy: true, download: false, fullscreen: false } }} translations={{ copyCode: t("create.agent.copyCode"), copied: t("create.agent.copied"), copyLink: t("create.agent.copyLink") }}>{item.text}</MessageResponse> : null}
         </Message>
     );
 }
@@ -113,12 +109,13 @@ function ToolItem({ item, logs, config, actions, onConfirmGeneration, onRejectGe
     onConfirmGeneration: (item: Extract<CreateAgentItem, { role: "tool" }>, overrides: Partial<AiConfig>) => Promise<void>;
     onRejectGeneration: (item: Extract<CreateAgentItem, { role: "tool" }>) => void;
 }) {
+    const { t } = useTranslation(["workbench", "common"]);
     if (item.toolName === "update_plan" && readPlanSteps(item.input).length) return <PlanItem item={item} />;
     if (item.toolName === "search_prompts") return <PromptSearchItem item={item} />;
     if (generationTools.has(item.toolName)) return <CreateAgentGenerationCard item={item} config={config} log={logs.find((log) => log.id === item.logId)} actions={actions} onConfirm={(overrides) => onConfirmGeneration(item, overrides)} onReject={() => onRejectGeneration(item)} />;
     return (
         <Tool defaultOpen className="mb-0">
-            <ToolHeader type={`tool-${item.toolName}`} state={toolStates[item.status]} title={toolLabels[item.toolName] ?? item.toolName} />
+            <ToolHeader type={`tool-${item.toolName}`} state={toolStates[item.status]} title={isToolLabel(item.toolName) ? t(`create.agent.tools.${item.toolName}`) : item.toolName} />
             <ToolContent>
                 {item.input !== undefined && item.input !== null ? <ToolInput input={item.input as object} /> : null}
                 <ToolOutput output={item.output} errorText={undefined} />
@@ -161,13 +158,14 @@ function promptSearchInput(input: unknown) {
 function PromptSearchItem({ item }: { item: Extract<CreateAgentItem, { role: "tool" }> }) {
     const { keyword, category } = promptSearchInput(item.input);
     const result = readPromptSearch(item.output);
+    const { t } = useTranslation(["workbench", "common"]);
     return (
         <Tool defaultOpen className="mb-0">
-            <ToolHeader type="tool-search_prompts" state={toolStates[item.status]} title="搜索提示词" />
+            <ToolHeader type="tool-search_prompts" state={toolStates[item.status]} title={t("create.agent.tools.search_prompts")} />
             <ToolContent className="space-y-2">
                 <p className="text-xs text-muted-foreground">
-                    {keyword || category ? [keyword && `关键词：${keyword}`, category && category !== "全部" && `分类：${category}`].filter(Boolean).join(" · ") : "搜索提示词库"}
-                    {result ? ` · 共 ${result.total} 条` : ""}
+                    {keyword || category ? [keyword && t("create.agent.keyword", { keyword }), category && category !== "全部" && t("create.agent.category", { category })].filter(Boolean).join(" · ") : t("create.agent.searchLibrary")}
+                    {result ? ` · ${t("create.agent.total", { count: result.total })}` : ""}
                 </p>
                 {result?.items.length ? <ul className="space-y-1.5">
                     {result.items.slice(0, 5).map((row, index) => <li key={`${index}-${row.title}`} className="rounded-md bg-muted/40 px-2.5 py-2">
@@ -177,8 +175,8 @@ function PromptSearchItem({ item }: { item: Extract<CreateAgentItem, { role: "to
                         </div>
                         {row.prompt ? <p className="mt-0.5 line-clamp-2 break-words text-xs leading-5 text-muted-foreground">{row.prompt}</p> : null}
                     </li>)}
-                    {result.items.length > 5 ? <li className="px-1 text-[11px] text-muted-foreground">还有 {result.items.length - 5} 条结果没有展开</li> : null}
-                </ul> : <p className="text-xs text-muted-foreground">{result ? "没有找到匹配的提示词。" : item.status === "running" ? "正在搜索…" : item.output ? "结果较长，请查看 Agent 的整理内容。" : "这次搜索没有返回结果。"}</p>}
+                    {result.items.length > 5 ? <li className="px-1 text-[11px] text-muted-foreground">{t("create.agent.moreResults", { count: result.items.length - 5 })}</li> : null}
+                </ul> : <p className="text-xs text-muted-foreground">{result ? t("create.agent.noPromptMatch") : item.status === "running" ? t("create.agent.searching") : item.output ? t("create.agent.resultTooLong") : t("create.agent.noResult")}</p>}
             </ToolContent>
         </Tool>
     );
@@ -187,9 +185,10 @@ function PromptSearchItem({ item }: { item: Extract<CreateAgentItem, { role: "to
 function PlanItem({ item }: { item: Extract<CreateAgentItem, { role: "tool" }> }) {
     const steps = readPlanSteps(item.input);
     const done = steps.filter((step) => step.status === "completed").length;
+    const { t } = useTranslation(["workbench", "common"]);
     return (
         <Tool defaultOpen className="mb-0">
-            <ToolHeader type="tool-update_plan" state={toolStates[item.status]} title={`任务规划 ${done}/${steps.length}`} />
+            <ToolHeader type="tool-update_plan" state={toolStates[item.status]} title={t("create.agent.planProgress", { done, total: steps.length })} />
             <ToolContent>
                 <ol className="space-y-2">
                     {steps.map((step, index) => <li key={`${index}-${step.title}`} className="flex items-start gap-2 text-sm leading-6">
@@ -209,11 +208,12 @@ function PlanItem({ item }: { item: Extract<CreateAgentItem, { role: "tool" }> }
 type UsageStats = { inputTokens?: number; outputTokens?: number; reasoningTokens?: number; cacheRate?: number };
 
 function UsageStatsRow({ stats, className, children }: { stats: UsageStats; className?: string; children?: ReactNode }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const items = [
-        { label: "输入", icon: ArrowDownLeft, text: stats.inputTokens === undefined ? undefined : numberFormat.format(stats.inputTokens) },
-        { label: "输出", icon: ArrowUpRight, text: stats.outputTokens === undefined ? undefined : numberFormat.format(stats.outputTokens) },
-        { label: "思考", icon: Brain, text: stats.reasoningTokens === undefined ? undefined : numberFormat.format(stats.reasoningTokens) },
-        { label: "缓存率", icon: Database, text: stats.cacheRate === undefined ? undefined : `${stats.cacheRate.toFixed(1)}%` },
+        { label: t("create.agent.usage.input"), icon: ArrowDownLeft, text: stats.inputTokens === undefined ? undefined : numberFormat.format(stats.inputTokens) },
+        { label: t("create.agent.usage.output"), icon: ArrowUpRight, text: stats.outputTokens === undefined ? undefined : numberFormat.format(stats.outputTokens) },
+        { label: t("create.agent.usage.reasoning"), icon: Brain, text: stats.reasoningTokens === undefined ? undefined : numberFormat.format(stats.reasoningTokens) },
+        { label: t("create.agent.usage.cacheRate"), icon: Database, text: stats.cacheRate === undefined ? undefined : `${stats.cacheRate.toFixed(1)}%` },
     ].filter((item) => item.text !== undefined);
     if (!items.length && !children) return null;
     return (
@@ -229,10 +229,11 @@ function UsageLine({ usage }: { usage: NonNullable<Extract<CreateAgentItem, { ro
 }
 
 function UsageSummary({ usage, contextTokens, contextWindow }: { usage: ReturnType<typeof getAgentUsage>; contextTokens?: number; contextWindow?: number }) {
+    const { t } = useTranslation(["workbench", "common"]);
     return (
         <UsageStatsRow className="border-t pt-3" stats={{ ...usage, cacheRate: usage.cacheHitRate }}>
             {contextTokens === undefined ? null : (
-                <span title={contextWindow ? `上下文上限 ${numberFormat.format(contextWindow)} Token，达到 80% 自动压缩` : "未设置模型上下文上限"} aria-label="上下文" className="inline-flex items-center gap-1">
+                <span title={contextWindow ? t("create.agent.usage.contextLimit", { limit: numberFormat.format(contextWindow) }) : t("create.agent.usage.noContextLimit")} aria-label={t("create.agent.usage.context")} className="inline-flex items-center gap-1">
                     <Gauge className="size-3" aria-hidden="true" />{contextWindow ? `${(contextTokens / contextWindow * 100).toFixed(1)}%` : numberFormat.format(contextTokens)}
                 </span>
             )}

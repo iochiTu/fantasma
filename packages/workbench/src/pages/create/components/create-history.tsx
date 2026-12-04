@@ -1,5 +1,6 @@
 import { Plus, Trash2, X } from "lucide-react";
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Dialog } from "radix-ui";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@infinite-canvas/plugin-sdk/ui/tooltip";
@@ -14,6 +15,7 @@ export function CreateHistory({ sessions, activeId, onSelect, onCreate, onDelete
     onDelete: (id: string) => void;
     className?: string;
 }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const [deleteId, setDeleteId] = useState<string | null>(null);
     const trigger = useRef<HTMLButtonElement | null>(null);
     const target = sessions.find((session) => session.id === deleteId);
@@ -22,12 +24,12 @@ export function CreateHistory({ sessions, activeId, onSelect, onCreate, onDelete
         <TooltipProvider>
             <aside className={cn("flex h-full min-h-0 flex-col bg-foreground/[0.025] px-3 py-4", className)}>
                 <div className="flex h-10 items-center justify-between px-2">
-                    <h1 className="text-[15px] font-semibold tracking-tight">创作记录</h1>
+                    <h1 className="text-[15px] font-semibold tracking-tight">{t("create.history")}</h1>
                     <Tooltip>
                         <TooltipTrigger asChild>
-                            <Button variant="ghost" size="icon-sm" aria-label="新建对话" onClick={onCreate}><Plus /></Button>
+                            <Button variant="ghost" size="icon-sm" aria-label={t("create.newSession")} onClick={onCreate}><Plus /></Button>
                         </TooltipTrigger>
-                        <TooltipContent>新建对话</TooltipContent>
+                        <TooltipContent>{t("create.newSession")}</TooltipContent>
                     </Tooltip>
                 </div>
                 <div className="thin-scrollbar flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pt-3">
@@ -42,14 +44,14 @@ export function CreateHistory({ sessions, activeId, onSelect, onCreate, onDelete
                                 onClick={() => onSelect(session.id)}
                             >
                                 {session.id === activeId ? <span className="absolute inset-y-3 left-0 w-0.5 rounded-full bg-foreground" /> : null}
-                                <span className="min-w-0 flex-1 truncate text-sm font-medium">{session.title || "新对话"}</span>
+                                <span className="min-w-0 flex-1 truncate text-sm font-medium">{session.title || t("create.untitledSession")}</span>
                                 <span className="text-[11px] tabular-nums text-muted-foreground group-hover:invisible group-focus-within:invisible">{session.count}</span>
                             </button>
                             <Button
                                 variant="ghost"
                                 size="icon-xs"
                                 className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
-                                aria-label={`删除${session.title || "新对话"}`}
+                                aria-label={t("create.deleteSession", { title: session.title || t("create.untitledSession") })}
                                 onClick={(event) => {
                                     trigger.current = event.currentTarget;
                                     setDeleteId(session.id);
@@ -71,15 +73,15 @@ export function CreateHistory({ sessions, activeId, onSelect, onCreate, onDelete
                             if (trigger.current?.isConnected) trigger.current.focus({ preventScroll: true });
                         }}
                     >
-                        <Dialog.Close aria-label="关闭" className="absolute right-3 top-3 grid size-8 place-items-center rounded text-muted-foreground hover:bg-accent hover:text-accent-foreground"><X className="size-4" /></Dialog.Close>
-                        <Dialog.Title className="text-base font-semibold">删除创作记录？</Dialog.Title>
-                        <Dialog.Description className="mt-2 text-sm text-muted-foreground">{`“${target?.title || "新对话"}”及其中的全部生成记录将被永久删除，此操作无法撤销。`}</Dialog.Description>
+                        <Dialog.Close aria-label={t("common:actions.close")} className="absolute right-3 top-3 grid size-8 place-items-center rounded text-muted-foreground hover:bg-accent hover:text-accent-foreground"><X className="size-4" /></Dialog.Close>
+                        <Dialog.Title className="text-base font-semibold">{t("create.deleteTitle")}</Dialog.Title>
+                        <Dialog.Description className="mt-2 text-sm text-muted-foreground">{t("create.deleteDescription", { title: target?.title || t("create.untitledSession") })}</Dialog.Description>
                         <footer className="mt-5 flex justify-end gap-2">
-                            <Dialog.Close asChild><Button type="button" variant="outline">取消</Button></Dialog.Close>
+                            <Dialog.Close asChild><Button type="button" variant="outline">{t("common:actions.cancel")}</Button></Dialog.Close>
                             <Button type="button" variant="destructive" onClick={() => {
                                 if (deleteId) onDelete(deleteId);
                                 setDeleteId(null);
-                            }}>确认删除</Button>
+                            }}>{t("common:actions.confirmDelete")}</Button>
                         </footer>
                     </Dialog.Content>
                 </Dialog.Portal>

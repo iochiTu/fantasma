@@ -9,6 +9,7 @@ import type { TextAgentResult } from "@workbench/services/api/text-agent";
 import type { ReferenceImage } from "@workbench/types/image";
 import { agentTitle, deleteAgentThread, readAgentThreads, saveAgentThread, type CreateAgentItem, type CreateAgentThread } from "@workbench/services/create/agent-logs";
 import { createAgentSystemPrompt, createCreateAgentTools } from "./create-agent-tools";
+import { t } from "@workbench/lib/i18n";
 
 type SendOptions = { references: ReferenceImage[] };
 type RunOptions = SendOptions & { visible?: boolean; notice?: string };
@@ -81,7 +82,7 @@ export function useCreateAgent({ config, openConfigDialog }: {
         if (!text || runRef.current) return;
         const current = threadsRef.current.find((item) => item.id === sessionId);
         const entry: CreateAgentItem = options.visible === false
-            ? { id: nanoid(), role: "notice", text: options.notice || "继续执行后续步骤。", createdAt: Date.now() }
+            ? { id: nanoid(), role: "notice", text: options.notice || t("workbench:create.agent.continue"), createdAt: Date.now() }
             : { id: nanoid(), role: "user", text, createdAt: Date.now() };
         const items: CreateAgentItem[] = [...(current?.items ?? []), entry];
         const messages: ModelMessage[] = [...(current?.messages ?? []), { role: "user", content: text }];
@@ -134,7 +135,7 @@ export function useCreateAgent({ config, openConfigDialog }: {
                         messages: compactedMessages.slice(1),
                         contextTokens: undefined,
                         updatedAt: Date.now(),
-                        items: [...latest.items, { id: nanoid(), role: "notice", text: "已压缩较早的对话，保留最近两轮原文。", usage: usageOf(usage), createdAt: Date.now() }],
+                        items: [...latest.items, { id: nanoid(), role: "notice", text: t("workbench:create.agent.compacted"), usage: usageOf(usage), createdAt: Date.now() }],
                     };
                     commit(latest, true);
                 },
@@ -170,7 +171,7 @@ export function useCreateAgent({ config, openConfigDialog }: {
                     } else if (event.type === "tool-error") {
                         const id = toolItemIds.get(event.toolCallId);
                         if (!id) return;
-                        update(latest.items.map((item) => item.id === id && item.role === "tool" ? { ...item, status: "failed", output: "工具没有完成，请稍后重试。" } : item));
+                        update(latest.items.map((item) => item.id === id && item.role === "tool" ? { ...item, status: "failed", output: t("workbench:create.agent.toolFailed") } : item));
                         commit(latest, true);
                     } else if (event.type === "finish-step") {
                         const usage = usageOf(event.usage);
@@ -192,18 +193,18 @@ export function useCreateAgent({ config, openConfigDialog }: {
             const lastUser = latest.items.findLastIndex((item) => item.role === "user");
             const responded = latest.items.slice(lastUser + 1).some((item) => item.role === "tool" || item.role === "notice" || item.role === "assistant" && item.text.trim());
             if (!responded) {
-                latest = { ...latest, items: [...latest.items, { id: nanoid(), role: "error", text: "模型本次没有返回内容，请重试或更换文本模型。", createdAt: Date.now() }] };
+                latest = { ...latest, items: [...latest.items, { id: nanoid(), role: "error", text: t("workbench:create.agent.emptyResponse"), createdAt: Date.now() }] };
                 commit(latest, true);
             }
         } catch (error) {
             if (removedRef.current.has(sessionId)) return;
             const aborted = signal.aborted;
-            const message = aborted ? "已停止本次 Agent 运行，已完成的生成保留在记录中。"
-                : error instanceof Error && error.message === "TEXT_TOOLS_UNSUPPORTED" ? "当前调用方式不支持工具调用，请在渠道设置中选择支持工具调用的文本模型或调用方式。"
-                    : error instanceof Error && error.message === "TEXT_CONFIG_MISSING" ? "请先在渠道设置中选择可用的文本模型。"
-                        : error instanceof Error && error.message === "CHAT_COMPACTION_FAILED" ? "上下文压缩没有完成，本次运行已停止。可稍后重试，或新建对话继续。"
-                            : error instanceof Error && error.message === "CHAT_CONTEXT_TOO_RECENT" ? "最近两轮内容需要保留，目前没有更早的内容可以压缩，请新建对话后继续。"
-                                : "本次 Agent 运行没有完成，请检查模型与渠道设置后重试。";
+            const message = aborted ? t("workbench:create.agent.stopped")
+                : error instanceof Error && error.message === "TEXT_TOOLS_UNSUPPORTED" ? t("workbench:create.agent.toolsUnsupported")
+                    : error instanceof Error && error.message === "TEXT_CONFIG_MISSING" ? t("workbench:create.agent.textModelMissing")
+                        : error instanceof Error && error.message === "CHAT_COMPACTION_FAILED" ? t("workbench:create.agent.compactionFailed")
+                            : error instanceof Error && error.message === "CHAT_CONTEXT_TOO_RECENT" ? t("workbench:create.agent.contextTooRecent")
+                                : t("workbench:create.agent.runFailed");
             const nextItems = latest.items.map((item) => (item.role === "assistant" || item.role === "tool") && item.status === "running" ? { ...item, status: "failed" as const } : item);
             latest = { ...latest, items: [...nextItems, { id: nanoid(), role: "error", text: message, createdAt: Date.now() }] };
             commit(latest, true);
@@ -218,7 +219,7 @@ export function useCreateAgent({ config, openConfigDialog }: {
     const continueGeneration = useCallback((sessionId: string, note: string, options: SendOptions) => {
         const current = threadsRef.current.find((thread) => thread.id === sessionId);
         if (!current || runRef.current || current.items.some((item) => item.role === "tool" && (item.status === "waiting" || item.status === "generating"))) return;
-        return send(sessionId, note, { ...options, visible: false, notice: "已确认生成，继续执行后续步骤。" });
+        return send(sessionId, note, { ...options, visible: false, notice: t("workbench:create.agent.confirmedContinue") });
     }, [send]);
 
     const stop = useCallback(() => runRef.current?.abort(), []);

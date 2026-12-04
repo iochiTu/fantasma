@@ -1,5 +1,6 @@
 import { CheckCircle2, Clock3, Image as ImageIcon, LoaderCircle, Music, SlidersHorizontal, Video, XCircle } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@infinite-canvas/plugin-sdk/ui/popover";
 import type { ModelCapability } from "@infinite-canvas/shared/models";
@@ -16,23 +17,24 @@ import { useThemeStore } from "@workbench/stores/use-theme-store";
 import type { CreateAgentItem } from "@workbench/services/create/agent-logs";
 import type { CreateLog } from "@workbench/services/create/logs";
 import { CreateEntry, type CreateEntryActions } from "./create-entry";
+import { t as translate } from "@workbench/lib/i18n";
 
 type GenerationKind = "image" | "video" | "audio";
 type ToolItem = Extract<CreateAgentItem, { role: "tool" }>;
 
-const kindMeta: Record<GenerationKind, { label: string; icon: typeof ImageIcon; capability: ModelCapability; modelKey: "imageModel" | "videoModel" | "audioModel" }> = {
-    image: { label: "生成图片", icon: ImageIcon, capability: "image", modelKey: "imageModel" },
-    video: { label: "生成视频", icon: Video, capability: "video", modelKey: "videoModel" },
-    audio: { label: "生成音频", icon: Music, capability: "audio", modelKey: "audioModel" },
+const kindMeta: Record<GenerationKind, { label: `create.card.kind.${GenerationKind}`; icon: typeof ImageIcon; capability: ModelCapability; modelKey: "imageModel" | "videoModel" | "audioModel" }> = {
+    image: { label: "create.card.kind.image", icon: ImageIcon, capability: "image", modelKey: "imageModel" },
+    video: { label: "create.card.kind.video", icon: Video, capability: "video", modelKey: "videoModel" },
+    audio: { label: "create.card.kind.audio", icon: Music, capability: "audio", modelKey: "audioModel" },
 };
 
 const statusMeta = {
-    running: { label: "准备中…", className: "border-border bg-background text-muted-foreground", icon: LoaderCircle, spin: true },
-    waiting: { label: "待确认", className: "border-amber-600/30 bg-amber-500/10 text-amber-700 dark:text-amber-400", icon: Clock3, spin: false },
-    generating: { label: "生成中…", className: "border-border bg-background text-muted-foreground", icon: LoaderCircle, spin: true },
-    done: { label: "已完成", className: "border-emerald-600/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", icon: CheckCircle2, spin: false },
-    failed: { label: "失败", className: "border-destructive/30 bg-destructive/10 text-destructive", icon: XCircle, spin: false },
-    rejected: { label: "已拒绝", className: "border-border bg-background text-muted-foreground", icon: XCircle, spin: false },
+    running: { label: "create.card.status.running", className: "border-border bg-background text-muted-foreground", icon: LoaderCircle, spin: true },
+    waiting: { label: "create.card.status.waiting", className: "border-amber-600/30 bg-amber-500/10 text-amber-700 dark:text-amber-400", icon: Clock3, spin: false },
+    generating: { label: "create.card.status.generating", className: "border-border bg-background text-muted-foreground", icon: LoaderCircle, spin: true },
+    done: { label: "create.card.status.done", className: "border-emerald-600/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", icon: CheckCircle2, spin: false },
+    failed: { label: "create.card.status.failed", className: "border-destructive/30 bg-destructive/10 text-destructive", icon: XCircle, spin: false },
+    rejected: { label: "create.card.status.rejected", className: "border-border bg-background text-muted-foreground", icon: XCircle, spin: false },
 } as const;
 
 function kindOf(toolName: string): GenerationKind | null {
@@ -76,7 +78,7 @@ function readPrompt(input: unknown) {
 }
 
 function summary(kind: GenerationKind, config: AiConfig) {
-    if (kind === "image") return `${imageQualityLabel(config.quality || "auto")} · ${imageSizeLabel(config.size || "auto")} · ${Math.max(1, Number(config.count) || 1)} 张`;
+    if (kind === "image") return `${imageQualityLabel(config.quality || "auto")} · ${imageSizeLabel(config.size || "auto")} · ${translate("workbench:composer.imageCount", { count: Math.max(1, Number(config.count) || 1) })}`;
     if (kind === "video") return `${videoResolutionLabel(config.vquality)} · ${videoSizeLabel(config.videoSize)} · ${videoSecondsLabel(config.videoSeconds)}`;
     return `${audioVoiceLabel(config.audioVoice)} · ${audioFormatLabel(config.audioFormat)} · ${audioSpeedLabel(config.audioSpeed)}`;
 }
@@ -89,6 +91,7 @@ export function CreateAgentGenerationCard({ item, config, log, actions, onConfir
     onConfirm: (overrides: Partial<AiConfig>) => Promise<void>;
     onReject: () => void;
 }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const kind = kindOf(item.toolName);
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const openConfigDialog = useConfigStore((state) => state.openConfigDialog);
@@ -113,12 +116,12 @@ export function CreateAgentGenerationCard({ item, config, log, actions, onConfir
             <div className="flex items-center justify-between gap-3 border-b bg-muted/30 px-3 py-2">
                 <div className="flex min-w-0 items-center gap-2">
                     <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span className="truncate text-sm font-medium">{meta.label}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">由 Agent 发起</span>
+                    <span className="truncate text-sm font-medium">{t(meta.label)}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{t("create.card.byAgent")}</span>
                 </div>
                 <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] leading-5 ${status.className}`}>
                     <StatusIcon className={`size-3${status.spin ? " animate-spin" : ""}`} aria-hidden="true" />
-                    {status.label}
+                    {t(status.label)}
                 </span>
             </div>
             <div className={compact ? "space-y-2 p-3" : "space-y-3 p-3"}>
@@ -130,7 +133,7 @@ export function CreateAgentGenerationCard({ item, config, log, actions, onConfir
                         {reference.storageKey ? <ImageThumbnail storageKey={reference.storageKey} alt={reference.name} className="size-full" /> : reference.url || reference.dataUrl ? <img src={reference.url || reference.dataUrl} alt={reference.name} className="size-full object-cover" /> : null}
                     </div>)}
                 </div> : null}
-                {compact ? (item.status === "rejected" ? <p className="text-xs text-muted-foreground">已拒绝这张生成卡片，等 Agent 调整后续操作。</p> : null) : <>
+                {compact ? (item.status === "rejected" ? <p className="text-xs text-muted-foreground">{t("create.card.rejectedHint")}</p> : null) : <>
                 <div className="flex flex-wrap items-center gap-2">
                     <ModelPicker config={config} value={panelConfig[meta.modelKey]} capability={meta.capability} className="max-w-[220px]"
                         onChange={(model) => update(meta.modelKey, model)} onMissingConfig={() => openConfigDialog(true, "builtin:channels")} />
@@ -149,14 +152,14 @@ export function CreateAgentGenerationCard({ item, config, log, actions, onConfir
                         </PopoverContent>
                     </Popover>
                     <div className="ml-auto flex items-center gap-2">
-                        <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => { if (!busy) onReject(); }}>拒绝</Button>
+                        <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => { if (!busy) onReject(); }}>{t("create.card.reject")}</Button>
                         <Button type="button" size="sm" disabled={disabled || !prompt} aria-busy={disabled} onClick={async () => {
                             if (busy) return;
                             setBusy(true);
                             try { await onConfirm(values); } finally { setBusy(false); }
                         }}>
                             {disabled ? <LoaderCircle className="size-4 animate-spin" /> : null}
-                            {item.status === "generating" ? "生成中…" : "确认生成"}
+                            {item.status === "generating" ? t("create.card.status.generating") : t("create.card.confirm")}
                         </Button>
                     </div>
                 </div>

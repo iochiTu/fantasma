@@ -27,7 +27,7 @@ export function CreateAgentSettings() {
             ...channel, groups: channel.groups.map((group) => group.id !== target.group.id ? group : {
                 ...group, models: group.models.map((model) => model.name !== name ? model : { ...model, agentSettings: { ...model.agentSettings, ...patch } }),
             }),
-        })).catch(() => toast.error("模型设置尚未保存，请检查连接后重试。", { ...workbenchMessageOptions.error, id: "create-agent-model-save" }));
+        })).catch(() => toast.error(t("create.agentSettings.saveFailed"), { ...workbenchMessageOptions.error, id: "create-agent-model-save" }));
     };
     const efforts: ReasoningEffort[] = target?.model?.scriptId === "gemini-text" ? ["auto", "low", "medium", "high"] : ["auto", "low", "medium", "high", "xhigh"];
     const commit = (input: HTMLInputElement) => {
@@ -45,7 +45,7 @@ export function CreateAgentSettings() {
             <PopoverContent side="top" align="start" sideOffset={6} className="w-72 space-y-3 p-3">
                 <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                        <label htmlFor="create-agent-context-window" className="text-sm">上下文上限</label>
+                        <label htmlFor="create-agent-context-window" className="text-sm">{t("create.agentSettings.contextWindow")}</label>
                         <div className="flex gap-1">
                             <Button type="button" variant="ghost" size="xs" onClick={() => update({ contextWindow: 200000 })}>200k</Button>
                             <Button type="button" variant="ghost" size="xs" onClick={() => update({ contextWindow: 1000000 })}>1m</Button>
@@ -57,7 +57,7 @@ export function CreateAgentSettings() {
                         min={1}
                         step={1}
                         value={draft ?? settings?.contextWindow ?? ""}
-                        placeholder="未设置，不自动压缩"
+                        placeholder={t("create.agentSettings.contextWindowPlaceholder")}
                         onChange={(event) => {
                             const input = event.currentTarget;
                             setDraft(input.value);
@@ -67,10 +67,10 @@ export function CreateAgentSettings() {
                         onBlur={(event) => commit(event.currentTarget)}
                         onKeyDown={(event) => { if (event.key === "Enter") commit(event.currentTarget); }}
                     />
-                    <p className="text-[11px] leading-5 text-muted-foreground">达到上限的 80% 时自动压缩较早对话，保留最近两轮原文；压缩请求的 Token 也会记录在会话里。</p>
+                    <p className="text-[11px] leading-5 text-muted-foreground">{t("create.agentSettings.contextWindowHelp")}</p>
                 </div>
                 <div className="flex items-center justify-between gap-3 text-sm">
-                    <label htmlFor="create-agent-reasoning-effort">思考层级</label>
+                    <label htmlFor="create-agent-reasoning-effort">{t("create.agentSettings.reasoningEffort")}</label>
                     <Select value={settings?.reasoningEffort ?? config.reasoningEffort} onValueChange={(value) => update({ reasoningEffort: value as ReasoningEffort })}>
                         <SelectTrigger id="create-agent-reasoning-effort" className="h-8 w-28"><SelectValue /></SelectTrigger>
                         <SelectContent position="popper" align="end" side="top">
@@ -78,12 +78,12 @@ export function CreateAgentSettings() {
                         </SelectContent>
                     </Select>
                 </div>
-                <p className="text-[11px] leading-5 text-muted-foreground">选择具体层级后会请求模型的思考摘要；「自动」不强制发送 reasoning，兼容不支持该参数的网关。</p>
+                <p className="text-[11px] leading-5 text-muted-foreground">{t("create.agentSettings.reasoningEffortHelp")}</p>
                 <label className="flex items-center justify-between gap-3 text-sm">
-                    自动压缩
+                    {t("create.agentSettings.autoCompact")}
                     <Switch
                         size="sm"
-                        aria-label="自动压缩"
+                        aria-label={t("create.agentSettings.autoCompact")}
                         checked={Boolean(settings?.contextWindow) && settings?.autoCompact !== false}
                         disabled={!settings?.contextWindow}
                         onCheckedChange={(autoCompact) => update({ autoCompact })}

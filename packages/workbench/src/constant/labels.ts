@@ -1,23 +1,25 @@
+import { t } from "@workbench/lib/i18n";
+
+// 标签在读取时翻译，跟随界面语言切换。
 export const modelCapabilityLabels: Record<string, string> = {
-    image: "生图",
-    video: "视频",
-    text: "文本",
-    audio: "音频",
+    get image() { return t("workbench:labels.capability.image"); },
+    get video() { return t("workbench:labels.capability.video"); },
+    get text() { return t("workbench:labels.capability.text"); },
+    get audio() { return t("workbench:labels.capability.audio"); },
 };
 
 export const assetKindLabels: Record<string, string> = {
-    text: "文本",
-    image: "图片",
-    video: "视频",
-    audio: "音频",
+    get text() { return t("workbench:labels.kind.text"); },
+    get image() { return t("workbench:labels.kind.image"); },
+    get video() { return t("workbench:labels.kind.video"); },
+    get audio() { return t("workbench:labels.kind.audio"); },
 };
 
 export const generationLevelLabels: Record<string, string> = {
-    auto: "自动",
-    low: "低",
-    medium: "中",
-    high: "高",
-    xhigh: "极高",
-    max: "最高",
+    get auto() { return t("workbench:labels.level.auto"); },
+    get low() { return t("workbench:labels.level.low"); },
+    get medium() { return t("workbench:labels.level.medium"); },
+    get high() { return t("workbench:labels.level.high"); },
+    get xhigh() { return t("workbench:labels.level.xhigh"); },
+    get max() { return t("workbench:labels.level.max"); },
 };
-
