@@ -2,6 +2,7 @@ import { useId, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Puzzle } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { ScopeBinding } from "@infinite-canvas/plugin-sdk/runtime";
 import { getPluginErrorMessage } from "@infinite-canvas/shared/plugins";
 import { PluginBoundary } from "@workbench/components/plugins/plugin-contributions";
@@ -25,6 +26,7 @@ type UserStatusActionsProps = {
 };
 
 export function UserStatusActions({ showConfig = true, variant = "default", region = "status", canvasScope }: UserStatusActionsProps) {
+    useTranslation(); // re-run the action builders below when the language changes
     const viewId = useId();
     const binding = usePluginViewScope(`application-actions:${viewId}:${region}`, undefined, canvasScope?.signal);
     usePluginStore((state) => state.revision);

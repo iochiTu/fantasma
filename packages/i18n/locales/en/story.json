@@ -1,0 +1,44 @@
+{
+  "format": {
+    "long": "Story (long video)",
+    "short": "Short video"
+  },
+  "steps": {
+    "idea": "Idea",
+    "script": "Script",
+    "cast": "Cast & look",
+    "storyboard": "Storyboard",
+    "export": "Edit & export"
+  },
+  "status": {
+    "draft": "Draft",
+    "queued": "Queued",
+    "running": "Generating",
+    "succeeded": "Ready",
+    "failed": "Failed",
+    "canceled": "Canceled"
+  },
+  "scene": {
+    "label": "Scene {{number}}"
+  },
+  "shot": {
+    "label": "Shot {{number}}"
+  },
+  "aspect": {
+    "landscape": "Landscape 16:9",
+    "portrait": "Portrait 9:16",
+    "square": "Square 1:1"
+  },
+  "transition": {
+    "cut": "Cut",
+    "continue": "Continue from last frame",
+    "crossfade": "Crossfade"
+  },
+  "estimate": {
+    "title": "Estimated cost",
+    "shots_one": "{{count}} shot",
+    "shots_other": "{{count}} shots",
+    "summary": "{{shots}} · {{duration}} · about {{credits}}",
+    "confirm": "Generate clips"
+  }
+}

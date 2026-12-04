@@ -1,6 +1,7 @@
 import type { PluginNavigationEntry } from "@infinite-canvas/plugin-sdk";
 import { createContext } from "react";
 import type { LucideIcon } from "lucide-react";
+import type { ParseKeys } from "i18next";
 
 type NavigationTool = {
     /**
@@ -11,6 +12,10 @@ type NavigationTool = {
      * 导航显示名称。
      */
     label: string;
+    /**
+     * Translation key for the label; when set, it replaces `label` in the active language.
+     */
+    labelKey?: ParseKeys<"workbench">;
     /**
      * 导航图标。
      */

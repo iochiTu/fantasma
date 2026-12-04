@@ -1,0 +1,70 @@
+{
+  "tabs": {
+    "create": "Create",
+    "projects": "Projects",
+    "library": "Library",
+    "profile": "Profile"
+  },
+  "create": {
+    "title": "What do you want to make?",
+    "image": {
+      "title": "Image",
+      "description": "Generate and edit images from a prompt or reference photos."
+    },
+    "short": {
+      "title": "Short video",
+      "description": "A 5–60 second vertical video, ready to share."
+    },
+    "story": {
+      "title": "Story",
+      "description": "A long-form video built shot by shot from your idea."
+    }
+  },
+  "image": {
+    "title": "Image Studio",
+    "placeholder": "Describe the image you want…",
+    "enhance": "Enhance",
+    "addReference": "Add reference",
+    "fromImage": "Prompt from image",
+    "generate": "Generate",
+    "fast": "Fast",
+    "quality": "Quality",
+    "aspect": "Aspect ratio",
+    "empty": "Your images will appear here."
+  },
+  "short": {
+    "title": "Short video",
+    "quickClip": "Quick clip",
+    "quickClipDescription": "One 5–15 second clip from a prompt or a photo.",
+    "shortStory": "Short story",
+    "shortStoryDescription": "3–8 shots, 15–60 seconds, with captions and music.",
+    "placeholder": "What should the video be about?"
+  },
+  "story": {
+    "title": "Story",
+    "stepOf": "Step {{current}} of {{total}}",
+    "ideaPlaceholder": "Describe your story in a sentence or two…",
+    "length": "Target length",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "stepComingSoon": "This step is coming soon."
+  },
+  "projects": {
+    "title": "Projects",
+    "empty": "No projects yet",
+    "emptyHint": "Projects you create on the web or on your phone show up here."
+  },
+  "library": {
+    "title": "Library",
+    "empty": "Your library is empty",
+    "emptyHint": "Images and videos you generate are saved here."
+  },
+  "profile": {
+    "title": "Profile",
+    "account": "Account",
+    "signIn": "Sign in",
+    "signInHint": "Sign in to sync projects and credits across devices.",
+    "about": "About",
+    "version": "Version {{version}}"
+  }
+}

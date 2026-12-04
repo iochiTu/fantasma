@@ -1,5 +1,6 @@
 import { BookOpen, FolderPlus, LoaderCircle, Plus, Send, SlidersHorizontal, Square, X } from "lucide-react";
 import { useId, useRef, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { motion } from "motion/react";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@infinite-canvas/plugin-sdk/ui/popover";
@@ -20,7 +21,7 @@ import type { ReferenceImage } from "@workbench/types/image";
 import type { CreateMode } from "@workbench/services/create/logs";
 import { CreationPromptEditor } from "./create-prompt-editor";
 
-const createTypes = [["agent", "Agent 模式", "Agent"], ["image", "图片创作", "图片"], ["video", "视频创作", "视频"], ["audio", "音频创作", "音频"]] as const;
+const createTypes = [["agent", "composer.types.agent", "composer.types.agentShort"], ["image", "composer.types.image", "composer.types.imageShort"], ["video", "composer.types.video", "composer.types.videoShort"], ["audio", "composer.types.audio", "composer.types.audioShort"]] as const;
 
 type UpdateAiConfig = <K extends Exclude<keyof AiConfig, "channels">>(key: K, value: AiConfig[K]) => unknown;
 
@@ -43,13 +44,14 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
     onStop?: () => void;
     inline?: boolean;
 }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const fileInput = useRef<HTMLInputElement>(null);
     // 输入框会在空白页和底部之间换位，按实例区分滑动指示条，避免跨位置飞入。
     const typeIndicatorId = useId();
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const disabled = !prompt || running;
     const summary = type === "agent" ? "" : type === "image"
-        ? `${imageSizeLabel(config.size).replace(/^(\d+)k/i, "$1K")} · ${Math.max(1, Math.min(10, Number(config.count) || 1))} 张`
+        ? `${imageSizeLabel(config.size).replace(/^(\d+)k/i, "$1K")} · ${t("composer.imageCount", { count: Math.max(1, Math.min(10, Number(config.count) || 1)) })}`
         : type === "video"
             ? `${videoResolutionLabel(config.vquality)} · ${videoSizeLabel(config.videoSize)} · ${videoSecondsLabel(config.videoSeconds)}`
             : `${audioVoiceLabel(config.audioVoice)} · ${audioFormatLabel(config.audioFormat)} · ${audioSpeedLabel(config.audioSpeed)}`;
@@ -71,21 +73,21 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
                         onClick={() => fileInput.current?.click()}
                     >
                         <Plus className="size-5" />
-                        <span className="sr-only">添加参考图</span>
+                        <span className="sr-only">{t("composer.addReference")}</span>
                     </button>
                     <TooltipProvider delayDuration={120}>
                         {references.map((item, index) => (
                             <Tooltip key={item.id}>
                                 <TooltipTrigger asChild>
                                     <div className="group relative h-[72px] w-14 shrink-0 overflow-hidden rounded-sm border">
-                                        <button type="button" className="block size-full cursor-zoom-in" aria-label={`查看${item.name}`} onClick={() => onPreviewReference(item, references)}>
+                                        <button type="button" className="block size-full cursor-zoom-in" aria-label={t("composer.viewReference", { name: item.name })} onClick={() => onPreviewReference(item, references)}>
                                             {item.storageKey
                                                 ? <ImageThumbnail storageKey={item.storageKey} alt={item.name} className="size-full" />
                                                 : item.url || item.dataUrl ? <img src={item.url || item.dataUrl} alt={item.name} className="size-full object-cover" /> : null}
                                         </button>
                                         <button type="button" className="absolute right-1 top-1 rounded-full bg-background/90 p-1 text-foreground opacity-0 shadow-sm transition group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => onRemoveReference(item.id)}>
                                             <X className="size-3" />
-                                            <span className="sr-only">移除参考图</span>
+                                            <span className="sr-only">{t("composer.removeReference")}</span>
                                         </button>
                                     </div>
                                 </TooltipTrigger>
@@ -94,7 +96,7 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
                                         {item.storageKey
                                             ? <ImageThumbnail storageKey={item.storageKey} alt={item.name} className="size-32" />
                                             : item.url || item.dataUrl ? <img src={item.url || item.dataUrl} alt={item.name} className="size-32 object-cover" /> : null}
-                                        <div className="max-w-32 truncate border-t px-2 py-1 text-[11px]">图片{index + 1} · {item.name}</div>
+                                        <div className="max-w-32 truncate border-t px-2 py-1 text-[11px]">{t("composer.referenceCaption", { index: index + 1, name: item.name })}</div>
                                     </div>
                                 </TooltipContent>
                             </Tooltip>
@@ -104,16 +106,16 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
                 <CreationPromptEditor
                     value={prompt}
                     references={references}
-                    placeholder={type === "agent" ? "描述你想完成的任务，Agent 会先给出生成卡片，确认后再生成…" : type === "image" ? "描述画面主体、风格、构图、光线和用途，输入 @ 引用参考图…" : type === "video" ? "描述镜头运动、主体动作、场景氛围和画面风格，输入 @ 引用参考图…" : "描述要生成的声音内容、语气和用途，例如温暖自然的中文旁白…"}
+                    placeholder={t(`composer.placeholders.${type}`)}
                     onChange={onPromptChange}
                     onSubmit={onGenerate}
                 />
                 <div className="mt-1.5 flex items-center gap-1.5 sm:flex-wrap sm:gap-2">
                     <Select value={type} onValueChange={(value) => onTypeChange(value as CreateMode)}>
-                        <SelectTrigger size="sm" aria-label="创作类型" className="shrink-0 rounded-full sm:hidden"><SelectValue /></SelectTrigger>
-                        <SelectContent>{createTypes.map(([value, , short]) => <SelectItem key={value} value={value}>{short}</SelectItem>)}</SelectContent>
+                        <SelectTrigger size="sm" aria-label={t("composer.typeLabel")} className="shrink-0 rounded-full sm:hidden"><SelectValue /></SelectTrigger>
+                        <SelectContent>{createTypes.map(([value, , short]) => <SelectItem key={value} value={value}>{t(short)}</SelectItem>)}</SelectContent>
                     </Select>
-                    <div className="relative hidden shrink-0 sm:flex items-center rounded-full border bg-muted/60 p-0.5" role="tablist" aria-label="创作类型">
+                    <div className="relative hidden shrink-0 sm:flex items-center rounded-full border bg-muted/60 p-0.5" role="tablist" aria-label={t("composer.typeLabel")}>
                         {createTypes.map(([value, label]) => (
                             <button
                                 key={value}
@@ -127,7 +129,7 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
                                 onClick={() => onTypeChange(value)}
                             >
                                 {type === value ? <motion.span layoutId={typeIndicatorId} className="absolute inset-0 rounded-full bg-background shadow-sm dark:bg-input/80" transition={{ type: "spring", stiffness: 500, damping: 34 }} /> : null}
-                                <span className="relative">{label}</span>
+                                <span className="relative">{t(label)}</span>
                             </button>
                         ))}
                     </div>
@@ -141,7 +143,7 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
                     />
                     {type === "agent" ? <CreateAgentSettings /> : <Popover>
                         <PopoverTrigger asChild>
-                            <Button type="button" variant="outline" aria-label="生成参数" className="h-8 shrink-0 rounded-full px-2.5 font-normal sm:px-3">
+                            <Button type="button" variant="outline" aria-label={t("composer.parameters")} className="h-8 shrink-0 rounded-full px-2.5 font-normal sm:px-3">
                                 <SlidersHorizontal data-icon="inline-start" />
                                 <span className="hidden truncate sm:inline">{summary}</span>
                             </Button>
@@ -156,12 +158,12 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
                         </PopoverContent>
                     </Popover>}
                     <TooltipProvider>
-                        <ComposerTool label="提示词库" icon={<BookOpen className="size-4" />} onClick={onOpenPrompts} />
-                        <ComposerTool label="我的资产" icon={<FolderPlus className="size-4" />} onClick={onOpenAssets} />
+                        <ComposerTool label={t("composer.promptLibrary")} icon={<BookOpen className="size-4" />} onClick={onOpenPrompts} />
+                        <ComposerTool label={t("composer.myAssets")} icon={<FolderPlus className="size-4" />} onClick={onOpenAssets} />
                     </TooltipProvider>
                     <Button type="button" size="icon" className="ml-auto shrink-0 rounded-full" disabled={running ? !onStop : disabled} aria-busy={running} onClick={running && onStop ? onStop : onGenerate}>
                         {running && onStop ? <Square className="size-4 fill-current" /> : running ? <LoaderCircle className="animate-spin" /> : <Send />}
-                        <span className="sr-only">{running && onStop ? "停止" : "生成"}</span>
+                        <span className="sr-only">{running && onStop ? t("composer.stop") : t("composer.generate")}</span>
                     </Button>
                 </div>
             </div>

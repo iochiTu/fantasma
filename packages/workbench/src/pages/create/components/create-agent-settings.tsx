@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
@@ -13,6 +14,7 @@ import { findGroupModel, updateChannels, useConfigStore } from "@workbench/store
 
 /** Agent 模式的上下文上限与自动压缩设置，保存在所选文本模型上。 */
 export function CreateAgentSettings() {
+    const { t } = useTranslation(["workbench", "common"]);
     const config = useConfigStore((state) => state.config);
     const target = findGroupModel(config, config.textModel);
     const settings = target?.model?.agentSettings;
@@ -38,7 +40,7 @@ export function CreateAgentSettings() {
     return (
         <Popover>
             <PopoverTrigger asChild>
-                <Button type="button" variant="ghost" size="icon-sm" aria-label="Agent 设置" title="上下文、思考层级与自动压缩" disabled={!target?.model}><Settings2 className="size-4" /></Button>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={t("composer.agentSettings")} title={t("composer.agentSettingsHint")} disabled={!target?.model}><Settings2 className="size-4" /></Button>
             </PopoverTrigger>
             <PopoverContent side="top" align="start" sideOffset={6} className="w-72 space-y-3 p-3">
                 <div className="space-y-2">

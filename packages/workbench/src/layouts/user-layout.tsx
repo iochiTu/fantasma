@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useId, useLayoutEffect, useState, t
 import { createPortal } from "react-dom";
 import { Link, useLocation, useMatch } from "react-router-dom";
 import { Puzzle } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { PluginLayout, PluginLayoutProps } from "@infinite-canvas/plugin-sdk";
 import { layouts, pages } from "@infinite-canvas/plugin-sdk/builtin";
 import type { RegisteredContribution, ScopeBinding } from "@infinite-canvas/plugin-sdk/runtime";
@@ -23,9 +24,14 @@ import { workspaceBinding } from "@workbench/lib/plugins/registry";
 import { usePluginStore } from "@workbench/stores/use-plugin-store";
 import { usePluginViewScope } from "@workbench/hooks/use-plugin-view-scope";
 
-const brand = <Link to="/" className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-medium tracking-tight">
-    <span className="size-5 bg-current" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />无限画布
-</Link>;
+function Brand() {
+    const { t } = useTranslation();
+    return <Link to="/" className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-medium tracking-tight">
+        <span className="size-5 bg-current" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("app.name")}
+    </Link>;
+}
+
+const brand = <Brand />;
 
 type NavigationEntry = Omit<PluginLayoutProps["items"][number], "label"> & {
     hidden?: boolean;
@@ -53,6 +59,7 @@ function LayoutFrame({ entry, parentSignal, fallback, ...props }: Pick<PluginLay
 
 export default function UserLayout({ children }: { children: ReactNode }) {
     const tools = useContext(NavigationContext);
+    const { t } = useTranslation(["workbench", "common"]);
     const { pathname } = useLocation();
     const canvas = useMatch("/canvas/:id");
     const extension = useMatch("/extensions/:pageId");
@@ -61,8 +68,8 @@ export default function UserLayout({ children }: { children: ReactNode }) {
     const viewId = useId();
     const binding = usePluginViewScope(`navigation:${viewId}`);
     const layout = getSelectedLayout();
-    const catalog: NavigationEntry[] = tools.map(({ slug, label, icon: Icon }) => ({
-        id: slug, title: label, to: `/${slug}`, active: pathname.split("/")[1] === slug,
+    const catalog: NavigationEntry[] = tools.map(({ slug, label, labelKey, icon: Icon }) => ({
+        id: slug, title: labelKey ? t(labelKey) : label, to: `/${slug}`, active: pathname.split("/")[1] === slug,
         icon: <Icon className="size-4" />,
     }));
     for (const { item, entry } of binding ? getPluginContributions(pages, binding) : []) {

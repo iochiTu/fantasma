@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { saveAs } from "file-saver";
 import mime from "mime";
 import { toast } from "sonner";
+import { Trans, useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 
 import type { CanvasAssetInput } from "@infinite-canvas/plugin-sdk";
@@ -27,7 +28,7 @@ import { findGroupModel, useConfigStore, useEffectiveConfig, type AiConfig } fro
 import { nanoid } from "nanoid";
 import { takeCreateDraft } from "@workbench/services/create/draft";
 import type { ReferenceImage } from "@workbench/types/image";
-import { greeting } from "@workbench/lib/greeting";
+import { greetingKey } from "@workbench/lib/greeting";
 import { createSessionId, createSessions, mergeSessions, sessionIdOf, sessionLogs, type AudioLog, type CreateKind, type CreateLog, type CreateMode, type ImageLog, type VideoLog } from "@workbench/services/create/logs";
 import { agentSession, type CreateAgentItem } from "@workbench/services/create/agent-logs";
 import { useCreateAgent } from "./use-create-agent";
@@ -46,6 +47,7 @@ const PRESET_PROMPTS = [
 ];
 
 export default function CreatePage() {
+    const { t } = useTranslation(["workbench", "common"]);
     const effectiveConfig = useEffectiveConfig();
     const updateConfig = useConfigStore((state) => state.updateConfig);
     const openConfigDialog = useConfigStore((state) => state.openConfigDialog);
@@ -477,7 +479,7 @@ export default function CreatePage() {
             <section className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-background bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px] dark:bg-[radial-gradient(rgba(245,245,244,.16)_1px,transparent_1px)]">
                 {blank ? <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-6 pb-10">
                     <Button type="button" variant="ghost" size="sm" className="absolute right-4 top-4 lg:hidden" onClick={() => setHistoryOpen(true)}><History data-icon="inline-start" />创作记录</Button>
-                    <h2 className="text-balance text-center text-3xl font-semibold tracking-tight sm:text-[38px]">{greeting()}，今天想要创作什么？</h2>
+                    <h2 className="text-balance text-center text-3xl font-semibold tracking-tight sm:text-[38px]"><Trans t={t} i18nKey="home.headline" values={{ greeting: t(greetingKey()) }} components={{ highlight: <span /> }} /></h2>
                     <div className="mt-6 flex w-full max-w-[900px] flex-wrap items-center justify-center gap-2">
                         {PRESET_PROMPTS.map((preset) => (
                             <button key={preset} type="button" title="点击填入输入框" aria-label={`填入提示词：${preset}`} onClick={() => setPrompt(preset)}

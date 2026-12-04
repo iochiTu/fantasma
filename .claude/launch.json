@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@infinite-canvas/web", "exec", "vite", "--port", "3100", "--strictPort"],
+      "port": 3100
+    },
+    {
+      "name": "api",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@fantasmai/api", "dev"],
+      "port": 8787
+    },
+    {
+      "name": "mobile-web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@fantasmai/mobile", "exec", "expo", "start", "--web", "--port", "8090"],
+      "port": 8090
+    }
+  ]
+}

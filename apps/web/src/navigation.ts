@@ -3,22 +3,26 @@ import { FileText, Images, Maximize2, MessageSquare } from "lucide-react";
 export const navigationTools = [
     {
         slug: "canvas",
-        label: "画布",
+        label: "Canvas",
+        labelKey: "nav.canvas",
         icon: Maximize2,
     },
     {
         slug: "create",
-        label: "创作",
+        label: "Create",
+        labelKey: "nav.create",
         icon: MessageSquare,
     },
     {
         slug: "assets",
-        label: "资产",
+        label: "Assets",
+        labelKey: "nav.assets",
         icon: Images,
     },
     {
         slug: "prompts",
-        label: "素材",
+        label: "Inspiration",
+        labelKey: "nav.prompts",
         icon: FileText,
     },
 ] as const;

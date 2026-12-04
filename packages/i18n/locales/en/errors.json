@@ -1,0 +1,14 @@
+{
+  "UNAUTHENTICATED": "Please sign in to continue.",
+  "FORBIDDEN": "You don't have access to this.",
+  "NOT_FOUND": "We couldn't find what you were looking for.",
+  "VALIDATION_FAILED": "Some fields are invalid. Check them and try again.",
+  "INSUFFICIENT_CREDITS": "You don't have enough credits for this.",
+  "RATE_LIMITED": "Too many requests. Please wait a moment and try again.",
+  "MODERATION_BLOCKED": "This request was blocked by our content policy.",
+  "MODEL_UNAVAILABLE": "This model isn't available right now. Try another one.",
+  "PROVIDER_FAILED": "The generation service failed. Any credits held for it were returned.",
+  "NOT_IMPLEMENTED": "This feature isn't available yet.",
+  "INTERNAL": "Something went wrong on our side. Please try again.",
+  "NETWORK": "Network error. Check your connection and try again."
+}

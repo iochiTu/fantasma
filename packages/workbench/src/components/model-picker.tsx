@@ -1,6 +1,8 @@
 import { modelCapabilityLabels } from "@workbench/constant/labels";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { t as translate } from "@workbench/lib/i18n";
 
 import { ModelIcon } from "@workbench/components/model-icon";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
@@ -22,6 +24,7 @@ type ModelPickerProps = {
 };
 
 export function ModelPicker({ id, config, value, onChange, capability, className, fullWidth = false, placeholder, onMissingConfig }: ModelPickerProps) {
+    const { t } = useTranslation(["workbench", "common"]);
     const pickerId = useId();
     const triggerRef = useRef<HTMLButtonElement>(null);
     const searchInput = useRef<HTMLInputElement>(null);
@@ -36,7 +39,7 @@ export function ModelPicker({ id, config, value, onChange, capability, className
     const visibleOptions = useMemo(() => keyword ? options.filter((model) => `${modelOptionName(model)} ${modelProviderLabel(config, model)}`.toLowerCase().includes(keyword)) : options, [config, keyword, options]);
     const current = value || "";
     const selected = current && options.includes(current) ? current : "";
-    const pickerPlaceholder = placeholder || "选择模型";
+    const pickerPlaceholder = placeholder || t("composer.selectModel");
 
     useEffect(() => {
         const closeOtherPicker = (event: Event) => {
@@ -93,7 +96,7 @@ export function ModelPicker({ id, config, value, onChange, capability, className
                     title={selected ? modelOptionLabel(config, selected) : pickerPlaceholder}
                 >
                     <ModelIcon model={selected} />
-                    <span className="min-w-0 flex-1 truncate text-left">{selected ? modelOptionName(selected) : current ? "请先选择模型" : pickerPlaceholder}</span>
+                    <span className="min-w-0 flex-1 truncate text-left">{selected ? modelOptionName(selected) : current ? t("composer.selectModelFirst") : pickerPlaceholder}</span>
                     <ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" />
                 </button>
             </PopoverTrigger>
@@ -133,12 +136,12 @@ export function ModelPicker({ id, config, value, onChange, capability, className
                                 choose(visibleOptions[activeIndex]);
                             }
                         }}
-                        aria-label="搜索模型或渠道"
-                        placeholder="搜索模型或渠道"
+                        aria-label={t("composer.searchModels")}
+                        placeholder={t("composer.searchModels")}
                         className="h-8 border-0 bg-transparent px-2 shadow-none focus-visible:ring-0 dark:bg-transparent"
                     />
                 </div>
-                <div ref={list} role="listbox" aria-label="模型列表" className="thin-scrollbar max-h-[min(18rem,calc(var(--radix-popover-content-available-height)_-_3rem))] overflow-y-auto overscroll-contain p-1">
+                <div ref={list} role="listbox" aria-label={t("composer.modelList")} className="thin-scrollbar max-h-[min(18rem,calc(var(--radix-popover-content-available-height)_-_3rem))] overflow-y-auto overscroll-contain p-1">
                     {visibleOptions.map((model, index) => (
                         <button
                             key={model}
@@ -157,7 +160,7 @@ export function ModelPicker({ id, config, value, onChange, capability, className
                             {model === current ? <CheckIcon className="size-4 shrink-0" /> : null}
                         </button>
                     ))}
-                    {visibleOptions.length ? null : <div className="px-2 py-3 text-sm text-muted-foreground">{options.length ? "没有匹配的模型" : emptyModelLabel(config, capability)}</div>}
+                    {visibleOptions.length ? null : <div className="px-2 py-3 text-sm text-muted-foreground">{options.length ? t("composer.noMatchingModels") : emptyModelLabel(config, capability)}</div>}
                 </div>
             </PopoverContent>
         </Popover>
@@ -166,8 +169,8 @@ export function ModelPicker({ id, config, value, onChange, capability, className
 
 function emptyModelLabel(config: AiConfig, capability?: ModelCapability) {
     const label = capability ? modelCapabilityLabels[capability] : "";
-    if (capability && config.models.length) return `请先在渠道里为${label}指定模型`;
-    return config.models.length ? `暂无匹配的${label}模型` : "请先到配置里添加渠道和模型";
+    if (capability && config.models.length) return translate("workbench:composer.assignModel", { capability: label });
+    return config.models.length ? translate("workbench:composer.noModelsFor", { capability: label }) : translate("workbench:composer.addChannelFirst");
 }
 
 function modelProviderLabel(config: AiConfig, model: string) {

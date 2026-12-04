@@ -1,0 +1,54 @@
+{
+  "app": {
+    "name": "Fantasmai",
+    "tagline": "Create images, short videos and long-form stories with AI",
+    "builtOn": "Built on Infinite Canvas by basketikun (MIT License)."
+  },
+  "actions": {
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "close": "Close",
+    "delete": "Delete",
+    "deleting": "Deleting…",
+    "confirmDelete": "Delete",
+    "rename": "Rename",
+    "retry": "Retry",
+    "edit": "Edit",
+    "add": "Add",
+    "import": "Import",
+    "export": "Export",
+    "copy": "Copy",
+    "share": "Share",
+    "download": "Download",
+    "back": "Back",
+    "next": "Next",
+    "done": "Done",
+    "viewAll": "All",
+    "create": "Create",
+    "restoreAll": "Restore all"
+  },
+  "status": {
+    "loading": "Loading…",
+    "empty": "Nothing here yet",
+    "error": "Something went wrong",
+    "loadMore": "Scroll down to load more",
+    "end": "You've reached the end",
+    "comingSoon": "Coming soon"
+  },
+  "language": {
+    "label": "Language",
+    "description": "Choose the language for menus and messages.",
+    "switch": "Change language",
+    "system": "Device language"
+  },
+  "theme": {
+    "toLight": "Switch to light theme",
+    "toDark": "Switch to dark theme"
+  },
+  "credits": {
+    "label": "Credits",
+    "amount_one": "{{count}} credit",
+    "amount_other": "{{count}} credits"
+  }
+}

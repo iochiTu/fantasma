@@ -51,7 +51,7 @@
 - 管理页面、表格以及菜单、选择器等浮层共享宿主语义色，如 `bg-popover`、`text-popover-foreground` 和 `bg-accent`，悬停与选中状态沿用对应控件的样式。
 - 组件优先使用函数组件和现有 hooks，不新增大型状态管理方案。
 - UI 图标优先使用 `lucide-react`，包括插件的节点、工具条与按钮图标；不要用 emoji 或文字符号（如 ✎、↔）充当图标。
-- 页面文案保持中文。
+- 页面文案统一走 `@fantasmai/i18n`（`packages/i18n/locales`）：英文 `en` 为源语言，`zh-CN` 等其他语言必须同步补齐同名键；组件内用 `useTranslation`，组件外用 `@workbench/lib/i18n` 的 `t()` 且只在展示时调用。不要新增硬编码文案，`pnpm i18n:check` 会拦截。（Fantasmai 规则，覆盖上游“页面文案保持中文”。）
 - 不要在组件里堆太多无关逻辑；复杂逻辑优先抽成同目录工具函数或小组件。
 - 样式优先由组件自己管理；组件私有样式优先使用 Tailwind className 或少量内联 style，不要为单个组件新增大量全局 CSS。
 - 全局 CSS 只放基础变量、全局重置、跨页面通用样式和少量第三方组件必要覆盖；不要在 `globals.css` 堆页面私有样式。

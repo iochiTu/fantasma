@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { Maximize2, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 
@@ -20,6 +21,7 @@ export function CreationPromptEditor({ value, references, placeholder, onChange,
 }) {
     const editorRef = useRef<HTMLDivElement>(null);
     const composing = useRef(false);
+    const { t } = useTranslation(["workbench", "common"]);
     const [mention, setMention] = useState<MentionState | null>(null);
     const [activeIndex, setActiveIndex] = useState(0);
     const [expanded, setExpanded] = useState(false);
@@ -208,7 +210,7 @@ export function CreationPromptEditor({ value, references, placeholder, onChange,
                 }}
             />
             {dialog ? null : <>
-                <Button type="button" variant="ghost" size="icon-xs" className="absolute right-0 top-1 rounded-full text-muted-foreground" onClick={() => setExpanded(true)} aria-label="放大编辑" title="放大编辑">
+                <Button type="button" variant="ghost" size="icon-xs" className="absolute right-0 top-1 rounded-full text-muted-foreground" onClick={() => setExpanded(true)} aria-label={t("composer.expandEditor")} title={t("composer.expandEditor")}>
                     <Maximize2 className="size-4" />
                 </Button>
                 <Dialog.Root open={expanded} onOpenChange={setExpanded}>
@@ -216,12 +218,12 @@ export function CreationPromptEditor({ value, references, placeholder, onChange,
                         <Dialog.Overlay className="fixed inset-0 z-[1100] bg-black/45" />
                         <Dialog.Content className="fixed left-1/2 top-1/2 z-[1100] w-[min(760px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-2xl border bg-card p-5 shadow-2xl" onOpenAutoFocus={(event) => event.preventDefault()}>
                             <div className="flex items-center justify-between gap-2">
-                                <Dialog.Title className="text-base font-semibold">编辑提示词</Dialog.Title>
+                                <Dialog.Title className="text-base font-semibold">{t("composer.editPrompt")}</Dialog.Title>
                                 <Dialog.Close asChild>
-                                    <Button type="button" variant="ghost" size="icon-sm" aria-label="关闭"><X className="size-4" /></Button>
+                                    <Button type="button" variant="ghost" size="icon-sm" aria-label={t("common:actions.close")}><X className="size-4" /></Button>
                                 </Dialog.Close>
                             </div>
-                            <Dialog.Description className="sr-only">在更大的输入框中编辑提示词，支持输入 @ 引用参考图。</Dialog.Description>
+                            <Dialog.Description className="sr-only">{t("composer.editPromptHint")}</Dialog.Description>
                             <div className="mt-3">
                                 <CreationPromptEditor
                                     dialog

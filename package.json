@@ -14,7 +14,9 @@
     "dev:web": "pnpm --filter @infinite-canvas/web dev",
     "build:web": "pnpm --filter @infinite-canvas/web build",
     "dev:desktop": "pnpm --filter @infinite-canvas/desktop dev",
-    "build:desktop": "pnpm --filter @infinite-canvas/desktop build"
+    "build:desktop": "pnpm --filter @infinite-canvas/desktop build",
+    "i18n:report": "node scripts/i18n-report.mjs",
+    "i18n:check": "node scripts/i18n-report.mjs --check"
   },
   "devDependencies": {
     "eslint": "^10.13.0",

@@ -1,0 +1,69 @@
+{
+  "tabs": {
+    "create": "创作",
+    "projects": "项目",
+    "library": "素材库",
+    "profile": "我的"
+  },
+  "create": {
+    "title": "今天想创作什么？",
+    "image": {
+      "title": "图片",
+      "description": "用提示词或参考照片生成、编辑图片。"
+    },
+    "short": {
+      "title": "短视频",
+      "description": "5–60 秒竖屏视频，生成后即可分享。"
+    },
+    "story": {
+      "title": "故事",
+      "description": "从你的创意出发，逐个镜头生成长视频。"
+    }
+  },
+  "image": {
+    "title": "图片工作室",
+    "placeholder": "描述你想要的画面…",
+    "enhance": "优化",
+    "addReference": "添加参考图",
+    "fromImage": "从图片生成提示词",
+    "generate": "生成",
+    "fast": "快速",
+    "quality": "高质量",
+    "aspect": "画面比例",
+    "empty": "生成的图片会显示在这里。"
+  },
+  "short": {
+    "title": "短视频",
+    "quickClip": "快速片段",
+    "quickClipDescription": "用一句提示词或一张照片生成 5–15 秒片段。",
+    "shortStory": "短故事",
+    "shortStoryDescription": "3–8 个镜头，15–60 秒，自动配字幕和音乐。",
+    "placeholder": "视频要讲什么？"
+  },
+  "story": {
+    "title": "故事",
+    "stepOf": "第 {{current}} 步，共 {{total}} 步",
+    "ideaPlaceholder": "用一两句话描述你的故事…",
+    "length": "目标时长",
+    "minutes_other": "{{count}} 分钟",
+    "stepComingSoon": "这一步即将推出。"
+  },
+  "projects": {
+    "title": "项目",
+    "empty": "还没有项目",
+    "emptyHint": "在网页或手机上创建的项目都会显示在这里。"
+  },
+  "library": {
+    "title": "素材库",
+    "empty": "素材库是空的",
+    "emptyHint": "你生成的图片和视频会保存在这里。"
+  },
+  "profile": {
+    "title": "我的",
+    "account": "账号",
+    "signIn": "登录",
+    "signInHint": "登录后可在多台设备间同步项目和积分。",
+    "about": "关于",
+    "version": "版本 {{version}}"
+  }
+}

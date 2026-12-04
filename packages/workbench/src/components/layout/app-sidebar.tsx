@@ -7,6 +7,7 @@ import { Dialog, DropdownMenu } from "radix-ui";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import type { CreateSession } from "@workbench/services/create/logs";
 import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
@@ -19,6 +20,7 @@ const SIDEBAR_MOTION_SECONDS = SIDEBAR_MOTION_MS / 1000;
 const SIDEBAR_EASE = [0.22, 1, 0.36, 1] as const;
 
 export function AppSidebar({ items, brand, collapsed = false, onToggle }: Pick<PluginLayoutProps, "items" | "brand"> & { collapsed?: boolean; onToggle: () => void }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const { search } = useLocation();
     const sessions = useCreateSessionStore((state) => state.sessions);
     const hydrated = useCreateSessionStore((state) => state.hydrated);
@@ -50,11 +52,11 @@ export function AppSidebar({ items, brand, collapsed = false, onToggle }: Pick<P
         setBusy(true);
         try {
             await renameSession(renameTarget.id, renameTitle);
-            toast.success("对话已重命名", workbenchMessageOptions.success);
+            toast.success(t("sidebar.renamed"), workbenchMessageOptions.success);
             setRenameTarget(null);
         } catch (error) {
             console.error("[sidebar] rename session", error);
-            toast.error("对话未能重命名，请重试。", workbenchMessageOptions.error);
+            toast.error(t("sidebar.renameFailed"), workbenchMessageOptions.error);
         } finally {
             setBusy(false);
         }
@@ -64,12 +66,12 @@ export function AppSidebar({ items, brand, collapsed = false, onToggle }: Pick<P
         setBusy(true);
         try {
             await removeSession(deleteTarget.id);
-            toast.success("对话已删除", workbenchMessageOptions.success);
+            toast.success(t("sidebar.deleted"), workbenchMessageOptions.success);
             if (activeSession === deleteTarget.id) navigate("/");
             setDeleteTarget(null);
         } catch (error) {
             console.error("[sidebar] remove session", error);
-            toast.error("对话未能删除，请重试。", workbenchMessageOptions.error);
+            toast.error(t("sidebar.deleteFailed"), workbenchMessageOptions.error);
         } finally {
             setBusy(false);
         }
@@ -86,11 +88,11 @@ export function AppSidebar({ items, brand, collapsed = false, onToggle }: Pick<P
             <div
                 className={cn("min-w-0", collapsed && "[&_a]:gap-0 [&_a]:text-[0px]", folded && "grid size-8 cursor-pointer place-items-center rounded-md transition hover:bg-foreground/[0.06] [&_a]:justify-center")}
                 onClickCapture={folded ? (event) => { event.preventDefault(); event.stopPropagation(); onToggle(); } : undefined}
-                title={folded ? "展开侧栏" : undefined}
+                title={folded ? t("sidebar.expand") : undefined}
             >{brand}</div>
-            {folded ? null : <button type="button" onClick={onToggle} aria-label="收起侧栏" title="收起侧栏" className={cn("grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground cursor-pointer transition hover:text-foreground", collapsed && "pointer-events-none opacity-0")}><PanelLeftClose className="size-4" /></button>}
+            {folded ? null : <button type="button" onClick={onToggle} aria-label={t("sidebar.collapse")} title={t("sidebar.collapse")} className={cn("grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground cursor-pointer transition hover:text-foreground", collapsed && "pointer-events-none opacity-0")}><PanelLeftClose className="size-4" /></button>}
         </div>
-        <nav aria-label="主导航" className="shrink-0 space-y-1 px-2">
+        <nav aria-label={t("nav.main")} className="shrink-0 space-y-1 px-2">
             {items.map((item) => <Link key={item.id} to={item.to} aria-current={item.active ? "page" : undefined} aria-label={folded ? item.title : undefined} title={folded ? item.title : undefined}
                 className={cn("flex h-10 min-w-0 items-center overflow-hidden rounded-lg text-sm text-muted-foreground transition-colors duration-200 hover:bg-foreground/[0.045] hover:text-foreground [&>span]:min-w-0 [&>span]:truncate [&>span]:transition-opacity [&>span]:duration-150 [&_svg]:size-4",
                     folded ? "justify-center px-0" : "gap-2.5 px-3",
@@ -101,52 +103,52 @@ export function AppSidebar({ items, brand, collapsed = false, onToggle }: Pick<P
         </nav>
         <div className={cn("thin-scrollbar mt-1 min-h-0 w-[220px] flex-1 overflow-y-auto px-2 pb-3 transition-opacity", collapsed ? "invisible pointer-events-none opacity-0" : "visible opacity-100 duration-150 delay-100")}
             inert={collapsed} aria-hidden={collapsed || undefined}>
-            <Section title="创作对话" allTo="/create/history" createTo="/create" createLabel="进入创作">
-                {!hydrated ? <Empty>加载中…</Empty> : sessions.length ? sessions.slice(0, RECENT_LIMIT).map((session) => <div key={session.id} className="group relative">
+            <Section title={t("sidebar.sessions")} allTo="/create/history" createTo="/create" createLabel={t("sidebar.newSession")}>
+                {!hydrated ? <Empty>{t("common:status.loading")}</Empty> : sessions.length ? sessions.slice(0, RECENT_LIMIT).map((session) => <div key={session.id} className="group relative">
                     <Link to={`/create?session=${encodeURIComponent(session.id)}`}
                         className={cn("flex h-8 items-center gap-2 rounded-md px-2 pr-7 text-sm text-muted-foreground transition hover:bg-foreground/[0.045] hover:text-foreground",
                             session.id === activeSession && "bg-foreground/[0.07] font-medium text-foreground")}>
                         <MessageSquare className="size-3.5 shrink-0 opacity-55" />
-                        <span className="min-w-0 flex-1 truncate">{session.title || "新对话"}</span>
+                        <span className="min-w-0 flex-1 truncate">{session.title || t("sidebar.untitledSession")}</span>
                         <span className="shrink-0 text-[11px] tabular-nums opacity-45">{session.count}</span>
                     </Link>
                     <DropdownMenu.Root>
                         <DropdownMenu.Trigger asChild>
-                            <button type="button" aria-label={`更多操作：${session.title || "新对话"}`}
+                            <button type="button" aria-label={t("sidebar.moreActions", { title: session.title || t("sidebar.untitledSession") })}
                                 className="absolute right-1 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded text-muted-foreground opacity-55 transition hover:bg-foreground/[0.08] hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100">
                                 <Ellipsis className="size-4" />
                             </button>
                         </DropdownMenu.Trigger>
                         <DropdownMenu.Portal>
                             <DropdownMenu.Content align="end" sideOffset={4} className="workbench-dialog z-[1000] min-w-32 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg">
-                                <DropdownMenu.Item className="cursor-pointer rounded px-2.5 py-1.5 text-sm outline-none data-highlighted:bg-accent" onSelect={() => { setRenameTarget(session); setRenameTitle(session.title || "新对话"); }}>重命名</DropdownMenu.Item>
-                                <DropdownMenu.Item className="cursor-pointer rounded px-2.5 py-1.5 text-sm text-destructive outline-none data-highlighted:bg-accent" onSelect={() => setDeleteTarget(session)}>删除</DropdownMenu.Item>
+                                <DropdownMenu.Item className="cursor-pointer rounded px-2.5 py-1.5 text-sm outline-none data-highlighted:bg-accent" onSelect={() => { setRenameTarget(session); setRenameTitle(session.title || t("sidebar.untitledSession")); }}>{t("common:actions.rename")}</DropdownMenu.Item>
+                                <DropdownMenu.Item className="cursor-pointer rounded px-2.5 py-1.5 text-sm text-destructive outline-none data-highlighted:bg-accent" onSelect={() => setDeleteTarget(session)}>{t("common:actions.delete")}</DropdownMenu.Item>
                             </DropdownMenu.Content>
                         </DropdownMenu.Portal>
                     </DropdownMenu.Root>
-                </div>) : <Empty>暂无对话</Empty>}
+                </div>) : <Empty>{t("sidebar.noSessions")}</Empty>}
             </Section>
-            <Section title="画布历史" allTo="/canvas" createTo="/canvas?mode=new" createLabel="新建画布">
-                {!projectsHydrated ? <Empty>加载中…</Empty> : projects.length ? projects.slice(0, RECENT_LIMIT).map((project) => <Link key={project.id} to={`/canvas/${encodeURIComponent(project.id)}`}
+            <Section title={t("sidebar.canvases")} allTo="/canvas" createTo="/canvas?mode=new" createLabel={t("sidebar.newCanvas")}>
+                {!projectsHydrated ? <Empty>{t("common:status.loading")}</Empty> : projects.length ? projects.slice(0, RECENT_LIMIT).map((project) => <Link key={project.id} to={`/canvas/${encodeURIComponent(project.id)}`}
                     className="flex h-8 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition hover:bg-foreground/[0.045] hover:text-foreground">
                     <LayoutGrid className="size-3.5 shrink-0 opacity-55" />
-                    <span className="min-w-0 flex-1 truncate">{project.title || "未命名画布"}</span>
-                </Link>) : <Empty>暂无画布</Empty>}
+                    <span className="min-w-0 flex-1 truncate">{project.title || t("sidebar.untitledCanvas")}</span>
+                </Link>) : <Empty>{t("sidebar.noCanvases")}</Empty>}
             </Section>
         </div>
-        {folded ? <div className="flex shrink-0 justify-center pb-3"><button type="button" onClick={onToggle} aria-label="展开侧栏" title="展开侧栏" className="grid size-8 place-items-center rounded-md text-muted-foreground cursor-pointer transition hover:text-foreground"><PanelLeftOpen className="size-4" /></button></div> : null}
+        {folded ? <div className="flex shrink-0 justify-center pb-3"><button type="button" onClick={onToggle} aria-label={t("sidebar.expand")} title={t("sidebar.expand")} className="grid size-8 place-items-center rounded-md text-muted-foreground cursor-pointer transition hover:text-foreground"><PanelLeftOpen className="size-4" /></button></div> : null}
     </motion.aside>
     <Dialog.Root open={Boolean(renameTarget)} onOpenChange={(open) => { if (!open && !busy) setRenameTarget(null); }}>
         <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 z-[1100] bg-black/45" />
             <Dialog.Content className="fixed left-1/2 top-1/2 z-[1100] w-[min(420px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-popover p-5 text-popover-foreground shadow-xl outline-none">
-                <Dialog.Title className="text-base font-semibold">重命名对话</Dialog.Title>
-                <Dialog.Description className="mt-1 text-sm text-muted-foreground">修改后的名称会显示在侧栏和对话历史中。</Dialog.Description>
-                <Input className="mt-4" aria-label="对话名称" value={renameTitle} autoFocus onChange={(event) => setRenameTitle(event.target.value)}
+                <Dialog.Title className="text-base font-semibold">{t("sidebar.renameTitle")}</Dialog.Title>
+                <Dialog.Description className="mt-1 text-sm text-muted-foreground">{t("sidebar.renameDescription")}</Dialog.Description>
+                <Input className="mt-4" aria-label={t("sidebar.renameLabel")} value={renameTitle} autoFocus onChange={(event) => setRenameTitle(event.target.value)}
                     onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) void saveRename(); if (event.key === "Escape" && !busy) setRenameTarget(null); }} />
                 <footer className="mt-5 flex justify-end gap-2">
-                    <Button type="button" variant="outline" disabled={busy} onClick={() => setRenameTarget(null)}>取消</Button>
-                    <Button type="button" disabled={busy || !renameTitle.trim()} onClick={() => void saveRename()}>{busy ? "保存中…" : "保存"}</Button>
+                    <Button type="button" variant="outline" disabled={busy} onClick={() => setRenameTarget(null)}>{t("common:actions.cancel")}</Button>
+                    <Button type="button" disabled={busy || !renameTitle.trim()} onClick={() => void saveRename()}>{busy ? t("common:actions.saving") : t("common:actions.save")}</Button>
                 </footer>
             </Dialog.Content>
         </Dialog.Portal>
@@ -155,11 +157,11 @@ export function AppSidebar({ items, brand, collapsed = false, onToggle }: Pick<P
         <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 z-[1100] bg-black/45" />
             <Dialog.Content className="fixed left-1/2 top-1/2 z-[1100] w-[min(420px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-popover p-5 text-popover-foreground shadow-xl outline-none">
-                <Dialog.Title className="text-base font-semibold">删除对话？</Dialog.Title>
-                <Dialog.Description className="mt-2 text-sm text-muted-foreground">{`“${deleteTarget?.title || "新对话"}”及其中的全部记录将被永久删除，此操作无法撤销。`}</Dialog.Description>
+                <Dialog.Title className="text-base font-semibold">{t("sidebar.deleteTitle")}</Dialog.Title>
+                <Dialog.Description className="mt-2 text-sm text-muted-foreground">{t("sidebar.deleteDescription", { title: deleteTarget?.title || t("sidebar.untitledSession") })}</Dialog.Description>
                 <footer className="mt-5 flex justify-end gap-2">
-                    <Button type="button" variant="outline" disabled={busy} onClick={() => setDeleteTarget(null)}>取消</Button>
-                    <Button type="button" variant="destructive" disabled={busy} onClick={() => void confirmRemove()}>{busy ? "删除中…" : "确认删除"}</Button>
+                    <Button type="button" variant="outline" disabled={busy} onClick={() => setDeleteTarget(null)}>{t("common:actions.cancel")}</Button>
+                    <Button type="button" variant="destructive" disabled={busy} onClick={() => void confirmRemove()}>{busy ? t("common:actions.deleting") : t("common:actions.confirmDelete")}</Button>
                 </footer>
             </Dialog.Content>
         </Dialog.Portal>
@@ -168,11 +170,12 @@ export function AppSidebar({ items, brand, collapsed = false, onToggle }: Pick<P
 }
 
 function Section({ title, allTo, createTo, createLabel, children }: { title: string; allTo: string; createTo?: string; createLabel?: string; children: ReactNode }) {
+    const { t } = useTranslation(["workbench", "common"]);
     return <section className="mt-4">
         <div className="flex h-8 items-center justify-between px-2">
             <h2 className="text-[11px] font-medium tracking-wide text-muted-foreground">{title}</h2>
             <div className="flex items-center gap-1">
-                <Link to={allTo} aria-label={`查看全部${title}`} className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground transition hover:bg-foreground/[0.06] hover:text-foreground">全部</Link>
+                <Link to={allTo} aria-label={t("sidebar.viewAllSection", { section: title })} className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground transition hover:bg-foreground/[0.06] hover:text-foreground">{t("common:actions.viewAll")}</Link>
                 {createTo ? <Link to={createTo} aria-label={createLabel} title={createLabel} className="grid size-6 place-items-center rounded text-muted-foreground transition hover:bg-foreground/[0.06] hover:text-foreground"><Plus className="size-3.5" /></Link> : null}
             </div>
         </div>

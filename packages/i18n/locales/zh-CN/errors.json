@@ -1,0 +1,14 @@
+{
+  "UNAUTHENTICATED": "请先登录后再继续。",
+  "FORBIDDEN": "你没有访问权限。",
+  "NOT_FOUND": "没有找到你要的内容。",
+  "VALIDATION_FAILED": "部分内容填写有误，请检查后重试。",
+  "INSUFFICIENT_CREDITS": "积分不足，无法完成此操作。",
+  "RATE_LIMITED": "请求过于频繁，请稍后再试。",
+  "MODERATION_BLOCKED": "该请求不符合内容规范，已被拦截。",
+  "MODEL_UNAVAILABLE": "该模型暂时不可用，请换一个模型试试。",
+  "PROVIDER_FAILED": "生成服务出错，已冻结的积分已退回。",
+  "NOT_IMPLEMENTED": "该功能暂未开放。",
+  "INTERNAL": "服务出了点问题，请重试。",
+  "NETWORK": "网络错误，请检查网络连接后重试。"
+}

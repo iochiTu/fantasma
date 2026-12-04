@@ -1,0 +1,43 @@
+{
+  "format": {
+    "long": "故事（长视频）",
+    "short": "短视频"
+  },
+  "steps": {
+    "idea": "创意",
+    "script": "剧本",
+    "cast": "角色与风格",
+    "storyboard": "分镜",
+    "export": "剪辑与导出"
+  },
+  "status": {
+    "draft": "草稿",
+    "queued": "排队中",
+    "running": "生成中",
+    "succeeded": "已完成",
+    "failed": "失败",
+    "canceled": "已取消"
+  },
+  "scene": {
+    "label": "第 {{number}} 场"
+  },
+  "shot": {
+    "label": "镜头 {{number}}"
+  },
+  "aspect": {
+    "landscape": "横屏 16:9",
+    "portrait": "竖屏 9:16",
+    "square": "方形 1:1"
+  },
+  "transition": {
+    "cut": "硬切",
+    "continue": "接续上一镜尾帧",
+    "crossfade": "交叉淡化"
+  },
+  "estimate": {
+    "title": "预计消耗",
+    "shots_other": "{{count}} 个镜头",
+    "summary": "{{shots}} · {{duration}} · 约 {{credits}}",
+    "confirm": "生成视频片段"
+  }
+}
