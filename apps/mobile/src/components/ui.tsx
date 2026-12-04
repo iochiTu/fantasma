@@ -1,0 +1,73 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import type { ComponentProps, ReactNode } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { radius, space, useTheme } from "../theme";
+
+export type IconName = ComponentProps<typeof Ionicons>["name"];
+
+export function Screen({ children, contentStyle }: { children: ReactNode; contentStyle?: StyleProp<ViewStyle> }) {
+    const theme = useTheme();
+    return <ScrollView style={{ backgroundColor: theme.background }} contentContainerStyle={[styles.screen, contentStyle]} keyboardShouldPersistTaps="handled">
+        {children}
+    </ScrollView>;
+}
+
+export function Title({ children }: { children: ReactNode }) {
+    const theme = useTheme();
+    return <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{children}</Text>;
+}
+
+export function SectionLabel({ children }: { children: ReactNode }) {
+    const theme = useTheme();
+    return <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>{children}</Text>;
+}
+
+export function Card({ children, onPress, accessibilityLabel }: { children: ReactNode; onPress?: () => void; accessibilityLabel?: string }) {
+    const theme = useTheme();
+    const style = [styles.card, { backgroundColor: theme.surface, borderColor: theme.border }];
+    if (!onPress) return <View style={style}>{children}</View>;
+    return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => [style, pressed && { opacity: 0.7 }]}>
+        {children}
+    </Pressable>;
+}
+
+export function Chip({ label, selected, icon, onPress }: { label: string; selected?: boolean; icon?: IconName; onPress?: () => void }) {
+    const theme = useTheme();
+    return <Pressable accessibilityRole="button" accessibilityState={{ selected: Boolean(selected) }} onPress={onPress}
+        style={[styles.chip, { borderColor: selected ? theme.text : theme.border, backgroundColor: selected ? theme.surfaceMuted : "transparent" }]}>
+        {icon ? <Ionicons name={icon} size={14} color={theme.text} /> : null}
+        <Text style={{ color: theme.text, fontSize: 13, fontWeight: selected ? "600" : "400" }}>{label}</Text>
+    </Pressable>;
+}
+
+export function PrimaryButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+    const theme = useTheme();
+    return <Pressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(disabled) }} disabled={disabled} onPress={onPress}
+        style={({ pressed }) => [styles.primary, { backgroundColor: theme.primary, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 }]}>
+        <Text style={{ color: theme.primaryText, fontSize: 16, fontWeight: "600" }}>{label}</Text>
+    </Pressable>;
+}
+
+export function EmptyState({ icon, title, hint }: { icon: IconName; title: string; hint: string }) {
+    const theme = useTheme();
+    return <View style={styles.empty}>
+        <Ionicons name={icon} size={40} color={theme.textMuted} />
+        <Text style={{ color: theme.text, fontSize: 17, fontWeight: "600", textAlign: "center" }}>{title}</Text>
+        <Text style={{ color: theme.textMuted, fontSize: 14, textAlign: "center", lineHeight: 20 }}>{hint}</Text>
+    </View>;
+}
+
+export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+    return <View style={[styles.row, style]}>{children}</View>;
+}
+
+const styles = StyleSheet.create({
+    screen: { padding: space.lg, gap: space.lg, paddingBottom: space.xxl },
+    title: { fontSize: 28, fontWeight: "700", letterSpacing: -0.5 },
+    sectionLabel: { fontSize: 13, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
+    card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
+    chip: { flexDirection: "row", alignItems: "center", gap: space.xs, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 6 },
+    primary: { borderRadius: radius.md, paddingVertical: 14, alignItems: "center" },
+    empty: { alignItems: "center", justifyContent: "center", gap: space.sm, paddingVertical: 64, paddingHorizontal: space.xl },
+    row: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+});

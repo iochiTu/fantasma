@@ -1,0 +1,38 @@
+import { useLocales } from "expo-localization";
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useEffect, useState } from "react";
+import { I18nextProvider, useTranslation } from "react-i18next";
+import { i18n, restoreLocalePreference, syncDeviceLocale } from "../i18n";
+import { useTheme } from "../theme";
+
+function RootStack() {
+    const { t } = useTranslation(["mobile", "common"]);
+    const theme = useTheme();
+    const deviceLocales = useLocales();
+    useEffect(syncDeviceLocale, [deviceLocales]);
+    return <>
+        <StatusBar style="auto" />
+        <Stack screenOptions={{
+            headerStyle: { backgroundColor: theme.background },
+            headerTintColor: theme.text,
+            headerBackTitle: t("common:actions.back"),
+            contentStyle: { backgroundColor: theme.background },
+        }}>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t("common:app.name") }} />
+            <Stack.Screen name="image" options={{ title: t("image.title") }} />
+            <Stack.Screen name="short" options={{ title: t("short.title") }} />
+            <Stack.Screen name="story" options={{ title: t("story.title") }} />
+        </Stack>
+    </>;
+}
+
+export default function RootLayout() {
+    // Apply the saved language before the first screen renders, so it never flashes in another one.
+    const [ready, setReady] = useState(false);
+    useEffect(() => { void restoreLocalePreference().finally(() => setReady(true)); }, []);
+    if (!ready) return null;
+    return <I18nextProvider i18n={i18n}>
+        <RootStack />
+    </I18nextProvider>;
+}

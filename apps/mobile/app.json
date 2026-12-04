@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "Fantasmai",
+    "slug": "fantasmai",
+    "scheme": "fantasmai",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.fantasmai.app",
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "en"
+      }
+    },
+    "android": {
+      "package": "com.fantasmai.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "locales": {
+      "en": "./src/locales/app-en.json",
+      "zh-Hans": "./src/locales/app-zh-Hans.json"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": ["en", "zh-Hans"],
+            "android": ["en", "zh-CN"]
+          },
+          "allowDynamicLocaleChangesAndroid": true
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,337 @@
+# Fantasmai — Product & Technical Plan
+
+AI creation app for **long-form video**, **short-form video**, and **image / prompt generation**.
+**Web:** a hosted fork of [infinite-canvas](https://github.com/basketikun/infinite-canvas). **Mobile:** a new app built around guided flows instead of a free canvas.
+**Models:** third-party APIs only for now (FLUX.2 for images, MiniMax H3 for video, plus an LLM for scripts and prompts).
+
+_Drafted 2026-12-03. Prices and limits for third-party models change often. Check them again before you set credit prices._
+
+---
+
+## 0. TL;DR
+
+1. **infinite-canvas is a single-user tool where users bring their own API keys (BYOK). It is not a multi-user product.** The web build is a static site: data lives in the browser and API keys sit in the browser. The CLI build runs a local server with no login, and the project warns against deploying it to a server. "Just use it for web" covers the **canvas UI**. You still have to build the **platform underneath it**: accounts, a server-side model gateway that holds *your* keys, credits and billing, cloud storage, and a job queue.
+2. **Good news: the codebase has clean seams for this.** The workbench gets its Storage, Model, Channel and Network adapters injected at startup (`workbench/startup/browser` and `workbench/startup/local`). Add a third entry, `startup/cloud`, that talks to your multi-tenant backend. Most of the canvas then works unchanged.
+3. **Mobile is not a canvas.** Use three guided flows (Image Studio, Short Video, Story) that produce the same assets and the same parent→child links. The web app can show that history as a canvas graph. On mobile, the history is a list. On web, it is the graph.
+4. **Long-form video is a pipeline, not a single model call.** H3 makes clips of roughly 4–15 s, so a 10-minute film is about 100 shots. The pipeline runs: script → shot list → cast/style references → keyframes (FLUX.2 multi-reference) → image-to-video (H3) → audio → server-side FFmpeg assembly. The hard problems are visual consistency and cost.
+5. **Stack:** TypeScript end to end. Use the fork's pnpm monorepo as the base and add Expo (React Native), a Node API, and workflow and render workers. That lets the canvas schema in `@infinite-canvas/shared`, which is pure zod with no React, DOM or Node dependencies, be reused by mobile and the backend.
+6. **Rough timeline:** about 5–6 months to public launch with 2–3 engineers plus a part-time designer (§9).
+
+---
+
+## 1. What infinite-canvas gives you, and what it doesn't
+
+What I found in the repo (MIT, TypeScript, Vite + React 19 + Zustand + Tailwind, pnpm monorepo, about 11k stars, actively updated):
+
+| Area | What exists | Gap for a hosted product |
+|---|---|---|
+| Canvas | Custom DOM canvas: nodes (image/text/video/audio/group), connections, minimap, undo/redo, import/export (`packages/workbench`) | Can be reused as is |
+| Canvas data | `CanvasDocument` zod schema in `packages/shared/src/canvas/schema/canvas.ts`; has `pluginDomains` for data owned by plugins | Can be reused, including on mobile and server |
+| Model calls | `packages/model-runtime` with built-in "call scripts" for OpenAI, Gemini, xAI, Hailuo/MiniMax, Kling, Seedance, Vidu and Wan | Scripts run through **`new Function` with no sandbox** (`script.ts:231`). Running user-written scripts on a shared server would let any user run code on it. Hosted mode must allow **built-in, reviewed adapters only**. The Hailuo script covers 01/02/2.3 (text-to-video, first/last frame). **H3's reference-to-video, 2K and audio need a new adapter, and FLUX.2 (BFL) needs one too.** |
+| Keys / channels | ChannelAdapter: the user enters a base URL and API key | Replace with a read-only **model catalog** that you control |
+| Storage | `StorageAdapter`: key-value collections (projects, images, media, previews, records, chats…) | Implement on Postgres (JSON) and R2/S3 (binary files) |
+| Server | `packages/server`: one process, data on the file system, task runner, `/api/models/*` and `/api/storage/*` | No auth, no tenants, no durable queue. Use it as the **API contract to copy**, not as the server you deploy. |
+| Agent | Built-in chat with canvas tools (AI SDK), MCP for external agents | Nice to have; keep for web power users |
+| Plugins | Plugin API v3: plugins can add nodes, pages, sidebars and settings, and store their data inside the project | **Build Storyboard and Timeline as plugins** so your fork diverges less from upstream |
+| Conversational creation | `pages/create`: a creation page in chat form | Good reference for the mobile Image Studio |
+| Collaboration | Out of scope by design (last write wins, no CRDT) | Fine for v1 |
+| Language | UI text is hard-coded in Chinese (a project rule) | Add i18n if your audience isn't Chinese. It is mechanical work but touches many files. |
+
+**Licensing:** MIT allows commercial and closed-source use. Keep the LICENSE file and copyright notice. The README also asks forks to keep the original author's credit and front-end branding. Decide how you will credit them.
+**Stability:** the README says data formats may change without migrations. Fork it, pin a commit, and merge from upstream on a schedule you choose (§4.1).
+
+---
+
+## 2. Product scope
+
+| Capability | Web (canvas) | Mobile (guided) |
+|---|---|---|
+| Text→image, image editing, multiple reference images (FLUX.2) | ✅ canvas nodes | ✅ Image Studio |
+| Prompt tools: enhance, image→prompt, prompt library | ✅ | ✅ |
+| Single video clip: text→video, image→video, first/last frame (H3) | ✅ | ✅ Quick Clip |
+| Short-form, 15–60 s, multiple shots, 9:16, captions | ✅ Storyboard plugin | ✅ Short Video flow |
+| Long-form, 1–10+ min, Story pipeline | ✅ Storyboard + canvas branching | ✅ Story flow (stepper) |
+| Free graph exploration, branching | ✅ | ❌ (Phase 5: read-only canvas viewer) |
+| Shared account, projects, library, credits | ✅ | ✅ |
+
+---
+
+## 3. Architecture
+
+```
+ ┌──────────────── Clients ────────────────┐
+ │  Web: infinite-canvas fork               │   Mobile: Expo (React Native)
+ │   workbench + startup/cloud adapters     │    Image Studio · Short · Story · Library
+ │   + Storyboard/Timeline plugins          │
+ └───────────────┬─────────────────────────┘
+                 │ HTTPS (REST + SSE) · auth token
+ ┌───────────────▼─────────────────────────────────────────────┐
+ │ Platform API (Node/TS, Hono or Fastify)                      │
+ │  auth · projects/canvas docs · story/shots · assets         │
+ │  credits ledger · model catalog · moderation · webhooks     │
+ └──────┬───────────────┬───────────────┬──────────────────────┘
+        │               │               │
+   Postgres         R2/S3 + CDN     Workflow engine (Inngest / Trigger.dev)
+   (users, credits,  (images, video,    │
+    jobs, stories,    renders, signed   ├─ Generation jobs → Model Gateway ─► FLUX.2 / MiniMax H3 /
+    canvas JSON)      URLs)             │                                     LLM / TTS (direct or via aggregator)
+                                        ├─ Story pipeline (fan-out per shot, approval gates)
+                                        └─ Render worker (FFmpeg container) → MP4 → R2
+                                                     │
+                                        Push (APNs/FCM via Expo) · SSE to web
+```
+
+### Components
+
+- **Platform API:** the only thing clients talk to. It holds no provider keys in client code, ever.
+- **Model Gateway** (an internal package): typed adapters per provider and a catalog table (§4.3).
+- **Workflow engine:** durable, retryable steps. Provider jobs take minutes, need polling, fan out to many shots, and pause for user approval. Raw cron or queue code gets painful quickly.
+- **Render worker:** an FFmpeg container (Cloud Run Jobs, Fly Machines, Modal, or similar) for joining clips, transitions, audio mixing and burned-in subtitles.
+
+---
+
+## 4. Key design decisions
+
+### 4.1 Fork strategy
+- **Your monorepo is a fork of infinite-canvas.** It is already a pnpm workspace with `apps/*` and `packages/*`. Add `apps/mobile`, `apps/api`, `apps/worker`, `packages/contracts` and `packages/model-gateway`. Add `remote upstream` and merge on a regular cadence, for example monthly.
+- Keep your changes in **new folders, new plugins and the new `startup/cloud` entry**. Touch upstream files only where you must: removing BYOK settings, adding login, i18n.
+- Ship a **hosted build flag**. It hides channel/API-key settings, the call-script editor, WebDAV and local-proxy settings, and the plugin upload UI (plugins run code in the page).
+
+### 4.2 Hosted web = new `startup/cloud` adapters
+Use `startup/local` (HTTP adapters → `packages/server`) as the template:
+
+| Adapter | Cloud implementation |
+|---|---|
+| StorageAdapter | Collections → `/api/storage/*`. JSON rows go to Postgres, keyed by (user, collection, key). Binary collections (images/media/previews) use **direct-to-R2 uploads with signed URLs**. |
+| ModelAdapter | `/api/models/*` → your gateway. Clients send `modelId` + params, never a script. |
+| ChannelAdapter | Read-only catalog: "which models can I use, at what credit cost". |
+| NetworkAdapter | Your API, used for any fetches that would otherwise hit CORS problems. |
+| WorkspaceConfigAdapter | Per-user settings in Postgres. |
+| Auth | New: a login gate before the workbench boots, with the token attached to every adapter request. |
+
+### 4.3 Model gateway and catalog
+- **Catalog table:** `model_id`, provider, capabilities (`t2i`, `i2i_multi_ref`, `t2v`, `i2v_first`, `i2v_first_last`, `ref2v`, `tts`, `llm`), allowed durations/resolutions/aspects, provider cost per unit, credits per unit, enabled flag, fallback model. Clients see friendly tiers ("Fast" / "Quality"), not raw model names.
+- **Job lifecycle:** validate → **moderate the prompt** → estimate cost → **reserve credits (hold)** → submit to the provider with an idempotency key → webhook or poll → **copy the result to R2 right away** (provider URLs expire) → moderate the output → make a poster/thumbnail → **settle credits** (refund the hold if it failed) → notify (SSE / push).
+- **Inputs:** providers fetch reference images from short-lived **signed R2 URLs**. This is the cloud version of `utils.toPublicUrl`.
+- **Direct API vs aggregator:** start with one aggregator (fal, Atlas Cloud, Vercel AI Gateway and others list both FLUX.2 and H3) for speed and fallback. Move high-volume models to direct MiniMax/BFL contracts when the price difference matters.
+- **Limits:** per-user concurrency, daily spending caps, and per-provider throughput throttles. Long-form fan-out can hit provider rate limits.
+- **LLM steps** (scripts, shot breakdown, prompt enhancement, image→prompt): use structured output. For example, Claude Sonnet 5.5 (`claude-sonnet-5-5`) for scripting and Haiku 5.5 (`claude-haiku-5-5`) for cheap prompt rewrites. The fork already uses the AI SDK.
+
+### 4.4 Data ownership: avoid lost writes
+- **The canvas document is owned by the client** (upstream design: the page holds live state and the last save wins). Store it as one JSON row per project.
+- **Story, Shot, Take, Asset and Job records are owned by the server** and live as normalized Postgres rows. Background jobs finish while the user is editing. If those results were written into the canvas blob, the next client save would erase them.
+- Canvas nodes **reference** asset and shot IDs. Clients apply job results the way upstream already does with task bindings.
+- **Mobile does not edit canvas JSON in v1.** Its results go to the Library and the Story tables. On web, users can drag them into a canvas, and "Lay out story on canvas" builds groups and nodes from Story rows.
+- Every asset stores `parent_asset_ids` (lineage). That is how a mobile "variation → animate → extend" chain can later appear as connected nodes on web.
+
+### 4.5 Credits and payments
+- An **append-only credit ledger** plus holds. Credits = provider cost × margin. **Show the estimate before every expensive action**; long-form needs an explicit confirmation sheet.
+- **Web:** Stripe (subscription with monthly credits, plus top-up packs).
+- **Mobile:** digital credits bought in the app generally have to use **Apple In-App Purchase or Google Play Billing**. RevenueCat unifies both with Stripe entitlements. Check the current store rules in your launch regions.
+
+### 4.6 Storage and media
+- R2 is a good default because video makes egress the main cost and R2 has no egress fees. Serve through a CDN.
+- Store an original, a poster frame, a thumbnail, and for long renders an optional HLS rendition.
+- Mobile uploads: resumable (tus or multipart), compressed on the device first.
+
+---
+
+## 5. Long-form video pipeline ("Story")
+
+```
+Idea ─► Script ─► Shot list ─► Cast & Style ─► Keyframes ─► Animatic ─► Clips ─► Assembly ─► Render
+ LLM     LLM       LLM (JSON)   FLUX.2 sheets   FLUX.2       stills+TTS   H3 i2v   timeline    FFmpeg
+                                (locked refs)   multi-ref    (cheap!)     per shot  + audio     worker
+        [user edits] [user edits] [user approves] [approve/regen] [approve $$] [retake]  [edit]
+```
+
+**Data model** (lives in `packages/contracts`, shared by web, mobile and API):
+```ts
+Story     { id, projectId, format: 'long'|'short', aspect: '16:9'|'9:16'|'1:1',
+            targetSec, logline, style: StyleBible, cast: Character[], scenes: Scene[] }
+StyleBible{ preset, palette, lighting, lens, negative, refAssetIds[] }
+Character { id, name, description, voiceId?, refAssetIds[] }      // FLUX.2 character sheet
+Scene     { id, order, title, summary, shots: Shot[] }
+Shot      { id, order, description, camera, durationSec, characterIds[],
+            dialogue?, voiceover?, transition: 'cut'|'continue'|'crossfade',
+            keyframe?: TakeRef, clip?: TakeRef, takes: Take[] }
+Take      { id, kind: 'image'|'video'|'audio', assetId, modelId, prompt, seed?,
+            status, credits, selected }
+Timeline  { tracks: { video: ClipRef[], voice: AudioRef[], music?: AudioRef, captions: Cue[] } }
+```
+
+**How to get consistent visuals** (the biggest quality risk):
+1. Make **character and location reference sheets** once. Feed them to **every** keyframe through FLUX.2 multi-reference (up to about 8–10 images, depending on the provider).
+2. Build every clip **image→video from an approved keyframe**. Never use text→video for story shots.
+3. For `transition: 'continue'` shots, use the **previous clip's last frame as the next first frame**. Use H3's first+last frame mode when both ends matter.
+4. Write the style bible into every prompt through templates, not by hand.
+5. Show "regenerate this shot" in one place, so users fix one shot instead of rerunning everything.
+
+**Control cost:**
+- **Animatic preview** first: keyframes plus TTS timed to shot durations. It costs about 1/20 of the video and catches story problems early.
+- **Draft vs final:** 768p draft, then re-render only the approved shots at 2K.
+- **Approval gate** with a total estimate ("96 shots · 9m40s · ≈ N credits") before clip generation starts.
+
+**Audio:** H3 can generate synchronized audio for each clip. For long-form, also plan a **separate voiceover/dialogue track** (TTS, for example MiniMax speech or ElevenLabs) and a music bed, mixed in the render step so the sound stays consistent across clips.
+
+**Render worker (FFmpeg):** normalize clips (fps, resolution, SAR) → join with transitions → mix voice, music and clip audio with ducking → burn in or attach subtitles (generate them from the script, or run speech-to-text) → loudness normalization → MP4 (H.264/AAC), plus a poster image. Consider **Remotion** later for template-heavy short-form graphics. Check its company-license terms first.
+
+**Short-form** is the same pipeline with presets: 9:16, 3–8 shots, 15–60 s, auto captions, hook-first script template, export straight to share sheets.
+
+---
+
+## 6. Mobile app: simplifying the canvas
+
+**Principle:** the canvas is a graph you edit by hand. Mobile hides the graph behind **actions on cards**. Each action ("Use as reference", "Animate", "Variation", "Extend") silently records a parent→child edge. You keep the canvas's power (lineage, branching, reuse) without dragging wires on a 6-inch screen.
+
+**Navigation:** bottom tabs **Create · Projects · Library · Profile**.
+
+### 6.1 Image Studio (image + prompt generation)
+- A chat-style screen, modeled on upstream `pages/create`: results stream above a **composer**.
+- Composer: prompt field · **✨ Enhance** (LLM rewrite) · **+ References** (camera, photos, Library; multiple references for FLUX.2) · chips for aspect, style preset, count, Fast/Quality.
+- **Prompt tools:** image→prompt (pick a photo, the vision LLM writes an editable prompt), prompt library (reuse upstream's prompt-source JSON format), saved prompts.
+- Result viewer (full screen, swipe between results): Variations · Edit · Use as reference · **Animate → video** · Upscale · Save · Share · Copy prompt.
+
+### 6.2 Short Video
+- **Quick Clip:** a prompt or photo makes one 5–15 s clip, vertical by default, with first/last frame as an option.
+- **Short Story (15–60 s):** idea → the AI drafts 3–8 shots → vertical **swipe cards** (keyframe + one-line prompt) → "Generate all" → auto-assembled preview with captions and music → Export or Share.
+
+### 6.3 Story (long-form): a 5-step stepper that saves progress
+1. **Idea:** logline, genre, target length (1/3/5/10 min), aspect, style preset.
+2. **Script:** AI draft, edit or regenerate by scene.
+3. **Cast & Look:** character reference sheets; tap to regenerate; **lock** them.
+4. **Storyboard:** a vertical list grouped by scene. Each shot card shows a keyframe thumbnail, a description and a duration. Bulk "Generate keyframes" → **Preview animatic** → "Generate clips" with a cost confirmation sheet.
+5. **Edit & Export:** a simple horizontal clip strip (long-press drag to reorder, trim handles), switches for voiceover/music/captions → **Render on server** → push notification → save or share.
+
+### 6.4 Mobile-specific rules
+- All heavy work happens on the server. The app can be closed, and **push notifications** report finished jobs and renders.
+- Never render long-form on the device. Preview with server-made proxies.
+- Projects created on web appear in an **outline view** (groups → nodes as lists). A read-only Skia canvas viewer is Phase 5.
+- App Store requirements for AI and user-generated-content apps: moderation, report and block, **in-app account deletion**, a EULA, an accurate age rating, and IAP for credits.
+
+---
+
+## 7. Tech stack (recommended)
+
+| Layer | Choice | Why |
+|---|---|---|
+| Monorepo | Fork's pnpm workspace + Turborepo | Already the upstream setup |
+| Web | infinite-canvas (Vite, React 19, Zustand, Tailwind, shadcn) | As you specified |
+| Mobile | **Expo (React Native) + Expo Router**, EAS Build/Update, expo-video, expo-image, Reanimated + Gesture Handler, NativeWind, Zustand + TanStack Query | Shares TS types and `@infinite-canvas/shared` with web and API; same state libraries as web. Watch out: Metro with pnpm may need `node-linker=hoisted` or a Metro config for symlinks. |
+| API | Node 22 + **Hono** or Fastify, zod contracts | Same language as the upstream server and shared schemas |
+| DB / Auth | Postgres (Supabase or Neon) + Supabase Auth / Clerk / Better Auth | Email, Google, and **Sign in with Apple** (needed on iOS if you offer other social logins) |
+| Jobs | **Inngest** or **Trigger.dev** | Durable steps, fan-out, waiting for approval or webhooks |
+| Storage | Cloudflare R2 + CDN | No egress fees on video |
+| Render | FFmpeg in a container job runner | Simple and cheap; Remotion is optional later |
+| Payments | Stripe (web) + RevenueCat (IAP) | Store rules |
+| Moderation | LLM/classifier on prompts + an image/video moderation API on outputs | Store approval and provider terms |
+| Observability | Sentry, PostHog, OpenTelemetry; per-job cost dashboard | Cost visibility from day one |
+
+---
+
+## 8. Repo layout
+
+```
+fantasmai/                      # = fork of basketikun/infinite-canvas
+  apps/
+    web/                        # upstream web app + hosted build flag + login
+    mobile/                     # NEW Expo app
+    api/                        # NEW platform API
+    worker/                     # NEW workflow functions + FFmpeg render image
+    cli/ desktop/ docs/ proxy/  # upstream, untouched (or removed from the build)
+  packages/
+    workbench/                  # upstream + src/startup/cloud.ts + cloud adapters
+    shared/                     # upstream canvas schema (used by mobile/api too)
+    model-runtime/              # upstream (reference; hosted mode uses model-gateway)
+    contracts/                  # NEW zod: API, Story/Shot/Take, catalog, credits
+    model-gateway/              # NEW provider adapters (FLUX.2, H3, LLM, TTS), pricing
+  plugins/
+    storyboard/                 # NEW web plugin: Story view, "lay out on canvas"
+    timeline/                   # NEW web plugin: assembly + render trigger
+```
+
+---
+
+## 9. Roadmap
+
+Rough estimates for 2–3 engineers plus a part-time designer. Phase 2 can overlap Phase 1 once the API contracts are stable.
+
+### Phase 0: Foundations and spikes (≈2 weeks)
+- Fork, run web locally, read the adapter code and `startup/local`.
+- **Spikes**, each with a written result:
+  1. FLUX.2 and H3 end to end: measure latency, failure rate, and real cost per second and per image.
+  2. **Consistency test:** 6–10 shots with the same character (multi-reference keyframes → H3 image→video). This is the go/no-go check for long-form quality.
+  3. Join 10 clips with FFmpeg, adding crossfades, voiceover and subtitles.
+  4. An Expo app that imports `@infinite-canvas/shared` under Metro in the monorepo.
+- Decide: aggregator vs direct, auth vendor, job engine, target market and language (§12).
+- **Exit:** spike reports, cost sheet, chosen vendors.
+
+### Phase 1: Platform + hosted web (≈5–6 weeks)
+- API: auth, projects/canvas JSON, assets with R2 signed upload/download, model catalog, credits ledger with holds, generation jobs, webhooks/polling, SSE.
+- Gateway adapters: FLUX.2 (t2i, multi-reference edit), H3 (t2v, i2v first / first+last, ref2v), LLM (enhance, image→prompt).
+- Web: `startup/cloud` adapters, login, hosted build flag (hide BYOK, call-script editor, plugin upload), credit balance and estimate UI, prompt moderation, Stripe.
+- **Exit:** a signed-in user creates canvases, generates images and clips on *your* keys, sees credits charged and refunded, and finds their work on another device.
+
+### Phase 2: Mobile MVP for image and short video (≈5–6 weeks)
+- Auth, Home/Create, **Image Studio** with prompt tools, **Quick Clip**, **Short Story (15–60 s)** with server render, Library, push notifications, save/share, RevenueCat IAP, account deletion, report content.
+- Render worker v1 (join + captions + music).
+- **Exit:** TestFlight / Play internal testing; a short-form video goes from idea to shared file on a phone in under 10 minutes.
+
+### Phase 3: Long-form Story pipeline (≈6–8 weeks)
+- Story data model and API; LLM script → shot list; Cast & Style sheets; keyframes with multiple references; **animatic preview**; batch clip generation with an approval gate and throttling; last-frame chaining; retakes; TTS voiceover; render worker v2 (audio ducking, loudness, subtitles, 2K finals).
+- Web: Storyboard and Timeline plugins, plus "lay out story on canvas".
+- Mobile: the 5-step Story flow.
+- **Exit:** a 3–5 minute story with consistent characters, rendered and exported from either platform; cost per finished minute measured.
+
+### Phase 4: Launch hardening (≈3–4 weeks)
+- Output moderation, abuse limits, store review prep, AI-content labeling, privacy policy and terms, analytics funnels, cost alerts, load test of fan-out, landing page and pricing page.
+
+### Phase 5: Later
+- Read-only (then light-edit) canvas on mobile (Skia); templates marketplace; collaboration; caching and reusing shots; **self-hosting open-weight models** once volume justifies GPUs (one source describes H3 as open-weight; check this).
+
+---
+
+## 10. Cost model (rough, from public third-party prices, Dec 2026)
+
+| Item | Approximate provider cost |
+|---|---|
+| MiniMax H3 video | about $0.08–0.09/s at 768P, about $0.13–0.15/s at 2K (resellers differ; Alibaba lists CNY 0.50/s at 768P and CNY 0.80/s at 2K) |
+| FLUX.2 image | Priced per megapixel, about $0.03–0.07/MP depending on tier and host |
+| LLM (script, shots, prompts) | Very small compared with video |
+
+- **30 s short:** about $2.40–4.50 per full pass of video, plus about 6 keyframes.
+- **10 min long-form:** about 600 s, so **$48–90 per full video pass**, plus about 100 keyframes ($3–7). With realistic retakes (1.5–3×), plan on **$75–270 per finished 10 minutes**. That is why the animatic, draft resolution and per-shot approval are product requirements, not polish.
+- Set credit prices from these numbers with margin. Hold credits before submitting a job and settle after it finishes.
+
+---
+
+## 11. Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Characters and scenes look different from shot to shot | Reference sheets + multi-reference keyframes + image→video only + last-frame chaining + per-shot retake. Validate in the Phase 0 spike before committing to long-form. |
+| Runaway cost or abuse | Credit holds, estimates, approval gates, per-user concurrency and daily caps, moderation, Fast/Quality tiers |
+| Provider changes (price, rate limits, deprecations, content rules) | Gateway abstraction, catalog fallbacks, aggregator plus direct, nightly smoke tests per model |
+| Upstream churn (no data-compatibility promise, very active) | Pinned fork, scheduled merges, keep changes in new packages and plugins, your own schema version |
+| Unsandboxed call scripts (`new Function`) | Hosted mode runs only reviewed adapters; no user scripts or plugin uploads on the server or in the hosted web build |
+| Lost writes between background jobs and the client-owned canvas | Story, Shot, Take and Asset are owned by the server; the canvas only references IDs (§4.4) |
+| Long waits (minutes per clip) | Run in the background with push and SSE, fan out in parallel with throttling, show progress per shot |
+| App Store rejection | Moderation, report/block, account deletion, IAP, EULA, age rating, from Phase 2 on |
+| Legal: likeness, copyright, AI labeling (for example EU AI Act transparency rules), privacy for uploaded photos | Rules against real-person likeness, AI-generated labels or metadata, data processing agreements with providers, review by counsel before launch |
+
+---
+
+## 12. Open decisions (needed before Phase 1)
+
+1. **Target market and language:** mainland China, global, or both. This affects providers (MiniMax domestic vs international endpoints), payments, i18n effort (the upstream UI is Chinese-only), and regulation.
+2. **Business model:** subscription with monthly credits, pay-as-you-go packs, or both. Is BYOK ever allowed (for example a "Pro: bring your key" tier on web)?
+3. **Aggregator vs direct** model contracts at launch.
+4. **Which comes first:** short-form (faster to value, cheaper) or long-form (stronger differentiation, higher risk). This plan puts short-form first and long-form in Phase 3.
+5. **Branding and credit** for upstream infinite-canvas in the hosted product.
+
+---
+
+### Sources
+- infinite-canvas repo, README, AGENTS.md, docs (architecture, license): https://github.com/basketikun/infinite-canvas
+- MiniMax H3: Alibaba Model Studio https://help.aliyun.com/en/model-studio/minimax-h3 · Vercel AI Gateway https://vercel.com/ai-gateway/models/minimax-h3 · Atlas Cloud pricing guide https://www.atlascloud.ai/blog/guides/minimax-h3-api-pricing · MindStudio https://www.mindstudio.ai/models/minimax-h3 · getimg https://getimg.ai/developers/minimax-h3
+- FLUX.2: BFL docs https://docs.bfl.ai/flux_2/flux2_overview · BFL announcement https://bfl.ai/blog/flux-2 · fal https://fal.ai/flux-2 · Together AI https://www.together.ai/blog/flux-2-multi-reference-image-generation-now-available-on-together-ai

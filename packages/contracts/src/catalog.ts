@@ -1,0 +1,57 @@
+import { z } from "zod";
+
+/** What a model can do. Video capabilities follow how the pipeline uses them, not provider naming. */
+export const MODEL_CAPABILITIES = [
+    "text_to_image",
+    "image_edit_multi_ref",
+    "text_to_video",
+    "image_to_video_first",
+    "image_to_video_first_last",
+    "reference_to_video",
+    "text_to_speech",
+    "llm",
+] as const;
+export const modelCapabilitySchema = z.enum(MODEL_CAPABILITIES);
+export type ModelCapability = z.infer<typeof modelCapabilitySchema>;
+
+/** Users pick a tier; the catalog decides which model serves it. */
+export const modelTierSchema = z.enum(["fast", "quality"]);
+export type ModelTier = z.infer<typeof modelTierSchema>;
+
+export const aspectRatioSchema = z.enum(["16:9", "9:16", "1:1"]);
+export type AspectRatio = z.infer<typeof aspectRatioSchema>;
+
+/** Translation key under story:aspect for each ratio (":" can't appear in i18next keys). */
+export const ASPECT_RATIO_KEYS = { "16:9": "landscape", "9:16": "portrait", "1:1": "square" } as const satisfies Record<AspectRatio, string>;
+
+export const pricingSchema = z.discriminatedUnion("unit", [
+    z.object({ unit: z.literal("image"), credits: z.number().positive() }),
+    z.object({ unit: z.literal("megapixel"), credits: z.number().positive() }),
+    /** Video: credits per second, keyed by resolution (e.g. "768p", "2k"). */
+    z.object({ unit: z.literal("second"), creditsByResolution: z.record(z.number().positive()) }),
+    z.object({ unit: z.literal("character"), creditsPer1k: z.number().positive() }),
+]);
+export type Pricing = z.infer<typeof pricingSchema>;
+
+export const modelCatalogEntrySchema = z.object({
+    /** Stable id clients send, e.g. "flux-2-pro". Never a provider URL or key. */
+    id: z.string().regex(/^[a-z0-9][a-z0-9.-]*$/),
+    displayName: z.string(),
+    provider: z.string(),
+    capabilities: z.array(modelCapabilitySchema).min(1),
+    tier: modelTierSchema,
+    durationsSec: z.array(z.number().positive()).optional(),
+    resolutions: z.array(z.string()).optional(),
+    aspectRatios: z.array(aspectRatioSchema).optional(),
+    maxReferenceImages: z.number().int().nonnegative().optional(),
+    pricing: pricingSchema,
+    enabled: z.boolean(),
+});
+export type ModelCatalogEntry = z.infer<typeof modelCatalogEntrySchema>;
+
+/** Credits for one video clip, or null if the model doesn't price that resolution. */
+export function videoClipCredits(entry: ModelCatalogEntry, seconds: number, resolution: string): number | null {
+    if (entry.pricing.unit !== "second") return null;
+    const rate = entry.pricing.creditsByResolution[resolution];
+    return rate === undefined ? null : Math.ceil(rate * seconds);
+}

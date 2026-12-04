@@ -1,0 +1,48 @@
+import { z } from "zod";
+
+/**
+ * Error codes the API returns. Each code has a message in packages/i18n/locales/<locale>/errors.json,
+ * so clients can show it in the user's language even when the server message is in another one.
+ */
+export const API_ERROR_CODES = [
+    "UNAUTHENTICATED",
+    "FORBIDDEN",
+    "NOT_FOUND",
+    "VALIDATION_FAILED",
+    "INSUFFICIENT_CREDITS",
+    "RATE_LIMITED",
+    "MODERATION_BLOCKED",
+    "MODEL_UNAVAILABLE",
+    "PROVIDER_FAILED",
+    "NOT_IMPLEMENTED",
+    "INTERNAL",
+] as const;
+export const apiErrorCodeSchema = z.enum(API_ERROR_CODES);
+export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
+
+/** HTTP status for each code, so every handler maps errors the same way. */
+export const API_ERROR_STATUS: Record<ApiErrorCode, number> = {
+    UNAUTHENTICATED: 401,
+    FORBIDDEN: 403,
+    NOT_FOUND: 404,
+    VALIDATION_FAILED: 422,
+    INSUFFICIENT_CREDITS: 402,
+    RATE_LIMITED: 429,
+    MODERATION_BLOCKED: 422,
+    MODEL_UNAVAILABLE: 503,
+    PROVIDER_FAILED: 502,
+    NOT_IMPLEMENTED: 501,
+    INTERNAL: 500,
+};
+
+export const apiErrorSchema = z.object({
+    error: z.object({
+        code: apiErrorCodeSchema,
+        /** Already localized for the request's locale. */
+        message: z.string(),
+        /** Field problems for VALIDATION_FAILED: path → issue codes. */
+        fields: z.record(z.array(z.string())).optional(),
+        requestId: z.string().optional(),
+    }),
+});
+export type ApiErrorBody = z.infer<typeof apiErrorSchema>;
