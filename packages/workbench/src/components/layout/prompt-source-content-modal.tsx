@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Copy, Ellipsis, FolderPlus, Inbox, LoaderCir
 import { Dialog } from "radix-ui";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
 
 import { PromptDetailDialog } from "@workbench/components/prompts/prompt-detail-dialog";
 import { useCopyText } from "@workbench/hooks/use-copy-text";
@@ -17,6 +18,7 @@ import "./prompt-source-content-modal.css";
 const pageSize = 10;
 
 export function PromptSourceContentModal({ source, open, signal, trigger, onClose }: { source: PromptSource; open: boolean; signal: AbortSignal; trigger: HTMLButtonElement; onClose: () => void }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const [items, setItems] = useState<Prompt[]>([]);
     const [page, setPage] = useState(1);
     const table = useRef<HTMLTableElement>(null);
@@ -42,7 +44,7 @@ export function PromptSourceContentModal({ source, open, signal, trigger, onClos
         } catch (error) {
             if (!view.aborted) {
                 console.error("[prompts] read source content", error);
-                toast.error("拉取提示词失败，请重试。", workbenchMessageOptions.error);
+                toast.error(t("promptSources.content.fetchFailed"), workbenchMessageOptions.error);
             }
         } finally {
             if (reading.current === view) reading.current = null;
@@ -63,7 +65,7 @@ export function PromptSourceContentModal({ source, open, signal, trigger, onClos
 
     const copyPrompt = (text: string) => {
         const view = activeView.current;
-        if (view) void copyText(text, "提示词已复制", view);
+        if (view) void copyText(text, t("home.promptCopied"), view);
     };
 
     const saveAsset = async (item: Prompt) => {
@@ -73,11 +75,11 @@ export function PromptSourceContentModal({ source, open, signal, trigger, onClos
         try {
             const result = await savePromptAssets(item, view);
             if (view.aborted) return;
-            if (result.imageFailed) toast.warning("文本已加入，封面图片暂时无法保存。", workbenchMessageOptions.warning);
-            else toast.success("已加入我的资产", workbenchMessageOptions.success);
+            if (result.imageFailed) toast.warning(t("home.assetSavedPartial"), workbenchMessageOptions.warning);
+            else toast.success(t("home.assetSaved"), workbenchMessageOptions.success);
         } catch (error) {
             console.error("[prompts] save source asset", error);
-            if (!view.aborted) toast.error("暂时无法保存素材，请重试。", workbenchMessageOptions.error);
+            if (!view.aborted) toast.error(t("home.assetSaveFailed"), workbenchMessageOptions.error);
         } finally {
             if (!view.aborted) setSaving((current) => current.filter((id) => id !== item.id));
         }
@@ -97,21 +99,21 @@ export function PromptSourceContentModal({ source, open, signal, trigger, onClos
                                 event.preventDefault();
                                 if (!signal.aborted && trigger.isConnected && (document.activeElement === document.body || event.currentTarget instanceof HTMLElement && event.currentTarget.contains(document.activeElement))) trigger.focus({ preventScroll: true });
                             }}>
-                            <Dialog.Close aria-label="关闭" className="absolute top-3 right-3 grid size-8 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"><X aria-hidden className="size-4" /></Dialog.Close>
+                            <Dialog.Close aria-label={t("common:actions.close")} className="absolute top-3 right-3 grid size-8 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"><X aria-hidden className="size-4" /></Dialog.Close>
                             <header className="mb-2 flex flex-wrap items-center justify-between gap-2 pr-6">
                                 <div className="min-w-0">
-                                    <Dialog.Title className="break-words text-base font-semibold">{source.name} · 提示词内容</Dialog.Title>
-                                    <Dialog.Description className="mt-0.5 text-xs text-muted-foreground">共 {items.length} 条</Dialog.Description>
+                                    <Dialog.Title className="break-words text-base font-semibold">{t("promptSources.content.title", { name: source.name })}</Dialog.Title>
+                                    <Dialog.Description className="mt-0.5 text-xs text-muted-foreground">{t("promptSources.content.total", { count: items.length })}</Dialog.Description>
                                 </div>
                                 <Button type="button" size="xs" variant="outline" aria-disabled={loading} aria-busy={loading} onClick={() => void load(true)}>
-                                    {loading ? <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> : <RefreshCw aria-hidden className="size-3.5" />}立即更新
+                                    {loading ? <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> : <RefreshCw aria-hidden className="size-3.5" />}{t("promptSources.content.refresh")}
                                 </Button>
                             </header>
                             <div className="relative" aria-busy={loading}>
                                 <Table ref={table} className="prompt-content-table table-fixed">
                                     <colgroup><col className="w-[72px]" /><col /><col className="w-[200px]" /><col className="w-[210px]" /></colgroup>
                                     <TableHeader className="sticky top-0 z-1">
-                                        <TableRow>{["封面", "标题", "标签", "操作"].map((heading) => <TableHead key={heading} scope="col">{heading}</TableHead>)}</TableRow>
+                                        <TableRow>{[t("promptSources.content.cover"), t("promptSources.content.titleColumn"), t("promptSources.content.tags"), t("promptSources.content.actions")].map((heading) => <TableHead key={heading} scope="col">{heading}</TableHead>)}</TableRow>
                                     </TableHeader>
                                     <TableBody>
                                         {items.slice((page - 1) * pageSize, page * pageSize).map((item) => <TableRow key={item.id}>
@@ -122,27 +124,27 @@ export function PromptSourceContentModal({ source, open, signal, trigger, onClos
                                             </TableCell>
                                             <TableCell><div className="flex flex-wrap gap-1">{item.tags.slice(0, 4).map((tag) => <span key={tag} className="generation-wait-tag">{tag}</span>)}</div></TableCell>
                                             <TableCell><div className="flex flex-wrap gap-1">
-                                                <Button type="button" size="xs" variant="ghost" aria-label="复制" onClick={() => copyPrompt(item.prompt)}><Copy aria-hidden className="size-3.5" />复制</Button>
-                                                <Button type="button" size="xs" variant="ghost" aria-label="详情" onClick={(event) => setDetail({ prompt: item, container: event.currentTarget.closest<HTMLElement>('[role="dialog"]') })}>详情</Button>
+                                                <Button type="button" size="xs" variant="ghost" aria-label={t("common:actions.copy")} onClick={() => copyPrompt(item.prompt)}><Copy aria-hidden className="size-3.5" />{t("common:actions.copy")}</Button>
+                                                <Button type="button" size="xs" variant="ghost" aria-label={t("promptSources.content.details")} onClick={(event) => setDetail({ prompt: item, container: event.currentTarget.closest<HTMLElement>('[role="dialog"]') })}>{t("promptSources.content.details")}</Button>
                                                 <Button type="button" size="xs" variant="ghost" aria-disabled={saving.includes(item.id)} aria-busy={saving.includes(item.id)} onClick={() => void saveAsset(item)}>
-                                                    {saving.includes(item.id) ? <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> : <FolderPlus aria-hidden className="size-3.5" />}加入我的资产
+                                                    {saving.includes(item.id) ? <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> : <FolderPlus aria-hidden className="size-3.5" />}{t("promptSources.content.addToAssets")}
                                                 </Button>
                                             </div></TableCell>
                                         </TableRow>)}
                                         {!items.length && <TableRow><TableCell colSpan={4}>
                                             <div className="grid min-h-24 place-content-center justify-items-center gap-2 text-muted-foreground">
-                                                <Inbox aria-hidden className="size-9 opacity-60" />暂无提示词
+                                                <Inbox aria-hidden className="size-9 opacity-60" />{t("promptSources.content.empty")}
                                             </div>
                                         </TableCell></TableRow>}
                                     </TableBody>
                                 </Table>
-                                {loading && <div className="absolute inset-0 grid place-items-center bg-background/60" role="status" aria-label="正在拉取提示词"><LoaderCircle aria-hidden className="size-5 animate-spin" /></div>}
+                                {loading && <div className="absolute inset-0 grid place-items-center bg-background/60" role="status" aria-label={t("promptSources.content.fetching")}><LoaderCircle aria-hidden className="size-5 animate-spin" /></div>}
                             </div>
-                            {items.length > 0 && <nav aria-label="提示词内容分页" className="my-4">
+                            {items.length > 0 && <nav aria-label={t("promptSources.content.pagination")} className="my-4">
                                 <Pagination prefixCls="prompt-content-pages" current={page} pageSize={pageSize} total={items.length} showSizeChanger={false}
                                     onChange={(next) => { setPage(next); table.current?.parentElement?.scrollTo({ top: 0 }); }}
-                                    prevIcon={<button type="button" tabIndex={-1} aria-label="上一页"><ChevronLeft /></button>}
-                                    nextIcon={<button type="button" tabIndex={-1} aria-label="下一页"><ChevronRight /></button>}
+                                    prevIcon={<button type="button" tabIndex={-1} aria-label={t("promptSources.content.prevPage")}><ChevronLeft /></button>}
+                                    nextIcon={<button type="button" tabIndex={-1} aria-label={t("promptSources.content.nextPage")}><ChevronRight /></button>}
                                     jumpPrevIcon={<Ellipsis />} jumpNextIcon={<Ellipsis />} />
                             </nav>}
                         </Dialog.Content>

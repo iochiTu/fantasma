@@ -1,6 +1,7 @@
 import { LoaderCircle, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { useMatch, useNavigate } from "react-router-dom";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { getStorageError, subscribeStorageError } from "@workbench/services/storage/status";
@@ -12,6 +13,7 @@ import { useThemeStore } from "@workbench/stores/use-theme-store";
 import "./storage-notice.css";
 
 export function StorageNotice({ children }: { children: (open: boolean) => ReactNode }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const customColors = useThemeStore((state) => Boolean(state.appearance && !state.appearance.useDefaultColors));
     const [ownsFocus, setOwnsFocus] = useState(false);
     const returnFocus = useRef<HTMLElement | null>(null);
@@ -50,8 +52,8 @@ export function StorageNotice({ children }: { children: (open: boolean) => React
     const open = Boolean(noticeKey) && dismissedNotice !== noticeKey;
     const { scope, copyProject, deleteProjects, creating } = useCanvasProjectActions(`storage-notice:${projectId ?? ""}:${noticeKey}:${open}`);
     useEffect(() => setDismissedNotice(""), [noticeKey]);
-    const title = deletionIssue ? "画布尚未删除完成" : projectIssue ? "画布尚未保存" : "暂时无法读取或保存";
-    const message = deletionIssue ? "画布尚未删除完成，请确认保存位置可用后重试删除。" : projectIssue ? "画布尚未保存，请确认保存位置可用后重试。" : loadError || error?.message;
+    const title = deletionIssue ? t("storageNotice.deleteTitle") : projectIssue ? t("storageNotice.saveTitle") : t("storageNotice.genericTitle");
+    const message = deletionIssue ? t("storageNotice.deleteMessage") : projectIssue ? t("storageNotice.saveMessage") : loadError || error?.message;
     return <>
         {children(open || ownsFocus)}
         <Dialog.Root open={open} onOpenChange={(next) => { if (!next) setDismissedNotice(noticeKey); }}>
@@ -73,28 +75,28 @@ export function StorageNotice({ children }: { children: (open: boolean) => React
                         }
                         setOwnsFocus(false);
                     }}>
-                    <Dialog.Close aria-label="关闭" className="absolute right-3 top-3 grid size-8 cursor-pointer place-items-center rounded text-current/50 transition hover:bg-muted hover:text-current">
+                    <Dialog.Close aria-label={t("common:actions.close")} className="absolute right-3 top-3 grid size-8 cursor-pointer place-items-center rounded text-current/50 transition hover:bg-muted hover:text-current">
                         <X aria-hidden className="size-5" />
                     </Dialog.Close>
                     <Dialog.Title className="mb-2 text-base font-semibold leading-6">{title}</Dialog.Title>
                     <Dialog.Description asChild>
                         <div>
                             <p className="m-0 py-2 leading-7">{message}</p>
-                            {!deletionIssue && <p className="storage-notice-detail m-0 leading-7">重新加载会放弃{projectId && projectIssue ? "这份画布当前" : "尚"}未保存的修改。</p>}
+                            {!deletionIssue && <p className="storage-notice-detail m-0 leading-7">{projectId && projectIssue ? t("storageNotice.reloadDiscardsCanvas") : t("storageNotice.reloadDiscards")}</p>}
                         </div>
                     </Dialog.Description>
                     <footer className="mt-3 flex flex-wrap justify-end gap-2">
-                        <Dialog.Close asChild><Button type="button" size="sm" variant="outline">稍后处理</Button></Dialog.Close>
-                        {projectId && deletionIssue && <Button type="button" size="sm" variant="destructive" onClick={() => void deleteProjects([projectId])}>重试删除</Button>}
+                        <Dialog.Close asChild><Button type="button" size="sm" variant="outline">{t("storageNotice.later")}</Button></Dialog.Close>
+                        {projectId && deletionIssue && <Button type="button" size="sm" variant="destructive" onClick={() => void deleteProjects([projectId])}>{t("storageNotice.retryDelete")}</Button>}
                         {projectId && projectIssue ? <>
-                            <Button type="button" size="sm" variant="outline" onClick={() => void useCanvasStore.getState().flush(projectId).catch(() => undefined)}>重试保存</Button>
+                            <Button type="button" size="sm" variant="outline" onClick={() => void useCanvasStore.getState().flush(projectId).catch(() => undefined)}>{t("storageNotice.retrySave")}</Button>
                             <Button type="button" size="sm" variant="outline" disabled={creating} onClick={async () => {
                                 if (!scope || scope.signal.aborted) return;
                                 const id = await copyProject(projectId);
                                 if (id && !scope.signal.aborted) navigate(`/canvas/${id}`);
                             }}>
                                 {creating && <LoaderCircle aria-hidden className="size-3.5 animate-spin" />}
-                                另存为新画布
+                                {t("storageNotice.saveAsNew")}
                             </Button>
                         </> : null}
                         {!deletionIssue && <Button type="button" size="sm" variant="destructive" onClick={() => {
@@ -103,7 +105,7 @@ export function StorageNotice({ children }: { children: (open: boolean) => React
                                 return;
                             }
                             location.reload();
-                        }}>放弃修改并重新加载</Button>}
+                        }}>{t("storageNotice.discardReload")}</Button>}
                     </footer>
                 </Dialog.Content>
             </Dialog.Portal>

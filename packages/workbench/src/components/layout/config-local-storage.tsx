@@ -2,6 +2,7 @@ import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { CircleAlert, FolderOpen, LoaderCircle, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
 
 import type { StorageUsage } from "@infinite-canvas/shared/storage-inspection";
 import { storageInspection } from "@workbench/services/storage-inspection/runtime";
@@ -16,6 +17,7 @@ const assetColor = "light-dark(#4096ff, #3b82f6)";
 const otherColor = "var(--storage-tertiary)";
 
 export function ConfigLocalStorage({ signal }: { signal: AbortSignal }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const [usage, setUsage] = useState<StorageUsage | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
@@ -31,7 +33,7 @@ export function ConfigLocalStorage({ signal }: { signal: AbortSignal }) {
             if (!signal.aborted) setUsage(result);
         } catch (reason) {
             console.error("读取本地存储统计失败", reason);
-            if (!signal.aborted) setError("暂时无法读取存储用量，请点击「刷新统计」重试。");
+            if (!signal.aborted) setError(t("storage.readFailed"));
         } finally {
             if (reading.current === signal) reading.current = null;
             if (!signal.aborted) setLoading(false);
@@ -41,10 +43,10 @@ export function ConfigLocalStorage({ signal }: { signal: AbortSignal }) {
     async function cleanup() {
         try {
             const { files, bytes } = await storageInspection.cleanup();
-            toast.success(files ? `已清理 ${files} 个未使用的文件，释放 ${formatStorageBytes(bytes)}。` : "没有需要清理的文件。", workbenchMessageOptions.success);
+            toast.success(files ? t("storage.cleaned", { count: files, size: formatStorageBytes(bytes) }) : t("storage.nothingToClean"), workbenchMessageOptions.success);
         } catch (reason) {
             console.error("清理未使用文件失败", reason);
-            toast.error("清理未使用文件失败，请稍后重试。", workbenchMessageOptions.error);
+            toast.error(t("storage.cleanFailed"), workbenchMessageOptions.error);
         }
         await refresh();
     }
@@ -59,37 +61,37 @@ export function ConfigLocalStorage({ signal }: { signal: AbortSignal }) {
     const assetPercent = contentBytes > 0 ? (assetBytes / contentBytes) * 100 : 0;
     const otherPercent = 100 - assetPercent;
     const parts = [
-        { label: "资产", bytes: assetBytes, percent: assetPercent, color: assetColor },
-        { label: "其他", bytes: otherBytes, percent: otherPercent, color: otherColor },
+        { label: t("storage.assets"), bytes: assetBytes, percent: assetPercent, color: assetColor },
+        { label: t("storage.other"), bytes: otherBytes, percent: otherPercent, color: otherColor },
     ];
     const metrics = usage ? [
-        { label: "占用空间", value: usage.contentBytes, total: null },
-        { label: "已使用", value: usage.usedBytes, total: usage.totalBytes },
-        { label: "剩余空间", value: usage.availableBytes, total: null },
+        { label: t("storage.contentSize"), value: usage.contentBytes, total: null },
+        { label: t("storage.used"), value: usage.usedBytes, total: usage.totalBytes },
+        { label: t("storage.available"), value: usage.availableBytes, total: null },
     ] : [];
 
     return (
         <div className="storage-overview settings-network generation-workspace-controls space-y-4" aria-busy={loading}>
             {error && <div role="alert" className="storage-usage-error flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"><CircleAlert aria-hidden className="size-4 shrink-0" />{error}</div>}
             {!usage && loading ? (
-                <div role="status" className="flex min-h-64 flex-col items-center justify-center gap-2 text-sm"><LoaderCircle aria-hidden className="size-5 animate-spin" />正在统计存储用量</div>
+                <div role="status" className="flex min-h-64 flex-col items-center justify-center gap-2 text-sm"><LoaderCircle aria-hidden className="size-5 animate-spin" />{t("storage.calculating")}</div>
             ) : usage ? (
-                <section className="rounded-xl border border-(--storage-line) p-5 sm:p-6" aria-label="资产占用">
+                <section className="rounded-xl border border-(--storage-line) p-5 sm:p-6" aria-label={t("storage.assetUsage")}>
                     <div className="flex items-center justify-between gap-4">
-                        <h3 className="m-0 text-sm font-semibold">资产占用</h3>
+                        <h3 className="m-0 text-sm font-semibold">{t("storage.assetUsage")}</h3>
                         <div className="flex items-center gap-1">
-                            {storageInspection.openFolder && <Button type="button" variant="ghost" onClick={() => void storageInspection.openFolder!()}><FolderOpen aria-hidden className="size-3.5" />打开存储文件夹</Button>}
-                            <ChannelRemoveConfirmation question="清理未使用的文件？" description="将删除没有被画布、资产、生成记录、聊天和插件使用的图片与音视频。已删除内容的撤销记录可能无法再恢复其中的文件。" onConfirm={cleanup}>
-                                <Button type="button" variant="ghost" disabled={loading}><Trash2 aria-hidden className="size-3.5" />清理未使用文件</Button>
+                            {storageInspection.openFolder && <Button type="button" variant="ghost" onClick={() => void storageInspection.openFolder!()}><FolderOpen aria-hidden className="size-3.5" />{t("storage.openFolder")}</Button>}
+                            <ChannelRemoveConfirmation question={t("storage.cleanQuestion")} description={t("storage.cleanDescription")} onConfirm={cleanup}>
+                                <Button type="button" variant="ghost" disabled={loading}><Trash2 aria-hidden className="size-3.5" />{t("storage.clean")}</Button>
                             </ChannelRemoveConfirmation>
                             <Button type="button" variant="ghost" aria-busy={loading} aria-disabled={loading} onClick={() => void refresh()}>
-                                {loading ? <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> : <RefreshCw aria-hidden className="size-3.5" />}刷新统计
+                                {loading ? <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> : <RefreshCw aria-hidden className="size-3.5" />}{t("storage.refresh")}
                             </Button>
                         </div>
                     </div>
                     <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-6">
                         <div className="size-36 shrink-0 sm:size-40">
-                            <svg viewBox="0 0 120 120" className="size-full -rotate-90" role="img" aria-label={`资产 ${formatStorageBytes(assetBytes)}，占 ${formatStoragePercent(assetPercent)}；其他 ${formatStorageBytes(otherBytes)}，占 ${formatStoragePercent(otherPercent)}`}>
+                            <svg viewBox="0 0 120 120" className="size-full -rotate-90" role="img" aria-label={t("storage.chartLabel", { assets: formatStorageBytes(assetBytes), assetPercent: formatStoragePercent(assetPercent), other: formatStorageBytes(otherBytes), otherPercent: formatStoragePercent(otherPercent) })}>
                                 <circle cx="60" cy="60" r="50" fill="none" stroke="var(--storage-track)" strokeWidth="16" />
                                 {contentBytes > 0 && <>
                                     <circle cx="60" cy="60" r="50" pathLength="100" fill="none" stroke={assetColor} strokeWidth="16" strokeDasharray={`${assetPercent} ${100 - assetPercent}`} />

@@ -5,6 +5,8 @@ import { CircleAlert, Eye, LoaderCircle, Pencil, Plus, RefreshCw, Trash2 } from 
 import { AlertDialog, Select as SelectPrimitive } from "radix-ui";
 import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
+import { currentLocale, t as translate } from "@workbench/lib/i18n";
 
 import { PromptSourceEditorDrawer } from "./prompt-source-editor-drawer";
 import { PromptSourceContentModal } from "./prompt-source-content-modal";
@@ -16,9 +18,11 @@ import type { PromptSource } from "@workbench/services/api/prompt-source-presets
 import "./config-network.css";
 
 const STATUS_QUERY_KEY = ["prompt-source-statuses"];
-const intervalLabels: Record<number, string> = { 0: "关闭定时", 30: "每 30 分钟", 60: "每 1 小时", 360: "每 6 小时", 1440: "每 24 小时" };
+const intervalLabel = (minutes: number) => minutes === 0 ? translate("workbench:promptSources.intervalOff")
+    : minutes < 60 ? translate("workbench:promptSources.everyMinutes", { count: minutes }) : translate("workbench:promptSources.everyHours", { count: minutes / 60 });
 
 export function ConfigPromptSources({ signal }: { signal: AbortSignal }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const queryClient = useQueryClient();
     const sources = usePromptSourceStore((state) => state.sources);
     const schedule = usePromptSourceStore((state) => state.schedule);
@@ -60,7 +64,7 @@ export function ConfigPromptSources({ signal }: { signal: AbortSignal }) {
         }
     };
     const handleSave = (source: PromptSource) => {
-        const saved = saveChange(() => saveSource(source), "来源未保存，请重试。");
+        const saved = saveChange(() => saveSource(source), t("promptSources.saveFailed"));
         if (saved) void invalidatePrompts();
         return saved;
     };
@@ -71,10 +75,10 @@ export function ConfigPromptSources({ signal }: { signal: AbortSignal }) {
         try {
             const result = await refreshSource(source.id);
             await invalidatePrompts();
-            if (!signal.aborted && usePromptSourceStore.getState().sources.includes(source)) toast.success(`「${source.name}」已更新 ${result.count} 条`, workbenchMessageOptions.success);
+            if (!signal.aborted && usePromptSourceStore.getState().sources.includes(source)) toast.success(t("promptSources.sourceUpdated", { name: source.name, count: result.count }), workbenchMessageOptions.success);
         } catch {
             await queryClient.invalidateQueries({ queryKey: STATUS_QUERY_KEY });
-            if (!signal.aborted && usePromptSourceStore.getState().sources.includes(source)) toast.error("更新失败，已保留旧缓存", workbenchMessageOptions.error);
+            if (!signal.aborted && usePromptSourceStore.getState().sources.includes(source)) toast.error(t("promptSources.updateFailedKept"), workbenchMessageOptions.error);
         } finally {
             if (!signal.aborted) setRefreshingSources((current) => current.filter((item) => item !== source));
         }
@@ -90,11 +94,11 @@ export function ConfigPromptSources({ signal }: { signal: AbortSignal }) {
             catch { timeSaved = false; }
             await invalidatePrompts();
             if (signal.aborted) return;
-            if (result.failureCount) toast.warning(`更新完成：${result.successCount} 个成功，${result.failureCount} 个失败，失败来源已保留旧缓存`, workbenchMessageOptions.warning);
-            else toast.success(`已更新 ${result.successCount} 个来源，共 ${result.total} 条`, workbenchMessageOptions.success);
-            if (!timeSaved) toast.error("上次拉取时间未保存，请重试。", workbenchMessageOptions.error);
+            if (result.failureCount) toast.warning(t("promptSources.updatePartial", { success: result.successCount, failed: result.failureCount }), workbenchMessageOptions.warning);
+            else toast.success(t("promptSources.updatedAll", { count: result.successCount, total: result.total }), workbenchMessageOptions.success);
+            if (!timeSaved) toast.error(t("promptSources.timeSaveFailed"), workbenchMessageOptions.error);
         } catch {
-            if (!signal.aborted) toast.error("更新失败", workbenchMessageOptions.error);
+            if (!signal.aborted) toast.error(t("promptSources.updateFailed"), workbenchMessageOptions.error);
         } finally {
             if (!signal.aborted) setRefreshingAll(false);
         }
@@ -104,27 +108,27 @@ export function ConfigPromptSources({ signal }: { signal: AbortSignal }) {
         <div className="prompt-source-list settings-network generation-workspace-controls">
             <div className="mb-2 flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-2">
-                    <label htmlFor="prompt-source-interval" className="whitespace-nowrap text-sm">定时拉取</label>
-                    <Select value={String(schedule.intervalMinutes)} onValueChange={(value) => saveChange(() => updateSchedule("intervalMinutes", Number(value)), "拉取周期未保存，请重试。")}>
-                        <SelectTrigger id="prompt-source-interval" aria-label="拉取周期" className="settings-network-field w-36"><SelectValue /></SelectTrigger>
+                    <label htmlFor="prompt-source-interval" className="whitespace-nowrap text-sm">{t("promptSources.schedule")}</label>
+                    <Select value={String(schedule.intervalMinutes)} onValueChange={(value) => saveChange(() => updateSchedule("intervalMinutes", Number(value)), t("promptSources.intervalSaveFailed"))}>
+                        <SelectTrigger id="prompt-source-interval" aria-label={t("promptSources.interval")} className="settings-network-field w-36"><SelectValue /></SelectTrigger>
                         <SelectPrimitive.Content position="popper" align="start" sideOffset={4} className="workbench-dialog z-[1100] w-(--radix-select-trigger-width) rounded-lg bg-(--workbench-elevated-panel) p-1 shadow-lg" onEscapeKeyDown={(event) => event.stopPropagation()}>
                             <SelectPrimitive.Viewport>
-                                {PROMPT_SOURCE_INTERVALS.map((value) => <SelectItem key={value} value={String(value)} className="min-h-8 px-3 data-[state=checked]:bg-accent data-[state=checked]:font-semibold">{intervalLabels[value]}</SelectItem>)}
+                                {PROMPT_SOURCE_INTERVALS.map((value) => <SelectItem key={value} value={String(value)} className="min-h-8 px-3 data-[state=checked]:bg-accent data-[state=checked]:font-semibold">{intervalLabel(value)}</SelectItem>)}
                             </SelectPrimitive.Viewport>
                         </SelectPrimitive.Content>
                     </Select>
                 </div>
                 <Button type="button" variant="ghost" aria-busy={refreshingAll} aria-disabled={refreshingAll} onClick={() => { if (!refreshingAll) void handleRefreshAll(); }}>
                     {refreshingAll ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <RefreshCw aria-hidden className="size-4" />}
-                    全部立即拉取
+                    {t("promptSources.refreshAll")}
                 </Button>
-                <span className="whitespace-nowrap text-xs text-muted-foreground">{schedule.lastFetchedAt ? `上次拉取 ${formatTime(schedule.lastFetchedAt)}` : "尚未定时拉取"}</span>
+                <span className="whitespace-nowrap text-xs text-muted-foreground">{schedule.lastFetchedAt ? t("promptSources.lastFetched", { time: formatTime(schedule.lastFetchedAt) }) : t("promptSources.neverScheduled")}</span>
                 <Button type="button" ref={addButton} className="ml-auto" onClick={(event) => setEditor({ source: addSource(), trigger: event.currentTarget, open: true })}>
                     <Plus aria-hidden className="size-4" />
-                    新增来源
+                    {t("promptSources.add")}
                 </Button>
             </div>
-            <div className="mb-4 text-xs text-muted-foreground">开启周期后，页面打开期间会按周期自动拉取所有启用的来源。</div>
+            <div className="mb-4 text-xs text-muted-foreground">{t("promptSources.scheduleHint")}</div>
 
             <div className="space-y-2">
                 {sources.map((source) => {
@@ -132,35 +136,35 @@ export function ConfigPromptSources({ signal }: { signal: AbortSignal }) {
                     const busy = refreshingSources.includes(source);
                     return (
                         <div key={source.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-3">
-                            <SettingsNetworkSwitch size="sm" aria-label={`启用${source.name}`} checked={source.enabled} onCheckedChange={(checked) => {
-                                if (saveChange(() => toggleSource(source.id, checked), "来源开关未保存，请重试。")) void invalidatePrompts();
+                            <SettingsNetworkSwitch size="sm" aria-label={t("promptSources.enable", { name: source.name })} checked={source.enabled} onCheckedChange={(checked) => {
+                                if (saveChange(() => toggleSource(source.id, checked), t("promptSources.toggleSaveFailed"))) void invalidatePrompts();
                             }} />
                             <div className="min-w-0 flex-[1_1_220px]">
                                 <div className="flex min-w-0 items-center gap-2">
                                     <span className="truncate text-sm font-semibold">{source.name}</span>
-                                    {source.builtIn && <span className="generation-wait-tag shrink-0">内置</span>}
+                                    {source.builtIn && <span className="generation-wait-tag shrink-0">{t("scripts.sources.builtin")}</span>}
                                 </div>
                                 <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                                     <a className="max-w-full truncate hover:text-foreground hover:underline" href={source.homepage || source.url} target="_blank" rel="noreferrer">
                                         {source.homepage || source.url}
                                     </a>
-                                    <span className="tabular-nums">{`${status?.count ?? 0} 条`}</span>
+                                    <span className="tabular-nums">{t("promptSources.count", { count: status?.count ?? 0 })}</span>
                                     <span className="generation-wait-tag" data-status={status?.lastError ? "error" : status?.lastSuccessAt ? "success" : undefined} title={status?.lastError || undefined}>
-                                        {status?.lastError ? "失败" : status?.lastSuccessAt ? "正常" : "未同步"}
+                                        {status?.lastError ? t("promptSources.status.failed") : status?.lastSuccessAt ? t("promptSources.status.ok") : t("promptSources.status.notSynced")}
                                     </span>
-                                    <span>{status?.lastSuccessAt ? `上次成功 ${formatTime(status.lastSuccessAt)}` : "尚未拉取"}</span>
+                                    <span>{status?.lastSuccessAt ? t("promptSources.lastSuccess", { time: formatTime(status.lastSuccessAt) }) : t("promptSources.neverFetched")}</span>
                                 </div>
                             </div>
                             <div className="ml-auto flex max-w-full flex-wrap justify-end gap-2">
                                 <Button type="button" variant="outline" size="xs" onClick={(event) => setViewing({ source, trigger: event.currentTarget, open: true })}>
-                                    <Eye aria-hidden className="size-3.5" />查看内容
+                                    <Eye aria-hidden className="size-3.5" />{t("promptSources.viewContent")}
                                 </Button>
                                 <Button type="button" variant="outline" size="xs" aria-busy={busy} aria-disabled={busy} onClick={() => void handleRefreshOne(source)}>
                                     {busy ? <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> : <RefreshCw aria-hidden className="size-3.5" />}
-                                    立即拉取
+                                    {t("promptSources.refresh")}
                                 </Button>
-                                {!source.builtIn && <Button type="button" variant="outline" size="xs" onClick={(event) => setEditor({ source, trigger: event.currentTarget, open: true })}><Pencil aria-hidden className="size-3.5" />编辑来源</Button>}
-                                {!source.builtIn && <Button type="button" variant="outline" size="xs" className="prompt-source-delete" onClick={(event) => setDeleting({ source, trigger: event.currentTarget })}><Trash2 aria-hidden className="size-3.5" />删除</Button>}
+                                {!source.builtIn && <Button type="button" variant="outline" size="xs" onClick={(event) => setEditor({ source, trigger: event.currentTarget, open: true })}><Pencil aria-hidden className="size-3.5" />{t("promptSources.edit")}</Button>}
+                                {!source.builtIn && <Button type="button" variant="outline" size="xs" className="prompt-source-delete" onClick={(event) => setDeleting({ source, trigger: event.currentTarget })}><Trash2 aria-hidden className="size-3.5" />{t("common:actions.delete")}</Button>}
                             </div>
                         </div>
                     );
@@ -177,18 +181,18 @@ export function ConfigPromptSources({ signal }: { signal: AbortSignal }) {
                         }}>
                         <div className="grid grid-cols-[22px_1fr] gap-x-3 gap-y-2">
                             <CircleAlert aria-hidden className="mt-0.5 size-[22px] text-[light-dark(#faad14,#d89614)]" />
-                            <AlertDialog.Title className="text-base font-semibold">删除「{deleting.source.name}」？</AlertDialog.Title>
-                            <AlertDialog.Description className="col-start-2 text-sm">来源配置会被移除，已经加入我的资产的内容不受影响。</AlertDialog.Description>
+                            <AlertDialog.Title className="text-base font-semibold">{t("promptSources.deleteTitle", { name: deleting.source.name })}</AlertDialog.Title>
+                            <AlertDialog.Description className="col-start-2 text-sm">{t("promptSources.deleteDescription")}</AlertDialog.Description>
                         </div>
                         <div className="mt-3 flex justify-end gap-2">
-                            <AlertDialog.Cancel asChild><Button type="button" variant="outline" aria-label="取消">取 消</Button></AlertDialog.Cancel>
-                            <Button type="button" variant="destructive" aria-label="删除" onClick={async () => {
+                            <AlertDialog.Cancel asChild><Button type="button" variant="outline" aria-label={t("common:actions.cancel")}>{t("channels.confirmPopover.cancel")}</Button></AlertDialog.Cancel>
+                            <Button type="button" variant="destructive" aria-label={t("common:actions.delete")} onClick={async () => {
                                 if (!signal.aborted && usePromptSourceStore.getState().sources.includes(deleting.source)) {
-                                    if (!saveChange(() => removeSource(deleting.source.id), "来源未删除，请重试。")) return;
+                                    if (!saveChange(() => removeSource(deleting.source.id), t("promptSources.deleteFailed"))) return;
                                     await invalidatePrompts();
                                 }
                                 if (!signal.aborted) setDeleting((current) => current === deleting ? null : current);
-                            }}>删 除</Button>
+                            }}>{t("promptSources.deleteSpaced")}</Button>
                         </div>
                     </AlertDialog.Content>
                 </AlertDialog.Portal>
@@ -202,5 +206,5 @@ export function ConfigPromptSources({ signal }: { signal: AbortSignal }) {
 
 function formatTime(value: string) {
     const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? "-" : date.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    return Number.isNaN(date.getTime()) ? "-" : date.toLocaleString(currentLocale(), { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
