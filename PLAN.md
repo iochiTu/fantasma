@@ -97,17 +97,13 @@ What I found in the repo (MIT, TypeScript, Vite + React 19 + Zustand + Tailwind,
 - Keep your changes in **new folders, new plugins and the new `startup/cloud` entry**. Touch upstream files only where you must: removing BYOK settings, adding login, i18n.
 - Ship a **hosted build flag**. It hides channel/API-key settings, the call-script editor, WebDAV and local-proxy settings, and the plugin upload UI (plugins run code in the page).
 
-### 4.2 Hosted web = new `startup/cloud` adapters
-Use `startup/local` (HTTP adapters → `packages/server`) as the template:
-
-| Adapter | Cloud implementation |
-|---|---|
-| StorageAdapter | Collections → `/api/storage/*`. JSON rows go to Postgres, keyed by (user, collection, key). Binary collections (images/media/previews) use **direct-to-R2 uploads with signed URLs**. |
-| ModelAdapter | `/api/models/*` → your gateway. Clients send `modelId` + params, never a script. |
-| ChannelAdapter | Read-only catalog: "which models can I use, at what credit cost". |
-| NetworkAdapter | Your API, used for any fetches that would otherwise hit CORS problems. |
-| WorkspaceConfigAdapter | Per-user settings in Postgres. |
-| Auth | New: a login gate before the workbench boots, with the token attached to every adapter request. |
+### 4.2 Hosted web: local-first workbench + Fantasmai Cloud sync (decided Dec 2026)
+Instead of replacing upstream's storage with cloud adapters, the hosted web keeps the browser workbench as it is and syncs it:
+- **Storage** stays upstream's in-browser storage (IndexedDB). The workbench boots with `startBrowser()` unchanged, so it works offline and upstream merges stay easy.
+- **Sign-in gate** (Supabase email code) runs before the workbench boots (`apps/web/src/cloud/`). Local data belongs to one account: it is wiped on sign-out and when a different account signs in.
+- **Sync** reuses upstream's sync engine (`services/app-sync`, also behind the WebDAV plugin) with a built-in transport to the API's `/v1/sync/*`: a private tree per user, manifests replaced only with the current `ETag` (`If-Match`, so a device that read an old version merges again instead of overwriting), content files addressed by hash, a per-user quota. It runs on its own: at start, every 2 minutes while visible, when the tab is hidden, on return after 30 s away, and when the network comes back. Merging is upstream's (newest `updatedAt` per record, deletion markers).
+- **Trade-off:** each sync reads every domain's whole manifest. Fine at launch sizes; if manifests grow large, move to a change feed or per-record objects.
+- **Still adapters:** model calls go to the gateway (ModelAdapter + the read-only catalog as ChannelAdapter), and a hosted build flag hides BYOK, the call-script editor and plugin upload.
 
 ### 4.3 Model gateway and catalog
 - **Catalog table:** `model_id`, provider, capabilities (`t2i`, `i2i_multi_ref`, `t2v`, `i2v_first`, `i2v_first_last`, `ref2v`, `tts`, `llm`), allowed durations/resolutions/aspects, provider cost per unit, credits per unit, enabled flag, fallback model. Clients see friendly tiers ("Fast" / "Quality"), not raw model names.
@@ -118,7 +114,7 @@ Use `startup/local` (HTTP adapters → `packages/server`) as the template:
 - **LLM steps** (scripts, shot breakdown, prompt enhancement, image→prompt): use structured output. For example, Claude Sonnet 5.5 (`claude-sonnet-5-5`) for scripting and Haiku 5.5 (`claude-haiku-5-5`) for cheap prompt rewrites. The fork already uses the AI SDK.
 
 ### 4.4 Data ownership: avoid lost writes
-- **The canvas document is owned by the client** (upstream design: the page holds live state and the last save wins). Store it as one JSON row per project.
+- **The canvas document is owned by the client** (upstream design: the page holds live state and the last save wins). It syncs as a record in the canvas manifest (§4.2).
 - **Story, Shot, Take, Asset and Job records are owned by the server** and live as normalized Postgres rows. Background jobs finish while the user is editing. If those results were written into the canvas blob, the next client save would erase them.
 - Canvas nodes **reference** asset and shot IDs. Clients apply job results the way upstream already does with task bindings.
 - **Mobile does not edit canvas JSON in v1.** Its results go to the Library and the Story tables. On web, users can drag them into a canvas, and "Lay out story on canvas" builds groups and nodes from Story rows.
@@ -269,7 +265,7 @@ Rough estimates for 2–3 engineers plus a part-time designer. Phase 2 can overl
 ### Phase 1: Platform + hosted web (≈5–6 weeks)
 - API: auth, projects/canvas JSON, assets with R2 signed upload/download, model catalog, credits ledger with holds, generation jobs, webhooks/polling, SSE.
 - Gateway adapters: FLUX.2 (t2i, multi-reference edit), H3 (t2v, i2v first / first+last, ref2v), LLM (enhance, image→prompt).
-- Web: `startup/cloud` adapters, login, hosted build flag (hide BYOK, call-script editor, plugin upload), credit balance and estimate UI, prompt moderation, Stripe.
+- Web: login and Cloud sync (§4.2, done), model calls through the gateway, hosted build flag (hide BYOK, call-script editor, plugin upload), credit balance and estimate UI, prompt moderation, Stripe.
 - **Exit:** a signed-in user creates canvases, generates images and clips on *your* keys, sees credits charged and refunded, and finds their work on another device.
 
 ### Phase 2: Mobile MVP for image and short video (≈5–6 weeks)

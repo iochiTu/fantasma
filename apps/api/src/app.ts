@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { assetKindSchema, updateProfileSchema } from "@fantasmai/contracts";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, DEFAULT_LOCALE, textDirection, type I18n, type Locale } from "@fantasmai/i18n";
 import { Hono, type Context } from "hono";
@@ -18,6 +19,24 @@ type Env = { Variables: { locale: Locale; i18n: I18n; requestId: string; user: U
 
 /** Routes that don't need a signed-in user. Files are protected by their URL signature instead. */
 const PUBLIC_PATHS = new Set(["/v1/locales", "/v1/models"]);
+
+/** Sync paths: up to 8 segments of letters, digits, ".", "_" and "-", never starting with a dot. */
+const SYNC_PATH = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?:\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}){0,7}$/;
+const MAX_SYNC_FILE_BYTES = 200 * 1024 * 1024;
+const CONTENT_TYPE = /^[A-Za-z0-9!#$&^_.+-]{1,64}\/[A-Za-z0-9!#$&^_.+-]{1,64}$/;
+
+/** If-Match takes one strong ETag; If-None-Match only "*" (create, never replace). */
+function syncCondition(ifMatch: string | undefined, ifNoneMatch: string | undefined): { ifMatch?: string; ifNoneMatch?: boolean } {
+    if (ifMatch !== undefined && ifNoneMatch !== undefined) throw new ApiError("VALIDATION_FAILED", { "If-Match": ["conflicts_with_if_none_match"] });
+    if (ifNoneMatch !== undefined) {
+        if (ifNoneMatch.trim() !== "*") throw new ApiError("VALIDATION_FAILED", { "If-None-Match": ["only_star"] });
+        return { ifNoneMatch: true };
+    }
+    if (ifMatch === undefined) return {};
+    const match = /^"([A-Za-z0-9]{1,64})"$/.exec(ifMatch.trim());
+    if (!match) throw new ApiError("VALIDATION_FAILED", { "If-Match": ["strong_etag_required"] });
+    return { ifMatch: match[1] };
+}
 
 function clampLimit(value: string | undefined, fallback: number, max: number): number {
     const parsed = Number(value);
@@ -43,9 +62,10 @@ export function createApp(services: Services) {
     };
 
     app.use("*", requestId());
-    const localOrigin = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+    // Loopback only: localhost, *.localhost (browsers always resolve it to this machine), 127.0.0.1, [::1].
+    const localOrigin = /^http:\/\/((?:[a-z0-9-]+\.)*localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
     const allowOrigin = (origin: string) => (config.corsOrigins.length ? config.corsOrigins.includes(origin) : localOrigin.test(origin)) ? origin : null;
-    app.use("*", cors({ origin: allowOrigin, allowHeaders: ["Content-Type", "Authorization", "Accept-Language"], exposeHeaders: ["Content-Language", "X-Request-Id"] }));
+    app.use("*", cors({ origin: allowOrigin, allowHeaders: ["Content-Type", "Authorization", "Accept-Language", "If-Match", "If-None-Match"], exposeHeaders: ["Content-Language", "X-Request-Id", "ETag"], maxAge: 3600 }));
     app.use("*", async (c, next) => {
         const locale = requestLocale({ query: c.req.query("locale"), acceptLanguage: c.req.header("Accept-Language") });
         c.set("locale", locale);
@@ -148,6 +168,54 @@ export function createApp(services: Services) {
         const [row] = await store.assetsByIds(c.get("user").id, [c.req.param("id")]);
         if (!row) throw new ApiError("NOT_FOUND");
         return c.json({ asset: assetToContract(row, signerFor(c)) });
+    });
+
+    // ── Web sync ─────────────────────────────────────────────────────────────
+    // Each user's private file tree for the web app's sync engine (upstream's app-sync): domain manifests
+    // and content files. Manifests are replaced only with If-Match, so two devices can't overwrite each
+    // other's changes; the loser gets SYNC_CONFLICT (412), merges and tries again.
+
+    const syncPath = (c: Context<Env>) => {
+        const path = c.req.path.slice("/v1/sync/".length);
+        if (!SYNC_PATH.test(path) || path.length > 512) throw new ApiError("VALIDATION_FAILED", { path: ["invalid"] });
+        return path;
+    };
+
+    app.get("/v1/sync/*", async (c) => {
+        const userId = c.get("user").id, path = syncPath(c);
+        // A write can swap the bytes between reading the row and the file; look again once if so.
+        for (let attempt = 0; attempt < 2; attempt++) {
+            const object = await store.syncObject(userId, path);
+            if (!object) break;
+            const bytes = await blobs.read(object.storageKey);
+            if (bytes) return c.body(bytes.slice().buffer, 200, {
+                "Content-Type": object.contentType,
+                "Content-Length": String(bytes.length),
+                ETag: `"${object.revision}"`,
+                "Cache-Control": "private, no-store",
+            });
+        }
+        throw new ApiError("NOT_FOUND");
+    });
+
+    app.put("/v1/sync/*", bodyLimit({ maxSize: MAX_SYNC_FILE_BYTES }), async (c) => {
+        const userId = c.get("user").id, path = syncPath(c);
+        const condition = syncCondition(c.req.header("If-Match"), c.req.header("If-None-Match"));
+        const type = (c.req.header("Content-Type") ?? "").split(";")[0].trim();
+        const bytes = new Uint8Array(await c.req.arrayBuffer());
+        const storageKey = `sync/${userId}/${randomUUID()}`;
+        await blobs.put(storageKey, bytes);
+        const result = await store.writeSyncObject({
+            userId, path, storageKey, bytes: bytes.length, condition, quotaBytes: config.syncQuotaBytes,
+            contentType: CONTENT_TYPE.test(type) ? type : "application/octet-stream",
+        });
+        if (!result.ok) {
+            await blobs.delete(storageKey);
+            throw new ApiError(result.reason === "conflict" ? "SYNC_CONFLICT" : "STORAGE_QUOTA_EXCEEDED");
+        }
+        if (result.replacedKey) await blobs.delete(result.replacedKey);
+        c.header("ETag", `"${result.revision}"`);
+        return c.json({ revision: result.revision }, result.created ? 201 : 200);
     });
 
     /** Signed file download, with byte ranges (video players need them). */

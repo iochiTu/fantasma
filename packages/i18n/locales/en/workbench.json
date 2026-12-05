@@ -1055,5 +1055,46 @@
     "scrollPosition": "Preview toolbar scroll position",
     "tools": "Quick tools",
     "showLabels": "Show button labels"
+  },
+  "cloud": {
+    "signIn": {
+      "title": "Sign in",
+      "intro": "We'll email you a 6-digit code. No password needed.",
+      "emailLabel": "Email",
+      "emailPlaceholder": "you@example.com",
+      "sendCode": "Send code",
+      "sending": "Sending…",
+      "codeSent": "Enter the code we sent to {{email}}.",
+      "codeLabel": "Code",
+      "verify": "Sign in",
+      "verifying": "Signing in…",
+      "resend": "Send a new code",
+      "resendIn": "New code in {{seconds}} s",
+      "changeEmail": "Use a different email",
+      "syncNote": "Your canvases, assets and generations sync to every device you sign in on.",
+      "problems": {
+        "emailInvalid": "Enter a valid email address.",
+        "codeInvalid": "That code is wrong or has expired.",
+        "tooManyRequests": "Too many attempts. Wait a minute and try again.",
+        "unknown": "Couldn't sign in. Please try again."
+      }
+    },
+    "account": {
+      "menu": "Account",
+      "signedInAs": "Signed in as",
+      "syncNow": "Sync now",
+      "syncing": "Syncing…",
+      "synced": "Synced {{time}}",
+      "notSynced": "Not synced yet",
+      "problems": {
+        "offline": "You're offline. Changes will sync when you're back online.",
+        "auth": "Your session has expired. Sign out and sign in again to keep syncing.",
+        "quota": "Your cloud storage is full. New changes stay in this browser.",
+        "failed": "Couldn't sync. Trying again shortly."
+      },
+      "signOut": "Sign out",
+      "signingOut": "Signing out…",
+      "signOutUnsynced": "Some changes haven't synced yet. If you sign out now, they'll be removed from this browser. Sign out anyway?"
+    }
   }
 }

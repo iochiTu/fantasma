@@ -92,6 +92,20 @@ const MIGRATIONS = [
     CREATE INDEX assets_user ON assets(user_id, created_at DESC, id DESC);
     CREATE INDEX assets_job ON assets(job_id);
     `,
+    `
+    -- The web app's synced workspace: one private file tree per user (manifests and content files).
+    -- The revision changes on every write, so conditional writes (If-Match) are compare-and-swap.
+    CREATE TABLE sync_objects (
+        user_id TEXT NOT NULL REFERENCES users(id),
+        path TEXT NOT NULL,
+        revision TEXT NOT NULL,
+        storage_key TEXT NOT NULL,
+        content_type TEXT NOT NULL,
+        bytes INTEGER NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, path)
+    ) WITHOUT ROWID;
+    `,
 ];
 
 export function openDatabase(dataDir: string | null): DatabaseSync {

@@ -1,0 +1,29 @@
+import type { Session } from "@supabase/supabase-js";
+import { t } from "@workbench/lib/i18n";
+import { registerAccountMenu } from "./account";
+import { accessToken, supabase } from "./auth";
+import { cloudConfig } from "./config";
+import { clearLocalDataOnNextStart } from "./local-data";
+import { startCloudSync, stopCloudSync, syncNow } from "./sync";
+import { createCloudTransport } from "./transport";
+
+/** After the workbench has started: account menu, automatic sync, and following sign-outs in other tabs. */
+export function connectCloud(session: Session) {
+    const userId = session.user.id;
+    registerAccountMenu(session.user.email ?? "", signOut);
+    startCloudSync(createCloudTransport(cloudConfig().apiUrl, accessToken));
+    // Signed out, or signed in as someone else, in another tab: start over so this tab follows.
+    supabase.auth.onAuthStateChange((_event, next) => {
+        if (next?.user.id !== userId) location.reload();
+    });
+}
+
+/** Syncs one last time, then signs out and removes this account's work from the browser. */
+async function signOut() {
+    const synced = await syncNow();
+    if (!synced && !window.confirm(t("workbench:cloud.account.signOutUnsynced"))) return;
+    stopCloudSync();
+    clearLocalDataOnNextStart();
+    await supabase.auth.signOut({ scope: "local" });
+    location.reload();
+}

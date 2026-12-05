@@ -7,7 +7,8 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 ## Layout
 - Upstream (keep diffs small so `git merge upstream/main` stays easy): `apps/web`, `apps/cli`, `apps/desktop`,
   `packages/workbench`, `packages/shared`, `packages/model-runtime`, `packages/server`, `plugins/*`.
-- Fantasmai: `packages/i18n`, `packages/contracts`, `packages/model-gateway`, `apps/api`, `apps/mobile`. Prefer adding new
+- Fantasmai: `packages/i18n`, `packages/contracts`, `packages/model-gateway`, `apps/api`, `apps/mobile`, and
+  `apps/web/src/cloud` (web sign-in and sync). Prefer adding new
   folders, plugins and adapters over editing upstream files.
 
 ## Multilingual from day one
@@ -36,6 +37,10 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Config is `supabase/config.jsonc`; tokens are ES256-signed with the git-ignored `supabase/signing_keys.json`
   (first time: `echo '[]' > supabase/signing_keys.json && (cd supabase && supabase gen signing-key)`).
   API `http://127.0.0.1:54321` (publishable key: `supabase status`), Studio :54323, sign-in emails land in Mailpit :54324.
+- Web cloud mode: with `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY` in `apps/web/.env` (see `.env.example`) the web
+  asks for sign-in and syncs the browser workspace to the API (`/v1/sync/*`) automatically; without them it is upstream's
+  local-only workbench. To try two devices in one browser, also open `http://device-b.localhost:3100` (separate storage).
+  `127.0.0.1:3100` doesn't load: Vite listens on `[::1]` only.
 - Mobile: `pnpm --filter @fantasmai/mobile start`. It finds the API on the dev machine at port 8787, or `EXPO_PUBLIC_API_URL`.
 - Tests: `pnpm test` (runs every package's `test`). Type check a package with `npx tsc --noEmit -p <dir>`.
   `packages/workbench` already has upstream type errors; only make sure you add no new ones.

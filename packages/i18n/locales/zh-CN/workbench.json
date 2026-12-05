@@ -1026,5 +1026,46 @@
     "scrollPosition": "预览工具栏滚动位置",
     "tools": "快捷工具",
     "showLabels": "显示按钮文字"
+  },
+  "cloud": {
+    "signIn": {
+      "title": "登录",
+      "intro": "我们会向你的邮箱发送 6 位验证码，无需密码。",
+      "emailLabel": "邮箱",
+      "emailPlaceholder": "you@example.com",
+      "sendCode": "发送验证码",
+      "sending": "正在发送…",
+      "codeSent": "请输入发送到 {{email}} 的验证码。",
+      "codeLabel": "验证码",
+      "verify": "登录",
+      "verifying": "正在登录…",
+      "resend": "重新发送验证码",
+      "resendIn": "{{seconds}} 秒后可重新发送",
+      "changeEmail": "使用其他邮箱",
+      "syncNote": "你的画布、资产和生成记录会同步到你登录的每台设备。",
+      "problems": {
+        "emailInvalid": "请输入有效的邮箱地址。",
+        "codeInvalid": "验证码错误或已过期。",
+        "tooManyRequests": "尝试次数过多，请稍等一分钟再试。",
+        "unknown": "登录失败，请重试。"
+      }
+    },
+    "account": {
+      "menu": "账号",
+      "signedInAs": "当前登录",
+      "syncNow": "立即同步",
+      "syncing": "正在同步…",
+      "synced": "已同步（{{time}}）",
+      "notSynced": "尚未同步",
+      "problems": {
+        "offline": "当前处于离线状态，恢复联网后会自动同步。",
+        "auth": "登录已过期，请退出后重新登录以继续同步。",
+        "quota": "云端存储空间已满，新的修改只保存在此浏览器中。",
+        "failed": "同步失败，稍后会自动重试。"
+      },
+      "signOut": "退出登录",
+      "signingOut": "正在退出…",
+      "signOutUnsynced": "部分修改尚未同步。现在退出，这些修改会从此浏览器中删除。仍要退出吗？"
+    }
   }
 }

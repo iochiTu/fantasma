@@ -68,6 +68,23 @@ export type NewJob = Omit<JobRow, "id" | "status" | "holdActive" | "chargedCredi
 
 export type CreateJobResult = { ok: true; job: JobRow } | { ok: false; reason: "insufficient_credits" | "too_many_jobs" };
 
+export type SyncObjectRow = { path: string; revision: string; storageKey: string; contentType: string; bytes: number; updatedAt: string };
+
+export type SyncWrite = {
+    userId: string;
+    path: string;
+    storageKey: string;
+    contentType: string;
+    bytes: number;
+    /** ifMatch: only replace this revision; ifNoneMatch: only create. Neither: write unconditionally. */
+    condition: { ifMatch?: string; ifNoneMatch?: boolean };
+    quotaBytes: number;
+};
+
+export type SyncWriteResult =
+    | { ok: true; revision: string; created: boolean; replacedKey?: string }
+    | { ok: false; reason: "conflict" | "quota" };
+
 type Row = Record<string, unknown>;
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -75,6 +92,10 @@ const opt = <T>(value: unknown): T | undefined => (value === null || value === u
 
 function toUser(row: Row): UserRow {
     return { id: String(row.id), externalId: String(row.external_id), email: opt(row.email), displayName: String(row.display_name), locale: row.locale as Locale, createdAt: String(row.created_at) };
+}
+
+function toSyncObject(row: Row): SyncObjectRow {
+    return { path: String(row.path), revision: String(row.revision), storageKey: String(row.storage_key), contentType: String(row.content_type), bytes: Number(row.bytes), updatedAt: String(row.updated_at) };
 }
 
 function toJob(row: Row): JobRow {
@@ -348,6 +369,40 @@ export class Store {
     }
 
     /** Newest first. The cursor is the last row's (createdAt, id). */
+    // ── Web sync ─────────────────────────────────────────────────────────────
+
+    async syncObject(userId: string, path: string): Promise<SyncObjectRow | undefined> {
+        const row = this.one("SELECT * FROM sync_objects WHERE user_id = ? AND path = ?", userId, path);
+        return row ? toSyncObject(row) : undefined;
+    }
+
+    async syncUsage(userId: string): Promise<number> {
+        return Number(this.one("SELECT COALESCE(SUM(bytes), 0) AS used FROM sync_objects WHERE user_id = ?", userId)?.used ?? 0);
+    }
+
+    /**
+     * Points a path at newly stored bytes, if its condition still holds and the user has room. Checked and
+     * written in one transaction, so of two writers expecting the same revision exactly one wins.
+     */
+    async writeSyncObject({ userId, path, storageKey, contentType, bytes, condition, quotaBytes }: SyncWrite): Promise<SyncWriteResult> {
+        return transaction(this.db, (): SyncWriteResult => {
+            const row = this.one("SELECT * FROM sync_objects WHERE user_id = ? AND path = ?", userId, path);
+            const existing = row ? toSyncObject(row) : undefined;
+            if (condition.ifNoneMatch && existing) return { ok: false, reason: "conflict" };
+            if (condition.ifMatch !== undefined && existing?.revision !== condition.ifMatch) return { ok: false, reason: "conflict" };
+            const used = Number(this.one("SELECT COALESCE(SUM(bytes), 0) AS used FROM sync_objects WHERE user_id = ?", userId)?.used ?? 0);
+            if (used - (existing?.bytes ?? 0) + bytes > quotaBytes) return { ok: false, reason: "quota" };
+            const revision = randomUUID().replaceAll("-", "");
+            this.run(
+                `INSERT INTO sync_objects (user_id, path, revision, storage_key, content_type, bytes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+                 ON CONFLICT (user_id, path) DO UPDATE SET revision = excluded.revision, storage_key = excluded.storage_key,
+                 content_type = excluded.content_type, bytes = excluded.bytes, updated_at = excluded.updated_at`,
+                userId, path, revision, storageKey, contentType, bytes, iso(this.now()),
+            );
+            return { ok: true, revision, created: !existing, replacedKey: existing?.storageKey };
+        });
+    }
+
     async listAssets(userId: string, { kind, cursor, limit }: { kind?: AssetKind; cursor?: { createdAt: string; id: string }; limit: number }): Promise<AssetRow[]> {
         const where = ["user_id = ?"];
         const params: (string | number)[] = [userId];

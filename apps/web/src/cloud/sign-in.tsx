@@ -1,0 +1,103 @@
+import "@infinite-canvas/workbench/styles/app.css";
+import type { Session } from "@supabase/supabase-js";
+import { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { useTranslation } from "react-i18next";
+import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
+import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
+import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
+import { LanguageSwitcher } from "@workbench/components/layout/language-switcher";
+import { useThemeStore } from "@workbench/stores/use-theme-store";
+import { authProblem, sendCode, verifyCode, type AuthProblem } from "./auth";
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Same look as the top bar's buttons (builtin-application-actions imports stores, which can't load before startup). */
+const iconButton = "inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-stone-600 transition-colors hover:bg-black/5 hover:text-stone-950 dark:text-stone-300 dark:hover:bg-white/10 dark:hover:text-white [&_svg]:size-4";
+const RESEND_AFTER_SEC = 60;
+
+/** Email sign-in with a one-time code, shown before the workbench starts. */
+function SignInScreen({ onSignedIn }: { onSignedIn: (session: Session) => void }) {
+    const { t, i18n } = useTranslation(["workbench", "common", "errors"]);
+    const [step, setStep] = useState<"email" | "code">("email");
+    const [email, setEmail] = useState("");
+    const [code, setCode] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [problem, setProblem] = useState<AuthProblem>();
+    const [resendAt, setResendAt] = useState(0);
+    const [now, setNow] = useState(Date.now());
+
+    useEffect(() => {
+        if (step !== "code") return;
+        const timer = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(timer);
+    }, [step]);
+
+    const trimmed = email.trim().toLowerCase();
+    const run = async (action: () => Promise<void>) => {
+        setBusy(true);
+        setProblem(undefined);
+        try {
+            await action();
+        } catch (error) {
+            setProblem(authProblem(error));
+        } finally {
+            setBusy(false);
+        }
+    };
+    const requestCode = () => run(async () => {
+        if (!EMAIL.test(trimmed)) throw { code: "email_address_invalid" };
+        await sendCode(trimmed, i18n.language);
+        setStep("code");
+        setCode("");
+        setResendAt(Date.now() + RESEND_AFTER_SEC * 1000);
+        setNow(Date.now());
+    });
+    const submitCode = () => run(async () => onSignedIn(await verifyCode(trimmed, code.trim())));
+    const waitSec = Math.max(0, Math.ceil((resendAt - now) / 1000));
+
+    return <div className="relative flex min-h-dvh items-center justify-center bg-background px-4 text-foreground">
+        <div className="absolute top-3 right-3"><LanguageSwitcher className={iconButton} /></div>
+        <main className="w-full max-w-sm">
+            <div className="mb-8 flex items-center gap-2 text-base font-medium tracking-tight">
+                <span className="size-5 bg-current" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("common:app.name")}
+            </div>
+            <h1 className="text-2xl font-semibold tracking-tight">{t("cloud.signIn.title")}</h1>
+            <p className="mt-2 text-sm text-muted-foreground">{step === "email" ? t("cloud.signIn.intro") : t("cloud.signIn.codeSent", { email: trimmed })}</p>
+            <form className="mt-6 flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void (step === "email" ? requestCode() : submitCode()); }}>
+                {step === "email" ? <>
+                    <Label htmlFor="cloud-email">{t("cloud.signIn.emailLabel")}</Label>
+                    <Input id="cloud-email" type="email" autoComplete="email" autoFocus value={email} placeholder={t("cloud.signIn.emailPlaceholder")}
+                        onChange={(event) => setEmail(event.target.value)} />
+                    <Button type="submit" disabled={busy || !trimmed}>{busy ? t("cloud.signIn.sending") : t("cloud.signIn.sendCode")}</Button>
+                </> : <>
+                    <Label htmlFor="cloud-code">{t("cloud.signIn.codeLabel")}</Label>
+                    <Input id="cloud-code" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={10} value={code} placeholder="000000"
+                        className="text-center text-lg tracking-[0.4em]" onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} />
+                    <Button type="submit" disabled={busy || code.length < 6}>{busy ? t("cloud.signIn.verifying") : t("cloud.signIn.verify")}</Button>
+                    <div className="flex items-center justify-between text-sm">
+                        <Button type="button" variant="link" className="h-auto px-0" disabled={busy || waitSec > 0} onClick={() => void requestCode()}>
+                            {waitSec ? t("cloud.signIn.resendIn", { seconds: waitSec }) : t("cloud.signIn.resend")}
+                        </Button>
+                        <Button type="button" variant="link" className="h-auto px-0" disabled={busy} onClick={() => { setStep("email"); setProblem(undefined); }}>
+                            {t("cloud.signIn.changeEmail")}
+                        </Button>
+                    </div>
+                </>}
+                {problem ? <p role="alert" className="text-sm text-destructive">{problem === "network" ? t("errors:NETWORK") : t(`cloud.signIn.problems.${problem}`)}</p> : null}
+            </form>
+            <p className="mt-8 text-xs text-muted-foreground">{t("cloud.signIn.syncNote")}</p>
+        </main>
+    </div>;
+}
+
+/** Shows the sign-in screen in place of the app and resolves once the user has signed in. */
+export function showSignIn(): Promise<Session> {
+    document.documentElement.classList.toggle("dark", useThemeStore.getState().theme === "dark");
+    const root = createRoot(document.getElementById("root")!);
+    return new Promise((resolve) => {
+        root.render(<SignInScreen onSignedIn={(session) => {
+            root.unmount();
+            resolve(session);
+        }} />);
+    });
+}

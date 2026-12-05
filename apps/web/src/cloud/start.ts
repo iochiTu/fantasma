@@ -1,0 +1,20 @@
+import { startBrowser } from "@infinite-canvas/workbench/startup/browser";
+import { currentSession } from "./auth";
+import { clearLocalDataIfRequested, prepareLocalData } from "./local-data";
+import { showSignIn } from "./sign-in";
+
+/**
+ * Fantasmai Cloud startup: sign in, make sure this browser's workspace belongs to the account, start
+ * upstream's browser workbench, then keep it in sync with the account's cloud copy.
+ *
+ * Only modules that don't touch workbench storage are imported up front. Workbench stores read storage
+ * as soon as they're imported, so everything after startBrowser() lives in ./connect, loaded afterwards.
+ */
+export async function startCloud() {
+    await clearLocalDataIfRequested();
+    const session = (await currentSession()) ?? await showSignIn();
+    await prepareLocalData(session.user.id);
+    await startBrowser();
+    const { connectCloud } = await import("./connect");
+    connectCloud(session);
+}

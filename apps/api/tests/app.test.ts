@@ -95,6 +95,12 @@ test("CORS allows local dev origins by default, and only the configured ones whe
     const dev = setup().app;
     assert.equal((await preflight(dev, "http://localhost:8091")).headers.get("access-control-allow-origin"), "http://localhost:8091");
     assert.equal((await preflight(dev, "https://evil.example")).headers.get("access-control-allow-origin"), null);
+    for (const origin of ["http://device-b.localhost:3100", "http://127.0.0.1:3100", "http://[::1]:3100"]) {
+        assert.equal((await preflight(dev, origin)).headers.get("access-control-allow-origin"), origin, origin);
+    }
+    for (const origin of ["http://localhost.evil.example", "http://evil-localhost:3100", "https://localhost.example"]) {
+        assert.equal((await preflight(dev, origin)).headers.get("access-control-allow-origin"), null, origin);
+    }
     const strict = setup({ config: { corsOrigins: ["https://app.fantasmai.example"] } }).app;
     assert.equal((await preflight(strict, "https://app.fantasmai.example")).headers.get("access-control-allow-origin"), "https://app.fantasmai.example");
     assert.equal((await preflight(strict, "http://localhost:8091")).headers.get("access-control-allow-origin"), null);

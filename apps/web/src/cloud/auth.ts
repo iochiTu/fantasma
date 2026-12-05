@@ -1,0 +1,52 @@
+import { createClient, type Session } from "@supabase/supabase-js";
+import { cloudConfig } from "./config";
+
+const { supabaseUrl, publishableKey } = cloudConfig();
+
+/** Supabase Auth for the web app. The session lives in localStorage and refreshes itself. */
+export const supabase = createClient(supabaseUrl, publishableKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "fantasmai:auth" },
+});
+
+export async function currentSession(): Promise<Session | null> {
+    return (await supabase.auth.getSession()).data.session;
+}
+
+export class SignedOutError extends Error {
+    constructor() {
+        super("signed out");
+        this.name = "SignedOutError";
+    }
+}
+
+/** The bearer token for API calls, refreshed if it's about to expire. */
+export async function accessToken(): Promise<string> {
+    const token = (await currentSession())?.access_token;
+    if (!token) throw new SignedOutError();
+    return token;
+}
+
+/** Emails a one-time code. New addresses get an account; `locale` picks the email's language. */
+export async function sendCode(email: string, locale: string) {
+    const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true, data: { locale } } });
+    if (error) throw error;
+}
+
+export async function verifyCode(email: string, token: string): Promise<Session> {
+    const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+    if (error) throw error;
+    if (!data.session) throw new Error("no session");
+    return data.session;
+}
+
+export type AuthProblem = "emailInvalid" | "codeInvalid" | "tooManyRequests" | "network" | "unknown";
+
+/** Turns a Supabase Auth error into something to tell the user. */
+export function authProblem(error: unknown): AuthProblem {
+    const { code, status, name } = (error ?? {}) as { code?: string; status?: number; name?: string };
+    if (name === "AuthRetryableFetchError" || status === 0) return "network";
+    if (status === 429 || code?.includes("rate_limit")) return "tooManyRequests";
+    if (code === "otp_expired" || code === "invalid_credentials" || code === "otp_disabled") return "codeInvalid";
+    if (code === "email_address_invalid" || code === "validation_failed") return "emailInvalid";
+    return "unknown";
+}

@@ -482,7 +482,10 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
             const removing = current.filter((project) => !keeping.has(project.id));
             const prior = new Set(current);
             const markers = new Map(deletedProjects.map((item) => [item.id, item.deletedAt]));
-            set({ projects: next, deletedProjects });
+            // Reopen canvases that arrived from sync; an open page would otherwise keep (and later save) the old version.
+            const reloads = { ...get().reloads };
+            for (const { id } of next.filter((project) => !prior.has(project))) reloads[id] = (reloads[id] ?? 0) + 1;
+            set({ projects: next, deletedProjects, reloads });
             saveDeletedProjects(previous, deletedProjects);
             for (const { id } of removing) {
                 if (!projects.deleteProject || !markers.has(id)) schedule(id, null, undefined, markers.get(id));
