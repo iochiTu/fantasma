@@ -1,0 +1,16 @@
+{
+  "UNAUTHENTICATED": "Entre para continuar.",
+  "FORBIDDEN": "Você não tem acesso a isto.",
+  "NOT_FOUND": "Não encontramos o que você procurava.",
+  "VALIDATION_FAILED": "Alguns campos são inválidos. Confira e tente de novo.",
+  "INSUFFICIENT_CREDITS": "Você não tem créditos suficientes para isto.",
+  "RATE_LIMITED": "Muitas solicitações. Aguarde um momento e tente de novo.",
+  "MODERATION_BLOCKED": "Esta solicitação foi bloqueada pela nossa política de conteúdo.",
+  "MODEL_UNAVAILABLE": "Este modelo não está disponível agora. Tente outro.",
+  "PROVIDER_FAILED": "O serviço de geração falhou. Os créditos reservados foram devolvidos.",
+  "SYNC_CONFLICT": "Isto foi alterado em outro dispositivo nesse meio-tempo. Sincronize de novo para juntar as duas versões.",
+  "STORAGE_QUOTA_EXCEEDED": "Seu armazenamento na nuvem está cheio. Exclua alguns trabalhos para liberar espaço.",
+  "NOT_IMPLEMENTED": "Este recurso ainda não está disponível.",
+  "INTERNAL": "Algo deu errado do nosso lado. Tente de novo.",
+  "NETWORK": "Erro de rede. Verifique sua conexão e tente de novo."
+}

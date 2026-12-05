@@ -9,6 +9,12 @@ test("matchLocale maps tags to supported locales", () => {
     assert.equal(matchLocale("zh-CN"), "zh-CN");
     assert.equal(matchLocale("zh"), "zh-CN");
     assert.equal(matchLocale("zh-Hans-SG"), "zh-CN");
+    assert.equal(matchLocale("es"), "es");
+    assert.equal(matchLocale("es-419"), "es");
+    assert.equal(matchLocale("es_MX"), "es");
+    assert.equal(matchLocale("pt-BR"), "pt-BR");
+    assert.equal(matchLocale("pt"), "pt-BR");
+    assert.equal(matchLocale("pt-PT"), "pt-BR");
     assert.equal(matchLocale("fr-FR"), null);
     assert.equal(matchLocale("*"), null);
     assert.equal(matchLocale(""), null);
@@ -19,6 +25,7 @@ test("negotiateLocale returns the first supported candidate or the fallback", ()
     assert.equal(negotiateLocale(["fr", "zh-TW", "en"]), "zh-CN");
     assert.equal(negotiateLocale([null, "de", "en-AU"]), "en");
     assert.equal(negotiateLocale(["de", "fr"]), "en");
+    assert.equal(negotiateLocale(["fr-CA", "pt-PT", "en"]), "pt-BR");
     assert.equal(negotiateLocale([], "zh-CN"), "zh-CN");
 });
 
@@ -45,6 +52,14 @@ test("createI18n translates, interpolates, pluralizes and falls back to English"
     assert.equal(zh.t("credits.amount", { count: 3 }), "3 积分");
     assert.equal(zh.t("errors:INSUFFICIENT_CREDITS"), "积分不足，无法完成此操作。");
     assert.equal(en.t("workbench:sidebar.moreActions", { title: "Draft" }), "More actions: Draft");
+    const es = createI18n({ locale: "es" });
+    const pt = createI18n({ locale: "pt-BR" });
+    assert.equal(es.t("workbench:nav.canvas"), "Lienzo");
+    assert.equal(pt.t("workbench:nav.canvas"), "Tela");
+    assert.equal(es.t("credits.amount", { count: 1 }), "1 crédito");
+    assert.equal(es.t("credits.amount", { count: 1000000 }), "1000000 créditos", "Spanish 'many' falls back to 'other'");
+    assert.equal(pt.t("credits.amount", { count: 3 }), "3 créditos");
+    assert.equal(pt.t("errors:INSUFFICIENT_CREDITS"), "Você não tem créditos suficientes para isto.");
     // Instances are isolated: changing one doesn't affect the other.
     void en.changeLanguage("zh-CN");
     assert.equal(en.t("actions.save"), "保存");

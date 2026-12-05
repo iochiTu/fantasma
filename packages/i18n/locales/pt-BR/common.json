@@ -1,0 +1,57 @@
+{
+  "app": {
+    "name": "Fantasmai",
+    "tagline": "Crie imagens, vídeos curtos e histórias longas com IA",
+    "builtOn": "Baseado no Infinite Canvas de basketikun (licença MIT)."
+  },
+  "actions": {
+    "save": "Salvar",
+    "saving": "Salvando…",
+    "cancel": "Cancelar",
+    "close": "Fechar",
+    "delete": "Excluir",
+    "deleting": "Excluindo…",
+    "confirmDelete": "Excluir",
+    "rename": "Renomear",
+    "retry": "Tentar de novo",
+    "edit": "Editar",
+    "add": "Adicionar",
+    "import": "Importar",
+    "export": "Exportar",
+    "copy": "Copiar",
+    "share": "Compartilhar",
+    "download": "Baixar",
+    "back": "Voltar",
+    "next": "Avançar",
+    "done": "Concluir",
+    "viewAll": "Tudo",
+    "create": "Criar",
+    "restoreAll": "Restaurar tudo"
+  },
+  "status": {
+    "loading": "Carregando…",
+    "empty": "Nada por aqui ainda",
+    "error": "Algo deu errado",
+    "loadMore": "Role para baixo para carregar mais",
+    "end": "Você chegou ao fim",
+    "comingSoon": "Em breve"
+  },
+  "language": {
+    "label": "Idioma",
+    "description": "Escolha o idioma dos menus e mensagens.",
+    "switch": "Mudar idioma",
+    "system": "Idioma do dispositivo",
+    "browser": "Idioma do navegador"
+  },
+  "theme": {
+    "toLight": "Mudar para o tema claro",
+    "toDark": "Mudar para o tema escuro"
+  },
+  "credits": {
+    "label": "Créditos",
+    "amount_one": "{{count}} crédito",
+    "amount_other": "{{count}} créditos",
+    "available": "{{credits}} disponíveis",
+    "held": "{{credits}} reservados para tarefas em andamento"
+  }
+}

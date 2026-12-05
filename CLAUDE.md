@@ -13,11 +13,13 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 
 ## Multilingual from day one
 - Every user-facing string goes through `@fantasmai/i18n`. English (`en`) is the source language;
-  every other locale (`zh-CN` today) must have the same keys. `pnpm --filter @fantasmai/i18n test` enforces it.
+  every other locale (`es`, `pt-BR`, `zh-CN` today) must have the same keys. `pnpm --filter @fantasmai/i18n test` enforces it.
 - Namespaces: `common`, `errors` (API error codes), `story` (shared pipeline terms), `workbench` (web), `mobile`.
 - Web: `useTranslation(["workbench", "common"])` in components; outside React use `t` from
   `@workbench/lib/i18n`, called when the text is shown (never at module load).
 - Mobile: `useTranslation(["mobile", "common"])`; the instance lives in `apps/mobile/src/i18n.ts`.
+- Both apps follow the system/browser language until the user picks one (mobile: Profile → Language; web: the
+  language menu on the sign-in page and top bar, or Settings → Preferences). "Device/Browser language" clears the choice.
 - API: return an error `code` plus a message localized from `errors:<code>` using the request's locale;
   clients may re-translate the code.
 - No new hard-coded CJK text in UI code: `pnpm i18n:check` compares against `scripts/i18n-baseline.json`.

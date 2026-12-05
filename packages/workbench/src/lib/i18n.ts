@@ -1,10 +1,12 @@
-import { createI18n, isLocale, negotiateLocale, textDirection, type Locale } from "@fantasmai/i18n";
+import { createI18n, isLocale, matchLocale, negotiateLocale, textDirection, type Locale } from "@fantasmai/i18n";
 import dayjs from "dayjs";
+import "dayjs/locale/es";
+import "dayjs/locale/pt-br";
 import "dayjs/locale/zh-cn";
 import { initReactI18next } from "react-i18next";
 
 const STORAGE_KEY = "fantasmai:locale";
-const DAYJS_LOCALES: Record<Locale, string> = { en: "en", "zh-CN": "zh-cn" };
+const DAYJS_LOCALES: Record<Locale, string> = { en: "en", es: "es", "pt-BR": "pt-br", "zh-CN": "zh-cn" };
 
 function savedLocale(): string | null {
     try { return typeof localStorage === "undefined" ? null : localStorage.getItem(STORAGE_KEY); }
@@ -16,12 +18,21 @@ function browserLocales(): readonly string[] {
     return navigator.languages?.length ? navigator.languages : [navigator.language];
 }
 
+/** The best supported locale for the browser's language list (which usually follows the system's). */
+function browserLocale(): Locale {
+    return negotiateLocale(browserLocales());
+}
+
+/** The language the user picked, or null to follow the browser. */
+let preference: Locale | null = matchLocale(savedLocale());
+const listeners = new Set<() => void>();
+
 /**
  * The web app's single i18n instance. Order: saved choice, then the browser's languages, then English.
  * Once accounts exist, the signed-in user's profile locale should win over the browser.
  */
 export const i18n = createI18n({
-    locale: negotiateLocale([savedLocale(), ...browserLocales()]),
+    locale: preference ?? browserLocale(),
     namespaces: ["common", "errors", "story", "workbench"],
     plugins: [initReactI18next],
 });
@@ -41,9 +52,31 @@ export function currentLocale(): Locale {
     return isLocale(i18n.language) ? i18n.language : "en";
 }
 
-export function setLocale(locale: Locale) {
-    try { localStorage.setItem(STORAGE_KEY, locale); } catch { /* the choice only lasts for this visit */ }
-    void i18n.changeLanguage(locale);
+export function localePreference(): Locale | null {
+    return preference;
+}
+
+export function subscribeLocalePreference(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+}
+
+/** Pick a language, or pass null to follow the browser's language again. */
+export function setLocale(locale: Locale | null) {
+    preference = locale;
+    try {
+        if (locale) localStorage.setItem(STORAGE_KEY, locale);
+        else localStorage.removeItem(STORAGE_KEY);
+    } catch { /* the choice only lasts for this visit */ }
+    listeners.forEach((listener) => listener());
+    void i18n.changeLanguage(locale ?? browserLocale());
+}
+
+// Follow the browser's language when it changes, unless the user picked one.
+if (typeof window !== "undefined") {
+    window.addEventListener("languagechange", () => {
+        if (!preference && i18n.language !== browserLocale()) void i18n.changeLanguage(browserLocale());
+    });
 }
 
 /**

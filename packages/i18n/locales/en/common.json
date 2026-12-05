@@ -40,7 +40,8 @@
     "label": "Language",
     "description": "Choose the language for menus and messages.",
     "switch": "Change language",
-    "system": "Device language"
+    "system": "Device language",
+    "browser": "Browser language"
   },
   "theme": {
     "toLight": "Switch to light theme",

@@ -1,0 +1,105 @@
+{
+  "tabs": {
+    "create": "Criar",
+    "projects": "Projetos",
+    "library": "Biblioteca",
+    "profile": "Perfil"
+  },
+  "create": {
+    "title": "O que você quer criar?",
+    "image": {
+      "title": "Imagem",
+      "description": "Gere e edite imagens a partir de um prompt ou de fotos de referência."
+    },
+    "short": {
+      "title": "Vídeo curto",
+      "description": "Um vídeo vertical de 5 a 60 segundos, pronto para compartilhar."
+    },
+    "story": {
+      "title": "História",
+      "description": "Um vídeo longo montado tomada por tomada a partir da sua ideia."
+    }
+  },
+  "image": {
+    "title": "Estúdio de imagens",
+    "placeholder": "Descreva a imagem que você quer…",
+    "enhance": "Aprimorar",
+    "addReference": "Adicionar referência",
+    "fromImage": "Prompt a partir da imagem",
+    "generate": "Gerar",
+    "fast": "Rápido",
+    "quality": "Qualidade",
+    "aspect": "Proporção",
+    "empty": "Suas imagens vão aparecer aqui.",
+    "generateCost": "Gerar · {{credits}}",
+    "generating": "Gerando…",
+    "noModel": "Nenhum modelo de imagem está disponível agora.",
+    "resultLabel": "Imagem gerada: {{prompt}}"
+  },
+  "short": {
+    "title": "Vídeo curto",
+    "quickClip": "Clipe rápido",
+    "quickClipDescription": "Um clipe de 5 a 15 segundos a partir de um prompt ou de uma foto.",
+    "shortStory": "História curta",
+    "shortStoryDescription": "De 3 a 8 tomadas, de 15 a 60 segundos, com legendas e música.",
+    "placeholder": "Sobre o que deve ser o vídeo?"
+  },
+  "story": {
+    "title": "História",
+    "stepOf": "Etapa {{current}} de {{total}}",
+    "ideaPlaceholder": "Descreva sua história em uma ou duas frases…",
+    "length": "Duração desejada",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "stepComingSoon": "Esta etapa chega em breve."
+  },
+  "projects": {
+    "title": "Projetos",
+    "empty": "Nenhum projeto ainda",
+    "emptyHint": "Os projetos que você cria na web ou no celular aparecem aqui."
+  },
+  "library": {
+    "title": "Biblioteca",
+    "empty": "Sua biblioteca está vazia",
+    "emptyHint": "As imagens e os vídeos que você gera ficam salvos aqui.",
+    "videoLabel": "Vídeo: {{prompt}}",
+    "imageLabel": "Imagem: {{prompt}}"
+  },
+  "profile": {
+    "title": "Perfil",
+    "account": "Conta",
+    "signIn": "Entrar",
+    "signInHint": "Entre para sincronizar projetos e créditos entre dispositivos.",
+    "about": "Sobre",
+    "version": "Versão {{version}}",
+    "devAccount": "Conta de desenvolvimento",
+    "devAccountHint": "Conectado automaticamente para o desenvolvimento local. Adicione as configurações do Supabase em apps/mobile/.env para entrar com e-mail.",
+    "credits": "Créditos"
+  },
+  "auth": {
+    "title": "Entrar",
+    "intro": "Vamos enviar um código de 6 dígitos para o seu e-mail. Não precisa de senha.",
+    "emailLabel": "E-mail",
+    "emailPlaceholder": "voce@exemplo.com",
+    "sendCode": "Enviar código",
+    "sending": "Enviando…",
+    "codeSent": "Digite o código que enviamos para {{email}}.",
+    "codeLabel": "Código",
+    "verify": "Entrar",
+    "verifying": "Entrando…",
+    "resend": "Enviar um novo código",
+    "resendIn": "Novo código em {{seconds}} s",
+    "changeEmail": "Usar outro e-mail",
+    "signOut": "Sair",
+    "signedInAs": "Conectado como {{email}}",
+    "signInToGenerate": "Entre para gerar",
+    "signInForLibrary": "Entre para ver as imagens e os vídeos que você criou.",
+    "notConfigured": "O login não está disponível nesta versão.",
+    "problems": {
+      "emailInvalid": "Digite um endereço de e-mail válido.",
+      "codeInvalid": "Esse código está errado ou expirou.",
+      "tooManyRequests": "Muitas tentativas. Aguarde um minuto e tente de novo.",
+      "unknown": "Não foi possível entrar. Tente de novo."
+    }
+  }
+}

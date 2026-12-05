@@ -3,9 +3,11 @@
  * and every other locale must provide the same keys (enforced by tests/locales.test.ts).
  *
  * To add a locale: add its tag here, add its native name to LOCALE_NAMES, copy locales/en to
- * locales/<tag>, translate, and register the files in src/resources.ts.
+ * locales/<tag>, translate, and register the files in src/resources.ts. Then add its dayjs locale in
+ * packages/workbench/src/lib/i18n.ts, its native strings in apps/mobile (app.json "locales" and
+ * expo-localization's supportedLocales), and a branch in supabase/templates/sign-in-code.html.
  */
-export const SUPPORTED_LOCALES = ["en", "zh-CN"] as const;
+export const SUPPORTED_LOCALES = ["en", "es", "pt-BR", "zh-CN"] as const;
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 
 export const DEFAULT_LOCALE: Locale = "en";
@@ -13,6 +15,8 @@ export const DEFAULT_LOCALE: Locale = "en";
 /** Each locale's name written in that language, for language pickers. */
 export const LOCALE_NAMES: Record<Locale, string> = {
     en: "English",
+    es: "Español",
+    "pt-BR": "Português (Brasil)",
     "zh-CN": "简体中文",
 };
 
@@ -25,7 +29,7 @@ export function isLocale(value: unknown): value is Locale {
 /**
  * Maps a BCP 47 tag (any case, "-" or "_") to a supported locale, or null when nothing fits.
  * An exact match wins; otherwise the first supported locale with the same language is used,
- * so "en-GB" → "en" and "zh-Hans-SG" → "zh-CN".
+ * so "en-GB" → "en", "es-MX" → "es", "pt-PT" → "pt-BR" and "zh-Hans-SG" → "zh-CN".
  *
  * When a second locale for the same language ships (for example zh-TW), extend this with
  * script and region rules so "zh-Hant" and "zh-HK" pick it instead of the first match.

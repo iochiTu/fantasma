@@ -40,7 +40,8 @@
     "label": "语言",
     "description": "选择菜单和提示信息使用的语言。",
     "switch": "切换语言",
-    "system": "跟随设备语言"
+    "system": "跟随设备语言",
+    "browser": "浏览器语言"
   },
   "theme": {
     "toLight": "切换到浅色主题",

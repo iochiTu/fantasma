@@ -36,8 +36,9 @@ test("lists supported locales without signing in", async () => {
     const res = await app.request("/v1/locales", { headers: { "Accept-Language": "zh" } });
     const body = await res.json() as { current: string; locales: { tag: string; name: string }[] };
     assert.equal(body.current, "zh-CN");
-    assert.deepEqual(body.locales.map((locale) => locale.tag), ["en", "zh-CN"]);
-    assert.equal(body.locales[1].name, "简体中文");
+    assert.deepEqual(body.locales.map((locale) => locale.tag), ["en", "es", "pt-BR", "zh-CN"]);
+    assert.equal(body.locales.find((locale) => locale.tag === "zh-CN")?.name, "简体中文");
+    assert.equal(body.locales.find((locale) => locale.tag === "pt-BR")?.name, "Português (Brasil)");
 });
 
 test("everything else needs a signed-in user", async () => {
@@ -87,6 +88,8 @@ test("request locale prefers ?locale, then the profile, then Accept-Language", (
     assert.equal(requestLocale({ query: "zh-CN", acceptLanguage: "en" }), "zh-CN");
     assert.equal(requestLocale({ profileLocale: "zh-CN", acceptLanguage: "en" }), "zh-CN");
     assert.equal(requestLocale({ acceptLanguage: "zh-TW,zh;q=0.9" }), "zh-CN");
+    assert.equal(requestLocale({ acceptLanguage: "es-MX,es;q=0.9,en;q=0.8" }), "es");
+    assert.equal(requestLocale({ acceptLanguage: "pt-PT" }), "pt-BR");
     assert.equal(requestLocale({ acceptLanguage: "de-DE" }), "en");
 });
 

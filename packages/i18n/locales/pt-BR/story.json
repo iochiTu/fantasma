@@ -1,0 +1,44 @@
+{
+  "format": {
+    "long": "História (vídeo longo)",
+    "short": "Vídeo curto"
+  },
+  "steps": {
+    "idea": "Ideia",
+    "script": "Roteiro",
+    "cast": "Elenco e visual",
+    "storyboard": "Storyboard",
+    "export": "Editar e exportar"
+  },
+  "status": {
+    "draft": "Rascunho",
+    "queued": "Na fila",
+    "running": "Gerando",
+    "succeeded": "Pronto",
+    "failed": "Falhou",
+    "canceled": "Cancelado"
+  },
+  "scene": {
+    "label": "Cena {{number}}"
+  },
+  "shot": {
+    "label": "Tomada {{number}}"
+  },
+  "aspect": {
+    "landscape": "Paisagem 16:9",
+    "portrait": "Retrato 9:16",
+    "square": "Quadrado 1:1"
+  },
+  "transition": {
+    "cut": "Corte",
+    "continue": "Continuar do último quadro",
+    "crossfade": "Transição suave"
+  },
+  "estimate": {
+    "title": "Custo estimado",
+    "shots_one": "{{count}} tomada",
+    "shots_other": "{{count}} tomadas",
+    "summary": "{{shots}} · {{duration}} · cerca de {{credits}}",
+    "confirm": "Gerar clipes"
+  }
+}

@@ -30,6 +30,8 @@
     },
     "locales": {
       "en": "./src/locales/app-en.json",
+      "es": "./src/locales/app-es.json",
+      "pt-BR": "./src/locales/app-pt-BR.json",
       "zh-Hans": "./src/locales/app-zh-Hans.json"
     },
     "plugins": [
@@ -38,8 +40,8 @@
         "expo-localization",
         {
           "supportedLocales": {
-            "ios": ["en", "zh-Hans"],
-            "android": ["en", "zh-CN"]
+            "ios": ["en", "es", "pt-BR", "zh-Hans"],
+            "android": ["en", "es", "pt-BR", "zh-CN"]
           },
           "allowDynamicLocaleChangesAndroid": true
         }
