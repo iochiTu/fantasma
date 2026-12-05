@@ -132,6 +132,15 @@ export function createApp(services: Services) {
         return c.json({ job: await jobToContract(store, job, signerFor(c)) });
     });
 
+    /** Stop a job: finished outputs are kept and charged; the rest of the hold is returned. */
+    app.post("/v1/generations/:id/cancel", async (c) => {
+        const user = c.get("user");
+        const job = await store.cancelJob(c.req.param("id"), user.id);
+        if (!job) throw new ApiError("NOT_FOUND");
+        events.publish(user.id, job.id);
+        return c.json({ job: await jobToContract(store, job, signerFor(c)) });
+    });
+
     /**
      * Server-sent events: `job` events carry the changed job. Browsers' EventSource can't send an
      * Authorization header, so web clients read this with fetch; mobile polls GET /v1/generations/:id.

@@ -41,9 +41,10 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   API `http://127.0.0.1:54321` (publishable key: `supabase status`), Studio :54323, sign-in emails land in Mailpit :54324.
 - Web cloud mode: with `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY` in `apps/web/.env` (see `.env.example`) the web
   asks for sign-in, syncs the browser workspace to the API (`/v1/sync/*`) automatically, and adds a "Fantasmai" model
-  channel whose image/video models run on the API with credits (`/v1/generations`; references go up via `POST /v1/assets`).
-  Without them it is upstream's local-only workbench. `startBrowser()` takes adapter wrappers for this
-  (`packages/workbench/src/startup/browser.ts`); keep new cloud behavior in `apps/web/src/cloud/`. To try two devices in one browser, also open `http://device-b.localhost:3100` (separate storage).
+  channel whose image/video models run on the API with credits (`/v1/generations`; references go up via `POST /v1/assets`;
+  Stop calls `/cancel`). Plugin installs are off in that mode. Without them it is upstream's local-only workbench.
+  `startBrowser()` takes adapter wrappers for this (`packages/workbench/src/startup/browser.ts`), and generate buttons show
+  a cost the host provides (`provideGenerationCost()`); keep new cloud behavior in `apps/web/src/cloud/`. To try two devices in one browser, also open `http://device-b.localhost:3100` (separate storage).
   `127.0.0.1:3100` doesn't load: Vite listens on `[::1]` only.
 - Mobile: `pnpm --filter @fantasmai/mobile start`. It finds the API on the dev machine at port 8787, or `EXPO_PUBLIC_API_URL`.
 - Tests: `pnpm test` (runs every package's `test`). Type check a package with `npx tsc --noEmit -p <dir>`.

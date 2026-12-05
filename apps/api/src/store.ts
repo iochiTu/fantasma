@@ -26,7 +26,7 @@ export type JobRow = {
     finishedAt?: string;
 };
 
-export type TaskStatus = "queued" | "submitted" | "succeeded" | "failed";
+export type TaskStatus = "queued" | "submitted" | "succeeded" | "failed" | "canceled";
 
 export type TaskRow = {
     id: string;
@@ -317,18 +317,38 @@ export class Store {
         return transaction(this.db, () => {
             const job = this.one("SELECT * FROM jobs WHERE id = ? AND status IN ('queued', 'running')", jobId);
             if (!job) return undefined;
-            const tasks = this.all("SELECT * FROM job_tasks WHERE job_id = ? ORDER BY idx", jobId).map(toTask);
-            if (tasks.some((task) => task.status === "queued" || task.status === "submitted")) return undefined;
-            const succeeded = tasks.filter((task) => task.status === "succeeded");
-            const charged = succeeded.reduce((sum, task) => sum + task.unitCredits, 0);
-            const status: GenerationStatus = succeeded.length ? "succeeded" : "failed";
-            const errorCode = succeeded.length ? null : tasks.find((task) => task.errorCode)?.errorCode ?? "PROVIDER_FAILED";
-            const now = iso(this.now());
-            if (charged > 0) this.addEntry(String(job.user_id), -charged, "generation", jobId);
-            this.run("UPDATE jobs SET status = ?, hold_active = 0, charged_credits = ?, error_code = ?, updated_at = ?, finished_at = ? WHERE id = ?",
-                status, charged, errorCode, now, now, jobId);
-            return toJob(this.one("SELECT * FROM jobs WHERE id = ?", jobId)!);
+            return this.settle(jobId, String(job.user_id));
         });
+    }
+
+    /**
+     * Stops a job for its owner: outputs that already succeeded are kept and charged, the rest are
+     * dropped (a late provider result is discarded) and their part of the hold is returned. A job that
+     * already finished is returned unchanged; undefined when the user has no such job.
+     */
+    async cancelJob(jobId: string, userId: string): Promise<JobRow | undefined> {
+        return transaction(this.db, () => {
+            const job = this.one("SELECT * FROM jobs WHERE id = ? AND user_id = ?", jobId, userId);
+            if (!job) return undefined;
+            if (job.status !== "queued" && job.status !== "running") return toJob(job);
+            this.run("UPDATE job_tasks SET status = 'canceled', updated_at = ? WHERE job_id = ? AND status IN ('queued', 'submitted')", iso(this.now()), jobId);
+            return this.settle(jobId, userId, "canceled");
+        });
+    }
+
+    /** Charges for the outputs that succeeded, releases the hold and records the final status. Call inside a transaction. */
+    private settle(jobId: string, userId: string, outcome?: "canceled"): JobRow | undefined {
+        const tasks = this.all("SELECT * FROM job_tasks WHERE job_id = ? ORDER BY idx", jobId).map(toTask);
+        if (tasks.some((task) => task.status === "queued" || task.status === "submitted")) return undefined;
+        const succeeded = tasks.filter((task) => task.status === "succeeded");
+        const charged = succeeded.reduce((sum, task) => sum + task.unitCredits, 0);
+        const status: GenerationStatus = outcome ?? (succeeded.length ? "succeeded" : "failed");
+        const errorCode = outcome || succeeded.length ? null : tasks.find((task) => task.errorCode)?.errorCode ?? "PROVIDER_FAILED";
+        const now = iso(this.now());
+        if (charged > 0) this.addEntry(userId, -charged, "generation", jobId);
+        this.run("UPDATE jobs SET status = ?, hold_active = 0, charged_credits = ?, error_code = ?, updated_at = ?, finished_at = ? WHERE id = ?",
+            status, charged, errorCode, now, now, jobId);
+        return toJob(this.one("SELECT * FROM jobs WHERE id = ?", jobId)!);
     }
 
     /** Unfinished jobs whose deadline has passed. */

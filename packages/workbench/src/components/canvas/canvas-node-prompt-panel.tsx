@@ -7,6 +7,8 @@ import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { CanvasDialog } from "./canvas-dialog";
 
 import { ModelPicker } from "@workbench/components/model-picker";
+import { GenerationCost } from "@workbench/components/generation-cost";
+import { getGenerationCount } from "@workbench/lib/canvas/canvas-generation-helpers";
 import { defaultConfig, resolveModelForCapability, useConfigStore, useEffectiveConfig, type AiConfig } from "@workbench/stores/use-config-store";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
 import { computeMediaSize, inferMediaScale } from "@workbench/lib/media-size";
@@ -148,6 +150,8 @@ export function CanvasNodePromptPanel({ ctx, mode, onImageSettingsOpenChange }: 
                         </>
                     )}
                 </div>
+                <div className="flex shrink-0 items-center gap-2">
+                {isRunning ? null : <GenerationCost capability={mode} model={config.model} count={mode === "image" ? getGenerationCount(config.count) : 1} config={config} />}
                 <Button
                     type="button" variant={isRunning ? "destructive" : "default"}
                     className="h-10 min-w-16 shrink-0 rounded-full px-3"
@@ -167,6 +171,7 @@ export function CanvasNodePromptPanel({ ctx, mode, onImageSettingsOpenChange }: 
                         )}
                     </span>
                 </Button>
+                </div>
             </div>
             <CanvasDialog title="编辑提示词" open={expanded} width={760} onClose={() => setExpanded(false)}>
                 <div data-canvas-no-zoom className="pt-2" onWheelCapture={(event) => event.stopPropagation()}>

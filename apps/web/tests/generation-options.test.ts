@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { imageGenerationRequestSchema, requestIssues, videoGenerationRequestSchema, type ModelCatalogEntry } from "@fantasmai/contracts";
-import { closestAspectRatio, imageRequest, resolutionLines, videoRequest, type VideoOptions } from "../src/cloud/generation-options.ts";
+import { closestAspectRatio, generationCredits, imageRequest, resolutionLines, videoRequest, type VideoOptions } from "../src/cloud/generation-options.ts";
 
 // The launch catalog's models, as GET /v1/models describes them (apps/api/src/catalog.ts).
 const flux: ModelCatalogEntry = {
@@ -55,4 +55,13 @@ test("video requests pick the nearest length and resolution, and frames or refer
     for (const built of [text, first, both, many, references]) {
         assert.deepEqual(requestIssues(h3, videoGenerationRequestSchema.parse(built)), {}, JSON.stringify(built));
     }
+});
+
+test("the estimate by the generate button matches what the jobs will hold", () => {
+    assert.equal(generationCredits(flux, { kind: "image", count: 1 }), 8);
+    assert.equal(generationCredits(flux, { kind: "image", count: 6 }), 48, "one job per image, so no per-job cap");
+    assert.equal(generationCredits(h3, { kind: "video", seconds: "6", resolution: "720p" }), 72, "6 s at 768p");
+    assert.equal(generationCredits(h3, { kind: "video", seconds: "12", resolution: "1080p" }), 120, "nearest: 10 s at 768p");
+    assert.equal(generationCredits(h3, { kind: "video", seconds: "15", resolution: "1440p" }), 300, "15 s at 2k");
+    assert.equal(generationCredits(h3, { kind: "image", count: 1 }), null, "a video model can't price images");
 });

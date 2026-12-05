@@ -2,6 +2,7 @@ import type { Session } from "@supabase/supabase-js";
 import { t } from "@workbench/lib/i18n";
 import { registerAccountMenu } from "./account";
 import { registerCloudScripts } from "./scripts";
+import { registerGenerationCost } from "./cost";
 import { accessToken, supabase } from "./auth";
 import { refreshCredits } from "./credits";
 import { cloudConfig } from "./config";
@@ -14,6 +15,7 @@ export function connectCloud(session: Session) {
     const userId = session.user.id;
     registerAccountMenu(session.user.email ?? "", signOut);
     registerCloudScripts();
+    registerGenerationCost();
     void refreshCredits();
     startCloudSync(createCloudTransport(cloudConfig().apiUrl, accessToken));
     // Signed out, or signed in as someone else, in another tab: start over so this tab follows.

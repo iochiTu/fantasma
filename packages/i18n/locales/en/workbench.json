@@ -543,7 +543,8 @@
     "installedBadge": "Installed",
     "unsupportedVersion": "Not supported in this version",
     "uploadHint": "Supports .tgz plugin files up to 30 MB",
-    "upload": "Upload plugin package"
+    "upload": "Upload plugin package",
+    "installsDisabled": "Plugins can't be installed in Fantasmai Cloud: a plugin runs with full access to your account. Plugins installed earlier in this browser only start when you start them."
   },
   "promptSources": {
     "intervalOff": "Off",
@@ -1108,6 +1109,11 @@
       },
       "canceled": "The generation was canceled.",
       "mediaReferencesUnsupported": "Fantasmai video models take image references only, not video or audio."
+    },
+    "cost": {
+      "estimate_one": "Uses {{credits}} credit",
+      "estimate_other": "Uses {{credits}} credits",
+      "short": "Not enough credits: this needs {{credits}} and you have {{available}}."
     }
   }
 }

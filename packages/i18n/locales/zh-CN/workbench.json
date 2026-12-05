@@ -533,7 +533,8 @@
     "installedBadge": "已安装",
     "unsupportedVersion": "暂不支持当前版本",
     "uploadHint": "支持 .tgz 插件文件，最大 30 MB",
-    "upload": "上传插件包"
+    "upload": "上传插件包",
+    "installsDisabled": "Fantasmai Cloud 中不能安装插件：插件运行时可以完全访问你的账号。此前在本浏览器安装的插件只会在你手动启动时运行。"
   },
   "promptSources": {
     "intervalOff": "关闭定时",
@@ -1079,6 +1080,10 @@
       },
       "canceled": "生成已取消。",
       "mediaReferencesUnsupported": "Fantasmai 视频模型只支持图片参考，不支持视频或音频。"
+    },
+    "cost": {
+      "estimate_other": "消耗 {{credits}} 积分",
+      "short": "积分不足：需要 {{credits}}，当前余额 {{available}}。"
     }
   }
 }

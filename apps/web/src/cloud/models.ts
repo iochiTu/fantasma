@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { ModelAdapter, VideoGenerationTaskState } from "@workbench/services/api/models/types";
 import { readImageBlob } from "@workbench/services/image-storage";
 import { t } from "@workbench/lib/i18n";
-import { CloudApiError, cloudJson } from "./api";
+import { CloudApiError, cloudFetch, cloudJson } from "./api";
 import { CLOUD_GROUP_ID, catalogEntry } from "./channels";
 import { refreshCredits } from "./credits";
 import { imageRequest, videoRequest } from "./generation-options";
@@ -84,23 +84,72 @@ async function uploadReference(media: ModelMediaInput, signal?: AbortSignal): Pr
 
 // ── Jobs ────────────────────────────────────────────────────────────────────
 
+/** Stops a job on the server. Outputs that already finished are kept (and charged); the rest are refunded. */
+function cancel(id: string) {
+    cloudFetch(`/v1/generations/${encodeURIComponent(id)}/cancel`, { method: "POST" })
+        .then(() => refreshCredits(), (error) => console.warn("[cloud] cancel failed", error));
+}
+
+/**
+ * Starts a job. The request itself isn't aborted: once the server has accepted it, the job exists and
+ * has to be canceled, which needs its id. So a Stop that arrives meanwhile cancels the job afterwards.
+ */
 async function submit(request: ImageGenerationRequest | VideoGenerationRequest, signal?: AbortSignal): Promise<GenerationJob> {
+    signal?.throwIfAborted();
     const { job } = await cloudJson("/v1/generations", generationJobResponseSchema, {
-        method: "POST", body: JSON.stringify(request), headers: { "Content-Type": "application/json" }, signal,
+        method: "POST", body: JSON.stringify(request), headers: { "Content-Type": "application/json" },
     });
     void refreshCredits();
+    if (signal?.aborted) {
+        cancel(job.id);
+        signal.throwIfAborted();
+    }
     return job;
+}
+
+/** The user's Stop button, as opposed to leaving the canvas (after which upstream resumes watching videos). */
+const isStop = (signal: AbortSignal) => signal.reason instanceof DOMException && signal.reason.message === "task-stop";
+
+/** Video jobs to cancel when their signal reports a Stop, so each job is watched once per signal. */
+const stopWatches = new WeakMap<AbortSignal, Map<string, AbortController>>();
+
+function cancelOnStop(id: string, signal?: AbortSignal) {
+    if (!signal) return;
+    if (signal.aborted) {
+        if (isStop(signal)) cancel(id);
+        return;
+    }
+    const watches = stopWatches.get(signal) ?? new Map<string, AbortController>();
+    stopWatches.set(signal, watches);
+    if (watches.has(id)) return;
+    const watch = new AbortController();
+    watches.set(id, watch);
+    signal.addEventListener("abort", () => { if (isStop(signal)) cancel(id); }, { once: true, signal: watch.signal });
+}
+
+function stopWatching(id: string, signal?: AbortSignal) {
+    const watches = signal && stopWatches.get(signal);
+    watches?.get(id)?.abort();
+    watches?.delete(id);
 }
 
 async function readJob(id: string, signal?: AbortSignal): Promise<GenerationJob> {
     return (await cloudJson(`/v1/generations/${encodeURIComponent(id)}`, generationJobResponseSchema, { signal })).job;
 }
 
-/** Polls until the job finishes. Leaving (abort) stops waiting; the job itself keeps running on the server. */
+/**
+ * Polls until the job finishes. An image job is canceled when the wait is aborted for any reason: the
+ * workbench can't pick up an image generation again later, so its result would be paid for and lost.
+ */
 async function finished(job: GenerationJob, signal?: AbortSignal): Promise<GenerationJob> {
-    while (!isFinishedStatus(job.status)) {
-        await pause(POLL_MS, signal);
-        job = await readJob(job.id, signal);
+    try {
+        while (!isFinishedStatus(job.status)) {
+            await pause(POLL_MS, signal);
+            job = await readJob(job.id, signal);
+        }
+    } catch (error) {
+        if (signal?.aborted) cancel(job.id);
+        throw error;
     }
     void refreshCredits();
     return job;
@@ -148,15 +197,19 @@ export function cloudModels(browser: ModelAdapter): ModelAdapter {
                 const entry = entryFor(request.call.model);
                 const ids = await Promise.all(request.images.map((media) => uploadReference(media, signal)));
                 const job = await submit(videoRequest(entry, request.prompt, ids, request.options), signal);
+                cancelOnStop(job.id, signal);
                 return { id: job.id };
             } catch (error) { return modelError(error, signal); }
         },
         async queryVideoTask(request, options): Promise<VideoGenerationTaskState> {
             if (!isCloud(request.call)) return browser.queryVideoTask(request, options);
             const signal = options?.signal;
+            // Upstream keeps a stopped video to look up later; here Stop cancels it, which returns its credits.
+            cancelOnStop(request.taskId, signal);
             try {
                 const job = await readJob(request.taskId, signal);
                 if (!isFinishedStatus(job.status)) return { status: "pending" };
+                stopWatching(job.id, signal);
                 void refreshCredits();
                 const video = job.results.find((asset) => asset.kind === "video");
                 if (!video) return { status: "failed", error: failure(job) };

@@ -85,7 +85,7 @@ export function ConfigPlugins({ signal }: { signal: AbortSignal }) {
             {!detail && pluginTabs(id).length ? <Button variant="ghost" size="sm" onClick={() => { setSelectedId(id); setActiveTab(pluginTabs(id)[0].entry.id); setError(null); }}><Settings2 className="size-4" />{t("actions.settings")}</Button> : null}
             {import.meta.env.DEV && record.local ? <Button variant="ghost" size="icon-sm" aria-label={t("plugins.reload")} title={t("plugins.reload")} disabled={Boolean(busy[id])} onClick={() => void run(id, () => reloadDevelopmentPlugin(record), t("plugins.reloaded"))}><RefreshCw className="size-4" /></Button> : null}
             {!detail && !record.local ? <>
-                {record.uploaded || record.package.version === "local" ? null : <Button variant="ghost" size="icon-sm" aria-label={t("plugins.update")} title={t("plugins.update")} disabled={Boolean(busy[id])} onClick={() => void run(id, () => installPlugin({ name: record.package.name, version: "latest" }), t("plugins.updated"))}><RefreshCw className="size-4" /></Button>}
+                {record.uploaded || record.package.version === "local" || adapter.installsDisabled ? null : <Button variant="ghost" size="icon-sm" aria-label={t("plugins.update")} title={t("plugins.update")} disabled={Boolean(busy[id])} onClick={() => void run(id, () => installPlugin({ name: record.package.name, version: "latest" }), t("plugins.updated"))}><RefreshCw className="size-4" /></Button>}
                 <AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon-sm" className="text-destructive" aria-label={t("plugins.uninstall")} title={t("plugins.uninstall")} disabled={Boolean(busy[id])}><Trash2 className="size-4" /></Button></AlertDialogTrigger><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{t("plugins.uninstallTitle")}</AlertDialogTitle><AlertDialogDescription>{t("plugins.uninstallDescription")}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>{t("common:actions.cancel")}</AlertDialogCancel><AlertDialogAction onClick={() => void run(id, () => uninstallPlugin(id), t("plugins.uninstalled"))}>{t("plugins.uninstall")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
             </> : null}
         </div>;
@@ -115,7 +115,7 @@ export function ConfigPlugins({ signal }: { signal: AbortSignal }) {
             <div className="flex items-center justify-between gap-2">
                 <TabsList variant="line" className="justify-start gap-6">
                     <TabsTrigger value="mine" className="flex-none">{t("plugins.mine")}</TabsTrigger>
-                    <TabsTrigger value="install" className="flex-none">{t("plugins.installTab")}</TabsTrigger>
+                    {adapter.installsDisabled ? null : <TabsTrigger value="install" className="flex-none">{t("plugins.installTab")}</TabsTrigger>}
                 </TabsList>
                 <div className="flex items-center gap-1">
                     {page === "mine" && adapter.localDirectory ? <Button variant="ghost" size="sm" onClick={() => void adapter.localDirectory!().then((directory) => copyText(pluginAiPrompt(directory), t("plugins.aiPromptCopied"))).catch((reason) => setError(getPluginErrorMessage(reason)))}><Copy className="size-4" />{t("plugins.aiWrite")}</Button> : null}
@@ -138,6 +138,7 @@ export function ConfigPlugins({ signal }: { signal: AbortSignal }) {
         </Dialog>
             {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
             <TabsContent value="mine">
+        {adapter.installsDisabled ? <p className="mb-4 text-sm text-muted-foreground">{t("plugins.installsDisabled")}</p> : null}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-4">
             {plugins.length ? plugins.map((record) => {
                 const { infiniteCanvas: manifest } = record.package;
@@ -161,7 +162,7 @@ export function ConfigPlugins({ signal }: { signal: AbortSignal }) {
             }) : <div className="col-span-full flex flex-col items-center gap-2 rounded-xl border border-dashed border-current/15 px-6 py-14 text-center">
                 <Puzzle className="size-8 opacity-30" />
                 <p className="m-0 text-sm font-medium">{t("plugins.empty")}</p>
-                <p className="m-0 max-w-sm text-xs text-muted-foreground">{t("plugins.emptyHint")}</p>
+                {adapter.installsDisabled ? null : <p className="m-0 max-w-sm text-xs text-muted-foreground">{t("plugins.emptyHint")}</p>}
             </div>}
         </div>
             </TabsContent>

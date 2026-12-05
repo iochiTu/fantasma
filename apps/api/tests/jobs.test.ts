@@ -314,3 +314,32 @@ test("a restarted API picks up jobs where it left off", async () => {
         rmSync(dataDir, { recursive: true, force: true });
     }
 });
+
+test("canceling keeps and charges finished outputs, drops the rest and returns their credits", async () => {
+    const ready = new Set<string>();
+    const png = { url: "data:image/png;base64,iVBORw0KGgo=", contentType: "image/png" };
+    const s = setup({ adapters: () => ({ bfl: fakeAdapter("bfl", ["image"], { poll: (handle) => ready.has(handle.n) ? { state: "succeeded", output: png } : { state: "pending" } }) }) });
+
+    // Stopped before anything finished: every credit comes back.
+    const early = await job(await s.post("/v1/generations", image({ count: 2 })));
+    const canceled = await job(await s.post(`/v1/generations/${early.id}/cancel`, {}));
+    assert.deepEqual([canceled.status, canceled.chargedCredits, canceled.progress, canceled.errorCode], ["canceled", 0, { done: 2, total: 2 }, undefined]);
+    assert.deepEqual(await credits(s), { balance: 100, held: 0, available: 100 });
+
+    // One of two outputs finished before Stop: it's kept and charged; the other's late result is dropped.
+    const partial = await job(await s.post("/v1/generations", image({ count: 2 })));
+    await s.advance();
+    const [first, second] = (await s.services.store.tasksForJobs([partial.id])).map((task) => task.handle?.n);
+    ready.add(first!);
+    await s.advance(1000);
+    const stopped = await job(await s.post(`/v1/generations/${partial.id}/cancel`, {}));
+    assert.deepEqual([stopped.status, stopped.chargedCredits, stopped.results.length], ["canceled", 8, 1]);
+    ready.add(second!);
+    await s.advance(5000);
+    assert.equal((await getJob(s, partial.id)).results.length, 1, "a result arriving after Stop is not kept");
+    assert.deepEqual(await credits(s), { balance: 92, held: 0, available: 92 });
+
+    // Finished jobs stay as they are; other people's jobs can't be canceled.
+    assert.equal((await job(await s.post(`/v1/generations/${partial.id}/cancel`, {}))).chargedCredits, 8);
+    assert.equal((await s.post(`/v1/generations/${partial.id}/cancel`, {}, "bob0001")).status, 404);
+});

@@ -12,11 +12,13 @@ import { initializeStorageInspection } from "../services/storage-inspection/runt
 import { createBrowserStorageInspection } from "../services/storage-inspection/browser";
 import type { ModelAdapter } from "../services/api/models/types";
 import type { ChannelAdapter } from "../services/channels/runtime";
+import type { PluginAdapter } from "@infinite-canvas/shared/plugins";
 
-/** Lets a host wrap the browser's model and channel adapters, e.g. to add models served by its own API. */
+/** Lets a host wrap the browser's adapters, e.g. to add models served by its own API or restrict plugins. */
 export type BrowserStartOptions = {
     channels?: (browser: ChannelAdapter) => ChannelAdapter | Promise<ChannelAdapter>;
     models?: (browser: ModelAdapter) => ModelAdapter | Promise<ModelAdapter>;
+    plugins?: (browser: PluginAdapter) => PluginAdapter | Promise<PluginAdapter>;
 };
 
 export async function startBrowser(options: BrowserStartOptions = {}) {
@@ -38,5 +40,6 @@ export async function startBrowser(options: BrowserStartOptions = {}) {
     const browserModels = createBrowserModels();
     initializeModels(options.models ? await options.models(browserModels) : browserModels);
     const { createBrowserPlugins } = await import("../services/plugins/browser");
-    initializePlugins(createBrowserPlugins());
+    const browserPlugins = createBrowserPlugins();
+    initializePlugins(options.plugins ? await options.plugins(browserPlugins) : browserPlugins);
 }

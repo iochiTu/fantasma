@@ -44,7 +44,7 @@ export async function jobsToContract(store: Store, jobs: JobRow[], sign: Signer)
             prompt: job.prompt,
             heldCredits: job.heldCredits,
             chargedCredits: job.chargedCredits,
-            progress: { done: own.filter((task) => task.status === "succeeded" || task.status === "failed").length, total: Math.max(own.length, 1) },
+            progress: { done: own.filter((task) => task.status !== "queued" && task.status !== "submitted").length, total: Math.max(own.length, 1) },
             results,
             parentAssetIds: job.parentAssetIds,
             errorCode: job.errorCode,

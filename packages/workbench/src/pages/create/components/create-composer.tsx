@@ -12,6 +12,7 @@ import { CreateAgentSettings } from "./create-agent-settings";
 import { ImageSettingsPanel, imageSizeLabel } from "@workbench/components/image-settings-panel";
 import { ImageThumbnail } from "@workbench/components/image-thumbnail";
 import { ModelPicker } from "@workbench/components/model-picker";
+import { GenerationCost } from "@workbench/components/generation-cost";
 import { VideoSettingsPanel, videoResolutionLabel, videoSecondsLabel, videoSizeLabel } from "@workbench/components/video-settings-panel";
 import { audioFormatLabel, audioSpeedLabel, audioVoiceLabel } from "@workbench/lib/audio-generation";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
@@ -161,10 +162,13 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
                         <ComposerTool label={t("composer.promptLibrary")} icon={<BookOpen className="size-4" />} onClick={onOpenPrompts} />
                         <ComposerTool label={t("composer.myAssets")} icon={<FolderPlus className="size-4" />} onClick={onOpenAssets} />
                     </TooltipProvider>
-                    <Button type="button" size="icon" className="ml-auto shrink-0 rounded-full" disabled={running ? !onStop : disabled} aria-busy={running} onClick={running && onStop ? onStop : onGenerate}>
+                    <div className="ml-auto flex shrink-0 items-center gap-2">
+                    {type === "agent" || running ? null : <GenerationCost capability={type} model={config[modelKey] || config.model} count={type === "image" ? Math.max(1, Math.min(10, Number(config.count) || 1)) : 1} config={config} />}
+                    <Button type="button" size="icon" className="shrink-0 rounded-full" disabled={running ? !onStop : disabled} aria-busy={running} onClick={running && onStop ? onStop : onGenerate}>
                         {running && onStop ? <Square className="size-4 fill-current" /> : running ? <LoaderCircle className="animate-spin" /> : <Send />}
                         <span className="sr-only">{running && onStop ? t("composer.stop") : t("composer.generate")}</span>
                     </Button>
+                    </div>
                 </div>
             </div>
             <input

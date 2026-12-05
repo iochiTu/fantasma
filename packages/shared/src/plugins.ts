@@ -160,6 +160,8 @@ export interface PluginAdapter {
     clientBase?(record: InstalledPlugin, instance: string): string;
     /** 插件目录（已创建），手写的插件放在其下的 <插件id>/client.js；仅本地服务提供。 */
     localDirectory?(): Promise<string>;
+    /** Set when this host doesn't allow installing or updating plugins (e.g. Fantasmai Cloud, where plugin code could reach the signed-in account). */
+    installsDisabled?: boolean;
 }
 
 export function assertPluginConflicts(records: InstalledPlugin[], candidate: InstalledPlugin) {

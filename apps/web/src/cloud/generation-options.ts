@@ -1,4 +1,4 @@
-import type { AspectRatio, ImageGenerationRequest, ModelCatalogEntry, VideoGenerationRequest } from "@fantasmai/contracts";
+import { estimateCredits, type AspectRatio, type ImageGenerationRequest, type ModelCatalogEntry, type VideoGenerationRequest } from "@fantasmai/contracts";
 
 /**
  * Turns the workbench's generation options into API requests the model supports. The workbench offers
@@ -63,4 +63,19 @@ export function videoRequest(entry: ModelCatalogEntry, prompt: string, imageAsse
         ...(frames && imageAssetIds[0] && { firstFrameAssetId: imageAssetIds[0] }),
         ...(frames && imageAssetIds[1] && { lastFrameAssetId: imageAssetIds[1] }),
     };
+}
+
+export type CostOptions = { kind: "image"; count: number } | { kind: "video"; seconds: string; resolution: string };
+
+/**
+ * Credits a generate button would hold, priced like the requests above: images as one job each (the
+ * workbench sends one per slot), video as one clip at the nearest supported length and resolution.
+ * Null when the model can't price it.
+ */
+export function generationCredits(entry: ModelCatalogEntry, options: CostOptions): number | null {
+    if (options.kind === "image") {
+        const each = estimateCredits(entry, imageRequest(entry, "", [], { count: 1 }));
+        return each === null ? null : each * Math.max(1, Math.floor(options.count) || 1);
+    }
+    return estimateCredits(entry, videoRequest(entry, "", [], { seconds: options.seconds, size: null, resolution: options.resolution, ratio: "", generateAudio: false, mode: "frames" }));
 }
