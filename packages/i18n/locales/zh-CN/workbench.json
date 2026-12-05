@@ -1065,7 +1065,20 @@
       },
       "signOut": "退出登录",
       "signingOut": "正在退出…",
-      "signOutUnsynced": "部分修改尚未同步。现在退出，这些修改会从此浏览器中删除。仍要退出吗？"
+      "signOutUnsynced": "部分修改尚未同步。现在退出，这些修改会从此浏览器中删除。仍要退出吗？",
+      "credits": "{{available}} 积分",
+      "creditsLoading": "积分…",
+      "creditsHeld": "（{{held}} 已预留给进行中的任务）"
+    },
+    "models": {
+      "group": "使用积分",
+      "scripts": {
+        "image": "Fantasmai 图像",
+        "video": "Fantasmai 视频",
+        "description": "在 Fantasmai 服务器上运行，消耗你的积分，无需 API Key。"
+      },
+      "canceled": "生成已取消。",
+      "mediaReferencesUnsupported": "Fantasmai 视频模型只支持图片参考，不支持视频或音频。"
     }
   }
 }

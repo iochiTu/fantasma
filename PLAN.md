@@ -103,7 +103,8 @@ Instead of replacing upstream's storage with cloud adapters, the hosted web keep
 - **Sign-in gate** (Supabase email code) runs before the workbench boots (`apps/web/src/cloud/`). Local data belongs to one account: it is wiped on sign-out and when a different account signs in.
 - **Sync** reuses upstream's sync engine (`services/app-sync`, also behind the WebDAV plugin) with a built-in transport to the API's `/v1/sync/*`: a private tree per user, manifests replaced only with the current `ETag` (`If-Match`, so a device that read an old version merges again instead of overwriting), content files addressed by hash, a per-user quota. It runs on its own: at start, every 2 minutes while visible, when the tab is hidden, on return after 30 s away, and when the network comes back. Merging is upstream's (newest `updatedAt` per record, deletion markers).
 - **Trade-off:** each sync reads every domain's whole manifest. Fine at launch sizes; if manifests grow large, move to a change feed or per-record objects.
-- **Still adapters:** model calls go to the gateway (ModelAdapter + the read-only catalog as ChannelAdapter), and a hosted build flag hides BYOK, the call-script editor and plugin upload.
+- **Models (done):** a built-in "Fantasmai" channel lists the catalog's enabled models, and the web's model adapter runs their calls on the API (`/v1/generations`: moderation, credit holds and provider keys stay on the server). Canvas images used as references are uploaded once each (`POST /v1/assets`). The workbench's options map to the closest the model supports (aspect ratio, length, resolution; at most 4 images per job). Users' own channels (BYOK) still run in the browser.
+- **Still to do:** a hosted build flag that hides BYOK, the call-script editor and plugin upload; a credit estimate next to the generate button.
 
 ### 4.3 Model gateway and catalog
 - **Catalog table:** `model_id`, provider, capabilities (`t2i`, `i2i_multi_ref`, `t2v`, `i2v_first`, `i2v_first_last`, `ref2v`, `tts`, `llm`), allowed durations/resolutions/aspects, provider cost per unit, credits per unit, enabled flag, fallback model. Clients see friendly tiers ("Fast" / "Quality"), not raw model names.
@@ -265,7 +266,7 @@ Rough estimates for 2–3 engineers plus a part-time designer. Phase 2 can overl
 ### Phase 1: Platform + hosted web (≈5–6 weeks)
 - API: auth, projects/canvas JSON, assets with R2 signed upload/download, model catalog, credits ledger with holds, generation jobs, webhooks/polling, SSE.
 - Gateway adapters: FLUX.2 (t2i, multi-reference edit), H3 (t2v, i2v first / first+last, ref2v), LLM (enhance, image→prompt).
-- Web: login and Cloud sync (§4.2, done), model calls through the gateway, hosted build flag (hide BYOK, call-script editor, plugin upload), credit balance and estimate UI, prompt moderation, Stripe.
+- Web: login and Cloud sync (§4.2, done), image/video models through the gateway with credits (done), hosted build flag (hide BYOK, call-script editor, plugin upload), credit balance and estimate UI, prompt moderation, Stripe.
 - **Exit:** a signed-in user creates canvases, generates images and clips on *your* keys, sees credits charged and refunded, and finds their work on another device.
 
 ### Phase 2: Mobile MVP for image and short video (≈5–6 weeks)

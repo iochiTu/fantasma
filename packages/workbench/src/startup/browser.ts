@@ -10,8 +10,16 @@ import { createBrowserWorkspaceConfig } from "../services/workspace-config/brows
 import { loadWorkspaceConfig } from "../stores/use-workspace-config-store";
 import { initializeStorageInspection } from "../services/storage-inspection/runtime";
 import { createBrowserStorageInspection } from "../services/storage-inspection/browser";
+import type { ModelAdapter } from "../services/api/models/types";
+import type { ChannelAdapter } from "../services/channels/runtime";
 
-export async function startBrowser() {
+/** Lets a host wrap the browser's model and channel adapters, e.g. to add models served by its own API. */
+export type BrowserStartOptions = {
+    channels?: (browser: ChannelAdapter) => ChannelAdapter | Promise<ChannelAdapter>;
+    models?: (browser: ModelAdapter) => ModelAdapter | Promise<ModelAdapter>;
+};
+
+export async function startBrowser(options: BrowserStartOptions = {}) {
     await prepareBrowserStorage();
     const storage = createBrowserStorage();
     initializeStorage(storage);
@@ -23,10 +31,12 @@ export async function startBrowser() {
     // 模型脚本库在导入时读取存储，必须等存储初始化后再加载。
     const { createBrowserModels } = await import("../services/api/models/browser");
     const { createBrowserChannels } = await import("../services/channels/browser");
-    initializeChannels(createBrowserChannels());
+    const browserChannels = createBrowserChannels();
+    initializeChannels(options.channels ? await options.channels(browserChannels) : browserChannels);
     const { loadChannelConfig } = await import("../stores/use-config-store");
     await loadChannelConfig();
-    initializeModels(createBrowserModels());
+    const browserModels = createBrowserModels();
+    initializeModels(options.models ? await options.models(browserModels) : browserModels);
     const { createBrowserPlugins } = await import("../services/plugins/browser");
     initializePlugins(createBrowserPlugins());
 }

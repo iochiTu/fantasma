@@ -11,6 +11,7 @@ import { ZodError } from "zod";
 import { EXTENSION_CONTENT_TYPES, STORAGE_KEY_PATTERN, signFileUrl, verifyFileSignature } from "./blobs";
 import { ApiError, errorBody, validationError } from "./errors";
 import { i18nFor, requestLocale } from "./i18n";
+import { imageDimensions, sniffImage } from "./media";
 import { assetToContract, jobToContract, jobsToContract, type Signer } from "./serialize";
 import type { Services } from "./services";
 import type { UserRow } from "./store";
@@ -23,6 +24,8 @@ const PUBLIC_PATHS = new Set(["/v1/locales", "/v1/models"]);
 /** Sync paths: up to 8 segments of letters, digits, ".", "_" and "-", never starting with a dot. */
 const SYNC_PATH = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?:\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}){0,7}$/;
 const MAX_SYNC_FILE_BYTES = 200 * 1024 * 1024;
+/** Uploaded reference images (PNG, JPEG or WebP). */
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const CONTENT_TYPE = /^[A-Za-z0-9!#$&^_.+-]{1,64}\/[A-Za-z0-9!#$&^_.+-]{1,64}$/;
 
 /** If-Match takes one strong ETag; If-None-Match only "*" (create, never replace). */
@@ -162,6 +165,23 @@ export function createApp(services: Services) {
         const last = page.at(-1);
         const sign = signerFor(c);
         return c.json({ assets: page.map((row) => assetToContract(row, sign)), nextCursor: rows.length > limit && last ? encodeCursor(last.createdAt, last.id) : null });
+    });
+
+    /** Upload an image to use as a reference or a first/last frame. The body is the file itself. */
+    app.post("/v1/assets", bodyLimit({ maxSize: MAX_UPLOAD_BYTES }), async (c) => {
+        const userId = c.get("user").id;
+        const bytes = new Uint8Array(await c.req.arrayBuffer());
+        const type = sniffImage(bytes);
+        if (!type) throw new ApiError("VALIDATION_FAILED", { file: ["unsupported_type"] });
+        const id = `a_${randomUUID()}`;
+        const storageKey = `${userId}/${id}.${type.extension}`;
+        await blobs.put(storageKey, bytes);
+        const size = imageDimensions(bytes);
+        const row = await store.createAsset({
+            id, userId, kind: "image", contentType: type.contentType, storageKey, bytes: bytes.length,
+            width: size?.width, height: size?.height, source: "upload", parentAssetIds: [],
+        });
+        return c.json({ asset: assetToContract(row, signerFor(c)) }, 201);
     });
 
     app.get("/v1/assets/:id", async (c) => {

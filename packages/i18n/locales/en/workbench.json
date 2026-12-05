@@ -1094,7 +1094,20 @@
       },
       "signOut": "Sign out",
       "signingOut": "Signing out…",
-      "signOutUnsynced": "Some changes haven't synced yet. If you sign out now, they'll be removed from this browser. Sign out anyway?"
+      "signOutUnsynced": "Some changes haven't synced yet. If you sign out now, they'll be removed from this browser. Sign out anyway?",
+      "credits": "{{available}} credits",
+      "creditsLoading": "Credits…",
+      "creditsHeld": "({{held}} reserved for running jobs)"
+    },
+    "models": {
+      "group": "Pay with credits",
+      "scripts": {
+        "image": "Fantasmai images",
+        "video": "Fantasmai video",
+        "description": "Runs on Fantasmai's servers and uses your credits. No API key needed."
+      },
+      "canceled": "The generation was canceled.",
+      "mediaReferencesUnsupported": "Fantasmai video models take image references only, not video or audio."
     }
   }
 }

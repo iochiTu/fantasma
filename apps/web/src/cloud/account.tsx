@@ -1,6 +1,6 @@
-import { formatRelativeTime } from "@fantasmai/i18n";
+import { formatNumber, formatRelativeTime } from "@fantasmai/i18n";
 import { applicationActions } from "@infinite-canvas/plugin-sdk/builtin";
-import { CircleAlert, LoaderCircle, LogOut, RefreshCw, UserRound } from "lucide-react";
+import { CircleAlert, Coins, LoaderCircle, LogOut, RefreshCw, UserRound } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,14 +9,16 @@ import { canvasThemes } from "@workbench/lib/canvas-theme";
 import { t } from "@workbench/lib/i18n";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
+import { refreshCredits, useCredits } from "./credits";
 import { syncNow, useCloudSync } from "./sync";
 
 const itemClass = "flex cursor-pointer items-center gap-2 rounded px-2.5 py-1.5 text-sm outline-none data-highlighted:bg-accent data-disabled:cursor-default data-disabled:opacity-50";
 
-/** Top-bar account menu: who is signed in, how sync is doing, Sync now and Sign out. */
+/** Top-bar account menu: who is signed in, credits, how sync is doing, Sync now and Sign out. */
 function AccountMenu({ email, onSignOut, style }: { email: string; onSignOut: () => Promise<void>; style?: CSSProperties }) {
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const sync = useCloudSync();
+    const credits = useCredits();
     const [signingOut, setSigningOut] = useState(false);
     const [, setTick] = useState(0);
     useEffect(() => {
@@ -28,7 +30,7 @@ function AccountMenu({ email, onSignOut, style }: { email: string; onSignOut: ()
             : sync.lastSyncedAt ? t("cloud.account.synced", { time: formatRelativeTime(i18n.language, sync.lastSyncedAt) })
                 : t("cloud.account.notSynced");
     const title = t("cloud.account.menu");
-    return <DropdownMenu.Root>
+    return <DropdownMenu.Root onOpenChange={(open) => { if (open) void refreshCredits(); }}>
         <DropdownMenu.Trigger asChild>
             <button type="button" className={`${applicationActionClassName} relative`} style={style} aria-label={title} title={`${title} · ${status}`}>
                 <UserRound className="size-4" />
@@ -41,6 +43,11 @@ function AccountMenu({ email, onSignOut, style }: { email: string; onSignOut: ()
                 <div className="px-2.5 pt-1.5 pb-2">
                     <p className="text-xs text-muted-foreground">{t("cloud.account.signedInAs")}</p>
                     <p className="truncate text-sm font-medium">{email}</p>
+                    <p className="mt-1.5 flex items-center gap-1.5 text-sm" aria-live="polite">
+                        <Coins className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                        {credits ? t("cloud.account.credits", { available: formatNumber(i18n.language, credits.available) }) : t("cloud.account.creditsLoading")}
+                        {credits?.held ? <span className="text-xs text-muted-foreground">{t("cloud.account.creditsHeld", { held: formatNumber(i18n.language, credits.held) })}</span> : null}
+                    </p>
                     <p className={`mt-1.5 flex items-start gap-1.5 text-xs ${sync.problem && !sync.running ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`} aria-live="polite">
                         {sync.problem && !sync.running ? <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden /> : null}{status}
                     </p>

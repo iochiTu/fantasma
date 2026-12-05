@@ -5,7 +5,7 @@ import { showSignIn } from "./sign-in";
 
 /**
  * Fantasmai Cloud startup: sign in, make sure this browser's workspace belongs to the account, start
- * upstream's browser workbench, then keep it in sync with the account's cloud copy.
+ * upstream's browser workbench (plus Fantasmai's models), then keep it in sync with the account's cloud copy.
  *
  * Only modules that don't touch workbench storage are imported up front. Workbench stores read storage
  * as soon as they're imported, so everything after startBrowser() lives in ./connect, loaded afterwards.
@@ -14,7 +14,11 @@ export async function startCloud() {
     await clearLocalDataIfRequested();
     const session = (await currentSession()) ?? await showSignIn();
     await prepareLocalData(session.user.id);
-    await startBrowser();
+    // Models from the Fantasmai channel run on the API with credits; the user's own channels stay as they are.
+    await startBrowser({
+        channels: async (browser) => (await import("./channels")).cloudChannels(browser),
+        models: async (browser) => (await import("./models")).cloudModels(browser),
+    });
     const { connectCloud } = await import("./connect");
     connectCloud(session);
 }

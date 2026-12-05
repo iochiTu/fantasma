@@ -20,6 +20,15 @@ export function imageDimensions(bytes: Uint8Array): { width: number; height: num
     return undefined;
 }
 
+/** An uploaded image's type, read from its first bytes (never from what the client claims). */
+export function sniffImage(bytes: Uint8Array): { contentType: string; extension: "png" | "jpg" | "webp" } | undefined {
+    const ascii = (start: number, end: number) => String.fromCharCode(...bytes.subarray(start, end));
+    if (bytes.length >= 8 && bytes[0] === 0x89 && ascii(1, 4) === "PNG" && bytes[4] === 0x0d && bytes[5] === 0x0a) return { contentType: "image/png", extension: "png" };
+    if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return { contentType: "image/jpeg", extension: "jpg" };
+    if (bytes.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return { contentType: "image/webp", extension: "webp" };
+    return undefined;
+}
+
 /** Decodes a data: URI. Returns undefined for anything that isn't base64 data. */
 export function decodeDataUri(uri: string): { bytes: Uint8Array; contentType: string } | undefined {
     const match = /^data:([\w/+.-]+);base64,(.*)$/s.exec(uri);
