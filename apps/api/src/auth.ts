@@ -1,21 +1,106 @@
+import { createHash } from "node:crypto";
+import { createRemoteJWKSet, decodeProtectedHeader, errors, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from "jose";
+
 /** Who a request is from, as the identity provider sees it. */
 export type AuthIdentity = { externalId: string; email?: string };
 
 export interface Authenticator {
+    readonly mode: "supabase" | "dev";
     /** Resolves the Authorization header to an identity, or null if it's missing or invalid. */
     authenticate(authorization: string | undefined): Promise<AuthIdentity | null>;
 }
 
-const DEV_TOKEN = /^Bearer dev_([A-Za-z0-9_-]{6,64})$/;
+function bearer(authorization: string | undefined): string | undefined {
+    return /^Bearer (\S+)$/.exec(authorization ?? "")?.[1];
+}
+
+const DEV_TOKEN = /^dev_([A-Za-z0-9_-]{6,64})$/;
 
 /**
  * Development sign-in: `Authorization: Bearer dev_<id>` signs in as user <id>, creating it on first use.
- * There is no secret, so the API refuses to start in production (see config.ts). A real provider
- * (Supabase Auth, Clerk or Better Auth; PLAN.md §7) implements the same interface.
+ * There is no secret, so config.ts never allows it in production.
  */
 export const devAuthenticator: Authenticator = {
+    mode: "dev",
     async authenticate(authorization) {
-        const match = authorization ? DEV_TOKEN.exec(authorization) : null;
+        const match = DEV_TOKEN.exec(bearer(authorization) ?? "");
         return match ? { externalId: `dev:${match[1]}` } : null;
     },
 };
+
+export type SupabaseAuthOptions = {
+    /** Project URL, e.g. https://<ref>.supabase.co (or http://127.0.0.1:54321 locally). */
+    url: string;
+    /**
+     * Publishable key. Only needed for projects still signing with the legacy HS256 secret: their tokens
+     * can't be checked locally, so they're checked with Supabase Auth's /user endpoint instead.
+     */
+    publishableKey?: string;
+    /** Signing keys; defaults to the project's JWKS endpoint. Tests pass a local key set. */
+    keys?: JWTVerifyGetKey;
+    fetch?: (input: string, init?: RequestInit) => Promise<Response>;
+    now?: () => number;
+};
+
+const ASYMMETRIC_ALGORITHMS = ["ES256", "RS256", "EdDSA"];
+/** How long a legacy-token check is trusted before asking Supabase again. */
+const LEGACY_CACHE_MS = 60_000;
+
+/**
+ * Supabase Auth access tokens (docs: supabase.com/docs/guides/auth/jwts). Tokens signed with the
+ * project's asymmetric keys are verified locally against its JWKS (cached ~10 minutes, as Supabase
+ * advises). Only real users count: anonymous sign-ins and other roles are rejected.
+ */
+export function supabaseAuthenticator({ url, publishableKey, keys, fetch = globalThis.fetch, now = Date.now }: SupabaseAuthOptions): Authenticator {
+    const issuer = `${url.replace(/\/$/, "")}/auth/v1`;
+    const jwks = keys ?? createRemoteJWKSet(new URL(`${issuer}/.well-known/jwks.json`), { cacheMaxAge: 10 * 60_000, cooldownDuration: 30_000 });
+    const legacyChecks = new Map<string, { identity: AuthIdentity | null; until: number }>();
+
+    function identity(claims: JWTPayload & { email?: unknown; role?: unknown; is_anonymous?: unknown }): AuthIdentity | null {
+        if (typeof claims.sub !== "string" || !claims.sub || claims.is_anonymous === true || claims.role !== "authenticated") return null;
+        return { externalId: `supabase:${claims.sub}`, email: typeof claims.email === "string" && claims.email ? claims.email : undefined };
+    }
+
+    async function checkLegacy(token: string): Promise<AuthIdentity | null> {
+        if (!publishableKey) return null;
+        const cacheKey = createHash("sha256").update(token).digest("base64url");
+        const cached = legacyChecks.get(cacheKey);
+        if (cached && cached.until > now()) return cached.identity;
+        const response = await fetch(`${issuer}/user`, { headers: { apikey: publishableKey, Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5000) });
+        // Anything other than a clear yes or no means Supabase is unreachable: fail the request, don't sign the user out.
+        if (response.status !== 200 && response.status !== 401 && response.status !== 403) throw new Error(`Supabase Auth /user returned HTTP ${response.status}`);
+        const user = response.status === 200 ? await response.json() as { id?: string; email?: string; is_anonymous?: boolean; role?: string } : undefined;
+        const result = user?.id && !user.is_anonymous ? { externalId: `supabase:${user.id}`, email: user.email || undefined } : null;
+        if (legacyChecks.size > 10_000) legacyChecks.clear();
+        legacyChecks.set(cacheKey, { identity: result, until: now() + LEGACY_CACHE_MS });
+        return result;
+    }
+
+    return {
+        mode: "supabase",
+        async authenticate(authorization) {
+            const token = bearer(authorization);
+            if (!token) return null;
+            let algorithm: string | undefined;
+            try {
+                algorithm = decodeProtectedHeader(token).alg;
+            } catch {
+                return null;
+            }
+            if (algorithm === "HS256") return checkLegacy(token);
+            try {
+                const { payload } = await jwtVerify(token, jwks, {
+                    issuer,
+                    audience: "authenticated",
+                    algorithms: ASYMMETRIC_ALGORITHMS,
+                    currentDate: new Date(now()),
+                });
+                return identity(payload);
+            } catch (error) {
+                // A bad token is a 401; failing to fetch the keys is our problem, not the user's.
+                if (error instanceof errors.JOSEError && !(error instanceof errors.JWKSTimeout)) return null;
+                throw error;
+            }
+        },
+    };
+}

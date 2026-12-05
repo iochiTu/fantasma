@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { FetchLike, ProviderAdapter } from "@fantasmai/model-gateway";
-import { devAuthenticator, type Authenticator } from "./auth";
+import { devAuthenticator, supabaseAuthenticator, type Authenticator } from "./auth";
 import { LocalBlobStore, MemoryBlobStore, type BlobStore } from "./blobs";
 import { createCatalog, type Catalog } from "./catalog";
 import type { ApiConfig } from "./config";
@@ -32,7 +32,10 @@ export type ServiceOptions = {
 };
 
 /** Wires the API's parts together. Tests pass fakes for adapters, fetch and the clock. */
-export function createServices({ config, adapters, now = Date.now, fetch = globalThis.fetch, auth = devAuthenticator, moderator = allowAllModerator, log = console }: ServiceOptions): Services {
+export function createServices({ config, adapters, now = Date.now, fetch = globalThis.fetch, auth, moderator = allowAllModerator, log = console }: ServiceOptions): Services {
+    auth ??= config.auth.mode === "supabase"
+        ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, fetch, now })
+        : devAuthenticator;
     const store = new Store(openDatabase(config.dataDir), now);
     const blobs = config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore();
     const catalog = createCatalog(adapters);

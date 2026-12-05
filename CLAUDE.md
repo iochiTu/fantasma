@@ -30,7 +30,12 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 - API dev: `pnpm --filter @fantasmai/api dev` (port 8787). Settings come from `apps/api/.env` (see `.env.example`);
   data lives in `apps/api/.data` (SQLite + files). Without `BFL_API_KEY` image models use a local mock
   (prompts with `mock:moderated` / `mock:fail` / `mock:reject` exercise failures); without `MINIMAX_API_KEY` video is off.
-  Sign-in is a dev stub (`Authorization: Bearer dev_<id>`), so the API refuses to start with `NODE_ENV=production`.
+  Sign-in: Supabase Auth when `SUPABASE_URL` is set (API) and `EXPO_PUBLIC_SUPABASE_URL` + `_PUBLISHABLE_KEY` (mobile `.env`);
+  otherwise a dev stub (`Authorization: Bearer dev_<id>`) that production refuses. The email OTP template is in `supabase/templates/`.
+- Local Supabase (Auth only; Docker + `brew install supabase/tap/supabase`): `supabase start` / `supabase stop` from the repo root.
+  Config is `supabase/config.jsonc`; tokens are ES256-signed with the git-ignored `supabase/signing_keys.json`
+  (first time: `echo '[]' > supabase/signing_keys.json && (cd supabase && supabase gen signing-key)`).
+  API `http://127.0.0.1:54321` (publishable key: `supabase status`), Studio :54323, sign-in emails land in Mailpit :54324.
 - Mobile: `pnpm --filter @fantasmai/mobile start`. It finds the API on the dev machine at port 8787, or `EXPO_PUBLIC_API_URL`.
 - Tests: `pnpm test` (runs every package's `test`). Type check a package with `npx tsc --noEmit -p <dir>`.
   `packages/workbench` already has upstream type errors; only make sure you add no new ones.

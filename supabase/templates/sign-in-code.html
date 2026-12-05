@@ -1,0 +1,18 @@
+<!--
+  Supabase Auth email template for Fantasmai's code sign-in. Paste it into both
+  Authentication → Emails → "Magic link" and "Confirm signup" (Supabase sends a 6-digit code only when
+  the template uses {{ .Token }} and has no link). The app passes the UI language as user metadata
+  (`locale`) when the account is created; Supabase renders templates itself, so the two languages live
+  here rather than in @fantasmai/i18n. Suggested subject: "Your Fantasmai code / 你的 Fantasmai 验证码".
+-->
+{{ if and .Data.locale (eq .Data.locale "zh-CN") }}
+<h2>你的 Fantasmai 验证码</h2>
+<p>在应用中输入以下验证码即可登录：</p>
+<p style="font-size: 28px; font-weight: 600; letter-spacing: 6px;">{{ .Token }}</p>
+<p>验证码一小时内有效。如果不是你本人操作，请忽略这封邮件。</p>
+{{ else }}
+<h2>Your Fantasmai sign-in code</h2>
+<p>Enter this code in the app to sign in:</p>
+<p style="font-size: 28px; font-weight: 600; letter-spacing: 6px;">{{ .Token }}</p>
+<p>The code works for one hour. If you didn't ask for it, you can ignore this email.</p>
+{{ end }}

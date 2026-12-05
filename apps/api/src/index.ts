@@ -9,7 +9,8 @@ const services = createServices({ config, adapters: adaptersFromEnv(process.env)
 services.runner.start();
 
 const server = serve({ fetch: createApp(services).fetch, port: config.port }, (info) => {
-    console.log(`[api] listening on http://localhost:${info.port} (data: ${config.dataDir ?? "in memory"})`);
+    const auth = config.auth.mode === "supabase" ? `Supabase Auth at ${config.auth.url}` : "development sign-in (Bearer dev_<id>)";
+    console.log(`[api] listening on http://localhost:${info.port} (sign-in: ${auth}; data: ${config.dataDir ?? "in memory"})`);
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

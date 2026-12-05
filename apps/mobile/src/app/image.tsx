@@ -1,9 +1,11 @@
 import { ASPECT_RATIO_KEYS, aspectRatioSchema, estimateCredits, isFinishedStatus, type AspectRatio, type GenerationRequest, type ModelTier } from "@fantasmai/contracts";
 import { useMutation } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { api, errorCode } from "../api";
+import { useAuth } from "../auth";
 import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel } from "../components/ui";
 import { queryClient, queryKeys, useJob, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
@@ -20,6 +22,8 @@ export default function ImageStudioScreen() {
     const [jobId, setJobId] = useState<string>();
     const [notice, setNotice] = useState(false);
 
+    const router = useRouter();
+    const signedOut = useAuth().status === "signedOut";
     const models = useModels();
     const me = useMe();
     const imageModels = (models.data?.models ?? []).filter((model) => model.enabled && model.capabilities.includes("text_to_image"));
@@ -93,11 +97,11 @@ export default function ImageStudioScreen() {
                     <Chip key={value} label={t(`image.${value}`)} selected={activeTier === value} onPress={() => setTier(value)} />)}
             </Row> : null}
             {models.isSuccess && !model ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("image.noModel")}</Text> : null}
-            <PrimaryButton
+            {signedOut ? <PrimaryButton label={t("auth.signInToGenerate")} onPress={() => router.push("/sign-in")} /> : <PrimaryButton
                 label={running ? t("image.generating") : cost !== null ? t("image.generateCost", { credits: t("common:credits.amount", { count: cost }) }) : t("image.generate")}
                 disabled={!request || running || !affordable}
                 onPress={() => request && generate.mutate(request)}
-            />
+            />}
             {available !== undefined ? <Text style={{ color: affordable ? theme.textMuted : theme.text, fontSize: 13, textAlign: "center" }}>
                 {affordable ? t("common:credits.available", { credits: t("common:credits.amount", { count: available }) }) : t("errors:INSUFFICIENT_CREDITS")}
             </Text> : null}

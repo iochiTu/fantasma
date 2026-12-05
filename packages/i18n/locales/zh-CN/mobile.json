@@ -72,7 +72,33 @@
     "about": "关于",
     "version": "版本 {{version}}",
     "devAccount": "开发者账号",
-    "devAccountHint": "本地开发时自动登录，正式登录功能稍后上线。",
+    "devAccountHint": "本地开发时自动登录。在 apps/mobile/.env 中填写 Supabase 配置即可使用邮箱登录。",
     "credits": "积分"
+  },
+  "auth": {
+    "title": "登录",
+    "intro": "我们会向你的邮箱发送 6 位验证码，无需密码。",
+    "emailLabel": "邮箱",
+    "emailPlaceholder": "you@example.com",
+    "sendCode": "发送验证码",
+    "sending": "发送中…",
+    "codeSent": "请输入发送到 {{email}} 的验证码。",
+    "codeLabel": "验证码",
+    "verify": "登录",
+    "verifying": "登录中…",
+    "resend": "重新发送验证码",
+    "resendIn": "{{seconds}} 秒后可重新发送",
+    "changeEmail": "使用其他邮箱",
+    "signOut": "退出登录",
+    "signedInAs": "已登录：{{email}}",
+    "signInToGenerate": "登录后即可生成",
+    "signInForLibrary": "登录后即可查看你生成的图片和视频。",
+    "notConfigured": "此版本暂不支持登录。",
+    "problems": {
+      "emailInvalid": "请输入有效的邮箱地址。",
+      "codeInvalid": "验证码错误或已过期。",
+      "tooManyRequests": "尝试次数过多，请稍等一分钟再试。",
+      "unknown": "登录失败，请重试。"
+    }
   }
 }

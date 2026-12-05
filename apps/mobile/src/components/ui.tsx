@@ -48,6 +48,14 @@ export function PrimaryButton({ label, onPress, disabled }: { label: string; onP
     </Pressable>;
 }
 
+export function TextButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+    const theme = useTheme();
+    return <Pressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(disabled) }} disabled={disabled} onPress={onPress}
+        style={({ pressed }) => [styles.textButton, { opacity: disabled ? 0.4 : pressed ? 0.6 : 1 }]}>
+        <Text style={{ color: theme.primary, fontSize: 15, fontWeight: "600" }}>{label}</Text>
+    </Pressable>;
+}
+
 export function EmptyState({ icon, title, hint }: { icon: IconName; title: string; hint: string }) {
     const theme = useTheme();
     return <View style={styles.empty}>
@@ -68,6 +76,7 @@ const styles = StyleSheet.create({
     card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
     chip: { flexDirection: "row", alignItems: "center", gap: space.xs, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 6 },
     primary: { borderRadius: radius.md, paddingVertical: 14, alignItems: "center" },
+    textButton: { paddingVertical: space.sm, alignItems: "center" },
     empty: { alignItems: "center", justifyContent: "center", gap: space.sm, paddingVertical: 64, paddingHorizontal: space.xl },
     row: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
 });

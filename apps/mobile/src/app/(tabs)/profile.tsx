@@ -1,9 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, type Locale } from "@fantasmai/i18n";
 import Constants from "expo-constants";
+import { useRouter } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Card, Screen, SectionLabel } from "../../components/ui";
+import { signOut, useAuth } from "../../auth";
+import { Card, PrimaryButton, Screen, SectionLabel, TextButton } from "../../components/ui";
 import { setLocalePreference, useLocalePreference } from "../../i18n";
 import { useMe } from "../../queries";
 import { space, useTheme } from "../../theme";
@@ -12,6 +14,8 @@ export default function ProfileScreen() {
     const { t } = useTranslation(["mobile", "common"]);
     const theme = useTheme();
     const preference = useLocalePreference();
+    const router = useRouter();
+    const auth = useAuth();
     const credits = useMe().data?.credits;
     const options: { value: Locale | null; label: string }[] = [
         { value: null, label: t("common:language.system") },
@@ -19,9 +23,14 @@ export default function ProfileScreen() {
     ];
     return <Screen>
         <SectionLabel>{t("profile.account")}</SectionLabel>
-        <Card>
-            <Text style={{ color: theme.text, fontSize: 16, fontWeight: "600" }}>{t("profile.devAccount")}</Text>
-            <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("profile.devAccountHint")}</Text>
+        {auth.status === "signedOut" ? <Card>
+            <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("profile.signInHint")}</Text>
+            <PrimaryButton label={t("profile.signIn")} onPress={() => router.push("/sign-in")} />
+        </Card> : auth.status === "signedIn" ? <Card>
+            {auth.dev ? <>
+                <Text style={{ color: theme.text, fontSize: 16, fontWeight: "600" }}>{t("profile.devAccount")}</Text>
+                <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("profile.devAccountHint")}</Text>
+            </> : <Text style={{ color: theme.text, fontSize: 16, fontWeight: "600" }}>{t("auth.signedInAs", { email: auth.email ?? "" })}</Text>}
             {credits ? <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingTop: space.sm, borderTopWidth: 1, borderTopColor: theme.border }}>
                 <Text style={{ color: theme.text, fontSize: 16 }}>{t("profile.credits")}</Text>
                 <View style={{ alignItems: "flex-end" }}>
@@ -29,7 +38,8 @@ export default function ProfileScreen() {
                     {credits.held ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("common:credits.held", { credits: t("common:credits.amount", { count: credits.held }) })}</Text> : null}
                 </View>
             </View> : null}
-        </Card>
+            {auth.dev ? null : <TextButton label={t("auth.signOut")} onPress={() => void signOut()} />}
+        </Card> : null}
 
         <SectionLabel>{t("common:language.label")}</SectionLabel>
         <Card>

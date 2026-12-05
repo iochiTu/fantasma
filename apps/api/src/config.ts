@@ -1,7 +1,13 @@
 import path from "node:path";
 
+export type AuthConfig =
+    | { mode: "dev" }
+    | { mode: "supabase"; url: string; publishableKey?: string };
+
 export type ApiConfig = {
     production: boolean;
+    /** How users sign in: Supabase Auth, or the development stub (never in production). */
+    auth: AuthConfig;
     port: number;
     /** Where the SQLite database and stored files live. null keeps everything in memory (tests). */
     dataDir: string | null;
@@ -28,15 +34,21 @@ function int(value: string | undefined, fallback: number): number {
     return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
-/**
- * Reads the API's settings from the environment. Sign-in is a development stub until an auth vendor
- * is chosen (PLAN.md §12), so the API refuses to start in production for now rather than run open.
- */
+/** Reads the API's settings from the environment, refusing combinations that would be unsafe. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     const production = env.NODE_ENV === "production";
-    if (production) throw new Error("[api] Production needs a real sign-in provider; only the development sign-in exists so far (PLAN.md §9, Phase 1).");
+    const supabaseUrl = env.SUPABASE_URL?.replace(/\/$/, "") || undefined;
+    const mode = env.AUTH_MODE || (supabaseUrl ? "supabase" : "dev");
+    if (mode !== "dev" && mode !== "supabase") throw new Error(`[api] AUTH_MODE must be "supabase" or "dev", not "${mode}".`);
+    if (mode === "supabase" && !supabaseUrl) throw new Error("[api] AUTH_MODE=supabase needs SUPABASE_URL.");
+    if (production && mode === "dev") throw new Error("[api] The development sign-in has no secret, so it can't run in production. Set SUPABASE_URL.");
+    if (production && !env.MEDIA_SIGNING_SECRET) throw new Error("[api] Set MEDIA_SIGNING_SECRET in production: it signs file links.");
+    const auth: AuthConfig = mode === "supabase"
+        ? { mode, url: supabaseUrl!, publishableKey: env.SUPABASE_PUBLISHABLE_KEY || undefined }
+        : { mode };
     return {
         production,
+        auth,
         port: int(env.PORT, 8787),
         dataDir: env.DATA_DIR === ":memory:" ? null : path.resolve(env.DATA_DIR ?? ".data"),
         publicBaseUrl: env.PUBLIC_BASE_URL?.replace(/\/$/, "") || undefined,
@@ -52,6 +64,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
 export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
     return {
         production: false,
+        auth: { mode: "dev" },
         port: 0,
         dataDir: null,
         mediaSigningSecret: "test-secret",

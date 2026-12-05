@@ -1,9 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Asset } from "@fantasmai/contracts";
 import { ActivityIndicator, FlatList, Image, RefreshControl, Text, View, useWindowDimensions } from "react-native";
+import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { errorCode } from "../../api";
-import { Chip, EmptyState } from "../../components/ui";
+import { useAuth } from "../../auth";
+import { Chip, EmptyState, PrimaryButton } from "../../components/ui";
 import { useAssets } from "../../queries";
 import { radius, space, useTheme } from "../../theme";
 
@@ -25,10 +27,16 @@ export default function LibraryScreen() {
     const { t } = useTranslation(["mobile", "common", "errors"]);
     const theme = useTheme();
     const { width } = useWindowDimensions();
+    const router = useRouter();
+    const auth = useAuth();
     const assets = useAssets();
     const items = assets.data?.pages.flatMap((page) => page.assets) ?? [];
     const size = Math.floor((Math.min(width, 640) - space.lg * 2 - space.xs * (COLUMNS - 1)) / COLUMNS);
 
+    if (auth.status === "signedOut") return <View style={{ flex: 1, backgroundColor: theme.background, padding: space.lg }}>
+        <EmptyState icon="images-outline" title={t("library.empty")} hint={t("auth.signInForLibrary")} />
+        <PrimaryButton label={t("profile.signIn")} onPress={() => router.push("/sign-in")} />
+    </View>;
     if (assets.isPending) return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: theme.background }}><ActivityIndicator color={theme.text} /></View>;
 
     return <FlatList

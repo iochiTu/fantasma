@@ -162,7 +162,14 @@ export class Store {
     /** Finds the user for an auth identity, creating it (with its signup grant) on first sight. */
     async ensureUser({ externalId, email, locale, signupCredits }: { externalId: string; email?: string; locale: Locale; signupCredits: number }): Promise<UserRow> {
         const existing = this.one("SELECT * FROM users WHERE external_id = ?", externalId);
-        if (existing) return toUser(existing);
+        if (existing) {
+            // Keep the email in step with the identity provider (users can change it there).
+            if (email && existing.email !== email) {
+                this.run("UPDATE users SET email = ? WHERE id = ?", email, String(existing.id));
+                return { ...toUser(existing), email };
+            }
+            return toUser(existing);
+        }
         return transaction(this.db, () => {
             const raced = this.one("SELECT * FROM users WHERE external_id = ?", externalId);
             if (raced) return toUser(raced);

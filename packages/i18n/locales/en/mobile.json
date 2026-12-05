@@ -73,7 +73,33 @@
     "about": "About",
     "version": "Version {{version}}",
     "devAccount": "Developer account",
-    "devAccountHint": "Signed in automatically for local development. Real sign-in comes later.",
+    "devAccountHint": "Signed in automatically for local development. Add the Supabase settings to apps/mobile/.env to use email sign-in.",
     "credits": "Credits"
+  },
+  "auth": {
+    "title": "Sign in",
+    "intro": "We'll email you a 6-digit code. No password needed.",
+    "emailLabel": "Email",
+    "emailPlaceholder": "you@example.com",
+    "sendCode": "Send code",
+    "sending": "Sending…",
+    "codeSent": "Enter the code we sent to {{email}}.",
+    "codeLabel": "Code",
+    "verify": "Sign in",
+    "verifying": "Signing in…",
+    "resend": "Send a new code",
+    "resendIn": "New code in {{seconds}} s",
+    "changeEmail": "Use a different email",
+    "signOut": "Sign out",
+    "signedInAs": "Signed in as {{email}}",
+    "signInToGenerate": "Sign in to generate",
+    "signInForLibrary": "Sign in to see the images and videos you've made.",
+    "notConfigured": "Sign-in isn't available in this build.",
+    "problems": {
+      "emailInvalid": "Enter a valid email address.",
+      "codeInvalid": "That code is wrong or has expired.",
+      "tooManyRequests": "Too many attempts. Wait a minute and try again.",
+      "unknown": "Couldn't sign in. Please try again."
+    }
   }
 }

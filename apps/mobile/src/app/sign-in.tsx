@@ -1,0 +1,111 @@
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { Text, TextInput } from "react-native";
+import { useTranslation } from "react-i18next";
+import { authProblem, sendCode, supabase, useAuth, verifyCode, type AuthProblem } from "../auth";
+import { Card, EmptyState, PrimaryButton, Screen, TextButton } from "../components/ui";
+import { radius, space, useTheme } from "../theme";
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const RESEND_AFTER_SEC = 60;
+
+/** Email sign-in with a one-time code: no password, no deep links. Opens as a modal from anywhere. */
+export default function SignInScreen() {
+    const { t, i18n } = useTranslation(["mobile", "errors"]);
+    const theme = useTheme();
+    const router = useRouter();
+    const auth = useAuth();
+    const [step, setStep] = useState<"email" | "code">("email");
+    const [email, setEmail] = useState("");
+    const [code, setCode] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [problem, setProblem] = useState<AuthProblem>();
+    const [resendAt, setResendAt] = useState(0);
+    const [now, setNow] = useState(Date.now());
+
+    // Signed in (here or elsewhere): close the sheet and go back to what the user was doing.
+    useEffect(() => {
+        if (auth.status !== "signedIn" || auth.dev) return;
+        if (router.canGoBack()) router.back();
+        else router.replace("/");
+    }, [auth, router]);
+
+    useEffect(() => {
+        if (step !== "code") return;
+        const timer = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(timer);
+    }, [step]);
+
+    if (!supabase) return <Screen><EmptyState icon="lock-closed-outline" title={t("auth.title")} hint={t("auth.notConfigured")} /></Screen>;
+
+    const trimmed = email.trim().toLowerCase();
+    const run = async (action: () => Promise<void>) => {
+        setBusy(true);
+        setProblem(undefined);
+        try {
+            await action();
+        } catch (error) {
+            setProblem(authProblem(error));
+        } finally {
+            setBusy(false);
+        }
+    };
+    const requestCode = () => run(async () => {
+        if (!EMAIL.test(trimmed)) throw { code: "email_address_invalid" };
+        await sendCode(trimmed, i18n.language);
+        setStep("code");
+        setCode("");
+        setResendAt(Date.now() + RESEND_AFTER_SEC * 1000);
+        setNow(Date.now());
+    });
+    const submitCode = () => run(() => verifyCode(trimmed, code.trim()));
+    const waitSec = Math.max(0, Math.ceil((resendAt - now) / 1000));
+    const inputStyle = { color: theme.text, fontSize: 17, backgroundColor: theme.surfaceMuted, borderRadius: radius.md, padding: space.md } as const;
+
+    return <Screen>
+        <Card>
+            {step === "email" ? <>
+                <Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{t("auth.intro")}</Text>
+                <TextInput
+                    value={email}
+                    onChangeText={setEmail}
+                    placeholder={t("auth.emailPlaceholder")}
+                    placeholderTextColor={theme.textMuted}
+                    accessibilityLabel={t("auth.emailLabel")}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="email"
+                    textContentType="emailAddress"
+                    keyboardType="email-address"
+                    returnKeyType="send"
+                    onSubmitEditing={() => void requestCode()}
+                    style={inputStyle}
+                />
+                <PrimaryButton label={busy ? t("auth.sending") : t("auth.sendCode")} disabled={busy || !trimmed} onPress={() => void requestCode()} />
+            </> : <>
+                <Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{t("auth.codeSent", { email: trimmed })}</Text>
+                <TextInput
+                    value={code}
+                    onChangeText={(value) => setCode(value.replace(/\D/g, ""))}
+                    placeholder="000000"
+                    placeholderTextColor={theme.textMuted}
+                    accessibilityLabel={t("auth.codeLabel")}
+                    autoComplete="one-time-code"
+                    textContentType="oneTimeCode"
+                    keyboardType="number-pad"
+                    maxLength={10}
+                    autoFocus
+                    returnKeyType="done"
+                    onSubmitEditing={() => void submitCode()}
+                    style={[inputStyle, { fontSize: 24, letterSpacing: 6, textAlign: "center" }]}
+                />
+                <PrimaryButton label={busy ? t("auth.verifying") : t("auth.verify")} disabled={busy || code.length < 6} onPress={() => void submitCode()} />
+                <TextButton label={waitSec ? t("auth.resendIn", { seconds: waitSec }) : t("auth.resend")} disabled={busy || waitSec > 0} onPress={() => void requestCode()} />
+                <TextButton label={t("auth.changeEmail")} disabled={busy} onPress={() => { setStep("email"); setProblem(undefined); }} />
+            </>}
+            {problem ? <Text accessibilityLiveRegion="polite" style={{ color: theme.text, fontSize: 14, textAlign: "center" }}>
+                {problem === "network" ? t("errors:NETWORK") : t(`auth.problems.${problem}`)}
+            </Text> : null}
+        </Card>
+    </Screen>;
+}
