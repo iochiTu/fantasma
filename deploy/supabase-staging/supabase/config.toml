@@ -1,0 +1,20 @@
+# Sign-in settings of the hosted staging project (fantasmai-staging). Only what is declared here is pushed;
+# everything else stays as the project has it. Preview and apply with ../sync.sh diff|push.
+project_id = "fantasmai-staging"
+
+[auth]
+site_url = "https://fantasmai-web-staging.fly.dev"
+additional_redirect_urls = ["https://fantasmai-web-staging.fly.dev"]
+
+[auth.email]
+# The apps sign in with a 6-digit code (the template sends {{ .Token }}).
+otp_length = 6
+otp_expiry = 3600
+
+[auth.email.template.magic_link]
+subject = "Your Fantasmai code · 你的 Fantasmai 验证码"
+content_path = "./supabase/templates/sign-in-code.html"
+
+[auth.email.template.confirmation]
+subject = "Your Fantasmai code · 你的 Fantasmai 验证码"
+content_path = "./supabase/templates/sign-in-code.html"

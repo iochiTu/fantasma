@@ -3,7 +3,7 @@
 # App names are global on Fly: if this one is taken, rename it here and in web.toml (VITE_API_URL).
 
 app = "fantasmai-api-staging"
-# Keep it next to the database (a Supabase project in us-east-1 → iad).
+# Keep it next to the database (Fly Managed Postgres `fantasmai-db`, also in iad).
 primary_region = "iad"
 # On SIGTERM the API stops its job runner, drops open job streams and closes the database.
 kill_signal = "SIGTERM"
@@ -14,6 +14,9 @@ kill_timeout = 30
   PORT = "8787"
   # The web app's address (web.toml). Several: comma-separated.
   CORS_ORIGINS = "https://fantasmai-web-staging.fly.dev"
+  # Sign-in: the Supabase project `fantasmai-staging` (public values; the web app has the same in web.toml).
+  SUPABASE_URL = "https://bnuxjckkbzwigxqetzat.supabase.co"
+  SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Y_BbBPGnltOgC_4yIpCDYg_ALQZrqTM"
 
 [http_service]
   internal_port = 8787

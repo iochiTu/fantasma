@@ -1,0 +1,4 @@
+# Copied in by sync.sh from supabase/templates.
+templates/
+# The CLI's cache (linked project, versions).
+.temp/

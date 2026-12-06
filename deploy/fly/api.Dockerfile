@@ -1,6 +1,6 @@
 # Fantasmai API. Build context: the repository root (deploy/fly/deploy.sh api, or
 # `docker build -f deploy/fly/api.Dockerfile .`). Runs NODE_ENV=production: it needs DATABASE_URL,
-# SUPABASE_URL, MEDIA_SIGNING_SECRET and S3_* at start (deploy/fly/README.md).
+# SUPABASE_URL, MEDIA_SIGNING_SECRET and a bucket (S3_* or a Fly Tigris bucket) at start (deploy/fly/README.md).
 
 FROM node:24-bookworm-slim AS build
 RUN npm install --global pnpm@12.6.0

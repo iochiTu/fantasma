@@ -137,6 +137,10 @@ export class S3BlobStore implements BlobStore {
  */
 export function s3SettingsFromEnv(env: NodeJS.ProcessEnv): S3Settings | null {
     const names = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const;
+    // A Fly app's Tigris bucket (`fly storage create`) comes with its own names for the same settings.
+    if (names.every((name) => !env[name]) && env.BUCKET_NAME && env.AWS_ENDPOINT_URL_S3) {
+        env = { S3_ENDPOINT: env.AWS_ENDPOINT_URL_S3, S3_BUCKET: env.BUCKET_NAME, S3_ACCESS_KEY_ID: env.AWS_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY: env.AWS_SECRET_ACCESS_KEY, S3_REGION: env.AWS_REGION };
+    }
     const missing = names.filter((name) => !env[name]);
     if (missing.length === names.length) return null;
     if (missing.length) throw new Error(`[api] File storage needs ${missing.join(", ")} as well (or none of the S3_ settings, for local disk).`);

@@ -4,82 +4,104 @@
 |---|---|---|
 | API and job runner | Fly app `fantasmai-api-staging` ([api.toml](api.toml)) | One machine, always on (jobs run between requests). |
 | Web app | Fly app `fantasmai-web-staging` ([web.toml](web.toml)) | Static files (nginx); stops when idle. |
-| Sign-in and database | A Supabase project | Auth plus its Postgres. |
-| Files | A Cloudflare R2 bucket | Private; the API hands out presigned links. |
+| Database | Fly Managed Postgres `fantasmai-db` (iad, Developer plan) | Reached over Fly's private network only. |
+| Files | Tigris bucket `fantasmai-staging-files`, attached to the API app | Private; the API hands out presigned links. |
+| Sign-in | Supabase project `fantasmai-staging` (us-east-1) | Auth only; its own database is unused. Settings in [`deploy/supabase-staging`](../supabase-staging). |
+| Sign-in email | A custom SMTP provider, set in the Supabase project | Required: see step 4. |
 | Optional features | OpenRouter, BFL, MiniMax, Stripe (test mode) | Each is off until its key is set. |
 
 Both images build from the repository root with [deploy.sh](deploy.sh), which passes the right config and
-Dockerfile. Secrets never go in these files: you set them with `fly secrets set`. Values in `<…>` are yours to fill in.
+Dockerfile. Secrets never go in these files: Fly's own commands set them on the API app, or you do with
+`fly secrets set`. The Supabase URL and publishable key in the toml files are public.
 
-## 1. Tools
+## 1. Tools and accounts
 
 ```bash
-brew install flyctl
+brew install flyctl supabase/tap/supabase
 ```
 
 ```bash
 fly auth login
 ```
 
-## 2. Supabase project
+```bash
+supabase login
+```
 
-1. Create a project in the region closest to the Fly region in the configs (`iad` is next to AWS `us-east-1`).
-2. **Authentication → Emails → Templates:** paste [`supabase/templates/sign-in-code.html`](../../supabase/templates/sign-in-code.html)
-   into both "Magic link" and "Confirm signup" (subject `Your Fantasmai code · 你的 Fantasmai 验证码`). The apps sign in
-   with the 6-digit code the template sends.
-3. **Authentication → URL Configuration:** Site URL `https://fantasmai-web-staging.fly.dev`.
-4. **Email delivery:** Supabase's built-in mailer only sends to your project team's addresses, a few per hour. Before
-   anyone else signs in, set up custom SMTP (Authentication → Emails → SMTP settings).
-5. Collect:
-   - the project URL (`https://<project-ref>.supabase.co`) and the **publishable** key (`sb_publishable_…`), under
-     Project Settings → API keys. Never the secret key.
-   - the database's **Session pooler** connection string (Connect button, port 5432), with your database password. It
-     works over IPv4 and IPv6; the direct connection may be IPv6 only.
-   - the database's CA certificate (Database settings → SSL configuration → download). Supabase signs its database
-     certificates with its own CA, so the API needs it to verify the connection (`DATABASE_CA_CERT`).
+The Fly organization needs the Pay As You Go plan (Billing in the Fly dashboard): Tigris isn't part of the Free plan.
 
-The API creates its tables in the `public` schema on first start, with row-level security on, so Supabase's Data API
-can't read them.
-
-## 3. R2 bucket
-
-1. Create a bucket, e.g. `fantasmai-staging`. Keep public access off.
-2. **CORS policy** (the web app downloads results with fetch):
-
-   ```json
-   [{ "AllowedOrigins": ["https://fantasmai-web-staging.fly.dev"], "AllowedMethods": ["GET", "HEAD"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 3600 }]
-   ```
-
-3. **API token** (R2 → Manage API tokens): Object Read & Write, limited to this bucket. Note its access key ID, secret
-   access key, and the S3 endpoint `https://<account-id>.r2.cloudflarestorage.com`.
-
-## 4. Fly apps
+## 2. Fly apps and database
 
 ```bash
-fly apps create fantasmai-api-staging
+fly apps create fantasmai-api-staging --org personal
 ```
 
 ```bash
-fly apps create fantasmai-web-staging
+fly apps create fantasmai-web-staging --org personal
 ```
 
-App names are global. If one is taken, use another and change it everywhere it appears: `app` in both toml files,
-`CORS_ORIGINS` in api.toml, `VITE_API_URL` in web.toml, the R2 CORS rule, the Supabase Site URL and the Stripe webhook.
+```bash
+fly mpg create --plan developer --name fantasmai-db --region iad --org personal
+```
+
+```bash
+fly mpg attach <cluster id> -a fantasmai-api-staging
+```
+
+`attach` sets the API's `DATABASE_URL`. App names are global: if one is taken, use another and change it everywhere it
+appears (`app` in both toml files, `CORS_ORIGINS` in api.toml, `VITE_API_URL` in web.toml, the Supabase settings in
+[`config.toml`](../supabase-staging/supabase/config.toml), the Stripe webhook).
+
+The API creates its tables on first start, with row-level security on. Another Postgres works too (a Supabase
+database, say): set `DATABASE_URL` yourself, and if its certificate comes from a private CA (Supabase's does), its CA
+certificate as `DATABASE_CA_CERT`.
+
+## 3. Files
+
+```bash
+fly storage create --app fantasmai-api-staging --name fantasmai-staging-files
+```
+
+This sets `BUCKET_NAME`, `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION` on the
+API app, which the API uses when no `S3_*` settings are set. (For R2 or another bucket, set `S3_ENDPOINT`, `S3_BUCKET`,
+`S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` instead.)
+
+The web app downloads results with `fetch`, so the bucket must answer cross-origin `GET`s. Tigris does by default
+(any origin; the links are private through their signatures). Another provider may need a CORS rule allowing `GET`
+from `https://fantasmai-web-staging.fly.dev`.
+
+## 4. Sign-in (Supabase)
+
+```bash
+supabase projects create fantasmai-staging --org-id <org id> --region us-east-1 --db-password "$(openssl rand -base64 32)"
+```
+
+`supabase projects api-keys --project-ref <ref>` lists the publishable key (`sb_publishable_…`). It and the project URL
+go in api.toml (`[env]`) and web.toml (`[build.args]`). Never the secret key.
+
+**Email.** The apps sign in with a 6-digit code, which needs the project's email templates changed. Supabase only
+allows that with custom SMTP (or a paid plan), and its built-in mailer only sends to the project team anyway. So first
+set up an SMTP provider (Resend, Postmark, Amazon SES, …) and enter it under Authentication → Emails → SMTP settings in
+the Supabase dashboard. Then push the sign-in settings ([`config.toml`](../supabase-staging/supabase/config.toml): Site
+URL, code length, the code template from [`supabase/templates`](../../supabase/templates)):
+
+```bash
+deploy/supabase-staging/sync.sh diff
+```
+
+```bash
+deploy/supabase-staging/sync.sh push
+```
+
+Only what config.toml declares is pushed; everything else (SMTP included) stays as the project has it.
 
 ## 5. API secrets
 
-Required. `--stage` stores them without restarting anything; the first deploy picks them up.
+`DATABASE_URL` and the bucket's settings are already set by steps 2 and 3. Add the media signing secret; `--stage`
+stores it without restarting anything, and the first deploy picks it up.
 
 ```bash
-fly secrets set --app fantasmai-api-staging --stage \
-  DATABASE_URL='<session pooler connection string>' \
-  DATABASE_CA_CERT="$(cat <path to the downloaded certificate>)" \
-  SUPABASE_URL='https://<project-ref>.supabase.co' \
-  MEDIA_SIGNING_SECRET="$(openssl rand -hex 32)" \
-  S3_ENDPOINT='https://<account-id>.r2.cloudflarestorage.com' \
-  S3_BUCKET='fantasmai-staging' \
-  S3_ACCESS_KEY_ID='<R2 access key id>' \
-  S3_SECRET_ACCESS_KEY='<R2 secret access key>'
+fly secrets set --app fantasmai-api-staging --stage MEDIA_SIGNING_SECRET="$(openssl rand -hex 32)"
 ```
 
 Features, each off without its key (the API logs which are on when it starts):
@@ -114,8 +136,6 @@ fly logs --app fantasmai-api-staging
 The log lists the database, file storage and which features are on. If the machine keeps restarting, the log's first
 `[api]` error names the missing setting.
 
-Then fill in the Supabase values in [web.toml](web.toml) (`[build.args]`; they're public) and deploy the web app:
-
 ```bash
 deploy/fly/deploy.sh web
 ```
@@ -127,7 +147,7 @@ deploy/fly/deploy.sh web
 - Account menu → Buy credits, with Stripe's test card `4242 4242 4242 4242`.
 - Sign in on another browser or device: the canvas and results are there.
 - Mobile: in `apps/mobile/.env`, set `EXPO_PUBLIC_API_URL=https://fantasmai-api-staging.fly.dev` and the project's
-  `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+  `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (the values in web.toml).
 
 ## Day to day
 
@@ -135,6 +155,7 @@ deploy/fly/deploy.sh web
   new one starts; jobs in progress carry on afterwards.
 - `fly secrets set` restarts the app's machines; add `--stage` to batch changes until the next deploy.
 - Changing a `[build.args]` value in web.toml needs a web deploy.
+- A look at the database: `fly mpg connect` (psql through a proxy; the database is not on the public internet).
 - More API machines (`fly scale count 2 --app fantasmai-api-staging`) can share the database: each task runs on one
   machine at a time. The live job stream (`/v1/events`) only reports jobs run on the machine the page is
   connected to; the web and mobile apps poll instead, but move the stream to Postgres LISTEN/NOTIFY before a client

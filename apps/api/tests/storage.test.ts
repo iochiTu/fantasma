@@ -130,6 +130,10 @@ test("S3 settings come all together or not at all", () => {
     assert.equal(s3SettingsFromEnv(env)?.region, "auto");
     assert.throws(() => s3SettingsFromEnv({ ...env, S3_SECRET_ACCESS_KEY: "" }), /S3_SECRET_ACCESS_KEY/);
     assert.throws(() => s3SettingsFromEnv({ ...env, S3_ENDPOINT: "ftp://x" }), /http/);
+    const tigris = { AWS_ENDPOINT_URL_S3: "https://fly.storage.tigris.dev", BUCKET_NAME: "files", AWS_ACCESS_KEY_ID: "tid_x", AWS_SECRET_ACCESS_KEY: "tsec_x", AWS_REGION: "auto" };
+    assert.deepEqual(s3SettingsFromEnv(tigris), { endpoint: "https://fly.storage.tigris.dev/", bucket: "files", accessKeyId: "tid_x", secretAccessKey: "tsec_x", region: "auto" }, "a Fly app's Tigris bucket");
+    assert.equal(s3SettingsFromEnv({ ...tigris, ...env })?.bucket, "fantasmai", "S3_* settings win");
+    assert.equal(s3SettingsFromEnv({ AWS_ACCESS_KEY_ID: "x", AWS_SECRET_ACCESS_KEY: "y" }), null, "AWS keys alone don't mean a bucket");
 });
 
 /** A real bucket, only when S3_TEST_ENDPOINT, S3_TEST_BUCKET, S3_TEST_ACCESS_KEY_ID and S3_TEST_SECRET_ACCESS_KEY are set. */
