@@ -237,9 +237,13 @@ export class JobRunner {
         };
     }
 
-    /** A URL the provider can download from, or the bytes inline when the API isn't publicly reachable. */
+    /**
+     * A URL the provider can download from: a presigned storage link (R2/S3), a signed API link when the API is
+     * publicly reachable, or else the bytes inline.
+     */
     private async mediaInput(asset: AssetRow): Promise<MediaInput> {
         const { config, blobs, now } = this.deps;
+        if (blobs.presign) return { url: (await blobs.presign(asset.storageKey, { now: now(), ttlSec: 3600 })).url };
         if (config.providerMediaBaseUrl) {
             return { url: signFileUrl({ baseUrl: config.providerMediaBaseUrl, key: asset.storageKey, secret: config.mediaSigningSecret, now: now(), ttlSec: 3600 }).url };
         }
@@ -256,7 +260,7 @@ export class JobRunner {
         const extension = CONTENT_TYPE_EXTENSIONS[contentType];
         const assetId = `a_${randomUUID()}`;
         const storageKey = `${job.userId}/${assetId}.${extension}`;
-        await blobs.put(storageKey, bytes);
+        await blobs.put(storageKey, bytes, EXTENSION_CONTENT_TYPES[extension]);
         const size = job.kind === "image" ? imageDimensions(bytes) : undefined;
         const stored = await store.completeTask(task, {
             id: assetId,

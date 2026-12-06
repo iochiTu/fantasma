@@ -1,6 +1,7 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { AwsClient } from "aws4fetch";
 
 /** Storage keys look like "<userId>/<assetId>.<ext>"; anything else is rejected before touching storage. */
 export const STORAGE_KEY_PATTERN = /^[A-Za-z0-9_-]{1,80}\/[A-Za-z0-9_-]{1,80}\.(png|jpg|webp|mp4|webm)$/;
@@ -9,12 +10,19 @@ export const SYNC_KEY_PATTERN = /^sync\/[A-Za-z0-9_-]{1,80}\/[A-Za-z0-9_-]{1,80}
 
 const validKey = (key: string) => STORAGE_KEY_PATTERN.test(key) || SYNC_KEY_PATTERN.test(key);
 
+export type FileLink = { url: string; expiresAt: string };
+
 /** Object storage. Local disk for development; R2/S3 with presigned URLs in production (PLAN.md §4.6). */
 export interface BlobStore {
-    put(key: string, bytes: Uint8Array): Promise<void>;
+    put(key: string, bytes: Uint8Array, contentType?: string): Promise<void>;
     read(key: string): Promise<Uint8Array | undefined>;
     /** Removes the object; missing objects are fine. */
     delete(key: string): Promise<void>;
+    /**
+     * A link that downloads the file straight from storage, valid for at least ttlSec, where the storage can
+     * make one (S3/R2). Without it, files are served by the API through signFileUrl links.
+     */
+    presign?(key: string, options: { now: number; ttlSec: number }): Promise<FileLink>;
 }
 
 export class LocalBlobStore implements BlobStore {
@@ -43,6 +51,98 @@ export class LocalBlobStore implements BlobStore {
     async delete(key: string) {
         await rm(this.file(key), { force: true });
     }
+}
+
+export type S3Settings = {
+    /** e.g. https://<account id>.r2.cloudflarestorage.com */
+    endpoint: string;
+    bucket: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+    /** "auto" for R2. */
+    region: string;
+};
+
+const HOUR_MS = 3600_000;
+/** SigV4 links can't last longer than a week. */
+const MAX_PRESIGN_SEC = 7 * 24 * 3600;
+/** 20261206T130000Z */
+const amzDate = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, "");
+
+/**
+ * Cloudflare R2, or any S3-compatible storage, addressed path-style (<endpoint>/<bucket>/<key>) with
+ * SigV4-signed requests. Downloads go straight to storage through presigned links.
+ */
+export class S3BlobStore implements BlobStore {
+    private readonly client: AwsClient;
+    private readonly base: string;
+
+    constructor(settings: S3Settings, private readonly fetchImpl: typeof globalThis.fetch = globalThis.fetch) {
+        this.client = new AwsClient({ accessKeyId: settings.accessKeyId, secretAccessKey: settings.secretAccessKey, service: "s3", region: settings.region });
+        this.base = `${settings.endpoint.replace(/\/+$/, "")}/${encodeURIComponent(settings.bucket)}`;
+    }
+
+    private url(key: string): string {
+        if (!validKey(key)) throw new Error(`invalid storage key ${key}`);
+        return `${this.base}/${key}`;
+    }
+
+    private async send(key: string, init: RequestInit): Promise<Response> {
+        return this.fetchImpl(await this.client.sign(this.url(key), init));
+    }
+
+    private async fail(response: Response, action: string, key: string): Promise<never> {
+        const detail = (await response.text().catch(() => "")).slice(0, 300);
+        throw new Error(`storage ${action} ${key}: HTTP ${response.status} ${detail}`.trim());
+    }
+
+    async put(key: string, bytes: Uint8Array, contentType = "application/octet-stream") {
+        // Signing the payload hash (instead of S3's UNSIGNED-PAYLOAD) makes the bucket reject a corrupted upload.
+        const headers = { "Content-Type": contentType, "X-Amz-Content-Sha256": createHash("sha256").update(bytes).digest("hex") };
+        const response = await this.send(key, { method: "PUT", body: bytes as Uint8Array<ArrayBuffer>, headers });
+        if (!response.ok) await this.fail(response, "PUT", key);
+        await response.body?.cancel();
+    }
+
+    async read(key: string) {
+        const response = await this.send(key, { method: "GET" });
+        if (response.status === 404) {
+            await response.body?.cancel();
+            return undefined;
+        }
+        if (!response.ok) await this.fail(response, "GET", key);
+        return new Uint8Array(await response.arrayBuffer());
+    }
+
+    async delete(key: string) {
+        const response = await this.send(key, { method: "DELETE" });
+        if (!response.ok && response.status !== 404) await this.fail(response, "DELETE", key);
+        await response.body?.cancel();
+    }
+
+    /** Signed as of the start of the hour, so links made within the same hour are identical and cacheable. */
+    async presign(key: string, { now, ttlSec }: { now: number; ttlSec: number }): Promise<FileLink> {
+        const signedAt = Math.floor(now / HOUR_MS) * HOUR_MS;
+        const expiresSec = Math.min(ttlSec + 3600, MAX_PRESIGN_SEC);
+        const url = new URL(this.url(key));
+        url.searchParams.set("X-Amz-Expires", String(expiresSec));
+        const signed = await this.client.sign(url.toString(), { method: "GET", aws: { signQuery: true, datetime: amzDate(signedAt) } });
+        return { url: signed.url, expiresAt: new Date(signedAt + expiresSec * 1000).toISOString() };
+    }
+}
+
+/**
+ * R2 (or another S3-compatible store) from S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID and
+ * S3_SECRET_ACCESS_KEY (+ S3_REGION, default "auto"). None set: null, and files stay on local disk.
+ */
+export function s3SettingsFromEnv(env: NodeJS.ProcessEnv): S3Settings | null {
+    const names = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const;
+    const missing = names.filter((name) => !env[name]);
+    if (missing.length === names.length) return null;
+    if (missing.length) throw new Error(`[api] File storage needs ${missing.join(", ")} as well (or none of the S3_ settings, for local disk).`);
+    const endpoint = new URL(env.S3_ENDPOINT!);
+    if (endpoint.protocol !== "https:" && endpoint.protocol !== "http:") throw new Error("[api] S3_ENDPOINT must be an http(s) URL.");
+    return { endpoint: endpoint.toString(), bucket: env.S3_BUCKET!, accessKeyId: env.S3_ACCESS_KEY_ID!, secretAccessKey: env.S3_SECRET_ACCESS_KEY!, region: env.S3_REGION || "auto" };
 }
 
 export class MemoryBlobStore implements BlobStore {

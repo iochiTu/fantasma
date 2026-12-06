@@ -36,6 +36,8 @@ export type ServiceOptions = {
     fetch?: FetchLike;
     auth?: Authenticator;
     moderator?: Moderator;
+    /** Where files are kept. Default: local disk under dataDir (memory without one). */
+    blobs?: BlobStore;
     /** Sells credit packs; null (the default) means credits can't be bought. */
     payments?: PaymentProvider | null;
     packs?: CreditPack[];
@@ -43,12 +45,12 @@ export type ServiceOptions = {
 };
 
 /** Wires the API's parts together. Tests pass fakes for adapters, fetch and the clock. */
-export function createServices({ config, adapters, chat, textModels, now = Date.now, fetch = globalThis.fetch, auth, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), log = console }: ServiceOptions): Services {
+export function createServices({ config, adapters, chat, textModels, now = Date.now, fetch = globalThis.fetch, auth, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), blobs, log = console }: ServiceOptions): Services {
     auth ??= config.auth.mode === "supabase"
         ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, fetch, now })
         : devAuthenticator;
     const store = new Store(openDatabase(config.dataDir), now, config.referrals);
-    const blobs = config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore();
+    blobs ??= config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore();
     const catalog = createCatalog(adapters, { chat, textModels });
     const events = new JobEvents();
     const runner = new JobRunner({ store, catalog, blobs, events, config, now, fetch, log });

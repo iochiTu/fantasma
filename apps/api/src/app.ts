@@ -30,6 +30,8 @@ const MAX_SYNC_FILE_BYTES = 200 * 1024 * 1024;
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 /** A text request, images in the messages included (as data: URIs). */
 const MAX_CHAT_BYTES = 30 * 1024 * 1024;
+/** How long file links in API responses stay valid (at least). */
+const FILE_LINK_TTL_SEC = 6 * 3600;
 const CONTENT_TYPE = /^[A-Za-z0-9!#$&^_.+-]{1,64}\/[A-Za-z0-9!#$&^_.+-]{1,64}$/;
 
 /** If-Match takes one strong ETag; If-None-Match only "*" (create, never replace). */
@@ -62,10 +64,12 @@ export function createApp(services: Services) {
     const { config, store, catalog, jobs, events, auth, blobs, text, billing, now } = services;
     const app = new Hono<Env>();
 
-    // File links are signed for the origin the client used, unless a public base URL is configured.
+    // File links go straight to storage where it can presign them (R2/S3). Otherwise the API serves the file, through
+    // a link signed for the origin the client used unless a public base URL is configured.
     const signerFor = (c: Context<Env>): Signer => {
+        if (blobs.presign) return (key) => blobs.presign!(key, { now: now(), ttlSec: FILE_LINK_TTL_SEC });
         const baseUrl = config.publicBaseUrl ?? new URL(c.req.url).origin;
-        return (key) => signFileUrl({ baseUrl, key, secret: config.mediaSigningSecret, now: now() });
+        return async (key) => signFileUrl({ baseUrl, key, secret: config.mediaSigningSecret, now: now(), ttlSec: FILE_LINK_TTL_SEC });
     };
 
     app.use("*", requestId());
@@ -273,7 +277,7 @@ export function createApp(services: Services) {
         const page = rows.slice(0, limit);
         const last = page.at(-1);
         const sign = signerFor(c);
-        return c.json({ assets: page.map((row) => assetToContract(row, sign)), nextCursor: rows.length > limit && last ? encodeCursor(last.createdAt, last.id) : null });
+        return c.json({ assets: await Promise.all(page.map((row) => assetToContract(row, sign))), nextCursor: rows.length > limit && last ? encodeCursor(last.createdAt, last.id) : null });
     });
 
     /** Upload an image to use as a reference or a first/last frame. The body is the file itself. */
@@ -284,19 +288,19 @@ export function createApp(services: Services) {
         if (!type) throw new ApiError("VALIDATION_FAILED", { file: ["unsupported_type"] });
         const id = `a_${randomUUID()}`;
         const storageKey = `${userId}/${id}.${type.extension}`;
-        await blobs.put(storageKey, bytes);
+        await blobs.put(storageKey, bytes, type.contentType);
         const size = imageDimensions(bytes);
         const row = await store.createAsset({
             id, userId, kind: "image", contentType: type.contentType, storageKey, bytes: bytes.length,
             width: size?.width, height: size?.height, source: "upload", parentAssetIds: [],
         });
-        return c.json({ asset: assetToContract(row, signerFor(c)) }, 201);
+        return c.json({ asset: await assetToContract(row, signerFor(c)) }, 201);
     });
 
     app.get("/v1/assets/:id", async (c) => {
         const [row] = await store.assetsByIds(c.get("user").id, [c.req.param("id")]);
         if (!row) throw new ApiError("NOT_FOUND");
-        return c.json({ asset: assetToContract(row, signerFor(c)) });
+        return c.json({ asset: await assetToContract(row, signerFor(c)) });
     });
 
     // ── Web sync ─────────────────────────────────────────────────────────────
@@ -333,7 +337,7 @@ export function createApp(services: Services) {
         const type = (c.req.header("Content-Type") ?? "").split(";")[0].trim();
         const bytes = new Uint8Array(await c.req.arrayBuffer());
         const storageKey = `sync/${userId}/${randomUUID()}`;
-        await blobs.put(storageKey, bytes);
+        await blobs.put(storageKey, bytes, CONTENT_TYPE.test(type) ? type : "application/octet-stream");
         const result = await store.writeSyncObject({
             userId, path, storageKey, bytes: bytes.length, condition, quotaBytes: config.syncQuotaBytes,
             contentType: CONTENT_TYPE.test(type) ? type : "application/octet-stream",

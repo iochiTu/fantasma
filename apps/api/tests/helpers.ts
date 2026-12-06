@@ -2,6 +2,7 @@ import { createMockAdapter, GatewayError, type ChatProvider, type FetchLike, typ
 import type { CreditPack } from "@fantasmai/contracts";
 import { createApp } from "../src/app.ts";
 import type { PaymentProvider } from "../src/billing.ts";
+import type { BlobStore } from "../src/blobs.ts";
 import { testConfig, type ApiConfig } from "../src/config.ts";
 import type { Moderator } from "../src/jobs.ts";
 import { createServices } from "../src/services.ts";
@@ -36,7 +37,7 @@ export { GatewayError };
 
 export type Setup = ReturnType<typeof setup>;
 
-export function setup({ config, adapters, fetch, chat, moderator, payments, packs }: {
+export function setup({ config, adapters, fetch, chat, moderator, payments, packs, blobs }: {
     config?: Partial<ApiConfig>;
     adapters?: (now: () => number) => Partial<Record<string, ProviderAdapter>>;
     fetch?: FetchLike;
@@ -45,6 +46,7 @@ export function setup({ config, adapters, fetch, chat, moderator, payments, pack
     moderator?: Moderator;
     payments?: PaymentProvider | null;
     packs?: CreditPack[];
+    blobs?: BlobStore;
 } = {}) {
     let clock = Date.parse("2026-12-04T10:00:00Z");
     const now = () => clock;
@@ -55,6 +57,7 @@ export function setup({ config, adapters, fetch, chat, moderator, payments, pack
         moderator,
         payments,
         packs,
+        blobs,
         now,
         fetch,
         log: quietLog,

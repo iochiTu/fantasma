@@ -134,6 +134,7 @@ Instead of replacing upstream's storage with cloud adapters, the hosted web keep
 
 ### 4.6 Storage and media
 - R2 is a good default because video makes egress the main cost and R2 has no egress fees. Serve through a CDN.
+- **R2 storage (done):** with the `S3_*` settings the API keeps files in R2 (or any S3-compatible bucket) instead of local disk. API responses link straight to the bucket with presigned links (signed as of the hour, so they're cacheable; valid at least 6 hours), and providers download reference images the same way (1 hour). Uploads still go through the API (it checks and measures images); web sync files are stored in the bucket but still served by the API (their ETags are ours). The bucket stays private and needs a CORS rule for the web's origins. Still to do: direct-to-bucket uploads for large mobile videos, a CDN/custom domain in front of the bucket, and removing files that nothing references any more.
 - Store an original, a poster frame, a thumbnail, and for long renders an optional HLS rendition.
 - Mobile uploads: resumable (tus or multipart), compressed on the device first.
 
@@ -270,7 +271,7 @@ Rough estimates for 2–3 engineers plus a part-time designer. Phase 2 can overl
 - **Exit:** spike reports, cost sheet, chosen vendors.
 
 ### Phase 1: Platform + hosted web (≈5–6 weeks)
-- API: auth, projects/canvas JSON, assets with R2 signed upload/download, model catalog, credits ledger with holds, generation jobs, webhooks/polling, SSE.
+- API: auth, projects/canvas JSON, assets with R2 signed download (done; signed upload later), model catalog, credits ledger with holds, generation jobs, webhooks/polling, SSE.
 - Gateway adapters: FLUX.2 (t2i, multi-reference edit), H3 (t2v, i2v first / first+last, ref2v), LLM (enhance, image→prompt).
 - Web: login and Cloud sync (§4.2, done), image/video models through the gateway with credits (done), plugin installs off (done), credit balance and estimate UI with Stop refunds (done), text models through the gateway (done), own keys and the call-script editor hidden (done), prompt moderation (done), Stripe credit packs (done; subscriptions later).
 - **Exit:** a signed-in user creates canvases, generates images and clips on *your* keys, sees credits charged and refunded, and finds their work on another device.

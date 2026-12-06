@@ -1,11 +1,12 @@
 import type { Asset, GenerationJob } from "@fantasmai/contracts";
+import type { FileLink } from "./blobs";
 import type { AssetRow, JobRow, Store } from "./store";
 
-/** Signs a storage key into a time-limited URL for the current client. */
-export type Signer = (key: string) => { url: string; expiresAt: string };
+/** Turns a storage key into a time-limited link for the current client. */
+export type Signer = (key: string) => Promise<FileLink>;
 
-export function assetToContract(row: AssetRow, sign: Signer): Asset {
-    const { url, expiresAt } = sign(row.storageKey);
+export async function assetToContract(row: AssetRow, sign: Signer): Promise<Asset> {
+    const { url, expiresAt } = await sign(row.storageKey);
     return {
         id: row.id,
         kind: row.kind,
@@ -30,12 +31,12 @@ export async function jobsToContract(store: Store, jobs: JobRow[], sign: Signer)
     const ids = jobs.map((job) => job.id);
     const [tasks, assets] = await Promise.all([store.tasksForJobs(ids), store.assetsForJobs(ids)]);
     const assetsById = new Map(assets.map((asset) => [asset.id, asset]));
-    return jobs.map((job) => {
+    return Promise.all(jobs.map(async (job) => {
         const own = tasks.filter((task) => task.jobId === job.id);
-        const results = own.flatMap((task) => {
+        const results = await Promise.all(own.flatMap((task) => {
             const asset = task.assetId ? assetsById.get(task.assetId) : undefined;
             return asset ? [assetToContract(asset, sign)] : [];
-        });
+        }));
         return {
             id: job.id,
             kind: job.kind,
@@ -52,7 +53,7 @@ export async function jobsToContract(store: Store, jobs: JobRow[], sign: Signer)
             updatedAt: job.updatedAt,
             finishedAt: job.finishedAt,
         };
-    });
+    }));
 }
 
 export async function jobToContract(store: Store, job: JobRow, sign: Signer): Promise<GenerationJob> {
