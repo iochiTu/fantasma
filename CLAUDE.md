@@ -36,6 +36,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Text models (`text-fast`, `text-quality`) and prompt moderation run on any OpenAI Chat Completions provider
   (`OPENROUTER_API_KEY`, `OPENAI_API_KEY` or `OPENAI_COMPATIBLE_BASE_URL`); without a key they answer from a mock
   ("Mock reply: …"; prompts with `mock:unsafe` are blocked). The API serves them at `POST /v1/chat/completions` (OpenAI format).
+  Credit packs (`/v1/billing/*`) sell through Stripe Checkout with `STRIPE_SECRET_KEY` (use an `sk_test_` key; payments that
+  clear later need the webhook: `stripe listen --forward-to localhost:8787/v1/billing/webhook` and its `STRIPE_WEBHOOK_SECRET`);
+  without a key a mock adds the credits without paying.
   Sign-in: Supabase Auth when `SUPABASE_URL` is set (API) and `EXPO_PUBLIC_SUPABASE_URL` + `_PUBLISHABLE_KEY` (mobile `.env`);
   otherwise a dev stub (`Authorization: Bearer dev_<id>`) that production refuses. The email OTP template is in `supabase/templates/`.
 - Local Supabase (Auth only; Docker + `brew install supabase/tap/supabase`): `supabase start` / `supabase stop` from the repo root.
@@ -47,7 +50,8 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   channel whose image/video models run on the API with credits (`/v1/generations`; references go up via `POST /v1/assets`;
   Stop calls `/cancel`) and whose text models go to `/v1/chat/completions` (chat and the Create agent through the cloud
   model adapter's `fetchText`). It is the only channel in that mode: own channels and keys aren't loaded, and Settings →
-  Channels shows the Fantasmai models instead (`provideChannelSettings()`). Plugin installs are off too. Without those
+  Channels shows the Fantasmai models instead (`provideChannelSettings()`). Plugin installs are off too. Account menu →
+  Buy credits opens Checkout, which returns with `?purchase=<id>` (confirmed at startup). Without those
   variables it is upstream's local-only workbench.
   `startBrowser()` takes adapter wrappers for this (`packages/workbench/src/startup/browser.ts`), and generate buttons show
   a cost the host provides (`provideGenerationCost()`); keep new cloud behavior in `apps/web/src/cloud/`. To try two devices in one browser, also open `http://device-b.localhost:3100` (separate storage).

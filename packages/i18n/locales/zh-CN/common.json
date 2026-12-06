@@ -51,7 +51,8 @@
     "label": "积分",
     "amount_other": "{{count}} 积分",
     "available": "可用 {{credits}}",
-    "held": "{{credits}} 正被进行中的任务占用"
+    "held": "{{credits}} 正被进行中的任务占用",
+    "packName_other": "{{credits}} Fantasmai 积分"
   },
   "referral": {
     "title": "邀请好友",

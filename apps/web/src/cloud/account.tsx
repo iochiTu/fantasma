@@ -1,6 +1,6 @@
 import { formatNumber, formatRelativeTime } from "@fantasmai/i18n";
 import { applicationActions } from "@infinite-canvas/plugin-sdk/builtin";
-import { CircleAlert, Coins, Gift, LoaderCircle, LogOut, RefreshCw, UserRound } from "lucide-react";
+import { CircleAlert, Coins, CreditCard, Gift, LoaderCircle, LogOut, RefreshCw, UserRound } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,13 +9,14 @@ import { canvasThemes } from "@workbench/lib/canvas-theme";
 import { t } from "@workbench/lib/i18n";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
+import { BuyCreditsDialog, openBuyCredits } from "./billing";
 import { refreshCredits, useCredits } from "./credits";
 import { ReferralDialog } from "./referral";
 import { syncNow, useCloudSync } from "./sync";
 
 const itemClass = "flex cursor-pointer items-center gap-2 rounded px-2.5 py-1.5 text-sm outline-none data-highlighted:bg-accent data-disabled:cursor-default data-disabled:opacity-50";
 
-/** Top-bar account menu: who is signed in, credits, how sync is doing, Invite friends, Sync now and Sign out. */
+/** Top-bar account menu: who is signed in, credits, how sync is doing, Buy credits, Invite friends, Sync now and Sign out. */
 function AccountMenu({ email, onSignOut, style }: { email: string; onSignOut: () => Promise<void>; style?: CSSProperties }) {
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const sync = useCloudSync();
@@ -56,6 +57,9 @@ function AccountMenu({ email, onSignOut, style }: { email: string; onSignOut: ()
                     </p>
                 </div>
                 <DropdownMenu.Separator className="my-1 h-px bg-border" />
+                <DropdownMenu.Item className={itemClass} onSelect={() => openBuyCredits()}>
+                    <CreditCard className="size-4" aria-hidden />{t("cloud.billing.title")}
+                </DropdownMenu.Item>
                 <DropdownMenu.Item className={itemClass} onSelect={() => setInviting(true)}>
                     <Gift className="size-4" aria-hidden />{t("common:referral.title")}
                 </DropdownMenu.Item>
@@ -73,6 +77,7 @@ function AccountMenu({ email, onSignOut, style }: { email: string; onSignOut: ()
         </DropdownMenu.Portal>
     </DropdownMenu.Root>
     <ReferralDialog open={inviting} onOpenChange={setInviting} />
+    <BuyCreditsDialog />
     </>;
 }
 

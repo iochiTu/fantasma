@@ -52,7 +52,9 @@
     "amount_one": "{{count}} credit",
     "amount_other": "{{count}} credits",
     "available": "{{credits}} available",
-    "held": "{{credits}} reserved for running jobs"
+    "held": "{{credits}} reserved for running jobs",
+    "packName_one": "{{credits}} Fantasmai credit",
+    "packName_other": "{{credits}} Fantasmai credits"
   },
   "referral": {
     "title": "Invite friends",

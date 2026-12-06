@@ -139,6 +139,26 @@ const MIGRATIONS = [
     );
     CREATE INDEX credit_holds_user ON credit_holds(user_id, expires_at);
     `,
+    `
+    -- Credit packs bought on the web. A purchase is pending from the start of checkout until it is paid
+    -- (its credits are written in the same transaction, once: unique index below), expired or failed.
+    CREATE TABLE purchases (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        pack_id TEXT NOT NULL,
+        credits INTEGER NOT NULL,
+        amount INTEGER NOT NULL,
+        currency TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        checkout_id TEXT UNIQUE,
+        status TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        paid_at TEXT
+    );
+    CREATE INDEX purchases_user ON purchases(user_id, created_at);
+    ALTER TABLE credit_entries ADD COLUMN purchase_id TEXT;
+    CREATE UNIQUE INDEX credit_entries_purchase ON credit_entries(purchase_id) WHERE purchase_id IS NOT NULL;
+    `,
 ];
 
 export function openDatabase(dataDir: string | null): DatabaseSync {

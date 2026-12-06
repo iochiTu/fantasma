@@ -1141,6 +1141,23 @@
         "character_other": "{{credits}} créditos por cada 1000 caracteres",
         "token": "Por millón de tokens: {{input}} créditos de entrada, {{output}} de salida"
       }
+    },
+    "billing": {
+      "title": "Comprar créditos",
+      "intro": "Los créditos sirven para cada generación de imágenes, vídeos y texto. Elige un paquete para continuar al pago seguro.",
+      "balance": "Saldo: {{credits}}",
+      "packCredits_one": "{{credits}} crédito",
+      "packCredits_other": "{{credits}} créditos",
+      "bonus": "{{percent}} extra",
+      "buyPack": "Comprar {{credits}} por {{price}}",
+      "opening": "Abriendo el pago…",
+      "stripeNote": "Stripe procesa el pago de forma segura. Al terminar, volverás aquí.",
+      "testMode": "Modo de prueba: no se cobra dinero real.",
+      "done": "Pago recibido: se añadieron {{credits}}.",
+      "pending": "Tu pago aún se está procesando. Los créditos se añadirán cuando se confirme.",
+      "failed": "El pago no se completó, así que no se añadieron créditos.",
+      "expired": "El pago se cerró antes de completarse, así que no se cobró nada.",
+      "checkFailed": "Aún no pudimos confirmar tu pago. Si pagaste, los créditos aparecerán en breve."
     }
   }
 }

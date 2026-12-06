@@ -11,6 +11,7 @@ import { readImageBlob } from "@workbench/services/image-storage";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { i18n, t } from "@workbench/lib/i18n";
 import { CloudApiError, cloudFetch, cloudJson } from "./api";
+import { buyCreditsAction } from "./billing";
 import { accessToken } from "./auth";
 import { CLOUD_GROUP_ID, catalogEntry } from "./channels";
 import { cloudConfig } from "./config";
@@ -28,7 +29,10 @@ const uploadResponseSchema = z.object({ asset: assetSchema });
 function modelError(error: unknown, signal?: AbortSignal): never {
     signal?.throwIfAborted();
     if (error instanceof ModelExecutionError) throw error;
-    if (error instanceof CloudApiError) throw new ModelExecutionError("MODEL_FAILED", error.message);
+    if (error instanceof CloudApiError) {
+        if (error.code === "INSUFFICIENT_CREDITS") toast.error(error.message, { ...workbenchMessageOptions.error, ...buyCreditsAction() });
+        throw new ModelExecutionError("MODEL_FAILED", error.message);
+    }
     if (error instanceof Error && error.name === "AbortError") throw error;
     console.error("[cloud] generation failed", error);
     throw new ModelExecutionError("MODEL_FAILED", t("errors:INTERNAL"));
@@ -291,7 +295,7 @@ async function fetchCloudText(url: string, init: RequestInit = {}): Promise<Resp
     }
     if (!response.ok) {
         const body = await response.clone().json().catch(() => null) as { error?: { message?: string } } | null;
-        toast.error(body?.error?.message ?? t("errors:INTERNAL"), workbenchMessageOptions.error);
+        toast.error(body?.error?.message ?? t("errors:INTERNAL"), { ...workbenchMessageOptions.error, ...(response.status === 402 ? buyCreditsAction() : {}) });
         void refreshCredits();
         return response;
     }

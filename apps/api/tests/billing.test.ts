@@ -1,0 +1,203 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { apiErrorSchema, billingResponseSchema, checkoutResponseSchema, creditsResponseSchema, purchaseResponseSchema } from "@fantasmai/contracts";
+import Stripe from "stripe";
+import { mockPayments, parsePacks, stripePayments, WebhookSignatureError, type CheckoutInput, type CheckoutState, type PaymentProvider } from "../src/billing.ts";
+import { setup, type Setup } from "./helpers.ts";
+
+const RETURN_URL = "http://localhost:3100/canvas?view=1#top";
+
+/** A payment provider the test drives: checkouts start open and unpaid until the test says otherwise. */
+function fakePayments() {
+    const sessions = new Map<string, CheckoutState>();
+    const created: CheckoutInput[] = [];
+    let down = false;
+    const provider: PaymentProvider & { created: CheckoutInput[]; sessions: Map<string, CheckoutState>; checks: number; down(value: boolean): void } = {
+        name: "stripe",
+        mode: "test",
+        created,
+        sessions,
+        checks: 0,
+        down(value) { down = value; },
+        async createCheckout(input) {
+            if (down) throw new Error("payments down");
+            created.push(input);
+            const id = `cs_${created.length}`;
+            sessions.set(id, { id, purchaseId: input.purchaseId, status: "open", paid: false });
+            return { id, url: `https://checkout.example/${id}` };
+        },
+        async getCheckout(id) {
+            provider.checks++;
+            return sessions.get(id)!;
+        },
+        async readWebhook(payload, signature) {
+            if (signature !== "signed") throw new WebhookSignatureError("bad signature");
+            return (JSON.parse(payload) as { checkout?: CheckoutState }).checkout ?? null;
+        },
+    };
+    return provider;
+}
+
+const balance = async (s: Setup, user = "alice01") => creditsResponseSchema.parse(await (await s.call("/v1/credits", { user })).json()).credits.balance;
+const checkout = (s: Setup, body: Record<string, unknown> = {}, user?: string) => s.post("/v1/billing/checkout", { packId: "pack_500", returnUrl: RETURN_URL, ...body }, user);
+const purchase = async (s: Setup, id: string, user?: string) => purchaseResponseSchema.parse(await (await s.call(`/v1/billing/purchases/${id}`, { user })).json());
+const webhook = (s: Setup, checkout: CheckoutState | null, signature = "signed") =>
+    s.app.request("/v1/billing/webhook", { method: "POST", body: JSON.stringify({ checkout }), headers: { "Stripe-Signature": signature } });
+
+test("packs are listed only where payments are set up", async () => {
+    const off = billingResponseSchema.parse(await (await setup().call("/v1/billing")).json());
+    assert.deepEqual(off, { enabled: false, packs: [] });
+    const refused = await checkout(setup());
+    assert.equal(refused.status, 503);
+    assert.equal(apiErrorSchema.parse(await refused.json()).error.code, "PAYMENTS_UNAVAILABLE");
+
+    const on = billingResponseSchema.parse(await (await setup({ payments: mockPayments() }).call("/v1/billing")).json());
+    assert.equal(on.mode, "mock");
+    assert.deepEqual(on.packs.map((pack) => [pack.id, pack.credits, pack.price.amount, pack.price.currency]), [["pack_500", 500, 500, "usd"], ["pack_2200", 2200, 2000, "usd"], ["pack_6000", 6000, 5000, "usd"]]);
+});
+
+test("the development mock returns straight to the app, and the purchase is paid when it asks", async () => {
+    const s = setup({ payments: mockPayments() });
+    const started = await checkout(s);
+    assert.equal(started.status, 201, await started.clone().text());
+    const { purchase: pending, url } = checkoutResponseSchema.parse(await started.json());
+    assert.equal(pending.status, "pending");
+    assert.equal(url, `http://localhost:3100/canvas?view=1&purchase=${pending.id}`, "the return URL keeps its query, loses its hash, gains the purchase id");
+    assert.equal(await balance(s), 100, "nothing is added before payment");
+
+    const paid = await purchase(s, pending.id);
+    assert.equal(paid.purchase.status, "paid");
+    assert.equal(paid.credits.balance, 600);
+    assert.equal((await purchase(s, pending.id)).credits.balance, 600, "asking again adds nothing");
+    const entries = creditsResponseSchema.parse(await (await s.call("/v1/credits")).json()).entries;
+    assert.deepEqual(entries.filter((entry) => entry.reason === "purchase").map((entry) => [entry.delta, entry.purchaseId]), [[500, pending.id]]);
+});
+
+test("checkout checks the pack, where the payment page may return to, and who's asking", async () => {
+    const s = setup({ payments: mockPayments() });
+    const fields = async (response: Response) => apiErrorSchema.parse(await response.json()).error.fields;
+    assert.deepEqual(await fields(await checkout(s, { packId: "pack_1" })), { packId: ["unknown"] });
+    assert.deepEqual(await fields(await checkout(s, { returnUrl: "https://evil.example/" })), { returnUrl: ["origin_not_allowed"] });
+    assert.equal((await checkout(s, { returnUrl: "javascript:alert(1)" })).status, 422);
+    assert.equal((await checkout(s, { returnUrl: "http://device-b.localhost:3100/" })).status, 201, "any localhost origin in development");
+
+    const prod = setup({ payments: mockPayments(), config: { corsOrigins: ["https://app.fantasmai.com"] } });
+    assert.equal((await checkout(prod, { returnUrl: "https://app.fantasmai.com/" })).status, 201);
+    assert.equal((await checkout(prod, { returnUrl: "http://localhost:3100/" })).status, 422, "only the configured origins once there are some");
+
+    const { purchase: mine } = checkoutResponseSchema.parse(await (await checkout(s)).json());
+    assert.equal((await s.call(`/v1/billing/purchases/${mine.id}`, { user: "bob0001" })).status, 404, "another account's purchase");
+});
+
+test("a webhook pays a purchase once; returning afterwards needn't ask the provider", async () => {
+    const payments = fakePayments();
+    const s = setup({ payments });
+    const { purchase: started, url } = checkoutResponseSchema.parse(await (await checkout(s, { packId: "pack_2200" }, "carol01")).json());
+    assert.equal(url, "https://checkout.example/cs_1");
+    const input = payments.created[0];
+    assert.equal(input.productName, "2,200 Fantasmai credits");
+    assert.equal(input.successUrl, `http://localhost:3100/canvas?view=1&purchase=${started.id}`);
+    assert.equal(input.cancelUrl, "http://localhost:3100/canvas?view=1");
+    assert.equal(input.email, undefined, "dev accounts have no email");
+
+    assert.equal((await purchase(s, started.id, "carol01")).purchase.status, "pending", "open and unpaid");
+    const paid = { ...payments.sessions.get("cs_1")!, status: "complete" as const, paid: true };
+    assert.equal((await webhook(s, paid)).status, 200);
+    assert.equal((await webhook(s, paid)).status, 200, "Stripe may send an event twice");
+    assert.equal(await balance(s, "carol01"), 2300);
+    const checks = payments.checks;
+    assert.equal((await purchase(s, started.id, "carol01")).purchase.status, "paid");
+    assert.equal(payments.checks, checks, "a paid purchase isn't checked again");
+});
+
+test("expired and failed checkouts add nothing, but a payment reported later still counts", async () => {
+    const payments = fakePayments();
+    const s = setup({ payments });
+    const first = checkoutResponseSchema.parse(await (await checkout(s)).json()).purchase;
+    await webhook(s, { id: "cs_1", purchaseId: first.id, status: "expired", paid: false });
+    assert.equal((await purchase(s, first.id)).purchase.status, "expired");
+
+    const second = checkoutResponseSchema.parse(await (await checkout(s)).json()).purchase;
+    await webhook(s, { id: "cs_2", purchaseId: second.id, status: "complete", paid: false, failed: true });
+    assert.equal((await purchase(s, second.id)).purchase.status, "failed");
+    assert.equal(await balance(s), 100);
+
+    await webhook(s, { id: "cs_1", purchaseId: first.id, status: "complete", paid: true });
+    assert.equal((await purchase(s, first.id)).purchase.status, "paid");
+    assert.equal(await balance(s), 600);
+});
+
+test("webhooks must be signed, and ones for other checkouts are ignored", async () => {
+    const payments = fakePayments();
+    const s = setup({ payments });
+    const { purchase: started } = checkoutResponseSchema.parse(await (await checkout(s)).json());
+    const paid: CheckoutState = { id: "cs_1", purchaseId: started.id, status: "complete", paid: true };
+    assert.equal((await webhook(s, paid, "forged")).status, 400);
+    assert.equal((await s.app.request("/v1/billing/webhook", { method: "POST", body: "{}" })).status, 400, "no signature");
+    assert.equal((await webhook(s, { id: "cs_other", purchaseId: "pur_nope", status: "complete", paid: true })).status, 200);
+    assert.equal((await webhook(s, { ...paid, purchaseId: "pur_someone_else" })).status, 200);
+    assert.equal(await balance(s), 100, "nothing was added");
+    assert.equal((await webhook(s, null)).status, 200, "events we don't use are acknowledged");
+    assert.equal((await setup().app.request("/v1/billing/webhook", { method: "POST", body: "{}", headers: { "Stripe-Signature": "signed" } })).status, 400, "payments off");
+});
+
+test("a provider failure fails the purchase, and checkouts per hour are limited", async () => {
+    const payments = fakePayments();
+    const s = setup({ payments });
+    payments.down(true);
+    const refused = await checkout(s);
+    assert.equal(refused.status, 503);
+    assert.equal(apiErrorSchema.parse(await refused.json()).error.code, "PAYMENTS_UNAVAILABLE");
+    payments.down(false);
+    for (let i = 1; i < 20; i++) assert.equal((await checkout(s)).status, 201);
+    assert.equal((await checkout(s)).status, 429);
+});
+
+test("the Stripe provider opens Checkout in the user's language and verifies real webhook signatures", async () => {
+    const requests: { url: string; body: URLSearchParams; headers: Headers }[] = [];
+    const fakeStripe: typeof globalThis.fetch = async (input, init) => {
+        requests.push({ url: String(input), body: new URLSearchParams(String(init?.body ?? "")), headers: new Headers(init?.headers) });
+        const session = { id: "cs_test_1", object: "checkout.session", url: "https://checkout.stripe.com/c/pay/cs_test_1", status: "open", payment_status: "unpaid", client_reference_id: null };
+        return new Response(JSON.stringify(session), { status: 200, headers: { "Content-Type": "application/json", "Request-Id": "req_1" } });
+    };
+    const secret = "whsec_test_secret";
+    const payments = stripePayments({ secretKey: "sk_test_123", webhookSecret: secret, fetch: fakeStripe });
+    assert.equal(payments.mode, "test");
+    assert.equal(stripePayments({ secretKey: "sk_live_123" }).mode, "live");
+    const s = setup({ payments });
+    const started = await s.call("/v1/billing/checkout", { method: "POST", body: JSON.stringify({ packId: "pack_500", returnUrl: "http://localhost:3100/" }), headers: { "Accept-Language": "pt-BR" } });
+    assert.equal(started.status, 201, await started.clone().text());
+    const { purchase: pending, url } = checkoutResponseSchema.parse(await started.json());
+    assert.equal(url, "https://checkout.stripe.com/c/pay/cs_test_1");
+
+    const sent = requests[0];
+    assert.equal(sent.url, "https://api.stripe.com/v1/checkout/sessions");
+    assert.equal(sent.headers.get("Idempotency-Key"), `checkout_${pending.id}`);
+    assert.equal(sent.body.get("mode"), "payment");
+    assert.equal(sent.body.get("locale"), "pt-BR");
+    assert.equal(sent.body.get("client_reference_id"), pending.id);
+    assert.equal(sent.body.get("line_items[0][price_data][unit_amount]"), "500");
+    assert.equal(sent.body.get("line_items[0][price_data][currency]"), "usd");
+    assert.equal(sent.body.get("line_items[0][price_data][product_data][name]"), "500 créditos do Fantasmai");
+    assert.equal(sent.body.get("success_url"), `http://localhost:3100/?purchase=${pending.id}`);
+    assert.equal(sent.body.get("metadata[purchase_id]"), pending.id);
+    assert.equal(sent.body.get("payment_intent_data[metadata][purchase_id]"), pending.id);
+    assert.ok(Number(sent.body.get("expires_at")) > 0);
+
+    const payload = JSON.stringify({
+        id: "evt_1", object: "event", type: "checkout.session.completed",
+        data: { object: { id: "cs_test_1", object: "checkout.session", client_reference_id: pending.id, status: "complete", payment_status: "paid" } },
+    });
+    const post = (signature: string) => s.app.request("/v1/billing/webhook", { method: "POST", body: payload, headers: { "Stripe-Signature": signature, "Content-Type": "application/json" } });
+    assert.equal((await post(await Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret: "whsec_wrong" }))).status, 400);
+    assert.equal((await post(await Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret }))).status, 200);
+    assert.equal(await balance(s), 600);
+});
+
+test("packs are configured as credits:price in one currency", () => {
+    assert.deepEqual(parsePacks("2200:20, 500:4.99", "USD").map((pack) => [pack.id, pack.price.amount, pack.price.currency]), [["pack_500", 499, "usd"], ["pack_2200", 2000, "usd"]], "sorted by size, price in cents");
+    assert.deepEqual(parsePacks("500:800", "jpy")[0].price, { amount: 800, currency: "jpy" }, "yen have no smaller unit");
+    assert.throws(() => parsePacks("500", "usd"), /credits:price/);
+    assert.throws(() => parsePacks("500:5,500:6", "usd"), /same number/);
+    assert.throws(() => parsePacks("500:5", "dollars"), /three-letter/);
+});

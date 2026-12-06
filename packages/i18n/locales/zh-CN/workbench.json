@@ -1107,6 +1107,22 @@
         "character_other": "每 1000 字 {{credits}} 积分",
         "token": "每百万 token：输入 {{input}} 积分，输出 {{output}} 积分"
       }
+    },
+    "billing": {
+      "title": "购买积分",
+      "intro": "积分用于每次生成图片、视频和文本。选择一个套餐，前往安全支付页面。",
+      "balance": "余额：{{credits}}",
+      "packCredits_other": "{{credits}} 积分",
+      "bonus": "多送 {{percent}}",
+      "buyPack": "以 {{price}} 购买 {{credits}}",
+      "opening": "正在打开支付页面…",
+      "stripeNote": "付款由 Stripe 安全处理，完成后会返回这里。",
+      "testMode": "测试模式：不会产生真实扣款。",
+      "done": "付款成功，已到账 {{credits}}。",
+      "pending": "付款仍在处理中，确认后积分会自动到账。",
+      "failed": "付款未成功，未添加积分。",
+      "expired": "支付在完成前已结束，未产生任何扣款。",
+      "checkFailed": "暂时无法确认付款。如果已付款，积分稍后会到账。"
     }
   }
 }

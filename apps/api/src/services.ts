@@ -1,5 +1,7 @@
 import path from "node:path";
+import type { CreditPack } from "@fantasmai/contracts";
 import type { ChatProvider, FetchLike, ProviderAdapter } from "@fantasmai/model-gateway";
+import { BillingService, DEFAULT_PACKS, parsePacks, type PaymentProvider } from "./billing";
 import { devAuthenticator, supabaseAuthenticator, type Authenticator } from "./auth";
 import { LocalBlobStore, MemoryBlobStore, type BlobStore } from "./blobs";
 import { createCatalog, type Catalog, type TextModelId, type TextModelSetting } from "./catalog";
@@ -19,6 +21,7 @@ export type Services = {
     jobs: JobService;
     runner: JobRunner;
     text: TextService;
+    billing: BillingService;
     auth: Authenticator;
     now: () => number;
 };
@@ -33,11 +36,14 @@ export type ServiceOptions = {
     fetch?: FetchLike;
     auth?: Authenticator;
     moderator?: Moderator;
+    /** Sells credit packs; null (the default) means credits can't be bought. */
+    payments?: PaymentProvider | null;
+    packs?: CreditPack[];
     log?: Pick<Console, "info" | "error">;
 };
 
 /** Wires the API's parts together. Tests pass fakes for adapters, fetch and the clock. */
-export function createServices({ config, adapters, chat, textModels, now = Date.now, fetch = globalThis.fetch, auth, moderator = allowAllModerator, log = console }: ServiceOptions): Services {
+export function createServices({ config, adapters, chat, textModels, now = Date.now, fetch = globalThis.fetch, auth, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), log = console }: ServiceOptions): Services {
     auth ??= config.auth.mode === "supabase"
         ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, fetch, now })
         : devAuthenticator;
@@ -48,5 +54,6 @@ export function createServices({ config, adapters, chat, textModels, now = Date.
     const runner = new JobRunner({ store, catalog, blobs, events, config, now, fetch, log });
     const jobs = new JobService({ store, catalog, blobs, events, config, now, moderator, wake: () => runner.wake() });
     const text = new TextService({ store, catalog, config, log });
-    return { config, store, blobs, catalog, events, jobs, runner, text, auth, now };
+    const billing = new BillingService({ store, payments, packs, config, now, log });
+    return { config, store, blobs, catalog, events, jobs, runner, text, billing, auth, now };
 }

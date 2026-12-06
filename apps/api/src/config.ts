@@ -45,6 +45,14 @@ export type ReferralConfig = {
 
 const DEV_SIGNING_SECRET = "dev-only-media-signing-secret";
 
+/** Loopback only: localhost, *.localhost (browsers always resolve it to this machine), 127.0.0.1, [::1]. */
+const LOCAL_ORIGIN = /^http:\/\/((?:[a-z0-9-]+\.)*localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
+/** Browser origins that may call the API, and that a payment page may send the user back to. */
+export function isAllowedOrigin(config: Pick<ApiConfig, "corsOrigins">, origin: string): boolean {
+    return config.corsOrigins.length ? config.corsOrigins.includes(origin) : LOCAL_ORIGIN.test(origin);
+}
+
 function int(value: string | undefined, fallback: number): number {
     const parsed = Number(value);
     return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;

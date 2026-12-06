@@ -23,6 +23,8 @@ export const creditEntrySchema = z.object({
     delta: z.number().int(),
     reason: creditReasonSchema,
     jobId: z.string().optional(),
+    /** For a purchase: the purchase it came from. */
+    purchaseId: z.string().optional(),
     createdAt: z.string(),
 });
 export type CreditEntry = z.infer<typeof creditEntrySchema>;

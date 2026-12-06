@@ -7,6 +7,18 @@ export function formatNumber(locale: string, value: number, options?: Intl.Numbe
     return new Intl.NumberFormat(locale, options).format(value);
 }
 
+/** Digits after the decimal point in a currency's smallest unit: 2 for USD (cents), 0 for JPY. */
+export function currencyDigits(currency: string): number {
+    return new Intl.NumberFormat("en", { style: "currency", currency: currency.toUpperCase() }).resolvedOptions().maximumFractionDigits ?? 2;
+}
+
+/** Money counted in the currency's smallest unit, as payment providers do: (499, "usd") → "$4.99", whole amounts without decimals ("$5"). */
+export function formatMoney(locale: string, amount: number, currency: string): string {
+    const scale = 10 ** currencyDigits(currency);
+    const whole = amount % scale === 0;
+    return new Intl.NumberFormat(locale, { style: "currency", currency: currency.toUpperCase(), ...(whole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}) }).format(amount / scale);
+}
+
 export function formatDate(locale: string, value: Date | number | string, options: Intl.DateTimeFormatOptions = { dateStyle: "medium" }): string {
     return new Intl.DateTimeFormat(locale, options).format(new Date(value));
 }

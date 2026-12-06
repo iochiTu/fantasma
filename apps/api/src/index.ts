@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
+import { packsFromEnv, paymentsFromEnv } from "./billing";
 import { adaptersFromEnv, chatProvidersFromEnv, textModelsFromEnv } from "./catalog";
 import { loadConfig } from "./config";
 import { allowAllModerator } from "./jobs";
@@ -15,6 +16,8 @@ const services = createServices({
     chat,
     textModels,
     moderator: moderatorFromEnv(process.env, chat, textModels["text-fast"]) ?? allowAllModerator,
+    payments: paymentsFromEnv(process.env),
+    packs: packsFromEnv(process.env),
 });
 services.runner.start();
 

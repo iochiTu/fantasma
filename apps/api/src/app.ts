@@ -8,7 +8,9 @@ import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
 import { streamSSE } from "hono/streaming";
 import { ZodError } from "zod";
+import { WebhookSignatureError } from "./billing";
 import { EXTENSION_CONTENT_TYPES, STORAGE_KEY_PATTERN, signFileUrl, verifyFileSignature } from "./blobs";
+import { isAllowedOrigin } from "./config";
 import { ApiError, errorBody, validationError } from "./errors";
 import { i18nFor, requestLocale } from "./i18n";
 import { imageDimensions, sniffImage } from "./media";
@@ -19,7 +21,7 @@ import type { UserRow } from "./store";
 type Env = { Variables: { locale: Locale; i18n: I18n; requestId: string; user: UserRow } };
 
 /** Routes that don't need a signed-in user. Files are protected by their URL signature instead. */
-const PUBLIC_PATHS = new Set(["/v1/locales", "/v1/models"]);
+const PUBLIC_PATHS = new Set(["/v1/locales", "/v1/models", "/v1/billing/webhook"]);
 
 /** Sync paths: up to 8 segments of letters, digits, ".", "_" and "-", never starting with a dot. */
 const SYNC_PATH = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?:\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}){0,7}$/;
@@ -57,7 +59,7 @@ function decodeCursor(cursor: string | undefined) {
 }
 
 export function createApp(services: Services) {
-    const { config, store, catalog, jobs, events, auth, blobs, text, now } = services;
+    const { config, store, catalog, jobs, events, auth, blobs, text, billing, now } = services;
     const app = new Hono<Env>();
 
     // File links are signed for the origin the client used, unless a public base URL is configured.
@@ -67,9 +69,7 @@ export function createApp(services: Services) {
     };
 
     app.use("*", requestId());
-    // Loopback only: localhost, *.localhost (browsers always resolve it to this machine), 127.0.0.1, [::1].
-    const localOrigin = /^http:\/\/((?:[a-z0-9-]+\.)*localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
-    const allowOrigin = (origin: string) => (config.corsOrigins.length ? config.corsOrigins.includes(origin) : localOrigin.test(origin)) ? origin : null;
+    const allowOrigin = (origin: string) => isAllowedOrigin(config, origin) ? origin : null;
     app.use("*", cors({ origin: allowOrigin, allowHeaders: ["Content-Type", "Authorization", "Accept-Language", "If-Match", "If-None-Match"], exposeHeaders: ["Content-Language", "X-Request-Id", "ETag"], maxAge: 3600 }));
     app.use("*", async (c, next) => {
         const locale = requestLocale({ query: c.req.query("locale"), acceptLanguage: c.req.header("Accept-Language") });
@@ -148,6 +148,35 @@ export function createApp(services: Services) {
             throw new ApiError(notEligible ? "REFERRAL_NOT_ELIGIBLE" : "REFERRAL_CODE_INVALID", { code: [result.reason] });
         }
         return c.json({ referral: await referralSummary(user), credits: await store.balance(user.id) });
+    });
+
+    // ── Buying credits ───────────────────────────────────────────────────────
+
+    /** The credit packs on sale (none where payments aren't set up). */
+    app.get("/v1/billing", (c) => c.json(billing.info()));
+
+    /** Starts buying a pack: returns the payment page to send the user to. */
+    app.post("/v1/billing/checkout", bodyLimit({ maxSize: 8 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json(await billing.checkout(c.get("user"), body, { locale: c.get("locale"), i18n: c.get("i18n") }), 201);
+    });
+
+    /** Where a purchase stands, for the page the user returns to after paying. */
+    app.get("/v1/billing/purchases/:id", async (c) => {
+        const user = c.get("user");
+        const purchase = await billing.purchase(user, c.req.param("id"));
+        return c.json({ purchase, credits: await store.balance(user.id) });
+    });
+
+    /** The payment provider reports paid, failed and expired checkouts here (signed, no user session). */
+    app.post("/v1/billing/webhook", bodyLimit({ maxSize: 512 * 1024 }), async (c) => {
+        try {
+            await billing.webhook(await c.req.text(), c.req.header("Stripe-Signature"));
+        } catch (error) {
+            if (error instanceof WebhookSignatureError) return c.json({ received: false }, 400);
+            throw error;
+        }
+        return c.json({ received: true });
     });
 
     // ── Generation ───────────────────────────────────────────────────────────

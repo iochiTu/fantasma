@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createI18n, formatDuration, matchLocale, negotiateLocale, parseAcceptLanguage, textDirection } from "../src/index.ts";
+import { createI18n, currencyDigits, formatDuration, formatMoney, matchLocale, negotiateLocale, parseAcceptLanguage, textDirection } from "../src/index.ts";
 
 test("matchLocale maps tags to supported locales", () => {
     assert.equal(matchLocale("en"), "en");
@@ -77,4 +77,14 @@ test("formatDuration renders clip lengths", () => {
     assert.equal(formatDuration(65), "1:05");
     assert.equal(formatDuration(3723), "1:02:03");
     assert.equal(formatDuration(-3), "0:00");
+});
+
+test("formatMoney takes the currency's smallest unit and drops decimals from whole amounts", () => {
+    assert.equal(currencyDigits("usd"), 2);
+    assert.equal(currencyDigits("JPY"), 0);
+    assert.equal(formatMoney("en", 499, "usd"), "$4.99");
+    assert.equal(formatMoney("en", 2000, "usd"), "$20");
+    assert.equal(formatMoney("en", 500, "jpy"), "¥500");
+    assert.match(formatMoney("pt-BR", 2050, "brl"), /^R\$\s20,50$/);
+    assert.match(formatMoney("es", 500, "eur"), /^5\s€$/);
 });

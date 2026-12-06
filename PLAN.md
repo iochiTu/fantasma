@@ -128,6 +128,7 @@ Instead of replacing upstream's storage with cloud adapters, the hosted web keep
 ### 4.5 Credits and payments
 - An **append-only credit ledger** plus holds. Credits = provider cost × margin. **Show the estimate before every expensive action**; long-form needs an explicit confirmation sheet.
 - **Web:** Stripe (subscription with monthly credits, plus top-up packs).
+- **Credit packs (done):** account menu → Buy credits lists one-time packs (default 500 credits for $5, 2,200 for $20, 6,000 for $50; `CREDIT_PACKS`, one currency) and opens Stripe Checkout in the user's language. The API records a pending purchase first and adds its credits once, when Stripe's webhook or the user's return reports it paid (`/v1/billing/*`, `purchases` table, ledger reason `purchase`). Development without a Stripe key uses a mock that adds the credits without paying. Still to do: subscriptions, taking credits back on refunds and disputes (`charge.refunded`, `charge.dispute.created`; for now adjust by hand), tax (Stripe Tax), and a purchase history page. Stripe's Adaptive Pricing (local currencies) is a dashboard setting.
 - **Referrals (done):** every user has an invite code and link (`/?invite=CODE`). A new account can redeem one code within 14 days of signing up and gets 100 credits at once; the inviter gets 200 when that account's first generation is charged (so throwaway accounts earn nothing), for up to 50 invites. Only an older account's code counts, so two new accounts can't invite each other. Amounts and limits are `REFERRAL_*` settings. Web: account menu → Invite friends, and invite links are applied after sign-in; mobile: Profile → Invite friends (share sheet). Once purchases exist, consider rewarding on the invitee's first purchase instead.
 - **Mobile:** digital credits bought in the app generally have to use **Apple In-App Purchase or Google Play Billing**. RevenueCat unifies both with Stripe entitlements. Check the current store rules in your launch regions.
 
@@ -271,7 +272,7 @@ Rough estimates for 2–3 engineers plus a part-time designer. Phase 2 can overl
 ### Phase 1: Platform + hosted web (≈5–6 weeks)
 - API: auth, projects/canvas JSON, assets with R2 signed upload/download, model catalog, credits ledger with holds, generation jobs, webhooks/polling, SSE.
 - Gateway adapters: FLUX.2 (t2i, multi-reference edit), H3 (t2v, i2v first / first+last, ref2v), LLM (enhance, image→prompt).
-- Web: login and Cloud sync (§4.2, done), image/video models through the gateway with credits (done), plugin installs off (done), credit balance and estimate UI with Stop refunds (done), text models through the gateway (done), own keys and the call-script editor hidden (done), prompt moderation (done), Stripe.
+- Web: login and Cloud sync (§4.2, done), image/video models through the gateway with credits (done), plugin installs off (done), credit balance and estimate UI with Stop refunds (done), text models through the gateway (done), own keys and the call-script editor hidden (done), prompt moderation (done), Stripe credit packs (done; subscriptions later).
 - **Exit:** a signed-in user creates canvases, generates images and clips on *your* keys, sees credits charged and refunded, and finds their work on another device.
 
 ### Phase 2: Mobile MVP for image and short video (≈5–6 weeks)

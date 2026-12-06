@@ -2,6 +2,7 @@ import { startBrowser } from "@infinite-canvas/workbench/startup/browser";
 import { currentSession } from "./auth";
 import { captureInviteFromUrl } from "./invite-link";
 import { clearLocalDataIfRequested, prepareLocalData } from "./local-data";
+import { capturePurchaseFromUrl } from "./purchase-link";
 import { showSignIn } from "./sign-in";
 
 /**
@@ -14,6 +15,7 @@ import { showSignIn } from "./sign-in";
 export async function startCloud() {
     await clearLocalDataIfRequested();
     const invited = captureInviteFromUrl();
+    capturePurchaseFromUrl();
     const session = (await currentSession()) ?? await showSignIn({ invited });
     await prepareLocalData(session.user.id);
     // Every model comes from the Fantasmai channel and runs on the API with credits; own channels and keys aren't used.

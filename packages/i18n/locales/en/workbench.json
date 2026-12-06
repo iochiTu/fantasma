@@ -1141,6 +1141,23 @@
         "character_other": "{{credits}} credits per 1,000 characters",
         "token": "Per million tokens: {{input}} credits in, {{output}} out"
       }
+    },
+    "billing": {
+      "title": "Buy credits",
+      "intro": "Credits pay for every image, video and text generation. Choose a pack to continue to secure checkout.",
+      "balance": "Balance: {{credits}}",
+      "packCredits_one": "{{credits}} credit",
+      "packCredits_other": "{{credits}} credits",
+      "bonus": "{{percent}} bonus",
+      "buyPack": "Buy {{credits}} for {{price}}",
+      "opening": "Opening checkout…",
+      "stripeNote": "Payment is handled securely by Stripe. You'll come back here afterwards.",
+      "testMode": "Test mode: no real payment is taken.",
+      "done": "Payment received: {{credits}} added.",
+      "pending": "Your payment is still processing. The credits will be added once it clears.",
+      "failed": "The payment didn't go through, so no credits were added.",
+      "expired": "Checkout ended before payment, so nothing was charged.",
+      "checkFailed": "We couldn't confirm your payment yet. If you paid, the credits will appear shortly."
     }
   }
 }

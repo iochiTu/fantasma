@@ -12,6 +12,7 @@
   "STORAGE_QUOTA_EXCEEDED": "Tu almacenamiento en la nube está lleno. Elimina algo de tu trabajo para liberar espacio.",
   "REFERRAL_CODE_INVALID": "Ese código de invitación no funciona. Revísalo e inténtalo de nuevo.",
   "REFERRAL_NOT_ELIGIBLE": "Los códigos de invitación son para cuentas nuevas, y cada cuenta puede usar solo uno.",
+  "PAYMENTS_UNAVAILABLE": "La compra de créditos no está disponible en este momento. Inténtalo de nuevo más tarde.",
   "NOT_IMPLEMENTED": "Esta función aún no está disponible.",
   "INTERNAL": "Algo salió mal de nuestro lado. Inténtalo de nuevo.",
   "NETWORK": "Error de red. Revisa tu conexión e inténtalo de nuevo."

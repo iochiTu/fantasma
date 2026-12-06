@@ -1,5 +1,7 @@
 import { createMockAdapter, GatewayError, type ChatProvider, type FetchLike, type GenerationTask, type PollResult, type ProviderAdapter, type ProviderHandle } from "@fantasmai/model-gateway";
+import type { CreditPack } from "@fantasmai/contracts";
 import { createApp } from "../src/app.ts";
+import type { PaymentProvider } from "../src/billing.ts";
 import { testConfig, type ApiConfig } from "../src/config.ts";
 import type { Moderator } from "../src/jobs.ts";
 import { createServices } from "../src/services.ts";
@@ -34,13 +36,15 @@ export { GatewayError };
 
 export type Setup = ReturnType<typeof setup>;
 
-export function setup({ config, adapters, fetch, chat, moderator }: {
+export function setup({ config, adapters, fetch, chat, moderator, payments, packs }: {
     config?: Partial<ApiConfig>;
     adapters?: (now: () => number) => Partial<Record<string, ProviderAdapter>>;
     fetch?: FetchLike;
     /** Text providers by name; the default text models use "openrouter". */
     chat?: Partial<Record<string, ChatProvider>>;
     moderator?: Moderator;
+    payments?: PaymentProvider | null;
+    packs?: CreditPack[];
 } = {}) {
     let clock = Date.parse("2026-12-04T10:00:00Z");
     const now = () => clock;
@@ -49,6 +53,8 @@ export function setup({ config, adapters, fetch, chat, moderator }: {
         adapters: adapters ? adapters(now) : { bfl: createMockAdapter({ provider: "bfl", delayMs: 1000, now }) },
         chat,
         moderator,
+        payments,
+        packs,
         now,
         fetch,
         log: quietLog,

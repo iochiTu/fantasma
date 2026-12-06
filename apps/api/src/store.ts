@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, type ApiErrorCode, type AssetKind, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus } from "@fantasmai/contracts";
+import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, type ApiErrorCode, type AssetKind, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type PurchaseStatus } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
 import { transaction } from "./db";
 
@@ -96,6 +96,21 @@ export type RedeemResult =
 /** What an inviter earns when an invited account's first generation is charged. */
 export type ReferralRewards = { referrerCredits: number; maxRewardsPerReferrer: number };
 
+export type PurchaseRow = {
+    id: string;
+    userId: string;
+    packId: string;
+    credits: number;
+    /** In the currency's smallest unit. */
+    amount: number;
+    currency: string;
+    provider: string;
+    checkoutId?: string;
+    status: PurchaseStatus;
+    createdAt: string;
+    paidAt?: string;
+};
+
 type Row = Record<string, unknown>;
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -103,6 +118,14 @@ const opt = <T>(value: unknown): T | undefined => (value === null || value === u
 
 function toUser(row: Row): UserRow {
     return { id: String(row.id), externalId: String(row.external_id), email: opt(row.email), displayName: String(row.display_name), locale: row.locale as Locale, createdAt: String(row.created_at) };
+}
+
+function toPurchase(row: Row): PurchaseRow {
+    return {
+        id: String(row.id), userId: String(row.user_id), packId: String(row.pack_id), credits: Number(row.credits), amount: Number(row.amount),
+        currency: String(row.currency), provider: String(row.provider), checkoutId: opt(row.checkout_id), status: row.status as PurchaseStatus,
+        createdAt: String(row.created_at), paidAt: opt(row.paid_at),
+    };
 }
 
 function toSyncObject(row: Row): SyncObjectRow {
@@ -225,9 +248,9 @@ export class Store {
 
     // ── Credits ──────────────────────────────────────────────────────────────
 
-    private addEntry(userId: string, delta: number, reason: CreditReason, jobId?: string) {
-        this.run("INSERT INTO credit_entries (id, user_id, delta, reason, job_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            `ce_${randomUUID()}`, userId, delta, reason, jobId ?? null, iso(this.now()));
+    private addEntry(userId: string, delta: number, reason: CreditReason, jobId?: string, purchaseId?: string) {
+        this.run("INSERT INTO credit_entries (id, user_id, delta, reason, job_id, purchase_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            `ce_${randomUUID()}`, userId, delta, reason, jobId ?? null, purchaseId ?? null, iso(this.now()));
     }
 
     private balanceSync(userId: string): CreditBalance {
@@ -244,7 +267,7 @@ export class Store {
 
     async creditEntries(userId: string, limit = 50): Promise<CreditEntry[]> {
         return this.all("SELECT * FROM credit_entries WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?", userId, limit).map((row) => ({
-            id: String(row.id), delta: Number(row.delta), reason: row.reason as CreditReason, jobId: opt(row.job_id), createdAt: String(row.created_at),
+            id: String(row.id), delta: Number(row.delta), reason: row.reason as CreditReason, jobId: opt(row.job_id), purchaseId: opt(row.purchase_id), createdAt: String(row.created_at),
         }));
     }
 
@@ -274,6 +297,57 @@ export class Store {
             const removed = this.run("DELETE FROM credit_holds WHERE id = ? AND user_id = ?", holdId, userId);
             if (Number(removed.changes) && charge > 0) this.addEntry(userId, -charge, "generation");
         });
+    }
+
+    // ── Purchases ────────────────────────────────────────────────────────────
+
+    async createPurchase(input: Pick<PurchaseRow, "userId" | "packId" | "credits" | "amount" | "currency" | "provider">): Promise<PurchaseRow> {
+        const id = `pur_${randomUUID()}`;
+        this.run("INSERT INTO purchases (id, user_id, pack_id, credits, amount, currency, provider, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
+            id, input.userId, input.packId, input.credits, input.amount, input.currency, input.provider, iso(this.now()));
+        return toPurchase(this.one("SELECT * FROM purchases WHERE id = ?", id)!);
+    }
+
+    /** Purchases the user started since `since` (ms), to limit how many checkouts one account opens. */
+    async purchasesStartedSince(userId: string, since: number): Promise<number> {
+        return Number(this.one("SELECT COUNT(*) AS n FROM purchases WHERE user_id = ? AND created_at > ?", userId, iso(since))!.n);
+    }
+
+    async setPurchaseCheckout(id: string, checkoutId: string): Promise<void> {
+        this.run("UPDATE purchases SET checkout_id = ? WHERE id = ?", checkoutId, id);
+    }
+
+    async getPurchase(id: string, userId?: string): Promise<PurchaseRow | undefined> {
+        const row = userId ? this.one("SELECT * FROM purchases WHERE id = ? AND user_id = ?", id, userId) : this.one("SELECT * FROM purchases WHERE id = ?", id);
+        return row ? toPurchase(row) : undefined;
+    }
+
+    async purchaseByCheckout(checkoutId: string): Promise<PurchaseRow | undefined> {
+        const row = this.one("SELECT * FROM purchases WHERE checkout_id = ?", checkoutId);
+        return row ? toPurchase(row) : undefined;
+    }
+
+    /**
+     * Marks a purchase paid and adds its credits, exactly once however often the payment is reported (the
+     * webhook and the user's return both report it). A payment counts even if the purchase was marked
+     * expired or failed first: the provider's word that it was paid wins.
+     */
+    async completePurchase(id: string): Promise<PurchaseRow | undefined> {
+        return transaction(this.db, () => {
+            const row = this.one("SELECT * FROM purchases WHERE id = ?", id);
+            if (!row) return undefined;
+            if (row.status !== "paid") {
+                this.run("UPDATE purchases SET status = 'paid', paid_at = ? WHERE id = ?", iso(this.now()), id);
+                this.addEntry(String(row.user_id), Number(row.credits), "purchase", undefined, id);
+            }
+            return toPurchase(this.one("SELECT * FROM purchases WHERE id = ?", id)!);
+        });
+    }
+
+    /** A pending purchase that will never be paid: checkout expired, or the payment failed. */
+    async endPurchase(id: string, status: "expired" | "failed"): Promise<PurchaseRow | undefined> {
+        this.run("UPDATE purchases SET status = ? WHERE id = ? AND status = 'pending'", status, id);
+        return this.getPurchase(id);
     }
 
     // ── Jobs ─────────────────────────────────────────────────────────────────
