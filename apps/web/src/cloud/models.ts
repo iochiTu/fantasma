@@ -2,13 +2,18 @@ import {
     assetSchema, generationJobResponseSchema, isFinishedStatus,
     type GenerationJob, type ImageGenerationRequest, type ModelCatalogEntry, type VideoGenerationRequest,
 } from "@fantasmai/contracts";
+import type { AiTextMessage } from "@infinite-canvas/shared/model-execution";
 import { ModelExecutionError, type ModelMediaInput } from "@infinite-canvas/shared/model-http";
+import { toast } from "sonner";
 import { z } from "zod";
 import type { ModelAdapter, VideoGenerationTaskState } from "@workbench/services/api/models/types";
 import { readImageBlob } from "@workbench/services/image-storage";
-import { t } from "@workbench/lib/i18n";
+import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
+import { i18n, t } from "@workbench/lib/i18n";
 import { CloudApiError, cloudFetch, cloudJson } from "./api";
+import { accessToken } from "./auth";
 import { CLOUD_GROUP_ID, catalogEntry } from "./channels";
+import { cloudConfig } from "./config";
 import { refreshCredits } from "./credits";
 import { imageRequest, videoRequest } from "./generation-options";
 
@@ -167,6 +172,132 @@ async function download(url: string, signal?: AbortSignal): Promise<Blob> {
     return response.blob();
 }
 
+// ── Text ────────────────────────────────────────────────────────────────────
+
+/** Text models see images at about this size anyway; larger ones only make the request slower. */
+const CHAT_IMAGE_EDGE = 2_048;
+const CHAT_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
+
+const readAsDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+});
+
+/** A reference image as a data URL, scaled down to what text models read. */
+async function chatImageUrl(media: ModelMediaInput, signal?: AbortSignal): Promise<string> {
+    let blob: Blob;
+    try { blob = await referenceBlob(media, signal); }
+    catch (error) {
+        signal?.throwIfAborted();
+        throw error instanceof ModelExecutionError ? error : new ModelExecutionError("MODEL_REFERENCE_MISSING");
+    }
+    const bitmap = await createImageBitmap(blob);
+    const scale = Math.min(1, CHAT_IMAGE_EDGE / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && CHAT_IMAGE_TYPES.has(blob.type)) {
+        bitmap.close();
+        return readAsDataUrl(blob);
+    }
+    const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return readAsDataUrl(await canvas.convertToBlob({ type: blob.type === "image/png" ? "image/png" : "image/jpeg", quality: 0.9 }));
+}
+
+async function chatMessages(messages: AiTextMessage[], signal?: AbortSignal) {
+    return Promise.all(messages.map(async (message) => typeof message.content === "string" ? message : {
+        ...message,
+        content: await Promise.all(message.content.map(async (part) => part.type === "image_url"
+            ? { type: "image_url" as const, image_url: { url: await chatImageUrl(part.image_url, signal) } }
+            : part)),
+    }));
+}
+
+const chatChunkSchema = z.object({
+    choices: z.array(z.object({ delta: z.object({ content: z.string().nullish() }).passthrough().optional(), finish_reason: z.string().nullish() })).optional(),
+    error: z.object({ code: z.string().optional(), message: z.string() }).optional(),
+}).passthrough();
+
+/** Reads an OpenAI-style event stream: calls onChunk for every JSON event until [DONE]. */
+async function readEvents(response: Response, onChunk: (chunk: z.infer<typeof chatChunkSchema>) => void) {
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    try {
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) return;
+            buffer += value;
+            let end: number;
+            while ((end = buffer.indexOf("\n\n")) >= 0) {
+                const event = buffer.slice(0, end);
+                buffer = buffer.slice(end + 2);
+                const data = event.split("\n").filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trim()).join("");
+                if (!data) continue;
+                if (data === "[DONE]") return;
+                onChunk(chatChunkSchema.parse(JSON.parse(data)));
+            }
+        }
+    } finally {
+        reader.cancel().catch(() => undefined);
+    }
+}
+
+/** Streams a reply from the API's /v1/chat/completions, reporting the whole text so far after each piece. */
+async function streamText(model: string, messages: AiTextMessage[], signal: AbortSignal | undefined, onText: (text: string) => void): Promise<string> {
+    const response = await cloudFetch("/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model, messages: await chatMessages(messages, signal), stream: true }),
+        signal,
+    });
+    let text = "";
+    let finish: string | null | undefined;
+    await readEvents(response, (chunk) => {
+        if (chunk.error) throw new ModelExecutionError("MODEL_FAILED", chunk.error.message);
+        for (const choice of chunk.choices ?? []) {
+            finish = choice.finish_reason ?? finish;
+            if (!choice.delta?.content) continue;
+            text += choice.delta.content;
+            onText(text);
+        }
+    });
+    if (finish === "length" || !text) throw new ModelExecutionError("MODEL_FAILED", t("workbench:cloud.models.textIncomplete"));
+    return text;
+}
+
+/** Calls the credits balance again once a response body has been read to the end (or abandoned). */
+function refreshWhenRead(response: Response): Response {
+    if (!response.body) {
+        void refreshCredits();
+        return response;
+    }
+    const body = response.body.pipeThrough(new TransformStream({ flush: () => { void refreshCredits(); } }));
+    return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+}
+
+/**
+ * Requests from chat and the create agent (upstream's AI SDK loop) to the API: signed with the session,
+ * in the user's language, and with only the headers the API allows. The SDK reads error bodies itself and
+ * the chat panels show a generic failure, so the API's own message (e.g. not enough credits) goes in a toast.
+ */
+async function fetchCloudText(url: string, init: RequestInit = {}): Promise<Response> {
+    const headers = new Headers({ "Content-Type": "application/json", Authorization: `Bearer ${await accessToken()}`, "Accept-Language": i18n.language });
+    let response: Response;
+    try { response = await fetch(url, { ...init, headers, cache: "no-store" }); }
+    catch (error) {
+        if (init.signal?.aborted) throw error;
+        throw new Error("TEXT_NETWORK_FAILED", { cause: error });
+    }
+    if (!response.ok) {
+        const body = await response.clone().json().catch(() => null) as { error?: { message?: string } } | null;
+        toast.error(body?.error?.message ?? t("errors:INTERNAL"), workbenchMessageOptions.error);
+        void refreshCredits();
+        return response;
+    }
+    return refreshWhenRead(response);
+}
+
 // ── Adapter ─────────────────────────────────────────────────────────────────
 
 /**
@@ -177,6 +308,19 @@ export function cloudModels(browser: ModelAdapter): ModelAdapter {
     const isCloud = (call: { groupId?: string }) => call.groupId === CLOUD_GROUP_ID;
     return {
         ...browser,
+        async fetchText(config, protocol, url, init) {
+            if (config.groupId !== CLOUD_GROUP_ID || !url.startsWith(`${cloudConfig().apiUrl}/`)) return browser.fetchText(config, protocol, url, init);
+            return fetchCloudText(url, init);
+        },
+        async generateText(request, options) {
+            if (!isCloud(request.call)) return browser.generateText(request, options);
+            const { signal, onEvent } = options;
+            try {
+                const entry = entryFor(request.call.model);
+                return await streamText(entry.id, request.messages, signal, (text) => onEvent({ type: "text", text }));
+            } catch (error) { return modelError(error, signal); }
+            finally { void refreshCredits(); }
+        },
         async generateImages(request, options) {
             if (!isCloud(request.call)) return browser.generateImages(request, options);
             const signal = options?.signal;

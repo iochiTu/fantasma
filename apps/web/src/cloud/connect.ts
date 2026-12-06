@@ -3,6 +3,7 @@ import { t } from "@workbench/lib/i18n";
 import { registerAccountMenu } from "./account";
 import { registerCloudScripts } from "./scripts";
 import { registerGenerationCost } from "./cost";
+import { registerModelSettings } from "./model-settings";
 import { accessToken, supabase } from "./auth";
 import { refreshCredits } from "./credits";
 import { cloudConfig } from "./config";
@@ -17,6 +18,7 @@ export function connectCloud(session: Session) {
     registerAccountMenu(session.user.email ?? "", signOut);
     registerCloudScripts();
     registerGenerationCost();
+    registerModelSettings();
     void refreshCredits();
     void redeemPendingInvite();
     startCloudSync(createCloudTransport(cloudConfig().apiUrl, accessToken));

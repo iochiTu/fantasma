@@ -26,6 +26,8 @@ const SYNC_PATH = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?:\/[A-Za-z0-9][A-Za-z0-9._
 const MAX_SYNC_FILE_BYTES = 200 * 1024 * 1024;
 /** Uploaded reference images (PNG, JPEG or WebP). */
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+/** A text request, images in the messages included (as data: URIs). */
+const MAX_CHAT_BYTES = 30 * 1024 * 1024;
 const CONTENT_TYPE = /^[A-Za-z0-9!#$&^_.+-]{1,64}\/[A-Za-z0-9!#$&^_.+-]{1,64}$/;
 
 /** If-Match takes one strong ETag; If-None-Match only "*" (create, never replace). */
@@ -55,7 +57,7 @@ function decodeCursor(cursor: string | undefined) {
 }
 
 export function createApp(services: Services) {
-    const { config, store, catalog, jobs, events, auth, blobs, now } = services;
+    const { config, store, catalog, jobs, events, auth, blobs, text, now } = services;
     const app = new Hono<Env>();
 
     // File links are signed for the origin the client used, unless a public base URL is configured.
@@ -195,6 +197,41 @@ export function createApp(services: Services) {
                 await stream.sleep(20_000);
             }
             unsubscribe();
+        });
+    });
+
+    // ── Text ─────────────────────────────────────────────────────────────────
+
+    /**
+     * OpenAI Chat Completions with a Fantasmai text model id ("text-fast"), so OpenAI clients and SDKs
+     * work unchanged. Streams as server-sent events when `stream` is true. Charged per token used.
+     */
+    app.post("/v1/chat/completions", bodyLimit({ maxSize: MAX_CHAT_BYTES }), async (c) => {
+        const body = await c.req.json().catch(() => { throw new ApiError("VALIDATION_FAILED", { _: ["invalid_json"] }); });
+        const chat = await text.prepare(c.get("user"), body);
+        const stop = new AbortController();
+        c.req.raw.signal?.addEventListener("abort", () => stop.abort(), { once: true });
+        if (!chat.request.stream) return c.json(await text.complete(chat, stop.signal));
+        const chunks = text.stream(chat, stop.signal);
+        // Errors before the first chunk (provider down, request refused) still get a status and a JSON body.
+        const first = await chunks.next();
+        return streamSSE(c, async (stream) => {
+            stream.onAbort(() => stop.abort());
+            try {
+                if (!first.done) await stream.writeSSE({ data: JSON.stringify(first.value) });
+                for await (const chunk of chunks) {
+                    if (stream.aborted) break;
+                    await stream.writeSSE({ data: JSON.stringify(chunk) });
+                }
+                if (!stream.aborted) await stream.writeSSE({ data: "[DONE]" });
+            } catch (error) {
+                if (stream.aborted) return;
+                const apiError = error instanceof ApiError ? error : new ApiError("PROVIDER_FAILED");
+                if (!(error instanceof ApiError)) console.error("[api] chat stream failed", { requestId: c.get("requestId"), error });
+                await stream.writeSSE({ data: JSON.stringify(errorBody(apiError, c.get("i18n"), c.get("requestId"))) });
+            } finally {
+                await chunks.return(undefined);
+            }
         });
     });
 

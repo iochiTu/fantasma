@@ -16,10 +16,10 @@ export async function startCloud() {
     const invited = captureInviteFromUrl();
     const session = (await currentSession()) ?? await showSignIn({ invited });
     await prepareLocalData(session.user.id);
-    // Models from the Fantasmai channel run on the API with credits; the user's own channels stay as they are.
+    // Every model comes from the Fantasmai channel and runs on the API with credits; own channels and keys aren't used.
     // Plugins can't be installed, and installed third-party ones don't start on their own (they could reach the session).
     await startBrowser({
-        channels: async (browser) => (await import("./channels")).cloudChannels(browser),
+        channels: async () => (await import("./channels")).cloudChannels(),
         models: async (browser) => (await import("./models")).cloudModels(browser),
         plugins: async (browser) => (await import("./plugins")).cloudPlugins(browser),
     });

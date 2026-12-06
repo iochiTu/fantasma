@@ -24,6 +24,8 @@ export type ApiConfig = {
     referrals: ReferralConfig;
     /** Jobs one user may have queued or running at once. */
     maxActiveJobsPerUser: number;
+    /** Text requests one user may have running at once. */
+    maxActiveTextPerUser: number;
     /** Browser origins allowed to call the API. Empty: any http://localhost or 127.0.0.1 port (development). */
     corsOrigins: string[];
     /** Space each user's synced web workspace may use. */
@@ -76,6 +78,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
             redeemWindowDays: int(env.REFERRAL_REDEEM_DAYS, 14),
         },
         maxActiveJobsPerUser: int(env.MAX_ACTIVE_JOBS_PER_USER, 4),
+        maxActiveTextPerUser: int(env.MAX_ACTIVE_TEXT_PER_USER, 6),
         corsOrigins: env.CORS_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean) ?? [],
         syncQuotaBytes: int(env.SYNC_QUOTA_MB, 2048) * 1024 * 1024,
     };
@@ -92,6 +95,7 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
         signupCredits: 100,
         referrals: { inviteeCredits: 50, referrerCredits: 80, maxRewardsPerReferrer: 3, redeemWindowDays: 7 },
         maxActiveJobsPerUser: 4,
+        maxActiveTextPerUser: 4,
         corsOrigins: [],
         syncQuotaBytes: 10 * 1024 * 1024,
         ...overrides,

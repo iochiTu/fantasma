@@ -1105,15 +1105,42 @@
       "scripts": {
         "image": "Imágenes de Fantasmai",
         "video": "Video de Fantasmai",
+        "text": "Texto de Fantasmai",
         "description": "Se ejecuta en los servidores de Fantasmai y usa tus créditos. No necesitas clave de API."
       },
       "canceled": "Se canceló la generación.",
-      "mediaReferencesUnsupported": "Los modelos de video de Fantasmai solo aceptan imágenes como referencia, no video ni audio."
+      "mediaReferencesUnsupported": "Los modelos de video de Fantasmai solo aceptan imágenes como referencia, no video ni audio.",
+      "textIncomplete": "La respuesta quedó incompleta. Inténtalo de nuevo o pide una respuesta más corta."
     },
     "cost": {
       "estimate_one": "Usa {{credits}} crédito",
       "estimate_other": "Usa {{credits}} créditos",
       "short": "No tienes créditos suficientes: se necesitan {{credits}} y tienes {{available}}."
+    },
+    "modelsPage": {
+      "title": "Modelos de Fantasmai",
+      "intro": "Estos modelos se ejecutan en los servidores de Fantasmai y usan tus créditos. Mientras tengas la sesión iniciada, no se usan tus propios canales ni claves de API.",
+      "sections": {
+        "image": "Imágenes",
+        "video": "Video",
+        "text": "Texto"
+      },
+      "tiers": {
+        "fast": "Rápido",
+        "quality": "Calidad"
+      },
+      "unavailable": "No disponible ahora",
+      "price": {
+        "image_one": "{{credits}} crédito por imagen",
+        "image_other": "{{credits}} créditos por imagen",
+        "megapixel_one": "{{credits}} crédito por megapíxel",
+        "megapixel_other": "{{credits}} créditos por megapíxel",
+        "second_one": "{{credits}} crédito por segundo en {{resolution}}",
+        "second_other": "{{credits}} créditos por segundo en {{resolution}}",
+        "character_one": "{{credits}} crédito por cada 1000 caracteres",
+        "character_other": "{{credits}} créditos por cada 1000 caracteres",
+        "token": "Por millón de tokens: {{input}} créditos de entrada, {{output}} de salida"
+      }
     }
   }
 }

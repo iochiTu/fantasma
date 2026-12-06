@@ -13,6 +13,7 @@ import {
     storyDurationSec,
     storySchema,
     storyShots,
+    textCredits,
     videoClipCredits,
 } from "../src/index.ts";
 
@@ -61,6 +62,17 @@ test("video clip credits use per-second pricing by resolution", () => {
     });
     assert.equal(videoClipCredits(h3, 6, "768p"), 54);
     assert.equal(videoClipCredits(h3, 6, "4k"), null);
+});
+
+test("text credits use per-token pricing, rounded up to at least one credit", () => {
+    const text = modelCatalogEntrySchema.parse({
+        id: "text-quality", displayName: "Text", provider: "openrouter", capabilities: ["llm"], tier: "quality",
+        pricing: { unit: "token", inputPer1M: 300, outputPer1M: 1500 }, enabled: true,
+    });
+    assert.equal(textCredits(text, { promptTokens: 10_000, completionTokens: 2_000 }), 6, "3 + 3");
+    assert.equal(textCredits(text, { promptTokens: 20, completionTokens: 5 }), 1, "never free");
+    assert.equal(textCredits(text, { promptTokens: 10_001, completionTokens: 0 }), 4, "rounded up");
+    assert.equal(textCredits({ pricing: { unit: "image", credits: 8 } }, { promptTokens: 1, completionTokens: 1 }), null);
 });
 
 test("requests are checked against what the model supports, and priced", async () => {

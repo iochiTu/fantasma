@@ -1,6 +1,7 @@
-import { createMockAdapter, GatewayError, type FetchLike, type GenerationTask, type PollResult, type ProviderAdapter, type ProviderHandle } from "@fantasmai/model-gateway";
+import { createMockAdapter, GatewayError, type ChatProvider, type FetchLike, type GenerationTask, type PollResult, type ProviderAdapter, type ProviderHandle } from "@fantasmai/model-gateway";
 import { createApp } from "../src/app.ts";
 import { testConfig, type ApiConfig } from "../src/config.ts";
+import type { Moderator } from "../src/jobs.ts";
 import { createServices } from "../src/services.ts";
 
 export const quietLog = { info: () => undefined, error: () => undefined };
@@ -33,16 +34,21 @@ export { GatewayError };
 
 export type Setup = ReturnType<typeof setup>;
 
-export function setup({ config, adapters, fetch }: {
+export function setup({ config, adapters, fetch, chat, moderator }: {
     config?: Partial<ApiConfig>;
     adapters?: (now: () => number) => Partial<Record<string, ProviderAdapter>>;
     fetch?: FetchLike;
+    /** Text providers by name; the default text models use "openrouter". */
+    chat?: Partial<Record<string, ChatProvider>>;
+    moderator?: Moderator;
 } = {}) {
     let clock = Date.parse("2026-12-04T10:00:00Z");
     const now = () => clock;
     const services = createServices({
         config: testConfig(config),
         adapters: adapters ? adapters(now) : { bfl: createMockAdapter({ provider: "bfl", delayMs: 1000, now }) },
+        chat,
+        moderator,
         now,
         fetch,
         log: quietLog,

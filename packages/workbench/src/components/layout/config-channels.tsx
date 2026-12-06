@@ -4,6 +4,7 @@ import { ExternalLink, Plus, Trash2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
+import type { ComponentType } from "react";
 import type { ModelChannel } from "@infinite-canvas/shared/channels";
 import { channelSponsors, type ChannelSponsor } from "@workbench/constant/channel-sponsors";
 import { createModelChannel, createModelGroup, normalizeChannelModels, updateChannels, useConfigStore } from "@workbench/stores/use-config-store";
@@ -13,7 +14,19 @@ import { ChannelRemoveConfirmation } from "./channel-remove-confirmation";
 import styles from "./app-config-modal.module.css";
 import "./config-network.css";
 
+let hostSettings: ComponentType<{ signal: AbortSignal }> | null = null;
+
+/** Lets the host show its own page here instead of channel editing (e.g. when it serves every model itself). */
+export function provideChannelSettings(component: ComponentType<{ signal: AbortSignal }> | null) {
+    hostSettings = component;
+}
+
 export function ConfigChannels({ signal }: { signal: AbortSignal }) {
+    const Host = hostSettings;
+    return Host ? <Host signal={signal} /> : <ChannelSettings signal={signal} />;
+}
+
+function ChannelSettings({ signal }: { signal: AbortSignal }) {
     const { t } = useTranslation(["workbench", "common"]);
     const config = useConfigStore((state) => state.config);
     const requestedSelection = useConfigStore((state) => state.configSelection);

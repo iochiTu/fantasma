@@ -33,6 +33,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 - API dev: `pnpm --filter @fantasmai/api dev` (port 8787). Settings come from `apps/api/.env` (see `.env.example`);
   data lives in `apps/api/.data` (SQLite + files). Without `BFL_API_KEY` image models use a local mock
   (prompts with `mock:moderated` / `mock:fail` / `mock:reject` exercise failures); without `MINIMAX_API_KEY` video is off.
+  Text models (`text-fast`, `text-quality`) and prompt moderation run on any OpenAI Chat Completions provider
+  (`OPENROUTER_API_KEY`, `OPENAI_API_KEY` or `OPENAI_COMPATIBLE_BASE_URL`); without a key they answer from a mock
+  ("Mock reply: …"; prompts with `mock:unsafe` are blocked). The API serves them at `POST /v1/chat/completions` (OpenAI format).
   Sign-in: Supabase Auth when `SUPABASE_URL` is set (API) and `EXPO_PUBLIC_SUPABASE_URL` + `_PUBLISHABLE_KEY` (mobile `.env`);
   otherwise a dev stub (`Authorization: Bearer dev_<id>`) that production refuses. The email OTP template is in `supabase/templates/`.
 - Local Supabase (Auth only; Docker + `brew install supabase/tap/supabase`): `supabase start` / `supabase stop` from the repo root.
@@ -42,7 +45,10 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 - Web cloud mode: with `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY` in `apps/web/.env` (see `.env.example`) the web
   asks for sign-in, syncs the browser workspace to the API (`/v1/sync/*`) automatically, and adds a "Fantasmai" model
   channel whose image/video models run on the API with credits (`/v1/generations`; references go up via `POST /v1/assets`;
-  Stop calls `/cancel`). Plugin installs are off in that mode. Without them it is upstream's local-only workbench.
+  Stop calls `/cancel`) and whose text models go to `/v1/chat/completions` (chat and the Create agent through the cloud
+  model adapter's `fetchText`). It is the only channel in that mode: own channels and keys aren't loaded, and Settings →
+  Channels shows the Fantasmai models instead (`provideChannelSettings()`). Plugin installs are off too. Without those
+  variables it is upstream's local-only workbench.
   `startBrowser()` takes adapter wrappers for this (`packages/workbench/src/startup/browser.ts`), and generate buttons show
   a cost the host provides (`provideGenerationCost()`); keep new cloud behavior in `apps/web/src/cloud/`. To try two devices in one browser, also open `http://device-b.localhost:3100` (separate storage).
   `127.0.0.1:3100` doesn't load: Vite listens on `[::1]` only.

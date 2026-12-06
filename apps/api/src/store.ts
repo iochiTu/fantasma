@@ -67,6 +67,7 @@ export type NewJob = Omit<JobRow, "id" | "status" | "holdActive" | "chargedCredi
 };
 
 export type CreateJobResult = { ok: true; job: JobRow } | { ok: false; reason: "insufficient_credits" | "too_many_jobs" };
+export type HoldResult = { ok: true; holdId: string } | { ok: false; reason: "insufficient_credits" | "too_many_requests" };
 
 export type SyncObjectRow = { path: string; revision: string; storageKey: string; contentType: string; bytes: number; updatedAt: string };
 
@@ -231,7 +232,9 @@ export class Store {
 
     private balanceSync(userId: string): CreditBalance {
         const balance = Number(this.one("SELECT COALESCE(SUM(delta), 0) AS total FROM credit_entries WHERE user_id = ?", userId)!.total);
-        const held = Number(this.one("SELECT COALESCE(SUM(held_credits), 0) AS total FROM jobs WHERE user_id = ? AND hold_active = 1", userId)!.total);
+        const jobHolds = Number(this.one("SELECT COALESCE(SUM(held_credits), 0) AS total FROM jobs WHERE user_id = ? AND hold_active = 1", userId)!.total);
+        const requestHolds = Number(this.one("SELECT COALESCE(SUM(credits), 0) AS total FROM credit_holds WHERE user_id = ? AND expires_at > ?", userId, this.now())!.total);
+        const held = jobHolds + requestHolds;
         return { balance, held, available: balance - held };
     }
 
@@ -247,6 +250,30 @@ export class Store {
 
     async grantCredits(userId: string, delta: number, reason: CreditReason): Promise<void> {
         this.addEntry(userId, delta, reason);
+    }
+
+    /**
+     * Reserves credits for a request that runs while the client waits (text), or refuses if the user can't
+     * afford it or already has maxActive of them running. Settle it with settleHold.
+     */
+    async holdCredits({ userId, credits, maxActive, ttlMs }: { userId: string; credits: number; maxActive: number; ttlMs: number }): Promise<HoldResult> {
+        return transaction(this.db, (): HoldResult => {
+            const now = this.now();
+            const active = Number(this.one("SELECT COUNT(*) AS n FROM credit_holds WHERE user_id = ? AND expires_at > ?", userId, now)!.n);
+            if (active >= maxActive) return { ok: false, reason: "too_many_requests" };
+            if (this.balanceSync(userId).available < credits) return { ok: false, reason: "insufficient_credits" };
+            const id = `hold_${randomUUID()}`;
+            this.run("INSERT INTO credit_holds (id, user_id, credits, expires_at, created_at) VALUES (?, ?, ?, ?, ?)", id, userId, credits, now + ttlMs, iso(now));
+            return { ok: true, holdId: id };
+        });
+    }
+
+    /** Ends a hold and charges what the request actually used (0 for nothing). Settling twice charges once. */
+    async settleHold(holdId: string, userId: string, charge: number): Promise<void> {
+        transaction(this.db, () => {
+            const removed = this.run("DELETE FROM credit_holds WHERE id = ? AND user_id = ?", holdId, userId);
+            if (Number(removed.changes) && charge > 0) this.addEntry(userId, -charge, "generation");
+        });
     }
 
     // ── Jobs ─────────────────────────────────────────────────────────────────

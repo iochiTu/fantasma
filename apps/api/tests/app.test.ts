@@ -80,8 +80,8 @@ test("the model list shows what can run, without provider model ids", async () =
     const { app } = setup();
     const { models } = await (await app.request("/v1/models")).json() as { models: Record<string, unknown>[] };
     const parsed = models.map((model) => modelCatalogEntrySchema.parse(model));
-    assert.deepEqual(parsed.map((model) => [model.id, model.enabled]), [["flux-2-pro", true], ["minimax-h3", false]]);
-    assert.ok(models.every((model) => !("providerModel" in model)));
+    assert.deepEqual(parsed.map((model) => [model.id, model.enabled]), [["flux-2-pro", true], ["minimax-h3", false], ["text-fast", false], ["text-quality", false]]);
+    assert.ok(models.every((model) => !("providerModel" in model) && !("kind" in model)));
 });
 
 test("request locale prefers ?locale, then the profile, then Accept-Language", () => {

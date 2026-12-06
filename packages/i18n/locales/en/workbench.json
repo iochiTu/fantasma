@@ -1105,15 +1105,42 @@
       "scripts": {
         "image": "Fantasmai images",
         "video": "Fantasmai video",
+        "text": "Fantasmai text",
         "description": "Runs on Fantasmai's servers and uses your credits. No API key needed."
       },
       "canceled": "The generation was canceled.",
-      "mediaReferencesUnsupported": "Fantasmai video models take image references only, not video or audio."
+      "mediaReferencesUnsupported": "Fantasmai video models take image references only, not video or audio.",
+      "textIncomplete": "The reply was cut off. Try again, or ask for a shorter answer."
     },
     "cost": {
       "estimate_one": "Uses {{credits}} credit",
       "estimate_other": "Uses {{credits}} credits",
       "short": "Not enough credits: this needs {{credits}} and you have {{available}}."
+    },
+    "modelsPage": {
+      "title": "Fantasmai models",
+      "intro": "These models run on Fantasmai's servers and use your credits. While you're signed in, channels and API keys of your own aren't used.",
+      "sections": {
+        "image": "Images",
+        "video": "Video",
+        "text": "Text"
+      },
+      "tiers": {
+        "fast": "Fast",
+        "quality": "Quality"
+      },
+      "unavailable": "Not available right now",
+      "price": {
+        "image_one": "{{credits}} credit per image",
+        "image_other": "{{credits}} credits per image",
+        "megapixel_one": "{{credits}} credit per megapixel",
+        "megapixel_other": "{{credits}} credits per megapixel",
+        "second_one": "{{credits}} credit per second at {{resolution}}",
+        "second_other": "{{credits}} credits per second at {{resolution}}",
+        "character_one": "{{credits}} credit per 1,000 characters",
+        "character_other": "{{credits}} credits per 1,000 characters",
+        "token": "Per million tokens: {{input}} credits in, {{output}} out"
+      }
     }
   }
 }

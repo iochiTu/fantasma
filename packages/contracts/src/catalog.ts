@@ -30,6 +30,8 @@ export const pricingSchema = z.discriminatedUnion("unit", [
     /** Video: credits per second, keyed by resolution (e.g. "768p", "2k"). */
     z.object({ unit: z.literal("second"), creditsByResolution: z.record(z.number().positive()) }),
     z.object({ unit: z.literal("character"), creditsPer1k: z.number().positive() }),
+    /** Text: credits per million input (prompt) and output (completion) tokens. */
+    z.object({ unit: z.literal("token"), inputPer1M: z.number().positive(), outputPer1M: z.number().positive() }),
 ]);
 export type Pricing = z.infer<typeof pricingSchema>;
 
@@ -57,4 +59,14 @@ export function videoClipCredits(entry: ModelCatalogEntry, seconds: number, reso
     if (entry.pricing.unit !== "second") return null;
     const rate = entry.pricing.creditsByResolution[resolution];
     return rate === undefined ? null : Math.ceil(rate * seconds);
+}
+
+/**
+ * Credits for one text request, from the provider's token counts. Rounded up, and at least 1, because the
+ * ledger counts whole credits. Null if the model isn't priced per token.
+ */
+export function textCredits(entry: Pick<ModelCatalogEntry, "pricing">, usage: { promptTokens: number; completionTokens: number }): number | null {
+    if (entry.pricing.unit !== "token") return null;
+    const { inputPer1M, outputPer1M } = entry.pricing;
+    return Math.max(1, Math.ceil((usage.promptTokens * inputPer1M + usage.completionTokens * outputPer1M) / 1_000_000));
 }

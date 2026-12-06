@@ -26,7 +26,7 @@ const MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024;
 const backoffMs = (attempts: number) => Math.min(60_000, 2000 * 2 ** attempts);
 
 /** What users see for a provider failure. Account problems on our side read as "model unavailable". */
-function apiCodeFor(error: GatewayError): ApiErrorCode {
+export function apiCodeFor(error: GatewayError): ApiErrorCode {
     switch (error.code) {
         case "MODERATION_BLOCKED": return "MODERATION_BLOCKED";
         case "RATE_LIMITED": return "RATE_LIMITED";

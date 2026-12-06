@@ -127,6 +127,18 @@ const MIGRATIONS = [
     );
     CREATE INDEX referrals_referrer ON referrals(referrer_id, status);
     `,
+    `
+    -- Credits reserved by a request that runs while the client waits (text). The row is removed when the
+    -- request ends and its charge is written; one left behind by a crash stops counting at expires_at.
+    CREATE TABLE credit_holds (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        credits INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        created_at TEXT NOT NULL
+    );
+    CREATE INDEX credit_holds_user ON credit_holds(user_id, expires_at);
+    `,
 ];
 
 export function openDatabase(dataDir: string | null): DatabaseSync {

@@ -8,7 +8,7 @@ import { cloudConfig } from "./config";
 export const CLOUD_CHANNEL_ID = "fantasmai";
 export const CLOUD_GROUP_ID = "fantasmai";
 /** Call scripts the cloud models select. They only mark the model as ready: the cloud adapter runs these calls. */
-export const CLOUD_SCRIPT_IDS = { image: "builtin:fantasmai-image", video: "builtin:fantasmai-video" } as const;
+export const CLOUD_SCRIPT_IDS = { image: "builtin:fantasmai-image", video: "builtin:fantasmai-video", text: "builtin:fantasmai-text" } as const;
 
 const CATALOG_CACHE_KEY = "fantasmai:catalog";
 let catalog: ModelCatalogEntry[] = [];
@@ -17,8 +17,14 @@ export function catalogEntry(id: string): ModelCatalogEntry | undefined {
     return catalog.find((entry) => entry.id === id && entry.enabled);
 }
 
+/** Every model in the catalog, including ones that can't run right now. */
+export function catalogEntries(): readonly ModelCatalogEntry[] {
+    return catalog;
+}
+
 /** Which workbench model list a catalog model belongs in. */
-function workbenchCapability(entry: ModelCatalogEntry): "image" | "video" | undefined {
+export function workbenchCapability(entry: ModelCatalogEntry): keyof typeof CLOUD_SCRIPT_IDS | undefined {
+    if (entry.capabilities.includes("llm")) return "text";
     if (entry.capabilities.some((capability) => capability === "text_to_image" || capability === "image_edit_multi_ref")) return "image";
     if (entry.capabilities.some((capability) => capability.includes("video"))) return "video";
     return undefined;
@@ -57,23 +63,15 @@ function cloudChannel(): ModelChannel {
 }
 
 /**
- * The user's own channels (kept in the browser, as upstream does) plus the Fantasmai channel first.
- * The Fantasmai channel is never saved: it always reflects the API's current catalog.
+ * Only the Fantasmai channel. While signed in, every model runs on the API with credits, so the user's own
+ * channels (and the API keys in them) aren't loaded or used; they stay in this browser's storage untouched.
+ * The channel is never saved: it always reflects the API's current catalog.
  */
-export async function cloudChannels(browser: ChannelAdapter): Promise<ChannelAdapter> {
+export async function cloudChannels(): Promise<ChannelAdapter> {
     catalog = await loadCatalog();
-    const own = (channels: ModelChannel[]) => channels.filter((channel) => channel.id !== CLOUD_CHANNEL_ID);
     return {
-        async load() {
-            const saved = await browser.load();
-            return [cloudChannel(), ...own(saved ?? [])];
-        },
-        async save(channels) {
-            return [cloudChannel(), ...await browser.save(own(channels))];
-        },
-        async listModels(channel, group, format, signal) {
-            if (channel.id !== CLOUD_CHANNEL_ID) return browser.listModels(channel, group, format, signal);
-            return cloudChannel().groups[0].models.map((model) => model.name);
-        },
+        async load() { return [cloudChannel()]; },
+        async save() { return [cloudChannel()]; },
+        async listModels() { return cloudChannel().groups[0].models.map((model) => model.name); },
     };
 }

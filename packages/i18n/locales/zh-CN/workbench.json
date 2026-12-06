@@ -1076,14 +1076,37 @@
       "scripts": {
         "image": "Fantasmai 图像",
         "video": "Fantasmai 视频",
+        "text": "Fantasmai 文本",
         "description": "在 Fantasmai 服务器上运行，消耗你的积分，无需 API Key。"
       },
       "canceled": "生成已取消。",
-      "mediaReferencesUnsupported": "Fantasmai 视频模型只支持图片参考，不支持视频或音频。"
+      "mediaReferencesUnsupported": "Fantasmai 视频模型只支持图片参考，不支持视频或音频。",
+      "textIncomplete": "回复不完整。请重试，或要求更短的回答。"
     },
     "cost": {
       "estimate_other": "消耗 {{credits}} 积分",
       "short": "积分不足：需要 {{credits}}，当前余额 {{available}}。"
+    },
+    "modelsPage": {
+      "title": "Fantasmai 模型",
+      "intro": "这些模型在 Fantasmai 服务器上运行，消耗你的积分。登录期间不会使用你自己的渠道和 API Key。",
+      "sections": {
+        "image": "图像",
+        "video": "视频",
+        "text": "文本"
+      },
+      "tiers": {
+        "fast": "快速",
+        "quality": "高质量"
+      },
+      "unavailable": "暂不可用",
+      "price": {
+        "image_other": "每张图 {{credits}} 积分",
+        "megapixel_other": "每百万像素 {{credits}} 积分",
+        "second_other": "{{resolution}} 每秒 {{credits}} 积分",
+        "character_other": "每 1000 字 {{credits}} 积分",
+        "token": "每百万 token：输入 {{input}} 积分，输出 {{output}} 积分"
+      }
     }
   }
 }

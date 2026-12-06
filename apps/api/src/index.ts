@@ -1,11 +1,21 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
-import { adaptersFromEnv } from "./catalog";
+import { adaptersFromEnv, chatProvidersFromEnv, textModelsFromEnv } from "./catalog";
 import { loadConfig } from "./config";
+import { allowAllModerator } from "./jobs";
+import { moderatorFromEnv } from "./moderation";
 import { createServices } from "./services";
 
 const config = loadConfig();
-const services = createServices({ config, adapters: adaptersFromEnv(process.env) });
+const textModels = textModelsFromEnv(process.env);
+const chat = chatProvidersFromEnv(process.env, textModels);
+const services = createServices({
+    config,
+    adapters: adaptersFromEnv(process.env),
+    chat,
+    textModels,
+    moderator: moderatorFromEnv(process.env, chat, textModels["text-fast"]) ?? allowAllModerator,
+});
 services.runner.start();
 
 const server = serve({ fetch: createApp(services).fetch, port: config.port }, (info) => {

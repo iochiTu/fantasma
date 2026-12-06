@@ -1105,15 +1105,42 @@
       "scripts": {
         "image": "Imagens do Fantasmai",
         "video": "Vídeo do Fantasmai",
+        "text": "Texto do Fantasmai",
         "description": "Executado nos servidores do Fantasmai e usa seus créditos. Não precisa de chave de API."
       },
       "canceled": "A geração foi cancelada.",
-      "mediaReferencesUnsupported": "Os modelos de vídeo do Fantasmai aceitam apenas imagens como referência, não vídeo nem áudio."
+      "mediaReferencesUnsupported": "Os modelos de vídeo do Fantasmai aceitam apenas imagens como referência, não vídeo nem áudio.",
+      "textIncomplete": "A resposta ficou incompleta. Tente de novo ou peça uma resposta mais curta."
     },
     "cost": {
       "estimate_one": "Usa {{credits}} crédito",
       "estimate_other": "Usa {{credits}} créditos",
       "short": "Créditos insuficientes: são necessários {{credits}} e você tem {{available}}."
+    },
+    "modelsPage": {
+      "title": "Modelos do Fantasmai",
+      "intro": "Estes modelos rodam nos servidores do Fantasmai e usam seus créditos. Enquanto você estiver conectado, seus próprios canais e chaves de API não são usados.",
+      "sections": {
+        "image": "Imagens",
+        "video": "Vídeo",
+        "text": "Texto"
+      },
+      "tiers": {
+        "fast": "Rápido",
+        "quality": "Qualidade"
+      },
+      "unavailable": "Indisponível no momento",
+      "price": {
+        "image_one": "{{credits}} crédito por imagem",
+        "image_other": "{{credits}} créditos por imagem",
+        "megapixel_one": "{{credits}} crédito por megapixel",
+        "megapixel_other": "{{credits}} créditos por megapixel",
+        "second_one": "{{credits}} crédito por segundo em {{resolution}}",
+        "second_other": "{{credits}} créditos por segundo em {{resolution}}",
+        "character_one": "{{credits}} crédito a cada 1.000 caracteres",
+        "character_other": "{{credits}} créditos a cada 1.000 caracteres",
+        "token": "Por milhão de tokens: {{input}} créditos de entrada, {{output}} de saída"
+      }
     }
   }
 }

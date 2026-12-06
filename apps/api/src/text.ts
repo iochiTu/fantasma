@@ -1,0 +1,150 @@
+import { textCredits } from "@fantasmai/contracts";
+import { GatewayError, chatUsage, type ChatProvider, type ChatRequest, type ChatUsage } from "@fantasmai/model-gateway";
+import { z } from "zod";
+import type { Catalog, CatalogModel } from "./catalog";
+import type { ApiConfig } from "./config";
+import { ApiError } from "./errors";
+import { apiCodeFor } from "./jobs";
+import type { Store, UserRow } from "./store";
+
+type Json = Record<string, unknown>;
+
+/**
+ * POST /v1/chat/completions takes the OpenAI Chat Completions format, so any OpenAI client or SDK can
+ * use it with a Fantasmai model id. Fields not listed here (tools, response_format, reasoning_effort…)
+ * pass through to the provider.
+ */
+export const chatCompletionRequestSchema = z.object({
+    model: z.string().min(1),
+    messages: z.array(z.object({ role: z.enum(["system", "developer", "user", "assistant", "tool"]) }).passthrough()).min(1).max(1_000),
+    stream: z.boolean().optional(),
+    max_tokens: z.number().int().positive().optional(),
+    max_completion_tokens: z.number().int().positive().optional(),
+    n: z.literal(1).optional(),
+}).passthrough();
+
+/** Tokens an image in a message counts as, for the hold. Providers charge roughly this for a large image. */
+const IMAGE_TOKENS = 1_600;
+/** A request that outlives this stops holding credits, even if its charge never gets written. */
+const HOLD_TTL_MS = 15 * 60_000;
+
+/** A rough upper estimate of prompt tokens: text at three characters per token, images at a flat rate. */
+export function estimatePromptTokens(body: Json): number {
+    let characters = 0, images = 0;
+    const visit = (value: unknown): void => {
+        if (typeof value === "string") {
+            if (value.startsWith("data:")) images++;
+            else characters += value.length;
+        } else if (Array.isArray(value)) value.forEach(visit);
+        else if (value && typeof value === "object") {
+            const object = value as Json;
+            if (object.type === "image_url") { images++; return; }
+            Object.values(object).forEach(visit);
+        }
+    };
+    visit(body.messages);
+    visit(body.tools);
+    return Math.ceil(characters / 3) + images * IMAGE_TOKENS;
+}
+
+/** Output written so far, for charging when the provider didn't report usage (or the request stopped early). */
+function outputCharacters(chunk: Json): number {
+    let total = 0;
+    for (const choice of Array.isArray(chunk.choices) ? chunk.choices as Json[] : []) {
+        const part = (choice.delta ?? choice.message ?? {}) as Json;
+        if (typeof part.content === "string") total += part.content.length;
+        for (const call of Array.isArray(part.tool_calls) ? part.tool_calls as Json[] : []) {
+            const fn = (call.function ?? {}) as Json;
+            total += String(fn.arguments ?? "").length + String(fn.name ?? "").length;
+        }
+    }
+    return total;
+}
+
+export type PreparedChat = {
+    userId: string;
+    model: CatalogModel;
+    provider: ChatProvider;
+    request: ChatRequest;
+    holdId: string;
+    promptEstimate: number;
+};
+
+type TextDeps = { store: Store; catalog: Catalog; config: ApiConfig; log: Pick<Console, "error"> };
+
+/** Runs text requests on the catalog's chat providers, charging credits for the tokens used. */
+export class TextService {
+    constructor(private readonly deps: TextDeps) {}
+
+    /** Validates the request and holds credits for the longest reply it could get. */
+    async prepare(user: UserRow, input: unknown): Promise<PreparedChat> {
+        const { store, catalog, config } = this.deps;
+        const body = chatCompletionRequestSchema.parse(input);
+        const model = catalog.get(body.model);
+        if (!model?.enabled || model.kind !== "text") throw new ApiError("MODEL_UNAVAILABLE");
+        const provider = catalog.chat(model.provider);
+        if (!provider) throw new ApiError("MODEL_UNAVAILABLE");
+
+        const cap = model.maxOutputTokens ?? 4_096;
+        const maxTokens = Math.min(body.max_completion_tokens ?? body.max_tokens ?? cap, cap);
+        const promptEstimate = estimatePromptTokens(body);
+        const hold = textCredits(model, { promptTokens: promptEstimate, completionTokens: maxTokens });
+        if (hold === null) throw new ApiError("MODEL_UNAVAILABLE");
+        const held = await store.holdCredits({ userId: user.id, credits: hold, maxActive: config.maxActiveTextPerUser, ttlMs: HOLD_TTL_MS });
+        if (!held.ok) throw new ApiError(held.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS" : "RATE_LIMITED");
+
+        const { model: _id, max_tokens: _max, max_completion_tokens: _maxCompletion, stream_options: _options, user: _user, n: _n, ...rest } = body;
+        // OpenAI's reasoning models only take max_completion_tokens; everyone else knows max_tokens.
+        const limitField = model.provider === "openai" || body.max_completion_tokens !== undefined ? "max_completion_tokens" : "max_tokens";
+        const request: ChatRequest = { ...rest, model: model.providerModel, [limitField]: maxTokens, user: user.id };
+        return { userId: user.id, model, provider, request, holdId: held.holdId, promptEstimate };
+    }
+
+    /** A whole completion, with the model id the client asked for. */
+    async complete(chat: PreparedChat, signal?: AbortSignal): Promise<Json> {
+        let usage: ChatUsage | undefined;
+        let characters = 0;
+        try {
+            const completion = await chat.provider.complete({ ...chat.request, stream: false }, { signal });
+            usage = chatUsage(completion);
+            characters = outputCharacters(completion);
+            return { ...completion, model: chat.model.id };
+        } catch (error) {
+            throw this.apiError(error);
+        } finally {
+            await this.settle(chat, usage, characters);
+        }
+    }
+
+    /** Chunks as the provider sends them, with the model id the client asked for. Charges when it ends, however it ends. */
+    async *stream(chat: PreparedChat, signal?: AbortSignal): AsyncGenerator<Json> {
+        let usage: ChatUsage | undefined;
+        let characters = 0;
+        try {
+            for await (const chunk of chat.provider.stream({ ...chat.request, stream: true }, { signal })) {
+                usage = chatUsage(chunk) ?? usage;
+                characters += outputCharacters(chunk);
+                yield { ...chunk, model: chat.model.id };
+            }
+        } catch (error) {
+            throw this.apiError(error);
+        } finally {
+            await this.settle(chat, usage, characters);
+        }
+    }
+
+    /** Charges for what was used: the provider's count, or an estimate if it sent none. Nothing if nothing came back. */
+    private async settle(chat: PreparedChat, usage: ChatUsage | undefined, characters: number) {
+        const used = usage ?? (characters ? { promptTokens: chat.promptEstimate, completionTokens: Math.ceil(characters / 4) } : undefined);
+        const charge = used ? textCredits(chat.model, used) ?? 0 : 0;
+        await this.deps.store.settleHold(chat.holdId, chat.userId, charge);
+    }
+
+    private apiError(error: unknown): unknown {
+        if (!(error instanceof GatewayError)) return error;
+        if (error.code !== "MODERATION_BLOCKED" && error.code !== "RATE_LIMITED") this.deps.log.error("[text] provider error", { code: error.code, detail: error.detail });
+        // The provider refusing the request itself (bad tool schema, unsupported field) is the client's to fix.
+        if (error.code === "INVALID_INPUT") return new ApiError("VALIDATION_FAILED", { _: ["provider_rejected"] });
+        return new ApiError(apiCodeFor(error));
+    }
+}
