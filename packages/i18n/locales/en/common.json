@@ -53,5 +53,29 @@
     "amount_other": "{{count}} credits",
     "available": "{{credits}} available",
     "held": "{{credits}} reserved for running jobs"
+  },
+  "referral": {
+    "title": "Invite friends",
+    "pitch": "Friends who sign up with your code get {{bonus}}. You get {{reward}} when they finish their first creation.",
+    "yourCode": "Your invite code",
+    "copyCode": "Copy code",
+    "copyLink": "Copy invite link",
+    "copied": "Copied",
+    "share": "Share invite",
+    "shareMessage": "Join me on Fantasmai and get {{bonus}} to create images and videos with AI. Use my invite code {{code}}.",
+    "invited_one": "{{count}} friend joined",
+    "invited_other": "{{count}} friends joined",
+    "waiting_one": "{{count}} hasn't made a first creation yet",
+    "waiting_other": "{{count}} haven't made a first creation yet",
+    "earned": "{{credits}} earned",
+    "capReached": "You've reached the limit of {{max}} rewarded invites. Friends you invite still get their bonus.",
+    "haveCode": "Got an invite code?",
+    "haveCodeHint": "Enter it by {{date}} to get {{bonus}}.",
+    "codeLabel": "Invite code",
+    "apply": "Apply",
+    "applying": "Applying…",
+    "applied": "Invite code applied: {{credits}} added.",
+    "joinedWith": "You joined with invite code {{code}}.",
+    "invitedNote": "You've been invited! Sign in to claim your bonus credits."
   }
 }

@@ -53,5 +53,29 @@
     "amount_other": "{{count}} créditos",
     "available": "{{credits}} disponibles",
     "held": "{{credits}} reservados para tareas en curso"
+  },
+  "referral": {
+    "title": "Invita a tus amigos",
+    "pitch": "Tus amigos que se registren con tu código reciben {{bonus}}. Tú recibes {{reward}} cuando terminen su primera creación.",
+    "yourCode": "Tu código de invitación",
+    "copyCode": "Copiar código",
+    "copyLink": "Copiar enlace de invitación",
+    "copied": "Copiado",
+    "share": "Compartir invitación",
+    "shareMessage": "Únete a Fantasmai y recibe {{bonus}} para crear imágenes y videos con IA. Usa mi código de invitación {{code}}.",
+    "invited_one": "{{count}} amigo se unió",
+    "invited_other": "{{count}} amigos se unieron",
+    "waiting_one": "{{count}} aún no ha hecho su primera creación",
+    "waiting_other": "{{count}} aún no han hecho su primera creación",
+    "earned": "{{credits}} ganados",
+    "capReached": "Alcanzaste el límite de {{max}} invitaciones con recompensa. Tus amigos invitados siguen recibiendo su bono.",
+    "haveCode": "¿Tienes un código de invitación?",
+    "haveCodeHint": "Introdúcelo antes del {{date}} para recibir {{bonus}}.",
+    "codeLabel": "Código de invitación",
+    "apply": "Aplicar",
+    "applying": "Aplicando…",
+    "applied": "Código de invitación aplicado: se añadieron {{credits}}.",
+    "joinedWith": "Te uniste con el código de invitación {{code}}.",
+    "invitedNote": "¡Te invitaron! Inicia sesión para recibir tus créditos de regalo."
   }
 }

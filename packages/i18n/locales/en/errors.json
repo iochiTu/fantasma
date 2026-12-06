@@ -10,6 +10,8 @@
   "PROVIDER_FAILED": "The generation service failed. Any credits held for it were returned.",
   "SYNC_CONFLICT": "This changed on another device in the meantime. Sync again to merge both.",
   "STORAGE_QUOTA_EXCEEDED": "Your cloud storage is full. Delete some work to free up space.",
+  "REFERRAL_CODE_INVALID": "That invite code doesn't work. Check it and try again.",
+  "REFERRAL_NOT_ELIGIBLE": "Invite codes are for new accounts, and each account can use only one.",
   "NOT_IMPLEMENTED": "This feature isn't available yet.",
   "INTERNAL": "Something went wrong on our side. Please try again.",
   "NETWORK": "Network error. Check your connection and try again."

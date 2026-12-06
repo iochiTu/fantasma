@@ -10,6 +10,8 @@
   "PROVIDER_FAILED": "El servicio de generación falló. Se devolvieron los créditos reservados.",
   "SYNC_CONFLICT": "Esto cambió en otro dispositivo mientras tanto. Sincroniza de nuevo para combinar ambos.",
   "STORAGE_QUOTA_EXCEEDED": "Tu almacenamiento en la nube está lleno. Elimina algo de tu trabajo para liberar espacio.",
+  "REFERRAL_CODE_INVALID": "Ese código de invitación no funciona. Revísalo e inténtalo de nuevo.",
+  "REFERRAL_NOT_ELIGIBLE": "Los códigos de invitación son para cuentas nuevas, y cada cuenta puede usar solo uno.",
   "NOT_IMPLEMENTED": "Esta función aún no está disponible.",
   "INTERNAL": "Algo salió mal de nuestro lado. Inténtalo de nuevo.",
   "NETWORK": "Error de red. Revisa tu conexión e inténtalo de nuevo."

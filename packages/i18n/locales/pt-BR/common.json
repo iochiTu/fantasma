@@ -53,5 +53,29 @@
     "amount_other": "{{count}} créditos",
     "available": "{{credits}} disponíveis",
     "held": "{{credits}} reservados para tarefas em andamento"
+  },
+  "referral": {
+    "title": "Convide amigos",
+    "pitch": "Amigos que se cadastrarem com seu código ganham {{bonus}}. Você ganha {{reward}} quando eles terminarem a primeira criação.",
+    "yourCode": "Seu código de convite",
+    "copyCode": "Copiar código",
+    "copyLink": "Copiar link de convite",
+    "copied": "Copiado",
+    "share": "Compartilhar convite",
+    "shareMessage": "Entre no Fantasmai e ganhe {{bonus}} para criar imagens e vídeos com IA. Use meu código de convite {{code}}.",
+    "invited_one": "{{count}} amigo entrou",
+    "invited_other": "{{count}} amigos entraram",
+    "waiting_one": "{{count}} ainda não fez a primeira criação",
+    "waiting_other": "{{count}} ainda não fizeram a primeira criação",
+    "earned": "{{credits}} ganhos",
+    "capReached": "Você atingiu o limite de {{max}} convites com recompensa. Os amigos que você convidar continuam ganhando o bônus.",
+    "haveCode": "Tem um código de convite?",
+    "haveCodeHint": "Use até {{date}} para ganhar {{bonus}}.",
+    "codeLabel": "Código de convite",
+    "apply": "Aplicar",
+    "applying": "Aplicando…",
+    "applied": "Código de convite aplicado: {{credits}} adicionados.",
+    "joinedWith": "Você entrou com o código de convite {{code}}.",
+    "invitedNote": "Você foi convidado! Entre para receber seus créditos de bônus."
   }
 }

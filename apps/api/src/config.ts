@@ -21,12 +21,24 @@ export type ApiConfig = {
     mediaSigningSecret: string;
     /** Credits granted once, when an account is created. */
     signupCredits: number;
+    referrals: ReferralConfig;
     /** Jobs one user may have queued or running at once. */
     maxActiveJobsPerUser: number;
     /** Browser origins allowed to call the API. Empty: any http://localhost or 127.0.0.1 port (development). */
     corsOrigins: string[];
     /** Space each user's synced web workspace may use. */
     syncQuotaBytes: number;
+};
+
+export type ReferralConfig = {
+    /** Credits a new account gets for redeeming an invite code. */
+    inviteeCredits: number;
+    /** Credits the inviter gets when the invited account finishes its first paid generation. */
+    referrerCredits: number;
+    /** Invited accounts that can earn one inviter a reward; later ones still get their own bonus. */
+    maxRewardsPerReferrer: number;
+    /** How long after signing up an account can still redeem a code. */
+    redeemWindowDays: number;
 };
 
 const DEV_SIGNING_SECRET = "dev-only-media-signing-secret";
@@ -57,6 +69,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         providerMediaBaseUrl: env.PROVIDER_MEDIA_BASE_URL?.replace(/\/$/, "") || undefined,
         mediaSigningSecret: env.MEDIA_SIGNING_SECRET || DEV_SIGNING_SECRET,
         signupCredits: int(env.SIGNUP_CREDITS, 200),
+        referrals: {
+            inviteeCredits: int(env.REFERRAL_INVITEE_CREDITS, 100),
+            referrerCredits: int(env.REFERRAL_REFERRER_CREDITS, 200),
+            maxRewardsPerReferrer: int(env.REFERRAL_MAX_REWARDS, 50),
+            redeemWindowDays: int(env.REFERRAL_REDEEM_DAYS, 14),
+        },
         maxActiveJobsPerUser: int(env.MAX_ACTIVE_JOBS_PER_USER, 4),
         corsOrigins: env.CORS_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean) ?? [],
         syncQuotaBytes: int(env.SYNC_QUOTA_MB, 2048) * 1024 * 1024,
@@ -72,6 +90,7 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
         dataDir: null,
         mediaSigningSecret: "test-secret",
         signupCredits: 100,
+        referrals: { inviteeCredits: 50, referrerCredits: 80, maxRewardsPerReferrer: 3, redeemWindowDays: 7 },
         maxActiveJobsPerUser: 4,
         corsOrigins: [],
         syncQuotaBytes: 10 * 1024 * 1024,

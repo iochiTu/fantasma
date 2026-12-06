@@ -1,6 +1,6 @@
 import { formatNumber, formatRelativeTime } from "@fantasmai/i18n";
 import { applicationActions } from "@infinite-canvas/plugin-sdk/builtin";
-import { CircleAlert, Coins, LoaderCircle, LogOut, RefreshCw, UserRound } from "lucide-react";
+import { CircleAlert, Coins, Gift, LoaderCircle, LogOut, RefreshCw, UserRound } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,16 +10,18 @@ import { t } from "@workbench/lib/i18n";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import { refreshCredits, useCredits } from "./credits";
+import { ReferralDialog } from "./referral";
 import { syncNow, useCloudSync } from "./sync";
 
 const itemClass = "flex cursor-pointer items-center gap-2 rounded px-2.5 py-1.5 text-sm outline-none data-highlighted:bg-accent data-disabled:cursor-default data-disabled:opacity-50";
 
-/** Top-bar account menu: who is signed in, credits, how sync is doing, Sync now and Sign out. */
+/** Top-bar account menu: who is signed in, credits, how sync is doing, Invite friends, Sync now and Sign out. */
 function AccountMenu({ email, onSignOut, style }: { email: string; onSignOut: () => Promise<void>; style?: CSSProperties }) {
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const sync = useCloudSync();
     const credits = useCredits();
     const [signingOut, setSigningOut] = useState(false);
+    const [inviting, setInviting] = useState(false);
     const [, setTick] = useState(0);
     useEffect(() => {
         const timer = setInterval(() => setTick((value) => value + 1), 30_000); // keep "synced 2 minutes ago" current
@@ -30,7 +32,8 @@ function AccountMenu({ email, onSignOut, style }: { email: string; onSignOut: ()
             : sync.lastSyncedAt ? t("cloud.account.synced", { time: formatRelativeTime(i18n.language, sync.lastSyncedAt) })
                 : t("cloud.account.notSynced");
     const title = t("cloud.account.menu");
-    return <DropdownMenu.Root onOpenChange={(open) => { if (open) void refreshCredits(); }}>
+    return <>
+    <DropdownMenu.Root onOpenChange={(open) => { if (open) void refreshCredits(); }}>
         <DropdownMenu.Trigger asChild>
             <button type="button" className={`${applicationActionClassName} relative`} style={style} aria-label={title} title={`${title} · ${status}`}>
                 <UserRound className="size-4" />
@@ -53,6 +56,9 @@ function AccountMenu({ email, onSignOut, style }: { email: string; onSignOut: ()
                     </p>
                 </div>
                 <DropdownMenu.Separator className="my-1 h-px bg-border" />
+                <DropdownMenu.Item className={itemClass} onSelect={() => setInviting(true)}>
+                    <Gift className="size-4" aria-hidden />{t("common:referral.title")}
+                </DropdownMenu.Item>
                 <DropdownMenu.Item className={itemClass} disabled={sync.running || signingOut} onSelect={(event) => { event.preventDefault(); void syncNow(); }}>
                     <RefreshCw className={`size-4 ${sync.running ? "animate-spin" : ""}`} aria-hidden />{t("cloud.account.syncNow")}
                 </DropdownMenu.Item>
@@ -65,7 +71,9 @@ function AccountMenu({ email, onSignOut, style }: { email: string; onSignOut: ()
                 </DropdownMenu.Item>
             </DropdownMenu.Content>
         </DropdownMenu.Portal>
-    </DropdownMenu.Root>;
+    </DropdownMenu.Root>
+    <ReferralDialog open={inviting} onOpenChange={setInviting} />
+    </>;
 }
 
 /** Adds the account menu to the top bar, after upstream's own actions. Built-in contribution ids must start with "builtin:". */

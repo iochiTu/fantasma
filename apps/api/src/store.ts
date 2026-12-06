@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import type { ApiErrorCode, AssetKind, CreditBalance, CreditEntry, CreditReason, GenerationRequest, GenerationStatus } from "@fantasmai/contracts";
+import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, type ApiErrorCode, type AssetKind, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
 import { transaction } from "./db";
 
@@ -85,6 +85,16 @@ export type SyncWriteResult =
     | { ok: true; revision: string; created: boolean; replacedKey?: string }
     | { ok: false; reason: "conflict" | "quota" };
 
+/** A user's referral numbers, as stored. */
+export type ReferralStats = { code: string; invited: number; rewarded: number; creditsEarned: number; redeemedCode?: string };
+
+export type RedeemResult =
+    | { ok: true }
+    | { ok: false; reason: "unknown_code" | "own_code" | "newer_account" | "already_redeemed" | "too_late" };
+
+/** What an inviter earns when an invited account's first generation is charged. */
+export type ReferralRewards = { referrerCredits: number; maxRewardsPerReferrer: number };
+
 type Row = Record<string, unknown>;
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -164,7 +174,11 @@ const placeholders = (count: number) => Array.from({ length: count }, () => "?")
  * Postgres implementation can replace this one without touching callers.
  */
 export class Store {
-    constructor(private readonly db: DatabaseSync, private readonly now: () => number = Date.now) {}
+    constructor(
+        private readonly db: DatabaseSync,
+        private readonly now: () => number = Date.now,
+        private readonly rewards: ReferralRewards = { referrerCredits: 0, maxRewardsPerReferrer: 0 },
+    ) {}
 
     private one(sql: string, ...params: (string | number | null)[]): Row | undefined {
         return this.db.prepare(sql).get(...params) as Row | undefined;
@@ -345,7 +359,10 @@ export class Store {
         const status: GenerationStatus = outcome ?? (succeeded.length ? "succeeded" : "failed");
         const errorCode = outcome || succeeded.length ? null : tasks.find((task) => task.errorCode)?.errorCode ?? "PROVIDER_FAILED";
         const now = iso(this.now());
-        if (charged > 0) this.addEntry(userId, -charged, "generation", jobId);
+        if (charged > 0) {
+            this.addEntry(userId, -charged, "generation", jobId);
+            this.rewardReferrer(userId);
+        }
         this.run("UPDATE jobs SET status = ?, hold_active = 0, charged_credits = ?, error_code = ?, updated_at = ?, finished_at = ? WHERE id = ?",
             status, charged, errorCode, now, now, jobId);
         return toJob(this.one("SELECT * FROM jobs WHERE id = ?", jobId)!);
@@ -361,6 +378,73 @@ export class Store {
         this.run("UPDATE job_tasks SET status = 'failed', error_code = 'PROVIDER_FAILED', error_detail = 'deadline passed', updated_at = ? WHERE job_id = ? AND status IN ('queued', 'submitted')",
             iso(this.now()), jobId);
         return this.finishIfDone(jobId);
+    }
+
+    // ── Referrals ────────────────────────────────────────────────────────────
+
+    /** The user's own invite code, made on first use. */
+    async referralCode(userId: string): Promise<string> {
+        const existing = this.one("SELECT code FROM referral_codes WHERE user_id = ?", userId);
+        if (existing) return String(existing.code);
+        return transaction(this.db, () => {
+            const raced = this.one("SELECT code FROM referral_codes WHERE user_id = ?", userId);
+            if (raced) return String(raced.code);
+            // 31^8 codes: a clash is rare, but try again rather than fail.
+            for (;;) {
+                const code = Array.from({ length: REFERRAL_CODE_LENGTH }, () => REFERRAL_CODE_ALPHABET[randomInt(REFERRAL_CODE_ALPHABET.length)]).join("");
+                if (this.one("SELECT 1 FROM referral_codes WHERE code = ?", code)) continue;
+                this.run("INSERT INTO referral_codes (user_id, code, created_at) VALUES (?, ?, ?)", userId, code, iso(this.now()));
+                return code;
+            }
+        });
+    }
+
+    async referralStats(userId: string): Promise<ReferralStats> {
+        const code = await this.referralCode(userId);
+        const counts = this.one(`SELECT COUNT(*) AS invited, COALESCE(SUM(status = 'rewarded'), 0) AS rewarded, COALESCE(SUM(reward_credits), 0) AS earned
+            FROM referrals WHERE referrer_id = ?`, userId)!;
+        const redeemed = this.one("SELECT code FROM referrals WHERE invitee_id = ?", userId);
+        return { code, invited: Number(counts.invited), rewarded: Number(counts.rewarded), creditsEarned: Number(counts.earned), redeemedCode: opt(redeemed?.code) };
+    }
+
+    /**
+     * Links a new account to the inviter whose code it entered and grants it the invite bonus. An account
+     * can redeem once, only an older account's code (so two new accounts can't invite each other), and
+     * only if it was created after `createdAfter`.
+     */
+    async redeemReferral({ inviteeId, code, bonusCredits, createdAfter }: { inviteeId: string; code: string; bonusCredits: number; createdAfter: number }): Promise<RedeemResult> {
+        return transaction(this.db, (): RedeemResult => {
+            if (this.one("SELECT 1 FROM referrals WHERE invitee_id = ?", inviteeId)) return { ok: false, reason: "already_redeemed" };
+            const invitee = this.one("SELECT created_at FROM users WHERE id = ?", inviteeId)!;
+            if (Date.parse(String(invitee.created_at)) <= createdAfter) return { ok: false, reason: "too_late" };
+            const owner = this.one("SELECT c.user_id, u.created_at FROM referral_codes c JOIN users u ON u.id = c.user_id WHERE c.code = ?", code);
+            if (!owner) return { ok: false, reason: "unknown_code" };
+            if (owner.user_id === inviteeId) return { ok: false, reason: "own_code" };
+            if (String(owner.created_at) > String(invitee.created_at)) return { ok: false, reason: "newer_account" };
+            this.run("INSERT INTO referrals (invitee_id, referrer_id, code, status, created_at) VALUES (?, ?, ?, 'pending', ?)",
+                inviteeId, String(owner.user_id), code, iso(this.now()));
+            if (bonusCredits > 0) this.addEntry(inviteeId, bonusCredits, "referral_bonus");
+            return { ok: true };
+        });
+    }
+
+    /**
+     * After an account's generation is charged: if it was invited and its inviter hasn't been rewarded for
+     * it yet, reward them (or mark it capped once they've had their share). Call inside a transaction.
+     */
+    private rewardReferrer(inviteeId: string) {
+        const referral = this.one("SELECT referrer_id FROM referrals WHERE invitee_id = ? AND status = 'pending'", inviteeId);
+        if (!referral) return;
+        const referrerId = String(referral.referrer_id);
+        const { referrerCredits, maxRewardsPerReferrer } = this.rewards;
+        const rewarded = Number(this.one("SELECT COUNT(*) AS n FROM referrals WHERE referrer_id = ? AND status = 'rewarded'", referrerId)!.n);
+        const now = iso(this.now());
+        if (rewarded >= maxRewardsPerReferrer) {
+            this.run("UPDATE referrals SET status = 'capped', rewarded_at = ? WHERE invitee_id = ?", now, inviteeId);
+            return;
+        }
+        this.run("UPDATE referrals SET status = 'rewarded', reward_credits = ?, rewarded_at = ? WHERE invitee_id = ?", referrerCredits, now, inviteeId);
+        if (referrerCredits > 0) this.addEntry(referrerId, referrerCredits, "referral_reward");
     }
 
     // ── Assets ───────────────────────────────────────────────────────────────

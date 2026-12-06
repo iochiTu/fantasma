@@ -7,16 +7,18 @@ import { accessToken, supabase } from "./auth";
 import { refreshCredits } from "./credits";
 import { cloudConfig } from "./config";
 import { clearLocalDataOnNextStart } from "./local-data";
+import { redeemPendingInvite } from "./referral";
 import { startCloudSync, stopCloudSync, syncNow } from "./sync";
 import { createCloudTransport } from "./transport";
 
-/** After the workbench has started: account menu, automatic sync, and following sign-outs in other tabs. */
+/** After the workbench has started: account menu, an invite code from a link, automatic sync, and following sign-outs in other tabs. */
 export function connectCloud(session: Session) {
     const userId = session.user.id;
     registerAccountMenu(session.user.email ?? "", signOut);
     registerCloudScripts();
     registerGenerationCost();
     void refreshCredits();
+    void redeemPendingInvite();
     startCloudSync(createCloudTransport(cloudConfig().apiUrl, accessToken));
     // Signed out, or signed in as someone else, in another tab: start over so this tab follows.
     supabase.auth.onAuthStateChange((_event, next) => {

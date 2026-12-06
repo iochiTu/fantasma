@@ -36,7 +36,7 @@ export function createServices({ config, adapters, now = Date.now, fetch = globa
     auth ??= config.auth.mode === "supabase"
         ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, fetch, now })
         : devAuthenticator;
-    const store = new Store(openDatabase(config.dataDir), now);
+    const store = new Store(openDatabase(config.dataDir), now, config.referrals);
     const blobs = config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore();
     const catalog = createCatalog(adapters);
     const events = new JobEvents();

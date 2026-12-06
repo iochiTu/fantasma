@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { assetKindSchema, updateProfileSchema } from "@fantasmai/contracts";
+import { assetKindSchema, redeemReferralSchema, updateProfileSchema, type ReferralSummary } from "@fantasmai/contracts";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, DEFAULT_LOCALE, textDirection, type I18n, type Locale } from "@fantasmai/i18n";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -112,6 +112,40 @@ export function createApp(services: Services) {
     app.get("/v1/credits", async (c) => {
         const user = c.get("user");
         return c.json({ credits: await store.balance(user.id), entries: await store.creditEntries(user.id, clampLimit(c.req.query("limit"), 50, 200)) });
+    });
+
+    // ── Referrals ────────────────────────────────────────────────────────────
+
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    /** Accounts created at or before this can no longer redeem a code. */
+    const redeemCutoff = () => now() - config.referrals.redeemWindowDays * DAY_MS;
+
+    const referralSummary = async (user: UserRow): Promise<ReferralSummary> => {
+        const stats = await store.referralStats(user.id);
+        const { inviteeCredits, referrerCredits, maxRewardsPerReferrer, redeemWindowDays } = config.referrals;
+        const redeemBy = Date.parse(user.createdAt) + redeemWindowDays * DAY_MS;
+        const canRedeem = !stats.redeemedCode && redeemBy > now();
+        return {
+            code: stats.code, inviteeCredits, referrerCredits, maxRewards: maxRewardsPerReferrer,
+            invited: stats.invited, rewarded: stats.rewarded, creditsEarned: stats.creditsEarned,
+            redeemedCode: stats.redeemedCode, canRedeem, redeemBy: canRedeem ? new Date(redeemBy).toISOString() : undefined,
+        };
+    };
+
+    /** The user's invite code, what inviting earns, and whether they can still enter someone else's code. */
+    app.get("/v1/referrals", async (c) => c.json({ referral: await referralSummary(c.get("user")) }));
+
+    /** A new account enters an invite code: it gets its bonus now, the inviter after its first generation. */
+    app.post("/v1/referrals/redeem", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+        const user = c.get("user");
+        const parsed = redeemReferralSchema.safeParse(await c.req.json().catch(() => ({})));
+        if (!parsed.success) throw new ApiError("REFERRAL_CODE_INVALID", { code: ["format"] });
+        const result = await store.redeemReferral({ inviteeId: user.id, code: parsed.data.code, bonusCredits: config.referrals.inviteeCredits, createdAfter: redeemCutoff() });
+        if (!result.ok) {
+            const notEligible = result.reason === "already_redeemed" || result.reason === "too_late";
+            throw new ApiError(notEligible ? "REFERRAL_NOT_ELIGIBLE" : "REFERRAL_CODE_INVALID", { code: [result.reason] });
+        }
+        return c.json({ referral: await referralSummary(user), credits: await store.balance(user.id) });
     });
 
     // ── Generation ───────────────────────────────────────────────────────────

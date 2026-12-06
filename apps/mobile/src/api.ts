@@ -4,6 +4,8 @@ import {
     generationJobResponseSchema,
     meResponseSchema,
     modelListSchema,
+    redeemReferralResponseSchema,
+    referralResponseSchema,
     type ApiErrorCode,
     type GenerationRequest,
 } from "@fantasmai/contracts";
@@ -63,5 +65,7 @@ export const api = {
     me: () => request("/v1/me", meResponseSchema),
     createGeneration: (body: GenerationRequest) => request("/v1/generations", generationJobResponseSchema, { method: "POST", body }),
     generation: (id: string) => request(`/v1/generations/${encodeURIComponent(id)}`, generationJobResponseSchema),
+    referral: () => request("/v1/referrals", referralResponseSchema),
+    redeemReferral: (code: string) => request("/v1/referrals/redeem", redeemReferralResponseSchema, { method: "POST", body: { code } }),
     assets: (cursor?: string) => request(`/v1/assets?limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, assetListSchema),
 };

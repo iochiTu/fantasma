@@ -1,5 +1,5 @@
 import { isFinishedStatus } from "@fantasmai/contracts";
-import { QueryClient, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { QueryClient, useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { ApiClientError, api } from "./api";
 import { onAccountChange, useAuth } from "./auth";
 
@@ -19,6 +19,7 @@ onAccountChange(() => queryClient.removeQueries({ predicate: (query) => query.qu
 export const queryKeys = {
     models: ["models"] as const,
     me: ["me"] as const,
+    referral: ["referral"] as const,
     job: (id: string) => ["job", id] as const,
     assets: ["assets"] as const,
 };
@@ -34,6 +35,21 @@ function useSignedIn() {
 
 export function useMe() {
     return useQuery({ queryKey: queryKeys.me, queryFn: api.me, enabled: useSignedIn() });
+}
+
+export function useReferral() {
+    return useQuery({ queryKey: queryKeys.referral, queryFn: api.referral, enabled: useSignedIn() });
+}
+
+/** Enter someone's invite code: adds the bonus to the balance shown everywhere. */
+export function useRedeemReferral() {
+    return useMutation({
+        mutationFn: api.redeemReferral,
+        onSuccess: (result) => {
+            queryClient.setQueryData(queryKeys.referral, { referral: result.referral });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+        },
+    });
 }
 
 /** A generation job, polled until it finishes. */

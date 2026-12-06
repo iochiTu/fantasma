@@ -16,7 +16,7 @@ const iconButton = "inline-flex size-7 cursor-pointer items-center justify-cente
 const RESEND_AFTER_SEC = 60;
 
 /** Email sign-in with a one-time code, shown before the workbench starts. */
-function SignInScreen({ onSignedIn }: { onSignedIn: (session: Session) => void }) {
+function SignInScreen({ invited, onSignedIn }: { invited: boolean; onSignedIn: (session: Session) => void }) {
     const { t, i18n } = useTranslation(["workbench", "common", "errors"]);
     const [step, setStep] = useState<"email" | "code">("email");
     const [email, setEmail] = useState("");
@@ -61,6 +61,7 @@ function SignInScreen({ onSignedIn }: { onSignedIn: (session: Session) => void }
             <div className="mb-8 flex items-center gap-2 text-base font-medium tracking-tight">
                 <span className="size-5 bg-current" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("common:app.name")}
             </div>
+            {invited ? <p className="mb-4 rounded-md bg-muted px-3 py-2 text-sm">{t("common:referral.invitedNote")}</p> : null}
             <h1 className="text-2xl font-semibold tracking-tight">{t("cloud.signIn.title")}</h1>
             <p className="mt-2 text-sm text-muted-foreground">{step === "email" ? t("cloud.signIn.intro") : t("cloud.signIn.codeSent", { email: trimmed })}</p>
             <form className="mt-6 flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void (step === "email" ? requestCode() : submitCode()); }}>
@@ -91,11 +92,11 @@ function SignInScreen({ onSignedIn }: { onSignedIn: (session: Session) => void }
 }
 
 /** Shows the sign-in screen in place of the app and resolves once the user has signed in. */
-export function showSignIn(): Promise<Session> {
+export function showSignIn({ invited = false }: { invited?: boolean } = {}): Promise<Session> {
     document.documentElement.classList.toggle("dark", useThemeStore.getState().theme === "dark");
     const root = createRoot(document.getElementById("root")!);
     return new Promise((resolve) => {
-        root.render(<SignInScreen onSignedIn={(session) => {
+        root.render(<SignInScreen invited={invited} onSignedIn={(session) => {
             root.unmount();
             resolve(session);
         }} />);

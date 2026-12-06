@@ -52,5 +52,27 @@
     "amount_other": "{{count}} 积分",
     "available": "可用 {{credits}}",
     "held": "{{credits}} 正被进行中的任务占用"
+  },
+  "referral": {
+    "title": "邀请好友",
+    "pitch": "好友使用你的邀请码注册可获得 {{bonus}}。好友完成首次创作后，你将获得 {{reward}}。",
+    "yourCode": "你的邀请码",
+    "copyCode": "复制邀请码",
+    "copyLink": "复制邀请链接",
+    "copied": "已复制",
+    "share": "分享邀请",
+    "shareMessage": "和我一起用 Fantasmai，注册即得 {{bonus}}，用 AI 创作图片和视频。使用我的邀请码 {{code}}。",
+    "invited_other": "已有 {{count}} 位好友加入",
+    "waiting_other": "{{count}} 位好友尚未完成首次创作",
+    "earned": "已获得 {{credits}}",
+    "capReached": "你已达到 {{max}} 次邀请奖励上限。你邀请的好友仍可获得注册奖励。",
+    "haveCode": "有邀请码吗？",
+    "haveCodeHint": "请在 {{date}} 前填写，即可获得 {{bonus}}。",
+    "codeLabel": "邀请码",
+    "apply": "使用",
+    "applying": "正在使用…",
+    "applied": "邀请码已生效：获得 {{credits}}。",
+    "joinedWith": "你通过邀请码 {{code}} 加入。",
+    "invitedNote": "你收到了邀请！登录即可领取奖励积分。"
   }
 }

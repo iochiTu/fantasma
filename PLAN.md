@@ -126,6 +126,7 @@ Instead of replacing upstream's storage with cloud adapters, the hosted web keep
 ### 4.5 Credits and payments
 - An **append-only credit ledger** plus holds. Credits = provider cost × margin. **Show the estimate before every expensive action**; long-form needs an explicit confirmation sheet.
 - **Web:** Stripe (subscription with monthly credits, plus top-up packs).
+- **Referrals (done):** every user has an invite code and link (`/?invite=CODE`). A new account can redeem one code within 14 days of signing up and gets 100 credits at once; the inviter gets 200 when that account's first generation is charged (so throwaway accounts earn nothing), for up to 50 invites. Only an older account's code counts, so two new accounts can't invite each other. Amounts and limits are `REFERRAL_*` settings. Web: account menu → Invite friends, and invite links are applied after sign-in; mobile: Profile → Invite friends (share sheet). Once purchases exist, consider rewarding on the invitee's first purchase instead.
 - **Mobile:** digital credits bought in the app generally have to use **Apple In-App Purchase or Google Play Billing**. RevenueCat unifies both with Stripe entitlements. Check the current store rules in your launch regions.
 
 ### 4.6 Storage and media

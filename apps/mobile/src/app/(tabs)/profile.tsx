@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { signOut, useAuth } from "../../auth";
+import { ReferralCard } from "../../components/referral";
 import { Card, PrimaryButton, Screen, SectionLabel, TextButton } from "../../components/ui";
 import { setLocalePreference, useLocalePreference } from "../../i18n";
 import { useMe } from "../../queries";
@@ -40,6 +41,11 @@ export default function ProfileScreen() {
             </View> : null}
             {auth.dev ? null : <TextButton label={t("auth.signOut")} onPress={() => void signOut()} />}
         </Card> : null}
+
+        {auth.status === "signedIn" ? <>
+            <SectionLabel>{t("common:referral.title")}</SectionLabel>
+            <ReferralCard />
+        </> : null}
 
         <SectionLabel>{t("common:language.label")}</SectionLabel>
         <Card>

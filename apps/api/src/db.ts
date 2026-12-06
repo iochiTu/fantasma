@@ -106,6 +106,27 @@ const MIGRATIONS = [
         PRIMARY KEY (user_id, path)
     ) WITHOUT ROWID;
     `,
+    `
+    -- Referral program. Each user's own code, made the first time they look at it.
+    CREATE TABLE referral_codes (
+        user_id TEXT PRIMARY KEY REFERENCES users(id),
+        code TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL
+    );
+
+    -- One row per redeemed code: an account can be invited once. The inviter's reward is written when
+    -- the invited account's first generation is charged (rewarded_at), or never if they hit the cap.
+    CREATE TABLE referrals (
+        invitee_id TEXT PRIMARY KEY REFERENCES users(id),
+        referrer_id TEXT NOT NULL REFERENCES users(id),
+        code TEXT NOT NULL,
+        status TEXT NOT NULL,
+        reward_credits INTEGER,
+        created_at TEXT NOT NULL,
+        rewarded_at TEXT
+    );
+    CREATE INDEX referrals_referrer ON referrals(referrer_id, status);
+    `,
 ];
 
 export function openDatabase(dataDir: string | null): DatabaseSync {
