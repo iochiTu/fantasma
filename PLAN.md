@@ -275,6 +275,7 @@ Rough estimates for 2–3 engineers plus a part-time designer. Phase 2 can overl
 - API: auth, projects/canvas JSON, assets with R2 signed download (done; signed upload later), Postgres (done), model catalog, credits ledger with holds, generation jobs, webhooks/polling, SSE.
 - Gateway adapters: FLUX.2 (t2i, multi-reference edit), H3 (t2v, i2v first / first+last, ref2v), LLM (enhance, image→prompt).
 - Web: login and Cloud sync (§4.2, done), image/video models through the gateway with credits (done), plugin installs off (done), credit balance and estimate UI with Stop refunds (done), text models through the gateway (done), own keys and the call-script editor hidden (done), prompt moderation (done), Stripe credit packs (done; subscriptions later).
+- Staging on Fly.io (set up; first deploy pending): the API (one always-on machine; it runs the job runner) and the static web app, with a Supabase project for sign-in and Postgres, and R2 for files. Steps and secrets: `deploy/fly/README.md`.
 - **Exit:** a signed-in user creates canvases, generates images and clips on *your* keys, sees credits charged and refunded, and finds their work on another device.
 
 ### Phase 2: Mobile MVP for image and short video (≈5–6 weeks)

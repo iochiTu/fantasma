@@ -7,8 +7,8 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 ## Layout
 - Upstream (keep diffs small so `git merge upstream/main` stays easy): `apps/web`, `apps/cli`, `apps/desktop`,
   `packages/workbench`, `packages/shared`, `packages/model-runtime`, `packages/server`, `plugins/*`.
-- Fantasmai: `packages/i18n`, `packages/contracts`, `packages/model-gateway`, `apps/api`, `apps/mobile`, and
-  `apps/web/src/cloud` (web sign-in and sync). Prefer adding new
+- Fantasmai: `packages/i18n`, `packages/contracts`, `packages/model-gateway`, `apps/api`, `apps/mobile`,
+  `apps/web/src/cloud` (web sign-in and sync), and `deploy/` (hosting). Prefer adding new
   folders, plugins and adapters over editing upstream files.
 
 ## Multilingual from day one
@@ -59,6 +59,10 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `startBrowser()` takes adapter wrappers for this (`packages/workbench/src/startup/browser.ts`), and generate buttons show
   a cost the host provides (`provideGenerationCost()`); keep new cloud behavior in `apps/web/src/cloud/`. To try two devices in one browser, also open `http://device-b.localhost:3100` (separate storage).
   `127.0.0.1:3100` doesn't load: Vite listens on `[::1]` only.
+- Staging runs on Fly.io: `deploy/fly/README.md` (accounts, secrets) and `deploy/fly/deploy.sh api|web` (always from the
+  repo root, which is the build context). The API ships as one esbuild bundle (`pnpm --filter @fantasmai/api build`);
+  the web image bakes `VITE_*` in at build time from `deploy/fly/web.toml`. `.dockerignore` keeps `.env` files, `.data`
+  and Supabase's signing key out of builds; keep it that way when adding local-only files.
 - Mobile: `pnpm --filter @fantasmai/mobile start`. It finds the API on the dev machine at port 8787, or `EXPO_PUBLIC_API_URL`.
 - Tests: `pnpm test` (runs every package's `test`). Type check a package with `npx tsc --noEmit -p <dir>`.
   API tests use in-memory PGlite; with `TEST_DATABASE_URL` (e.g. local Supabase's URL above) they run on that Postgres, one throwaway schema per test.

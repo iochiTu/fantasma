@@ -11,10 +11,13 @@ import { createServices } from "./services";
 
 const config = loadConfig();
 const s3 = s3SettingsFromEnv(process.env);
+if (config.production && !s3 && !process.env.DATA_DIR) {
+    throw new Error("[api] Set S3_* in production: files kept on the server's own disk are lost when it is replaced. To keep them on a persistent volume instead, set DATA_DIR to its path.");
+}
 console.log(s3 ? `[api] files: bucket "${s3.bucket}" at ${new URL(s3.endpoint).host}`
     : `[api] files: local disk (${config.dataDir ?? "in memory"})${config.production ? "; set S3_* for R2, or keep this on a persistent volume" : ""}`);
 // Opened and migrated before serving, so a wrong DATABASE_URL stops the server here.
-const database = await openDatabase({ url: config.databaseUrl, dataDir: config.dataDir });
+const database = await openDatabase({ url: config.databaseUrl, ca: config.databaseCaCert, dataDir: config.dataDir });
 console.log(config.databaseUrl ? `[api] database: Postgres at ${new URL(config.databaseUrl).host}`
     : `[api] database: embedded Postgres (PGlite) in ${config.dataDir ? `${config.dataDir}/pglite` : "memory"}; set DATABASE_URL for a server`);
 const textModels = textModelsFromEnv(process.env);

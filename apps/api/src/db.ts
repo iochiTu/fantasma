@@ -1,5 +1,5 @@
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import type { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
 /**
@@ -97,11 +97,27 @@ export function lazyDatabase(open: () => Promise<Database>): Database {
     };
 }
 
+/** Loaded only when used, so a server on a real Postgres (the production bundle) doesn't need PGlite at all. */
+const loadPGlite = async () => (await import("@electric-sql/pglite")).PGlite;
+
+/**
+ * Connection settings for a database URL. With `ca` (PEM), the server's certificate must be signed by that
+ * CA and name the host: for providers with their own CA, such as Supabase. Without it, TLS follows the
+ * URL (`sslmode=verify-full` for a server with a public certificate, e.g. Neon; none on a private network).
+ */
+export function poolConfig(url: string, ca?: string): pg.PoolConfig {
+    if (!ca) return { connectionString: url, max: 10 };
+    // node-postgres lets TLS settings in the URL replace `ssl`, so they make way for the CA.
+    const parsed = new URL(url);
+    for (const name of ["sslmode", "sslrootcert", "sslcert", "sslkey", "uselibpqcompat"]) parsed.searchParams.delete(name);
+    return { connectionString: parsed.toString(), max: 10, ssl: { ca, rejectUnauthorized: true } };
+}
+
 /** Opens the database and brings its schema up to date. */
-export async function openDatabase({ url, dataDir }: { url?: string; dataDir: string | null }): Promise<Database> {
+export async function openDatabase({ url, ca, dataDir }: { url?: string; ca?: string; dataDir: string | null }): Promise<Database> {
     const db = url
-        ? postgresDatabase(new pg.Pool({ connectionString: url, max: 10 }))
-        : pgliteDatabase(await PGlite.create(dataDir ? path.join(dataDir, "pglite") : undefined));
+        ? postgresDatabase(new pg.Pool(poolConfig(url, ca)))
+        : pgliteDatabase(await (await loadPGlite()).create(dataDir ? path.join(dataDir, "pglite") : undefined));
     await migrate(db);
     return db;
 }
@@ -111,6 +127,7 @@ let template: Promise<File | Blob> | undefined;
 /** A fresh, migrated in-memory database (tests). Started from a snapshot taken once per process: ~80 ms instead of ~500. */
 export function memoryDatabase(): Database {
     return lazyDatabase(async () => {
+        const PGlite = await loadPGlite();
         template ??= (async () => {
             const first = await PGlite.create();
             await migrate(pgliteDatabase(first));

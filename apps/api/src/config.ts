@@ -11,6 +11,8 @@ export type ApiConfig = {
     port: number;
     /** Postgres connection string. Unset: an embedded Postgres (PGlite) under dataDir, never in production. */
     databaseUrl?: string;
+    /** PEM of the CA that signs the database server's certificate, when it isn't a public one (Supabase). */
+    databaseCaCert?: string;
     /** Where the embedded database and stored files live. null keeps everything in memory (tests). */
     dataDir: string | null;
     /** Base URL for signed file links. Unset: the origin each request came in on. */
@@ -78,6 +80,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         auth,
         port: int(env.PORT, 8787),
         databaseUrl: env.DATABASE_URL || undefined,
+        databaseCaCert: env.DATABASE_CA_CERT?.replaceAll("\\n", "\n").trim() || undefined,
         dataDir: env.DATA_DIR === ":memory:" ? null : path.resolve(env.DATA_DIR ?? ".data"),
         publicBaseUrl: env.PUBLIC_BASE_URL?.replace(/\/$/, "") || undefined,
         providerMediaBaseUrl: env.PROVIDER_MEDIA_BASE_URL?.replace(/\/$/, "") || undefined,

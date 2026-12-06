@@ -1,0 +1,23 @@
+# Fantasmai web app: upstream's static build served by nginx, in cloud mode. Build context: the repository
+# root (deploy/fly/deploy.sh web). The cloud settings are build args because Vite writes them into the
+# page; they are public values (the browser sees them anyway), set in deploy/fly/web.toml.
+
+FROM node:24-bookworm-slim AS build
+RUN npm install --global pnpm@12.6.0
+WORKDIR /app
+COPY . .
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store
+ARG VITE_API_URL
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_PUBLISHABLE_KEY
+RUN test -n "$VITE_API_URL" && test -n "$VITE_SUPABASE_URL" && test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" \
+    || { echo "Set the build args VITE_API_URL, VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (deploy/fly/web.toml)." >&2; exit 1; }
+RUN pnpm --filter @infinite-canvas/web build
+
+FROM nginx:1.27-alpine
+COPY --from=build /app/apps/web/dist /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY apps/web/docker-entrypoint.sh /docker-entrypoint.d/40-runtime-config.sh
+RUN chmod +x /docker-entrypoint.d/40-runtime-config.sh
+EXPOSE 3000

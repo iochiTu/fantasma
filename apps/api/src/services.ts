@@ -56,7 +56,7 @@ export function createServices({ config, database, adapters, chat, textModels, n
         ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, fetch, now })
         : devAuthenticator;
     database ??= config.databaseUrl || config.dataDir
-        ? lazyDatabase(() => openDatabase({ url: config.databaseUrl, dataDir: config.dataDir }))
+        ? lazyDatabase(() => openDatabase({ url: config.databaseUrl, ca: config.databaseCaCert, dataDir: config.dataDir }))
         : memoryDatabase();
     const store = new Store(database, now, config.referrals);
     blobs ??= config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore();

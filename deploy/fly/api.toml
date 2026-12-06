@@ -1,0 +1,46 @@
+# Fantasmai API on Fly.io, staging. Deploy from the repository root: deploy/fly/deploy.sh api
+# Plain settings live here; secrets (database, keys) are set with `fly secrets set` (deploy/fly/README.md).
+# App names are global on Fly: if this one is taken, rename it here and in web.toml (VITE_API_URL).
+
+app = "fantasmai-api-staging"
+# Keep it next to the database (a Supabase project in us-east-1 → iad).
+primary_region = "iad"
+# On SIGTERM the API stops its job runner, drops open job streams and closes the database.
+kill_signal = "SIGTERM"
+kill_timeout = 30
+
+[env]
+  NODE_ENV = "production"
+  PORT = "8787"
+  # The web app's address (web.toml). Several: comma-separated.
+  CORS_ORIGINS = "https://fantasmai-web-staging.fly.dev"
+
+[http_service]
+  internal_port = 8787
+  force_https = true
+  # The job runner works between requests (a video takes minutes), so one machine always stays up.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    # Every open page holds one connection for live job updates.
+    type = "connections"
+    soft_limit = 500
+    hard_limit = 1000
+
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "15s"
+    timeout = "5s"
+    method = "GET"
+    path = "/health"
+
+[deploy]
+  strategy = "rolling"
+
+[[vm]]
+  # A finished video is held in memory (up to 200 MB) while it's copied to storage.
+  memory = "1gb"
+  cpu_kind = "shared"
+  cpus = 1

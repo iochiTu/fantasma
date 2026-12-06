@@ -1,0 +1,31 @@
+# Fantasmai web app on Fly.io, staging. Deploy from the repository root: deploy/fly/deploy.sh web
+# Static files only; it can stop when idle and starts again on the next visit.
+
+app = "fantasmai-web-staging"
+primary_region = "iad"
+
+[build.args]
+  # Public values, written into the page at build time. Changing them needs a new deploy.
+  VITE_API_URL = "https://fantasmai-api-staging.fly.dev"
+  # Supabase → Project Settings → API keys (the publishable key, sb_publishable_…; never the secret key).
+  VITE_SUPABASE_URL = "https://<project-ref>.supabase.co"
+  VITE_SUPABASE_PUBLISHABLE_KEY = "<sb_publishable_…>"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "5s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/"
+
+[[vm]]
+  memory = "256mb"
+  cpu_kind = "shared"
+  cpus = 1

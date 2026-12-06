@@ -15,3 +15,12 @@ apps/web/out
 *.log
 .env*
 !.env.example
+
+# Fantasmai: local settings, keys and data stay out of image builds (Fly uploads the context to its builder).
+**/.env*
+!**/.env.example
+**/.data
+supabase/signing_keys.json
+supabase/.temp
+supabase/.branches
+**/.expo
