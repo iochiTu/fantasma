@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "plugins": [
+    {
+      "name": "canvas-plugin-api-stats",
+      "title": "Model calls",
+      "versions": {
+        "1.0.0": {
+          "tarball": "packages/canvas-plugin-api-stats/1.0.0/canvas-plugin-api-stats-1.0.0.tgz",
+          "integrity": "sha512-lw4Lkp2qyA4wV8zLpmyIVtQ0pYz0kGSPXp9HT/h52WcJL5O++YpnQ9+KeEA/PuVEWa8SoQ9pu6ZW4hByd4Oa9g==",
+          "host": ">=1.0.0 <2.0.0",
+          "pluginApi": 3
+        }
+      },
+      "description": "See how often models are called, success rates, timings and chat usage, and open a single call to see its parameters and the exact request sent to the model service and its response",
+      "author": "Infinite Canvas",
+      "icon": "packages/canvas-plugin-api-stats/1.0.0/icon.svg",
+      "locales": {
+        "es": {
+          "title": "Llamadas a modelos",
+          "description": "Consulta cuántas veces se llama a los modelos, la tasa de éxito, los tiempos y el uso del chat, y abre una llamada para ver sus parámetros y la solicitud exacta enviada al servicio del modelo con su respuesta"
+        },
+        "pt-BR": {
+          "title": "Chamadas de modelos",
+          "description": "Veja quantas vezes os modelos são chamados, a taxa de sucesso, os tempos e o uso do chat, e abra uma chamada para ver seus parâmetros e a solicitação exata enviada ao serviço do modelo com a resposta"
+        },
+        "zh-CN": {
+          "title": "调用统计",
+          "description": "查看模型调用次数、成功率、耗时和聊天用量，并展开单次调用的请求参数、实际发给模型服务的请求与返回"
+        }
+      }
+    },
+    {
+      "name": "canvas-plugin-director-desk",
+      "title": "3D Director Desk",
+      "versions": {
+        "1.0.0": {
+          "tarball": "packages/canvas-plugin-director-desk/1.0.0/canvas-plugin-director-desk-1.0.0.tgz",
+          "integrity": "sha512-weLW5J7e7/BI8CFb34GZPevVCf27bOgYl2GBty2XCdw2HjXypJ7cSyXHiMVEQcsAFmd3jUJAgcth3YRAg/Og5A==",
+          "host": ">=1.0.0 <2.0.0",
+          "pluginApi": 3
+        }
+      },
+      "description": "Place characters and plan camera positions on the canvas, then add storyboard shots to the current canvas.",
+      "author": "Infinite Canvas",
+      "icon": "packages/canvas-plugin-director-desk/1.0.0/icon.svg",
+      "locales": {
+        "es": {
+          "title": "Mesa de dirección 3D",
+          "description": "Coloca personajes y planifica las posiciones de cámara en el lienzo, y añade las tomas del storyboard al lienzo actual."
+        },
+        "pt-BR": {
+          "title": "Mesa de direção 3D",
+          "description": "Posicione personagens e planeje as posições de câmera na tela, e adicione as tomadas do storyboard à tela atual."
+        },
+        "zh-CN": {
+          "title": "3D 导演台",
+          "description": "在画布中摆放角色、规划机位，将分镜截图添加到当前画布。"
+        }
+      }
+    },
+    {
+      "name": "canvas-plugin-multi-format-renderer",
+      "title": "Multi-format renderer",
+      "versions": {
+        "1.0.0": {
+          "tarball": "packages/canvas-plugin-multi-format-renderer/1.0.0/canvas-plugin-multi-format-renderer-1.0.0.tgz",
+          "integrity": "sha512-BTbsN4SzC1/+eVNMk1d2FPtwG+c5c1kfUjQoJvcXvHRiwHkdErKc310u/GsRpinE9IFaqjUI+Utd3FFW8YazxQ==",
+          "host": ">=1.0.0 <2.0.0",
+          "pluginApi": 3
+        }
+      },
+      "description": "Edit and preview HTML, Markdown and SVG content on the canvas",
+      "author": "Infinite Canvas",
+      "icon": "packages/canvas-plugin-multi-format-renderer/1.0.0/icon.svg",
+      "locales": {
+        "es": {
+          "title": "Renderizador multiformato",
+          "description": "Edita y previsualiza contenido HTML, Markdown y SVG en el lienzo"
+        },
+        "pt-BR": {
+          "title": "Renderizador multiformato",
+          "description": "Edite e visualize conteúdo HTML, Markdown e SVG na tela"
+        },
+        "zh-CN": {
+          "title": "多格式渲染器",
+          "description": "在画布中编辑和预览 HTML、Markdown 与 SVG 内容"
+        }
+      }
+    },
+    {
+      "name": "canvas-plugin-panorama",
+      "title": "3D panorama node",
+      "versions": {
+        "1.0.0": {
+          "tarball": "packages/canvas-plugin-panorama/1.0.0/canvas-plugin-panorama-1.0.0.tgz",
+          "integrity": "sha512-VOYaEQVtiYji6JrT0BxgSYnnuvtreLk04c5WVd4FAqyuCOXhh5qiG8iTYzcrPHqhEY2mCxv7/6i5N3lOcg3PBw==",
+          "host": ">=1.0.0 <2.0.0",
+          "pluginApi": 3
+        }
+      },
+      "description": "Import, generate and look around 360° panoramas on the canvas",
+      "author": "Infinite Canvas",
+      "icon": "packages/canvas-plugin-panorama/1.0.0/icon.svg",
+      "locales": {
+        "es": {
+          "title": "Nodo de panorama 3D",
+          "description": "Importa, genera y explora panoramas de 360° en el lienzo"
+        },
+        "pt-BR": {
+          "title": "Nó de panorama 3D",
+          "description": "Importe, gere e explore panoramas 360° na tela"
+        },
+        "zh-CN": {
+          "title": "3D 全景节点",
+          "description": "在画布中导入、生成和旋转查看 360° 全景图"
+        }
+      }
+    },
+    {
+      "name": "canvas-plugin-themes",
+      "title": "Themes",
+      "versions": {
+        "1.0.0": {
+          "tarball": "packages/canvas-plugin-themes/1.0.0/canvas-plugin-themes-1.0.0.tgz",
+          "integrity": "sha512-lsvD64WigKK6BxXMhv1QkUB6OIOu7U4PEa957aOBa6821tLcL8sxktCOESXs6gJvS+eCKPQQdqgYahSjCkXEYQ==",
+          "host": ">=1.0.0 <2.0.0",
+          "pluginApi": 3
+        }
+      },
+      "description": "Pick a preset theme and adjust the workbench and canvas colors, navigation and layout",
+      "author": "Infinite Canvas",
+      "icon": "packages/canvas-plugin-themes/1.0.0/icon.svg",
+      "locales": {
+        "es": {
+          "title": "Temas",
+          "description": "Elige un tema predefinido y ajusta los colores, la navegación y el diseño del espacio de trabajo y del lienzo"
+        },
+        "pt-BR": {
+          "title": "Temas",
+          "description": "Escolha um tema predefinido e ajuste as cores, a navegação e o layout da área de trabalho e da tela"
+        },
+        "zh-CN": {
+          "title": "主题",
+          "description": "选择预设主题，调整工作台与画布配色、导航和布局"
+        }
+      }
+    },
+    {
+      "name": "canvas-plugin-webdav-sync",
+      "title": "WebDAV sync",
+      "versions": {
+        "1.0.0": {
+          "tarball": "packages/canvas-plugin-webdav-sync/1.0.0/canvas-plugin-webdav-sync-1.0.0.tgz",
+          "integrity": "sha512-sqPd5EkkNZ7xbmdx/XsIdNfsIcssys38IF4N5Deii/BxmL5Tx4QWw5ldwSOFNugzqhSshGKbf4ZVxqs/p/Nr3Q==",
+          "host": ">=1.0.0 <2.0.0",
+          "pluginApi": 3
+        }
+      },
+      "description": "Sync canvases, assets and generation history over WebDAV.",
+      "author": "Infinite Canvas",
+      "icon": "packages/canvas-plugin-webdav-sync/1.0.0/icon.svg",
+      "locales": {
+        "es": {
+          "title": "Sincronización WebDAV",
+          "description": "Sincroniza lienzos, recursos e historial de generaciones mediante WebDAV."
+        },
+        "pt-BR": {
+          "title": "Sincronização WebDAV",
+          "description": "Sincronize telas, recursos e histórico de gerações via WebDAV."
+        },
+        "zh-CN": {
+          "title": "WebDAV 同步",
+          "description": "通过 WebDAV 同步画布、资产及生成记录。"
+        }
+      }
+    }
+  ]
+}
