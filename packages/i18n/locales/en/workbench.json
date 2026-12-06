@@ -925,7 +925,13 @@
     "latestTag": "Latest",
     "currentTag": "Current",
     "fetched": "Fetched the latest version info",
-    "fetchFailed": "Couldn't fetch the latest version info"
+    "fetchFailed": "Couldn't fetch the latest version info",
+    "types": {
+      "Added": "Added",
+      "Changed": "Changed",
+      "Fixed": "Fixed",
+      "Docs": "Docs"
+    }
   },
   "canvasToolbar": {
     "saveFailed": "Couldn't save the canvas appearance. Please try again.",

@@ -1,5 +1,5 @@
 import { readdir, readFile, realpath } from "node:fs/promises";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +13,10 @@ import { parseChangelog } from "./src/lib/release";
 
 const workbenchDir = dirname(fileURLToPath(import.meta.url));
 const localVersion = readFileSync(resolve(workbenchDir, "../../VERSION"), "utf8").trim() || "dev";
-const localChangelog = readFileSync(resolve(workbenchDir, "../../CHANGELOG.md"), "utf8");
+// Fantasmai: release notes per interface language from changelog/<locale>.md (upstream's CHANGELOG.md stays as its history).
+const changelogDir = resolve(workbenchDir, "../../changelog");
+const localReleases = Object.fromEntries(readdirSync(changelogDir).filter((file) => /^[a-z]{2}(?:-[A-Z]{2})?\.md$/.test(file))
+    .map((file) => [file.slice(0, -3), parseChangelog(readFileSync(resolve(changelogDir, file), "utf8"))]));
 
 // 开发模式从包清单发现预构建客户端；生产安装只使用 npm 软件源。
 function localPluginsManifest(): Plugin {
@@ -78,7 +81,7 @@ export function workbenchViteConfig(rootUrl: URL) {
         },
         define: {
             __APP_VERSION__: JSON.stringify(localVersion),
-            __APP_RELEASES__: JSON.stringify(parseChangelog(localChangelog)),
+            __APP_RELEASES__: JSON.stringify(localReleases),
         },
     });
 }

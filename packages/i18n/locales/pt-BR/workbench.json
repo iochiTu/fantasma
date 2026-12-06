@@ -925,7 +925,13 @@
     "latestTag": "Mais recente",
     "currentTag": "Atual",
     "fetched": "Informações da versão mais recente obtidas",
-    "fetchFailed": "Não foi possível obter as informações da versão mais recente"
+    "fetchFailed": "Não foi possível obter as informações da versão mais recente",
+    "types": {
+      "Added": "Novo",
+      "Changed": "Mudança",
+      "Fixed": "Correção",
+      "Docs": "Documentação"
+    }
   },
   "canvasToolbar": {
     "saveFailed": "Não foi possível salvar a aparência da tela. Tente de novo.",

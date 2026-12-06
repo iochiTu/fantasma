@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
 
 declare const __APP_VERSION__: string;
-declare const __APP_RELEASES__: import("@workbench/lib/release").ReleaseInfo[];
+/** Release notes per interface language (changelog/<locale>.md). */
+declare const __APP_RELEASES__: Record<string, import("@workbench/lib/release").ReleaseInfo[]>;

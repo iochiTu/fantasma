@@ -86,7 +86,7 @@ export function VersionReleaseModal({ className, style }: VersionReleaseModalPro
                                     <div className="mt-2 space-y-1.5">
                                         {release.items.map((item, index) => (
                                             <div key={`${release.version}-${index}`} className="flex items-start gap-2 text-sm leading-6 text-stone-700 dark:text-stone-300">
-                                                <span className="release-tag" data-tone={getTagColor(item.type)}>{item.type}</span>
+                                                <span className="release-tag" data-tone={getTagColor(item.type)}>{t(`release.types.${item.type}`, { defaultValue: item.type })}</span>
                                                 <span className="min-w-0 flex-1">{item.content}</span>
                                             </div>
                                         ))}

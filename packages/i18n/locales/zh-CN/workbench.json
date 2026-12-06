@@ -896,7 +896,13 @@
     "latestTag": "最新",
     "currentTag": "当前",
     "fetched": "已获取最新版本信息",
-    "fetchFailed": "获取最新版本信息失败"
+    "fetchFailed": "获取最新版本信息失败",
+    "types": {
+      "Added": "新增",
+      "Changed": "调整",
+      "Fixed": "修复",
+      "Docs": "文档"
+    }
   },
   "canvasToolbar": {
     "saveFailed": "暂时无法保存画布外观，请重试。",

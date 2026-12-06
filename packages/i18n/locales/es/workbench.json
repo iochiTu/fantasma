@@ -925,7 +925,13 @@
     "latestTag": "Última",
     "currentTag": "Actual",
     "fetched": "Se obtuvo la información de la última versión",
-    "fetchFailed": "No se pudo obtener la información de la última versión"
+    "fetchFailed": "No se pudo obtener la información de la última versión",
+    "types": {
+      "Added": "Nuevo",
+      "Changed": "Cambio",
+      "Fixed": "Corrección",
+      "Docs": "Documentación"
+    }
   },
   "canvasToolbar": {
     "saveFailed": "No se pudo guardar la apariencia del lienzo. Inténtalo de nuevo.",

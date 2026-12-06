@@ -1,17 +1,17 @@
 import { network } from "@workbench/services/network/runtime";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { APP_VERSION } from "@workbench/constant/env";
 import { t } from "@workbench/lib/i18n";
-import { parseChangelog, type ReleaseInfo } from "@workbench/lib/release";
+import { latestChangelogUrl, latestVersionUrl, parseChangelog, type ReleaseInfo } from "@workbench/lib/release";
 
-const latestVersionUrl = "https://raw.githubusercontent.com/basketikun/infinite-canvas/main/VERSION";
-const latestChangelogUrl = "https://raw.githubusercontent.com/basketikun/infinite-canvas/main/CHANGELOG.md";
-
-function readLocalReleases(): ReleaseInfo[] {
-    return __APP_RELEASES__ || [];
+/** The release notes baked into this build for `locale`, falling back to English. */
+function readLocalReleases(locale: string): ReleaseInfo[] {
+    const releases = __APP_RELEASES__ || {};
+    return releases[locale] ?? releases.en ?? [];
 }
 
 function toVersionParts(version: string) {
@@ -28,7 +28,9 @@ function isNewerVersion(latestVersion: string, currentVersion: string) {
 
 export function useVersionCheck() {
     const currentVersion = APP_VERSION;
-    const localReleases = useMemo(readLocalReleases, []);
+    const { i18n } = useTranslation();
+    const locale = i18n.language;
+    const localReleases = useMemo(() => readLocalReleases(locale), [locale]);
     const [latestVersion, setLatestVersion] = useState(currentVersion);
     const [releases, setReleases] = useState<ReleaseInfo[]>(localReleases);
     const [checking, setChecking] = useState(false);
@@ -52,7 +54,7 @@ export function useVersionCheck() {
         async (showMessage = false) => {
             setChecking(true);
             try {
-                const [versionResponse, changelogResponse] = await Promise.all([fetch(network.url(latestVersionUrl)), fetch(network.url(latestChangelogUrl))]);
+                const [versionResponse, changelogResponse] = await Promise.all([fetch(network.url(latestVersionUrl)), fetch(network.url(latestChangelogUrl(locale)))]);
                 if (!versionResponse.ok) throw new Error("Couldn't read the latest version");
                 if (!changelogResponse.ok) throw new Error("Couldn't read the changelog");
                 const [version, changelog] = await Promise.all([versionResponse.text(), changelogResponse.text()]);
@@ -69,8 +71,11 @@ export function useVersionCheck() {
                 setChecking(false);
             }
         },
-        [currentVersion, localReleases],
+        [currentVersion, localReleases, locale],
     );
+
+    // On a language change, show this build's notes in the new language; the next check fetches its latest copy.
+    useEffect(() => { setReleases(localReleases); }, [localReleases]);
 
     useEffect(() => {
         const controller = new AbortController();
