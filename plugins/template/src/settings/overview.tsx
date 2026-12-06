@@ -1,3 +1,9 @@
 import type { PluginSettings } from "@infinite-canvas/plugin-sdk";
+import { t, useT } from "../i18n";
 
-export const overview: PluginSettings = { id: "template:overview", title: "概览", Content: () => <p>在这里放插件的设置内容。</p> };
+function Overview() {
+    const t = useT();
+    return <p>{t("overview.body")}</p>;
+}
+
+export const overview: PluginSettings = { id: "template:overview", get title() { return t("overview.title"); }, Content: Overview };

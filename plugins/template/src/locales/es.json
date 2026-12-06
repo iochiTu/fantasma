@@ -1,0 +1,12 @@
+{
+  "note": {
+    "title": "Nota de plantilla",
+    "description": "Edita un texto que se puede conectar a nodos posteriores",
+    "placeholder": "Haz doble clic para editar la nota",
+    "done": "Listo"
+  },
+  "overview": {
+    "title": "Resumen",
+    "body": "Coloca aquí los ajustes del complemento."
+  }
+}

@@ -4,17 +4,21 @@ import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import type { CanvasNodePanelProps } from "@infinite-canvas/plugin-sdk";
 import { formatOf, formats, type Format } from "./format";
+import { useT } from "../i18n";
 
+// Model-facing instructions stay in English; visible text in the output follows the language of the user's request.
+const sameLanguage = "Write any visible text in the same language as the user's request.";
 const systems: Record<Format, string> = {
-    html: "你是前端工程师。根据用户需求输出一个完整、自包含的 HTML 文档，样式和脚本都写在文件内，不引用外部资源。只输出代码，不要解释，不要使用代码围栏。",
-    markdown: "根据用户需求输出 Markdown 正文。只输出 Markdown，不要解释，不要用代码围栏包裹全文。",
-    svg: "根据用户需求输出一个完整、自包含的 SVG，以 <svg 开头并包含 viewBox。只输出 SVG 代码，不要解释，不要使用代码围栏。",
+    html: `You are a front-end engineer. Following the user's request, output one complete, self-contained HTML document with its styles and scripts inline and no external resources. Output only the code: no explanations and no code fences. ${sameLanguage}`,
+    markdown: `Following the user's request, output the Markdown body. Output only Markdown: no explanations, and don't wrap the whole text in a code fence. ${sameLanguage}`,
+    svg: `Following the user's request, output one complete, self-contained SVG that starts with <svg and includes a viewBox. Output only the SVG code: no explanations and no code fences. ${sameLanguage}`,
 };
 
 // 去掉模型偶尔加上的整段代码围栏。
 const stripFence = (text: string) => text.trim().replace(/^```[a-z]*\n([\s\S]*?)\n?```$/i, "$1").trim();
 
 export function RendererPanel({ ctx }: CanvasNodePanelProps) {
+    const t = useT();
     const format = formatOf(ctx.node);
     const content = (ctx.node.metadata?.content as string | undefined) ?? "";
     const [prompt, setPrompt] = useState("");
@@ -25,7 +29,7 @@ export function RendererPanel({ ctx }: CanvasNodePanelProps) {
     const run = async () => {
         if (!prompt.trim() || running) return;
         const upstream = ctx.getUpstream().map((node) => node.metadata?.content).filter((text): text is string => typeof text === "string" && Boolean(text)).join("\n\n");
-        const parts = [prompt, content ? `当前${formats[format]}内容（请在此基础上修改）：\n${content}` : "", upstream ? `参考内容：\n${upstream}` : ""].filter(Boolean);
+        const parts = [prompt, content ? `Current ${formats[format]} content (edit this):\n${content}` : "", upstream ? `Reference material:\n${upstream}` : ""].filter(Boolean);
         const abort = new AbortController();
         controller.current = abort;
         setRunning(true);
@@ -38,7 +42,7 @@ export function RendererPanel({ ctx }: CanvasNodePanelProps) {
         } catch (cause) {
             if (!abort.signal.aborted && !ctx.scope.signal.aborted) {
                 console.error("[multi-format-renderer] generate", cause);
-                setError("生成没有完成，请检查文本模型设置后重试。");
+                setError(t("panel.failed"));
             }
         } finally {
             if (controller.current === abort) controller.current = null;
@@ -59,8 +63,8 @@ export function RendererPanel({ ctx }: CanvasNodePanelProps) {
                 rows={4}
                 value={prompt}
                 disabled={running}
-                placeholder={content ? `描述要如何修改当前的 ${formats[format]} 内容` : `描述要生成的 ${formats[format]} 内容`}
-                aria-label="生成要求"
+                placeholder={content ? t("panel.editPlaceholder", { format: formats[format] }) : t("panel.createPlaceholder", { format: formats[format] })}
+                aria-label={t("panel.prompt")}
                 className="resize-none border-0 bg-transparent px-1 shadow-none focus-visible:ring-0"
                 onChange={(event) => setPrompt(event.target.value)}
                 onKeyDown={(event) => {
@@ -68,13 +72,13 @@ export function RendererPanel({ ctx }: CanvasNodePanelProps) {
                 }}
             />
             <div className="mt-2 flex items-center justify-between gap-2">
-                <span role={error ? "alert" : "status"} className="min-w-0 truncate text-xs" style={{ color: ctx.theme.node.muted }}>{error || (running ? "正在生成…" : `使用默认文本模型生成 ${formats[format]}`)}</span>
+                <span role={error ? "alert" : "status"} className="min-w-0 truncate text-xs" style={{ color: ctx.theme.node.muted }}>{error || (running ? t("generating") : t("panel.hint", { format: formats[format] }))}</span>
                 <Button
                     type="button"
                     size="icon-sm"
                     variant="ghost"
                     className="shrink-0 rounded-full"
-                    aria-label={running ? "停止生成" : "开始生成"}
+                    aria-label={running ? t("panel.stop") : t("panel.start")}
                     disabled={!running && !prompt.trim()}
                     onClick={() => running ? controller.current?.abort() : void run()}
                 >

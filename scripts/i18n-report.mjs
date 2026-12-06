@@ -10,7 +10,13 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const baselinePath = join(root, "scripts/i18n-baseline.json");
-const roots = ["apps/web/src", "packages/workbench/src", "packages/plugin-sdk/src", "apps/mobile/app", "apps/mobile/src", "apps/api/src"];
+const roots = ["apps/web/src", "packages/workbench/src", "packages/plugin-sdk/src", "apps/mobile/app", "apps/mobile/src", "apps/api/src", ...pluginSources()];
+/** Each optional plugin's sources (they ship their own message files under src/locales). */
+function pluginSources() {
+    const dir = join(root, "plugins");
+    if (!existsSync(dir)) return [];
+    return readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => `plugins/${entry.name}/src`);
+}
 const CJK = /[㐀-鿿豈-﫿]/;
 
 function* files(dir) {
@@ -62,6 +68,24 @@ if (args.has("--write-baseline")) {
     writeFileSync(baselinePath, JSON.stringify(Object.fromEntries(Object.entries(counts).sort()), null, 2) + "\n");
     console.log(`Baseline written: ${total} lines in ${Object.keys(counts).length} files.`);
 } else if (args.has("--check")) {
+    // Plugins ship their own catalogs (src/locales/<locale>.json); every locale needs the same keys as English.
+    const keys = (value, prefix = "") => Object.entries(value).flatMap(([key, item]) => typeof item === "string" ? [prefix + key] : keys(item, `${prefix}${key}.`));
+    const mismatched = [];
+    for (const source of pluginSources()) {
+        const dir = join(root, source, "locales");
+        if (!existsSync(join(dir, "en.json"))) continue;
+        const english = new Set(keys(JSON.parse(readFileSync(join(dir, "en.json"), "utf8"))));
+        for (const file of readdirSync(dir).filter((name) => name.endsWith(".json") && name !== "en.json")) {
+            const other = new Set(keys(JSON.parse(readFileSync(join(dir, file), "utf8"))));
+            const missing = [...english].filter((key) => !other.has(key)), extra = [...other].filter((key) => !english.has(key));
+            if (missing.length || extra.length) mismatched.push(`  ${source}/locales/${file}: missing ${missing.join(", ") || "none"}; extra ${extra.join(", ") || "none"}`);
+        }
+    }
+    if (mismatched.length) {
+        console.error("Plugin message catalogs differ from English:");
+        for (const line of mismatched) console.error(line);
+        process.exit(1);
+    }
     const baseline = existsSync(baselinePath) ? JSON.parse(readFileSync(baselinePath, "utf8")) : {};
     const worse = Object.entries(counts).filter(([file, n]) => n > (baseline[file] ?? 0));
     if (worse.length) {

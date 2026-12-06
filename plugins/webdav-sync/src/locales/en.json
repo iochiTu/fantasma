@@ -1,0 +1,6 @@
+{
+  "title": "WebDAV sync",
+  "username": "Username",
+  "appPassword": "App password",
+  "timeout": "The request timed out"
+}

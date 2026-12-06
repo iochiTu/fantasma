@@ -1,0 +1,12 @@
+{
+  "note": {
+    "title": "模板笔记",
+    "description": "编辑一段可连接到下游的文字",
+    "placeholder": "双击编辑笔记",
+    "done": "完成"
+  },
+  "overview": {
+    "title": "概览",
+    "body": "在这里放插件的设置内容。"
+  }
+}

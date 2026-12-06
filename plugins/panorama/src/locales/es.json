@@ -1,0 +1,24 @@
+{
+  "node": {
+    "title": "Panorama 3D",
+    "description": "Visor de panoramas de 360°"
+  },
+  "viewer": {
+    "loading": "Cargando el panorama…",
+    "readFailed": "No se pudo leer el panorama. Prueba con un panorama JPG/PNG de proporción 2:1.",
+    "generating": "Generando el panorama…",
+    "generateFailed": "No se generó el panorama. Abre el panel de generación y vuelve a intentarlo.",
+    "openFailed": "No se puede abrir el panorama en este momento. Vuelve a intentarlo.",
+    "doubleClick": "Haz doble clic en el nodo para entrar en el panorama",
+    "preview": "Vista previa del panorama"
+  },
+  "empty": {
+    "saveFailed": "No se guardó el panorama. Vuelve a elegirlo.",
+    "upload": "Subir panorama",
+    "hint": "Sube un panorama equirrectangular 2:1 o describe una escena en el panel de abajo para generarlo"
+  },
+  "reset": {
+    "title": "Borrar este panorama y subir otro",
+    "label": "Reemplazar"
+  }
+}

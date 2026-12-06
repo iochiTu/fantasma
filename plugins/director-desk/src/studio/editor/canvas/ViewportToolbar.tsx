@@ -1,3 +1,4 @@
+import { t } from "../../../i18n";
 import { motionDuration } from "../schema/motion";
 import { useMotionClock, playMotion, stopMotion } from "../store/motionPlayback";
 import {
@@ -95,7 +96,7 @@ export function ViewportToolbar({
   const recording = useRecordingState();
   const duration = useDirectorStore(state => motionDuration(state.project.objects));
   const previewing = useMotionClock(state => state.time !== null);
-  const recordingLabel = { idle: "开始录制", recording: "停止录制", sending: "正在添加视频", retry: "重新添加视频" }[recording];
+  const recordingLabel = t(`toolbar.recordingLabel.${recording}`);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const aspectRatioPanelRef = useRef<HTMLDivElement | null>(null);
   const characterTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -149,7 +150,7 @@ export function ViewportToolbar({
         moreRef.current.open = false;
         moreRef.current.querySelector("summary")?.focus();
       } else if (characterMenuOpen || crowdPanelOpen || modelLibraryOpen || aspectRatioPanelOpen) {
-        const trigger = characterMenuOpen || crowdPanelOpen ? characterTriggerRef.current : modelLibraryOpen ? modelLibraryTriggerRef.current : toolbarRef.current?.querySelector<HTMLButtonElement>('[aria-label="选择画幅比例"]');
+        const trigger = characterMenuOpen || crowdPanelOpen ? characterTriggerRef.current : modelLibraryOpen ? modelLibraryTriggerRef.current : Array.from(toolbarRef.current?.querySelectorAll<HTMLButtonElement>("button[aria-label]") ?? []).find((button) => button.getAttribute("aria-label") === t("toolbar.aspectRatio"));
         setCharacterMenuOpen(false);
         setGeometryMenuOpen(false);
         setCrowdPanelOpen(false);
@@ -312,7 +313,7 @@ export function ViewportToolbar({
         });
       }
     } catch {
-      notify("导入失败，请检查文件格式后重试。");
+      notify(t("toolbar.importFailed"));
     } finally {
       input.value = "";
     }
@@ -327,7 +328,7 @@ export function ViewportToolbar({
       const result = await readPanoramaFile(file);
       addImportedAsset({ kind: "panorama", ...result });
     } catch {
-      notify("导入失败，请检查文件格式后重试。");
+      notify(t("toolbar.importFailed"));
     } finally {
       input.value = "";
     }
@@ -348,24 +349,24 @@ export function ViewportToolbar({
       });
       await addCapturedShots(targetCameraId, results);
     } catch {
-      notify("截图未完成，请重试。");
+      notify(t("toolbar.captureFailed"));
     }
   }
 
   async function toggleRecording() {
     if (recording === "idle") {
       if (typeof MediaRecorder === "undefined" || !HTMLCanvasElement.prototype.captureStream) {
-        notify("此浏览器无法录制画面。请使用支持画布录制的浏览器。");
+        notify(t("toolbar.recordingUnsupported"));
         return;
       }
       try {
         const { view, frame } = getRecordingView();
         startRecording(view, frame, sendRecording, duration);
-        notify("正在录制当前视角");
-      } catch { notify("录制未开始，请确认视口已打开后重试。"); }
+        notify(t("toolbar.recordingStarted"));
+      } catch { notify(t("toolbar.recordingNotStarted")); }
     } else {
       try { await finishRecording(); }
-      catch { notify("录制未能添加到画布，请重试。"); }
+      catch { notify(t("toolbar.recordingNotAdded")); }
     }
   }
 
@@ -459,24 +460,24 @@ export function ViewportToolbar({
   }
 
   const actions: ToolbarAction[] = [
-    { label: "移动", icon: Move3D, mode: "translate", onClick: () => selectTransformMode("translate") },
-    { label: "旋转", icon: Rotate3D, mode: "rotate", onClick: () => selectTransformMode("rotate") },
-    { label: "缩放", icon: Scale3D, mode: "scale", onClick: () => selectTransformMode("scale") },
-    { label: "模型库", icon: Boxes, onClick: toggleModelLibrary },
-    { label: "添加机位", icon: Video, onClick: addCameraFromViewport },
-    { label: "选择画幅比例", icon: Ratio, onClick: toggleAspectRatioPanel },
+    { label: t("toolbar.move"), icon: Move3D, mode: "translate", onClick: () => selectTransformMode("translate") },
+    { label: t("toolbar.rotate"), icon: Rotate3D, mode: "rotate", onClick: () => selectTransformMode("rotate") },
+    { label: t("toolbar.scale"), icon: Scale3D, mode: "scale", onClick: () => selectTransformMode("scale") },
+    { label: t("toolbar.modelLibrary"), icon: Boxes, onClick: toggleModelLibrary },
+    { label: t("toolbar.addCamera"), icon: Video, onClick: addCameraFromViewport },
+    { label: t("toolbar.aspectRatio"), icon: Ratio, onClick: toggleAspectRatioPanel },
   ];
   const moreActions: ToolbarAction[] = [
-    { label: "导入全景图", icon: ImagePlus, onClick: () => panoramaInputRef.current?.click() },
+    { label: t("toolbar.importPanorama"), icon: ImagePlus, onClick: () => panoramaInputRef.current?.click() },
     {
-      label: "导入本地模型",
+      label: t("toolbar.importModel"),
       icon: Box,
       onClick: () => {
         sceneLocalModelInputRef.current?.click();
       },
     },
-    { label: "四方位截图", icon: Grid2X2, onClick: () => void handleCapture("four") },
-    { label: "十二方位截图", icon: Grid3X3, onClick: () => void handleCapture("twelve") },
+    { label: t("toolbar.capture4"), icon: Grid2X2, onClick: () => void handleCapture("four") },
+    { label: t("toolbar.capture12"), icon: Grid3X3, onClick: () => void handleCapture("twelve") },
   ];
 
   function renderActionButton(action: ToolbarAction) {
@@ -515,24 +516,24 @@ export function ViewportToolbar({
 
   return (
     <>
-      <div className="viewport-toolbar" role="group" aria-label="3D视口快捷工具" ref={setToolbarElement}>
+      <div className="viewport-toolbar" role="group" aria-label={t("toolbar.label")} ref={setToolbarElement}>
         {actions.slice(0, 3).map(renderActionButton)}
         <span className="tool-divider" aria-hidden />
         <div className="viewport-toolbar-menu-wrap">
           <button
             aria-expanded={characterMenuOpen}
-            aria-label="添加角色"
+            aria-label={t("toolbar.addCharacter")}
             className="ui-icon-button viewport-toolbar-button"
             ref={characterTriggerRef}
             type="button"
             onClick={toggleCharacterMenu}
           >
             <UserPlus aria-hidden="true" size={17} strokeWidth={1.9} />
-            <span className="viewport-toolbar-label">添加角色</span>
+            <span className="viewport-toolbar-label">{t("toolbar.addCharacter")}</span>
           </button>
         </div>
         {actions.slice(3).map((action) => {
-          if (action.label !== "模型库") {
+          if (action.icon !== Boxes) {
             return renderActionButton(action);
           }
 
@@ -557,7 +558,7 @@ export function ViewportToolbar({
             setCharacterMenuOpen(false); setGeometryMenuOpen(false); setCrowdPanelOpen(false); setModelLibraryOpen(false); setAspectRatioPanelOpen(false);
           }
         }}>
-          <summary className="ui-icon-button viewport-toolbar-button" aria-label="更多工具"><Ellipsis size={17} /><span className="viewport-toolbar-label">更多工具</span></summary>
+          <summary className="ui-icon-button viewport-toolbar-button" aria-label={t("toolbar.more")}><Ellipsis size={17} /><span className="viewport-toolbar-label">{t("toolbar.more")}</span></summary>
           <div className="more-tools-list">{moreActions.map(({ label, icon: Icon, onClick }) => <button key={label} type="button" onClick={() => {
             moreRef.current!.open = false; moreRef.current!.querySelector("summary")?.focus(); onClick();
           }}><Icon size={15} />{label}</button>)}</div>
@@ -566,14 +567,14 @@ export function ViewportToolbar({
         <div className="capture-tools">
           {duration > 0 && recording === "idle" && <button type="button" className="record-action" aria-pressed={previewing}
             onClick={() => previewing ? stopMotion() : playMotion(duration)}>
-            {previewing ? <Square size={14} /> : <Play size={15} />}{previewing ? "停止预览" : "预览轨迹"}
+            {previewing ? <Square size={14} /> : <Play size={15} />}{previewing ? t("toolbar.stopPreview") : t("toolbar.previewMotion")}
           </button>}
-          <button className="shot-action" type="button" aria-label="当前视角截图" onClick={() => void handleCapture("current")}><Camera size={16} />拍照</button>
+          <button className="shot-action" type="button" aria-label={t("toolbar.captureCurrent")} onClick={() => void handleCapture("current")}><Camera size={16} />{t("toolbar.shoot")}</button>
           <button className="record-action" type="button" disabled={recording === "sending"} aria-pressed={recording === "recording"} aria-label={recordingLabel} onClick={() => void toggleRecording()}>
             {recording === "recording" ? <Square size={14} /> : <Video size={16} />}
-            {recording === "idle" ? "录制" : recording === "recording" ? "停止录制" : recordingLabel}
+            {recording === "idle" ? t("toolbar.record") : recording === "recording" ? t("toolbar.recordingLabel.recording") : recordingLabel}
           </button>
-          {recording === "retry" && <button type="button" className="record-action" onClick={discardRecording}>放弃录制</button>}
+          {recording === "retry" && <button type="button" className="record-action" onClick={discardRecording}>{t("toolbar.discardRecording")}</button>}
         </div>
       </div>
       {characterMenuOpen ? (
@@ -581,7 +582,7 @@ export function ViewportToolbar({
           ref={characterMenuRef}
           className="viewport-toolbar-menu"
           role="menu"
-          aria-label="选择角色体型"
+          aria-label={t("toolbar.chooseBody")}
           style={characterMenuStyle}
         >
           {BODY_TYPE_OPTIONS.map((option) => (
@@ -612,7 +613,7 @@ export function ViewportToolbar({
               onFocus={openCrowdPanel}
               onMouseEnter={openCrowdPanel}
             >
-              <span>群众 (3x3)</span>
+              <span>{t("toolbar.crowd3x3")}</span>
               <ChevronRight aria-hidden="true" size={14} strokeWidth={1.8} />
             </button>
           </div>
@@ -635,7 +636,7 @@ export function ViewportToolbar({
                 setCrowdPanelOpen(false);
               }}
             >
-              <span>几何模型</span>
+              <span>{t("geometry.model")}</span>
               <ChevronRight aria-hidden="true" size={14} strokeWidth={1.8} />
             </button>
           </div>
@@ -646,19 +647,19 @@ export function ViewportToolbar({
           ref={crowdPanelRef}
           className="viewport-toolbar-crowd-panel"
           role="dialog"
-          aria-label="添加群众阵列"
+          aria-label={t("toolbar.addCrowd")}
           style={crowdPanelStyle}
         >
           <div className="viewport-toolbar-crowd-panel-header">
-            <h2 className="viewport-toolbar-crowd-panel-title">添加群众阵列</h2>
-            <span className="viewport-toolbar-crowd-panel-count">共{crowdTotalCount}人</span>
+            <h2 className="viewport-toolbar-crowd-panel-title">{t("toolbar.addCrowd")}</h2>
+            <span className="viewport-toolbar-crowd-panel-count">{t("toolbar.crowdTotal", { count: crowdTotalCount })}</span>
           </div>
           <div className="viewport-toolbar-crowd-grid">
             <label className="viewport-toolbar-crowd-field">
-              <span>行数</span>
+              <span>{t("toolbar.rows")}</span>
               <input
                 className="ui-field"
-                aria-label="群众行数"
+                aria-label={t("toolbar.crowdRows")}
                 inputMode="numeric"
                 type="number"
                 min={MIN_CROWD_GRID_SIZE}
@@ -671,10 +672,10 @@ export function ViewportToolbar({
               ×
             </span>
             <label className="viewport-toolbar-crowd-field">
-              <span>列数</span>
+              <span>{t("toolbar.columns")}</span>
               <input
                 className="ui-field"
-                aria-label="群众列数"
+                aria-label={t("toolbar.crowdColumns")}
                 inputMode="numeric"
                 type="number"
                 min={MIN_CROWD_GRID_SIZE}
@@ -684,10 +685,10 @@ export function ViewportToolbar({
               />
             </label>
             <label className="viewport-toolbar-crowd-field viewport-toolbar-crowd-field-spacing">
-              <span>间距</span>
+              <span>{t("toolbar.spacing")}</span>
               <input
                 className="ui-field"
-                aria-label="群众间距"
+                aria-label={t("toolbar.crowdSpacing")}
                 inputMode="decimal"
                 type="number"
                 min={MIN_CROWD_SPACING}
@@ -700,15 +701,15 @@ export function ViewportToolbar({
           </div>
           <div className="viewport-toolbar-crowd-actions">
             <button className="viewport-toolbar-crowd-cancel camera-capture-clear-all" type="button" onClick={closeCrowdPanel}>
-              取消
+              {t("common.cancel")}
             </button>
             <button
-              aria-label="添加群众"
+              aria-label={t("toolbar.addCrowdConfirm")}
               className="viewport-toolbar-crowd-confirm camera-capture-send-all"
               type="button"
               onClick={addCrowd}
             >
-              添加
+              {t("toolbar.add")}
             </button>
           </div>
         </div>
@@ -718,7 +719,7 @@ export function ViewportToolbar({
           ref={geometryMenuRef}
           className="viewport-toolbar-submenu"
           role="menu"
-          aria-label="选择几何模型"
+          aria-label={t("toolbar.chooseGeometry")}
           style={geometryMenuStyle}
         >
           {GEOMETRY_PRIMITIVE_OPTIONS.map((option) => (
@@ -738,13 +739,13 @@ export function ViewportToolbar({
           ref={modelLibraryPanelRef}
           className="model-library-panel"
           role="dialog"
-          aria-label="模型库"
+          aria-label={t("toolbar.modelLibrary")}
           style={modelLibraryPanelStyle}
         >
           <div className="model-library-header">
-            <h2 className="model-library-title">模型库</h2>
+            <h2 className="model-library-title">{t("toolbar.modelLibrary")}</h2>
             <button
-              aria-label="关闭模型库"
+              aria-label={t("toolbar.closeModelLibrary")}
               className="top-bar-action-button model-library-close-button"
               type="button"
               onClick={() => setModelLibraryOpen(false)}
@@ -753,22 +754,22 @@ export function ViewportToolbar({
             </button>
           </div>
           {activeModelLibraryItems.length === 0 ? (
-            <div className="model-library-empty-state object-search-empty-state" role="status" aria-label="暂无任何模型">
+            <div className="model-library-empty-state object-search-empty-state" role="status" aria-label={t("toolbar.noModels")}>
               <span className="object-search-empty-icon" data-testid="my-models-empty-icon">
                 <Boxes aria-hidden="true" size={16} strokeWidth={1.8} />
               </span>
-              <span>暂无任何模型</span>
+              <span>{t("toolbar.noModels")}</span>
               <button className="top-bar-action-button model-library-empty-action" type="button" onClick={() => void handleMyModelsImport()}>
-                本地导入
+                {t("toolbar.importLocal")}
               </button>
             </div>
           ) : (
-            <div className="model-library-grid" role="list" aria-label="模型列表">
+            <div className="model-library-grid" role="list" aria-label={t("toolbar.modelList")}>
               {activeModelLibraryItems.map((item) => (
 
                   <div key={item.id} className="model-library-card-wrap">
                     <button
-                      aria-label={`添加模型 ${item.name}`}
+                      aria-label={t("toolbar.addModel", { name: item.name ?? "" })}
                       className="model-library-card"
                       type="button"
                       onClick={() => {
@@ -782,7 +783,7 @@ export function ViewportToolbar({
                       <span className="model-library-name">{item.name}</span>
                     </button>
                     <button
-                      aria-label={`删除模型 ${item.name}`}
+                      aria-label={t("toolbar.deleteModel", { name: item.name ?? "" })}
                       className="model-library-card-delete"
                       type="button"
                       onClick={() => {
@@ -795,7 +796,7 @@ export function ViewportToolbar({
               ))}
 
                 <button
-                  aria-label="本地导入"
+                  aria-label={t("toolbar.importLocal")}
                   className="model-library-card model-library-import-card"
                   type="button"
                   onClick={() => void handleMyModelsImport()}
@@ -803,7 +804,7 @@ export function ViewportToolbar({
                   <span className="model-library-thumb model-library-thumb-import" aria-hidden="true">
                     <Plus size={28} strokeWidth={1.8} />
                   </span>
-                  <span className="model-library-name">本地导入</span>
+                  <span className="model-library-name">{t("toolbar.importLocal")}</span>
                 </button>
             </div>
           )}
@@ -814,11 +815,11 @@ export function ViewportToolbar({
           ref={aspectRatioPanelRef}
           className="viewport-aspect-panel"
           role="dialog"
-          aria-label="比例"
+          aria-label={t("toolbar.ratio")}
           style={aspectRatioPanelStyle}
         >
-          <h2 className="viewport-aspect-panel-title">比例</h2>
-          <div className="viewport-aspect-panel-grid" role="group" aria-label="画幅比例选项">
+          <h2 className="viewport-aspect-panel-title">{t("toolbar.ratio")}</h2>
+          <div className="viewport-aspect-panel-grid" role="group" aria-label={t("toolbar.ratioOptions")}>
             {VIEWPORT_ASPECT_RATIO_OPTIONS.map((option) => {
               const active = option.id === viewportAspectRatio;
               const frameClassName = `viewport-aspect-option-frame viewport-aspect-option-frame-${option.id.replace(":", "-")}`;

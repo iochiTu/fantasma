@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { PluginLayout, PluginLayoutProps } from "@infinite-canvas/plugin-sdk";
+import { t, useT } from "../i18n";
 
 const narrow = window.matchMedia("(max-width: 767px)");
 const subscribeWidth = (listener: () => void) => {
@@ -8,15 +9,16 @@ const subscribeWidth = (listener: () => void) => {
 };
 
 function SidebarLayout({ items, Link, brand, actions, navigation, children }: PluginLayoutProps) {
+    const t = useT();
     const mobile = useSyncExternalStore(subscribeWidth, () => narrow.matches);
     return <div className="theme-workspace">
         {mobile ? <div className="theme-workspace-mobile">{navigation}</div> : <aside className="theme-workspace-rail">
             <div className="theme-workspace-brand">{brand}</div>
-            <nav aria-label="主导航">{items.map((item) => <Link key={item.id} to={item.to} aria-current={item.active ? "page" : undefined}>{item.label}</Link>)}</nav>
+            <nav aria-label={t("sidebar.mainNavigation")}>{items.map((item) => <Link key={item.id} to={item.to} aria-current={item.active ? "page" : undefined}>{item.label}</Link>)}</nav>
             <div className="theme-workspace-actions">{actions}</div>
         </aside>}
         <div className="theme-workspace-page">{children}</div>
     </div>;
 }
 
-export const sidebar: PluginLayout = { id: "themes:sidebar", name: "侧栏导航", description: "导航固定在左侧，窄屏自动改用顶部菜单", Frame: SidebarLayout };
+export const sidebar: PluginLayout = { id: "themes:sidebar", get name() { return t("sidebar.name"); }, get description() { return t("sidebar.description"); }, Frame: SidebarLayout };

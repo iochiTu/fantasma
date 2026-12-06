@@ -24,6 +24,7 @@ import { storage } from "@workbench/services/storage/runtime";
 import { hostTransactions } from "@workbench/lib/canvas/host-transaction";
 import type { CanvasSession as WorkbenchCanvasSession } from "@workbench/lib/canvas/canvas-session";
 import { usePluginStore } from "@workbench/stores/use-plugin-store";
+import { pluginLocale } from "./plugin-locale";
 
 type Instance = { pkg: PluginPackage; scope: PluginScope; ctx: PluginContext; registrations: RegistryInstance; starting?: Promise<void>; stopping?: Promise<void>; lateCleanup?: () => void | Promise<void> };
 type Handler = (payload: never) => void | Promise<void>;
@@ -386,7 +387,7 @@ function createPluginInstance(pkg: PluginPackage, scope: PluginScope, registry =
 async function importPlugin(pkg: PluginPackage, source: string | InstalledPlugin, scope: PluginScope) {
     scope.assertActive();
     const id = pkg.infiniteCanvas.id;
-    (globalThis as unknown as { InfiniteCanvasRuntime: unknown }).InfiniteCanvasRuntime = { React, reactDom, jsxRuntime, jsxDevRuntime, radix };
+    (globalThis as unknown as { InfiniteCanvasRuntime: unknown }).InfiniteCanvasRuntime = { React, reactDom, jsxRuntime, jsxDevRuntime, radix, locale: pluginLocale };
     const url = typeof source === "string" ? URL.createObjectURL(new Blob([source], { type: "text/javascript" })) : await openClientFiles(source, scope);
     let plugin: CanvasPlugin;
     try { plugin = (await import(/* @vite-ignore */ url)).default; }

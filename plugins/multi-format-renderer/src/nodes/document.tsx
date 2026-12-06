@@ -6,10 +6,12 @@ import { RendererPanel } from "./panel";
 import { HtmlEditor, HtmlPreview } from "./html";
 import { MarkdownEditor, MarkdownPreview } from "./markdown";
 import { EmptyHint, SvgEditor, SvgPreview } from "./svg";
+import { t, useT } from "../i18n";
 
 function FormatTabs({ ctx, format }: CanvasNodeContentProps & { format: Format }) {
+    const t = useT();
     return (
-        <div role="tablist" aria-label="内容格式" style={{ display: "inline-flex", gap: 2, padding: 2, borderRadius: 8, background: ctx.theme.toolbar.itemHover }} onMouseDown={(e) => e.stopPropagation()}>
+        <div role="tablist" aria-label={t("node.format")} style={{ display: "inline-flex", gap: 2, padding: 2, borderRadius: 8, background: ctx.theme.toolbar.itemHover }} onMouseDown={(e) => e.stopPropagation()}>
             {(Object.keys(formats) as Format[]).map((key) => (
                 <button
                     key={key}
@@ -27,10 +29,11 @@ function FormatTabs({ ctx, format }: CanvasNodeContentProps & { format: Format }
 }
 
 function DocumentContent({ ctx }: CanvasNodeContentProps) {
+    const t = useT();
     const format = formatOf(ctx.node);
     const content = (ctx.node.metadata?.content as string | undefined) || "";
-    if (ctx.node.metadata?.status === "loading") return <p role="status">正在生成…</p>;
-    if (ctx.node.metadata?.status === "error") return <p>内容未生成，请重试。</p>;
+    if (ctx.node.metadata?.status === "loading") return <p role="status">{t("generating")}</p>;
+    if (ctx.node.metadata?.status === "error") return <p>{t("node.failed")}</p>;
     if (ctx.node.metadata?.editing) {
         const editor = format === "html" ? <HtmlEditor ctx={ctx} value={content} /> : format === "markdown" ? <MarkdownEditor ctx={ctx} /> : <SvgEditor ctx={ctx} />;
         return (
@@ -46,9 +49,9 @@ function DocumentContent({ ctx }: CanvasNodeContentProps) {
 
 export const renderer: CanvasNodeDefinition = {
     type: "multi-format-renderer:document",
-    title: "内容渲染",
+    get title() { return t("node.title"); },
     icon: <FileCode />,
-    description: "HTML、Markdown 或 SVG",
+    get description() { return t("node.description"); },
     defaultSize: { width: 380, height: 320 },
     defaultMetadata: { content: "", format: "markdown" },
     minimapColor: "#6366f1",

@@ -1,3 +1,4 @@
+import { t } from "../../../i18n";
 import {
   InspectorAxisGroup,
   InspectorColorField,
@@ -34,74 +35,74 @@ export function PropPanel() {
   const propColor = prop.color ?? "#d7e7ff";
 
   return (
-    <InspectorPanel title="模型" ariaLabel="模型右侧属性面板" className="prop-inspector">
-      <InspectorTextField label="名称" ariaLabel="模型名称" value={prop.name} onChange={(value) => updateObjectName(prop.id, value)} />
+    <InspectorPanel title={t("prop.title")} ariaLabel={t("prop.panel")} className="prop-inspector">
+      <InspectorTextField label={t("fields.name")} ariaLabel={t("prop.nameAria")} value={prop.name} onChange={(value) => updateObjectName(prop.id, value)} />
       <InspectorAxisGroup
-        label="位置"
+        label={t("fields.position")}
         axes={[
           {
             axis: "X",
-            ariaLabel: "模型位置 X",
+            ariaLabel: `${t("prop.positionAria")} X`,
             value: prop.transform.position[0],
             onChange: (value) => updateObjectTransform(prop.id, { position: replaceAxis(prop.transform.position, 0, Number(value)) }),
           },
           {
             axis: "Y",
-            ariaLabel: "模型位置 Y",
+            ariaLabel: `${t("prop.positionAria")} Y`,
             value: prop.transform.position[1],
             onChange: (value) => updateObjectTransform(prop.id, { position: replaceAxis(prop.transform.position, 1, Number(value)) }),
           },
           {
             axis: "Z",
-            ariaLabel: "模型位置 Z",
+            ariaLabel: `${t("prop.positionAria")} Z`,
             value: prop.transform.position[2],
             onChange: (value) => updateObjectTransform(prop.id, { position: replaceAxis(prop.transform.position, 2, Number(value)) }),
           },
         ]}
       />
       <InspectorAxisGroup
-        label="旋转"
+        label={t("fields.rotation")}
         axes={[
           {
             axis: "X",
-            ariaLabel: "模型旋转 X",
+            ariaLabel: `${t("prop.rotationAria")} X`,
             value: prop.transform.rotation[0],
             onChange: (value) => updateObjectTransform(prop.id, { rotation: replaceAxis(prop.transform.rotation, 0, Number(value)) }),
           },
           {
             axis: "Y",
-            ariaLabel: "模型旋转 Y",
+            ariaLabel: `${t("prop.rotationAria")} Y`,
             value: prop.transform.rotation[1],
             onChange: (value) => updateObjectTransform(prop.id, { rotation: replaceAxis(prop.transform.rotation, 1, Number(value)) }),
           },
           {
             axis: "Z",
-            ariaLabel: "模型旋转 Z",
+            ariaLabel: `${t("prop.rotationAria")} Z`,
             value: prop.transform.rotation[2],
             onChange: (value) => updateObjectTransform(prop.id, { rotation: replaceAxis(prop.transform.rotation, 2, Number(value)) }),
           },
         ]}
       />
       <InspectorAxisGroup
-        label="缩放"
+        label={t("fields.scale")}
         axes={[
           {
             axis: "X",
-            ariaLabel: "模型缩放 X",
+            ariaLabel: `${t("prop.scaleAria")} X`,
             step: "0.01",
             value: prop.transform.scale[0],
             onChange: (value) => updateObjectTransform(prop.id, { scale: replaceAxis(prop.transform.scale, 0, Number(value)) }),
           },
           {
             axis: "Y",
-            ariaLabel: "模型缩放 Y",
+            ariaLabel: `${t("prop.scaleAria")} Y`,
             step: "0.01",
             value: prop.transform.scale[1],
             onChange: (value) => updateObjectTransform(prop.id, { scale: replaceAxis(prop.transform.scale, 1, Number(value)) }),
           },
           {
             axis: "Z",
-            ariaLabel: "模型缩放 Z",
+            ariaLabel: `${t("prop.scaleAria")} Z`,
             step: "0.01",
             value: prop.transform.scale[2],
             onChange: (value) => updateObjectTransform(prop.id, { scale: replaceAxis(prop.transform.scale, 2, Number(value)) }),
@@ -109,9 +110,9 @@ export function PropPanel() {
         ]}
       />
       <InspectorRangeNumberField
-        label="统一缩放"
-        rangeAriaLabel="模型统一缩放滑杆"
-        numberAriaLabel="模型统一缩放"
+        label={t("fields.uniformScale")}
+        rangeAriaLabel={t("common.slider", { label: t("prop.uniformScaleAria") })}
+        numberAriaLabel={t("prop.uniformScaleAria")}
         max="3"
         min="0.2"
         step="0.01"
@@ -119,9 +120,9 @@ export function PropPanel() {
         onValueChange={(value) => updateUniformScale(prop.id, Number(value))}
       />
       <InspectorColorField
-        label="颜色"
-        colorAriaLabel="模型颜色"
-        hexAriaLabel="模型颜色 HEX"
+        label={t("fields.color")}
+        colorAriaLabel={t("prop.colorAria")}
+        hexAriaLabel={`${t("prop.colorAria")} HEX`}
         value={propColor}
         onColorChange={(value) => updateObjectColor(prop.id, value)}
         onHexChange={(value) => updateObjectColor(prop.id, value)}

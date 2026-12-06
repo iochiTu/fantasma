@@ -4,6 +4,7 @@
 import { Globe, Image as ImageIcon, Move3d } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CanvasNodeDefinition, CanvasNodeContentProps, CanvasNodeContext } from "@infinite-canvas/plugin-sdk";
+import { t, useT } from "../i18n";
 
 // three 随浏览器入口打包，首次打开节点时初始化。
 let threePromise: Promise<any> | undefined;
@@ -25,6 +26,7 @@ const PANORAMA_SYSTEM_PROMPT =
 // 自适应容器尺寸(ResizeObserver);超过 GPU 上限的大图先降采样,避免加载失败。
 // ---------------------------------------------------------------------------
 function PanoramaViewer({ src, ctx, signal }: { src: string; ctx: CanvasNodeContext; signal: AbortSignal }) {
+    const t = useT();
     const mountRef = useRef<HTMLDivElement>(null);
     const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
 
@@ -200,7 +202,7 @@ function PanoramaViewer({ src, ctx, signal }: { src: string; ctx: CanvasNodeCont
             <div ref={mountRef} data-canvas-no-zoom onMouseDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()} style={{ position: "absolute", inset: 0 }} />
             {status !== "ready" ? (
                 <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", pointerEvents: "none", color: ctx.theme.node.placeholder, fontSize: 13, background: status === "error" ? "rgba(0,0,0,0.6)" : `linear-gradient(135deg, ${ctx.theme.node.fill}, #000)` }}>
-                    {status === "error" ? "全景图读取失败,请换 2:1 的 JPG/PNG 全景图" : "正在加载全景…"}
+                    {status === "error" ? t("viewer.readFailed") : t("viewer.loading")}
                 </div>
             ) : null}
         </div>
@@ -212,6 +214,7 @@ function PanoramaViewer({ src, ctx, signal }: { src: string; ctx: CanvasNodeCont
 // 整块不可点,避免误触;拖动节点照常。
 // ---------------------------------------------------------------------------
 function PanoramaEmpty({ ctx }: { ctx: CanvasNodeContext }) {
+    const tr = useT();
     const [failed, setFailed] = useState(false);
     const fileRef = useRef<HTMLInputElement>(null);
 
@@ -246,15 +249,15 @@ function PanoramaEmpty({ ctx }: { ctx: CanvasNodeContext }) {
 
     return (
         <div style={{ height: "100%", width: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, padding: 20, borderRadius: 16, boxSizing: "border-box", background: t.node.fill }}>
-            {failed && <p role="alert">全景图未能保存，请重新选择。</p>}
+            {failed && <p role="alert">{tr("empty.saveFailed")}</p>}
             <Globe size={34} aria-hidden />
             <div data-canvas-no-zoom onMouseDown={(e) => e.stopPropagation()} style={{ display: "flex", gap: 10 }}>
                 <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => onPick(e.target.files?.[0])} />
                 <button type="button" style={baseBtn} onClick={() => fileRef.current?.click()}>
-                    <ImageIcon size={16} aria-hidden style={{ marginRight: 6, verticalAlign: "-3px" }} />上传全景图
+                    <ImageIcon size={16} aria-hidden style={{ marginRight: 6, verticalAlign: "-3px" }} />{tr("empty.upload")}
                 </button>
             </div>
-            <span style={{ fontSize: 12, color: t.node.placeholder, textAlign: "center" }}>上传 2:1 等距柱状全景图，或在下方对话框描述场景生成</span>
+            <span style={{ fontSize: 12, color: t.node.placeholder, textAlign: "center" }}>{tr("empty.hint")}</span>
         </div>
     );
 }
@@ -270,6 +273,7 @@ function getPanoramaSource(ctx: CanvasNodeContext): PanoramaSource | null {
 }
 
 function PanoramaContent({ ctx }: CanvasNodeContentProps) {
+    const t = useT();
     useSyncExternalStore(ctx.subscribe, ctx.getSnapshot);
     const source = getPanoramaSource(ctx);
     const active = useRef<PanoramaRead | null>(null);
@@ -329,22 +333,22 @@ function PanoramaContent({ ctx }: CanvasNodeContentProps) {
     useEffect(() => {
         if (interactive && view) void open();
     }, [interactive, view?.source.nodeId, view?.source.storageKey, view?.source.url]);
-    if (ctx.node.metadata?.status === "loading") return <p role="status">正在生成全景图…</p>;
-    if (ctx.node.metadata?.status === "error") return <p>全景图未生成，请打开生成面板重试。</p>;
+    if (ctx.node.metadata?.status === "loading") return <p role="status">{t("viewer.generating")}</p>;
+    if (ctx.node.metadata?.status === "error") return <p>{t("viewer.generateFailed")}</p>;
     if (!source) return <PanoramaEmpty ctx={ctx} />;
     if (interactive && view?.original && !view.signal.aborted) return <PanoramaViewer src={view.original} ctx={ctx} signal={view.signal} />;
-    const hint = failed ? "全景图暂时无法打开，请重试" : interactive || loading ? "正在加载全景…" : "双击节点进入全景";
+    const hint = failed ? t("viewer.openFailed") : interactive || loading ? t("viewer.loading") : t("viewer.doubleClick");
     return <div style={{ position: "relative", height: "100%", width: "100%", display: "grid", placeItems: "center", color: ctx.theme.node.text }}>
-        {view?.preview && <img src={view.preview} onError={() => setView((current) => current && ({ ...current, preview: undefined }))} alt="全景预览" style={{ position: "absolute", width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }} />}
+        {view?.preview && <img src={view.preview} onError={() => setView((current) => current && ({ ...current, preview: undefined }))} alt={t("viewer.preview")} style={{ position: "absolute", width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }} />}
         <div role={failed ? "alert" : "status"} style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: 6, border: `1px solid ${ctx.theme.node.stroke}`, borderRadius: 999, padding: "6px 14px", fontSize: 12, background: ctx.theme.toolbar.panel, color: ctx.theme.node.text, pointerEvents: "none" }}><Move3d size={14} aria-hidden />{hint}</div>
     </div>;
 }
 
 export const viewer: CanvasNodeDefinition = {
     type: "panorama:viewer",
-    title: "3D 全景",
+    get title() { return t("node.title"); },
     icon: <Globe />,
-    description: "360° 全景查看器",
+    get description() { return t("node.description"); },
     defaultSize: { width: 480, height: 240 },
     // 等距柱状全景图固定 2:1，缩放节点时保持比例。
     keepAspectRatio: () => true,

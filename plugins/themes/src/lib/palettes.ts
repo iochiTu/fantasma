@@ -1,6 +1,6 @@
 import type { PluginAppearance, PluginContext } from "@infinite-canvas/plugin-sdk";
 import { themes } from "@infinite-canvas/plugin-sdk/builtin";
-import { presets } from "./presets";
+import { presets, withPresetText } from "./presets";
 
 export let palettes: Record<string, PluginAppearance> = {};
 const releases = new Map<string, () => void>();
@@ -12,7 +12,8 @@ function registerPalette(ctx: PluginContext, id: string, palette: PluginAppearan
     else delete next[id];
     palettes = next;
     releases.get(id)?.();
-    releases.set(id, ctx.extensions.contribute(themes, { id, value: palette ?? presets.find((preset) => preset.id === id)! }));
+    const preset = presets.find((item) => item.id === id)!;
+    releases.set(id, ctx.extensions.contribute(themes, { id, value: palette ? withPresetText(palette, preset) : preset }));
 }
 
 export async function loadPalettes(ctx: PluginContext) {

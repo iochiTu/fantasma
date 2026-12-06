@@ -1,3 +1,4 @@
+import { t } from "../../../i18n";
 import { MotionPanel } from "./MotionPanel";
 import { useMemo, useState } from "react";
 import {
@@ -47,7 +48,7 @@ export function CharacterPanel() {
           crowdMembers,
           crowdAnchor,
           role: crowdMembers[crowdMembers.length - 1] ?? crowdMembers[0],
-          name: crowdMembers[0]?.crowdLabel ?? "群众",
+          name: crowdMembers[0]?.crowdLabel ?? t("tree.crowd"),
           color: crowdMembers[0]?.color ?? "#4F8EF7",
         };
       }
@@ -75,95 +76,95 @@ export function CharacterPanel() {
   const tab = isCrowd && activeTab === "motion" ? "properties" : activeTab;
   const poseGroups = [
     {
-      title: "身体",
+      title: t("pose.groups.body"),
       controls: [
-        { key: "body.pitch", label: "前倾" },
-        { key: "body.yaw", label: "转身" },
-        { key: "body.roll", label: "侧倾" },
+        { key: "body.pitch", label: t("pose.controls.leanForward") },
+        { key: "body.yaw", label: t("pose.controls.turn") },
+        { key: "body.roll", label: t("pose.controls.leanSide") },
       ],
     },
     {
-      title: "躯干",
+      title: t("pose.groups.torso"),
       controls: [
-        { key: "torso.pitch", label: "前倾" },
-        { key: "torso.yaw", label: "扭转" },
-        { key: "torso.roll", label: "侧倾" },
+        { key: "torso.pitch", label: t("pose.controls.leanForward") },
+        { key: "torso.yaw", label: t("pose.controls.twist") },
+        { key: "torso.roll", label: t("pose.controls.leanSide") },
       ],
     },
     {
-      title: "头部",
+      title: t("pose.groups.head"),
       controls: [
-        { key: "head.pitch", label: "点头" },
-        { key: "head.yaw", label: "转头" },
-        { key: "head.roll", label: "歪头" },
+        { key: "head.pitch", label: t("pose.controls.nod") },
+        { key: "head.yaw", label: t("pose.controls.turnHead") },
+        { key: "head.roll", label: t("pose.controls.tiltHead") },
       ],
     },
     {
-      title: "左肩",
+      title: t("pose.groups.leftShoulder"),
       controls: [
-        { key: "leftShoulder.pitch", label: "前举" },
-        { key: "leftShoulder.spread", label: "外展" },
-        { key: "leftShoulder.twist", label: "扭转" },
+        { key: "leftShoulder.pitch", label: t("pose.controls.raiseForward") },
+        { key: "leftShoulder.spread", label: t("pose.controls.spread") },
+        { key: "leftShoulder.twist", label: t("pose.controls.twist") },
       ],
     },
     {
-      title: "右肩",
+      title: t("pose.groups.rightShoulder"),
       controls: [
-        { key: "rightShoulder.pitch", label: "前举" },
-        { key: "rightShoulder.spread", label: "外展" },
-        { key: "rightShoulder.twist", label: "扭转" },
+        { key: "rightShoulder.pitch", label: t("pose.controls.raiseForward") },
+        { key: "rightShoulder.spread", label: t("pose.controls.spread") },
+        { key: "rightShoulder.twist", label: t("pose.controls.twist") },
       ],
     },
     {
-      title: "左肘",
-      controls: [{ key: "leftElbow.bend", label: "弯曲" }],
+      title: t("pose.groups.leftElbow"),
+      controls: [{ key: "leftElbow.bend", label: t("pose.controls.bend") }],
     },
     {
-      title: "右肘",
-      controls: [{ key: "rightElbow.bend", label: "弯曲" }],
+      title: t("pose.groups.rightElbow"),
+      controls: [{ key: "rightElbow.bend", label: t("pose.controls.bend") }],
     },
     {
-      title: "左髋",
+      title: t("pose.groups.leftHip"),
       controls: [
-        { key: "leftHip.pitch", label: "前抬" },
-        { key: "leftHip.spread", label: "外展" },
-        { key: "leftHip.twist", label: "扭转" },
+        { key: "leftHip.pitch", label: t("pose.controls.liftForward") },
+        { key: "leftHip.spread", label: t("pose.controls.spread") },
+        { key: "leftHip.twist", label: t("pose.controls.twist") },
       ],
     },
     {
-      title: "右髋",
+      title: t("pose.groups.rightHip"),
       controls: [
-        { key: "rightHip.pitch", label: "前抬" },
-        { key: "rightHip.spread", label: "外展" },
-        { key: "rightHip.twist", label: "扭转" },
+        { key: "rightHip.pitch", label: t("pose.controls.liftForward") },
+        { key: "rightHip.spread", label: t("pose.controls.spread") },
+        { key: "rightHip.twist", label: t("pose.controls.twist") },
       ],
     },
     {
-      title: "左膝",
-      controls: [{ key: "leftKnee.bend", label: "弯曲" }],
+      title: t("pose.groups.leftKnee"),
+      controls: [{ key: "leftKnee.bend", label: t("pose.controls.bend") }],
     },
     {
-      title: "右膝",
-      controls: [{ key: "rightKnee.bend", label: "弯曲" }],
+      title: t("pose.groups.rightKnee"),
+      controls: [{ key: "rightKnee.bend", label: t("pose.controls.bend") }],
     },
   ] as const;
 
   return (
     <InspectorPanel
-      title="角色"
-      ariaLabel="角色右侧属性面板"
+      title={t("character.title")}
+      ariaLabel={t("character.panel")}
       className="character-inspector"
       tabs={[
-        { label: "属性", active: tab === "properties", onClick: () => setActiveTab("properties") },
-        ...(!isCrowd ? [{ label: "轨迹", active: tab === "motion", onClick: () => setActiveTab("motion") }] : []),
-        { label: "姿势", active: tab === "pose", onClick: () => setActiveTab("pose") },
+        { label: t("shell.properties"), active: tab === "properties", onClick: () => setActiveTab("properties") },
+        ...(!isCrowd ? [{ label: t("tabs.motion"), active: tab === "motion", onClick: () => setActiveTab("motion") }] : []),
+        { label: t("tabs.pose"), active: tab === "pose", onClick: () => setActiveTab("pose") },
       ]}
     >
       {tab === "motion" ? <MotionPanel key={role.id} object={role} /> : tab === "properties" ? (
         <>
           <InspectorTextField
-            label="名称"
-            ariaLabel="角色名称"
+            label={t("fields.name")}
+            ariaLabel={t("character.nameAria")}
             value={selection.name}
             onChange={(value) => {
               if (isCrowd && selection.crowdId) {
@@ -175,11 +176,11 @@ export function CharacterPanel() {
             }}
           />
           <InspectorAxisGroup
-            label="位置"
+            label={t("fields.position")}
             axes={[
               {
                 axis: "X",
-                ariaLabel: "角色位置 X",
+                ariaLabel: `${t("character.positionAria")} X`,
                 value: transform.position[0],
                 onChange: (value) =>
                   isCrowd && selection.crowdId
@@ -192,7 +193,7 @@ export function CharacterPanel() {
               },
               {
                 axis: "Y",
-                ariaLabel: "角色位置 Y",
+                ariaLabel: `${t("character.positionAria")} Y`,
                 value: transform.position[1],
                 onChange: (value) =>
                   isCrowd && selection.crowdId
@@ -205,7 +206,7 @@ export function CharacterPanel() {
               },
               {
                 axis: "Z",
-                ariaLabel: "角色位置 Z",
+                ariaLabel: `${t("character.positionAria")} Z`,
                 value: transform.position[2],
                 onChange: (value) =>
                   isCrowd && selection.crowdId
@@ -219,11 +220,11 @@ export function CharacterPanel() {
             ]}
           />
           <InspectorAxisGroup
-            label="旋转"
+            label={t("fields.rotation")}
             axes={[
               {
                 axis: "X",
-                ariaLabel: "角色旋转 X",
+                ariaLabel: `${t("character.rotationAria")} X`,
                 value: transform.rotation[0],
                 onChange: (value) =>
                   isCrowd && selection.crowdId
@@ -236,7 +237,7 @@ export function CharacterPanel() {
               },
               {
                 axis: "Y",
-                ariaLabel: "角色旋转 Y",
+                ariaLabel: `${t("character.rotationAria")} Y`,
                 value: transform.rotation[1],
                 onChange: (value) =>
                   isCrowd && selection.crowdId
@@ -249,7 +250,7 @@ export function CharacterPanel() {
               },
               {
                 axis: "Z",
-                ariaLabel: "角色旋转 Z",
+                ariaLabel: `${t("character.rotationAria")} Z`,
                 value: transform.rotation[2],
                 onChange: (value) =>
                   isCrowd && selection.crowdId
@@ -263,11 +264,11 @@ export function CharacterPanel() {
             ]}
           />
           <InspectorAxisGroup
-            label="缩放"
+            label={t("fields.scale")}
             axes={[
               {
                 axis: "X",
-                ariaLabel: "角色缩放 X",
+                ariaLabel: `${t("character.scaleAria")} X`,
                 step: "0.01",
                 value: transform.scale[0],
                 onChange: (value) =>
@@ -281,7 +282,7 @@ export function CharacterPanel() {
               },
               {
                 axis: "Y",
-                ariaLabel: "角色缩放 Y",
+                ariaLabel: `${t("character.scaleAria")} Y`,
                 step: "0.01",
                 value: transform.scale[1],
                 onChange: (value) =>
@@ -295,7 +296,7 @@ export function CharacterPanel() {
               },
               {
                 axis: "Z",
-                ariaLabel: "角色缩放 Z",
+                ariaLabel: `${t("character.scaleAria")} Z`,
                 step: "0.01",
                 value: transform.scale[2],
                 onChange: (value) =>
@@ -310,9 +311,9 @@ export function CharacterPanel() {
             ]}
           />
           <InspectorRangeNumberField
-            label="统一缩放"
-            rangeAriaLabel="角色统一缩放滑杆"
-            numberAriaLabel="角色统一缩放"
+            label={t("fields.uniformScale")}
+            rangeAriaLabel={t("common.slider", { label: t("character.uniformScaleAria") })}
+            numberAriaLabel={t("character.uniformScaleAria")}
             max="3"
             min="0.2"
             step="0.01"
@@ -324,9 +325,9 @@ export function CharacterPanel() {
             }
           />
           <InspectorColorField
-            label="颜色"
-            colorAriaLabel="角色颜色"
-            hexAriaLabel="角色颜色 HEX"
+            label={t("fields.color")}
+            colorAriaLabel={t("character.colorAria")}
+            hexAriaLabel={`${t("character.colorAria")} HEX`}
             value={roleColor}
             onColorChange={(value) =>
               isCrowd && selection.crowdId ? updateCrowdColor(selection.crowdId, value) : updateObjectColor(role.id, value)
@@ -337,7 +338,7 @@ export function CharacterPanel() {
           />
         </>
       ) : (
-        <InspectorSection title="姿势预设" className="pose-preset-section">
+        <InspectorSection title={t("character.posePresets")} className="pose-preset-section">
           {role.characterRig ? (
             <>
               <div className="preset-grid">
@@ -356,7 +357,7 @@ export function CharacterPanel() {
                   </button>
                 ))}
               </div>
-              <InspectorSection title="姿势调节" className="pose-adjust-section">
+              <InspectorSection title={t("character.poseAdjust")} className="pose-adjust-section">
                 <div className="pose-groups">
                   {poseGroups.map((group) => (
                     <section key={group.title} className="pose-group">
@@ -365,7 +366,7 @@ export function CharacterPanel() {
                         <InspectorRangeNumberField
                           key={control.key}
                           label={control.label}
-                          rangeAriaLabel={`${group.title} · ${control.label} 滑杆`}
+                          rangeAriaLabel={t("common.slider", { label: `${group.title} · ${control.label}` })}
                           numberAriaLabel={`${group.title} · ${control.label}`}
                           max="90"
                           min="-90"
@@ -384,7 +385,7 @@ export function CharacterPanel() {
               </InspectorSection>
             </>
           ) : (
-            <p>该模型未识别到标准 humanoid 骨骼，暂不支持姿势编辑。</p>
+            <p>{t("character.noRig")}</p>
           )}
         </InspectorSection>
       )}

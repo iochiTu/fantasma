@@ -1,5 +1,6 @@
+import { t } from "../../../i18n";
 export const VIEWPORT_ASPECT_RATIO_OPTIONS = [
-  { id: "auto", label: "自动", value: null },
+  { id: "auto", get label() { return t("aspect.auto"); }, value: null },
   { id: "1:1", label: "1:1", value: 1 },
   { id: "2:1", label: "2:1", value: 2 },
   { id: "3:4", label: "3:4", value: 3 / 4 },

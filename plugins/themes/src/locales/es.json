@@ -1,0 +1,88 @@
+{
+  "presets": {
+    "default-light": {
+      "name": "Claro predeterminado",
+      "description": "El aspecto claro original del espacio de trabajo"
+    },
+    "default-dark": {
+      "name": "Oscuro predeterminado",
+      "description": "El aspecto oscuro original del espacio de trabajo"
+    },
+    "catppuccin-latte": {
+      "description": "Crema suave con azul vivo"
+    },
+    "catppuccin-mocha": {
+      "description": "Pasteles suaves sobre fondo oscuro"
+    },
+    "tokyo-night": {
+      "description": "Noche urbana con luz azul clara"
+    },
+    "nord": {
+      "description": "Grises azulados fríos y un brillo nórdico"
+    },
+    "gruvbox-dark": {
+      "description": "Grises cálidos retro y ámbar"
+    },
+    "dracula": {
+      "description": "Oscuro clásico con morado intenso"
+    },
+    "rose-pine": {
+      "description": "Noche de pinar y rosa brumoso"
+    },
+    "rose-pine-dawn": {
+      "description": "Blanco cálido de amanecer y morado suave"
+    },
+    "solarized-light": {
+      "description": "Papel soleado con azul cian sobrio"
+    },
+    "github-light": {
+      "description": "Blanco limpio con un azul conocido"
+    }
+  },
+  "sidebar": {
+    "name": "Navegación lateral",
+    "description": "La navegación queda a la izquierda; en pantallas estrechas pasa a un menú superior",
+    "mainNavigation": "Navegación principal"
+  },
+  "colors": {
+    "title": "Colores personalizados",
+    "pickTheme": "Primero elige uno de los temas de este complemento en Ajustes → Apariencia y luego ajusta sus colores.",
+    "saveFailed": "No se guardaron los colores. Vuelve a intentarlo."
+  },
+  "palette": {
+    "title": "Colores del espacio de trabajo",
+    "colors": {
+      "background": "Fondo del espacio de trabajo",
+      "panel": "Fondo de paneles",
+      "surface": "Fondo de controles",
+      "text": "Texto principal",
+      "muted": "Texto secundario",
+      "border": "Borde",
+      "accent": "Color de acento",
+      "accentText": "Texto sobre el acento"
+    },
+    "canvasDetails": "Detalles del lienzo",
+    "canvas": {
+      "canvasBackground": "Fondo del lienzo",
+      "gridDot": "Puntos de la cuadrícula",
+      "gridLine": "Líneas de la cuadrícula",
+      "nodePanel": "Panel de nodo",
+      "selectedStroke": "Contorno de selección",
+      "toolbarBackground": "Fondo de la barra de herramientas"
+    },
+    "preview": "Vista previa de colores",
+    "previewText": "Texto de nodo y selección",
+    "selected": "Seleccionado",
+    "apply": "Aplicar colores",
+    "reset": "Restaurar colores del tema"
+  },
+  "navigation": {
+    "title": "Navegación",
+    "visible": "Elementos de navegación visibles",
+    "hint": "Elige el diseño con barra lateral en Ajustes → Apariencia. Los elementos ocultos se pueden seguir abriendo en su dirección habitual.",
+    "moveUp": "Subir {{title}}",
+    "moveDown": "Bajar {{title}}",
+    "reset": "Restaurar la navegación predeterminada",
+    "saveFailed": "No se guardaron los ajustes de navegación. Vuelve a intentarlo."
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "node": {
+    "title": "3D panorama",
+    "description": "360° panorama viewer"
+  },
+  "viewer": {
+    "loading": "Loading the panorama…",
+    "readFailed": "Couldn't read the panorama. Try a 2:1 JPG/PNG panorama instead.",
+    "generating": "Generating the panorama…",
+    "generateFailed": "The panorama wasn't generated. Open the generation panel and try again.",
+    "openFailed": "The panorama can't be opened right now. Please try again.",
+    "doubleClick": "Double-click the node to enter the panorama",
+    "preview": "Panorama preview"
+  },
+  "empty": {
+    "saveFailed": "The panorama wasn't saved. Please choose it again.",
+    "upload": "Upload panorama",
+    "hint": "Upload a 2:1 equirectangular panorama, or describe a scene in the panel below to generate one"
+  },
+  "reset": {
+    "title": "Clear this panorama and upload a new one",
+    "label": "Replace"
+  }
+}

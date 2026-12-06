@@ -36,13 +36,14 @@ export const cameraLayouts = defineExtensionPoint<CameraLayout>({
 });
 
 export function defineCameraLayout<P>(definition: CameraLayout<P>): CameraLayout<P> {
-    return { ...definition, generate: async (input, context) => {
+    // Copies property descriptors so a translated title stays a getter.
+    return Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(definition), generate: { enumerable: true, value: async (input: Parameters<CameraLayout<P>["generate"]>[0], context: Parameters<CameraLayout<P>["generate"]>[1]) => {
         context.signal.throwIfAborted();
         const parameters = definition.parametersSchema.parse(input.parameters);
         const result = await definition.generate({ scene: sceneSummarySchema.parse(input.scene), parameters }, context);
         context.signal.throwIfAborted();
         return layoutResultSchema.parse(result);
-    } };
+    } } }) as CameraLayout<P>;
 }
 
 

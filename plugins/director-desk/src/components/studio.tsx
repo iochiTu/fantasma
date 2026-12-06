@@ -1,6 +1,8 @@
 import { canvasImportMedia } from "@infinite-canvas/plugin-sdk/builtin";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { CanvasNodeContext, PluginContext } from "@infinite-canvas/plugin-sdk";
+import { getLocale, subscribeLocale } from "@infinite-canvas/plugin-sdk/i18n";
+import { t } from "../i18n";
 import type { DeskAction, LayoutRequest } from "../lib/desk-messages";
 import { openNodeScene } from "../lib/scene-data";
 import { openSceneLayout } from "../commands/scene-layout";
@@ -22,7 +24,7 @@ export function Studio({ ctx, node, onClose }: StudioProps) {
         const signal = AbortSignal.any([owner.scope.signal, ctx.scope.signal, controller.signal]);
         const data = openNodeScene(owner, signal);
         const frame = document.createElement("iframe");
-        frame.title = "3D 导演台";
+        frame.title = t("studio.title");
         frame.setAttribute("sandbox", "allow-scripts allow-downloads");
         frame.style.cssText = "display:block;width:100%;height:100%;border:0";
         let lastWrite: Promise<void> = Promise.resolve();
@@ -46,9 +48,10 @@ export function Studio({ ctx, node, onClose }: StudioProps) {
         });
         const theme = () => {
             const colors = ctx.appearance.getSnapshot();
-            port.postMessage({ theme: document.documentElement.classList.contains("dark") ? "dark" : "light", colors: colors?.useDefaultColors ? null : colors });
+            port.postMessage({ theme: document.documentElement.classList.contains("dark") ? "dark" : "light", colors: colors?.useDefaultColors ? null : colors, locale: getLocale() });
         };
         const appearance = new MutationObserver(theme);
+        const stopLocale = subscribeLocale(() => { frame.title = t("studio.title"); theme(); });
         async function handle(message: DeskAction) {
             signal.throwIfAborted();
             switch (message.action) {
@@ -99,10 +102,11 @@ export function Studio({ ctx, node, onClose }: StudioProps) {
             frame.contentWindow?.postMessage("director-desk:open", "*", [channel.port2]);
             theme();
         };
-        frame.srcdoc = studioDocument;
+        const escape = (text: string) => text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
+        frame.srcdoc = studioDocument.replace("<!--desk-opening-->", escape(t("studio.opening"))).replace('<html lang="en">', `<html lang="${escape(getLocale())}">`);
         container.current!.append(frame);
         appearance.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style"] });
-        return () => { controller.abort(); releaseCommands?.(); setRequest(null); appearance.disconnect(); void waitForWrites(); port.close(); frame.onload = null; frame.remove(); };
+        return () => { controller.abort(); releaseCommands?.(); setRequest(null); appearance.disconnect(); stopLocale(); void waitForWrites(); port.close(); frame.onload = null; frame.remove(); };
     }, [ctx, sceneId]);
     return <div className="relative flex h-full w-full flex-col">
         {request && <CameraLayouts key={sceneId} ctx={ctx} request={request} />}

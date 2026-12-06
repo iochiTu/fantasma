@@ -203,6 +203,12 @@ export class ExtensionRegistry {
         }
     }
 
+    /** Fantasmai: re-validates every contribution so values read through getters (translated titles) are read again. */
+    refresh() {
+        this.published = new Map();
+        this.publish();
+    }
+
     remove(instance: RegistryInstance) {
         if (this.instances.delete(instance)) this.publish();
     }

@@ -1,0 +1,12 @@
+{
+  "note": {
+    "title": "Template note",
+    "description": "Edit a piece of text that can connect downstream",
+    "placeholder": "Double-click to edit the note",
+    "done": "Done"
+  },
+  "overview": {
+    "title": "Overview",
+    "body": "Put the plugin's settings here."
+  }
+}

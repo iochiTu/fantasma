@@ -1,0 +1,130 @@
+{
+  "title": "Llamadas a modelos",
+  "clipped_one": "(recortado, {{count}} carácter en total)",
+  "clipped_other": "(recortado, {{count}} caracteres en total)",
+  "seconds": "{{value}} s",
+  "kinds": {
+    "image": "Generación de imágenes",
+    "text": "Generación de texto",
+    "audio": "Generación de audio",
+    "video": "Generación de video",
+    "video-query": "Consulta de video",
+    "chat": "Chat",
+    "summary": "Resumen de conversación"
+  },
+  "statuses": {
+    "running": "En curso",
+    "success": "Correcta",
+    "failed": "Fallida",
+    "cancelled": "Cancelada",
+    "interrupted": "Resultado sin confirmar"
+  },
+  "periods": {
+    "today": "Hoy",
+    "week": "Últimos 7 días",
+    "month": "Últimos 30 días",
+    "all": "Todo el tiempo",
+    "custom": "Fechas personalizadas"
+  },
+  "export": {
+    "button": "Exportar llamadas filtradas ({{count}})",
+    "fileName": "llamadas-a-modelos"
+  },
+  "clear": {
+    "button": "Borrar llamadas",
+    "title": "¿Borrar todos los registros de llamadas?",
+    "description": "No se puede deshacer. Los ajustes del complemento se conservan.",
+    "cancel": "Cancelar",
+    "confirm": "Borrar"
+  },
+  "paused": "El registro de llamadas nuevas está en pausa. Puedes reanudarlo en los ajustes del complemento.",
+  "filters": {
+    "period": "Periodo",
+    "range": "{{from}} a {{until}}",
+    "kind": "Tipo de llamada",
+    "allKinds": "Todos los tipos",
+    "channel": "Canal",
+    "allChannels": "Todos los canales",
+    "model": "Modelo",
+    "allModels": "Todos los modelos",
+    "status": "Estado",
+    "allStatuses": "Todos los estados"
+  },
+  "summary": {
+    "calls": "Llamadas",
+    "runningFailed": "{{running}} en curso · {{failed}} fallidas",
+    "successRate": "Tasa de éxito",
+    "successCancelled": "{{success}} correctas · {{cancelled}} canceladas",
+    "averageDuration": "Duración media",
+    "p95": "Duración P95 {{value}}",
+    "p95Hint": "El 95 % de las llamadas terminadas no tardó más que esto",
+    "tokens": "Uso de tokens",
+    "inputOutput": "Entrada {{input}} · salida {{output}}",
+    "noUsage": "Aún no se ha informado ningún uso",
+    "interrupted_one": "{{count}} llamada tiene un resultado sin confirmar y no cuenta en la tasa de éxito. Consulta su resultado en el historial de generaciones.",
+    "interrupted_other": "{{count}} llamadas tienen un resultado sin confirmar y no cuentan en la tasa de éxito. Consulta sus resultados en el historial de generaciones."
+  },
+  "storageError": "No se guardaron los registros de llamadas y podrían perderse si cierras la página.",
+  "retrySave": "Volver a guardar",
+  "tabs": {
+    "records": "Llamadas",
+    "days": "Por día",
+    "models": "Por modelo"
+  },
+  "empty": {
+    "filtered": "Ninguna llamada coincide con estos filtros",
+    "none": "Todavía no hay llamadas. Aparecerán aquí cuando uses un modelo."
+  },
+  "columns": {
+    "modelChannel": "Modelo / canal",
+    "kind": "Tipo",
+    "status": "Estado",
+    "startedAt": "Inicio",
+    "duration": "Duración",
+    "tokens": "Tokens entrada / salida",
+    "details": "Detalles",
+    "view": "Ver",
+    "date": "Fecha",
+    "calls": "Llamadas",
+    "failed": "Fallidas",
+    "knownTokens": "Tokens conocidos",
+    "p95": "Duración P95"
+  },
+  "pagination": {
+    "label": "Páginas",
+    "previous": "Anterior",
+    "next": "Siguiente"
+  },
+  "detail": {
+    "title": "Detalles de la llamada",
+    "channelGroup": "Canal / grupo",
+    "tokens": "Tokens",
+    "tokenUsage": "Entrada {{input}} / salida {{output}}",
+    "error": "Error",
+    "request": "Parámetros de la solicitud",
+    "upstream": "Solicitudes reales",
+    "response": "Respuesta",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "upstreamText": "Las solicitudes reales no se registran en las llamadas de texto y chat.",
+    "upstreamNotSent": "La llamada falló antes de enviarse, así que ninguna solicitud llegó al servicio del modelo. Consulta el error de arriba.",
+    "upstreamPending": "Las solicitudes reales aparecen cuando termina la llamada.",
+    "upstreamMissing": "Este registro no guardó solicitudes reales. Puede ser anterior a esta función o el registro de contenido está desactivado en los ajustes del complemento.",
+    "requestMissing": "Este registro no guardó los parámetros de la solicitud. Puede ser un registro antiguo o el registro de contenido está desactivado en los ajustes del complemento.",
+    "responseMissing": "Este registro no guardó la respuesta. Puede ser un registro antiguo o el registro de contenido está desactivado en los ajustes del complemento."
+  },
+  "settings": {
+    "title": "Ajustes de estadísticas",
+    "defaultPeriod": "Periodo predeterminado",
+    "recording": "Registrar llamadas nuevas",
+    "recordingDescription": "Al pausar se conservan los registros existentes, y las llamadas en curso siguen registrando su resultado.",
+    "payloads": "Registrar solicitudes y respuestas",
+    "payloadsDescription": "Incluye prompts, texto de mensajes y respuestas del modelo, además de las solicitudes y respuestas que las llamadas de imagen, audio y video enviaron realmente al servicio del modelo (con su dirección). Todo se guarda solo en el almacenamiento del complemento en este dispositivo. Las claves se ocultan y de archivos como imágenes solo se guarda el tipo y el tamaño; los prompts y respuestas conservan hasta 8000 caracteres y se guardan los últimos 12 mensajes.",
+    "sidebar": "Mostrar las llamadas a modelos en la barra lateral",
+    "sidebarDescription": "Añade el elemento Llamadas a modelos a la barra lateral. También puedes abrir siempre la pestaña Llamadas a modelos aquí.",
+    "save": "Guardar ajustes",
+    "saving": "Guardando…",
+    "saved": "Ajustes guardados",
+    "saveFailed": "No se guardaron los ajustes. Vuelve a intentarlo."
+  }
+}

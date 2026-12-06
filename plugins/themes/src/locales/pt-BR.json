@@ -1,0 +1,88 @@
+{
+  "presets": {
+    "default-light": {
+      "name": "Claro padrão",
+      "description": "A aparência clara original da área de trabalho"
+    },
+    "default-dark": {
+      "name": "Escuro padrão",
+      "description": "A aparência escura original da área de trabalho"
+    },
+    "catppuccin-latte": {
+      "description": "Creme suave com azul vivo"
+    },
+    "catppuccin-mocha": {
+      "description": "Tons pastel suaves sobre base escura"
+    },
+    "tokyo-night": {
+      "description": "Noite urbana com luz azul clara"
+    },
+    "nord": {
+      "description": "Cinzas azulados frios e um brilho nórdico"
+    },
+    "gruvbox-dark": {
+      "description": "Cinzas quentes retrô e âmbar"
+    },
+    "dracula": {
+      "description": "Escuro clássico com roxo vibrante"
+    },
+    "rose-pine": {
+      "description": "Noite de pinheiral e rosa enevoado"
+    },
+    "rose-pine-dawn": {
+      "description": "Branco quente do amanhecer e roxo suave"
+    },
+    "solarized-light": {
+      "description": "Papel ensolarado com azul-ciano contido"
+    },
+    "github-light": {
+      "description": "Branco limpo com um azul familiar"
+    }
+  },
+  "sidebar": {
+    "name": "Navegação lateral",
+    "description": "A navegação fica à esquerda; em telas estreitas vira um menu no topo",
+    "mainNavigation": "Navegação principal"
+  },
+  "colors": {
+    "title": "Cores personalizadas",
+    "pickTheme": "Primeiro escolha um dos temas deste plugin em Configurações → Aparência e depois ajuste as cores.",
+    "saveFailed": "As cores não foram salvas. Tente novamente."
+  },
+  "palette": {
+    "title": "Cores da área de trabalho",
+    "colors": {
+      "background": "Fundo da área de trabalho",
+      "panel": "Fundo dos painéis",
+      "surface": "Fundo dos controles",
+      "text": "Texto principal",
+      "muted": "Texto secundário",
+      "border": "Borda",
+      "accent": "Cor de destaque",
+      "accentText": "Texto sobre o destaque"
+    },
+    "canvasDetails": "Detalhes da tela",
+    "canvas": {
+      "canvasBackground": "Fundo da tela",
+      "gridDot": "Pontos da grade",
+      "gridLine": "Linhas da grade",
+      "nodePanel": "Painel do nó",
+      "selectedStroke": "Contorno de seleção",
+      "toolbarBackground": "Fundo da barra de ferramentas"
+    },
+    "preview": "Prévia das cores",
+    "previewText": "Texto do nó e seleção",
+    "selected": "Selecionado",
+    "apply": "Aplicar cores",
+    "reset": "Restaurar cores do tema"
+  },
+  "navigation": {
+    "title": "Navegação",
+    "visible": "Itens de navegação exibidos",
+    "hint": "Escolha o layout com barra lateral em Configurações → Aparência. Itens ocultos ainda podem ser abertos pelo endereço de sempre.",
+    "moveUp": "Mover {{title}} para cima",
+    "moveDown": "Mover {{title}} para baixo",
+    "reset": "Restaurar a navegação padrão",
+    "saveFailed": "As configurações de navegação não foram salvas. Tente novamente."
+  }
+}

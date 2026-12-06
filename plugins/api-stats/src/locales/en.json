@@ -1,0 +1,130 @@
+{
+  "title": "Model calls",
+  "clipped_one": "(truncated, {{count}} character in total)",
+  "clipped_other": "(truncated, {{count}} characters in total)",
+  "seconds": "{{value}} s",
+  "kinds": {
+    "image": "Image generation",
+    "text": "Text generation",
+    "audio": "Audio generation",
+    "video": "Video generation",
+    "video-query": "Video status check",
+    "chat": "Chat",
+    "summary": "Conversation summary"
+  },
+  "statuses": {
+    "running": "In progress",
+    "success": "Succeeded",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+    "interrupted": "Result unknown"
+  },
+  "periods": {
+    "today": "Today",
+    "week": "Last 7 days",
+    "month": "Last 30 days",
+    "all": "All time",
+    "custom": "Custom dates"
+  },
+  "export": {
+    "button": "Export filtered calls ({{count}})",
+    "fileName": "model-calls"
+  },
+  "clear": {
+    "button": "Clear calls",
+    "title": "Clear all call records?",
+    "description": "This can't be undone. The plugin's settings are kept.",
+    "cancel": "Cancel",
+    "confirm": "Clear"
+  },
+  "paused": "Recording new calls is paused. You can resume it in the plugin settings.",
+  "filters": {
+    "period": "Period",
+    "range": "{{from}} to {{until}}",
+    "kind": "Call type",
+    "allKinds": "All types",
+    "channel": "Channel",
+    "allChannels": "All channels",
+    "model": "Model",
+    "allModels": "All models",
+    "status": "Status",
+    "allStatuses": "All statuses"
+  },
+  "summary": {
+    "calls": "Calls",
+    "runningFailed": "{{running}} in progress · {{failed}} failed",
+    "successRate": "Success rate",
+    "successCancelled": "{{success}} succeeded · {{cancelled}} cancelled",
+    "averageDuration": "Average duration",
+    "p95": "P95 duration {{value}}",
+    "p95Hint": "95% of finished calls took no longer than this",
+    "tokens": "Token usage",
+    "inputOutput": "Input {{input}} · output {{output}}",
+    "noUsage": "No usage reported yet",
+    "interrupted_one": "{{count}} call has an unknown result and isn't counted in the success rate. Check its result in the generation history.",
+    "interrupted_other": "{{count}} calls have an unknown result and aren't counted in the success rate. Check their results in the generation history."
+  },
+  "storageError": "The call records weren't saved and may be lost if you close the page.",
+  "retrySave": "Try saving again",
+  "tabs": {
+    "records": "Calls",
+    "days": "By day",
+    "models": "By model"
+  },
+  "empty": {
+    "filtered": "No calls match these filters",
+    "none": "No calls yet. They'll show up here once you use a model."
+  },
+  "columns": {
+    "modelChannel": "Model / channel",
+    "kind": "Type",
+    "status": "Status",
+    "startedAt": "Started",
+    "duration": "Duration",
+    "tokens": "Tokens in / out",
+    "details": "Details",
+    "view": "View",
+    "date": "Date",
+    "calls": "Calls",
+    "failed": "Failed",
+    "knownTokens": "Known tokens",
+    "p95": "P95 duration"
+  },
+  "pagination": {
+    "label": "Pages",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "detail": {
+    "title": "Call details",
+    "channelGroup": "Channel / group",
+    "tokens": "Tokens",
+    "tokenUsage": "Input {{input}} / output {{output}}",
+    "error": "Error",
+    "request": "Request parameters",
+    "upstream": "Actual requests",
+    "response": "Response",
+    "copy": "Copy",
+    "copied": "Copied",
+    "upstreamText": "Actual requests aren't recorded for text and chat calls.",
+    "upstreamNotSent": "The call failed before anything was sent, so no request reached the model service. See the error above.",
+    "upstreamPending": "Actual requests appear once the call finishes.",
+    "upstreamMissing": "This record has no actual requests saved. It may predate this feature, or recording content is off in the plugin settings.",
+    "requestMissing": "This record has no request parameters saved. It may be an old record, or recording content is off in the plugin settings.",
+    "responseMissing": "This record has no response saved. It may be an old record, or recording content is off in the plugin settings."
+  },
+  "settings": {
+    "title": "Statistics settings",
+    "defaultPeriod": "Default period",
+    "recording": "Record new calls",
+    "recordingDescription": "Pausing keeps existing records, and calls already in progress still record their results.",
+    "payloads": "Record requests and responses",
+    "payloadsDescription": "Includes prompts, message text and model replies, plus the requests and responses that image, audio and video calls actually sent to the model service (including its address). Everything stays in this device's plugin storage. Keys are masked and files such as images keep only their type and size; prompts and replies keep up to 8,000 characters, and the latest 12 messages are kept.",
+    "sidebar": "Show model calls in the sidebar",
+    "sidebarDescription": "Adds a Model calls item to the sidebar. You can always open the Model calls tab here as well.",
+    "save": "Save settings",
+    "saving": "Saving…",
+    "saved": "Settings saved",
+    "saveFailed": "The settings weren't saved. Please try again."
+  }
+}

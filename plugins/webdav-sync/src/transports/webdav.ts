@@ -1,4 +1,5 @@
 import { SyncTransportError, type PluginSyncTransport } from "@infinite-canvas/plugin-sdk";
+import { t } from "../i18n";
 
 type Probe = Parameters<PluginSyncTransport["test"]>[0]["probe"];
 type Failure = ConstructorParameters<typeof SyncTransportError>[0];
@@ -26,7 +27,7 @@ async function timed<T>(active: AbortSignal, controller: AbortController, failur
         active.throwIfAborted();
         // 宿主已判定的失败（如地址跳转）原样传回；其余保留超时或网络错误原文，便于用户判断原因。
         if (error instanceof Error && error.name === "SyncTransportError") throw error;
-        throw new SyncTransportError(failure, controller.signal.aborted ? "请求超时" : error instanceof Error ? error.message : undefined);
+        throw new SyncTransportError(failure, controller.signal.aborted ? t("timeout") : error instanceof Error ? error.message : undefined);
     } finally { clearTimeout(timer); }
 }
 
@@ -71,9 +72,9 @@ function directories(probe: Probe, auth: Headers) {
 }
 
 export const webdavTransport: PluginSyncTransport = {
-    title: "WebDAV 同步",
+    get title() { return t("title"); },
     defaultDirectory: "infinite-canvas",
-    fields: [{ key: "username", title: "用户名" }, { key: "password", title: "应用密码", secret: true }],
+    fields: [{ key: "username", get title() { return t("username"); } }, { key: "password", get title() { return t("appPassword"); }, secret: true }],
     async test(ctx) {
         const dirs = directories(ctx.probe, credentials(ctx.values));
         await dirs.ensure(ctx.directory, ctx.signal);

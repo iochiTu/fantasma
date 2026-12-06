@@ -1,0 +1,12 @@
+{
+  "note": {
+    "title": "Nota de modelo",
+    "description": "Edite um texto que pode ser conectado aos nós seguintes",
+    "placeholder": "Clique duas vezes para editar a nota",
+    "done": "Concluir"
+  },
+  "overview": {
+    "title": "Visão geral",
+    "body": "Coloque aqui as configurações do plugin."
+  }
+}

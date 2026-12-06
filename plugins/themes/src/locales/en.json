@@ -1,0 +1,88 @@
+{
+  "presets": {
+    "default-light": {
+      "name": "Default light",
+      "description": "The workbench's original light look"
+    },
+    "default-dark": {
+      "name": "Default dark",
+      "description": "The workbench's original dark look"
+    },
+    "catppuccin-latte": {
+      "description": "Soft cream with bright blue"
+    },
+    "catppuccin-mocha": {
+      "description": "Soft pastels on a dark base"
+    },
+    "tokyo-night": {
+      "description": "City night with clear blue light"
+    },
+    "nord": {
+      "description": "Cool blue-grays and a northern glow"
+    },
+    "gruvbox-dark": {
+      "description": "Retro warm grays and amber"
+    },
+    "dracula": {
+      "description": "Classic dark with vivid purple"
+    },
+    "rose-pine": {
+      "description": "Pine-forest night and misty rose"
+    },
+    "rose-pine-dawn": {
+      "description": "Warm dawn white and soft purple"
+    },
+    "solarized-light": {
+      "description": "Sunlit paper with restrained cyan-blue"
+    },
+    "github-light": {
+      "description": "Clean white with a familiar blue"
+    }
+  },
+  "sidebar": {
+    "name": "Sidebar navigation",
+    "description": "Navigation stays on the left; narrow screens switch to a top menu",
+    "mainNavigation": "Main navigation"
+  },
+  "colors": {
+    "title": "Custom colors",
+    "pickTheme": "First choose one of this plugin's themes in Settings → Appearance, then adjust its colors.",
+    "saveFailed": "The colors weren't saved. Please try again."
+  },
+  "palette": {
+    "title": "Workbench colors",
+    "colors": {
+      "background": "Workbench background",
+      "panel": "Panel background",
+      "surface": "Control background",
+      "text": "Body text",
+      "muted": "Secondary text",
+      "border": "Border",
+      "accent": "Accent",
+      "accentText": "Text on accent"
+    },
+    "canvasDetails": "Canvas details",
+    "canvas": {
+      "canvasBackground": "Canvas background",
+      "gridDot": "Grid dots",
+      "gridLine": "Grid lines",
+      "nodePanel": "Node panel",
+      "selectedStroke": "Selection outline",
+      "toolbarBackground": "Toolbar background"
+    },
+    "preview": "Color preview",
+    "previewText": "Node text and selection",
+    "selected": "Selected",
+    "apply": "Apply colors",
+    "reset": "Restore preset colors"
+  },
+  "navigation": {
+    "title": "Navigation",
+    "visible": "Navigation items shown",
+    "hint": "Choose the sidebar layout in Settings → Appearance. Hidden items can still be opened at their usual address.",
+    "moveUp": "Move {{title}} up",
+    "moveDown": "Move {{title}} down",
+    "reset": "Restore default navigation",
+    "saveFailed": "The navigation settings weren't saved. Please try again."
+  }
+}

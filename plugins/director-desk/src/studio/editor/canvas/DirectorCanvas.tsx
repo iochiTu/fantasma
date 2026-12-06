@@ -1,3 +1,4 @@
+import { t } from "../../../i18n";
 import { drawingSpan, MotionDrawingCamera, MotionDrawingSurface } from "./MotionDrawing";
 import { sceneAtTime } from "../schema/motion";
 import { useMotionClock } from "../store/motionPlayback";
@@ -50,12 +51,12 @@ const GIZMO_AXIS_HIT_TARGETS: Array<{
   className: string;
   direction: [number, number, number];
 }> = [
-  { label: "切换到 X 正向视图", className: "is-x-positive", direction: [1, 0, 0] },
-  { label: "切换到 Y 正向视图", className: "is-y-positive", direction: [0, 1, 0] },
-  { label: "切换到 Z 正向视图", className: "is-z-positive", direction: [0, 0, 1] },
-  { label: "切换到 X 反向视图", className: "is-x-negative", direction: [-1, 0, 0] },
-  { label: "切换到 Y 反向视图", className: "is-y-negative", direction: [0, -1, 0] },
-  { label: "切换到 Z 反向视图", className: "is-z-negative", direction: [0, 0, -1] },
+  { get label() { return t("gizmo.positive", { axis: "X" }); }, className: "is-x-positive", direction: [1, 0, 0] },
+  { get label() { return t("gizmo.positive", { axis: "Y" }); }, className: "is-y-positive", direction: [0, 1, 0] },
+  { get label() { return t("gizmo.positive", { axis: "Z" }); }, className: "is-z-positive", direction: [0, 0, 1] },
+  { get label() { return t("gizmo.negative", { axis: "X" }); }, className: "is-x-negative", direction: [-1, 0, 0] },
+  { get label() { return t("gizmo.negative", { axis: "Y" }); }, className: "is-y-negative", direction: [0, -1, 0] },
+  { get label() { return t("gizmo.negative", { axis: "Z" }); }, className: "is-z-negative", direction: [0, 0, -1] },
 ];
 type ViewportCaptureLabel = {
   text: string;
@@ -426,11 +427,11 @@ function CanvasCaptureBridge({
       };
 
       if (preset === "current") {
-        return [snapshot(source === "camera-panel" ? "当前机位" : "当前视角")];
+        return [snapshot(source === "camera-panel" ? t("capture.currentCamera") : t("capture.currentView"))];
       }
 
       const count = preset === "four" ? 4 : 12;
-      const labelPrefix = preset === "four" ? "四方位" : "十二方位";
+      const labelPrefix = preset === "four" ? t("capture.fourWay") : t("capture.twelveWay");
       const offset = originalPosition.clone().sub(target);
       const spherical = new Spherical().setFromVector3(offset.lengthSq() === 0 ? new Vector3(0, 0, 6) : offset);
       const phi = Math.min(Math.max(spherical.phi, 0.35), Math.PI - 0.35);
@@ -541,7 +542,7 @@ function ViewportGizmoOverlay({
   }
 
   return (
-    <div className="viewport-gizmo-overlay" aria-label="3D视口原生坐标控件">
+    <div className="viewport-gizmo-overlay" aria-label={t("gizmo.overlay")}>
       <Canvas
         className="viewport-gizmo-canvas"
         camera={{ fov: snapshot.fov, position: [0, 0, 1] }}
@@ -549,7 +550,7 @@ function ViewportGizmoOverlay({
       >
         <ViewportGizmoContent onSnapshotChange={onSnapshotChange} snapshot={snapshot} />
       </Canvas>
-      <div className="viewport-gizmo-hit-layer" aria-label="3D视口坐标切换按钮">
+      <div className="viewport-gizmo-hit-layer" aria-label={t("gizmo.buttons")}>
         {GIZMO_AXIS_HIT_TARGETS.map((target) => (
           <button
             key={target.label}

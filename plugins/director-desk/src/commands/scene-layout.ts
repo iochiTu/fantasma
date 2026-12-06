@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { PluginCommand, PluginContext } from "@infinite-canvas/plugin-sdk";
 import { applySceneLayout, cameraLayouts, layoutResultSchema, sceneSummarySchema, sceneTargets } from "../api/camera-layouts";
 import type { LayoutRequest } from "../lib/desk-messages";
+import { t } from "../i18n";
 
 type Desk = { ctx: PluginContext; sceneId: string; request: LayoutRequest; session: AbortSignal };
 let desk: Desk | null = null;
@@ -13,7 +14,7 @@ export function openSceneLayout(ctx: PluginContext, sceneId: string, request: La
     return () => { if (desk === current) desk = null; };
 }
 function opened() {
-    if (!desk || desk.session.aborted) throw new Error("请先打开导演台");
+    if (!desk || desk.session.aborted) throw new Error(t("agent.openFirst"));
     return desk;
 }
 async function summary({ sceneId, request }: Desk, signal: AbortSignal) {
@@ -24,7 +25,7 @@ async function summary({ sceneId, request }: Desk, signal: AbortSignal) {
 }
 
 export const readTargets: PluginCommand<z.infer<typeof sceneTargets.input>, z.infer<typeof sceneTargets.output>> = {
-    command: sceneTargets, title: "读取镜头目标",
+    command: sceneTargets, get title() { return t("commands.readTargets"); },
     run: async (_, context) => {
         const current = opened();
         if (context.scope.projectId !== current.ctx.scope.projectId) throw new Error("CANVAS_CHANGED");
@@ -34,7 +35,7 @@ export const readTargets: PluginCommand<z.infer<typeof sceneTargets.input>, z.in
 };
 
 export const applyLayout: PluginCommand<z.infer<typeof applySceneLayout.input>, z.infer<typeof applySceneLayout.output>> = {
-    command: applySceneLayout, title: "应用镜头布局",
+    command: applySceneLayout, get title() { return t("commands.applyLayout"); },
     run: async (input, context) => {
         const current = opened();
         const { ctx, sceneId, request, session } = current;

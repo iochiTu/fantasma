@@ -12,13 +12,14 @@
     "./readonly-snapshot": "./src/readonly-snapshot.ts",
     "./runtime": "./src/runtime/index.ts",
     "./builtin": "./src/builtin.ts",
+    "./i18n": "./src/i18n.ts",
     "./ui/utils": "./src/ui/utils.ts",
     "./ui/*": "./src/ui/*.tsx"
   },
   "scripts": {
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "prepack": "tsc -p tsconfig.pack.json && esbuild src/index.ts src/scope.ts src/readonly-snapshot.ts src/runtime/index.ts src/builtin.ts \"src/ui/*\" --bundle --splitting --packages=external --format=esm --jsx=automatic --target=es2022 --outbase=src --outdir=dist"
+    "prepack": "tsc -p tsconfig.pack.json && esbuild src/index.ts src/scope.ts src/readonly-snapshot.ts src/runtime/index.ts src/builtin.ts src/i18n.ts \"src/ui/*\" --bundle --splitting --packages=external --format=esm --jsx=automatic --target=es2022 --outbase=src --outdir=dist"
   },
   "peerDependencies": {
     "@types/react": ">=18",
@@ -73,6 +74,10 @@
       "./builtin": {
         "types": "./dist/builtin.d.ts",
         "import": "./dist/builtin.js"
+      },
+      "./i18n": {
+        "types": "./dist/i18n.d.ts",
+        "import": "./dist/i18n.js"
       },
       "./ui/utils": {
         "types": "./dist/ui/utils.d.ts",

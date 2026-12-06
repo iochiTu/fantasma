@@ -1,3 +1,4 @@
+import { t } from "../../../i18n";
 import {
   Children,
   isValidElement,
@@ -165,7 +166,7 @@ export function InspectorPanel({
         <h2 className="right-inspector-title">{title}</h2>
       </header>
       {tabs ? (
-        <div className="tab-row right-inspector-tabs" role="tablist" aria-label={`${title}面板标签`}>
+        <div className="tab-row right-inspector-tabs" role="tablist" aria-label={t("inspector.tabs", { title })}>
           {tabs.map((tab) => (
             <button
               key={tab.label}
@@ -288,7 +289,7 @@ export function InspectorSelectField({
           onClick={() => setIsOpen((current) => !current)}
           onKeyDown={handleTriggerKeyDown}
         >
-          <span className="inspector-dropdown-value">{selectedOption?.label ?? "请选择"}</span>
+          <span className="inspector-dropdown-value">{selectedOption?.label ?? t("inspector.choose")}</span>
           <ChevronDown aria-hidden="true" className="inspector-dropdown-chevron" strokeWidth={1.8} />
         </button>
         {isOpen ? (
@@ -402,7 +403,7 @@ function InspectorAxisInput({ control }: { control: AxisControl }) {
   return (
     <div className={`inspector-axis-input${isDragging ? " is-dragging" : ""}`}>
       <button
-        aria-label={`${control.ariaLabel} 拖动调整`}
+        aria-label={t("inspector.drag", { label: control.ariaLabel })}
         className="inspector-axis-prefix"
         type="button"
         onKeyDown={handlePrefixKeyDown}

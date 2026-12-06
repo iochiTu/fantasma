@@ -5,15 +5,17 @@ import { buildPlugin } from "@infinite-canvas/plugin-sdk/build";
 
 const root = fileURLToPath(new URL("./", import.meta.url));
 // 编辑器运行在独立文档里，连同样式编入插件，无需部署单独的网站或下载脚本。
+// Fantasmai: the studio bundles its own React; alias keeps the SDK's i18n hook on that copy. The plugin fills in the
+// loading text and language when it opens the document.
 const studio = {
     name: "director-studio",
     setup(builder) {
         builder.onResolve({ filter: /^director-studio:document$/ }, () => ({ path: "document", namespace: "director-studio" }));
         builder.onLoad({ filter: /.*/, namespace: "director-studio" }, async () => {
-            const result = await build({ absWorkingDir: root, entryPoints: ["src/studio/main.tsx"], bundle: true, write: false, metafile: true, minify: true, format: "iife", jsx: "automatic", outfile: "studio.js", define: { "process.env.NODE_ENV": '"production"' } });
+            const result = await build({ absWorkingDir: root, entryPoints: ["src/studio/main.tsx"], bundle: true, alias: { react: "react", "react-dom": "react-dom" }, write: false, metafile: true, minify: true, format: "iife", jsx: "automatic", outfile: "studio.js", define: { "process.env.NODE_ENV": '"production"' } });
             const js = result.outputFiles.find(file => file.path.endsWith(".js")).text;
             const css = result.outputFiles.find(file => file.path.endsWith(".css")).text;
-            const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; worker-src blob:"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style><body><div id="root">正在打开导演台…</div><script>${js.replace(/<(\/script|script|!--)/gi, "\\x3C$1")}</script></body></html>`;
+            const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; worker-src blob:"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style><body><div id="root"><!--desk-opening--></div><script>${js.replace(/<(\/script|script|!--)/gi, "\\x3C$1")}</script></body></html>`;
             return { contents: html, loader: "text", watchFiles: Object.keys(result.metafile.inputs).map(path => resolve(root, path)) };
         });
     },

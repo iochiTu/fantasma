@@ -5,6 +5,7 @@ import { saveSource } from "./save-source";
 import { useEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
 import type { CanvasNodeContentProps } from "@infinite-canvas/plugin-sdk";
+import { useT } from "../i18n";
 
 type Marked = { parse: (src: string) => string };
 
@@ -66,12 +67,13 @@ export function MarkdownPreview({ ctx }: CanvasNodeContentProps) {
 }
 
 export function MarkdownEditor({ ctx }: CanvasNodeContentProps) {
+    const t = useT();
     const value = (ctx.node.metadata?.content as string | undefined) || "";
     return (
         <textarea
             autoFocus
             value={value}
-            placeholder="# 输入 Markdown"
+            placeholder={t("markdown.placeholder")}
             onChange={(event) => saveSource(ctx, event.currentTarget)}
             onMouseDown={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}

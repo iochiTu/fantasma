@@ -1,0 +1,32 @@
+{
+  "generating": "Gerando…",
+  "saveFailed": "O conteúdo não foi salvo. Edite-o novamente.",
+  "empty": "Selecione o nó e clique em Editar na barra acima para escolher HTML, Markdown ou SVG",
+  "node": {
+    "title": "Renderizador de conteúdo",
+    "description": "HTML, Markdown ou SVG",
+    "format": "Formato do conteúdo",
+    "failed": "O conteúdo não foi gerado. Tente novamente."
+  },
+  "panel": {
+    "prompt": "O que gerar",
+    "createPlaceholder": "Descreva o conteúdo {{format}} que deseja gerar",
+    "editPlaceholder": "Descreva como alterar o conteúdo {{format}} atual",
+    "hint": "Gera {{format}} com o modelo de texto padrão",
+    "failed": "A geração não terminou. Verifique as configurações do modelo de texto e tente novamente.",
+    "start": "Começar a gerar",
+    "stop": "Parar a geração"
+  },
+  "tool": {
+    "previewTitle": "Visualizar o resultado",
+    "editTitle": "Editar o código {{format}}",
+    "preview": "Prévia",
+    "edit": "Editar"
+  },
+  "markdown": {
+    "placeholder": "# Digite Markdown"
+  },
+  "svg": {
+    "placeholder": "Cole o código SVG, como <svg …>…</svg>"
+  }
+}

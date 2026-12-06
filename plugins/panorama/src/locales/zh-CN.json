@@ -1,0 +1,24 @@
+{
+  "node": {
+    "title": "3D 全景",
+    "description": "360° 全景查看器"
+  },
+  "viewer": {
+    "loading": "正在加载全景…",
+    "readFailed": "全景图读取失败，请换 2:1 的 JPG/PNG 全景图",
+    "generating": "正在生成全景图…",
+    "generateFailed": "全景图未生成，请打开生成面板重试。",
+    "openFailed": "全景图暂时无法打开，请重试",
+    "doubleClick": "双击节点进入全景",
+    "preview": "全景预览"
+  },
+  "empty": {
+    "saveFailed": "全景图未能保存，请重新选择。",
+    "upload": "上传全景图",
+    "hint": "上传 2:1 等距柱状全景图，或在下方对话框描述场景生成"
+  },
+  "reset": {
+    "title": "清空当前全景图，重新上传",
+    "label": "换图"
+  }
+}

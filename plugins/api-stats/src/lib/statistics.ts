@@ -1,5 +1,7 @@
 import dayjs from "dayjs";
 import type { ModelCallFinished, ModelCallKind, ModelCallStarted, PluginContext } from "@infinite-canvas/plugin-sdk";
+import { getLocale } from "@infinite-canvas/plugin-sdk/i18n";
+import { t } from "../i18n";
 
 export type StatisticsSettings = {
     /** 打开统计页面时使用的时间范围。 */
@@ -19,7 +21,7 @@ const MAX_MESSAGE = 4000;
 const MAX_MESSAGES = 12;
 
 function clip(text: string, limit: number) {
-    return text.length > limit ? `${text.slice(0, limit)}…（已截断，共 ${text.length} 字）` : text;
+    return text.length > limit ? `${text.slice(0, limit)}…${t("clipped", { count: text.length })}` : text;
 }
 
 /** 摘要文本按上限截断；实际请求由宿主打码密钥、替换编码数据后原样保存。 */
@@ -49,13 +51,25 @@ export type CallRecord = ModelCallStarted & Partial<Pick<ModelCallFinished, "fin
     status: ModelCallFinished["status"] | "running" | "interrupted";
 };
 
-export const kinds: Record<ModelCallKind, string> = { image: "图片生成", text: "文本生成", audio: "音频生成", video: "视频生成", "video-query": "视频查询", chat: "聊天", summary: "对话摘要" };
-export const statuses: Record<CallRecord["status"], string> = { running: "进行中", success: "成功", failed: "失败", cancelled: "已取消", interrupted: "结果未确认" };
-export const number = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 1 });
+export const kinds: readonly ModelCallKind[] = ["image", "text", "audio", "video", "video-query", "chat", "summary"];
+export const statuses: readonly CallRecord["status"][] = ["running", "success", "failed", "cancelled", "interrupted"];
+export const kindLabel = (kind: ModelCallKind) => t(`kinds.${kind}`);
+export const statusLabel = (status: CallRecord["status"]) => t(`statuses.${status}`);
+
+const formats = new Map<string, Intl.NumberFormat>();
+/** Numbers in the app's current language, with at most one decimal. */
+export const number = {
+    format(value: number) {
+        const locale = getLocale();
+        let format = formats.get(locale);
+        if (!format) { format = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }); formats.set(locale, format); }
+        return format.format(value);
+    },
+};
 
 export function duration(ms: number | null | undefined) {
     if (ms === null || ms === undefined) return "—";
-    return ms < 1000 ? `${Math.round(ms)} ms` : `${number.format(ms / 1000)} 秒`;
+    return ms < 1000 ? `${Math.round(ms)} ms` : t("seconds", { value: number.format(ms / 1000) });
 }
 
 export function summarize(records: CallRecord[]) {

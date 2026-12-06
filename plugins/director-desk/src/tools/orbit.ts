@@ -4,10 +4,10 @@ import { z } from "zod";
 import { applySceneLayout, sceneTargets } from "../api/camera-layouts";
 import { orbitParameters } from "../layouts/orbit";
 
-export const targetsTool: PluginAgentTool = { command: sceneTargets, readOnly: true, description: "列出当前导演台场景中可用于镜头对焦的对象 ID 和名称。" };
+export const targetsTool: PluginAgentTool = { command: sceneTargets, readOnly: true, description: "List the IDs and names of objects in the open Director Desk scene that cameras can focus on." };
 
 export const orbitTool: PluginAgentTool = {
-    description: "在当前导演台场景为指定对象添加环绕镜头。先读取镜头目标取得场景和对象 ID。",
+    description: "Add orbiting camera shots around an object in the open Director Desk scene. Read the camera targets first to get the scene and object IDs.",
     command: defineCommand({ ...applySceneLayout, input: z.object({
         sceneId: z.string(), layoutId: z.literal("director-desk:orbit"), parameters: orbitParameters,
     }).strict() }),

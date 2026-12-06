@@ -5,6 +5,8 @@ import { useDirectorStore, type DirectorStore } from "../store/directorStore";
 import { finishRecording } from "./recording";
 import { getSceneSummary } from "../schema/cameraLayouts";
 import { readPanoramaFile } from "../loaders/panoramaImport";
+import { applyLocale } from "../../locale";
+import { t } from "../../../i18n";
 
 let port: MessagePort;
 let ready = false;
@@ -17,6 +19,9 @@ let held = false;
 let dirty = false;
 let status = "";
 const listeners = new Set<() => void>();
+
+/** Status value for "saved", shown with its own translated label. */
+export const SAVED = "\u0000saved";
 
 export function notify(text: string) {
     status = text;
@@ -88,7 +93,7 @@ function restoreProject(project: DirectorProject, urls: Map<string, string>) {
             return url ? [{ ...shot, dataUrl: url }] : [];
         }),
     }));
-    if (shots) lost.push(`${shots} 张截图`);
+    if (shots) lost.push(t("session.lostShots", { count: shots }));
     return { lost, project: { ...project, assets, objects, cameras, panoramaAssetId: project.panoramaAssetId && kept.has(project.panoramaAssetId) ? project.panoramaAssetId : null } };
 }
 
@@ -102,7 +107,7 @@ async function save() {
     const added = [...used.values()].filter(item => !sent.has(item.key));
     await request({ action: "save", scene: { project, keys: [...used.keys()] }, added });
     for (const item of added) sent.add(item.key);
-    notify("已保存");
+    notify(SAVED);
 }
 export function holdAutosave(value: boolean) {
     held = value;
@@ -114,11 +119,11 @@ function autosave() {
 }
 export async function retrySave() {
     try { await save(); return true; }
-    catch { notify("场景尚未保存，请点击保存重试。"); return false; }
+    catch { notify(t("session.saveFailed")); return false; }
 }
 export async function saveAndClose() {
     try { await finishRecording(); }
-    catch { notify("视频尚未添加，可重试或放弃这段录制后关闭。"); return; }
+    catch { notify(t("session.recordingPending")); return; }
     if (ready && !await retrySave()) return;
     await request({ action: "close" });
     for (const url of [...resources.keys()]) release(url);
@@ -126,13 +131,13 @@ export async function saveAndClose() {
 export async function sendCaptures(captures: { dataUrl: string; fileName: string }[]) {
     try {
         await request({ action: "captures", items: captures.map(shot => ({ file: resources.get(shot.dataUrl)!.file, name: shot.fileName })) });
-        notify(`已添加 ${captures.length} 张图片到画布`);
-    } catch { notify("图片未添加，请重新选择镜头后重试。"); }
+        notify(t("session.capturesAdded", { count: captures.length }));
+    } catch { notify(t("session.capturesFailed")); }
 }
 export async function sendRecording(file: Blob) {
     const extension = file.type.includes("mp4") ? "mp4" : "webm";
-    await request({ action: "recording", file, name: `导演台录制.${extension}` });
-    notify("录制已添加到画布");
+    await request({ action: "recording", file, name: `${t("session.recordingName")}.${extension}` });
+    notify(t("session.recordingAdded"));
 }
 
 export async function addCapturedShots(cameraId: string | null | undefined, results: { label: string; dataUrl: string }[]) {
@@ -144,17 +149,18 @@ export async function addCapturedShots(cameraId: string | null | undefined, resu
 export async function importBackground() {
     let image: { file: Blob; name: string };
     try { image = await request({ action: "background" }); }
-    catch { notify("没有读取到连接的图片，请确认已把画布上的图片连接到导演台节点。"); return; }
+    catch { notify(t("session.noConnectedImage")); return; }
     try {
         const result = await readPanoramaFile(new File([image.file], `${image.name}.${image.file.type.split("/")[1]}`, { type: image.file.type }));
         useDirectorStore.getState().addImportedAsset({ kind: "panorama", ...result, name: image.name });
-    } catch { notify("背景图无法使用，请换一张 JPG、PNG 或 WEBP 图片。"); }
+    } catch { notify(t("session.backgroundFailed")); }
 }
 export async function openSession(channel: MessagePort) {
     port = channel;
     let sceneId: string;
     ready = false;
     channel.onmessage = ({ data }) => {
+        if (typeof data.locale === "string") applyLocale(data.locale);
         if (data.theme) {
             const root = document.documentElement;
             root.dataset.theme = data.theme;
@@ -196,7 +202,7 @@ export async function openSession(channel: MessagePort) {
         for (const item of saved.files) sent.add(item.key);
         const { project, lost } = restoreProject(saved.scene.project, urls);
         useDirectorStore.getState().replaceProject(project);
-        if (lost.length) notify(`以下素材已丢失，已从场景中移除：${lost.join("、")}`);
+        if (lost.length) notify(t("session.lostAssets", { items: new Intl.ListFormat(document.documentElement.lang || undefined).format(lost) }));
     }
     useDirectorStore.subscribe((state, before) => {
         if (before.project === state.project) return;

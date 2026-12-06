@@ -1,0 +1,88 @@
+{
+  "presets": {
+    "default-light": {
+      "name": "默认亮色",
+      "description": "工作台原始亮色外观"
+    },
+    "default-dark": {
+      "name": "默认暗色",
+      "description": "工作台原始暗色外观"
+    },
+    "catppuccin-latte": {
+      "description": "柔和奶白与明快蓝色"
+    },
+    "catppuccin-mocha": {
+      "description": "柔和粉彩与深色基底"
+    },
+    "tokyo-night": {
+      "description": "都市夜色与清透蓝光"
+    },
+    "nord": {
+      "description": "冷灰蓝调与北境微光"
+    },
+    "gruvbox-dark": {
+      "description": "复古暖灰与琥珀色彩"
+    },
+    "dracula": {
+      "description": "经典暗夜与鲜明紫调"
+    },
+    "rose-pine": {
+      "description": "松林夜色与朦胧玫瑰"
+    },
+    "rose-pine-dawn": {
+      "description": "晨光暖白与轻柔紫色"
+    },
+    "solarized-light": {
+      "description": "日光纸色与克制青蓝"
+    },
+    "github-light": {
+      "description": "纯净白底与熟悉的蓝色"
+    }
+  },
+  "sidebar": {
+    "name": "侧栏导航",
+    "description": "导航固定在左侧，窄屏自动改用顶部菜单",
+    "mainNavigation": "主导航"
+  },
+  "colors": {
+    "title": "自定义配色",
+    "pickTheme": "先在「设置 → 外观」选择本插件的主题，再调整它的配色。",
+    "saveFailed": "配色未能保存，请重试。"
+  },
+  "palette": {
+    "title": "工作台配色",
+    "colors": {
+      "background": "工作台背景",
+      "panel": "面板背景",
+      "surface": "控件底色",
+      "text": "正文",
+      "muted": "次要文字",
+      "border": "边框",
+      "accent": "强调色",
+      "accentText": "强调色上的文字"
+    },
+    "canvasDetails": "画布细节",
+    "canvas": {
+      "canvasBackground": "画布背景",
+      "gridDot": "网格点",
+      "gridLine": "网格线",
+      "nodePanel": "节点面板",
+      "selectedStroke": "选中描边",
+      "toolbarBackground": "工具栏背景"
+    },
+    "preview": "配色预览",
+    "previewText": "节点文字与选中效果",
+    "selected": "已选中",
+    "apply": "应用配色",
+    "reset": "恢复预设配色"
+  },
+  "navigation": {
+    "title": "导航入口",
+    "visible": "显示的导航入口",
+    "hint": "侧栏布局在「设置 → 外观」中选择；隐藏入口后仍可通过原地址打开页面。",
+    "moveUp": "上移{{title}}",
+    "moveDown": "下移{{title}}",
+    "reset": "恢复默认导航",
+    "saveFailed": "导航设置未能保存，请重试。"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "generating": "Generating…",
+  "saveFailed": "The content wasn't saved. Please edit it again.",
+  "empty": "Select the node and click Edit in the toolbar above to choose HTML, Markdown or SVG",
+  "node": {
+    "title": "Content renderer",
+    "description": "HTML, Markdown or SVG",
+    "format": "Content format",
+    "failed": "The content wasn't generated. Please try again."
+  },
+  "panel": {
+    "prompt": "What to generate",
+    "createPlaceholder": "Describe the {{format}} content to generate",
+    "editPlaceholder": "Describe how to change the current {{format}} content",
+    "hint": "Generates {{format}} with the default text model",
+    "failed": "Generation didn't finish. Check the text model settings and try again.",
+    "start": "Start generating",
+    "stop": "Stop generating"
+  },
+  "tool": {
+    "previewTitle": "Preview the rendered result",
+    "editTitle": "Edit the {{format}} source",
+    "preview": "Preview",
+    "edit": "Edit"
+  },
+  "markdown": {
+    "placeholder": "# Type Markdown"
+  },
+  "svg": {
+    "placeholder": "Paste SVG source, such as <svg …>…</svg>"
+  }
+}

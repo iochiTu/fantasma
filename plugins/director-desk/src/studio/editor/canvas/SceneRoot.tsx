@@ -1,3 +1,4 @@
+import { t } from "../../../i18n";
 import { useMotionClock } from "../store/motionPlayback";
 import { sceneAtTime, type PlaybackObject } from "../schema/motion";
 import { Html, Line, PerspectiveCamera, TransformControls, type TransformControlsProps } from "@react-three/drei";
@@ -373,7 +374,7 @@ class ImportedModelBoundary extends Component<{ fileName: string; children: Reac
   }
   componentDidCatch(error: unknown) {
     console.error("[plugins] director-desk model", this.props.fileName, error);
-    notify(`模型「${this.props.fileName}」无法打开，已不显示。`);
+    notify(t("model.openFailed", { name: this.props.fileName }));
   }
   render() {
     return this.state.failed ? null : this.props.children;

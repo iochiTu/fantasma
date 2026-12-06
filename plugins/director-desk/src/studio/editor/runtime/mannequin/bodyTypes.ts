@@ -1,3 +1,4 @@
+import { t } from "../../../../i18n";
 import type { CharacterBodyType } from "../../schema/directorProject";
 
 export type { CharacterBodyType };
@@ -96,7 +97,6 @@ const BASE_PROPORTIONS: CharacterBodyProportions = {
 
 function preset(
   bodyType: CharacterBodyType,
-  label: string,
   labelAnchorY: number,
   patch: Partial<CharacterBodyProportions> = {},
   defaultScale: [number, number, number] = [1, 1, 1]
@@ -104,7 +104,7 @@ function preset(
   return {
     bodyType,
     defaultScale,
-    label,
+    get label() { return t(`bodies.${bodyType}` as Parameters<typeof t>[0]); },
     labelAnchorY,
     proportions: {
       ...BASE_PROPORTIONS,
@@ -114,8 +114,8 @@ function preset(
 }
 
 export const CHARACTER_BODY_PRESETS: CharacterBodyPreset[] = [
-  preset("mannequin", "男性素体", 2.62),
-  preset("female", "女性素体", 2.52, {
+  preset("mannequin", 2.62),
+  preset("female", 2.52, {
     pelvisScale: [1.42, 0.56, 0.78],
     torsoLowerRadius: 0.16,
     torsoUpperRadius: 0.2,
@@ -129,7 +129,7 @@ export const CHARACTER_BODY_PRESETS: CharacterBodyPreset[] = [
     calfRadius: 0.082,
     headScale: [0.76, 1, 0.7],
   }),
-  preset("broad", "宽厚素体", 2.76, {
+  preset("broad", 2.76, {
     pelvisScale: [1.46, 0.62, 0.86],
     torsoLowerScale: [1.05, 0.98, 0.84],
     torsoUpperScale: [1.58, 1.08, 0.94],
@@ -143,7 +143,7 @@ export const CHARACTER_BODY_PRESETS: CharacterBodyPreset[] = [
     calfRadius: 0.108,
     headRadius: 0.25,
   }),
-  preset("muscular", "健壮素体", 2.7, {
+  preset("muscular", 2.7, {
     pelvisScale: [1.25, 0.56, 0.78],
     torsoLowerRadius: 0.17,
     torsoUpperRadius: 0.28,
@@ -156,7 +156,7 @@ export const CHARACTER_BODY_PRESETS: CharacterBodyPreset[] = [
     thighRadius: 0.13,
     calfRadius: 0.11,
   }),
-  preset("slim", "纤细素体", 2.58, {
+  preset("slim", 2.58, {
     pelvisScale: [1.08, 0.5, 0.7],
     torsoLowerRadius: 0.14,
     torsoUpperRadius: 0.17,
@@ -170,7 +170,7 @@ export const CHARACTER_BODY_PRESETS: CharacterBodyPreset[] = [
     calfRadius: 0.068,
     headRadius: 0.225,
   }),
-  preset("teen", "少年素体", 2.28, {
+  preset("teen", 2.28, {
     hipY: 0.64,
     pelvisRadius: 0.22,
     pelvisScale: [1.18, 0.52, 0.74],
@@ -194,7 +194,7 @@ export const CHARACTER_BODY_PRESETS: CharacterBodyPreset[] = [
     headRadius: 0.23,
     headScale: [0.82, 1.05, 0.76],
   }),
-  preset("child", "儿童素体", 1.82, {
+  preset("child", 1.82, {
     hipY: 0.5,
     pelvisRadius: 0.18,
     pelvisScale: [1.05, 0.48, 0.72],
@@ -225,7 +225,7 @@ export const CHARACTER_BODY_PRESETS: CharacterBodyPreset[] = [
     headRadius: 0.255,
     headScale: [0.9, 1.08, 0.82],
   }),
-  preset("chibi", "二头身", 1.38, {
+  preset("chibi", 1.38, {
     hipY: 0.36,
     pelvisRadius: 0.16,
     pelvisScale: [1.05, 0.48, 0.78],
@@ -266,9 +266,9 @@ export const CHARACTER_BODY_PRESETS: CharacterBodyPreset[] = [
   }),
 ];
 
-export const BODY_TYPE_OPTIONS = CHARACTER_BODY_PRESETS.map(({ bodyType, label }) => ({
-  bodyType,
-  label,
+export const BODY_TYPE_OPTIONS = CHARACTER_BODY_PRESETS.map((preset) => ({
+  bodyType: preset.bodyType,
+  get label() { return preset.label; },
 }));
 
 export function normalizeBodyType(value?: string | null): CharacterBodyType {

@@ -1,0 +1,6 @@
+{
+  "title": "Sincronización WebDAV",
+  "username": "Nombre de usuario",
+  "appPassword": "Contraseña de aplicación",
+  "timeout": "La solicitud superó el tiempo de espera"
+}

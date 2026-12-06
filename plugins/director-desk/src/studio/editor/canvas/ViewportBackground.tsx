@@ -1,3 +1,4 @@
+import { t } from "../../../i18n";
 import { Html } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
@@ -40,7 +41,7 @@ export function configurePanoramaTexture(texture: Texture, projectionMode: Panor
 
 function toTextureLoadError(error: unknown) {
   if (error instanceof Error) return error;
-  return new Error("全景图纹理加载失败");
+  return new Error("Panorama texture failed to load");
 }
 
 function usePanoramaTexture(url: string | null, projectionMode: PanoramaProjectionMode): PanoramaTextureState {
@@ -138,8 +139,8 @@ export function ViewportBackground({
       {textureState.status === "error" ? (
         <Html center>
           <div className="viewport-error-card" role="status">
-            <strong>全景图加载失败</strong>
-            <span>请重新导入 JPG / PNG / WEBP 图片</span>
+            <strong>{t("panorama.loadFailed")}</strong>
+            <span>{t("panorama.reimport")}</span>
           </div>
         </Html>
       ) : null}

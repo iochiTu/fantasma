@@ -5,11 +5,12 @@ import { Euler, Matrix4, Quaternion, Vector3, type Vector3Tuple } from "three";
 import type { DirectorObject } from "../schema/directorProject";
 import { useDirectorStore } from "../store/directorStore";
 import { useMotionClock, type DrawingPlane } from "../store/motionPlayback";
+import { t } from "../../../i18n";
 
 const views = {
-  top: { label: "俯视", right: new Vector3(1, 0, 0), up: new Vector3(0, 0, -1) },
-  front: { label: "正视", right: new Vector3(1, 0, 0), up: new Vector3(0, 1, 0) },
-  side: { label: "侧视", right: new Vector3(0, 0, -1), up: new Vector3(0, 1, 0) },
+  top: { get label() { return t("motion.top"); }, right: new Vector3(1, 0, 0), up: new Vector3(0, 0, -1) },
+  front: { get label() { return t("motion.front"); }, right: new Vector3(1, 0, 0), up: new Vector3(0, 1, 0) },
+  side: { get label() { return t("motion.side"); }, right: new Vector3(0, 0, -1), up: new Vector3(0, 1, 0) },
 };
 type DrawingProps = { object: DirectorObject; span: number; plane: DrawingPlane };
 
@@ -77,7 +78,7 @@ export function MotionDrawingSurface({ object, span, plane }: DrawingProps) {
   }
 
   return <div className="motion-drawing">
-    <svg ref={svg} className="motion-surface" tabIndex={-1} role="img" aria-label={object.name + "的轨迹画板"} viewBox={`${-span / 2} ${-span / 2} ${span} ${span}`}
+    <svg ref={svg} className="motion-surface" tabIndex={-1} role="img" aria-label={t("motion.surface", { name: object.name })} viewBox={`${-span / 2} ${-span / 2} ${span} ${span}`}
       onPointerDown={event => {
         if (event.button !== 0 || !event.isPrimary || stroke.current) return;
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -103,11 +104,11 @@ export function MotionDrawingSurface({ object, span, plane }: DrawingProps) {
       <polyline ref={line} fill="none" vectorEffect="non-scaling-stroke" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
     </svg>
     <span className="motion-origin" aria-hidden="true" />
-    <div className="motion-view-tools" role="group" aria-label="绘制视角">
+    <div className="motion-view-tools" role="group" aria-label={t("motion.views")}>
       {(Object.keys(views) as DrawingPlane[]).map(key => <button type="button" key={key} aria-pressed={plane === key}
         onClick={() => useMotionClock.setState({ plane: key })}>{views[key].label}</button>)}
-      <button type="button" onClick={() => useMotionClock.setState({ drawingId: null })}>取消</button>
+      <button type="button" onClick={() => useMotionClock.setState({ drawingId: null })}>{t("common.cancel")}</button>
     </div>
-    <p className="motion-hint">从{object.name}的起点拖画，松开保存</p>
+    <p className="motion-hint">{t("motion.hint", { name: object.name })}</p>
   </div>;
 }

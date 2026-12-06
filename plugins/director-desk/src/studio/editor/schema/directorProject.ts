@@ -1,13 +1,14 @@
+import { t } from "../../../i18n";
 export type ViewMode = "director" | "camera";
 export type RightPanelKind = "scene" | "character" | "prop" | "camera";
 export type DirectorObjectKind = "character" | "scene" | "prop" | "camera" | "panorama";
 export const GEOMETRY_PRIMITIVE_OPTIONS = [
-  { type: "box", label: "立方体" },
-  { type: "sphere", label: "球体" },
-  { type: "cylinder", label: "圆柱体" },
-  { type: "torus", label: "环状体" },
-  { type: "cone", label: "圆锥" },
-  { type: "pyramid", label: "棱锥" },
+  { type: "box", get label() { return t("geometry.box"); } },
+  { type: "sphere", get label() { return t("geometry.sphere"); } },
+  { type: "cylinder", get label() { return t("geometry.cylinder"); } },
+  { type: "torus", get label() { return t("geometry.torus"); } },
+  { type: "cone", get label() { return t("geometry.cone"); } },
+  { type: "pyramid", get label() { return t("geometry.pyramid"); } },
 ] as const;
 export type GeometryPrimitiveType = (typeof GEOMETRY_PRIMITIVE_OPTIONS)[number]["type"];
 export type CharacterRigType = "mannequin" | "ue4-mannequin" | "mixamo" | "vrm" | "custom-humanoid";

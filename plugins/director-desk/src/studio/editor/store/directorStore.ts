@@ -1,3 +1,4 @@
+import { t } from "../../../i18n";
 import { create } from "zustand";
 import { MANNEQUIN_POSE_PRESETS } from "../presets/mannequinPosePresets";
 import { GEOMETRY_PRIMITIVE_OPTIONS } from "../schema/directorProject";
@@ -198,8 +199,8 @@ function roundTransformTuple(values: [number, number, number]): [number, number,
   return values.map((value) => roundTransformValue(value)) as [number, number, number];
 }
 
-function formatSceneItemName(prefix: "角色" | "机位", index: number) {
-  return `${prefix}${String(index).padStart(2, "0")}`;
+function formatSceneItemName(kind: "character" | "camera", index: number) {
+  return t(kind === "character" ? "names.character" : "names.camera", { index: String(index).padStart(2, "0") });
 }
 
 function getNextSequentialId(existingIds: string[], prefix: string, minimumIndex = 1) {
@@ -257,7 +258,7 @@ function createUndoStackEntry(state: DirectorRuntimeState) {
 export function createDefaultDirectorProject(): DirectorProject {
   const camera: DirectorCameraShot = {
     id: "cam_1",
-    name: formatSceneItemName("机位", 1),
+    name: formatSceneItemName("camera", 1),
     fov: DEFAULT_DIRECTOR_CAMERA_VIEW_SNAPSHOT.fov,
     transform: createTransform(getCameraRigPositionFromViewSnapshot(DEFAULT_DIRECTOR_CAMERA_VIEW_SNAPSHOT)),
     targetMode: "manual",
@@ -268,7 +269,7 @@ export function createDefaultDirectorProject(): DirectorProject {
 
   const role: DirectorObject = {
     id: "char_default_a",
-    name: formatSceneItemName("角色", 1),
+    name: formatSceneItemName("character", 1),
     kind: "character",
     visible: true,
     locked: false,
@@ -329,7 +330,7 @@ function getNextCharacterColor(objects: DirectorObject[]) {
 }
 
 function getGeometryPrimitiveLabel(geometryType: GeometryPrimitiveType) {
-  return GEOMETRY_PRIMITIVE_OPTIONS.find((option) => option.type === geometryType)?.label ?? "几何模型";
+  return GEOMETRY_PRIMITIVE_OPTIONS.find((option) => option.type === geometryType)?.label ?? t("geometry.model");
 }
 
 function getAddedModelColumnOffset(index: number) {
@@ -371,7 +372,7 @@ function getCrowdCharacterOffset(objects: DirectorObject[], spacing: number): [n
 }
 
 function formatCrowdLabel(rows: number, columns: number) {
-  return `群众（${rows}x${columns}）`;
+  return t("names.crowd", { size: `${rows}x${columns}` });
 }
 
 function buildPresetCharacterObject(
@@ -394,7 +395,7 @@ function buildPresetCharacterObject(
 
   return {
     id: objectId,
-    name: formatSceneItemName("角色", characterIndex),
+    name: formatSceneItemName("character", characterIndex),
     kind: "character" as const,
     visible: true,
     locked: false,
@@ -412,7 +413,7 @@ function buildPresetCharacterObject(
 }
 
 function formatCameraCaptureName(cameraName: string, captureIndex: number) {
-  return `${cameraName}-截图${String(captureIndex).padStart(2, "0")}`;
+  return t("names.capture", { camera: cameraName, index: String(captureIndex).padStart(2, "0") });
 }
 
 function buildCameraCaptures(camera: DirectorCameraShot, dataUrls: string[]) {
@@ -723,7 +724,7 @@ function pasteClipboardEntries(state: DirectorRuntimeState): DirectorRuntimeStat
       const nextCamera: DirectorCameraShot = {
         ...entry.camera,
         id: nextCameraId,
-        name: formatSceneItemName("机位", cameraIndex),
+        name: formatSceneItemName("camera", cameraIndex),
         transform: applyOffsetToTransform(entry.camera.transform, offset),
         target:
           entry.camera.targetMode === "manual" ? applyPositionOffset(entry.camera.target, offset) : entry.camera.target,
@@ -754,7 +755,7 @@ function pasteClipboardEntries(state: DirectorRuntimeState): DirectorRuntimeStat
       id: nextObjectId,
       name:
         entry.object.kind === "character" && nextCharacterCount
-          ? formatSceneItemName("角色", nextCharacterCount)
+          ? formatSceneItemName("character", nextCharacterCount)
           : entry.object.name,
       crowdId: entry.object.crowdId ? getPastedCrowdId(entry.object.crowdId) : entry.object.crowdId,
       transform: applyOffsetToTransform(entry.object.transform, offset),
@@ -1495,7 +1496,7 @@ export const useDirectorStore = create<DirectorStore>((set, get) => {
         );
         const nextCamera: DirectorCameraShot = {
           id: cameraId,
-          name: formatSceneItemName("机位", cameraIndex),
+          name: formatSceneItemName("camera", cameraIndex),
           fov: snapshot?.fov ?? 50,
           transform,
           targetMode: "manual",
