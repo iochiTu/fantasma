@@ -3,6 +3,7 @@ import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent } from "rea
 import { createPortal } from "react-dom";
 import { ImagePreview } from "@workbench/components/ui/image-preview-group";
 import { FileText, Image as ImageIcon, Music2, Video } from "lucide-react";
+import { t } from "@workbench/lib/i18n";
 
 import { canvasThemes } from "@workbench/lib/canvas-theme";
 import { isImeComposing, isPlainEnterKey } from "@workbench/lib/keyboard-event";
@@ -205,7 +206,7 @@ export function CanvasPromptChipInput({ value, references, onChange, onSubmit, c
             {mention && candidates.length ? (
                 <MentionMenu container={editorRef.current?.closest<HTMLElement>('[role="dialog"]') ?? document.body} rect={mention.rect} references={candidates} activeIndex={Math.min(activeIndex, candidates.length - 1)} theme={theme} onSelect={insertReference} />
             ) : null}
-            {imagePreview?.url ? <ImagePreview key={imagePreview.url} src={imagePreview.url} alt="引用图片预览" container={editorRef.current?.closest<HTMLElement>('[role="dialog"]') ?? undefined} onClose={imagePreview.close} /> : null}
+            {imagePreview?.url ? <ImagePreview key={imagePreview.url} src={imagePreview.url} alt={t("workbench:nodeReferences.imagePreview")} container={editorRef.current?.closest<HTMLElement>('[role="dialog"]') ?? undefined} onClose={imagePreview.close} /> : null}
         </div>
     );
 }
@@ -300,7 +301,7 @@ function createReferenceChip(reference: CanvasResourceReference, theme: (typeof 
     wrapper.dataset.refLabel = reference.label;
     if (reference.kind === "image") {
         wrapper.setAttribute("type", "button");
-        wrapper.setAttribute("aria-label", `预览${reference.label}`);
+        wrapper.setAttribute("aria-label", t("workbench:nodeReferences.preview", { label: reference.label }));
         wrapper.className = "mx-px inline-flex size-6 cursor-pointer items-center justify-center overflow-hidden rounded align-middle";
         const preview = previewUrlFor(reference.storageKey);
         if (preview) {

@@ -1,4 +1,4 @@
-import { readPluginClientFiles, readPluginPackage, PluginError, type InstalledPlugin, type PluginInstall } from "@infinite-canvas/shared/plugins";
+import { pluginLocaleEntry, readPluginClientFiles, readPluginPackage, PluginError, type InstalledPlugin, type PluginInstall } from "@infinite-canvas/shared/plugins";
 import { plugins } from "@workbench/services/plugins/runtime";
 import { storage } from "@workbench/services/storage/runtime";
 import { usePluginStore } from "@workbench/stores/use-plugin-store";
@@ -22,11 +22,15 @@ const idOf = (record: InstalledPlugin) => record.package.infiniteCanvas.id;
 const versionOf = (record: InstalledPlugin) => `${record.package.version}:${record.clientFiles?.generation}`;
 const wanted = (record: InstalledPlugin) => record.enabled && !record.startupSkipped;
 
-export async function readPluginAsset(record: InstalledPlugin, kind: "icon" | "readme") {
+/** `locale` picks the plugin's guide in that language when it has one. */
+export async function readPluginAsset(record: InstalledPlugin, kind: "icon" | "readme", locale?: string) {
     const manifest = record.package.infiniteCanvas;
-    if (record.assets?.[kind] !== undefined) return record.assets[kind]!;
-    if (!record.local) return plugins.asset(manifest.id, record.package.version, kind, record.clientFiles?.generation);
-    const url = developmentFilesBase(record, "catalog") + manifest[kind]!.split("/").map(encodeURIComponent).join("/");
+    const localeReadme = kind === "readme" && locale ? pluginLocaleEntry(manifest.locales, locale)?.readme : undefined;
+    const stored = localeReadme && locale ? pluginLocaleEntry(record.assets?.localeReadmes, locale) : undefined;
+    if (stored !== undefined) return stored;
+    if (record.assets?.[kind] !== undefined && !localeReadme) return record.assets[kind]!;
+    if (!record.local) return plugins.asset(manifest.id, record.package.version, kind, record.clientFiles?.generation, localeReadme ? locale : undefined);
+    const url = developmentFilesBase(record, "catalog") + (localeReadme ?? manifest[kind]!).split("/").map(encodeURIComponent).join("/");
     if (kind === "icon") return url;
     const response = await fetch(url, { cache: "no-store" });
     if (!response.ok || response.headers.get("content-type")?.includes("text/html")) throw new PluginError("PLUGIN_DOWNLOAD_FAILED");

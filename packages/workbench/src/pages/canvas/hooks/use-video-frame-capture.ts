@@ -9,6 +9,7 @@ import { hostActions } from "@workbench/lib/canvas/host-actions";
 import { registerVideoFrameCommand, requireVideoFrameSource } from "@workbench/lib/canvas/video-frame-command";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import { registerChangedCanvasAssets } from "@workbench/lib/canvas/register-canvas-asset";
+import { t } from "@workbench/lib/i18n";
 
 type ReadPlayhead = (nodeId: string, resource: { storageKey?: string; url?: string; contributionId: string }) => number;
 
@@ -25,7 +26,7 @@ export function registerVideoFrameCapture(session: CanvasSession, getCurrentTime
                 const resource = node && readNodeResource(node, "render", ctx.scope);
                 if (resource?.kind !== "video" || !(resource.storageKey || resource.url)) return items;
                 return [
-                    ...([["first", "截取首帧", BetweenHorizontalStart], ["last", "截取尾帧", GalleryHorizontalEnd], ["current", "截取当前帧", GalleryHorizontal]] as const).map(([position, title, icon]) => ({
+                    ...([["first", t("workbench:videoFrames.captureFirst"), BetweenHorizontalStart], ["last", t("workbench:videoFrames.captureLast"), GalleryHorizontalEnd], ["current", t("workbench:videoFrames.captureCurrent"), GalleryHorizontal]] as const).map(([position, title, icon]) => ({
                         id: `builtin:capture:${position}`,
                         type: "action" as const,
                         title,
@@ -56,5 +57,5 @@ export function registerVideoFrameCapture(session: CanvasSession, getCurrentTime
 export function useVideoFrameCapture(session: CanvasSession, getCurrentTime: ReadPlayhead) {
     const current = useRef(getCurrentTime);
     useLayoutEffect(() => { current.current = getCurrentTime; });
-    useLayoutEffect(() => registerVideoFrameCapture(session, (nodeId, resource) => current.current(nodeId, resource), () => { toast.success("已生成图片节点", workbenchMessageOptions.success); }), [session]);
+    useLayoutEffect(() => registerVideoFrameCapture(session, (nodeId, resource) => current.current(nodeId, resource), () => { toast.success(t("workbench:videoFrames.created"), workbenchMessageOptions.success); }), [session]);
 }

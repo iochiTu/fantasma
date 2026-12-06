@@ -18,7 +18,7 @@ export async function runCli(web: LocalWeb, entryUrl: string) {
             options: { registry: { type: "string" }, "data-dir": { type: "string", default: path.join(homedir(), ".infinite-canvas", "workspace") }, port: { type: "string", default: String(DEFAULT_PORT) }, open: { type: "boolean" }, "skip-plugins": { type: "boolean" }, help: { type: "boolean", short: "h" }, debug: { type: "boolean" } },
         });
         if (values.help) {
-            console.log("用法：infinite-canvas serve [--data-dir <目录>] [--port <端口>] [--open] [--skip-plugins]\n      infinite-canvas mcp\n      infinite-canvas plugin add|update|remove|enable|disable|list|registry\n\nserve 启动画布并把业务数据保存在目录中；mcp 连接已启动的服务。\n--skip-plugins 本次跳过第三方插件启动，保留数据和启用选择，可在插件设置中逐个重新启用。\n需要 Node.js 22 或更高版本。按 Ctrl+C 停止服务。");
+            console.log("Usage: infinite-canvas serve [--data-dir <folder>] [--port <port>] [--open] [--skip-plugins]\n       infinite-canvas mcp\n       infinite-canvas plugin add|update|remove|enable|disable|list|registry\n\nserve starts the canvas and keeps its data in the folder; mcp connects to a running service.\n--skip-plugins skips starting third-party plugins this time; data and enabled choices are kept, and you can turn plugins back on one by one in plugin settings.\nRequires Node.js 22 or later. Press Ctrl+C to stop the service.");
         } else if (positionals[0] === "plugin") {
             await runPluginCommand(positionals.slice(1), path.resolve(values["data-dir"]), values.registry);
         } else if (positionals.length === 1 && positionals[0] === "mcp") {
@@ -38,8 +38,8 @@ export async function runCli(web: LocalWeb, entryUrl: string) {
                 return url;
             });
             if (typeof service === "string") {
-                console.log(`无限画布已在运行，直接使用已有服务\n打开地址：${service}\n数据目录：${dataDirectory}`);
-                if (values.open) await open(service).catch(() => console.error("未能自动打开浏览器，请复制上方地址打开。"));
+                console.log(`Infinite Canvas is already running; using the existing service\nOpen: ${service}\nData folder: ${dataDirectory}`);
+                if (values.open) await open(service).catch(() => console.error("Couldn't open the browser automatically. Copy the address above to open it."));
                 return;
             }
             try {
@@ -49,7 +49,7 @@ export async function runCli(web: LocalWeb, entryUrl: string) {
                 await service.close();
                 throw error;
             }
-            const stop = () => { void service.close().catch(() => { console.error("停止保存时遇到问题，请保留数据目录后重试。"); process.exitCode = 1; }).finally(() => { if (desktop && process.connected) process.disconnect(); }); };
+            const stop = () => { void service.close().catch(() => { console.error("Something went wrong while saving on stop. Keep the data folder and try again."); process.exitCode = 1; }).finally(() => { if (desktop && process.connected) process.disconnect(); }); };
             process.once("SIGINT", stop);
             process.once("SIGTERM", stop);
             if (desktop) {
@@ -58,21 +58,21 @@ export async function runCli(web: LocalWeb, entryUrl: string) {
                 process.send!({ type: "ready", url: service.url }, (error: Error | null) => { if (error) stop(); });
                 return;
             }
-            console.log(`无限画布\n打开地址：${service.url}\n数据目录：${dataDirectory}\nMCP 地址：${service.url}/mcp`);
+            console.log(`Infinite Canvas\nOpen: ${service.url}\nData folder: ${dataDirectory}\nMCP address: ${service.url}/mcp`);
             console.log(JSON.stringify({ mcpServers: { "infinite-canvas": mcp } }, null, 2));
-            if (values.open) await open(service.url).catch(() => console.error("未能自动打开浏览器，请复制上方地址打开。"));
+            if (values.open) await open(service.url).catch(() => console.error("Couldn't open the browser automatically. Copy the address above to open it."));
         } else {
             throw new Error("INVALID_COMMAND");
         }
     } catch (error) {
         const code = error instanceof Error && "code" in error ? error.code : error instanceof Error ? error.message : "";
         const messages: Record<string, string> = {
-            EADDRINUSE: "端口已被占用，请停止已有程序，或使用 --port 选择其他端口。",
-            ENOENT: "找不到启动所需文件，请检查安装是否完整。",
-            INVALID_PORT: "端口必须是 1 到 65535 之间的整数。",
-            INVALID_COMMAND: "未知命令，请运行 infinite-canvas --help 查看用法。",
+            EADDRINUSE: "The port is already in use. Stop the program using it, or choose another port with --port.",
+            ENOENT: "Files needed to start are missing. Check that the installation is complete.",
+            INVALID_PORT: "The port must be a whole number from 1 to 65535.",
+            INVALID_COMMAND: "Unknown command. Run infinite-canvas --help for usage.",
         };
-        const message = error instanceof StorageError ? error.message : messages[String(code)] ?? "无法启动画布，请检查命令参数和数据目录权限。";
+        const message = error instanceof StorageError ? error.message : messages[String(code)] ?? "Couldn't start the canvas. Check the command arguments and the data folder permissions.";
         console.error(message);
         if (desktop && process.connected) process.send!({ type: "failed", code: String(code) }, () => { if (process.connected) process.disconnect(); });
         process.exitCode = 1;

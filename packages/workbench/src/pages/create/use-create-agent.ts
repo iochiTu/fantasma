@@ -125,7 +125,7 @@ export function useCreateAgent({ config, openConfigDialog }: {
                 config: requestConfig,
                 tools: createCreateAgentTools(),
                 stopWhen: hasToolCall("generate_image", "generate_video", "generate_audio"),
-                messages: [{ role: "system", content: createAgentSystemPrompt }, ...messages],
+                messages: [{ role: "system", content: createAgentSystemPrompt() }, ...messages],
                 contextTokens: latest.contextTokens,
                 signal,
                 onAgentCompacting: (value) => setCompacting(value),

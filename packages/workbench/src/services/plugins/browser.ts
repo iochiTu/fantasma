@@ -1,6 +1,6 @@
 import { unpackTar } from "modern-tar";
 import mime from "mime";
-import { PLUGIN_PACKAGE_MAX_BYTES, assertPluginConflicts, type InstalledPlugin, readPluginClientFiles, DEFAULT_PLUGIN_REGISTRY, PluginError, fetchPluginIndex, fetchPluginTarball, pluginArchiveFiles, readPluginArchive, pluginRegistrySchema, type PluginAdapter, type PluginInstall, type PluginPackageInfo, type PluginRegistryConfig } from "@infinite-canvas/shared/plugins";
+import { PLUGIN_PACKAGE_MAX_BYTES, pluginLocaleEntry, assertPluginConflicts, type InstalledPlugin, readPluginClientFiles, DEFAULT_PLUGIN_REGISTRY, PluginError, fetchPluginIndex, fetchPluginTarball, pluginArchiveFiles, readPluginArchive, pluginRegistrySchema, type PluginAdapter, type PluginInstall, type PluginPackageInfo, type PluginRegistryConfig } from "@infinite-canvas/shared/plugins";
 import { storage } from "@workbench/services/storage/runtime";
 import { network } from "@workbench/services/network/runtime";
 
@@ -73,6 +73,10 @@ export function createBrowserPlugins(): PluginAdapter {
             if (!file) continue;
             const asset = archive.get(file)!;
             record.assets[kind] = kind === "readme" ? new TextDecoder().decode(asset) : `data:${mime.getType(file)};base64,${btoa(Array.from(asset, (byte) => String.fromCharCode(byte)).join(""))}`;
+        }
+        for (const [locale, text] of Object.entries(pkg.infiniteCanvas.locales ?? {})) {
+            const asset = text.readme && archive.get(text.readme);
+            if (asset) (record.assets.localeReadmes ??= {})[locale] = new TextDecoder().decode(asset);
         }
         return { record, files, source };
     };
@@ -159,9 +163,10 @@ export function createBrowserPlugins(): PluginAdapter {
             if (!(file instanceof Blob)) throw new PluginError("PLUGIN_NOT_FOUND");
             return file;
         },
-        asset: async (id, version, kind, generation) => {
+        asset: async (id, version, kind, generation, locale) => {
             const record = (await records()).find((item) => item.package.infiniteCanvas.id === id);
-            const asset = record?.assets?.[kind];
+            const localized = kind === "readme" && locale ? pluginLocaleEntry(record?.assets?.localeReadmes, locale) : undefined;
+            const asset = localized ?? record?.assets?.[kind];
             if (!record || record.package.version !== version || generation !== undefined && generation !== record.clientFiles?.generation || asset === undefined) throw new PluginError("PLUGIN_NOT_FOUND");
             return asset;
         },

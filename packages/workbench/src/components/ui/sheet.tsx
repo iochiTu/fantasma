@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { XIcon } from "lucide-react"
+import { t } from "@workbench/lib/i18n"
 import { Dialog as SheetPrimitive } from "radix-ui"
 import { cn } from "@infinite-canvas/plugin-sdk/ui/utils"
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button"
@@ -53,7 +54,7 @@ function SheetContent({ className, children, side = "right", showCloseButton = t
           <SheetPrimitive.Close data-slot="sheet-close" asChild>
             <Button variant="ghost" className="absolute top-3 right-3" size="icon-sm">
               <XIcon />
-              <span className="sr-only">关闭</span>
+              <span className="sr-only">{t("common:actions.close")}</span>
             </Button>
           </SheetPrimitive.Close>
         )}

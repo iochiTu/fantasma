@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { type UIEvent, useEffect, useRef, useState } from "react";
 import { Dialog } from "radix-ui";
 import { toast } from "sonner";
@@ -11,6 +12,7 @@ import { ListEmpty } from "@workbench/components/ui/list-empty";
 import { usePromptList } from "./use-prompt-list";
 
 export function PromptSelectDialog({ open, onOpenChange, onSelect }: { open: boolean; onOpenChange: (open: boolean) => void; onSelect: (prompt: string) => void }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const trigger = useRef<HTMLElement | null>(null);
     const filterPane = useRef<HTMLElement>(null);
     const resultPane = useRef<HTMLDivElement>(null);
@@ -27,8 +29,8 @@ export function PromptSelectDialog({ open, onOpenChange, onSelect }: { open: boo
 
     useEffect(() => {
         if (open && query.isError) {
-            console.error("[选词器] 读取提示词失败", query.error);
-            toast.error("获取提示词失败", workbenchMessageOptions.error);
+            console.error("[prompt-picker] load prompts", query.error);
+            toast.error(t("promptsUi.loadFailed"), workbenchMessageOptions.error);
         }
     }, [open, query.error, query.isError]);
 
@@ -55,23 +57,23 @@ export function PromptSelectDialog({ open, onOpenChange, onSelect }: { open: boo
                             trigger.current.focus({ preventScroll: true });
                         }
                     }}>
-                    <Dialog.Close aria-label="关闭" className="absolute right-3 top-3 grid size-8 cursor-pointer place-items-center rounded text-current/50 transition hover:bg-muted hover:text-current">
+                    <Dialog.Close aria-label={t("common:actions.close")} className="absolute right-3 top-3 grid size-8 cursor-pointer place-items-center rounded text-current/50 transition hover:bg-muted hover:text-current">
                         <X aria-hidden className="size-5" />
                     </Dialog.Close>
-                    <Dialog.Title className="mb-2 text-base font-semibold leading-6">提示词库</Dialog.Title>
+                    <Dialog.Title className="mb-2 text-base font-semibold leading-6">{t("canvasSideTabs.prompts")}</Dialog.Title>
                     <div className="grid h-[62dvh] min-h-0 gap-5 sm:grid-cols-[200px_minmax(0,1fr)]" onWheelCapture={(event) => event.stopPropagation()}>
                         <aside ref={filterPane} onScroll={(event) => { scroll.current.filters = event.currentTarget.scrollTop; }} className="thin-scrollbar min-h-0 overflow-y-auto border-r border-stone-200 pr-4 dark:border-stone-800">
                             <PromptFilters className="space-y-5" categories={promptCategories} tags={promptTags} selectedCategory={selectedCategory} selectedTags={selectedTags}
                                 onCategoryChange={setSelectedCategory} onTagsChange={setSelectedTags} />
                         </aside>
                         <section className="flex min-h-0 min-w-0 flex-col">
-                            <PromptSearch value={keyword} onChange={setKeyword} placeholder="按标题查询" />
+                            <PromptSearch value={keyword} onChange={setKeyword} placeholder={t("promptsUi.searchTitle")} />
                             <div ref={resultPane} className="thin-scrollbar mt-4 min-h-0 flex-1 overflow-y-auto pr-2" onScroll={handleListScroll}>
                                 {query.isLoading && <PromptLoading className="h-40" />}
                                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                                     {items.map((item) => <PromptCard key={`${item.sourceId}:${item.id}`} item={item} onOpen={() => selectPrompt(item.prompt)} onCopy={() => selectPrompt(item.prompt)} compact />)}
                                 </div>
-                                {!query.isLoading && !items.length && <ListEmpty className="py-8" text="没有找到匹配的提示词" />}
+                                {!query.isLoading && !items.length && <ListEmpty className="py-8" text={t("sidePrompts.noMatch")} />}
                                 {query.isFetchingNextPage && <PromptLoading className="py-4" small />}
                             </div>
                         </section>

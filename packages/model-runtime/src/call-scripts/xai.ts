@@ -5,8 +5,8 @@ import { createVideoProtocolScript } from "./video-template.js";
 // xAI 图片编辑使用 JSON；不能复用 Images 脚本的 multipart/form-data。
 const imageScript: CallScript = {
     id: "grok-image",
-    name: "Grok 协议生图",
-    description: "生图：POST /v1/images/generations\n编辑：POST /v1/images/edits\n支持单图、多图参考；质量选自动、低或中。",
+    name: "Grok image generation",
+    description: "Generate: POST /v1/images/generations\nEdit: POST /v1/images/edits\nSupports single and multi-image reference; quality can be auto, low or medium.",
     logo: "/icons/grok.svg",
     invertInDark: true,
     capability: "image",
@@ -52,9 +52,9 @@ return result.data.map(({ url }) => ({ url }));`),
 
 export const xaiScripts: CallScript[] = [imageScript, createVideoProtocolScript(
     "grok-video-generations",
-    "Grok 协议视频",
+    "Grok video",
     "/v1/videos",
-    "POST {root}/generations\n支持文生、图生与多图参考；首尾帧需 1.5 模型，音频文件参考需额外权限。",
+    "POST {root}/generations\nSupports text-to-video, image-to-video and multi-image reference; first/last frames need a 1.5 model, and audio file references need extra permission.",
     { logo: "/icons/grok.svg", invertInDark: true },
     {
         query: String.raw`if (taskId) {
@@ -108,7 +108,7 @@ if (options.mode === "reference") {
 }
 if (audios.length) {
     data.reference_audios = [];
-    // 自有音频参考需服务单独开通权限；不改变首尾帧的用途。
+    // Your own audio references need separate permission from the service; first/last frames keep their purpose.
     for (const source of audios) {
         data.reference_audios.push({
             url: source.startsWith("blob:") ? await utils.toDataUrl(source) : source,

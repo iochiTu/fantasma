@@ -79,6 +79,8 @@ import { ConnectionCreateMenu, NodeCreateMenu, type PendingConnectionCreate } fr
 import { CanvasNodeType, type CanvasNodeData, type CanvasNodeMetadata, type Position } from "@infinite-canvas/shared/canvas/schema/canvas";
 import { type ConnectionHandle, type ContextMenuState, type SelectionBox, type ViewportTransform } from "@workbench/types/canvas";
 import { pasteSystemClipboard } from "./clipboard";
+import { t } from "@workbench/lib/i18n";
+import { useTranslation } from "react-i18next";
 
 // Register built-in nodes in the shared registry once when the module loads.
 registerBuiltinNodes();
@@ -94,6 +96,7 @@ const CONNECTION_HANDLE_HIT_RADIUS = 40;
 const CONNECTION_NODE_HIT_PADDING = 32;
 
 export default function CanvasPage() {
+    useTranslation();
     const { id: projectId = "" } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const hydrated = useCanvasStore((state) => state.hydrated);
@@ -111,17 +114,17 @@ export default function CanvasPage() {
         if (nodes.some((node, i) => node !== project.nodes[i])) useCanvasStore.getState().updateProject(projectId, { nodes });
         const session = new CanvasSession({ project: restored, store: useCanvasStore.getState() });
         const unsubscribe = useCanvasStore.subscribe((state) => {
-            if (state.projectDeletions[projectId]) void session.close().catch((error) => console.error("画布退出保存失败", error));
+            if (state.projectDeletions[projectId]) void session.close().catch((error) => console.error("[canvas] save on close", error));
         });
         setOpened({ project: restored, session, reloadVersion });
-        return () => { unsubscribe(); void session.close().catch((error) => console.error("画布退出保存失败", error)); };
+        return () => { unsubscribe(); void session.close().catch((error) => console.error("[canvas] save on close", error)); };
     }, [deletionStatus, exists, hydrated, navigate, projectId, reloadVersion]);
     if (deletionStatus) return (
         <main className="flex h-full flex-col items-center justify-center gap-4 bg-background text-foreground">
-            <p role="status">{deletionStatus === "pending" ? "正在删除画布…" : "画布尚未删除完成，请重试。"}</p>
+            <p role="status">{deletionStatus === "pending" ? t("workbench:projectCard.deleting") : t("workbench:deleteCanvases.partial")}</p>
             <div className="flex gap-2">
-                {deletionStatus === "error" && <Button variant="outline" size="sm" className="text-destructive" onClick={() => void deleteProjects([projectId])}>重试删除</Button>}
-                <Button variant="outline" size="sm" onClick={() => navigate("/canvas")}>返回画布列表</Button>
+                {deletionStatus === "error" && <Button variant="outline" size="sm" className="text-destructive" onClick={() => void deleteProjects([projectId])}>{t("workbench:deleteCanvases.retry")}</Button>}
+                <Button variant="outline" size="sm" onClick={() => navigate("/canvas")}>{t("workbench:canvasLibrary.back")}</Button>
             </div>
         </main>
     );
@@ -273,11 +276,11 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
             return { node, media, signal, close };
         };
         const contributions: PluginCommand<{ nodeId: string; slotId?: string }, void>[] = [
-            { command: nodePreviewImage, title: "预览图片", enabled: (input, context) => resolve(input, context).media.kind === "image", run: async (input, context) => {
+            { command: nodePreviewImage, title: "Preview image", enabled: (input, context) => resolve(input, context).media.kind === "image", run: async (input, context) => {
                 const access = capture(input, context);
                 if (access.media.kind !== "image") { access.close(); throw new PluginError("PLUGIN_NOT_FOUND"); }
                 let closed = false;
-                const record: ImagePreviewRecord = { nodeId: input.nodeId, title: access.node.title || "图片", close: () => {
+                const record: ImagePreviewRecord = { nodeId: input.nodeId, title: access.node.title || t("workbench:nodeTypes.image.title"), close: () => {
                     if (closed) return;
                     closed = true;
                     access.signal.removeEventListener("abort", record.close);
@@ -395,7 +398,7 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
 
             const connection = normalizeConnection(current.nodeId, targetNodeId, nodesRef.current, current.handleType);
             if (!connection) {
-                toast.warning("组只能作为连线的起点", workbenchMessageOptions.warning);
+                toast.warning(t("workbench:canvasLibrary.groupSourceOnly"), workbenchMessageOptions.warning);
                 return;
             }
             const { fromNodeId, toNodeId } = connection;
@@ -620,8 +623,8 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
             session.signal.throwIfAborted();
             if (kind === "text") {
                 setContextMenu(null);
-                void toast.success("已从剪切板添加文本", workbenchMessageOptions.success);
-            } else if (kind === "image") void toast.success("已从剪切板添加图片", workbenchMessageOptions.success);
+                void toast.success(t("workbench:canvasLibrary.pastedText"), workbenchMessageOptions.success);
+            } else if (kind === "image") void toast.success(t("workbench:canvasLibrary.pastedImage"), workbenchMessageOptions.success);
         } catch (error) {
             if (session.signal.aborted) return;
             console.error("[canvas] clipboard paste", error);
@@ -1192,7 +1195,7 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
                     ) : null}
                 </InfiniteCanvas>
 
-                {referencePickerNodeId ? <button type="button" className="absolute left-1/2 top-4 z-[90] -translate-x-1/2 rounded-full border px-4 py-2 text-sm font-medium shadow-lg backdrop-blur" style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border }} onClick={exitNodeReferenceSelection}>从画布选择参考 · ESC 返回输入框</button> : null}
+                {referencePickerNodeId ? <button type="button" className="absolute left-1/2 top-4 z-[90] -translate-x-1/2 rounded-full border px-4 py-2 text-sm font-medium shadow-lg backdrop-blur" style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border }} onClick={exitNodeReferenceSelection}>{t("workbench:canvasLibrary.pickReferenceHint")}</button> : null}
 
                 <CanvasHoverPreview node={hoverNodeId ? nodeById.get(hoverNodeId) ?? null : null} size={size} />
 
@@ -1229,30 +1232,30 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
 
                 {imageEditors}
 
-                <CanvasDialog title="图片详情" open={Boolean(imagePreview)} onClose={() => imagePreview?.close()}>
+                <CanvasDialog title={t("workbench:canvasLibrary.imageDetails")} open={Boolean(imagePreview)} onClose={() => imagePreview?.close()}>
                     <div className="flex max-h-[80vh] items-center justify-center">
-                        {imagePreview?.url ? <img src={imagePreview.url} alt={imagePreview.title} className="max-h-[80vh] max-w-full object-contain" /> : imagePreview && <span className="p-6">正在读取图片…</span>}
+                        {imagePreview?.url ? <img src={imagePreview.url} alt={imagePreview.title} className="max-h-[80vh] max-w-full object-contain" /> : imagePreview && <span className="p-6">{t("workbench:imagePreview.loading")}</span>}
                     </div>
                 </CanvasDialog>
 
-                {stopConfirmation && <CanvasDialog key={stopConfirmation.id} title="停止生成？" description="当前生成请求会被中断，已经生成完成的内容会保留。" open onClose={stopConfirmation.cancel}>
+                {stopConfirmation && <CanvasDialog key={stopConfirmation.id} title={t("workbench:canvasLibrary.stopTitle")} description={t("workbench:canvasLibrary.stopDescription")} open onClose={stopConfirmation.cancel}>
                     <footer className="mt-3 flex justify-end gap-2">
-                        <Button type="button" variant="outline" size="sm" data-cancel disabled={stopConfirmation.pending} onClick={stopConfirmation.cancel}>继续生成</Button>
+                        <Button type="button" variant="outline" size="sm" data-cancel disabled={stopConfirmation.pending} onClick={stopConfirmation.cancel}>{t("workbench:canvasLibrary.keepGenerating")}</Button>
                         <Button type="button" variant="destructive" size="sm" aria-busy={stopConfirmation.pending} disabled={stopConfirmation.pending} onClick={() => void stopConfirmation.accept()}>
-                            {stopConfirmation.pending && <LoaderCircle className="size-4 animate-spin" />}停止
+                            {stopConfirmation.pending && <LoaderCircle className="size-4 animate-spin" />}{t("workbench:nodePrompt.stop")}
                         </Button>
                     </footer>
                 </CanvasDialog>}
 
-                <CanvasDialog title="清空画布？" description="这会删除当前画布上的所有节点和连线。" open={Boolean(clearConfirmation)} onClose={() => clearConfirmation?.close()}>
+                <CanvasDialog title={t("workbench:canvasLibrary.clearTitle")} description={t("workbench:canvasLibrary.clearDescription")} open={Boolean(clearConfirmation)} onClose={() => clearConfirmation?.close()}>
                     <footer className="mt-3 flex justify-end gap-2">
-                        <Dialog.Close asChild><Button type="button" variant="outline" size="sm" data-cancel>取消</Button></Dialog.Close>
+                        <Dialog.Close asChild><Button type="button" variant="outline" size="sm" data-cancel>{t("common:actions.cancel")}</Button></Dialog.Close>
                         <Button type="button" variant="destructive" size="sm" disabled={clearConfirmation?.pending} aria-busy={clearConfirmation?.pending} onClick={() => {
                             if (!clearConfirmation) return;
                             void clearConfirmation.confirm().catch(error => {
                                 if (!clearConfirmation.scope.signal.aborted) toast.error(getPluginErrorMessage(error), workbenchMessageOptions.error);
                             });
-                        }}>{clearConfirmation?.pending && <LoaderCircle className="size-4 animate-spin" />}清空</Button>
+                        }}>{clearConfirmation?.pending && <LoaderCircle className="size-4 animate-spin" />}{t("workbench:canvasLibrary.clear")}</Button>
                     </footer>
                 </CanvasDialog>
 

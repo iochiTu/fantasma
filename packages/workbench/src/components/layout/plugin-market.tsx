@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Puzzle } from "lucide-react";
-import { getPluginErrorMessage, selectPluginVersion, type PluginIndex } from "@infinite-canvas/shared/plugins";
+import { getPluginErrorMessage, pluginLocaleEntry, selectPluginVersion, type PluginIndex } from "@infinite-canvas/shared/plugins";
 import { APP_VERSION } from "@workbench/constant/env";
 import { installPlugin } from "@workbench/lib/plugins/manager";
 import { plugins as adapter } from "@workbench/services/plugins/runtime";
@@ -11,7 +11,7 @@ import { usePluginStore } from "@workbench/stores/use-plugin-store";
 
 /** 当前下载源发布的插件列表；更换下载源后由调用方换 key 重新加载。 */
 export function PluginMarket() {
-    const { t } = useTranslation(["workbench", "common"]);
+    const { t, i18n } = useTranslation(["workbench", "common"]);
     const installed = usePluginStore((state) => state.plugins);
     const [index, setIndex] = useState<PluginIndex>();
     const [busy, setBusy] = useState<string>();
@@ -35,17 +35,18 @@ export function PluginMarket() {
             {index?.plugins.map((entry) => {
                 const latest = selectPluginVersion(entry, "latest", APP_VERSION);
                 const current = installed.find((record) => record.package.name === entry.name)?.package.version;
+                const text = pluginLocaleEntry(entry.locales, i18n.language);
                 return <article key={entry.name} className="flex min-w-0 flex-col gap-3 rounded-xl border border-current/10 p-5">
                     <div className="flex items-center gap-3">
                         <span className="grid size-11 shrink-0 place-items-center rounded-lg border border-current/10 bg-current/5">
                             {entry.icon ? <img src={entry.icon} alt="" className="size-6" /> : <Puzzle className="size-6 opacity-60" />}
                         </span>
                         <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="truncate font-medium">{entry.title}</span>
+                            <span className="truncate font-medium">{text?.title ?? entry.title}</span>
                             <span className="truncate text-xs opacity-50">{[latest, entry.author].filter(Boolean).join(" · ")}</span>
                         </span>
                     </div>
-                    <p className="m-0 line-clamp-2 min-h-10 text-sm leading-5 opacity-60">{entry.description}</p>
+                    <p className="m-0 line-clamp-2 min-h-10 text-sm leading-5 opacity-60">{text?.description ?? entry.description}</p>
                     <div className="flex justify-end">
                         {latest
                             ? <Button size="sm" variant={current ? "outline" : "default"} disabled={Boolean(busy) || current === latest} onClick={() => void install(entry.name)}>{busy === entry.name ? t("plugins.installing") : current === latest ? t("plugins.installedBadge") : current ? t("plugins.update") : t("plugins.install")}</Button>

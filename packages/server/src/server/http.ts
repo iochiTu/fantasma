@@ -86,7 +86,7 @@ export function createCanvasHttpApp(config: ServerConfig, session: CanvasSession
         const web = options.web;
         app.use((req, res, next) => req.path === "/api" || req.path.startsWith("/api/") ? next() : web(req, res, next));
     }
-    app.use((_req, res) => res.status(404).json({ ok: false, error: "该操作不存在。" }));
+    app.use((_req, res) => res.status(404).json({ ok: false, error: "This operation doesn't exist." }));
     app.use((error: Error, req: Request, res: Response, _next: NextFunction) => {
         logger.error("Canvas MCP request failed", { path: req.path, name: req.body?.name, clientId: req.body?.clientId, error });
         if (error instanceof StorageError) return void res.status(400).json({ ok: false, error: { code: error.code, message: error.message } });

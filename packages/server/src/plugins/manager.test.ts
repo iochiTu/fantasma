@@ -10,7 +10,7 @@ import { once } from "node:events";
 import { packTar } from "modern-tar";
 import { FsStorage } from "../storage/fs-storage.js";
 import { PluginManager } from "./manager.js";
-import { PLUGIN_PACKAGE_MAX_BYTES, createPluginPackage } from "@infinite-canvas/shared/plugins";
+import { PLUGIN_PACKAGE_MAX_BYTES, createPluginPackage, pluginDisplayText } from "@infinite-canvas/shared/plugins";
 import { createCanvasHttpApp } from "../server/http.js";
 import { CanvasSession } from "../canvas/session.js";
 
@@ -22,6 +22,31 @@ test("目录约定生成插件身份：入口、图标与说明按固定文件�
     assert.equal(createPluginPackage({ name: "local" }, (file) => file === "client.js").version, "local");
     assert.throws(() => createPluginPackage({ name: "fixture" }, () => false), { code: "PLUGIN_INVALID" });
     for (const name of ["data", "files", "builtin", "Bad_Name"]) assert.throws(() => createPluginPackage({ name }, () => true), { code: "PLUGIN_INVALID" });
+});
+
+test("plugin.json locales give each app language its own name, description and guide", async (t) => {
+    const meta = { name: "Notes", description: "Take notes", locales: { es: { name: "Notas", description: "Toma notas" }, "zh-CN": { name: "Notes-zh" }, "bad locale!": { name: "x" } } };
+    const pkg = createPluginPackage({ name: "canvas-plugin-notes", version: "1.0.0" }, (file) => ["dist/client.js", "GUIDE.md", "GUIDE.es.md"].includes(file), undefined, meta);
+    assert.deepEqual(pkg.infiniteCanvas.locales, { es: { name: "Notas", description: "Toma notas", readme: "GUIDE.es.md" }, "zh-CN": { name: "Notes-zh" } });
+    assert.deepEqual(pluginDisplayText(pkg, "es"), { name: "Notas", description: "Toma notas" });
+    assert.deepEqual(pluginDisplayText(pkg, "es-MX"), { name: "Notas", description: "Toma notas" });
+    assert.deepEqual(pluginDisplayText(pkg, "zh-CN"), { name: "Notes-zh", description: "Take notes" });
+    assert.deepEqual(pluginDisplayText(pkg, "fr"), { name: "Notes", description: "Take notes" });
+    assert.equal(createPluginPackage({ name: "canvas-plugin-plain" }, (file) => file === "client.js").infiniteCanvas.locales, undefined);
+
+    const directory = await mkdtemp(path.join(tmpdir(), "canvas-plugin-locales-"));
+    const storage = await FsStorage.open(path.join(directory, "workspace"));
+    const manager = new PluginManager(storage);
+    t.after(async () => { await manager.close(); await storage.close(); await rm(directory, { recursive: true, force: true }); });
+    const bytes = await archiveOf({
+        "package.json": JSON.stringify({ name: "canvas-plugin-notes", version: "1.0.0" }), "plugin.json": JSON.stringify(meta),
+        "dist/client.js": "export default {};", "GUIDE.md": "# Guide", "GUIDE.es.md": "# Guía",
+    });
+    const record = await manager.installPackage(new Uint8Array(bytes));
+    assert.equal(pluginDisplayText(record.package, "es").name, "Notas");
+    assert.equal(await manager.asset("notes", "1.0.0", "readme", record.clientFiles?.generation, "es"), "# Guía");
+    assert.equal(await manager.asset("notes", "1.0.0", "readme", record.clientFiles?.generation, "zh-CN"), "# Guide");
+    assert.equal(await manager.asset("notes", "1.0.0", "readme", record.clientFiles?.generation), "# Guide");
 });
 
 test("手写插件目录靠扫描发现，默认停用，启停、读取与卸载都以目录为准", async (t) => {

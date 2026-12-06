@@ -11,6 +11,7 @@ import { navigationTools } from "@/navigation";
 
 import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import "./home.css";
+import { Trans, useTranslation } from "react-i18next";
 
 function Highlighter({ action, color, children }: { action: "highlight" | "underline"; color: string; children?: ReactNode }) {
     return (
@@ -26,6 +27,7 @@ function Highlighter({ action, color, children }: { action: "highlight" | "under
 }
 
 export default function IndexPage() {
+    const { t, i18n } = useTranslation(["workbench", "common"]);
     const navigate = useNavigate();
     const [primaryTool] = navigationTools;
     const [promptShowcase, setPromptShowcase] = useState<Prompt[]>([]);
@@ -38,11 +40,11 @@ export default function IndexPage() {
             .then((data) => { if (active) setPromptShowcase(data.items); })
             .catch((error) => {
                 if (!active) return;
-                console.error("[首页] 读取提示词失败", error);
-                toast.error("获取提示词失败", workbenchMessageOptions.error);
+                console.error("[home] load prompts", error);
+                toast.error(t("workbench:promptsUi.loadFailed"), workbenchMessageOptions.error);
             });
         return () => { active = false; };
-    }, []);
+    }, [i18n.language]);
 
     return (
         <main className="web-home relative h-full overflow-y-auto bg-background bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px] text-stone-950 dark:bg-[radial-gradient(rgba(245,245,244,.18)_1px,transparent_1px)] dark:text-stone-100">
@@ -51,16 +53,16 @@ export default function IndexPage() {
                 <div className="pointer-events-none absolute right-[23%] top-[48%] size-20 rounded-full border border-dashed border-stone-200 dark:border-stone-800" />
 
                 <div className="relative flex min-h-[620px] flex-col items-center justify-center pt-10 text-center">
-                    <h1 className="ai-title-aurora max-w-5xl text-balance text-5xl font-semibold tracking-normal sm:text-7xl lg:text-8xl">无限画布</h1>
+                    <h1 className="ai-title-aurora max-w-5xl text-balance text-5xl font-semibold tracking-normal sm:text-7xl lg:text-8xl">{t("workbench:home.title")}</h1>
                     <p className="mt-8 max-w-3xl text-balance text-lg leading-8 text-stone-500 dark:text-stone-400">
-                        在 <Highlighter action="underline" color="#FF9800">无限画布</Highlighter> 中生成、连接和重组 <Highlighter action="highlight" color="#87CEFA">图片、文字与图形</Highlighter>，让创作从单次生成变成连续推演。
+                        <Trans t={t} i18nKey="workbench:home.intro" components={{ underline: <Highlighter action="underline" color="#FF9800" />, highlight: <Highlighter action="highlight" color="#87CEFA" /> }} />
                     </p>
                     <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
                         <Button type="button" size="lg" onClick={() => navigate(`/${primaryTool.slug}`)}>
-                            开始使用<ArrowRight className="size-4" />
+                            {t("workbench:home.start")}<ArrowRight className="size-4" />
                         </Button>
                         <Button type="button" size="lg" variant="outline" onClick={() => navigate("/canvas")}>
-                            打开画布
+                            {t("workbench:home.openCanvas")}
                         </Button>
                     </div>
                 </div>
@@ -69,11 +71,11 @@ export default function IndexPage() {
                     <div className="mb-8 grid gap-4 md:grid-cols-[1fr_auto_1fr] md:items-start">
                         <div />
                         <div className="max-w-2xl text-center">
-                            <h2 className="text-3xl font-semibold text-stone-950 dark:text-stone-100">沉淀每一次好结果</h2>
-                            <p className="mt-3 text-base leading-7 text-stone-500 dark:text-stone-400">收藏稳定出图的提示词、参考风格和结果图片，让下一次创作从已有经验开始。</p>
+                            <h2 className="text-3xl font-semibold text-stone-950 dark:text-stone-100">{t("workbench:home.keepTitle")}</h2>
+                            <p className="mt-3 text-base leading-7 text-stone-500 dark:text-stone-400">{t("workbench:home.keepBody")}</p>
                         </div>
                         <Button type="button" size="sm" variant="link" onClick={() => navigate("/prompts")} className="justify-self-center md:justify-self-end">
-                            查看提示词库<ArrowRight className="size-4" />
+                            {t("workbench:home.viewPrompts")}<ArrowRight className="size-4" />
                         </Button>
                     </div>
                     <div className="grid auto-rows-[210px] gap-4 md:grid-cols-4">

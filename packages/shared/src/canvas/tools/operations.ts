@@ -1,6 +1,7 @@
 import type { ToolName } from "./schemas.js";
 import { nextCanvasX } from "./tools.js";
 import type { CanvasSnapshot } from "./types.js";
+import { sharedText } from "../../messages.js";
 
 export type CanvasToolRequest = { name: "canvas_apply_ops"; input: Record<string, unknown> };
 
@@ -20,7 +21,7 @@ export function buildCanvasToolRequest(name: ToolName, input: Record<string, unk
         }));
     }
     if (name === "canvas_create_generation_flow") return applyOps(generationFlowOps(input, state, createId));
-    throw new Error(`未知工具：${name}`);
+    throw new Error(`Unknown tool: ${name}`);
 }
 
 /** 创建统一的批量画布操作请求。 */
@@ -69,17 +70,15 @@ function runGenerationOp(nodeId: string, mode?: string, prompt?: string) {
     return { type: "run_generation", nodeId, mode, prompt };
 }
 
-/** 将未知生成模式归一为画布支持的模式。 */
+/** Normalizes an unknown generation mode to one the canvas supports. */
 function generationMode(value: unknown): "text" | "image" | "video" | "audio" {
     return value === "text" || value === "video" || value === "audio" ? value : "image";
 }
 
-/** 获取生成模式对应的默认节点标题。 */
+/** The default node title for a generation mode. */
 function generationTitle(mode: "text" | "image" | "video" | "audio") {
-    if (mode === "text") return "文本生成";
-    if (mode === "video") return "视频生成";
-    if (mode === "audio") return "音频生成";
-    return "图片生成";
+    const fallback = { text: "Text generation", image: "Image generation", video: "Video generation", audio: "Audio generation" }[mode];
+    return sharedText(`generationTitles.${mode}`, fallback);
 }
 
 /** 移除对象中未设置的生成参数。 */

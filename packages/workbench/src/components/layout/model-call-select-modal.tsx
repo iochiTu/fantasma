@@ -188,7 +188,7 @@ export function ModelCallSelectModal({ model, trigger, onSelect, onClose }: { mo
                                                 <div className="-mr-1 ml-auto flex items-center gap-0.5">
                                                     <Button type="button" size="xs" variant="ghost" onClick={(event) => {
                                                         editorTrigger.current = event.currentTarget;
-                                                        setEditing(readonly ? { ...option, id: nanoid(), name: `${option.name}（自定义）` } : option);
+                                                        setEditing(readonly ? { ...option, id: nanoid(), name: t("scripts.customCopy", { name: option.name }) } : option);
                                                     }}><Pencil aria-hidden className="size-3.5" />{readonly ? t("scripts.saveAsCopy") : t("common:actions.edit")}</Button>
                                                     <Button type="button" size="xs" variant="ghost" className="w-6 px-0!" title={t("scripts.export")} aria-label={t("scripts.exportNamed", { name: option.name })} disabled={transferring} onClick={() => void exportScripts([option])}><Download aria-hidden className="size-3.5" /></Button>
                                                     {source !== "plugin" && <ChannelRemoveConfirmation question={t("scripts.deleteQuestion", { name: option.name })} description={inUse ? t("scripts.deleteInUse") : undefined} fallbackFocus={searchRef} onConfirm={() => changeVisibility(option.id, false)}>

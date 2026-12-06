@@ -1,5 +1,19 @@
 {
-  "name": "WebDAV 同步",
-  "description": "通过 WebDAV 同步画布、资产及生成记录。",
-  "author": "Infinite Canvas"
+  "name": "WebDAV sync",
+  "description": "Sync canvases, assets and generation history over WebDAV.",
+  "author": "Infinite Canvas",
+  "locales": {
+    "es": {
+      "name": "Sincronización WebDAV",
+      "description": "Sincroniza lienzos, recursos e historial de generaciones mediante WebDAV."
+    },
+    "pt-BR": {
+      "name": "Sincronização WebDAV",
+      "description": "Sincronize telas, recursos e histórico de gerações via WebDAV."
+    },
+    "zh-CN": {
+      "name": "WebDAV 同步",
+      "description": "通过 WebDAV 同步画布、资产及生成记录。"
+    }
+  }
 }

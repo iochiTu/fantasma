@@ -2,9 +2,9 @@ import { createVideoProtocolScript } from "./video-template.js";
 
 export const seedanceScripts = [createVideoProtocolScript(
     "seedance-video",
-    "Seedance 协议视频",
+    "Seedance video",
     "/api/v3",
-    "POST {root}/contents/generations/tasks\n豆包 / 火山方舟；支持首尾帧、多素材参考。",
+    "POST {root}/contents/generations/tasks\nDoubao / Volcano Ark; supports first/last frames and multi-media reference.",
     { logo: "/icons/doubao.svg" },
     {
         query: String.raw`if (taskId) {

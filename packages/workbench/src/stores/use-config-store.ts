@@ -14,6 +14,7 @@ import { listCallScripts } from "./use-call-script-store";
 import type { ModelChannel, ModelGroup, ChannelModel } from "@infinite-canvas/shared/channels";
 import type { CallScript, ModelCapability } from "@infinite-canvas/shared/models";
 import type { AgentModelSettings, ModelCall, ReasoningEffort } from "@infinite-canvas/shared/model-execution";
+import { t } from "@workbench/lib/i18n";
 
 export type AiConfig = {
     agentSettings?: AgentModelSettings;
@@ -60,7 +61,7 @@ export const defaultConfig: AiConfig = {
     channelMode: "local",
     baseUrl: OPENAI_BASE_URL,
     apiKey: "",
-    channels: [{ id: "default", name: "默认渠道", baseUrl: "", groups: [] }],
+    channels: [{ id: "default", get name() { return t("workbench:channels.defaultChannel"); }, baseUrl: "", groups: [] }],
     model: "",
     imageModel: "",
     videoModel: "",
@@ -152,7 +153,7 @@ export function getModelConfigIssue(config: AiConfig, value: string, scripts: Ca
     const { channel, group, model } = findGroupModel(config, value) || {};
     const scriptId = requestedScriptId ?? (model && (model.scriptId ?? defaultCallScriptId(model.name, model.capability)));
     const script = scripts.find((item) => item.id === scriptId);
-    let reason: string;
+    let reason: "modelRequired" | "groupUnavailable" | "modelUnavailable" | "baseUrlRequired" | "apiKeyRequired" | "scriptRequired" | "scriptUnavailable" | "scriptCapabilityMismatch" | "scriptEmpty";
     if (!value) reason = "modelRequired";
     else if (decoded && !group) reason = "groupUnavailable";
     else if (!channel || !group || !model) reason = "modelUnavailable";
@@ -163,7 +164,7 @@ export function getModelConfigIssue(config: AiConfig, value: string, scripts: Ca
     else if (script.capability !== model.capability) reason = "scriptCapabilityMismatch";
     else if (!script.source) reason = "scriptEmpty";
     else return null;
-    return { message: ({ "modelRequired": "尚未选择模型，请关闭设置，在生成面板选择模型后重新发送。", "groupUnavailable": `模型「${name}」原来使用的渠道或分组已不存在，请在生成面板重新选择。`, "modelUnavailable": `当前分组无法确定模型「${name}」，请添加该模型，或在生成面板重新选择对应分组的模型。`, "baseUrlRequired": `渠道「${channel?.name}」未填写服务地址，请编辑该渠道并填写服务地址。`, "apiKeyRequired": `分组「${group?.name}」未填写密钥，请编辑该分组并填写 API Key。`, "scriptRequired": `模型「${name}」尚未选择调用方式，请在渠道设置中选择。`, "scriptUnavailable": `模型「${name}」所选调用方式已被删除或不可用，请在渠道设置中重新选择。`, "scriptCapabilityMismatch": `模型「${name}」所选调用方式与模型用途不匹配，请在渠道设置中重新选择。`, "scriptEmpty": `模型「${name}」所选调用方式没有内容，请重新选择或补全调用脚本。` } as Record<string, string>)[reason], channelId: channel?.id, groupId: group?.id };
+    return { message: t(`workbench:modelSetup.${reason}`, { name, channel: channel?.name ?? "", group: group?.name ?? "" }), channelId: channel?.id, groupId: group?.id };
 }
 
 export const useConfigStore = create<ConfigStore>()(persist(
@@ -206,11 +207,11 @@ export function normalizeChannelModels(models: ChannelModel[]): ChannelModel[] {
     }).map((model) => ({ ...model, scriptId: model.scriptId ?? defaultCallScriptId(model.name, model.capability) }));
 }
 
-export function createModelGroup({ id = nanoid(), name = "新分组", apiKey = "", hasApiKey = false, models = [] }: Partial<ModelGroup> = {}): ModelGroup {
+export function createModelGroup({ id = nanoid(), name = t("workbench:channels.newGroup"), apiKey = "", hasApiKey = false, models = [] }: Partial<ModelGroup> = {}): ModelGroup {
     return { id, name, apiKey, hasApiKey, models: normalizeChannelModels(models) };
 }
 
-export function createModelChannel({ id = nanoid(), name = "新渠道", baseUrl = "", groups = [] }: Partial<ModelChannel> = {}): ModelChannel {
+export function createModelChannel({ id = nanoid(), name = t("workbench:channels.newChannel"), baseUrl = "", groups = [] }: Partial<ModelChannel> = {}): ModelChannel {
     return { id, name, baseUrl, groups: groups.map(createModelGroup) };
 }
 
@@ -297,7 +298,7 @@ async function importChannelFromUrl() {
     if (!baseUrl) return;
     ["baseUrl", "baseurl", "apiKey", "apikey"].forEach((key) => params.delete(key));
     history.replaceState(null, "", `${location.pathname}${params.size ? `?${params}` : ""}${location.hash}`);
-    if (apiKey) toast.warning("温馨提示：您的密钥出现在了网页地址中，建议使用完后轮换密钥，避免泄漏。", { ...workbenchMessageOptions.warning, duration: 15000 });
+    if (apiKey) toast.warning(t("workbench:channels.keyInUrl"), { ...workbenchMessageOptions.warning, duration: 15000 });
     const current = useConfigStore.getState().config.channels;
     const existing = current.find((item) => item.baseUrl.replace(/\/+$/, "") === baseUrl);
     const sameKey = existing?.groups.find((item) => item.apiKey === apiKey);
@@ -309,11 +310,11 @@ async function importChannelFromUrl() {
     try {
         host = new URL(baseUrl).hostname.split(".");
     } catch {
-        toast.error("链接中的服务地址无效，需要以 http:// 或 https:// 开头。", workbenchMessageOptions.error);
+        toast.error(t("workbench:channels.invalidLinkUrl"), workbenchMessageOptions.error);
         return;
     }
     const channel = existing ?? createModelChannel({ name: host.at(-2) ?? host[0], baseUrl });
-    const group = createModelGroup({ name: `分组 ${channel.groups.length + 1}`, apiKey: apiKey ?? "", hasApiKey: Boolean(apiKey) });
+    const group = createModelGroup({ name: t("workbench:channels.groupNumbered", { number: channel.groups.length + 1 }), apiKey: apiKey ?? "", hasApiKey: Boolean(apiKey) });
     const next = { ...channel, groups: [...channel.groups, group] };
     void updateChannels(existing ? current.map((item) => item === existing ? next : item) : [...current, next]);
     useConfigStore.setState({ isConfigOpen: true, configSelection: { tab: "builtin:channels", channelId: channel.id, groupId: group.id }, autoFetchGroupId: apiKey ? group.id : null });

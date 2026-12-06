@@ -20,8 +20,10 @@ import {
   useState,
 } from "react";
 import { Streamdown } from "streamdown";
+import { streamdownTranslations } from "@workbench/lib/streamdown-translations";
 
 import { Shimmer } from "./shimmer";
+import { t } from "@workbench/lib/i18n";
 
 interface ReasoningContextValue {
   isStreaming: boolean;
@@ -152,12 +154,12 @@ export type ReasoningTriggerProps = ComponentProps<
 
 const defaultGetThinkingMessage = (isStreaming: boolean, duration?: number) => {
   if (isStreaming || duration === 0) {
-    return <Shimmer duration={1}>正在思考…</Shimmer>;
+    return <Shimmer duration={1}>{t("workbench:chat.thinking")}</Shimmer>;
   }
   if (duration === undefined) {
-    return <p>已思考几秒</p>;
+    return <p>{t("workbench:chat.thoughtBriefly")}</p>;
   }
-  return <p>已思考 {duration} 秒</p>;
+  return <p>{t("workbench:chat.thoughtFor", { count: duration })}</p>;
 };
 
 export const ReasoningTrigger = memo(
@@ -211,7 +213,7 @@ export const ReasoningContent = memo(
       )}
       {...props}
     >
-      <Streamdown>{children}</Streamdown>
+      <Streamdown translations={streamdownTranslations()}>{children}</Streamdown>
     </CollapsibleContent>
   )
 );

@@ -43,7 +43,7 @@ export function ConfigExternalAgent() {
                     {status}
                 </p>
                 <div className="flex gap-1">
-                    <Button type="button" variant="ghost" size="sm" onClick={() => copyText(`请帮我连接当前本地画布的 MCP。画布地址：${window.location.origin}。本地程序已经启动，请复用它，不再启动第二个服务。使用以下 mcpServers 配置，保留已有 MCP 配置：\n${mcpConfig}\n完成后读取 canvas_get_state 确认目标网页，后续持续传入 clientId 和 projectId。`, t("externalAgent.instructionsCopied"))}><Copy aria-hidden className="size-4" />{t("externalAgent.copyInstructions")}</Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => copyText(t("externalAgent.instructions", { origin: window.location.origin, config: mcpConfig }), t("externalAgent.instructionsCopied"))}><Copy aria-hidden className="size-4" />{t("externalAgent.copyInstructions")}</Button>
                     <Button type="button" variant="ghost" size="sm" aria-label={connected ? t("externalAgent.disconnect") : t("externalAgent.connect")} onClick={() => connected ? useCanvasMcpStore.getState().disconnect() : useCanvasMcpStore.getState().connect()}>{connected ? t("externalAgent.disconnect") : t("externalAgent.connectSpaced")}</Button>
                 </div>
             </div>

@@ -10,6 +10,7 @@ import type { CanvasSession } from "@workbench/lib/canvas/canvas-session";
 import { prepareImage } from "@workbench/lib/canvas/canvas-session-media";
 import { emitPluginEvent } from "@workbench/lib/plugins/runtime";
 import { useCanvasStore } from "@workbench/stores/canvas/use-canvas-store";
+import { t } from "@workbench/lib/i18n";
 
 type Binding = CanvasTaskBinding;
 type LiveTask = { binding: Binding; signal: AbortSignal; owner: AbortSignal; slot?: AbortController; terminal: boolean; restoring: boolean; submission?: Promise<ModelTask> };
@@ -113,7 +114,7 @@ export function useCanvasTasks(session: CanvasSession, cancel: (signal: AbortSig
     }
 
     function publishFailure(item: LiveTask, signal: AbortSignal, error: unknown, keep: boolean) {
-        publish(item, signal, { status: "error", errorDetails: error instanceof ModelExecutionError ? error.message : "暂时无法读取生成结果，请重新打开画布。" }, keep);
+        publish(item, signal, { status: "error", errorDetails: error instanceof ModelExecutionError ? error.message : t("workbench:nodeStatus.resultUnreadable") }, keep);
         return false;
     }
 

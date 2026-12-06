@@ -1,4 +1,5 @@
 import { imageReferenceLabel } from "@workbench/lib/image-reference-prompt";
+import { t } from "@workbench/lib/i18n";
 
 import { readNodeResource } from "@workbench/lib/canvas/node-registry";
 import { previewUrlFor } from "@workbench/services/image-storage";
@@ -93,10 +94,13 @@ function labelResourceNodes(nodes: readonly ReadonlyCanvasNode[], active: boolea
 }
 
 function labelForKind(kind: CanvasResourceKind, index: number) {
+    return resourceReferenceLabel(kind, index);
+}
+
+/** The label a reference gets in prompts and chips, e.g. "Image 1", in the current language. */
+export function resourceReferenceLabel(kind: "image" | "video" | "audio" | "text", index: number): string {
     if (kind === "image") return imageReferenceLabel(index);
-    if (kind === "video") return "参考视频" + ` ${index + 1}`;
-    if (kind === "audio") return "参考音频" + ` ${index + 1}`;
-    return `文本${index + 1}`;
+    return t(`workbench:nodeReferences.labels.${kind}`, { number: index + 1 });
 }
 
 function isResourceNode(node: ReadonlyCanvasNode, mode: "render" | "execute" = "render", binding?: ScopeBinding) {

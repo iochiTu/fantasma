@@ -1,17 +1,17 @@
-# 主题使用指南
+# Themes guide
 
-为工作台和画布提供多套配色，并可调整导航入口。
+Adds several color schemes for the workbench and canvas, and lets you adjust the navigation.
 
-## 选择主题与布局
+## Choosing a theme and layout
 
-启用插件后，打开「设置 → 外观」，在列表中选择主题或「侧栏导航」布局，当前设备会记住选择；也可以恢复默认。
+After turning on the plugin, open "Settings → Appearance" and pick a theme or the "Sidebar navigation" layout from the list; this device remembers your choice. You can also go back to the default.
 
-## 调整配色
+## Adjusting colors
 
-先在「外观」选择本插件的某个主题，再打开「设置 → 插件 → 主题」的「自定义配色」标签，分别调整工作台、画布、节点和工具栏颜色，保存后生效。各主题分别保存，可恢复预设颜色；配色保存在当前浏览器或本地工作区。
+First pick one of this plugin's themes under "Appearance", then open the "Custom colors" tab under "Settings → Plugins → Themes" and adjust the workbench, canvas, node and toolbar colors; changes apply when you save. Each theme is saved separately and can go back to its preset colors; colors are saved in the current browser or local workspace.
 
-## 调整导航入口
+## Adjusting navigation
 
-在「导航入口」标签中勾选要显示的入口，并用上下箭头调整顺序。隐藏入口不会删除已有内容；需要恢复时使用「恢复默认导航」。
+In the "Navigation" tab, tick the items to show and use the up and down arrows to reorder them. Hiding an item doesn't delete any content; use "Restore default navigation" to bring everything back.
 
-停用插件后，本插件提供的主题、布局和导航调整随之撤销，已保存的选择在重新启用后恢复。
+Turning the plugin off undoes its themes, layout and navigation changes; your saved choices come back when you turn it on again.

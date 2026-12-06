@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { SidePanelSearch } from "./search";
 import { Check, ChevronRight, Download, Eye, FileText, Image as ImageIcon, LayoutGrid, ListChecks, Music2, Rows3, Square, Type, Video } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { PluginCanvasSideTab, ReadonlyCanvasNode } from "@infinite-canvas/plugin-sdk";
 import { nodePreviewImage } from "@infinite-canvas/plugin-sdk/builtin";
 import { getPluginErrorMessage, PluginError } from "@infinite-canvas/shared/plugins";
@@ -24,7 +25,7 @@ const NODE_TYPE_ICON: Record<string, typeof Square> = {
     [CanvasNodeType.Group]: Square,
 };
 const STATUS_COLOR: Record<string, string> = { success: "#22c55e", loading: "#f59e0b", error: "#ef4444", idle: "transparent" };
-const nodeFilters = [["all", "全部"], [CanvasNodeType.Image, "图片"], [CanvasNodeType.Video, "视频"], [CanvasNodeType.Text, "文本"], [CanvasNodeType.Audio, "音频"], [CanvasNodeType.Group, "分组"]] as const;
+const nodeFilters = ["all", CanvasNodeType.Image, CanvasNodeType.Video, CanvasNodeType.Text, CanvasNodeType.Audio, CanvasNodeType.Group] as const;
 
 function nodePreviewText(node: ReadonlyCanvasNode) {
     if (node.type === CanvasNodeType.Text) return node.metadata?.content || node.metadata?.prompt || "";
@@ -32,6 +33,7 @@ function nodePreviewText(node: ReadonlyCanvasNode) {
 }
 
 export function CanvasNodesTab({ ctx, view }: ComponentProps<PluginCanvasSideTab["Content"]>) {
+    const { t } = useTranslation(["workbench", "common"]);
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const canvas = useMemo(() => ctx.canvas(), [ctx]);
     const snapshot = useSyncExternalStore(canvas.subscribe, canvas.getSnapshot);
@@ -107,16 +109,16 @@ export function CanvasNodesTab({ ctx, view }: ComponentProps<PluginCanvasSideTab
         const nodeIds = [...checked];
         if (!nodeIds.length) return;
         setExporting(true);
-        const notice = toast.loading("正在导出选中元素…", { className: "workbench-message", duration: Infinity });
+        const notice = toast.loading(t("sideNodes.exporting"), { className: "workbench-message", duration: Infinity });
         try {
             await hostActions.canvasExportNodes({ nodeIds }, ctx.signal);
             if (ctx.signal.aborted) return;
-            toast.success(`已导出 ${nodeIds.length} 个元素`, workbenchMessageOptions.success);
+            toast.success(t("sideNodes.exported", { count: nodeIds.length }), workbenchMessageOptions.success);
             exitSelect();
         } catch (error) {
             if (!ctx.signal.aborted) {
                 console.error("[canvas] export selected nodes", error);
-                toast.error("所选元素未能完整导出，请确认元素和原文件仍可用后重试。", workbenchMessageOptions.error);
+                toast.error(t("sideNodes.exportFailed"), workbenchMessageOptions.error);
             }
         } finally {
             toast.dismiss(notice);
@@ -126,22 +128,22 @@ export function CanvasNodesTab({ ctx, view }: ComponentProps<PluginCanvasSideTab
 
     return <div className="flex h-full flex-col" onMouseLeave={() => hoverNode(null)}>
         <div className="flex items-center gap-2 px-3 pb-2.5 pt-1">
-            <span className="min-w-0 truncate text-xs font-medium opacity-60">画布元素</span>
+            <span className="min-w-0 truncate text-xs font-medium opacity-60">{t("sideNodes.title")}</span>
             {filtered.length ? <span className="shrink-0 text-xs opacity-35">{filtered.length}</span> : null}
             <button type="button" onClick={() => (selectMode ? exitSelect() : setSelectMode(true))} className="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 text-xs font-medium opacity-70 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10" style={selectMode ? { color: theme.toolbar.activeText, opacity: 1 } : undefined}>
-                <ListChecks className="size-3.5" />{selectMode ? "取消" : "选择"}
+                <ListChecks className="size-3.5" />{selectMode ? t("common:actions.cancel") : t("nodeTypes.select")}
             </button>
             {selectMode ? null : <Select value={typeFilter} onValueChange={setTypeFilter}>
-                <SelectTrigger size="sm" aria-label="节点类型" className="h-6! w-20 border-0 bg-transparent px-1 shadow-none dark:bg-transparent"><SelectValue /></SelectTrigger>
+                <SelectTrigger size="sm" aria-label={t("sideNodes.typeFilter")} className="h-6! w-20 border-0 bg-transparent px-1 shadow-none dark:bg-transparent"><SelectValue /></SelectTrigger>
                 <SelectContent position="popper" className="z-[1000]" style={{ background: theme.toolbar.panel, color: theme.node.text, borderColor: theme.toolbar.border }}>
-                    {nodeFilters.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+                    {nodeFilters.map((value) => <SelectItem key={value} value={value}>{t(`sideNodes.filters.${value}`)}</SelectItem>)}
                 </SelectContent>
             </Select>}
-            <button type="button" onClick={() => setNodeViewMode(nodeViewMode === "grid" ? "list" : "grid")} className="flex shrink-0 items-center rounded-md px-1.5 py-1 opacity-70 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10" title={nodeViewMode === "grid" ? "切换为列表" : "切换为缩略图"} aria-label={nodeViewMode === "grid" ? "切换为列表" : "切换为缩略图"}>
+            <button type="button" onClick={() => setNodeViewMode(nodeViewMode === "grid" ? "list" : "grid")} className="flex shrink-0 items-center rounded-md px-1.5 py-1 opacity-70 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10" title={nodeViewMode === "grid" ? t("sideNodes.listView") : t("sideNodes.gridView")} aria-label={nodeViewMode === "grid" ? t("sideNodes.listView") : t("sideNodes.gridView")}>
                 {nodeViewMode === "grid" ? <Rows3 className="size-3.5" /> : <LayoutGrid className="size-3.5" />}
             </button>
         </div>
-        <div className="px-3 pb-2.5"><SidePanelSearch placeholder="搜索节点" value={keyword} onChange={setKeyword} /></div>
+        <div className="px-3 pb-2.5"><SidePanelSearch placeholder={t("sideNodes.search")} value={keyword} onChange={setKeyword} /></div>
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
             {nodeViewMode === "grid" ? filtered.length ? <div className="grid gap-2 px-1 [grid-template-columns:repeat(auto-fill,minmax(88px,1fr))]">
                 {filtered.map((node) => {
@@ -153,16 +155,16 @@ export function CanvasNodesTab({ ctx, view }: ComponentProps<PluginCanvasSideTab
                     return <button key={node.id} type="button" data-node-item onClick={() => (selectMode ? toggleChecked(node.id) : activateNode(node))} onMouseEnter={() => hoverNode(node.id)} onMouseLeave={(event) => {
                         const to = event.relatedTarget as Element | null;
                         if (!to || !to.closest("[data-node-item]")) hoverNode(null);
-                    }} className="group relative flex min-w-0 flex-col rounded-lg p-1 text-left transition hover:bg-black/5 dark:hover:bg-white/5" style={active ? { background: theme.toolbar.activeBg } : undefined} title={selectMode ? undefined : "定位到节点"}>
+                    }} className="group relative flex min-w-0 flex-col rounded-lg p-1 text-left transition hover:bg-black/5 dark:hover:bg-white/5" style={active ? { background: theme.toolbar.activeBg } : undefined} title={selectMode ? undefined : t("sideNodes.locate")}>
                         <span className="relative grid aspect-square w-full place-items-center overflow-hidden rounded-md">
                             {preview && failedPreviews[node.id] !== preview ? <img src={preview} alt={node.title} onError={() => setFailedPreviews((value) => ({ ...value, [node.id]: preview }))} className="size-full object-cover" /> : <Icon className="size-6 opacity-60" />}
                             {selectMode ? <span className="absolute left-1 top-1"><CheckMark checked={isChecked} /></span> : null}
                             {node.metadata?.status && node.metadata.status !== "idle" ? <span className="absolute right-1 top-1 size-1.5 rounded-full" style={{ background: STATUS_COLOR[node.metadata.status] || "transparent" }} /> : null}
                         </span>
-                        <span className="mt-1 block truncate text-xs font-medium leading-snug">{node.title || getNodeDefinition(node.type)?.title || "未命名节点"}</span>
+                        <span className="mt-1 block truncate text-xs font-medium leading-snug">{node.title || getNodeDefinition(node.type)?.title || t("nodeInfo.untitled")}</span>
                     </button>;
                 })}
-            </div> : <div className="pt-16 text-center text-sm opacity-40">画布暂无节点</div> : treeRows.length ? <div className="space-y-1.5">
+            </div> : <div className="pt-16 text-center text-sm opacity-40">{t("sideNodes.empty")}</div> : treeRows.length ? <div className="space-y-1.5">
                 {treeRows.map(({ node, depth, hasChildren }) => {
                     const Icon = NODE_TYPE_ICON[node.type] || FileText;
                     const resource = resources.get(node.id);
@@ -178,21 +180,21 @@ export function CanvasNodesTab({ ctx, view }: ComponentProps<PluginCanvasSideTab
                         {node.type === CanvasNodeType.Group && hasChildren ? <button type="button" onClick={() => setCollapsedGroups((previous) => previous.has(node.id) ? new Set([...previous].filter((id) => id !== node.id)) : new Set(previous).add(node.id))} className="ml-1 grid size-6 shrink-0 place-items-center opacity-55 transition hover:opacity-100" aria-label={node.title}>
                             <ChevronRight className={cn("size-3.5 transition-transform", !collapsedGroups.has(node.id) && "rotate-90")} />
                         </button> : null}
-                        <button type="button" onClick={() => (selectMode ? toggleChecked(node.id) : activateNode(node))} className={cn("flex min-w-0 flex-1 items-center gap-3 py-2 pr-2 text-left", node.type === CanvasNodeType.Group && hasChildren ? "pl-0" : "pl-2")} title={selectMode ? undefined : "定位到节点"}>
+                        <button type="button" onClick={() => (selectMode ? toggleChecked(node.id) : activateNode(node))} className={cn("flex min-w-0 flex-1 items-center gap-3 py-2 pr-2 text-left", node.type === CanvasNodeType.Group && hasChildren ? "pl-0" : "pl-2")} title={selectMode ? undefined : t("sideNodes.locate")}>
                             {selectMode ? <CheckMark checked={isChecked} /> : null}
                             <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-md">{preview && failedPreviews[node.id] !== preview ? <img src={preview} alt={node.title} onError={() => setFailedPreviews((value) => ({ ...value, [node.id]: preview }))} className="size-full object-cover" /> : <Icon className="size-5 opacity-60" />}</span>
-                            <span className="min-w-0 flex-1 space-y-0.5"><span className="block truncate text-sm font-medium leading-snug">{node.title || getNodeDefinition(node.type)?.title || "未命名节点"}</span><span className="block truncate text-xs leading-snug opacity-50">{nodePreviewText(node)}</span></span>
+                            <span className="min-w-0 flex-1 space-y-0.5"><span className="block truncate text-sm font-medium leading-snug">{node.title || getNodeDefinition(node.type)?.title || t("nodeInfo.untitled")}</span><span className="block truncate text-xs leading-snug opacity-50">{nodePreviewText(node)}</span></span>
                             {node.metadata?.status && node.metadata.status !== "idle" ? <span className="size-1.5 shrink-0 rounded-full" style={{ background: STATUS_COLOR[node.metadata.status] || "transparent" }} /> : null}
                         </button>
-                        {selectMode || !isImage ? null : <div className="flex shrink-0 flex-col items-center gap-0.5 pr-1.5"><button type="button" onClick={() => { void ctx.commands.execute(nodePreviewImage, { nodeId: node.id }, { scope: ctx.scope }).catch((error) => { if (!ctx.signal.aborted && !(error instanceof PluginError && ["PLUGIN_INACTIVE", "PLUGIN_SCOPE_CLOSED", "PLUGIN_PROJECT_CHANGED"].includes(error.code))) toast.error(getPluginErrorMessage(error), workbenchMessageOptions.error); }); }} className="grid size-7 place-items-center rounded-md opacity-55 transition hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/10" aria-label="放大预览" title="放大预览"><Eye className="size-3.5" /></button></div>}
+                        {selectMode || !isImage ? null : <div className="flex shrink-0 flex-col items-center gap-0.5 pr-1.5"><button type="button" onClick={() => { void ctx.commands.execute(nodePreviewImage, { nodeId: node.id }, { scope: ctx.scope }).catch((error) => { if (!ctx.signal.aborted && !(error instanceof PluginError && ["PLUGIN_INACTIVE", "PLUGIN_SCOPE_CLOSED", "PLUGIN_PROJECT_CHANGED"].includes(error.code))) toast.error(getPluginErrorMessage(error), workbenchMessageOptions.error); }); }} className="grid size-7 place-items-center rounded-md opacity-55 transition hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/10" aria-label={t("sideNodes.preview")} title={t("sideNodes.preview")}><Eye className="size-3.5" /></button></div>}
                     </div>;
                 })}
-            </div> : <div className="pt-16 text-center text-sm opacity-40">画布暂无节点</div>}
+            </div> : <div className="pt-16 text-center text-sm opacity-40">{t("sideNodes.empty")}</div>}
         </div>
         {selectMode ? <div className="flex items-center gap-2 border-t px-3 py-2.5" style={{ borderColor: theme.toolbar.border }}>
-            <button type="button" onClick={() => setChecked(allChecked ? new Set() : new Set(filtered.map((node) => node.id)))} className="rounded-md px-2 py-1 text-xs font-medium opacity-70 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10">{allChecked ? "取消全选" : "全选"}</button>
-            <span className="text-xs opacity-45">{`已选 ${checked.size}`}</span>
-            <button type="button" onClick={() => void handleExport()} disabled={!checked.size || exporting} className="ml-auto flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-white/10" style={{ color: theme.node.text }}><Download className="size-3.5" />导出选中</button>
+            <button type="button" onClick={() => setChecked(allChecked ? new Set() : new Set(filtered.map((node) => node.id)))} className="rounded-md px-2 py-1 text-xs font-medium opacity-70 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10">{allChecked ? t("sideNodes.deselectAll") : t("sideNodes.selectAll")}</button>
+            <span className="text-xs opacity-45">{t("sideNodes.selected", { count: checked.size })}</span>
+            <button type="button" onClick={() => void handleExport()} disabled={!checked.size || exporting} className="ml-auto flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-white/10" style={{ color: theme.node.text }}><Download className="size-3.5" />{t("sideNodes.exportSelected")}</button>
         </div> : null}
     </div>;
 }

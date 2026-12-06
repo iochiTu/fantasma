@@ -25,6 +25,8 @@ import {
   useState,
 } from "react";
 import { Streamdown } from "streamdown";
+import { streamdownTranslations } from "@workbench/lib/streamdown-translations";
+import { t } from "@workbench/lib/i18n";
 
 export type MessageProps = HTMLAttributes<HTMLDivElement> & {
   from: UIMessage["role"];
@@ -258,7 +260,7 @@ export const MessageBranchPrevious = ({
 
   return (
     <Button
-      aria-label="上一个版本"
+      aria-label={t("workbench:chat.previousVersion")}
       disabled={totalBranches <= 1}
       onClick={goToPrevious}
       size="icon-sm"
@@ -281,7 +283,7 @@ export const MessageBranchNext = ({
 
   return (
     <Button
-      aria-label="下一个版本"
+      aria-label={t("workbench:chat.nextVersion")}
       disabled={totalBranches <= 1}
       onClick={goToNext}
       size="icon-sm"
@@ -319,12 +321,13 @@ export type MessageResponseProps = ComponentProps<typeof Streamdown>;
 
 
 export const MessageResponse = memo(
-  ({ className, ...props }: MessageResponseProps) => (
+  ({ className, translations, ...props }: MessageResponseProps) => (
     <Streamdown
       className={cn(
         "size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
         className
       )}
+      translations={{ ...streamdownTranslations(), ...translations }}
       {...props}
     />
   ),

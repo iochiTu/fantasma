@@ -4,6 +4,7 @@ import { storage } from "@workbench/services/storage/runtime";
 import type { ReferenceImage } from "@workbench/types/image";
 import { notifyCreateSessionsChanged } from "@workbench/lib/create-sessions-events";
 import type { CreateSession } from "@workbench/services/create/logs";
+import { t } from "@workbench/lib/i18n";
 
 export type CreateAgentItem =
     | { id: string; role: "user"; text: string; createdAt: number }
@@ -60,10 +61,10 @@ export function deleteAgentThread(id: string) {
 }
 
 export function agentSession(thread: CreateAgentThread): CreateSession {
-    return { id: thread.id, title: thread.title || "新对话", count: thread.items.filter((item) => item.role === "user").length, updatedAt: thread.updatedAt };
+    return { id: thread.id, title: thread.title || t("workbench:create.untitledSession"), count: thread.items.filter((item) => item.role === "user").length, updatedAt: thread.updatedAt };
 }
 
 /** 会话标题取首条用户消息，保持和生成记录一致。 */
 export function agentTitle(prompt: string) {
-    return prompt.slice(0, 18) || "未命名";
+    return prompt.slice(0, 18) || t("workbench:create.untitledPrompt");
 }

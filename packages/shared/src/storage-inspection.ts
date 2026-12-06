@@ -1,3 +1,4 @@
+import { sharedText } from "./messages.js";
 export type StorageCategory = {
     /**
      * 分类的稳定标识，与实际目录或表名无关。
@@ -70,24 +71,26 @@ export type StorageEntry = {
     mimeType: string | null;
 };
 
+const category = <K extends StorageCategory["kind"]>(id: string, label: string, kind: K) => ({ get label() { return sharedText(`storageCategories.${id}`, label); }, kind });
+
 export const storageCategoryInfo = {
-    state: { label: "应用数据", kind: "records" },
-    projects: { label: "画布项目", kind: "records" },
-    works: { label: "独立作品", kind: "records" },
-    preferences: { label: "显示偏好", kind: "records" },
-    images: { label: "图片文件", kind: "images" },
-    previews: { label: "图片缩略图", kind: "images" },
-    media: { label: "音视频文件", kind: "media" },
-    imageRecords: { label: "生图记录", kind: "records" },
-    videoRecords: { label: "视频记录", kind: "records" },
-    audioRecords: { label: "音频记录", kind: "records" },
-    agentRecords: { label: "Agent 记录", kind: "records" },
-    chats: { label: "助手消息", kind: "records" },
-    promptCache: { label: "提示词缓存", kind: "records" },
-    library: { label: "素材库", kind: "records" },
-    scripts: { label: "调用脚本", kind: "records" },
-    pluginPackages: { label: "已安装插件", kind: "summary" },
-    pluginData: { label: "插件数据", kind: "summary" },
-    private: { label: "私有配置与任务", kind: "summary" },
-    other: { label: "其他文件", kind: "summary" },
+    state: category("state", "App data", "records"),
+    projects: category("projects", "Canvas projects", "records"),
+    works: category("works", "Standalone works", "records"),
+    preferences: category("preferences", "Display preferences", "records"),
+    images: category("images", "Image files", "images"),
+    previews: category("previews", "Image thumbnails", "images"),
+    media: category("media", "Audio and video files", "media"),
+    imageRecords: category("imageRecords", "Image records", "records"),
+    videoRecords: category("videoRecords", "Video records", "records"),
+    audioRecords: category("audioRecords", "Audio records", "records"),
+    agentRecords: category("agentRecords", "Agent records", "records"),
+    chats: category("chats", "Assistant messages", "records"),
+    promptCache: category("promptCache", "Prompt cache", "records"),
+    library: category("library", "Asset library", "records"),
+    scripts: category("scripts", "Call scripts", "records"),
+    pluginPackages: category("pluginPackages", "Installed plugins", "summary"),
+    pluginData: category("pluginData", "Plugin data", "summary"),
+    private: category("private", "Private settings and tasks", "summary"),
+    other: category("other", "Other files", "summary"),
 } satisfies Record<string, Pick<StorageCategory, "label" | "kind">>;

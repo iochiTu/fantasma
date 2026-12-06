@@ -56,7 +56,7 @@ export class PluginScope {
                 try { await cleanup(); } catch (error) { errors.push(error); }
             }
             this.cleanups.clear();
-            if (errors.length) throw new AggregateError(errors, "插件退出时清理失败");
+            if (errors.length) throw new AggregateError(errors, "Plugin cleanup failed on exit");
         });
         this.cancel();
         return this.closing;

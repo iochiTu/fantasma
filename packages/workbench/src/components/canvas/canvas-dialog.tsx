@@ -1,8 +1,10 @@
 import { X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Dialog } from "radix-ui";
 import { useRef, type ReactNode } from "react";
 
 export function CanvasDialog({ title, open, onClose, description, width, top, hideTitle, children }: { title: string; open: boolean; onClose: () => void; description?: string; width?: number; top?: boolean; hideTitle?: boolean; children: ReactNode }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const content = useRef<HTMLDivElement>(null);
     const opener = useRef<HTMLElement | null>(null);
     return <Dialog.Root open={open} onOpenChange={next => { if (!next) onClose(); }}>
@@ -23,7 +25,7 @@ export function CanvasDialog({ title, open, onClose, description, width, top, hi
                     else event.stopPropagation();
                 }}>
                 <Dialog.Title className={hideTitle ? "sr-only" : "mb-2 pr-7 text-base font-semibold"}>{title}</Dialog.Title>
-                <Dialog.Close aria-label="关闭" className="absolute right-3 top-3 grid size-8 place-items-center rounded text-current/60 hover:bg-muted"><X className="size-4" /></Dialog.Close>
+                <Dialog.Close aria-label={t("common:actions.close")} className="absolute right-3 top-3 grid size-8 place-items-center rounded text-current/60 hover:bg-muted"><X className="size-4" /></Dialog.Close>
                 {description && <Dialog.Description className="text-sm opacity-60">{description}</Dialog.Description>}
                 {children}
             </Dialog.Content>

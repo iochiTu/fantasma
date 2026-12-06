@@ -4,8 +4,8 @@ import { createCallScriptSource } from "./template.js";
 export const grok2apiScripts: CallScript[] = [
     {
         id: "grok2api-video",
-        name: "Grok2API 协议视频",
-        description: "POST /v1/videos/generations\n查询：GET /v1/videos/{request_id}\n支持文生、单张首帧、多图参考；不支持尾帧、视频或音频素材。声音与水印由服务决定。",
+        name: "Grok2API video",
+        description: "POST /v1/videos/generations\nCheck: GET /v1/videos/{request_id}\nSupports text-to-video, a single first frame and multi-image reference; no last frame, video or audio media. Sound and watermark are up to the service.",
         logo: "/icons/grok.svg",
         invertInDark: true,
         capability: "video",
@@ -19,7 +19,7 @@ export const grok2apiScripts: CallScript[] = [
     options,
     utils,
 } = params;
-// chenyme/grok2api：创建返回 request_id，查询返回 pending / done / failed。
+// chenyme/grok2api: creating returns request_id; checking returns pending / done / failed.
 if (taskId) {
     const state = await utils.http.get("/videos/" + encodeURIComponent(taskId));
     if (state.error) {
@@ -36,7 +36,7 @@ if (taskId) {
     }
     return { status: "failed" };
 }
-// 尾帧和音视频文件参考不受支持，不丢弃素材或改为其他用途。
+// Last frames and audio/video file references aren't supported; don't drop media or repurpose it.
 if (
     videos.length ||
     audios.length ||
@@ -44,7 +44,7 @@ if (
 ) {
     throw new Error("SCRIPT_VIDEO_REFERENCES_UNSUPPORTED");
 }
-// duration 接受整数字符串；声音、水印、尾帧等未支持字段不能提交。
+// duration takes an integer string; unsupported fields such as sound, watermark and last frame must not be sent.
 const data = {
     model,
     prompt,

@@ -1,3 +1,5 @@
+import { formatNumber } from "@fantasmai/i18n";
+import { currentLocale, t } from "@workbench/lib/i18n";
 export function formatBytes(bytes: number) {
     if (!Number.isFinite(bytes) || bytes <= 0) {
         return "";
@@ -9,14 +11,15 @@ export function formatBytes(bytes: number) {
         value /= 1024;
         unitIndex += 1;
     }
-    return `${value >= 10 || unitIndex === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[unitIndex]}`;
+    const digits = value >= 10 || unitIndex === 0 ? 0 : 1;
+    return `${formatNumber(currentLocale(), value, { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${units[unitIndex]}`;
 }
 
 export function formatDuration(ms: number) {
     const value = Math.max(0, Math.floor(ms / 1000));
     const minutes = Math.floor(value / 60);
     const seconds = value % 60;
-    return minutes ? `${minutes}分${String(seconds).padStart(2, "0")}秒` : `${seconds}秒`;
+    return minutes ? t("workbench:duration.minutesSeconds", { minutes, seconds: String(seconds).padStart(2, "0") }) : t("workbench:duration.seconds", { seconds });
 }
 
 export function getDataUrlByteSize(dataUrl: string) {

@@ -3,6 +3,8 @@ import { CircleAlert, FolderOpen, LoaderCircle, RefreshCw, Trash2 } from "lucide
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
+import { formatNumber } from "@fantasmai/i18n";
+import { currentLocale } from "@workbench/lib/i18n";
 
 import type { StorageUsage } from "@infinite-canvas/shared/storage-inspection";
 import { storageInspection } from "@workbench/services/storage-inspection/runtime";
@@ -32,7 +34,7 @@ export function ConfigLocalStorage({ signal }: { signal: AbortSignal }) {
             const result = await storageInspection.usage();
             if (!signal.aborted) setUsage(result);
         } catch (reason) {
-            console.error("读取本地存储统计失败", reason);
+            console.error("[storage] read local storage stats", reason);
             if (!signal.aborted) setError(t("storage.readFailed"));
         } finally {
             if (reading.current === signal) reading.current = null;
@@ -45,7 +47,7 @@ export function ConfigLocalStorage({ signal }: { signal: AbortSignal }) {
             const { files, bytes } = await storageInspection.cleanup();
             toast.success(files ? t("storage.cleaned", { count: files, size: formatStorageBytes(bytes) }) : t("storage.nothingToClean"), workbenchMessageOptions.success);
         } catch (reason) {
-            console.error("清理未使用文件失败", reason);
+            console.error("[storage] clean up unused files", reason);
             toast.error(t("storage.cleanFailed"), workbenchMessageOptions.error);
         }
         await refresh();
@@ -128,6 +130,7 @@ export function ConfigLocalStorage({ signal }: { signal: AbortSignal }) {
 }
 
 function formatStoragePercent(percent: number) {
-    if (percent > 0 && percent < 0.01) return "< 0.01%";
-    return `${percent.toFixed(2)}%`;
+    const format = (value: number) => formatNumber(currentLocale(), value / 100, { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (percent > 0 && percent < 0.01) return `< ${format(0.01)}`;
+    return format(percent);
 }

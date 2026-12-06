@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 import { nanoid } from "nanoid";
+import { t } from "@workbench/lib/i18n";
 import { serializeAsset } from "@workbench/lib/asset-utils";
 import { appStateStorage } from "@workbench/services/storage/persist";
 import { storage } from "@workbench/services/storage/runtime";
@@ -112,8 +113,8 @@ async function registerMediaAssetOnce(input: MediaAssetInput): Promise<string | 
     const existing = useAssetStore.getState().assets.find((asset) => sameMediaAsset(asset, input));
     if (existing) return existing.id;
     const common = {
-        title: input.title?.trim() || (input.kind === "image" ? "画布图片" : input.kind === "video" ? "画布视频" : "画布音频"),
-        coverUrl: "", source: input.source ?? "上传",
+        title: input.title?.trim() || t(`workbench:assetSources.untitled.${input.kind}`),
+        coverUrl: "", source: input.source ?? t("workbench:assetSources.upload"),
         ...(input.folderId && { folderId: input.folderId }),
         ...(input.metadata && { metadata: input.metadata }),
     };

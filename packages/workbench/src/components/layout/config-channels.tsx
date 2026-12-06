@@ -46,7 +46,7 @@ function ChannelSettings({ signal }: { signal: AbortSignal }) {
         saveChannels(useConfigStore.getState().config.channels.map((item) => item.id === channel.id ? next : item));
     };
     const addChannel = () => {
-        const channel = createModelChannel({ name: `渠道 ${channels.length + 1}` });
+        const channel = createModelChannel({ name: t("channels.numbered", { number: channels.length + 1 }) });
         saveChannels([...channels, channel]);
         useConfigStore.setState({ configSelection: { tab: "builtin:channels", channelId: channel.id, groupId: channel.groups[0]?.id } });
     };
@@ -57,7 +57,7 @@ function ChannelSettings({ signal }: { signal: AbortSignal }) {
         toast.success(t("channels.sponsorApplied", { name: sponsor.name }), { ...workbenchMessageOptions.success, id: "channel-sponsor" });
     };
     const addGroup = (channel: ModelChannel) => {
-        const group = createModelGroup({ name: `分组 ${channel.groups.length + 1}` });
+        const group = createModelGroup({ name: t("channels.groupNumbered", { number: channel.groups.length + 1 }) });
         updateChannel({ ...channel, groups: [...channel.groups, group] });
         useConfigStore.setState({ configSelection: { tab: "builtin:channels", channelId: channel.id, groupId: group.id } });
     };

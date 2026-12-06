@@ -27,7 +27,7 @@ export function registerCanvasMediaImport(session: CanvasSession, requests: Map<
     };
     const contribution: PluginCommand<MediaImportInput, CanvasSnapshot> = {
         command: canvasImportMedia,
-        title: "导入媒体文件",
+        title: "Import media files",
         run: async ({ position, nodeId, sourceNodeId, files: input }, context) => {
             const anchorId = sourceNodeId ?? nodeId;
             const original = target(anchorId, context);

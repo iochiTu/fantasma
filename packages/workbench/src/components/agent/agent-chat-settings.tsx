@@ -8,6 +8,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 import { toast } from "sonner";
 import { Settings2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import { t as translate } from "@workbench/lib/i18n";
 
 import { reasoningEffortLabel } from "@workbench/components/text-settings-panel";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
@@ -21,6 +24,7 @@ import { useThemeStore } from "@workbench/stores/use-theme-store";
 import "./agent-chat-settings.css";
 
 export function AgentChatSettings() {
+    const { t } = useTranslation(["workbench", "common"]);
     const projectId = useMatch("/canvas/:id")!.params.id!;
     const config = useConfigStore((state) => state.config);
     const target = findGroupModel(config, config.textModel);
@@ -40,7 +44,7 @@ export function AgentChatSettings() {
             ...channel, groups: channel.groups.map((group) => group.id !== target.group.id ? group : {
                 ...group, models: group.models.map((model) => model.name !== name ? model : { ...model, agentSettings: { ...model.agentSettings, ...patch } }),
             }),
-        })).catch(() => toast.error("模型设置尚未保存，请检查连接后重试。", { ...workbenchMessageOptions.error, id: "agent-model-save" }));
+        })).catch(() => toast.error(translate("workbench:agent.settings.saveFailed"), { ...workbenchMessageOptions.error, id: "agent-model-save" }));
     };
     const efforts: ReasoningEffort[] = target?.model?.scriptId === "gemini-text" ? ["auto", "low", "medium", "high"] : ["auto", "low", "medium", "high", "xhigh"];
     const finishNumberEdit = () => {
@@ -51,15 +55,15 @@ export function AgentChatSettings() {
     return (
         <Popover key={panelOpen ? config.textModel : null}>
             <PopoverTrigger asChild>
-                <Button type="button" variant="ghost" size="icon-sm" className="agent-panel-action" aria-label="助手模型设置" title="上下文与思考强度" disabled={!target?.model}><Settings2 className="size-4" /></Button>
+                <Button type="button" variant="ghost" size="icon-sm" className="agent-panel-action" aria-label={t("agent.settings.label")} title={t("agent.settings.hint")} disabled={!target?.model}><Settings2 className="size-4" /></Button>
             </PopoverTrigger>
             {panelOpen && target?.model && <PopoverContent side="top" align="start" sideOffset={4} onOpenAutoFocus={(event) => {
                 if (!document.activeElement?.matches(":focus-visible")) event.preventDefault();
-            }} onEscapeKeyDown={finishNumberEdit} onPointerDownOutside={finishNumberEdit} aria-label="助手模型设置" data-canvas-shortcuts-ignore
+            }} onEscapeKeyDown={finishNumberEdit} onPointerDownOutside={finishNumberEdit} aria-label={t("agent.settings.label")} data-canvas-shortcuts-ignore
                 className="agent-settings-card generation-workspace-controls workbench-dialog space-y-3" style={{ color: theme.node.text }}>
                 <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                        <label htmlFor="agent-context-window" className="text-sm">上下文上限</label>
+                        <label htmlFor="agent-context-window" className="text-sm">{t("agent.settings.contextWindow")}</label>
                         <div className="flex gap-1">
                             <Button type="button" variant="ghost" size="xs" disabled={busy} onClick={() => update({ contextWindow: 200000 })}>200k</Button>
                             <Button type="button" variant="ghost" size="xs" disabled={busy} onClick={() => update({ contextWindow: 1000000 })}>1m</Button>
@@ -68,7 +72,7 @@ export function AgentChatSettings() {
                     <ContextWindowInput value={settings?.contextWindow} disabled={busy} onChange={(contextWindow) => update({ contextWindow })} />
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                    <label htmlFor="agent-reasoning-effort" className="text-sm">思考强度</label>
+                    <label htmlFor="agent-reasoning-effort" className="text-sm">{t("agent.settings.reasoning")}</label>
                     <Select disabled={busy} value={settings?.reasoningEffort ?? config.reasoningEffort} onValueChange={(value) => update({ reasoningEffort: value as ReasoningEffort })}>
                         <SelectTrigger id="agent-reasoning-effort" className="agent-settings-field w-32"><SelectValue /></SelectTrigger>
                         <SelectContent position="popper" align="start" data-canvas-shortcuts-ignore className="agent-settings-options workbench-dialog">
@@ -78,11 +82,11 @@ export function AgentChatSettings() {
                 </div>
                 <div className="flex items-center justify-between gap-3">
                     <label className="flex items-center gap-2 text-sm">
-                        自动压缩
-                        <Switch size="sm" aria-label="自动压缩" checked={Boolean(settings?.contextWindow) && settings?.autoCompact !== false} disabled={busy || !settings?.contextWindow} onCheckedChange={(autoCompact) => update({ autoCompact })} />
+                        {t("agent.settings.autoCompact")}
+                        <Switch size="sm" aria-label={t("agent.settings.autoCompact")} checked={Boolean(settings?.contextWindow) && settings?.autoCompact !== false} disabled={busy || !settings?.contextWindow} onCheckedChange={(autoCompact) => update({ autoCompact })} />
                     </label>
                     <PopoverPrimitive.Close asChild>
-                        <Button type="button" variant="ghost" size="xs" disabled={busy || !canCompact} onClick={() => void sendAgentMessage(projectId, "", { compact: true })}>立即压缩</Button>
+                        <Button type="button" variant="ghost" size="xs" disabled={busy || !canCompact} onClick={() => void sendAgentMessage(projectId, "", { compact: true })}>{t("agent.settings.compactNow")}</Button>
                     </PopoverPrimitive.Close>
                 </div>
             </PopoverContent>}
@@ -91,6 +95,7 @@ export function AgentChatSettings() {
 }
 
 function ContextWindowInput({ value, disabled, onChange }: { value?: number; disabled: boolean; onChange: (value: number | undefined) => void }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const [draft, setDraft] = useState<string | null>(null);
     const commit = (input: HTMLInputElement) => {
         if (Number.isFinite(input.valueAsNumber)) {
@@ -100,7 +105,7 @@ function ContextWindowInput({ value, disabled, onChange }: { value?: number; dis
         setDraft(null);
     };
     return <div className="agent-settings-field flex items-center gap-1">
-        <Input id="agent-context-window" type="number" min={1} step={1} value={draft ?? value ?? ""} placeholder="未设置" disabled={disabled}
+        <Input id="agent-context-window" type="number" min={1} step={1} value={draft ?? value ?? ""} placeholder={t("agent.settings.notSet")} disabled={disabled}
             onChange={(event) => {
                 const input = event.currentTarget;
                 setDraft(input.value);
@@ -108,6 +113,6 @@ function ContextWindowInput({ value, disabled, onChange }: { value?: number; dis
                 else if (input.valueAsNumber >= 1) onChange(input.valueAsNumber);
             }}
             onBlur={(event) => commit(event.currentTarget)} onKeyDown={(event) => { if (event.key === "Enter") commit(event.currentTarget); }} />
-        <span>Token</span>
+        <span>{t("agent.settings.tokens")}</span>
     </div>;
 }

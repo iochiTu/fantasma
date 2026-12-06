@@ -1,5 +1,19 @@
 {
-  "name": "3D 导演台",
-  "description": "在画布中摆放角色、规划机位，将分镜截图添加到当前画布。",
-  "author": "Infinite Canvas"
+  "name": "3D Director Desk",
+  "description": "Place characters and plan camera positions on the canvas, then add storyboard shots to the current canvas.",
+  "author": "Infinite Canvas",
+  "locales": {
+    "es": {
+      "name": "Mesa de dirección 3D",
+      "description": "Coloca personajes y planifica las posiciones de cámara en el lienzo, y añade las tomas del storyboard al lienzo actual."
+    },
+    "pt-BR": {
+      "name": "Mesa de direção 3D",
+      "description": "Posicione personagens e planeje as posições de câmera na tela, e adicione as tomadas do storyboard à tela atual."
+    },
+    "zh-CN": {
+      "name": "3D 导演台",
+      "description": "在画布中摆放角色、规划机位，将分镜截图添加到当前画布。"
+    }
+  }
 }

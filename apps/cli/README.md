@@ -54,7 +54,7 @@ pnpm --dir apps/cli pack
 ## 插件安装
 
 ```bash
-infinite-canvas plugin registry https://raw.githubusercontent.com/basketikun/infinite-canvas/plugins-dist-v1/index.json --data-dir ~/Canvas
+infinite-canvas plugin registry https://raw.githubusercontent.com/iochiTu/fantasma/plugins-dist-v1/index.json --data-dir ~/Canvas
 infinite-canvas plugin add <包名>@<版本> --data-dir ~/Canvas
 infinite-canvas plugin list --data-dir ~/Canvas
 infinite-canvas plugin disable <插件ID> --data-dir ~/Canvas

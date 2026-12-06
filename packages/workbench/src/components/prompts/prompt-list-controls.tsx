@@ -1,4 +1,5 @@
 import { Search } from "lucide-react";
+import { t } from "@workbench/lib/i18n";
 import type { Dispatch, SetStateAction } from "react";
 import { Toggle } from "radix-ui";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
@@ -22,7 +23,7 @@ export function FilterGroup({ label, options, selected, onChange }: { label: str
             {options.map((option) => {
                 const pressed = selected.includes(option);
                 return <Toggle.Root key={option} pressed={pressed} onPressedChange={() => onChange(option)} className={cn("prompt-filter-tag", pressed && "is-active")}>
-                    {option === ALL_PROMPTS_OPTION ? "全部" : option}
+                    {option === ALL_PROMPTS_OPTION ? t("workbench:sideNodes.filters.all") : option}
                 </Toggle.Root>;
             })}
         </div>
@@ -35,8 +36,8 @@ export function PromptFilters({ categories, tags, selectedCategory, selectedTags
         else onTagsChange((items) => items.includes(tag) ? items.filter((item) => item !== tag) : [...items, tag]);
     };
     return <div className={className}>
-        <FilterGroup label="分类" options={categories} selected={[selectedCategory]} onChange={onCategoryChange} />
-        <FilterGroup label="标签" options={tags} selected={selectedTags.length ? selectedTags : [ALL_PROMPTS_OPTION]} onChange={toggleTag} />
+        <FilterGroup label={t("workbench:promptsUi.category")} options={categories} selected={[selectedCategory]} onChange={onCategoryChange} />
+        <FilterGroup label={t("workbench:promptsUi.tags")} options={tags} selected={selectedTags.length ? selectedTags : [ALL_PROMPTS_OPTION]} onChange={toggleTag} />
     </div>;
 }
 
@@ -48,7 +49,7 @@ export function PromptSearch({ value, onChange, placeholder }: { value: string; 
 }
 
 export function PromptLoading({ className, small = false }: { className: string; small?: boolean }) {
-    return <div role="status" aria-label="加载中" className={cn("flex items-center justify-center", className)}>
+    return <div role="status" aria-label={t("common:status.loading")} className={cn("flex items-center justify-center", className)}>
         <svg aria-hidden viewBox="0 0 20 20" className={cn("fill-current text-primary", small ? "size-3.5" : "size-5")}>
             <g className="origin-center animate-spin [animation-duration:1.2s] motion-reduce:animate-none">
                 <circle cx="5" cy="5" r="4" opacity=".3" /><circle cx="15" cy="5" r="4" opacity=".5" />

@@ -2,9 +2,9 @@ import { createVideoProtocolScript } from "./video-template.js";
 
 export const klingScripts = [createVideoProtocolScript(
     "kling-video",
-    "Kling 协议视频",
+    "Kling video",
     "/v1/videos",
-    "POST {root}/{text2video|image2video}\n可灵；无图文生，有图图生；需填写已签发的 JWT。",
+    "POST {root}/{text2video|image2video}\nKling; text-to-video without images, image-to-video with images; needs an issued JWT.",
     { logo: "/icons/kling.svg" },
     {
         query: String.raw`if (taskId) {
@@ -55,7 +55,7 @@ const created = await utils.request({
 if (created.code !== 0) {
     throw new Error("video creation failed");
 }
-// 将创建类型一并保存，查询时不依赖图片或当前生成设置。
+// Save the creation type too, so checking doesn't depend on the images or current generation settings.
 return { id: operation + "/" + encodeURIComponent(created.data.task_id) };`,
     },
 )];

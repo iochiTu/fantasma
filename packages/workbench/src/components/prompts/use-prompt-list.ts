@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 
 import { ALL_PROMPTS_OPTION, fetchPrompts } from "@workbench/services/api/prompts";
+import { useTranslation } from "react-i18next";
 
 export const PROMPT_PAGE_SIZE = 20;
 
@@ -11,8 +12,9 @@ export function usePromptList({ keyword, tags, category, enabled = true }: { key
         const timer = setTimeout(() => setDebouncedKeyword(keyword), 300);
         return () => clearTimeout(timer);
     }, [keyword]);
+    const { i18n } = useTranslation();
     const query = useInfiniteQuery({
-        queryKey: ["prompts", debouncedKeyword, tags, category],
+        queryKey: ["prompts", debouncedKeyword, tags, category, i18n.language],
         queryFn: ({ pageParam }) => fetchPrompts({ keyword: debouncedKeyword, tag: tags, category, page: pageParam, pageSize: PROMPT_PAGE_SIZE }),
         initialPageParam: 1,
         getNextPageParam: (lastPage, pages) => (pages.reduce((total, page) => total + page.items.length, 0) < lastPage.total ? pages.length + 1 : undefined),

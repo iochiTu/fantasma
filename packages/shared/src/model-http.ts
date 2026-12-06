@@ -1,55 +1,61 @@
 import { z } from "zod";
 import type { VideoTaskIdentity } from "./model-execution.js";
 import type { ModelCallUpstream } from "./model-calls.js";
+import { sharedText } from "./messages.js";
 
 export const modelErrorMessages = {
-    MODEL_LIST_AUTH: "无法获取模型列表，请检查分组密钥和访问权限。",
-    MODEL_LIST_LIMITED: "获取模型列表的请求过于频繁或额度不足，请稍后重试。",
-    MODEL_LIST_CONNECTION: "无法连接模型服务，请检查渠道地址和网络后重试。",
-    MODEL_PROXY: "本次请求使用了本地代理，但无法连接。请启动本地代理，或在设置的「本地代理」中关闭代理模式后重试。",
-    MODEL_LIST_FAILED: "暂时无法获取模型列表，请检查渠道地址和列表格式后重试。",
-    MODEL_CONFIG_MISSING: "所选模型的配置已不可用，请检查渠道、密钥和调用方式后重试。",
-    MODEL_REFERENCE_MISSING: "无法读取参考素材，请重新选择素材后重试。",
-    MODEL_FAILED: "本次生成未完成，请检查模型配置或稍后重试。",
-    MODEL_AUTH: "鉴权失败，请检查 API Key、套餐权限或模型权限",
-    MODEL_INVALID_KEY: "无效的令牌，请检查 API Key 是否正确",
-    MODEL_LIMITED: "请求被限流或额度不足，请稍后重试",
-    MODEL_NOT_FOUND: "接口地址不存在（404），请检查 Base URL 和模型选择",
-    MODEL_BAD_GATEWAY: "网关错误（502），接口服务暂时不可用，请稍后重试",
-    MODEL_BUSY: "服务繁忙（503），请稍后重试",
-    MODEL_TIMEOUT: "请求超时，接口长时间没有返回，请稍后重试或更换渠道",
+    MODEL_LIST_AUTH: "Couldn't get the model list. Check the group's key and access permissions.",
+    MODEL_LIST_LIMITED: "Too many model list requests, or the quota ran out. Please try again later.",
+    MODEL_LIST_CONNECTION: "Couldn't reach the model service. Check the channel address and your network, then try again.",
+    MODEL_PROXY: "This request used the local proxy, but it couldn't connect. Start the local proxy, or turn off proxy mode under Local proxy in settings, then try again.",
+    MODEL_LIST_FAILED: "The model list can't be loaded right now. Check the channel address and list format, then try again.",
+    MODEL_CONFIG_MISSING: "The selected model's setup is no longer available. Check the channel, key and call method, then try again.",
+    MODEL_REFERENCE_MISSING: "The reference media can't be read. Choose it again and try again.",
+    MODEL_FAILED: "This generation didn't finish. Check the model setup or try again later.",
+    MODEL_AUTH: "Authentication failed. Check the API key, plan permissions or model permissions.",
+    MODEL_INVALID_KEY: "Invalid token. Check that the API key is correct.",
+    MODEL_LIMITED: "The request was rate limited or the quota ran out. Please try again later.",
+    MODEL_NOT_FOUND: "The endpoint doesn't exist (404). Check the base URL and the selected model.",
+    MODEL_BAD_GATEWAY: "Gateway error (502). The service is temporarily unavailable; please try again later.",
+    MODEL_BUSY: "The service is busy (503). Please try again later.",
+    MODEL_TIMEOUT: "The request timed out because the service didn't respond. Try again later or switch channels.",
     MODEL_NETWORK: "Network Error",
-    MODEL_TASK_INTERRUPTED: "本地程序已停止，生成结果未确认。请先检查已有结果，再决定是否重新生成。",
-    MODEL_TASK_CANCELLED: "已停止等待本次生成。",
-    MODEL_TASK_PAUSED: "暂时无法取得视频结果，可以稍后继续查询。",
-    MODEL_TASK_CONFLICT: "这次生成与当前内容不匹配，请回到原画布或生成记录查看。",
-    MODEL_VIDEO_CONNECTION_CHANGED: "视频任务的连接已更改。请恢复原渠道地址和凭据后，再查询原任务。",
-    MODEL_VIDEO_CONNECTION_UNVERIFIED: "无法核实视频任务原来使用的连接。请在节点信息中查看任务 ID，并到原渠道查看结果。",
-    MODEL_LOCAL_VIDEO_CONNECTION_UNVERIFIED: "无法核实视频任务原来使用的连接。请到提交时所用渠道，根据提交时间和内容查看生成记录。",
-    MODEL_VIDEO_RECEIPT_UNSAVED: "视频任务已提交，暂时无法确认保存。请点击「获取任务状态」重试。",
-    MODEL_TASK_FAILED: "视频生成未完成，请调整内容或参考素材后重试。",
-    MODEL_TASK_MISSING: "找不到这个生成任务，请确认当前打开的是提交任务时的工作区。",
-    MODEL_UNAVAILABLE: "无法连接本地程序，请重新打开启动时显示的地址后重试。",
-    MODEL_RESULT_MISSING: "未能读取生成结果，请稍后查询任务或检查模型配置。",
-    SCRIPT_STORAGE_REQUIRED: "此参考素材需要公开链接，请先在设置的「对象存储」中填写上传信息，或改用公开链接。",
-    SCRIPT_STORAGE_PUBLIC_URL_REQUIRED: "请在「对象存储」中填写可公开访问的地址，本机或内网地址无法用于生成。",
-    SCRIPT_STORAGE_UPLOAD_FAILED: "参考素材上传失败，请检查对象存储地址、密钥、写入权限和跨域设置后重试。",
-    SCRIPT_VIDEO_REFERENCES_UNSUPPORTED: "此调用方式不支持当前参考素材组合，请按脚本说明调整素材或更换调用方式。",
-    SCRIPT_IMAGE_REQUIRED: "请连接一张参考图片后重试。",
-    SCRIPT_IMAGE_AUDIO_REQUIRED: "此调用方式需要一张图片和一段音频，请调整参考素材后重试。",
-    SCRIPT_AUDIO_RESULT_MISSING: "返回内容中没有可播放的音频，请确认所选模型支持音频生成。",
-    SCRIPT_REFERENCE_URL_REQUIRED: "此调用方式的视频参考素材需要公开链接，请替换本地文件后重试。",
-    SCRIPT_REFERENCE_READ_FAILED: "无法读取参考素材，请重新上传素材，或在设置中启用本地代理后重试。",
-    SCRIPT_IMAGE_SIZE_REQUIRED: "此调用方式需要指定图片尺寸，请选择分辨率和比例后重试。",
-    SCRIPT_ENTRY_REQUIRED: "脚本需要定义 main(params)，请使用初始模板补齐。",
-    SCRIPT_NOT_IMPLEMENTED: "脚本尚未填写调用内容，请先编辑完成后重试。",
-    SCRIPT_TEXT_INCOMPLETE: "文本尚未生成完整，请缩短内容要求后重试。",
+    MODEL_TASK_INTERRUPTED: "The local app stopped before the result was confirmed. Check existing results before deciding whether to generate again.",
+    MODEL_TASK_CANCELLED: "Stopped waiting for this generation.",
+    MODEL_TASK_PAUSED: "The video result isn't available yet. You can check again later.",
+    MODEL_TASK_CONFLICT: "This generation doesn't match the current content. Go back to the original canvas or the generation history to check it.",
+    MODEL_VIDEO_CONNECTION_CHANGED: "The video task's connection changed. Restore the original channel address and credentials, then check the original task.",
+    MODEL_VIDEO_CONNECTION_UNVERIFIED: "The connection this video task originally used can't be verified. Find the task ID in the node info and check the result on the original channel.",
+    MODEL_LOCAL_VIDEO_CONNECTION_UNVERIFIED: "The connection this video task originally used can't be verified. Check the generation history on the channel you submitted it to, by submission time and content.",
+    MODEL_VIDEO_RECEIPT_UNSAVED: "The video task was submitted, but saving it couldn't be confirmed. Click “Get task status” to try again.",
+    MODEL_TASK_FAILED: "Video generation didn't finish. Adjust the content or reference media and try again.",
+    MODEL_TASK_MISSING: "This generation task can't be found. Make sure the workspace you submitted it from is open.",
+    MODEL_UNAVAILABLE: "Couldn't connect to the local app. Open the address it showed at startup again and try again.",
+    MODEL_RESULT_MISSING: "The generation result couldn't be read. Check the task later or review the model setup.",
+    SCRIPT_STORAGE_REQUIRED: "This reference media needs a public link. Fill in the upload details under Object storage in settings, or use a public link instead.",
+    SCRIPT_STORAGE_PUBLIC_URL_REQUIRED: "Enter a publicly reachable address under Object storage; local or intranet addresses can't be used for generation.",
+    SCRIPT_STORAGE_UPLOAD_FAILED: "Uploading the reference media failed. Check the object storage address, keys, write permission and CORS settings, then try again.",
+    SCRIPT_VIDEO_REFERENCES_UNSUPPORTED: "This call method doesn't support this combination of reference media. Adjust the media as the script describes, or switch call methods.",
+    SCRIPT_IMAGE_REQUIRED: "Connect a reference image and try again.",
+    SCRIPT_IMAGE_AUDIO_REQUIRED: "This call method needs one image and one audio clip. Adjust the reference media and try again.",
+    SCRIPT_AUDIO_RESULT_MISSING: "The response has no playable audio. Make sure the selected model supports audio generation.",
+    SCRIPT_REFERENCE_URL_REQUIRED: "This call method needs public links for video reference media. Replace the local files and try again.",
+    SCRIPT_REFERENCE_READ_FAILED: "The reference media can't be read. Upload it again, or turn on the local proxy in settings and try again.",
+    SCRIPT_IMAGE_SIZE_REQUIRED: "This call method needs an image size. Choose a resolution and aspect ratio, then try again.",
+    SCRIPT_ENTRY_REQUIRED: "The script must define main(params). Use the starting template to fill it in.",
+    SCRIPT_NOT_IMPLEMENTED: "The script has no call code yet. Finish editing it and try again.",
+    SCRIPT_TEXT_INCOMPLETE: "The text wasn't generated completely. Ask for shorter content and try again.",
 } as const;
 export type ModelErrorCode = keyof typeof modelErrorMessages;
 
+/** The message for a model error code, in the user's language when the host provides translations. */
+export function modelErrorMessage(code: ModelErrorCode): string {
+    return sharedText(`errors.${code}`, modelErrorMessages[code]);
+}
+
 /** detail 为模型服务返回的错误说明，有则直接展示，否则展示错误码文案。 */
 export class ModelExecutionError extends Error {
-    constructor(public code: ModelErrorCode, public detail?: string) { super(detail ?? modelErrorMessages[code]); }
+    constructor(public code: ModelErrorCode, public detail?: string) { super(detail ?? modelErrorMessage(code)); }
 }
 
 export type ModelMediaInput = { url?: string; storageKey?: string };

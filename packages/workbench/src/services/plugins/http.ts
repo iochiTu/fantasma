@@ -24,7 +24,7 @@ export function createHttpPlugins(): PluginAdapter {
         remove: (id) => request(`/${encodeURIComponent(id)}`, { method: "DELETE" }),
         enable: (id, enabled) => request(`/${encodeURIComponent(id)}/enabled`, json("PUT", { enabled })),
         source: (id, version, generation) => request(`/${encodeURIComponent(id)}/source?${new URLSearchParams({ version, ...(generation && { generation }) })}`),
-        asset: (id, version, kind, generation) => request(`/${encodeURIComponent(id)}/assets/${kind}?${new URLSearchParams({ version, ...(generation && { generation }) })}`),
+        asset: (id, version, kind, generation, locale) => request(`/${encodeURIComponent(id)}/assets/${kind}?${new URLSearchParams({ version, ...(generation && { generation }), ...(locale && { locale }) })}`),
         clientBase: (record, instance) => new URL(`/api/plugins/${encodeURIComponent(record.package.infiniteCanvas.id)}/files/${encodeURIComponent(record.package.version)}/${encodeURIComponent(record.clientFiles!.generation)}/${instance}/`, location.origin).href,
     };
 }

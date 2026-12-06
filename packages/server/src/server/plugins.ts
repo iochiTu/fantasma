@@ -28,7 +28,7 @@ export function mountPlugins(app: Express, manager: PluginManager) {
     });
     router.delete("/:id", async (req, res) => { await manager.remove(req.params.id); res.json(null); });
     router.get("/:id/source", async (req, res) => { res.json(await manager.source(req.params.id, z.string().parse(req.query.version), z.string().regex(/^[a-f0-9]+$/).optional().parse(req.query.generation))); });
-    router.get("/:id/assets/:kind", async (req, res) => { res.json(await manager.asset(req.params.id, z.string().parse(req.query.version), z.enum(["icon", "readme"]).parse(req.params.kind), z.string().regex(/^[a-f0-9]+$/).optional().parse(req.query.generation))); });
+    router.get("/:id/assets/:kind", async (req, res) => { res.json(await manager.asset(req.params.id, z.string().parse(req.query.version), z.enum(["icon", "readme"]).parse(req.params.kind), z.string().regex(/^[a-f0-9]+$/).optional().parse(req.query.generation), z.string().regex(/^[A-Za-z0-9-]{1,35}$/).optional().parse(req.query.locale))); });
     router.get("/:id/files/:version/:generation/:instance/*path", async (req, res) => {
         res.set({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
         z.string().uuid().parse(req.params.instance);
@@ -37,7 +37,7 @@ export function mountPlugins(app: Express, manager: PluginManager) {
         res.sendFile(target, { cacheControl: false, dotfiles: "allow" });
     });
     router.use((error: unknown, _req: import("express").Request, res: import("express").Response, _next: import("express").NextFunction) => {
-        logger.error("插件请求失败", { error });
+        logger.error("Plugin request failed", { error });
         const tooLarge = (error as { type?: string } | null)?.type === "entity.too.large";
         const code = error instanceof PluginError ? error.code : tooLarge ? "PLUGIN_PACKAGE_TOO_LARGE" : "PLUGIN_OPERATION_FAILED";
         res.status(tooLarge ? 413 : code === "PLUGIN_NOT_FOUND" ? 404 : 400).json({ code });

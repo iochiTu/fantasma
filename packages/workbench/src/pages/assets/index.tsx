@@ -3,7 +3,7 @@ import { Check, Copy, Download, Folder, FolderPlus, ListChecks, LoaderCircle, Mo
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-import { t as translate } from "@workbench/lib/i18n";
+import { currentLocale, t as translate } from "@workbench/lib/i18n";
 import { saveAs } from "file-saver";
 import { Dialog, DropdownMenu } from "radix-ui";
 import { Button as AssetButton } from "@infinite-canvas/plugin-sdk/ui/button";
@@ -88,7 +88,7 @@ export default function AssetsPage() {
     const visibleFolders = useMemo(() => {
         if (currentFolder !== allAssetsFolderId && kindFilter !== "all" && kindFilter !== "folder") return [];
         const roots = currentFolder === allAssetsFolderId
-            ? [defaultAssetFolder, ...folderChildren(folders, null)].sort((a, b) => a.name.localeCompare(b.name, "zh-CN"))
+            ? [defaultAssetFolder, ...folderChildren(folders, null)].sort((a, b) => a.name.localeCompare(b.name, currentLocale()))
             : folderChildren(folders, currentFolder);
         const query = keyword.trim().toLowerCase();
         return query ? roots.filter((folder) => folder.name.toLowerCase().includes(query)) : roots;
@@ -103,7 +103,7 @@ export default function AssetsPage() {
         return (folderOnly ? [] : source)
             .filter((asset) => kindFilter === "all" || asset.kind === kindFilter)
             .filter((asset) => !query || assetSearchText(asset).includes(query))
-            .sort((a, b) => sort === "name" ? a.title.localeCompare(b.title, "zh-CN")
+            .sort((a, b) => sort === "name" ? a.title.localeCompare(b.title, currentLocale())
                 : sort === "oldest" ? Date.parse(a.createdAt) - Date.parse(b.createdAt)
                     : Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
     }, [validAssets, folders, currentFolder, keyword, kindFilter, sort]);
@@ -245,7 +245,7 @@ export default function AssetsPage() {
             for (const file of files) {
                 const kind = file.type.startsWith("image/") ? "image" as const : file.type.startsWith("video/") ? "video" as const : file.type.startsWith("audio/") ? "audio" as const : null;
                 if (!kind) continue;
-                await saveMediaAsset(file, kind, { title: file.name, source: "导入", folderId }, signal);
+                await saveMediaAsset(file, kind, { title: file.name, source: translate("workbench:assetSources.imported"), folderId }, signal);
                 count += 1;
             }
             if (signal.aborted) return;

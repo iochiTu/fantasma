@@ -1,5 +1,19 @@
 {
-  "name": "调用统计",
-  "description": "查看模型调用次数、成功率、耗时和聊天用量，并展开单次调用的请求参数、实际发给模型服务的请求与返回",
-  "author": "Infinite Canvas"
+  "name": "Model calls",
+  "description": "See how often models are called, success rates, timings and chat usage, and open a single call to see its parameters and the exact request sent to the model service and its response",
+  "author": "Infinite Canvas",
+  "locales": {
+    "es": {
+      "name": "Llamadas a modelos",
+      "description": "Consulta cuántas veces se llama a los modelos, la tasa de éxito, los tiempos y el uso del chat, y abre una llamada para ver sus parámetros y la solicitud exacta enviada al servicio del modelo con su respuesta"
+    },
+    "pt-BR": {
+      "name": "Chamadas de modelos",
+      "description": "Veja quantas vezes os modelos são chamados, a taxa de sucesso, os tempos e o uso do chat, e abra uma chamada para ver seus parâmetros e a solicitação exata enviada ao serviço do modelo com a resposta"
+    },
+    "zh-CN": {
+      "name": "调用统计",
+      "description": "查看模型调用次数、成功率、耗时和聊天用量，并展开单次调用的请求参数、实际发给模型服务的请求与返回"
+    }
+  }
 }

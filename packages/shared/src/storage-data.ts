@@ -3,6 +3,7 @@ import { z } from "zod";
 import { archiveThreadSchema, type ArchiveThread } from "./chat.js";
 import { canvasDocumentSchema, pluginStandaloneWorkSchema, type CanvasDocument, type PluginStandaloneWork } from "./canvas/schema/canvas.js";
 import { mapCanvasResources } from "./canvas/ops/archive-resources.js";
+import { sharedText } from "./messages.js";
 
 export const storageWriteSchema = z.object({ value: z.unknown(), clientId: z.string() });
 export type StorageWrite = z.infer<typeof storageWriteSchema>;
@@ -127,14 +128,14 @@ export type StorageChange = { collection: string; key: string; clientId: string 
 
 export class StorageError extends Error {
     constructor(public code: "STORAGE_UNAVAILABLE" | "STORAGE_FILE_EXISTS" | "STORAGE_INVALID" | "STORAGE_WORK_TIME_MISSING" | "STORAGE_CHAT_PROJECT_MISSING" | "STORAGE_CHAT_DELETED" | "WORKSPACE_LOCKED") {
-        super({
-            STORAGE_UNAVAILABLE: "暂时无法保存或读取，请确认本地程序仍在运行、目录可写，然后重试。",
-            STORAGE_FILE_EXISTS: "此位置已有文件，请核对现有内容。",
-            STORAGE_INVALID: "内容格式无法读取，请检查所选目录或导入文件。",
-            STORAGE_WORK_TIME_MISSING: "有独立作品缺少保存时间，请打开该作品，编辑并保存后再同步。",
-            STORAGE_CHAT_PROJECT_MISSING: "有旧会话删除记录无法确认所属画布。请保留原工作区，将需要的画布导出并导入新工作区后再同步。",
-            STORAGE_CHAT_DELETED: "这段对话已删除，请新建对话后继续。",
-            WORKSPACE_LOCKED: "这个目录已被占用，请先退出使用它的本地程序。",
-        }[code]);
+        super(sharedText(`errors.${code}`, {
+            STORAGE_UNAVAILABLE: "Can't save or read right now. Make sure the local app is still running and the folder is writable, then try again.",
+            STORAGE_FILE_EXISTS: "A file already exists here. Please check the existing content.",
+            STORAGE_INVALID: "The content format can't be read. Check the selected folder or the imported file.",
+            STORAGE_WORK_TIME_MISSING: "A standalone work has no save time. Open it, edit and save it, then sync again.",
+            STORAGE_CHAT_PROJECT_MISSING: "An old conversation deletion record can't be matched to a canvas. Keep the original workspace, export the canvases you need and import them into the new workspace before syncing.",
+            STORAGE_CHAT_DELETED: "This conversation was deleted. Start a new one to continue.",
+            WORKSPACE_LOCKED: "This folder is in use. Quit the local app that's using it first.",
+        }[code]));
     }
 }

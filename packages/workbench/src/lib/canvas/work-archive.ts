@@ -10,12 +10,13 @@ import { readProjectChats, receiveProjectChats } from "@workbench/stores/use-age
 import { useCanvasStore, type CanvasProject } from "@workbench/stores/canvas/use-canvas-store";
 import { nanoid } from "nanoid";
 import { cloneNodeForCopy } from "./node-copy";
+import { t } from "@workbench/lib/i18n";
 
 type Prepared = { install: ArchiveInstall; preferences?: ArchivePreferences; activeThreadId?: string | null };
 
 export class ArchivePublishError extends Error {
     constructor(done: number, total: number, cause: unknown) {
-        super(`已保存 ${done}/${total} 部作品，其余作品未保存。重新导入会再生成已保存作品的副本，可先删除多余副本。`, { cause });
+        super(t("workbench:canvasActions.partialSave", { done, total }), { cause });
     }
 }
 

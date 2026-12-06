@@ -1,5 +1,4 @@
 import { network } from "@workbench/services/network/runtime";
-import { modelCapabilityLabels } from "@workbench/constant/labels";
 import { runScript, type ScriptHost } from "@infinite-canvas/model-runtime/script";
 import { assertCallScript, toModelError } from "@infinite-canvas/model-runtime/execute";
 import { createCallScriptSource } from "@infinite-canvas/model-runtime/call-scripts/template";
@@ -117,10 +116,10 @@ export async function runModelPlugin<T = unknown>(args: RunPluginArgs): Promise<
 
 export function getPluginAuthoringPrompt(capability: ModelCapability, modelName: string, draft: string) {
     return [
-        `为无限画布编写调用脚本，用途：${modelCapabilityLabels[capability]}，模型：${modelName}。`,
-        "只定义 async function main(params)，由应用调用，无需手动调用或顶层 return。保留模板中的完整参数注释，按需解构 params；生成设置位于 params.options，辅助方法通过 params.utils 使用。不依赖零散全局变量，不写 import 或 Markdown 围栏，只输出完整源码。\n排版以易读为先：请求配置、请求体等多字段对象逐字段换行，嵌套内容分层缩进；长条件和链式调用分行，条件与循环使用代码块，不把多个字段或处理步骤压在同一行。",
+        `Write a call script for the infinite canvas app. Purpose: ${capability}. Model: ${modelName}.`,
+        "Define only async function main(params); the app calls it, so don't call it yourself or use a top-level return. Keep the full parameter comments from the template and destructure params as needed; generation settings are in params.options and helpers are in params.utils. Don't rely on stray globals, don't write imports or Markdown fences, and output only the complete source code.\nFormat for readability: put each field of multi-field objects such as request config and request bodies on its own line, indent nested content, split long conditions and call chains across lines, use blocks for conditions and loops, and never squeeze several fields or steps onto one line.",
         createCallScriptSource(capability),
-        "当前源码（在此基础上修改）",
+        "Current source (modify it):",
         draft,
     ].join("\n\n");
 }

@@ -13,11 +13,14 @@ import { Shimmer } from "@workbench/components/ai-elements/shimmer";
 import { Message, MessageContent, MessageResponse } from "@workbench/components/ai-elements/message";
 import { Reasoning, ReasoningContent, ReasoningTrigger } from "@workbench/components/ai-elements/reasoning";
 import { Tool, ToolContent, ToolHeader, ToolInput, ToolOutput } from "@workbench/components/ai-elements/tool";
+import { ALL_PROMPTS_OPTION } from "@workbench/services/api/prompts";
+import { formatNumber } from "@fantasmai/i18n";
+import { currentLocale } from "@workbench/lib/i18n";
 
 const toolLabels = ["generate_image", "generate_video", "generate_audio", "list_models", "search_prompts", "add_asset", "update_plan"] as const;
 const isToolLabel = (name: string): name is (typeof toolLabels)[number] => (toolLabels as readonly string[]).includes(name);
 
-const numberFormat = new Intl.NumberFormat("zh-CN");
+const numberFormat = { format: (value: number) => formatNumber(currentLocale(), value) };
 
 export function CreateAgentConversation({ thread, logs, actions, running, agentMode, compacting, contextWindow, config, onConfirmGeneration, onRejectGeneration }: {
     thread: CreateAgentThread;
@@ -164,7 +167,7 @@ function PromptSearchItem({ item }: { item: Extract<CreateAgentItem, { role: "to
             <ToolHeader type="tool-search_prompts" state={toolStates[item.status]} title={t("create.agent.tools.search_prompts")} />
             <ToolContent className="space-y-2">
                 <p className="text-xs text-muted-foreground">
-                    {keyword || category ? [keyword && t("create.agent.keyword", { keyword }), category && category !== "全部" && t("create.agent.category", { category })].filter(Boolean).join(" · ") : t("create.agent.searchLibrary")}
+                    {keyword || category ? [keyword && t("create.agent.keyword", { keyword }), category && category !== ALL_PROMPTS_OPTION && t("create.agent.category", { category })].filter(Boolean).join(" · ") : t("create.agent.searchLibrary")}
                     {result ? ` · ${t("create.agent.total", { count: result.total })}` : ""}
                 </p>
                 {result?.items.length ? <ul className="space-y-1.5">
@@ -213,7 +216,7 @@ function UsageStatsRow({ stats, className, children }: { stats: UsageStats; clas
         { label: t("create.agent.usage.input"), icon: ArrowDownLeft, text: stats.inputTokens === undefined ? undefined : numberFormat.format(stats.inputTokens) },
         { label: t("create.agent.usage.output"), icon: ArrowUpRight, text: stats.outputTokens === undefined ? undefined : numberFormat.format(stats.outputTokens) },
         { label: t("create.agent.usage.reasoning"), icon: Brain, text: stats.reasoningTokens === undefined ? undefined : numberFormat.format(stats.reasoningTokens) },
-        { label: t("create.agent.usage.cacheRate"), icon: Database, text: stats.cacheRate === undefined ? undefined : `${stats.cacheRate.toFixed(1)}%` },
+        { label: t("create.agent.usage.cacheRate"), icon: Database, text: stats.cacheRate === undefined ? undefined : formatNumber(currentLocale(), stats.cacheRate / 100, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }) },
     ].filter((item) => item.text !== undefined);
     if (!items.length && !children) return null;
     return (
@@ -234,7 +237,7 @@ function UsageSummary({ usage, contextTokens, contextWindow }: { usage: ReturnTy
         <UsageStatsRow className="border-t pt-3" stats={{ ...usage, cacheRate: usage.cacheHitRate }}>
             {contextTokens === undefined ? null : (
                 <span title={contextWindow ? t("create.agent.usage.contextLimit", { limit: numberFormat.format(contextWindow) }) : t("create.agent.usage.noContextLimit")} aria-label={t("create.agent.usage.context")} className="inline-flex items-center gap-1">
-                    <Gauge className="size-3" aria-hidden="true" />{contextWindow ? `${(contextTokens / contextWindow * 100).toFixed(1)}%` : numberFormat.format(contextTokens)}
+                    <Gauge className="size-3" aria-hidden="true" />{contextWindow ? formatNumber(currentLocale(), contextTokens / contextWindow, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }) : numberFormat.format(contextTokens)}
                 </span>
             )}
         </UsageStatsRow>

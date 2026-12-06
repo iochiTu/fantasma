@@ -1,5 +1,19 @@
 {
-  "name": "3D 全景节点",
-  "description": "在画布中导入、生成和旋转查看 360° 全景图",
-  "author": "Infinite Canvas"
+  "name": "3D panorama node",
+  "description": "Import, generate and look around 360° panoramas on the canvas",
+  "author": "Infinite Canvas",
+  "locales": {
+    "es": {
+      "name": "Nodo de panorama 3D",
+      "description": "Importa, genera y explora panoramas de 360° en el lienzo"
+    },
+    "pt-BR": {
+      "name": "Nó de panorama 3D",
+      "description": "Importe, gere e explore panoramas 360° na tela"
+    },
+    "zh-CN": {
+      "name": "3D 全景节点",
+      "description": "在画布中导入、生成和旋转查看 360° 全景图"
+    }
+  }
 }

@@ -13,6 +13,7 @@ import type { CanvasSession } from "./canvas-session";
 import { captureVideoFrame } from "./canvas-video-frame";
 import { readNodeResource } from "./node-registry";
 import { bindHostActions } from "./host-actions";
+import { t } from "@workbench/lib/i18n";
 
 type FrameResource = NonNullable<ReturnType<typeof readNodeResource>>;
 
@@ -61,7 +62,7 @@ export function registerVideoFrameCommand(session: CanvasSession) {
                 const child: CanvasNodeData = {
                     id,
                     type: CanvasNodeType.Image,
-                    title: `${node.title || "视频"} ${{ first: "首帧", last: "尾帧", current: "当前帧" }[input.position]}`,
+                    title: `${node.title || t("workbench:nodeTypes.video.title")} ${t(`workbench:videoFrames.${input.position}`)}`,
                     position: { x, y },
                     ...size,
                     metadata: imageMetadata(image),

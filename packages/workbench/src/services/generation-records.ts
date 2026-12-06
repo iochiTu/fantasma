@@ -2,6 +2,7 @@ import { ModelExecutionError, videoChannelFingerprintSchema, type ModelTask } fr
 import { models } from "./api/models/runtime";
 import { storage } from "./storage/runtime";
 import { notifyCreateSessionsChanged } from "@workbench/lib/create-sessions-events";
+import { t } from "@workbench/lib/i18n";
 
 // 仅用于区分本页仍在提交的请求与已中断的浏览器请求，查询编号始终使用保存的记录。
 export const submittingRecords = new Set<string>();
@@ -122,6 +123,6 @@ export async function readWorkbenchStatus(kind: "image" | "video" | "audio", rec
             status = "interrupted";
         }
         return { id: record.id, source: kind, kind, status, taskIds, successCount, failCount, updatedAt: new Date(updatedAt).toISOString(),
-            error: status === "failed" ? "生成未完成，请检查生成设置后重试。" : undefined };
+            error: status === "failed" ? t("workbench:create.recordFailed") : undefined };
     }));
 }

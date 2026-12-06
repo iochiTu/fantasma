@@ -1,4 +1,4 @@
-import { fetchPrompts } from "@workbench/services/api/prompts";
+import { ALL_PROMPTS_OPTION, fetchPrompts } from "@workbench/services/api/prompts";
 import { saveMediaAsset } from "@workbench/services/asset-upload";
 import { nanoid } from "nanoid";
 import { useAgentStore } from "@workbench/stores/use-agent-store";
@@ -98,7 +98,7 @@ export async function runSiteTool(name: SiteToolName, input: SiteToolInput, cont
         case "assets_add":
             return addAsset(input, context.signal);
         default:
-            throw new Error(`未知工具：${name}`);
+            throw new Error(`Unknown tool: ${name}`);
     }
 }
 
@@ -134,7 +134,7 @@ async function getGenerationStatus(input: SiteToolInput, { canvasSnapshot, signa
             if (!status || (nodeIds.size && !nodeIds.has(node.id))) return;
             const metadata = node.metadata || {};
             if (!nodeIds.size && status !== "running" && status !== "failed" && !metadata.generationType && !metadata.model) return;
-            tasks.push({ id: node.id, source: "canvas", status, kind: node.type, title: node.title, error: status === "failed" ? "生成未完成，请检查生成设置后重试。" : undefined });
+            tasks.push({ id: node.id, source: "canvas", status, kind: node.type, title: node.title, error: status === "failed" ? "Generation didn't finish. Check the generation settings and try again." : undefined });
         });
     }
 
@@ -166,7 +166,7 @@ async function searchPrompts(input: SiteToolInput) {
     const page = Math.max(1, Math.floor(Number(input.page)) || 1);
     const pageSize = Math.max(1, Math.min(50, Math.floor(Number(input.pageSize)) || 20));
     const tags = Array.isArray(input.tags) ? input.tags.filter((tag): tag is string => typeof tag === "string") : [];
-    const result = await fetchPrompts({ keyword: String(input.keyword || ""), category: String(input.category || "全部"), tag: tags, page, pageSize });
+    const result = await fetchPrompts({ keyword: String(input.keyword || ""), category: String(input.category || ALL_PROMPTS_OPTION), tag: tags, page, pageSize });
     return {
         total: result.total,
         page,
@@ -177,7 +177,7 @@ async function searchPrompts(input: SiteToolInput) {
 
 function listAssets(input: SiteToolInput) {
     const { assets, hydrated } = useAssetStore.getState();
-    if (!hydrated) throw new Error("资产还在加载中，请稍后重试");
+    if (!hydrated) throw new Error("Assets are still loading. Try again shortly.");
     const kind = input.kind === "text" || input.kind === "image" || input.kind === "video" || input.kind === "audio" ? input.kind : "all";
     const keyword = String(input.keyword || "").trim().toLowerCase();
     const ids = input.ids as string[] | undefined;
@@ -206,28 +206,28 @@ async function addAsset(input: SiteToolInput, signal?: AbortSignal) {
     signal?.throwIfAborted();
     const kind = input.kind;
     const title = String(input.title || "").trim();
-    if (!title) throw new Error("请提供资产标题 title");
+    if (!title) throw new Error("Provide the asset title in `title`.");
     const source = typeof input.source === "string" ? input.source : "Agent";
     const note = typeof input.note === "string" ? input.note : undefined;
     const store = useAssetStore.getState();
     if (kind === "text") {
         const content = String(input.content || "").trim();
-        if (!content) throw new Error("kind=text 时需要提供 content 文本内容");
+        if (!content) throw new Error("kind=text needs the text in `content`.");
         const id = store.addAsset({ kind: "text", title, coverUrl: "", source, note, data: { content } });
         return { ok: true, id, kind: "text" };
     }
     if (kind === "image") {
         const imageUrl = String(input.imageUrl || "").trim();
-        if (!imageUrl) throw new Error("kind=image 时需要提供 imageUrl（图片地址或 dataURL）");
+        if (!imageUrl) throw new Error("kind=image needs `imageUrl` (an image URL or data URL).");
         try {
             const id = await saveMediaAsset(imageUrl, "image", { title, source, note }, signal);
             return { ok: true, id, kind: "image" };
         } catch (error) {
             signal?.throwIfAborted();
-            throw new Error("图片未能添加。请确认图片链接可访问，并检查保存位置。");
+            throw new Error("The image couldn't be added. Make sure the image URL is reachable and the save location is available.");
         }
     }
-    throw new Error("assets_add 仅支持 kind=text 或 kind=image");
+    throw new Error("assets_add only supports kind=text or kind=image.");
 }
 
 function paginate(input: SiteToolInput, total: number, defaultSize: number, maxSize = 100) {

@@ -1,6 +1,6 @@
 import type { ModelExecutionConfig } from "@infinite-canvas/shared/model-execution";
 import type { ModelCallFinished, ModelCallKind, ModelCallRequest, ModelCallResponse, ModelCallStarted, ModelCallUpstream, ModelCallUsage } from "@infinite-canvas/shared/model-calls";
-import { ModelExecutionError, modelErrorMessages } from "@infinite-canvas/shared/model-http";
+import { ModelExecutionError, modelErrorMessage } from "@infinite-canvas/shared/model-http";
 import { emitPluginEvent } from "@workbench/lib/plugins/runtime";
 import { findModelGroup, useConfigStore } from "@workbench/stores/use-config-store";
 import type { ModelAdapter } from "./types";
@@ -36,7 +36,7 @@ export function startModelCall(kind: ModelCallKind, config: ModelExecutionConfig
             finish(
                 cancelled ? "cancelled" : "failed",
                 undefined,
-                cancelled ? undefined : modelError ? modelError.message : modelErrorMessages.MODEL_FAILED,
+                cancelled ? undefined : modelError ? modelError.message : modelErrorMessage("MODEL_FAILED"),
                 cancelled ? undefined : modelError?.code,
                 undefined,
                 upstream,
@@ -54,10 +54,10 @@ export function summarizeMessages(messages: readonly { role: string; content: st
             : message.content.map((part) => {
                 const value = part as { type?: string; text?: string; toolName?: string };
                 if (value.type === "text" && typeof value.text === "string") return value.text;
-                if (value.type === "tool-call") return `[调用工具${value.toolName ? ` ${value.toolName}` : ""}]`;
-                if (value.type === "tool-result") return "[工具结果]";
-                if (value.type === "reasoning") return "[思考]";
-                return "[附件]";
+                if (value.type === "tool-call") return `[tool call${value.toolName ? ` ${value.toolName}` : ""}]`;
+                if (value.type === "tool-result") return "[tool result]";
+                if (value.type === "reasoning") return "[reasoning]";
+                return "[attachment]";
             }).join("\n"),
     }));
 }
@@ -77,7 +77,7 @@ export function observeModels(adapter: ModelAdapter): ModelAdapter {
         try {
             const result = await action(kind === "text" ? undefined : (entry) => upstream.push(entry));
             const failed = kind === "video-query" && (result as { status: string }).status === "failed";
-            call.finish(failed ? "failed" : "success", undefined, failed ? modelErrorMessages.MODEL_TASK_FAILED : undefined, failed ? "MODEL_TASK_FAILED" : undefined, failed ? undefined : describe(result), kind === "text" ? undefined : upstream);
+            call.finish(failed ? "failed" : "success", undefined, failed ? modelErrorMessage("MODEL_TASK_FAILED") : undefined, failed ? "MODEL_TASK_FAILED" : undefined, failed ? undefined : describe(result), kind === "text" ? undefined : upstream);
             return result;
         } catch (error) {
             call.fail(error, kind === "text" ? undefined : upstream);

@@ -20,6 +20,7 @@ import { useAssetStore, type Asset } from "@workbench/stores/use-asset-store";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import { allAssetsFolderId, assetFolderId, assetFolderTreeCounts, defaultAssetFolder, folderChildren, folderPath } from "@workbench/lib/asset-folders";
 import { defaultAssetFolderId } from "@infinite-canvas/shared/sync-records";
+import { currentLocale } from "@workbench/lib/i18n";
 
 export function CanvasAssetsTab({ ctx, view }: ComponentProps<PluginCanvasSideTab["Content"]>) {
     const { t } = useTranslation(["workbench", "common"]);
@@ -39,7 +40,7 @@ export function CanvasAssetsTab({ ctx, view }: ComponentProps<PluginCanvasSideTa
     }, [folderId, folders]);
     const currentFolders = useMemo(() => {
         const roots = folderId === allAssetsFolderId
-            ? [defaultAssetFolder, ...folderChildren(folders, null)].sort((a, b) => a.name.localeCompare(b.name, "zh-CN"))
+            ? [defaultAssetFolder, ...folderChildren(folders, null)].sort((a, b) => a.name.localeCompare(b.name, currentLocale()))
             : folderChildren(folders, folderId);
         return query ? roots.filter((folder) => folder.name.toLowerCase().includes(query)) : roots;
     }, [folders, folderId, query]);

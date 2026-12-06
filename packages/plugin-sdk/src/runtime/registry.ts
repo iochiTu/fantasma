@@ -178,7 +178,7 @@ export class ExtensionRegistry {
                 const previous = this.published.get(id)?.find((item) => item.record === record && item.provider === provider);
                 if (previous || this.rejected.get(record) === provider) return previous ? [previous] : [];
                 const result = provider.point.schema.safeParse(record.value);
-                if (!result.success) { this.rejected.set(record, provider); console.error(`[plugins] ${record.owner.pluginId} ${id} ${record.id} 已跳过`, result.error); return []; }
+                if (!result.success) { this.rejected.set(record, provider); console.error(`[plugins] ${record.owner.pluginId} ${id} ${record.id} skipped`, result.error); return []; }
                 const signal = AbortSignal.any([record.owner.signal, record.controller.signal, provider.owner.signal, provider.controller.signal]);
                 return [{ record, provider, entry: Object.freeze({
                     id: record.id, point: id, pluginId: record.owner.pluginId, instanceId: record.owner.instanceId,

@@ -23,7 +23,7 @@ export function registerCanvasViewCommands(session: CanvasSession, view: CanvasV
     };
     const value: PluginCommand<{ nodeId: string }, void> = {
         command: canvasFocusNode,
-        title: "聚焦节点",
+        title: "Focus node",
         enabled: ({ nodeId }, context) => getCanvas(context).getNodes().some((node) => node.id === nodeId),
         run: ({ nodeId }, context) => view.focusNode(nodeId, context.signal, getCanvas(context)),
     };

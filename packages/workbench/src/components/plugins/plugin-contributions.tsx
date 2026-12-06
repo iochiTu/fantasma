@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router-dom";
+import { t } from "@workbench/lib/i18n";
 import { Component, Fragment, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@workbench/components/ui/sheet";
 import { NavigationCatalogContext } from "@workbench/constant/navigation-tools";
@@ -26,7 +27,7 @@ export class PluginBoundary extends Component<BoundaryProps, BoundaryState> {
         console.error(`[plugins] ${pluginId} ${contributionId} ${callbackName}`, error, info.componentStack);
     }
     render() {
-        if (this.state.failed) return this.props.fallback ?? <p className="p-4 text-sm">插件暂时无法显示，请关闭后重试。</p>;
+        if (this.state.failed) return this.props.fallback ?? <p className="p-4 text-sm">{t("workbench:pluginView.crashed")}</p>;
         return this.props.remountOnReset ? <Fragment key={this.state.generation}>{this.props.children}</Fragment> : this.props.children;
     }
 }
@@ -101,8 +102,8 @@ export function PluginPageView() {
     const plugin = usePluginStore((state) => state.plugins.find((record) => record.package.infiniteCanvas.id === pageId?.split(":")[0]));
     const status = usePluginStore((state) => state.states[plugin?.package.infiniteCanvas.id ?? ""]?.status);
     const entry = binding ? getPluginContributions(pages, binding).find(({ entry }) => entry.id === pageId) : undefined;
-    if (!entry && plugin?.enabled && !plugin.startupSkipped && (status === undefined || status === "starting")) return <p className="p-8">正在打开插件页面…</p>;
-    if (!entry) return <div className="p-8"><h1 className="text-xl font-medium">此页面暂不可用</h1><p className="mt-3 opacity-60">请在设置中启用对应插件。</p><Link to="/canvas" className="mt-6 inline-block underline">返回画布</Link></div>;
+    if (!entry && plugin?.enabled && !plugin.startupSkipped && (status === undefined || status === "starting")) return <p className="p-8">{t("workbench:pluginView.opening")}</p>;
+    if (!entry) return <div className="p-8"><h1 className="text-xl font-medium">{t("workbench:pluginView.unavailable")}</h1><p className="mt-3 opacity-60">{t("workbench:pluginView.enableHint")}</p><Link to="/canvas" className="mt-6 inline-block underline">{t("workbench:pluginView.backToCanvas")}</Link></div>;
     const Content = entry.item.Content;
     return <div className="h-full min-h-0 overflow-y-auto"><PluginBoundary resetKey={entry.ctx} pluginId={entry.ctx.id} contributionId={`${entry.entry.point}/${entry.entry.id}`} callbackName="Content"><Content ctx={entry.ctx} navigation={navigation} /></PluginBoundary></div>;
 }

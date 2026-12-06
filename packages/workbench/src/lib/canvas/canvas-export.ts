@@ -9,8 +9,9 @@ import { readImageBlob } from "@workbench/services/image-storage";
 import { exportProjectArchive } from "./work-archive";
 import type { CanvasProject } from "@workbench/stores/canvas/use-canvas-store";
 import type { readNodeResource } from "./node-registry";
+import { t } from "@workbench/lib/i18n";
 
-export async function exportCanvasProjects(projects: readonly ReadonlySnapshot<CanvasProject>[], fileName = "无限画布", signal = new AbortController().signal) {
+export async function exportCanvasProjects(projects: readonly ReadonlySnapshot<CanvasProject>[], fileName: string = t("workbench:sidebar.untitledCanvas"), signal = new AbortController().signal) {
     signal.throwIfAborted();
     const zip = await exportProjectArchive(projects, signal);
     signal.throwIfAborted();
@@ -21,7 +22,7 @@ export async function exportCanvasNodes(targets: readonly { node: ReadonlyCanvas
     signal.throwIfAborted();
     const used = new Set<string>();
     const uniqueName = (base: string, ext: string) => {
-        const safe = safeFileName(base) || "元素";
+        const safe = safeFileName(base) || t("workbench:canvasActions.exportItem");
         let name = `${safe}.${ext}`;
         for (let i = 1; used.has(name); i += 1) name = `${safe}-${i}.${ext}`;
         used.add(name);
@@ -46,7 +47,7 @@ export async function exportCanvasNodes(targets: readonly { node: ReadonlyCanvas
     });
     const zip = await createZip(files);
     signal.throwIfAborted();
-    saveAs(zip, `画布元素-${targets.length}个.zip`);
+    saveAs(zip, `${safeFileName(t("workbench:canvasActions.exportItemsFile", { count: targets.length }))}.zip`);
 }
 
 function safeFileName(value: string) {

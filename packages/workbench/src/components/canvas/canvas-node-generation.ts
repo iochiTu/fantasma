@@ -1,13 +1,12 @@
 import type { AiTextMessage } from "@infinite-canvas/shared/model-execution";
 
-import { imageReferenceLabel } from "@workbench/lib/image-reference-prompt";
 import type { ReferenceImage } from "@workbench/types/image";
 import type { ReferenceAudio, ReferenceVideo } from "@workbench/types/media";
 import { CanvasNodeType } from "@infinite-canvas/shared/canvas/schema/canvas";
 import { parseComposerTokens } from "@infinite-canvas/shared/canvas/config-references";
 import type { ReadonlyCanvasNode, ReadonlyCanvasConnection } from "@infinite-canvas/plugin-sdk";
 import type { ScopeBinding } from "@infinite-canvas/plugin-sdk/runtime";
-import { getGenerationResourceNodes, getGroupResourceNodes } from "@workbench/lib/canvas/canvas-resource-references";
+import { getGenerationResourceNodes, getGroupResourceNodes, resourceReferenceLabel } from "@workbench/lib/canvas/canvas-resource-references";
 import { readNodeResource } from "@workbench/lib/canvas/node-registry";
 
 export type NodeGenerationContext = {
@@ -160,9 +159,6 @@ function textBlock(label: string, text: string) {
 }
 
 function generationLabel(type: NodeGenerationResourceInput["type"], index: number) {
-    if (type === "image") return imageReferenceLabel(index);
-    if (type === "video") return "参考视频" + ` ${index + 1}`;
-    if (type === "audio") return "参考音频" + ` ${index + 1}`;
-    return `文本${index + 1}`;
+    return resourceReferenceLabel(type, index);
 }
 

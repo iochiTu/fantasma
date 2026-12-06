@@ -3,6 +3,7 @@ import { strFromU8 } from "fflate";
 
 import { createZip, readZip } from "@workbench/lib/zip";
 import { modelCapabilities, type CallScript, type ModelCapability } from "@infinite-canvas/shared/models";
+import { t } from "@workbench/lib/i18n";
 
 type ScriptEntry = {
     id: string;
@@ -22,7 +23,7 @@ export async function createCallScriptArchive(scripts: CallScript[]) {
         files.push({ name: entry.source, data: script.source });
         if (script.logo) {
             const response = await fetch(network.url(script.logo));
-            if (!response.ok) throw new Error("脚本包导出失败，请检查 Logo 是否可读取后重试");
+            if (!response.ok) throw new Error(t("workbench:scripts.exportFailed"));
             const logo = await response.blob();
             entry.logo = { path: `scripts/${index}/logo`, mimeType: logo.type };
             files.push({ name: entry.logo.path, data: logo });
@@ -52,6 +53,6 @@ export async function readCallScriptArchive(file: Blob): Promise<CallScript[]> {
             return { id: entry.id, name: entry.name, description: entry.description, logo, invertInDark: entry.invertInDark, capability: entry.capability, source };
         }));
     } catch {
-        throw new Error("脚本包无法读取，请使用完整的脚本 ZIP 包");
+        throw new Error(t("workbench:scripts.packageUnreadable"));
     }
 }

@@ -1,6 +1,6 @@
 import { usePluginStore } from "@workbench/stores/use-plugin-store";
 import type { ChannelModel, ModelChannel, ModelGroup, ModelListFormat } from "@infinite-canvas/shared/channels";
-import { ModelExecutionError, modelErrorMessages } from "@infinite-canvas/shared/model-http";
+import { ModelExecutionError, modelErrorMessage } from "@infinite-canvas/shared/model-http";
 import { StorageError } from "@infinite-canvas/shared/storage-data";
 import { modelCapabilityLabels } from "@workbench/constant/labels";
 import { Button as SettingsButton } from "@infinite-canvas/plugin-sdk/ui/button";
@@ -67,7 +67,7 @@ export function ChannelEditorPanel({ channel, groupId, onChange, newChannel, spo
             setFetched(null);
             setLoading(false);
         }
-        onChange({ ...channel, groups: group ? channel.groups.map((item) => item.id === groupId ? { ...item, ...value } : item) : [createModelGroup({ name: "默认分组", ...value })] });
+        onChange({ ...channel, groups: group ? channel.groups.map((item) => item.id === groupId ? { ...item, ...value } : item) : [createModelGroup({ name: t("channels.defaultGroup"), ...value })] });
     };
     const updateModel = (model: ChannelModel) => patchGroup({ models: group!.models.map((current) => current.name === model.name ? model : current) });
     const selectModels = (names: string[], checked: boolean) => {
@@ -113,7 +113,7 @@ export function ChannelEditorPanel({ channel, groupId, onChange, newChannel, spo
                 toast.success(t("channels.editor.fetched", { count: models.length }), workbenchMessageOptions.success);
             }
         } catch (error) {
-            if (!controller.signal.aborted) toast.error(error instanceof ModelExecutionError ? modelErrorMessages[error.code] : error instanceof StorageError ? error.message : modelErrorMessages.MODEL_LIST_FAILED, workbenchMessageOptions.error);
+            if (!controller.signal.aborted) toast.error(error instanceof ModelExecutionError ? modelErrorMessage(error.code) : error instanceof StorageError ? error.message : modelErrorMessage("MODEL_LIST_FAILED"), workbenchMessageOptions.error);
         } finally {
             if (!controller.signal.aborted) setLoading(false);
         }

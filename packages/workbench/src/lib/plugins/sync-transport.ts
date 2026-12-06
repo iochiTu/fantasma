@@ -1,12 +1,13 @@
 import { SyncTransportError, type PluginSyncProgress, type PluginSyncTransport, type SyncTransportProbe, type SyncTransportSession } from "@infinite-canvas/plugin-sdk";
 import type { RegisteredContribution } from "@infinite-canvas/plugin-sdk/runtime";
 import { PluginScope } from "@infinite-canvas/plugin-sdk/scope";
-import { PluginError, pluginErrorMessages } from "@infinite-canvas/shared/plugins";
+import { PluginError, pluginErrorMessage } from "@infinite-canvas/shared/plugins";
 import { StorageError } from "@infinite-canvas/shared/storage-data";
 import type { SyncConnectionConfig } from "@infinite-canvas/shared/workspace-config";
 import { network } from "@workbench/services/network/runtime";
 import { confirmSyncConnection, readSyncConnection, saveSyncConnection } from "@workbench/stores/use-workspace-config-store";
 import { pluginRegistry } from "./registry";
+import { t } from "@workbench/lib/i18n";
 import { getPluginPackageName } from "./runtime";
 
 type Entry = RegisteredContribution<PluginSyncTransport>;
@@ -130,28 +131,28 @@ export function syncStatusMessage(error: unknown) {
     const message = syncFailureMessage(error);
     // 插件可能自带 SDK 副本，按字段读取远端原因，不依赖 instanceof。
     const detail = error && typeof error === "object" && "detail" in error && typeof error.detail === "string" ? error.detail : "";
-    return detail ? `${message}原因：${detail}` : message;
+    return detail ? t("workbench:syncErrors.withReason", { message, detail }) : message;
 }
 
 function syncFailureMessage(error: unknown) {
     const code = error && typeof error === "object" && "code" in error ? error.code : null;
     switch (code) {
-        case "REDIRECT": return "服务地址发生了跳转，请填写跳转后的完整服务地址。";
-        case "AUTH": return "认证失败，请检查账号、密码和目录权限。";
-        case "DIRECTORY": return "无法创建远程目录，请检查目录和写入权限。";
-        case "TEST": return "连接测试失败，请检查地址和目录权限。";
-        case "READ": return "读取远程文件失败，请检查连接后重试。";
-        case "WRITE": return "上传失败，请检查剩余空间和写入权限。";
-        case "REMOTE_CONFLICT": return "另一台设备已更新远端清单。请再次同步以合并最新内容。";
-        case "REVISION_UNAVAILABLE": return "无法确认远端清单的版本。请检查同步服务是否支持按版本写入，以及浏览器是否有权读取版本信息。";
-        case "PLUGIN_INVALID": return "请检查服务地址、远程目录和连接设置。";
+        case "REDIRECT": return t("workbench:syncErrors.redirect");
+        case "AUTH": return t("workbench:syncErrors.auth");
+        case "DIRECTORY": return t("workbench:syncErrors.directory");
+        case "TEST": return t("workbench:syncErrors.test");
+        case "READ": return t("workbench:syncErrors.read");
+        case "WRITE": return t("workbench:syncErrors.write");
+        case "REMOTE_CONFLICT": return t("workbench:syncErrors.remoteConflict");
+        case "REVISION_UNAVAILABLE": return t("workbench:syncErrors.revisionUnavailable");
+        case "PLUGIN_INVALID": return t("workbench:syncErrors.invalid");
         case "STORAGE_CHAT_PROJECT_MISSING": case "STORAGE_WORK_TIME_MISSING": return new StorageError(code).message;
-        case "STORAGE_INVALID": return "同步未完成。请补齐缺失或损坏的原文件后重试。若远程目录来自旧版本，请保留旧目录，改用新的空目录。";
-        case "PLUGIN_CONTRACT_MISMATCH": return "插件不支持这份数据的版本。请保留原目录，使用支持该版本的插件后再同步。";
-        case "PLUGIN_INACTIVE": case "PLUGIN_SCOPE_CLOSED": return "同步期间启用的插件已变更，请重新同步。";
-        case "PLUGIN_CHAT_BUSY": return pluginErrorMessages.PLUGIN_CHAT_BUSY;
-        case "PLUGIN_CONFLICT": return "同步遇到冲突。请等两端编辑保存后重试；正在编辑的独立作品请先关闭。如果两端的文件内容不同，请保留两份原件，在其中一端重新导入并更新引用。";
-        case "STORAGE_UNAVAILABLE": return "本机数据未能读取或保存。请确认工作区可用，保存修改后重试。";
-        default: return "操作未完成，请检查连接、目录和剩余空间后重试。";
+        case "STORAGE_INVALID": return t("workbench:syncErrors.storageInvalid");
+        case "PLUGIN_CONTRACT_MISMATCH": return t("workbench:syncErrors.contractMismatch");
+        case "PLUGIN_INACTIVE": case "PLUGIN_SCOPE_CLOSED": return t("workbench:syncErrors.pluginsChanged");
+        case "PLUGIN_CHAT_BUSY": return pluginErrorMessage("PLUGIN_CHAT_BUSY");
+        case "PLUGIN_CONFLICT": return t("workbench:syncErrors.conflict");
+        case "STORAGE_UNAVAILABLE": return t("workbench:syncErrors.storageUnavailable");
+        default: return t("workbench:syncErrors.unknown");
     }
 }

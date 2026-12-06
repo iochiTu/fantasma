@@ -4,17 +4,17 @@ import { createCallScriptSource } from "./template.js";
 export const openaiScripts: CallScript[] = [
     {
         id: "openai-image",
-        name: "Images 协议生图",
-        description: "生图：POST /v1/images/generations\n编辑：POST /v1/images/edits",
+        name: "Images image generation",
+        description: "Generate: POST /v1/images/generations\nEdit: POST /v1/images/edits",
         logo: "/icons/openai.svg",
         invertInDark: true,
         capability: "image",
         source: createCallScriptSource("image", String.raw`const { model, prompt, images, apiKey, options, utils } = params;
-// 图片生成与编辑；参考图存在时使用编辑请求。
+// Image generation and editing; uses the edit request when there are reference images.
 const { size, count } = options;
 const quality = ["low", "medium", "high", "xhigh", "max"].includes(options.quality) ? options.quality : undefined;
 const background = options.background === "transparent" ? "transparent" : undefined;
-// 沿用此调用方式原有的尺寸约束，其他脚本自行决定支持的尺寸。
+// Keeps this call method's original size limits; other scripts decide which sizes they support.
 if (size) {
     const [width, height] = size.split("x").map(Number);
     if (
@@ -84,7 +84,7 @@ return data.data || data.images || data.results;`),
     },
     {
         id: "openai-text",
-        name: "Responses 协议文本",
+        name: "Responses text",
         description: "POST /v1/responses",
         logo: "/icons/openai.svg",
         invertInDark: true,
@@ -95,7 +95,7 @@ return data.data || data.images || data.results;`),
         providerOptions: {
             openai: {
                 store: false,
-                // 只有用户明确选择思考层级时才按推理模型发送 reasoning，避免不支持的网关直接拒绝请求。
+                // Send reasoning only when the user explicitly chose a thinking level, so gateways that don't support it don't reject the request.
                 ...(reasoningModel ? { forceReasoning: true, systemMessageMode: "system", reasoningEffort: params.reasoningEffort, reasoningSummary: "detailed" } : {}),
             },
         },
@@ -103,7 +103,7 @@ return data.data || data.images || data.results;`),
 }
 
 const { model, messages, apiKey, reasoningEffort, utils } = params;
-// Responses 流式文本；onDelta 接收截至目前的完整文本。
+// Responses streaming text; onDelta receives the full text so far.
 const input = messages.map(({ role, content }) => ({
     role,
     content: Array.isArray(content)
@@ -167,13 +167,13 @@ return text;`),
     },
     {
         id: "openai-video",
-        name: "Videos 协议视频",
-        description: "POST /v1/videos\n文生 / 单张参考图；查询与下载：/{id}、/{id}/content。",
+        name: "Videos video",
+        description: "POST /v1/videos\nText-to-video / single reference image; check and download: /{id}, /{id}/content.",
         logo: "/icons/openai.svg",
         invertInDark: true,
         capability: "video",
         source: createCallScriptSource("video", String.raw`const { model, prompt, images, videos, audios, taskId, options, utils } = params;
-// taskId 为空时创建任务；有值时查询一次，应用负责持续查询与恢复。
+// Create the task when taskId is empty; when set, check once. The app handles repeated checks and recovery.
 function unwrap(payload) {
     if (taskId && (payload.status === "failed" || payload.status === "cancelled")) {
         return payload;
@@ -213,7 +213,7 @@ if (taskId) {
     }
     return { status: "pending" };
 }
-// 标准 Videos 仅上传一个 input_reference 文件；多素材请选对应协议。
+// Standard Videos uploads only one input_reference file; for multiple media, pick the matching protocol.
 if (images.length > 1 || videos.length || audios.length) {
     throw new Error("SCRIPT_VIDEO_REFERENCES_UNSUPPORTED");
 }
@@ -232,13 +232,13 @@ return { id: created.id };`),
     },
     {
         id: "openai-multimodal-video",
-        name: "Videos 扩展协议视频",
-        description: "POST /v1/videos\n需支持 first_frame、image[]、video[]、audio[] 扩展字段。",
+        name: "Videos (extended) video",
+        description: "POST /v1/videos\nNeeds support for the first_frame, image[], video[] and audio[] extension fields.",
         logo: "/icons/openai.svg",
         invertInDark: true,
         capability: "video",
         source: createCallScriptSource("video", String.raw`const { model, prompt, images, videos, audios, taskId, options, utils } = params;
-// taskId 为空时创建任务；有值时查询一次，应用负责持续查询与恢复。
+// Create the task when taskId is empty; when set, check once. The app handles repeated checks and recovery.
 function unwrap(payload) {
     if (taskId && (payload.status === "failed" || payload.status === "cancelled")) {
         return payload;
@@ -312,7 +312,7 @@ return { id: created.id };`),
     },
     {
         id: "openai-audio",
-        name: "Speech 协议音频",
+        name: "Speech audio",
         description: "POST /v1/audio/speech",
         logo: "/icons/openai.svg",
         invertInDark: true,
@@ -340,8 +340,8 @@ return await utils.http.post(
     },
     {
         id: "openai-chat-image",
-        name: "Chat Completions 协议生图",
-        description: "POST /v1/chat/completions\n需支持聊天生图。",
+        name: "Chat Completions image generation",
+        description: "POST /v1/chat/completions\nNeeds support for image generation in chat.",
         logo: "/icons/openai.svg",
         invertInDark: true,
         capability: "image",
@@ -358,7 +358,7 @@ const content = [
         })),
     )),
 ];
-// image_config 是兼容服务的扩展字段，比例和分辨率由服务支持情况决定。
+// image_config is an extension field of compatible services; ratio and resolution depend on what the service supports.
 const imageConfig = {
     ...(options.ratio ? { aspect_ratio: options.ratio } : {}),
     ...(options.resolution ? { image_size: options.resolution } : {}),
@@ -424,8 +424,8 @@ return results.flat();`),
     },
     {
         id: "openai-responses-image",
-        name: "Responses 协议生图",
-        description: "POST /v1/responses\n需支持 image_generation 工具。",
+        name: "Responses image generation",
+        description: "POST /v1/responses\nNeeds support for the image_generation tool.",
         logo: "/icons/openai.svg",
         invertInDark: true,
         capability: "image",
@@ -445,7 +445,7 @@ const content = [
         })),
     )),
 ];
-// model 使用渠道中配置的主模型；图片由 image_generation 工具生成。
+// model is the main model configured in the channel; images come from the image_generation tool.
 const tool = {
     type: "image_generation",
     output_format: "png",
@@ -490,7 +490,7 @@ return results.flat();`),
     },
     {
         id: "openai-chat-text",
-        name: "Chat Completions 协议文本",
+        name: "Chat Completions text",
         description: "POST /v1/chat/completions",
         logo: "/icons/openai.svg",
         invertInDark: true,
@@ -579,8 +579,8 @@ return text;`),
     },
     {
         id: "openai-chat-audio",
-        name: "Chat Completions 协议音频",
-        description: "POST /v1/chat/completions\n支持音频数据或音频链接；语速由朗读指令控制。",
+        name: "Chat Completions audio",
+        description: "POST /v1/chat/completions\nSupports audio data or audio links; speech speed is controlled by the reading instructions.",
         logo: "/icons/openai.svg",
         invertInDark: true,
         capability: "audio",

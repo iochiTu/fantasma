@@ -17,6 +17,7 @@ import {
   XCircleIcon,
 } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import { t } from "@workbench/lib/i18n";
 import { isValidElement } from "react";
 
 import { CodeBlock } from "./code-block";
@@ -44,15 +45,15 @@ export type ToolHeaderProps = {
     }
 );
 
-const statusLabels: Record<ToolPart["state"], string> = {
-  "approval-requested": "待确认",
-  "approval-responded": "已确认",
-  "input-available": "执行中",
-  "input-streaming": "准备中",
-  "output-available": "完成",
-  "output-denied": "已拒绝",
-  "output-error": "失败",
-};
+const statusLabels = {
+  "approval-requested": () => t("workbench:chat.toolStatus.approvalRequested"),
+  "approval-responded": () => t("workbench:chat.toolStatus.approvalResponded"),
+  "input-available": () => t("workbench:chat.toolStatus.running"),
+  "input-streaming": () => t("workbench:chat.toolStatus.preparing"),
+  "output-available": () => t("workbench:chat.toolStatus.done"),
+  "output-denied": () => t("workbench:chat.toolStatus.denied"),
+  "output-error": () => t("workbench:chat.toolStatus.failed"),
+} satisfies Record<ToolPart["state"], () => string>;
 
 const statusIcons: Record<ToolPart["state"], ReactNode> = {
   "approval-requested": <ClockIcon className="size-4 text-yellow-600" />,
@@ -67,7 +68,7 @@ const statusIcons: Record<ToolPart["state"], ReactNode> = {
 export const getStatusBadge = (status: ToolPart["state"]) => (
   <Badge className="gap-1.5 rounded-full text-xs" variant="secondary">
     {statusIcons[status]}
-    {statusLabels[status]}
+    {statusLabels[status]()}
   </Badge>
 );
 
@@ -119,7 +120,7 @@ export type ToolInputProps = ComponentProps<"div"> & {
 export const ToolInput = ({ className, input, ...props }: ToolInputProps) => (
   <div className={cn("space-y-2 overflow-hidden", className)} {...props}>
     <h4 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-      参数
+      {t("workbench:chat.toolInput")}
     </h4>
     <div className="rounded-md bg-muted/50">
       <CodeBlock code={JSON.stringify(input, null, 2)} language="json" />
@@ -155,7 +156,7 @@ export const ToolOutput = ({
   return (
     <div className={cn("space-y-2", className)} {...props}>
       <h4 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-        {errorText ? "错误" : "结果"}
+        {errorText ? t("workbench:chat.toolError") : t("workbench:chat.toolResult")}
       </h4>
       <div
         className={cn(

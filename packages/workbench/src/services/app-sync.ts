@@ -15,10 +15,12 @@ import { flushAssetWrites, readAssetsForSync, useAssetStore, type Asset } from "
 import { initialPreferences, useCanvasStore, type CanvasDeletedProject, type CanvasProject } from "@workbench/stores/canvas/use-canvas-store";
 import { storage } from "./storage/runtime";
 import { prepareSyncFiles, syncBatch, syncFileSchema, type FileSource } from "./sync-files";
+import { t } from "@workbench/lib/i18n";
 
 export type AppSyncProgress = (event: PluginSyncProgress) => void;
 type SyncEntry = { id: string; title: string };
-const syncDomains: SyncEntry[] = [{ id: "builtin:canvas", title: "画布" }, { id: "builtin:assets", title: "我的资产" }, { id: "builtin:image-workbench", title: "图片创作" }, { id: "builtin:video-workbench", title: "视频创作" }, { id: "builtin:audio-workbench", title: "音频创作" }, { id: "builtin:works", title: "独立作品" }, { id: "builtin:chats", title: "画布聊天" }];
+const domainEntry = (id: string, key: "canvas" | "assets" | "imageWorkbench" | "videoWorkbench" | "audioWorkbench" | "works" | "chats"): SyncEntry => ({ id, get title() { return t(`workbench:syncDomains.${key}`); } });
+const syncDomains: SyncEntry[] = [domainEntry("builtin:canvas", "canvas"), domainEntry("builtin:assets", "assets"), domainEntry("builtin:image-workbench", "imageWorkbench"), domainEntry("builtin:video-workbench", "videoWorkbench"), domainEntry("builtin:audio-workbench", "audioWorkbench"), domainEntry("builtin:works", "works"), domainEntry("builtin:chats", "chats")];
 type Snapshot<T> = { records: T[]; deleted: CanvasDeletedProject[] };
 type Domain<T extends { id: string }> = {
     field: "projects" | "assets" | "logs" | "records" | "works" | "threads";
@@ -208,7 +210,7 @@ async function syncDomain<T extends { id: string }>(entry: SyncEntry, domain: Do
     try {
         const path = `${root}/manifest.json`;
         signal.throwIfAborted();
-        report("读取远端清单", "active");
+        report(t("workbench:syncStages.readRemote"), "active");
         const downloaded = await transport.readManifest(path, signal);
         signal.throwIfAborted();
         const revision = downloaded?.revision;
@@ -237,7 +239,7 @@ async function syncDomain<T extends { id: string }>(entry: SyncEntry, domain: Do
                 if (remoteFiles.length !== remoteResources.size || remoteFiles.some(({ resource }) => !remoteResources.delete(archiveResourceId(resource)))) throw new StorageError("STORAGE_INVALID");
             } catch (error) { throw error instanceof PluginError ? error : new StorageError("STORAGE_INVALID"); }
         }
-        report("读取本地数据", "active");
+        report(t("workbench:syncStages.readLocal"), "active");
         const local = await domain.local();
         signal.throwIfAborted();
         const deleted = new Map<string, string>();
@@ -288,7 +290,7 @@ async function syncDomain<T extends { id: string }>(entry: SyncEntry, domain: Do
             }
             return portable;
         });
-        const prepared = await prepareSyncFiles(root, sources, remoteFiles, transport, signal, (count) => report("核对并同步文件", "active", count, sources.size));
+        const prepared = await prepareSyncFiles(root, sources, remoteFiles, transport, signal, (count) => report(t("workbench:syncStages.syncFiles"), "active", count, sources.size));
         await prepared.install();
         const latest = await domain.local();
         signal.throwIfAborted();
@@ -297,7 +299,7 @@ async function syncDomain<T extends { id: string }>(entry: SyncEntry, domain: Do
         if (downloaded || domain.reconcile) {
             const remoteIds = new Set(kept.filter((item) => item.remote).map(({ row }) => row.id));
             if (remoteIds.size || kept.length !== local.records.length || JSON.stringify(deletions) !== JSON.stringify(local.deleted)) {
-                report("写入本地合并结果", "active");
+                report(t("workbench:syncStages.writeLocal"), "active");
                 signal.throwIfAborted();
                 await domain.apply(kept.map(({ row }) => row), deletions, remoteIds, latest);
             }
@@ -314,7 +316,7 @@ async function syncDomain<T extends { id: string }>(entry: SyncEntry, domain: Do
         const data = { [domain.field]: outgoing, ...(hasDeletions && { deleted: deletions }) };
         const manifest = { app: "infinite-canvas", version: 2, domain: wireId, exportedAt: new Date().toISOString(), data, files: prepared.files };
         const file = new Blob([JSON.stringify(manifest)], { type: "application/json" });
-        report("上传清单", "active");
+        report(t("workbench:syncStages.uploadManifest"), "active");
         signal.throwIfAborted();
         await transport.publishManifest(path, file, revision ?? null, signal);
         signal.throwIfAborted();
@@ -323,10 +325,10 @@ async function syncDomain<T extends { id: string }>(entry: SyncEntry, domain: Do
             signal.throwIfAborted();
         }
         domain.published?.(outgoing, deletions);
-        report("完成", "success", 1, 1);
+        report(t("workbench:syncStages.done"), "success", 1, 1);
         return { id: entry.id, title: entry.title, count: domain.count?.(outgoing) ?? outgoing.length };
     } catch (error) {
-        if (!signal.aborted) report("同步失败", "exception");
+        if (!signal.aborted) report(t("workbench:syncStages.failed"), "exception");
         throw error;
     }
 }
@@ -335,7 +337,7 @@ export async function syncWorkspaceData(transport: SyncTransport, signal: AbortS
     signal.throwIfAborted();
     if (typeof transport?.readManifest !== "function" || typeof transport.publishManifest !== "function") throw new SyncTransportError("REVISION_UNAVAILABLE");
     const entries = syncDomains;
-    onProgress?.({ stage: "等待本地数据加载" });
+    onProgress?.({ stage: t("workbench:syncStages.waitLocal") });
     const parents = new Map<string, string | null>();
     const canvasEntry = entries.find((entry) => entry.id === "builtin:canvas");
     const canvasReceipt = canvasEntry && runEntry(canvasEntry);
@@ -365,7 +367,7 @@ export async function syncWorkspaceData(transport: SyncTransport, signal: AbortS
     const results = await Promise.allSettled(operations);
     signal.throwIfAborted();
     const domains = results.map((result) => { if (result.status === "rejected") throw result.reason; return result.value; });
-    onProgress?.({ stage: "同步完成", status: "success" });
+    onProgress?.({ stage: t("workbench:syncStages.complete"), status: "success" });
     return { syncedAt: new Date().toISOString(), domains };
 }
 

@@ -9,6 +9,11 @@ import type { RegisteredContribution, ScopeBinding } from "@infinite-canvas/plug
 import { capabilityCallers } from "@workbench/lib/plugins/capability-caller";
 import { builtinPlugin, pluginRegistry } from "@workbench/lib/plugins/registry";
 import { bindCanvasScope, getPluginContext, getPluginContributions, pluginProjectBinding, runPluginCallback } from "@workbench/lib/plugins/runtime";
+import { t } from "@workbench/lib/i18n";
+
+const BUILTIN_NODE_TYPES = ["text", "image", "video", "audio", "group"] as const;
+type BuiltinNodeType = (typeof BUILTIN_NODE_TYPES)[number];
+const isBuiltinNodeType = (type: string): type is BuiltinNodeType => (BUILTIN_NODE_TYPES as readonly string[]).includes(type);
 
 const definitions = new WeakMap<RegisteredContribution<CanvasNodeDefinition>, CanvasNodeDefinition>();
 
@@ -49,6 +54,12 @@ function definitionFor(entry: RegisteredContribution<CanvasNodeDefinition>): Can
             return onDoubleClick(ctx);
         })),
     } satisfies CanvasNodeDefinition;
+    const type = def.type;
+    // Built-in node names follow the current language; plugins name their own nodes.
+    if (entry.pluginId === "builtin" && isBuiltinNodeType(type)) Object.defineProperties(definition, {
+        title: { get: () => t(`workbench:nodeTypes.${type}.title`), enumerable: true },
+        description: { get: () => t(`workbench:nodeTypes.${type}.description`), enumerable: true },
+    });
     definitions.set(entry, definition);
     return definition;
 }
@@ -143,7 +154,7 @@ export function listNodeDefinitions() {
     return pluginRegistry.getSnapshot(nodes).map(definitionFor);
 }
 
-const FALLBACK_SPEC = { width: 340, height: 240, title: "节点", metadata: {} as CanvasNodeDefinition["defaultMetadata"] };
+const FALLBACK_SPEC = { width: 340, height: 240, get title() { return t("workbench:nodeTypes.fallback"); }, metadata: {} as CanvasNodeDefinition["defaultMetadata"] };
 
 // Provide default size, title, and metadata shared by createCanvasNode and agent operations.
 export function getNodeSpec(type: string) {

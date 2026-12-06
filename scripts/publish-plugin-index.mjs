@@ -24,7 +24,8 @@ for (const dir of pluginDirs) {
     const integrity = `sha512-${createHash("sha512").update(readFileSync(join(target, tarball))).digest("base64")}`;
     const icon = ["icon.svg", "icon.png", "icon.webp"].find((file) => existsSync(join(dir, file)));
     if (icon) copyFileSync(join(dir, icon), join(target, folder, icon));
-    Object.assign(entry, { title: meta.name, description: meta.description, author: meta.author, icon: icon && `${folder}/${icon}` });
+    const locales = Object.fromEntries(Object.entries(meta.locales ?? {}).map(([locale, text]) => [locale, { ...(text.name && { title: text.name }), ...(text.description && { description: text.description }) }]));
+    Object.assign(entry, { title: meta.name, description: meta.description, author: meta.author, icon: icon && `${folder}/${icon}`, ...(Object.keys(locales).length && { locales }) });
     entry.versions[pkg.version] = { tarball, integrity, host, pluginApi };
 }
 

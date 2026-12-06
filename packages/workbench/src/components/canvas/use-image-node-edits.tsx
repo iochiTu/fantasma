@@ -3,6 +3,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type Dispatch, type Set
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { nanoid } from "nanoid";
+import { t } from "@workbench/lib/i18n";
 import type { CommandContext, ImageCropRect, ImageSplitParams, ImageUpscaleParams, ReadonlyCanvasNode } from "@infinite-canvas/plugin-sdk";
 import type { ScopeBinding } from "@infinite-canvas/plugin-sdk/runtime";
 import { nodeOpenPanel } from "@infinite-canvas/plugin-sdk/builtin";
@@ -72,7 +73,7 @@ async function editImage(session: CanvasSession, nodeId: string, edit: ImageEdit
                 const size = edit.tool === "split" ? { width: node.width / edit.params.columns, height: node.height / edit.params.rows } : edit.tool === "crop" ? { width, height: width * image.height / image.width } : fitNodeSize(image.width, image.height);
                 return {
                     id: nanoid(), type: CanvasNodeType.Image,
-                    title: edit.tool === "split" ? `${node.title || "图片"} ${piece.row + 1}-${piece.column + 1}` : edit.tool === "crop" ? "裁剪图片" : "放大图片",
+                    title: edit.tool === "split" ? `${node.title || t("workbench:nodeTypes.image.title")} ${piece.row + 1}-${piece.column + 1}` : edit.tool === "crop" ? t("workbench:imageEdit.crop.title") : t("workbench:imageEdit.upscale.resultTitle"),
                     position: { x: node.position.x + node.width + 96 + piece.column * (size.width + 16), y: node.position.y + piece.row * (size.height + 16) },
                     ...size, metadata: { ...imageMetadata(image), prompt: node.metadata?.prompt },
                 } satisfies CanvasNodeData;
@@ -88,7 +89,7 @@ async function editImage(session: CanvasSession, nodeId: string, edit: ImageEdit
             ...children.map((child) => ({ type: "connect_nodes" as const, connection: { id: nanoid(), fromNodeId: nodeId, toNodeId: child.id } })),
         ], { selection: { nodeIds: children.map((child) => child.id), connectionId: null } });
         signal.throwIfAborted();
-        await Promise.all(children.map((child) => registerCanvasNodeAsset(child, "上传")));
+        await Promise.all(children.map((child) => registerCanvasNodeAsset(child, "upload")));
         if (edit.tool === "split") setDialogNodeId(null);
         else await executeCommand(nodeOpenPanel, { nodeId: children[0].id }, { scope: context.scope, signal, session });
         signal.throwIfAborted();

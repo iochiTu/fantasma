@@ -1,5 +1,19 @@
 {
-  "name": "多格式渲染器",
-  "description": "在画布中编辑和预览 HTML、Markdown 与 SVG 内容",
-  "author": "Infinite Canvas"
+  "name": "Multi-format renderer",
+  "description": "Edit and preview HTML, Markdown and SVG content on the canvas",
+  "author": "Infinite Canvas",
+  "locales": {
+    "es": {
+      "name": "Renderizador multiformato",
+      "description": "Edita y previsualiza contenido HTML, Markdown y SVG en el lienzo"
+    },
+    "pt-BR": {
+      "name": "Renderizador multiformato",
+      "description": "Edite e visualize conteúdo HTML, Markdown e SVG na tela"
+    },
+    "zh-CN": {
+      "name": "多格式渲染器",
+      "description": "在画布中编辑和预览 HTML、Markdown 与 SVG 内容"
+    }
+  }
 }

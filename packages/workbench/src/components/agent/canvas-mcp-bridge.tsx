@@ -9,6 +9,7 @@ import { canvasToolError } from "@infinite-canvas/shared/canvas/tools/errors";
 import { useAgentStore } from "@workbench/stores/use-agent-store";
 import { openLocalSocket } from "@workbench/lib/local-socket";
 import { canvasMcpClientId, useCanvasMcpStore } from "@workbench/stores/use-canvas-mcp-store";
+import { t } from "@workbench/lib/i18n";
 
 export function CanvasMcpBridge() {
     const enabled = useCanvasMcpStore((state) => state.enabled);
@@ -22,7 +23,7 @@ export function CanvasMcpBridge() {
         let publishTimer: ReturnType<typeof setTimeout>;
         const reportError = () => {
             if (controller.signal.aborted) return;
-            useCanvasMcpStore.getState().setState({ connected: false, error: "画布连接已断开，请确认连接程序正在运行后重试。" });
+            useCanvasMcpStore.getState().setState({ connected: false, error: t("workbench:canvasMcp.disconnected") });
         };
         const publish = () => {
             if (!ready) return stateQueue;
@@ -39,7 +40,7 @@ export function CanvasMcpBridge() {
                 if (data.protocolVersion !== 12) {
                     closeSocket();
                     useCanvasMcpStore.getState().disconnect();
-                    useCanvasMcpStore.getState().setState({ error: "请更新画布连接程序后重新连接。" });
+                    useCanvasMcpStore.getState().setState({ error: t("workbench:canvasMcp.updateRequired") });
                     return;
                 }
                 ready = true;

@@ -5,11 +5,12 @@ import { PluginError } from "@infinite-canvas/shared/plugins";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import { hostActions } from "./host-actions";
 import type { CanvasSession } from "./canvas-session";
+import { t } from "@workbench/lib/i18n";
 
 export function registerCanvasClear(session: CanvasSession, onCleared: () => void) {
     const value: PluginCommand<void, CanvasSnapshot> = {
         command: canvasClear,
-        title: "清空画布",
+        title: "Clear canvas",
         run: async (_, context) => {
             context.signal.throwIfAborted();
             if (session.signal.aborted || context.canvas?.projectId !== session.projectId) throw new PluginError("PLUGIN_PROJECT_CHANGED");
@@ -31,7 +32,7 @@ export function registerCanvasClear(session: CanvasSession, onCleared: () => voi
             transform: ({ canvas, target, items }) => {
                 if (target.location !== "canvas.toolbar" || session.signal.aborted || canvas.projectId !== session.projectId) return items;
                 return [...items, { id: "builtin:clear:separator", type: "separator" }, {
-                    id: "builtin:clear", type: "action", title: "清空画布", icon: <Eraser />, danger: true,
+                    id: "builtin:clear", type: "action", title: t("workbench:canvasActions.clear"), icon: <Eraser />, danger: true,
                     run: () => hostActions.canvasOpenClearConfirmation(undefined, canvas.signal),
                 }];
             },

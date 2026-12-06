@@ -1,5 +1,6 @@
 import type { CanvasNodeResource, ImageCropRect, ImageSplitParams, ImageUpscaleAlgorithm, ImageUpscaleParams } from "@infinite-canvas/plugin-sdk";
 import { readImageBlob } from "@workbench/services/image-storage";
+import { t } from "@workbench/lib/i18n";
 
 export const MAX_UPSCALE_LONG_EDGE = 4096;
 
@@ -66,13 +67,13 @@ function drawCrop(image: HTMLImageElement, sx: number, sy: number, sw: number, s
     canvas.width = Math.max(1, sw);
     canvas.height = Math.max(1, sh);
     const context = canvas.getContext("2d");
-    if (!context) throw new Error("图片处理失败");
+    if (!context) throw new Error(t("workbench:imageEdit.processFailed"));
     context.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
     return pngBlob(canvas);
 }
 
 function pngBlob(canvas: HTMLCanvasElement) {
-    return new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("图片处理失败")), "image/png"));
+    return new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error(t("workbench:imageEdit.processFailed"))), "image/png"));
 }
 
 function drawStepUpscale(image: HTMLImageElement, width: number, height: number) {
@@ -97,7 +98,7 @@ function drawResizeCanvas(source: CanvasImageSource, sourceWidth: number, source
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext("2d");
-    if (!context) throw new Error("图片处理失败");
+    if (!context) throw new Error(t("workbench:imageEdit.processFailed"));
     context.imageSmoothingEnabled = algorithm !== "nearest";
     context.imageSmoothingQuality = algorithm === "bilinear" ? "medium" : "high";
     context.drawImage(source, 0, 0, sourceWidth, sourceHeight, 0, 0, width, height);
@@ -119,7 +120,7 @@ async function loadImage(resource: Pick<CanvasNodeResource, "storageKey" | "url"
             };
             const abort = () => { cleanup(); image.src = ""; reject(signal!.reason); };
             image.onload = () => { cleanup(); resolve(image); };
-            image.onerror = () => { cleanup(); reject(new Error("读取图片失败")); };
+            image.onerror = () => { cleanup(); reject(new Error(t("workbench:imageEdit.readFailed"))); };
             signal?.addEventListener("abort", abort, { once: true });
             image.src = url;
         });

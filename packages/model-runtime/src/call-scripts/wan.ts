@@ -2,9 +2,9 @@ import { createVideoProtocolScript } from "./video-template.js";
 
 export const wanScripts = [createVideoProtocolScript(
     "wan-video",
-    "Wan 协议视频",
+    "Wan video",
     "/api/v1",
-    "POST {root}/services/aigc/{video-generation|image2video}/video-synthesis\n万相；按模型选择文生、图生、首尾帧、音频驱动或多素材参考。",
+    "POST {root}/services/aigc/{video-generation|image2video}/video-synthesis\nWan; picks text-to-video, image-to-video, first/last frames, audio-driven or multi-media reference by model.",
     { logo: "/icons/wan.png" },
     {
         query: String.raw`if (taskId) {

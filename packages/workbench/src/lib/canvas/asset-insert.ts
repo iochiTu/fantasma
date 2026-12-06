@@ -14,7 +14,7 @@ import type { CanvasSession } from "./canvas-session";
 export function registerCanvasAssetInsert(session: CanvasSession) {
     const contribution: PluginCommand<{ asset: CanvasAssetInput; position: Position }, CanvasSnapshot> = {
         command: canvasInsertAsset,
-        title: "插入素材",
+        title: "Insert asset",
         run: async ({ asset, position }, context) => {
             context.signal.throwIfAborted();
             if (session.signal.aborted || context.canvas?.projectId !== session.projectId) throw new PluginError("PLUGIN_PROJECT_CHANGED");

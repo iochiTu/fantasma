@@ -16,6 +16,7 @@ import { getImagePreviewRevision, loadImagePreview, subscribeImagePreviews } fro
 import { assetCoverUrl, useAssetStore, type Asset } from "@workbench/stores/use-asset-store";
 import { toCanvasAssetInput } from "@workbench/lib/asset-utils";
 import { allAssetsFolderId, assetFolderId, assetFolderTreeCounts, defaultAssetFolder, folderChildren, folderPath } from "@workbench/lib/asset-folders";
+import { currentLocale } from "@workbench/lib/i18n";
 
 type Props = {
     open: boolean;
@@ -118,7 +119,7 @@ function MyAssetsTab({ onInsert }: { onInsert: PickAsset }) {
     const visibleFolders = useMemo(() => {
         if (kindFilter !== "all") return [];
         const roots = folder === allAssetsFolderId
-            ? [defaultAssetFolder, ...folderChildren(folders, null)].sort((a, b) => a.name.localeCompare(b.name, "zh-CN"))
+            ? [defaultAssetFolder, ...folderChildren(folders, null)].sort((a, b) => a.name.localeCompare(b.name, currentLocale()))
             : folderChildren(folders, folder);
         const query = keyword.trim().toLowerCase();
         return query ? roots.filter((item) => item.name.toLowerCase().includes(query)) : roots;

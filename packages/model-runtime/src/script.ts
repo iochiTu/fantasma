@@ -70,13 +70,13 @@ function kilobytes(bytes: number) {
 function traceValue(value: unknown): unknown {
     if (typeof value === "string") {
         const dataUrl = value.match(/^data:([^;,]*)[;,]/);
-        if (dataUrl) return `[${dataUrl[1] || "数据"}，${kilobytes(value.length * 0.75)}]`;
-        return value.length > 1000 && /^[A-Za-z0-9+/=_-]+$/.test(value) ? `[base64 数据，${kilobytes(value.length * 0.75)}]` : value;
+        if (dataUrl) return `[${dataUrl[1] || "data"}, ${kilobytes(value.length * 0.75)}]`;
+        return value.length > 1000 && /^[A-Za-z0-9+/=_-]+$/.test(value) ? `[base64 data, ${kilobytes(value.length * 0.75)}]` : value;
     }
-    if (typeof Blob !== "undefined" && value instanceof Blob) return `[文件 ${value.type || "未知类型"}，${kilobytes(value.size)}]`;
-    if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return `[二进制数据，${kilobytes(value.byteLength)}]`;
+    if (typeof Blob !== "undefined" && value instanceof Blob) return `[file ${value.type || "unknown type"}, ${kilobytes(value.size)}]`;
+    if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return `[binary data, ${kilobytes(value.byteLength)}]`;
     if (typeof FormData !== "undefined" && value instanceof FormData) {
-        // 表单按字段名展开成普通对象，同名字段（如多张参考图）合并为数组。
+        // The form is expanded into a plain object by field name; repeated fields (such as several reference images) become arrays.
         const fields: Record<string, unknown> = {};
         for (const [name, item] of value.entries()) {
             const traced = traceValue(item);
@@ -219,7 +219,7 @@ function createPoll(signal?: AbortSignal) {
             if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
             const result = extract(await request());
             if (result !== null && result !== undefined && result !== false) return result;
-            if (performance.now() >= deadline) throw new Error("插件轮询超时，请检查调用脚本或稍后重试");
+            if (performance.now() >= deadline) throw new Error("Plugin polling timed out. Check the call script or try again later.");
             await sleep(intervalMs, signal);
         }
     };

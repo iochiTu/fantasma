@@ -1,19 +1,19 @@
-# WebDAV 同步
+# WebDAV sync
 
-在「设置 → 插件」打开 WebDAV 同步的配置，填写服务地址、远程目录、用户名和应用密码。可在启用前保存设置和测试连接；启用后点「立即同步」。WebDAV 默认使用服务根地址下的 `infinite-canvas` 目录。
+Open the WebDAV sync settings in "Settings → Plugins" and fill in the server address, remote folder, username and app password. You can save the settings and test the connection before turning the plugin on; once it's on, click "Sync now". By default WebDAV uses an `infinite-canvas` folder under the server's root address.
 
-同步包括画布、画布聊天、独立作品、我的资产，以及图片、视频和音频创作记录。同步完成后可看到每项名称和条数。
+Sync covers canvases, canvas chats, standalone works, My assets, and image, video and audio generation history. When a sync finishes you can see each item's name and count.
 
-同一条目按业务保存时间合并。画布及插件记录的删除也会同步。独立作品保留作品编号、所属插件及其附件，接收端可先同步，启用对应插件后再打开。要接收正在编辑的作品的新版本，请先保存并关闭编辑器。若旧作品提示缺少保存时间，请打开作品做一次编辑并保存，再重新同步。画布、独立作品和插件记录引用的原文件随记录传输。模型密钥、连接密码、插件私有配置和正在执行的模型任务留在本机。Web 模式沿用浏览器的网络设置，本地工作台通过工作区连接。
+Copies of the same item are merged by when they were last saved. Deleting canvases and plugin records also syncs. Standalone works keep their ID, owning plugin and attachments; the receiving device can sync first and open them after turning on the matching plugin. To receive a newer version of a work you're editing, save it and close the editor first. If an older work reports a missing save time, open it, make an edit and save, then sync again. Original files referenced by canvases, standalone works and plugin records travel with them. Model keys, connection passwords, private plugin settings and running model tasks stay on this device. In web mode, the browser's network settings apply; the local workbench connects through the workspace.
 
-画布先完成同步，再同步属于它的对话。消息中的参考图和继续聊天所需的图片一起保存，已删除的会话也会同步。正在回复时请等回复结束；收到正在起草的对话的新版本时，请先处理草稿再试。当前选中的对话留在本机。
+Canvases sync first, then the conversations that belong to them. Reference images in messages and the images needed to continue a chat are saved with them, and deleted conversations sync too. If a reply is in progress, wait for it to finish; if a newer version arrives for a conversation you're drafting, deal with the draft first and try again. The currently selected conversation stays on this device.
 
-同步时保持设置打开。关闭设置或停用插件会取消此次操作，已完成的传输会保留。连接设置按插件和所选传输方式分别保存，重新启用后可继续使用。
+Keep the settings open while syncing. Closing the settings or turning the plugin off cancels the sync, and anything already transferred is kept. Connection settings are saved per plugin and per transfer method, and can be used again after turning the plugin back on.
 
-遇到“原文件缺失或损坏”的提示，请从备份补齐原件，或在作品中重新选择完整文件，保存后重试。若远程目录使用旧版同步格式，请保留原目录，填写一个新的空目录，由保存有完整作品的设备先同步。遇到冲突时，先等两端编辑保存后重试；如果两端的同一文件已经不同，请保留两份原件，在其中一端重新导入该文件并让作品引用新文件，再次同步。
+If a sync says original files are missing or damaged, restore the original from a backup, or choose the complete file again in the work, save, and try again. If the remote folder uses the older sync format, keep that folder, enter a new empty one, and sync first from the device that has the complete works. If there's a conflict, wait until both sides have saved their edits and try again; if the same file already differs on the two sides, keep both originals, re-import the file on one side so the work points to the new file, then sync again.
 
-在同步过程中停用、替换或重新启用插件后，请重新同步。
+If you turn the plugin off, replace it or turn it back on during a sync, sync again.
 
-两台设备同时修改同一份远端清单时，支持版本核对的 WebDAV 服务只接收仍与原版本相符的写入。遇到“远端已变更”，请保存当前编辑后重新同步。各项内容分别保存，中途失败时保留已完成的部分，“上次同步”只在整次成功后更新。
+When two devices change the same remote manifest at once, WebDAV servers that support version checks accept only writes that still match the original version. If a sync reports that the remote copy changed, save your current edits and sync again. Each item is saved separately: if a sync fails partway, the finished parts are kept, and "Last synced" updates only when the whole sync succeeds.
 
-连接测试检查地址、账号和目录。失败提示末尾会附上服务返回的原因，例如 `HTTP 507`（空间不足）或网络错误原文。服务地址发生跳转时同步会停止，请填写跳转后的完整地址。若同步时提示无法核对远端版本，请向服务管理员确认支持强 ETag 与条件写入。浏览器跨域直连还需要允许 `If-Match`、`If-None-Match` 请求头，并向浏览器开放 `ETag` 响应头。服务忽略条件写入时，多台设备仍可能互相覆盖，请使用支持该功能的服务。
+The connection test checks the address, account and folder. A failure message ends with the reason the server gave, such as `HTTP 507` (not enough space) or the original network error. Sync stops if the server address redirects; enter the full address it redirects to. If a sync says it can't check the remote version, ask the server's administrator to confirm support for strong ETags and conditional writes. Direct cross-origin connections from a browser also need the server to allow the `If-Match` and `If-None-Match` request headers and expose the `ETag` response header. If the server ignores conditional writes, devices may still overwrite each other; use a server that supports them.

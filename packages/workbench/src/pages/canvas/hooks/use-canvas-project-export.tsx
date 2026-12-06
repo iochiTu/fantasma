@@ -7,6 +7,7 @@ import type { CanvasSession } from "@workbench/lib/canvas/canvas-session";
 import { hostActions } from "@workbench/lib/canvas/host-actions";
 import { registerCanvasProjectExport } from "@workbench/lib/canvas/project-export";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
+import { t } from "@workbench/lib/i18n";
 
 export function registerCanvasProjectExportView(session: CanvasSession, feedback: Pick<typeof toast, "loading" | "success" | "error" | "dismiss"> = toast) {
     const releaseCommand = registerCanvasProjectExport(session);
@@ -20,17 +21,17 @@ export function registerCanvasProjectExportView(session: CanvasSession, feedback
                 const next = [...items];
                 const index = next.findIndex((item) => item.id === "builtin:history:separator");
                 next.splice(index < 0 ? next.length : index, 0, {
-                    id: "builtin:export", type: "action", title: "导出当前画布", icon: <Download />,
+                    id: "builtin:export", type: "action", title: t("workbench:canvasActions.exportCurrent"), icon: <Download />,
                     run: async () => {
                         ctx.signal.throwIfAborted();
                         canvas.signal.throwIfAborted();
-                        const notice = feedback.loading("正在导出当前画布…", { duration: Infinity });
+                        const notice = feedback.loading(t("workbench:canvasActions.exportingCurrent"), { duration: Infinity });
                         try {
                             await hostActions.canvasExportProject(undefined, canvas.signal);
-                            if (!ctx.signal.aborted && !canvas.signal.aborted) feedback.success("已导出当前画布", workbenchMessageOptions.success);
+                            if (!ctx.signal.aborted && !canvas.signal.aborted) feedback.success(t("workbench:canvasActions.exportedCurrent"), workbenchMessageOptions.success);
                         } catch (error) {
                             console.error("[canvas] project export", error);
-                            if (!ctx.signal.aborted && !canvas.signal.aborted) feedback.error("导出失败，请重试。", workbenchMessageOptions.error);
+                            if (!ctx.signal.aborted && !canvas.signal.aborted) feedback.error(t("workbench:canvasActions.exportFailed"), workbenchMessageOptions.error);
                         } finally {
                             feedback.dismiss(notice);
                         }

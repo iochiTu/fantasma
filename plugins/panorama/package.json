@@ -19,7 +19,8 @@
     "dist",
     "plugin.json",
     "icon.svg",
-    "GUIDE.md"
+    "GUIDE.md",
+    "GUIDE.*.md"
   ],
   "exports": {
     "./client": "./dist/client.js"

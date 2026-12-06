@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Moon, Sun } from "lucide-react";
+import { t } from "@workbench/lib/i18n";
 import { flushSync } from "react-dom";
 
 import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
@@ -191,7 +192,7 @@ export const AnimatedThemeToggler = ({ children, className, duration = 400, vari
     return (
         <button type="button" ref={buttonRef} onClick={toggleTheme} className={cn(className)} {...props}>
             {children ?? (isDark ? <Sun /> : <Moon />)}
-            <span className="sr-only">{props["aria-label"] || "切换主题"}</span>
+            <span className="sr-only">{props["aria-label"] || t("workbench:themeToggle")}</span>
         </button>
     );
 };

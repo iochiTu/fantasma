@@ -1,6 +1,7 @@
 import { useCallback, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
+import { t } from "@workbench/lib/i18n";
 import type { ScopeBinding } from "@infinite-canvas/plugin-sdk/runtime";
 import { PluginError } from "@infinite-canvas/shared/plugins";
 import { createProject as createCanvasProject, deleteProjects as deleteCanvasProjects, renameProject as renameCanvasProject } from "@workbench/lib/canvas/project-actions";
@@ -26,7 +27,7 @@ export function useCanvasProjectActions(viewKey: string, parentSignal?: AbortSig
             const projectId = await createCanvasProject(title);
             return scope.signal.aborted ? null : projectId;
         } catch (error) {
-            reportFailure(error, scope, "暂时无法保存画布，请重试。");
+            reportFailure(error, scope, t("workbench:canvasActions.saveFailed"));
             return null;
         } finally {
             if (pending.current === request) {
@@ -41,7 +42,7 @@ export function useCanvasProjectActions(viewKey: string, parentSignal?: AbortSig
             await renameCanvasProject(projectId, title);
             return !scope.signal.aborted;
         } catch (error) {
-            reportFailure(error, scope, "暂时无法保存画布，请重试。");
+            reportFailure(error, scope, t("workbench:canvasActions.saveFailed"));
             return false;
         }
     }, [reportFailure, scope]);
@@ -54,10 +55,10 @@ export function useCanvasProjectActions(viewKey: string, parentSignal?: AbortSig
             const store = useCanvasStore.getState();
             const project = store.openProject(projectId);
             if (!project) throw new PluginError("PLUGIN_NOT_FOUND");
-            const id = await copyCanvasProject(project, `${project.title}（副本）`, scope.signal);
+            const id = await copyCanvasProject(project, t("workbench:canvasActions.copyName", { title: project.title }), scope.signal);
             return scope.signal.aborted ? null : id;
         } catch (error) {
-            reportFailure(error, scope, error instanceof ArchivePublishError ? error.message : "画布副本未能保存，请检查原文件后重试。");
+            reportFailure(error, scope, error instanceof ArchivePublishError ? error.message : t("workbench:canvasActions.copyFailed"));
             return null;
         } finally {
             if (pending.current === request) {
@@ -72,7 +73,7 @@ export function useCanvasProjectActions(viewKey: string, parentSignal?: AbortSig
             await deleteCanvasProjects(projectIds);
             return !scope.signal.aborted;
         } catch (error) {
-            reportFailure(error, scope, "画布尚未删除完成，请重试。");
+            reportFailure(error, scope, t("workbench:deleteCanvases.partial"));
             return false;
         }
     }, [reportFailure, scope]);

@@ -131,7 +131,14 @@
     "assetSavedPartial": "Text added, but the cover image couldn't be saved.",
     "assetSaved": "Added to My assets",
     "assetSaveFailed": "Couldn't save this item. Please try again.",
-    "promptCopied": "Prompt copied"
+    "promptCopied": "Prompt copied",
+    "title": "Infinite canvas",
+    "intro": "Generate, connect and remix <highlight>images, text and shapes</highlight> on an <underline>infinite canvas</underline>, so creating becomes a continuous process instead of one-off generations.",
+    "start": "Get started",
+    "openCanvas": "Open canvas",
+    "keepTitle": "Keep every good result",
+    "keepBody": "Save prompts, reference styles and images that work well, so your next creation starts from what you've already learned.",
+    "viewPrompts": "Browse prompt library"
   },
   "notFound": {
     "title": "Page not found",
@@ -365,7 +372,10 @@
       "updatedAt": "Updated {{time}}",
       "saveName": "Save name",
       "cancelRename": "Cancel renaming"
-    }
+    },
+    "sessionsUnreadable": "Create conversations can't be read right now.",
+    "untitledPrompt": "Untitled",
+    "recordFailed": "Generation didn't finish. Check the generation settings and try again."
   },
   "channels": {
     "saveFailed": "The channel wasn't saved. Check your connection and edit it again, or refresh and try again.",
@@ -458,7 +468,15 @@
       "added": "Added",
       "addSelected": "Add selected models",
       "addSelectedCount": "Add selected models ({{count}})"
-    }
+    },
+    "defaultGroup": "Default group",
+    "numbered": "Channel {{number}}",
+    "groupNumbered": "Group {{number}}",
+    "newGroup": "New group",
+    "newChannel": "New channel",
+    "keyInUrl": "Heads up: your key appeared in the page address. Consider rotating the key when you're done so it doesn't leak.",
+    "invalidLinkUrl": "The base URL in the link isn't valid. It must start with http:// or https://.",
+    "defaultChannel": "Default channel"
   },
   "scripts": {
     "exportFailed": "Couldn't export the script package. Check that the logo can be read and try again.",
@@ -502,7 +520,8 @@
     "helpCopied": "Instructions copied. Paste them to your AI and tell it what you need.",
     "copyHelp": "Copy instructions",
     "sourcePlaceholder": "// Write your script here and return the generation result.",
-    "saveHint": "Once saved, every model using this script uses the new version."
+    "saveHint": "Once saved, every model using this script uses the new version.",
+    "customCopy": "{{name}} (custom)"
   },
   "plugins": {
     "installed": "Plugin installed",
@@ -544,7 +563,8 @@
     "unsupportedVersion": "Not supported in this version",
     "uploadHint": "Supports .tgz plugin files up to 30 MB",
     "upload": "Upload plugin package",
-    "installsDisabled": "Plugins can't be installed in Fantasmai Cloud: a plugin runs with full access to your account. Plugins installed earlier in this browser only start when you start them."
+    "installsDisabled": "Plugins can't be installed in Fantasmai Cloud: a plugin runs with full access to your account. Plugins installed earlier in this browser only start when you start them.",
+    "aiPromptRequest": "The plugin I want:"
   },
   "promptSources": {
     "intervalOff": "Off",
@@ -619,7 +639,15 @@
       "pagination": "Prompt pages",
       "prevPage": "Previous page",
       "nextPage": "Next page"
-    }
+    },
+    "requestFailed": "Request failed ({{status}})",
+    "urlRequired": "The JSON URL can't be empty",
+    "fetchFailed": "Couldn't load “{{name}}”: {{error}}",
+    "noPrompts": "No valid prompts were found in “{{name}}”",
+    "notArray": "“{{name}}” has the wrong format: the root must be an array",
+    "refreshFailed": "The prompt source couldn't be updated. Check the source address and try again.",
+    "missing": "That prompt source doesn't exist",
+    "changed": "The prompt source changed. Please load it again."
   },
   "storage": {
     "readFailed": "Couldn't read storage usage. Click “Refresh” to try again.",
@@ -658,7 +686,8 @@
     "manual": "Manual setup",
     "configCopied": "MCP configuration copied",
     "copyJson": "Copy JSON",
-    "localRequirements": "Requires Node.js 22 or later on this computer. When developing from source, you can also use the configuration printed in the startup terminal."
+    "localRequirements": "Requires Node.js 22 or later on this computer. When developing from source, you can also use the configuration printed in the startup terminal.",
+    "instructions": "Please connect to the MCP server of my local canvas. Canvas address: {{origin}}. The local program is already running, so reuse it and don't start a second one. Use this mcpServers configuration and keep any MCP servers you already have:\n{{config}}\nWhen you're done, call canvas_get_state to confirm the target page, and keep passing clientId and projectId from then on."
   },
   "localProxy": {
     "testOk": "Local proxy connected ({{result}})",
@@ -669,7 +698,10 @@
     "address": "Proxy address",
     "addressHint": "Must match the address printed by the command above.",
     "test": "Test connection",
-    "footer": "Keep the real addresses in channels and WebDAV; don't enter the proxy address there. Turn the switch off to connect directly again."
+    "footer": "Keep the real addresses in channels and WebDAV; don't enter the proxy address there. Turn the switch off to connect directly again.",
+    "urlRequired": "Enter the local proxy address first.",
+    "connectFailedRun": "Couldn't connect to the local proxy. Run the command above, check the proxy address and try again.",
+    "connectFailed": "Couldn't connect to the local proxy. Make sure the command is running and the address is right."
   },
   "objectStorage": {
     "intro": "Call methods that need public links upload local reference assets here; existing public links are used as is. Supports S3-compatible storage, including TOS, R2 and MinIO.",
@@ -1034,7 +1066,11 @@
     "ungroup": "Ungroup",
     "interactiveTitle": "Now: interacting. Click to switch back to \"Move\" so dragging moves the node",
     "movableTitle": "Now: movable. Click to switch to \"Interact\" to work with the node's content (such as rotating a panorama)",
-    "interact": "Interact"
+    "interact": "Interact",
+    "decreaseFont": "Decrease font size",
+    "increaseFont": "Increase font size",
+    "decreaseFontShort": "Smaller",
+    "increaseFontShort": "Larger"
   },
   "zoom": {
     "failed": "Couldn't adjust the canvas view. Please try again.",
@@ -1158,6 +1194,950 @@
       "failed": "The payment didn't go through, so no credits were added.",
       "expired": "Checkout ended before payment, so nothing was charged.",
       "checkFailed": "We couldn't confirm your payment yet. If you paid, the credits will appear shortly."
+    }
+  },
+  "agent": {
+    "starters": {
+      "organize": "Tidy up the nodes on this canvas",
+      "storyboard": "Write storyboard copy from what's on the canvas",
+      "series": "Make a set of new images in one consistent style from my existing images"
+    },
+    "tools": {
+      "canvas_get_state": "Read canvas",
+      "canvas_get_nodes": "Read node details",
+      "canvas_list_models": "Check models",
+      "canvas_apply_ops": "Arrange canvas",
+      "canvas_create_text_nodes": "Create text",
+      "canvas_create_generation_flow": "Create generation flow",
+      "generation_get_status": "Check generation progress",
+      "prompts_search": "Search prompts",
+      "assets_list": "Browse assets",
+      "assets_add": "Add asset",
+      "canvas_list_references": "Check reference images",
+      "canvas_insert_media": "Insert media",
+      "canvas_view_image": "View image",
+      "fallback": "Canvas action"
+    },
+    "notice": {
+      "previousSaved": "Your last message was saved in its original conversation and your draft is still here. Check it before sending.",
+      "advanced": "Message saved. The conversation already continued, so no new reply was requested.",
+      "conflict": "The conversation changed. Check the chat and your draft, then send again.",
+      "unconfirmed": "We couldn't confirm the message was saved. Your draft is kept; try sending again."
+    },
+    "emptyTitle": "Describe what you'd like to do on the canvas",
+    "copyCode": "Copy code",
+    "copied": "Copied",
+    "copyLink": "Copy link",
+    "compacting": "Compacting context…",
+    "thinking": "Thinking…",
+    "scrollLatest": "Jump to latest message",
+    "storageError": "Chat history can't be read or saved right now. Check storage and try again.",
+    "retryStorage": "Retry chat history",
+    "usage": {
+      "group": "Usage in this conversation",
+      "input": "Input",
+      "output": "Output",
+      "inputDetail": "Total input (including cache hits)",
+      "outputDetail": "Total output (including thinking)",
+      "cacheHit": "Cache hits: {{tokens}} tokens",
+      "cacheRate": "Cache rate: {{rate}}%",
+      "reasoning": "Thinking: {{tokens}} tokens",
+      "total": "{{label}}: {{tokens}} tokens",
+      "speed": "Output speed",
+      "speedHint": "Tokens per second in the last turn, including thinking. Excludes the wait before the first token and time spent on canvas actions.",
+      "tps": "{{value}} TPS",
+      "context": "Context",
+      "contextOf": "Context in the last turn: {{tokens}} / {{limit}} tokens",
+      "contextNoLimit": "Context in the last turn: {{tokens}} tokens (no limit set)",
+      "contextNote": "Includes input, output, tools and thinking; doesn't count your next message yet."
+    },
+    "addingImages": "Adding images…",
+    "placeholder": "Tell me what you'd like to do…",
+    "inputLabel": "Message",
+    "addImage": "Add reference image",
+    "addImageHint": "Add a reference image. You can also paste or drop one.",
+    "cancelSend": "Cancel sending",
+    "stop": "Stop reply",
+    "retrySend": "Retry sending",
+    "send": "Send message",
+    "viewImage": "View reference image: {{name}}",
+    "removeImage": "Remove reference image: {{name}}",
+    "imageUnreadable": "This image can't be read right now. Please add it again.",
+    "settings": {
+      "saveFailed": "Model settings weren't saved. Check your connection and try again.",
+      "label": "Assistant model settings",
+      "hint": "Context and thinking effort",
+      "contextWindow": "Context limit",
+      "reasoning": "Thinking effort",
+      "autoCompact": "Auto-compact",
+      "compactNow": "Compact now",
+      "notSet": "Not set",
+      "tokens": "tokens"
+    },
+    "history": {
+      "deleting": "Deleting conversation…",
+      "deleteFailed": "Couldn't delete. Please try again.",
+      "retryDelete": "Retry deleting conversation: {{title}}",
+      "delete": "Delete conversation: {{title}}",
+      "confirmTitle": "Delete this conversation?",
+      "confirmBody": "What's on the canvas stays.",
+      "checkAndRetry": "Check the current conversation, then delete it again.",
+      "empty": "No chats yet"
+    },
+    "panel": {
+      "tabs": "Agent sections",
+      "resize": "Resize side panel",
+      "chat": "Chat",
+      "history": "History",
+      "newChat": "New chat",
+      "close": "Close panel",
+      "mcpIntro": "Let agents like Codex and Claude Code connect to and work on this canvas"
+    },
+    "interrupted": "The last action was interrupted. Check the canvas, then continue.",
+    "addImageFailed": "The image couldn't be added. Check the image and your storage space, then try again."
+  },
+  "chat": {
+    "emptyTitle": "No messages yet",
+    "emptyDescription": "Send a message and the conversation shows up here",
+    "scrollBottom": "Scroll to bottom",
+    "previousVersion": "Previous version",
+    "nextVersion": "Next version",
+    "thinking": "Thinking…",
+    "thoughtBriefly": "Thought for a few seconds",
+    "thoughtFor_one": "Thought for {{count}} second",
+    "thoughtFor_other": "Thought for {{count}} seconds",
+    "toolStatus": {
+      "approvalRequested": "Awaiting approval",
+      "approvalResponded": "Approved",
+      "running": "Running",
+      "preparing": "Preparing",
+      "done": "Done",
+      "denied": "Denied",
+      "failed": "Failed"
+    },
+    "toolInput": "Parameters",
+    "toolError": "Error",
+    "toolResult": "Result"
+  },
+  "canvasSideTabs": {
+    "canvas": "Canvas",
+    "assets": "Assets",
+    "prompts": "Prompt library",
+    "resize": "Resize left panel"
+  },
+  "deleteCanvases": {
+    "title": "Delete canvases?",
+    "partial": "Some canvases weren't deleted. Please try again.",
+    "description_one": "{{count}} canvas will be deleted, along with its nodes, connections and chat history. Any chat in progress will stop.",
+    "description_other": "{{count}} canvases will be deleted, along with their nodes, connections and chat history. Any chat in progress will stop.",
+    "retry": "Retry delete"
+  },
+  "hoverPreview": {
+    "video": "Video",
+    "image": "Image",
+    "none": "No preview"
+  },
+  "imageEdit": {
+    "loadPreview": "Load image preview",
+    "reset": "Reset",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "unknown": "Unknown",
+    "reading": "Reading…",
+    "noPreview": "Preview not loaded",
+    "pixels": "{{size}} px",
+    "withShortcut": "{{action}} ({{shortcut}})",
+    "viewportHint": "Scroll to zoom · Middle-drag or Space+drag to pan",
+    "angle": {
+      "title": "AI multi-angle",
+      "description": "The left side only previews the direction; the result is regenerated from the original image.",
+      "horizontal": "Left–right angle",
+      "pitch": "Pitch angle",
+      "distance": "Camera distance",
+      "lens": "Wide-angle lens",
+      "standard": "Standard",
+      "wide": "Wide",
+      "generate": "Generate with AI"
+    },
+    "crop": {
+      "title": "Crop image",
+      "free": "Free",
+      "fixed": "Fixed",
+      "original": "Original",
+      "adjust": "Adjust crop area",
+      "size": "Crop size {{size}}",
+      "ratio": "Ratio {{ratio}}",
+      "originalSize": "Original {{size}}",
+      "ratioLabel": "Crop ratio",
+      "confirm": "Crop"
+    },
+    "mask": {
+      "title": "Masked edit",
+      "promptRequired": "Describe the change you want",
+      "paintRequired": "Paint over the area to change first",
+      "hint": "Scroll to zoom · Middle-drag or Space+drag to pan · Alt+drag sideways to change brush size · Ctrl/Cmd+Z to undo · Ctrl/Cmd+Shift+Z to redo",
+      "brush": "Brush",
+      "erase": "Erase",
+      "undo": "Undo painting",
+      "redo": "Redo painting",
+      "brushSize": "Brush size",
+      "prompt": "What to change",
+      "placeholder": "For example: make the selected area metallic, keeping the original lighting",
+      "export": "Export to canvas",
+      "generate": "Generate now",
+      "maskNodeTitle": "Mask markup",
+      "resultTitle": "Masked edit result"
+    },
+    "split": {
+      "title": "Split image",
+      "done_one": "Split into {{count}} node",
+      "done_other": "Split into {{count}} nodes",
+      "description_one": "Creates {{count}} image node, laid out in the original grid to the right of the image",
+      "description_other": "Creates {{count}} image nodes, laid out in the original grid to the right of the image",
+      "hint": "Scroll to zoom · Middle-drag or Space+drag to pan · Delete removes the selected line · Ctrl/Cmd+Z to undo · Ctrl/Cmd+Shift+Z to redo",
+      "undo": "Undo split change",
+      "redo": "Redo split change",
+      "rows": "Rows",
+      "columns": "Columns",
+      "horizontal": "Horizontal line",
+      "vertical": "Vertical line",
+      "deleteLine": "Delete line",
+      "resetLines": "Reset lines",
+      "pieces": "Pieces",
+      "average": "Average size",
+      "generate": "Create nodes"
+    },
+    "upscale": {
+      "title": "Upscale image",
+      "source": "Source",
+      "target": "Target size",
+      "reachedMax": "The image is already 4K; no need to upscale",
+      "reachedTarget": "The image already meets the target size; no need to upscale",
+      "algorithm": "Upscaling method",
+      "output": "Output size",
+      "generate": "Create upscaled image",
+      "algorithms": {
+        "high": {
+          "name": "High-quality",
+          "hint": "Best for photos and detailed images"
+        },
+        "bilinear": {
+          "name": "Bilinear",
+          "hint": "Smooth and fast"
+        },
+        "nearest": {
+          "name": "Nearest neighbor",
+          "hint": "Best for pixel art"
+        }
+      },
+      "resultTitle": "Upscaled image"
+    },
+    "processFailed": "Image processing failed",
+    "readFailed": "Couldn't read the image"
+  },
+  "nodeTypes": {
+    "renameHint": "Double-click to rename",
+    "addingReference": "Adding as reference",
+    "select": "Select",
+    "opening": "Opening node…",
+    "missingPlugin": "Plugin missing",
+    "missingPluginHint": "The plugin for node type “{{type}}” isn't installed or enabled",
+    "fallback": "Node",
+    "text": {
+      "title": "Text",
+      "description": "Scripts, ad copy, brand copy"
+    },
+    "image": {
+      "title": "Image",
+      "description": "Posters, illustrations, product shots"
+    },
+    "video": {
+      "title": "Video",
+      "description": "Short films, motion ads, animation"
+    },
+    "audio": {
+      "title": "Audio",
+      "description": "Voice-over, music, sound effects"
+    },
+    "group": {
+      "title": "Group",
+      "description": "Group several nodes together"
+    }
+  },
+  "nodePrompt": {
+    "placeholders": {
+      "image": "Describe the image you want",
+      "video": "Describe the video you want",
+      "audio": "Describe the audio you want",
+      "text": "Describe the text you want",
+      "editImage": "Describe how you'd like to change this image",
+      "editText": "Describe how you'd like to change this text"
+    },
+    "expand": "Expand editor",
+    "stopGenerating": "Stop generating",
+    "generate": "Generate",
+    "stop": "Stop",
+    "editTitle": "Edit prompt"
+  },
+  "nodeReferences": {
+    "title": "References",
+    "pick": "Pick reference nodes from the canvas",
+    "disconnect": "Disconnect reference",
+    "viewOriginal": "View original",
+    "empty": "No content",
+    "imagePreview": "Referenced image preview",
+    "preview": "Preview {{label}}",
+    "labels": {
+      "image": "Image {{number}}",
+      "video": "Video {{number}}",
+      "audio": "Audio {{number}}",
+      "text": "Text {{number}}"
+    }
+  },
+  "projectCard": {
+    "select": "Select {{title}}",
+    "name": "Canvas name",
+    "deleting": "Deleting canvas…",
+    "deleteFailed": "Couldn't delete. Please try again.",
+    "nodes_one": "{{count}} node",
+    "nodes_other": "{{count}} nodes",
+    "connections_one": "{{count}} connection",
+    "connections_other": "{{count}} connections",
+    "updated": "Updated {{date}}",
+    "saveName": "Save name",
+    "cancelRename": "Cancel renaming"
+  },
+  "textSettings": {
+    "reasoning": "Reasoning",
+    "runs_one": "{{count}} run",
+    "runs_other": "{{count}} runs",
+    "count": "Number of runs"
+  },
+  "nodeStatus": {
+    "generating": "Generating",
+    "failed": "Generation failed",
+    "checkTask": "Check original task",
+    "emptyImage": "Empty image node",
+    "emptyVideo": "Empty video node",
+    "emptyAudio": "Empty audio node",
+    "viewImageHint": "Double-click to view image",
+    "batchExpanded": "Image set expanded",
+    "batchCollapsed": "Image set collapsed",
+    "duplicate": "Duplicate",
+    "setPrimaryImage": "Set as main image",
+    "editTextHint": "Double-click to edit text",
+    "textsExpanded": "Alternative texts expanded",
+    "textsCollapsed": "Alternative texts collapsed",
+    "textCount_one": "{{count}} text",
+    "textCount_other": "{{count}} texts",
+    "setPrimaryText": "Set as main text",
+    "noContent": "Nothing was returned",
+    "videoTaskMissing": "We didn't get a video task ID. Check the generation you submitted before generating again.",
+    "interrupted": "Generation stopped when the page reloaded. Please generate again.",
+    "canceled": "Request canceled",
+    "allImagesFailed": "All images failed to generate",
+    "someImagesFailed": "Some images failed to generate",
+    "someTextsFailed": "Some texts failed to generate",
+    "noPromptToRetry": "No prompt found, so this can't be retried",
+    "referencesLost": "The reference images are gone, so this can't be retried",
+    "emptyTextNode": "The text node is empty, so no image can be generated",
+    "resultUnreadable": "The generation result can't be read right now. Please reopen the canvas."
+  },
+  "sideNodes": {
+    "exporting": "Exporting selected items…",
+    "exported_one": "Exported {{count}} item",
+    "exported_other": "Exported {{count}} items",
+    "exportFailed": "Some selected items couldn't be exported. Make sure they and their original files are still available, then try again.",
+    "title": "Canvas items",
+    "typeFilter": "Node type",
+    "listView": "Switch to list",
+    "gridView": "Switch to thumbnails",
+    "search": "Search nodes",
+    "locate": "Go to node",
+    "empty": "No nodes on this canvas yet",
+    "preview": "Preview",
+    "deselectAll": "Deselect all",
+    "selectAll": "Select all",
+    "selected": "{{count}} selected",
+    "exportSelected": "Export selected",
+    "clearSearch": "Clear search",
+    "filters": {
+      "all": "All",
+      "image": "Images",
+      "video": "Videos",
+      "text": "Text",
+      "audio": "Audio",
+      "group": "Groups"
+    }
+  },
+  "sidePrompts": {
+    "copied": "Prompt copied",
+    "copyFailed": "Couldn't copy",
+    "search": "Search prompts",
+    "none": "No prompts yet",
+    "loading": "Loading prompts",
+    "loadFailed": "Couldn't load. Click to retry.",
+    "noMatch": "No matching prompts",
+    "sourceEmpty": "This source has no prompts yet",
+    "details": "View details",
+    "insert": "Insert into canvas"
+  },
+  "assetSources": {
+    "canvas": "Canvas",
+    "upload": "Upload",
+    "generated": "Generated",
+    "untitled": {
+      "image": "Canvas image",
+      "video": "Canvas video",
+      "audio": "Canvas audio",
+      "text": "Canvas text"
+    },
+    "reference": "Reference image",
+    "imported": "Import",
+    "create": "Create"
+  },
+  "angleLabel": {
+    "front": "front view",
+    "right": "rotated {{degrees}}° right",
+    "left": "rotated {{degrees}}° left",
+    "level": "eye level",
+    "down": "looking down {{degrees}}°",
+    "up": "looking up {{degrees}}°",
+    "summary": "AI multi-angle: {{horizontal}}, {{pitch}}, camera distance {{distance}}, {{lens}} lens"
+  },
+  "generationHistory": {
+    "title": "Generation history",
+    "new": "New",
+    "select": "Select record: {{title}}",
+    "empty": "No generations yet",
+    "deleteTitle": "Delete generation records",
+    "deleteQuestion_one": "Delete {{count}} selected record?",
+    "deleteQuestion_other": "Delete {{count}} selected records?"
+  },
+  "mediaPlayer": {
+    "videoFailed": "This video can't play right now. Please try again.",
+    "audioFailed": "This audio can't play right now. Please try again.",
+    "cancelLoading": "Cancel loading",
+    "playVideo": "Play video",
+    "playAudio": "Play audio"
+  },
+  "themeToggle": "Toggle theme",
+  "imagePreview": {
+    "previous": "Previous image",
+    "next": "Next image",
+    "flipVertical": "Flip vertically",
+    "flipHorizontal": "Flip horizontally",
+    "rotateLeft": "Rotate left",
+    "rotateRight": "Rotate right",
+    "loading": "Loading image…",
+    "readFailed": "This image can't be read right now. Please try again later."
+  },
+  "pagination": {
+    "perPage": "/ page",
+    "jumpTo": "Go to",
+    "confirm": "OK",
+    "page": "Page",
+    "previous": "Previous page",
+    "next": "Next page",
+    "back_one": "Back {{count}} page",
+    "back_other": "Back {{count}} pages",
+    "forward_one": "Forward {{count}} page",
+    "forward_other": "Forward {{count}} pages",
+    "pageSize": "Page size"
+  },
+  "notifications": "Notifications",
+  "markdown": {
+    "copied": "Copied",
+    "copyCode": "Copy code",
+    "copyLink": "Copy link",
+    "copyTable": "Copy table",
+    "copyTableAs": "Copy table as {{format}}",
+    "downloadDiagram": "Download diagram",
+    "downloadDiagramAs": "Download diagram as {{format}}",
+    "downloadFile": "Download file",
+    "downloadImage": "Download image",
+    "downloadTable": "Download table",
+    "downloadTableAs": "Download table as {{format}}",
+    "exitFullscreen": "Exit fullscreen",
+    "externalLinkWarning": "You're about to visit an external website.",
+    "imageNotAvailable": "Image not available",
+    "openExternalLink": "Open external link?",
+    "openLink": "Open link",
+    "resetView": "Reset zoom and pan",
+    "viewFullscreen": "View fullscreen"
+  },
+  "pluginView": {
+    "crashed": "This plugin can't be shown right now. Close it and try again.",
+    "opening": "Opening plugin page…",
+    "unavailable": "This page isn't available",
+    "enableHint": "Turn on the plugin that provides it in Settings.",
+    "backToCanvas": "Back to canvas",
+    "version": "Version",
+    "author": "Author",
+    "readmeFailed": "The plugin's guide couldn't load. Please try again.",
+    "readmeLoading": "Loading guide…"
+  },
+  "syncSettings": {
+    "readFailed": "Couldn't read sync settings. Please open them again.",
+    "synced": "Sync complete: {{details}}.",
+    "domainCount_one": "{{title}}: {{count}} item",
+    "domainCount_other": "{{title}}: {{count}} items",
+    "connectionOk": "Connection works",
+    "saved": "Saved",
+    "url": "Server address",
+    "directory": "Remote folder",
+    "save": "Save settings",
+    "test": "Test connection",
+    "syncNow": "Sync now",
+    "lastSynced": "Last synced {{date}}",
+    "loading": "Reading sync settings…"
+  },
+  "promptsUi": {
+    "saveAssetShort": "Save to assets",
+    "content": "Prompt content",
+    "created": "Created {{date}}",
+    "updated": "Updated {{date}}",
+    "copy": "Copy prompt",
+    "category": "Category",
+    "tags": "Tags",
+    "loadFailed": "Couldn't load prompts",
+    "searchTitle": "Search by title",
+    "savedToAssets": "Added to My assets",
+    "coverFailed": "The text was added, but the cover image couldn't be saved.",
+    "centerTitle": "Prompt center",
+    "total_one": "{{count}} prompt",
+    "total_other": "{{count}} prompts",
+    "searchAll": "Search titles, content or tags"
+  },
+  "channelSponsors": {
+    "kunrouai": {
+      "name": "KunrouAI",
+      "description": "AI visual creation and open API platform"
+    },
+    "apimart": {
+      "name": "APIMart",
+      "description": "Low-cost image and video generation API"
+    },
+    "atlascloud": {
+      "name": "Atlas Cloud",
+      "description": "All-modality AI inference platform"
+    },
+    "metaso": {
+      "name": "Metaso",
+      "description": "MiniMax H3 video generation API"
+    },
+    "88api": {
+      "name": "88API",
+      "description": "Deeply optimized Infinite Canvas fork"
+    },
+    "infistar": {
+      "name": "Infistar.ai",
+      "description": "All-in-one multimodal API"
+    },
+    "compshare": {
+      "name": "Compshare",
+      "description": "H3 video generation API"
+    },
+    "packycode": {
+      "name": "PackyCode",
+      "description": "Stable, efficient API relay service"
+    },
+    "klong": {
+      "name": "Klong",
+      "description": "AI API relay service"
+    },
+    "heyroute": {
+      "name": "HeyRoute",
+      "description": "All-in-one multimodal API provider"
+    }
+  },
+  "canvasActions": {
+    "saveFailed": "The canvas couldn't be saved right now. Please try again.",
+    "copyName": "{{title}} (copy)",
+    "copyFailed": "The canvas copy wasn't saved. Check the original files and try again.",
+    "exportFailed": "Export failed. Please try again.",
+    "clear": "Clear canvas",
+    "exportItem": "item",
+    "exportItemsFile_one": "{{count}} canvas item",
+    "exportItemsFile_other": "{{count}} canvas items",
+    "partialSave": "Saved {{done}} of {{total}} works; the rest weren't saved. Importing again creates copies of the saved works, so you may want to delete the extra copies first.",
+    "exportCurrent": "Export current canvas",
+    "exportingCurrent": "Exporting current canvas…",
+    "exportedCurrent": "Current canvas exported"
+  },
+  "copyFailed": "Couldn't copy. Please copy it manually.",
+  "referenceImages": {
+    "limit": "You've reached the reference image limit. Remove one first.",
+    "addFailed": "The reference image couldn't be added. Check the original image and try again.",
+    "addedToAssets_one": "Added {{count}} reference image. Find it under My assets / Default.",
+    "addedToAssets_other": "Added {{count}} reference images. Find them under My assets / Default.",
+    "saveFailed": "The reference image wasn't added. Make sure the file can be read and saved.",
+    "clipboardUnreadable": "The image on the clipboard can't be read. Click + to add an image.",
+    "pastedToAssets_one": "Pasted {{count}} reference image. Find it under My assets / Default.",
+    "pastedToAssets_other": "Pasted {{count}} reference images. Find them under My assets / Default.",
+    "pasted_one": "Pasted {{count}} reference image",
+    "pasted_other": "Pasted {{count}} reference images",
+    "clipboardFailed": "The pasted image wasn't added. Make sure the file can be read and saved."
+  },
+  "assetFolders": {
+    "default": "Default"
+  },
+  "nodeMenus": {
+    "group": "Group",
+    "groupHint": "Wrap the selected nodes in a group",
+    "ungroup": "Ungroup",
+    "ungroupHint": "Remove the nodes from their group"
+  },
+  "videoFrames": {
+    "first": "first frame",
+    "last": "last frame",
+    "current": "current frame",
+    "captureFirst": "Capture first frame",
+    "captureLast": "Capture last frame",
+    "captureCurrent": "Capture current frame",
+    "created": "Image node created"
+  },
+  "duration": {
+    "minutesSeconds": "{{minutes}}m {{seconds}}s",
+    "seconds": "{{seconds}}s"
+  },
+  "syncErrors": {
+    "withReason": "{{message}} Reason: {{detail}}",
+    "redirect": "The server address redirected. Enter the full address it redirects to.",
+    "auth": "Sign-in failed. Check the account, password and folder permissions.",
+    "directory": "Couldn't create the remote folder. Check the folder and write permissions.",
+    "test": "The connection test failed. Check the address and folder permissions.",
+    "read": "Couldn't read remote files. Check the connection and try again.",
+    "write": "Upload failed. Check free space and write permissions.",
+    "remoteConflict": "Another device updated the remote index. Sync again to merge the latest changes.",
+    "revisionUnavailable": "Couldn't confirm the remote index version. Check that the sync service supports versioned writes and that the browser may read version information.",
+    "invalid": "Check the server address, remote folder and connection settings.",
+    "storageInvalid": "Sync didn't finish. Restore the missing or damaged original files and try again. If the remote folder comes from an older version, keep it and use a new empty folder instead.",
+    "contractMismatch": "The plugin doesn't support this data version. Keep the original folder and sync with a plugin that supports it.",
+    "pluginsChanged": "Enabled plugins changed during sync. Please sync again.",
+    "conflict": "Sync ran into a conflict. Wait until edits on both sides are saved, then try again; close any standalone work you're editing first. If the files differ on each side, keep both originals, import again on one side and update the references.",
+    "storageUnavailable": "Local data couldn't be read or saved. Make sure the workspace is available, save your changes and try again.",
+    "unknown": "That didn't finish. Check the connection, folder and free space, then try again."
+  },
+  "describeImage": {
+    "title": "Describe image as prompt",
+    "prompt": "Write a prompt for AI image generation based on the reference image.\n\nRequirements:\n1. Output only the prompt itself, with no explanation.\n2. Cover the subject, composition, style, lighting, color, materials, camera and mood.\n3. Make it a complete prompt that can be used directly with an image model."
+  },
+  "canvasLibrary": {
+    "numbered": "Canvas {{number}}",
+    "imported_one": "Imported {{count}} canvas",
+    "imported_other": "Imported {{count}} canvases",
+    "importFailed": "Import failed. Choose a canvas package that includes all of its files.",
+    "opening": "Opening canvas…",
+    "eyebrow": "Canvas library",
+    "title": "Canvases",
+    "exportName_one": "Canvases-{{count}}",
+    "exportName_other": "Canvases-{{count}}",
+    "deleteSelected": "Delete selected",
+    "deleteAll": "Delete all",
+    "import": "Import canvas",
+    "loading": "Loading canvases…",
+    "emptyHint": "Create a canvas to save its own nodes, connections and look.",
+    "back": "Back to canvases",
+    "groupSourceOnly": "A group can only be the start of a connection",
+    "pastedText": "Text added from clipboard",
+    "pastedImage": "Image added from clipboard",
+    "pickReferenceHint": "Pick a reference on the canvas · Esc to return to the prompt",
+    "imageDetails": "Image details",
+    "stopTitle": "Stop generating?",
+    "stopDescription": "The current request will be stopped. Anything already generated is kept.",
+    "keepGenerating": "Keep generating",
+    "clearTitle": "Clear canvas?",
+    "clearDescription": "This deletes every node and connection on the current canvas.",
+    "clear": "Clear",
+    "otherTabUnreadable": "Changes from another tab can't be read right now. Please try again later.",
+    "unreadable": "The canvas can't be read right now. Make sure the storage location is available and try again.",
+    "importedTitle": "Imported canvas"
+  },
+  "modelSetup": {
+    "modelRequired": "No model is selected. Close settings, choose a model in the generation panel and send again.",
+    "groupUnavailable": "The channel or group that model “{{name}}” used no longer exists. Choose it again in the generation panel.",
+    "modelUnavailable": "Model “{{name}}” isn't in the current group. Add the model, or choose a model from the right group in the generation panel.",
+    "baseUrlRequired": "Channel “{{channel}}” has no base URL. Edit the channel and enter its base URL.",
+    "apiKeyRequired": "Group “{{group}}” has no key. Edit the group and enter an API key.",
+    "scriptRequired": "Model “{{name}}” has no call method yet. Choose one in channel settings.",
+    "scriptUnavailable": "The call method chosen for model “{{name}}” was deleted or isn't available. Choose another in channel settings.",
+    "scriptCapabilityMismatch": "The call method chosen for model “{{name}}” doesn't fit what the model does. Choose another in channel settings.",
+    "scriptEmpty": "The call method chosen for model “{{name}}” is empty. Choose another or complete the call script."
+  },
+  "agentChat": {
+    "noTextModel": "Choose a working text model in channel settings, then send your message.",
+    "replyIncomplete": "This reply didn't finish. Try again later, or check the model and call method in channel settings.",
+    "compacted": "Earlier messages were summarized and the last two rounds were kept as is. The full chat history is still available.",
+    "saveFailed": "The chat history couldn't be saved. Check your browser storage and try again.",
+    "toolRunning": "Working on the canvas",
+    "toolFailed": "The action didn't finish. Check the canvas, then continue.",
+    "toolDone": "Action complete",
+    "toolsUnsupported": "This call method can't work on the canvas yet. In channel settings, choose a text call method that supports tool calls.",
+    "proxyFailed": "The request through the local proxy didn't finish. Make sure the proxy is running and test the connection under Local proxy in settings.",
+    "networkFailed": "Couldn't reach the selected channel. Check your network and the channel address; if the service doesn't allow direct browser access, set up the local proxy in settings and try again.",
+    "compactionFailed": "Context compaction didn't finish, so this message wasn't sent. Your conversation is unchanged; try compacting again, then continue.",
+    "contextTooRecent": "The last two rounds must be kept, so there's nothing older to compact. Start a new chat or pick a model with a larger context window.",
+    "referenceMissing": "A reference image can't be read right now. Add the image again, then send.",
+    "reasoningUnsupported": "This model's call method doesn't support the selected thinking level. Choose Auto or another level.",
+    "stopped": "Reply stopped. Canvas actions that already finished are kept."
+  },
+  "imageSize": {
+    "unsupported": "Unsupported image size. Use auto, a ratio like 9:16, or a size like 1024x1024.",
+    "positive": "The image ratio must use positive numbers, like 9:16.",
+    "tooWide": "The aspect ratio can't be wider than 3:1. Please adjust the size."
+  },
+  "videoErrors": {
+    "timeout": "Video generation timed out. Please try again later.",
+    "noPlayable": "The video service didn't return a playable video"
+  },
+  "syncDomains": {
+    "canvas": "Canvases",
+    "assets": "My assets",
+    "imageWorkbench": "Image creation",
+    "videoWorkbench": "Video creation",
+    "audioWorkbench": "Audio creation",
+    "works": "Standalone works",
+    "chats": "Canvas chats"
+  },
+  "syncStages": {
+    "readRemote": "Reading remote manifest",
+    "readLocal": "Reading local data",
+    "syncFiles": "Checking and syncing files",
+    "writeLocal": "Saving merged data",
+    "uploadManifest": "Uploading manifest",
+    "done": "Done",
+    "failed": "Sync failed",
+    "waitLocal": "Waiting for local data to load",
+    "complete": "Sync complete"
+  },
+  "configFile": {
+    "invalid": "The settings file isn't in the right format"
+  },
+  "canvasMcp": {
+    "disconnected": "The canvas connection was lost. Make sure the connector is running and try again.",
+    "updateRequired": "Update the canvas connector, then reconnect."
+  },
+  "shared": {
+    "errors": {
+      "MODEL_LIST_AUTH": "Couldn't get the model list. Check the group's key and access permissions.",
+      "MODEL_LIST_LIMITED": "Too many model list requests, or the quota ran out. Please try again later.",
+      "MODEL_LIST_CONNECTION": "Couldn't reach the model service. Check the channel address and your network, then try again.",
+      "MODEL_PROXY": "This request used the local proxy, but it couldn't connect. Start the local proxy, or turn off proxy mode under Local proxy in settings, then try again.",
+      "MODEL_LIST_FAILED": "The model list can't be loaded right now. Check the channel address and list format, then try again.",
+      "MODEL_CONFIG_MISSING": "The selected model's setup is no longer available. Check the channel, key and call method, then try again.",
+      "MODEL_REFERENCE_MISSING": "The reference media can't be read. Choose it again and try again.",
+      "MODEL_FAILED": "This generation didn't finish. Check the model setup or try again later.",
+      "MODEL_AUTH": "Authentication failed. Check the API key, plan permissions or model permissions.",
+      "MODEL_INVALID_KEY": "Invalid token. Check that the API key is correct.",
+      "MODEL_LIMITED": "The request was rate limited or the quota ran out. Please try again later.",
+      "MODEL_NOT_FOUND": "The endpoint doesn't exist (404). Check the base URL and the selected model.",
+      "MODEL_BAD_GATEWAY": "Gateway error (502). The service is temporarily unavailable; please try again later.",
+      "MODEL_BUSY": "The service is busy (503). Please try again later.",
+      "MODEL_TIMEOUT": "The request timed out because the service didn't respond. Try again later or switch channels.",
+      "MODEL_TASK_INTERRUPTED": "The local app stopped before the result was confirmed. Check existing results before deciding whether to generate again.",
+      "MODEL_TASK_CANCELLED": "Stopped waiting for this generation.",
+      "MODEL_TASK_PAUSED": "The video result isn't available yet. You can check again later.",
+      "MODEL_TASK_CONFLICT": "This generation doesn't match the current content. Go back to the original canvas or the generation history to check it.",
+      "MODEL_VIDEO_CONNECTION_CHANGED": "The video task's connection changed. Restore the original channel address and credentials, then check the original task.",
+      "MODEL_VIDEO_CONNECTION_UNVERIFIED": "The connection this video task originally used can't be verified. Find the task ID in the node info and check the result on the original channel.",
+      "MODEL_LOCAL_VIDEO_CONNECTION_UNVERIFIED": "The connection this video task originally used can't be verified. Check the generation history on the channel you submitted it to, by submission time and content.",
+      "MODEL_VIDEO_RECEIPT_UNSAVED": "The video task was submitted, but saving it couldn't be confirmed. Click “Get task status” to try again.",
+      "MODEL_TASK_FAILED": "Video generation didn't finish. Adjust the content or reference media and try again.",
+      "MODEL_TASK_MISSING": "This generation task can't be found. Make sure the workspace you submitted it from is open.",
+      "MODEL_UNAVAILABLE": "Couldn't connect to the local app. Open the address it showed at startup again and try again.",
+      "MODEL_RESULT_MISSING": "The generation result couldn't be read. Check the task later or review the model setup.",
+      "SCRIPT_STORAGE_REQUIRED": "This reference media needs a public link. Fill in the upload details under Object storage in settings, or use a public link instead.",
+      "SCRIPT_STORAGE_PUBLIC_URL_REQUIRED": "Enter a publicly reachable address under Object storage; local or intranet addresses can't be used for generation.",
+      "SCRIPT_STORAGE_UPLOAD_FAILED": "Uploading the reference media failed. Check the object storage address, keys, write permission and CORS settings, then try again.",
+      "SCRIPT_VIDEO_REFERENCES_UNSUPPORTED": "This call method doesn't support this combination of reference media. Adjust the media as the script describes, or switch call methods.",
+      "SCRIPT_IMAGE_REQUIRED": "Connect a reference image and try again.",
+      "SCRIPT_IMAGE_AUDIO_REQUIRED": "This call method needs one image and one audio clip. Adjust the reference media and try again.",
+      "SCRIPT_AUDIO_RESULT_MISSING": "The response has no playable audio. Make sure the selected model supports audio generation.",
+      "SCRIPT_REFERENCE_URL_REQUIRED": "This call method needs public links for video reference media. Replace the local files and try again.",
+      "SCRIPT_REFERENCE_READ_FAILED": "The reference media can't be read. Upload it again, or turn on the local proxy in settings and try again.",
+      "SCRIPT_IMAGE_SIZE_REQUIRED": "This call method needs an image size. Choose a resolution and aspect ratio, then try again.",
+      "SCRIPT_ENTRY_REQUIRED": "The script must define main(params). Use the starting template to fill it in.",
+      "SCRIPT_NOT_IMPLEMENTED": "The script has no call code yet. Finish editing it and try again.",
+      "SCRIPT_TEXT_INCOMPLETE": "The text wasn't generated completely. Ask for shorter content and try again.",
+      "PLUGIN_INVALID": "This package isn't a usable canvas plugin. Check the package name and version.",
+      "PLUGIN_INCOMPATIBLE": "This plugin has no version for the current app version yet. Update the app, then install it.",
+      "PLUGIN_DOWNLOAD_FAILED": "Couldn't get the plugin. Check the registry address and your network, then try again.",
+      "PLUGIN_INSTALL_FAILED": "The plugin install didn't finish. Check the plugin name, version and registry, then try again.",
+      "PLUGIN_PACKAGE_TOO_LARGE": "The plugin package is over 30 MB. Trim its assets and try again.",
+      "PLUGIN_PACKAGE_INVALID": "The plugin package can't be read. Make sure you uploaded a .tgz file made by pnpm pack.",
+      "PLUGIN_LOAD_FAILED": "The plugin failed to start. Turn it off and on again, or update it.",
+      "PLUGIN_NOT_FOUND": "The plugin is no longer available. Please reinstall it.",
+      "PLUGIN_TASK_UNAVAILABLE": "This task can't be viewed. Use the plugin that started it and open the original work.",
+      "PLUGIN_CHAT_BUSY": "The conversation is in use. Deal with any unsent draft, wait for the reply and saving to finish, then try again.",
+      "PLUGIN_CONFLICT": "The plugin's feature ID clashes with an existing feature. Ask the plugin author to change it.",
+      "PLUGIN_CONTRACT_MISMATCH": "The plugin's features don't match this version. Update the plugins involved.",
+      "PLUGIN_SCOPE_CLOSED": "The page was closed, so the plugin action was canceled.",
+      "PLUGIN_INACTIVE": "The plugin was turned off, so the action was canceled.",
+      "PLUGIN_PROJECT_CHANGED": "The canvas changed, so the action was canceled.",
+      "PLUGIN_OPERATION_FAILED": "The plugin action didn't finish. Try again or contact the plugin author.",
+      "PLUGIN_DEVELOPMENT_ONLY": "Load local plugins in development mode.",
+      "STORAGE_UNAVAILABLE": "Can't save or read right now. Make sure the local app is still running and the folder is writable, then try again.",
+      "STORAGE_FILE_EXISTS": "A file already exists here. Please check the existing content.",
+      "STORAGE_INVALID": "The content format can't be read. Check the selected folder or the imported file.",
+      "STORAGE_WORK_TIME_MISSING": "A standalone work has no save time. Open it, edit and save it, then sync again.",
+      "STORAGE_CHAT_PROJECT_MISSING": "An old conversation deletion record can't be matched to a canvas. Keep the original workspace, export the canvases you need and import them into the new workspace before syncing.",
+      "STORAGE_CHAT_DELETED": "This conversation was deleted. Start a new one to continue.",
+      "WORKSPACE_LOCKED": "This folder is in use. Quit the local app that's using it first.",
+      "MODEL_NETWORK": "Network error"
+    },
+    "canvasErrors": {
+      "CANVAS_DISCONNECTED": "The target page disconnected. Reconnect, then continue.",
+      "CANVAS_NOT_OPEN": "Open a specific canvas first, then try this again.",
+      "CANVAS_CHANGED": "The canvas was switched. Read the target canvas again, then continue.",
+      "CANVAS_TIMEOUT": "The canvas hasn't returned a result yet. Check the actual state first, and don't resubmit the generation.",
+      "UNKNOWN_TOOL": "That tool doesn't exist. Reload the tool list.",
+      "TOOL_CANCELLED": "This tool call was stopped.",
+      "INVALID_ARGUMENTS": "The arguments don't match what the tool expects. Fix them as the tool description says.",
+      "INVALID_PATH": "Provide a page path on this site.",
+      "NODE_NOT_FOUND": "Some nodes no longer exist. Read the canvas again and use existing node IDs.",
+      "STORAGE_UNAVAILABLE": "The canvas hasn't been saved. Make sure the storage location is available and try again.",
+      "CONNECTION_ID_EXISTS": "That connection ID already exists. Use a new ID.",
+      "NODE_ID_EXISTS": "That node ID already exists. Use a new ID.",
+      "GROUP_NOT_FOUND": "The group doesn't exist, or the selected nodes aren't grouped.",
+      "GROUP_REQUIRES_MEMBERS": "A group needs at least two members. Add more nodes.",
+      "GROUP_MEMBER_INVALID": "Members must be regular nodes on the current canvas, not groups.",
+      "GROUP_CONNECTION_TARGET": "A group can only be the source of a connection. Connect it to the node that should generate.",
+      "ASSET_NOT_FOUND": "That asset doesn't exist. Look up the asset list again.",
+      "REFERENCE_IMAGE_MISSING": "This reference image can't be found in the current project. Choose or upload it again.",
+      "CANVAS_TOOL_FAILED": "The action didn't finish. Check the current canvas and arguments, then try again."
+    },
+    "storageCategories": {
+      "state": "App data",
+      "projects": "Canvas projects",
+      "works": "Standalone works",
+      "preferences": "Display preferences",
+      "images": "Image files",
+      "previews": "Image thumbnails",
+      "media": "Audio and video files",
+      "imageRecords": "Image records",
+      "videoRecords": "Video records",
+      "audioRecords": "Audio records",
+      "agentRecords": "Agent records",
+      "chats": "Assistant messages",
+      "promptCache": "Prompt cache",
+      "library": "Asset library",
+      "scripts": "Call scripts",
+      "pluginPackages": "Installed plugins",
+      "pluginData": "Plugin data",
+      "private": "Private settings and tasks",
+      "other": "Other files"
+    },
+    "nodeTitles": {
+      "image": "Image",
+      "text": "Text",
+      "video": "Video",
+      "audio": "Audio",
+      "group": "Group"
+    },
+    "generationTitles": {
+      "text": "Text generation",
+      "image": "Image generation",
+      "video": "Video generation",
+      "audio": "Audio generation"
+    },
+    "callScripts": {
+      "openai-image": {
+        "name": "Images image generation",
+        "description": "Generate: POST /v1/images/generations\nEdit: POST /v1/images/edits"
+      },
+      "openai-text": {
+        "name": "Responses text",
+        "description": "POST /v1/responses"
+      },
+      "openai-video": {
+        "name": "Videos video",
+        "description": "POST /v1/videos\nText-to-video / single reference image; check and download: /{id}, /{id}/content."
+      },
+      "openai-multimodal-video": {
+        "name": "Videos (extended) video",
+        "description": "POST /v1/videos\nNeeds support for the first_frame, image[], video[] and audio[] extension fields."
+      },
+      "openai-audio": {
+        "name": "Speech audio",
+        "description": "POST /v1/audio/speech"
+      },
+      "openai-chat-image": {
+        "name": "Chat Completions image generation",
+        "description": "POST /v1/chat/completions\nNeeds support for image generation in chat."
+      },
+      "openai-responses-image": {
+        "name": "Responses image generation",
+        "description": "POST /v1/responses\nNeeds support for the image_generation tool."
+      },
+      "openai-chat-text": {
+        "name": "Chat Completions text",
+        "description": "POST /v1/chat/completions"
+      },
+      "openai-chat-audio": {
+        "name": "Chat Completions audio",
+        "description": "POST /v1/chat/completions\nSupports audio data or audio links; speech speed is controlled by the reading instructions."
+      },
+      "anthropic-text": {
+        "name": "Messages text",
+        "description": "POST /v1/messages\nOutput limit: 16384 tokens."
+      },
+      "gemini-image": {
+        "name": "Gemini image generation",
+        "description": "POST /v1beta/models/{model}:generateContent"
+      },
+      "gemini-text": {
+        "name": "Gemini text",
+        "description": "POST /v1beta/models/{model}:streamGenerateContent?alt=sse"
+      },
+      "gemini-video": {
+        "name": "Gemini video",
+        "description": "Create: POST /v1beta/models/{model}:predictLongRunning\nCheck: GET /v1beta/{taskId}"
+      },
+      "agnes-image": {
+        "name": "Agnes image generation",
+        "description": "Generate / reference images: POST /v1/images/generations"
+      },
+      "agnes-text": {
+        "name": "Agnes text",
+        "description": "POST /v1/chat/completions"
+      },
+      "agnes-video": {
+        "name": "Agnes video",
+        "description": "Create: POST /v1/videos\nCheck: GET /agnesapi?video_id={id}&model_name={model}\nReference media needs public links."
+      },
+      "seedance-video": {
+        "name": "Seedance video",
+        "description": "POST /api/v3/contents/generations/tasks\nDoubao / Volcano Ark; supports first/last frames and multi-media reference."
+      },
+      "wan-video": {
+        "name": "Wan video",
+        "description": "POST /api/v1/services/aigc/{video-generation|image2video}/video-synthesis\nWan; picks text-to-video, image-to-video, first/last frames, audio-driven or multi-media reference by model."
+      },
+      "kling-video": {
+        "name": "Kling video",
+        "description": "POST /v1/videos/{text2video|image2video}\nKling; text-to-video without images, image-to-video with images; needs an issued JWT."
+      },
+      "vidu-video": {
+        "name": "Vidu video",
+        "description": "POST /ent/v2/{text2video|img2video|start-end2video|reference2video}\nThe path is chosen by the reference media."
+      },
+      "hailuo-video": {
+        "name": "MiniMax video",
+        "description": "POST /v1/video_generation\nHailuo 01 / 02 / 2.3; text-to-video and first/last frames."
+      },
+      "grok-image": {
+        "name": "Grok image generation",
+        "description": "Generate: POST /v1/images/generations\nEdit: POST /v1/images/edits\nSupports single and multi-image reference; quality can be auto, low or medium."
+      },
+      "grok-video-generations": {
+        "name": "Grok video",
+        "description": "POST /v1/videos/generations\nSupports text-to-video, image-to-video and multi-image reference; first/last frames need a 1.5 model, and audio file references need extra permission."
+      },
+      "grok2api-video": {
+        "name": "Grok2API video",
+        "description": "POST /v1/videos/generations\nCheck: GET /v1/videos/{request_id}\nSupports text-to-video, a single first frame and multi-image reference; no last frame, video or audio media. Sound and watermark are up to the service."
+      }
     }
   }
 }

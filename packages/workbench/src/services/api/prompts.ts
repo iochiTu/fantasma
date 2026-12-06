@@ -1,5 +1,7 @@
 import { appDatabase } from "@workbench/utils/indexed-db";
 import localforage from "localforage";
+import { formatDate } from "@fantasmai/i18n";
+import { currentLocale, t } from "@workbench/lib/i18n";
 
 import { runPromptSource, type RawPrompt } from "./prompt-source-runtime";
 import { usePromptSourceStore } from "@workbench/stores/use-prompt-source-store";
@@ -47,7 +49,7 @@ type SourceCache = PromptSourceStatus & {
 };
 
 const cacheTtlMs = 1000 * 60 * 60;
-const refreshFailure = "提示词来源更新失败，请检查来源地址后重试。";
+const refreshFailure = t("workbench:promptSources.refreshFailed");
 const promptCacheStore = localforage.createInstance({ name: appDatabase, storeName: "prompt_cache" });
 const loadingSources = new Map<PromptSource, Promise<PromptSourceRefreshResult | null>>();
 let refreshQueue = Promise.resolve();
@@ -73,6 +75,56 @@ function withSourceMeta(source: PromptSource, items: RawPrompt[]): Prompt[] {
         category: source.name,
         githubUrl: item.sourceUrl || source.homepage,
     }));
+}
+
+const CJK_TEXT = /[\u3400-\u9fff\uf900-\ufaff]/;
+
+type PromptTranslations = { titles: Record<string, string>; terms: Record<string, string> };
+
+const translationFiles: Record<string, () => Promise<{ default: PromptTranslations }>> = {
+    en: () => import("./prompt-translations/en.json"),
+    es: () => import("./prompt-translations/es.json"),
+    "pt-BR": () => import("./prompt-translations/pt-BR.json"),
+};
+const loadedTranslations = new Map<string, Promise<PromptTranslations | null>>();
+
+function promptTranslations(locale: string) {
+    let loading = loadedTranslations.get(locale);
+    if (!loading) {
+        const load = translationFiles[locale];
+        loading = load ? load().then((module) => module.default, () => null) : Promise.resolve(null);
+        loadedTranslations.set(locale, loading);
+    }
+    return loading;
+}
+
+/** Translates a label made of comma-separated terms; Chinese terms with no translation (such as author names) are dropped. */
+function translateTerms(text: string, terms: Record<string, string>) {
+    const parts = text.split(/\s*,\s*/).map((part) => terms[part] ?? part).filter((part) => part && !CJK_TEXT.test(part));
+    return [...new Set(parts)].join(", ");
+}
+
+function translateLabels(item: Prompt, { titles, terms }: PromptTranslations): Prompt {
+    if (!CJK_TEXT.test([item.title, item.description, ...item.tags].join("\n"))) return item;
+    return {
+        ...item,
+        title: titles[item.title] ?? item.title,
+        description: terms[item.description] ?? translateTerms(item.description, terms),
+        tags: [...new Set(item.tags.map((tag) => terms[tag] ?? tag).filter((tag) => !CJK_TEXT.test(tag)))],
+    };
+}
+
+/**
+ * The built-in sources are third-party collections written mostly in Chinese. Outside Chinese, translate the labels
+ * of their prompts that are written in another language (`prompt-translations/`), then show only the prompts left
+ * with no Chinese text. Sources the user added are shown as they are.
+ */
+async function inUserLanguage(source: PromptSource, items: Prompt[]): Promise<Prompt[]> {
+    const locale = currentLocale();
+    if (!source.builtIn || locale === "zh-CN") return items;
+    const translations = await promptTranslations(locale);
+    const labeled = translations ? items.map((item) => (CJK_TEXT.test(item.prompt) ? item : translateLabels(item, translations))) : items;
+    return labeled.filter((item) => !CJK_TEXT.test([item.title, item.prompt, item.description, ...item.tags].join("\n")));
 }
 
 async function readSourceCache(source: PromptSource) {
@@ -130,13 +182,13 @@ async function getSourcePrompts(source: PromptSource): Promise<Prompt[]> {
     if (cached) {
         const stale = Date.now() - cached.fetchedAt >= cacheTtlMs;
         if (stale) void getOrStartRefresh(source).catch(() => undefined);
-        return withSourceMeta(source, cached.items);
+        return inUserLanguage(source, withSourceMeta(source, cached.items));
     }
     const result = await getOrStartRefresh(source);
     if (!result) return [];
     if (!result.success) throw new Error(result.lastError);
     const latest = await readSourceCache(source);
-    return usePromptSourceStore.getState().sources.includes(source) ? latest?.items ?? [] : [];
+    return usePromptSourceStore.getState().sources.includes(source) ? inUserLanguage(source, withSourceMeta(source, latest?.items ?? [])) : [];
 }
 
 async function getAllPrompts(): Promise<Prompt[]> {
@@ -159,7 +211,8 @@ export async function fetchPrompts({ keyword = "", tag = [], category = ALL_PROM
     const normalizedPageSize = Math.max(1, Math.min(100, pageSize));
     const withoutTagFilter = filterPrompts(items, { keyword: normalizedKeyword, category, tags: [] });
     const filtered = filterPrompts(items, { keyword: normalizedKeyword, category, tags: tag });
-    const categories = enabledSources().map((source) => source.name);
+    // A built-in source with nothing in the user's language would only show an empty list.
+    const categories = enabledSources().filter((source) => !source.builtIn || items.some((item) => item.sourceId === source.id)).map((source) => source.name);
 
     return {
         items: filtered.slice((normalizedPage - 1) * normalizedPageSize, normalizedPage * normalizedPageSize),
@@ -171,15 +224,15 @@ export async function fetchPrompts({ keyword = "", tag = [], category = ALL_PROM
 
 export async function fetchSourcePrompts(sourceId: string): Promise<Prompt[]> {
     const source = usePromptSourceStore.getState().sources.find((item) => item.id === sourceId);
-    if (!source) throw new Error("提示词来源不存在");
+    if (!source) throw new Error(t("workbench:promptSources.missing"));
     return getSourcePrompts(source);
 }
 
 export async function refreshSource(sourceId: string): Promise<PromptSourceRefreshResult> {
     const source = usePromptSourceStore.getState().sources.find((item) => item.id === sourceId);
-    if (!source) throw new Error("提示词来源不存在");
+    if (!source) throw new Error(t("workbench:promptSources.missing"));
     const result = await getOrStartRefresh(source);
-    if (!result) throw new Error("提示词来源已更改，请重新拉取。");
+    if (!result) throw new Error(t("workbench:promptSources.changed"));
     if (!result.success) throw new Error(result.lastError);
     return result;
 }
@@ -240,5 +293,5 @@ function isActiveOption(value: string) {
 
 export function formatPromptDate(value: string) {
     const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+    return Number.isNaN(date.getTime()) ? "" : formatDate(currentLocale(), date, { dateStyle: "medium" });
 }

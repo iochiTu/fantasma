@@ -2,9 +2,9 @@ import { createVideoProtocolScript } from "./video-template.js";
 
 export const viduScripts = [createVideoProtocolScript(
     "vidu-video",
-    "Vidu 协议视频",
+    "Vidu video",
     "/ent/v2",
-    "POST {root}/{text2video|img2video|start-end2video|reference2video}\n按参考素材选择路径。",
+    "POST {root}/{text2video|img2video|start-end2video|reference2video}\nThe path is chosen by the reference media.",
     { logo: "/icons/vidu.svg" },
     {
         query: String.raw`if (taskId) {

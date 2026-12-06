@@ -7,6 +7,7 @@ import { ArrowDownIcon, DownloadIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useCallback } from "react";
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
+import { t } from "@workbench/lib/i18n";
 
 export type ConversationProps = ComponentProps<typeof StickToBottom>;
 
@@ -42,8 +43,8 @@ export type ConversationEmptyStateProps = ComponentProps<"div"> & {
 
 export const ConversationEmptyState = ({
   className,
-  title = "还没有消息",
-  description = "发送消息后，对话会显示在这里",
+  title = t("workbench:chat.emptyTitle"),
+  description = t("workbench:chat.emptyDescription"),
   icon,
   children,
   ...props
@@ -88,7 +89,7 @@ export const ConversationScrollButton = ({
           "absolute bottom-4 left-[50%] translate-x-[-50%] rounded-full dark:bg-background dark:hover:bg-muted",
           className
         )}
-        aria-label="回到底部"
+        aria-label={t("workbench:chat.scrollBottom")}
         onClick={handleScrollToBottom}
         size="icon"
         type="button"

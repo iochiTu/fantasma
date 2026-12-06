@@ -2,12 +2,14 @@ import { useRef } from "react";
 import { AlertDialog } from "radix-ui";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { LoaderCircle, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { useCanvasStore } from "@workbench/stores/canvas/use-canvas-store";
 import { useCanvasUiStore } from "@workbench/stores/canvas/use-canvas-ui-store";
 import { useCanvasProjectActions } from "@workbench/hooks/use-canvas-project-actions";
 
 export function CanvasDeleteProjectsDialog() {
+    const { t } = useTranslation(["workbench", "common"]);
     const ids = useCanvasUiStore((state) => state.deleteProjectIds);
     const setDeleteIds = useCanvasUiStore((state) => state.setDeleteProjectIds);
     const removeSelectedIds = useCanvasUiStore((state) => state.removeSelectedProjectIds);
@@ -32,17 +34,17 @@ export function CanvasDeleteProjectsDialog() {
                         event.preventDefault();
                         if (opener.current?.isConnected && (document.activeElement === document.body || event.currentTarget instanceof HTMLElement && event.currentTarget.contains(document.activeElement))) opener.current.focus({ preventScroll: true });
                     }}>
-                    <button type="button" aria-label="关闭" className="absolute right-3 top-3 grid size-8 cursor-pointer place-items-center rounded text-current/50 hover:bg-muted hover:text-current" onClick={() => setDeleteIds([])}>
+                    <button type="button" aria-label={t("common:actions.close")} className="absolute right-3 top-3 grid size-8 cursor-pointer place-items-center rounded text-current/50 hover:bg-muted hover:text-current" onClick={() => setDeleteIds([])}>
                         <X aria-hidden className="size-5" strokeWidth={1.7} />
                     </button>
-                    <AlertDialog.Title className="mb-2 pr-8 text-base font-semibold leading-6">删除画布？</AlertDialog.Title>
+                    <AlertDialog.Title className="mb-2 pr-8 text-base font-semibold leading-6">{t("deleteCanvases.title")}</AlertDialog.Title>
                     <AlertDialog.Description className="text-sm text-stone-500">
-                        {failed ? "部分画布尚未删除完成，请重试。" : `将删除 ${ids.length} 个画布，节点、连线和聊天记录也会一起移除。正在进行的聊天将停止。`}
+                        {failed ? t("deleteCanvases.partial") : t("deleteCanvases.description", { count: ids.length })}
                     </AlertDialog.Description>
                     <footer className="mt-3 flex justify-end gap-2">
-                        <AlertDialog.Cancel asChild><Button variant="outline" aria-label={deleting || failed ? "关闭" : "取消"}>{deleting || failed ? "关 闭" : "取 消"}</Button></AlertDialog.Cancel>
-                        <Button variant="destructive" className="bg-(--workbench-message-error) enabled:text-white! hover:bg-(--workbench-message-error)" aria-label={failed ? "重试删除" : "删除"} aria-busy={deleting} disabled={deleting} onClick={confirm}>
-                            {deleting && <LoaderCircle aria-hidden className="size-4 animate-spin" />}{failed ? "重试删除" : "删 除"}
+                        <AlertDialog.Cancel asChild><Button variant="outline">{deleting || failed ? t("common:actions.close") : t("common:actions.cancel")}</Button></AlertDialog.Cancel>
+                        <Button variant="destructive" className="bg-(--workbench-message-error) enabled:text-white! hover:bg-(--workbench-message-error)" aria-busy={deleting} disabled={deleting} onClick={confirm}>
+                            {deleting && <LoaderCircle aria-hidden className="size-4 animate-spin" />}{failed ? t("deleteCanvases.retry") : t("common:actions.delete")}
                         </Button>
                     </footer>
                 </AlertDialog.Content>

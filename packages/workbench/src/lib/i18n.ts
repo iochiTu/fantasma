@@ -4,6 +4,8 @@ import "dayjs/locale/es";
 import "dayjs/locale/pt-br";
 import "dayjs/locale/zh-cn";
 import { initReactI18next } from "react-i18next";
+import { setDialogCloseLabel } from "@infinite-canvas/plugin-sdk/ui/dialog";
+import { setSharedTranslator } from "@infinite-canvas/shared/messages";
 
 const STORAGE_KEY = "fantasmai:locale";
 const DAYJS_LOCALES: Record<Locale, string> = { en: "en", es: "es", "pt-BR": "pt-br", "zh-CN": "zh-cn" };
@@ -46,6 +48,9 @@ function applyDocumentLocale(locale: string) {
 }
 
 applyDocumentLocale(i18n.language);
+setDialogCloseLabel(() => i18n.t("common:actions.close"));
+// Shared packages carry English text keyed by code; show it in the user's language when we have a translation.
+setSharedTranslator((key, fallback) => i18n.exists(`workbench:shared.${key}`) ? i18n.t(`workbench:shared.${key}` as never) : fallback);
 i18n.on("languageChanged", applyDocumentLocale);
 
 export function currentLocale(): Locale {

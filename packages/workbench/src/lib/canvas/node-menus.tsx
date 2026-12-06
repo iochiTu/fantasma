@@ -4,6 +4,7 @@ import { canvasApply, canvasDeleteNodes, canvasGroupNodes, canvasUngroupNodes, m
 import { PluginError } from "@infinite-canvas/shared/plugins";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import type { CanvasSession } from "./canvas-session";
+import { t } from "@workbench/lib/i18n";
 
 export function registerCanvasNodeMenus(session: CanvasSession) {
     return builtinPlugin.extensions.contribute(menus, {
@@ -15,14 +16,14 @@ export function registerCanvasNodeMenus(session: CanvasSession) {
                 if (session.signal.aborted || canvas.projectId !== session.projectId) return items;
                 const options = { scope: canvas.scope };
                 if (target.location === "canvas.connectionContext") return [...items, {
-                    id: "builtin:delete", type: "action", icon: <Trash2 />, title: "删除", danger: true,
+                    id: "builtin:delete", type: "action", icon: <Trash2 />, title: t("common:actions.delete"), danger: true,
                     run: () => ctx.commands.execute(canvasApply, { ops: [{ type: "delete_connections", ids: [target.connectionId] }] }, options),
                 }];
                 if (target.location !== "canvas.nodeContext" && target.location !== "canvas.selectionToolbar") return items;
                 const nodeIds = target.location === "canvas.selectionToolbar" ? [...target.nodeIds] : [...canvas.getSelectedIds()];
                 const selected = new Set(nodeIds);
                 const actions: PluginMenuItem[] = [];
-                for (const [command, title, tooltip, Icon] of [[canvasGroupNodes, "打组", "用组节点包住选中节点", Group], [canvasUngroupNodes, "解散组", "取消节点分组", Ungroup]] as const) {
+                for (const [command, title, tooltip, Icon] of [[canvasGroupNodes, t("workbench:nodeMenus.group"), t("workbench:nodeMenus.groupHint"), Group], [canvasUngroupNodes, t("workbench:nodeMenus.ungroup"), t("workbench:nodeMenus.ungroupHint"), Ungroup]] as const) {
                     if (!ctx.commands.canExecute(command, { nodeIds }, options)) continue;
                     actions.push({
                         id: command === canvasGroupNodes ? "builtin:group" : "builtin:ungroup",
@@ -38,11 +39,11 @@ export function registerCanvasNodeMenus(session: CanvasSession) {
                 }
                 if (target.location === "canvas.selectionToolbar") return [...actions, ...items];
                 return [...actions, {
-                    id: "builtin:duplicate", type: "action", icon: <Plus />, title: "复制",
+                    id: "builtin:duplicate", type: "action", icon: <Plus />, title: t("workbench:nodeStatus.duplicate"),
                     disabled: !ctx.commands.canExecute(nodeDuplicate, { nodeId: target.nodeId }, options),
                     run: () => ctx.commands.execute(nodeDuplicate, { nodeId: target.nodeId }, options),
                 }, ...items, {
-                    id: "builtin:delete", type: "action", icon: <Trash2 />, title: "删除", danger: true,
+                    id: "builtin:delete", type: "action", icon: <Trash2 />, title: t("common:actions.delete"), danger: true,
                     disabled: !ctx.commands.canExecute(canvasDeleteNodes, { nodeIds: [target.nodeId] }, options),
                     run: () => ctx.commands.execute(canvasDeleteNodes, { nodeIds: [target.nodeId] }, options),
                 }];

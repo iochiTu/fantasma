@@ -74,7 +74,7 @@ const generationFlowSchema = z.object({
     title: z.string().optional(),
     x: z.number().optional(),
     y: z.number().optional(),
-    referenceNodeIds: z.array(z.string()).optional().describe("已有参考节点或组节点的 ID。组会展开为其中有效的文本、图片、视频和音频，同一素材不重复使用。"),
+    referenceNodeIds: z.array(z.string()).optional().describe("IDs of existing reference nodes or group nodes. Groups expand to the valid text, images, video and audio inside them, and the same media is never used twice."),
 });
 
 export const toolInputSchemas = {
@@ -94,17 +94,17 @@ export const toolInputSchemas = {
 } satisfies Record<ToolName, z.AnyZodObject>;
 
 export const toolDescriptions: Record<ToolName, string> = {
-    canvas_get_state: "读取精简画布概览：节点标识、类型、标题、位置、尺寸、状态、组成员和文本预览。可按 ids、types、selectedOnly、groupId、keyword 组合筛选；includeConnections=false 可省略连线，否则返回相关连线。一次最多返回 200 个节点，超出时 truncated 为 true，用 offset 翻页或缩小筛选范围。完整文本和生成参数用 canvas_get_nodes 按 ID 读取。所有位置均为画布绝对坐标。",
-    canvas_get_nodes: "按 ids（最多 50 个）读取节点的完整文本、生成参数、媒体尺寸及组成员，不返回媒体编码、历史图片内容或内部字段；不存在的 ID 在 missingIds 中列出。",
-    canvas_list_models: "查询可选模型 ID、用途及当前默认模型，可按 capability 和 keyword 筛选。生成时传返回的 id，不猜模型名。",
-    canvas_apply_ops: "批量操作画布，只返回本次变化和已提交生成的节点 ID。ops 一次最多 200 个，type 支持 add_node、update_node（title/position/width/height/metadata，文本用 metadata.content，提示词用 metadata.prompt）、move_nodes（绝对坐标或 dx/dy）、group_nodes、ungroup_nodes、set_group_members、delete_node、delete_connections、connect_nodes、set_viewport、select_nodes、run_generation（返回 submittedNodeIds 仅表示已提交）。新节点可指定 id，供同批后续操作引用；新增节点若与已有节点重叠，会自动向右顺延，以返回的 position 为准。组是真实分组：group_nodes 把已有节点打组，不要用文本标题代替；不支持嵌套组，组可作连线来源但不能作目标；移动组同步移动成员，同批显式指定成员位置时以成员为准；ungroup_nodes 可解散组或把成员移出；set_group_members 用 nodeIds 替换完整成员；删除组保留成员，删除成员需显式列出 ID。",
-    canvas_list_references: "列出当前项目聊天中最近上传的 50 张参考图片，返回 storageKey、名称和原始尺寸，不返回图片数据。",
-    canvas_insert_media: "把素材放入当前画布，保持原始比例，返回新节点 ID。assetId 来自 assets_list，支持文本、图片、视频、音频；storageKey 来自 canvas_list_references，插入聊天里上传的图片原图。可选 x、y 指定位置，默认接在现有内容右侧。随后可将节点作为生成流程的 referenceNodeIds。不要用空占位节点或编造图片地址。",
-    canvas_view_image: "查看图片内容：nodeId 读取图片节点（批量图片取第一张成功的），或用 storageKey 读取素材、参考图及节点详情中的图片。返回缩小到长边 1024 的图片，用来判断生成结果或理解参考图；需要处理多张时逐张查看。",
-    canvas_create_text_nodes: "创建一个或多个文本节点；items 填 text、title 和可选位置，支持统一排列。",
-    canvas_create_generation_flow: "创建生成流程，mode 选择 text/image/video/audio，referenceNodeIds 复用已有素材。autoRun=true 提交生成，省略或 false 只创建流程。返回 createdNodeIds、变化节点及 submittedNodeIds；提交后用 generation_get_status 查询结果。",
-    generation_get_status: "查询当前画布和工作台生成记录。scope 过滤来源，taskId 查询工作台返回的记录编号，nodeIds 查询画布节点。批量结果包含成功数、失败数及本地调用编号 taskIds。",
-    prompts_search: "搜索提示词库（第三方提示词合集），支持 keyword、category、tags 过滤和 page/pageSize 分页，返回标题、提示词、分类与标签。",
-    assets_list: "列出用户「我的素材」，支持 ids、kind、keyword 和分页。默认只返回标识与摘要；includeContent=true 按需读取文本原文（此时每页最多 20 条）或图片存储标识和尺寸，不返回媒体编码。",
-    assets_add: "向「我的素材」新增素材。kind=text 时用 content 传文本内容；kind=image 时用 imageUrl 传图片地址或 dataURL。可附带 title、source、note。",
+    canvas_get_state: "Read a compact canvas overview: node IDs, types, titles, positions, sizes, status, group members and text previews. Filter by any combination of ids, types, selectedOnly, groupId and keyword; includeConnections=false leaves out connections, otherwise related connections are returned. At most 200 nodes are returned at once; when there are more, truncated is true, so page with offset or narrow the filter. Read full text and generation settings by ID with canvas_get_nodes. All positions are absolute canvas coordinates.",
+    canvas_get_nodes: "Read the full text, generation settings, media sizes and group members of nodes by ids (up to 50). Media encodings, past image content and internal fields aren't returned; IDs that don't exist are listed in missingIds.",
+    canvas_list_models: "Look up available model IDs, what they're for and the current default models; filter by capability and keyword. Pass the returned id when generating, and don't guess model names.",
+    canvas_apply_ops: "Apply batch operations to the canvas; returns only what changed and the IDs of nodes whose generation was submitted. Up to 200 ops at once. Supported types: add_node, update_node (title/position/width/height/metadata; text goes in metadata.content and prompts in metadata.prompt), move_nodes (absolute coordinates or dx/dy), group_nodes, ungroup_nodes, set_group_members, delete_node, delete_connections, connect_nodes, set_viewport, select_nodes, run_generation (submittedNodeIds only means submitted). New nodes may specify an id so later ops in the same batch can refer to them; a new node that overlaps existing ones is moved to the right automatically, so trust the returned position. Groups are real groups: group_nodes groups existing nodes, so don't use a text heading instead. Nested groups aren't supported, and a group can be the source of a connection but not the target. Moving a group moves its members, unless the same batch sets member positions explicitly. ungroup_nodes dissolves a group or moves members out of it; set_group_members replaces the full member list with nodeIds. Deleting a group keeps its members; to delete members, list their IDs explicitly.",
+    canvas_list_references: "List the 50 most recent reference images uploaded in the current project's chat, with storageKey, name and original size; image data isn't returned.",
+    canvas_insert_media: "Place media on the current canvas at its original aspect ratio and return the new node ID. assetId comes from assets_list and supports text, images, video and audio; storageKey comes from canvas_list_references and inserts the original of an image uploaded in chat. Optional x and y set the position; by default it goes to the right of existing content. The node can then be used in referenceNodeIds of a generation flow. Don't use empty placeholder nodes or invent image URLs.",
+    canvas_view_image: "View image content: nodeId reads an image node (for image sets, the first successful image), or storageKey reads an image from assets, reference images or node details. Returns the image scaled so its long side is 1024, for judging generation results or understanding reference images; to handle several images, view them one at a time.",
+    canvas_create_text_nodes: "Create one or more text nodes; fill items with text, title and an optional position, and lay them out together.",
+    canvas_create_generation_flow: "Create a generation flow. mode picks text/image/video/audio, and referenceNodeIds reuses existing media. autoRun=true submits the generation; leaving it out or false only creates the flow. Returns createdNodeIds, the changed nodes and submittedNodeIds; after submitting, check results with generation_get_status.",
+    generation_get_status: "Check generation records for the current canvas and workbench. scope filters by source, taskId looks up a record number returned by the workbench, and nodeIds looks up canvas nodes. Batch results include success and failure counts and the local call IDs in taskIds.",
+    prompts_search: "Search the prompt library (a third-party prompt collection), filtering by keyword, category and tags with page/pageSize paging. Returns titles, prompts, categories and tags.",
+    assets_list: "List the user's My assets, filtering by ids, kind and keyword, with paging. By default only IDs and summaries are returned; includeContent=true reads the original text (up to 20 per page then) or image storage keys and sizes. Media encodings aren't returned.",
+    assets_add: "Add an item to My assets. For kind=text pass the text in content; for kind=image pass an image URL or data URL in imageUrl. title, source and note are optional.",
 };

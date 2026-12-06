@@ -27,7 +27,7 @@ export function registerCanvasNodeCreation(session: CanvasSession) {
     };
     const value: PluginCommand<CreateNodeInput, CanvasSnapshot> = {
         command: nodeCreate,
-        title: "创建节点",
+        title: "Create node",
         enabled: (input, context) => { prepare(input, context); return true; },
         run: async (input, context) => {
             const { entry, node, connection } = prepare(input, context);

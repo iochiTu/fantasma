@@ -4,7 +4,7 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { unpackTar } from "modern-tar";
 import npa from "npm-package-arg";
-import { createPluginPackage, fetchPluginIndex, fetchPluginTarball, pluginArchiveFiles, pluginIdFromName, pluginMetaSchema, readPluginArchive, readPluginClientFiles, DEFAULT_PLUGIN_REGISTRY, PLUGIN_PACKAGE_MAX_BYTES, PluginError, pluginRegistrySchema, type InstalledPlugin, type PluginAdapter, type PluginInstall, type PluginPackageInfo, type PluginRegistryConfig } from "@infinite-canvas/shared/plugins";
+import { createPluginPackage, fetchPluginIndex, fetchPluginTarball, pluginArchiveFiles, pluginIdFromName, pluginLocaleEntry, pluginMetaSchema, readPluginArchive, readPluginClientFiles, DEFAULT_PLUGIN_REGISTRY, PLUGIN_PACKAGE_MAX_BYTES, PluginError, pluginRegistrySchema, type InstalledPlugin, type PluginAdapter, type PluginInstall, type PluginPackageInfo, type PluginRegistryConfig } from "@infinite-canvas/shared/plugins";
 import type { FsStorage } from "../storage/fs-storage.js";
 import { readDiskJson } from "../storage/records.js";
 import { logger } from "../utils/logger.js";
@@ -63,13 +63,15 @@ export class PluginManager implements PluginAdapter {
     /** 读取插件目录并生成记录；没有入口文件的目录不是插件。 */
     private async describe(state: ManagerState, id: string, directory = path.join(this.root, id)): Promise<InstalledPlugin | null> {
         const manifest = await readDiskJson<{ name?: string; version?: string; description?: string; author?: string }>(path.join(directory, "package.json")) ?? {};
-        const meta = await readDiskJson<unknown>(path.join(directory, "plugin.json"));
+        const raw = await readDiskJson<unknown>(path.join(directory, "plugin.json"));
+        const meta = raw === null ? undefined : pluginMetaSchema.parse(raw);
         const present = new Set<string>();
-        for (const file of ["dist/client.js", "client.js", "icon.svg", "icon.png", "icon.webp", "GUIDE.md", "README.md"]) {
+        const localeGuides = Object.keys(meta?.locales ?? {}).filter((locale) => /^[A-Za-z0-9-]+$/.test(locale)).map((locale) => `GUIDE.${locale}.md`);
+        for (const file of ["dist/client.js", "client.js", "icon.svg", "icon.png", "icon.webp", "GUIDE.md", "README.md", ...localeGuides]) {
             if (await stat(path.join(directory, file)).then((item) => item.isFile(), () => false)) present.add(file);
         }
         if (!present.has("dist/client.js") && !present.has("client.js")) return null;
-        const pkg = createPluginPackage({ name: manifest.name ?? id, version: manifest.version, description: manifest.description, author: manifest.author }, (file) => present.has(file), id, meta === null ? undefined : pluginMetaSchema.parse(meta));
+        const pkg = createPluginPackage({ name: manifest.name ?? id, version: manifest.version, description: manifest.description, author: manifest.author }, (file) => present.has(file), id, meta);
         const entry = pkg.infiniteCanvas.client;
         const index = await readDiskJson<unknown>(path.join(directory, `${entry}.files.json`)) ?? undefined;
         const files = (index as { files?: string[] } | undefined)?.files ?? [entry];
@@ -99,7 +101,7 @@ export class PluginManager implements PluginAdapter {
         await (this.recovered ??= this.recover());
         const state = await this.state();
         const names = await readdir(this.root).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return []; throw error; });
-        const records = await Promise.all(names.filter(isPluginFolder).map((id) => this.describe(state, id).catch((error) => { logger.error("读取插件目录失败", { id, error }); return null; })));
+        const records = await Promise.all(names.filter(isPluginFolder).map((id) => this.describe(state, id).catch((error) => { logger.error("Couldn't read plugin folder", { id, error }); return null; })));
         return records.filter((record) => record !== null).map((record) => this.skipThirdPartyPlugins && !this.recoveryAllowed.has(record.package.infiniteCanvas.id) ? { ...record, startupSkipped: true } : record);
     }
 
@@ -144,7 +146,7 @@ export class PluginManager implements PluginAdapter {
         } catch (error) {
             await rm(staging, { recursive: true, force: true });
             if (signal.aborted) throw signal.reason;
-            logger.error("插件安装失败", { error });
+            logger.error("Plugin install failed", { error });
             throw error instanceof PluginError ? error : new PluginError("PLUGIN_INSTALL_FAILED", { cause: error });
         }
     }
@@ -217,9 +219,10 @@ export class PluginManager implements PluginAdapter {
         return readFile(await this.entry(record, record.package.infiniteCanvas.client), "utf8");
     }
 
-    async asset(id: string, version: string, kind: "icon" | "readme", generation?: string) {
+    async asset(id: string, version: string, kind: "icon" | "readme", generation?: string, locale?: string) {
         const record = await this.packageRecord(id, version, generation);
-        const file = record.package.infiniteCanvas[kind];
+        const manifest = record.package.infiniteCanvas;
+        const file = (kind === "readme" && locale && pluginLocaleEntry(manifest.locales, locale)?.readme) || manifest[kind];
         if (!file) throw new PluginError("PLUGIN_NOT_FOUND");
         const content = await readFile(await this.entry(record, file));
         if (kind === "readme") return content.toString("utf8");

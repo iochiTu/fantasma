@@ -1,5 +1,19 @@
 {
-  "name": "插件模板",
-  "description": "最小插件模板：一个笔记节点和一个设置标签。",
-  "author": "Infinite Canvas"
+  "name": "Plugin template",
+  "description": "A minimal plugin template: one note node and one settings tab.",
+  "author": "Infinite Canvas",
+  "locales": {
+    "es": {
+      "name": "Plantilla de plugin",
+      "description": "Una plantilla mínima de plugin: un nodo de nota y una pestaña de ajustes."
+    },
+    "pt-BR": {
+      "name": "Modelo de plugin",
+      "description": "Um modelo mínimo de plugin: um nó de nota e uma aba de configurações."
+    },
+    "zh-CN": {
+      "name": "插件模板",
+      "description": "最小插件模板：一个笔记节点和一个设置标签。"
+    }
+  }
 }

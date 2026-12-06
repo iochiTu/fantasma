@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
+import { t } from "@workbench/lib/i18n";
 import { readImageBlob } from "@workbench/services/image-storage";
 
 export type GroupedPreviewSource = {
@@ -84,7 +85,7 @@ export function useGroupedImagePreview() {
             } catch (error) {
                 if (signal.aborted) return;
                 console.error("[create] preview image", error);
-                toast.error("这张图片暂时无法读取，请稍后重试。", workbenchMessageOptions.error);
+                toast.error(t("workbench:imagePreview.readFailed"), workbenchMessageOptions.error);
             }
         };
 
@@ -96,7 +97,7 @@ export function useGroupedImagePreview() {
 
         setPreview({
             id,
-            items: sources.map((source, order) => ({ id: source.id, alt: source.alt || `图片 ${order + 1}` })),
+            items: sources.map((source, order) => ({ id: source.id, alt: source.alt || t("workbench:nodeReferences.labels.image", { number: order + 1 }) })),
             index: startIndex,
             close,
             select,

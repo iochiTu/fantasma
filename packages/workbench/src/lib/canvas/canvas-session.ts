@@ -43,7 +43,7 @@ export class CanvasSession implements PublicCanvasSession {
         this.snapshot = readonlySnapshot({ ...this.document, projectId: this.projectId, revision: 0, selection: { nodeIds: [], connectionId: null }, viewport: viewportSchema.parse(options.project.viewport), canUndo: false, canRedo: false }) as CanvasSessionSnapshot;
         this.unsubscribeSaves = options.store.subscribeSaves((receipt) => this.saved(receipt));
         if (options.signal) {
-            const close = () => { void this.close().catch((error) => console.error("画布退出保存失败", error)); };
+            const close = () => { void this.close().catch((error) => console.error("[canvas] save on close", error)); };
             options.signal.addEventListener("abort", close, { once: true });
             this.removeAbort = () => options.signal!.removeEventListener("abort", close);
             if (options.signal.aborted) close();
@@ -83,8 +83,8 @@ export class CanvasSession implements PublicCanvasSession {
         const snapshot = readonlySnapshot(payload);
         for (const listener of this.events.get(event) ?? []) {
             if (this.signal.aborted) break;
-            try { void Promise.resolve(listener(snapshot as never)).catch((error) => console.error("画布事件处理失败", error)); }
-            catch (error) { console.error("画布事件处理失败", error); }
+            try { void Promise.resolve(listener(snapshot as never)).catch((error) => console.error("[canvas] event listener", error)); }
+            catch (error) { console.error("[canvas] event listener", error); }
         }
     }
 
@@ -92,7 +92,7 @@ export class CanvasSession implements PublicCanvasSession {
         for (const listener of this.listeners) {
             if (this.signal.aborted) break;
             try { listener(); }
-            catch (error) { console.error("画布订阅处理失败", error); }
+            catch (error) { console.error("[canvas] subscriber", error); }
         }
     }
 

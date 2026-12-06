@@ -10,6 +10,7 @@ import { executeCommand } from "@workbench/lib/plugins/commands";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import type { CanvasSession } from "./canvas-session";
 import { cloneNodeForCopy } from "./node-copy";
+import { t } from "@workbench/lib/i18n";
 
 export function registerCanvasNodeActions(session: CanvasSession, onGroupedSelection: (nodeIds: readonly string[]) => void) {
     const getTargets = (nodeIds: string[], context: CommandContext) => {
@@ -23,7 +24,7 @@ export function registerCanvasNodeActions(session: CanvasSession, onGroupedSelec
     const contributions: PluginCommand<{ nodeIds: string[] }, CanvasSnapshot>[] = [
         {
             command: canvasDeleteNodes,
-            title: "删除节点",
+            title: "Delete nodes",
             enabled: ({ nodeIds }, context) => Boolean(getTargets(nodeIds, context)),
             run: async ({ nodeIds }, context) => {
                 getTargets(nodeIds, context);
@@ -32,7 +33,7 @@ export function registerCanvasNodeActions(session: CanvasSession, onGroupedSelec
         },
         {
             command: canvasUngroupNodes,
-            title: "解散分组",
+            title: "Ungroup nodes",
             enabled: ({ nodeIds }, context) => {
                 const { nodes, selected } = getTargets(nodeIds, context);
                 return nodes.some((node) => selected.has(node.id) && (node.type === CanvasNodeType.Group || Boolean(node.metadata?.groupId)));
@@ -49,12 +50,12 @@ export function registerCanvasNodeActions(session: CanvasSession, onGroupedSelec
         },
         {
             command: canvasGroupNodes,
-            title: "打组",
+            title: "Group nodes",
             enabled: ({ nodeIds }, context) => canGroupSelectedNodes(getTargets(nodeIds, context).selected, session.getSnapshot().nodes),
             run: async ({ nodeIds }, context) => {
                 getTargets(nodeIds, context);
                 const id = nanoid();
-                const result = await context.canvas!.transact([{ type: "group_nodes", ids: nodeIds, id, title: "组" }], { selection: { nodeIds: [id], connectionId: null } });
+                const result = await context.canvas!.transact([{ type: "group_nodes", ids: nodeIds, id, title: t("workbench:nodeTypes.group.title") }], { selection: { nodeIds: [id], connectionId: null } });
                 context.signal.throwIfAborted();
                 if (session.signal.aborted) throw new PluginError("PLUGIN_PROJECT_CHANGED");
                 onGroupedSelection([id]);
@@ -64,7 +65,7 @@ export function registerCanvasNodeActions(session: CanvasSession, onGroupedSelec
     ];
     const duplicate: PluginCommand<{ nodeId: string }, CanvasSnapshot> = {
         command: nodeDuplicate,
-        title: "复制节点",
+        title: "Duplicate node",
         enabled: ({ nodeId }, context) => Boolean(getTargets([nodeId], context)),
         run: async ({ nodeId }, context) => {
             const { nodes } = getTargets([nodeId], context);

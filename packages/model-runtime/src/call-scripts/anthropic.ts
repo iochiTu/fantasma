@@ -4,8 +4,8 @@ import { createCallScriptSource } from "./template.js";
 export const anthropicScripts: CallScript[] = [
     {
         id: "anthropic-text",
-        name: "Messages 协议文本",
-        description: "POST /v1/messages\n输出上限 16384 tokens。",
+        name: "Messages text",
+        description: "POST /v1/messages\nOutput limit: 16384 tokens.",
         logo: "/icons/claude.svg",
         capability: "text",
         source: createCallScriptSource("text", String.raw`if (params.tools) {

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const baselinePath = join(root, "scripts/i18n-baseline.json");
-const roots = ["apps/web/src", "packages/workbench/src", "packages/plugin-sdk/src", "apps/mobile/app", "apps/mobile/src", "apps/api/src", ...pluginSources()];
+const roots = ["apps/web/src", "packages/workbench/src", "packages/plugin-sdk/src", "apps/mobile/app", "apps/mobile/src", "apps/api/src", "packages/shared/src", "packages/model-runtime/src", "packages/server/src", "apps/cli/src", ...pluginSources()];
 /** Each optional plugin's sources (they ship their own message files under src/locales). */
 function pluginSources() {
     const dir = join(root, "plugins");

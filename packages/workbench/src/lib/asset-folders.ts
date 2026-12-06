@@ -1,10 +1,12 @@
 import { defaultAssetFolderId, type StoredAssetFolder } from "@infinite-canvas/shared/sync-records";
+import { currentLocale, t } from "@workbench/lib/i18n";
 
 export const allAssetsFolderId = "all";
 
 export const defaultAssetFolder: StoredAssetFolder = {
     id: defaultAssetFolderId,
-    name: "默认素材",
+    /** Shown in the current language; the folder itself is never renamed. */
+    get name() { return t("workbench:assetFolders.default"); },
     parentId: null,
     createdAt: "",
     updatedAt: "",
@@ -16,7 +18,7 @@ export function assetFolderId(asset: { folderId?: string }, folders: readonly St
 }
 
 export function folderChildren(folders: readonly StoredAssetFolder[], parentId: string | null) {
-    return folders.filter((folder) => folder.parentId === parentId).sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+    return folders.filter((folder) => folder.parentId === parentId).sort((a, b) => a.name.localeCompare(b.name, currentLocale()));
 }
 
 export function folderPath(folders: readonly StoredAssetFolder[], id: string) {

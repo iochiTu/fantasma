@@ -4,8 +4,8 @@ import { createCallScriptSource } from "./template.js";
 export const agnesScripts: CallScript[] = [
     {
         id: "agnes-image",
-        name: "Agnes 协议生图",
-        description: "生图 / 参考图：POST /v1/images/generations",
+        name: "Agnes image generation",
+        description: "Generate / reference images: POST /v1/images/generations",
         logo: "/icons/agnes.png",
         capability: "image",
         source: createCallScriptSource("image", String.raw`const { model, prompt, images, options, utils } = params;
@@ -45,7 +45,7 @@ return results.flat();`),
     },
     {
         id: "agnes-text",
-        name: "Agnes 协议文本",
+        name: "Agnes text",
         description: "POST /v1/chat/completions",
         logo: "/icons/agnes.png",
         capability: "text",
@@ -92,8 +92,8 @@ return text;`),
     },
     {
         id: "agnes-video",
-        name: "Agnes 协议视频",
-        description: "创建：POST /v1/videos\n查询：GET /agnesapi?video_id={id}&model_name={model}\n参考素材需公开链接。",
+        name: "Agnes video",
+        description: "Create: POST /v1/videos\nCheck: GET /agnesapi?video_id={id}&model_name={model}\nReference media needs public links.",
         logo: "/icons/agnes.png",
         capability: "video",
         source: createCallScriptSource("video", String.raw`const { model, prompt, images: sourceImages, videos: sourceVideos, audios: sourceAudios, baseUrl, apiKey, taskId, options, utils } =

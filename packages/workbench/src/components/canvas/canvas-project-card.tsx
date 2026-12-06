@@ -1,5 +1,7 @@
 import { useRef } from "react";
 import { Check, Download, LoaderCircle, Pencil, Trash2, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { formatDate } from "@fantasmai/i18n";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
@@ -10,6 +12,7 @@ import { useProjectExport } from "@workbench/hooks/use-project-export";
 import { useCanvasProjectActions } from "@workbench/hooks/use-canvas-project-actions";
 
 export function CanvasProjectCard({ project }: { project: CanvasProject }) {
+    const { t, i18n } = useTranslation(["workbench", "common"]);
     const exportProjects = useProjectExport();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
@@ -64,10 +67,10 @@ export function CanvasProjectCard({ project }: { project: CanvasProject }) {
                     onClick={(event) => event.stopPropagation()}
                     onChange={(event) => toggleSelected(project.id, event.target.checked)}
                     className="mt-1 size-4 accent-stone-950 dark:accent-stone-100"
-                    aria-label={`选择 ${project.title}`}
+                    aria-label={t("projectCard.select", { title: project.title })}
                 />
                 {editing ? (
-                    <Input aria-label="画布名称" value={editingTitle} onClick={(event) => event.stopPropagation()} onChange={(event) => changeTitle(event.target.value)} onKeyDown={(event) => event.key === "Enter" && !event.nativeEvent.isComposing && saveTitle()} autoFocus />
+                    <Input aria-label={t("projectCard.name")} value={editingTitle} onClick={(event) => event.stopPropagation()} onChange={(event) => changeTitle(event.target.value)} onKeyDown={(event) => event.key === "Enter" && !event.nativeEvent.isComposing && saveTitle()} autoFocus />
                 ) : (
                     <button
                         type="button"
@@ -79,24 +82,24 @@ export function CanvasProjectCard({ project }: { project: CanvasProject }) {
                     >
                         <h2 className="truncate text-xl font-semibold">{project.title}</h2>
                         <p className="mt-3 text-sm leading-6 text-stone-600 dark:text-stone-400">
-                            {deletionStatus === "pending" ? "正在删除画布…" : deletionStatus === "error" ? "删除未完成，请重试" : `${project.nodes.length} 个节点 · ${project.connections.length} 条连线`}
+                            {deletionStatus === "pending" ? t("projectCard.deleting") : deletionStatus === "error" ? t("projectCard.deleteFailed") : `${t("projectCard.nodes", { count: project.nodes.length })} · ${t("projectCard.connections", { count: project.connections.length })}`}
                         </p>
                     </button>
                 )}
             </div>
             <div className="mt-8 flex items-end justify-between gap-3">
-                <p className="text-xs text-stone-500">{`更新于 ${new Date(project.updatedAt).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}`}</p>
+                <p className="text-xs text-stone-500">{t("projectCard.updated", { date: formatDate(i18n.language, project.updatedAt, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) })}</p>
                 <div className="flex items-center gap-1" onClick={(event) => event.stopPropagation()}>
                     {editing ? (
                         <>
-                            <Button variant="ghost" size="icon-xs" onClick={saveTitle} aria-label="保存名称"><Check className="size-4" /></Button>
-                            <Button variant="ghost" size="icon-xs" onClick={cancelTitleEditing} aria-label="取消重命名"><X className="size-4" /></Button>
+                            <Button variant="ghost" size="icon-xs" onClick={saveTitle} aria-label={t("projectCard.saveName")}><Check className="size-4" /></Button>
+                            <Button variant="ghost" size="icon-xs" onClick={cancelTitleEditing} aria-label={t("projectCard.cancelRename")}><X className="size-4" /></Button>
                         </>
                     ) : (
                         <>
-                            <Button variant="ghost" size="icon-xs" disabled={Boolean(deletionStatus)} onClick={() => void exportProjects([project], project.title || "无限画布")} aria-label="导出"><Download className="size-4" /></Button>
-                            <Button variant="ghost" size="icon-xs" disabled={Boolean(deletionStatus)} onClick={beginTitleEditing} aria-label="重命名"><Pencil className="size-4" /></Button>
-                            <Button variant="ghost" size="icon-xs" disabled={deletionStatus === "pending"} aria-busy={deletionStatus === "pending"} onClick={() => setDeleteIds([project.id])} aria-label={deletionStatus === "error" ? "重试删除" : "删除"}>
+                            <Button variant="ghost" size="icon-xs" disabled={Boolean(deletionStatus)} onClick={() => void exportProjects([project], project.title || t("sidebar.untitledCanvas"))} aria-label={t("common:actions.export")}><Download className="size-4" /></Button>
+                            <Button variant="ghost" size="icon-xs" disabled={Boolean(deletionStatus)} onClick={beginTitleEditing} aria-label={t("common:actions.rename")}><Pencil className="size-4" /></Button>
+                            <Button variant="ghost" size="icon-xs" disabled={deletionStatus === "pending"} aria-busy={deletionStatus === "pending"} onClick={() => setDeleteIds([project.id])} aria-label={deletionStatus === "error" ? t("deleteCanvases.retry") : t("common:actions.delete")}>
                                 {deletionStatus === "pending" ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
                             </Button>
                         </>

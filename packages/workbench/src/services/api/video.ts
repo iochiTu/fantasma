@@ -10,6 +10,7 @@ import { models } from "./models/runtime";
 import type { ModelRequestOptions, VideoGenerationResult, VideoGenerationTask, VideoGenerationTaskState } from "./models/types";
 import type { ReferenceImage } from "@workbench/types/image";
 import type { ReferenceAudio, ReferenceVideo } from "@workbench/types/media";
+import { t } from "@workbench/lib/i18n";
 
 type VideoMediaOptions = ModelRequestOptions & { videos?: ReferenceVideo[]; audios?: ReferenceAudio[] };
 
@@ -39,7 +40,7 @@ export async function waitForVideoGenerationTask(config: AiConfig | (() => Promi
         if (attempt === 119) break;
         await delay(2500, options?.signal);
     }
-    throw new Error("视频生成超时，请稍后重试");
+    throw new Error(t("workbench:videoErrors.timeout"));
 }
 
 export function isVideoTaskFailed(error: unknown) {
@@ -99,7 +100,7 @@ export async function resolveGeneratedVideo(result: VideoGenerationResult, signa
             return { external: { url: result.url, bytes: 0, mimeType: result.mimeType || "video/mp4" } };
         }
     }
-    throw new Error("视频接口没有返回可播放的视频");
+    throw new Error(t("workbench:videoErrors.noPlayable"));
 }
 
 function resolveVideoMode(mode: string | undefined, imageCount: number): "frames" | "reference" {

@@ -1,3 +1,3 @@
-# 插件模板
+# Plugin template
 
-在画布底栏的「扩展节点与工具」添加「模板笔记」节点，双击编辑文字。在「设置 → 插件 → 插件模板」查看设置标签。
+Add a "Template note" node from "Extension nodes and tools" in the canvas bottom bar and double-click it to edit the text. Its settings tab is under "Settings → Plugins → Plugin template".

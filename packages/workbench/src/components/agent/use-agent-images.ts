@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useState } from "react";
 import { imageBlobDimensions, saveImageBlob } from "@workbench/services/image-storage";
 import { holdChatDraft, useAgentChatStore, type AgentChatImage } from "@workbench/stores/use-agent-chat-store";
+import { t } from "@workbench/lib/i18n";
 
 type Draft = { controller: AbortController; images: AgentChatImage[]; adding: boolean };
 
@@ -43,7 +44,7 @@ export function useAgentImages(projectId: string, threadId?: string, draftThread
                 setImages((current) => [...current, image]);
             }
         } catch (cause) {
-            if (!signal.aborted) { console.error("[agent] add attachment", cause); setError("图片添加失败，请检查图片与存储空间后重试。"); }
+            if (!signal.aborted) { console.error("[agent] add attachment", cause); setError(t("workbench:agent.addImageFailed")); }
         } finally {
             if (release) release();
             draft.adding = false;

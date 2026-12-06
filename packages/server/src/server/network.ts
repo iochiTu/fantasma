@@ -5,7 +5,7 @@ import axios from "axios";
 
 const requestHeaders = new Set(["accept", "accept-language", "authorization", "content-type", "depth", "range", "if-none-match", "if-modified-since", "if-match", "if-unmodified-since", "x-amz-date", "x-amz-content-sha256", "x-amz-security-token"]);
 const responseHeaders = ["content-type", "content-range", "accept-ranges", "etag", "last-modified"];
-const failure = { error: { code: "NETWORK_REQUEST_FAILED", message: "请求未完成，请检查目标地址、登录信息或网络连接后重试。" } };
+const failure = { error: { code: "NETWORK_REQUEST_FAILED", message: "The request didn't finish. Check the target address, sign-in details or network connection, then try again." } };
 
 export function mountNetwork(app: Express) {
     app.all(["/api/network", "/api/network/sync"], async (req, res) => {

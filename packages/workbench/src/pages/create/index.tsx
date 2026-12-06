@@ -221,7 +221,6 @@ export default function CreatePage() {
                 : kind === "video" ? await storage.videoRecords.getItem<VideoLog>(logId)
                     : await storage.audioRecords.getItem<AudioLog>(logId);
             const image = kind === "image" ? (stored as ImageLog | null)?.images?.[0] : undefined;
-            const label = kind === "image" ? "图片" : kind === "video" ? "视频" : "音频";
             const imageLog = stored as ImageLog | null;
             const videoLog = stored as VideoLog | null;
             const audioLog = stored as AudioLog | null;
@@ -235,8 +234,8 @@ export default function CreatePage() {
             if (!pageSignal.current.signal.aborted && (completed || failed)) {
                 const references = completed && image ? [{ id: image.id, name: t("create.resultFileName"), type: image.mimeType, storageKey: image.storageKey, ...(image.storageKey ? {} : { dataUrl: image.dataUrl }) }] : item.references ?? [];
                 const note = completed
-                    ? `用户已确认并完成了这次${label}生成，结果已写入创作记录${image ? "，生成结果已作为参考图带入" : ""}。请继续执行规划中的后续步骤；需要继续生成时直接创建新的待确认卡片。`
-                    : `用户确认了这次${label}生成，但生成失败了${failureMessage ? `：${failureMessage}` : ""}。请向用户说明原因并给出可执行的下一步（调整参数、更换模型或重试）；需要重试时重新创建待确认卡片，不要声称已经生成。`;
+                    ? `The user confirmed this ${kind} generation and it finished; the result was saved to the creation history${image ? " and is attached as a reference image" : ""}. Continue with the next planned steps; if more generation is needed, create a new card for the user to confirm.`
+                    : `The user confirmed this ${kind} generation, but it failed${failureMessage ? `: ${failureMessage}` : ""}. Explain why to the user in their language and suggest a concrete next step (adjust settings, switch models or retry). To retry, create a new card for the user to confirm; don't claim anything was generated.`;
                 void agent.continueGeneration(agentThread.id, note, { references });
             }
         } catch (error) {
@@ -248,7 +247,7 @@ export default function CreatePage() {
     const rejectAgentGeneration = (item: Extract<CreateAgentItem, { role: "tool" }>) => {
         if (!agentThread) return;
         const patch = (updater: (current: Extract<CreateAgentItem, { role: "tool" }>) => Extract<CreateAgentItem, { role: "tool" }>) => agent.patchItem(agentThread.id, item.id, (current) => current.role === "tool" ? updater(current) : current);
-        const note = "用户拒绝了这个生成卡片，没有生成任何内容。请根据用户意图调整提示词、参数或方式；需要时可以重新创建待确认卡片，或先询问用户。";
+        const note = "The user declined this generation card, so nothing was generated. Adjust the prompt, settings or approach to what the user wants; create a new card for them to confirm if needed, or ask them first.";
         // 先写入拒绝状态，避免续跑用旧快照把卡片覆盖回待确认。
         patch((current) => ({ ...current, status: "rejected" }));
         void agent.continueGeneration(agentThread.id, note, { references: item.references ?? [] });
@@ -288,7 +287,7 @@ export default function CreatePage() {
     const saveImage = async (log: ImageLog, image: StoredOutputImage) => {
         try {
             const saved = await saveGeneratedAsset({
-                kind: "image", title: log.title || t("create.result"), coverUrl: "", source: "创作",
+                kind: "image", title: log.title || t("create.result"), coverUrl: "", source: t("assetSources.create"),
                 data: { dataUrl: image.dataUrl, storageKey: image.storageKey, width: image.width, height: image.height, bytes: image.bytes, mimeType: image.mimeType },
                 metadata: { source: "create-page", prompt: log.prompt },
             });
@@ -302,7 +301,7 @@ export default function CreatePage() {
     const saveVideo = async (log: VideoLog, video: StoredOutputVideo) => {
         try {
             const saved = await saveGeneratedAsset({
-                kind: "video", title: log.title || t("create.untitled.video"), coverUrl: "", source: "创作",
+                kind: "video", title: log.title || t("create.untitled.video"), coverUrl: "", source: t("assetSources.create"),
                 data: { url: video.url, storageKey: video.storageKey, width: video.width, height: video.height, bytes: video.bytes, mimeType: video.mimeType },
                 metadata: { source: "create-page", prompt: log.prompt },
             });

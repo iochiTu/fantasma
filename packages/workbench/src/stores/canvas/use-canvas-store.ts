@@ -10,6 +10,7 @@ import { storage } from "@workbench/services/storage/runtime";
 import { cloneNodeForCopy } from "@workbench/lib/canvas/node-copy";
 import type { CanvasBackgroundMode } from "@workbench/lib/canvas-theme";
 import type { ViewportTransform } from "@workbench/types/canvas";
+import { t } from "@workbench/lib/i18n";
 
 export type CanvasProject = CanvasDocument & {
     backgroundMode: CanvasBackgroundMode;
@@ -171,7 +172,7 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
         const snapshot = readonlySnapshot(receipt) as CanvasSaveReceipt;
         for (const listener of listeners) {
             try { listener(snapshot); }
-            catch (error) { console.error("画布保存事件处理失败", error); }
+            catch (error) { console.error("[canvas] save listener", error); }
         }
     }
     async function persistDomain(id: string, record: PluginProjectDomainRecord) {
@@ -328,7 +329,7 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
         if (pendingLocal(id)) { externalChanges.add(id); return; }
         externalChanges.delete(id);
         try { await refreshDocument(id, false); }
-        catch { store.setState({ loadError: "暂时无法读取其他页面的修改，请稍后重试。" }); }
+        catch { store.setState({ loadError: t("workbench:canvasLibrary.otherTabUnreadable") }); }
     }
     const store = create<CanvasStore>((set, get) => ({
         hydrated: false, loadError: "", projects: [], deletedProjects: [], projectDeletions: {}, saveStatus: {}, reloads: {},
@@ -363,7 +364,7 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
                 for (const document of documents) if (loadedIds.has(document.id)) saved.set(document.id, JSON.stringify(document));
                 set({ projects: visible.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), deletedProjects, projectDeletions, saveStatus, hydrated: true, loadError: "" });
             })().catch(() => {
-                set({ loadError: "画布暂时无法读取，请确认保存位置可用后重试。" });
+                set({ loadError: t("workbench:canvasLibrary.unreadable") });
             }).finally(() => { loading = undefined; });
             return loading;
         },
@@ -378,10 +379,10 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
                 if (externalChanges.has(id)) void refreshExternal(id);
             });
         },
-        createProject(title = "未命名画布") { return get().importProject({ title }); },
+        createProject(title: string = t("workbench:sidebar.untitledCanvas")) { return get().importProject({ title }); },
         importProject(source) {
             const now = new Date().toISOString();
-            const project: CanvasProject = { ...initialPreferences, connections: [], title: "导入画布", createdAt: now, ...source, nodes: (source.nodes ?? []).map(cloneNodeForCopy), schemaVersion: 1, id: nanoid(), updatedAt: now };
+            const project: CanvasProject = { ...initialPreferences, connections: [], title: t("workbench:canvasLibrary.importedTitle"), createdAt: now, ...source, nodes: (source.nodes ?? []).map(cloneNodeForCopy), schemaVersion: 1, id: nanoid(), updatedAt: now };
             set((state) => ({ projects: [project, ...state.projects] }));
             schedule(project.id, project);
             void savePreferences(project.id, { viewport: project.viewport, backgroundMode: project.backgroundMode, showImageInfo: project.showImageInfo }).catch(() => undefined);
@@ -532,7 +533,7 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
             const keys = new Set(key ? [key] : store.getState().projects.map((project) => project.id));
             if (key === null) await projects.iterate<CanvasDocument, void>((document) => { keys.add(document.id); });
             for (const id of keys) await refreshExternal(id);
-        })().catch(() => store.setState({ loadError: "暂时无法读取其他页面的修改，请稍后重试。" }));
+        })().catch(() => store.setState({ loadError: t("workbench:canvasLibrary.otherTabUnreadable") }));
     });
     return store;
 }

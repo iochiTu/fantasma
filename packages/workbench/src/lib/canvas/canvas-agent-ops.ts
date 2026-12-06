@@ -10,6 +10,7 @@ import { PluginError } from "@infinite-canvas/shared/plugins";
 import { executeCommand } from "@workbench/lib/plugins/commands";
 import { workspaceBinding } from "@workbench/lib/plugins/registry";
 import type { CanvasSession } from "./canvas-session";
+import { t } from "@workbench/lib/i18n";
 
 export type CanvasAgentSnapshot = {
     projectId: string;
@@ -52,7 +53,7 @@ export function prepareCanvasAgentOps(snapshot: CanvasAgentSnapshot, ops: Canvas
             documentOp = { type: "add_node", node };
             selectedNodeIds = [node.id];
         } else if (op.type === "group_nodes") {
-            documentOp = { ...op, id: op.id ?? nanoid(), title: op.title ?? "组" };
+            documentOp = { ...op, id: op.id ?? nanoid(), title: op.title ?? t("workbench:nodeTypes.group.title") };
             selectedNodeIds = [documentOp.id];
         } else if (op.type === "connect_nodes") {
             documentOp = { type: "connect_nodes", connection: { id: op.id ?? nanoid(), fromNodeId: op.fromNodeId, toNodeId: op.toNodeId } };

@@ -11,8 +11,9 @@ import { callScriptsReady } from "@workbench/stores/use-call-script-store";
 import { createCanvasTools } from "@workbench/lib/agent/canvas-tools";
 import { runModelCall } from "./model-plugin";
 import type { TextAgentResult } from "./text-agent";
+import { currentLocale, t } from "@workbench/lib/i18n";
 
-const instructions = "你是无限画布助手。先用 canvas_get_state 读取精简概览，需要完整内容时用 canvas_get_nodes 按 ID 查询；选中内容用 selectedOnly，批量修改用 canvas_apply_ops。写操作只返回本次变化，无需每次再读取全图。用 canvas_list_models 查询模型，不猜模型名；生成统一用 canvas_create_generation_flow，autoRun=true 提交生成，false 只创建流程。只操作当前项目，尊重节点原始内容与图片比例。需要分组时用 canvas_apply_ops 的 group_nodes 创建真实组，不要用文本标题代替；成员用 set_group_members 调整，ungroup_nodes 解散。移动组会带动成员，删除组会保留成员。用户上传的参考图可以直接查看；将原图或「我的素材」放入画布时用 canvas_insert_media（参考图传 storageKey，素材传 assetId），不要重画、编造图片地址或编码。需要早先的参考图时用 canvas_list_references；要判断图片内容或生成结果时用 canvas_view_image；插入后返回的节点 ID 可以用于生成流程的 referenceNodeIds。生成任务提交后使用 generation_get_status 查询结果，不要把已提交说成已完成。工具失败或操作中断后先确认画布实际状态，不重复提交付费生成。不要向用户暴露密钥、内部错误或工具的原始响应。使用中文回答。";
+const instructions = () => "You are the infinite canvas assistant. Start with canvas_get_state for a compact overview, and use canvas_get_nodes by ID when you need full content; use selectedOnly for the selection and canvas_apply_ops for batch changes. Write operations return only what changed, so there is no need to reread the whole canvas each time. Use canvas_list_models to look up models instead of guessing model names; always generate with canvas_create_generation_flow, where autoRun=true submits the generation and false only creates the flow. Work only in the current project, and respect each node's original content and image aspect ratio. To group nodes, create a real group with group_nodes in canvas_apply_ops rather than using a text heading; adjust members with set_group_members and dissolve with ungroup_nodes. Moving a group moves its members; deleting a group keeps its members. You can look at reference images the user uploaded directly; to place an original image or an item from My assets on the canvas, use canvas_insert_media (storageKey for reference images, assetId for assets), and never redraw images or invent image URLs or encodings. Use canvas_list_references for earlier reference images and canvas_view_image to inspect image content or generation results; node IDs returned after inserting can be used as referenceNodeIds in a generation flow. After submitting a generation, check the result with generation_get_status and never describe a submitted job as finished. After a tool failure or interruption, check the actual canvas state first and don't resubmit paid generations. Never reveal keys, internal errors or raw tool responses to the user. " + `Reply in the user's language; the app is set to ${currentLocale()}.`;
 
 type AgentMessageOptions = { images?: AgentChatImage[]; compact?: boolean; submission?: ChatSubmission; signal?: AbortSignal; onSaved?: (state: "current" | "advanced" | "previous") => void; onSaveError?: (error: unknown) => void };
 
@@ -112,7 +113,7 @@ async function runAgentMessage(projectId: string, threadId: string, options: Age
     const toolItemIds = new Map<string, string>();
     let assistantId = "";
     let compacted = false;
-    let failureMessage = "请在渠道设置中选择可用的文本模型，再发送消息。";
+    let failureMessage = t("workbench:agentChat.noTextModel");
     agent.setAgentState({ runningThreadId: threadId, controller, liveItems: items, activeTab: "chat" });
     const updateItem = (id: string, patch: Partial<AgentChatItem>) => {
         items = items.map((item) => item.id === id ? { ...item, ...patch } : item);
@@ -124,13 +125,13 @@ async function runAgentMessage(projectId: string, threadId: string, options: Age
         const config = useConfigStore.getState().config;
         const requestConfig = resolveModelRequestConfig(config, config.textModel);
         requestConfig.reasoningEffort = requestConfig.agentSettings?.reasoningEffort ?? config.reasoningEffort;
-        failureMessage = "本次回复未完成，请稍后重试，或在渠道设置中检查模型与调用方式。";
+        failureMessage = t("workbench:agentChat.replyIncomplete");
         const result = await runModelCall<TextAgentResult>({
             capability: "text",
             script: requestConfig.script,
             config: requestConfig,
             tools: await createCanvasTools(projectId, signal),
-            messages: [{ role: "system", content: `${instructions}\n当前项目：${projectId}\n${config.systemPrompt}` }, ...contextMessages],
+            messages: [{ role: "system", content: `${instructions()}\nCurrent project: ${projectId}\n${config.systemPrompt}` }, ...contextMessages],
             signal,
             contextTokens,
             compactContext: options.compact,
@@ -140,7 +141,7 @@ async function runAgentMessage(projectId: string, threadId: string, options: Age
                 compacted = true;
                 contextMessages = compactedMessages.slice(1);
                 contextTokens = undefined;
-                items = [...items, { id: nanoid(), role: "notice", text: "已总结较早内容，保留最近两轮原文。完整聊天记录仍可查看。", usage: { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, reasoningTokens: usage.outputTokenDetails.reasoningTokens, cacheReadTokens: usage.inputTokenDetails.cacheReadTokens } }];
+                items = [...items, { id: nanoid(), role: "notice", text: t("workbench:agentChat.compacted"), usage: { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, reasoningTokens: usage.outputTokenDetails.reasoningTokens, cacheReadTokens: usage.inputTokenDetails.cacheReadTokens } }];
                 agent.setAgentState({ liveItems: items });
                 history.updateThread(threadId, { items, contextMessages: [...contextMessages], contextTokens });
             },
@@ -148,7 +149,7 @@ async function runAgentMessage(projectId: string, threadId: string, options: Age
                 signal.throwIfAborted();
                 if (useAgentStore.getState().canvasContext?.snapshot.projectId !== projectId) { controller.abort(); signal.throwIfAborted(); }
                 if (useAgentChatStore.getState().storageError) {
-                    failureMessage = "聊天记录保存失败，请检查浏览器存储空间后重试。";
+                    failureMessage = t("workbench:agentChat.saveFailed");
                     throw new Error("CHAT_STORAGE_UNAVAILABLE");
                 }
             },
@@ -177,13 +178,13 @@ async function runAgentMessage(projectId: string, threadId: string, options: Age
                 } else if (event.type === "tool-call") {
                     const id = nanoid();
                     toolItemIds.set(event.toolCallId, id);
-                    items = [...items, { id, role: "tool", text: "正在操作画布", toolName: event.toolName, status: "running" }];
+                    items = [...items, { id, role: "tool", text: t("workbench:agentChat.toolRunning"), toolName: event.toolName, status: "running" }];
                     agent.setAgentState({ liveItems: items });
                 } else if (event.type === "tool-result") {
                     const failed = (event.output as { ok: boolean }).ok === false;
-                    updateItem(toolItemIds.get(event.toolCallId)!, { status: failed ? "failed" : "done", text: failed ? "操作未完成，请检查画布后继续。" : "操作完成" });
+                    updateItem(toolItemIds.get(event.toolCallId)!, { status: failed ? "failed" : "done", text: failed ? t("workbench:agentChat.toolFailed") : t("workbench:agentChat.toolDone") });
                 } else if (event.type === "tool-error") {
-                    updateItem(toolItemIds.get(event.toolCallId)!, { status: "failed", text: "操作未完成，请检查画布后继续。" });
+                    updateItem(toolItemIds.get(event.toolCallId)!, { status: "failed", text: t("workbench:agentChat.toolFailed") });
                 }
             },
             onAgentStepEnd: (step) => { messages.push(...step.response.messages); contextMessages.push(...step.response.messages); },
@@ -193,19 +194,19 @@ async function runAgentMessage(projectId: string, threadId: string, options: Age
             return;
         }
         if (typeof result === "string" || !result.messages || !assistantId) {
-            failureMessage = "当前调用方式尚未支持画布操作，请在渠道设置中选择支持工具调用的文本调用方式。";
+            failureMessage = t("workbench:agentChat.toolsUnsupported");
             throw new Error("TEXT_TOOLS_UNSUPPORTED");
         }
         signal.throwIfAborted();
         if (!result.text) throw new Error("TEXT_EMPTY");
     } catch (error) {
-        if (error instanceof Error && error.message === "TEXT_PROXY_FAILED") failureMessage = "使用本地代理的请求未能完成，请确认代理已启动，并在设置的「本地代理」中测试连接。";
-        if (error instanceof Error && error.message === "TEXT_NETWORK_FAILED") failureMessage = "无法连接所选渠道，请检查网络与渠道地址；如果服务不允许网页直接访问，可在设置中配置本地代理后重试。";
-        if (error instanceof Error && error.message === "CHAT_COMPACTION_FAILED") failureMessage = "上下文压缩未完成，本次发送已停止。原有内容仍保留，请重试压缩后继续。";
-        if (error instanceof Error && error.message === "CHAT_CONTEXT_TOO_RECENT") failureMessage = "最近两轮内容需要保留，目前没有更早的内容可以压缩。请新建对话，或选择上下文容量更大的模型。";
-        if (error instanceof Error && error.message === "CHAT_REFERENCE_MISSING") failureMessage = "参考图暂时无法读取，请重新添加图片后发送。";
-        if (error instanceof Error && error.message === "TEXT_REASONING_UNSUPPORTED") failureMessage = "当前模型的调用方式不支持所选思考强度，请选择自动或其他档位。";
-        const text = signal.aborted ? "已停止本次回复，已完成的画布操作会保留。" : failureMessage;
+        if (error instanceof Error && error.message === "TEXT_PROXY_FAILED") failureMessage = t("workbench:agentChat.proxyFailed");
+        if (error instanceof Error && error.message === "TEXT_NETWORK_FAILED") failureMessage = t("workbench:agentChat.networkFailed");
+        if (error instanceof Error && error.message === "CHAT_COMPACTION_FAILED") failureMessage = t("workbench:agentChat.compactionFailed");
+        if (error instanceof Error && error.message === "CHAT_CONTEXT_TOO_RECENT") failureMessage = t("workbench:agentChat.contextTooRecent");
+        if (error instanceof Error && error.message === "CHAT_REFERENCE_MISSING") failureMessage = t("workbench:agentChat.referenceMissing");
+        if (error instanceof Error && error.message === "TEXT_REASONING_UNSUPPORTED") failureMessage = t("workbench:agentChat.reasoningUnsupported");
+        const text = signal.aborted ? t("workbench:agentChat.stopped") : failureMessage;
         items = items.map((item) => item.status === "running" ? { ...item, status: "failed" } : item);
         items.push({ id: nanoid(), role: "error", text });
         history.updateThread(threadId, { items, messages: [...messages], contextMessages: [...contextMessages], contextTokens });

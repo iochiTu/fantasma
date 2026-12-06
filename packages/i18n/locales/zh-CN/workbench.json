@@ -131,7 +131,14 @@
     "assetSavedPartial": "文本已加入，封面图片暂时无法保存。",
     "assetSaved": "已加入我的资产",
     "assetSaveFailed": "暂时无法保存素材，请重试。",
-    "promptCopied": "提示词已复制"
+    "promptCopied": "提示词已复制",
+    "title": "无限画布",
+    "intro": "在 <underline>无限画布</underline> 中生成、连接和重组 <highlight>图片、文字与图形</highlight>，让创作从单次生成变成连续推演。",
+    "start": "开始使用",
+    "openCanvas": "打开画布",
+    "keepTitle": "沉淀每一次好结果",
+    "keepBody": "收藏稳定出图的提示词、参考风格和结果图片，让下一次创作从已有经验开始。",
+    "viewPrompts": "查看提示词库"
   },
   "notFound": {
     "title": "页面不存在",
@@ -358,7 +365,10 @@
       "updatedAt": "更新于 {{time}}",
       "saveName": "保存名称",
       "cancelRename": "取消重命名"
-    }
+    },
+    "sessionsUnreadable": "暂时无法读取创作对话。",
+    "untitledPrompt": "未命名",
+    "recordFailed": "生成未完成，请检查生成设置后重试。"
   },
   "channels": {
     "saveFailed": "渠道尚未保存，请检查连接后重新修改，或刷新后重试。",
@@ -449,7 +459,15 @@
       "added": "已添加",
       "addSelected": "添加所选模型",
       "addSelectedCount": "添加所选模型（{{count}}）"
-    }
+    },
+    "defaultGroup": "默认分组",
+    "numbered": "渠道 {{number}}",
+    "groupNumbered": "分组 {{number}}",
+    "newGroup": "新分组",
+    "newChannel": "新渠道",
+    "keyInUrl": "温馨提示：您的密钥出现在了网页地址中，建议使用完后轮换密钥，避免泄漏。",
+    "invalidLinkUrl": "链接中的服务地址无效，需要以 http:// 或 https:// 开头。",
+    "defaultChannel": "默认渠道"
   },
   "scripts": {
     "exportFailed": "脚本包导出失败，请检查 Logo 是否可读取后重试",
@@ -492,7 +510,8 @@
     "helpCopied": "说明已复制，粘贴给你的 AI，并告诉它你的需求",
     "copyHelp": "复制说明",
     "sourcePlaceholder": "// 在这里编写脚本，return 返回生成结果。",
-    "saveHint": "保存后，所有使用此脚本的模型都会生效。"
+    "saveHint": "保存后，所有使用此脚本的模型都会生效。",
+    "customCopy": "{{name}}（自定义）"
   },
   "plugins": {
     "installed": "插件已安装",
@@ -534,7 +553,8 @@
     "unsupportedVersion": "暂不支持当前版本",
     "uploadHint": "支持 .tgz 插件文件，最大 30 MB",
     "upload": "上传插件包",
-    "installsDisabled": "Fantasmai Cloud 中不能安装插件：插件运行时可以完全访问你的账号。此前在本浏览器安装的插件只会在你手动启动时运行。"
+    "installsDisabled": "Fantasmai Cloud 中不能安装插件：插件运行时可以完全访问你的账号。此前在本浏览器安装的插件只会在你手动启动时运行。",
+    "aiPromptRequest": "我想要的插件："
   },
   "promptSources": {
     "intervalOff": "关闭定时",
@@ -603,7 +623,15 @@
       "pagination": "提示词内容分页",
       "prevPage": "上一页",
       "nextPage": "下一页"
-    }
+    },
+    "requestFailed": "请求失败（{{status}}）",
+    "urlRequired": "JSON URL 不能为空",
+    "fetchFailed": "「{{name}}」拉取失败：{{error}}",
+    "noPrompts": "「{{name}}」未解析到有效提示词",
+    "notArray": "「{{name}}」格式错误：根节点必须是数组",
+    "refreshFailed": "提示词来源更新失败，请检查来源地址后重试。",
+    "missing": "提示词来源不存在",
+    "changed": "提示词来源已更改，请重新拉取。"
   },
   "storage": {
     "readFailed": "暂时无法读取存储用量，请点击「刷新统计」重试。",
@@ -641,7 +669,8 @@
     "manual": "手动配置",
     "configCopied": "MCP 配置已复制",
     "copyJson": "复制 JSON",
-    "localRequirements": "需要本机安装 Node.js 22 或更高版本。源码开发时，也可使用启动终端输出的配置。"
+    "localRequirements": "需要本机安装 Node.js 22 或更高版本。源码开发时，也可使用启动终端输出的配置。",
+    "instructions": "请帮我连接当前本地画布的 MCP。画布地址：{{origin}}。本地程序已经启动，请复用它，不再启动第二个服务。使用以下 mcpServers 配置，保留已有 MCP 配置：\n{{config}}\n完成后读取 canvas_get_state 确认目标网页，后续持续传入 clientId 和 projectId。"
   },
   "localProxy": {
     "testOk": "本地代理连接正常（{{result}}）",
@@ -652,7 +681,10 @@
     "address": "代理地址",
     "addressHint": "需要和上面命令启动后打印的地址一致。",
     "test": "测试连接",
-    "footer": "渠道和 WebDAV 仍填写真实地址，不要填代理地址；关闭开关即可恢复直连。"
+    "footer": "渠道和 WebDAV 仍填写真实地址，不要填代理地址；关闭开关即可恢复直连。",
+    "urlRequired": "请先填写本地代理地址。",
+    "connectFailedRun": "无法连接本地代理，请先运行上方命令，并确认代理地址正确后重试。",
+    "connectFailed": "无法连接本地代理，请确认命令已启动且地址填写正确。"
   },
   "objectStorage": {
     "intro": "需要公开链接的调用方式会将本地参考素材上传到这里；已有公开链接直接使用。支持 S3 兼容存储，包括 TOS、R2、MinIO。",
@@ -1005,7 +1037,11 @@
     "ungroup": "解散组",
     "interactiveTitle": "当前：交互中。点击切回「移动」——拖动可移动节点",
     "movableTitle": "当前：可移动。点击切到「交互」——可操作节点内容（如转动全景）",
-    "interact": "交互"
+    "interact": "交互",
+    "decreaseFont": "减小字号",
+    "increaseFont": "增大字号",
+    "decreaseFontShort": "缩小",
+    "increaseFontShort": "放大"
   },
   "zoom": {
     "failed": "暂时无法调整画布视图，请重试。",
@@ -1123,6 +1159,930 @@
       "failed": "付款未成功，未添加积分。",
       "expired": "支付在完成前已结束，未产生任何扣款。",
       "checkFailed": "暂时无法确认付款。如果已付款，积分稍后会到账。"
+    }
+  },
+  "agent": {
+    "starters": {
+      "organize": "帮我整理当前画布上的节点",
+      "storyboard": "根据画布内容写一段分镜文案",
+      "series": "用现有图片生成一组风格统一的新图"
+    },
+    "tools": {
+      "canvas_get_state": "读取画布",
+      "canvas_get_nodes": "读取节点详情",
+      "canvas_list_models": "查看模型",
+      "canvas_apply_ops": "编排画布",
+      "canvas_create_text_nodes": "创建文本",
+      "canvas_create_generation_flow": "创建生成流程",
+      "generation_get_status": "查看生成进度",
+      "prompts_search": "搜索提示词",
+      "assets_list": "查看资产",
+      "assets_add": "添加资产",
+      "canvas_list_references": "查看参考图",
+      "canvas_insert_media": "插入素材",
+      "canvas_view_image": "查看图片",
+      "fallback": "画布操作"
+    },
+    "notice": {
+      "previousSaved": "上次消息已在原对话中保存，当前草稿仍在。请核对后再发送。",
+      "advanced": "消息已保存，对话已有后续内容，本次未再请求回复。",
+      "conflict": "对话已更改，请核对聊天记录和草稿后重新发送。",
+      "unconfirmed": "消息尚未确认保存。草稿已保留，请重试发送。"
+    },
+    "emptyTitle": "描述你想在画布上完成的事情",
+    "copyCode": "复制代码",
+    "copied": "已复制",
+    "copyLink": "复制链接",
+    "compacting": "正在压缩上下文…",
+    "thinking": "正在思考…",
+    "scrollLatest": "回到最新消息",
+    "storageError": "聊天记录暂时无法读取或保存，请检查存储后重试。",
+    "retryStorage": "重试聊天记录",
+    "usage": {
+      "group": "当前对话用量",
+      "input": "输入",
+      "output": "输出",
+      "inputDetail": "输入总量（包含缓存命中）",
+      "outputDetail": "输出总量（包含思考）",
+      "cacheHit": "缓存命中：{{tokens}} Token",
+      "cacheRate": "缓存率：{{rate}}%",
+      "reasoning": "思考：{{tokens}} Token",
+      "total": "{{label}}：{{tokens}} Token",
+      "speed": "输出速度",
+      "speedHint": "最近一轮每秒输出的 Token 数，包含思考；不计首个输出前的等待和画布操作耗时",
+      "tps": "{{value}} TPS",
+      "context": "上下文",
+      "contextOf": "最近一轮上下文：{{tokens}} Token / {{limit}} Token",
+      "contextNoLimit": "最近一轮上下文：{{tokens}} Token（未设置上限）",
+      "contextNote": "包含输入、输出、工具与思考，尚未计入新输入。"
+    },
+    "addingImages": "正在添加图片…",
+    "placeholder": "告诉我你想做什么…",
+    "inputLabel": "聊天内容",
+    "addImage": "添加参考图",
+    "addImageHint": "添加参考图，也可粘贴或拖入",
+    "cancelSend": "取消发送",
+    "stop": "停止回复",
+    "retrySend": "重试发送",
+    "send": "发送消息",
+    "viewImage": "查看参考图：{{name}}",
+    "removeImage": "移除参考图：{{name}}",
+    "imageUnreadable": "图片暂时无法读取，请重新添加。",
+    "settings": {
+      "saveFailed": "模型设置尚未保存，请检查连接后重试。",
+      "label": "助手模型设置",
+      "hint": "上下文与思考强度",
+      "contextWindow": "上下文上限",
+      "reasoning": "思考强度",
+      "autoCompact": "自动压缩",
+      "compactNow": "立即压缩",
+      "notSet": "未设置",
+      "tokens": "Token"
+    },
+    "history": {
+      "deleting": "正在删除对话…",
+      "deleteFailed": "删除未完成，请重试。",
+      "retryDelete": "重试删除对话：{{title}}",
+      "delete": "删除对话：{{title}}",
+      "confirmTitle": "删除这段对话？",
+      "confirmBody": "画布上的内容会保留。",
+      "checkAndRetry": "请确认当前对话后重新删除。",
+      "empty": "还没有聊天记录"
+    },
+    "panel": {
+      "tabs": "Agent 内容",
+      "resize": "调整右侧面板宽度",
+      "chat": "聊天",
+      "history": "历史",
+      "newChat": "新对话",
+      "close": "收起面板",
+      "mcpIntro": "让 Codex、Claude Code 等 Agent 连接并操作这张画布"
+    },
+    "interrupted": "上次操作已中断，请确认画布结果后继续。",
+    "addImageFailed": "图片添加失败，请检查图片与存储空间后重试。"
+  },
+  "chat": {
+    "emptyTitle": "还没有消息",
+    "emptyDescription": "发送消息后，对话会显示在这里",
+    "scrollBottom": "回到底部",
+    "previousVersion": "上一个版本",
+    "nextVersion": "下一个版本",
+    "thinking": "正在思考…",
+    "thoughtBriefly": "已思考几秒",
+    "thoughtFor_other": "已思考 {{count}} 秒",
+    "toolStatus": {
+      "approvalRequested": "待确认",
+      "approvalResponded": "已确认",
+      "running": "执行中",
+      "preparing": "准备中",
+      "done": "完成",
+      "denied": "已拒绝",
+      "failed": "失败"
+    },
+    "toolInput": "参数",
+    "toolError": "错误",
+    "toolResult": "结果"
+  },
+  "canvasSideTabs": {
+    "canvas": "画布",
+    "assets": "资产",
+    "prompts": "提示词库",
+    "resize": "调整左侧面板宽度"
+  },
+  "deleteCanvases": {
+    "title": "删除画布？",
+    "partial": "部分画布尚未删除完成，请重试。",
+    "description_other": "将删除 {{count}} 个画布，节点、连线和聊天记录也会一起移除。正在进行的聊天将停止。",
+    "retry": "重试删除"
+  },
+  "hoverPreview": {
+    "video": "视频",
+    "image": "图片",
+    "none": "暂无预览"
+  },
+  "imageEdit": {
+    "loadPreview": "加载图片预览",
+    "reset": "重置",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "unknown": "未知",
+    "reading": "读取中",
+    "noPreview": "未加载预览",
+    "pixels": "{{size}} px",
+    "withShortcut": "{{action}} ({{shortcut}})",
+    "viewportHint": "滚轮缩放 · 中键或空格+左键拖动画面",
+    "angle": {
+      "title": "AI 多角度",
+      "description": "左侧只预览方向，结果会基于原图重新生成",
+      "horizontal": "左右角度",
+      "pitch": "俯仰角度",
+      "distance": "镜头距离",
+      "lens": "广角镜头",
+      "standard": "标准",
+      "wide": "广角",
+      "generate": "AI 生成"
+    },
+    "crop": {
+      "title": "裁剪图片",
+      "free": "自由",
+      "fixed": "固定",
+      "original": "原图",
+      "adjust": "调整裁剪框",
+      "size": "裁剪尺寸 {{size}}",
+      "ratio": "比例 {{ratio}}",
+      "originalSize": "原图 {{size}}",
+      "ratioLabel": "裁剪比例",
+      "confirm": "确认裁剪"
+    },
+    "mask": {
+      "title": "局部遮罩编辑",
+      "promptRequired": "请输入修改要求",
+      "paintRequired": "请先涂抹局部区域",
+      "hint": "滚轮缩放 · 中键或空格+左键拖动画面 · Alt+左/右键横拖调笔刷 · Ctrl/Cmd+Z 撤回 · Ctrl/Cmd+Shift+Z 重做",
+      "brush": "画笔",
+      "erase": "擦除",
+      "undo": "撤回局部涂抹",
+      "redo": "重做局部涂抹",
+      "brushSize": "笔刷大小",
+      "prompt": "修改要求",
+      "placeholder": "例如：把选中区域改成金属材质，保持原图光影",
+      "export": "导出到画布",
+      "generate": "立刻生成",
+      "maskNodeTitle": "遮罩标注",
+      "resultTitle": "局部编辑结果"
+    },
+    "split": {
+      "title": "切分图片",
+      "done_other": "已切分为 {{count}} 个子节点",
+      "description_other": "生成 {{count}} 个图片子节点，并按原图网格排列到画布右侧",
+      "hint": "滚轮缩放 · 中键或空格+左键拖动画面 · Delete 删除选中线 · Ctrl/Cmd+Z 撤回 · Ctrl/Cmd+Shift+Z 重做",
+      "undo": "撤回切图调整",
+      "redo": "重做切图调整",
+      "rows": "行数",
+      "columns": "列数",
+      "horizontal": "横向线",
+      "vertical": "纵向线",
+      "deleteLine": "删除线",
+      "resetLines": "重置线",
+      "pieces": "切片数量",
+      "average": "平均约",
+      "generate": "生成子节点"
+    },
+    "upscale": {
+      "title": "图片放大",
+      "source": "源图",
+      "target": "目标像素",
+      "reachedMax": "图片已达到 4K，无需放大",
+      "reachedTarget": "图片已达到当前目标像素，无需放大",
+      "algorithm": "放大算法",
+      "output": "输出尺寸",
+      "generate": "生成放大图",
+      "algorithms": {
+        "high": {
+          "name": "高清插值",
+          "hint": "适合照片和细节图"
+        },
+        "bilinear": {
+          "name": "双线性",
+          "hint": "平滑、速度快"
+        },
+        "nearest": {
+          "name": "最近邻",
+          "hint": "适合像素风格"
+        }
+      },
+      "resultTitle": "放大图片"
+    },
+    "processFailed": "图片处理失败",
+    "readFailed": "读取图片失败"
+  },
+  "nodeTypes": {
+    "renameHint": "双击修改节点名称",
+    "addingReference": "正在添加参考",
+    "select": "选择",
+    "opening": "正在打开节点…",
+    "missingPlugin": "缺少插件",
+    "missingPluginHint": "节点类型“{{type}}”的插件未安装或未启用",
+    "fallback": "节点",
+    "text": {
+      "title": "文本",
+      "description": "脚本、广告词、品牌文案"
+    },
+    "image": {
+      "title": "图片",
+      "description": "海报、插画、产品图"
+    },
+    "video": {
+      "title": "视频",
+      "description": "短片、动态广告、动画"
+    },
+    "audio": {
+      "title": "音频",
+      "description": "配音、音乐、音效"
+    },
+    "group": {
+      "title": "组",
+      "description": "把多个节点归为一组"
+    }
+  },
+  "nodePrompt": {
+    "placeholders": {
+      "image": "描述要生成的图片内容",
+      "video": "描述要生成的视频内容",
+      "audio": "描述要生成的音频内容",
+      "text": "请输入你想要生成的文本内容",
+      "editImage": "请输入你想要把这张图修改成什么",
+      "editText": "请输入你想要将本段文本修改成什么"
+    },
+    "expand": "放大编辑",
+    "stopGenerating": "停止生成",
+    "generate": "生成",
+    "stop": "停止",
+    "editTitle": "编辑提示词"
+  },
+  "nodeReferences": {
+    "title": "参考内容",
+    "pick": "从画布选择参考节点",
+    "disconnect": "断开参考连接",
+    "viewOriginal": "查看原图",
+    "empty": "暂无内容",
+    "imagePreview": "引用图片预览",
+    "preview": "预览{{label}}",
+    "labels": {
+      "image": "图片{{number}}",
+      "video": "参考视频 {{number}}",
+      "audio": "参考音频 {{number}}",
+      "text": "文本{{number}}"
+    }
+  },
+  "projectCard": {
+    "select": "选择 {{title}}",
+    "name": "画布名称",
+    "deleting": "正在删除画布…",
+    "deleteFailed": "删除未完成，请重试",
+    "nodes_other": "{{count}} 个节点",
+    "connections_other": "{{count}} 条连线",
+    "updated": "更新于 {{date}}",
+    "saveName": "保存名称",
+    "cancelRename": "取消重命名"
+  },
+  "textSettings": {
+    "reasoning": "推理",
+    "runs_other": "{{count}} 次",
+    "count": "生成次数"
+  },
+  "nodeStatus": {
+    "generating": "生成中",
+    "failed": "生成失败",
+    "checkTask": "查询原任务",
+    "emptyImage": "空图片节点",
+    "emptyVideo": "空视频节点",
+    "emptyAudio": "空音频节点",
+    "viewImageHint": "双击查看图片",
+    "batchExpanded": "图片组已展开",
+    "batchCollapsed": "图片组已收起",
+    "duplicate": "创建副本",
+    "setPrimaryImage": "设为主图",
+    "editTextHint": "双击编辑文字",
+    "textsExpanded": "备选文本已展开",
+    "textsCollapsed": "备选文本已收起",
+    "textCount_other": "{{count}} 条",
+    "setPrimaryText": "设为主文本",
+    "noContent": "没有返回内容",
+    "videoTaskMissing": "未取得视频任务编号，请先核对已提交的生成，再决定是否重新生成。",
+    "interrupted": "页面刷新后生成已中断，请重新生成。",
+    "canceled": "请求已取消",
+    "allImagesFailed": "全部图片生成失败",
+    "someImagesFailed": "部分图片生成失败",
+    "someTextsFailed": "部分文本生成失败",
+    "noPromptToRetry": "找不到提示词，无法重试",
+    "referencesLost": "参考图片已丢失，无法继续重试",
+    "emptyTextNode": "文本节点为空，无法生图",
+    "resultUnreadable": "暂时无法读取生成结果，请重新打开画布。"
+  },
+  "sideNodes": {
+    "exporting": "正在导出选中元素…",
+    "exported_other": "已导出 {{count}} 个元素",
+    "exportFailed": "所选元素未能完整导出，请确认元素和原文件仍可用后重试。",
+    "title": "画布元素",
+    "typeFilter": "节点类型",
+    "listView": "切换为列表",
+    "gridView": "切换为缩略图",
+    "search": "搜索节点",
+    "locate": "定位到节点",
+    "empty": "画布暂无节点",
+    "preview": "放大预览",
+    "deselectAll": "取消全选",
+    "selectAll": "全选",
+    "selected": "已选 {{count}}",
+    "exportSelected": "导出选中",
+    "clearSearch": "清空搜索",
+    "filters": {
+      "all": "全部",
+      "image": "图片",
+      "video": "视频",
+      "text": "文本",
+      "audio": "音频",
+      "group": "分组"
+    }
+  },
+  "sidePrompts": {
+    "copied": "已复制提示词",
+    "copyFailed": "复制失败",
+    "search": "搜索提示词",
+    "none": "暂无提示词",
+    "loading": "正在加载提示词",
+    "loadFailed": "加载失败，点击重试",
+    "noMatch": "无匹配提示词",
+    "sourceEmpty": "该来源暂无提示词",
+    "details": "查看详情",
+    "insert": "插入画布"
+  },
+  "assetSources": {
+    "canvas": "画布",
+    "upload": "上传",
+    "generated": "生成",
+    "untitled": {
+      "image": "画布图片",
+      "video": "画布视频",
+      "audio": "画布音频",
+      "text": "画布文本"
+    },
+    "reference": "参考图",
+    "imported": "导入",
+    "create": "创作"
+  },
+  "angleLabel": {
+    "front": "正面视角",
+    "right": "向右旋转 {{degrees}} 度",
+    "left": "向左旋转 {{degrees}} 度",
+    "level": "水平视角",
+    "down": "俯视 {{degrees}} 度",
+    "up": "仰视 {{degrees}} 度",
+    "summary": "AI 多角度：{{horizontal}}，{{pitch}}，镜头距离 {{distance}}，{{lens}}镜头"
+  },
+  "generationHistory": {
+    "title": "生成记录",
+    "new": "新建",
+    "select": "选择记录：{{title}}",
+    "empty": "暂无生成记录",
+    "deleteTitle": "删除生成记录",
+    "deleteQuestion_other": "确定删除选中的 {{count}} 条生成记录吗？"
+  },
+  "mediaPlayer": {
+    "videoFailed": "视频暂时无法播放，请重试。",
+    "audioFailed": "音频暂时无法播放，请重试。",
+    "cancelLoading": "取消加载",
+    "playVideo": "播放视频",
+    "playAudio": "播放音频"
+  },
+  "themeToggle": "切换主题",
+  "imagePreview": {
+    "previous": "上一张",
+    "next": "下一张",
+    "flipVertical": "上下翻转",
+    "flipHorizontal": "左右翻转",
+    "rotateLeft": "向左旋转",
+    "rotateRight": "向右旋转",
+    "loading": "正在读取图片…",
+    "readFailed": "这张图片暂时无法读取，请稍后重试。"
+  },
+  "pagination": {
+    "perPage": "条/页",
+    "jumpTo": "跳至",
+    "confirm": "确定",
+    "page": "页",
+    "previous": "上一页",
+    "next": "下一页",
+    "back_other": "向前 {{count}} 页",
+    "forward_other": "向后 {{count}} 页",
+    "pageSize": "页码"
+  },
+  "notifications": "操作提示",
+  "markdown": {
+    "copied": "已复制",
+    "copyCode": "复制代码",
+    "copyLink": "复制链接",
+    "copyTable": "复制表格",
+    "copyTableAs": "复制为 {{format}}",
+    "downloadDiagram": "下载图表",
+    "downloadDiagramAs": "下载为 {{format}}",
+    "downloadFile": "下载文件",
+    "downloadImage": "下载图片",
+    "downloadTable": "下载表格",
+    "downloadTableAs": "下载为 {{format}}",
+    "exitFullscreen": "退出全屏",
+    "externalLinkWarning": "即将访问外部网站。",
+    "imageNotAvailable": "图片不可用",
+    "openExternalLink": "打开外部链接？",
+    "openLink": "打开链接",
+    "resetView": "重置缩放和位置",
+    "viewFullscreen": "全屏查看"
+  },
+  "pluginView": {
+    "crashed": "插件暂时无法显示，请关闭后重试。",
+    "opening": "正在打开插件页面…",
+    "unavailable": "此页面暂不可用",
+    "enableHint": "请在设置中启用对应插件。",
+    "backToCanvas": "返回画布",
+    "version": "版本",
+    "author": "作者",
+    "readmeFailed": "插件说明暂时无法加载，请重试。",
+    "readmeLoading": "正在加载使用说明…"
+  },
+  "syncSettings": {
+    "readFailed": "读取同步设置失败，请重新打开。",
+    "synced": "同步完成：{{details}}。",
+    "domainCount_other": "{{title}} {{count}} 条",
+    "connectionOk": "连接可用",
+    "saved": "已保存",
+    "url": "服务地址",
+    "directory": "远程目录",
+    "save": "保存设置",
+    "test": "测试连接",
+    "syncNow": "立即同步",
+    "lastSynced": "上次同步 {{date}}",
+    "loading": "正在读取同步设置…"
+  },
+  "promptsUi": {
+    "saveAssetShort": "加入资产",
+    "content": "提示词内容",
+    "created": "创建：{{date}}",
+    "updated": "更新：{{date}}",
+    "copy": "复制提示词",
+    "category": "分类",
+    "tags": "标签",
+    "loadFailed": "获取提示词失败",
+    "searchTitle": "按标题查询",
+    "savedToAssets": "已加入我的资产",
+    "coverFailed": "文本已加入，封面图片暂时无法保存。",
+    "centerTitle": "提示词中心",
+    "total_other": "当前共 {{count}} 条提示词",
+    "searchAll": "搜索标题、内容或标签"
+  },
+  "channelSponsors": {
+    "kunrouai": {
+      "name": "坤肉AI",
+      "description": "AI 视觉创作与 API 开放平台"
+    },
+    "apimart": {
+      "name": "APIMart",
+      "description": "低价图片、视频生成 API"
+    },
+    "atlascloud": {
+      "name": "Atlas Cloud",
+      "description": "全模态 AI 推理平台"
+    },
+    "metaso": {
+      "name": "秘塔科技",
+      "description": "MiniMax H3 视频生成 API"
+    },
+    "88api": {
+      "name": "88API",
+      "description": "无限画布深度优化分支"
+    },
+    "infistar": {
+      "name": "Infistar.ai 无限星河",
+      "description": "全能多模态 API"
+    },
+    "compshare": {
+      "name": "优云智算",
+      "description": "H3 视频生成 API"
+    },
+    "packycode": {
+      "name": "PackyCode",
+      "description": "稳定高效的 API 中转服务"
+    },
+    "klong": {
+      "name": "Klong",
+      "description": "AI API 中转服务"
+    },
+    "heyroute": {
+      "name": "HeyRoute",
+      "description": "全能多模态 API 服务商"
+    }
+  },
+  "canvasActions": {
+    "saveFailed": "暂时无法保存画布，请重试。",
+    "copyName": "{{title}}（副本）",
+    "copyFailed": "画布副本未能保存，请检查原文件后重试。",
+    "exportFailed": "导出失败，请重试。",
+    "clear": "清空画布",
+    "exportItem": "元素",
+    "exportItemsFile_other": "画布元素-{{count}}个",
+    "partialSave": "已保存 {{done}}/{{total}} 部作品，其余作品未保存。重新导入会再生成已保存作品的副本，可先删除多余副本。",
+    "exportCurrent": "导出当前画布",
+    "exportingCurrent": "正在导出当前画布…",
+    "exportedCurrent": "已导出当前画布"
+  },
+  "copyFailed": "复制失败，请手动复制。",
+  "referenceImages": {
+    "limit": "参考图数量已达上限，请先移除参考图。",
+    "addFailed": "参考图片暂时无法添加，请检查原图后重试。",
+    "addedToAssets_other": "已添加 {{count}} 张参考图，可在「我的资产 / 默认素材」查看",
+    "saveFailed": "参考图片未能添加，请确认可以读取并保存文件。",
+    "clipboardUnreadable": "剪切板里的图片无法读取，请点击 + 添加图片",
+    "pastedToAssets_other": "已读取 {{count}} 张参考图，可在「我的资产 / 默认素材」查看",
+    "pasted_other": "已读取 {{count}} 张参考图",
+    "clipboardFailed": "剪切板图片未能添加，请确认可以读取并保存文件。"
+  },
+  "assetFolders": {
+    "default": "默认素材"
+  },
+  "nodeMenus": {
+    "group": "打组",
+    "groupHint": "用组节点包住选中节点",
+    "ungroup": "解散组",
+    "ungroupHint": "取消节点分组"
+  },
+  "videoFrames": {
+    "first": "首帧",
+    "last": "尾帧",
+    "current": "当前帧",
+    "captureFirst": "截取首帧",
+    "captureLast": "截取尾帧",
+    "captureCurrent": "截取当前帧",
+    "created": "已生成图片节点"
+  },
+  "duration": {
+    "minutesSeconds": "{{minutes}}分{{seconds}}秒",
+    "seconds": "{{seconds}}秒"
+  },
+  "syncErrors": {
+    "withReason": "{{message}}原因：{{detail}}",
+    "redirect": "服务地址发生了跳转，请填写跳转后的完整服务地址。",
+    "auth": "认证失败，请检查账号、密码和目录权限。",
+    "directory": "无法创建远程目录，请检查目录和写入权限。",
+    "test": "连接测试失败，请检查地址和目录权限。",
+    "read": "读取远程文件失败，请检查连接后重试。",
+    "write": "上传失败，请检查剩余空间和写入权限。",
+    "remoteConflict": "另一台设备已更新远端清单。请再次同步以合并最新内容。",
+    "revisionUnavailable": "无法确认远端清单的版本。请检查同步服务是否支持按版本写入，以及浏览器是否有权读取版本信息。",
+    "invalid": "请检查服务地址、远程目录和连接设置。",
+    "storageInvalid": "同步未完成。请补齐缺失或损坏的原文件后重试。若远程目录来自旧版本，请保留旧目录，改用新的空目录。",
+    "contractMismatch": "插件不支持这份数据的版本。请保留原目录，使用支持该版本的插件后再同步。",
+    "pluginsChanged": "同步期间启用的插件已变更，请重新同步。",
+    "conflict": "同步遇到冲突。请等两端编辑保存后重试；正在编辑的独立作品请先关闭。如果两端的文件内容不同，请保留两份原件，在其中一端重新导入并更新引用。",
+    "storageUnavailable": "本机数据未能读取或保存。请确认工作区可用，保存修改后重试。",
+    "unknown": "操作未完成，请检查连接、目录和剩余空间后重试。"
+  },
+  "describeImage": {
+    "title": "反推提示词",
+    "prompt": "请根据参考图片反推一段适合用于 AI 生图的提示词。\n\n要求：\n1. 只输出提示词正文，不要解释。\n2. 覆盖主体、构图、风格、光线、色彩、材质、镜头和氛围。\n3. 尽量写成可直接用于生图模型的完整提示词。"
+  },
+  "canvasLibrary": {
+    "numbered": "无限画布 {{number}}",
+    "imported_other": "已导入 {{count}} 个画布",
+    "importFailed": "导入失败，请选择包含完整文件的画布作品包。",
+    "opening": "正在打开画布...",
+    "eyebrow": "画布库",
+    "title": "无限画布",
+    "exportName_other": "无限画布-{{count}}",
+    "deleteSelected": "删除选中",
+    "deleteAll": "删除全部",
+    "import": "导入画布",
+    "loading": "正在加载画布...",
+    "emptyHint": "新建一个画布后，就可以独立保存节点、连线和画布外观。",
+    "back": "返回画布列表",
+    "groupSourceOnly": "组只能作为连线的起点",
+    "pastedText": "已从剪切板添加文本",
+    "pastedImage": "已从剪切板添加图片",
+    "pickReferenceHint": "从画布选择参考 · ESC 返回输入框",
+    "imageDetails": "图片详情",
+    "stopTitle": "停止生成？",
+    "stopDescription": "当前生成请求会被中断，已经生成完成的内容会保留。",
+    "keepGenerating": "继续生成",
+    "clearTitle": "清空画布？",
+    "clearDescription": "这会删除当前画布上的所有节点和连线。",
+    "clear": "清空",
+    "otherTabUnreadable": "暂时无法读取其他页面的修改，请稍后重试。",
+    "unreadable": "画布暂时无法读取，请确认保存位置可用后重试。",
+    "importedTitle": "导入画布"
+  },
+  "modelSetup": {
+    "modelRequired": "尚未选择模型，请关闭设置，在生成面板选择模型后重新发送。",
+    "groupUnavailable": "模型「{{name}}」原来使用的渠道或分组已不存在，请在生成面板重新选择。",
+    "modelUnavailable": "当前分组无法确定模型「{{name}}」，请添加该模型，或在生成面板重新选择对应分组的模型。",
+    "baseUrlRequired": "渠道「{{channel}}」未填写服务地址，请编辑该渠道并填写服务地址。",
+    "apiKeyRequired": "分组「{{group}}」未填写密钥，请编辑该分组并填写 API Key。",
+    "scriptRequired": "模型「{{name}}」尚未选择调用方式，请在渠道设置中选择。",
+    "scriptUnavailable": "模型「{{name}}」所选调用方式已被删除或不可用，请在渠道设置中重新选择。",
+    "scriptCapabilityMismatch": "模型「{{name}}」所选调用方式与模型用途不匹配，请在渠道设置中重新选择。",
+    "scriptEmpty": "模型「{{name}}」所选调用方式没有内容，请重新选择或补全调用脚本。"
+  },
+  "agentChat": {
+    "noTextModel": "请在渠道设置中选择可用的文本模型，再发送消息。",
+    "replyIncomplete": "本次回复未完成，请稍后重试，或在渠道设置中检查模型与调用方式。",
+    "compacted": "已总结较早内容，保留最近两轮原文。完整聊天记录仍可查看。",
+    "saveFailed": "聊天记录保存失败，请检查浏览器存储空间后重试。",
+    "toolRunning": "正在操作画布",
+    "toolFailed": "操作未完成，请检查画布后继续。",
+    "toolDone": "操作完成",
+    "toolsUnsupported": "当前调用方式尚未支持画布操作，请在渠道设置中选择支持工具调用的文本调用方式。",
+    "proxyFailed": "使用本地代理的请求未能完成，请确认代理已启动，并在设置的「本地代理」中测试连接。",
+    "networkFailed": "无法连接所选渠道，请检查网络与渠道地址；如果服务不允许网页直接访问，可在设置中配置本地代理后重试。",
+    "compactionFailed": "上下文压缩未完成，本次发送已停止。原有内容仍保留，请重试压缩后继续。",
+    "contextTooRecent": "最近两轮内容需要保留，目前没有更早的内容可以压缩。请新建对话，或选择上下文容量更大的模型。",
+    "referenceMissing": "参考图暂时无法读取，请重新添加图片后发送。",
+    "reasoningUnsupported": "当前模型的调用方式不支持所选思考强度，请选择自动或其他档位。",
+    "stopped": "已停止本次回复，已完成的画布操作会保留。"
+  },
+  "imageSize": {
+    "unsupported": "图像尺寸格式不支持，请使用 auto、9:16 或 1024x1024",
+    "positive": "图像比例必须是正数，例如 9:16",
+    "tooWide": "图像宽高比不能超过 3:1，请调整尺寸"
+  },
+  "videoErrors": {
+    "timeout": "视频生成超时，请稍后重试",
+    "noPlayable": "视频接口没有返回可播放的视频"
+  },
+  "syncDomains": {
+    "canvas": "画布",
+    "assets": "我的资产",
+    "imageWorkbench": "图片创作",
+    "videoWorkbench": "视频创作",
+    "audioWorkbench": "音频创作",
+    "works": "独立作品",
+    "chats": "画布聊天"
+  },
+  "syncStages": {
+    "readRemote": "读取远端清单",
+    "readLocal": "读取本地数据",
+    "syncFiles": "核对并同步文件",
+    "writeLocal": "写入本地合并结果",
+    "uploadManifest": "上传清单",
+    "done": "完成",
+    "failed": "同步失败",
+    "waitLocal": "等待本地数据加载",
+    "complete": "同步完成"
+  },
+  "configFile": {
+    "invalid": "配置文件格式不正确"
+  },
+  "canvasMcp": {
+    "disconnected": "画布连接已断开，请确认连接程序正在运行后重试。",
+    "updateRequired": "请更新画布连接程序后重新连接。"
+  },
+  "shared": {
+    "errors": {
+      "MODEL_LIST_AUTH": "无法获取模型列表，请检查分组密钥和访问权限。",
+      "MODEL_LIST_LIMITED": "获取模型列表的请求过于频繁或额度不足，请稍后重试。",
+      "MODEL_LIST_CONNECTION": "无法连接模型服务，请检查渠道地址和网络后重试。",
+      "MODEL_PROXY": "本次请求使用了本地代理，但无法连接。请启动本地代理，或在设置的「本地代理」中关闭代理模式后重试。",
+      "MODEL_LIST_FAILED": "暂时无法获取模型列表，请检查渠道地址和列表格式后重试。",
+      "MODEL_CONFIG_MISSING": "所选模型的配置已不可用，请检查渠道、密钥和调用方式后重试。",
+      "MODEL_REFERENCE_MISSING": "无法读取参考素材，请重新选择素材后重试。",
+      "MODEL_FAILED": "本次生成未完成，请检查模型配置或稍后重试。",
+      "MODEL_AUTH": "鉴权失败，请检查 API Key、套餐权限或模型权限",
+      "MODEL_INVALID_KEY": "无效的令牌，请检查 API Key 是否正确",
+      "MODEL_LIMITED": "请求被限流或额度不足，请稍后重试",
+      "MODEL_NOT_FOUND": "接口地址不存在（404），请检查 Base URL 和模型选择",
+      "MODEL_BAD_GATEWAY": "网关错误（502），接口服务暂时不可用，请稍后重试",
+      "MODEL_BUSY": "服务繁忙（503），请稍后重试",
+      "MODEL_TIMEOUT": "请求超时，接口长时间没有返回，请稍后重试或更换渠道",
+      "MODEL_TASK_INTERRUPTED": "本地程序已停止，生成结果未确认。请先检查已有结果，再决定是否重新生成。",
+      "MODEL_TASK_CANCELLED": "已停止等待本次生成。",
+      "MODEL_TASK_PAUSED": "暂时无法取得视频结果，可以稍后继续查询。",
+      "MODEL_TASK_CONFLICT": "这次生成与当前内容不匹配，请回到原画布或生成记录查看。",
+      "MODEL_VIDEO_CONNECTION_CHANGED": "视频任务的连接已更改。请恢复原渠道地址和凭据后，再查询原任务。",
+      "MODEL_VIDEO_CONNECTION_UNVERIFIED": "无法核实视频任务原来使用的连接。请在节点信息中查看任务 ID，并到原渠道查看结果。",
+      "MODEL_LOCAL_VIDEO_CONNECTION_UNVERIFIED": "无法核实视频任务原来使用的连接。请到提交时所用渠道，根据提交时间和内容查看生成记录。",
+      "MODEL_VIDEO_RECEIPT_UNSAVED": "视频任务已提交，暂时无法确认保存。请点击「获取任务状态」重试。",
+      "MODEL_TASK_FAILED": "视频生成未完成，请调整内容或参考素材后重试。",
+      "MODEL_TASK_MISSING": "找不到这个生成任务，请确认当前打开的是提交任务时的工作区。",
+      "MODEL_UNAVAILABLE": "无法连接本地程序，请重新打开启动时显示的地址后重试。",
+      "MODEL_RESULT_MISSING": "未能读取生成结果，请稍后查询任务或检查模型配置。",
+      "SCRIPT_STORAGE_REQUIRED": "此参考素材需要公开链接，请先在设置的「对象存储」中填写上传信息，或改用公开链接。",
+      "SCRIPT_STORAGE_PUBLIC_URL_REQUIRED": "请在「对象存储」中填写可公开访问的地址，本机或内网地址无法用于生成。",
+      "SCRIPT_STORAGE_UPLOAD_FAILED": "参考素材上传失败，请检查对象存储地址、密钥、写入权限和跨域设置后重试。",
+      "SCRIPT_VIDEO_REFERENCES_UNSUPPORTED": "此调用方式不支持当前参考素材组合，请按脚本说明调整素材或更换调用方式。",
+      "SCRIPT_IMAGE_REQUIRED": "请连接一张参考图片后重试。",
+      "SCRIPT_IMAGE_AUDIO_REQUIRED": "此调用方式需要一张图片和一段音频，请调整参考素材后重试。",
+      "SCRIPT_AUDIO_RESULT_MISSING": "返回内容中没有可播放的音频，请确认所选模型支持音频生成。",
+      "SCRIPT_REFERENCE_URL_REQUIRED": "此调用方式的视频参考素材需要公开链接，请替换本地文件后重试。",
+      "SCRIPT_REFERENCE_READ_FAILED": "无法读取参考素材，请重新上传素材，或在设置中启用本地代理后重试。",
+      "SCRIPT_IMAGE_SIZE_REQUIRED": "此调用方式需要指定图片尺寸，请选择分辨率和比例后重试。",
+      "SCRIPT_ENTRY_REQUIRED": "脚本需要定义 main(params)，请使用初始模板补齐。",
+      "SCRIPT_NOT_IMPLEMENTED": "脚本尚未填写调用内容，请先编辑完成后重试。",
+      "SCRIPT_TEXT_INCOMPLETE": "文本尚未生成完整，请缩短内容要求后重试。",
+      "PLUGIN_INVALID": "这个软件包不是可用的画布插件，请检查包名和版本。",
+      "PLUGIN_INCOMPATIBLE": "这个插件暂时没有适配当前软件版本的版本，请更新软件后再安装。",
+      "PLUGIN_DOWNLOAD_FAILED": "无法获取插件，请检查下载源地址和网络后重试。",
+      "PLUGIN_INSTALL_FAILED": "插件安装未完成，请检查插件名称、版本和下载源后重试。",
+      "PLUGIN_PACKAGE_TOO_LARGE": "插件包超过 30 MB，请精简素材后重试。",
+      "PLUGIN_PACKAGE_INVALID": "无法读取插件包，请确认上传的是 pnpm pack 生成的 .tgz 文件。",
+      "PLUGIN_LOAD_FAILED": "插件启动失败，请停用后重新启用，或更新插件。",
+      "PLUGIN_NOT_FOUND": "插件已不可用，请重新安装。",
+      "PLUGIN_TASK_UNAVAILABLE": "无法查看这项任务，请使用发起任务的插件并打开原作品。",
+      "PLUGIN_CHAT_BUSY": "会话正在使用。请先处理未发送的草稿，等回复和保存结束后重试。",
+      "PLUGIN_CONFLICT": "插件的功能标识与已有功能重复，请联系插件作者调整。",
+      "PLUGIN_CONTRACT_MISMATCH": "插件功能与当前版本不匹配，请更新相关插件。",
+      "PLUGIN_SCOPE_CLOSED": "当前页面已关闭，插件操作已取消。",
+      "PLUGIN_INACTIVE": "插件已停用，当前操作已取消。",
+      "PLUGIN_PROJECT_CHANGED": "画布已切换，当前操作已取消。",
+      "PLUGIN_OPERATION_FAILED": "插件操作未完成，请重试或联系插件作者。",
+      "PLUGIN_DEVELOPMENT_ONLY": "请在开发模式中加载本地插件。",
+      "STORAGE_UNAVAILABLE": "暂时无法保存或读取，请确认本地程序仍在运行、目录可写，然后重试。",
+      "STORAGE_FILE_EXISTS": "此位置已有文件，请核对现有内容。",
+      "STORAGE_INVALID": "内容格式无法读取，请检查所选目录或导入文件。",
+      "STORAGE_WORK_TIME_MISSING": "有独立作品缺少保存时间，请打开该作品，编辑并保存后再同步。",
+      "STORAGE_CHAT_PROJECT_MISSING": "有旧会话删除记录无法确认所属画布。请保留原工作区，将需要的画布导出并导入新工作区后再同步。",
+      "STORAGE_CHAT_DELETED": "这段对话已删除，请新建对话后继续。",
+      "WORKSPACE_LOCKED": "这个目录已被占用，请先退出使用它的本地程序。",
+      "MODEL_NETWORK": "网络错误"
+    },
+    "storageCategories": {
+      "state": "应用数据",
+      "projects": "画布项目",
+      "works": "独立作品",
+      "preferences": "显示偏好",
+      "images": "图片文件",
+      "previews": "图片缩略图",
+      "media": "音视频文件",
+      "imageRecords": "生图记录",
+      "videoRecords": "视频记录",
+      "audioRecords": "音频记录",
+      "agentRecords": "Agent 记录",
+      "chats": "助手消息",
+      "promptCache": "提示词缓存",
+      "library": "素材库",
+      "scripts": "调用脚本",
+      "pluginPackages": "已安装插件",
+      "pluginData": "插件数据",
+      "private": "私有配置与任务",
+      "other": "其他文件"
+    },
+    "nodeTitles": {
+      "image": "图片",
+      "text": "文本",
+      "video": "视频",
+      "audio": "音频",
+      "group": "组"
+    },
+    "generationTitles": {
+      "text": "文本生成",
+      "video": "视频生成",
+      "audio": "音频生成",
+      "image": "图片生成"
+    },
+    "canvasErrors": {
+      "CANVAS_DISCONNECTED": "目标网页已断开，请重新连接后继续。",
+      "CANVAS_NOT_OPEN": "请先打开具体画布，再执行此操作。",
+      "CANVAS_CHANGED": "当前画布已切换，请重新读取目标画布后继续。",
+      "CANVAS_TIMEOUT": "画布尚未返回结果，请先查看实际状态，不要重复提交生成。",
+      "UNKNOWN_TOOL": "该工具不存在，请重新加载工具列表。",
+      "TOOL_CANCELLED": "本次工具调用已停止。",
+      "INVALID_ARGUMENTS": "参数不符合工具要求，请按工具说明修改。",
+      "INVALID_PATH": "请提供本站页面路径。",
+      "NODE_NOT_FOUND": "部分节点已不存在，请重新读取画布并使用现有节点 ID。",
+      "STORAGE_UNAVAILABLE": "画布尚未保存，请确认保存位置可用后重试。",
+      "CONNECTION_ID_EXISTS": "连线 ID 已存在，请使用新的 ID。",
+      "NODE_ID_EXISTS": "节点 ID 已存在，请使用新的 ID。",
+      "GROUP_NOT_FOUND": "指定组不存在，或所选节点尚未分组。",
+      "GROUP_REQUIRES_MEMBERS": "打组至少需要两个成员，请补充节点。",
+      "GROUP_MEMBER_INVALID": "成员必须是当前画布中存在的普通节点，不能包含组。",
+      "GROUP_CONNECTION_TARGET": "组只能作为连线来源，请连接到需要生成的节点。",
+      "ASSET_NOT_FOUND": "指定素材不存在，请重新查询素材列表。",
+      "REFERENCE_IMAGE_MISSING": "当前项目找不到这张参考图，请重新选择或上传。",
+      "CANVAS_TOOL_FAILED": "操作未完成，请检查当前画布和参数后重试。"
+    },
+    "callScripts": {
+      "openai-image": {
+        "name": "Images 协议生图",
+        "description": "生图：POST /v1/images/generations\n编辑：POST /v1/images/edits"
+      },
+      "openai-text": {
+        "name": "Responses 协议文本",
+        "description": "POST /v1/responses"
+      },
+      "openai-video": {
+        "name": "Videos 协议视频",
+        "description": "POST /v1/videos\n文生 / 单张参考图；查询与下载：/{id}, /{id}/content."
+      },
+      "openai-multimodal-video": {
+        "name": "Videos 扩展协议视频",
+        "description": "POST /v1/videos\n需支持 first_frame、image[]、video[]、audio[] 扩展字段。"
+      },
+      "openai-audio": {
+        "name": "Speech 协议音频",
+        "description": "POST /v1/audio/speech"
+      },
+      "openai-chat-image": {
+        "name": "Chat Completions 协议生图",
+        "description": "POST /v1/chat/completions\n需支持聊天生图。"
+      },
+      "openai-responses-image": {
+        "name": "Responses 协议生图",
+        "description": "POST /v1/responses\n需支持 image_generation 工具。"
+      },
+      "openai-chat-text": {
+        "name": "Chat Completions 协议文本",
+        "description": "POST /v1/chat/completions"
+      },
+      "openai-chat-audio": {
+        "name": "Chat Completions 协议音频",
+        "description": "POST /v1/chat/completions\n支持音频数据或音频链接；语速由朗读指令控制。"
+      },
+      "anthropic-text": {
+        "name": "Messages 协议文本",
+        "description": "POST /v1/messages\n输出上限 16384 tokens。"
+      },
+      "gemini-image": {
+        "name": "Gemini 协议生图",
+        "description": "POST /v1beta/models/{model}:generateContent"
+      },
+      "gemini-text": {
+        "name": "Gemini 协议文本",
+        "description": "POST /v1beta/models/{model}:streamGenerateContent?alt=sse"
+      },
+      "gemini-video": {
+        "name": "Gemini 协议视频",
+        "description": "创建：POST /v1beta/models/{model}:predictLongRunning\n查询：GET /v1beta/{taskId}"
+      },
+      "agnes-image": {
+        "name": "Agnes 协议生图",
+        "description": "生图 / 参考图：POST /v1/images/generations"
+      },
+      "agnes-text": {
+        "name": "Agnes 协议文本",
+        "description": "POST /v1/chat/completions"
+      },
+      "agnes-video": {
+        "name": "Agnes 协议视频",
+        "description": "创建：POST /v1/videos\n查询：GET /agnesapi?video_id={id}&model_name={model}\n参考素材需公开链接。"
+      },
+      "seedance-video": {
+        "name": "Seedance 协议视频",
+        "description": "POST /api/v3/contents/generations/tasks\n豆包 / 火山方舟；支持首尾帧、多素材参考。"
+      },
+      "wan-video": {
+        "name": "Wan 协议视频",
+        "description": "POST /api/v1/services/aigc/{video-generation|image2video}/video-synthesis\n万相；按模型选择文生、图生、首尾帧、音频驱动或多素材参考。"
+      },
+      "kling-video": {
+        "name": "Kling 协议视频",
+        "description": "POST /v1/videos/{text2video|image2video}\n可灵；无图文生，有图图生；需填写已签发的 JWT。"
+      },
+      "vidu-video": {
+        "name": "Vidu 协议视频",
+        "description": "POST /ent/v2/{text2video|img2video|start-end2video|reference2video}\n按参考素材选择路径。"
+      },
+      "hailuo-video": {
+        "name": "MiniMax 协议视频",
+        "description": "POST /v1/video_generation\n海螺 01 / 02 / 2.3；文生、首尾帧。"
+      },
+      "grok-image": {
+        "name": "Grok 协议生图",
+        "description": "生图：POST /v1/images/generations\n编辑：POST /v1/images/edits\n支持单图、多图参考；质量选自动、低或中。"
+      },
+      "grok-video-generations": {
+        "name": "Grok 协议视频",
+        "description": "POST /v1/videos/generations\n支持文生、图生与多图参考；首尾帧需 1.5 模型，音频文件参考需额外权限。"
+      },
+      "grok2api-video": {
+        "name": "Grok2API 协议视频",
+        "description": "POST /v1/videos/generations\n查询：GET /v1/videos/{request_id}\n支持文生、单张首帧、多图参考；不支持尾帧、视频或音频素材。声音与水印由服务决定。"
+      }
     }
   }
 }

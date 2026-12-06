@@ -131,7 +131,14 @@
     "assetSavedPartial": "Se agregó el texto, pero no se pudo guardar la imagen de portada.",
     "assetSaved": "Agregado a Mis recursos",
     "assetSaveFailed": "No se pudo guardar este elemento. Inténtalo de nuevo.",
-    "promptCopied": "Prompt copiado"
+    "promptCopied": "Prompt copiado",
+    "title": "Lienzo infinito",
+    "intro": "Genera, conecta y combina <highlight>imágenes, texto y formas</highlight> en un <underline>lienzo infinito</underline>, para que crear sea un proceso continuo y no generaciones sueltas.",
+    "start": "Empezar",
+    "openCanvas": "Abrir lienzo",
+    "keepTitle": "Conserva cada buen resultado",
+    "keepBody": "Guarda los prompts, estilos de referencia e imágenes que funcionan, para que tu próxima creación parta de lo que ya aprendiste.",
+    "viewPrompts": "Ver la biblioteca de prompts"
   },
   "notFound": {
     "title": "Página no encontrada",
@@ -365,7 +372,10 @@
       "updatedAt": "Actualizado {{time}}",
       "saveName": "Guardar nombre",
       "cancelRename": "Cancelar cambio de nombre"
-    }
+    },
+    "sessionsUnreadable": "Ahora no se pueden leer las conversaciones de Crear.",
+    "untitledPrompt": "Sin título",
+    "recordFailed": "La generación no terminó. Revisa los ajustes de generación e inténtalo de nuevo."
   },
   "channels": {
     "saveFailed": "El canal no se guardó. Revisa tu conexión y vuelve a editarlo, o actualiza la página e inténtalo de nuevo.",
@@ -458,7 +468,15 @@
       "added": "Agregado",
       "addSelected": "Agregar modelos seleccionados",
       "addSelectedCount": "Agregar modelos seleccionados ({{count}})"
-    }
+    },
+    "defaultGroup": "Grupo predeterminado",
+    "numbered": "Canal {{number}}",
+    "groupNumbered": "Grupo {{number}}",
+    "newGroup": "Nuevo grupo",
+    "newChannel": "Nuevo canal",
+    "keyInUrl": "Aviso: tu clave apareció en la dirección de la página. Considera rotarla cuando termines para que no se filtre.",
+    "invalidLinkUrl": "La URL base del enlace no es válida. Debe empezar por http:// o https://.",
+    "defaultChannel": "Canal predeterminado"
   },
   "scripts": {
     "exportFailed": "No se pudo exportar el paquete de scripts. Comprueba que el logotipo se pueda leer e inténtalo de nuevo.",
@@ -502,7 +520,8 @@
     "helpCopied": "Instrucciones copiadas. Pégalas en tu IA y dile lo que necesitas.",
     "copyHelp": "Copiar instrucciones",
     "sourcePlaceholder": "// Escribe tu script aquí y devuelve el resultado de la generación.",
-    "saveHint": "Una vez guardado, todos los modelos que usan este script usarán la nueva versión."
+    "saveHint": "Una vez guardado, todos los modelos que usan este script usarán la nueva versión.",
+    "customCopy": "{{name}} (personalizado)"
   },
   "plugins": {
     "installed": "Plugin instalado",
@@ -544,7 +563,8 @@
     "unsupportedVersion": "No compatible con esta versión",
     "uploadHint": "Admite archivos de plugin .tgz de hasta 30 MB",
     "upload": "Subir paquete de plugin",
-    "installsDisabled": "No se pueden instalar plugins en Fantasmai Cloud: un plugin se ejecuta con acceso completo a tu cuenta. Los plugins instalados antes en este navegador solo se inician cuando tú los inicias."
+    "installsDisabled": "No se pueden instalar plugins en Fantasmai Cloud: un plugin se ejecuta con acceso completo a tu cuenta. Los plugins instalados antes en este navegador solo se inician cuando tú los inicias.",
+    "aiPromptRequest": "El plugin que quiero:"
   },
   "promptSources": {
     "intervalOff": "Desactivado",
@@ -619,7 +639,15 @@
       "pagination": "Páginas de prompts",
       "prevPage": "Página anterior",
       "nextPage": "Página siguiente"
-    }
+    },
+    "requestFailed": "La solicitud falló ({{status}})",
+    "urlRequired": "La URL del JSON no puede estar vacía",
+    "fetchFailed": "No se pudo cargar «{{name}}»: {{error}}",
+    "noPrompts": "No se encontraron prompts válidos en «{{name}}»",
+    "notArray": "«{{name}}» tiene un formato incorrecto: la raíz debe ser una lista",
+    "refreshFailed": "No se pudo actualizar la fuente de prompts. Revisa la dirección e inténtalo de nuevo.",
+    "missing": "Esa fuente de prompts no existe",
+    "changed": "La fuente de prompts cambió. Vuelve a cargarla."
   },
   "storage": {
     "readFailed": "No se pudo leer el uso del almacenamiento. Haz clic en “Actualizar” para intentarlo de nuevo.",
@@ -658,7 +686,8 @@
     "manual": "Configuración manual",
     "configCopied": "Configuración MCP copiada",
     "copyJson": "Copiar JSON",
-    "localRequirements": "Requiere Node.js 22 o posterior en este equipo. Si desarrollas desde el código fuente, también puedes usar la configuración que aparece en la terminal de inicio."
+    "localRequirements": "Requiere Node.js 22 o posterior en este equipo. Si desarrollas desde el código fuente, también puedes usar la configuración que aparece en la terminal de inicio.",
+    "instructions": "Conéctate al servidor MCP de mi lienzo local. Dirección del lienzo: {{origin}}. El programa local ya está en marcha, así que reutilízalo y no inicies otro. Usa esta configuración de mcpServers y conserva los servidores MCP que ya tengas:\n{{config}}\nAl terminar, llama a canvas_get_state para confirmar la página de destino y, a partir de ahí, envía siempre clientId y projectId."
   },
   "localProxy": {
     "testOk": "Proxy local conectado ({{result}})",
@@ -669,7 +698,10 @@
     "address": "Dirección del proxy",
     "addressHint": "Debe coincidir con la dirección que muestra el comando de arriba.",
     "test": "Probar conexión",
-    "footer": "Mantén las direcciones reales en los canales y en WebDAV; no ingreses ahí la dirección del proxy. Desactiva el interruptor para volver a conectarte directamente."
+    "footer": "Mantén las direcciones reales en los canales y en WebDAV; no ingreses ahí la dirección del proxy. Desactiva el interruptor para volver a conectarte directamente.",
+    "urlRequired": "Primero introduce la dirección del proxy local.",
+    "connectFailedRun": "No se pudo conectar con el proxy local. Ejecuta el comando de arriba, revisa la dirección del proxy e inténtalo de nuevo.",
+    "connectFailed": "No se pudo conectar con el proxy local. Comprueba que el comando esté en marcha y que la dirección sea correcta."
   },
   "objectStorage": {
     "intro": "Los métodos de llamada que necesitan enlaces públicos suben aquí los recursos de referencia locales; los enlaces públicos existentes se usan tal cual. Admite almacenamiento compatible con S3, incluidos TOS, R2 y MinIO.",
@@ -1034,7 +1066,11 @@
     "ungroup": "Desagrupar",
     "interactiveTitle": "Ahora: interactuando. Haz clic para volver a \"Mover\" y que al arrastrar se mueva el nodo",
     "movableTitle": "Ahora: se puede mover. Haz clic para cambiar a \"Interactuar\" y trabajar con el contenido del nodo (como girar una panorámica)",
-    "interact": "Interactuar"
+    "interact": "Interactuar",
+    "decreaseFont": "Reducir tamaño de letra",
+    "increaseFont": "Aumentar tamaño de letra",
+    "decreaseFontShort": "Más pequeña",
+    "increaseFontShort": "Más grande"
   },
   "zoom": {
     "failed": "No se pudo ajustar la vista del lienzo. Inténtalo de nuevo.",
@@ -1158,6 +1194,962 @@
       "failed": "El pago no se completó, así que no se añadieron créditos.",
       "expired": "El pago se cerró antes de completarse, así que no se cobró nada.",
       "checkFailed": "Aún no pudimos confirmar tu pago. Si pagaste, los créditos aparecerán en breve."
+    }
+  },
+  "agent": {
+    "starters": {
+      "organize": "Ordena los nodos de este lienzo",
+      "storyboard": "Escribe el texto de un guion gráfico a partir del lienzo",
+      "series": "Crea un conjunto de imágenes nuevas con un estilo uniforme a partir de mis imágenes"
+    },
+    "tools": {
+      "canvas_get_state": "Leer lienzo",
+      "canvas_get_nodes": "Leer detalles de nodos",
+      "canvas_list_models": "Consultar modelos",
+      "canvas_apply_ops": "Organizar lienzo",
+      "canvas_create_text_nodes": "Crear texto",
+      "canvas_create_generation_flow": "Crear flujo de generación",
+      "generation_get_status": "Ver progreso de generación",
+      "prompts_search": "Buscar prompts",
+      "assets_list": "Ver recursos",
+      "assets_add": "Añadir recurso",
+      "canvas_list_references": "Ver imágenes de referencia",
+      "canvas_insert_media": "Insertar contenido",
+      "canvas_view_image": "Ver imagen",
+      "fallback": "Acción en el lienzo"
+    },
+    "notice": {
+      "previousSaved": "Tu último mensaje se guardó en su conversación original y tu borrador sigue aquí. Revísalo antes de enviarlo.",
+      "advanced": "Mensaje guardado. La conversación ya continuó, así que no se pidió una nueva respuesta.",
+      "conflict": "La conversación cambió. Revisa el chat y tu borrador y vuelve a enviarlo.",
+      "unconfirmed": "No pudimos confirmar que el mensaje se guardara. Tu borrador se conserva; intenta enviarlo de nuevo."
+    },
+    "emptyTitle": "Describe lo que quieres hacer en el lienzo",
+    "copyCode": "Copiar código",
+    "copied": "Copiado",
+    "copyLink": "Copiar enlace",
+    "compacting": "Compactando el contexto…",
+    "thinking": "Pensando…",
+    "scrollLatest": "Ir al último mensaje",
+    "storageError": "No se puede leer ni guardar el historial del chat ahora. Revisa el almacenamiento e inténtalo de nuevo.",
+    "retryStorage": "Reintentar historial del chat",
+    "usage": {
+      "group": "Uso en esta conversación",
+      "input": "Entrada",
+      "output": "Salida",
+      "inputDetail": "Entrada total (incluye aciertos de caché)",
+      "outputDetail": "Salida total (incluye razonamiento)",
+      "cacheHit": "Aciertos de caché: {{tokens}} tokens",
+      "cacheRate": "Tasa de caché: {{rate}} %",
+      "reasoning": "Razonamiento: {{tokens}} tokens",
+      "total": "{{label}}: {{tokens}} tokens",
+      "speed": "Velocidad de salida",
+      "speedHint": "Tokens por segundo en el último turno, incluido el razonamiento. No cuenta la espera hasta el primer token ni el tiempo de las acciones en el lienzo.",
+      "tps": "{{value}} TPS",
+      "context": "Contexto",
+      "contextOf": "Contexto en el último turno: {{tokens}} / {{limit}} tokens",
+      "contextNoLimit": "Contexto en el último turno: {{tokens}} tokens (sin límite)",
+      "contextNote": "Incluye entrada, salida, herramientas y razonamiento; aún no cuenta tu próximo mensaje."
+    },
+    "addingImages": "Añadiendo imágenes…",
+    "placeholder": "Cuéntame qué quieres hacer…",
+    "inputLabel": "Mensaje",
+    "addImage": "Añadir imagen de referencia",
+    "addImageHint": "Añade una imagen de referencia. También puedes pegarla o arrastrarla.",
+    "cancelSend": "Cancelar envío",
+    "stop": "Detener respuesta",
+    "retrySend": "Reintentar envío",
+    "send": "Enviar mensaje",
+    "viewImage": "Ver imagen de referencia: {{name}}",
+    "removeImage": "Quitar imagen de referencia: {{name}}",
+    "imageUnreadable": "No se puede leer esta imagen ahora. Vuelve a añadirla.",
+    "settings": {
+      "saveFailed": "No se guardaron los ajustes del modelo. Revisa tu conexión e inténtalo de nuevo.",
+      "label": "Ajustes del modelo del asistente",
+      "hint": "Contexto y nivel de razonamiento",
+      "contextWindow": "Límite de contexto",
+      "reasoning": "Nivel de razonamiento",
+      "autoCompact": "Compactar automáticamente",
+      "compactNow": "Compactar ahora",
+      "notSet": "Sin definir",
+      "tokens": "tokens"
+    },
+    "history": {
+      "deleting": "Eliminando conversación…",
+      "deleteFailed": "No se pudo eliminar. Inténtalo de nuevo.",
+      "retryDelete": "Reintentar eliminar conversación: {{title}}",
+      "delete": "Eliminar conversación: {{title}}",
+      "confirmTitle": "¿Eliminar esta conversación?",
+      "confirmBody": "Lo que hay en el lienzo se conserva.",
+      "checkAndRetry": "Revisa la conversación actual y vuelve a eliminarla.",
+      "empty": "Aún no hay chats"
+    },
+    "panel": {
+      "tabs": "Secciones del agente",
+      "resize": "Cambiar tamaño del panel lateral",
+      "chat": "Chat",
+      "history": "Historial",
+      "newChat": "Nuevo chat",
+      "close": "Cerrar panel",
+      "mcpIntro": "Permite que agentes como Codex y Claude Code se conecten a este lienzo y trabajen en él"
+    },
+    "interrupted": "La última acción se interrumpió. Revisa el lienzo y continúa.",
+    "addImageFailed": "No se pudo añadir la imagen. Revisa la imagen y el espacio de almacenamiento e inténtalo de nuevo."
+  },
+  "chat": {
+    "emptyTitle": "Aún no hay mensajes",
+    "emptyDescription": "Envía un mensaje y la conversación aparecerá aquí",
+    "scrollBottom": "Ir al final",
+    "previousVersion": "Versión anterior",
+    "nextVersion": "Versión siguiente",
+    "thinking": "Pensando…",
+    "thoughtBriefly": "Pensó unos segundos",
+    "thoughtFor_one": "Pensó {{count}} segundo",
+    "thoughtFor_other": "Pensó {{count}} segundos",
+    "toolStatus": {
+      "approvalRequested": "Pendiente de aprobación",
+      "approvalResponded": "Aprobado",
+      "running": "En curso",
+      "preparing": "Preparando",
+      "done": "Listo",
+      "denied": "Rechazado",
+      "failed": "Falló"
+    },
+    "toolInput": "Parámetros",
+    "toolError": "Error",
+    "toolResult": "Resultado"
+  },
+  "canvasSideTabs": {
+    "canvas": "Lienzo",
+    "assets": "Recursos",
+    "prompts": "Biblioteca de prompts",
+    "resize": "Cambiar el ancho del panel izquierdo"
+  },
+  "deleteCanvases": {
+    "title": "¿Eliminar lienzos?",
+    "partial": "Algunos lienzos no se eliminaron. Inténtalo de nuevo.",
+    "description_one": "Se eliminará {{count}} lienzo junto con sus nodos, conexiones e historial de chat. Cualquier chat en curso se detendrá.",
+    "description_many": "Se eliminarán {{count}} lienzos junto con sus nodos, conexiones e historial de chat. Cualquier chat en curso se detendrá.",
+    "description_other": "Se eliminarán {{count}} lienzos junto con sus nodos, conexiones e historial de chat. Cualquier chat en curso se detendrá.",
+    "retry": "Reintentar eliminación"
+  },
+  "hoverPreview": {
+    "video": "Video",
+    "image": "Imagen",
+    "none": "Sin vista previa"
+  },
+  "imageEdit": {
+    "loadPreview": "Cargar vista previa",
+    "reset": "Restablecer",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "unknown": "Desconocido",
+    "reading": "Leyendo…",
+    "noPreview": "Vista previa no cargada",
+    "pixels": "{{size}} px",
+    "withShortcut": "{{action}} ({{shortcut}})",
+    "viewportHint": "Rueda para hacer zoom · Arrastra con el botón central o Espacio+clic para mover",
+    "angle": {
+      "title": "Multiángulo con IA",
+      "description": "A la izquierda solo se previsualiza la dirección; el resultado se vuelve a generar a partir de la imagen original.",
+      "horizontal": "Ángulo horizontal",
+      "pitch": "Ángulo de inclinación",
+      "distance": "Distancia de la cámara",
+      "lens": "Objetivo gran angular",
+      "standard": "Estándar",
+      "wide": "Gran angular",
+      "generate": "Generar con IA"
+    },
+    "crop": {
+      "title": "Recortar imagen",
+      "free": "Libre",
+      "fixed": "Fija",
+      "original": "Original",
+      "adjust": "Ajustar área de recorte",
+      "size": "Tamaño del recorte {{size}}",
+      "ratio": "Proporción {{ratio}}",
+      "originalSize": "Original {{size}}",
+      "ratioLabel": "Proporción de recorte",
+      "confirm": "Recortar"
+    },
+    "mask": {
+      "title": "Edición con máscara",
+      "promptRequired": "Describe el cambio que quieres",
+      "paintRequired": "Primero pinta el área que quieres cambiar",
+      "hint": "Rueda para hacer zoom · Arrastra con el botón central o Espacio+clic para mover · Alt+arrastrar en horizontal cambia el pincel · Ctrl/Cmd+Z para deshacer · Ctrl/Cmd+Shift+Z para rehacer",
+      "brush": "Pincel",
+      "erase": "Borrar",
+      "undo": "Deshacer pintura",
+      "redo": "Rehacer pintura",
+      "brushSize": "Tamaño del pincel",
+      "prompt": "Qué cambiar",
+      "placeholder": "Por ejemplo: haz metálica la zona seleccionada y conserva la iluminación original",
+      "export": "Exportar al lienzo",
+      "generate": "Generar ahora",
+      "maskNodeTitle": "Marcado de máscara",
+      "resultTitle": "Resultado de edición con máscara"
+    },
+    "split": {
+      "title": "Dividir imagen",
+      "done_one": "Dividida en {{count}} nodo",
+      "done_other": "Dividida en {{count}} nodos",
+      "description_one": "Crea {{count}} nodo de imagen, colocado en la cuadrícula original a la derecha de la imagen",
+      "description_other": "Crea {{count}} nodos de imagen, colocados en la cuadrícula original a la derecha de la imagen",
+      "hint": "Rueda para hacer zoom · Arrastra con el botón central o Espacio+clic para mover · Supr elimina la línea seleccionada · Ctrl/Cmd+Z para deshacer · Ctrl/Cmd+Shift+Z para rehacer",
+      "undo": "Deshacer cambio de división",
+      "redo": "Rehacer cambio de división",
+      "rows": "Filas",
+      "columns": "Columnas",
+      "horizontal": "Línea horizontal",
+      "vertical": "Línea vertical",
+      "deleteLine": "Eliminar línea",
+      "resetLines": "Restablecer líneas",
+      "pieces": "Piezas",
+      "average": "Tamaño medio",
+      "generate": "Crear nodos"
+    },
+    "upscale": {
+      "title": "Ampliar imagen",
+      "source": "Original",
+      "target": "Tamaño objetivo",
+      "reachedMax": "La imagen ya es 4K; no hace falta ampliarla",
+      "reachedTarget": "La imagen ya alcanza el tamaño objetivo; no hace falta ampliarla",
+      "algorithm": "Método de ampliación",
+      "output": "Tamaño de salida",
+      "generate": "Crear imagen ampliada",
+      "algorithms": {
+        "high": {
+          "name": "Alta calidad",
+          "hint": "Ideal para fotos e imágenes con detalle"
+        },
+        "bilinear": {
+          "name": "Bilineal",
+          "hint": "Suave y rápido"
+        },
+        "nearest": {
+          "name": "Vecino más cercano",
+          "hint": "Ideal para pixel art"
+        }
+      },
+      "resultTitle": "Imagen ampliada"
+    },
+    "processFailed": "No se pudo procesar la imagen",
+    "readFailed": "No se pudo leer la imagen"
+  },
+  "nodeTypes": {
+    "renameHint": "Doble clic para cambiar el nombre",
+    "addingReference": "Añadiendo como referencia",
+    "select": "Seleccionar",
+    "opening": "Abriendo nodo…",
+    "missingPlugin": "Falta el plugin",
+    "missingPluginHint": "El plugin del tipo de nodo «{{type}}» no está instalado o activado",
+    "fallback": "Nodo",
+    "text": {
+      "title": "Texto",
+      "description": "Guiones, textos publicitarios, textos de marca"
+    },
+    "image": {
+      "title": "Imagen",
+      "description": "Pósteres, ilustraciones, fotos de producto"
+    },
+    "video": {
+      "title": "Video",
+      "description": "Cortos, anuncios animados, animación"
+    },
+    "audio": {
+      "title": "Audio",
+      "description": "Locución, música, efectos de sonido"
+    },
+    "group": {
+      "title": "Grupo",
+      "description": "Agrupa varios nodos"
+    }
+  },
+  "nodePrompt": {
+    "placeholders": {
+      "image": "Describe la imagen que quieres",
+      "video": "Describe el video que quieres",
+      "audio": "Describe el audio que quieres",
+      "text": "Describe el texto que quieres",
+      "editImage": "Describe cómo quieres cambiar esta imagen",
+      "editText": "Describe cómo quieres cambiar este texto"
+    },
+    "expand": "Ampliar editor",
+    "stopGenerating": "Detener generación",
+    "generate": "Generar",
+    "stop": "Detener",
+    "editTitle": "Editar prompt"
+  },
+  "nodeReferences": {
+    "title": "Referencias",
+    "pick": "Elige nodos de referencia en el lienzo",
+    "disconnect": "Desconectar referencia",
+    "viewOriginal": "Ver original",
+    "empty": "Sin contenido",
+    "imagePreview": "Vista previa de la imagen referenciada",
+    "preview": "Vista previa de {{label}}",
+    "labels": {
+      "image": "Imagen {{number}}",
+      "video": "Video {{number}}",
+      "audio": "Audio {{number}}",
+      "text": "Texto {{number}}"
+    }
+  },
+  "projectCard": {
+    "select": "Seleccionar {{title}}",
+    "name": "Nombre del lienzo",
+    "deleting": "Eliminando lienzo…",
+    "deleteFailed": "No se pudo eliminar. Inténtalo de nuevo.",
+    "nodes_one": "{{count}} nodo",
+    "nodes_other": "{{count}} nodos",
+    "connections_one": "{{count}} conexión",
+    "connections_other": "{{count}} conexiones",
+    "updated": "Actualizado {{date}}",
+    "saveName": "Guardar nombre",
+    "cancelRename": "Cancelar cambio de nombre"
+  },
+  "textSettings": {
+    "reasoning": "Razonamiento",
+    "runs_one": "{{count}} vez",
+    "runs_other": "{{count}} veces",
+    "count": "Número de ejecuciones"
+  },
+  "nodeStatus": {
+    "generating": "Generando",
+    "failed": "La generación falló",
+    "checkTask": "Consultar tarea original",
+    "emptyImage": "Nodo de imagen vacío",
+    "emptyVideo": "Nodo de video vacío",
+    "emptyAudio": "Nodo de audio vacío",
+    "viewImageHint": "Doble clic para ver la imagen",
+    "batchExpanded": "Conjunto de imágenes desplegado",
+    "batchCollapsed": "Conjunto de imágenes plegado",
+    "duplicate": "Duplicar",
+    "setPrimaryImage": "Usar como imagen principal",
+    "editTextHint": "Doble clic para editar el texto",
+    "textsExpanded": "Textos alternativos desplegados",
+    "textsCollapsed": "Textos alternativos plegados",
+    "textCount_one": "{{count}} texto",
+    "textCount_other": "{{count}} textos",
+    "setPrimaryText": "Usar como texto principal",
+    "noContent": "No se devolvió nada",
+    "videoTaskMissing": "No recibimos el ID de la tarea de video. Revisa la generación enviada antes de generar de nuevo.",
+    "interrupted": "La generación se detuvo al recargar la página. Vuelve a generar.",
+    "canceled": "Solicitud cancelada",
+    "allImagesFailed": "No se pudo generar ninguna imagen",
+    "someImagesFailed": "Algunas imágenes no se pudieron generar",
+    "someTextsFailed": "Algunos textos no se pudieron generar",
+    "noPromptToRetry": "No hay prompt, así que no se puede reintentar",
+    "referencesLost": "Las imágenes de referencia ya no están, así que no se puede reintentar",
+    "emptyTextNode": "El nodo de texto está vacío, así que no se puede generar una imagen",
+    "resultUnreadable": "Ahora no se puede leer el resultado. Vuelve a abrir el lienzo."
+  },
+  "sideNodes": {
+    "exporting": "Exportando elementos seleccionados…",
+    "exported_one": "{{count}} elemento exportado",
+    "exported_other": "{{count}} elementos exportados",
+    "exportFailed": "Algunos elementos no se pudieron exportar. Comprueba que ellos y sus archivos originales siguen disponibles e inténtalo de nuevo.",
+    "title": "Elementos del lienzo",
+    "typeFilter": "Tipo de nodo",
+    "listView": "Cambiar a lista",
+    "gridView": "Cambiar a miniaturas",
+    "search": "Buscar nodos",
+    "locate": "Ir al nodo",
+    "empty": "Este lienzo aún no tiene nodos",
+    "preview": "Vista previa",
+    "deselectAll": "Deseleccionar todo",
+    "selectAll": "Seleccionar todo",
+    "selected": "{{count}} seleccionados",
+    "exportSelected": "Exportar selección",
+    "clearSearch": "Borrar búsqueda",
+    "filters": {
+      "all": "Todo",
+      "image": "Imágenes",
+      "video": "Videos",
+      "text": "Texto",
+      "audio": "Audio",
+      "group": "Grupos"
+    }
+  },
+  "sidePrompts": {
+    "copied": "Prompt copiado",
+    "copyFailed": "No se pudo copiar",
+    "search": "Buscar prompts",
+    "none": "Aún no hay prompts",
+    "loading": "Cargando prompts",
+    "loadFailed": "No se pudo cargar. Haz clic para reintentar.",
+    "noMatch": "No hay prompts que coincidan",
+    "sourceEmpty": "Esta fuente aún no tiene prompts",
+    "details": "Ver detalles",
+    "insert": "Insertar en el lienzo"
+  },
+  "assetSources": {
+    "canvas": "Lienzo",
+    "upload": "Subida",
+    "generated": "Generado",
+    "untitled": {
+      "image": "Imagen del lienzo",
+      "video": "Video del lienzo",
+      "audio": "Audio del lienzo",
+      "text": "Texto del lienzo"
+    },
+    "reference": "Imagen de referencia",
+    "imported": "Importación",
+    "create": "Crear"
+  },
+  "angleLabel": {
+    "front": "vista frontal",
+    "right": "girado {{degrees}}° a la derecha",
+    "left": "girado {{degrees}}° a la izquierda",
+    "level": "a la altura de los ojos",
+    "down": "mirando {{degrees}}° hacia abajo",
+    "up": "mirando {{degrees}}° hacia arriba",
+    "summary": "Multiángulo con IA: {{horizontal}}, {{pitch}}, distancia de cámara {{distance}}, objetivo {{lens}}"
+  },
+  "generationHistory": {
+    "title": "Historial de generaciones",
+    "new": "Nuevo",
+    "select": "Seleccionar registro: {{title}}",
+    "empty": "Aún no hay generaciones",
+    "deleteTitle": "Eliminar registros de generación",
+    "deleteQuestion_one": "¿Eliminar {{count}} registro seleccionado?",
+    "deleteQuestion_many": "¿Eliminar {{count}} registros seleccionados?",
+    "deleteQuestion_other": "¿Eliminar {{count}} registros seleccionados?"
+  },
+  "mediaPlayer": {
+    "videoFailed": "Este video no se puede reproducir ahora. Inténtalo de nuevo.",
+    "audioFailed": "Este audio no se puede reproducir ahora. Inténtalo de nuevo.",
+    "cancelLoading": "Cancelar carga",
+    "playVideo": "Reproducir video",
+    "playAudio": "Reproducir audio"
+  },
+  "themeToggle": "Cambiar tema",
+  "imagePreview": {
+    "previous": "Imagen anterior",
+    "next": "Imagen siguiente",
+    "flipVertical": "Voltear verticalmente",
+    "flipHorizontal": "Voltear horizontalmente",
+    "rotateLeft": "Girar a la izquierda",
+    "rotateRight": "Girar a la derecha",
+    "loading": "Cargando imagen…",
+    "readFailed": "No se puede leer esta imagen ahora. Inténtalo más tarde."
+  },
+  "pagination": {
+    "perPage": "/ página",
+    "jumpTo": "Ir a",
+    "confirm": "Aceptar",
+    "page": "Página",
+    "previous": "Página anterior",
+    "next": "Página siguiente",
+    "back_one": "Retroceder {{count}} página",
+    "back_many": "Retroceder {{count}} páginas",
+    "back_other": "Retroceder {{count}} páginas",
+    "forward_one": "Avanzar {{count}} página",
+    "forward_many": "Avanzar {{count}} páginas",
+    "forward_other": "Avanzar {{count}} páginas",
+    "pageSize": "Tamaño de página"
+  },
+  "notifications": "Notificaciones",
+  "markdown": {
+    "copied": "Copiado",
+    "copyCode": "Copiar código",
+    "copyLink": "Copiar enlace",
+    "copyTable": "Copiar tabla",
+    "copyTableAs": "Copiar tabla como {{format}}",
+    "downloadDiagram": "Descargar diagrama",
+    "downloadDiagramAs": "Descargar diagrama como {{format}}",
+    "downloadFile": "Descargar archivo",
+    "downloadImage": "Descargar imagen",
+    "downloadTable": "Descargar tabla",
+    "downloadTableAs": "Descargar tabla como {{format}}",
+    "exitFullscreen": "Salir de pantalla completa",
+    "externalLinkWarning": "Vas a visitar un sitio web externo.",
+    "imageNotAvailable": "Imagen no disponible",
+    "openExternalLink": "¿Abrir enlace externo?",
+    "openLink": "Abrir enlace",
+    "resetView": "Restablecer zoom y posición",
+    "viewFullscreen": "Ver en pantalla completa"
+  },
+  "pluginView": {
+    "crashed": "Este plugin no se puede mostrar ahora. Ciérralo e inténtalo de nuevo.",
+    "opening": "Abriendo la página del plugin…",
+    "unavailable": "Esta página no está disponible",
+    "enableHint": "Activa en Ajustes el plugin que la proporciona.",
+    "backToCanvas": "Volver al lienzo",
+    "version": "Versión",
+    "author": "Autor",
+    "readmeFailed": "No se pudo cargar la guía del plugin. Inténtalo de nuevo.",
+    "readmeLoading": "Cargando guía…"
+  },
+  "syncSettings": {
+    "readFailed": "No se pudieron leer los ajustes de sincronización. Vuelve a abrirlos.",
+    "synced": "Sincronización completada: {{details}}.",
+    "domainCount_one": "{{title}}: {{count}} elemento",
+    "domainCount_many": "{{title}}: {{count}} elementos",
+    "domainCount_other": "{{title}}: {{count}} elementos",
+    "connectionOk": "La conexión funciona",
+    "saved": "Guardado",
+    "url": "Dirección del servidor",
+    "directory": "Carpeta remota",
+    "save": "Guardar ajustes",
+    "test": "Probar conexión",
+    "syncNow": "Sincronizar ahora",
+    "lastSynced": "Última sincronización: {{date}}",
+    "loading": "Leyendo ajustes de sincronización…"
+  },
+  "promptsUi": {
+    "saveAssetShort": "Guardar en recursos",
+    "content": "Contenido del prompt",
+    "created": "Creado: {{date}}",
+    "updated": "Actualizado: {{date}}",
+    "copy": "Copiar prompt",
+    "category": "Categoría",
+    "tags": "Etiquetas",
+    "loadFailed": "No se pudieron cargar los prompts",
+    "searchTitle": "Buscar por título",
+    "savedToAssets": "Añadido a Mis recursos",
+    "coverFailed": "Se añadió el texto, pero no se pudo guardar la imagen de portada.",
+    "centerTitle": "Centro de prompts",
+    "total_one": "{{count}} prompt",
+    "total_many": "{{count}} prompts",
+    "total_other": "{{count}} prompts",
+    "searchAll": "Buscar títulos, contenido o etiquetas"
+  },
+  "channelSponsors": {
+    "kunrouai": {
+      "name": "KunrouAI",
+      "description": "Plataforma de creación visual con IA y API abierta"
+    },
+    "apimart": {
+      "name": "APIMart",
+      "description": "API de generación de imágenes y video a bajo costo"
+    },
+    "atlascloud": {
+      "name": "Atlas Cloud",
+      "description": "Plataforma de inferencia de IA multimodal"
+    },
+    "metaso": {
+      "name": "Metaso",
+      "description": "API de generación de video MiniMax H3"
+    },
+    "88api": {
+      "name": "88API",
+      "description": "Bifurcación muy optimizada de Infinite Canvas"
+    },
+    "infistar": {
+      "name": "Infistar.ai",
+      "description": "API multimodal todo en uno"
+    },
+    "compshare": {
+      "name": "Compshare",
+      "description": "API de generación de video H3"
+    },
+    "packycode": {
+      "name": "PackyCode",
+      "description": "Servicio de retransmisión de API estable y eficiente"
+    },
+    "klong": {
+      "name": "Klong",
+      "description": "Servicio de retransmisión de API de IA"
+    },
+    "heyroute": {
+      "name": "HeyRoute",
+      "description": "Proveedor de API multimodal todo en uno"
+    }
+  },
+  "canvasActions": {
+    "saveFailed": "No se pudo guardar el lienzo ahora. Inténtalo de nuevo.",
+    "copyName": "{{title}} (copia)",
+    "copyFailed": "No se guardó la copia del lienzo. Revisa los archivos originales e inténtalo de nuevo.",
+    "exportFailed": "La exportación falló. Inténtalo de nuevo.",
+    "clear": "Vaciar lienzo",
+    "exportItem": "elemento",
+    "exportItemsFile_one": "{{count}} elemento del lienzo",
+    "exportItemsFile_many": "{{count}} elementos del lienzo",
+    "exportItemsFile_other": "{{count}} elementos del lienzo",
+    "partialSave": "Se guardaron {{done}} de {{total}} obras; el resto no se guardó. Importar de nuevo crea copias de las obras guardadas, así que quizá quieras eliminar antes las copias sobrantes.",
+    "exportCurrent": "Exportar el lienzo actual",
+    "exportingCurrent": "Exportando el lienzo actual…",
+    "exportedCurrent": "Lienzo actual exportado"
+  },
+  "copyFailed": "No se pudo copiar. Cópialo manualmente.",
+  "referenceImages": {
+    "limit": "Alcanzaste el límite de imágenes de referencia. Quita una primero.",
+    "addFailed": "No se pudo añadir la imagen de referencia. Revisa la imagen original e inténtalo de nuevo.",
+    "addedToAssets_one": "Se añadió {{count}} imagen de referencia. Está en Mis recursos / Predeterminado.",
+    "addedToAssets_many": "Se añadieron {{count}} imágenes de referencia. Están en Mis recursos / Predeterminado.",
+    "addedToAssets_other": "Se añadieron {{count}} imágenes de referencia. Están en Mis recursos / Predeterminado.",
+    "saveFailed": "No se añadió la imagen de referencia. Asegúrate de que el archivo se pueda leer y guardar.",
+    "clipboardUnreadable": "No se puede leer la imagen del portapapeles. Haz clic en + para añadir una imagen.",
+    "pastedToAssets_one": "Se pegó {{count}} imagen de referencia. Está en Mis recursos / Predeterminado.",
+    "pastedToAssets_many": "Se pegaron {{count}} imágenes de referencia. Están en Mis recursos / Predeterminado.",
+    "pastedToAssets_other": "Se pegaron {{count}} imágenes de referencia. Están en Mis recursos / Predeterminado.",
+    "pasted_one": "Se pegó {{count}} imagen de referencia",
+    "pasted_many": "Se pegaron {{count}} imágenes de referencia",
+    "pasted_other": "Se pegaron {{count}} imágenes de referencia",
+    "clipboardFailed": "No se añadió la imagen pegada. Asegúrate de que el archivo se pueda leer y guardar."
+  },
+  "assetFolders": {
+    "default": "Predeterminado"
+  },
+  "nodeMenus": {
+    "group": "Agrupar",
+    "groupHint": "Envuelve los nodos seleccionados en un grupo",
+    "ungroup": "Desagrupar",
+    "ungroupHint": "Saca los nodos de su grupo"
+  },
+  "videoFrames": {
+    "first": "primer fotograma",
+    "last": "último fotograma",
+    "current": "fotograma actual",
+    "captureFirst": "Capturar el primer fotograma",
+    "captureLast": "Capturar el último fotograma",
+    "captureCurrent": "Capturar el fotograma actual",
+    "created": "Nodo de imagen creado"
+  },
+  "duration": {
+    "minutesSeconds": "{{minutes}} min {{seconds}} s",
+    "seconds": "{{seconds}} s"
+  },
+  "syncErrors": {
+    "withReason": "{{message}} Motivo: {{detail}}",
+    "redirect": "La dirección del servidor redirige a otra. Escribe la dirección completa a la que redirige.",
+    "auth": "Falló la autenticación. Revisa la cuenta, la contraseña y los permisos de la carpeta.",
+    "directory": "No se pudo crear la carpeta remota. Revisa la carpeta y los permisos de escritura.",
+    "test": "La prueba de conexión falló. Revisa la dirección y los permisos de la carpeta.",
+    "read": "No se pudieron leer los archivos remotos. Revisa la conexión e inténtalo de nuevo.",
+    "write": "La subida falló. Revisa el espacio libre y los permisos de escritura.",
+    "remoteConflict": "Otro dispositivo actualizó el índice remoto. Sincroniza de nuevo para combinar los cambios más recientes.",
+    "revisionUnavailable": "No se pudo confirmar la versión del índice remoto. Comprueba que el servicio admite escrituras por versión y que el navegador puede leer la información de versión.",
+    "invalid": "Revisa la dirección del servidor, la carpeta remota y los ajustes de conexión.",
+    "storageInvalid": "La sincronización no terminó. Restaura los archivos originales que faltan o están dañados e inténtalo de nuevo. Si la carpeta remota viene de una versión anterior, consérvala y usa una carpeta nueva vacía.",
+    "contractMismatch": "El plugin no admite esta versión de los datos. Conserva la carpeta original y sincroniza con un plugin que la admita.",
+    "pluginsChanged": "Los plugins activados cambiaron durante la sincronización. Vuelve a sincronizar.",
+    "conflict": "La sincronización encontró un conflicto. Espera a que se guarden los cambios en ambos lados e inténtalo de nuevo; cierra antes cualquier obra independiente que estés editando. Si los archivos difieren en cada lado, conserva ambos originales, vuelve a importar en un lado y actualiza las referencias.",
+    "storageUnavailable": "No se pudieron leer ni guardar los datos locales. Comprueba que el espacio de trabajo esté disponible, guarda los cambios e inténtalo de nuevo.",
+    "unknown": "No se completó. Revisa la conexión, la carpeta y el espacio libre e inténtalo de nuevo."
+  },
+  "describeImage": {
+    "title": "Describir imagen como prompt",
+    "prompt": "Escribe un prompt para generar imágenes con IA a partir de la imagen de referencia.\n\nRequisitos:\n1. Devuelve solo el prompt, sin explicaciones.\n2. Incluye el sujeto, la composición, el estilo, la iluminación, el color, los materiales, la cámara y la atmósfera.\n3. Que sea un prompt completo que se pueda usar directamente con un modelo de imágenes."
+  },
+  "canvasLibrary": {
+    "numbered": "Lienzo {{number}}",
+    "imported_one": "Se importó {{count}} lienzo",
+    "imported_many": "Se importaron {{count}} lienzos",
+    "imported_other": "Se importaron {{count}} lienzos",
+    "importFailed": "No se pudo importar. Elige un paquete de lienzo que incluya todos sus archivos.",
+    "opening": "Abriendo el lienzo…",
+    "eyebrow": "Biblioteca de lienzos",
+    "title": "Lienzos",
+    "exportName_one": "Lienzos-{{count}}",
+    "exportName_many": "Lienzos-{{count}}",
+    "exportName_other": "Lienzos-{{count}}",
+    "deleteSelected": "Eliminar selección",
+    "deleteAll": "Eliminar todo",
+    "import": "Importar lienzo",
+    "loading": "Cargando lienzos…",
+    "emptyHint": "Crea un lienzo para guardar sus propios nodos, conexiones y aspecto.",
+    "back": "Volver a los lienzos",
+    "groupSourceOnly": "Un grupo solo puede ser el inicio de una conexión",
+    "pastedText": "Texto añadido desde el portapapeles",
+    "pastedImage": "Imagen añadida desde el portapapeles",
+    "pickReferenceHint": "Elige una referencia en el lienzo · Esc para volver al prompt",
+    "imageDetails": "Detalles de la imagen",
+    "stopTitle": "¿Detener la generación?",
+    "stopDescription": "Se detendrá la solicitud actual. Lo que ya se generó se conserva.",
+    "keepGenerating": "Seguir generando",
+    "clearTitle": "¿Vaciar el lienzo?",
+    "clearDescription": "Se eliminarán todos los nodos y conexiones del lienzo actual.",
+    "clear": "Vaciar",
+    "otherTabUnreadable": "Ahora no se pueden leer los cambios de otra pestaña. Inténtalo más tarde.",
+    "unreadable": "Ahora no se puede leer el lienzo. Comprueba que la ubicación de almacenamiento esté disponible e inténtalo de nuevo.",
+    "importedTitle": "Lienzo importado"
+  },
+  "modelSetup": {
+    "modelRequired": "No hay ningún modelo seleccionado. Cierra los ajustes, elige un modelo en el panel de generación y vuelve a enviar.",
+    "groupUnavailable": "El canal o grupo que usaba el modelo «{{name}}» ya no existe. Vuelve a elegirlo en el panel de generación.",
+    "modelUnavailable": "El modelo «{{name}}» no está en el grupo actual. Añádelo o elige un modelo del grupo correcto en el panel de generación.",
+    "baseUrlRequired": "El canal «{{channel}}» no tiene URL base. Edita el canal e introduce su URL base.",
+    "apiKeyRequired": "El grupo «{{group}}» no tiene clave. Edita el grupo e introduce una clave de API.",
+    "scriptRequired": "El modelo «{{name}}» aún no tiene método de llamada. Elige uno en los ajustes del canal.",
+    "scriptUnavailable": "El método de llamada elegido para el modelo «{{name}}» se eliminó o no está disponible. Elige otro en los ajustes del canal.",
+    "scriptCapabilityMismatch": "El método de llamada elegido para el modelo «{{name}}» no corresponde a lo que hace el modelo. Elige otro en los ajustes del canal.",
+    "scriptEmpty": "El método de llamada elegido para el modelo «{{name}}» está vacío. Elige otro o completa el script de llamada."
+  },
+  "agentChat": {
+    "noTextModel": "Elige un modelo de texto que funcione en los ajustes del canal y vuelve a enviar el mensaje.",
+    "replyIncomplete": "Esta respuesta no terminó. Inténtalo más tarde o revisa el modelo y el método de llamada en los ajustes del canal.",
+    "compacted": "Se resumieron los mensajes anteriores y se mantuvieron tal cual las dos últimas rondas. El historial completo sigue disponible.",
+    "saveFailed": "No se pudo guardar el historial del chat. Revisa el almacenamiento del navegador e inténtalo de nuevo.",
+    "toolRunning": "Trabajando en el lienzo",
+    "toolFailed": "La acción no terminó. Revisa el lienzo y continúa.",
+    "toolDone": "Acción completada",
+    "toolsUnsupported": "Este método de llamada aún no puede trabajar en el lienzo. En los ajustes del canal, elige un método de texto que admita llamadas a herramientas.",
+    "proxyFailed": "La solicitud a través del proxy local no terminó. Comprueba que el proxy esté en marcha y prueba la conexión en Proxy local, en los ajustes.",
+    "networkFailed": "No se pudo conectar con el canal seleccionado. Revisa la red y la dirección del canal; si el servicio no permite el acceso directo desde el navegador, configura el proxy local en los ajustes e inténtalo de nuevo.",
+    "compactionFailed": "La compactación del contexto no terminó, así que el mensaje no se envió. La conversación no cambió; vuelve a compactar y continúa.",
+    "contextTooRecent": "Las dos últimas rondas deben conservarse, así que no hay nada anterior que compactar. Empieza un chat nuevo o elige un modelo con más contexto.",
+    "referenceMissing": "Ahora no se puede leer una imagen de referencia. Vuelve a añadirla y envía.",
+    "reasoningUnsupported": "El método de llamada de este modelo no admite el nivel de razonamiento elegido. Elige Automático u otro nivel.",
+    "stopped": "Respuesta detenida. Las acciones del lienzo ya terminadas se conservan."
+  },
+  "imageSize": {
+    "unsupported": "Tamaño de imagen no admitido. Usa auto, una proporción como 9:16 o un tamaño como 1024x1024.",
+    "positive": "La proporción de la imagen debe usar números positivos, como 9:16.",
+    "tooWide": "La relación de aspecto no puede superar 3:1. Ajusta el tamaño."
+  },
+  "videoErrors": {
+    "timeout": "Se agotó el tiempo de generación del vídeo. Inténtalo más tarde.",
+    "noPlayable": "El servicio de vídeo no devolvió un vídeo reproducible"
+  },
+  "syncDomains": {
+    "canvas": "Lienzos",
+    "assets": "Mis recursos",
+    "imageWorkbench": "Creación de imágenes",
+    "videoWorkbench": "Creación de vídeo",
+    "audioWorkbench": "Creación de audio",
+    "works": "Obras independientes",
+    "chats": "Chats del lienzo"
+  },
+  "syncStages": {
+    "readRemote": "Leyendo el manifiesto remoto",
+    "readLocal": "Leyendo los datos locales",
+    "syncFiles": "Comprobando y sincronizando archivos",
+    "writeLocal": "Guardando los datos combinados",
+    "uploadManifest": "Subiendo el manifiesto",
+    "done": "Listo",
+    "failed": "La sincronización falló",
+    "waitLocal": "Esperando a que carguen los datos locales",
+    "complete": "Sincronización completa"
+  },
+  "configFile": {
+    "invalid": "El archivo de ajustes no tiene el formato correcto"
+  },
+  "canvasMcp": {
+    "disconnected": "Se perdió la conexión con el lienzo. Comprueba que el conector esté en marcha e inténtalo de nuevo.",
+    "updateRequired": "Actualiza el conector del lienzo y vuelve a conectar."
+  },
+  "shared": {
+    "errors": {
+      "MODEL_LIST_AUTH": "No se pudo obtener la lista de modelos. Revisa la clave del grupo y los permisos de acceso.",
+      "MODEL_LIST_LIMITED": "Demasiadas solicitudes de la lista de modelos o se agotó la cuota. Inténtalo más tarde.",
+      "MODEL_LIST_CONNECTION": "No se pudo conectar con el servicio de modelos. Revisa la dirección del canal y la red e inténtalo de nuevo.",
+      "MODEL_PROXY": "Esta solicitud usó el proxy local, pero no se pudo conectar. Inicia el proxy local o desactiva el modo proxy en Proxy local, en los ajustes, e inténtalo de nuevo.",
+      "MODEL_LIST_FAILED": "Ahora no se puede cargar la lista de modelos. Revisa la dirección del canal y el formato de la lista e inténtalo de nuevo.",
+      "MODEL_CONFIG_MISSING": "La configuración del modelo elegido ya no está disponible. Revisa el canal, la clave y el método de llamada e inténtalo de nuevo.",
+      "MODEL_REFERENCE_MISSING": "No se puede leer el material de referencia. Vuelve a elegirlo e inténtalo de nuevo.",
+      "MODEL_FAILED": "Esta generación no terminó. Revisa la configuración del modelo o inténtalo más tarde.",
+      "MODEL_AUTH": "Falló la autenticación. Revisa la clave de API, los permisos del plan o los del modelo.",
+      "MODEL_INVALID_KEY": "Token no válido. Comprueba que la clave de API sea correcta.",
+      "MODEL_LIMITED": "La solicitud se limitó o se agotó la cuota. Inténtalo más tarde.",
+      "MODEL_NOT_FOUND": "El endpoint no existe (404). Revisa la URL base y el modelo elegido.",
+      "MODEL_BAD_GATEWAY": "Error de gateway (502). El servicio no está disponible por ahora; inténtalo más tarde.",
+      "MODEL_BUSY": "El servicio está ocupado (503). Inténtalo más tarde.",
+      "MODEL_TIMEOUT": "Se agotó el tiempo de espera porque el servicio no respondió. Inténtalo más tarde o cambia de canal.",
+      "MODEL_NETWORK": "Error de red",
+      "MODEL_TASK_INTERRUPTED": "La app local se detuvo antes de confirmar el resultado. Revisa los resultados existentes antes de decidir si generar de nuevo.",
+      "MODEL_TASK_CANCELLED": "Se dejó de esperar esta generación.",
+      "MODEL_TASK_PAUSED": "El resultado del vídeo aún no está disponible. Puedes volver a consultarlo más tarde.",
+      "MODEL_TASK_CONFLICT": "Esta generación no coincide con el contenido actual. Vuelve al lienzo original o al historial de generación para revisarla.",
+      "MODEL_VIDEO_CONNECTION_CHANGED": "La conexión de la tarea de vídeo cambió. Restaura la dirección y las credenciales originales del canal y consulta la tarea original.",
+      "MODEL_VIDEO_CONNECTION_UNVERIFIED": "No se puede verificar la conexión que usó esta tarea de vídeo. Busca el ID de la tarea en la información del nodo y revisa el resultado en el canal original.",
+      "MODEL_LOCAL_VIDEO_CONNECTION_UNVERIFIED": "No se puede verificar la conexión que usó esta tarea de vídeo. Revisa el historial de generación en el canal al que la enviaste, por hora de envío y contenido.",
+      "MODEL_VIDEO_RECEIPT_UNSAVED": "La tarea de vídeo se envió, pero no se pudo confirmar que se guardara. Haz clic en «Obtener estado de la tarea» para reintentar.",
+      "MODEL_TASK_FAILED": "La generación del vídeo no terminó. Ajusta el contenido o el material de referencia e inténtalo de nuevo.",
+      "MODEL_TASK_MISSING": "No se encuentra esta tarea de generación. Asegúrate de tener abierto el espacio de trabajo desde el que la enviaste.",
+      "MODEL_UNAVAILABLE": "No se pudo conectar con la app local. Vuelve a abrir la dirección que mostró al iniciarse e inténtalo de nuevo.",
+      "MODEL_RESULT_MISSING": "No se pudo leer el resultado de la generación. Consulta la tarea más tarde o revisa la configuración del modelo.",
+      "SCRIPT_STORAGE_REQUIRED": "Este material de referencia necesita un enlace público. Completa los datos de subida en Almacenamiento de objetos, en los ajustes, o usa un enlace público.",
+      "SCRIPT_STORAGE_PUBLIC_URL_REQUIRED": "Introduce una dirección de acceso público en Almacenamiento de objetos; las direcciones locales o de intranet no sirven para generar.",
+      "SCRIPT_STORAGE_UPLOAD_FAILED": "No se pudo subir el material de referencia. Revisa la dirección del almacenamiento de objetos, las claves, el permiso de escritura y la configuración CORS e inténtalo de nuevo.",
+      "SCRIPT_VIDEO_REFERENCES_UNSUPPORTED": "Este método de llamada no admite esta combinación de material de referencia. Ajusta el material como indica el script o cambia de método.",
+      "SCRIPT_IMAGE_REQUIRED": "Conecta una imagen de referencia e inténtalo de nuevo.",
+      "SCRIPT_IMAGE_AUDIO_REQUIRED": "Este método de llamada necesita una imagen y un audio. Ajusta el material de referencia e inténtalo de nuevo.",
+      "SCRIPT_AUDIO_RESULT_MISSING": "La respuesta no contiene audio reproducible. Comprueba que el modelo elegido admita generación de audio.",
+      "SCRIPT_REFERENCE_URL_REQUIRED": "Este método de llamada necesita enlaces públicos para el material de vídeo de referencia. Sustituye los archivos locales e inténtalo de nuevo.",
+      "SCRIPT_REFERENCE_READ_FAILED": "No se puede leer el material de referencia. Súbelo de nuevo o activa el proxy local en los ajustes e inténtalo otra vez.",
+      "SCRIPT_IMAGE_SIZE_REQUIRED": "Este método de llamada necesita un tamaño de imagen. Elige una resolución y una proporción e inténtalo de nuevo.",
+      "SCRIPT_ENTRY_REQUIRED": "El script debe definir main(params). Usa la plantilla inicial para completarlo.",
+      "SCRIPT_NOT_IMPLEMENTED": "El script aún no tiene código de llamada. Termina de editarlo e inténtalo de nuevo.",
+      "SCRIPT_TEXT_INCOMPLETE": "El texto no se generó por completo. Pide un contenido más corto e inténtalo de nuevo.",
+      "PLUGIN_INVALID": "Este paquete no es un plugin de lienzo válido. Revisa el nombre y la versión del paquete.",
+      "PLUGIN_INCOMPATIBLE": "Este plugin aún no tiene una versión para esta versión de la app. Actualiza la app y luego instálalo.",
+      "PLUGIN_DOWNLOAD_FAILED": "No se pudo obtener el plugin. Revisa la dirección del registro y la red e inténtalo de nuevo.",
+      "PLUGIN_INSTALL_FAILED": "La instalación del plugin no terminó. Revisa el nombre, la versión y el registro e inténtalo de nuevo.",
+      "PLUGIN_PACKAGE_TOO_LARGE": "El paquete del plugin supera los 30 MB. Reduce sus recursos e inténtalo de nuevo.",
+      "PLUGIN_PACKAGE_INVALID": "No se puede leer el paquete del plugin. Asegúrate de subir un archivo .tgz creado con pnpm pack.",
+      "PLUGIN_LOAD_FAILED": "El plugin no pudo iniciarse. Desactívalo y vuelve a activarlo, o actualízalo.",
+      "PLUGIN_NOT_FOUND": "El plugin ya no está disponible. Vuelve a instalarlo.",
+      "PLUGIN_TASK_UNAVAILABLE": "No se puede ver esta tarea. Usa el plugin que la inició y abre la obra original.",
+      "PLUGIN_CHAT_BUSY": "La conversación está en uso. Resuelve el borrador sin enviar, espera a que terminen la respuesta y el guardado e inténtalo de nuevo.",
+      "PLUGIN_CONFLICT": "El ID de función del plugin coincide con una función existente. Pide al autor del plugin que lo cambie.",
+      "PLUGIN_CONTRACT_MISMATCH": "Las funciones del plugin no corresponden a esta versión. Actualiza los plugins afectados.",
+      "PLUGIN_SCOPE_CLOSED": "La página se cerró, así que se canceló la acción del plugin.",
+      "PLUGIN_INACTIVE": "El plugin se desactivó, así que se canceló la acción.",
+      "PLUGIN_PROJECT_CHANGED": "El lienzo cambió, así que se canceló la acción.",
+      "PLUGIN_OPERATION_FAILED": "La acción del plugin no terminó. Inténtalo de nuevo o contacta con su autor.",
+      "PLUGIN_DEVELOPMENT_ONLY": "Carga los plugins locales en modo de desarrollo.",
+      "STORAGE_UNAVAILABLE": "Ahora no se puede guardar ni leer. Comprueba que la app local siga en marcha y que la carpeta admita escritura e inténtalo de nuevo.",
+      "STORAGE_FILE_EXISTS": "Ya hay un archivo aquí. Revisa el contenido existente.",
+      "STORAGE_INVALID": "No se puede leer el formato del contenido. Revisa la carpeta elegida o el archivo importado.",
+      "STORAGE_WORK_TIME_MISSING": "Una obra independiente no tiene hora de guardado. Ábrela, edítala y guárdala, y luego vuelve a sincronizar.",
+      "STORAGE_CHAT_PROJECT_MISSING": "Un registro antiguo de conversación eliminada no se puede asociar a un lienzo. Conserva el espacio de trabajo original, exporta los lienzos que necesites e impórtalos en el nuevo antes de sincronizar.",
+      "STORAGE_CHAT_DELETED": "Esta conversación se eliminó. Empieza una nueva para continuar.",
+      "WORKSPACE_LOCKED": "Esta carpeta está en uso. Cierra primero la app local que la usa."
+    },
+    "canvasErrors": {
+      "CANVAS_DISCONNECTED": "La página de destino se desconectó. Vuelve a conectar y continúa.",
+      "CANVAS_NOT_OPEN": "Primero abre un lienzo concreto y vuelve a intentarlo.",
+      "CANVAS_CHANGED": "Se cambió de lienzo. Vuelve a leer el lienzo de destino y continúa.",
+      "CANVAS_TIMEOUT": "El lienzo aún no devolvió un resultado. Revisa primero el estado real y no vuelvas a enviar la generación.",
+      "UNKNOWN_TOOL": "Esa herramienta no existe. Vuelve a cargar la lista de herramientas.",
+      "TOOL_CANCELLED": "Se detuvo esta llamada a la herramienta.",
+      "INVALID_ARGUMENTS": "Los argumentos no coinciden con lo que espera la herramienta. Corrígelos según su descripción.",
+      "INVALID_PATH": "Indica una ruta de página de este sitio.",
+      "NODE_NOT_FOUND": "Algunos nodos ya no existen. Vuelve a leer el lienzo y usa IDs de nodos existentes.",
+      "STORAGE_UNAVAILABLE": "El lienzo no se ha guardado. Comprueba que la ubicación de almacenamiento esté disponible e inténtalo de nuevo.",
+      "CONNECTION_ID_EXISTS": "Ese ID de conexión ya existe. Usa un ID nuevo.",
+      "NODE_ID_EXISTS": "Ese ID de nodo ya existe. Usa un ID nuevo.",
+      "GROUP_NOT_FOUND": "El grupo no existe o los nodos elegidos no están agrupados.",
+      "GROUP_REQUIRES_MEMBERS": "Un grupo necesita al menos dos miembros. Añade más nodos.",
+      "GROUP_MEMBER_INVALID": "Los miembros deben ser nodos normales del lienzo actual, no grupos.",
+      "GROUP_CONNECTION_TARGET": "Un grupo solo puede ser el origen de una conexión. Conéctalo al nodo que debe generar.",
+      "ASSET_NOT_FOUND": "Ese recurso no existe. Vuelve a consultar la lista de recursos.",
+      "REFERENCE_IMAGE_MISSING": "No se encuentra esta imagen de referencia en el proyecto actual. Vuelve a elegirla o súbela.",
+      "CANVAS_TOOL_FAILED": "La acción no terminó. Revisa el lienzo actual y los argumentos e inténtalo de nuevo."
+    },
+    "storageCategories": {
+      "state": "Datos de la app",
+      "projects": "Proyectos de lienzo",
+      "works": "Obras independientes",
+      "preferences": "Preferencias de visualización",
+      "images": "Archivos de imagen",
+      "previews": "Miniaturas de imagen",
+      "media": "Archivos de audio y vídeo",
+      "imageRecords": "Registros de imágenes",
+      "videoRecords": "Registros de vídeo",
+      "audioRecords": "Registros de audio",
+      "agentRecords": "Registros del agente",
+      "chats": "Mensajes del asistente",
+      "promptCache": "Caché de prompts",
+      "library": "Biblioteca de recursos",
+      "scripts": "Scripts de llamada",
+      "pluginPackages": "Plugins instalados",
+      "pluginData": "Datos de plugins",
+      "private": "Ajustes y tareas privados",
+      "other": "Otros archivos"
+    },
+    "nodeTitles": {
+      "image": "Imagen",
+      "text": "Texto",
+      "video": "Vídeo",
+      "audio": "Audio",
+      "group": "Grupo"
+    },
+    "generationTitles": {
+      "text": "Generación de texto",
+      "image": "Generación de imagen",
+      "video": "Generación de vídeo",
+      "audio": "Generación de audio"
+    },
+    "callScripts": {
+      "openai-image": {
+        "name": "Images (generación de imágenes)",
+        "description": "Generar: POST /v1/images/generations\nEditar: POST /v1/images/edits"
+      },
+      "openai-text": {
+        "name": "Responses (texto)",
+        "description": "POST /v1/responses"
+      },
+      "openai-video": {
+        "name": "Videos (vídeo)",
+        "description": "POST /v1/videos\nTexto a vídeo / una imagen de referencia; consulta y descarga: /{id}, /{id}/content."
+      },
+      "openai-multimodal-video": {
+        "name": "Videos (vídeo, extendido)",
+        "description": "POST /v1/videos\nRequiere los campos de extensión first_frame, image[], video[] y audio[]."
+      },
+      "openai-audio": {
+        "name": "Speech (audio)",
+        "description": "POST /v1/audio/speech"
+      },
+      "openai-chat-image": {
+        "name": "Chat Completions (generación de imágenes)",
+        "description": "POST /v1/chat/completions\nRequiere generación de imágenes en el chat."
+      },
+      "openai-responses-image": {
+        "name": "Responses (generación de imágenes)",
+        "description": "POST /v1/responses\nRequiere la herramienta image_generation."
+      },
+      "openai-chat-text": {
+        "name": "Chat Completions (texto)",
+        "description": "POST /v1/chat/completions"
+      },
+      "openai-chat-audio": {
+        "name": "Chat Completions (audio)",
+        "description": "POST /v1/chat/completions\nAdmite datos o enlaces de audio; la velocidad del habla se controla con las instrucciones de lectura."
+      },
+      "anthropic-text": {
+        "name": "Messages (texto)",
+        "description": "POST /v1/messages\nLímite de salida: 16384 tokens."
+      },
+      "gemini-image": {
+        "name": "Gemini (generación de imágenes)",
+        "description": "POST /v1beta/models/{model}:generateContent"
+      },
+      "gemini-text": {
+        "name": "Gemini (texto)",
+        "description": "POST /v1beta/models/{model}:streamGenerateContent?alt=sse"
+      },
+      "gemini-video": {
+        "name": "Gemini (vídeo)",
+        "description": "Crear: POST /v1beta/models/{model}:predictLongRunning\nConsultar: GET /v1beta/{taskId}"
+      },
+      "agnes-image": {
+        "name": "Agnes (generación de imágenes)",
+        "description": "Generar / imágenes de referencia: POST /v1/images/generations"
+      },
+      "agnes-text": {
+        "name": "Agnes (texto)",
+        "description": "POST /v1/chat/completions"
+      },
+      "agnes-video": {
+        "name": "Agnes (vídeo)",
+        "description": "Crear: POST /v1/videos\nConsultar: GET /agnesapi?video_id={id}&model_name={model}\nEl material de referencia necesita enlaces públicos."
+      },
+      "seedance-video": {
+        "name": "Seedance (vídeo)",
+        "description": "POST /api/v3/contents/generations/tasks\nDoubao / Volcano Ark; admite primer y último fotograma y referencia de varios materiales."
+      },
+      "wan-video": {
+        "name": "Wan (vídeo)",
+        "description": "POST /api/v1/services/aigc/{video-generation|image2video}/video-synthesis\nWan; elige texto a vídeo, imagen a vídeo, primer y último fotograma, guiado por audio o referencia de varios materiales según el modelo."
+      },
+      "kling-video": {
+        "name": "Kling (vídeo)",
+        "description": "POST /v1/videos/{text2video|image2video}\nKling; texto a vídeo sin imágenes, imagen a vídeo con imágenes; requiere un JWT emitido."
+      },
+      "vidu-video": {
+        "name": "Vidu (vídeo)",
+        "description": "POST /ent/v2/{text2video|img2video|start-end2video|reference2video}\nLa ruta se elige según el material de referencia."
+      },
+      "hailuo-video": {
+        "name": "MiniMax (vídeo)",
+        "description": "POST /v1/video_generation\nHailuo 01 / 02 / 2.3; texto a vídeo y primer y último fotograma."
+      },
+      "grok-image": {
+        "name": "Grok (generación de imágenes)",
+        "description": "Generar: POST /v1/images/generations\nEditar: POST /v1/images/edits\nAdmite referencia de una o varias imágenes; la calidad puede ser automática, baja o media."
+      },
+      "grok-video-generations": {
+        "name": "Grok (vídeo)",
+        "description": "POST /v1/videos/generations\nAdmite texto a vídeo, imagen a vídeo y referencia de varias imágenes; el primer y último fotograma requieren un modelo 1.5 y las referencias de audio, permiso adicional."
+      },
+      "grok2api-video": {
+        "name": "Grok2API (vídeo)",
+        "description": "POST /v1/videos/generations\nConsultar: GET /v1/videos/{request_id}\nAdmite texto a vídeo, un primer fotograma y referencia de varias imágenes; no admite último fotograma ni material de vídeo o audio. El sonido y la marca de agua dependen del servicio."
+      }
     }
   }
 }

@@ -39,5 +39,5 @@ export function chatImageKeys(thread: ArchiveThread) {
 }
 
 export function formatChatImagePrompt(prompt: string, images: readonly { storageKey: string; name: string }[]) {
-    return `${prompt}\n参考图：${JSON.stringify(images.map(({ storageKey, name }) => ({ storageKey, name })))}`;
+    return `${prompt}\nReference images: ${JSON.stringify(images.map(({ storageKey, name }) => ({ storageKey, name })))}`;
 }

@@ -23,6 +23,12 @@ export function formatDate(locale: string, value: Date | number | string, option
     return new Intl.DateTimeFormat(locale, options).format(new Date(value));
 }
 
+/** "a, b and c" in the locale's own style; falls back to commas where Intl.ListFormat is missing (older Hermes). */
+export function formatList(locale: string, items: readonly string[], options: Intl.ListFormatOptions = { type: "conjunction" }): string {
+    if (typeof Intl.ListFormat !== "function") return items.join(", ");
+    return new Intl.ListFormat(locale, options).format(items);
+}
+
 /** Clip and timeline durations: 5 → "0:05", 65 → "1:05", 3723 → "1:02:03". */
 export function formatDuration(totalSeconds: number): string {
     const seconds = Math.max(0, Math.round(totalSeconds));

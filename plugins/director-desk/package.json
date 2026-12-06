@@ -8,6 +8,7 @@
     "src/api",
     "icon.svg",
     "GUIDE.md",
+    "GUIDE.*.md",
     "LICENSE"
   ],
   "exports": {

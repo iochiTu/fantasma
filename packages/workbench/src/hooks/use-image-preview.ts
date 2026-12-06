@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
+import { t } from "@workbench/lib/i18n";
 import { readImageBlob } from "@workbench/services/image-storage";
 
 type ImageSource = { id: string; storageKey?: string; url?: string; signal?: AbortSignal; read?: (signal: AbortSignal) => Promise<Blob> };
@@ -47,7 +48,7 @@ export function useImagePreview() {
             if (signal.aborted || current.current !== record) return;
             console.error("[images] preview read", error);
             record.close();
-            toast.error("图片暂时无法读取，请重新添加。", workbenchMessageOptions.error);
+            toast.error(t("workbench:agent.imageUnreadable"), workbenchMessageOptions.error);
         }
     }, []);
     return { preview, openImage };

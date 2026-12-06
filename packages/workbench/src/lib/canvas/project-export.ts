@@ -4,6 +4,7 @@ import { exportCanvasNodes, exportCanvasProjects } from "./canvas-export";
 import type { CanvasSession } from "./canvas-session";
 import { bindHostActions } from "./host-actions";
 import { readNodeResource } from "./node-registry";
+import { t } from "@workbench/lib/i18n";
 
 export function registerCanvasProjectExport(session: CanvasSession) {
     return bindHostActions(session, {
@@ -13,7 +14,8 @@ export function registerCanvasProjectExport(session: CanvasSession) {
             const snapshot = canvas.getSnapshot();
             const project = useCanvasStore.getState().projects.find((item) => item.id === session.projectId);
             if (!project) throw new PluginError("PLUGIN_NOT_FOUND");
-            await exportCanvasProjects([{ ...project, nodes: snapshot.nodes, connections: snapshot.connections, viewport: snapshot.viewport }], project.title || "无限画布", canvas.signal);
+            const fileName: string = project.title || t("workbench:sidebar.untitledCanvas");
+            await exportCanvasProjects([{ ...project, nodes: snapshot.nodes, connections: snapshot.connections, viewport: snapshot.viewport }], fileName, canvas.signal);
         },
         canvasExportNodes: async ({ nodeIds }, context) => {
             context.signal.throwIfAborted();

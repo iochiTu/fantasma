@@ -14,7 +14,7 @@ async function taskRequest(url: string, init: RequestInit) {
         const response = await fetch(url, init);
         if (response.ok) return response;
         const { error } = await response.json();
-        throw Object.hasOwn(modelErrorMessages, error.code) ? new ModelExecutionError(error.code, error.message) : new ModelExecutionError("MODEL_UNAVAILABLE");
+        throw Object.hasOwn(modelErrorMessages, error.code) ? new ModelExecutionError(error.code, error.message === modelErrorMessages[error.code as ModelErrorCode] ? undefined : error.message) : new ModelExecutionError("MODEL_UNAVAILABLE");
     } catch (error) {
         init.signal?.throwIfAborted();
         throw error instanceof ModelExecutionError ? error : new ModelExecutionError("MODEL_UNAVAILABLE");
@@ -183,7 +183,7 @@ export function createHttpModels(): ModelAdapter {
             let result: T;
             const parser = createParser({ onEvent: ({ data }) => {
                 const event = JSON.parse(data) as ModelStreamEvent<T>;
-                if (event.type === "error") throw Object.hasOwn(modelErrorMessages, event.code) ? new ModelExecutionError(event.code, event.message) : new ModelExecutionError("MODEL_FAILED");
+                if (event.type === "error") throw Object.hasOwn(modelErrorMessages, event.code) ? new ModelExecutionError(event.code, event.message === modelErrorMessages[event.code] ? undefined : event.message) : new ModelExecutionError("MODEL_FAILED");
                 if (event.type === "text") options?.onEvent?.(event);
                 if (event.type === "upstream") event.upstream.forEach((entry) => options?.onUpstream?.(entry));
                 if (event.type === "result") { completed = true; result = event.result; }

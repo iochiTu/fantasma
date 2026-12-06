@@ -1,7 +1,7 @@
 import type { LanguageModelMiddleware } from "ai";
 import type { ModelExecutionConfig } from "@infinite-canvas/shared/model-execution";
 import type { ModelCallRequest } from "@infinite-canvas/shared/model-calls";
-import { modelErrorMessages } from "@infinite-canvas/shared/model-http";
+import { modelErrorMessage } from "@infinite-canvas/shared/model-http";
 import { startModelCall, summarizeMessages } from "./observe";
 
 type TextResult = {
@@ -30,7 +30,7 @@ function finishTextCall(call: ReturnType<typeof startModelCall>, result: TextRes
     call.finish(success ? "success" : "failed", {
         inputTokens: result.usage.inputTokens.total,
         outputTokens: result.usage.outputTokens.total,
-    }, success ? undefined : modelErrorMessages.SCRIPT_TEXT_INCOMPLETE, success ? undefined : "SCRIPT_TEXT_INCOMPLETE", success && text !== undefined ? { text } : undefined);
+    }, success ? undefined : modelErrorMessage("SCRIPT_TEXT_INCOMPLETE"), success ? undefined : "SCRIPT_TEXT_INCOMPLETE", success && text !== undefined ? { text } : undefined);
 }
 
 /**
@@ -68,7 +68,7 @@ export function modelCallMiddleware(config: ModelExecutionConfig, kind: "chat" |
                         try {
                             const chunk = await reader.read();
                             if (chunk.done) {
-                                if (!ended) call.finish("failed", undefined, modelErrorMessages.SCRIPT_TEXT_INCOMPLETE, "SCRIPT_TEXT_INCOMPLETE");
+                                if (!ended) call.finish("failed", undefined, modelErrorMessage("SCRIPT_TEXT_INCOMPLETE"), "SCRIPT_TEXT_INCOMPLETE");
                                 release();
                                 controller.close();
                                 return;

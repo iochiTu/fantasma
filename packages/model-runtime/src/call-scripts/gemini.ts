@@ -4,7 +4,7 @@ import { createCallScriptSource } from "./template.js";
 export const geminiScripts: CallScript[] = [
     {
         id: "gemini-image",
-        name: "Gemini 协议生图",
+        name: "Gemini image generation",
         description: "POST /v1beta/models/{model}:generateContent",
         logo: "/icons/gemini.svg",
         capability: "image",
@@ -91,7 +91,7 @@ return results.flat();`),
     },
     {
         id: "gemini-text",
-        name: "Gemini 协议文本",
+        name: "Gemini text",
         description: "POST /v1beta/models/{model}:streamGenerateContent?alt=sse",
         logo: "/icons/gemini.svg",
         capability: "text",
@@ -175,8 +175,8 @@ return text;`),
     },
     {
         id: "gemini-video",
-        name: "Gemini 协议视频",
-        description: "创建：POST /v1beta/models/{model}:predictLongRunning\n查询：GET /v1beta/{taskId}",
+        name: "Gemini video",
+        description: "Create: POST /v1beta/models/{model}:predictLongRunning\nCheck: GET /v1beta/{taskId}",
         logo: "/icons/gemini.svg",
         capability: "video",
         source: createCallScriptSource("video", String.raw`const { model, prompt, images, videos, audios, baseUrl, apiKey, taskId, options, utils } =

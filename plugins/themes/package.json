@@ -6,7 +6,8 @@
     "dist",
     "plugin.json",
     "icon.svg",
-    "GUIDE.md"
+    "GUIDE.md",
+    "GUIDE.*.md"
   ],
   "scripts": {
     "build": "node build.mjs",

@@ -515,13 +515,13 @@ builtinPlugin.capabilities.provide(tasks, workspaceTaskMethods);
 builtinPlugin.capabilities.provide(resources, resourceMethods);
 builtinPlugin.capabilities.provide(canvasSession, canvasMethods);
 const canvasCommands: PluginCommand<any, any>[] = [
-    { command: canvasApply, title: "修改画布", run: ({ ops, ...options }, { canvas }) => canvas!.transact(ops, options) },
-    { command: canvasUndo, title: "撤销", enabled: (_, { canvas }) => canvas!.getSnapshot().canUndo, run: (_, { canvas }) => canvas!.undo() },
-    { command: canvasRedo, title: "重做", enabled: (_, { canvas }) => canvas!.getSnapshot().canRedo, run: (_, { canvas }) => canvas!.redo() },
-    { command: canvasSelect, title: "选择内容", run: (selection, { canvas }) => { canvas!.setSelection(selection); return canvas!.getSnapshot(); } },
-    { command: canvasViewport, title: "移动视图", run: (viewport, { canvas }) => { canvas!.setViewport(viewport); return canvas!.getSnapshot(); } },
+    { command: canvasApply, title: "Edit canvas", run: ({ ops, ...options }, { canvas }) => canvas!.transact(ops, options) },
+    { command: canvasUndo, title: "Undo", enabled: (_, { canvas }) => canvas!.getSnapshot().canUndo, run: (_, { canvas }) => canvas!.undo() },
+    { command: canvasRedo, title: "Redo", enabled: (_, { canvas }) => canvas!.getSnapshot().canRedo, run: (_, { canvas }) => canvas!.redo() },
+    { command: canvasSelect, title: "Select", run: (selection, { canvas }) => { canvas!.setSelection(selection); return canvas!.getSnapshot(); } },
+    { command: canvasViewport, title: "Move view", run: (viewport, { canvas }) => { canvas!.setViewport(viewport); return canvas!.getSnapshot(); } },
 ];
 for (const value of canvasCommands) builtinPlugin.extensions.contribute(commands, { id: value.command.id, value });
-instances.set("builtin", createPluginInstance({ name: "builtin", version: "1.0.0", infiniteCanvas: { id: "builtin", name: "内置功能", client: "client.js" } }, builtinPlugin.scope, pluginRegistry, undefined, workspaceBinding, builtinPlugin));
+instances.set("builtin", createPluginInstance({ name: "builtin", version: "1.0.0", infiniteCanvas: { id: "builtin", name: "Built-in", client: "client.js" } }, builtinPlugin.scope, pluginRegistry, undefined, workspaceBinding, builtinPlugin));
 initializeThemes();
 initializeCallScripts();

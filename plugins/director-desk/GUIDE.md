@@ -1,16 +1,16 @@
-# 3D 导演台
+# 3D Director Desk
 
-在「设置 → 插件」启用 3D 导演台。从画布底栏的「扩展节点与工具」选择「3D 导演台」，然后点击新节点里的「打开导演台」。
+Turn on 3D Director Desk in "Settings → Plugins". Choose "3D Director Desk" from "Extension nodes and tools" in the canvas bottom bar, then click "Open Director Desk" in the new node.
 
-1. 左侧「场景对象」选择角色、道具或机位，在右侧调整属性。中央视口可切换导演视角和机位视角。窄屏下用「场景」和「属性」打开侧栏。
-2. 选择机位或角色，在右侧「轨迹」点「绘制轨迹」。从视口中的起点按住拖画，松开保存。俯视适合画地面走位，正视、侧视可画升降。预览或录制时，角色会沿路线转身、交替迈步，到终点收脚停稳。「移动用时」默认取自这次拖画；调长用时走得慢，调短走得快。重画时按 Esc 取消并保留原路线。
-3. 点击视口底部的「拍照」，或从选定机位拍照。图片会添加到画布并与导演台节点连线。「更多工具」可拍摄四方位或十二方位截图。
-4. 点击「录制」从零秒同时播放已设置的轨迹，再点击「停止录制」。没有轨迹时也可以手动移动视角或调整场景。当前取景的无声录像会作为视频节点添加到画布。录制中关闭导演台也会结束录制并保存视频。
-5. 将图片连入导演台节点后，在场景属性的「全景背景」下点击「使用连接图片」即可设置背景。
-6. 在右上角关闭（或按 Esc）会保存场景并回到原画布，再次打开同一节点可以继续编辑。每个导演台节点分别保存自己的场景。
+1. Pick a character, prop or camera under "Scene objects" on the left and adjust its properties on the right. The central viewport switches between the director view and the camera view. On narrow screens, use "Scene" and "Properties" to open the side panels.
+2. Select a camera or character and click "Draw path" under "Motion" on the right. Press and drag from the starting point in the viewport, then release to save. The top view suits floor movement; the front and side views can draw rising and falling. During preview or recording, characters turn along the path, step with alternating feet and come to rest at the end. "Travel time" defaults to how long you took to draw; make it longer to move slower, shorter to move faster. Press Esc while redrawing to cancel and keep the original path.
+3. Click "Shoot" at the bottom of the viewport, or shoot from a chosen camera. The picture is added to the canvas and connected to the Director Desk node. "More tools" can shoot four-way or twelve-way turnarounds.
+4. Click "Record" to play every path from zero seconds at once, then click "Stop recording". Without paths you can still move the view or change the scene by hand. A silent video of the current framing is added to the canvas as a video node. Closing the Director Desk while recording also ends the recording and saves the video.
+5. Connect an image to the Director Desk node, then click "Use connected image" under "Panorama background" in the scene properties to use it as the background.
+6. Closing it at the top right (or pressing Esc) saves the scene and returns to the canvas; open the same node again to keep editing. Each Director Desk node keeps its own scene.
 
-在导演台顶部的「镜头布局」选择「环绕目标」，填写目标对象、距离、相对目标高度和镜头数量，生成后点击「添加镜头」。距离需大于零，镜头数量为正整数，高度可以为负值。原有镜头会保留，整批新增镜头支持一次撤销。关闭布局面板或退出场景会取消尚未应用的结果。
+Under "Camera layout" at the top, choose "Orbit a target", fill in the target object, distance, height relative to the target and number of shots, then click "Add shots" after generating the layout. The distance must be greater than zero and the number of shots a positive whole number; the height can be negative. Existing shots are kept, and a whole batch of new shots can be undone at once. Closing the layout panel or leaving the scene discards results you haven't applied.
 
-内置聊天和外部 Agent 的导演台工具（读取镜头目标、添加环绕镜头）需要先打开导演台才能使用，未打开时会提示先打开导演台。
+The Director Desk tools for the built-in chat and external agents (reading camera targets, adding orbit shots) need the Director Desk to be open first; otherwise they ask you to open it.
 
-编辑器改编自 [3D导演台](https://github.com/jiguang132/storyai-3d-director-desk)，使用程序化人物。源码授权见包内 LICENSE。
+The editor is adapted from [3D Director Desk](https://github.com/jiguang132/storyai-3d-director-desk) and uses procedural characters. See LICENSE in the package for the source license.

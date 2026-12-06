@@ -9,6 +9,7 @@ import { updateChannels, channelWrites, useConfigStore, type AiConfig } from "@w
 import { workspaceConfigWrites, saveWorkspaceConfig } from "@workbench/stores/use-workspace-config-store";
 import { usePromptSourceStore, type PromptSourceSchedule } from "@workbench/stores/use-prompt-source-store";
 import type { PromptSource } from "@workbench/services/api/prompt-source-presets";
+import { t } from "@workbench/lib/i18n";
 
 type AppConfigFile = {
     app: "infinite-canvas";
@@ -39,11 +40,11 @@ export async function importAppConfig(file: File) {
     try {
         data = JSON.parse(await file.text());
     } catch {
-        throw new Error("配置文件格式不正确");
+        throw new Error(t("workbench:configFile.invalid"));
     }
-    if (data.app !== "infinite-canvas" || data.version !== 7 || !data.config || !data.syncConnections || !data.objectStorage || !data.promptSources || !Array.isArray(data.callScripts?.scripts) || !Array.isArray(data.callScripts.removedBuiltinIds)) throw new Error("配置文件格式不正确");
+    if (data.app !== "infinite-canvas" || data.version !== 7 || !data.config || !data.syncConnections || !data.objectStorage || !data.promptSources || !Array.isArray(data.callScripts?.scripts) || !Array.isArray(data.callScripts.removedBuiltinIds)) throw new Error(t("workbench:configFile.invalid"));
     const workspace = workspaceConfigSchema.safeParse({ syncConnections: data.syncConnections, objectStorage: data.objectStorage });
-    if (!workspace.success) throw new Error("配置文件格式不正确");
+    if (!workspace.success) throw new Error(t("workbench:configFile.invalid"));
     const config = data.config;
     await Promise.all([channelWrites.flush(), workspaceConfigWrites.flush()]);
     const { scripts, removedBuiltinIds } = data.callScripts;

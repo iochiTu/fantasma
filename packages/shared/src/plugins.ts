@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { maxSatisfying, satisfies } from "semver";
+import { sharedText } from "./messages.js";
 
-export const DEFAULT_PLUGIN_REGISTRY = "https://raw.githubusercontent.com/basketikun/infinite-canvas/plugins-dist-v1/index.json";
+/** Fantasmai publishes its own plugin builds (translated) to this repo's plugins-dist-v1 branch with the "Publish Plugins" workflow. */
+export const DEFAULT_PLUGIN_REGISTRY = "https://raw.githubusercontent.com/iochiTu/fantasma/plugins-dist-v1/index.json";
 /** 宿主提供的插件 API 版本；插件版本声明的 pluginApi 必须与之相等才可安装。 */
 export const PLUGIN_API_VERSION = 3;
 export const PLUGIN_PACKAGE_MAX_BYTES = 30 * 1024 * 1024;
@@ -24,6 +26,8 @@ export const pluginManifestSchema = z.object({
     // 包内展示资源，不依赖客户端插件运行。
     icon: z.string().regex(/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[^\\?#%:]+\.(?:png|svg|webp|jpg|jpeg|ico)$/i).optional(),
     readme: z.string().regex(/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[^\\?#%:]+\.md$/i).optional(),
+    /** Fantasmai: display name, description and guide per app locale (e.g. "es", "zh-CN"); the fields above are the English source. */
+    locales: z.record(z.string(), z.object({ name: z.string().min(1).optional(), description: z.string().optional(), readme: z.string().regex(/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[^\\?#%:]+\.md$/i).optional() }).strict()).optional(),
 }).strict();
 
 export const pluginPackageSchema = z.object({
@@ -35,7 +39,11 @@ export const pluginPackageSchema = z.object({
 });
 
 /** 插件目录里的 plugin.json：展示用元信息，不需要启动插件即可读取。 */
-export const pluginMetaSchema = z.object({ name: z.string().min(1), description: z.string().optional(), version: z.string().optional(), author: z.string().optional() });
+export const pluginMetaSchema = z.object({
+    name: z.string().min(1), description: z.string().optional(), version: z.string().optional(), author: z.string().optional(),
+    /** Fantasmai: translated name and description per app locale; a guide for a locale is GUIDE.<locale>.md next to GUIDE.md. */
+    locales: z.record(z.string(), z.object({ name: z.string().min(1).optional(), description: z.string().optional() })).optional(),
+});
 
 /** host 为当前软件版本，用于挑选适配的插件版本。 */
 export const pluginInstallSchema = z.object({ name: z.string().min(1), version: z.string().min(1), host: z.string().min(1) }).strict();
@@ -43,7 +51,11 @@ const pluginVersionSchema = z.object({ tarball: z.string().min(1), integrity: z.
 /** 下载源 index.json：插件市场列表，也是安装依据；tarball 与 icon 可写完整地址，或相对 index.json 所在目录的路径。 */
 export const pluginIndexSchema = z.object({
     version: z.literal(1),
-    plugins: z.array(z.object({ name: z.string().min(1), title: z.string().min(1), description: z.string().optional(), author: z.string().optional(), icon: z.string().optional(), versions: z.record(z.string(), pluginVersionSchema) }).strict()),
+    plugins: z.array(z.object({
+        name: z.string().min(1), title: z.string().min(1), description: z.string().optional(), author: z.string().optional(), icon: z.string().optional(), versions: z.record(z.string(), pluginVersionSchema),
+        /** Fantasmai: translated title and description per app locale. */
+        locales: z.record(z.string(), z.object({ title: z.string().min(1).optional(), description: z.string().optional() }).strict()).optional(),
+    }).strict()),
 }).strict();
 export const pluginRegistrySchema = z.object({ registry: z.string().url().refine((value) => ["http:", "https:"].includes(new URL(value).protocol) && new URL(value).pathname.endsWith(".json")) }).strict();
 
@@ -91,7 +103,7 @@ export type InstalledPlugin = {
     /** 通过本地插件包安装，没有可继续更新的软件源。 */
     uploaded?: boolean;
     /** 浏览器安装时保存的公开展示内容。 */
-    assets?: Partial<Record<"icon" | "readme", string>>;
+    assets?: Partial<Record<"icon" | "readme", string>> & { localeReadmes?: Record<string, string> };
     /** 恢复模式下本次不启动，不改变保存的启用意愿。 */
     startupSkipped?: boolean;
 };
@@ -103,29 +115,34 @@ export type PluginStorage = {
 };
 
 export const pluginErrorMessages = {
-    PLUGIN_INVALID: "这个软件包不是可用的画布插件，请检查包名和版本。",
-    PLUGIN_INCOMPATIBLE: "这个插件暂时没有适配当前软件版本的版本，请更新软件后再安装。",
-    PLUGIN_DOWNLOAD_FAILED: "无法获取插件，请检查下载源地址和网络后重试。",
-    PLUGIN_INSTALL_FAILED: "插件安装未完成，请检查插件名称、版本和下载源后重试。",
-    PLUGIN_PACKAGE_TOO_LARGE: "插件包超过 30 MB，请精简素材后重试。",
-    PLUGIN_PACKAGE_INVALID: "无法读取插件包，请确认上传的是 pnpm pack 生成的 .tgz 文件。",
-    PLUGIN_LOAD_FAILED: "插件启动失败，请停用后重新启用，或更新插件。",
-    PLUGIN_NOT_FOUND: "插件已不可用，请重新安装。",
-    PLUGIN_TASK_UNAVAILABLE: "无法查看这项任务，请使用发起任务的插件并打开原作品。",
-    PLUGIN_CHAT_BUSY: "会话正在使用。请先处理未发送的草稿，等回复和保存结束后重试。",
-    PLUGIN_CONFLICT: "插件的功能标识与已有功能重复，请联系插件作者调整。",
-    PLUGIN_CONTRACT_MISMATCH: "插件功能与当前版本不匹配，请更新相关插件。",
-    PLUGIN_SCOPE_CLOSED: "当前页面已关闭，插件操作已取消。",
-    PLUGIN_INACTIVE: "插件已停用，当前操作已取消。",
-    PLUGIN_PROJECT_CHANGED: "画布已切换，当前操作已取消。",
-    PLUGIN_OPERATION_FAILED: "插件操作未完成，请重试或联系插件作者。",
-    PLUGIN_DEVELOPMENT_ONLY: "请在开发模式中加载本地插件。",
+    PLUGIN_INVALID: "This package isn't a usable canvas plugin. Check the package name and version.",
+    PLUGIN_INCOMPATIBLE: "This plugin has no version for the current app version yet. Update the app, then install it.",
+    PLUGIN_DOWNLOAD_FAILED: "Couldn't get the plugin. Check the registry address and your network, then try again.",
+    PLUGIN_INSTALL_FAILED: "The plugin install didn't finish. Check the plugin name, version and registry, then try again.",
+    PLUGIN_PACKAGE_TOO_LARGE: "The plugin package is over 30 MB. Trim its assets and try again.",
+    PLUGIN_PACKAGE_INVALID: "The plugin package can't be read. Make sure you uploaded a .tgz file made by pnpm pack.",
+    PLUGIN_LOAD_FAILED: "The plugin failed to start. Turn it off and on again, or update it.",
+    PLUGIN_NOT_FOUND: "The plugin is no longer available. Please reinstall it.",
+    PLUGIN_TASK_UNAVAILABLE: "This task can't be viewed. Use the plugin that started it and open the original work.",
+    PLUGIN_CHAT_BUSY: "The conversation is in use. Deal with any unsent draft, wait for the reply and saving to finish, then try again.",
+    PLUGIN_CONFLICT: "The plugin's feature ID clashes with an existing feature. Ask the plugin author to change it.",
+    PLUGIN_CONTRACT_MISMATCH: "The plugin's features don't match this version. Update the plugins involved.",
+    PLUGIN_SCOPE_CLOSED: "The page was closed, so the plugin action was canceled.",
+    PLUGIN_INACTIVE: "The plugin was turned off, so the action was canceled.",
+    PLUGIN_PROJECT_CHANGED: "The canvas changed, so the action was canceled.",
+    PLUGIN_OPERATION_FAILED: "The plugin action didn't finish. Try again or contact the plugin author.",
+    PLUGIN_DEVELOPMENT_ONLY: "Load local plugins in development mode.",
 } as const;
 
 export type PluginErrorCode = keyof typeof pluginErrorMessages;
 
+/** The message for a plugin error code, in the user's language when the host provides translations. */
+export function pluginErrorMessage(code: PluginErrorCode): string {
+    return sharedText(`errors.${code}`, pluginErrorMessages[code]);
+}
+
 export class PluginError extends Error {
-    constructor(public code: PluginErrorCode, options?: ErrorOptions) { super(pluginErrorMessages[code], options); }
+    constructor(public code: PluginErrorCode, options?: ErrorOptions) { super(pluginErrorMessage(code), options); }
 }
 
 export function readPluginPackage(value: unknown): PluginPackage {
@@ -135,7 +152,7 @@ export function readPluginPackage(value: unknown): PluginPackage {
 }
 
 export function getPluginErrorMessage(error: unknown) {
-    return error instanceof PluginError ? pluginErrorMessages[error.code] : pluginErrorMessages.PLUGIN_OPERATION_FAILED;
+    return pluginErrorMessage(error instanceof PluginError ? error.code : "PLUGIN_OPERATION_FAILED");
 }
 
 /**
@@ -155,7 +172,8 @@ export interface PluginAdapter {
     remove(id: string): Promise<void>;
     enable(id: string, enabled: boolean): Promise<void>;
     source(id: string, version: string, generation?: string): Promise<string>;
-    asset(id: string, version: string, kind: "icon" | "readme", generation?: string): Promise<string>;
+    /** `locale` picks that locale's guide when the plugin has one (Fantasmai). */
+    asset(id: string, version: string, kind: "icon" | "readme", generation?: string, locale?: string): Promise<string>;
     clientFile?(record: InstalledPlugin, path: string): Promise<Blob>;
     clientBase?(record: InstalledPlugin, instance: string): string;
     /** 插件目录（已创建），手写的插件放在其下的 <插件id>/client.js；仅本地服务提供。 */
@@ -190,8 +208,30 @@ export function createPluginPackage(source: { name: string; version?: string; de
     const author = meta?.author ?? (typeof source.author === "object" ? source.author.name : source.author);
     return readPluginPackage({
         name: source.name, version: meta?.version ?? source.version ?? "local", description: meta?.description ?? source.description, author,
-        infiniteCanvas: { id, name: meta?.name ?? id, client, icon: ["icon.svg", "icon.png", "icon.webp"].find(has), readme: ["GUIDE.md", "README.md"].find(has) },
+        infiniteCanvas: { id, name: meta?.name ?? id, client, icon: ["icon.svg", "icon.png", "icon.webp"].find(has), readme: ["GUIDE.md", "README.md"].find(has), ...withLocales(pluginLocales(meta, has)) },
     });
+}
+
+const withLocales = (locales: PluginManifest["locales"]) => locales ? { locales } : {};
+
+function pluginLocales(meta: PluginMeta | undefined, has: (file: string) => boolean): PluginManifest["locales"] {
+    const entries = Object.entries(meta?.locales ?? {}).filter(([locale]) => /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(locale)).map(([locale, text]) => {
+        const readme = `GUIDE.${locale}.md`;
+        return [locale, { ...(text.name && { name: text.name }), ...(text.description && { description: text.description }), ...(has(readme) && { readme }) }] as const;
+    });
+    return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+/** Fantasmai: the locale entry that best matches `locale` ("pt-BR", then "pt"). */
+export function pluginLocaleEntry<T>(locales: Record<string, T> | undefined, locale: string): T | undefined {
+    if (!locales) return undefined;
+    return locales[locale] ?? locales[locale.split("-")[0]];
+}
+
+/** Fantasmai: the plugin's name and description in `locale`, falling back to the English source. */
+export function pluginDisplayText(pkg: PluginPackage, locale: string) {
+    const text = pluginLocaleEntry(pkg.infiniteCanvas.locales, locale);
+    return { name: text?.name ?? pkg.infiniteCanvas.name, description: text?.description ?? pkg.description };
 }
 
 /** 展示用版本；本地插件没有版本时为空。 */

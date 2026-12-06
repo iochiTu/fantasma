@@ -9,7 +9,7 @@ import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
 import { ArrowLeft, ChevronRight, Copy, Download, Puzzle, RefreshCw, Settings2, Trash2, Upload } from "lucide-react";
-import { DEFAULT_PLUGIN_REGISTRY, PLUGIN_PACKAGE_MAX_BYTES, pluginDisplayVersion, getPluginErrorMessage, PluginError, pluginErrorMessages, type InstalledPlugin } from "@infinite-canvas/shared/plugins";
+import { DEFAULT_PLUGIN_REGISTRY, PLUGIN_PACKAGE_MAX_BYTES, pluginDisplayText, pluginDisplayVersion, getPluginErrorMessage, PluginError, pluginErrorMessage, type InstalledPlugin } from "@infinite-canvas/shared/plugins";
 import { installPlugin, installPluginPackage, refreshPlugins, reloadDevelopmentPlugin, setPluginEnabled, uninstallPlugin } from "@workbench/lib/plugins/manager";
 import { plugins as adapter } from "@workbench/services/plugins/runtime";
 import { network } from "@workbench/services/network/runtime";
@@ -23,7 +23,7 @@ import { PluginIcon } from "@workbench/components/plugins/plugin-icon";
 import { PluginBoundary, PluginSettingsView } from "@workbench/components/plugins/plugin-contributions";
 
 export function ConfigPlugins({ signal }: { signal: AbortSignal }) {
-    const { t } = useTranslation(["workbench", "common"]);
+    const { t, i18n } = useTranslation(["workbench", "common"]);
     usePluginStore((state) => state.revision);
     const plugins = usePluginStore((state) => state.plugins);
     const states = usePluginStore((state) => state.states);
@@ -67,14 +67,14 @@ export function ConfigPlugins({ signal }: { signal: AbortSignal }) {
         if (!signal.aborted) setSpec("");
     }, t("plugins.installed"));
     const uploadPackage = (file: File) => {
-        if (file.size > PLUGIN_PACKAGE_MAX_BYTES) { setError(pluginErrorMessages.PLUGIN_PACKAGE_TOO_LARGE); return; }
+        if (file.size > PLUGIN_PACKAGE_MAX_BYTES) { setError(pluginErrorMessage("PLUGIN_PACKAGE_TOO_LARGE")); return; }
         void run("install", async () => {
             await installPluginPackage(new Uint8Array(await file.arrayBuffer()));
         }, t("plugins.installed"));
     };
     const setEnabled = (record: InstalledPlugin, enabled: boolean) => void run(record.package.infiniteCanvas.id, () => setPluginEnabled(record, enabled), enabled ? t("plugins.enabledSaved") : t("plugins.disabledSaved"));
     const pluginTabs = (id: string) => [...pluginRegistry.getSnapshot(settings), ...pluginRegistry.getSnapshot(syncTransports)].filter((entry) => entry.pluginId === id).map((entry) => ({ entry, title: entry.value.title }));
-    const statusMessage = (id: string) => states[id]?.error ? <p role="alert" className="text-xs">{pluginErrorMessages[states[id].error!]}</p> : null;
+    const statusMessage = (id: string) => states[id]?.error ? <p role="alert" className="text-xs">{pluginErrorMessage(states[id].error!)}</p> : null;
     const controls = (record: InstalledPlugin, detail = false) => {
         const id = record.package.infiniteCanvas.id;
         const status = states[id]?.status;
@@ -142,17 +142,18 @@ export function ConfigPlugins({ signal }: { signal: AbortSignal }) {
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-4">
             {plugins.length ? plugins.map((record) => {
                 const { infiniteCanvas: manifest } = record.package;
+                const text = pluginDisplayText(record.package, i18n.language);
                 return <article key={manifest.id} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-current/10 transition-colors hover:bg-current/[0.03]">
-                    <button type="button" aria-label={t("plugins.viewDetails", { name: manifest.name })} className="group flex flex-1 cursor-pointer flex-col gap-3 px-5 pb-3 pt-5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2" onClick={() => { setSelectedId(manifest.id); setActiveTab("details"); setError(null); }}>
+                    <button type="button" aria-label={t("plugins.viewDetails", { name: text.name })} className="group flex flex-1 cursor-pointer flex-col gap-3 px-5 pb-3 pt-5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2" onClick={() => { setSelectedId(manifest.id); setActiveTab("details"); setError(null); }}>
                         <div className="flex w-full items-center gap-3">
                             <span className="grid size-11 shrink-0 place-items-center rounded-lg border border-current/10 bg-current/5 [&_img]:size-6 [&_svg]:size-6"><PluginIcon record={record} /></span>
                             <span className="flex min-w-0 flex-1 flex-col">
-                                <span className="truncate font-medium">{manifest.name}</span>
+                                <span className="truncate font-medium">{text.name}</span>
                                 <span className="truncate text-xs opacity-50">{[pluginDisplayVersion(record.package), record.package.author, record.local ? t("plugins.inDevelopment") : undefined, states[manifest.id]?.status === "starting" ? t("plugins.starting") : undefined].filter(Boolean).join(" · ")}</span>
                             </span>
                             <ChevronRight className="size-4 shrink-0 opacity-30 transition group-hover:translate-x-0.5 group-hover:opacity-60" />
                         </div>
-                        <p className="m-0 line-clamp-2 min-h-10 text-sm leading-5 opacity-60">{record.package.description}</p>
+                        <p className="m-0 line-clamp-2 min-h-10 text-sm leading-5 opacity-60">{text.description}</p>
                     </button>
                     <div className="space-y-2 pb-3 pl-5 pr-3 pt-1">
                         {statusMessage(manifest.id)}

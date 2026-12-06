@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Grid2x2, ListRestart, LoaderCircle, PanelTop, Redo2, Rows3, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { formatNumber } from "@fantasmai/i18n";
 import { toast } from "sonner";
 
 import type { ImageSplitParams } from "@infinite-canvas/plugin-sdk";
@@ -19,6 +21,7 @@ const maxGridSize = 12;
 type ActiveLine = { axis: "horizontal" | "vertical"; index: number } | null;
 
 export function CanvasNodeSplitDialog({ nodeId, scope, dataUrl, image, loadingPreview, open, onClose, onLoadPreview }: ImageNodeEditorProps) {
+    const { t, i18n } = useTranslation(["workbench", "common"]);
     const [submitting, setSubmitting] = useState(false);
     const [failedPreview, setFailedPreview] = useState<string>();
     const hasPreview = Boolean(dataUrl && dataUrl !== failedPreview && image);
@@ -151,7 +154,7 @@ export function CanvasNodeSplitDialog({ nodeId, scope, dataUrl, image, loadingPr
         try {
             const result = await hostActions.nodeSplitImage({ nodeId, params: confirmParams }, scope.signal);
             if (!scope.signal.aborted) {
-                toast.success(`已切分为 ${result.selection.nodeIds.length} 个子节点`, workbenchMessageOptions.success);
+                toast.success(t("imageEdit.split.done", { count: result.selection.nodeIds.length }), workbenchMessageOptions.success);
                 onClose();
             }
         } catch (error) { if (!scope.signal.aborted) toast.error(getPluginErrorMessage(error), workbenchMessageOptions.error); }
@@ -159,12 +162,12 @@ export function CanvasNodeSplitDialog({ nodeId, scope, dataUrl, image, loadingPr
     };
 
     return (
-        <CanvasDialog title="切分图片" hideTitle open={open} onClose={onClose} width={780}>
+        <CanvasDialog title={t("imageEdit.split.title")} hideTitle open={open} onClose={onClose} width={780}>
             <div className="space-y-5" data-canvas-no-zoom>
                 <div>
-                    <h2 className="text-xl font-semibold">切分图片</h2>
-                    <p className="mt-1 text-sm opacity-60">{`生成 ${total} 个图片子节点，并按原图网格排列到画布右侧`}</p>
-                    <p className="mt-2 text-xs leading-5 opacity-55">滚轮缩放 · 中键或空格+左键拖动画面 · Delete 删除选中线 · Ctrl/Cmd+Z 撤回 · Ctrl/Cmd+Shift+Z 重做</p>
+                    <h2 className="text-xl font-semibold">{t("imageEdit.split.title")}</h2>
+                    <p className="mt-1 text-sm opacity-60">{t("imageEdit.split.description", { count: total })}</p>
+                    <p className="mt-2 text-xs leading-5 opacity-55">{t("imageEdit.split.hint")}</p>
                 </div>
                 <div className="grid gap-6 md:grid-cols-[minmax(260px,1fr)_280px]">
                     <div className="rounded-xl border p-4">
@@ -180,50 +183,50 @@ export function CanvasNodeSplitDialog({ nodeId, scope, dataUrl, image, loadingPr
                                     </div>
                                     <SplitGrid horizontalLines={horizontalLines} verticalLines={verticalLines} active={active} onPointerDown={startDrag} />
                                 </div>
-                            </div> : <div className="grid h-full min-h-[300px] place-items-center"><Button type="button" variant="outline" disabled={loadingPreview} aria-busy={loadingPreview} onClick={onLoadPreview}>{loadingPreview && <LoaderCircle aria-hidden className="size-4 animate-spin" />}加载图片预览</Button></div>}
+                            </div> : <div className="grid h-full min-h-[300px] place-items-center"><Button type="button" variant="outline" disabled={loadingPreview} aria-busy={loadingPreview} onClick={onLoadPreview}>{loadingPreview && <LoaderCircle aria-hidden className="size-4 animate-spin" />}{t("imageEdit.loadPreview")}</Button></div>}
                         </div>
                         <div className="mt-3 flex items-center justify-between text-sm">
                             <TooltipProvider delayDuration={200}><div className="flex items-center gap-1">
-                                <ImageEditorAction label="撤回切图调整" hint="撤回切图调整 (Ctrl/Cmd+Z)" disabled={!historySize} onClick={undoSplit}><Undo2 aria-hidden className="size-4" /></ImageEditorAction>
-                                <ImageEditorAction label="重做切图调整" hint="重做切图调整 (Ctrl/Cmd+Shift+Z)" disabled={!redoSize} onClick={redoSplit}><Redo2 aria-hidden className="size-4" /></ImageEditorAction>
-                                <ImageEditorAction label="缩小" disabled={!viewport.canZoomOut} onClick={viewport.zoomOut}><ZoomOut aria-hidden className="size-4" /></ImageEditorAction>
+                                <ImageEditorAction label={t("imageEdit.split.undo")} hint={t("imageEdit.withShortcut", { action: t("imageEdit.split.undo"), shortcut: "Ctrl/Cmd+Z" })} disabled={!historySize} onClick={undoSplit}><Undo2 aria-hidden className="size-4" /></ImageEditorAction>
+                                <ImageEditorAction label={t("imageEdit.split.redo")} hint={t("imageEdit.withShortcut", { action: t("imageEdit.split.redo"), shortcut: "Ctrl/Cmd+Shift+Z" })} disabled={!redoSize} onClick={redoSplit}><Redo2 aria-hidden className="size-4" /></ImageEditorAction>
+                                <ImageEditorAction label={t("imageEdit.zoomOut")} disabled={!viewport.canZoomOut} onClick={viewport.zoomOut}><ZoomOut aria-hidden className="size-4" /></ImageEditorAction>
                                 <button type="button" className="min-w-14 text-center text-xs font-semibold tabular-nums opacity-70" onClick={viewport.resetZoom}>
                                     {Math.round(viewport.zoom * 100)}%
                                 </button>
-                                <ImageEditorAction label="放大" disabled={!viewport.canZoomIn} onClick={viewport.zoomIn}><ZoomIn aria-hidden className="size-4" /></ImageEditorAction>
+                                <ImageEditorAction label={t("imageEdit.zoomIn")} disabled={!viewport.canZoomIn} onClick={viewport.zoomIn}><ZoomIn aria-hidden className="size-4" /></ImageEditorAction>
                             </div></TooltipProvider>
-                            <span className="font-semibold">{image ? `${image.width} x ${image.height} px` : "读取中"}</span>
+                            <span className="font-semibold">{image ? t("imageEdit.pixels", { size: `${image.width} × ${image.height}` }) : t("imageEdit.reading")}</span>
                         </div>
                     </div>
                     <div className="space-y-5 py-2">
-                        <NumberField label="行数" value={rows} onChange={(value) => update("rows", value)} />
-                        <NumberField label="列数" value={columns} onChange={(value) => update("columns", value)} />
+                        <NumberField label={t("imageEdit.split.rows")} value={rows} onChange={(value) => update("rows", value)} />
+                        <NumberField label={t("imageEdit.split.columns")} value={columns} onChange={(value) => update("columns", value)} />
                         <div className="grid grid-cols-2 gap-2">
                             <Button type="button" variant="outline" onClick={() => addLine("horizontal")}>
-                                <Rows3 aria-hidden className="size-4" />横向线
+                                <Rows3 aria-hidden className="size-4" />{t("imageEdit.split.horizontal")}
                             </Button>
                             <Button type="button" variant="outline" onClick={() => addLine("vertical")}>
-                                <PanelTop aria-hidden className="size-4 rotate-90" />纵向线
+                                <PanelTop aria-hidden className="size-4 rotate-90" />{t("imageEdit.split.vertical")}
                             </Button>
                             <Button type="button" variant="outline" disabled={!active} onClick={deleteLine}>
-                                <Trash2 aria-hidden className="size-4" />删除线
+                                <Trash2 aria-hidden className="size-4" />{t("imageEdit.split.deleteLine")}
                             </Button>
                             <Button type="button" variant="outline" onClick={resetLines}>
-                                <ListRestart aria-hidden className="size-4" />重置线
+                                <ListRestart aria-hidden className="size-4" />{t("imageEdit.split.resetLines")}
                             </Button>
                         </div>
                         <div className="rounded-xl border px-4 py-3 text-sm">
                             <div className="flex items-center justify-between">
-                                <span className="opacity-60">切片数量</span>
-                                <span className="font-semibold">{`${total} 个`}</span>
+                                <span className="opacity-60">{t("imageEdit.split.pieces")}</span>
+                                <span className="font-semibold">{formatNumber(i18n.language, total)}</span>
                             </div>
                             <div className="mt-2 flex items-center justify-between">
-                                <span className="opacity-60">平均约</span>
-                                <span className="font-semibold">{pieceSize ? `${pieceSize.width} x ${pieceSize.height}` : "未知"}</span>
+                                <span className="opacity-60">{t("imageEdit.split.average")}</span>
+                                <span className="font-semibold">{pieceSize ? `${pieceSize.width} × ${pieceSize.height}` : t("imageEdit.unknown")}</span>
                             </div>
                         </div>
                         <Button type="button" size="lg" className="w-full" aria-busy={submitting} disabled={!hasPreview || submitting} onClick={() => { void confirm(); }}>
-                            {submitting ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <Grid2x2 aria-hidden className="size-4" />}生成子节点
+                            {submitting ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <Grid2x2 aria-hidden className="size-4" />}{t("imageEdit.split.generate")}
                         </Button>
                     </div>
                 </div>

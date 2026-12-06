@@ -1,5 +1,19 @@
 {
-  "name": "主题",
-  "description": "选择预设主题，调整工作台与画布配色、导航和布局",
-  "author": "Infinite Canvas"
+  "name": "Themes",
+  "description": "Pick a preset theme and adjust the workbench and canvas colors, navigation and layout",
+  "author": "Infinite Canvas",
+  "locales": {
+    "es": {
+      "name": "Temas",
+      "description": "Elige un tema predefinido y ajusta los colores, la navegación y el diseño del espacio de trabajo y del lienzo"
+    },
+    "pt-BR": {
+      "name": "Temas",
+      "description": "Escolha um tema predefinido e ajuste as cores, a navegação e o layout da área de trabalho e da tela"
+    },
+    "zh-CN": {
+      "name": "主题",
+      "description": "选择预设主题，调整工作台与画布配色、导航和布局"
+    }
+  }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Settings2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 
@@ -20,6 +21,7 @@ type CanvasTextSettingsPopoverProps = {
 };
 
 export function CanvasTextSettingsPopover({ config, onConfigChange, count, onCountChange, buttonClassName, placement = "topLeft" }: CanvasTextSettingsPopoverProps) {
+    const { t } = useTranslation(["workbench", "common"]);
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const buttonRef = useRef<HTMLSpanElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
@@ -52,7 +54,7 @@ export function CanvasTextSettingsPopover({ config, onConfigChange, count, onCou
             <span ref={buttonRef} className="inline-flex min-w-0">
                 <Button type="button" variant="ghost" size="sm" aria-expanded={open} className={buttonClassName || "h-8 max-w-[170px] justify-start rounded-full px-2.5"} style={{ background: theme.node.fill, color: theme.node.text }} onClick={() => setOpen((current) => !current)}>
                     <Settings2 className="size-3.5" />
-                    <span className="truncate">推理 · {reasoningEffortLabel(config.reasoningEffort)}{onCountChange ? ` · ${`${count} 次`}` : ""}</span>
+                    <span className="truncate">{t("textSettings.reasoning")} · {reasoningEffortLabel(config.reasoningEffort)}{onCountChange ? ` · ${t("textSettings.runs", { count })}` : ""}</span>
                 </Button>
             </span>
             {panel}
@@ -70,6 +72,7 @@ function TextSettingsPortal({ buttonRect, panelRef, placement, theme, config, co
     onConfigChange: CanvasTextSettingsPopoverProps["onConfigChange"];
     onCountChange?: (count: number) => void;
 }) {
+    const { t } = useTranslation(["workbench", "common"]);
 
     const [draftCount, setDraftCount] = useState<string | null>(null);
     const width = 356;
@@ -97,8 +100,8 @@ function TextSettingsPortal({ buttonRect, panelRef, placement, theme, config, co
             <TextSettingsPanel config={config} onConfigChange={onConfigChange} theme={theme} />
             {onCountChange ? (
                 <div className="mt-4 space-y-2.5">
-                    <div className="text-sm font-medium" style={{ color: theme.node.muted }}>生成次数</div>
-                    <Input aria-label="生成次数" type="number" className="w-full" min={1} max={15} step={1} value={draftCount ?? count ?? ""}
+                    <div className="text-sm font-medium" style={{ color: theme.node.muted }}>{t("textSettings.count")}</div>
+                    <Input aria-label={t("textSettings.count")} type="number" className="w-full" min={1} max={15} step={1} value={draftCount ?? count ?? ""}
                         onChange={event => {
                             const input = event.currentTarget;
                             setDraftCount(input.value);

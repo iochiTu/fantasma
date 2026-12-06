@@ -53,8 +53,8 @@ export function useVersionCheck() {
             setChecking(true);
             try {
                 const [versionResponse, changelogResponse] = await Promise.all([fetch(network.url(latestVersionUrl)), fetch(network.url(latestChangelogUrl))]);
-                if (!versionResponse.ok) throw new Error("版本读取失败");
-                if (!changelogResponse.ok) throw new Error("更新日志读取失败");
+                if (!versionResponse.ok) throw new Error("Couldn't read the latest version");
+                if (!changelogResponse.ok) throw new Error("Couldn't read the changelog");
                 const [version, changelog] = await Promise.all([versionResponse.text(), changelogResponse.text()]);
                 setLatestVersion(version.trim() || currentVersion);
                 if (changelog.trim()) setReleases(parseChangelog(changelog));

@@ -5,6 +5,7 @@ import { deleteCreateSession, renameCreateSession } from "@workbench/services/cr
 import { storage } from "@workbench/services/storage/runtime";
 import { agentSession, readAgentThreads } from "@workbench/services/create/agent-logs";
 import { createSessions, mergeSessions, type AudioLog, type CreateSession, type ImageLog, type VideoLog } from "@workbench/services/create/logs";
+import { t } from "@workbench/lib/i18n";
 
 type CreateSessionStore = {
     sessions: CreateSession[];
@@ -60,7 +61,7 @@ export const useCreateSessionStore = create<CreateSessionStore>((set) => ({
             (sessions) => set({ sessions, hydrated: true, loadError: "" }),
             (error) => {
                 console.error("[create-sessions] read failed", error);
-                set({ hydrated: true, loadError: "暂时无法读取创作对话。" });
+                set({ hydrated: true, loadError: t("workbench:create.sessionsUnreadable") });
             },
         ).finally(() => { loading = undefined; });
         return loading;
@@ -70,7 +71,7 @@ export const useCreateSessionStore = create<CreateSessionStore>((set) => ({
             set({ sessions: await readSessions(), hydrated: true, loadError: "" });
         } catch (error) {
             console.error("[create-sessions] refresh failed", error);
-            set({ loadError: "暂时无法读取创作对话。" });
+            set({ loadError: t("workbench:create.sessionsUnreadable") });
         }
     },
     async renameSession(id, title) {

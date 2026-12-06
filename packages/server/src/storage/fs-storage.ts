@@ -217,7 +217,7 @@ export class FsStorage {
         const event = { collection, key, clientId };
         for (const listener of this.listeners) {
             try { listener(event); }
-            catch (error) { logger.error("存储变更通知失败", { collection, key, error }); }
+            catch (error) { logger.error("Storage change notification failed", { collection, key, error }); }
         }
     }
 

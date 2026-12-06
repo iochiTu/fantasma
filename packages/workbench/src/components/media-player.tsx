@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { Play, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { t } from "@workbench/lib/i18n";
 import { PluginError } from "@infinite-canvas/shared/plugins";
 import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import { readMediaBlob } from "@workbench/services/file-storage";
@@ -23,6 +25,7 @@ export function readVideoPlayhead(element: HTMLVideoElement | null, projectId: s
 }
 
 export function MediaPlayer({ source, read, canvas, className }: { source: Source; read?: (key: string | undefined, url: string | undefined, signal: AbortSignal) => Promise<Blob>; canvas?: CanvasSource; className?: string }) {
+    useTranslation();
     const { kind, storageKey, url, signal: parentSignal } = source;
     const video = useRef<HTMLVideoElement>(null);
     const audio = useRef<HTMLAudioElement>(null);
@@ -64,7 +67,7 @@ export function MediaPlayer({ source, read, canvas, className }: { source: Sourc
             if (signal.aborted || current.current !== close) return;
             console.error("[media] playback", error);
             close();
-            toast.error(kind === "video" ? "视频暂时无法播放，请重试。" : "音频暂时无法播放，请重试。", workbenchMessageOptions.error);
+            toast.error(kind === "video" ? t("workbench:mediaPlayer.videoFailed") : t("workbench:mediaPlayer.audioFailed"), workbenchMessageOptions.error);
         };
         const onMediaError = () => { if (element.error) fail(element.error); };
         current.current = close;
@@ -101,7 +104,7 @@ export function MediaPlayer({ source, read, canvas, className }: { source: Sourc
         }}>
             {remotePoster ? <video src={remotePoster} muted playsInline preload="metadata" onLoadedMetadata={(event) => { event.currentTarget.currentTime = Math.min(0.1, event.currentTarget.duration / 2); }} onError={(event) => console.error("[media] poster", event.currentTarget.error)} className="pointer-events-none absolute inset-0 size-full object-contain" /> : null}
             <span className={cn("relative flex items-center gap-2", (poster || remotePoster) && "rounded-full bg-black/55 px-3 py-1.5 text-white")}>
-                {phase === "loading" ? <><X className="size-4" />取消加载</> : <><Play className="size-4" />{kind === "video" ? "播放视频" : "播放音频"}</>}
+                {phase === "loading" ? <><X className="size-4" />{t("workbench:mediaPlayer.cancelLoading")}</> : <><Play className="size-4" />{kind === "video" ? t("workbench:mediaPlayer.playVideo") : t("workbench:mediaPlayer.playAudio")}</>}
             </span>
         </button> : null}
     </>;

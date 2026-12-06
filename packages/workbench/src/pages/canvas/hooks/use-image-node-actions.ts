@@ -12,6 +12,7 @@ import { readNodeResource } from "@workbench/lib/canvas/node-registry";
 import { executeCommand } from "@workbench/lib/plugins/commands";
 import { bindHostActions } from "@workbench/lib/canvas/host-actions";
 import { useConfigStore } from "@workbench/stores/use-config-store";
+import { t } from "@workbench/lib/i18n";
 
 export function registerImageNodeActions(session: CanvasSession, copyText: ReturnType<typeof useCopyText>) {
     const getNode = (nodeId: string, context: CommandContext) => {
@@ -31,7 +32,7 @@ export function registerImageNodeActions(session: CanvasSession, copyText: Retur
         nodeCopyPrompt: async ({ nodeId }, context) => {
             const prompt = getNode(nodeId, context).metadata?.prompt;
             if (!prompt) throw new PluginError("PLUGIN_NOT_FOUND");
-            if (!await copyText(prompt, "提示词已复制", context.signal)) throw new PluginError("PLUGIN_OPERATION_FAILED");
+            if (!await copyText(prompt, t("workbench:sidePrompts.copied"), context.signal)) throw new PluginError("PLUGIN_OPERATION_FAILED");
         },
         nodeCreateImageReversePrompt: async ({ nodeId }, context) => {
             const node = getImage(nodeId, context);
@@ -40,10 +41,10 @@ export function registerImageNodeActions(session: CanvasSession, copyText: Retur
             const gap = 96;
             const textSpec = NODE_DEFAULT_SIZE[CanvasNodeType.Text];
             const centerY = node.position.y + node.height / 2;
-            const prompt = "请根据参考图片反推一段适合用于 AI 生图的提示词。\n\n要求：\n1. 只输出提示词正文，不要解释。\n2. 覆盖主体、构图、风格、光线、色彩、材质、镜头和氛围。\n3. 尽量写成可直接用于生图模型的完整提示词。";
+            const prompt = t("workbench:describeImage.prompt");
             const textNode = {
                 ...createCanvasNode(CanvasNodeType.Text, { x: node.position.x + node.width + gap + textSpec.width / 2, y: centerY }, { prompt, model: config.textModel || config.model }),
-                title: "反推提示词",
+                title: t("workbench:describeImage.title"),
             };
             await canvas.transact([
                 { type: "add_node", node: textNode },

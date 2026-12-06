@@ -145,7 +145,7 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
                     if ("image" in outcome) await registerMediaAsset({
                         kind: "image", storageKey: outcome.image.storageKey, url: outcome.image.dataUrl,
                         width: outcome.image.width, height: outcome.image.height, bytes: outcome.image.bytes, mimeType: outcome.image.mimeType,
-                        title: log.title || t("workbench:create.untitled.image"), source: "创作", metadata: { source: "create-page", prompt: log.prompt, recordId: log.id },
+                        title: log.title || t("workbench:create.untitled.image"), source: t("workbench:assetSources.create"), metadata: { source: "create-page", prompt: log.prompt, recordId: log.id },
                     }).catch((error) => console.error("[assets] register generated image", error));
                 } catch (error) {
                     console.error("[create] save image result", error);
@@ -219,7 +219,7 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
                 await registerMediaAsset({
                     kind: "video", storageKey: change.video.storageKey, url: change.video.url,
                     width: change.video.width, height: change.video.height, bytes: change.video.bytes, mimeType: change.video.mimeType,
-                    title: log.title || t("workbench:create.untitled.video"), source: "创作", metadata: { source: "create-page", prompt: log.prompt, recordId: log.id },
+                    title: log.title || t("workbench:create.untitled.video"), source: t("workbench:assetSources.create"), metadata: { source: "create-page", prompt: log.prompt, recordId: log.id },
                 }).catch((error) => console.error("[assets] register generated video", error));
                 toast.success(t("workbench:create.gen.videoDone"), workbenchMessageOptions.success);
             }
@@ -332,7 +332,7 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
             await registerMediaAsset({
                 kind: "audio", storageKey: audio.storageKey, url: audio.url,
                 width: audio.width, height: audio.height, bytes: audio.bytes, mimeType: audio.mimeType,
-                title: log.title || t("workbench:create.untitled.audio"), source: "创作", metadata: { source: "create-page", prompt: log.prompt, recordId: log.id },
+                title: log.title || t("workbench:create.untitled.audio"), source: t("workbench:assetSources.create"), metadata: { source: "create-page", prompt: log.prompt, recordId: log.id },
             }).catch((error) => console.error("[assets] register generated audio", error));
             if (!signal.aborted) toast.success(t("workbench:create.gen.audioDone"), workbenchMessageOptions.success);
         } catch (error) {

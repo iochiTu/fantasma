@@ -1,6 +1,7 @@
 import { defaultConfig, resolveModelForCapability, type AiConfig } from "@workbench/stores/use-config-store";
 import { PluginError } from "@infinite-canvas/shared/plugins";
 import { ModelExecutionError } from "@infinite-canvas/shared/model-http";
+import { t } from "@workbench/lib/i18n";
 
 import { canvasMediaReferences } from "@workbench/lib/canvas/canvas-node-factory";
 import { hasNodeMedia } from "@workbench/lib/media-source";
@@ -81,7 +82,7 @@ export function resetWebVideoSubmission(node: CanvasNodeData): CanvasNodeData {
     delete metadata.webVideoSubmissionId;
     if (node.type === CanvasNodeType.Video && !metadata.webVideoTask) {
         metadata.status = "error";
-        metadata.errorDetails = "未取得视频任务编号，请先核对已提交的生成，再决定是否重新生成。";
+        metadata.errorDetails = t("workbench:nodeStatus.videoTaskMissing");
     }
     return { ...node, metadata };
 }
@@ -113,9 +114,9 @@ export function resetInterruptedGeneration(nodes: CanvasNodeData[], projectId: s
             ...node, metadata: {
                 ...node.metadata,
                 status: hasResult ? "success" : "error",
-                errorDetails: hasResult ? undefined : "页面刷新后生成已中断，请重新生成。",
-                images: node.metadata.images?.map((image) => (image.status === "loading" ? { ...image, status: "error" as const, errorDetails: "页面刷新后生成已中断，请重新生成。" } : image)),
-                texts: node.metadata.texts?.map((text) => (text.status === "loading" ? { ...text, status: "error" as const, errorDetails: "页面刷新后生成已中断，请重新生成。" } : text)),
+                errorDetails: hasResult ? undefined : t("workbench:nodeStatus.interrupted"),
+                images: node.metadata.images?.map((image) => (image.status === "loading" ? { ...image, status: "error" as const, errorDetails: t("workbench:nodeStatus.interrupted") } : image)),
+                texts: node.metadata.texts?.map((text) => (text.status === "loading" ? { ...text, status: "error" as const, errorDetails: t("workbench:nodeStatus.interrupted") } : text)),
             },
         };
     });
@@ -124,7 +125,7 @@ export function resetInterruptedGeneration(nodes: CanvasNodeData[], projectId: s
 export function isGenerationCanceled(error: unknown) {
     if (error instanceof ModelExecutionError && error.code === "MODEL_TASK_CANCELLED") return true;
     if (error instanceof PluginError && ["PLUGIN_PROJECT_CHANGED", "PLUGIN_SCOPE_CLOSED", "PLUGIN_INACTIVE"].includes(error.code)) return true;
-    return error instanceof Error && (error.message === "请求已取消" || error.name === "AbortError" || error.name === "CanceledError");
+    return error instanceof Error && (error.name === "AbortError" || error.name === "CanceledError");
 }
 
 export function sourceNodeReferenceImages(node: CanvasNodeData | null, binding?: ScopeBinding) {
@@ -147,11 +148,18 @@ export function isAudioFile(file: File) {
 }
 
 export function buildAngleLabel(params: ImageAngleParams) {
-    const horizontal = params.horizontalAngle === 0 ? "正面视角" : params.horizontalAngle > 0 ? `向右旋转 ${params.horizontalAngle} 度` : `向左旋转 ${Math.abs(params.horizontalAngle)} 度`;
-    const pitch = params.pitchAngle === 0 ? "水平视角" : params.pitchAngle > 0 ? `俯视 ${params.pitchAngle} 度` : `仰视 ${Math.abs(params.pitchAngle)} 度`;
-    return `AI 多角度：${horizontal}，${pitch}，镜头距离 ${params.cameraDistance.toFixed(1)}，${(params.wideAngle ? "广角" : "标准")}镜头`;
+    const horizontal = params.horizontalAngle === 0 ? t("workbench:angleLabel.front") : params.horizontalAngle > 0 ? t("workbench:angleLabel.right", { degrees: params.horizontalAngle }) : t("workbench:angleLabel.left", { degrees: Math.abs(params.horizontalAngle) });
+    const pitch = params.pitchAngle === 0 ? t("workbench:angleLabel.level") : params.pitchAngle > 0 ? t("workbench:angleLabel.down", { degrees: params.pitchAngle }) : t("workbench:angleLabel.up", { degrees: Math.abs(params.pitchAngle) });
+    return t("workbench:angleLabel.summary", { horizontal, pitch, distance: params.cameraDistance.toFixed(1), lens: params.wideAngle ? t("workbench:imageEdit.angle.wide") : t("workbench:imageEdit.angle.standard") });
+}
+
+/** The camera move described for the model, in English. */
+function describeAngleForModel(params: ImageAngleParams) {
+    const horizontal = params.horizontalAngle === 0 ? "front view" : `rotated ${Math.abs(params.horizontalAngle)} degrees to the ${params.horizontalAngle > 0 ? "right" : "left"}`;
+    const pitch = params.pitchAngle === 0 ? "eye-level view" : `looking ${params.pitchAngle > 0 ? "down" : "up"} ${Math.abs(params.pitchAngle)} degrees`;
+    return `${horizontal}, ${pitch}, camera distance ${params.cameraDistance.toFixed(1)}, ${params.wideAngle ? "wide-angle" : "standard"} lens`;
 }
 
 export function buildAnglePrompt(params: ImageAngleParams) {
-    return `基于参考图重新生成同一主体的新视角，保持主体、颜色、材质和画面风格一致，不要只做透视变形。${buildAngleLabel(params)}。`;
+    return `Regenerate the same subject from the reference image at a new viewpoint. Keep the subject, colors, materials and visual style consistent; do not just apply a perspective warp. New view: ${describeAngleForModel(params)}.`;
 }

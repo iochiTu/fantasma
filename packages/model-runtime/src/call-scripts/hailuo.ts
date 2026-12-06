@@ -2,9 +2,9 @@ import { createVideoProtocolScript } from "./video-template.js";
 
 export const hailuoScripts = [createVideoProtocolScript(
     "hailuo-video",
-    "MiniMax 协议视频",
+    "MiniMax video",
     "/v1",
-    "POST {root}/video_generation\n海螺 01 / 02 / 2.3；文生、首尾帧。",
+    "POST {root}/video_generation\nHailuo 01 / 02 / 2.3; text-to-video and first/last frames.",
     { logo: "/icons/hailuo.svg" },
     {
         query: String.raw`if (taskId) {

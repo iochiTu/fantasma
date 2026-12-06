@@ -2,6 +2,7 @@ import type { StoredOutputAudio, StoredOutputImage, StoredOutputVideo, Workbench
 import type { AiConfig } from "@workbench/stores/use-config-store";
 import type { ReferenceImage } from "@workbench/types/image";
 import { normalizeAudioFormatValue, normalizeAudioSpeedValue, normalizeAudioVoiceValue } from "@workbench/lib/audio-generation";
+import { currentLocale, t } from "@workbench/lib/i18n";
 
 export type CreateKind = "image" | "video" | "audio";
 export type CreateMode = CreateKind | "agent";
@@ -94,7 +95,7 @@ export function createSessions(logs: CreateLog[]): CreateSession[] {
     for (const log of [...logs].sort((left, right) => left.createdAt - right.createdAt)) {
         const id = sessionIdOf(log);
         const current = sessions.get(id);
-        if (!current) sessions.set(id, { id, title: log.title || "新对话", count: 1, updatedAt: log.createdAt });
+        if (!current) sessions.set(id, { id, title: log.title || t("workbench:create.untitledSession"), count: 1, updatedAt: log.createdAt });
         else sessions.set(id, { ...current, count: current.count + 1, updatedAt: Math.max(current.updatedAt, log.createdAt) });
     }
     return [...sessions.values()].sort((left, right) => right.updatedAt - left.updatedAt);
@@ -121,8 +122,8 @@ export function buildImageLog(prompt: string, model: string, config: AiConfig, r
     return {
         kind: "image", id, generationId: crypto.randomUUID(), sessionId,
         slots: Array.from({ length: count }, () => ({ id: crypto.randomUUID() })),
-        createdAt: Date.now(), title: prompt.slice(0, 18) || "未命名", prompt,
-        time: new Date().toLocaleString("zh-CN", { hour12: false }),
+        createdAt: Date.now(), title: prompt.slice(0, 18) || t("workbench:create.untitledPrompt"), prompt,
+        time: new Date().toLocaleString(currentLocale()),
         model,
         config: { model: config.model, imageModel: config.imageModel, quality: config.quality, size: config.size, count: config.count },
         references,
@@ -141,8 +142,8 @@ export function buildVideoLog(prompt: string, model: string, config: AiConfig, r
     };
     return {
         kind: "video", id: crypto.randomUUID(), generationId: crypto.randomUUID(), sessionId,
-        createdAt: Date.now(), title: prompt.slice(0, 18) || "未命名", prompt,
-        time: new Date().toLocaleString("zh-CN", { hour12: false }),
+        createdAt: Date.now(), title: prompt.slice(0, 18) || t("workbench:create.untitledPrompt"), prompt,
+        time: new Date().toLocaleString(currentLocale()),
         model, config: logConfig, references, durationMs: 0,
         size: logConfig.size, resolution: logConfig.vquality, seconds: logConfig.videoSeconds,
         status: "pending",
@@ -152,8 +153,8 @@ export function buildVideoLog(prompt: string, model: string, config: AiConfig, r
 export function buildAudioLog(prompt: string, model: string, config: AiConfig, sessionId: string): AudioLog {
     return {
         kind: "audio", id: crypto.randomUUID(), generationId: crypto.randomUUID(), sessionId,
-        createdAt: Date.now(), title: prompt.slice(0, 18) || "未命名", prompt,
-        time: new Date().toLocaleString("zh-CN", { hour12: false }),
+        createdAt: Date.now(), title: prompt.slice(0, 18) || t("workbench:create.untitledPrompt"), prompt,
+        time: new Date().toLocaleString(currentLocale()),
         model,
         config: {
             model: config.model, audioModel: model,

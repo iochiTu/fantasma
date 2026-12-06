@@ -4,6 +4,7 @@ import { storage } from "@workbench/services/storage/runtime";
 import { PluginError } from "@infinite-canvas/shared/plugins";
 import { nanoid } from "nanoid";
 import { createImageThumbnail } from "@workbench/lib/image-thumbnail";
+import { t } from "@workbench/lib/i18n";
 
 export type UploadedImage = {
     url: string;
@@ -73,7 +74,7 @@ export async function imageBlobDimensions(blob: Blob, signal?: AbortSignal) {
     const url = URL.createObjectURL(blob);
     try {
         const meta = await loadImageMeta(url, { signal });
-        if (!meta) throw new Error("读取图片失败");
+        if (!meta) throw new Error(t("workbench:imageEdit.readFailed"));
         return meta;
     } finally { URL.revokeObjectURL(url); }
 }
@@ -133,7 +134,7 @@ function loadImageMeta(url: string, options?: ImageReadOptions, timeoutMs = IMAG
 }
 
 function namedError(name: string) {
-    const error = new Error("读取图片失败");
+    const error = new Error(t("workbench:imageEdit.readFailed"));
     error.name = name;
     return error;
 }
@@ -205,7 +206,7 @@ export function blobToDataUrl(blob: Blob) {
     return new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ""));
-        reader.onerror = () => reject(new Error("读取图片失败"));
+        reader.onerror = () => reject(new Error(t("workbench:imageEdit.readFailed")));
         reader.readAsDataURL(blob);
     });
 }

@@ -8,6 +8,7 @@ import { nextRecordUpdatedAt, sameChatSyncRecord, storedChatSyncRecord, StorageE
 import { useCanvasStore } from "./canvas/use-canvas-store";
 import type { ModelMessage } from "ai";
 import type { AgentTokenUsage } from "@workbench/lib/agent/agent-chat-usage";
+import { t } from "@workbench/lib/i18n";
 
 export type AgentChatImage = { storageKey: string; name: string; width: number; height: number; bytes: number; mimeType: string };
 export type AgentChatItem = { id: string; role: "user" | "assistant" | "tool" | "error" | "notice"; text: string; images?: AgentChatImage[]; toolName?: string; status?: "running" | "done" | "failed"; usage?: AgentTokenUsage; outputTokensPerSecond?: number };
@@ -210,7 +211,7 @@ export const useAgentChatStore = create<ChatStore>((set, get) => ({
         if (!get().ready || get().storageError) throw new Error("CHAT_STORAGE_UNAVAILABLE");
         if (!useCanvasStore.getState().openProject(projectId)) throw new PluginError("PLUGIN_NOT_FOUND");
         const id = nanoid();
-        const thread: AgentThread = { id, projectId, title: "新对话", updatedAt: new Date().toISOString(), items: [], messages: [] };
+        const thread: AgentThread = { id, projectId, title: t("workbench:agent.panel.newChat"), updatedAt: new Date().toISOString(), items: [], messages: [] };
         set((state) => ({ threads: [thread, ...state.threads], activeThreadIds: { ...state.activeThreadIds, [projectId]: id } }));
         saveThread(thread);
         return id;
@@ -254,7 +255,7 @@ export const useAgentChatStore = create<ChatStore>((set, get) => ({
 
 export function portableAgentThread<T extends { items: { text: string; status?: unknown }[] }>(thread: T): T {
     if (!thread.items.some((item) => item.status === "running")) return thread;
-    return { ...thread, items: thread.items.map((item) => item.status === "running" ? { ...item, status: "failed", text: "上次操作已中断，请确认画布结果后继续。" } : item) };
+    return { ...thread, items: thread.items.map((item) => item.status === "running" ? { ...item, status: "failed", text: t("workbench:agent.interrupted") } : item) };
 }
 
 let loadingHistory: Promise<void> | undefined;

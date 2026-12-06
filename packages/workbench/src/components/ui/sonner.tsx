@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { Check, CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon, X } from "lucide-react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
+import { useTranslation } from "react-i18next";
 
 export const workbenchMessageOptions = {
     info: { className: "workbench-message generation-workspace-controls", icon: <span aria-hidden>i</span> },
@@ -11,6 +12,7 @@ export const workbenchMessageOptions = {
 };
 
 export function Toaster({ ...props }: ToasterProps) {
+    const { t } = useTranslation(["workbench", "common"]);
     const theme = useThemeStore((state) => state.theme);
 
     return (
@@ -19,7 +21,7 @@ export function Toaster({ ...props }: ToasterProps) {
             className="toaster group"
             position="top-center"
             duration={3000}
-            containerAriaLabel="操作提示"
+            containerAriaLabel={t("notifications")}
             icons={{
                 success: <CircleCheckIcon className="size-4" />,
                 info: <InfoIcon className="size-4" />,
