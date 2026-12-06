@@ -31,8 +31,10 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 - Install: `pnpm install` (pnpm switches itself to the version in `packageManager`).
 - Web dev: the "web" entry in `.claude/launch.json` (Vite on port 3100; port 3000 is taken locally).
 - API dev: `pnpm --filter @fantasmai/api dev` (port 8787). Settings come from `apps/api/.env` (see `.env.example`);
-  data lives in `apps/api/.data` (SQLite + files; with `S3_ENDPOINT`/`S3_BUCKET`/`S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` files go to
-  R2 or another S3-compatible bucket and links are presigned). Without `BFL_API_KEY` image models use a local mock
+  data lives in Postgres at `DATABASE_URL` (local Supabase: `postgresql://postgres:postgres@127.0.0.1:54322/postgres`), or without it
+  in an embedded PGlite under `apps/api/.data/pglite`; files live in `apps/api/.data/files` (with `S3_ENDPOINT`/`S3_BUCKET`/
+  `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` they go to R2 or another S3-compatible bucket and links are presigned).
+  Schema changes are new entries in `MIGRATIONS` (`apps/api/src/db.ts`); never edit one that shipped, and enable row-level security on new tables. Without `BFL_API_KEY` image models use a local mock
   (prompts with `mock:moderated` / `mock:fail` / `mock:reject` exercise failures); without `MINIMAX_API_KEY` video is off.
   Text models (`text-fast`, `text-quality`) and prompt moderation run on any OpenAI Chat Completions provider
   (`OPENROUTER_API_KEY`, `OPENAI_API_KEY` or `OPENAI_COMPATIBLE_BASE_URL`); without a key they answer from a mock
@@ -59,6 +61,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `127.0.0.1:3100` doesn't load: Vite listens on `[::1]` only.
 - Mobile: `pnpm --filter @fantasmai/mobile start`. It finds the API on the dev machine at port 8787, or `EXPO_PUBLIC_API_URL`.
 - Tests: `pnpm test` (runs every package's `test`). Type check a package with `npx tsc --noEmit -p <dir>`.
+  API tests use in-memory PGlite; with `TEST_DATABASE_URL` (e.g. local Supabase's URL above) they run on that Postgres, one throwaway schema per test.
   The API's real-bucket storage test runs only with `S3_TEST_ENDPOINT`, `S3_TEST_BUCKET`, `S3_TEST_ACCESS_KEY_ID`,
   `S3_TEST_SECRET_ACCESS_KEY` (+ `S3_TEST_REGION`) set, against R2 or a local MinIO (`cgr.dev/chainguard/minio`; the
   Docker Hub and Quay MinIO images are no longer public). The bucket must exist.

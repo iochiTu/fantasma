@@ -6,7 +6,7 @@ import { devAuthenticator, supabaseAuthenticator, type Authenticator } from "./a
 import { LocalBlobStore, MemoryBlobStore, type BlobStore } from "./blobs";
 import { createCatalog, type Catalog, type TextModelId, type TextModelSetting } from "./catalog";
 import type { ApiConfig } from "./config";
-import { openDatabase } from "./db";
+import { lazyDatabase, memoryDatabase, openDatabase, type Database } from "./db";
 import { JobEvents } from "./events";
 import { JobRunner, JobService, allowAllModerator, type Moderator } from "./jobs";
 import { Store } from "./store";
@@ -14,6 +14,7 @@ import { TextService } from "./text";
 
 export type Services = {
     config: ApiConfig;
+    database: Database;
     store: Store;
     blobs: BlobStore;
     catalog: Catalog;
@@ -28,6 +29,11 @@ export type Services = {
 
 export type ServiceOptions = {
     config: ApiConfig;
+    /**
+     * Where data is kept. Default: DATABASE_URL, else an embedded Postgres under dataDir (in memory without
+     * one), opened on first use. Servers open it up front (openDatabase) so a bad setting stops them at start.
+     */
+    database?: Database;
     adapters: Partial<Record<string, ProviderAdapter>>;
     /** OpenAI-compatible text providers, by name (openrouter, openai, compatible…). */
     chat?: Partial<Record<string, ChatProvider>>;
@@ -45,11 +51,14 @@ export type ServiceOptions = {
 };
 
 /** Wires the API's parts together. Tests pass fakes for adapters, fetch and the clock. */
-export function createServices({ config, adapters, chat, textModels, now = Date.now, fetch = globalThis.fetch, auth, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), blobs, log = console }: ServiceOptions): Services {
+export function createServices({ config, database, adapters, chat, textModels, now = Date.now, fetch = globalThis.fetch, auth, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), blobs, log = console }: ServiceOptions): Services {
     auth ??= config.auth.mode === "supabase"
         ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, fetch, now })
         : devAuthenticator;
-    const store = new Store(openDatabase(config.dataDir), now, config.referrals);
+    database ??= config.databaseUrl || config.dataDir
+        ? lazyDatabase(() => openDatabase({ url: config.databaseUrl, dataDir: config.dataDir }))
+        : memoryDatabase();
+    const store = new Store(database, now, config.referrals);
     blobs ??= config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore();
     const catalog = createCatalog(adapters, { chat, textModels });
     const events = new JobEvents();
@@ -57,5 +66,5 @@ export function createServices({ config, adapters, chat, textModels, now = Date.
     const jobs = new JobService({ store, catalog, blobs, events, config, now, moderator, wake: () => runner.wake() });
     const text = new TextService({ store, catalog, config, log });
     const billing = new BillingService({ store, payments, packs, config, now, log });
-    return { config, store, blobs, catalog, events, jobs, runner, text, billing, auth, now };
+    return { config, database, store, blobs, catalog, events, jobs, runner, text, billing, auth, now };
 }

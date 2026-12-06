@@ -85,14 +85,16 @@ test("streaming relays chunks as server-sent events and charges when it ends", a
 
 test("a request needs credits for its longest possible reply, and holds them while it runs", async () => {
     let release!: () => void;
+    let reached!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
+    const atProvider = new Promise<void>((resolve) => { reached = resolve; });
     const slow = fakeChat();
     const original = slow.complete;
-    slow.complete = async (request, options) => { await gate; return original(request, options); };
+    slow.complete = async (request, options) => { reached(); await gate; return original(request, options); };
     const s = setup({ chat: { openrouter: slow } });
     // 16,000 output tokens at 1500/M hold 24 credits (plus the prompt), out of 100.
     const running = chat(s, {});
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await atProvider;
     const during = await credits(s);
     assert.equal(during.held, 25);
     release();

@@ -1,13 +1,47 @@
+import { after } from "node:test";
+import { randomUUID } from "node:crypto";
+import pg from "pg";
 import { createMockAdapter, GatewayError, type ChatProvider, type FetchLike, type GenerationTask, type PollResult, type ProviderAdapter, type ProviderHandle } from "@fantasmai/model-gateway";
 import type { CreditPack } from "@fantasmai/contracts";
 import { createApp } from "../src/app.ts";
 import type { PaymentProvider } from "../src/billing.ts";
 import type { BlobStore } from "../src/blobs.ts";
 import { testConfig, type ApiConfig } from "../src/config.ts";
+import { lazyDatabase, memoryDatabase, migrate, postgresDatabase, type Database } from "../src/db.ts";
 import type { Moderator } from "../src/jobs.ts";
 import { createServices } from "../src/services.ts";
 
 export const quietLog = { info: () => undefined, error: () => undefined };
+
+/**
+ * A fresh, migrated database for one test, closed when the test file ends. In-memory PGlite by default;
+ * with TEST_DATABASE_URL, a throwaway schema on that Postgres server (dropped afterwards), so the same
+ * tests run against real Postgres with real concurrent connections.
+ */
+export function testDatabase(): Database {
+    const url = process.env.TEST_DATABASE_URL;
+    const database = url ? postgresSchema(url) : memoryDatabase();
+    after(() => database.close());
+    return database;
+}
+
+function postgresSchema(url: string): Database {
+    const schema = `test_${randomUUID().replaceAll("-", "")}`;
+    const pool = new pg.Pool({ connectionString: url, options: `-c search_path=${schema}`, max: 5 });
+    const database = lazyDatabase(async () => {
+        await pool.query(`CREATE SCHEMA ${schema}`);
+        const db = postgresDatabase(pool);
+        await migrate(db);
+        return db;
+    });
+    return {
+        ...database,
+        async close() {
+            await pool.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`).catch(() => undefined);
+            await pool.end();
+        },
+    };
+}
 
 /** A provider whose behaviour each test scripts. Records every task it was given. */
 export function fakeAdapter(
@@ -52,6 +86,7 @@ export function setup({ config, adapters, fetch, chat, moderator, payments, pack
     const now = () => clock;
     const services = createServices({
         config: testConfig(config),
+        database: testDatabase(),
         adapters: adapters ? adapters(now) : { bfl: createMockAdapter({ provider: "bfl", delayMs: 1000, now }) },
         chat,
         moderator,

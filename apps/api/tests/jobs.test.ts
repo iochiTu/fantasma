@@ -302,6 +302,7 @@ test("a restarted API picks up jobs where it left off", async () => {
         const before = boot();
         const created = await job(await before.app.request("/v1/generations", { method: "POST", headers, body: JSON.stringify(image()) }));
         await before.services.runner.tick();
+        await before.services.database.close();
 
         const after = boot();
         clock += 1000;
@@ -310,6 +311,7 @@ test("a restarted API picks up jobs where it left off", async () => {
         assert.equal(done.status, "succeeded");
         const file = await after.app.request(done.results[0].url);
         assert.equal(file.status, 200, "the file was written to disk");
+        await after.services.database.close();
     } finally {
         rmSync(dataDir, { recursive: true, force: true });
     }

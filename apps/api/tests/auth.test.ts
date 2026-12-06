@@ -7,7 +7,7 @@ import { createApp } from "../src/app.ts";
 import { supabaseAuthenticator } from "../src/auth.ts";
 import { loadConfig, testConfig } from "../src/config.ts";
 import { createServices } from "../src/services.ts";
-import { quietLog } from "./helpers.ts";
+import { quietLog, testDatabase } from "./helpers.ts";
 
 const PROJECT = "https://abcd1234.supabase.co";
 const NOW = Date.parse("2026-12-04T10:00:00Z");
@@ -80,6 +80,7 @@ test("the API signs Supabase users in, keeps their email current, and refuses de
     const { keys, sign } = await signingKeys();
     const services = createServices({
         config: testConfig({ auth: { mode: "supabase", url: PROJECT } }),
+        database: testDatabase(),
         adapters: { bfl: createMockAdapter({ provider: "bfl" }) },
         auth: supabaseAuthenticator({ url: PROJECT, keys, now: () => NOW }),
         now: () => NOW,
@@ -109,5 +110,8 @@ test("config picks the sign-in mode and refuses unsafe production settings", () 
     assert.throws(() => loadConfig({ AUTH_MODE: "magic" }), /must be "supabase" or "dev"/);
     assert.throws(() => loadConfig({ NODE_ENV: "production", MEDIA_SIGNING_SECRET: "s" }), /can't run in production/);
     assert.throws(() => loadConfig({ NODE_ENV: "production", SUPABASE_URL: PROJECT }), /MEDIA_SIGNING_SECRET/);
-    assert.equal(loadConfig({ NODE_ENV: "production", SUPABASE_URL: PROJECT, MEDIA_SIGNING_SECRET: "s" }).production, true);
+    assert.throws(() => loadConfig({ NODE_ENV: "production", SUPABASE_URL: PROJECT, MEDIA_SIGNING_SECRET: "s" }), /DATABASE_URL/);
+    const production = loadConfig({ NODE_ENV: "production", SUPABASE_URL: PROJECT, MEDIA_SIGNING_SECRET: "s", DATABASE_URL: "postgresql://db.example/fantasmai" });
+    assert.equal(production.production, true);
+    assert.equal(production.databaseUrl, "postgresql://db.example/fantasmai");
 });

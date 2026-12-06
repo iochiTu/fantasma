@@ -4,6 +4,7 @@ import { packsFromEnv, paymentsFromEnv } from "./billing";
 import { S3BlobStore, s3SettingsFromEnv } from "./blobs";
 import { adaptersFromEnv, chatProvidersFromEnv, textModelsFromEnv } from "./catalog";
 import { loadConfig } from "./config";
+import { openDatabase } from "./db";
 import { allowAllModerator } from "./jobs";
 import { moderatorFromEnv } from "./moderation";
 import { createServices } from "./services";
@@ -12,10 +13,15 @@ const config = loadConfig();
 const s3 = s3SettingsFromEnv(process.env);
 console.log(s3 ? `[api] files: bucket "${s3.bucket}" at ${new URL(s3.endpoint).host}`
     : `[api] files: local disk (${config.dataDir ?? "in memory"})${config.production ? "; set S3_* for R2, or keep this on a persistent volume" : ""}`);
+// Opened and migrated before serving, so a wrong DATABASE_URL stops the server here.
+const database = await openDatabase({ url: config.databaseUrl, dataDir: config.dataDir });
+console.log(config.databaseUrl ? `[api] database: Postgres at ${new URL(config.databaseUrl).host}`
+    : `[api] database: embedded Postgres (PGlite) in ${config.dataDir ? `${config.dataDir}/pglite` : "memory"}; set DATABASE_URL for a server`);
 const textModels = textModelsFromEnv(process.env);
 const chat = chatProvidersFromEnv(process.env, textModels);
 const services = createServices({
     config,
+    database,
     adapters: adaptersFromEnv(process.env),
     chat,
     textModels,
@@ -31,9 +37,16 @@ const server = serve({ fetch: createApp(services).fetch, port: config.port }, (i
     console.log(`[api] listening on http://localhost:${info.port} (sign-in: ${auth}; data: ${config.dataDir ?? "in memory"})`);
 });
 
+let stopping = false;
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.on(signal, () => {
+        if (stopping) return;
+        stopping = true;
         services.runner.stop();
-        server.close(() => process.exit(0));
+        // Live job streams never end by themselves: drop open connections, then close the database cleanly
+        // (the embedded one must be closed before `tsx watch` starts the next process on the same files).
+        server.close();
+        if ("closeAllConnections" in server) server.closeAllConnections();
+        void database.close().finally(() => process.exit(0));
     });
 }

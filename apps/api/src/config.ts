@@ -9,7 +9,9 @@ export type ApiConfig = {
     /** How users sign in: Supabase Auth, or the development stub (never in production). */
     auth: AuthConfig;
     port: number;
-    /** Where the SQLite database and stored files live. null keeps everything in memory (tests). */
+    /** Postgres connection string. Unset: an embedded Postgres (PGlite) under dataDir, never in production. */
+    databaseUrl?: string;
+    /** Where the embedded database and stored files live. null keeps everything in memory (tests). */
     dataDir: string | null;
     /** Base URL for signed file links. Unset: the origin each request came in on. */
     publicBaseUrl?: string;
@@ -67,6 +69,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     if (mode === "supabase" && !supabaseUrl) throw new Error("[api] AUTH_MODE=supabase needs SUPABASE_URL.");
     if (production && mode === "dev") throw new Error("[api] The development sign-in has no secret, so it can't run in production. Set SUPABASE_URL.");
     if (production && !env.MEDIA_SIGNING_SECRET) throw new Error("[api] Set MEDIA_SIGNING_SECRET in production: it signs file links.");
+    if (production && !env.DATABASE_URL) throw new Error("[api] Set DATABASE_URL in production: the embedded database is for development only.");
     const auth: AuthConfig = mode === "supabase"
         ? { mode, url: supabaseUrl!, publishableKey: env.SUPABASE_PUBLISHABLE_KEY || undefined }
         : { mode };
@@ -74,6 +77,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         production,
         auth,
         port: int(env.PORT, 8787),
+        databaseUrl: env.DATABASE_URL || undefined,
         dataDir: env.DATA_DIR === ":memory:" ? null : path.resolve(env.DATA_DIR ?? ".data"),
         publicBaseUrl: env.PUBLIC_BASE_URL?.replace(/\/$/, "") || undefined,
         providerMediaBaseUrl: env.PROVIDER_MEDIA_BASE_URL?.replace(/\/$/, "") || undefined,

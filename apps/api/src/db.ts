@@ -1,11 +1,143 @@
-import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { PGlite } from "@electric-sql/pglite";
+import pg from "pg";
 
 /**
- * Local database: SQLite through Node's built-in driver, for development and tests. The schema maps
- * one to one onto the Postgres tables planned for production (PLAN.md §7); only Store talks to it.
- * Append new migrations; never edit one that has shipped.
+ * Postgres: a real server through node-postgres when DATABASE_URL is set (production, or local Supabase in
+ * development), otherwise PGlite, the same Postgres compiled to WebAssembly and run inside this process
+ * (development without a database server, and tests). Only Store talks to it.
+ */
+
+export type Row = Record<string, unknown>;
+
+/** Parameterized queries ($1, $2…) and plain scripts, on one connection or a transaction. */
+export interface Sql {
+    query(text: string, params?: unknown[]): Promise<{ rows: Row[]; rowCount: number }>;
+    /** Runs one or more statements without parameters (migrations). */
+    exec(text: string): Promise<void>;
+}
+
+export interface Database extends Sql {
+    /** Runs fn in one transaction on one connection: committed if it returns, rolled back if it throws. */
+    transaction<T>(fn: (tx: Sql) => Promise<T>): Promise<T>;
+    close(): Promise<void>;
+}
+
+/** Postgres error codes worth running a transaction again for: a deadlock, or a serialization failure. */
+const RETRYABLE = new Set(["40P01", "40001"]);
+
+function clientSql(client: pg.Pool | pg.PoolClient): Sql {
+    return {
+        async query(text, params) {
+            const result = await client.query(text, params);
+            return { rows: result.rows, rowCount: result.rowCount ?? 0 };
+        },
+        async exec(text) {
+            await client.query(text);
+        },
+    };
+}
+
+export function postgresDatabase(pool: pg.Pool): Database {
+    // An idle connection the server dropped (restart, failover) is replaced on next use; unhandled, it would crash the process.
+    pool.on("error", (error) => console.error("[db] idle connection lost:", error.message));
+    return {
+        ...clientSql(pool),
+        async transaction(fn) {
+            for (let attempt = 1; ; attempt++) {
+                const client = await pool.connect();
+                try {
+                    await client.query("BEGIN");
+                    const result = await fn(clientSql(client));
+                    await client.query("COMMIT");
+                    return result;
+                } catch (error) {
+                    await client.query("ROLLBACK").catch(() => undefined);
+                    if (attempt < 3 && RETRYABLE.has((error as { code?: string }).code ?? "")) continue;
+                    throw error;
+                } finally {
+                    client.release();
+                }
+            }
+        },
+        close: () => pool.end(),
+    };
+}
+
+/** PGlite has one connection; it runs other queries only after a transaction ends, so transactions never interleave. */
+export function pgliteDatabase(db: PGlite): Database {
+    const sql = (target: Pick<PGlite, "query" | "exec">): Sql => ({
+        async query(text, params) {
+            const result = await target.query<Row>(text, params);
+            return { rows: result.rows, rowCount: result.affectedRows ?? 0 };
+        },
+        async exec(text) {
+            await target.exec(text);
+        },
+    });
+    return {
+        ...sql(db),
+        transaction: (fn) => db.transaction((tx) => fn(sql(tx))),
+        close: () => db.close(),
+    };
+}
+
+/**
+ * A database opened on first use, so services can be created synchronously. A failure to open is reported
+ * by every query; servers should open and migrate up front instead (openDatabase).
+ */
+export function lazyDatabase(open: () => Promise<Database>): Database {
+    let opened: Promise<Database> | undefined;
+    const db = () => (opened ??= open());
+    return {
+        query: async (text, params) => (await db()).query(text, params),
+        exec: async (text) => (await db()).exec(text),
+        transaction: async (fn) => (await db()).transaction(fn),
+        close: async () => { await (await opened?.catch(() => undefined))?.close(); },
+    };
+}
+
+/** Opens the database and brings its schema up to date. */
+export async function openDatabase({ url, dataDir }: { url?: string; dataDir: string | null }): Promise<Database> {
+    const db = url
+        ? postgresDatabase(new pg.Pool({ connectionString: url, max: 10 }))
+        : pgliteDatabase(await PGlite.create(dataDir ? path.join(dataDir, "pglite") : undefined));
+    await migrate(db);
+    return db;
+}
+
+let template: Promise<File | Blob> | undefined;
+
+/** A fresh, migrated in-memory database (tests). Started from a snapshot taken once per process: ~80 ms instead of ~500. */
+export function memoryDatabase(): Database {
+    return lazyDatabase(async () => {
+        template ??= (async () => {
+            const first = await PGlite.create();
+            await migrate(pgliteDatabase(first));
+            const snapshot = await first.dumpDataDir("none");
+            await first.close();
+            return snapshot;
+        })();
+        return pgliteDatabase(await PGlite.create({ loadDataDir: await template }));
+    });
+}
+
+/** Applies the migrations this database hasn't had yet. Several servers starting at once take turns. */
+export async function migrate(db: Database): Promise<void> {
+    await db.transaction(async (tx) => {
+        await tx.query("SELECT pg_advisory_xact_lock(724361901)");
+        await tx.exec("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+        const { rows } = await tx.query("SELECT COALESCE(MAX(version), 0) AS version FROM schema_migrations");
+        for (let next = Number(rows[0].version); next < MIGRATIONS.length; next++) {
+            await tx.exec(MIGRATIONS[next]);
+            await tx.query("INSERT INTO schema_migrations (version) VALUES ($1)", [next + 1]);
+        }
+    });
+}
+
+/**
+ * Append new migrations; never edit one that has shipped. Times are TIMESTAMPTZ, except the ones the job
+ * runner and credit holds compare with the clock, which are epoch milliseconds (BIGINT, *_at).
  */
 const MIGRATIONS = [
     `
@@ -15,23 +147,39 @@ const MIGRATIONS = [
         email TEXT,
         display_name TEXT NOT NULL DEFAULT '',
         locale TEXT NOT NULL,
-        created_at TEXT NOT NULL
+        created_at TIMESTAMPTZ NOT NULL
     );
 
-    -- Append-only. The balance is the sum of delta; a job's charge is written once (unique index).
+    -- Append-only. The balance is the sum of delta. A job's charge and a purchase's credits are written once
+    -- (unique indexes). seq keeps entries made in the same millisecond in order.
     CREATE TABLE credit_entries (
+        seq BIGINT GENERATED ALWAYS AS IDENTITY,
         id TEXT PRIMARY KEY,
         user_id TEXT NOT NULL REFERENCES users(id),
         delta INTEGER NOT NULL,
         reason TEXT NOT NULL,
         job_id TEXT,
-        created_at TEXT NOT NULL
+        purchase_id TEXT,
+        created_at TIMESTAMPTZ NOT NULL
     );
-    CREATE INDEX credit_entries_user ON credit_entries(user_id, created_at);
+    CREATE INDEX credit_entries_user ON credit_entries(user_id, created_at DESC, seq DESC);
     CREATE UNIQUE INDEX credit_entries_job_reason ON credit_entries(job_id, reason) WHERE job_id IS NOT NULL;
+    CREATE UNIQUE INDEX credit_entries_purchase ON credit_entries(purchase_id) WHERE purchase_id IS NOT NULL;
 
-    -- A job holds held_credits while hold_active = 1; finishing it charges for outputs that succeeded.
+    -- Credits reserved by a request that runs while the client waits (text). The row is removed when the
+    -- request ends and its charge is written; one left behind by a crash stops counting at expires_at.
+    CREATE TABLE credit_holds (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        credits INTEGER NOT NULL,
+        expires_at BIGINT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE INDEX credit_holds_user ON credit_holds(user_id, expires_at);
+
+    -- A job holds held_credits while hold_active; finishing it charges for outputs that succeeded.
     CREATE TABLE jobs (
+        seq BIGINT GENERATED ALWAYS AS IDENTITY,
         id TEXT PRIMARY KEY,
         user_id TEXT NOT NULL REFERENCES users(id),
         kind TEXT NOT NULL,
@@ -39,21 +187,23 @@ const MIGRATIONS = [
         provider TEXT NOT NULL,
         status TEXT NOT NULL,
         prompt TEXT NOT NULL,
-        request_json TEXT NOT NULL,
-        parent_asset_ids_json TEXT NOT NULL,
+        request JSONB NOT NULL,
+        parent_asset_ids JSONB NOT NULL,
         held_credits INTEGER NOT NULL,
-        hold_active INTEGER NOT NULL,
+        hold_active BOOLEAN NOT NULL,
         charged_credits INTEGER,
         error_code TEXT,
-        deadline_at INTEGER NOT NULL,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL,
-        finished_at TEXT
+        deadline_at BIGINT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL,
+        finished_at TIMESTAMPTZ
     );
-    CREATE INDEX jobs_user ON jobs(user_id, created_at DESC);
+    CREATE INDEX jobs_user ON jobs(user_id, created_at DESC, seq DESC);
     CREATE INDEX jobs_open ON jobs(status, deadline_at);
+    CREATE INDEX jobs_held ON jobs(user_id) WHERE hold_active;
 
-    -- One row per provider call: an image job with count = 4 has four tasks.
+    -- One row per provider call: an image job with count = 4 has four tasks. A runner claims a due task by
+    -- moving next_at forward (a lease), so several API servers never work on the same task at once.
     CREATE TABLE job_tasks (
         id TEXT PRIMARY KEY,
         job_id TEXT NOT NULL REFERENCES jobs(id),
@@ -61,13 +211,13 @@ const MIGRATIONS = [
         provider TEXT NOT NULL,
         status TEXT NOT NULL,
         unit_credits INTEGER NOT NULL,
-        handle_json TEXT,
+        handle JSONB,
         attempts INTEGER NOT NULL DEFAULT 0,
-        next_at INTEGER NOT NULL,
+        next_at BIGINT NOT NULL,
         asset_id TEXT,
         error_code TEXT,
         error_detail TEXT,
-        updated_at TEXT NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL,
         UNIQUE (job_id, idx)
     );
     CREATE INDEX job_tasks_due ON job_tasks(status, next_at);
@@ -78,21 +228,20 @@ const MIGRATIONS = [
         kind TEXT NOT NULL,
         content_type TEXT NOT NULL,
         storage_key TEXT NOT NULL,
-        bytes INTEGER NOT NULL,
+        bytes BIGINT NOT NULL,
         width INTEGER,
         height INTEGER,
-        duration_sec REAL,
+        duration_sec DOUBLE PRECISION,
         source TEXT NOT NULL,
         prompt TEXT,
         model_id TEXT,
         job_id TEXT,
-        parent_asset_ids_json TEXT NOT NULL,
-        created_at TEXT NOT NULL
+        parent_asset_ids JSONB NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL
     );
     CREATE INDEX assets_user ON assets(user_id, created_at DESC, id DESC);
     CREATE INDEX assets_job ON assets(job_id);
-    `,
-    `
+
     -- The web app's synced workspace: one private file tree per user (manifests and content files).
     -- The revision changes on every write, so conditional writes (If-Match) are compare-and-swap.
     CREATE TABLE sync_objects (
@@ -101,17 +250,16 @@ const MIGRATIONS = [
         revision TEXT NOT NULL,
         storage_key TEXT NOT NULL,
         content_type TEXT NOT NULL,
-        bytes INTEGER NOT NULL,
-        updated_at TEXT NOT NULL,
+        bytes BIGINT NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL,
         PRIMARY KEY (user_id, path)
-    ) WITHOUT ROWID;
-    `,
-    `
+    );
+
     -- Referral program. Each user's own code, made the first time they look at it.
     CREATE TABLE referral_codes (
         user_id TEXT PRIMARY KEY REFERENCES users(id),
         code TEXT NOT NULL UNIQUE,
-        created_at TEXT NOT NULL
+        created_at TIMESTAMPTZ NOT NULL
     );
 
     -- One row per redeemed code: an account can be invited once. The inviter's reward is written when
@@ -122,26 +270,13 @@ const MIGRATIONS = [
         code TEXT NOT NULL,
         status TEXT NOT NULL,
         reward_credits INTEGER,
-        created_at TEXT NOT NULL,
-        rewarded_at TEXT
+        created_at TIMESTAMPTZ NOT NULL,
+        rewarded_at TIMESTAMPTZ
     );
     CREATE INDEX referrals_referrer ON referrals(referrer_id, status);
-    `,
-    `
-    -- Credits reserved by a request that runs while the client waits (text). The row is removed when the
-    -- request ends and its charge is written; one left behind by a crash stops counting at expires_at.
-    CREATE TABLE credit_holds (
-        id TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL REFERENCES users(id),
-        credits INTEGER NOT NULL,
-        expires_at INTEGER NOT NULL,
-        created_at TEXT NOT NULL
-    );
-    CREATE INDEX credit_holds_user ON credit_holds(user_id, expires_at);
-    `,
-    `
+
     -- Credit packs bought on the web. A purchase is pending from the start of checkout until it is paid
-    -- (its credits are written in the same transaction, once: unique index below), expired or failed.
+    -- (its credits are written in the same transaction), expired or failed.
     CREATE TABLE purchases (
         id TEXT PRIMARY KEY,
         user_id TEXT NOT NULL REFERENCES users(id),
@@ -152,42 +287,23 @@ const MIGRATIONS = [
         provider TEXT NOT NULL,
         checkout_id TEXT UNIQUE,
         status TEXT NOT NULL,
-        created_at TEXT NOT NULL,
-        paid_at TEXT
+        created_at TIMESTAMPTZ NOT NULL,
+        paid_at TIMESTAMPTZ
     );
     CREATE INDEX purchases_user ON purchases(user_id, created_at);
-    ALTER TABLE credit_entries ADD COLUMN purchase_id TEXT;
-    CREATE UNIQUE INDEX credit_entries_purchase ON credit_entries(purchase_id) WHERE purchase_id IS NOT NULL;
+
+    -- Only the API (the tables' owner) reads these. Row-level security with no policies shuts everyone else
+    -- out, e.g. Supabase's Data API, which serves the public schema to anyone holding the publishable key.
+    ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE credit_entries ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE credit_holds ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE jobs ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE job_tasks ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE assets ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE sync_objects ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE referral_codes ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE referrals ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE purchases ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE schema_migrations ENABLE ROW LEVEL SECURITY;
     `,
 ];
-
-export function openDatabase(dataDir: string | null): DatabaseSync {
-    let file = ":memory:";
-    if (dataDir) {
-        mkdirSync(dataDir, { recursive: true });
-        file = path.join(dataDir, "fantasmai.db");
-    }
-    const db = new DatabaseSync(file);
-    db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
-    const { user_version: version } = db.prepare("PRAGMA user_version").get() as { user_version: number };
-    for (let next = version; next < MIGRATIONS.length; next++) {
-        transaction(db, () => {
-            db.exec(MIGRATIONS[next]);
-            db.exec(`PRAGMA user_version = ${next + 1}`);
-        });
-    }
-    return db;
-}
-
-/** Runs fn in a write transaction. Statements are synchronous, so nothing else interleaves. */
-export function transaction<T>(db: DatabaseSync, fn: () => T): T {
-    db.exec("BEGIN IMMEDIATE");
-    try {
-        const result = fn();
-        db.exec("COMMIT");
-        return result;
-    } catch (error) {
-        db.exec("ROLLBACK");
-        throw error;
-    }
-}

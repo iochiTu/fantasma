@@ -124,6 +124,7 @@ Instead of replacing upstream's storage with cloud adapters, the hosted web keep
 - Canvas nodes **reference** asset and shot IDs. Clients apply job results the way upstream already does with task bindings.
 - **Mobile does not edit canvas JSON in v1.** Its results go to the Library and the Story tables. On web, users can drag them into a canvas, and "Lay out story on canvas" builds groups and nodes from Story rows.
 - Every asset stores `parent_asset_ids` (lineage). That is how a mobile "variation → animate → extend" chain can later appear as connected nodes on web.
+- **Postgres (done):** the API keeps its data in Postgres (`DATABASE_URL`; required in production). Without it, development and tests run the same schema on PGlite, Postgres compiled to WebAssembly inside the API process (`apps/api/.data/pglite`, or in memory). Migrations are numbered SQL in `apps/api/src/db.ts`, applied at startup under an advisory lock. Several API servers can share one database: credit checks lock the user's row, a job is settled once, and the job runner claims due tasks with `FOR UPDATE SKIP LOCKED` and a 5-minute lease, so a task runs on one server, and another takes it over if that server dies. Every table has row-level security with no policies, so only the API (the owner) can read it, never Supabase's Data API. Tests run on PGlite, or on a real server with `TEST_DATABASE_URL` (a throwaway schema per test). Still to do: pick the hosted database (Supabase or Neon) and a backup schedule, and use a pooled connection when the API runs on many instances.
 
 ### 4.5 Credits and payments
 - An **append-only credit ledger** plus holds. Credits = provider cost × margin. **Show the estimate before every expensive action**; long-form needs an explicit confirmation sheet.
@@ -271,7 +272,7 @@ Rough estimates for 2–3 engineers plus a part-time designer. Phase 2 can overl
 - **Exit:** spike reports, cost sheet, chosen vendors.
 
 ### Phase 1: Platform + hosted web (≈5–6 weeks)
-- API: auth, projects/canvas JSON, assets with R2 signed download (done; signed upload later), model catalog, credits ledger with holds, generation jobs, webhooks/polling, SSE.
+- API: auth, projects/canvas JSON, assets with R2 signed download (done; signed upload later), Postgres (done), model catalog, credits ledger with holds, generation jobs, webhooks/polling, SSE.
 - Gateway adapters: FLUX.2 (t2i, multi-reference edit), H3 (t2v, i2v first / first+last, ref2v), LLM (enhance, image→prompt).
 - Web: login and Cloud sync (§4.2, done), image/video models through the gateway with credits (done), plugin installs off (done), credit balance and estimate UI with Stop refunds (done), text models through the gateway (done), own keys and the call-script editor hidden (done), prompt moderation (done), Stripe credit packs (done; subscriptions later).
 - **Exit:** a signed-in user creates canvases, generates images and clips on *your* keys, sees credits charged and refunded, and finds their work on another device.
