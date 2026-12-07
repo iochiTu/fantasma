@@ -21,6 +21,7 @@ apps/web/out
 !**/.env.example
 **/.data
 supabase/signing_keys.json
+/keys
 supabase/.temp
 supabase/.branches
 **/.expo

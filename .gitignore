@@ -14,3 +14,6 @@ apps/web/dist
 **/dist
 packages/workbench/public/plugins
 apps/cli/agent-instructions.md
+
+# Fantasmai: local key notes at the repo root
+/keys
