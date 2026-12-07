@@ -36,6 +36,22 @@ export function apiCodeFor(error: GatewayError): ApiErrorCode {
     }
 }
 
+/** JSON with object keys sorted, so two equal requests compare equal whatever order their fields came in. */
+function canonical(value: unknown): string {
+    if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+    if (value && typeof value === "object") {
+        return `{${Object.keys(value).sort().filter((key) => (value as Record<string, unknown>)[key] !== undefined)
+            .map((key) => `${JSON.stringify(key)}:${canonical((value as Record<string, unknown>)[key])}`).join(",")}}`;
+    }
+    return JSON.stringify(value);
+}
+
+/** The job an Idempotency-Key already made, if it was made from this same request. */
+function sameRequest(job: JobRow, request: GenerationRequest): JobRow {
+    if (canonical(job.request) !== canonical(request)) throw new ApiError("IDEMPOTENCY_KEY_REUSED");
+    return job;
+}
+
 type JobDeps = {
     store: Store;
     catalog: Catalog;
@@ -49,9 +65,17 @@ type JobDeps = {
 export class JobService {
     constructor(private readonly deps: JobDeps & { moderator: Moderator; wake: () => void }) {}
 
-    async create(user: UserRow, input: unknown): Promise<JobRow> {
+    /**
+     * apiKeyId: the key the request came with, which is charged and capped. idempotencyKey: a retry with the
+     * same key and the same request returns the job the first call made; with a different request it fails.
+     */
+    async create(user: UserRow, input: unknown, { apiKeyId, idempotencyKey }: { apiKeyId?: string; idempotencyKey?: string } = {}): Promise<{ job: JobRow; existing: boolean }> {
         const { store, catalog, moderator, config, now } = this.deps;
         const request = generationRequestSchema.parse(input);
+        if (idempotencyKey) {
+            const earlier = await store.jobByIdempotencyKey(user.id, idempotencyKey);
+            if (earlier) return { job: sameRequest(earlier, request), existing: true };
+        }
         const model = catalog.get(request.modelId);
         if (!model?.enabled || model.kind !== request.kind) throw new ApiError("MODEL_UNAVAILABLE");
 
@@ -76,11 +100,14 @@ export class JobService {
             taskCredits: Array.from({ length: outputs }, () => credits / outputs),
             deadlineAt: now() + DEADLINE_MS[request.kind],
             maxActiveJobs: config.maxActiveJobsPerUser,
+            apiKeyId,
+            idempotencyKey,
         });
-        if (!result.ok) throw new ApiError(result.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS" : "RATE_LIMITED");
+        if (!result.ok) throw new ApiError(result.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS" : result.reason === "key_limit" ? "API_KEY_LIMIT_REACHED" : "RATE_LIMITED");
+        if (result.existing) return { job: sameRequest(result.job, request), existing: true };
         this.deps.events.publish(user.id, result.job.id);
         this.deps.wake();
-        return result.job;
+        return { job: result.job, existing: false };
     }
 
     /** Every referenced asset must be the user's own image. */

@@ -1,6 +1,6 @@
 import { formatNumber, formatRelativeTime } from "@fantasmai/i18n";
 import { applicationActions } from "@infinite-canvas/plugin-sdk/builtin";
-import { CircleAlert, Coins, CreditCard, Gift, LoaderCircle, LogOut, RefreshCw, UserRound } from "lucide-react";
+import { Bot, CircleAlert, Coins, CreditCard, Gift, LoaderCircle, LogOut, RefreshCw, UserRound } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,6 +9,7 @@ import { canvasThemes } from "@workbench/lib/canvas-theme";
 import { t } from "@workbench/lib/i18n";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
+import { AgentsDialog } from "./agents";
 import { BuyCreditsDialog, openBuyCredits } from "./billing";
 import { refreshCredits, useCredits } from "./credits";
 import { ReferralDialog } from "./referral";
@@ -16,13 +17,14 @@ import { syncNow, useCloudSync } from "./sync";
 
 const itemClass = "flex cursor-pointer items-center gap-2 rounded px-2.5 py-1.5 text-sm outline-none data-highlighted:bg-accent data-disabled:cursor-default data-disabled:opacity-50";
 
-/** Top-bar account menu: who is signed in, credits, how sync is doing, Buy credits, Invite friends, Sync now and Sign out. */
+/** Top-bar account menu: who is signed in, credits, how sync is doing, Buy credits, Invite friends, Agents & API, Sync now and Sign out. */
 function AccountMenu({ email, onSignOut, style }: { email: string; onSignOut: () => Promise<void>; style?: CSSProperties }) {
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const sync = useCloudSync();
     const credits = useCredits();
     const [signingOut, setSigningOut] = useState(false);
     const [inviting, setInviting] = useState(false);
+    const [agents, setAgents] = useState(false);
     const [, setTick] = useState(0);
     useEffect(() => {
         const timer = setInterval(() => setTick((value) => value + 1), 30_000); // keep "synced 2 minutes ago" current
@@ -63,6 +65,9 @@ function AccountMenu({ email, onSignOut, style }: { email: string; onSignOut: ()
                 <DropdownMenu.Item className={itemClass} onSelect={() => setInviting(true)}>
                     <Gift className="size-4" aria-hidden />{t("common:referral.title")}
                 </DropdownMenu.Item>
+                <DropdownMenu.Item className={itemClass} onSelect={() => setAgents(true)}>
+                    <Bot className="size-4" aria-hidden />{t("cloud.agents.title")}
+                </DropdownMenu.Item>
                 <DropdownMenu.Item className={itemClass} disabled={sync.running || signingOut} onSelect={(event) => { event.preventDefault(); void syncNow(); }}>
                     <RefreshCw className={`size-4 ${sync.running ? "animate-spin" : ""}`} aria-hidden />{t("cloud.account.syncNow")}
                 </DropdownMenu.Item>
@@ -77,6 +82,7 @@ function AccountMenu({ email, onSignOut, style }: { email: string; onSignOut: ()
         </DropdownMenu.Portal>
     </DropdownMenu.Root>
     <ReferralDialog open={inviting} onOpenChange={setInviting} />
+    <AgentsDialog open={agents} onOpenChange={setAgents} />
     <BuyCreditsDialog />
     </>;
 }

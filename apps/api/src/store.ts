@@ -23,6 +23,9 @@ export type JobRow = {
     createdAt: string;
     updatedAt: string;
     finishedAt?: string;
+    /** The API key that made the job; unset for the user's own session. */
+    apiKeyId?: string;
+    idempotencyKey?: string;
 };
 
 export type TaskStatus = "queued" | "submitted" | "succeeded" | "failed" | "canceled";
@@ -65,8 +68,24 @@ export type NewJob = Omit<JobRow, "id" | "status" | "holdActive" | "chargedCredi
     maxActiveJobs: number;
 };
 
-export type CreateJobResult = { ok: true; job: JobRow } | { ok: false; reason: "insufficient_credits" | "too_many_jobs" };
-export type HoldResult = { ok: true; holdId: string } | { ok: false; reason: "insufficient_credits" | "too_many_requests" };
+/** existing: the Idempotency-Key was used before, and job is the job that request made (nothing new was created). */
+export type CreateJobResult = { ok: true; job: JobRow; existing?: boolean } | { ok: false; reason: "insufficient_credits" | "too_many_jobs" | "key_limit" };
+export type HoldResult = { ok: true; holdId: string } | { ok: false; reason: "insufficient_credits" | "too_many_requests" | "key_limit" };
+
+/** A personal API key, or an app connected through OAuth (oauthClientId set, no secret). */
+export type ApiKeyRow = {
+    id: string;
+    userId: string;
+    name: string;
+    hint: string;
+    oauthClientId?: string;
+    creditLimit: number | null;
+    createdAt: string;
+    lastUsedAt?: string;
+    revokedAt?: string;
+};
+/** A key and what it has spent (charged, plus held by work still running). */
+export type ApiKeyUsageRow = ApiKeyRow & { creditsUsed: number };
 
 export type SyncObjectRow = { path: string; revision: string; storageKey: string; contentType: string; bytes: number; updatedAt: string };
 
@@ -154,8 +173,21 @@ function toJob(row: Row): JobRow {
         createdAt: time(row.created_at),
         updatedAt: time(row.updated_at),
         finishedAt: optTime(row.finished_at),
+        apiKeyId: opt(row.api_key_id),
+        idempotencyKey: opt(row.idempotency_key),
     };
 }
+
+function toApiKey(row: Row): ApiKeyRow {
+    return {
+        id: String(row.id), userId: String(row.user_id), name: String(row.name), hint: String(row.hint), oauthClientId: opt(row.oauth_client_id),
+        creditLimit: row.credit_limit === null || row.credit_limit === undefined ? null : Number(row.credit_limit),
+        createdAt: time(row.created_at), lastUsedAt: optTime(row.last_used_at), revokedAt: optTime(row.revoked_at),
+    };
+}
+
+/** How often a key's last_used_at is written (it's for display, not auditing). */
+const KEY_TOUCH_MS = 60_000;
 
 function toTask(row: Row): TaskRow {
     return {
@@ -262,9 +294,27 @@ export class Store {
 
     // ── Credits ──────────────────────────────────────────────────────────────
 
-    private async addEntry(tx: Sql, userId: string, delta: number, reason: CreditReason, jobId?: string, purchaseId?: string) {
-        await this.run(tx, "INSERT INTO credit_entries (id, user_id, delta, reason, job_id, purchase_id, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-            `ce_${randomUUID()}`, userId, delta, reason, jobId ?? null, purchaseId ?? null, iso(this.now()));
+    private async addEntry(tx: Sql, userId: string, delta: number, reason: CreditReason, jobId?: string, purchaseId?: string, apiKeyId?: string) {
+        await this.run(tx, "INSERT INTO credit_entries (id, user_id, delta, reason, job_id, purchase_id, api_key_id, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+            `ce_${randomUUID()}`, userId, delta, reason, jobId ?? null, purchaseId ?? null, apiKeyId ?? null, iso(this.now()));
+    }
+
+    /** Credits a key has been charged, plus what it holds for jobs and requests still running. */
+    private async keyUsage(sql: Sql, apiKeyId: string): Promise<number> {
+        const row = (await this.one(sql, `SELECT
+            (SELECT COALESCE(-SUM(delta), 0) FROM credit_entries WHERE api_key_id = $1) AS charged,
+            (SELECT COALESCE(SUM(held_credits), 0) FROM jobs WHERE api_key_id = $1 AND hold_active) AS job_holds,
+            (SELECT COALESCE(SUM(credits), 0) FROM credit_holds WHERE api_key_id = $1 AND expires_at > $2) AS request_holds`, apiKeyId, this.now()))!;
+        return Number(row.charged) + Number(row.job_holds) + Number(row.request_holds);
+    }
+
+    /** Whether a key's cap leaves room for this many more credits. Call with the user locked. */
+    private async keyAllows(tx: Sql, apiKeyId: string | undefined, credits: number): Promise<boolean> {
+        if (!apiKeyId) return true;
+        const key = await this.one(tx, "SELECT credit_limit FROM api_keys WHERE id = $1", apiKeyId);
+        if (!key) return false;
+        if (key.credit_limit === null || key.credit_limit === undefined) return true;
+        return (await this.keyUsage(tx, apiKeyId)) + credits <= Number(key.credit_limit);
     }
 
     /** One statement, so the balance and the holds come from the same moment. */
@@ -297,15 +347,16 @@ export class Store {
      * Reserves credits for a request that runs while the client waits (text), or refuses if the user can't
      * afford it or already has maxActive of them running. Settle it with settleHold.
      */
-    async holdCredits({ userId, credits, maxActive, ttlMs }: { userId: string; credits: number; maxActive: number; ttlMs: number }): Promise<HoldResult> {
+    async holdCredits({ userId, credits, maxActive, ttlMs, apiKeyId }: { userId: string; credits: number; maxActive: number; ttlMs: number; apiKeyId?: string }): Promise<HoldResult> {
         return this.db.transaction(async (tx): Promise<HoldResult> => {
             await this.lockUser(tx, userId);
             const now = this.now();
             const active = Number((await this.one(tx, "SELECT COUNT(*) AS n FROM credit_holds WHERE user_id = $1 AND expires_at > $2", userId, now))!.n);
             if (active >= maxActive) return { ok: false, reason: "too_many_requests" };
             if ((await this.balanceOf(tx, userId)).available < credits) return { ok: false, reason: "insufficient_credits" };
+            if (!(await this.keyAllows(tx, apiKeyId, credits))) return { ok: false, reason: "key_limit" };
             const id = `hold_${randomUUID()}`;
-            await this.run(tx, "INSERT INTO credit_holds (id, user_id, credits, expires_at, created_at) VALUES ($1, $2, $3, $4, $5)", id, userId, credits, now + ttlMs, iso(now));
+            await this.run(tx, "INSERT INTO credit_holds (id, user_id, credits, expires_at, created_at, api_key_id) VALUES ($1, $2, $3, $4, $5, $6)", id, userId, credits, now + ttlMs, iso(now), apiKeyId ?? null);
             return { ok: true, holdId: id };
         });
     }
@@ -314,8 +365,8 @@ export class Store {
     async settleHold(holdId: string, userId: string, charge: number): Promise<void> {
         await this.db.transaction(async (tx) => {
             await this.lockUser(tx, userId);
-            const removed = await this.run(tx, "DELETE FROM credit_holds WHERE id = $1 AND user_id = $2", holdId, userId);
-            if (removed && charge > 0) await this.addEntry(tx, userId, -charge, "generation");
+            const removed = await this.one(tx, "DELETE FROM credit_holds WHERE id = $1 AND user_id = $2 RETURNING api_key_id", holdId, userId);
+            if (removed && charge > 0) await this.addEntry(tx, userId, -charge, "generation", undefined, undefined, opt(removed.api_key_id));
         });
     }
 
@@ -377,19 +428,31 @@ export class Store {
     async createJob(input: NewJob): Promise<CreateJobResult> {
         return this.db.transaction(async (tx): Promise<CreateJobResult> => {
             await this.lockUser(tx, input.userId);
+            // Locked, so two retries with one Idempotency-Key that arrive together make one job.
+            if (input.idempotencyKey) {
+                const existing = await this.one(tx, "SELECT * FROM jobs WHERE user_id = $1 AND idempotency_key = $2", input.userId, input.idempotencyKey);
+                if (existing) return { ok: true, job: toJob(existing), existing: true };
+            }
             const active = Number((await this.one(tx, "SELECT COUNT(*) AS n FROM jobs WHERE user_id = $1 AND status IN ('queued', 'running')", input.userId))!.n);
             if (active >= input.maxActiveJobs) return { ok: false, reason: "too_many_jobs" };
             if ((await this.balanceOf(tx, input.userId)).available < input.heldCredits) return { ok: false, reason: "insufficient_credits" };
+            if (!(await this.keyAllows(tx, input.apiKeyId, input.heldCredits))) return { ok: false, reason: "key_limit" };
             const id = `job_${randomUUID()}`;
             const now = this.now();
-            const job = await this.one(tx, `INSERT INTO jobs (id, user_id, kind, model_id, provider, status, prompt, request, parent_asset_ids, held_credits, hold_active, deadline_at, created_at, updated_at)
-                VALUES ($1, $2, $3, $4, $5, 'queued', $6, $7, $8, $9, true, $10, $11, $11) RETURNING *`,
-            id, input.userId, input.kind, input.modelId, input.provider, input.prompt, JSON.stringify(input.request), JSON.stringify(input.parentAssetIds), input.heldCredits, input.deadlineAt, iso(now));
+            const job = await this.one(tx, `INSERT INTO jobs (id, user_id, kind, model_id, provider, status, prompt, request, parent_asset_ids, held_credits, hold_active, deadline_at, created_at, updated_at, api_key_id, idempotency_key)
+                VALUES ($1, $2, $3, $4, $5, 'queued', $6, $7, $8, $9, true, $10, $11, $11, $12, $13) RETURNING *`,
+            id, input.userId, input.kind, input.modelId, input.provider, input.prompt, JSON.stringify(input.request), JSON.stringify(input.parentAssetIds), input.heldCredits, input.deadlineAt, iso(now),
+            input.apiKeyId ?? null, input.idempotencyKey ?? null);
             await this.run(tx, `INSERT INTO job_tasks (id, job_id, idx, provider, status, unit_credits, next_at, updated_at)
                 SELECT t.id, $1, t.idx - 1, $2, 'queued', t.credits, $3, $4 FROM unnest($5::text[], $6::int[]) WITH ORDINALITY AS t(id, credits, idx)`,
             id, input.provider, now, iso(now), input.taskCredits.map(() => `task_${randomUUID()}`), input.taskCredits);
             return { ok: true, job: toJob(job!) };
         });
+    }
+
+    async jobByIdempotencyKey(userId: string, key: string): Promise<JobRow | undefined> {
+        const row = await this.one(this.db, "SELECT * FROM jobs WHERE user_id = $1 AND idempotency_key = $2", userId, key);
+        return row ? toJob(row) : undefined;
     }
 
     async getJob(jobId: string, userId?: string): Promise<JobRow | undefined> {
@@ -467,7 +530,7 @@ export class Store {
             // Locked, so of two runners finishing the job's last tasks at once, one settles it.
             const job = await this.one(tx, "SELECT * FROM jobs WHERE id = $1 AND status IN ('queued', 'running') FOR UPDATE", jobId);
             if (!job) return undefined;
-            return this.settle(tx, jobId, String(job.user_id));
+            return this.settle(tx, job);
         });
     }
 
@@ -482,12 +545,13 @@ export class Store {
             if (!job) return undefined;
             if (job.status !== "queued" && job.status !== "running") return toJob(job);
             await this.run(tx, "UPDATE job_tasks SET status = 'canceled', updated_at = $1 WHERE job_id = $2 AND status IN ('queued', 'submitted')", iso(this.now()), jobId);
-            return this.settle(tx, jobId, userId, "canceled");
+            return this.settle(tx, job, "canceled");
         });
     }
 
     /** Charges for the outputs that succeeded, releases the hold and records the final status. The job row must be locked. */
-    private async settle(tx: Sql, jobId: string, userId: string, outcome?: "canceled"): Promise<JobRow | undefined> {
+    private async settle(tx: Sql, job: Row, outcome?: "canceled"): Promise<JobRow | undefined> {
+        const jobId = String(job.id), userId = String(job.user_id);
         const tasks = (await this.all(tx, "SELECT * FROM job_tasks WHERE job_id = $1 ORDER BY idx", jobId)).map(toTask);
         if (tasks.some((task) => task.status === "queued" || task.status === "submitted")) return undefined;
         const succeeded = tasks.filter((task) => task.status === "succeeded");
@@ -496,12 +560,12 @@ export class Store {
         const errorCode = outcome || succeeded.length ? null : tasks.find((task) => task.errorCode)?.errorCode ?? "PROVIDER_FAILED";
         const now = iso(this.now());
         if (charged > 0) {
-            await this.addEntry(tx, userId, -charged, "generation", jobId);
+            await this.addEntry(tx, userId, -charged, "generation", jobId, undefined, opt(job.api_key_id));
             await this.rewardReferrer(tx, userId);
         }
-        const job = await this.one(tx, "UPDATE jobs SET status = $1, hold_active = false, charged_credits = $2, error_code = $3, updated_at = $4, finished_at = $4 WHERE id = $5 RETURNING *",
+        const finished = await this.one(tx, "UPDATE jobs SET status = $1, hold_active = false, charged_credits = $2, error_code = $3, updated_at = $4, finished_at = $4 WHERE id = $5 RETURNING *",
             status, charged, errorCode, now, jobId);
-        return toJob(job!);
+        return toJob(finished!);
     }
 
     /** Unfinished jobs whose deadline has passed. */
@@ -514,6 +578,104 @@ export class Store {
         await this.run(this.db, "UPDATE job_tasks SET status = 'failed', error_code = 'PROVIDER_FAILED', error_detail = 'deadline passed', updated_at = $1 WHERE job_id = $2 AND status IN ('queued', 'submitted')",
             iso(this.now()), jobId);
         return this.finishIfDone(jobId);
+    }
+
+    // ── API keys ─────────────────────────────────────────────────────────────
+
+    /** Saves a new key, or refuses when the user already has `max` keys. The secret's hash is made by the caller. */
+    async createApiKey({ userId, name, creditLimit, secretHash, hint, max }: { userId: string; name: string; creditLimit: number | null; secretHash: string; hint: string; max: number }): Promise<ApiKeyRow | undefined> {
+        return this.db.transaction(async (tx) => {
+            await this.lockUser(tx, userId);
+            const count = Number((await this.one(tx, "SELECT COUNT(*) AS n FROM api_keys WHERE user_id = $1 AND revoked_at IS NULL AND oauth_client_id IS NULL", userId))!.n);
+            if (count >= max) return undefined;
+            const row = await this.one(tx, `INSERT INTO api_keys (id, user_id, name, secret_hash, hint, credit_limit, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+                `key_${randomUUID()}`, userId, name, secretHash, hint, creditLimit, iso(this.now()));
+            return toApiKey(row!);
+        });
+    }
+
+    /** A user's keys that aren't revoked, oldest first, with what each has spent. */
+    async listApiKeys(userId: string): Promise<ApiKeyUsageRow[]> {
+        const rows = await this.all(this.db, "SELECT * FROM api_keys WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at, id", userId);
+        return Promise.all(rows.map(async (row) => ({ ...toApiKey(row), creditsUsed: await this.keyUsage(this.db, String(row.id)) })));
+    }
+
+    async apiKeyUsage(id: string, userId: string): Promise<ApiKeyUsageRow | undefined> {
+        const row = await this.one(this.db, "SELECT * FROM api_keys WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL", id, userId);
+        return row ? { ...toApiKey(row), creditsUsed: await this.keyUsage(this.db, id) } : undefined;
+    }
+
+    async updateApiKey(id: string, userId: string, patch: { name?: string; creditLimit?: number | null }): Promise<ApiKeyUsageRow | undefined> {
+        const row = await this.one(this.db, `UPDATE api_keys SET name = COALESCE($1, name), credit_limit = CASE WHEN $2::boolean THEN $3::integer ELSE credit_limit END
+            WHERE id = $4 AND user_id = $5 AND revoked_at IS NULL RETURNING *`,
+        patch.name ?? null, patch.creditLimit !== undefined, patch.creditLimit ?? null, id, userId);
+        return row ? { ...toApiKey(row), creditsUsed: await this.keyUsage(this.db, id) } : undefined;
+    }
+
+    /** Revokes a key at once. Its row stays, so its past charges keep their attribution. */
+    async revokeApiKey(id: string, userId: string): Promise<boolean> {
+        return (await this.run(this.db, "UPDATE api_keys SET revoked_at = $1 WHERE id = $2 AND user_id = $3 AND revoked_at IS NULL", iso(this.now()), id, userId)) > 0;
+    }
+
+    /** The live key with this secret hash and its owner. Notes the use, at most once a minute per key. */
+    async authenticateApiKey(secretHash: string): Promise<{ user: UserRow; key: ApiKeyRow } | undefined> {
+        const row = await this.one(this.db, `SELECT k.*, u.id AS u_id, u.external_id AS u_external_id, u.email AS u_email, u.display_name AS u_display_name,
+                u.locale AS u_locale, u.created_at AS u_created_at
+            FROM api_keys k JOIN users u ON u.id = k.user_id WHERE k.secret_hash = $1 AND k.revoked_at IS NULL`, secretHash);
+        if (!row) return undefined;
+        const key = toApiKey(row);
+        const now = this.now();
+        if (!key.lastUsedAt || Date.parse(key.lastUsedAt) < now - KEY_TOUCH_MS) {
+            await this.run(this.db, "UPDATE api_keys SET last_used_at = $1 WHERE id = $2", iso(now), key.id);
+            key.lastUsedAt = iso(now);
+        }
+        const user = toUser({ id: row.u_id, external_id: row.u_external_id, email: row.u_email, display_name: row.u_display_name, locale: row.u_locale, created_at: row.u_created_at });
+        return { user, key };
+    }
+
+    // ── Apps connected through OAuth ─────────────────────────────────────────
+
+    /**
+     * The row a request from an OAuth client is charged to, made on its first use. Undefined when the user
+     * disconnected that client after this grant was made (authorizedAt, ms): its tokens stop working even
+     * if the client still holds a refresh token. A later grant (the user connects it again) gets a new row.
+     */
+    async oauthApp({ userId, clientId, authorizedAt }: { userId: string; clientId: string; authorizedAt: number }): Promise<ApiKeyRow | undefined> {
+        for (let attempt = 0; attempt < 2; attempt++) {
+            const rows = await this.all(this.db, `SELECT * FROM api_keys WHERE user_id = $1 AND oauth_client_id = $2 AND (revoked_at IS NULL OR revoked_at > $3)`,
+                userId, clientId, iso(authorizedAt));
+            if (rows.some((row) => row.revoked_at !== null && row.revoked_at !== undefined)) return undefined;
+            const live = rows[0];
+            if (live) {
+                const app = toApiKey(live);
+                const now = this.now();
+                if (!app.lastUsedAt || Date.parse(app.lastUsedAt) < now - KEY_TOUCH_MS) {
+                    await this.run(this.db, "UPDATE api_keys SET last_used_at = $1 WHERE id = $2", iso(now), app.id);
+                    app.lastUsedAt = iso(now);
+                }
+                return app;
+            }
+            // Two first requests at once: one insert wins, the other reads the winner's row on the next pass.
+            const created = await this.one(this.db, `INSERT INTO api_keys (id, user_id, name, hint, oauth_client_id, created_at, last_used_at) VALUES ($1, $2, '', '', $3, $4, $4)
+                ON CONFLICT (user_id, oauth_client_id) WHERE oauth_client_id IS NOT NULL AND revoked_at IS NULL DO NOTHING RETURNING *`,
+            `key_${randomUUID()}`, userId, clientId, iso(this.now()));
+            if (created) return toApiKey(created);
+        }
+        throw new Error("could not record the OAuth app");
+    }
+
+    /**
+     * Names an app and sets its cap, from the consent screen just before the user approves it (so the cap
+     * applies from the first request). Makes the app's row if it has none yet. creditLimit undefined: keep.
+     */
+    async connectOAuthApp({ userId, clientId, name, creditLimit }: { userId: string; clientId: string; name: string; creditLimit?: number | null }): Promise<ApiKeyUsageRow> {
+        const row = await this.one(this.db, `INSERT INTO api_keys (id, user_id, name, hint, oauth_client_id, credit_limit, created_at) VALUES ($1, $2, $3, '', $4, $5, $6)
+            ON CONFLICT (user_id, oauth_client_id) WHERE oauth_client_id IS NOT NULL AND revoked_at IS NULL
+            DO UPDATE SET name = CASE WHEN EXCLUDED.name = '' THEN api_keys.name ELSE EXCLUDED.name END,
+                credit_limit = CASE WHEN $7::boolean THEN EXCLUDED.credit_limit ELSE api_keys.credit_limit END
+            RETURNING *`,
+        `key_${randomUUID()}`, userId, name, clientId, creditLimit ?? null, iso(this.now()), creditLimit !== undefined);
+        return { ...toApiKey(row!), creditsUsed: await this.keyUsage(this.db, String(row!.id)) };
     }
 
     // ── Referrals ────────────────────────────────────────────────────────────

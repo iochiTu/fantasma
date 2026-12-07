@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { assetKindSchema, redeemReferralSchema, updateProfileSchema, type ReferralSummary } from "@fantasmai/contracts";
+import {
+    IDEMPOTENCY_HEADER, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
+    connectOAuthAppSchema, createApiKeySchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, updateApiKeySchema, updateProfileSchema, type ReferralSummary,
+} from "@fantasmai/contracts";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, DEFAULT_LOCALE, textDirection, type I18n, type Locale } from "@fantasmai/i18n";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -8,26 +12,34 @@ import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
 import { streamSSE } from "hono/streaming";
 import { ZodError } from "zod";
+import { MAX_IMAGE_BYTES, apiKeyMayUse, apiKeyToContract, hashApiKeySecret, isApiKeyToken, newApiKeySecret, waitForJob } from "./agents";
 import { WebhookSignatureError } from "./billing";
 import { EXTENSION_CONTENT_TYPES, STORAGE_KEY_PATTERN, signFileUrl, verifyFileSignature } from "./blobs";
 import { isAllowedOrigin } from "./config";
 import { ApiError, errorBody, validationError } from "./errors";
 import { i18nFor, requestLocale } from "./i18n";
-import { imageDimensions, sniffImage } from "./media";
+import { createAgentMcpServer } from "./mcp";
+import { openApiDocument } from "./openapi";
 import { assetToContract, jobToContract, jobsToContract, type Signer } from "./serialize";
 import type { Services } from "./services";
 import type { UserRow } from "./store";
 
-type Env = { Variables: { locale: Locale; i18n: I18n; requestId: string; user: UserRow } };
+/**
+ * apiKeyId: set when the request comes from an agent rather than the user's own session: signed with an API
+ * key, or with an OAuth access token issued to a connected app (whose row is in api_keys too).
+ */
+type Env = { Variables: { locale: Locale; i18n: I18n; requestId: string; user: UserRow; apiKeyId?: string } };
 
 /** Routes that don't need a signed-in user. Files are protected by their URL signature instead. */
-const PUBLIC_PATHS = new Set(["/v1/locales", "/v1/models", "/v1/billing/webhook"]);
+const PUBLIC_PATHS = new Set(["/v1/locales", "/v1/models", "/v1/billing/webhook", "/v1/openapi.json"]);
+/** OAuth discovery documents: public, and readable from any web page (browser-based MCP clients fetch them). */
+const WELL_KNOWN = "/.well-known/";
 
 /** Sync paths: up to 8 segments of letters, digits, ".", "_" and "-", never starting with a dot. */
 const SYNC_PATH = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?:\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}){0,7}$/;
 const MAX_SYNC_FILE_BYTES = 200 * 1024 * 1024;
-/** Uploaded reference images (PNG, JPEG or WebP). */
-const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+/** An MCP request: a tool call may carry an image as base64. */
+const MAX_MCP_BYTES = Math.ceil(MAX_IMAGE_BYTES * 1.4) + 64 * 1024;
 /** A text request, images in the messages included (as data: URIs). */
 const MAX_CHAT_BYTES = 30 * 1024 * 1024;
 /** How long file links in API responses stay valid (at least). */
@@ -61,7 +73,7 @@ function decodeCursor(cursor: string | undefined) {
 }
 
 export function createApp(services: Services) {
-    const { config, store, catalog, jobs, events, auth, blobs, text, billing, now } = services;
+    const { config, store, catalog, jobs, events, auth, blobs, text, billing, assets, now } = services;
     const app = new Hono<Env>();
 
     // File links go straight to storage where it can presign them (R2/S3). Otherwise the API serves the file, through
@@ -72,9 +84,24 @@ export function createApp(services: Services) {
         return async (key) => signFileUrl({ baseUrl, key, secret: config.mediaSigningSecret, now: now(), ttlSec: FILE_LINK_TTL_SEC });
     };
 
+    /**
+     * The API's own address, for OAuth metadata: PUBLIC_BASE_URL, else the address the request came to (behind a
+     * proxy that ends TLS, such as Fly's, the scheme it reports).
+     */
+    const apiOrigin = (c: Context<Env>) => {
+        if (config.publicBaseUrl) return config.publicBaseUrl;
+        const url = new URL(c.req.url);
+        const proto = c.req.header("X-Forwarded-Proto")?.split(",")[0].trim();
+        if (proto === "https" || proto === "http") url.protocol = `${proto}:`;
+        return url.origin;
+    };
+    /** Supabase Auth, which signs users and connected apps in (OAuth 2.1 server). None with the dev sign-in. */
+    const authorizationServer = config.auth.mode === "supabase" ? `${config.auth.url}/auth/v1` : undefined;
+    const resourceMetadataUrl = (c: Context<Env>) => `${apiOrigin(c)}${PROTECTED_RESOURCE_METADATA_PATH}${c.req.path === MCP_PATH ? MCP_PATH : ""}`;
+
     app.use("*", requestId());
-    const allowOrigin = (origin: string) => isAllowedOrigin(config, origin) ? origin : null;
-    app.use("*", cors({ origin: allowOrigin, allowHeaders: ["Content-Type", "Authorization", "Accept-Language", "If-Match", "If-None-Match"], exposeHeaders: ["Content-Language", "X-Request-Id", "ETag"], maxAge: 3600 }));
+    const allowOrigin = (origin: string, c: Context<Env>) => c.req.path.startsWith(WELL_KNOWN) ? "*" : isAllowedOrigin(config, origin) ? origin : null;
+    app.use("*", cors({ origin: allowOrigin, allowHeaders: ["Content-Type", "Authorization", "Accept-Language", "If-Match", "If-None-Match", IDEMPOTENCY_HEADER, "Mcp-Protocol-Version", "Mcp-Session-Id"], exposeHeaders: ["Content-Language", "X-Request-Id", "ETag", "WWW-Authenticate"], maxAge: 3600 }));
     app.use("*", async (c, next) => {
         const locale = requestLocale({ query: c.req.query("locale"), acceptLanguage: c.req.header("Accept-Language") });
         c.set("locale", locale);
@@ -83,15 +110,56 @@ export function createApp(services: Services) {
         c.header("Content-Language", locale);
         c.header("Vary", "Accept-Language", { append: true });
     });
-    app.use("/v1/*", async (c, next) => {
+    const authenticate = async (c: Context<Env>, next: () => Promise<void>) => {
         if (PUBLIC_PATHS.has(c.req.path) || c.req.path.startsWith("/v1/files/")) return next();
+        const token = /^Bearer (\S+)$/.exec(c.req.header("Authorization") ?? "")?.[1];
+        // Agents sign with a personal API key; it reaches only the routes agents need (agents.ts).
+        if (isApiKeyToken(token)) {
+            const found = await store.authenticateApiKey(hashApiKeySecret(token));
+            if (!found) throw new ApiError("UNAUTHENTICATED");
+            if (!apiKeyMayUse(c.req.method, c.req.path)) throw new ApiError("FORBIDDEN");
+            c.set("user", found.user);
+            c.set("apiKeyId", found.key.id);
+            return next();
+        }
         const identity = await auth.authenticate(c.req.header("Authorization"));
         if (!identity) throw new ApiError("UNAUTHENTICATED");
-        c.set("user", await store.ensureUser({ ...identity, locale: c.get("locale"), signupCredits: config.signupCredits }));
+        // A token issued to an OAuth client (a connected app) is an agent's, not the user's session: the same
+        // routes as an API key, and charged to (and capped by) that app's row.
+        if (identity.oauth && !apiKeyMayUse(c.req.method, c.req.path)) throw new ApiError("FORBIDDEN");
+        const { oauth, ...person } = identity;
+        const user = await store.ensureUser({ ...person, locale: c.get("locale"), signupCredits: config.signupCredits });
+        if (oauth) {
+            const connected = await store.oauthApp({ userId: user.id, clientId: oauth.clientId, authorizedAt: oauth.authorizedAt });
+            if (!connected) throw new ApiError("UNAUTHENTICATED");
+            c.set("apiKeyId", connected.id);
+        }
+        c.set("user", user);
         await next();
-    });
+    };
+    app.use("/v1/*", authenticate);
+    app.use(MCP_PATH, authenticate);
 
     app.get("/health", (c) => c.json({ ok: true }));
+
+    // ── OAuth: protected resource metadata (RFC 9728) ────────────────────────
+    // MCP clients that support OAuth (claude.ai and ChatGPT connectors, the MCP Inspector) read this after a 401
+    // (WWW-Authenticate points here), then sign the user in with Supabase Auth's OAuth 2.1 server: dynamic client
+    // registration, PKCE, and the web app's consent screen (apps/web/src/cloud/consent.tsx).
+    const protectedResource = (c: Context<Env>, path: string) => {
+        if (!authorizationServer) throw new ApiError("NOT_FOUND");
+        c.header("Cache-Control", "public, max-age=3600");
+        return c.json({
+            resource: `${apiOrigin(c)}${path}`,
+            authorization_servers: [authorizationServer],
+            bearer_methods_supported: ["header"],
+            // Supabase Auth has no custom scopes yet: what an app may do is fixed (apiKeyMayUse), not chosen per scope.
+            scopes_supported: ["email"],
+            resource_name: "Fantasmai",
+        });
+    };
+    app.get(PROTECTED_RESOURCE_METADATA_PATH, (c) => protectedResource(c, ""));
+    app.get(`${PROTECTED_RESOURCE_METADATA_PATH}${MCP_PATH}`, (c) => protectedResource(c, MCP_PATH));
 
     app.get("/v1/locales", (c) => c.json({
         default: DEFAULT_LOCALE,
@@ -100,6 +168,70 @@ export function createApp(services: Services) {
     }));
 
     app.get("/v1/models", (c) => c.json({ models: catalog.publicEntries() }));
+
+    /** The agent-facing REST API as OpenAPI 3.1, e.g. for a custom GPT's Actions. */
+    app.get("/v1/openapi.json", (c) => c.json(openApiDocument(apiOrigin(c))));
+
+    // ── Agents: API keys and MCP ─────────────────────────────────────────────
+    // Keys are managed from the user's own session only (apiKeyMayUse refuses these routes to keys).
+
+    app.get("/v1/api-keys", async (c) => c.json({ keys: (await store.listApiKeys(c.get("user").id)).map(apiKeyToContract) }));
+
+    /** Makes a key. The response is the only time the secret is shown. */
+    app.post("/v1/api-keys", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+        const userId = c.get("user").id;
+        const input = createApiKeySchema.parse(await c.req.json().catch(() => ({})));
+        const { secret, hint } = newApiKeySecret();
+        const row = await store.createApiKey({ userId, name: input.name, creditLimit: input.creditLimit, secretHash: hashApiKeySecret(secret), hint, max: MAX_API_KEYS });
+        if (!row) throw new ApiError("VALIDATION_FAILED", { _: ["too_many_keys"] });
+        return c.json({ key: apiKeyToContract({ ...row, creditsUsed: 0 }), secret }, 201);
+    });
+
+    app.patch("/v1/api-keys/:id", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+        const patch = updateApiKeySchema.parse(await c.req.json().catch(() => ({})));
+        const row = await store.updateApiKey(c.req.param("id"), c.get("user").id, patch);
+        if (!row) throw new ApiError("NOT_FOUND");
+        return c.json({ key: apiKeyToContract(row) });
+    });
+
+    /**
+     * The consent screen names an app and sets its spending cap just before the user approves it (the client
+     * id comes from Supabase Auth's authorization request). Session only: apps and keys can't call it.
+     */
+    app.put("/v1/oauth/apps/:clientId", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+        const clientId = oauthClientIdSchema.safeParse(c.req.param("clientId"));
+        if (!clientId.success) throw new ApiError("VALIDATION_FAILED", { clientId: ["invalid"] });
+        const input = connectOAuthAppSchema.parse(await c.req.json().catch(() => ({})));
+        const row = await store.connectOAuthApp({ userId: c.get("user").id, clientId: clientId.data, ...input });
+        return c.json({ key: apiKeyToContract(row) });
+    });
+
+    /**
+     * Revokes a key, or disconnects an app, at once: tokens the app holds stop working here even before the web
+     * app revokes its grant at Supabase Auth. Jobs already started keep running.
+     */
+    app.delete("/v1/api-keys/:id", async (c) => {
+        if (!(await store.revokeApiKey(c.req.param("id"), c.get("user").id))) throw new ApiError("NOT_FOUND");
+        return c.body(null, 204);
+    });
+
+    /**
+     * MCP (Streamable HTTP, stateless, JSON responses): tools to upload images, start and follow image and
+     * video jobs, and read the account (mcp.ts). Every request is signed: with an API key, or with an OAuth access
+     * token from Supabase Auth issued to a connected app (a 401 points the client at the protected resource metadata).
+     */
+    app.post(MCP_PATH, bodyLimit({ maxSize: MAX_MCP_BYTES }), async (c) => {
+        const server = createAgentMcpServer({ services, user: c.get("user"), apiKeyId: c.get("apiKeyId"), sign: signerFor(c), i18n: c.get("i18n"), requestId: c.get("requestId") });
+        const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+        await server.connect(transport);
+        try {
+            return await transport.handleRequest(c.req.raw);
+        } finally {
+            void server.close();
+        }
+    });
+    // Stateless: no server-initiated stream to open and no session to end.
+    app.on(["GET", "DELETE"], MCP_PATH, (c) => c.body(null, 405, { Allow: "POST" }));
 
     // ── Account ──────────────────────────────────────────────────────────────
 
@@ -185,9 +317,13 @@ export function createApp(services: Services) {
 
     // ── Generation ───────────────────────────────────────────────────────────
 
+    /** Starts a job. With an Idempotency-Key, repeating the request returns the first job (200) instead of a new one. */
     app.post("/v1/generations", bodyLimit({ maxSize: 64 * 1024 }), async (c) => {
-        const job = await jobs.create(c.get("user"), await c.req.json().catch(() => ({})));
-        return c.json({ job: await jobToContract(store, job, signerFor(c)) }, 202);
+        const header = c.req.header(IDEMPOTENCY_HEADER);
+        const idempotencyKey = header === undefined ? undefined : idempotencyKeySchema.safeParse(header.trim()).data;
+        if (header !== undefined && !idempotencyKey) throw new ApiError("VALIDATION_FAILED", { [IDEMPOTENCY_HEADER]: ["invalid"] });
+        const { job, existing } = await jobs.create(c.get("user"), await c.req.json().catch(() => ({})), { apiKeyId: c.get("apiKeyId"), idempotencyKey });
+        return c.json({ job: await jobToContract(store, job, signerFor(c)) }, existing ? 200 : 202);
     });
 
     app.get("/v1/generations", async (c) => {
@@ -195,8 +331,12 @@ export function createApp(services: Services) {
         return c.json({ jobs: await jobsToContract(store, rows, signerFor(c)) });
     });
 
+    /** ?wait=N (seconds, up to MAX_WAIT_SEC) holds the request until the job finishes or the time runs out. */
     app.get("/v1/generations/:id", async (c) => {
-        const job = await store.getJob(c.req.param("id"), c.get("user").id);
+        const wait = Math.min(Math.max(Number(c.req.query("wait")) || 0, 0), MAX_WAIT_SEC);
+        const job = wait
+            ? await waitForJob(services, c.get("user").id, c.req.param("id"), wait * 1000, c.req.raw.signal)
+            : await store.getJob(c.req.param("id"), c.get("user").id);
         if (!job) throw new ApiError("NOT_FOUND");
         return c.json({ job: await jobToContract(store, job, signerFor(c)) });
     });
@@ -241,7 +381,7 @@ export function createApp(services: Services) {
      */
     app.post("/v1/chat/completions", bodyLimit({ maxSize: MAX_CHAT_BYTES }), async (c) => {
         const body = await c.req.json().catch(() => { throw new ApiError("VALIDATION_FAILED", { _: ["invalid_json"] }); });
-        const chat = await text.prepare(c.get("user"), body);
+        const chat = await text.prepare(c.get("user"), body, { apiKeyId: c.get("apiKeyId") });
         const stop = new AbortController();
         c.req.raw.signal?.addEventListener("abort", () => stop.abort(), { once: true });
         if (!chat.request.stream) return c.json(await text.complete(chat, stop.signal));
@@ -280,20 +420,16 @@ export function createApp(services: Services) {
         return c.json({ assets: await Promise.all(page.map((row) => assetToContract(row, sign))), nextCursor: rows.length > limit && last ? encodeCursor(last.createdAt, last.id) : null });
     });
 
-    /** Upload an image to use as a reference or a first/last frame. The body is the file itself. */
-    app.post("/v1/assets", bodyLimit({ maxSize: MAX_UPLOAD_BYTES }), async (c) => {
+    /**
+     * Upload an image to use as a reference or a first/last frame. The body is the file itself, or JSON
+     * `{ "url": "https://…" }` (the API downloads it; public addresses only) or `{ "data": "<base64>" }`.
+     */
+    app.post("/v1/assets", bodyLimit({ maxSize: MAX_MCP_BYTES }), async (c) => {
         const userId = c.get("user").id;
-        const bytes = new Uint8Array(await c.req.arrayBuffer());
-        const type = sniffImage(bytes);
-        if (!type) throw new ApiError("VALIDATION_FAILED", { file: ["unsupported_type"] });
-        const id = `a_${randomUUID()}`;
-        const storageKey = `${userId}/${id}.${type.extension}`;
-        await blobs.put(storageKey, bytes, type.contentType);
-        const size = imageDimensions(bytes);
-        const row = await store.createAsset({
-            id, userId, kind: "image", contentType: type.contentType, storageKey, bytes: bytes.length,
-            width: size?.width, height: size?.height, source: "upload", parentAssetIds: [],
-        });
+        const json = /^application\/json\b/i.test(c.req.header("Content-Type") ?? "");
+        const row = json
+            ? await assets.importImage(userId, assetImportSchema.parse(await c.req.json().catch(() => ({}))))
+            : await assets.saveImage(userId, new Uint8Array(await c.req.arrayBuffer()));
         return c.json({ asset: await assetToContract(row, signerFor(c)) }, 201);
     });
 
@@ -391,6 +527,10 @@ export function createApp(services: Services) {
                         : null;
         if (!apiError) console.error("[api] unhandled error", { requestId: c.get("requestId"), error });
         const resolved = apiError ?? new ApiError("INTERNAL");
+        // resource_metadata tells OAuth-capable clients where to sign in (RFC 9728 §5.1, MCP authorization).
+        if (resolved.code === "UNAUTHENTICATED") {
+            c.header("WWW-Authenticate", authorizationServer ? `Bearer realm="fantasmai", resource_metadata="${resourceMetadataUrl(c)}"` : 'Bearer realm="fantasmai"');
+        }
         const locale = c.get("locale") ?? DEFAULT_LOCALE;
         c.header("Content-Language", locale);
         return c.json(errorBody(resolved, c.get("i18n") ?? i18nFor(locale), c.get("requestId")), resolved.status as 400);

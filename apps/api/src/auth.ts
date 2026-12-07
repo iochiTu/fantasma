@@ -1,8 +1,34 @@
 import { createHash } from "node:crypto";
-import { createRemoteJWKSet, decodeProtectedHeader, errors, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from "jose";
+import { createRemoteJWKSet, decodeJwt, decodeProtectedHeader, errors, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from "jose";
 
-/** Who a request is from, as the identity provider sees it. */
-export type AuthIdentity = { externalId: string; email?: string };
+/**
+ * Who a request is from, as the identity provider sees it. `oauth` is set when the token was issued to an
+ * OAuth client (an agent's connector) rather than to the user's own session: such a request may only use
+ * the agent routes, like an API key.
+ */
+export type AuthIdentity = { externalId: string; email?: string; oauth?: OAuthGrantInfo };
+
+/**
+ * clientId: the OAuth client the token was issued to. authorizedAt (ms): when the user approved it, which
+ * stays the same when the client refreshes the token, so the API can refuse tokens from a grant the user
+ * has since disconnected.
+ */
+export type OAuthGrantInfo = { clientId: string; authorizedAt: number };
+
+type Claims = JWTPayload & { email?: unknown; role?: unknown; is_anonymous?: unknown; client_id?: unknown; amr?: unknown };
+
+/**
+ * Supabase Auth's OAuth 2.1 server issues ordinary user access tokens plus a `client_id` claim. The
+ * authorization-code exchange is recorded in `amr` ("oauth_provider/authorization_code") with the time the
+ * grant was made; refreshed tokens keep it. Older tokens without it fall back to their issue time.
+ */
+export function oauthGrant(claims: Claims): OAuthGrantInfo | undefined {
+    if (typeof claims.client_id !== "string" || !claims.client_id) return undefined;
+    const amr = Array.isArray(claims.amr) ? claims.amr as { method?: unknown; timestamp?: unknown }[] : [];
+    const grant = amr.find((entry) => typeof entry?.method === "string" && entry.method.startsWith("oauth_provider/") && typeof entry.timestamp === "number");
+    const seconds = grant ? grant.timestamp as number : typeof claims.iat === "number" ? claims.iat : 0;
+    return { clientId: claims.client_id, authorizedAt: seconds * 1000 };
+}
 
 export interface Authenticator {
     readonly mode: "supabase" | "dev";
@@ -56,9 +82,10 @@ export function supabaseAuthenticator({ url, publishableKey, keys, fetch = globa
     const jwks = keys ?? createRemoteJWKSet(new URL(`${issuer}/.well-known/jwks.json`), { cacheMaxAge: 10 * 60_000, cooldownDuration: 30_000 });
     const legacyChecks = new Map<string, { identity: AuthIdentity | null; until: number }>();
 
-    function identity(claims: JWTPayload & { email?: unknown; role?: unknown; is_anonymous?: unknown }): AuthIdentity | null {
+    function identity(claims: Claims): AuthIdentity | null {
         if (typeof claims.sub !== "string" || !claims.sub || claims.is_anonymous === true || claims.role !== "authenticated") return null;
-        return { externalId: `supabase:${claims.sub}`, email: typeof claims.email === "string" && claims.email ? claims.email : undefined };
+        const oauth = oauthGrant(claims);
+        return { externalId: `supabase:${claims.sub}`, email: typeof claims.email === "string" && claims.email ? claims.email : undefined, ...(oauth ? { oauth } : {}) };
     }
 
     async function checkLegacy(token: string): Promise<AuthIdentity | null> {
@@ -70,7 +97,9 @@ export function supabaseAuthenticator({ url, publishableKey, keys, fetch = globa
         // Anything other than a clear yes or no means Supabase is unreachable: fail the request, don't sign the user out.
         if (response.status !== 200 && response.status !== 401 && response.status !== 403) throw new Error(`Supabase Auth /user returned HTTP ${response.status}`);
         const user = response.status === 200 ? await response.json() as { id?: string; email?: string; is_anonymous?: boolean; role?: string } : undefined;
-        const result = user?.id && !user.is_anonymous ? { externalId: `supabase:${user.id}`, email: user.email || undefined } : null;
+        // Supabase vouched for the token, so its claims can be read: they say whether an OAuth client holds it.
+        const oauth = user?.id ? oauthGrant(decodeJwt(token) as Claims) : undefined;
+        const result = user?.id && !user.is_anonymous ? { externalId: `supabase:${user.id}`, email: user.email || undefined, ...(oauth ? { oauth } : {}) } : null;
         if (legacyChecks.size > 10_000) legacyChecks.clear();
         legacyChecks.set(cacheKey, { identity: result, until: now() + LEGACY_CACHE_MS });
         return result;

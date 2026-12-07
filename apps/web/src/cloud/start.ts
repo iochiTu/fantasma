@@ -1,3 +1,4 @@
+import { OAUTH_CONSENT_PATH } from "@fantasmai/contracts";
 import { startBrowser } from "@infinite-canvas/workbench/startup/browser";
 import { currentSession } from "./auth";
 import { captureInviteFromUrl } from "./invite-link";
@@ -17,6 +18,8 @@ export async function startCloud() {
     const invited = captureInviteFromUrl();
     capturePurchaseFromUrl();
     const session = (await currentSession()) ?? await showSignIn({ invited });
+    // An agent's app asking to connect (Supabase Auth's OAuth server sends the user here): only the consent screen.
+    if (location.pathname === OAUTH_CONSENT_PATH) return (await import("./consent")).showConsent(session);
     await prepareLocalData(session.user.id);
     // Every model comes from the Fantasmai channel and runs on the API with credits; own channels and keys aren't used.
     // Plugins can't be installed, and installed third-party ones don't start on their own (they could reach the session).

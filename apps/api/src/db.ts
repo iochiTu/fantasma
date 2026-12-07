@@ -323,4 +323,46 @@ const MIGRATIONS = [
     ALTER TABLE purchases ENABLE ROW LEVEL SECURITY;
     ALTER TABLE schema_migrations ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- Personal API keys for agents (REST and MCP). Only the secret's SHA-256 is kept. A revoked key stays,
+    -- so what it spent is still attributed. credit_limit caps what the key may spend in all (NULL: no cap).
+    CREATE TABLE api_keys (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        name TEXT NOT NULL,
+        secret_hash TEXT NOT NULL UNIQUE,
+        hint TEXT NOT NULL,
+        credit_limit INTEGER,
+        created_at TIMESTAMPTZ NOT NULL,
+        last_used_at TIMESTAMPTZ,
+        revoked_at TIMESTAMPTZ
+    );
+    CREATE INDEX api_keys_user ON api_keys(user_id, created_at);
+    ALTER TABLE api_keys ENABLE ROW LEVEL SECURITY;
+
+    -- Which key a job, a request hold or a charge came from (NULL: the user's own session).
+    ALTER TABLE jobs ADD COLUMN api_key_id TEXT;
+    ALTER TABLE credit_holds ADD COLUMN api_key_id TEXT;
+    ALTER TABLE credit_entries ADD COLUMN api_key_id TEXT;
+    CREATE INDEX jobs_api_key ON jobs(api_key_id) WHERE api_key_id IS NOT NULL;
+    CREATE INDEX credit_holds_api_key ON credit_holds(api_key_id) WHERE api_key_id IS NOT NULL;
+    CREATE INDEX credit_entries_api_key ON credit_entries(api_key_id) WHERE api_key_id IS NOT NULL;
+
+    -- Idempotency-Key of the request that made a job: a retry with the same key gets the same job.
+    ALTER TABLE jobs ADD COLUMN idempotency_key TEXT;
+    CREATE UNIQUE INDEX jobs_idempotency ON jobs(user_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
+    `,
+    `
+    -- Apps connected through OAuth (Supabase Auth's OAuth 2.1 server: claude.ai and ChatGPT connectors, the MCP
+    -- Inspector) live with the API keys, so jobs, holds and charges point at them through api_key_id and the
+    -- same caps apply. Such a row has the OAuth client id instead of a secret; at most one live row per user
+    -- and client. A revoked row refuses tokens from grants made before it was revoked. api_keys already has
+    -- row-level security on (no policies: only the API reads it).
+    ALTER TABLE api_keys ALTER COLUMN secret_hash DROP NOT NULL;
+    ALTER TABLE api_keys ADD COLUMN oauth_client_id TEXT;
+    ALTER TABLE api_keys ADD CONSTRAINT api_keys_secret_or_client CHECK ((secret_hash IS NULL) <> (oauth_client_id IS NULL));
+    CREATE UNIQUE INDEX api_keys_oauth_live ON api_keys(user_id, oauth_client_id) WHERE oauth_client_id IS NOT NULL AND revoked_at IS NULL;
+    CREATE INDEX api_keys_oauth_revoked ON api_keys(user_id, oauth_client_id, revoked_at) WHERE oauth_client_id IS NOT NULL AND revoked_at IS NOT NULL;
+    ALTER TABLE api_keys ENABLE ROW LEVEL SECURITY;
+    `,
 ];

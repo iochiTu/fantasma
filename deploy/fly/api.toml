@@ -17,6 +17,8 @@ kill_timeout = 30
   # Sign-in: the Supabase project `fantasmai-staging` (public values; the web app has the same in web.toml).
   SUPABASE_URL = "https://bnuxjckkbzwigxqetzat.supabase.co"
   SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Y_BbBPGnltOgC_4yIpCDYg_ALQZrqTM"
+  # The API's public address: OAuth metadata (MCP connectors), the OpenAPI document. Fly ends TLS before the app.
+  PUBLIC_BASE_URL = "https://fantasmai-api-staging.fly.dev"
 
 [http_service]
   internal_port = 8787

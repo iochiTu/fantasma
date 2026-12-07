@@ -95,6 +95,13 @@ deploy/supabase-staging/sync.sh push
 
 Only what config.toml declares is pushed; everything else (SMTP included) stays as the project has it.
 
+**Agents (OAuth).** config.toml also turns on Supabase Auth's OAuth 2.1 server with dynamic client registration, and
+points its consent screen at the web app's `/oauth/consent`. That is how claude.ai and ChatGPT connectors (and the MCP
+Inspector) sign in to `https://fantasmai-api-staging.fly.dev/mcp` without an API key. Check after pushing:
+`curl https://<ref>.supabase.co/.well-known/oauth-authorization-server/auth/v1` lists a `registration_endpoint`, and
+`curl -i -X POST https://fantasmai-api-staging.fly.dev/mcp` answers 401 with a `resource_metadata` link. The project
+should sign tokens with asymmetric keys (Authentication → JWT Keys), as connectors verify them against its JWKS.
+
 ## 5. API secrets
 
 `DATABASE_URL` and the bucket's settings are already set by steps 2 and 3. Add the media signing secret; `--stage`
@@ -113,9 +120,11 @@ Features, each off without its key (the API logs which are on when it starts):
 | `MINIMAX_API_KEY` | Video models. |
 | `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` | Buy credits. Use a test-mode key (`sk_test_…`). With the key set, the API won't start without the webhook secret. |
 
-Stripe webhook (test mode, Developers → Webhooks): endpoint `https://fantasmai-api-staging.fly.dev/v1/billing/webhook`,
-events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`
-and `checkout.session.expired`. Its signing secret (`whsec_…`) is `STRIPE_WEBHOOK_SECRET`.
+Stripe webhook, in test mode: Workbench → Webhooks → Create an event destination → Your account, payload format
+**Snapshot** (not Thin: the API reads the Checkout Session from the event), events `checkout.session.completed`,
+`checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`,
+destination type Webhook endpoint, URL `https://fantasmai-api-staging.fly.dev/v1/billing/webhook`. Its settings page
+shows the signing secret (Reveal secret, `whsec_…`): that is `STRIPE_WEBHOOK_SECRET`.
 
 ## 6. Deploy
 

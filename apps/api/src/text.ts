@@ -77,7 +77,7 @@ export class TextService {
     constructor(private readonly deps: TextDeps) {}
 
     /** Validates the request and holds credits for the longest reply it could get. */
-    async prepare(user: UserRow, input: unknown): Promise<PreparedChat> {
+    async prepare(user: UserRow, input: unknown, { apiKeyId }: { apiKeyId?: string } = {}): Promise<PreparedChat> {
         const { store, catalog, config } = this.deps;
         const body = chatCompletionRequestSchema.parse(input);
         const model = catalog.get(body.model);
@@ -90,8 +90,8 @@ export class TextService {
         const promptEstimate = estimatePromptTokens(body);
         const hold = textCredits(model, { promptTokens: promptEstimate, completionTokens: maxTokens });
         if (hold === null) throw new ApiError("MODEL_UNAVAILABLE");
-        const held = await store.holdCredits({ userId: user.id, credits: hold, maxActive: config.maxActiveTextPerUser, ttlMs: HOLD_TTL_MS });
-        if (!held.ok) throw new ApiError(held.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS" : "RATE_LIMITED");
+        const held = await store.holdCredits({ userId: user.id, credits: hold, maxActive: config.maxActiveTextPerUser, ttlMs: HOLD_TTL_MS, apiKeyId });
+        if (!held.ok) throw new ApiError(held.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS" : held.reason === "key_limit" ? "API_KEY_LIMIT_REACHED" : "RATE_LIMITED");
 
         const { model: _id, max_tokens: _max, max_completion_tokens: _maxCompletion, stream_options: _options, user: _user, n: _n, ...rest } = body;
         // OpenAI's reasoning models only take max_completion_tokens; everyone else knows max_tokens.

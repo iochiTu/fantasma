@@ -45,6 +45,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Sign-in: Supabase Auth when `SUPABASE_URL` is set (API) and `EXPO_PUBLIC_SUPABASE_URL` + `_PUBLISHABLE_KEY` (mobile `.env`);
   otherwise a dev stub (`Authorization: Bearer dev_<id>`) that production refuses. The email OTP template is in `supabase/templates/`.
 - Local Supabase (Auth only; Docker + `brew install supabase/tap/supabase`): `supabase start` / `supabase stop` from the repo root.
+  Its `site_url` is the web dev server (`http://localhost:3100`), where OAuth consent happens. After `supabase link` (staging), the
+  CLI starts the linked project's service versions from `supabase/.temp/*-version`; if an image tag there doesn't exist
+  locally, move `postgres-version`, `rest-version` and `storage-version` aside for `supabase start`, then put them back.
   Config is `supabase/config.jsonc`; tokens are ES256-signed with the git-ignored `supabase/signing_keys.json`
   (first time: `echo '[]' > supabase/signing_keys.json && (cd supabase && supabase gen signing-key)`).
   API `http://127.0.0.1:54321` (publishable key: `supabase status`), Studio :54323, sign-in emails land in Mailpit :54324.
@@ -58,6 +61,18 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   variables it is upstream's local-only workbench.
   `startBrowser()` takes adapter wrappers for this (`packages/workbench/src/startup/browser.ts`), and generate buttons show
   a cost the host provides (`provideGenerationCost()`); keep new cloud behavior in `apps/web/src/cloud/`. To try two devices in one browser, also open `http://device-b.localhost:3100` (separate storage).
+- Agents (Claude, ChatGPT, Cursor, scripts) use an account through personal API keys (`fm_…`, account menu → Agents & API;
+  `/v1/api-keys`, managed from a session only) with an optional credit cap per key. A key reaches only the agent routes
+  (`apiKeyMayUse` in `apps/api/src/agents.ts`). The MCP server is `POST /mcp` (stateless Streamable HTTP, tools in
+  `apps/api/src/mcp.ts`); `GET /v1/openapi.json` describes the REST side for GPT Actions. `POST /v1/generations` takes an
+  `Idempotency-Key`, `GET /v1/generations/:id?wait=50` long-polls, and `POST /v1/assets` also takes JSON `{url}` (public
+  addresses only, `remote.ts`) or `{data}` (base64). The platform only makes media; agents post to social networks themselves.
+  OAuth: MCP clients can instead sign in with Supabase Auth's OAuth 2.1 server (`auth.oauth_server` in `supabase/config.jsonc`:
+  dynamic registration on, consent at the web app's `/oauth/consent`, `apps/web/src/cloud/consent.tsx`). The API serves
+  `/.well-known/oauth-protected-resource[/mcp]` and names it in the 401's `WWW-Authenticate` (Supabase mode only). Tokens with a
+  `client_id` claim get the same routes as keys and are charged to a secret-less `api_keys` row per user and client
+  (`oauth_client_id`; `store.oauthApp`), which caps and revocation use. Try it with the MCP Inspector
+  (`npx @modelcontextprotocol/inspector`, Streamable HTTP, `http://localhost:8787/mcp`) against local Supabase and the web app.
   `127.0.0.1:3100` doesn't load: Vite listens on `[::1]` only.
 - Staging runs on Fly.io: `deploy/fly/README.md` (accounts, secrets) and `deploy/fly/deploy.sh api|web` (always from the
   repo root, which is the build context). The API ships as one esbuild bundle (`pnpm --filter @fantasmai/api build`);

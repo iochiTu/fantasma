@@ -1,0 +1,140 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { API_KEY_PREFIX, isFinishedStatus, type ApiKey, type AssetImport } from "@fantasmai/contracts";
+import type { BlobStore } from "./blobs";
+import { ApiError } from "./errors";
+import type { JobEvents } from "./events";
+import { decodeDataUri, imageDimensions, sniffImage } from "./media";
+import type { RemoteFetcher } from "./remote";
+import type { ApiKeyUsageRow, AssetRow, JobRow, Store } from "./store";
+
+// ── API keys ─────────────────────────────────────────────────────────────────
+
+/** A new secret ("fm_" + 256 random bits) and the hint shown in lists. Only its hash is stored. */
+export function newApiKeySecret(): { secret: string; hint: string } {
+    const secret = `${API_KEY_PREFIX}${randomBytes(32).toString("base64url")}`;
+    return { secret, hint: secret.slice(0, API_KEY_PREFIX.length + 6) };
+}
+
+/** Keys carry 256 random bits, so a plain SHA-256 is enough (no slow hash needed). */
+export function hashApiKeySecret(secret: string): string {
+    return createHash("sha256").update(secret).digest("hex");
+}
+
+export function isApiKeyToken(token: string | undefined): token is string {
+    return Boolean(token?.startsWith(API_KEY_PREFIX));
+}
+
+export function apiKeyToContract(row: ApiKeyUsageRow): ApiKey {
+    return {
+        id: row.id, kind: row.oauthClientId ? "app" : "key", name: row.name, hint: row.hint, ...(row.oauthClientId ? { clientId: row.oauthClientId } : {}),
+        creditLimit: row.creditLimit, creditsUsed: row.creditsUsed, createdAt: row.createdAt, lastUsedAt: row.lastUsedAt,
+    };
+}
+
+/**
+ * What a request signed with an API key, or with an OAuth access token issued to a connected app, may do: make and follow generations, upload references, read the
+ * account and its credits, use text models, and the MCP endpoint. Not: manage keys (a leaked key could
+ * otherwise make more), buy credits, redeem invites, change the profile or touch the synced workspace.
+ */
+const KEY_ROUTES: [method: string, path: RegExp][] = [
+    ["GET", /^\/v1\/me$/],
+    ["GET", /^\/v1\/credits$/],
+    ["GET", /^\/v1\/models$/],
+    ["GET", /^\/v1\/generations$/],
+    ["POST", /^\/v1\/generations$/],
+    ["GET", /^\/v1\/generations\/[^/]+$/],
+    ["POST", /^\/v1\/generations\/[^/]+\/cancel$/],
+    ["GET", /^\/v1\/assets$/],
+    ["POST", /^\/v1\/assets$/],
+    ["GET", /^\/v1\/assets\/[^/]+$/],
+    ["GET", /^\/v1\/events$/],
+    ["POST", /^\/v1\/chat\/completions$/],
+    ["*", /^\/mcp$/],
+];
+
+export function apiKeyMayUse(method: string, path: string): boolean {
+    return KEY_ROUTES.some(([allowed, pattern]) => (allowed === "*" || allowed === method) && pattern.test(path));
+}
+
+// ── Assets from agents ──────────────────────────────────────────────────────
+
+/** Reference images and first/last frames (PNG, JPEG or WebP). */
+export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+
+type AssetDeps = { store: Store; blobs: BlobStore; fetchRemote: RemoteFetcher };
+
+/** Saves images a user (or their agent) sends for use as references or video frames. */
+export class AssetService {
+    constructor(private readonly deps: AssetDeps) {}
+
+    /** Stores the bytes as the user's image, checking the type from the bytes themselves. */
+    async saveImage(userId: string, bytes: Uint8Array, field = "file"): Promise<AssetRow> {
+        const type = sniffImage(bytes);
+        if (!type) throw new ApiError("VALIDATION_FAILED", { [field]: ["unsupported_type"] });
+        // A raw upload that is too large reads as the whole body being too large, as before JSON imports existed.
+        if (bytes.length > MAX_IMAGE_BYTES) throw new ApiError("VALIDATION_FAILED", { [field === "file" ? "_" : field]: ["too_large"] });
+        const id = `a_${randomUUID()}`;
+        const storageKey = `${userId}/${id}.${type.extension}`;
+        await this.deps.blobs.put(storageKey, bytes, type.contentType);
+        const size = imageDimensions(bytes);
+        return this.deps.store.createAsset({
+            id, userId, kind: "image", contentType: type.contentType, storageKey, bytes: bytes.length,
+            width: size?.width, height: size?.height, source: "upload", parentAssetIds: [],
+        });
+    }
+
+    /** An image from a public URL, or sent inline as base64 (with or without a data: prefix). */
+    async importImage(userId: string, input: AssetImport): Promise<AssetRow> {
+        if ("url" in input) return this.saveImage(userId, await this.deps.fetchRemote(input.url, { maxBytes: MAX_IMAGE_BYTES }), "url");
+        const inline = input.data.trim();
+        const bytes = inline.startsWith("data:") ? decodeDataUri(inline)?.bytes : base64(inline);
+        if (!bytes?.length) throw new ApiError("VALIDATION_FAILED", { data: ["invalid_base64"] });
+        return this.saveImage(userId, bytes, "data");
+    }
+}
+
+function base64(text: string): Uint8Array | undefined {
+    const compact = text.replace(/\s+/g, "");
+    if (!/^[A-Za-z0-9+/_-]+={0,2}$/.test(compact)) return undefined;
+    return new Uint8Array(Buffer.from(compact, compact.includes("-") || compact.includes("_") ? "base64url" : "base64"));
+}
+
+// ── Waiting for a job ────────────────────────────────────────────────────────
+
+/**
+ * Resolves with the job once it has finished, or as it stands when `ms` runs out or `signal` aborts, so an
+ * agent can wait without polling in a tight loop. Undefined when the user has no such job.
+ */
+export async function waitForJob({ store, events }: { store: Store; events: JobEvents }, userId: string, jobId: string, ms: number, signal?: AbortSignal): Promise<JobRow | undefined> {
+    let wake: () => void = () => undefined;
+    let changed = false;
+    // Subscribe before the first read, so a change between the two isn't missed.
+    const unsubscribe = events.subscribe(userId, (id) => {
+        if (id !== jobId) return;
+        changed = true;
+        wake();
+    });
+    try {
+        const deadline = Date.now() + ms;
+        for (;;) {
+            const job = await store.getJob(jobId, userId);
+            if (!job || isFinishedStatus(job.status)) return job;
+            const left = deadline - Date.now();
+            if (left <= 0 || signal?.aborted) return job;
+            if (changed) {
+                changed = false;
+                continue;
+            }
+            await new Promise<void>((resolve) => {
+                // Also look again every few seconds: another API server may have moved the job (no event here).
+                const timer = setTimeout(resolve, Math.min(left, 5_000));
+                const done = () => { clearTimeout(timer); signal?.removeEventListener("abort", done); resolve(); };
+                wake = done;
+                signal?.addEventListener("abort", done, { once: true });
+            });
+            changed = false;
+        }
+    } finally {
+        unsubscribe();
+    }
+}

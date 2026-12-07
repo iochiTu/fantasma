@@ -18,3 +18,10 @@ content_path = "./supabase/templates/sign-in-code.html"
 [auth.email.template.confirmation]
 subject = "Your Fantasmai code · 你的 Fantasmai 验证码"
 content_path = "./supabase/templates/sign-in-code.html"
+
+[auth.oauth_server]
+# Agents connect to the API's MCP server through OAuth 2.1: claude.ai and ChatGPT connectors register themselves
+# (dynamic registration), and the user approves them on the web app's consent screen (site_url + this path).
+enabled = true
+authorization_url_path = "/oauth/consent"
+allow_dynamic_registration = true
