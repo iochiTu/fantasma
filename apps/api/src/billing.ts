@@ -54,6 +54,13 @@ export class WebhookSignatureError extends Error {}
 /** Stripe Checkout's name for each of our languages. */
 const STRIPE_LOCALES: Record<Locale, Stripe.Checkout.SessionCreateParams.Locale> = { en: "en", es: "es", "pt-BR": "pt-BR", "zh-CN": "zh" };
 
+/**
+ * Credit packs' product tax code: "Artificial Intelligence as a Service - cloud based - personal use". Stripe
+ * needs one on every product when Managed Payments (Stripe as merchant of record) is on, which is the default
+ * for new accounts; with Stripe Tax it picks the rate. docs.stripe.com/payments/managed-payments/eligibility
+ */
+const CREDIT_PACK_TAX_CODE = "txcd_10105001";
+
 /** Checkout Session events that change a purchase. */
 const CHECKOUT_EVENTS = new Set(["checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed", "checkout.session.expired"]);
 
@@ -77,7 +84,7 @@ export function stripePayments({ secretKey, webhookSecret, fetch }: { secretKey:
             const metadata = { purchase_id: purchaseId, user_id: userId, pack_id: pack.id };
             const session = await stripe.checkout.sessions.create({
                 mode: "payment",
-                line_items: [{ quantity: 1, price_data: { currency: pack.price.currency, unit_amount: pack.price.amount, product_data: { name: productName } } }],
+                line_items: [{ quantity: 1, price_data: { currency: pack.price.currency, unit_amount: pack.price.amount, product_data: { name: productName, tax_code: CREDIT_PACK_TAX_CODE } } }],
                 client_reference_id: purchaseId,
                 metadata,
                 payment_intent_data: { metadata },

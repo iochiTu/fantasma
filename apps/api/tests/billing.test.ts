@@ -179,6 +179,7 @@ test("the Stripe provider opens Checkout in the user's language and verifies rea
     assert.equal(sent.body.get("line_items[0][price_data][unit_amount]"), "500");
     assert.equal(sent.body.get("line_items[0][price_data][currency]"), "usd");
     assert.equal(sent.body.get("line_items[0][price_data][product_data][name]"), "500 créditos do Fantasmai");
+    assert.equal(sent.body.get("line_items[0][price_data][product_data][tax_code]"), "txcd_10105001", "Managed Payments needs a tax code");
     assert.equal(sent.body.get("success_url"), `http://localhost:3100/?purchase=${pending.id}`);
     assert.equal(sent.body.get("metadata[purchase_id]"), pending.id);
     assert.equal(sent.body.get("payment_intent_data[metadata][purchase_id]"), pending.id);
