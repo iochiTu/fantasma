@@ -21,6 +21,16 @@ function errorDetail(body: unknown, text: string): string {
     return asString(json.detail) || asString(json.message) || text.slice(0, 200);
 }
 
+/**
+ * `path` under `baseUrl`, keeping the base's own path: ("https://cp.compshare.cn/minimax", "v2/x") →
+ * "https://cp.compshare.cn/minimax/v2/x". Providers often serve an API under a prefix.
+ */
+export function endpoint(baseUrl: string | URL, path: string): URL {
+    const base = new URL(baseUrl);
+    if (!base.pathname.endsWith("/")) base.pathname += "/";
+    return new URL(path.replace(/^\/+/, ""), base);
+}
+
 /** fetch + JSON with provider errors normalized to GatewayError. */
 export async function requestJson(
     fetchImpl: FetchLike,

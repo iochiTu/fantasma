@@ -8,7 +8,7 @@
 | Files | Tigris bucket `fantasmai-staging-files`, attached to the API app | Private; the API hands out presigned links. |
 | Sign-in | Supabase project `fantasmai-staging` (us-east-1) | Auth only; its own database is unused. Settings in [`deploy/supabase-staging`](../supabase-staging). |
 | Sign-in email | A custom SMTP provider, set in the Supabase project | Required: see step 4. |
-| Optional features | OpenRouter, BFL, MiniMax, Stripe (test mode) | Each is off until its key is set. |
+| Optional features | Image/video providers (Compshare, MiniMax, BFL, any other), OpenRouter, Stripe (test mode) | Each is off until its key is set. |
 
 Both images build from the repository root with [deploy.sh](deploy.sh), which passes the right config and
 Dockerfile. Secrets never go in these files: Fly's own commands set them on the API app, or you do with
@@ -116,8 +116,13 @@ Features, each off without its key (the API logs which are on when it starts):
 | Secret | Turns on |
 |---|---|
 | `OPENROUTER_API_KEY` | Text models (chat, the Create agent) and prompt moderation. Without it, prompts are only checked by the image and video providers. |
-| `BFL_API_KEY` | Image models (FLUX.2). |
-| `MINIMAX_API_KEY` | Video models. |
+| `COMPSHARE_H3_API_KEY` | MiniMax H3 video and H3 Image through Compshare (优云智算). The `sk-ml-…` key made with the API button in its video studio; other Compshare keys don't work. |
+| `MINIMAX_API_KEY` | MiniMax H3 video from MiniMax itself (international platform; add `MINIMAX_BASE_URL=https://api.minimaxi.com` for a mainland key). |
+| `BFL_API_KEY` | FLUX.2 images. |
+| `PROVIDER_<NAME>` and `PROVIDER_<NAME>_API_KEY` | Any other provider that speaks one of the gateway's protocols: `PROVIDER_PACKY="minimax-v2 https://cf.api.fan audio=mute_audio"`. PLAN.md §4.3 lists the protocols and who speaks them. |
+| `MODEL_<ID>` | Which providers serve a model, in order: `MODEL_MINIMAX_H3="compshare:MiniMax-H3,minimax:MiniMax-H3"`. Without it, a model uses the first of its built-in providers that has a key. |
+
+The API logs each provider it set up when it starts.
 | `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` | Buy credits. Use a test-mode key (`sk_test_…`). With the key set, the API won't start without the webhook secret. |
 
 Stripe webhook, in test mode: Workbench → Webhooks → Create an event destination → Your account, payload format
@@ -152,7 +157,8 @@ deploy/fly/deploy.sh web
 ## 7. Check it
 
 - Open `https://fantasmai-web-staging.fly.dev`, sign in with the emailed code, and draw something on a canvas.
-- Generate an image (needs `BFL_API_KEY`), and press Stop on a second one: its credits come back.
+- Generate an image (needs an image provider: `COMPSHARE_H3_API_KEY` or `BFL_API_KEY`), and press Stop on a second
+  one: its credits come back.
 - Account menu → Buy credits, with Stripe's test card `4242 4242 4242 4242`.
 - Sign in on another browser or device: the canvas and results are there.
 - Mobile: in `apps/mobile/.env`, set `EXPO_PUBLIC_API_URL=https://fantasmai-api-staging.fly.dev` and the project's

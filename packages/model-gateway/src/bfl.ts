@@ -13,6 +13,8 @@ export type BflOptions = {
     apiKey: string;
     /** https://api.bfl.ai (global), or a regional host such as https://api.eu.bfl.ai. */
     baseUrl?: string;
+    /** The provider's name in settings and stored tasks. */
+    provider?: string;
     fetch?: FetchLike;
     /** BFL allows 24 active tasks per key; keep headroom for retries. */
     maxConcurrent?: number;
@@ -27,7 +29,7 @@ const FAILED = new Set(["Error", "Failed"]);
  * `polling_url` is polled until `status` is "Ready" and `result.sample` holds a signed URL that is
  * valid for 10 minutes. Statuses not listed here (Pending, Queued, …) count as still running.
  */
-export function createBflAdapter({ apiKey, baseUrl = "https://api.bfl.ai", fetch = globalThis.fetch, maxConcurrent = 20 }: BflOptions): ProviderAdapter {
+export function createBflAdapter({ apiKey, baseUrl = "https://api.bfl.ai", provider = "bfl", fetch = globalThis.fetch, maxConcurrent = 20 }: BflOptions): ProviderAdapter {
     const base = new URL(baseUrl);
 
     // The polling URL comes from the provider and gets our key: only ever send it to BFL hosts.
@@ -39,7 +41,7 @@ export function createBflAdapter({ apiKey, baseUrl = "https://api.bfl.ai", fetch
     }
 
     return {
-        provider: "bfl",
+        provider,
         mode: "live",
         kinds: ["image"],
         maxConcurrent,

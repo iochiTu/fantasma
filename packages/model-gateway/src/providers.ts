@@ -1,0 +1,106 @@
+import { createBflAdapter } from "./bfl";
+import { createCompshareImageAdapter } from "./compshare-image";
+import { createMinimaxAdapter } from "./minimax";
+import type { FetchLike, ProviderAdapter } from "./types";
+
+/** What every protocol takes. `options` are the protocol's own `name=value` settings. */
+export type ProtocolSettings = {
+    provider: string;
+    apiKey: string;
+    baseUrl?: string;
+    options: Record<string, string>;
+    fetch?: FetchLike;
+};
+
+function concurrency(options: Record<string, string>): number | undefined {
+    if (options.concurrency === undefined) return undefined;
+    const value = Number(options.concurrency);
+    if (!Number.isInteger(value) || value < 1) throw new Error(`concurrency must be a whole number above 0, not "${options.concurrency}"`);
+    return value;
+}
+
+function oneOf<T extends string>(name: string, value: string | undefined, allowed: readonly T[]): T | undefined {
+    if (value === undefined) return undefined;
+    if (!(allowed as readonly string[]).includes(value)) throw new Error(`${name} must be one of ${allowed.join(", ")}, not "${value}"`);
+    return value as T;
+}
+
+/**
+ * Wire formats the gateway speaks, by name. A provider is one of these plus a base URL and a key, so any
+ * company (or our own server) that speaks a listed format works without new code. PLAN.md §4.3 lists who
+ * speaks what.
+ */
+export const PROTOCOLS = {
+    /** BFL's FLUX API. */
+    bfl: ({ provider, apiKey, baseUrl, fetch, options }: ProtocolSettings) => createBflAdapter({ provider, apiKey, baseUrl, fetch, maxConcurrent: concurrency(options) }),
+    /** MiniMax's v2 video API, as MiniMax, Compshare and PackyAPI serve it. Option: audio=generate_audio|mute_audio. */
+    "minimax-v2": ({ provider, apiKey, baseUrl, fetch, options }: ProtocolSettings) => createMinimaxAdapter({
+        provider, apiKey, baseUrl, fetch, maxConcurrent: concurrency(options), audioField: oneOf("audio", options.audio, ["generate_audio", "mute_audio"] as const),
+    }),
+    /** Compshare's image tasks (MiniMax-H3-Image, Qwen-Image). Option: resolution=1K|2K|4K. */
+    "compshare-image": ({ provider, apiKey, baseUrl, fetch, options }: ProtocolSettings) => createCompshareImageAdapter({
+        provider, apiKey, baseUrl, fetch, maxConcurrent: concurrency(options), resolution: oneOf("resolution", options.resolution, ["1K", "2K", "4K"] as const),
+    }),
+} satisfies Record<string, (settings: ProtocolSettings) => ProviderAdapter>;
+
+export type ProtocolName = keyof typeof PROTOCOLS;
+
+export function isProtocol(name: string): name is ProtocolName {
+    return Object.hasOwn(PROTOCOLS, name);
+}
+
+/**
+ * Providers that only need a key: the ones we use, mostly infinite-canvas's sponsor channels. `keyEnv` names
+ * the setting holding the key; `baseUrlEnv`, if any, may move the base URL (a regional host, say).
+ */
+export const PROVIDER_PRESETS: Record<string, { protocol: ProtocolName; keyEnv: string; baseUrl?: string; baseUrlEnv?: string; options?: Record<string, string> }> = {
+    bfl: { protocol: "bfl", keyEnv: "BFL_API_KEY", baseUrlEnv: "BFL_BASE_URL" },
+    minimax: { protocol: "minimax-v2", keyEnv: "MINIMAX_API_KEY", baseUrlEnv: "MINIMAX_BASE_URL" },
+    // Compshare (优云智算) MiniMax H3: one `sk-ml-` key, made in its video studio, for video and images.
+    compshare: { protocol: "minimax-v2", keyEnv: "COMPSHARE_H3_API_KEY", baseUrl: "https://cp.compshare.cn/minimax", options: { audio: "mute_audio" } },
+    "compshare-image": { protocol: "compshare-image", keyEnv: "COMPSHARE_H3_API_KEY", baseUrl: "https://cp.compshare.cn" },
+};
+
+/** A configured provider: what settings said, before an adapter is made from it. */
+export type ProviderConfig = { name: string; protocol: ProtocolName; baseUrl?: string; apiKey: string; options: Record<string, string> };
+
+/**
+ * Providers from settings: each preset whose key is set, plus `PROVIDER_<NAME>="<protocol> <base URL>
+ * [name=value…]"` with its key in `PROVIDER_<NAME>_API_KEY` (e.g. PROVIDER_PACKY="minimax-v2
+ * https://cf.api.fan audio=mute_audio"). The name is lowercased, with `_` as `-`. A custom provider may reuse
+ * a preset's name to replace it.
+ */
+export function providerConfigsFromEnv(env: Record<string, string | undefined>): ProviderConfig[] {
+    const configs = new Map<string, ProviderConfig>();
+    for (const [name, preset] of Object.entries(PROVIDER_PRESETS)) {
+        const apiKey = env[preset.keyEnv];
+        if (!apiKey) continue;
+        const baseUrl = (preset.baseUrlEnv && env[preset.baseUrlEnv]) || preset.baseUrl;
+        configs.set(name, { name, protocol: preset.protocol, baseUrl, apiKey, options: { ...preset.options } });
+    }
+    for (const [key, value] of Object.entries(env)) {
+        const match = /^PROVIDER_([A-Z0-9_]+)$/.exec(key);
+        if (!match || match[1].endsWith("_API_KEY") || !value?.trim()) continue;
+        const name = match[1].toLowerCase().replaceAll("_", "-");
+        const [protocol, baseUrl, ...rest] = value.trim().split(/\s+/);
+        if (!isProtocol(protocol)) throw new Error(`[api] ${key}: unknown protocol "${protocol}" (known: ${Object.keys(PROTOCOLS).join(", ")}).`);
+        if (!baseUrl || !/^https?:\/\//.test(baseUrl)) throw new Error(`[api] ${key} must look like "${protocol} https://…".`);
+        const options = Object.fromEntries(rest.map((item) => {
+            const [option, ...parts] = item.split("=");
+            if (!option || !parts.length) throw new Error(`[api] ${key}: "${item}" isn't name=value.`);
+            return [option, parts.join("=")];
+        }));
+        const apiKey = env[`${key}_API_KEY`];
+        if (!apiKey) throw new Error(`[api] ${key} needs its key in ${key}_API_KEY.`);
+        configs.set(name, { name, protocol, baseUrl, apiKey, options });
+    }
+    return [...configs.values()];
+}
+
+export function createProviderAdapter(config: ProviderConfig, fetch?: FetchLike): ProviderAdapter {
+    try {
+        return PROTOCOLS[config.protocol]({ provider: config.name, apiKey: config.apiKey, baseUrl: config.baseUrl, options: config.options, fetch });
+    } catch (error) {
+        throw new Error(`[api] provider ${config.name}: ${(error as Error).message}`);
+    }
+}

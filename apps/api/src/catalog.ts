@@ -1,6 +1,6 @@
 import { modelCatalogEntrySchema, type ModelCatalogEntry } from "@fantasmai/contracts";
 import {
-    CHAT_PRESETS, createBflAdapter, createMinimaxAdapter, createMockAdapter, createMockChatProvider, createOpenAICompatibleProvider,
+    CHAT_PRESETS, createMockAdapter, createMockChatProvider, createOpenAICompatibleProvider, createProviderAdapter, providerConfigsFromEnv,
     type ChatProvider, type FetchLike, type ProviderAdapter,
 } from "@fantasmai/model-gateway";
 
@@ -16,13 +16,12 @@ export type CatalogModel = ModelCatalogEntry & {
  * Launch catalog. Credit prices are placeholders until pricing is decided (PLAN.md §10); they assume
  * 1 credit ≈ US$0.01 with margin over current third-party prices.
  */
-const MODELS: (Omit<CatalogModel, "enabled"> & { kind: "image" | "video" })[] = [
+const MODELS: (Omit<CatalogModel, "enabled" | "provider" | "providerModel"> & { kind: "image" | "video"; routes: Route[] })[] = [
     {
         id: "flux-2-pro",
-        providerModel: "flux-2-pro",
+        routes: [{ provider: "bfl", providerModel: "flux-2-pro" }],
         kind: "image",
         displayName: "FLUX.2 Pro",
-        provider: "bfl",
         capabilities: ["text_to_image", "image_edit_multi_ref"],
         tier: "quality",
         aspectRatios: ["1:1", "16:9", "9:16"],
@@ -30,11 +29,21 @@ const MODELS: (Omit<CatalogModel, "enabled"> & { kind: "image" | "video" })[] = 
         pricing: { unit: "image", credits: 8 },
     },
     {
+        id: "minimax-h3-image",
+        routes: [{ provider: "compshare-image", providerModel: "MiniMax-H3-Image" }],
+        kind: "image",
+        displayName: "MiniMax H3 Image",
+        capabilities: ["text_to_image", "image_edit_multi_ref"],
+        tier: "fast",
+        aspectRatios: ["1:1", "16:9", "9:16"],
+        maxReferenceImages: 10,
+        pricing: { unit: "image", credits: 5 },
+    },
+    {
         id: "minimax-h3",
-        providerModel: "MiniMax-H3",
+        routes: [{ provider: "minimax", providerModel: "MiniMax-H3" }, { provider: "compshare", providerModel: "MiniMax-H3" }],
         kind: "video",
         displayName: "MiniMax H3",
-        provider: "minimax",
         capabilities: ["text_to_video", "image_to_video_first", "image_to_video_first_last", "reference_to_video"],
         tier: "quality",
         durationsSec: [4, 6, 8, 10, 15],
@@ -60,21 +69,38 @@ const TEXT_MODELS = [
 export type TextModelId = (typeof TEXT_MODELS)[number]["id"];
 export const DEFAULT_TEXT_MODELS: Record<TextModelId, TextModelSetting> = Object.fromEntries(TEXT_MODELS.map((model) => [model.id, model.fallback])) as Record<TextModelId, TextModelSetting>;
 
+/** One provider that can serve a catalog model, and the provider's own id for it. */
+export type Route = { provider: string; providerModel: string };
+
 export type Catalog = {
     models: CatalogModel[];
     get(id: string): CatalogModel | undefined;
+    /** The provider's model id for a catalog model on a given provider (a task keeps the provider it was given). */
+    providerModel(modelId: string, provider: string): string | undefined;
     adapter(provider: string): ProviderAdapter | undefined;
     chat(provider: string): ChatProvider | undefined;
     /** What clients see: no provider model ids. */
     publicEntries(): ModelCatalogEntry[];
 };
 
-/** A model is enabled only when an adapter can run it, so nothing is offered that can't run. */
+/**
+ * A model is enabled only when an adapter can run it, so nothing is offered that can't run. Each media model
+ * is served by the first of its routes (settings may replace them: routesFromEnv) whose provider is set up.
+ */
 export function createCatalog(
     adapters: Partial<Record<string, ProviderAdapter>>,
-    { chat = {}, textModels = DEFAULT_TEXT_MODELS }: { chat?: Partial<Record<string, ChatProvider>>; textModels?: Record<TextModelId, TextModelSetting> } = {},
+    { chat = {}, textModels = DEFAULT_TEXT_MODELS, routes = {} }: {
+        chat?: Partial<Record<string, ChatProvider>>;
+        textModels?: Record<TextModelId, TextModelSetting>;
+        routes?: Partial<Record<string, Route[]>>;
+    } = {},
 ): Catalog {
-    const media = MODELS.map((model) => ({ ...model, enabled: Boolean(adapters[model.provider]?.kinds.includes(model.kind)) }));
+    const routesOf = new Map(MODELS.map((model) => [model.id, routes[model.id] ?? model.routes]));
+    const media = MODELS.map(({ routes: _routes, ...model }): CatalogModel => {
+        const route = routesOf.get(model.id)!.find(({ provider }) => adapters[provider]?.kinds.includes(model.kind));
+        const fallback = routesOf.get(model.id)![0];
+        return { ...model, ...(route ?? fallback), enabled: Boolean(route) };
+    });
     const text = TEXT_MODELS.map(({ id, displayName, tier, maxOutputTokens }): CatalogModel => {
         const { provider, providerModel, inputPer1M, outputPer1M } = textModels[id];
         return {
@@ -87,6 +113,8 @@ export function createCatalog(
     return {
         models,
         get: (id) => models.find((model) => model.id === id),
+        providerModel: (modelId, provider) => routesOf.get(modelId)?.find((route) => route.provider === provider)?.providerModel
+            ?? models.find((model) => model.id === modelId && model.provider === provider)?.providerModel,
         adapter: (provider) => adapters[provider],
         chat: (provider) => chat[provider],
         publicEntries: () => models.map(({ providerModel: _providerModel, kind: _kind, maxOutputTokens: _max, ...entry }) => entry),
@@ -155,19 +183,36 @@ export function chatProvidersFromEnv(
 }
 
 /**
- * Provider adapters from the environment. A provider runs live when its key is set. Without a key,
- * development falls back to the local mock where one exists (images only); set MOCK_PROVIDERS=0 to
- * turn that off.
+ * Media providers from the environment (gateway `providerConfigsFromEnv`): presets that only need a key
+ * (BFL_API_KEY, MINIMAX_API_KEY, COMPSHARE_H3_API_KEY…) and any `PROVIDER_<NAME>="<protocol> <base URL>"`.
+ * Without a BFL key, development falls back to the local image mock; set MOCK_PROVIDERS=0 to turn that off.
  */
 export function adaptersFromEnv(env: NodeJS.ProcessEnv, { fetch = globalThis.fetch, log = console.log }: { fetch?: FetchLike; log?: (message: string) => void } = {}) {
     const allowMock = env.NODE_ENV !== "production" && env.MOCK_PROVIDERS !== "0";
     const adapters: Record<string, ProviderAdapter> = {};
-    if (env.BFL_API_KEY) adapters.bfl = createBflAdapter({ apiKey: env.BFL_API_KEY, baseUrl: env.BFL_BASE_URL || undefined, fetch });
-    else if (allowMock) adapters.bfl = createMockAdapter({ provider: "bfl" });
-    if (env.MINIMAX_API_KEY) adapters.minimax = createMinimaxAdapter({ apiKey: env.MINIMAX_API_KEY, baseUrl: env.MINIMAX_BASE_URL || undefined, fetch });
-    for (const provider of ["bfl", "minimax"]) {
-        const adapter = adapters[provider];
-        log(`[api] ${provider}: ${adapter ? adapter.mode : "off (no API key)"}`);
-    }
+    for (const config of providerConfigsFromEnv(env)) adapters[config.name] = createProviderAdapter(config, fetch);
+    if (!adapters.bfl && allowMock) adapters.bfl = createMockAdapter({ provider: "bfl" });
+    for (const [name, adapter] of Object.entries(adapters)) log(`[api] provider ${name}: ${adapter.mode === "mock" ? "mock" : adapter.kinds.join(", ")}`);
+    if (!Object.keys(adapters).length) log("[api] no image or video providers (set a provider key: deploy/fly/README.md)");
     return adapters;
+}
+
+/**
+ * Which providers serve each media model, from `MODEL_<ID>` settings (the id uppercased, `-` as `_`):
+ * "provider:model,provider:model", in order of preference, e.g.
+ * MODEL_MINIMAX_H3="compshare:MiniMax-H3,minimax:MiniMax-H3". Models without a setting keep their built-in routes.
+ */
+export function routesFromEnv(env: NodeJS.ProcessEnv): Record<string, Route[]> {
+    const routes: Record<string, Route[]> = {};
+    for (const model of MODELS) {
+        const name = `MODEL_${model.id.toUpperCase().replaceAll("-", "_")}`;
+        const value = env[name]?.trim();
+        if (!value) continue;
+        routes[model.id] = value.split(",").map((item) => {
+            const ref = parseModelRef(item);
+            if (!ref) throw new Error(`[api] ${name} must look like "compshare:MiniMax-H3,minimax:MiniMax-H3".`);
+            return ref;
+        });
+    }
+    return routes;
 }

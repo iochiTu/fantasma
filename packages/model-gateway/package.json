@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Server-side adapters for third-party generation models (FLUX.2, MiniMax H3) behind one submit/poll interface",
+  "description": "Server-side generation adapters, one per wire format (protocol), behind one submit/poll interface; providers and routes come from settings",
   "exports": {
     ".": "./src/index.ts"
   },

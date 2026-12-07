@@ -244,15 +244,18 @@ export class JobRunner {
             return this.mediaInput(asset);
         };
         const references = await Promise.all(request.referenceAssetIds.map(media));
+        // The task stays with the provider it was queued for, even if settings have since changed the order.
+        const providerModel = this.deps.catalog.providerModel(model.id, task.provider) ?? model.providerModel;
         if (request.kind === "image") {
             const [width, height] = FLUX_SIZES[request.aspectRatio];
             // Each output of a seeded request gets its own seed, so a batch isn't four copies.
             const seed = request.seed === undefined ? undefined : request.seed + task.idx;
-            return { kind: "image", model: model.providerModel, prompt: request.prompt, width, height, seed, references, endUserId: job.userId };
+            return { kind: "image", model: providerModel, prompt: request.prompt, aspectRatio: request.aspectRatio, width, height, seed, references, endUserId: job.userId, idempotencyKey: task.id };
         }
         return {
             kind: "video",
-            model: model.providerModel,
+            model: providerModel,
+            idempotencyKey: task.id,
             prompt: request.prompt,
             durationSec: request.durationSec,
             resolution: request.resolution,

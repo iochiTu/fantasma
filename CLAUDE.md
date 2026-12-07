@@ -34,8 +34,12 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   data lives in Postgres at `DATABASE_URL` (local Supabase: `postgresql://postgres:postgres@127.0.0.1:54322/postgres`), or without it
   in an embedded PGlite under `apps/api/.data/pglite`; files live in `apps/api/.data/files` (with `S3_ENDPOINT`/`S3_BUCKET`/
   `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` they go to R2 or another S3-compatible bucket and links are presigned).
-  Schema changes are new entries in `MIGRATIONS` (`apps/api/src/db.ts`); never edit one that shipped, and enable row-level security on new tables. Without `BFL_API_KEY` image models use a local mock
-  (prompts with `mock:moderated` / `mock:fail` / `mock:reject` exercise failures); without `MINIMAX_API_KEY` video is off.
+  Schema changes are new entries in `MIGRATIONS` (`apps/api/src/db.ts`); never edit one that shipped, and enable row-level security on new tables. Image and video providers are
+  settings, not code (PLAN.md §4.3): a key turns on a preset (`COMPSHARE_H3_API_KEY`, `MINIMAX_API_KEY`, `BFL_API_KEY`),
+  `PROVIDER_<NAME>="<protocol> <base URL>"` adds any provider that speaks a gateway protocol, and `MODEL_<ID>` picks
+  which provider serves a model. New formats are new protocol adapters in `packages/model-gateway`, registered in
+  `PROTOCOLS`. Without `BFL_API_KEY` image models use a local mock
+  (prompts with `mock:moderated` / `mock:fail` / `mock:reject` exercise failures); without a video provider video is off.
   Text models (`text-fast`, `text-quality`) and prompt moderation run on any OpenAI Chat Completions provider
   (`OPENROUTER_API_KEY`, `OPENAI_API_KEY` or `OPENAI_COMPATIBLE_BASE_URL`); without a key they answer from a mock
   ("Mock reply: …"; prompts with `mock:unsafe` are blocked). The API serves them at `POST /v1/chat/completions` (OpenAI format).

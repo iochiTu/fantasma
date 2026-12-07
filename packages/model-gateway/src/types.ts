@@ -8,12 +8,16 @@ export type ImageTask = {
     /** The provider's model id, e.g. "flux-2-pro". */
     model: string;
     prompt: string;
+    /** Catalog aspect ratio, e.g. "16:9"; width and height are the same shape in pixels (about 1 megapixel). */
+    aspectRatio: string;
     width: number;
     height: number;
     seed?: number;
     references: MediaInput[];
     /** Opaque id of the end user, for the provider's abuse tooling. Never an email. */
     endUserId?: string;
+    /** Same key, same provider task: lets a retried submit find the task it already made. */
+    idempotencyKey?: string;
 };
 
 export type VideoTask = {
@@ -28,6 +32,7 @@ export type VideoTask = {
     lastFrame?: MediaInput;
     references: MediaInput[];
     generateAudio: boolean;
+    idempotencyKey?: string;
 };
 
 export type GenerationTask = ImageTask | VideoTask;
@@ -50,6 +55,7 @@ export type PollResult =
     | { state: "failed"; error: GatewayError };
 
 export interface ProviderAdapter {
+    /** The provider's name in settings and in stored tasks, e.g. "compshare". */
     readonly provider: string;
     /** "mock" adapters make placeholder output locally and never call a provider. */
     readonly mode: "live" | "mock";

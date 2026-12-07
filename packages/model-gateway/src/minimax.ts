@@ -1,16 +1,26 @@
 import { GatewayError, type GatewayErrorCode } from "./errors";
-import { asObject, asString, requestJson, type Json } from "./http";
+import { asObject, asString, endpoint, requestJson, type Json } from "./http";
 import type { FetchLike, ProviderAdapter } from "./types";
 
 export type MinimaxOptions = {
     apiKey: string;
-    /** https://api.minimax.io (international). */
+    /**
+     * Where the v2 API lives, up to (not including) `/v2`: https://api.minimax.io (MiniMax, international,
+     * the default) or a provider that serves the same API, e.g. https://cp.compshare.cn/minimax.
+     */
     baseUrl?: string;
+    /** The provider's name in settings and stored tasks. */
+    provider?: string;
+    /**
+     * How the provider takes the sound switch: MiniMax's `generate_audio`, or `mute_audio` (the inverse;
+     * Compshare). Providers that copy the API differ here.
+     */
+    audioField?: "generate_audio" | "mute_audio";
     fetch?: FetchLike;
     maxConcurrent?: number;
 };
 
-const RESOLUTIONS: Record<string, string> = { "480p": "480P", "768p": "768P", "2k": "2K" };
+const RESOLUTIONS: Record<string, string> = { "480p": "480P", "768p": "768P", "1080p": "1080P", "2k": "2K", "4k": "4K" };
 
 /** Legacy `base_resp.status_code` values, in case a 200 response still carries one. */
 const BASE_RESP_CODES: Record<number, GatewayErrorCode> = {
@@ -26,20 +36,25 @@ const BASE_RESP_CODES: Record<number, GatewayErrorCode> = {
 function checkBaseResp(json: Json) {
     const code = Number(asObject(json.base_resp).status_code ?? 0);
     if (code) throw new GatewayError(BASE_RESP_CODES[code] ?? "PROVIDER_FAILED", `${code} ${asString(asObject(json.base_resp).status_msg)}`.trim(), { retryable: code === 1002 });
+    // Some providers answer errors with HTTP 200 and their own code (Compshare: `RetCode`).
+    const retCode = Number(json.RetCode ?? 0);
+    if (retCode) throw new GatewayError("PROVIDER_FAILED", `${retCode} ${asString(json.Message)}`.trim(), { retryable: false });
 }
 
 /**
- * MiniMax H3 through the v2 video API (platform.minimax.io): POST /v2/video_generation with a
- * `content` array (text plus images tagged first_frame / last_frame / reference_image), then
- * GET /v2/query/video_generation/{task_id} until `task.status` is "succeeded" and `task.content.url`
- * holds a time-limited download URL. HTTP status codes carry the error class.
+ * The `minimax-v2` protocol: MiniMax H3 through the v2 video API, as MiniMax serves it
+ * (platform.minimax.io) and as others copy it (Compshare, PackyAPI). POST {base}/v2/video_generation with
+ * a `content` array (text plus images tagged first_frame / last_frame / reference_image), then
+ * GET {base}/v2/query/video_generation/{task_id} until `task.status` ends; `task.content.url` holds a
+ * time-limited download URL. HTTP status codes carry the error class.
  */
-export function createMinimaxAdapter({ apiKey, baseUrl = "https://api.minimax.io", fetch = globalThis.fetch, maxConcurrent = 5 }: MinimaxOptions): ProviderAdapter {
-    const base = new URL(baseUrl);
+export function createMinimaxAdapter({
+    apiKey, baseUrl = "https://api.minimax.io", provider = "minimax", audioField = "generate_audio", fetch = globalThis.fetch, maxConcurrent = 5,
+}: MinimaxOptions): ProviderAdapter {
     const headers = { authorization: `Bearer ${apiKey}`, "content-type": "application/json", accept: "application/json" };
 
     return {
-        provider: "minimax",
+        provider,
         mode: "live",
         kinds: ["video"],
         maxConcurrent,
@@ -55,9 +70,9 @@ export function createMinimaxAdapter({ apiKey, baseUrl = "https://api.minimax.io
             if (task.firstFrame) content.push({ type: "image_url", image_url: { url: task.firstFrame.url }, role: "first_frame" });
             if (task.lastFrame) content.push({ type: "image_url", image_url: { url: task.lastFrame.url }, role: "last_frame" });
             for (const reference of task.references) content.push({ type: "image_url", image_url: { url: reference.url }, role: "reference_image" });
-            const json = await requestJson(fetch, new URL("/v2/video_generation", base), {
+            const json = await requestJson(fetch, endpoint(baseUrl, "v2/video_generation"), {
                 method: "POST",
-                headers,
+                headers: task.idempotencyKey ? { ...headers, "idempotency-key": task.idempotencyKey } : headers,
                 body: JSON.stringify({
                     model: task.model,
                     content,
@@ -65,7 +80,7 @@ export function createMinimaxAdapter({ apiKey, baseUrl = "https://api.minimax.io
                     duration: task.durationSec,
                     // Image-to-video takes its shape from the first frame; text-to-video must name a ratio.
                     ratio: usesFrames ? "adaptive" : task.aspectRatio,
-                    generate_audio: task.generateAudio,
+                    ...(audioField === "mute_audio" ? { mute_audio: !task.generateAudio } : { generate_audio: task.generateAudio }),
                 }),
             }, { 422: "MODERATION_BLOCKED" });
             checkBaseResp(json);
@@ -75,7 +90,7 @@ export function createMinimaxAdapter({ apiKey, baseUrl = "https://api.minimax.io
         },
 
         async poll(handle) {
-            const json = await requestJson(fetch, new URL(`/v2/query/video_generation/${encodeURIComponent(handle.taskId)}`, base), { headers });
+            const json = await requestJson(fetch, endpoint(baseUrl, `v2/query/video_generation/${encodeURIComponent(handle.taskId)}`), { headers });
             checkBaseResp(json);
             const task = json.task ? asObject(json.task) : json;
             const status = asString(task.status);
@@ -85,10 +100,10 @@ export function createMinimaxAdapter({ apiKey, baseUrl = "https://api.minimax.io
                 const durationSec = Number(task.duration) || undefined;
                 return { state: "succeeded", output: { url, contentType: "video/mp4", durationSec } };
             }
-            if (status === "failed" || status === "cancelled") {
+            if (status === "failed" || status === "cancelled" || status === "blocked") {
                 const error = asObject(task.error);
                 const code = asString(error.code);
-                const moderated = code === "1026" || code === "1027";
+                const moderated = status === "blocked" || code === "1026" || code === "1027";
                 return { state: "failed", error: new GatewayError(moderated ? "MODERATION_BLOCKED" : "PROVIDER_FAILED", `${status} ${code} ${asString(error.message)}`.trim(), { retryable: false }) };
             }
             return { state: "pending" };

@@ -5,7 +5,7 @@ import { AssetService } from "./agents";
 import { BillingService, DEFAULT_PACKS, parsePacks, type PaymentProvider } from "./billing";
 import { devAuthenticator, supabaseAuthenticator, type Authenticator } from "./auth";
 import { LocalBlobStore, MemoryBlobStore, type BlobStore } from "./blobs";
-import { createCatalog, type Catalog, type TextModelId, type TextModelSetting } from "./catalog";
+import { createCatalog, type Catalog, type Route, type TextModelId, type TextModelSetting } from "./catalog";
 import type { ApiConfig } from "./config";
 import { lazyDatabase, memoryDatabase, openDatabase, type Database } from "./db";
 import { JobEvents } from "./events";
@@ -41,6 +41,8 @@ export type ServiceOptions = {
     /** OpenAI-compatible text providers, by name (openrouter, openai, compatible…). */
     chat?: Partial<Record<string, ChatProvider>>;
     textModels?: Record<TextModelId, TextModelSetting>;
+    /** Which providers serve each media model, when settings change the built-in order (routesFromEnv). */
+    routes?: Partial<Record<string, Route[]>>;
     now?: () => number;
     fetch?: FetchLike;
     auth?: Authenticator;
@@ -56,7 +58,7 @@ export type ServiceOptions = {
 };
 
 /** Wires the API's parts together. Tests pass fakes for adapters, fetch and the clock. */
-export function createServices({ config, database, adapters, chat, textModels, now = Date.now, fetch = globalThis.fetch, auth, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), blobs, log = console, fetchRemote = fetchPublicUrl }: ServiceOptions): Services {
+export function createServices({ config, database, adapters, chat, textModels, routes, now = Date.now, fetch = globalThis.fetch, auth, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), blobs, log = console, fetchRemote = fetchPublicUrl }: ServiceOptions): Services {
     auth ??= config.auth.mode === "supabase"
         ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, fetch, now })
         : devAuthenticator;
@@ -65,7 +67,7 @@ export function createServices({ config, database, adapters, chat, textModels, n
         : memoryDatabase();
     const store = new Store(database, now, config.referrals);
     blobs ??= config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore();
-    const catalog = createCatalog(adapters, { chat, textModels });
+    const catalog = createCatalog(adapters, { chat, textModels, routes });
     const events = new JobEvents();
     const runner = new JobRunner({ store, catalog, blobs, events, config, now, fetch, log });
     const jobs = new JobService({ store, catalog, blobs, events, config, now, moderator, wake: () => runner.wake() });

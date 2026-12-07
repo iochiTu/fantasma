@@ -2,7 +2,7 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { packsFromEnv, paymentsFromEnv } from "./billing";
 import { S3BlobStore, s3SettingsFromEnv } from "./blobs";
-import { adaptersFromEnv, chatProvidersFromEnv, textModelsFromEnv } from "./catalog";
+import { adaptersFromEnv, chatProvidersFromEnv, routesFromEnv, textModelsFromEnv } from "./catalog";
 import { loadConfig } from "./config";
 import { openDatabase } from "./db";
 import { allowAllModerator } from "./jobs";
@@ -26,6 +26,7 @@ const services = createServices({
     config,
     database,
     adapters: adaptersFromEnv(process.env),
+    routes: routesFromEnv(process.env),
     chat,
     textModels,
     moderator: moderatorFromEnv(process.env, chat, textModels["text-fast"]) ?? allowAllModerator,

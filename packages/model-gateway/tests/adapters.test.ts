@@ -18,7 +18,7 @@ function scriptedFetch(responses: Array<{ status?: number; body: unknown }>) {
 }
 
 const imageTask: ImageTask = {
-    kind: "image", model: "flux-2-pro", prompt: "a red fox", width: 1360, height: 768, seed: 7,
+    kind: "image", model: "flux-2-pro", prompt: "a red fox", aspectRatio: "16:9", width: 1360, height: 768, seed: 7,
     references: [{ url: "https://cdn.example/a.png" }, { url: "data:image/png;base64,AAAA" }], endUserId: "u_1",
 };
 
@@ -100,7 +100,7 @@ test("MiniMax: text-to-video names a ratio; image-to-video tags frames and lets 
         resolution: "2K", duration: 6, ratio: "adaptive", generate_audio: false,
     });
     await assert.rejects(minimax.submit({ ...videoTask, firstFrame: { url: "x" }, references: [{ url: "y" }] }), (error: GatewayError) => error.code === "INVALID_INPUT");
-    await assert.rejects(minimax.submit({ ...videoTask, resolution: "4k" }), (error: GatewayError) => error.code === "INVALID_INPUT");
+    await assert.rejects(minimax.submit({ ...videoTask, resolution: "8k" }), (error: GatewayError) => error.code === "INVALID_INPUT");
 });
 
 test("MiniMax: polls task status and maps errors", async () => {

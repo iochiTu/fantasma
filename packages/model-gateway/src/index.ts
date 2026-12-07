@@ -1,6 +1,9 @@
 export { FLUX_SIZES, createBflAdapter, type BflOptions } from "./bfl";
 export { GATEWAY_ERROR_CODES, GatewayError, errorFromStatus, type GatewayErrorCode } from "./errors";
+export { createCompshareImageAdapter, type CompshareImageOptions } from "./compshare-image";
+export { imageInfo } from "./image-info";
 export { createMinimaxAdapter, type MinimaxOptions } from "./minimax";
+export { PROTOCOLS, PROVIDER_PRESETS, createProviderAdapter, isProtocol, providerConfigsFromEnv, type ProtocolName, type ProtocolSettings, type ProviderConfig } from "./providers";
 export { createMockAdapter, type MockOptions } from "./mock";
 export { encodePng, renderPlaceholder } from "./png";
 export type * from "./types";
