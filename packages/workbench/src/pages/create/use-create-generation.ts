@@ -1,4 +1,4 @@
-import { ModelExecutionError, modelAssetUrl, type ModelAsset } from "@infinite-canvas/shared/model-http";
+import { ModelExecutionError, modelAssetUrl, type ModelAsset, type ModelTaskTarget } from "@infinite-canvas/shared/model-http";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -69,8 +69,23 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
     const unconfirmed = useRef(new Map<string, VideoDelivery>());
     const generating = useRef(false);
     const activeVideoLogs = useRef(new Set<string>());
+    const stops = useRef(new Map<string, Set<AbortController>>());
 
-    const startSession = useCallback((sessionId: string) => setRunningSessions((value) => ({ ...value, [sessionId]: (value[sessionId] || 0) + 1 })), []);
+    // Stop: each running generation registers a controller under its session. Stop aborts them with "task-stop",
+    // the reason model adapters treat as the user's Stop (and cancel the task where they can), unlike leaving the page.
+    const trackStop = (sessionId: string) => {
+        const controller = new AbortController();
+        const set = stops.current.get(sessionId) ?? new Set<AbortController>();
+        set.add(controller);
+        stops.current.set(sessionId, set);
+        return { controller, release: () => { set.delete(controller); if (!set.size && stops.current.get(sessionId) === set) stops.current.delete(sessionId); } };
+    };
+    const stop = useCallback((sessionId: string) => {
+        for (const controller of stops.current.get(sessionId) ?? []) controller.abort(new DOMException("task-stop", "AbortError"));
+    }, []);
+    const cancelTask = (taskId: string, target: ModelTaskTarget) => models.tasks?.cancel(taskId, target).catch((error) => console.warn("[create] cancel task", error));
+
+    const startSession =useCallback((sessionId: string) => setRunningSessions((value) => ({ ...value, [sessionId]: (value[sessionId] || 0) + 1 })), []);
     const finishSession = useCallback((sessionId: string) => setRunningSessions((value) => {
         const count = (value[sessionId] || 0) - 1;
         const next = { ...value };
@@ -99,6 +114,8 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
 
     async function runImageLog(log: ImageLog, submit: ((slotId: string, signal: AbortSignal | undefined) => Promise<string>) | undefined, onStarted?: () => void) {
         const signal = pageSignal.current.signal;
+        const stopper = trackStop(log.sessionId || "");
+        const stopped = stopper.controller.signal;
         startSession(log.sessionId || "");
         records.upsert(log);
         submittingRecords.add(log.id);
@@ -120,20 +137,26 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
                 const started = performance.now();
                 let outcome: ImageOutcome;
                 try {
-                    const observation = log.tasks ? signal : undefined;
-                    observation?.throwIfAborted();
+                    // Without tasks a request outlives the page and saves its result, so only Stop aborts it.
+                    const observation = log.tasks ? AbortSignal.any([signal, stopped]) : stopped;
+                    observation.throwIfAborted();
                     const url = submit
                         ? await submit(slot.id, observation)
-                        : modelAssetUrl(((await models.tasks!.wait(slot.id, { signal, target: { page: "image", recordId: log.id } })).result as ModelAsset[])[0]);
+                        : modelAssetUrl(((await models.tasks!.wait(slot.id, { signal: observation, target: { page: "image", recordId: log.id } })).result as ModelAsset[])[0]);
                     outcome = { image: await prepareImageResult(slot.id, url, started, observation) };
                 } catch (error) {
-                    if (log.tasks && signal.aborted) return;
-                    const text = error instanceof ModelExecutionError ? error.message : t("workbench:create.gen.imageFailed");
-                    if (log.tasks && error instanceof ModelExecutionError && error.code === "MODEL_UNAVAILABLE") {
-                        records.update(log.id, (current) => current.kind === "image" ? applyImageOutcome(current, slot.id, { error: text }, current.durationMs) : current);
-                        return;
+                    if (stopped.aborted) {
+                        if (log.tasks) await cancelTask(slot.id, { page: "image", recordId: log.id });
+                        outcome = { error: t("workbench:nodeStatus.canceled") };
+                    } else {
+                        if (log.tasks && signal.aborted) return;
+                        const text = error instanceof ModelExecutionError ? error.message : t("workbench:create.gen.imageFailed");
+                        if (log.tasks && error instanceof ModelExecutionError && error.code === "MODEL_UNAVAILABLE") {
+                            records.update(log.id, (current) => current.kind === "image" ? applyImageOutcome(current, slot.id, { error: text }, current.durationMs) : current);
+                            return;
+                        }
+                        outcome = { error: text };
                     }
-                    outcome = { error: text };
                 }
                 const durationMs = Date.now() - log.createdAt;
                 try {
@@ -152,13 +175,14 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
                     records.update(log.id, (current) => current.kind === "image" ? applyImageOutcome(current, slot.id, { error: t("workbench:create.gen.resultNotSaved") }, durationMs) : current);
                 }
             }));
-            if (signal.aborted) return;
+            if (signal.aborted || stopped.aborted) return;
             if (!log.tasks) {
                 const stored = await readImageLog(log.id).catch(() => null);
                 if (stored?.images.length) toast.success(t("workbench:create.gen.imageDone"), workbenchMessageOptions.success);
                 else toast.error(t("workbench:create.gen.imageIncomplete"), workbenchMessageOptions.error);
             }
         } finally {
+            stopper.release();
             submittingRecords.delete(log.id);
             finishSession(log.sessionId || "");
         }
@@ -176,7 +200,7 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
         options.onLog?.(log);
         if (models.tasks) log.tasks = log.slots.map((slot) => ({ taskId: slot.id }));
         await runImageLog(log, async (slotId, signal) => {
-            const requestOptions = log.tasks ? { taskId: slotId, signal, target: { page: "image" as const, recordId: log.id } } : undefined;
+            const requestOptions = log.tasks ? { taskId: slotId, signal, target: { page: "image" as const, recordId: log.id } } : { signal };
             const requestConfig = { ...activeConfig, model, count: "1" };
             const images = log.references.length
                 ? await requestEdit(requestConfig, options.prompt, log.references, requestOptions)
@@ -185,10 +209,13 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
         }, options.onStarted);
     }
 
-    async function pollVideoLog(log: VideoLog, justSubmitted = false, immediate?: VideoGenerationResult) {
-        const signal = pageSignal.current.signal;
-        if ((!immediate && (signal.aborted || !(log.taskId && models.tasks || log.task))) || activeVideoLogs.current.has(log.id) || savingVideoResults.has(log.id)) return false;
+    async function pollVideoLog(log: VideoLog, justSubmitted = false, immediate?: VideoGenerationResult, stopped?: AbortSignal) {
+        const page = pageSignal.current.signal;
+        if ((!immediate && (page.aborted || !(log.taskId && models.tasks || log.task))) || activeVideoLogs.current.has(log.id) || savingVideoResults.has(log.id)) return false;
         if (hasUnverifiedVideoTask(log)) return false;
+        const stopper = stopped ? undefined : trackStop(log.sessionId || "");
+        stopped ??= stopper!.controller.signal;
+        const signal = AbortSignal.any([page, stopped]);
         activeVideoLogs.current.add(log.id);
         startSession(log.sessionId || "");
         let received = false;
@@ -207,8 +234,9 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
                 received = true;
                 delivery = makeVideoDelivery(log, { status: "success", video: await prepareVideoResult(log.generationId, result, log.createdAt) });
             } catch (error) {
+                if (stopped.aborted && !received) return await stopVideo(log);
                 if (signal.aborted && !received) return false;
-                const pending = Boolean(log.task && !isVideoTaskFailed(error)) || Boolean(log.taskId && (received || isLocalVideoPending(error)));
+                const pending =Boolean(log.task && !isVideoTaskFailed(error)) || Boolean(log.taskId && (received || isLocalVideoPending(error)));
                 const detail = error instanceof ModelExecutionError ? error.message : t("workbench:create.gen.videoFailed");
                 delivery = makeVideoDelivery(log, pending ? { status: "waiting", error: detail } : { status: "failed", error: detail });
             }
@@ -230,10 +258,17 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
             toast.error(t("workbench:create.gen.videoRecordNotSaved"), workbenchMessageOptions.error);
             return false;
         } finally {
+            stopper?.release();
             activeVideoLogs.current.delete(log.id);
             if (received) savingVideoResults.delete(log.id);
-            if (!signal.aborted) finishSession(log.sessionId || "");
+            if (!page.aborted) finishSession(log.sessionId || "");
         }
+    }
+
+    /** After Stop: cancels a local task (the cloud adapter cancels its own job on "task-stop") and records the video as canceled. */
+    async function stopVideo(log: VideoLog) {
+        if (log.taskId) await cancelTask(log.taskId, { page: "video", recordId: log.id });
+        return deliverVideo(log, makeVideoDelivery(log, { status: "failed", error: t("workbench:nodeStatus.canceled") }));
     }
 
     async function deliverVideo(log: VideoLog, delivery: VideoDelivery) {
@@ -263,7 +298,10 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
         options.onLog?.(log);
         generating.current = true;
         startSession(log.sessionId || "");
-        const signal = models.tasks ? pageSignal.current.signal : undefined;
+        const stopper = trackStop(log.sessionId || "");
+        const stopped = stopper.controller.signal;
+        // As with images, without tasks the submission outlives the page and only Stop aborts it.
+        const signal = models.tasks ? AbortSignal.any([pageSignal.current.signal, stopped]) : stopped;
         const taskId = models.tasks ? log.id : undefined;
         log.taskId = taskId;
         records.upsert(log);
@@ -278,7 +316,11 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
             try {
                 task = await createVideoGenerationTask(requestConfig, options.prompt, options.references, { signal, taskId, target: { page: "video", recordId: log.id } });
             } catch (error) {
-                if (signal?.aborted) return;
+                if (stopped.aborted) {
+                    await stopVideo(log);
+                    return;
+                }
+                if (signal.aborted) return;
                 const pending = models.tasks && isLocalVideoPending(error);
                 const detail = error instanceof ModelExecutionError ? error.message : t("workbench:create.gen.videoFailed");
                 await deliverVideo(log, makeVideoDelivery(log, pending ? { status: "waiting", error: detail } : { status: "failed", error: detail }));
@@ -292,7 +334,7 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
                 records.update(log.id, (current) => current.kind === "video" ? { ...current, task: remote } : current);
             }
             if (!task.result) submittingRecords.delete(log.id);
-            await pollVideoLog(log, true, task.result);
+            await pollVideoLog(log, true, task.result, stopped);
         } catch (error) {
             if (!pageSignal.current.signal.aborted) {
                 console.error("[create] save video submission", error);
@@ -300,6 +342,7 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
                 toast.error(t("workbench:create.gen.videoRecordNotSaved"), workbenchMessageOptions.error);
             }
         } finally {
+            stopper.release();
             generating.current = false;
             submittingRecords.delete(log.id);
             finishSession(log.sessionId || "");
@@ -320,7 +363,8 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
         startSession(log.sessionId || "");
         records.upsert(log);
         submittingRecords.add(log.id);
-        const signal = pageSignal.current.signal;
+        const stopper = trackStop(log.sessionId || "");
+        const signal = AbortSignal.any([pageSignal.current.signal, stopper.controller.signal]);
         try {
             await storage.audioRecords.setItem(log.id, serializeLog(log));
             notifyCreateSessionsChanged();
@@ -336,16 +380,18 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
             }).catch((error) => console.error("[assets] register generated audio", error));
             if (!signal.aborted) toast.success(t("workbench:create.gen.audioDone"), workbenchMessageOptions.success);
         } catch (error) {
-            if (signal.aborted) return;
-            const detail = error instanceof ModelExecutionError ? error.message : t("workbench:create.gen.audioFailed");
+            const stopped = stopper.controller.signal.aborted;
+            if (signal.aborted && !stopped) return;
+            const detail = stopped ? t("workbench:nodeStatus.canceled") : error instanceof ModelExecutionError ? error.message : t("workbench:create.gen.audioFailed");
             try {
                 await saveAudioChange(log.id, log.generationId, Date.now() - log.createdAt, { status: "failed", error: detail });
                 await syncLog(log);
             } catch (saveError) {
                 console.error("[create] save audio result", saveError);
             }
-            toast.error(detail, workbenchMessageOptions.error);
+            if (!stopped) toast.error(detail, workbenchMessageOptions.error);
         } finally {
+            stopper.release();
             generating.current = false;
             submittingRecords.delete(log.id);
             finishSession(log.sessionId || "");
@@ -370,6 +416,7 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
         generateVideo,
         generateAudio,
         resume,
+        stop,
         waitVideoResult(log: VideoLog) { void pollVideoLog(log); },
     };
 }

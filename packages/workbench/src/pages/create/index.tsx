@@ -14,6 +14,7 @@ import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { ImagePreviewGroup } from "@workbench/components/ui/image-preview-group";
 import { PromptSelectDialog } from "@workbench/components/prompts/prompt-select-dialog";
 import { AssetPickerModal } from "@workbench/components/canvas/asset-picker-modal";
+import { CanvasDialog } from "@workbench/components/canvas/canvas-dialog";
 import { useGroupedImagePreview } from "@workbench/hooks/use-grouped-image-preview";
 import { useReferenceImages } from "@workbench/hooks/use-reference-images";
 import { useReferencePaste } from "@workbench/hooks/use-reference-paste";
@@ -58,6 +59,7 @@ export default function CreatePage() {
     const [promptDialogOpen, setPromptDialogOpen] = useState(false);
     const [assetPickerOpen, setAssetPickerOpen] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
+    const [stopSessionId, setStopSessionId] = useState<string | null>(null);
     const feed = useRef<HTMLDivElement>(null);
     const touched = useRef(false);
     const pageSignal = useRef(new AbortController());
@@ -83,6 +85,9 @@ export default function CreatePage() {
     const agentRunning = agent.runningSession === activeSessionId;
     const contextWindow = findGroupModel(effectiveConfig, effectiveConfig.textModel)?.model?.agentSettings?.contextWindow;
     const running = Boolean(generation.runningSessions[activeSessionId]) || Boolean(agent.runningSession);
+    // The Stop confirmation closes by itself once that session has nothing left running.
+    const stopTarget = stopSessionId && generation.runningSessions[stopSessionId] ? stopSessionId : null;
+    useEffect(() => { if (stopSessionId && !stopTarget) setStopSessionId(null); }, [stopSessionId, stopTarget]);
 
     const applySessionMode = useCallback((id: string) => {
         if (agent.threads.some((thread) => thread.id === id)) setType("agent");
@@ -462,7 +467,7 @@ export default function CreatePage() {
         onOpenPrompts: () => setPromptDialogOpen(true),
         onOpenAssets: () => setAssetPickerOpen(true),
         openConfigDialog,
-        onStop: agentRunning ? agent.stop : undefined,
+        onStop: agentRunning ? agent.stop : generation.runningSessions[activeSessionId] ? () => setStopSessionId(activeSessionId) : undefined,
     };
     const composer = <CreateComposer {...composerProps} />;
 
@@ -508,6 +513,12 @@ export default function CreatePage() {
             </GenerationWorkspaceSheet>
             <PromptSelectDialog open={promptDialogOpen} onOpenChange={setPromptDialogOpen} onSelect={setPrompt} />
             <AssetPickerModal open={assetPickerOpen} parentSignal={pageSignal.current.signal} onInsert={insertPickedAsset} onClose={() => setAssetPickerOpen(false)} />
+            {stopTarget && <CanvasDialog title={t("canvasLibrary.stopTitle")} description={t("canvasLibrary.stopDescription")} open onClose={() => setStopSessionId(null)}>
+                <footer className="mt-3 flex justify-end gap-2">
+                    <Button type="button" variant="outline" size="sm" data-cancel onClick={() => setStopSessionId(null)}>{t("canvasLibrary.keepGenerating")}</Button>
+                    <Button type="button" variant="destructive" size="sm" onClick={() => { generation.stop(stopTarget); setStopSessionId(null); }}>{t("nodePrompt.stop")}</Button>
+                </footer>
+            </CanvasDialog>}
             {preview ? <ImagePreviewGroup items={preview.items} current={preview.index} open onChange={preview.select} onOpenChange={(open) => { if (!open) preview.close(); }} /> : null}
         </main>
     );
