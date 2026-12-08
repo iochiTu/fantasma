@@ -7,8 +7,11 @@ import {
     modelListSchema,
     redeemReferralResponseSchema,
     referralResponseSchema,
+    shortDraftResponseSchema,
     type ApiErrorCode,
     type GenerationRequest,
+    type RenderRequestInput,
+    type ShortDraftRequest,
 } from "@fantasmai/contracts";
 import { accessToken } from "./auth";
 import { devMachineHost } from "./devMachine";
@@ -31,7 +34,10 @@ export class ApiClientError extends Error {
     }
 }
 
-async function request<T>(path: string, schema: { parse(input: unknown): T }, init: { method?: string; body?: unknown; public?: boolean } = {}): Promise<T> {
+/** A JSON body, or (raw) a file sent as it is. */
+type RequestInit = { method?: string; body?: unknown; raw?: Blob | ArrayBuffer; public?: boolean };
+
+async function request<T>(path: string, schema: { parse(input: unknown): T }, init: RequestInit = {}): Promise<T> {
     const token = await accessToken();
     if (!token && !init.public) throw new ApiClientError("UNAUTHENTICATED", 401);
     let response: Response;
@@ -41,9 +47,9 @@ async function request<T>(path: string, schema: { parse(input: unknown): T }, in
             headers: {
                 ...(token ? { Authorization: `Bearer ${token}` } : {}),
                 "Accept-Language": i18n.language,
-                ...(init.body === undefined ? {} : { "Content-Type": "application/json" }),
+                ...(init.raw ? { "Content-Type": "application/octet-stream" } : init.body === undefined ? {} : { "Content-Type": "application/json" }),
             },
-            body: init.body === undefined ? undefined : JSON.stringify(init.body),
+            body: init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
         });
     } catch {
         throw new ApiClientError("NETWORK", 0);
@@ -71,5 +77,11 @@ export const api = {
     referral: () => request("/v1/referrals", referralResponseSchema),
     redeemReferral: (code: string) => request("/v1/referrals/redeem", redeemReferralResponseSchema, { method: "POST", body: { code } }),
     asset: (id: string) => request(`/v1/assets/${encodeURIComponent(id)}`, assetResponseSchema),
+    /** Upload a file (an image, or audio for a render's music); the server reads its type from the bytes. */
+    uploadAsset: (file: Blob | ArrayBuffer) => request("/v1/assets", assetResponseSchema, { method: "POST", raw: file }),
+    /** A short's shots, drafted from an idea by a text model. */
+    draftShort: (body: Partial<ShortDraftRequest> & Pick<ShortDraftRequest, "idea">) => request("/v1/shorts/draft", shortDraftResponseSchema, { method: "POST", body }),
+    /** Join clips into one video. Followed like a generation (kind "render"). */
+    createRender: (body: RenderRequestInput) => request("/v1/renders", generationJobResponseSchema, { method: "POST", body }),
     assets: (cursor?: string) => request(`/v1/assets?limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, assetListSchema),
 };

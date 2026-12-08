@@ -12,6 +12,7 @@ import { JobEvents } from "./events";
 import { JobRunner, JobService, allowAllModerator, type Moderator } from "./jobs";
 import { fetchPublicUrl, type RemoteFetcher } from "./remote";
 import type { Renderer } from "./render";
+import { ShortService } from "./shorts";
 import { Store } from "./store";
 import { TextService } from "./text";
 
@@ -25,6 +26,7 @@ export type Services = {
     jobs: JobService;
     runner: JobRunner;
     text: TextService;
+    shorts: ShortService;
     billing: BillingService;
     assets: AssetService;
     auth: Authenticator;
@@ -75,7 +77,8 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const runner = new JobRunner({ store, catalog, blobs, events, config, now, renderer, fetch, log });
     const jobs = new JobService({ store, catalog, blobs, events, config, now, renderer, moderator, wake: () => runner.wake() });
     const text = new TextService({ store, catalog, config, log });
+    const shorts = new ShortService({ catalog, text, moderator });
     const billing = new BillingService({ store, payments, packs, config, now, log });
     const assets = new AssetService({ store, blobs, fetchRemote });
-    return { config, database, store, blobs, catalog, events, jobs, runner, text, billing, assets, auth, now };
+    return { config, database, store, blobs, catalog, events, jobs, runner, text, shorts, billing, assets, auth, now };
 }

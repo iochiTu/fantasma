@@ -49,6 +49,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   stopped with the `/v1/generations/:id` routes and costs 1 credit per started 10 s. It runs inside the job runner (`apps/api/src/render.ts`)
   and needs `ffmpeg`/`ffprobe` on PATH (`brew install ffmpeg`; the API image installs it); without them renders are refused
   and the FFmpeg tests skip. API tests use a fake renderer (`setup({ renderer })`).
+  Short Story (mobile `short-story.tsx`): `POST /v1/shorts/draft` has `text-quality` draft 3–8 shots as JSON (`apps/api/src/shorts.ts`;
+  with the mock text provider it returns a free draft made from the idea); the phone keeps the shot list (`src/shortStory.ts`,
+  AsyncStorage), starts the clips a few at a time and then calls `/v1/renders` (`shortRenderRequest` in contracts).
   Credit packs (`/v1/billing/*`) sell through Stripe Checkout with `STRIPE_SECRET_KEY` (use an `sk_test_` key; payments that
   clear later need the webhook: `stripe listen --forward-to localhost:8787/v1/billing/webhook` and its `STRIPE_WEBHOOK_SECRET`);
   without a key a mock adds the credits without paying.

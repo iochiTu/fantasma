@@ -119,3 +119,24 @@ test("renders: length from trimmed clips, one credit per started 10 s, output si
     assert.deepEqual([nearestAspectRatio(1920, 1080), nearestAspectRatio(720, 1280), nearestAspectRatio(1000, 1100)], ["16:9", "9:16", "1:1"]);
     assert.equal(renderRequestSchema.safeParse({ kind: "render", clips: [{ assetId: "a", startSec: 4, endSec: 3 }] }).success, false);
 });
+
+test("shorts: lengths snap to what the model makes; captions follow the clips; the render joins them", async () => {
+    const { shortCaptions, shortRenderRequest, snapDuration } = await import("../src/shorts.ts");
+    const { renderRequestSchema } = await import("../src/render.ts");
+    assert.deepEqual([snapDuration(5, [4, 6, 8]), snapDuration(7, [10, 4, 6]), snapDuration(99, [4, 6]), snapDuration(3, [])], [6, 6, 6, 3]);
+    const clips = [
+        { assetId: "a", durationSec: 6, caption: "Once upon a time" },
+        { assetId: "b", durationSec: 4, caption: "  " },
+        { assetId: "c", durationSec: 5.5, caption: "The end" },
+    ];
+    assert.deepEqual(shortCaptions(clips), [
+        { text: "Once upon a time", startSec: 0.1, endSec: 5.85 },
+        { text: "The end", startSec: 10.1, endSec: 15.35 },
+    ]);
+    const render = renderRequestSchema.parse(shortRenderRequest({ title: "Fox", aspectRatio: "9:16", clips, captions: true, musicAssetId: "m" }));
+    assert.deepEqual(render.clips.map((clip) => clip.assetId), ["a", "b", "c"]);
+    assert.equal(render.captions.length, 2);
+    assert.deepEqual(render.music, { assetId: "m", volume: 1, startSec: 0 });
+    assert.equal(render.clipAudio, false);
+    assert.deepEqual(renderRequestSchema.parse(shortRenderRequest({ title: "Fox", aspectRatio: "9:16", clips, captions: false })).captions, []);
+});

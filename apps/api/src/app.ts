@@ -342,6 +342,12 @@ export function createApp(services: Services) {
         return c.json({ job: await jobToContract(store, job, signerFor(c)) }, existing ? 200 : 202);
     });
 
+    /** Drafts a short's shots from an idea with a text model (charged by tokens). The client keeps the shot list. */
+    app.post("/v1/shorts/draft", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json(await services.shorts.draft(c.get("user"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }));
+    });
+
     app.get("/v1/generations", async (c) => {
         const rows = await store.listJobs(c.get("user").id, clampLimit(c.req.query("limit"), 20, 100));
         return c.json({ jobs: await jobsToContract(store, rows, signerFor(c)) });

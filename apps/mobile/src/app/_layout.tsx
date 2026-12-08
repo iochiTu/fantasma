@@ -24,6 +24,7 @@ function RootStack() {
             <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t("common:app.name") }} />
             <Stack.Screen name="image" options={{ title: t("image.title") }} />
             <Stack.Screen name="short" options={{ title: t("short.title") }} />
+            <Stack.Screen name="short-story" options={{ title: t("short.shortStory") }} />
             <Stack.Screen name="story" options={{ title: t("story.title") }} />
             <Stack.Screen name="asset/[id]" options={{ title: t("library.title") }} />
             <Stack.Screen name="sign-in" options={{ title: t("auth.title"), presentation: "modal" }} />

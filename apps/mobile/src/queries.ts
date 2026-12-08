@@ -1,5 +1,5 @@
-import { isFinishedStatus, type Asset, type GenerationRequest } from "@fantasmai/contracts";
-import { QueryClient, useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
+import { isFinishedStatus, type Asset, type GenerationJob, type GenerationRequest } from "@fantasmai/contracts";
+import { QueryClient, useInfiniteQuery, useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ApiClientError, api, errorCode } from "./api";
 import { onAccountChange, useAuth } from "./auth";
@@ -54,17 +54,32 @@ export function useRedeemReferral() {
     });
 }
 
+const jobQuery = (id: string) => ({
+    queryKey: queryKeys.job(id),
+    queryFn: () => api.generation(id),
+    refetchInterval: (query: { state: { data?: { job: GenerationJob } } }) => {
+        const job = query.state.data?.job;
+        return job && isFinishedStatus(job.status) ? false : 2000;
+    },
+});
+
 /** A generation job, polled until it finishes. */
 export function useJob(id: string | undefined) {
-    return useQuery({
-        queryKey: queryKeys.job(id ?? ""),
-        queryFn: () => api.generation(id!),
-        enabled: Boolean(id),
-        refetchInterval: (query) => {
-            const job = query.state.data?.job;
-            return job && isFinishedStatus(job.status) ? false : 1500;
-        },
-    });
+    return useQuery({ ...jobQuery(id ?? ""), enabled: Boolean(id) });
+}
+
+/** Several jobs, each polled until it finishes; by id. The balance and library refresh as each one ends. */
+export function useJobs(ids: string[]): Map<string, GenerationJob> {
+    const results = useQueries({ queries: ids.map((id) => jobQuery(id)) });
+    const jobs = new Map<string, GenerationJob>();
+    results.forEach((result) => { if (result.data) jobs.set(result.data.job.id, result.data.job); });
+    const finished = [...jobs.values()].filter((job) => isFinishedStatus(job.status)).map((job) => job.id).sort().join(",");
+    useEffect(() => {
+        if (!finished) return;
+        void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.assets });
+    }, [finished]);
+    return jobs;
 }
 
 /**
