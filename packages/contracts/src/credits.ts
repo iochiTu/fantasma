@@ -3,8 +3,9 @@ import { z } from "zod";
 /**
  * Why the balance changed. The ledger is append-only: corrections are new entries, never edits.
  * referral_bonus: for redeeming an invite code; referral_reward: for an invited account's first generation.
+ * purchase_refund: takes back a purchase's credits when the store refunds it.
  */
-export const CREDIT_REASONS = ["signup_grant", "generation", "refund", "purchase", "adjustment", "referral_bonus", "referral_reward"] as const;
+export const CREDIT_REASONS = ["signup_grant", "generation", "refund", "purchase", "purchase_refund", "adjustment", "referral_bonus", "referral_reward"] as const;
 export const creditReasonSchema = z.enum(CREDIT_REASONS);
 export type CreditReason = z.infer<typeof creditReasonSchema>;
 

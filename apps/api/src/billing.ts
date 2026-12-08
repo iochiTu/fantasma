@@ -181,7 +181,7 @@ const MAX_CHECKOUTS_PER_HOUR = 20;
 export function purchaseToContract(row: PurchaseRow): Purchase {
     return {
         id: row.id, packId: row.packId, credits: row.credits, price: { amount: row.amount, currency: row.currency },
-        status: row.status, createdAt: row.createdAt, ...(row.paidAt ? { paidAt: row.paidAt } : {}),
+        status: row.status, createdAt: row.createdAt, ...(row.paidAt ? { paidAt: row.paidAt } : {}), ...(row.refundedAt ? { refundedAt: row.refundedAt } : {}),
     };
 }
 

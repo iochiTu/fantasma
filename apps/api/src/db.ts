@@ -405,4 +405,15 @@ const MIGRATIONS = [
     CREATE INDEX push_devices_user ON push_devices(user_id, updated_at);
     ALTER TABLE push_devices ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- Credit packs bought in the phone apps (App Store, Google Play, through RevenueCat) are purchases too, with
+    -- the store's transaction id (one purchase per transaction), whether it was a sandbox (test) purchase, and
+    -- when a refund took its credits back. A refunded purchase has two ledger entries: its credits and their return.
+    ALTER TABLE purchases ADD COLUMN transaction_id TEXT;
+    ALTER TABLE purchases ADD COLUMN sandbox BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE purchases ADD COLUMN refunded_at TIMESTAMPTZ;
+    CREATE UNIQUE INDEX purchases_transaction ON purchases(provider, transaction_id) WHERE transaction_id IS NOT NULL;
+    DROP INDEX credit_entries_purchase;
+    CREATE UNIQUE INDEX credit_entries_purchase ON credit_entries(purchase_id, reason) WHERE purchase_id IS NOT NULL;
+    `,
 ];

@@ -130,6 +130,7 @@ Features, each off without its key (the API logs which are on when it starts):
 The API logs each provider it set up when it starts.
 | `EXPO_ACCESS_TOKEN` | Only if the app's EAS project turns on enhanced push security. Push notifications need no key otherwise; APNs and FCM credentials live in the EAS project. |
 | `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` | Buy credits. Use a test-mode key (`sk_test_…`). With the key set, the API won't start without the webhook secret. |
+| `REVENUECAT_WEBHOOK_SECRET` | Buy credits in the phone apps. RevenueCat → Integrations → Webhooks: URL `https://fantasmai-api-staging.fly.dev/v1/billing/store/webhook`, HMAC signing on; its signing secret goes here. `STORE_SANDBOX=refuse` ignores sandbox purchases (keep the default on staging). |
 
 Stripe webhook, in test mode: Workbench → Webhooks → Create an event destination → Your account, payload format
 **Snapshot** (not Thin: the API reads the Checkout Session from the event), events `checkout.session.completed`,

@@ -6,6 +6,7 @@ import type { CreditPack } from "@fantasmai/contracts";
 import { createApp } from "../src/app.ts";
 import type { IdentityAdmin } from "../src/auth.ts";
 import type { PaymentProvider } from "../src/billing.ts";
+import type { StoreBillingConfig } from "../src/iap.ts";
 import type { BlobStore } from "../src/blobs.ts";
 import { testConfig, type ApiConfig } from "../src/config.ts";
 import { lazyDatabase, memoryDatabase, migrate, postgresDatabase, type Database } from "../src/db.ts";
@@ -75,7 +76,7 @@ export { GatewayError };
 
 export type Setup = ReturnType<typeof setup>;
 
-export function setup({ config, adapters, fetch, chat, moderator, payments, packs, blobs, fetchRemote, renderer, identities, pushSender }: {
+export function setup({ config, adapters, fetch, chat, moderator, payments, packs, storeBilling, blobs, fetchRemote, renderer, identities, pushSender }: {
     config?: Partial<ApiConfig>;
     adapters?: (now: () => number) => Partial<Record<string, ProviderAdapter>>;
     fetch?: FetchLike;
@@ -84,6 +85,8 @@ export function setup({ config, adapters, fetch, chat, moderator, payments, pack
     moderator?: Moderator;
     payments?: PaymentProvider | null;
     packs?: CreditPack[];
+    /** In-app purchases (RevenueCat or the mock); off by default. */
+    storeBilling?: StoreBillingConfig | null;
     blobs?: BlobStore;
     /** Stands in for downloading images agents give by URL. */
     fetchRemote?: RemoteFetcher;
@@ -104,6 +107,7 @@ export function setup({ config, adapters, fetch, chat, moderator, payments, pack
         moderator,
         payments,
         packs,
+        storeBilling,
         blobs,
         now,
         fetch,

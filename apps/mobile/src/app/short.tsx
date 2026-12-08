@@ -12,6 +12,7 @@ import { registerForPush, useWatchedJobs } from "../push";
 import { startShortStory, useShortStory } from "../shortStory";
 import { durationsOf, resolutionLabel, resolutionsOf } from "../video";
 import { AssetPreview, MediaActions } from "../components/media";
+import { BuyCreditsLink } from "../components/credits";
 import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
 import { useGeneration, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
@@ -185,6 +186,7 @@ export default function ShortVideoScreen() {
             {quickClip && available !== undefined ? <Text style={{ color: affordable ? theme.textMuted : theme.text, fontSize: 13, textAlign: "center" }}>
                 {affordable ? t("common:credits.available", { credits: t("common:credits.amount", { count: available }) }) : t("errors:INSUFFICIENT_CREDITS")}
             </Text> : null}
+            {quickClip && available !== undefined && !affordable ? <BuyCreditsLink /> : null}
             {quickClip && failure ? <Text accessibilityLiveRegion="polite" style={{ color: theme.text, fontSize: 14, textAlign: "center" }}>{t(`errors:${failure}`)}</Text> : null}
         </Card>
     </Screen>;

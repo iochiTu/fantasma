@@ -55,6 +55,11 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Credit packs (`/v1/billing/*`) sell through Stripe Checkout with `STRIPE_SECRET_KEY` (use an `sk_test_` key; payments that
   clear later need the webhook: `stripe listen --forward-to localhost:8787/v1/billing/webhook` and its `STRIPE_WEBHOOK_SECRET`);
   without a key a mock adds the credits without paying.
+  In the phone apps the same packs sell as in-app products `credits_<credits>` through RevenueCat (`apps/api/src/iap.ts`,
+  mobile `src/purchases.ts`, Profile → Buy credits): credits arrive only by RevenueCat's HMAC-signed webhook
+  (`REVENUECAT_WEBHOOK_SECRET`, `POST /v1/billing/store/webhook`), and a refund takes them back. Without the secret, development
+  sells through a mock (`POST /v1/billing/store/mock`). Only a development or store build with `EXPO_PUBLIC_REVENUECAT_IOS_KEY`/
+  `_ANDROID_KEY` can buy from a store; Expo Go and the web can only buy from the mock. API tests: `setup({ storeBilling })`.
   Sign-in: Supabase Auth when `SUPABASE_URL` is set (API) and `EXPO_PUBLIC_SUPABASE_URL` + `_PUBLISHABLE_KEY` (mobile `.env`);
   otherwise a dev stub (`Authorization: Bearer dev_<id>`) that production refuses. The email OTP template is in `supabase/templates/`.
   Account deletion (`DELETE /v1/me` with `{"confirm":true}`, session only; `apps/api/src/account.ts`) stops open jobs, deletes the

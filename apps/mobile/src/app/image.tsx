@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { errorCode } from "../api";
 import { useAuth } from "../auth";
 import { AssetPreview, MediaActions } from "../components/media";
+import { BuyCreditsLink } from "../components/credits";
 import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel } from "../components/ui";
 import { useGeneration, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
@@ -85,6 +86,7 @@ export default function ImageStudioScreen() {
             {available !== undefined ? <Text style={{ color: affordable ? theme.textMuted : theme.text, fontSize: 13, textAlign: "center" }}>
                 {affordable ? t("common:credits.available", { credits: t("common:credits.amount", { count: available }) }) : t("errors:INSUFFICIENT_CREDITS")}
             </Text> : null}
+            {available !== undefined && !affordable ? <BuyCreditsLink /> : null}
             {failure ? <Text accessibilityLiveRegion="polite" style={{ color: theme.text, fontSize: 14, textAlign: "center" }}>{t(`errors:${failure}`)}</Text> : null}
         </Card>
     </Screen>;

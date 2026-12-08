@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { packsFromEnv, paymentsFromEnv } from "./billing";
+import { storeBillingFromEnv } from "./iap";
 import { S3BlobStore, s3SettingsFromEnv } from "./blobs";
 import { adaptersFromEnv, chatProvidersFromEnv, routesFromEnv, textModelsFromEnv } from "./catalog";
 import { loadConfig } from "./config";
@@ -36,6 +37,7 @@ const services = createServices({
     moderator: moderatorFromEnv(process.env, chat, textModels["text-fast"]) ?? allowAllModerator,
     payments: paymentsFromEnv(process.env),
     packs: packsFromEnv(process.env),
+    storeBilling: storeBillingFromEnv(process.env),
     blobs: s3 ? new S3BlobStore(s3) : undefined,
     renderer: ffmpeg?.renderer ?? null,
 });

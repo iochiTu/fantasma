@@ -55,7 +55,8 @@
           "savePhotosPermission": "Fantasmai saves the images and videos you create to your photo library.",
           "granularPermissions": []
         }
-      ]
+      ],
+      "./plugins/android-launch-mode.js"
     ]
   }
 }

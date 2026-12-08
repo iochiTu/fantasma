@@ -13,7 +13,8 @@ import { requestId } from "hono/request-id";
 import { streamSSE } from "hono/streaming";
 import { ZodError } from "zod";
 import { MAX_IMAGE_BYTES, apiKeyMayUse, apiKeyToContract, hashApiKeySecret, isApiKeyToken, newApiKeySecret, waitForJob } from "./agents";
-import { WebhookSignatureError } from "./billing";
+import { purchaseToContract, WebhookSignatureError } from "./billing";
+import { StoreWebhookError } from "./iap";
 import { EXTENSION_CONTENT_TYPES, STORAGE_KEY_PATTERN, signFileUrl, verifyFileSignature } from "./blobs";
 import { isAllowedOrigin } from "./config";
 import { ApiError, errorBody, validationError } from "./errors";
@@ -31,7 +32,7 @@ import type { UserRow } from "./store";
 type Env = { Variables: { locale: Locale; i18n: I18n; requestId: string; user: UserRow; apiKeyId?: string } };
 
 /** Routes that don't need a signed-in user. Files are protected by their URL signature instead. */
-const PUBLIC_PATHS = new Set(["/v1/locales", "/v1/models", "/v1/billing/webhook", "/v1/openapi.json"]);
+const PUBLIC_PATHS = new Set(["/v1/locales", "/v1/models", "/v1/billing/webhook", "/v1/billing/store/webhook", "/v1/openapi.json"]);
 /** OAuth discovery documents: public, and readable from any web page (browser-based MCP clients fetch them). */
 const WELL_KNOWN = "/.well-known/";
 
@@ -73,7 +74,7 @@ function decodeCursor(cursor: string | undefined) {
 }
 
 export function createApp(services: Services) {
-    const { config, store, catalog, jobs, events, auth, blobs, text, billing, assets, account, push, now } = services;
+    const { config, store, catalog, jobs, events, auth, blobs, text, billing, storeBilling, assets, account, push, now } = services;
     const app = new Hono<Env>();
 
     // File links go straight to storage where it can presign them (R2/S3). Otherwise the API serves the file, through
@@ -337,6 +338,36 @@ export function createApp(services: Services) {
             await billing.webhook(await c.req.text(), c.req.header("Stripe-Signature"));
         } catch (error) {
             if (error instanceof WebhookSignatureError) return c.json({ received: false }, 400);
+            throw error;
+        }
+        return c.json({ received: true });
+    });
+
+    /** The user's purchases since a moment (the app waits for an in-app purchase's credits to arrive). */
+    app.get("/v1/billing/purchases", async (c) => {
+        const since = Date.parse(c.req.query("since") ?? "");
+        if (Number.isNaN(since)) throw new ApiError("VALIDATION_FAILED", { since: ["invalid"] });
+        return c.json({ purchases: (await store.purchasesSince(c.get("user").id, since)).map(purchaseToContract) });
+    });
+
+    // ── Buying credits in the phone apps (App Store, Google Play) ───────────
+
+    /** The packs as in-app products (none where in-app purchases aren't set up). */
+    app.get("/v1/billing/store", (c) => c.json(storeBilling.info()));
+
+    /** Development: "buys" a pack without the store. */
+    app.post("/v1/billing/store/mock", bodyLimit({ maxSize: 8 * 1024 }), async (c) => {
+        const user = c.get("user");
+        const purchase = await storeBilling.mockPurchase(user, await c.req.json().catch(() => ({})));
+        return c.json({ purchase: purchaseToContract(purchase), credits: await store.balance(user.id) }, 201);
+    });
+
+    /** RevenueCat reports store purchases and refunds here (HMAC-signed, no user session). */
+    app.post("/v1/billing/store/webhook", bodyLimit({ maxSize: 512 * 1024 }), async (c) => {
+        try {
+            await storeBilling.webhook(await c.req.text(), c.req.header("X-RevenueCat-Webhook-Signature"));
+        } catch (error) {
+            if (error instanceof StoreWebhookError) return c.json({ received: false }, 401);
             throw error;
         }
         return c.json({ received: true });

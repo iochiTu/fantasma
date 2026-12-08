@@ -174,6 +174,20 @@
     "openSettings": "Abrir Ajustes",
     "finishedVideos": "Vídeos concluídos"
   },
+  "buyCredits": {
+    "title": "Comprar créditos",
+    "intro": "Os créditos pagam cada imagem e vídeo que você cria. Escolha um pacote:",
+    "bonus": "{{percent}} de bônus",
+    "buy": "Comprar por {{price}}",
+    "buying": "Comprando…",
+    "added": "Pronto: {{credits}} adicionados ao seu saldo.",
+    "pending": "Sua compra está aguardando aprovação. Os créditos serão adicionados quando ela for aprovada.",
+    "processing": "Sua compra foi concluída. Os créditos podem levar alguns minutos para chegar.",
+    "failed": "A compra não foi concluída, então nada foi cobrado.",
+    "testMode": "Modo de teste: nenhum pagamento real é cobrado.",
+    "storeNote": "O pagamento é feito pela {{store}}.",
+    "needsStoreApp": "Não é possível comprar créditos nesta versão do app. Use o app da App Store ou do Google Play."
+  },
   "auth": {
     "title": "Entrar",
     "intro": "Vamos enviar um código de 6 dígitos para o seu e-mail. Não precisa de senha.",

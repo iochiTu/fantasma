@@ -130,9 +130,13 @@ export type PurchaseRow = {
     currency: string;
     provider: string;
     checkoutId?: string;
+    /** In-app purchases: the store's transaction id. */
+    transactionId?: string;
+    sandbox: boolean;
     status: PurchaseStatus;
     createdAt: string;
     paidAt?: string;
+    refundedAt?: string;
 };
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -151,8 +155,8 @@ function toUser(row: Row): UserRow {
 function toPurchase(row: Row): PurchaseRow {
     return {
         id: String(row.id), userId: String(row.user_id), packId: String(row.pack_id), credits: Number(row.credits), amount: Number(row.amount),
-        currency: String(row.currency), provider: String(row.provider), checkoutId: opt(row.checkout_id), status: row.status as PurchaseStatus,
-        createdAt: time(row.created_at), paidAt: optTime(row.paid_at),
+        currency: String(row.currency), provider: String(row.provider), checkoutId: opt(row.checkout_id), transactionId: opt(row.transaction_id),
+        sandbox: Boolean(row.sandbox), status: row.status as PurchaseStatus, createdAt: time(row.created_at), paidAt: optTime(row.paid_at), refundedAt: optTime(row.refunded_at),
     };
 }
 
@@ -272,6 +276,11 @@ export class Store {
     // ── Users ────────────────────────────────────────────────────────────────
 
     /** Finds the user for an auth identity, creating it (with its signup grant) on first sight. */
+    async getUser(id: string): Promise<UserRow | undefined> {
+        const row = await this.one(this.db, "SELECT * FROM users WHERE id = $1", id);
+        return row ? toUser(row) : undefined;
+    }
+
     async ensureUser({ externalId, email, locale, signupCredits }: { externalId: string; email?: string; locale: Locale; signupCredits: number }): Promise<UserRow> {
         const existing = await this.one(this.db, "SELECT * FROM users WHERE external_id = $1", externalId);
         if (existing) {
@@ -313,7 +322,7 @@ export class Store {
             for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices"]) {
                 await this.run(tx, `DELETE FROM ${table} WHERE user_id = $1`, userId);
             }
-            await this.run(tx, "DELETE FROM purchases WHERE user_id = $1 AND status <> 'paid'", userId);
+            await this.run(tx, "DELETE FROM purchases WHERE user_id = $1 AND status NOT IN ('paid', 'refunded')", userId);
             await this.run(tx, "UPDATE users SET email = NULL, display_name = '', email_hash = $1, deleted_at = $2 WHERE id = $3",
                 user.email ? emailHash(String(user.email)) : null, iso(this.now()), userId);
             return { storageKeys: keys.map((row) => String(row.storage_key)) };
@@ -448,6 +457,48 @@ export class Store {
             await this.addEntry(tx, String(row.user_id), Number(row.credits), "purchase", undefined, id);
             return toPurchase(paid!);
         });
+    }
+
+    /**
+     * Records a store purchase (paid on arrival) and adds its credits, once per store transaction however often
+     * it is reported. Returns the purchase and whether this call recorded it.
+     */
+    async recordStorePurchase(input: Pick<PurchaseRow, "userId" | "packId" | "credits" | "amount" | "currency" | "provider" | "sandbox"> & { transactionId: string }): Promise<{ purchase: PurchaseRow; created: boolean }> {
+        return this.db.transaction(async (tx) => {
+            const at = iso(this.now());
+            const row = await this.one(tx, `INSERT INTO purchases (id, user_id, pack_id, credits, amount, currency, provider, transaction_id, sandbox, status, created_at, paid_at)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'paid', $10, $10)
+                ON CONFLICT (provider, transaction_id) WHERE transaction_id IS NOT NULL DO NOTHING RETURNING *`,
+            `pur_${randomUUID()}`, input.userId, input.packId, input.credits, input.amount, input.currency, input.provider, input.transactionId, input.sandbox, at);
+            if (!row) {
+                const existing = await this.one(tx, "SELECT * FROM purchases WHERE provider = $1 AND transaction_id = $2", input.provider, input.transactionId);
+                return { purchase: toPurchase(existing!), created: false };
+            }
+            await this.addEntry(tx, input.userId, input.credits, "purchase", undefined, String(row.id));
+            return { purchase: toPurchase(row), created: true };
+        });
+    }
+
+    async purchaseByTransaction(provider: string, transactionId: string): Promise<PurchaseRow | undefined> {
+        const row = await this.one(this.db, "SELECT * FROM purchases WHERE provider = $1 AND transaction_id = $2", provider, transactionId);
+        return row ? toPurchase(row) : undefined;
+    }
+
+    /** Takes a paid purchase's credits back (the balance may go below zero). Once; undefined if it wasn't paid. */
+    async refundPurchase(id: string): Promise<PurchaseRow | undefined> {
+        return this.db.transaction(async (tx) => {
+            const row = await this.one(tx, "SELECT * FROM purchases WHERE id = $1 FOR UPDATE", id);
+            if (!row || row.status !== "paid") return undefined;
+            const refunded = await this.one(tx, "UPDATE purchases SET status = 'refunded', refunded_at = $1 WHERE id = $2 RETURNING *", iso(this.now()), id);
+            await this.addEntry(tx, String(row.user_id), -Number(row.credits), "purchase_refund", undefined, id);
+            return toPurchase(refunded!);
+        });
+    }
+
+    /** The user's purchases created since `since` (ms), newest first. */
+    async purchasesSince(userId: string, since: number, limit = 20): Promise<PurchaseRow[]> {
+        const rows = await this.all(this.db, "SELECT * FROM purchases WHERE user_id = $1 AND created_at >= $2 ORDER BY created_at DESC LIMIT $3", userId, iso(since), limit);
+        return rows.map(toPurchase);
     }
 
     /** A pending purchase that will never be paid: checkout expired, or the payment failed. */

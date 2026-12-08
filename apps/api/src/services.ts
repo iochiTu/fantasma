@@ -4,6 +4,7 @@ import type { ChatProvider, FetchLike, ProviderAdapter } from "@fantasmai/model-
 import { AccountService } from "./account";
 import { AssetService } from "./agents";
 import { BillingService, DEFAULT_PACKS, parsePacks, type PaymentProvider } from "./billing";
+import { StoreBillingService, type StoreBillingConfig } from "./iap";
 import { devAuthenticator, supabaseAuthenticator, supabaseIdentityAdmin, type Authenticator, type IdentityAdmin } from "./auth";
 import { LocalBlobStore, MemoryBlobStore, type BlobStore } from "./blobs";
 import { createCatalog, type Catalog, type Route, type TextModelId, type TextModelSetting } from "./catalog";
@@ -30,6 +31,7 @@ export type Services = {
     text: TextService;
     shorts: ShortService;
     billing: BillingService;
+    storeBilling: StoreBillingService;
     assets: AssetService;
     account: AccountService;
     push: PushService;
@@ -61,6 +63,8 @@ export type ServiceOptions = {
     /** Sells credit packs; null (the default) means credits can't be bought. */
     payments?: PaymentProvider | null;
     packs?: CreditPack[];
+    /** Sells the same packs in the phone apps (App Store, Google Play via RevenueCat); null (the default): not sold. */
+    storeBilling?: StoreBillingConfig | null;
     log?: Pick<Console, "info" | "error">;
     /** Downloads images agents give by URL. Default: public addresses only (fetchPublicUrl). */
     fetchRemote?: RemoteFetcher;
@@ -71,7 +75,7 @@ export type ServiceOptions = {
 };
 
 /** Wires the API's parts together. Tests pass fakes for adapters, fetch and the clock. */
-export function createServices({ config, database, adapters, chat, textModels, routes, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), blobs, log = console, fetchRemote = fetchPublicUrl, renderer = null, pushSender }: ServiceOptions): Services {
+export function createServices({ config, database, adapters, chat, textModels, routes, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), storeBilling = null, blobs, log = console, fetchRemote = fetchPublicUrl, renderer = null, pushSender }: ServiceOptions): Services {
     auth ??= config.auth.mode === "supabase"
         ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, fetch, now })
         : devAuthenticator;
@@ -92,7 +96,8 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const text = new TextService({ store, catalog, config, log });
     const shorts = new ShortService({ catalog, text, moderator });
     const billing = new BillingService({ store, payments, packs, config, now, log });
+    const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
     const assets = new AssetService({ store, blobs, fetchRemote });
     const account = new AccountService({ store, blobs, events, identities, log });
-    return { config, database, store, blobs, catalog, events, jobs, runner, text, shorts, billing, assets, account, push, auth, now };
+    return { config, database, store, blobs, catalog, events, jobs, runner, text, shorts, billing, storeBilling: iap, assets, account, push, auth, now };
 }

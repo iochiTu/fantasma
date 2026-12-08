@@ -2,8 +2,8 @@ import { z } from "zod";
 import { creditBalanceSchema } from "./credits";
 
 /**
- * Buying credits on the web: one-time credit packs paid through Stripe Checkout. Mobile apps sell
- * credits through the app stores instead (PLAN.md §4.5).
+ * Buying credits: one-time credit packs. The web pays through Stripe Checkout; the phone apps sell the same
+ * packs through the App Store and Google Play (via RevenueCat), as the stores require (PLAN.md §4.5).
  */
 
 /** An amount of money in the currency's smallest unit (cents for USD), as payment providers count it. */
@@ -35,8 +35,9 @@ export type BillingResponse = z.infer<typeof billingResponseSchema>;
 /**
  * pending: checkout started, not paid yet (or a slower payment method is still clearing).
  * paid: the credits were added. expired: checkout was abandoned. failed: the payment didn't go through.
+ * refunded: the store refunded it and its credits were taken back.
  */
-export const PURCHASE_STATUSES = ["pending", "paid", "expired", "failed"] as const;
+export const PURCHASE_STATUSES = ["pending", "paid", "expired", "failed", "refunded"] as const;
 export const purchaseStatusSchema = z.enum(PURCHASE_STATUSES);
 export type PurchaseStatus = z.infer<typeof purchaseStatusSchema>;
 
@@ -48,8 +49,38 @@ export const purchaseSchema = z.object({
     status: purchaseStatusSchema,
     createdAt: z.string(),
     paidAt: z.string().optional(),
+    refundedAt: z.string().optional(),
 });
 export type Purchase = z.infer<typeof purchaseSchema>;
+
+/** GET /v1/billing/purchases?since=<ISO time>: the user's purchases, newest first. */
+export const purchasesResponseSchema = z.object({ purchases: z.array(purchaseSchema) });
+export type PurchasesResponse = z.infer<typeof purchasesResponseSchema>;
+
+/** A credit pack as an in-app product: productId is its id in App Store Connect, Google Play and RevenueCat. */
+export const storeProductSchema = z.object({
+    productId: z.string(),
+    packId: z.string(),
+    credits: z.number().int().positive(),
+    /** The web price, for reference; the stores set (and show) their own prices. */
+    price: moneySchema,
+});
+export type StoreProduct = z.infer<typeof storeProductSchema>;
+
+/**
+ * GET /v1/billing/store: the packs the phone apps sell. live: real store purchases, whose credits arrive by
+ * RevenueCat's webhook; mock (development only): the app "buys" through POST /v1/billing/store/mock.
+ */
+export const storeBillingResponseSchema = z.object({
+    enabled: z.boolean(),
+    mode: z.enum(["live", "mock"]).optional(),
+    products: z.array(storeProductSchema),
+});
+export type StoreBillingResponse = z.infer<typeof storeBillingResponseSchema>;
+
+/** POST /v1/billing/store/mock (development): adds a pack's credits without paying. Answers with a PurchaseResponse. */
+export const storeMockPurchaseRequestSchema = z.object({ productId: z.string().min(1).max(100) });
+export type StoreMockPurchaseRequest = z.infer<typeof storeMockPurchaseRequestSchema>;
 
 /** POST /v1/billing/checkout */
 export const checkoutRequestSchema = z.object({

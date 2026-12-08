@@ -13,6 +13,7 @@ import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from "r
 import { useTranslation } from "react-i18next";
 import { ApiClientError, api, errorCode } from "../api";
 import { AssetPreview, MediaActions } from "../components/media";
+import { BuyCreditsLink } from "../components/credits";
 import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
 import { registerForPush, useWatchedJobs } from "../push";
 import { queryClient, queryKeys, useJobs, useMe, useModels } from "../queries";
@@ -277,7 +278,10 @@ export default function ShortStoryScreen() {
                 }}
             /> : null}
             {missingPrompt ? <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("shortStory.missingPrompt")}</Text>
-                : available !== undefined && available < clipCost ? <Text style={{ color: theme.text, fontSize: 13, textAlign: "center" }}>{t("errors:INSUFFICIENT_CREDITS")}</Text> : null}
+                : available !== undefined && available < clipCost ? <>
+                    <Text style={{ color: theme.text, fontSize: 13, textAlign: "center" }}>{t("errors:INSUFFICIENT_CREDITS")}</Text>
+                    <BuyCreditsLink />
+                </> : null}
         </Card> : <Card>
             <SectionLabel>{t("shortStory.finish")}</SectionLabel>
             <Row>

@@ -41,6 +41,7 @@ export default function ProfileScreen() {
                     {credits.held ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("common:credits.held", { credits: t("common:credits.amount", { count: credits.held }) })}</Text> : null}
                 </View>
             </View> : null}
+            {credits ? <PrimaryButton label={t("buyCredits.title")} onPress={() => router.push("/buy-credits")} /> : null}
             {auth.dev ? null : <TextButton label={t("auth.signOut")} onPress={() => void unregisterPush().finally(signOut)} />}
             <TextButton tone="danger" label={t("deleteAccount.title")} onPress={() => router.push("/delete-account")} />
         </Card> : null}

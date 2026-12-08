@@ -171,6 +171,20 @@
     "openSettings": "打开设置",
     "finishedVideos": "已完成的视频"
   },
+  "buyCredits": {
+    "title": "购买积分",
+    "intro": "每次生成图片和视频都会消耗积分。请选择一个积分包：",
+    "bonus": "多送 {{percent}}",
+    "buy": "{{price}} 购买",
+    "buying": "正在购买…",
+    "added": "完成：已为你的余额添加 {{credits}}。",
+    "pending": "你的购买正在等待批准，批准后即会添加积分。",
+    "processing": "购买已完成，积分可能需要几分钟才能到账。",
+    "failed": "购买未完成，因此没有扣款。",
+    "testMode": "测试模式：不会产生真实扣款。",
+    "storeNote": "付款由 {{store}} 处理。",
+    "needsStoreApp": "此版本的应用无法购买积分。请使用 App Store 或 Google Play 上的应用。"
+  },
   "auth": {
     "title": "登录",
     "intro": "我们会向你的邮箱发送 6 位验证码，无需密码。",

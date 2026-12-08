@@ -7,9 +7,12 @@ import {
     generationJobResponseSchema,
     meResponseSchema,
     modelListSchema,
+    purchaseResponseSchema,
+    purchasesResponseSchema,
     redeemReferralResponseSchema,
     referralResponseSchema,
     shortDraftResponseSchema,
+    storeBillingResponseSchema,
     type ApiErrorCode,
     type ContentReportRequestInput,
     type GenerationRequest,
@@ -97,5 +100,11 @@ export const api = {
     /** This phone gets notifications for jobs that ask (`notify`), in `locale`. */
     savePushDevice: (body: PushDevice) => request("/v1/push/devices", noContent, { method: "PUT", body }),
     removePushDevice: (token: string) => request("/v1/push/devices", noContent, { method: "DELETE", body: { token } }),
+    /** The credit packs sold in the app (App Store, Google Play, or the development mock). */
+    storeBilling: () => request("/v1/billing/store", storeBillingResponseSchema),
+    /** Development: adds a pack's credits without the store. */
+    mockStorePurchase: (productId: string) => request("/v1/billing/store/mock", purchaseResponseSchema, { method: "POST", body: { productId } }),
+    /** Purchases since a moment: a store purchase's credits arrive once the store reports it to the API. */
+    purchasesSince: (since: string) => request(`/v1/billing/purchases?since=${encodeURIComponent(since)}`, purchasesResponseSchema),
     assets: (cursor?: string) => request(`/v1/assets?limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, assetListSchema),
 };
