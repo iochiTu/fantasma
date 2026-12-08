@@ -65,6 +65,8 @@ export const api = {
     me: () => request("/v1/me", meResponseSchema),
     createGeneration: (body: GenerationRequest) => request("/v1/generations", generationJobResponseSchema, { method: "POST", body }),
     generation: (id: string) => request(`/v1/generations/${encodeURIComponent(id)}`, generationJobResponseSchema),
+    /** Stop a job: finished outputs are kept and charged, the rest of the hold is returned. */
+    cancelGeneration: (id: string) => request(`/v1/generations/${encodeURIComponent(id)}/cancel`, generationJobResponseSchema, { method: "POST" }),
     referral: () => request("/v1/referrals", referralResponseSchema),
     redeemReferral: (code: string) => request("/v1/referrals/redeem", redeemReferralResponseSchema, { method: "POST", body: { code } }),
     assets: (cursor?: string) => request(`/v1/assets?limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, assetListSchema),

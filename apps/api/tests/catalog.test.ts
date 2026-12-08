@@ -41,6 +41,18 @@ test("providers come from keys in settings; a provider that can't serve a model'
     assert.equal(wrongKind.get("minimax-h3-image")?.enabled, false);
 });
 
+test("development answers from mocks without keys: images from bfl's, video from minimax's route", () => {
+    const dev = adaptersFromEnv({}, { log: () => {} });
+    assert.deepEqual(Object.keys(dev).sort(), ["bfl", "minimax"]);
+    assert.deepEqual(dev.minimax.kinds, ["video"]);
+    const catalog = createCatalog(dev);
+    assert.deepEqual(pick(catalog.get("minimax-h3")), { provider: "minimax", providerModel: "MiniMax-H3", enabled: true });
+
+    const withVideo = adaptersFromEnv({ COMPSHARE_H3_API_KEY: "sk-ml-x" }, { log: () => {} });
+    assert.equal(withVideo.minimax, undefined, "a real video provider replaces the mock");
+    assert.equal(adaptersFromEnv({ MOCK_PROVIDERS: "0" }, { log: () => {} }).minimax, undefined);
+});
+
 function pick(model: { provider: string; providerModel: string; enabled: boolean } | undefined) {
     return model && { provider: model.provider, providerModel: model.providerModel, enabled: model.enabled };
 }

@@ -42,7 +42,18 @@
     "quickClipDescription": "Um clipe de 5 a 15 segundos a partir de um prompt ou de uma foto.",
     "shortStory": "História curta",
     "shortStoryDescription": "De 3 a 8 tomadas, de 15 a 60 segundos, com legendas e música.",
-    "placeholder": "Sobre o que deve ser o vídeo?"
+    "placeholder": "Sobre o que deve ser o vídeo?",
+    "empty": "Seu clipe vai aparecer aqui.",
+    "length": "Duração",
+    "resolution": "Resolução",
+    "generating": "Gerando seu clipe…",
+    "waitHint": "Os clipes levam um ou dois minutos. Você pode sair desta tela; o clipe ficará na sua biblioteca.",
+    "stop": "Parar",
+    "stopping": "Parando…",
+    "stopped": "Parado",
+    "stoppedHint": "Os créditos deste clipe foram devolvidos.",
+    "noModel": "Nenhum modelo de vídeo está disponível no momento.",
+    "resultLabel": "Clipe gerado: {{prompt}}"
   },
   "story": {
     "title": "História",

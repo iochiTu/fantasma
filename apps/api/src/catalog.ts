@@ -185,13 +185,18 @@ export function chatProvidersFromEnv(
 /**
  * Media providers from the environment (gateway `providerConfigsFromEnv`): presets that only need a key
  * (BFL_API_KEY, MINIMAX_API_KEY, COMPSHARE_H3_API_KEY…) and any `PROVIDER_<NAME>="<protocol> <base URL>"`.
- * Without a BFL key, development falls back to the local image mock; set MOCK_PROVIDERS=0 to turn that off.
+ * Without a BFL key, development falls back to the local image mock, and without any video provider to the
+ * local video mock; set MOCK_PROVIDERS=0 to turn that off.
  */
 export function adaptersFromEnv(env: NodeJS.ProcessEnv, { fetch = globalThis.fetch, log = console.log }: { fetch?: FetchLike; log?: (message: string) => void } = {}) {
     const allowMock = env.NODE_ENV !== "production" && env.MOCK_PROVIDERS !== "0";
     const adapters: Record<string, ProviderAdapter> = {};
     for (const config of providerConfigsFromEnv(env)) adapters[config.name] = createProviderAdapter(config, fetch);
     if (!adapters.bfl && allowMock) adapters.bfl = createMockAdapter({ provider: "bfl" });
+    // Video: without any provider that serves video, minimax-h3's first route answers from a placeholder clip.
+    if (allowMock && !Object.values(adapters).some((adapter) => adapter.mode !== "mock" && adapter.kinds.includes("video"))) {
+        adapters.minimax = createMockAdapter({ provider: "minimax", kinds: ["video"] });
+    }
     for (const [name, adapter] of Object.entries(adapters)) log(`[api] provider ${name}: ${adapter.mode === "mock" ? "mock" : adapter.kinds.join(", ")}`);
     if (!Object.keys(adapters).length) log("[api] no image or video providers (set a provider key: deploy/fly/README.md)");
     return adapters;

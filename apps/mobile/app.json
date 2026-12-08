@@ -45,7 +45,8 @@
           },
           "allowDynamicLocaleChangesAndroid": true
         }
-      ]
+      ],
+      "expo-video"
     ]
   }
 }

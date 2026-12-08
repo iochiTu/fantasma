@@ -42,7 +42,18 @@
     "quickClipDescription": "One 5–15 second clip from a prompt or a photo.",
     "shortStory": "Short story",
     "shortStoryDescription": "3–8 shots, 15–60 seconds, with captions and music.",
-    "placeholder": "What should the video be about?"
+    "placeholder": "What should the video be about?",
+    "empty": "Your clip will play here.",
+    "length": "Length",
+    "resolution": "Resolution",
+    "generating": "Generating your clip…",
+    "waitHint": "Clips take a minute or two. You can leave this screen; the clip will be in your library.",
+    "stop": "Stop",
+    "stopping": "Stopping…",
+    "stopped": "Stopped",
+    "stoppedHint": "Credits for this clip were returned.",
+    "noModel": "No video model is available right now.",
+    "resultLabel": "Generated clip: {{prompt}}"
   },
   "story": {
     "title": "Story",

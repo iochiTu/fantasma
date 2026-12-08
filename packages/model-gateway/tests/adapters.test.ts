@@ -148,3 +148,24 @@ test("mock: waits, then returns a real PNG scaled to at most 768px", async () =>
     await assert.rejects(mock.submit({ ...imageTask, prompt: "mock:reject" }), (error: GatewayError) => error.code === "MODERATION_BLOCKED");
     await assert.rejects(mock.submit(videoTask), (error: GatewayError) => error.code === "INVALID_INPUT");
 });
+
+test("mock video: waits, then returns a playable MP4 with the duration asked for", async () => {
+    let clock = 1_000;
+    const mock = createMockAdapter({ provider: "minimax", kinds: ["video"], now: () => clock });
+    assert.deepEqual(mock.kinds, ["video"]);
+    const handle = await mock.submit(videoTask);
+    clock += 7_999;
+    assert.deepEqual(await mock.poll(handle), { state: "pending" }, "video takes longer than an image");
+    clock += 1;
+    const done = await mock.poll(handle);
+    assert.equal(done.state, "succeeded");
+    if (done.state !== "succeeded") return;
+    assert.equal(done.output.contentType, "video/mp4");
+    assert.equal(done.output.durationSec, 6);
+    const mp4 = Buffer.from(done.output.url.replace("data:video/mp4;base64,", ""), "base64");
+    assert.equal(mp4.subarray(4, 8).toString("latin1"), "ftyp", "an MP4 starts with an ftyp box");
+
+    const failed = await mock.poll({ ...(await mock.submit({ ...videoTask, prompt: "x mock:fail" })), readyAt: "0" });
+    assert.equal(failed.state === "failed" && failed.error.code, "PROVIDER_FAILED");
+    await assert.rejects(mock.submit(imageTask), (error: GatewayError) => error.code === "INVALID_INPUT");
+});

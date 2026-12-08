@@ -1,13 +1,12 @@
-import { ASPECT_RATIO_KEYS, aspectRatioSchema, estimateCredits, isFinishedStatus, type AspectRatio, type GenerationRequest, type ModelTier } from "@fantasmai/contracts";
-import { useMutation } from "@tanstack/react-query";
+import { ASPECT_RATIO_KEYS, aspectRatioSchema, estimateCredits, type AspectRatio, type GenerationRequest, type ModelTier } from "@fantasmai/contracts";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ActivityIndicator, Image, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { api, errorCode } from "../api";
+import { errorCode } from "../api";
 import { useAuth } from "../auth";
 import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel } from "../components/ui";
-import { queryClient, queryKeys, useJob, useMe, useModels } from "../queries";
+import { useGeneration, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
 
 const ASPECT_VALUES: Record<AspectRatio, number> = { "1:1": 1, "16:9": 16 / 9, "9:16": 9 / 16 };
@@ -19,7 +18,6 @@ export default function ImageStudioScreen() {
     const [prompt, setPrompt] = useState("");
     const [tier, setTier] = useState<ModelTier>("fast");
     const [aspect, setAspect] = useState<AspectRatio>("1:1");
-    const [jobId, setJobId] = useState<string>();
     const [notice, setNotice] = useState(false);
 
     const router = useRouter();
@@ -38,25 +36,9 @@ export default function ImageStudioScreen() {
     const available = me.data?.credits.available;
     const affordable = cost === null || available === undefined || available >= cost;
 
-    const generate = useMutation({
-        mutationFn: api.createGeneration,
-        onSuccess: ({ job }) => {
-            setJobId(job.id);
-            void queryClient.invalidateQueries({ queryKey: queryKeys.me });
-        },
-    });
-    const job = useJob(jobId).data?.job;
-    const running = generate.isPending || (job !== undefined && !isFinishedStatus(job.status));
-
-    // When a job ends, the balance and the library have changed.
-    const finished = job !== undefined && isFinishedStatus(job.status);
-    useEffect(() => {
-        if (!finished) return;
-        void queryClient.invalidateQueries({ queryKey: queryKeys.me });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.assets });
-    }, [finished]);
-
-    const failure = generate.error ? errorCode(generate.error) : job?.status === "failed" ? job.errorCode ?? "PROVIDER_FAILED" : models.error ? errorCode(models.error) : undefined;
+    const generation = useGeneration();
+    const { job, running } = generation;
+    const failure = generation.failure ?? (models.error ? errorCode(models.error) : undefined);
     const result = job?.results[0];
 
     return <Screen>
@@ -100,7 +82,7 @@ export default function ImageStudioScreen() {
             {signedOut ? <PrimaryButton label={t("auth.signInToGenerate")} onPress={() => router.push("/sign-in")} /> : <PrimaryButton
                 label={running ? t("image.generating") : cost !== null ? t("image.generateCost", { credits: t("common:credits.amount", { count: cost }) }) : t("image.generate")}
                 disabled={!request || running || !affordable}
-                onPress={() => request && generate.mutate(request)}
+                onPress={() => request && generation.start(request)}
             />}
             {available !== undefined ? <Text style={{ color: affordable ? theme.textMuted : theme.text, fontSize: 13, textAlign: "center" }}>
                 {affordable ? t("common:credits.available", { credits: t("common:credits.amount", { count: available }) }) : t("errors:INSUFFICIENT_CREDITS")}

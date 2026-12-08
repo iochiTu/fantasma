@@ -1,6 +1,7 @@
-import { isFinishedStatus } from "@fantasmai/contracts";
+import { isFinishedStatus, type GenerationRequest } from "@fantasmai/contracts";
 import { QueryClient, useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
-import { ApiClientError, api } from "./api";
+import { useEffect, useState } from "react";
+import { ApiClientError, api, errorCode } from "./api";
 import { onAccountChange, useAuth } from "./auth";
 
 export const queryClient = new QueryClient({
@@ -63,6 +64,43 @@ export function useJob(id: string | undefined) {
             return job && isFinishedStatus(job.status) ? false : 1500;
         },
     });
+}
+
+/**
+ * Start a generation, follow its job until it ends, and stop it. When the job ends the balance and the
+ * library are refreshed; `failure` is an error code to translate under errors:.
+ */
+export function useGeneration() {
+    const [jobId, setJobId] = useState<string>();
+    const start = useMutation({
+        mutationFn: api.createGeneration,
+        onSuccess: ({ job }) => {
+            setJobId(job.id);
+            void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+        },
+    });
+    const stop = useMutation({
+        mutationFn: api.cancelGeneration,
+        onSuccess: (result) => queryClient.setQueryData(queryKeys.job(result.job.id), result),
+    });
+    const job = useJob(jobId).data?.job;
+    const finished = job !== undefined && isFinishedStatus(job.status);
+    useEffect(() => {
+        if (!finished) return;
+        void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.assets });
+    }, [finished]);
+    const failure = start.error ? errorCode(start.error)
+        : job?.status === "failed" ? job.errorCode ?? "PROVIDER_FAILED"
+            : stop.error ? errorCode(stop.error) : undefined;
+    return {
+        job,
+        running: start.isPending || (job !== undefined && !finished),
+        stopping: stop.isPending,
+        failure,
+        start: (request: GenerationRequest) => { stop.reset(); start.mutate(request); },
+        stop: () => { if (jobId) stop.mutate(jobId); },
+    };
 }
 
 export function useAssets() {

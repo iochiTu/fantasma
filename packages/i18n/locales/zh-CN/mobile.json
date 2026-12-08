@@ -42,7 +42,18 @@
     "quickClipDescription": "用一句提示词或一张照片生成 5–15 秒片段。",
     "shortStory": "短故事",
     "shortStoryDescription": "3–8 个镜头，15–60 秒，自动配字幕和音乐。",
-    "placeholder": "视频要讲什么？"
+    "placeholder": "视频要讲什么？",
+    "empty": "生成的短片将在这里播放。",
+    "length": "时长",
+    "resolution": "分辨率",
+    "generating": "正在生成短片…",
+    "waitHint": "短片通常需要一两分钟。你可以离开此页面，完成后可在素材库中找到。",
+    "stop": "停止",
+    "stopping": "正在停止…",
+    "stopped": "已停止",
+    "stoppedHint": "此短片的积分已退回。",
+    "noModel": "目前没有可用的视频模型。",
+    "resultLabel": "生成的短片：{{prompt}}"
   },
   "story": {
     "title": "故事",

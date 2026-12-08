@@ -38,8 +38,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   settings, not code (PLAN.md §4.3): a key turns on a preset (`COMPSHARE_H3_API_KEY`, `MINIMAX_API_KEY`, `BFL_API_KEY`),
   `PROVIDER_<NAME>="<protocol> <base URL>"` adds any provider that speaks a gateway protocol, and `MODEL_<ID>` picks
   which provider serves a model. New formats are new protocol adapters in `packages/model-gateway`, registered in
-  `PROTOCOLS`. Without `BFL_API_KEY` image models use a local mock
-  (prompts with `mock:moderated` / `mock:fail` / `mock:reject` exercise failures); without a video provider video is off.
+  `PROTOCOLS`. Without `BFL_API_KEY` image models use a local mock,
+  and without a video provider `minimax-h3` answers with a mock 2-second placeholder clip after ~8 s, both in
+  development only (prompts with `mock:moderated` / `mock:fail` / `mock:reject` exercise failures; `MOCK_PROVIDERS=0` turns mocks off).
   Text models (`text-fast`, `text-quality`) and prompt moderation run on any OpenAI Chat Completions provider
   (`OPENROUTER_API_KEY`, `OPENAI_API_KEY` or `OPENAI_COMPATIBLE_BASE_URL`); without a key they answer from a mock
   ("Mock reply: …"; prompts with `mock:unsafe` are blocked). The API serves them at `POST /v1/chat/completions` (OpenAI format).
