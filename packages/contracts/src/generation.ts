@@ -22,6 +22,8 @@ export const imageGenerationRequestSchema = z.object({
     aspectRatio: aspectRatioSchema.default("1:1"),
     count: z.number().int().min(1).max(4).default(1),
     seed: z.number().int().optional(),
+    /** Send a push notification to the user's phones when the job finishes (the phone sets this for jobs worth waiting for). */
+    notify: z.boolean().optional(),
 });
 export type ImageGenerationRequest = z.infer<typeof imageGenerationRequestSchema>;
 
@@ -36,6 +38,8 @@ export const videoGenerationRequestSchema = z.object({
     durationSec: z.number().int().positive().max(30),
     resolution: z.string().min(1),
     generateAudio: z.boolean().default(false),
+    /** Send a push notification to the user's phones when the job finishes (the phone sets this for jobs worth waiting for). */
+    notify: z.boolean().optional(),
 }).refine((value) => !value.lastFrameAssetId || value.firstFrameAssetId, { message: "LAST_FRAME_NEEDS_FIRST_FRAME", path: ["lastFrameAssetId"] });
 export type VideoGenerationRequest = z.infer<typeof videoGenerationRequestSchema>;
 

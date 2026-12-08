@@ -11,6 +11,7 @@ import type { ApiConfig } from "./config";
 import { lazyDatabase, memoryDatabase, openDatabase, type Database } from "./db";
 import { JobEvents } from "./events";
 import { JobRunner, JobService, allowAllModerator, type Moderator } from "./jobs";
+import { PushService, expoPushSender, type PushSender } from "./push";
 import { fetchPublicUrl, type RemoteFetcher } from "./remote";
 import type { Renderer } from "./render";
 import { ShortService } from "./shorts";
@@ -31,6 +32,7 @@ export type Services = {
     billing: BillingService;
     assets: AssetService;
     account: AccountService;
+    push: PushService;
     auth: Authenticator;
     now: () => number;
 };
@@ -64,10 +66,12 @@ export type ServiceOptions = {
     fetchRemote?: RemoteFetcher;
     /** Joins clips into a video (FFmpeg, ffmpegRendererFromEnv). Default null: renders are refused. */
     renderer?: Renderer | null;
+    /** Sends push notifications. Default: Expo's push service; null sends none. */
+    pushSender?: PushSender | null;
 };
 
 /** Wires the API's parts together. Tests pass fakes for adapters, fetch and the clock. */
-export function createServices({ config, database, adapters, chat, textModels, routes, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), blobs, log = console, fetchRemote = fetchPublicUrl, renderer = null }: ServiceOptions): Services {
+export function createServices({ config, database, adapters, chat, textModels, routes, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), blobs, log = console, fetchRemote = fetchPublicUrl, renderer = null, pushSender }: ServiceOptions): Services {
     auth ??= config.auth.mode === "supabase"
         ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, fetch, now })
         : devAuthenticator;
@@ -81,12 +85,14 @@ export function createServices({ config, database, adapters, chat, textModels, r
     blobs ??= config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore();
     const catalog = createCatalog(adapters, { chat, textModels, routes });
     const events = new JobEvents();
-    const runner = new JobRunner({ store, catalog, blobs, events, config, now, renderer, fetch, log });
+    if (pushSender === undefined) pushSender = expoPushSender({ fetch, accessToken: config.expoAccessToken });
+    const push = new PushService({ store, sender: pushSender, log });
+    const runner = new JobRunner({ store, catalog, blobs, events, config, now, renderer, fetch, log, push });
     const jobs = new JobService({ store, catalog, blobs, events, config, now, renderer, moderator, wake: () => runner.wake() });
     const text = new TextService({ store, catalog, config, log });
     const shorts = new ShortService({ catalog, text, moderator });
     const billing = new BillingService({ store, payments, packs, config, now, log });
     const assets = new AssetService({ store, blobs, fetchRemote });
     const account = new AccountService({ store, blobs, events, identities, log });
-    return { config, database, store, blobs, catalog, events, jobs, runner, text, shorts, billing, assets, account, auth, now };
+    return { config, database, store, blobs, catalog, events, jobs, runner, text, shorts, billing, assets, account, push, auth, now };
 }

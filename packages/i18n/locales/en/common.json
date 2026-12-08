@@ -79,5 +79,18 @@
     "applied": "Invite code applied: {{credits}} added.",
     "joinedWith": "You joined with invite code {{code}}.",
     "invitedNote": "You've been invited! Sign in to claim your bonus credits."
+  },
+  "push": {
+    "ready": {
+      "image": "Your image is ready",
+      "video": "Your video is ready",
+      "render": "Your short story is ready"
+    },
+    "failed": {
+      "image": "Your image couldn't be made",
+      "video": "Your video couldn't be made",
+      "render": "Your short story couldn't be finished"
+    },
+    "tapToOpen": "Tap to open it."
   }
 }

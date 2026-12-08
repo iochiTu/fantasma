@@ -161,6 +161,16 @@
     "sending": "正在提交…",
     "thanks": "感谢你的举报，我们会进行审核。"
   },
+  "push": {
+    "title": "通知",
+    "on": "已开启",
+    "off": "已关闭",
+    "hint": "你发起的视频或短故事完成后会通知你，即使 App 已关闭。",
+    "deniedHint": "Fantasmai 的通知已关闭。在“设置”中开启后，视频完成时就会通知你。",
+    "turnOn": "开启通知",
+    "openSettings": "打开设置",
+    "finishedVideos": "已完成的视频"
+  },
   "auth": {
     "title": "登录",
     "intro": "我们会向你的邮箱发送 6 位验证码，无需密码。",

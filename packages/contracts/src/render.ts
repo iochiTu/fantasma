@@ -67,6 +67,8 @@ export const renderRequestSchema = z.object({
     clipAudio: z.boolean().default(true),
     captions: z.array(captionCueSchema).max(RENDER_LIMITS.captions).default([]),
     music: musicBedSchema.optional(),
+    /** Send a push notification to the user's phones when the job finishes (the phone sets this for jobs worth waiting for). */
+    notify: z.boolean().optional(),
 });
 export type RenderRequest = z.infer<typeof renderRequestSchema>;
 export type RenderRequestInput = z.input<typeof renderRequestSchema>;

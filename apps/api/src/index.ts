@@ -57,6 +57,6 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
         // (the embedded one must be closed before `tsx watch` starts the next process on the same files).
         server.close();
         if ("closeAllConnections" in server) server.closeAllConnections();
-        void services.runner.rendersDone().then(() => database.close()).finally(() => process.exit(0));
+        void Promise.all([services.runner.rendersDone(), services.push.idle()]).then(() => database.close()).finally(() => process.exit(0));
     });
 }

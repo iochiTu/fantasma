@@ -62,6 +62,13 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Supabase sign-in only with `SUPABASE_SECRET_KEY` (local: `SECRET_KEY` from `supabase status -o env`); without it the sign-in
   stays and signing in again is refused. Reports (`POST /v1/reports`, mobile Library item → Report this) land in `content_reports`;
   review them with `SELECT * FROM content_reports WHERE status = 'open'`.
+  Push notifications: a job asks for one with `notify: true` (the phone sets it for Quick Clip and the Short Story render); when the
+  runner finishes it, `apps/api/src/push.ts` sends one per phone through Expo's push service, in that phone's language
+  (`common:push.*`), opening `/asset/<id>` (canceled jobs send nothing). Phones register at `PUT /v1/push/devices` (`push_devices`
+  table, session only). The phone needs the EAS project id (`eas init` writes `extra.eas.projectId` to `app.json`); without it, on the
+  web, and in Expo Go on Android (no push since SDK 53) push is off and Profile hides it. iOS Expo Go works: test taps with
+  `xcrun simctl push <udid> host.exp.Exponent file.apns` (payload `aps.alert`, `body` = the data, `scopeKey` = the project's
+  `extra.scopeKey` from the Metro manifest). API tests use a fake sender (`setup({ pushSender })`).
 - Local Supabase (Auth only; Docker + `brew install supabase/tap/supabase`): `supabase start` / `supabase stop` from the repo root.
   Its `site_url` is the web dev server (`http://localhost:3100`), where OAuth consent happens. After `supabase link` (staging), the
   CLI starts the linked project's service versions from `supabase/.temp/*-version`; if an image tag there doesn't exist

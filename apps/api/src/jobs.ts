@@ -9,6 +9,7 @@ import type { Catalog, CatalogModel } from "./catalog";
 import type { ApiConfig } from "./config";
 import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
+import type { PushService } from "./push";
 import { decodeDataUri, imageDimensions, toDataUri } from "./media";
 import { RenderError, type Renderer } from "./render";
 import type { AssetRow, JobRow, NewJob, Store, TaskRow, UserRow } from "./store";
@@ -216,7 +217,7 @@ export class JobRunner {
     /** Renders running on this server, by task id. */
     private readonly renders = new Map<string, { jobId: string; controller: AbortController; done: Promise<void> }>();
 
-    constructor(private readonly deps: JobDeps & { fetch: FetchLike; log: Pick<Console, "info" | "error"> }) {
+    constructor(private readonly deps: JobDeps & { fetch: FetchLike; log: Pick<Console, "info" | "error">; push?: Pick<PushService, "jobFinished"> }) {
         // A canceled render stops at once rather than at its next heartbeat. (Other servers' cancels arrive by heartbeat.)
         deps.events.subscribeAll((jobId) => {
             for (const [taskId, render] of this.renders) {
@@ -271,7 +272,7 @@ export class JobRunner {
         const { store, catalog, now } = this.deps;
         for (const job of await store.overdueJobs(now())) {
             const finished = await store.expireJob(job.id);
-            if (finished) this.notify(finished);
+            if (finished) this.finished(finished);
         }
         const free = new Map<string, number>();
         const work: Promise<void>[] = [];
@@ -540,7 +541,15 @@ export class JobRunner {
     }
 
     private async finish(job: JobRow) {
-        this.notify((await this.deps.store.finishIfDone(job.id)) ?? job);
+        const finished = await this.deps.store.finishIfDone(job.id);
+        if (finished) this.finished(finished);
+        else this.notify(job);
+    }
+
+    /** This server just finished the job: tell its listeners, and its owner's phones if it asked (not awaited). */
+    private finished(job: JobRow) {
+        this.notify(job);
+        void this.deps.push?.jobFinished(job);
     }
 
     private notify(job: JobRow) {

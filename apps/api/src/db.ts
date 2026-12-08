@@ -391,4 +391,18 @@ const MIGRATIONS = [
     CREATE INDEX content_reports_open ON content_reports(status, created_at);
     ALTER TABLE content_reports ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- Phones that get push notifications (Expo push tokens). A token belongs to one account at a time: signing
+    -- in to another account on the same phone moves it. locale is the app's language on that phone.
+    CREATE TABLE push_devices (
+        token TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        platform TEXT NOT NULL,
+        locale TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE INDEX push_devices_user ON push_devices(user_id, updated_at);
+    ALTER TABLE push_devices ENABLE ROW LEVEL SECURITY;
+    `,
 ];

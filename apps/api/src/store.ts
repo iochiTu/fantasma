@@ -310,7 +310,7 @@ export class Store {
             if (!user || user.deleted_at) return { storageKeys: [] };
             const keys = await this.all(tx, "SELECT storage_key FROM assets WHERE user_id = $1 UNION SELECT storage_key FROM sync_objects WHERE user_id = $1", userId);
             await this.run(tx, "DELETE FROM job_tasks WHERE job_id IN (SELECT id FROM jobs WHERE user_id = $1)", userId);
-            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports"]) {
+            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices"]) {
                 await this.run(tx, `DELETE FROM ${table} WHERE user_id = $1`, userId);
             }
             await this.run(tx, "DELETE FROM purchases WHERE user_id = $1 AND status <> 'paid'", userId);
@@ -809,6 +809,35 @@ export class Store {
     async assetsByIds(userId: string, ids: string[]): Promise<AssetRow[]> {
         if (!ids.length) return [];
         return (await this.all(this.db, "SELECT * FROM assets WHERE user_id = $1 AND id = ANY($2::text[])", userId, ids)).map(toAsset);
+    }
+
+    // ── Push devices ─────────────────────────────────────────────────────────
+
+    /** Saves a phone for the user (moving it from another account if it was signed in there); keeps their `max` newest. */
+    async savePushDevice({ userId, token, platform, locale, max }: { userId: string; token: string; platform: string; locale: Locale; max: number }): Promise<void> {
+        await this.db.transaction(async (tx) => {
+            const now = iso(this.now());
+            await this.run(tx, `INSERT INTO push_devices (token, user_id, platform, locale, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $5)
+                ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, locale = EXCLUDED.locale, updated_at = EXCLUDED.updated_at`,
+            token, userId, platform, locale, now);
+            await this.run(tx, `DELETE FROM push_devices WHERE user_id = $1 AND token NOT IN
+                (SELECT token FROM push_devices WHERE user_id = $1 ORDER BY updated_at DESC, token LIMIT $2)`, userId, max);
+        });
+    }
+
+    /** Removes one of the user's phones; false if they have no such token. */
+    async removePushDevice(userId: string, token: string): Promise<boolean> {
+        return (await this.run(this.db, "DELETE FROM push_devices WHERE token = $1 AND user_id = $2", token, userId)) > 0;
+    }
+
+    /** Forgets tokens Expo says no longer reach a phone (the app was removed, or notifications were turned off). */
+    async forgetPushTokens(tokens: string[]): Promise<void> {
+        if (tokens.length) await this.run(this.db, "DELETE FROM push_devices WHERE token = ANY($1::text[])", tokens);
+    }
+
+    async pushDevices(userId: string): Promise<{ token: string; locale: Locale }[]> {
+        return (await this.all(this.db, "SELECT token, locale FROM push_devices WHERE user_id = $1 ORDER BY updated_at DESC", userId))
+            .map((row) => ({ token: String(row.token), locale: row.locale as Locale }));
     }
 
     async assetsForJobs(jobIds: string[]): Promise<AssetRow[]> {

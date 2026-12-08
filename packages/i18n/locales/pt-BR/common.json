@@ -79,5 +79,18 @@
     "applied": "Código de convite aplicado: {{credits}} adicionados.",
     "joinedWith": "Você entrou com o código de convite {{code}}.",
     "invitedNote": "Você foi convidado! Entre para receber seus créditos de bônus."
+  },
+  "push": {
+    "ready": {
+      "image": "Sua imagem está pronta",
+      "video": "Seu vídeo está pronto",
+      "render": "Sua história curta está pronta"
+    },
+    "failed": {
+      "image": "Não foi possível criar sua imagem",
+      "video": "Não foi possível criar seu vídeo",
+      "render": "Não foi possível concluir sua história curta"
+    },
+    "tapToOpen": "Toque para abrir."
   }
 }

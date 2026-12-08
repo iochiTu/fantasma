@@ -35,6 +35,8 @@ export type ApiConfig = {
     corsOrigins: string[];
     /** Space each user's synced web workspace may use. */
     syncQuotaBytes: number;
+    /** EXPO_ACCESS_TOKEN: needed to send push notifications only if the EAS project turns on enhanced push security. */
+    expoAccessToken?: string;
 };
 
 export type ReferralConfig = {
@@ -97,6 +99,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         maxActiveTextPerUser: int(env.MAX_ACTIVE_TEXT_PER_USER, 6),
         corsOrigins: env.CORS_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean) ?? [],
         syncQuotaBytes: int(env.SYNC_QUOTA_MB, 2048) * 1024 * 1024,
+        ...(env.EXPO_ACCESS_TOKEN ? { expoAccessToken: env.EXPO_ACCESS_TOKEN } : {}),
     };
 }
 

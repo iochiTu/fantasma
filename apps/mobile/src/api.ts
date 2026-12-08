@@ -13,6 +13,7 @@ import {
     type ApiErrorCode,
     type ContentReportRequestInput,
     type GenerationRequest,
+    type PushDevice,
     type RenderRequestInput,
     type ShortDraftRequest,
 } from "@fantasmai/contracts";
@@ -21,6 +22,9 @@ import { devMachineHost } from "./devMachine";
 import { i18n } from "./i18n";
 
 const API_PORT = 8787;
+
+/** For routes that answer 204 No Content. */
+const noContent = { parse: (): void => undefined };
 
 /** Where the API runs. EXPO_PUBLIC_API_URL wins; otherwise port 8787 on the machine serving the app. */
 export function apiBaseUrl(): string {
@@ -90,5 +94,8 @@ export const api = {
     reportContent: (body: ContentReportRequestInput) => request("/v1/reports", contentReportResponseSchema, { method: "POST", body }),
     /** Delete the account for good. Sign out afterwards (forgetDeletedAccount). */
     deleteAccount: () => request("/v1/me", deleteAccountResponseSchema, { method: "DELETE", body: { confirm: true } }),
+    /** This phone gets notifications for jobs that ask (`notify`), in `locale`. */
+    savePushDevice: (body: PushDevice) => request("/v1/push/devices", noContent, { method: "PUT", body }),
+    removePushDevice: (token: string) => request("/v1/push/devices", noContent, { method: "DELETE", body: { token } }),
     assets: (cursor?: string) => request(`/v1/assets?limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, assetListSchema),
 };

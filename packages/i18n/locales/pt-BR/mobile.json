@@ -164,6 +164,16 @@
     "sending": "Enviando…",
     "thanks": "Obrigado pela denúncia. Vamos analisá-la."
   },
+  "push": {
+    "title": "Notificações",
+    "on": "Ativadas",
+    "off": "Desativadas",
+    "hint": "Receba uma notificação quando um vídeo ou uma história curta que você começou ficar pronto, mesmo com o app fechado.",
+    "deniedHint": "As notificações do Fantasmai estão desativadas. Ative-as em Ajustes para saber quando seus vídeos ficarem prontos.",
+    "turnOn": "Ativar notificações",
+    "openSettings": "Abrir Ajustes",
+    "finishedVideos": "Vídeos concluídos"
+  },
   "auth": {
     "title": "Entrar",
     "intro": "Vamos enviar um código de 6 dígitos para o seu e-mail. Não precisa de senha.",

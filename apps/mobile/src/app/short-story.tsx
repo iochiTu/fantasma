@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { ApiClientError, api, errorCode } from "../api";
 import { AssetPreview, MediaActions } from "../components/media";
 import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
+import { registerForPush, useWatchedJobs } from "../push";
 import { queryClient, queryKeys, useJobs, useMe, useModels } from "../queries";
 import { discardShortStory, newShotId, updateShortStory, updateShot, useShortStory, type ShortStory, type StoryShot } from "../shortStory";
 import { radius, space, useTheme } from "../theme";
@@ -141,6 +142,7 @@ export default function ShortStoryScreen() {
     const durations = model ? durationsOf(model) : [];
     const jobs = useJobs(story ? [...story.shots.flatMap((shot) => (shot.jobId ? [shot.jobId] : [])), ...(story.renderJobId ? [story.renderJobId] : [])] : []);
     const states = new Map(story?.shots.map((shot) => [shot.id, shotState(shot, jobs)]) ?? []);
+    useWatchedJobs([story?.renderJobId]);
     const [startError, setStartError] = useState<ReturnType<typeof errorCode>>();
     const [confirmDiscard, setConfirmDiscard] = useState(false);
 
@@ -293,7 +295,11 @@ export default function ShortStoryScreen() {
             </View> : <PrimaryButton
                 label={t("shortStory.render", { credits: credits(renderCost) })}
                 disabled={available !== undefined && available < renderCost}
-                onPress={() => render.mutate(shortRenderRequest({ title: story.title || story.idea, aspectRatio: story.aspectRatio, clips, captions: story.captions, musicAssetId: story.music?.assetId }))}
+                onPress={() => {
+                    // The render runs on the server whether or not the app stays open: offer a notification for when it's done.
+                    void registerForPush({ account: story.owner, ask: true });
+                    render.mutate({ ...shortRenderRequest({ title: story.title || story.idea, aspectRatio: story.aspectRatio, clips, captions: story.captions, musicAssetId: story.music?.assetId }), notify: true });
+                }}
             />}
         </Card>}
 

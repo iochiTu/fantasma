@@ -8,6 +8,7 @@ import { ActivityIndicator, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { api, errorCode } from "../api";
 import { useAuth } from "../auth";
+import { registerForPush, useWatchedJobs } from "../push";
 import { startShortStory, useShortStory } from "../shortStory";
 import { durationsOf, resolutionLabel, resolutionsOf } from "../video";
 import { AssetPreview, MediaActions } from "../components/media";
@@ -66,6 +67,7 @@ export default function ShortVideoScreen() {
 
     const generation = useGeneration();
     const { job, running } = generation;
+    useWatchedJobs([job?.id]);
     const failure = generation.failure ?? (models.error ? errorCode(models.error) : undefined);
     const result = job?.status === "succeeded" ? job.results[0] : undefined;
     const quickClip = mode === "quickClip";
@@ -172,7 +174,12 @@ export default function ShortVideoScreen() {
                     : <PrimaryButton
                         label={running ? t("short.generating") : cost !== null ? t("image.generateCost", { credits: t("common:credits.amount", { count: cost }) }) : t("image.generate")}
                         disabled={!request || running || !affordable}
-                        onPress={() => request && generation.start(request)}
+                        onPress={() => {
+                            if (!request || auth.status !== "signedIn") return;
+                            // A clip takes a minute or two: offer a notification for when it's done.
+                            void registerForPush({ account: auth.userId, ask: true });
+                            generation.start({ ...request, notify: true });
+                        }}
                     />}
             {!quickClip && draft.error ? <Text accessibilityLiveRegion="polite" style={{ color: theme.text, fontSize: 14, textAlign: "center" }}>{t(`errors:${errorCode(draft.error)}`)}</Text> : null}
             {quickClip && available !== undefined ? <Text style={{ color: affordable ? theme.textMuted : theme.text, fontSize: 13, textAlign: "center" }}>

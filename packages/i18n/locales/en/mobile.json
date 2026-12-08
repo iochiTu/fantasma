@@ -164,6 +164,16 @@
     "sending": "Sending…",
     "thanks": "Thanks for the report. We'll review it."
   },
+  "push": {
+    "title": "Notifications",
+    "on": "On",
+    "off": "Off",
+    "hint": "Get a notification when a video or short story you started is ready, even if the app is closed.",
+    "deniedHint": "Notifications are turned off for Fantasmai. Turn them on in Settings to hear when your videos are ready.",
+    "turnOn": "Turn on notifications",
+    "openSettings": "Open Settings",
+    "finishedVideos": "Finished videos"
+  },
   "auth": {
     "title": "Sign in",
     "intro": "We'll email you a 6-digit code. No password needed.",

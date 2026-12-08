@@ -5,9 +5,11 @@ import { useRouter } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { signOut, useAuth } from "../../auth";
+import { NotificationsCard } from "../../components/notifications";
 import { ReferralCard } from "../../components/referral";
 import { Card, PrimaryButton, Screen, SectionLabel, TextButton } from "../../components/ui";
 import { setLocalePreference, useLocalePreference } from "../../i18n";
+import { unregisterPush } from "../../push";
 import { useMe } from "../../queries";
 import { space, useTheme } from "../../theme";
 
@@ -39,13 +41,14 @@ export default function ProfileScreen() {
                     {credits.held ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("common:credits.held", { credits: t("common:credits.amount", { count: credits.held }) })}</Text> : null}
                 </View>
             </View> : null}
-            {auth.dev ? null : <TextButton label={t("auth.signOut")} onPress={() => void signOut()} />}
+            {auth.dev ? null : <TextButton label={t("auth.signOut")} onPress={() => void unregisterPush().finally(signOut)} />}
             <TextButton tone="danger" label={t("deleteAccount.title")} onPress={() => router.push("/delete-account")} />
         </Card> : null}
 
         {auth.status === "signedIn" ? <>
             <SectionLabel>{t("common:referral.title")}</SectionLabel>
             <ReferralCard />
+            <NotificationsCard account={auth.userId} />
         </> : null}
 
         <SectionLabel>{t("common:language.label")}</SectionLabel>

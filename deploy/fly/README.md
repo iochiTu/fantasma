@@ -128,6 +128,7 @@ Features, each off without its key (the API logs which are on when it starts):
 | `MODEL_<ID>` | Which providers serve a model, in order: `MODEL_MINIMAX_H3="compshare:MiniMax-H3,minimax:MiniMax-H3"`. Without it, a model uses the first of its built-in providers that has a key. |
 
 The API logs each provider it set up when it starts.
+| `EXPO_ACCESS_TOKEN` | Only if the app's EAS project turns on enhanced push security. Push notifications need no key otherwise; APNs and FCM credentials live in the EAS project. |
 | `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` | Buy credits. Use a test-mode key (`sk_test_…`). With the key set, the API won't start without the webhook secret. |
 
 Stripe webhook, in test mode: Workbench → Webhooks → Create an event destination → Your account, payload format

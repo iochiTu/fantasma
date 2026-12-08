@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
     IDEMPOTENCY_HEADER, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
-    connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, updateApiKeySchema, updateProfileSchema, type ReferralSummary,
+    connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema, pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, updateApiKeySchema, updateProfileSchema, type ReferralSummary,
 } from "@fantasmai/contracts";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, DEFAULT_LOCALE, textDirection, type I18n, type Locale } from "@fantasmai/i18n";
@@ -73,7 +73,7 @@ function decodeCursor(cursor: string | undefined) {
 }
 
 export function createApp(services: Services) {
-    const { config, store, catalog, jobs, events, auth, blobs, text, billing, assets, account, now } = services;
+    const { config, store, catalog, jobs, events, auth, blobs, text, billing, assets, account, push, now } = services;
     const app = new Hono<Env>();
 
     // File links go straight to storage where it can presign them (R2/S3). Otherwise the API serves the file, through
@@ -254,6 +254,17 @@ export function createApp(services: Services) {
         deleteAccountSchema.parse(await c.req.json().catch(() => ({})));
         await account.delete(c.get("user"));
         return c.json({ deleted: true as const });
+    });
+
+    /** A phone that wants push notifications for the jobs it asks about (`notify`), or stops wanting them. Session only. */
+    app.put("/v1/push/devices", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+        await push.saveDevice(c.get("user").id, pushDeviceSchema.parse(await c.req.json().catch(() => ({}))));
+        return c.body(null, 204);
+    });
+    app.delete("/v1/push/devices", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+        const { token } = pushDeviceRemovalSchema.parse(await c.req.json().catch(() => ({})));
+        await push.removeDevice(c.get("user").id, token);
+        return c.body(null, 204);
     });
 
     /** Report a generated file (one of the user's own) that shouldn't have been made. */
