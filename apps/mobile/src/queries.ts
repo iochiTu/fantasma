@@ -1,4 +1,4 @@
-import { isFinishedStatus, type GenerationRequest } from "@fantasmai/contracts";
+import { isFinishedStatus, type Asset, type GenerationRequest } from "@fantasmai/contracts";
 import { QueryClient, useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ApiClientError, api, errorCode } from "./api";
@@ -23,6 +23,7 @@ export const queryKeys = {
     referral: ["referral"] as const,
     job: (id: string) => ["job", id] as const,
     assets: ["assets"] as const,
+    asset: (id: string) => ["asset", id] as const,
 };
 
 export function useModels() {
@@ -101,6 +102,19 @@ export function useGeneration() {
         start: (request: GenerationRequest) => { stop.reset(); start.mutate(request); },
         stop: () => { if (jobId) stop.mutate(jobId); },
     };
+}
+
+/**
+ * One library item. Its signed link expires, so it's fetched again rather than trusted forever; the
+ * library's copy (`placeholder`) shows meanwhile.
+ */
+export function useAsset(id: string, placeholder?: Asset) {
+    return useQuery({
+        queryKey: queryKeys.asset(id),
+        queryFn: () => api.asset(id),
+        enabled: useSignedIn() && Boolean(id),
+        placeholderData: placeholder ? { asset: placeholder } : undefined,
+    });
 }
 
 export function useAssets() {

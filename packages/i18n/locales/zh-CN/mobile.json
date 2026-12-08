@@ -33,8 +33,7 @@
     "empty": "生成的图片会显示在这里。",
     "generateCost": "生成 · {{credits}}",
     "generating": "生成中…",
-    "noModel": "暂时没有可用的图片模型。",
-    "resultLabel": "生成的图片：{{prompt}}"
+    "noModel": "暂时没有可用的图片模型。"
   },
   "short": {
     "title": "短视频",
@@ -52,8 +51,7 @@
     "stopping": "正在停止…",
     "stopped": "已停止",
     "stoppedHint": "此短片的积分已退回。",
-    "noModel": "目前没有可用的视频模型。",
-    "resultLabel": "生成的短片：{{prompt}}"
+    "noModel": "目前没有可用的视频模型。"
   },
   "story": {
     "title": "故事",
@@ -110,6 +108,22 @@
       "codeInvalid": "验证码错误或已过期。",
       "tooManyRequests": "尝试次数过多，请稍等一分钟再试。",
       "unknown": "登录失败，请重试。"
+    }
+  },
+  "media": {
+    "image": "图片",
+    "video": "视频",
+    "save": "保存到相册",
+    "download": "下载",
+    "saving": "正在保存…",
+    "saved": "已保存到相册",
+    "downloaded": "已下载",
+    "shareImage": "分享图片",
+    "shareVideo": "分享视频",
+    "errors": {
+      "permission": "如需保存，请在“设置”中允许 Fantasmai 添加照片。",
+      "unavailable": "此设备不支持分享。",
+      "failed": "操作失败。请检查网络后重试。"
     }
   }
 }

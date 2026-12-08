@@ -2,12 +2,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { ASPECT_RATIO_KEYS, aspectRatioSchema, estimateCredits, type AspectRatio, type GenerationRequest, type ModelCatalogEntry, type ModelTier } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
 import { useRouter } from "expo-router";
-import { useVideoPlayer, VideoView } from "expo-video";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ActivityIndicator, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { errorCode } from "../api";
 import { useAuth } from "../auth";
+import { AssetPreview, MediaActions } from "../components/media";
 import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
 import { useGeneration, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
@@ -32,27 +32,6 @@ function resolutionsOf(model: ModelCatalogEntry): string[] {
 /** "768p" stays as it is; "2k" reads better as "2K". */
 function resolutionLabel(value: string): string {
     return value.replace(/k$/, "K");
-}
-
-/**
- * Plays a finished clip on a loop, with the platform's own controls. Muted so it may start by itself
- * (browsers block autoplay with sound); clips are made without audio for now.
- */
-function ClipPlayer({ url, aspectRatio, label }: { url: string; aspectRatio: number; label: string }) {
-    const theme = useTheme();
-    const player = useVideoPlayer(url, (instance) => {
-        instance.loop = true;
-        instance.muted = true;
-    });
-    // After the view mounts: on web, play() before then has no <video> element to start.
-    useEffect(() => { player.play(); }, [player]);
-    return <VideoView
-        player={player}
-        nativeControls
-        contentFit="contain"
-        accessibilityLabel={label}
-        style={{ width: "100%", aspectRatio, borderRadius: radius.lg, overflow: "hidden", backgroundColor: theme.surfaceMuted }}
-    />;
 }
 
 /** Short video (PLAN.md §6.2): one quick clip, or a 3–8 shot short assembled on the server. */
@@ -121,12 +100,10 @@ export default function ShortVideoScreen() {
             </Card>;
         })}
 
-        {quickClip ? result ? <ClipPlayer
-            key={result.id}
-            url={result.url}
-            aspectRatio={result.width && result.height ? result.width / result.height : ASPECT_VALUES[activeAspect]}
-            label={t("short.resultLabel", { prompt: job?.prompt ?? "" })}
-        /> : running ? <View style={{ alignItems: "center", gap: space.sm, paddingVertical: space.xl }} accessibilityLiveRegion="polite">
+        {quickClip ? result ? <View style={{ gap: space.sm }}>
+            <AssetPreview asset={result} fallbackAspect={ASPECT_VALUES[activeAspect]} />
+            <MediaActions asset={result} />
+        </View> : running ? <View style={{ alignItems: "center", gap: space.sm, paddingVertical: space.xl }} accessibilityLiveRegion="polite">
             <ActivityIndicator color={theme.text} />
             <Text style={{ color: theme.text, fontSize: 15 }}>{job ? t(`story:status.${job.status}`) : t("short.generating")}</Text>
             <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("short.waitHint")}</Text>

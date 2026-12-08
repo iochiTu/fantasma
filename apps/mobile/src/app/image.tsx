@@ -1,10 +1,11 @@
 import { ASPECT_RATIO_KEYS, aspectRatioSchema, estimateCredits, type AspectRatio, type GenerationRequest, type ModelTier } from "@fantasmai/contracts";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Image, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { errorCode } from "../api";
 import { useAuth } from "../auth";
+import { AssetPreview, MediaActions } from "../components/media";
 import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel } from "../components/ui";
 import { useGeneration, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
@@ -43,11 +44,8 @@ export default function ImageStudioScreen() {
 
     return <Screen>
         {result ? <View style={{ gap: space.sm }}>
-            <Image
-                source={{ uri: result.url }}
-                accessibilityLabel={t("image.resultLabel", { prompt: job?.prompt ?? "" })}
-                style={{ width: "100%", aspectRatio: result.width && result.height ? result.width / result.height : ASPECT_VALUES[aspect], borderRadius: radius.lg, backgroundColor: theme.surfaceMuted }}
-            />
+            <AssetPreview asset={result} fallbackAspect={ASPECT_VALUES[aspect]} />
+            <MediaActions asset={result} />
         </View> : running ? <View style={{ alignItems: "center", gap: space.sm, paddingVertical: 64 }} accessibilityLiveRegion="polite">
             <ActivityIndicator color={theme.text} />
             <Text style={{ color: theme.textMuted, fontSize: 14 }}>{job ? t(`story:status.${job.status}`) : t("image.generating")}</Text>

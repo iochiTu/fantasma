@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Asset } from "@fantasmai/contracts";
-import { ActivityIndicator, FlatList, Image, RefreshControl, Text, View, useWindowDimensions } from "react-native";
+import { formatDuration } from "@fantasmai/i18n";
+import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { errorCode } from "../../api";
@@ -14,12 +15,23 @@ const COLUMNS = 3;
 function Tile({ asset, size }: { asset: Asset; size: number }) {
     const { t } = useTranslation("mobile");
     const theme = useTheme();
+    const router = useRouter();
     const label = t(asset.kind === "video" ? "library.videoLabel" : "library.imageLabel", { prompt: asset.prompt ?? "" });
-    return <View accessible accessibilityLabel={label} style={{ width: size, height: size, borderRadius: radius.sm, overflow: "hidden", backgroundColor: theme.surfaceMuted }}>
+    return <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={() => router.push({ pathname: "/asset/[id]", params: { id: asset.id } })}
+        style={({ pressed }) => ({ width: size, height: size, borderRadius: radius.sm, overflow: "hidden", backgroundColor: theme.surfaceMuted, opacity: pressed ? 0.7 : 1 })}
+    >
         {asset.kind === "image"
             ? <Image source={{ uri: asset.url }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
-            : <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><Ionicons name="play-circle-outline" size={32} color={theme.textMuted} /></View>}
-    </View>;
+            : <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+                <Ionicons name="play-circle-outline" size={32} color={theme.textMuted} />
+                {asset.durationSec ? <Text style={{ position: "absolute", right: space.xs, bottom: space.xs, color: theme.textMuted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
+                    {formatDuration(asset.durationSec)}
+                </Text> : null}
+            </View>}
+    </Pressable>;
 }
 
 /** Library: everything the user has generated, newest first. */

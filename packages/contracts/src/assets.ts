@@ -31,6 +31,9 @@ export const assetSchema = z.object({
 });
 export type Asset = z.infer<typeof assetSchema>;
 
+/** GET /v1/assets/:id and POST /v1/assets */
+export const assetResponseSchema = z.object({ asset: assetSchema });
+
 export const assetListSchema = z.object({
     assets: z.array(assetSchema),
     /** Pass as `?cursor=` for the next page; null on the last page. */

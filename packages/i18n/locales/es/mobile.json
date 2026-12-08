@@ -33,8 +33,7 @@
     "empty": "Tus imágenes aparecerán aquí.",
     "generateCost": "Generar · {{credits}}",
     "generating": "Generando…",
-    "noModel": "No hay ningún modelo de imagen disponible en este momento.",
-    "resultLabel": "Imagen generada: {{prompt}}"
+    "noModel": "No hay ningún modelo de imagen disponible en este momento."
   },
   "short": {
     "title": "Video corto",
@@ -52,8 +51,7 @@
     "stopping": "Deteniendo…",
     "stopped": "Detenido",
     "stoppedHint": "Se te devolvieron los créditos de este clip.",
-    "noModel": "No hay ningún modelo de video disponible en este momento.",
-    "resultLabel": "Clip generado: {{prompt}}"
+    "noModel": "No hay ningún modelo de video disponible en este momento."
   },
   "story": {
     "title": "Historia",
@@ -111,6 +109,22 @@
       "codeInvalid": "El código es incorrecto o ya expiró.",
       "tooManyRequests": "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
       "unknown": "No se pudo iniciar sesión. Inténtalo de nuevo."
+    }
+  },
+  "media": {
+    "image": "Imagen",
+    "video": "Video",
+    "save": "Guardar en Fotos",
+    "download": "Descargar",
+    "saving": "Guardando…",
+    "saved": "Guardado en Fotos",
+    "downloaded": "Descargado",
+    "shareImage": "Compartir imagen",
+    "shareVideo": "Compartir video",
+    "errors": {
+      "permission": "Para guardar, permite que Fantasmai agregue a tus fotos en Ajustes.",
+      "unavailable": "No se puede compartir en este dispositivo.",
+      "failed": "No funcionó. Revisa tu conexión y vuelve a intentarlo."
     }
   }
 }

@@ -1,6 +1,7 @@
 import {
     apiErrorSchema,
     assetListSchema,
+    assetResponseSchema,
     generationJobResponseSchema,
     meResponseSchema,
     modelListSchema,
@@ -69,5 +70,6 @@ export const api = {
     cancelGeneration: (id: string) => request(`/v1/generations/${encodeURIComponent(id)}/cancel`, generationJobResponseSchema, { method: "POST" }),
     referral: () => request("/v1/referrals", referralResponseSchema),
     redeemReferral: (code: string) => request("/v1/referrals/redeem", redeemReferralResponseSchema, { method: "POST", body: { code } }),
+    asset: (id: string) => request(`/v1/assets/${encodeURIComponent(id)}`, assetResponseSchema),
     assets: (cursor?: string) => request(`/v1/assets?limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, assetListSchema),
 };

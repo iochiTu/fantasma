@@ -46,7 +46,15 @@
           "allowDynamicLocaleChangesAndroid": true
         }
       ],
-      "expo-video"
+      "expo-video",
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "Fantasmai saves the images and videos you create to your photo library.",
+          "granularPermissions": []
+        }
+      ]
     ]
   }
 }
