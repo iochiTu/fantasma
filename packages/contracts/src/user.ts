@@ -23,3 +23,11 @@ export const meResponseSchema = z.object({
     credits: creditBalanceSchema,
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
+
+/**
+ * DELETE /v1/me: deletes the account for good (App Store 5.1.1(v)). The body must say so, so a stray request
+ * can't do it. Files, canvases, generations, credits and keys go; paid purchases stay as anonymous records.
+ */
+export const deleteAccountSchema = z.object({ confirm: z.literal(true) });
+export type DeleteAccount = z.infer<typeof deleteAccountSchema>;
+export const deleteAccountResponseSchema = z.object({ deleted: z.literal(true) });

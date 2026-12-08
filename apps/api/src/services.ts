@@ -1,9 +1,10 @@
 import path from "node:path";
 import type { CreditPack } from "@fantasmai/contracts";
 import type { ChatProvider, FetchLike, ProviderAdapter } from "@fantasmai/model-gateway";
+import { AccountService } from "./account";
 import { AssetService } from "./agents";
 import { BillingService, DEFAULT_PACKS, parsePacks, type PaymentProvider } from "./billing";
-import { devAuthenticator, supabaseAuthenticator, type Authenticator } from "./auth";
+import { devAuthenticator, supabaseAuthenticator, supabaseIdentityAdmin, type Authenticator, type IdentityAdmin } from "./auth";
 import { LocalBlobStore, MemoryBlobStore, type BlobStore } from "./blobs";
 import { createCatalog, type Catalog, type Route, type TextModelId, type TextModelSetting } from "./catalog";
 import type { ApiConfig } from "./config";
@@ -29,6 +30,7 @@ export type Services = {
     shorts: ShortService;
     billing: BillingService;
     assets: AssetService;
+    account: AccountService;
     auth: Authenticator;
     now: () => number;
 };
@@ -49,6 +51,8 @@ export type ServiceOptions = {
     now?: () => number;
     fetch?: FetchLike;
     auth?: Authenticator;
+    /** Deletes sign-ins when accounts are deleted. Default: Supabase's admin API when SUPABASE_SECRET_KEY is set. */
+    identities?: IdentityAdmin | null;
     moderator?: Moderator;
     /** Where files are kept. Default: local disk under dataDir (memory without one). */
     blobs?: BlobStore;
@@ -63,10 +67,13 @@ export type ServiceOptions = {
 };
 
 /** Wires the API's parts together. Tests pass fakes for adapters, fetch and the clock. */
-export function createServices({ config, database, adapters, chat, textModels, routes, now = Date.now, fetch = globalThis.fetch, auth, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), blobs, log = console, fetchRemote = fetchPublicUrl, renderer = null }: ServiceOptions): Services {
+export function createServices({ config, database, adapters, chat, textModels, routes, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), blobs, log = console, fetchRemote = fetchPublicUrl, renderer = null }: ServiceOptions): Services {
     auth ??= config.auth.mode === "supabase"
         ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, fetch, now })
         : devAuthenticator;
+    if (identities === undefined) {
+        identities = config.auth.mode === "supabase" && config.auth.secretKey ? supabaseIdentityAdmin({ url: config.auth.url, secretKey: config.auth.secretKey, fetch }) : null;
+    }
     database ??= config.databaseUrl || config.dataDir
         ? lazyDatabase(() => openDatabase({ url: config.databaseUrl, ca: config.databaseCaCert, dataDir: config.dataDir }))
         : memoryDatabase();
@@ -80,5 +87,6 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const shorts = new ShortService({ catalog, text, moderator });
     const billing = new BillingService({ store, payments, packs, config, now, log });
     const assets = new AssetService({ store, blobs, fetchRemote });
-    return { config, database, store, blobs, catalog, events, jobs, runner, text, shorts, billing, assets, auth, now };
+    const account = new AccountService({ store, blobs, events, identities, log });
+    return { config, database, store, blobs, catalog, events, jobs, runner, text, shorts, billing, assets, account, auth, now };
 }

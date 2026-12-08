@@ -1142,6 +1142,21 @@
       "creditsLoading": "Credits…",
       "creditsHeld": "({{held}} reserved for running jobs)"
     },
+    "deleteAccount": {
+      "menu": "Delete account…",
+      "title": "Delete your account?",
+      "goneTitle": "This permanently removes:",
+      "gone": {
+        "files": "Everything you made or uploaded: images, videos and music",
+        "work": "Your canvases and projects, here and on your other devices",
+        "credits": "Your remaining credits",
+        "keys": "Your API keys and connected apps"
+      },
+      "kept": "Records of past purchases are kept for accounting, without your email. This can't be undone.",
+      "typeEmail": "To confirm, type your email ({{email}})",
+      "delete": "Delete account",
+      "deleting": "Deleting…"
+    },
     "models": {
       "group": "Pay with credits",
       "scripts": {

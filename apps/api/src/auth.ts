@@ -133,3 +133,28 @@ export function supabaseAuthenticator({ url, publishableKey, keys, fetch = globa
         },
     };
 }
+
+/** Removes a person's sign-in at the identity provider, when their account is deleted. */
+export interface IdentityAdmin {
+    deleteIdentity(externalId: string): Promise<void>;
+}
+
+/**
+ * Supabase Auth's admin API (DELETE /auth/v1/admin/users/:id), with the project's secret key. A user that is
+ * already gone is fine. Their access tokens stay valid until they expire, but the API refuses a deleted
+ * account's identity (users.deleted_at).
+ */
+export function supabaseIdentityAdmin({ url, secretKey, fetch = globalThis.fetch }: { url: string; secretKey: string; fetch?: (input: string, init?: RequestInit) => Promise<Response> }): IdentityAdmin {
+    return {
+        async deleteIdentity(externalId) {
+            const id = /^supabase:([0-9a-f-]{36})$/i.exec(externalId)?.[1];
+            if (!id) return;
+            const response = await fetch(`${url.replace(/\/$/, "")}/auth/v1/admin/users/${id}`, {
+                method: "DELETE",
+                headers: { apikey: secretKey, Authorization: `Bearer ${secretKey}` },
+                signal: AbortSignal.timeout(10_000),
+            });
+            if (!response.ok && response.status !== 404) throw new Error(`Supabase Auth admin delete returned HTTP ${response.status}`);
+        },
+    };
+}

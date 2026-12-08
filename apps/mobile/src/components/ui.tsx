@@ -40,19 +40,20 @@ export function Chip({ label, selected, icon, onPress }: { label: string; select
     </Pressable>;
 }
 
-export function PrimaryButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+export function PrimaryButton({ label, onPress, disabled, tone }: { label: string; onPress: () => void; disabled?: boolean; tone?: "danger" }) {
     const theme = useTheme();
     return <Pressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(disabled) }} disabled={disabled} onPress={onPress}
-        style={({ pressed }) => [styles.primary, { backgroundColor: theme.primary, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 }]}>
-        <Text style={{ color: theme.primaryText, fontSize: 16, fontWeight: "600" }}>{label}</Text>
+        style={({ pressed }) => [styles.primary, { backgroundColor: tone === "danger" ? theme.danger : theme.primary, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 }]}>
+        <Text style={{ color: tone === "danger" ? "#ffffff" : theme.primaryText, fontSize: 16, fontWeight: "600" }}>{label}</Text>
     </Pressable>;
 }
 
-export function TextButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+/** tone "danger": for actions that destroy something (Delete account). */
+export function TextButton({ label, onPress, disabled, tone }: { label: string; onPress: () => void; disabled?: boolean; tone?: "danger" }) {
     const theme = useTheme();
     return <Pressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(disabled) }} disabled={disabled} onPress={onPress}
         style={({ pressed }) => [styles.textButton, { opacity: disabled ? 0.4 : pressed ? 0.6 : 1 }]}>
-        <Text style={{ color: theme.primary, fontSize: 15, fontWeight: "600" }}>{label}</Text>
+        <Text style={{ color: tone === "danger" ? theme.danger : theme.primary, fontSize: 15, fontWeight: "600" }}>{label}</Text>
     </Pressable>;
 }
 

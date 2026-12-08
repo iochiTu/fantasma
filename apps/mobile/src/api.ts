@@ -2,6 +2,8 @@ import {
     apiErrorSchema,
     assetListSchema,
     assetResponseSchema,
+    contentReportResponseSchema,
+    deleteAccountResponseSchema,
     generationJobResponseSchema,
     meResponseSchema,
     modelListSchema,
@@ -9,6 +11,7 @@ import {
     referralResponseSchema,
     shortDraftResponseSchema,
     type ApiErrorCode,
+    type ContentReportRequestInput,
     type GenerationRequest,
     type RenderRequestInput,
     type ShortDraftRequest,
@@ -83,5 +86,9 @@ export const api = {
     draftShort: (body: Partial<ShortDraftRequest> & Pick<ShortDraftRequest, "idea">) => request("/v1/shorts/draft", shortDraftResponseSchema, { method: "POST", body }),
     /** Join clips into one video. Followed like a generation (kind "render"). */
     createRender: (body: RenderRequestInput) => request("/v1/renders", generationJobResponseSchema, { method: "POST", body }),
+    /** Report a generated file that shouldn't have been made. */
+    reportContent: (body: ContentReportRequestInput) => request("/v1/reports", contentReportResponseSchema, { method: "POST", body }),
+    /** Delete the account for good. Sign out afterwards (forgetDeletedAccount). */
+    deleteAccount: () => request("/v1/me", deleteAccountResponseSchema, { method: "DELETE", body: { confirm: true } }),
     assets: (cursor?: string) => request(`/v1/assets?limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, assetListSchema),
 };

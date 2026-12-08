@@ -16,7 +16,7 @@ import { createCloudTransport } from "./transport";
 /** After the workbench has started: account menu, an invite code from a link, a purchase just paid for, automatic sync, and following sign-outs in other tabs. */
 export function connectCloud(session: Session) {
     const userId = session.user.id;
-    registerAccountMenu(session.user.email ?? "", signOut);
+    registerAccountMenu(session.user.email ?? "", signOut, afterAccountDeleted);
     registerCloudScripts();
     registerGenerationCost();
     registerModelSettings();
@@ -34,6 +34,14 @@ export function connectCloud(session: Session) {
 async function signOut() {
     const synced = await syncNow();
     if (!synced && !window.confirm(t("workbench:cloud.account.signOutUnsynced"))) return;
+    stopCloudSync();
+    clearLocalDataOnNextStart();
+    await supabase.auth.signOut({ scope: "local" });
+    location.reload();
+}
+
+/** The account was deleted on the server: forget it here too (its workspace copy included) and start over signed out. */
+async function afterAccountDeleted() {
     stopCloudSync();
     clearLocalDataOnNextStart();
     await supabase.auth.signOut({ scope: "local" });

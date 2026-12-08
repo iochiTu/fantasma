@@ -401,7 +401,9 @@ export class JobRunner {
             jobId: job.id,
             parentAssetIds: job.parentAssetIds,
         });
-        if (stored) await this.finish(job);
+        // Not stored (the job ended meanwhile, or its account was deleted): don't leave the file behind.
+        if (!stored) return void blobs.delete(storageKey).catch(() => undefined);
+        await this.finish(job);
     }
 
     /** Copies a provider output into memory. Provider URLs expire, so this happens as soon as it's ready. */

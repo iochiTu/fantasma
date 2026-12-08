@@ -124,6 +124,43 @@
     "devAccountHint": "本地开发时自动登录。在 apps/mobile/.env 中填写 Supabase 配置即可使用邮箱登录。",
     "credits": "积分"
   },
+  "deleteAccount": {
+    "title": "删除账号",
+    "goneTitle": "删除账号后，以下内容将被永久删除：",
+    "gone": {
+      "files": "你创作或上传的所有内容：图片、视频和音乐",
+      "work": "你的项目、短片和已同步的画布",
+      "credits": "你剩余的积分",
+      "keys": "你的 API 密钥和已连接的应用"
+    },
+    "kept": "过往购买记录会出于记账需要保留，但不含你的邮箱。",
+    "saveFirst": "此操作无法撤销。请先把想保留的内容保存到相册。",
+    "delete": "删除账号",
+    "confirm": "再点一次以永久删除",
+    "deleting": "正在删除…",
+    "done": "你的账号已删除",
+    "doneHint": "你已在此设备上退出登录。",
+    "finish": "完成"
+  },
+  "report": {
+    "open": "举报",
+    "title": "举报问题",
+    "hint": "告诉我们这个结果有什么问题。我们会审核每一条举报。",
+    "reasons": {
+      "sexual": "色情内容",
+      "violence": "暴力或血腥",
+      "hate": "仇恨",
+      "harassment": "骚扰或欺凌",
+      "self_harm": "自残",
+      "illegal": "违法活动",
+      "copyright": "侵犯版权或肖像",
+      "other": "其他"
+    },
+    "detailsPlaceholder": "补充说明（可选）",
+    "send": "提交举报",
+    "sending": "正在提交…",
+    "thanks": "感谢你的举报，我们会进行审核。"
+  },
   "auth": {
     "title": "登录",
     "intro": "我们会向你的邮箱发送 6 位验证码，无需密码。",

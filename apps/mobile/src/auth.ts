@@ -104,6 +104,21 @@ export async function signOut() {
     await supabase?.auth.signOut();
 }
 
+/**
+ * After the account was deleted: drops its session from this device (the server already ended it). A
+ * development id is replaced with a fresh one, which the API treats as a new account.
+ */
+export async function forgetDeletedAccount() {
+    if (supabase) {
+        await supabase.auth.signOut({ scope: "local" });
+        return;
+    }
+    devToken = null;
+    await AsyncStorage.removeItem(DEV_TOKEN_KEY).catch(() => undefined);
+    accountListeners.forEach((listener) => listener());
+    listeners.forEach((listener) => listener());
+}
+
 export type AuthProblem = "emailInvalid" | "codeInvalid" | "tooManyRequests" | "network" | "unknown";
 
 /** Turns a Supabase Auth error into something to tell the user. */

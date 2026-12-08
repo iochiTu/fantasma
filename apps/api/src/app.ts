@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
     IDEMPOTENCY_HEADER, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
-    connectOAuthAppSchema, createApiKeySchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, updateApiKeySchema, updateProfileSchema, type ReferralSummary,
+    connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, updateApiKeySchema, updateProfileSchema, type ReferralSummary,
 } from "@fantasmai/contracts";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, DEFAULT_LOCALE, textDirection, type I18n, type Locale } from "@fantasmai/i18n";
@@ -73,7 +73,7 @@ function decodeCursor(cursor: string | undefined) {
 }
 
 export function createApp(services: Services) {
-    const { config, store, catalog, jobs, events, auth, blobs, text, billing, assets, now } = services;
+    const { config, store, catalog, jobs, events, auth, blobs, text, billing, assets, account, now } = services;
     const app = new Hono<Env>();
 
     // File links go straight to storage where it can presign them (R2/S3). Otherwise the API serves the file, through
@@ -129,6 +129,8 @@ export function createApp(services: Services) {
         if (identity.oauth && !apiKeyMayUse(c.req.method, c.req.path)) throw new ApiError("FORBIDDEN");
         const { oauth, ...person } = identity;
         const user = await store.ensureUser({ ...person, locale: c.get("locale"), signupCredits: config.signupCredits });
+        // A deleted account's identity is turned away: its tokens live on until they expire.
+        if (user.deletedAt) throw new ApiError("UNAUTHENTICATED");
         if (oauth) {
             const connected = await store.oauthApp({ userId: user.id, clientId: oauth.clientId, authorizedAt: oauth.authorizedAt });
             if (!connected) throw new ApiError("UNAUTHENTICATED");
@@ -245,6 +247,20 @@ export function createApp(services: Services) {
     app.patch("/v1/me", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const patch = updateProfileSchema.parse(await c.req.json().catch(() => ({})));
         return c.json(await me(await store.updateUser(c.get("user").id, patch)));
+    });
+
+    /** Deletes the account for good (session only: API keys and connected apps can't). */
+    app.delete("/v1/me", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+        deleteAccountSchema.parse(await c.req.json().catch(() => ({})));
+        await account.delete(c.get("user"));
+        return c.json({ deleted: true as const });
+    });
+
+    /** Report a generated file (one of the user's own) that shouldn't have been made. */
+    app.post("/v1/reports", bodyLimit({ maxSize: 8 * 1024 }), async (c) => {
+        const report = await account.report(c.get("user"), contentReportRequestSchema.parse(await c.req.json().catch(() => ({}))));
+        if (!report) throw new ApiError("NOT_FOUND");
+        return c.json({ report: { id: report.id, assetId: report.assetId, reason: report.reason, createdAt: report.createdAt } }, 201);
     });
 
     app.get("/v1/credits", async (c) => {

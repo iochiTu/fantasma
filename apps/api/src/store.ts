@@ -1,9 +1,15 @@
-import { randomInt, randomUUID } from "node:crypto";
-import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, type ApiErrorCode, type AssetKind, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus } from "@fantasmai/contracts";
+import { createHash, randomInt, randomUUID } from "node:crypto";
+import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, type ApiErrorCode, type AssetKind, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
 import type { Database, Row, Sql } from "./db";
 
-export type UserRow = { id: string; externalId: string; email?: string; displayName: string; locale: Locale; createdAt: string };
+/** deletedAt: the account was deleted; its identity can't use it again. */
+export type UserRow = { id: string; externalId: string; email?: string; displayName: string; locale: Locale; createdAt: string; deletedAt?: string };
+
+export type ContentReportRow = { id: string; userId: string; assetId: string; reason: ReportReason; details: string; createdAt: string };
+
+/** How a deleted account's address is remembered (see the users table): not the address itself. */
+export const emailHash = (email: string) => createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
 
 export type JobRow = {
     id: string;
@@ -139,7 +145,7 @@ const optTime = (value: unknown) => (value === null || value === undefined ? und
 const json = <T>(value: unknown): T => (typeof value === "string" ? JSON.parse(value) : value) as T;
 
 function toUser(row: Row): UserRow {
-    return { id: String(row.id), externalId: String(row.external_id), email: opt(row.email), displayName: String(row.display_name), locale: row.locale as Locale, createdAt: time(row.created_at) };
+    return { id: String(row.id), externalId: String(row.external_id), email: opt(row.email), displayName: String(row.display_name), locale: row.locale as Locale, createdAt: time(row.created_at), deletedAt: optTime(row.deleted_at) };
 }
 
 function toPurchase(row: Row): PurchaseRow {
@@ -269,8 +275,8 @@ export class Store {
     async ensureUser({ externalId, email, locale, signupCredits }: { externalId: string; email?: string; locale: Locale; signupCredits: number }): Promise<UserRow> {
         const existing = await this.one(this.db, "SELECT * FROM users WHERE external_id = $1", externalId);
         if (existing) {
-            // Keep the email in step with the identity provider (users can change it there).
-            if (email && existing.email !== email) {
+            // Keep the email in step with the identity provider (users can change it there). A deleted account keeps none.
+            if (email && existing.email !== email && !existing.deleted_at) {
                 await this.run(this.db, "UPDATE users SET email = $1 WHERE id = $2", email, String(existing.id));
                 return { ...toUser(existing), email };
             }
@@ -281,8 +287,36 @@ export class Store {
             const created = await this.one(tx, `INSERT INTO users (id, external_id, email, locale, created_at) VALUES ($1, $2, $3, $4, $5)
                 ON CONFLICT (external_id) DO NOTHING RETURNING *`, `u_${randomUUID()}`, externalId, email ?? null, locale, iso(this.now()));
             if (!created) return toUser((await this.one(tx, "SELECT * FROM users WHERE external_id = $1", externalId))!);
-            if (signupCredits > 0) await this.addEntry(tx, String(created.id), signupCredits, "signup_grant");
+            // An address whose account was deleted doesn't get the signup grant a second time.
+            const returning = email ? await this.one(tx, "SELECT 1 FROM users WHERE email_hash = $1 LIMIT 1", emailHash(email)) : undefined;
+            if (signupCredits > 0 && !returning) await this.addEntry(tx, String(created.id), signupCredits, "signup_grant");
             return toUser(created);
+        });
+    }
+
+    /** Jobs still queued or running, to stop before an account is deleted. */
+    async openJobIds(userId: string): Promise<string[]> {
+        return (await this.all(this.db, "SELECT id FROM jobs WHERE user_id = $1 AND status IN ('queued', 'running')", userId)).map((row) => String(row.id));
+    }
+
+    /**
+     * Deletes everything the account owns and keeps a tombstone user row (see the migration). Paid purchases
+     * stay, as anonymous records for the books; referrals other people redeemed stay too. Returns the storage
+     * keys of the account's files, which the caller removes once this has committed.
+     */
+    async deleteAccount(userId: string): Promise<{ storageKeys: string[] }> {
+        return this.db.transaction(async (tx) => {
+            const user = await this.one(tx, "SELECT * FROM users WHERE id = $1 FOR UPDATE", userId);
+            if (!user || user.deleted_at) return { storageKeys: [] };
+            const keys = await this.all(tx, "SELECT storage_key FROM assets WHERE user_id = $1 UNION SELECT storage_key FROM sync_objects WHERE user_id = $1", userId);
+            await this.run(tx, "DELETE FROM job_tasks WHERE job_id IN (SELECT id FROM jobs WHERE user_id = $1)", userId);
+            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports"]) {
+                await this.run(tx, `DELETE FROM ${table} WHERE user_id = $1`, userId);
+            }
+            await this.run(tx, "DELETE FROM purchases WHERE user_id = $1 AND status <> 'paid'", userId);
+            await this.run(tx, "UPDATE users SET email = NULL, display_name = '', email_hash = $1, deleted_at = $2 WHERE id = $3",
+                user.email ? emailHash(String(user.email)) : null, iso(this.now()), userId);
+            return { storageKeys: keys.map((row) => String(row.storage_key)) };
         });
     }
 
@@ -753,6 +787,18 @@ export class Store {
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING *`,
         asset.id, asset.userId, asset.kind, asset.contentType, asset.storageKey, asset.bytes, asset.width ?? null, asset.height ?? null, asset.durationSec ?? null,
         asset.source, asset.prompt ?? null, asset.modelId ?? null, asset.jobId ?? null, JSON.stringify(asset.parentAssetIds), iso(this.now())))!;
+    }
+
+    /** Files (or replaces) the user's report of one of their assets; undefined if they have no such asset. */
+    async reportContent({ userId, assetId, reason, details }: { userId: string; assetId: string; reason: ReportReason; details: string }): Promise<ContentReportRow | undefined> {
+        const asset = await this.one(this.db, "SELECT * FROM assets WHERE id = $1 AND user_id = $2", assetId, userId);
+        if (!asset) return undefined;
+        const row = await this.one(this.db,
+            `INSERT INTO content_reports (id, user_id, asset_id, job_id, model_id, prompt, reason, details, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+             ON CONFLICT (user_id, asset_id) DO UPDATE SET reason = excluded.reason, details = excluded.details, status = 'open', created_at = excluded.created_at
+             RETURNING *`,
+            `rep_${randomUUID()}`, userId, assetId, asset.job_id ?? null, asset.model_id ?? null, asset.prompt ?? null, reason, details, iso(this.now()));
+        return { id: String(row!.id), userId, assetId, reason: row!.reason as ReportReason, details: String(row!.details), createdAt: time(row!.created_at) };
     }
 
     async createAsset(asset: Omit<AssetRow, "createdAt">): Promise<AssetRow> {

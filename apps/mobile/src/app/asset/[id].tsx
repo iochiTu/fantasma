@@ -6,6 +6,7 @@ import { ActivityIndicator, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { errorCode } from "../../api";
 import { AssetPreview, MediaActions } from "../../components/media";
+import { ReportContent } from "../../components/report";
 import { Chip, Screen } from "../../components/ui";
 import { queryClient, queryKeys, useAsset } from "../../queries";
 import { space, useTheme } from "../../theme";
@@ -16,7 +17,7 @@ function fromLibrary(id: string): Asset | undefined {
     return library?.pages.flatMap((page) => page.assets).find((asset) => asset.id === id);
 }
 
-/** One library item: play or view it, save it to Photos, share it. */
+/** One library item: play or view it, save it to Photos, share it, report it. */
 export default function AssetScreen() {
     const { t, i18n } = useTranslation(["mobile", "common", "errors"]);
     const theme = useTheme();
@@ -47,5 +48,6 @@ export default function AssetScreen() {
             {asset.prompt ? <Text selectable style={{ color: theme.text, fontSize: 16, lineHeight: 22 }}>{asset.prompt}</Text> : null}
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>{details}</Text>
         </View>
+        {asset.source === "generated" ? <ReportContent key={asset.id} assetId={asset.id} /> : null}
     </Screen>;
 }

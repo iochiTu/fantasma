@@ -365,4 +365,30 @@ const MIGRATIONS = [
     CREATE INDEX api_keys_oauth_revoked ON api_keys(user_id, oauth_client_id, revoked_at) WHERE oauth_client_id IS NOT NULL AND revoked_at IS NOT NULL;
     ALTER TABLE api_keys ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- Deleted accounts. The row stays so purchases (kept for the books) still point at something, and so the
+    -- identity can't sign in to it again; everything personal is gone. email_hash (SHA-256 of the lowercased
+    -- address) is kept only so a new account with the same address doesn't get the signup grant again.
+    ALTER TABLE users ADD COLUMN deleted_at TIMESTAMPTZ;
+    ALTER TABLE users ADD COLUMN email_hash TEXT;
+    CREATE INDEX users_deleted_email ON users(email_hash) WHERE email_hash IS NOT NULL;
+
+    -- Reports of generated content, for review. The prompt and model are copied so a report outlives the
+    -- asset; deleting the account deletes its reports. One report per user and asset (a new one replaces it).
+    CREATE TABLE content_reports (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        asset_id TEXT NOT NULL,
+        job_id TEXT,
+        model_id TEXT,
+        prompt TEXT,
+        reason TEXT NOT NULL,
+        details TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'open',
+        created_at TIMESTAMPTZ NOT NULL,
+        UNIQUE (user_id, asset_id)
+    );
+    CREATE INDEX content_reports_open ON content_reports(status, created_at);
+    ALTER TABLE content_reports ENABLE ROW LEVEL SECURITY;
+    `,
 ];

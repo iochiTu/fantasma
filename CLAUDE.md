@@ -57,6 +57,11 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   without a key a mock adds the credits without paying.
   Sign-in: Supabase Auth when `SUPABASE_URL` is set (API) and `EXPO_PUBLIC_SUPABASE_URL` + `_PUBLISHABLE_KEY` (mobile `.env`);
   otherwise a dev stub (`Authorization: Bearer dev_<id>`) that production refuses. The email OTP template is in `supabase/templates/`.
+  Account deletion (`DELETE /v1/me` with `{"confirm":true}`, session only; `apps/api/src/account.ts`) stops open jobs, deletes the
+  user's rows and files, and keeps a tombstone `users` row (`deleted_at`, `email_hash`; paid purchases stay). It deletes the
+  Supabase sign-in only with `SUPABASE_SECRET_KEY` (local: `SECRET_KEY` from `supabase status -o env`); without it the sign-in
+  stays and signing in again is refused. Reports (`POST /v1/reports`, mobile Library item → Report this) land in `content_reports`;
+  review them with `SELECT * FROM content_reports WHERE status = 'open'`.
 - Local Supabase (Auth only; Docker + `brew install supabase/tap/supabase`): `supabase start` / `supabase stop` from the repo root.
   Its `site_url` is the web dev server (`http://localhost:3100`), where OAuth consent happens. After `supabase link` (staging), the
   CLI starts the linked project's service versions from `supabase/.temp/*-version`; if an image tag there doesn't exist

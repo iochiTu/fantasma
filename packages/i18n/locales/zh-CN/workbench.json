@@ -1113,6 +1113,21 @@
       "creditsLoading": "积分…",
       "creditsHeld": "（{{held}} 已预留给进行中的任务）"
     },
+    "deleteAccount": {
+      "menu": "删除账号…",
+      "title": "要删除你的账号吗？",
+      "goneTitle": "以下内容将被永久删除：",
+      "gone": {
+        "files": "你创作或上传的所有内容：图片、视频和音乐",
+        "work": "你的画布和项目（包括其他设备上的）",
+        "credits": "你剩余的积分",
+        "keys": "你的 API 密钥和已连接的应用"
+      },
+      "kept": "过往购买记录会出于记账需要保留，但不含你的邮箱。此操作无法撤销。",
+      "typeEmail": "请输入你的邮箱（{{email}}）以确认",
+      "delete": "删除账号",
+      "deleting": "正在删除…"
+    },
     "models": {
       "group": "使用积分",
       "scripts": {

@@ -77,7 +77,12 @@ supabase projects create fantasmai-staging --org-id <org id> --region us-east-1 
 ```
 
 `supabase projects api-keys --project-ref <ref>` lists the publishable key (`sb_publishable_…`). It and the project URL
-go in api.toml (`[env]`) and web.toml (`[build.args]`). Never the secret key.
+go in api.toml (`[env]`) and web.toml (`[build.args]`). Never the secret key: it goes on the API as a secret, so that
+deleting an account also deletes its sign-in (without it the API logs an error and the sign-in stays):
+
+```bash
+fly secrets set --app fantasmai-api-staging SUPABASE_SECRET_KEY=sb_secret_…
+```
 
 **Email.** The apps sign in with a 6-digit code, which needs the project's email templates changed. Supabase only
 allows that with custom SMTP (or a paid plan), and its built-in mailer only sends to the project team anyway. So first

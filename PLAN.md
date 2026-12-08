@@ -309,6 +309,8 @@ Rough estimates for 2–3 engineers plus a part-time designer. Phase 2 can overl
 - Auth, Home/Create, **Image Studio** with prompt tools, **Quick Clip**, **Short Story (15–60 s)** with server render, Library, push notifications, save/share, RevenueCat IAP, account deletion, report content.
 - Render worker v1 (join + captions + music): done (`POST /v1/renders`, MCP `render_video`, music via audio uploads).
 - Short Story v1: done on mobile (AI-drafted shots via `POST /v1/shorts/draft`, an editable shot board, Generate all with retakes, render with captions and music). The phone runs the steps; a server-side story that renders by itself comes with push notifications.
+- Account deletion: done. Profile → Delete account (mobile) and account menu → Delete account (web) call `DELETE /v1/me` (a signed-in session only, never an API key). Open jobs are stopped; files, synced work, credits, keys and invite codes are deleted, and so is the Supabase sign-in (`SUPABASE_SECRET_KEY`). The user row stays as a tombstone with a hash of the email, so a new account with the same address gets no second signup grant. Paid purchase records are kept for accounting.
+- Report content: done. A Report action on generated media in the mobile Library sends `POST /v1/reports` (eight reasons plus optional details). Reports go to `content_reports` with the asset's prompt and model, and are logged. Still to do: a review screen for reports, blocking other users (once there is shared or public content), and reports from the web.
 - **Exit:** TestFlight / Play internal testing; a short-form video goes from idea to shared file on a phone in under 10 minutes.
 
 ### Phase 3: Long-form Story pipeline (≈6–8 weeks)

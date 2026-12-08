@@ -2,7 +2,8 @@ import path from "node:path";
 
 export type AuthConfig =
     | { mode: "dev" }
-    | { mode: "supabase"; url: string; publishableKey?: string };
+    /** secretKey (sb_secret_…): lets the API delete a user's sign-in when they delete their account. */
+    | { mode: "supabase"; url: string; publishableKey?: string; secretKey?: string };
 
 export type ApiConfig = {
     production: boolean;
@@ -73,7 +74,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     if (production && !env.MEDIA_SIGNING_SECRET) throw new Error("[api] Set MEDIA_SIGNING_SECRET in production: it signs file links.");
     if (production && !env.DATABASE_URL) throw new Error("[api] Set DATABASE_URL in production: the embedded database is for development only.");
     const auth: AuthConfig = mode === "supabase"
-        ? { mode, url: supabaseUrl!, publishableKey: env.SUPABASE_PUBLISHABLE_KEY || undefined }
+        ? { mode, url: supabaseUrl!, publishableKey: env.SUPABASE_PUBLISHABLE_KEY || undefined, ...(env.SUPABASE_SECRET_KEY ? { secretKey: env.SUPABASE_SECRET_KEY } : {}) }
         : { mode };
     return {
         production,

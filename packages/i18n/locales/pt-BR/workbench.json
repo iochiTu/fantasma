@@ -1142,6 +1142,21 @@
       "creditsLoading": "Créditos…",
       "creditsHeld": "({{held}} reservados para tarefas em andamento)"
     },
+    "deleteAccount": {
+      "menu": "Excluir conta…",
+      "title": "Excluir sua conta?",
+      "goneTitle": "Isso remove para sempre:",
+      "gone": {
+        "files": "Tudo o que você criou ou enviou: imagens, vídeos e músicas",
+        "work": "Suas telas e projetos, aqui e nos seus outros dispositivos",
+        "credits": "Seus créditos restantes",
+        "keys": "Suas chaves de API e apps conectados"
+      },
+      "kept": "Os registros de compras anteriores são mantidos para a contabilidade, sem o seu e-mail. Isso não pode ser desfeito.",
+      "typeEmail": "Para confirmar, digite seu e-mail ({{email}})",
+      "delete": "Excluir conta",
+      "deleting": "Excluindo…"
+    },
     "models": {
       "group": "Pagar com créditos",
       "scripts": {

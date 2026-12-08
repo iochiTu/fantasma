@@ -127,6 +127,43 @@
     "devAccountHint": "Sesión iniciada automáticamente para el desarrollo local. Agrega la configuración de Supabase a apps/mobile/.env para iniciar sesión con correo.",
     "credits": "Créditos"
   },
+  "deleteAccount": {
+    "title": "Eliminar cuenta",
+    "goneTitle": "Al eliminar tu cuenta se borra para siempre:",
+    "gone": {
+      "files": "Todo lo que creaste o subiste: imágenes, videos y música",
+      "work": "Tus proyectos, cortos y lienzos sincronizados",
+      "credits": "Tus créditos restantes",
+      "keys": "Tus claves de API y apps conectadas"
+    },
+    "kept": "Los registros de compras anteriores se conservan para la contabilidad, sin tu correo.",
+    "saveFirst": "Esto no se puede deshacer. Guarda primero en Fotos lo que quieras conservar.",
+    "delete": "Eliminar cuenta",
+    "confirm": "Toca de nuevo para eliminarla definitivamente",
+    "deleting": "Eliminando…",
+    "done": "Tu cuenta se eliminó",
+    "doneHint": "Se cerró la sesión en este dispositivo.",
+    "finish": "Listo"
+  },
+  "report": {
+    "open": "Denunciar",
+    "title": "Denunciar un problema",
+    "hint": "Cuéntanos qué está mal en este resultado. Revisamos todas las denuncias.",
+    "reasons": {
+      "sexual": "Contenido sexual",
+      "violence": "Violencia o gore",
+      "hate": "Odio",
+      "harassment": "Acoso o intimidación",
+      "self_harm": "Autolesiones",
+      "illegal": "Actividad ilegal",
+      "copyright": "Derechos de autor o imagen",
+      "other": "Otra cosa"
+    },
+    "detailsPlaceholder": "Agrega detalles (opcional)",
+    "send": "Enviar denuncia",
+    "sending": "Enviando…",
+    "thanks": "Gracias por avisarnos. Lo revisaremos."
+  },
   "auth": {
     "title": "Iniciar sesión",
     "intro": "Te enviaremos un código de 6 dígitos por correo. No necesitas contraseña.",

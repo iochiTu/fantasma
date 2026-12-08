@@ -1,6 +1,6 @@
 import { formatNumber, formatRelativeTime } from "@fantasmai/i18n";
 import { applicationActions } from "@infinite-canvas/plugin-sdk/builtin";
-import { Bot, CircleAlert, Coins, CreditCard, Gift, LoaderCircle, LogOut, RefreshCw, UserRound } from "lucide-react";
+import { Bot, CircleAlert, Coins, CreditCard, Gift, LoaderCircle, LogOut, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,19 +12,21 @@ import { useThemeStore } from "@workbench/stores/use-theme-store";
 import { AgentsDialog } from "./agents";
 import { BuyCreditsDialog, openBuyCredits } from "./billing";
 import { refreshCredits, useCredits } from "./credits";
+import { DeleteAccountDialog } from "./delete-account";
 import { ReferralDialog } from "./referral";
 import { syncNow, useCloudSync } from "./sync";
 
 const itemClass = "flex cursor-pointer items-center gap-2 rounded px-2.5 py-1.5 text-sm outline-none data-highlighted:bg-accent data-disabled:cursor-default data-disabled:opacity-50";
 
-/** Top-bar account menu: who is signed in, credits, how sync is doing, Buy credits, Invite friends, Agents & API, Sync now and Sign out. */
-function AccountMenu({ email, onSignOut, style }: { email: string; onSignOut: () => Promise<void>; style?: CSSProperties }) {
+/** Top-bar account menu: who is signed in, credits, how sync is doing, Buy credits, Invite friends, Agents & API, Sync now, Sign out and Delete account. */
+function AccountMenu({ email, onSignOut, onDeleted, style }: { email: string; onSignOut: () => Promise<void>; onDeleted: () => Promise<void>; style?: CSSProperties }) {
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const sync = useCloudSync();
     const credits = useCredits();
     const [signingOut, setSigningOut] = useState(false);
     const [inviting, setInviting] = useState(false);
     const [agents, setAgents] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [, setTick] = useState(0);
     useEffect(() => {
         const timer = setInterval(() => setTick((value) => value + 1), 30_000); // keep "synced 2 minutes ago" current
@@ -78,24 +80,29 @@ function AccountMenu({ email, onSignOut, style }: { email: string; onSignOut: ()
                 }}>
                     <LogOut className="size-4" aria-hidden />{signingOut ? t("cloud.account.signingOut") : t("cloud.account.signOut")}
                 </DropdownMenu.Item>
+                <DropdownMenu.Separator className="my-1 h-px bg-border" />
+                <DropdownMenu.Item className={`${itemClass} text-destructive`} disabled={signingOut} onSelect={() => setDeleting(true)}>
+                    <Trash2 className="size-4" aria-hidden />{t("cloud.deleteAccount.menu")}
+                </DropdownMenu.Item>
             </DropdownMenu.Content>
         </DropdownMenu.Portal>
     </DropdownMenu.Root>
     <ReferralDialog open={inviting} onOpenChange={setInviting} />
     <AgentsDialog open={agents} onOpenChange={setAgents} />
+    <DeleteAccountDialog open={deleting} onOpenChange={setDeleting} email={email} onDeleted={onDeleted} />
     <BuyCreditsDialog />
     </>;
 }
 
 /** Adds the account menu to the top bar, after upstream's own actions. Built-in contribution ids must start with "builtin:". */
-export function registerAccountMenu(email: string, onSignOut: () => Promise<void>) {
+export function registerAccountMenu(email: string, onSignOut: () => Promise<void>, onDeleted: () => Promise<void>) {
     builtinPlugin.extensions.contribute(applicationActions, {
         id: "builtin:fantasmai-account",
         value: {
             transform: ({ target, items }) => {
                 if (target.region !== "status") return [...items];
                 const style = target.variant === "canvas" ? { color: canvasThemes[useThemeStore.getState().theme].node.text } : undefined;
-                return [...items, { id: "builtin:fantasmai-account", type: "content", title: t("workbench:cloud.account.menu"), content: <AccountMenu email={email} onSignOut={onSignOut} style={style} /> }];
+                return [...items, { id: "builtin:fantasmai-account", type: "content", title: t("workbench:cloud.account.menu"), content: <AccountMenu email={email} onSignOut={onSignOut} onDeleted={onDeleted} style={style} /> }];
             },
         },
     });

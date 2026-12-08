@@ -4,6 +4,7 @@ import pg from "pg";
 import { createMockAdapter, GatewayError, type ChatProvider, type FetchLike, type GenerationTask, type PollResult, type ProviderAdapter, type ProviderHandle } from "@fantasmai/model-gateway";
 import type { CreditPack } from "@fantasmai/contracts";
 import { createApp } from "../src/app.ts";
+import type { IdentityAdmin } from "../src/auth.ts";
 import type { PaymentProvider } from "../src/billing.ts";
 import type { BlobStore } from "../src/blobs.ts";
 import { testConfig, type ApiConfig } from "../src/config.ts";
@@ -73,7 +74,7 @@ export { GatewayError };
 
 export type Setup = ReturnType<typeof setup>;
 
-export function setup({ config, adapters, fetch, chat, moderator, payments, packs, blobs, fetchRemote, renderer }: {
+export function setup({ config, adapters, fetch, chat, moderator, payments, packs, blobs, fetchRemote, renderer, identities }: {
     config?: Partial<ApiConfig>;
     adapters?: (now: () => number) => Partial<Record<string, ProviderAdapter>>;
     fetch?: FetchLike;
@@ -87,6 +88,8 @@ export function setup({ config, adapters, fetch, chat, moderator, payments, pack
     fetchRemote?: RemoteFetcher;
     /** Joins clips for renders; none by default (renders are refused). */
     renderer?: Renderer;
+    /** Deletes sign-ins when accounts are deleted; none by default. */
+    identities?: IdentityAdmin;
 } = {}) {
     let clock = Date.parse("2026-12-04T10:00:00Z");
     const now = () => clock;
@@ -104,6 +107,7 @@ export function setup({ config, adapters, fetch, chat, moderator, payments, pack
         log: quietLog,
         fetchRemote,
         renderer,
+        identities: identities ?? null,
     });
     const app = createApp(services);
     const call = (path: string, init: RequestInit & { user?: string } = {}) => {

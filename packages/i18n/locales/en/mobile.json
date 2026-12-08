@@ -127,6 +127,43 @@
     "devAccountHint": "Signed in automatically for local development. Add the Supabase settings to apps/mobile/.env to use email sign-in.",
     "credits": "Credits"
   },
+  "deleteAccount": {
+    "title": "Delete account",
+    "goneTitle": "Deleting your account permanently removes:",
+    "gone": {
+      "files": "Everything you made or uploaded: images, videos and music",
+      "work": "Your projects, shorts and synced canvases",
+      "credits": "Your remaining credits",
+      "keys": "Your API keys and connected apps"
+    },
+    "kept": "Records of past purchases are kept for accounting, without your email.",
+    "saveFirst": "This can't be undone. Save anything you want to keep to Photos first.",
+    "delete": "Delete account",
+    "confirm": "Tap again to delete for good",
+    "deleting": "Deleting…",
+    "done": "Your account has been deleted",
+    "doneHint": "You've been signed out on this device.",
+    "finish": "Done"
+  },
+  "report": {
+    "open": "Report this",
+    "title": "Report a problem",
+    "hint": "Tell us what's wrong with this result. We review every report.",
+    "reasons": {
+      "sexual": "Sexual content",
+      "violence": "Violence or gore",
+      "hate": "Hate",
+      "harassment": "Harassment or bullying",
+      "self_harm": "Self-harm",
+      "illegal": "Illegal activity",
+      "copyright": "Copyright or likeness",
+      "other": "Something else"
+    },
+    "detailsPlaceholder": "Add details (optional)",
+    "send": "Send report",
+    "sending": "Sending…",
+    "thanks": "Thanks for the report. We'll review it."
+  },
   "auth": {
     "title": "Sign in",
     "intro": "We'll email you a 6-digit code. No password needed.",

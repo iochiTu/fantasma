@@ -12,6 +12,7 @@ const light = {
     accentImage: "#0ea5e9",
     accentShort: "#f97316",
     accentStory: "#8b5cf6",
+    danger: "#dc2626",
 };
 
 const dark: typeof light = {
@@ -26,6 +27,7 @@ const dark: typeof light = {
     accentImage: "#38bdf8",
     accentShort: "#fb923c",
     accentStory: "#a78bfa",
+    danger: "#f87171",
 };
 
 export type Theme = typeof light;

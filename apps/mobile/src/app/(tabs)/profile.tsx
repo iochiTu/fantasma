@@ -40,6 +40,7 @@ export default function ProfileScreen() {
                 </View>
             </View> : null}
             {auth.dev ? null : <TextButton label={t("auth.signOut")} onPress={() => void signOut()} />}
+            <TextButton tone="danger" label={t("deleteAccount.title")} onPress={() => router.push("/delete-account")} />
         </Card> : null}
 
         {auth.status === "signedIn" ? <>
