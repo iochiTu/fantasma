@@ -3,8 +3,28 @@
  * work the same in the browser, React Native (Hermes) and Node.
  */
 
+/** Chinese tags without a script, and the same tag with it. */
+const CHINESE_SCRIPTS: Readonly<Record<string, string>> = {
+    "zh-CN": "zh-Hans-CN", "zh-SG": "zh-Hans-SG", "zh-TW": "zh-Hant-TW", "zh-HK": "zh-Hant-HK", "zh-MO": "zh-Hant-MO",
+};
+const intlLocales = new Map<string, string>();
+
+/**
+ * The tag to hand to Intl for a locale. Hermes on Android knows Chinese only with its script ("zh-Hans-CN") and
+ * silently formats "zh-CN" in English, so a Chinese tag the runtime doesn't support gets its script added.
+ */
+export function intlLocale(locale: string): string {
+    let tag = intlLocales.get(locale);
+    if (tag === undefined) {
+        const withScript = CHINESE_SCRIPTS[locale];
+        tag = withScript && Intl.DateTimeFormat.supportedLocalesOf(locale).length === 0 ? withScript : locale;
+        intlLocales.set(locale, tag);
+    }
+    return tag;
+}
+
 export function formatNumber(locale: string, value: number, options?: Intl.NumberFormatOptions): string {
-    return new Intl.NumberFormat(locale, options).format(value);
+    return new Intl.NumberFormat(intlLocale(locale), options).format(value);
 }
 
 /** Digits after the decimal point in a currency's smallest unit: 2 for USD (cents), 0 for JPY. */
@@ -16,17 +36,17 @@ export function currencyDigits(currency: string): number {
 export function formatMoney(locale: string, amount: number, currency: string): string {
     const scale = 10 ** currencyDigits(currency);
     const whole = amount % scale === 0;
-    return new Intl.NumberFormat(locale, { style: "currency", currency: currency.toUpperCase(), ...(whole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}) }).format(amount / scale);
+    return new Intl.NumberFormat(intlLocale(locale), { style: "currency", currency: currency.toUpperCase(), ...(whole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}) }).format(amount / scale);
 }
 
 export function formatDate(locale: string, value: Date | number | string, options: Intl.DateTimeFormatOptions = { dateStyle: "medium" }): string {
-    return new Intl.DateTimeFormat(locale, options).format(new Date(value));
+    return new Intl.DateTimeFormat(intlLocale(locale), options).format(new Date(value));
 }
 
 /** "a, b and c" in the locale's own style; falls back to commas where Intl.ListFormat is missing (older Hermes). */
 export function formatList(locale: string, items: readonly string[], options: Intl.ListFormatOptions = { type: "conjunction" }): string {
     if (typeof Intl.ListFormat !== "function") return items.join(", ");
-    return new Intl.ListFormat(locale, options).format(items);
+    return new Intl.ListFormat(intlLocale(locale), options).format(items);
 }
 
 /** Clip and timeline durations: 5 → "0:05", 65 → "1:05", 3723 → "1:02:03". */

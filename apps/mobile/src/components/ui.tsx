@@ -1,15 +1,22 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps, ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { radius, space, useTheme } from "../theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 
+const CARET_ROOM = 64;
+
 export function Screen({ children, contentStyle }: { children: ReactNode; contentStyle?: StyleProp<ViewStyle> }) {
     const theme = useTheme();
-    return <ScrollView style={{ backgroundColor: theme.background }} contentContainerStyle={[styles.screen, contentStyle]} keyboardShouldPersistTaps="handled">
+    // Keeps the focused field above the keyboard. Android draws edge to edge, so the window no longer shrinks for
+    // the keyboard and React Native's KeyboardAvoidingView can't tell where the screen is. The offset is measured
+    // from the caret, so it leaves room for the rest of a multi-line field too.
+    return <KeyboardAwareScrollView bottomOffset={CARET_ROOM} style={{ flex: 1, backgroundColor: theme.background }}
+        contentContainerStyle={[styles.screen, contentStyle]} keyboardShouldPersistTaps="handled">
         {children}
-    </ScrollView>;
+    </KeyboardAwareScrollView>;
 }
 
 export function Title({ children }: { children: ReactNode }) {

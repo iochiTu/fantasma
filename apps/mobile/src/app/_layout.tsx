@@ -4,6 +4,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { i18n, restoreLocalePreference, syncDeviceLocale } from "../i18n";
 import { usePushNotifications } from "../push";
 import { queryClient } from "../queries";
@@ -42,7 +43,10 @@ export default function RootLayout() {
     if (!ready) return null;
     return <QueryClientProvider client={queryClient}>
         <I18nextProvider i18n={i18n}>
-            <RootStack />
+            {/* The app draws edge to edge on Android (Expo SDK 54+): keep it that way. */}
+            <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
+                <RootStack />
+            </KeyboardProvider>
         </I18nextProvider>
     </QueryClientProvider>;
 }

@@ -104,6 +104,8 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   the web image bakes `VITE_*` in at build time from `deploy/fly/web.toml`. `.dockerignore` keeps `.env` files, `.data`
   and Supabase's signing key out of builds; keep it that way when adding local-only files.
 - Mobile: `pnpm --filter @fantasmai/mobile start`. It finds the API on the dev machine at port 8787, or `EXPO_PUBLIC_API_URL`.
+  Build screens on `Screen` (`src/components/ui.tsx`): it keeps the focused field above the keyboard (react-native-keyboard-controller;
+  Android draws edge to edge, so the window doesn't shrink for the keyboard). Android checks run in Expo Go on an emulator (no push there).
 - Tests: `pnpm test` (runs every package's `test`). Type check a package with `npx tsc --noEmit -p <dir>`.
   API tests use in-memory PGlite; with `TEST_DATABASE_URL` (e.g. local Supabase's URL above) they run on that Postgres, one throwaway schema per test.
   The API's real-bucket storage test runs only with `S3_TEST_ENDPOINT`, `S3_TEST_BUCKET`, `S3_TEST_ACCESS_KEY_ID`,

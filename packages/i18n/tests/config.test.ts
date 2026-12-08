@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createI18n, currencyDigits, formatDuration, formatMoney, matchLocale, negotiateLocale, parseAcceptLanguage, textDirection } from "../src/index.ts";
+import { createI18n, currencyDigits, formatDate, formatDuration, formatMoney, intlLocale, matchLocale, negotiateLocale, parseAcceptLanguage, textDirection } from "../src/index.ts";
 
 test("matchLocale maps tags to supported locales", () => {
     assert.equal(matchLocale("en"), "en");
@@ -70,6 +70,15 @@ test("createI18n loads only the requested namespaces", () => {
     const mobile = createI18n({ locale: "en", namespaces: ["common", "errors", "story", "mobile"] });
     assert.equal(mobile.t("mobile:tabs.library"), "Library");
     assert.equal(mobile.exists("workbench:nav.canvas"), false);
+});
+
+test("Chinese tags get their script only where the runtime doesn't know them (Hermes on Android)", (t) => {
+    assert.equal(intlLocale("zh-CN"), "zh-CN");
+    assert.equal(intlLocale("es"), "es");
+    assert.match(formatDate("zh-CN", "2026-12-22T12:00:00Z"), /2026年12月22日/);
+    t.mock.method(Intl.DateTimeFormat, "supportedLocalesOf", () => []);
+    assert.equal(intlLocale("zh-TW"), "zh-Hant-TW");
+    assert.equal(intlLocale("pt-BR"), "pt-BR");
 });
 
 test("formatDuration renders clip lengths", () => {

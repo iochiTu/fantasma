@@ -239,7 +239,11 @@ export default function ShortStoryScreen() {
                 placeholder={t("shortStory.titlePlaceholder")}
                 placeholderTextColor={theme.textMuted}
                 accessibilityLabel={t("shortStory.titlePlaceholder")}
-                style={{ color: theme.text, fontSize: 22, fontWeight: "700", paddingVertical: space.xs }}
+                // Long titles wrap: on one line Android scrolls to the end and cuts off the start. Return still ends editing.
+                multiline
+                submitBehavior="blurAndSubmit"
+                returnKeyType="done"
+                style={{ color: theme.text, fontSize: 22, fontWeight: "700", paddingVertical: space.xs, paddingHorizontal: 0 }}
             />
             <Text style={{ color: theme.textMuted, fontSize: 14 }}>
                 {t("shortStory.summary", { shots: t("shortStory.shotCount", { count: story.shots.length }), length: seconds(Math.round(totalSec)) })}
