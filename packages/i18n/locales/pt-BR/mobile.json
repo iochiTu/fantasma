@@ -188,6 +188,15 @@
     "storeNote": "O pagamento é feito pela {{store}}.",
     "needsStoreApp": "Não é possível comprar créditos nesta versão do app. Use o app da App Store ou do Google Play."
   },
+  "aiConsent": {
+    "title": "Antes de criar",
+    "intro": "O Fantasmai cria imagens e vídeos com modelos de IA operados por outras empresas. Para criar algo, o app envia a elas:",
+    "sent": "• seu prompt e as configurações que você escolher;\n• as imagens ou os áudios de referência que você adicionar;\n• nas ferramentas de escrita, como Aprimorar e os rascunhos de histórias, seu texto.",
+    "use": "Elas usam isso apenas para criar seu resultado. Não usamos seu conteúdo para treinar modelos de IA nem o vendemos.",
+    "privacy": "Ler a Política de Privacidade",
+    "agree": "Concordar e continuar",
+    "notNow": "Agora não"
+  },
   "auth": {
     "title": "Entrar",
     "intro": "Vamos enviar um código de 6 dígitos para o seu e-mail. Não precisa de senha.",
@@ -212,7 +221,8 @@
       "codeInvalid": "Esse código está errado ou expirou.",
       "tooManyRequests": "Muitas tentativas. Aguarde um minuto e tente de novo.",
       "unknown": "Não foi possível entrar. Tente de novo."
-    }
+    },
+    "agreement": "Ao continuar, você aceita os <terms>Termos de Uso</terms> e confirma que leu a <privacy>Política de Privacidade</privacy>."
   },
   "media": {
     "image": "Imagem",
@@ -230,6 +240,7 @@
       "permission": "Para salvar, permita que o Fantasmai adicione às suas fotos em Ajustes.",
       "unavailable": "Não é possível compartilhar neste dispositivo.",
       "failed": "Não deu certo. Verifique sua conexão e tente de novo."
-    }
+    },
+    "aiLabel": "Gerado por IA"
   }
 }

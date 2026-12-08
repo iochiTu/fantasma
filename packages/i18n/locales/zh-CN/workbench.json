@@ -1091,7 +1091,8 @@
         "codeInvalid": "验证码错误或已过期。",
         "tooManyRequests": "尝试次数过多，请稍等一分钟再试。",
         "unknown": "登录失败，请重试。"
-      }
+      },
+      "agreement": "继续即表示你同意<terms>使用条款</terms>，并确认已阅读<privacy>隐私政策</privacy>。"
     },
     "account": {
       "menu": "账号",
@@ -1111,7 +1112,9 @@
       "signOutUnsynced": "部分修改尚未同步。现在退出，这些修改会从此浏览器中删除。仍要退出吗？",
       "credits": "{{available}} 积分",
       "creditsLoading": "积分…",
-      "creditsHeld": "（{{held}} 已预留给进行中的任务）"
+      "creditsHeld": "（{{held}} 已预留给进行中的任务）",
+      "privacy": "隐私政策",
+      "terms": "使用条款"
     },
     "deleteAccount": {
       "menu": "删除账号…",

@@ -1120,7 +1120,8 @@
         "codeInvalid": "El código es incorrecto o ya expiró.",
         "tooManyRequests": "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
         "unknown": "No se pudo iniciar sesión. Inténtalo de nuevo."
-      }
+      },
+      "agreement": "Al continuar, aceptas los <terms>Términos de uso</terms> y confirmas que has leído la <privacy>Política de privacidad</privacy>."
     },
     "account": {
       "menu": "Cuenta",
@@ -1140,7 +1141,9 @@
       "signOutUnsynced": "Algunos cambios aún no se sincronizaron. Si cierras sesión ahora, se quitarán de este navegador. ¿Cerrar sesión de todos modos?",
       "credits": "{{available}} créditos",
       "creditsLoading": "Créditos…",
-      "creditsHeld": "({{held}} reservados para tareas en curso)"
+      "creditsHeld": "({{held}} reservados para tareas en curso)",
+      "privacy": "Política de privacidad",
+      "terms": "Términos de uso"
     },
     "deleteAccount": {
       "menu": "Eliminar cuenta…",

@@ -5,6 +5,7 @@ import { ActivityIndicator, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { errorCode } from "../api";
 import { useAuth } from "../auth";
+import { AiConsentGate } from "../components/aiConsent";
 import { AssetPreview, MediaActions } from "../components/media";
 import { BuyCreditsLink } from "../components/credits";
 import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel } from "../components/ui";
@@ -15,6 +16,10 @@ const ASPECT_VALUES: Record<AspectRatio, number> = { "1:1": 1, "16:9": 16 / 9, "
 
 /** Image Studio (PLAN.md §6.1): prompt, aspect ratio, Fast/Quality, then generate and wait for the result. */
 export default function ImageStudioScreen() {
+    return <AiConsentGate><ImageStudio /></AiConsentGate>;
+}
+
+function ImageStudio() {
     const { t } = useTranslation(["mobile", "common", "story", "errors"]);
     const theme = useTheme();
     const [prompt, setPrompt] = useState("");

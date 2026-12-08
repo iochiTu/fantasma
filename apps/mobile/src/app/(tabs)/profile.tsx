@@ -14,7 +14,7 @@ import { useMe } from "../../queries";
 import { space, useTheme } from "../../theme";
 
 export default function ProfileScreen() {
-    const { t } = useTranslation(["mobile", "common"]);
+    const { t } = useTranslation(["mobile", "common", "legal"]);
     const theme = useTheme();
     const preference = useLocalePreference();
     const router = useRouter();
@@ -70,6 +70,10 @@ export default function ProfileScreen() {
                 <Text style={{ color: theme.text, fontSize: 16, fontWeight: "600" }}>{t("common:app.name")}</Text>
                 <Text style={{ color: theme.textMuted, fontSize: 14 }}>{t("profile.version", { version: Constants.expoConfig?.version ?? "dev" })}</Text>
                 <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>{t("common:app.builtOn")}</Text>
+            </View>
+            <View style={{ flexDirection: "row", justifyContent: "center", gap: space.lg, borderTopWidth: 1, borderTopColor: theme.border, paddingTop: space.xs }}>
+                <TextButton label={t("legal:privacy.title")} onPress={() => router.push("/legal/privacy")} />
+                <TextButton label={t("legal:terms.title")} onPress={() => router.push("/legal/terms")} />
             </View>
         </Card>
     </Screen>;

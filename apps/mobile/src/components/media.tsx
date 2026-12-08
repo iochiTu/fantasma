@@ -56,6 +56,16 @@ export function AssetPreview({ asset, fallbackAspect = 1 }: { asset: Asset; fall
         {asset.kind === "video"
             ? <ClipPlayer key={asset.id} url={asset.url} aspectRatio={aspectRatio} label={label} />
             : <Image source={{ uri: asset.url }} accessibilityLabel={label} style={{ width: "100%", aspectRatio, borderRadius: radius.lg, backgroundColor: theme.surfaceMuted }} />}
+        {asset.source === "generated" ? <AiBadge /> : null}
+    </View>;
+}
+
+/** Marks media the service generated, so it is never mistaken for a photo or footage. */
+function AiBadge() {
+    const { t } = useTranslation("mobile");
+    return <View style={{ pointerEvents: "none", position: "absolute", top: space.sm, left: space.sm, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: space.sm, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: "rgba(0, 0, 0, 0.55)" }}>
+        <Ionicons name="sparkles" size={12} color="#ffffff" />
+        <Text style={{ color: "#ffffff", fontSize: 12, fontWeight: "600" }}>{t("media.aiLabel")}</Text>
     </View>;
 }
 

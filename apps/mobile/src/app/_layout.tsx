@@ -33,6 +33,8 @@ function RootStack() {
             <Stack.Screen name="delete-account" options={{ title: t("deleteAccount.title") }} />
             <Stack.Screen name="buy-credits" options={{ title: t("buyCredits.title") }} />
             <Stack.Screen name="sign-in" options={{ title: t("auth.title"), presentation: "modal" }} />
+            {/* A modal too, so it opens on top of the sign-in sheet. */}
+            <Stack.Screen name="legal/[document]" options={{ title: "", presentation: "modal" }} />
         </Stack>
     </>;
 }

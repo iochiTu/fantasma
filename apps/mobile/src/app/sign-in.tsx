@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Text, TextInput } from "react-native";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { authProblem, sendCode, supabase, useAuth, verifyCode, type AuthProblem } from "../auth";
 import { Card, EmptyState, PrimaryButton, Screen, TextButton } from "../components/ui";
 import { radius, space, useTheme } from "../theme";
@@ -82,6 +82,12 @@ export default function SignInScreen() {
                     style={inputStyle}
                 />
                 <PrimaryButton label={busy ? t("auth.sending") : t("auth.sendCode")} disabled={busy || !trimmed} onPress={() => void requestCode()} />
+                <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 19, textAlign: "center" }}>
+                    <Trans t={t} i18nKey="auth.agreement" components={{
+                        terms: <Text accessibilityRole="link" style={{ color: theme.primary }} onPress={() => router.push("/legal/terms")} />,
+                        privacy: <Text accessibilityRole="link" style={{ color: theme.primary }} onPress={() => router.push("/legal/privacy")} />,
+                    }} />
+                </Text>
             </> : <>
                 <Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{t("auth.codeSent", { email: trimmed })}</Text>
                 <TextInput

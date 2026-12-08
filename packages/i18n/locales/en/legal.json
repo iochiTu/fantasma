@@ -1,0 +1,104 @@
+{
+  "updated": "Last updated {{date}}",
+  "contactLine": "Questions? Write to {{email}}.",
+  "privacy": {
+    "title": "Privacy Policy",
+    "intro": "This policy explains what {{operator}} (“we”) collects when you use the Fantasmai apps, website and API, why we collect it, who we share it with and the choices you have.",
+    "sections": {
+      "collect": {
+        "title": "What we collect",
+        "body": "• Account: your email address and the sign-in records that come with it.\n• What you create: your prompts, the images and audio you upload as references or music, the images and videos we generate for you, and projects you sync between devices.\n• Purchases: which credit pack you bought, its price and the store’s transaction number. Apple, Google or Stripe handle your payment details; we never see your card.\n• Device: if you turn on notifications, a push token for your phone and its language.\n• Reports you send us about content, and any API keys you create for agents.\n• Technical logs: IP address, request identifiers and errors, kept for a short time to run and protect the service."
+      },
+      "use": {
+        "title": "How we use it",
+        "body": "We use this information to run Fantasmai: to sign you in, make the media you ask for, keep track of your credits, sync your work, send the notifications you turned on, answer reports and support requests, and prevent abuse. Prompts are checked by an automated moderation model before anything is generated.\n\nWe don’t show ads, we don’t sell your personal information, we don’t track you across other companies’ apps or websites, and we don’t use your content to train AI models."
+      },
+      "ai": {
+        "title": "Third-party AI services",
+        "body": "Fantasmai makes media with AI models run by other companies. When you generate something, we send your prompt, the reference images or audio you added and your settings to the provider that runs the model. Writing tools, such as prompt enhancement and story drafts, send your text to a language model provider. Providers process this only to return the result to us. The app asks for your permission before it sends anything for the first time."
+      },
+      "share": {
+        "title": "Who we share it with",
+        "body": "We share information only with companies that help us run Fantasmai, and only what each one needs:\n• AI model providers, as described above.\n• Hosting, database and file storage providers.\n• Our sign-in provider, which sends you sign-in codes by email.\n• Apple, Google, RevenueCat and Stripe, for purchases.\n• Expo, Apple and Google, to deliver push notifications.\n\nWe may also share information when the law requires it, to protect people from harm, or as part of a merger or sale of our business, in which case this policy keeps applying to your information."
+      },
+      "retain": {
+        "title": "How long we keep it",
+        "body": "We keep your information, including the files you made and uploaded, while your account exists. You can delete your account at any time (in the app: Profile → Delete account); we then delete your files, projects, credits, keys and sign-in. We keep only a record that the account existed, with a one-way fingerprint of your email so a new account with the same address doesn’t get a second welcome bonus, and the records of paid purchases that tax and accounting law requires. Technical logs are deleted after a few weeks."
+      },
+      "rights": {
+        "title": "Your choices and rights",
+        "body": "You can save or share anything you made, delete your whole account in the app, and turn notifications off in your phone’s settings. Depending on where you live, you may also have the right to access, correct, export or delete your information, or to object to how we use it. To use these rights, write to us at the address below. You can also complain to your local data protection authority."
+      },
+      "security": {
+        "title": "Security and transfers",
+        "body": "Information travels encrypted between your device and our servers, and access to it is limited to what running the service needs. Our providers may process information in countries other than yours; when they do, we rely on safeguards the law allows, such as standard contractual clauses."
+      },
+      "children": {
+        "title": "Children",
+        "body": "Fantasmai is not for children under {{minAge}}. If you believe a child under {{minAge}} has given us personal information, contact us and we will delete it."
+      },
+      "changes": {
+        "title": "Changes to this policy",
+        "body": "When we change this policy we update the date above. If a change is significant, we tell you in the app or by email before it takes effect."
+      },
+      "contact": {
+        "title": "Contact",
+        "body": "{{operator}} is responsible for your information. Write to {{email}} with any question or request about your privacy."
+      }
+    }
+  },
+  "terms": {
+    "title": "Terms of Use",
+    "intro": "These terms are an agreement between you and {{operator}} (“we”) about your use of the Fantasmai apps, website and API. By creating an account or using Fantasmai, you accept them.",
+    "sections": {
+      "account": {
+        "title": "Your account",
+        "body": "You must be at least {{minAge}} years old, and old enough under the law where you live to accept these terms (or have a parent’s or guardian’s permission). Keep access to your email secure: anyone who can sign in to it can use your account. You are responsible for what happens through your account, including through API keys and agents you connect."
+      },
+      "credits": {
+        "title": "Credits",
+        "body": "Making media costs credits. Each tool shows its cost before you start. You can buy credit packs in the app stores or on our website; prices are shown before you pay.\n• Credits have no cash value and can’t be transferred, sold or exchanged for money.\n• If a generation fails or you stop it, its credits come back automatically.\n• Purchases made through Apple or Google follow their refund rules. Other purchases are final, except where the law gives you a right to a refund.\n• Free credits, such as the welcome bonus and invitation rewards, may change or end.\n• Credits are lost when you delete your account."
+      },
+      "content": {
+        "title": "Your content",
+        "body": "You keep the rights you have in your prompts and uploads. As between you and us, you own the images and videos Fantasmai makes for you, to the extent the law allows; AI-made media may not be protected by copyright, and someone else may get similar results. You give us permission to store, process and send your content to our service providers only as needed to run Fantasmai for you. You confirm you have the rights to everything you upload."
+      },
+      "rules": {
+        "title": "What you may not do",
+        "body": "Don’t use Fantasmai to make, upload or share:\n• sexual content involving minors (we report it to the authorities);\n• sexual or intimate images of a real person without their consent;\n• a real person’s likeness to deceive, harass or impersonate them;\n• content that infringes someone else’s rights;\n• content that is illegal, promotes violence or terrorism, or targets people for who they are.\n\nDon’t try to get around our safety checks or limits, disrupt the service, or access other people’s accounts or data. Where the law or a platform requires it, say that media is AI-generated when you share it."
+      },
+      "moderation": {
+        "title": "Safety checks and reports",
+        "body": "Automated checks may block a prompt or a result. You can report content in the app, and we review reports. We may remove content, limit features or suspend accounts that break these terms."
+      },
+      "ai": {
+        "title": "About AI results",
+        "body": "AI results can be inaccurate, unexpected or not what you asked for. Check them before you rely on or publish them; you are responsible for how you use them."
+      },
+      "service": {
+        "title": "Changes to the service",
+        "body": "We are improving Fantasmai all the time, so features, models and prices may change. We try to keep the service available but can’t promise it will always be uninterrupted or error-free."
+      },
+      "ending": {
+        "title": "Ending your use",
+        "body": "You can stop using Fantasmai and delete your account at any time. We may suspend or close an account that breaks these terms or the law, and we will tell you why unless the law or safety prevents it."
+      },
+      "liability": {
+        "title": "Disclaimers and liability",
+        "body": "Fantasmai is provided “as is”. To the extent the law allows, we disclaim implied warranties, and our total liability to you for any claim is limited to what you paid us in the 12 months before it. Nothing in these terms limits rights you have as a consumer that can’t be limited by contract."
+      },
+      "stores": {
+        "title": "App stores",
+        "body": "If you got the app from Apple’s App Store or Google Play, these terms are between you and us, not the store. The store is not responsible for the app, its content, support or any claims about it. Apple and its subsidiaries are third-party beneficiaries of these terms and may enforce them against you. You confirm you are not in a country under a U.S. government embargo and are not on a U.S. government list of prohibited or restricted parties."
+      },
+      "changes": {
+        "title": "Changes to these terms",
+        "body": "When we change these terms we update the date above. If a change is significant, we tell you in the app or by email before it takes effect. If you keep using Fantasmai after that, you accept the new terms."
+      },
+      "contact": {
+        "title": "Contact",
+        "body": "Write to {{email}} with any question about these terms."
+      }
+    }
+  }
+}

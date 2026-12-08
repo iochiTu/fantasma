@@ -1,6 +1,4 @@
 {
   "CFBundleDisplayName": "Fantasmai",
-  "NSPhotoLibraryUsageDescription": "Fantasmai 会把你选择的照片作为生成图片和视频的参考图。",
-  "NSCameraUsageDescription": "Fantasmai 使用相机拍摄参考照片，用于你的创作。",
   "NSPhotoLibraryAddUsageDescription": "Fantasmai 会把你创作的图片和视频保存到你的相册。"
 }

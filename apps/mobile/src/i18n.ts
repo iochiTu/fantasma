@@ -13,7 +13,7 @@ export function deviceLocale(): Locale {
 
 export const i18n = createI18n({
     locale: deviceLocale(),
-    namespaces: ["common", "errors", "story", "mobile"],
+    namespaces: ["common", "errors", "story", "mobile", "legal"],
     plugins: [initReactI18next],
 });
 

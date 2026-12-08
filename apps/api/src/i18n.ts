@@ -2,7 +2,7 @@ import { SUPPORTED_LOCALES, createI18n, matchLocale, negotiateLocale, parseAccep
 
 // One i18next instance per locale, created once: requests only read from them.
 const instances = new Map<Locale, I18n>(
-    SUPPORTED_LOCALES.map((locale) => [locale, createI18n({ locale, namespaces: ["common", "errors", "story"] })]),
+    SUPPORTED_LOCALES.map((locale) => [locale, createI18n({ locale, namespaces: ["common", "errors", "story", "legal"] })]),
 );
 
 export function i18nFor(locale: Locale): I18n {

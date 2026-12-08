@@ -23,3 +23,8 @@ export function cloudConfig() {
     if (!apiUrl) throw new Error("Set VITE_API_URL for production builds");
     return { supabaseUrl: onDevMachine(supabaseUrl), publishableKey, apiUrl: onDevMachine(apiUrl) };
 }
+
+/** The privacy policy or terms, served by the API in the given language. */
+export function legalUrl(document: "privacy" | "terms", locale: string): string {
+    return `${cloudConfig().apiUrl}/legal/${document}?locale=${encodeURIComponent(locale)}`;
+}

@@ -43,6 +43,8 @@ const SAMPLE_RATE = 48_000;
 /** Each step's audio, as one format, so the steps join without clicks. */
 const AUDIO_FORMAT = `aresample=${SAMPLE_RATE},aformat=sample_fmts=fltp:channel_layouts=stereo`;
 const QUIET = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y"];
+/** Written to every render's metadata: the video is AI-generated. */
+export const AI_GENERATED_TAG = "AI-generated with Fantasmai";
 
 /** Seconds for FFmpeg's command line: plain decimals, never exponent notation. */
 export function ffSeconds(value: number): string {
@@ -118,6 +120,8 @@ export function finalArgs({ list, durationSec, captions, music, output }: FinalS
         "-map", "[v]", "-map", "[a]",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-profile:v", "high", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "160k",
+        // Machine-readable AI disclosure in the file itself (the apps also label it on screen).
+        "-metadata", `comment=${AI_GENERATED_TAG}`,
         "-movflags", "+faststart", "-t", duration, output,
     ];
 }

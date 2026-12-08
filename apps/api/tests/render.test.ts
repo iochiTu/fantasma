@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { apiErrorSchema, assetSchema, generationJobResponseSchema, meResponseSchema, renderRequestSchema, type AssetKind, type GenerationJob } from "@fantasmai/contracts";
-import { RenderError, assText, captionsToAss, ffmpegRendererFromEnv, finalArgs, parseProbe, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
+import { AI_GENERATED_TAG, RenderError, assText, captionsToAss, ffmpegRendererFromEnv, finalArgs, parseProbe, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
 import type { AssetRow } from "../src/store.ts";
 import { setup, type Setup } from "./helpers.ts";
 
@@ -240,6 +240,7 @@ test("the final pass burns in captions and mixes the music under the clips", () 
     assert.match(graph, /amix=inputs=2:duration=first:dropout_transition=0:normalize=0\[a\]/);
     assert.deepEqual(args.slice(args.indexOf("-stream_loop"), args.indexOf("-stream_loop") + 6), ["-stream_loop", "-1", "-ss", "3.000", "-i", "in-2.mp3"]);
     assert.ok(args.includes("+faststart"));
+    assert.equal(args[args.indexOf("-metadata") + 1], `comment=${AI_GENERATED_TAG}`);
     const plain = finalArgs({ list: "segments.txt", durationSec: 5, output: "out.mp4" });
     assert.equal(plain[plain.indexOf("-filter_complex") + 1], "[0:v]null[v];[0:a]anull[a]");
 });
@@ -302,6 +303,8 @@ test("FFmpeg joins a portrait clip with sound and a silent landscape one, with c
         writeFileSync(out, video.bytes);
         const probe = await ffmpeg!.renderer.probe(out, dir, new AbortController().signal);
         assert.deepEqual([probe.hasVideo, probe.hasAudio, probe.width, probe.height], [true, true, 720, 1280]);
+        const tags = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format_tags=comment", "-of", "default=nw=1:nk=1", out]).stdout.toString().trim();
+        assert.equal(tags, AI_GENERATED_TAG, "the file says it is AI-generated");
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }

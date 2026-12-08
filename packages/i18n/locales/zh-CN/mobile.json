@@ -185,6 +185,15 @@
     "storeNote": "付款由 {{store}} 处理。",
     "needsStoreApp": "此版本的应用无法购买积分。请使用 App Store 或 Google Play 上的应用。"
   },
+  "aiConsent": {
+    "title": "开始创作之前",
+    "intro": "Fantasmai 使用其他公司运行的 AI 模型生成图片和视频。为了生成内容，应用会向它们发送：",
+    "sent": "• 你的提示词和所选设置；\n• 你添加的参考图片或音频；\n• 使用“优化”、故事草稿等写作工具时，你输入的文字。",
+    "use": "它们只用这些内容来生成你的结果。我们不会用你的内容训练 AI 模型，也不会出售你的内容。",
+    "privacy": "阅读隐私政策",
+    "agree": "同意并继续",
+    "notNow": "暂不"
+  },
   "auth": {
     "title": "登录",
     "intro": "我们会向你的邮箱发送 6 位验证码，无需密码。",
@@ -209,7 +218,8 @@
       "codeInvalid": "验证码错误或已过期。",
       "tooManyRequests": "尝试次数过多，请稍等一分钟再试。",
       "unknown": "登录失败，请重试。"
-    }
+    },
+    "agreement": "继续即表示你同意<terms>使用条款</terms>，并确认已阅读<privacy>隐私政策</privacy>。"
   },
   "media": {
     "image": "图片",
@@ -227,6 +237,7 @@
       "permission": "如需保存，请在“设置”中允许 Fantasmai 添加照片。",
       "unavailable": "此设备不支持分享。",
       "failed": "操作失败。请检查网络后重试。"
-    }
+    },
+    "aiLabel": "AI 生成"
   }
 }

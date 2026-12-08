@@ -1120,7 +1120,8 @@
         "codeInvalid": "That code is wrong or has expired.",
         "tooManyRequests": "Too many attempts. Wait a minute and try again.",
         "unknown": "Couldn't sign in. Please try again."
-      }
+      },
+      "agreement": "By continuing, you agree to the <terms>Terms of Use</terms> and confirm you have read the <privacy>Privacy Policy</privacy>."
     },
     "account": {
       "menu": "Account",
@@ -1140,7 +1141,9 @@
       "signOutUnsynced": "Some changes haven't synced yet. If you sign out now, they'll be removed from this browser. Sign out anyway?",
       "credits": "{{available}} credits",
       "creditsLoading": "Credits…",
-      "creditsHeld": "({{held}} reserved for running jobs)"
+      "creditsHeld": "({{held}} reserved for running jobs)",
+      "privacy": "Privacy Policy",
+      "terms": "Terms of Use"
     },
     "deleteAccount": {
       "menu": "Delete account…",

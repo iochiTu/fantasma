@@ -188,6 +188,15 @@
     "storeNote": "Payment is handled by {{store}}.",
     "needsStoreApp": "Buying credits isn't available in this version of the app. Use the app from the App Store or Google Play."
   },
+  "aiConsent": {
+    "title": "Before you create",
+    "intro": "Fantasmai makes images and videos with AI models run by other companies. To create something, the app sends them:",
+    "sent": "• your prompt and the settings you choose;\n• any reference images or audio you add;\n• for writing tools, such as Enhance and story drafts, your text.",
+    "use": "They use it only to make your result. We don’t use your content to train AI models, and we don’t sell it.",
+    "privacy": "Read the Privacy Policy",
+    "agree": "Agree and continue",
+    "notNow": "Not now"
+  },
   "auth": {
     "title": "Sign in",
     "intro": "We'll email you a 6-digit code. No password needed.",
@@ -212,7 +221,8 @@
       "codeInvalid": "That code is wrong or has expired.",
       "tooManyRequests": "Too many attempts. Wait a minute and try again.",
       "unknown": "Couldn't sign in. Please try again."
-    }
+    },
+    "agreement": "By continuing, you agree to the <terms>Terms of Use</terms> and confirm you have read the <privacy>Privacy Policy</privacy>."
   },
   "media": {
     "image": "Image",
@@ -230,6 +240,7 @@
       "permission": "To save, allow Fantasmai to add to your photos in Settings.",
       "unavailable": "Sharing isn't available on this device.",
       "failed": "That didn't work. Check your connection and try again."
-    }
+    },
+    "aiLabel": "AI-generated"
   }
 }

@@ -2,13 +2,14 @@ import "@infinite-canvas/workbench/styles/app.css";
 import type { Session } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
 import { LanguageSwitcher } from "@workbench/components/layout/language-switcher";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import { authProblem, sendCode, verifyCode, type AuthProblem } from "./auth";
+import { legalUrl } from "./config";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Same look as the top bar's buttons (builtin-application-actions imports stores, which can't load before startup). */
@@ -87,6 +88,12 @@ function SignInScreen({ invited, onSignedIn }: { invited: boolean; onSignedIn: (
                 {problem ? <p role="alert" className="text-sm text-destructive">{problem === "network" ? t("errors:NETWORK") : t(`cloud.signIn.problems.${problem}`)}</p> : null}
             </form>
             <p className="mt-8 text-xs text-muted-foreground">{t("cloud.signIn.syncNote")}</p>
+            <p className="mt-3 text-xs text-muted-foreground">
+                <Trans t={t} i18nKey="cloud.signIn.agreement" components={{
+                    terms: <a className="underline underline-offset-2 hover:text-foreground" href={legalUrl("terms", i18n.language)} target="_blank" rel="noreferrer" />,
+                    privacy: <a className="underline underline-offset-2 hover:text-foreground" href={legalUrl("privacy", i18n.language)} target="_blank" rel="noreferrer" />,
+                }} />
+            </p>
         </main>
     </div>;
 }

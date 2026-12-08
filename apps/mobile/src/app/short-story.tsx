@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { ApiClientError, api, errorCode } from "../api";
+import { AiConsentGate } from "../components/aiConsent";
 import { AssetPreview, MediaActions } from "../components/media";
 import { BuyCreditsLink } from "../components/credits";
 import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
@@ -133,6 +134,10 @@ function IconButton({ icon, label, onPress, disabled }: { icon: "chevron-up" | "
 
 /** Short story (PLAN.md §6.2): edit the drafted shots, make a clip for each, then join them into one video. */
 export default function ShortStoryScreen() {
+    return <AiConsentGate><ShortStoryEditor /></AiConsentGate>;
+}
+
+function ShortStoryEditor() {
     const { t, i18n } = useTranslation(["mobile", "common", "story", "errors"]);
     const theme = useTheme();
     const router = useRouter();

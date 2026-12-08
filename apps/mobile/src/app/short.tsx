@@ -11,6 +11,7 @@ import { useAuth } from "../auth";
 import { registerForPush, useWatchedJobs } from "../push";
 import { startShortStory, useShortStory } from "../shortStory";
 import { durationsOf, resolutionLabel, resolutionsOf } from "../video";
+import { AiConsentGate } from "../components/aiConsent";
 import { AssetPreview, MediaActions } from "../components/media";
 import { BuyCreditsLink } from "../components/credits";
 import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
@@ -25,6 +26,10 @@ const PREFERRED_ASPECT: AspectRatio = "9:16";
 const PREFERRED_SECONDS = 6;
 /** Short video (PLAN.md §6.2): one quick clip, or a 3–8 shot short assembled on the server. */
 export default function ShortVideoScreen() {
+    return <AiConsentGate><ShortVideo /></AiConsentGate>;
+}
+
+function ShortVideo() {
     const { t, i18n } = useTranslation(["mobile", "common", "story", "errors"]);
     const theme = useTheme();
     const router = useRouter();

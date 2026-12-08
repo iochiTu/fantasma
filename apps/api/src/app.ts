@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
     IDEMPOTENCY_HEADER, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
-    connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema, pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, updateApiKeySchema, updateProfileSchema, type ReferralSummary,
+    connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema, isLegalDocument, pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, updateApiKeySchema, updateProfileSchema, type ReferralSummary,
 } from "@fantasmai/contracts";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, DEFAULT_LOCALE, textDirection, type I18n, type Locale } from "@fantasmai/i18n";
@@ -19,6 +19,7 @@ import { EXTENSION_CONTENT_TYPES, STORAGE_KEY_PATTERN, signFileUrl, verifyFileSi
 import { isAllowedOrigin } from "./config";
 import { ApiError, errorBody, validationError } from "./errors";
 import { i18nFor, requestLocale } from "./i18n";
+import { renderLegalPage } from "./legal";
 import { createAgentMcpServer } from "./mcp";
 import { openApiDocument } from "./openapi";
 import { assetToContract, jobToContract, jobsToContract, type Signer } from "./serialize";
@@ -144,6 +145,14 @@ export function createApp(services: Services) {
     app.use(MCP_PATH, authenticate);
 
     app.get("/health", (c) => c.json({ ok: true }));
+
+    // Privacy policy and terms as public pages, for the store listings and the web (?locale= picks the language).
+    app.get("/legal/:document", (c) => {
+        const document = c.req.param("document");
+        if (!isLegalDocument(document)) throw new ApiError("NOT_FOUND");
+        c.header("Cache-Control", "public, max-age=3600");
+        return c.html(renderLegalPage(document, c.get("locale"), c.get("i18n")));
+    });
 
     // ── OAuth: protected resource metadata (RFC 9728) ────────────────────────
     // MCP clients that support OAuth (claude.ai and ChatGPT connectors, the MCP Inspector) read this after a 401

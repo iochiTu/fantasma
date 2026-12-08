@@ -1,6 +1,4 @@
 {
   "CFBundleDisplayName": "Fantasmai",
-  "NSPhotoLibraryUsageDescription": "Fantasmai uses your photos as references for images and videos you create.",
-  "NSCameraUsageDescription": "Fantasmai uses the camera to take reference photos for your creations.",
   "NSPhotoLibraryAddUsageDescription": "Fantasmai saves the images and videos you create to your photo library."
 }
