@@ -95,6 +95,17 @@ export async function sendCode(email: string, locale: string) {
     if (error) throw error;
 }
 
+/**
+ * The store reviewers' account (apps/mobile/RELEASE.md), set per build. It signs in with a password because a
+ * reviewer can't read the emailed code; every other address still gets a code.
+ */
+export const REVIEW_EMAIL = process.env.EXPO_PUBLIC_REVIEW_EMAIL?.trim().toLowerCase() || undefined;
+
+export async function signInWithPassword(email: string, password: string) {
+    const { error } = await supabase!.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+}
+
 export async function verifyCode(email: string, token: string) {
     const { error } = await supabase!.auth.verifyOtp({ email, token, type: "email" });
     if (error) throw error;

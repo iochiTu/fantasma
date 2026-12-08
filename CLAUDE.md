@@ -113,6 +113,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Build screens on `Screen` (`src/components/ui.tsx`): it keeps the focused field above the keyboard (react-native-keyboard-controller;
   Android draws edge to edge, so the window doesn't shrink for the keyboard). Android checks run in Expo Go on an emulator (no push there).
   Store builds: `apps/mobile/RELEASE.md` (EAS profiles in `eas.json`, all on staging; what needs Apple/Google/Expo accounts).
+  Store reviewers sign in with a password: the address in `EXPO_PUBLIC_REVIEW_EMAIL` gets a password field instead of a
+  code, and `pnpm --filter @fantasmai/api review-account <email> [credits]` (`apps/api/src/review.ts`, needs
+  `SUPABASE_SECRET_KEY` and `DATABASE_URL`) sets its password and tops up its credits. The API treats it like any account.
   The privacy policy and terms are screens (`/legal/<privacy|terms>`, linked from sign-in and Profile) and public pages the
   API serves at `/legal/privacy` and `/legal/terms` (`?locale=`), from the same `legal` namespace; section order is
   `LEGAL_SECTIONS`. Image Studio, Quick Clip and Short Story sit behind `AiConsentGate`, which asks once per device before

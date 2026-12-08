@@ -1,15 +1,18 @@
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Text, TextInput } from "react-native";
 import { Trans, useTranslation } from "react-i18next";
-import { authProblem, sendCode, supabase, useAuth, verifyCode, type AuthProblem } from "../auth";
+import { authProblem, REVIEW_EMAIL, sendCode, signInWithPassword, supabase, useAuth, verifyCode, type AuthProblem } from "../auth";
 import { Card, EmptyState, PrimaryButton, Screen, TextButton } from "../components/ui";
 import { radius, space, useTheme } from "../theme";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RESEND_AFTER_SEC = 60;
 
-/** Email sign-in with a one-time code: no password, no deep links. Opens as a modal from anywhere. */
+/**
+ * Email sign-in with a one-time code: no password, no deep links. Opens as a modal from anywhere. The one
+ * exception is the store reviewers' account (REVIEW_EMAIL), which signs in with a password.
+ */
 export default function SignInScreen() {
     const { t, i18n } = useTranslation(["mobile", "errors"]);
     const theme = useTheme();
@@ -18,6 +21,8 @@ export default function SignInScreen() {
     const [step, setStep] = useState<"email" | "code">("email");
     const [email, setEmail] = useState("");
     const [code, setCode] = useState("");
+    const [password, setPassword] = useState("");
+    const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<AuthProblem>();
     const [resendAt, setResendAt] = useState(0);
@@ -59,13 +64,16 @@ export default function SignInScreen() {
         setNow(Date.now());
     });
     const submitCode = () => run(() => verifyCode(trimmed, code.trim()));
+    // The store reviewers' account signs in with a password instead of an emailed code.
+    const withPassword = !!REVIEW_EMAIL && trimmed === REVIEW_EMAIL;
+    const submitPassword = () => run(() => signInWithPassword(trimmed, password));
     const waitSec = Math.max(0, Math.ceil((resendAt - now) / 1000));
     const inputStyle = { color: theme.text, fontSize: 17, backgroundColor: theme.surfaceMuted, borderRadius: radius.md, padding: space.md } as const;
 
     return <Screen>
         <Card>
             {step === "email" ? <>
-                <Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{t("auth.intro")}</Text>
+                <Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{withPassword ? t("auth.passwordIntro") : t("auth.intro")}</Text>
                 <TextInput
                     value={email}
                     onChangeText={setEmail}
@@ -77,11 +85,29 @@ export default function SignInScreen() {
                     autoComplete="email"
                     textContentType="emailAddress"
                     keyboardType="email-address"
-                    returnKeyType="send"
-                    onSubmitEditing={() => void requestCode()}
+                    returnKeyType={withPassword ? "next" : "send"}
+                    onSubmitEditing={() => withPassword ? passwordInput.current?.focus() : void requestCode()}
                     style={inputStyle}
                 />
-                <PrimaryButton label={busy ? t("auth.sending") : t("auth.sendCode")} disabled={busy || !trimmed} onPress={() => void requestCode()} />
+                {withPassword ? <>
+                    <TextInput
+                        ref={passwordInput}
+                        value={password}
+                        onChangeText={setPassword}
+                        placeholder={t("auth.passwordLabel")}
+                        placeholderTextColor={theme.textMuted}
+                        accessibilityLabel={t("auth.passwordLabel")}
+                        secureTextEntry
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        autoComplete="current-password"
+                        textContentType="password"
+                        returnKeyType="go"
+                        onSubmitEditing={() => void submitPassword()}
+                        style={inputStyle}
+                    />
+                    <PrimaryButton label={busy ? t("auth.verifying") : t("auth.verify")} disabled={busy || !password} onPress={() => void submitPassword()} />
+                </> : <PrimaryButton label={busy ? t("auth.sending") : t("auth.sendCode")} disabled={busy || !trimmed} onPress={() => void requestCode()} />}
                 <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 19, textAlign: "center" }}>
                     <Trans t={t} i18nKey="auth.agreement" components={{
                         terms: <Text accessibilityRole="link" style={{ color: theme.primary }} onPress={() => router.push("/legal/terms")} />,
@@ -110,7 +136,7 @@ export default function SignInScreen() {
                 <TextButton label={t("auth.changeEmail")} disabled={busy} onPress={() => { setStep("email"); setProblem(undefined); }} />
             </>}
             {problem ? <Text accessibilityLiveRegion="polite" style={{ color: theme.text, fontSize: 14, textAlign: "center" }}>
-                {problem === "network" ? t("errors:NETWORK") : t(`auth.problems.${problem}`)}
+                {problem === "network" ? t("errors:NETWORK") : t(`auth.problems.${problem === "codeInvalid" && withPassword && step === "email" ? "passwordInvalid" : problem}`)}
             </Text> : null}
         </Card>
     </Screen>;

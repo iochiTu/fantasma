@@ -25,8 +25,16 @@ below are the ones that need your accounts. Run commands from `apps/mobile` unle
 - [ ] **Icon and splash**: `assets/icon.png` and friends are an interim sparkle mark. Replace them with the final art
       at the same sizes: `icon.png` 1024² opaque; `android-icon-foreground.png` / `-background.png` 512²,
       `-monochrome.png` 432² (mark inside the middle 66%); `splash-icon.png` 1024² transparent, shown on `#4F46E5`.
-- [ ] **App Review sign-in**: reviewers need an account they can open. Sign-in is by emailed code, so either give
-      them a mailbox they can read or add a review-only way in (decide before submitting).
+- [ ] **App Review sign-in**: reviewers can't read the emailed code, so one account signs in with a password. Typing
+      its address (`EXPO_PUBLIC_REVIEW_EMAIL` in `eas.json`, `appreview@fantasmai.com`; it never needs to receive
+      mail) on the sign-in screen shows a password field instead of sending a code. Set the account up against the
+      Supabase project and database the build uses (staging today), from `apps/api`:
+      `SUPABASE_URL=… SUPABASE_SECRET_KEY=sb_secret_… DATABASE_URL=… pnpm --filter @fantasmai/api review-account appreview@fantasmai.com 300`.
+      It creates the sign-in (or sets a new password), tops the credits up to 300 and prints the password once. Put the
+      address and password in App Store Connect (App Review Information → Sign-in required) and Play Console (App
+      access), with a note: "Enter the email, then the password field appears." Run it again before each submission
+      (credits spent in a review come back) and if a reviewer deleted the account. A new password each run means the
+      one in the store forms must be updated too; set `REVIEW_PASSWORD` to keep one.
 - [ ] **Production servers**: `eas.json` points every build at staging (`build.base.env`). Change the URLs and the
       Supabase key there when production exists.
 

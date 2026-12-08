@@ -203,6 +203,8 @@
     "sending": "发送中…",
     "codeSent": "请输入发送到 {{email}} 的验证码。",
     "codeLabel": "验证码",
+    "passwordLabel": "密码",
+    "passwordIntro": "此账号使用密码登录。",
     "verify": "登录",
     "verifying": "登录中…",
     "resend": "重新发送验证码",
@@ -216,6 +218,7 @@
     "problems": {
       "emailInvalid": "请输入有效的邮箱地址。",
       "codeInvalid": "验证码错误或已过期。",
+      "passwordInvalid": "密码不正确。",
       "tooManyRequests": "尝试次数过多，请稍等一分钟再试。",
       "unknown": "登录失败，请重试。"
     },

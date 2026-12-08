@@ -206,6 +206,8 @@
     "sending": "Sending…",
     "codeSent": "Enter the code we sent to {{email}}.",
     "codeLabel": "Code",
+    "passwordLabel": "Password",
+    "passwordIntro": "This account signs in with a password.",
     "verify": "Sign in",
     "verifying": "Signing in…",
     "resend": "Send a new code",
@@ -219,6 +221,7 @@
     "problems": {
       "emailInvalid": "Enter a valid email address.",
       "codeInvalid": "That code is wrong or has expired.",
+      "passwordInvalid": "That password is wrong.",
       "tooManyRequests": "Too many attempts. Wait a minute and try again.",
       "unknown": "Couldn't sign in. Please try again."
     },

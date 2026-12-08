@@ -206,6 +206,8 @@
     "sending": "Enviando…",
     "codeSent": "Ingresa el código que enviamos a {{email}}.",
     "codeLabel": "Código",
+    "passwordLabel": "Contraseña",
+    "passwordIntro": "Esta cuenta inicia sesión con contraseña.",
     "verify": "Iniciar sesión",
     "verifying": "Iniciando sesión…",
     "resend": "Enviar un código nuevo",
@@ -219,6 +221,7 @@
     "problems": {
       "emailInvalid": "Ingresa un correo electrónico válido.",
       "codeInvalid": "El código es incorrecto o ya expiró.",
+      "passwordInvalid": "La contraseña no es correcta.",
       "tooManyRequests": "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
       "unknown": "No se pudo iniciar sesión. Inténtalo de nuevo."
     },

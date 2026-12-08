@@ -206,6 +206,8 @@
     "sending": "Enviando…",
     "codeSent": "Digite o código que enviamos para {{email}}.",
     "codeLabel": "Código",
+    "passwordLabel": "Senha",
+    "passwordIntro": "Esta conta entra com senha.",
     "verify": "Entrar",
     "verifying": "Entrando…",
     "resend": "Enviar um novo código",
@@ -219,6 +221,7 @@
     "problems": {
       "emailInvalid": "Digite um endereço de e-mail válido.",
       "codeInvalid": "Esse código está errado ou expirou.",
+      "passwordInvalid": "Senha incorreta.",
       "tooManyRequests": "Muitas tentativas. Aguarde um minuto e tente de novo.",
       "unknown": "Não foi possível entrar. Tente de novo."
     },
