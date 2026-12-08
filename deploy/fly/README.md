@@ -131,6 +131,10 @@ Stripe webhook, in test mode: Workbench → Webhooks → Create an event destina
 destination type Webhook endpoint, URL `https://fantasmai-api-staging.fly.dev/v1/billing/webhook`. Its settings page
 shows the signing secret (Reveal secret, `whsec_…`): that is `STRIPE_WEBHOOK_SECRET`.
 
+New Stripe accounts have Managed Payments on: Stripe is the merchant of record and handles sales tax, so every
+product needs an eligible tax code. Credit packs send `txcd_10105001` (AI as a service, cloud based, personal use).
+Tax is added on top of the pack price unless Stripe's Tax settings say prices include it.
+
 ## 6. Deploy
 
 ```bash
