@@ -12,10 +12,13 @@ export class MediaActionError extends Error {
     }
 }
 
-const EXTENSIONS: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "video/mp4": "mp4", "video/quicktime": "mov" };
+const EXTENSIONS: Record<string, string> = {
+    "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "video/mp4": "mp4", "video/quicktime": "mov",
+    "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/aac": "aac", "audio/wav": "wav", "audio/ogg": "ogg",
+};
 
 function fileName(asset: Asset): string {
-    return `fantasmai-${asset.id}.${EXTENSIONS[asset.contentType] ?? (asset.kind === "video" ? "mp4" : "png")}`;
+    return `fantasmai-${asset.id}.${EXTENSIONS[asset.contentType] ?? ({ video: "mp4", audio: "m4a", image: "png" }[asset.kind])}`;
 }
 
 /** Native: the asset as a file in the cache. Assets never change, so a copy from earlier is reused. */

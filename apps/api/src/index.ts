@@ -7,6 +7,7 @@ import { loadConfig } from "./config";
 import { openDatabase } from "./db";
 import { allowAllModerator } from "./jobs";
 import { moderatorFromEnv } from "./moderation";
+import { ffmpegRendererFromEnv } from "./render";
 import { createServices } from "./services";
 
 const config = loadConfig();
@@ -20,6 +21,9 @@ console.log(s3 ? `[api] files: bucket "${s3.bucket}" at ${new URL(s3.endpoint).h
 const database = await openDatabase({ url: config.databaseUrl, ca: config.databaseCaCert, dataDir: config.dataDir });
 console.log(config.databaseUrl ? `[api] database: Postgres at ${new URL(config.databaseUrl).host}`
     : `[api] database: embedded Postgres (PGlite) in ${config.dataDir ? `${config.dataDir}/pglite` : "memory"}; set DATABASE_URL for a server`);
+const ffmpeg = ffmpegRendererFromEnv(process.env);
+console.log(ffmpeg ? `[api] renders: FFmpeg ${ffmpeg.version}${ffmpeg.renderer.captions ? "" : " (no libass: captions off)"}`
+    : "[api] renders: off (install FFmpeg, or set FFMPEG_PATH)");
 const textModels = textModelsFromEnv(process.env);
 const chat = chatProvidersFromEnv(process.env, textModels);
 const services = createServices({
@@ -33,6 +37,7 @@ const services = createServices({
     payments: paymentsFromEnv(process.env),
     packs: packsFromEnv(process.env),
     blobs: s3 ? new S3BlobStore(s3) : undefined,
+    renderer: ffmpeg?.renderer ?? null,
 });
 services.runner.start();
 
@@ -47,10 +52,11 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
         if (stopping) return;
         stopping = true;
         services.runner.stop();
+        // Killed renders start over on the next server; wait for them to let go of their temp files.
         // Live job streams never end by themselves: drop open connections, then close the database cleanly
         // (the embedded one must be closed before `tsx watch` starts the next process on the same files).
         server.close();
         if ("closeAllConnections" in server) server.closeAllConnections();
-        void database.close().finally(() => process.exit(0));
+        void services.runner.rendersDone().then(() => database.close()).finally(() => process.exit(0));
     });
 }

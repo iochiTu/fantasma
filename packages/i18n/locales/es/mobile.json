@@ -72,7 +72,8 @@
     "empty": "Tu biblioteca está vacía",
     "emptyHint": "Las imágenes y los videos que generes se guardan aquí.",
     "videoLabel": "Video: {{prompt}}",
-    "imageLabel": "Imagen: {{prompt}}"
+    "imageLabel": "Imagen: {{prompt}}",
+    "audioLabel": "Archivo de audio"
   },
   "profile": {
     "title": "Perfil",
@@ -114,6 +115,7 @@
   "media": {
     "image": "Imagen",
     "video": "Video",
+    "audio": "Audio",
     "save": "Guardar en Fotos",
     "download": "Descargar",
     "saving": "Guardando…",
@@ -121,6 +123,7 @@
     "downloaded": "Descargado",
     "shareImage": "Compartir imagen",
     "shareVideo": "Compartir video",
+    "shareAudio": "Compartir audio",
     "errors": {
       "permission": "Para guardar, permite que Fantasmai agregue a tus fotos en Ajustes.",
       "unavailable": "No se puede compartir en este dispositivo.",

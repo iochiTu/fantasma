@@ -4,7 +4,7 @@ import path from "node:path";
 import { AwsClient } from "aws4fetch";
 
 /** Storage keys look like "<userId>/<assetId>.<ext>"; anything else is rejected before touching storage. */
-export const STORAGE_KEY_PATTERN = /^[A-Za-z0-9_-]{1,80}\/[A-Za-z0-9_-]{1,80}\.(png|jpg|webp|mp4|webm)$/;
+export const STORAGE_KEY_PATTERN = /^[A-Za-z0-9_-]{1,80}\/[A-Za-z0-9_-]{1,80}\.(png|jpg|webp|mp4|webm|mp3|m4a|aac|wav|ogg)$/;
 /** Web sync files: "sync/<userId>/<objectId>". Never served through signed file links. */
 export const SYNC_KEY_PATTERN = /^sync\/[A-Za-z0-9_-]{1,80}\/[A-Za-z0-9_-]{1,80}$/;
 
@@ -172,6 +172,11 @@ export const CONTENT_TYPE_EXTENSIONS: Record<string, string> = {
     "image/webp": "webp",
     "video/mp4": "mp4",
     "video/webm": "webm",
+    "audio/mpeg": "mp3",
+    "audio/mp4": "m4a",
+    "audio/aac": "aac",
+    "audio/wav": "wav",
+    "audio/ogg": "ogg",
 };
 
 export const EXTENSION_CONTENT_TYPES: Record<string, string> = Object.fromEntries(Object.entries(CONTENT_TYPE_EXTENSIONS).map(([type, ext]) => [ext, type]));

@@ -9,6 +9,7 @@
   "MODERATION_BLOCKED": "Nuestra política de contenido bloqueó esta solicitud.",
   "MODEL_UNAVAILABLE": "Este modelo no está disponible en este momento. Prueba con otro.",
   "PROVIDER_FAILED": "El servicio de generación falló. Se devolvieron los créditos reservados.",
+  "RENDER_FAILED": "No se pudo montar el video. Se devolvieron los créditos reservados.",
   "IDEMPOTENCY_KEY_REUSED": "Esta Idempotency-Key ya se usó para otra solicitud distinta.",
   "SYNC_CONFLICT": "Esto cambió en otro dispositivo mientras tanto. Sincroniza de nuevo para combinar ambos.",
   "STORAGE_QUOTA_EXCEEDED": "Tu almacenamiento en la nube está lleno. Elimina algo de tu trabajo para liberar espacio.",

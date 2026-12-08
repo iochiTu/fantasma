@@ -1,13 +1,13 @@
 import { z } from "zod";
 
-export const ASSET_KINDS = ["image", "video"] as const;
+export const ASSET_KINDS = ["image", "video", "audio"] as const;
 export const assetKindSchema = z.enum(ASSET_KINDS);
 export type AssetKind = z.infer<typeof assetKindSchema>;
 
 export const ASSET_SOURCES = ["generated", "upload"] as const;
 
 /**
- * A stored image or video. Assets are owned by the server (PLAN.md §4.4): canvases and stories reference
+ * A stored image, video or audio file (audio: uploaded music for renders). Assets are owned by the server (PLAN.md §4.4): canvases and stories reference
  * them by id, and the bytes live in object storage behind a signed URL.
  */
 export const assetSchema = z.object({

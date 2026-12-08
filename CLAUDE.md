@@ -44,6 +44,11 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Text models (`text-fast`, `text-quality`) and prompt moderation run on any OpenAI Chat Completions provider
   (`OPENROUTER_API_KEY`, `OPENAI_API_KEY` or `OPENAI_COMPATIBLE_BASE_URL`); without a key they answer from a mock
   ("Mock reply: …"; prompts with `mock:unsafe` are blocked). The API serves them at `POST /v1/chat/completions` (OpenAI format).
+  Renders (`POST /v1/renders`, render worker v1): a job of kind `render` that joins the user's clips in order with FFmpeg,
+  burns in captions and mixes a music bed (an uploaded audio asset), saving a video whose lineage is its clips; it is followed and
+  stopped with the `/v1/generations/:id` routes and costs 1 credit per started 10 s. It runs inside the job runner (`apps/api/src/render.ts`)
+  and needs `ffmpeg`/`ffprobe` on PATH (`brew install ffmpeg`; the API image installs it); without them renders are refused
+  and the FFmpeg tests skip. API tests use a fake renderer (`setup({ renderer })`).
   Credit packs (`/v1/billing/*`) sell through Stripe Checkout with `STRIPE_SECRET_KEY` (use an `sk_test_` key; payments that
   clear later need the webhook: `stripe listen --forward-to localhost:8787/v1/billing/webhook` and its `STRIPE_WEBHOOK_SECRET`);
   without a key a mock adds the credits without paying.

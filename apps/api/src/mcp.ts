@@ -1,4 +1,7 @@
-import { MAX_WAIT_SEC, aspectRatioSchema, estimateCredits, generationRequestSchema, requestIssues, type GenerationRequest } from "@fantasmai/contracts";
+import {
+    MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, aspectRatioSchema, estimateCredits, generationRequestSchema, requestIssues,
+    type GenerationRequest,
+} from "@fantasmai/contracts";
 import type { I18n } from "@fantasmai/i18n";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ZodError, z } from "zod";
@@ -16,14 +19,15 @@ import type { UserRow } from "./store";
  * same moderation, credit holds and key or app cap as the REST API.
  */
 
-const INSTRUCTIONS = `Fantasmai generates images and short video clips for the signed-in account and charges its credits.
+const INSTRUCTIONS = `Fantasmai generates images and short video clips for the signed-in account, joins clips into finished videos, and charges its credits.
 
 Typical flow for a video:
 1. list_models to see models, durations, resolutions and prices; get_account for the credit balance.
 2. Optional: upload_image for reference images or a first/last frame (a public URL or base64), or generate_image to make a keyframe.
 3. estimate_cost, then generate_video (one clip of a few seconds; use aspectRatio "9:16" for TikTok, Reels and Shorts). Pass an idempotencyKey so a retry never pays twice.
 4. get_generation with waitSeconds (up to ${MAX_WAIT_SEC}) until status is "succeeded", "failed" or "canceled". Video usually takes a few minutes, so call it again while it is still running.
-5. Download each result's url (an MP4, valid for at least 6 hours) and use it with your own tools. For a longer video, make several clips (use a clip's ending image as the next clip's firstFrameAssetId for continuity) and join them yourself.
+5. Download each result's url (an MP4, valid for at least 6 hours) and use it with your own tools.
+6. For a longer video, make several clips (use a clip's ending image as the next clip's firstFrameAssetId for continuity), then render_video joins them in order with burned-in captions and an optional music bed (upload_audio first). Follow it with get_generation like any job.
 
 Credits are held when a job starts and only outputs that succeed are charged; failures and cancellations are refunded.`;
 
@@ -167,8 +171,54 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     }, (input) => run(async () => {
         if (!input.url === !input.data) throw new ApiError("VALIDATION_FAILED", { _: ["url_or_data_required"] });
-        const row = await assets.importImage(user.id, input.url ? { url: input.url } : { data: input.data! });
+        const row = await assets.importFile(user.id, input.url ? { url: input.url } : { data: input.data! }, ["image"]);
         return { asset: await assetToContract(row, sign) };
+    }));
+
+    server.registerTool("upload_audio", {
+        title: "Upload audio",
+        description: "Adds an MP3, M4A, AAC, WAV or Ogg file (up to 20 MB) to the account, for use as a render's music bed. Give either a public http(s) url or base64 data. Use only music the user has the rights to. Returns the asset id.",
+        inputSchema: {
+            url: z.string().url().max(2048).optional().describe("Public link to the audio file."),
+            data: z.string().optional().describe("The file as base64, or a data: URI."),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    }, (input) => run(async () => {
+        if (!input.url === !input.data) throw new ApiError("VALIDATION_FAILED", { _: ["url_or_data_required"] });
+        const row = await assets.importFile(user.id, input.url ? { url: input.url } : { data: input.data! }, ["audio"]);
+        return { asset: await assetToContract(row, sign) };
+    }));
+
+    server.registerTool("render_video", {
+        title: "Render video",
+        description: `Joins the account's video clips, in order, into one MP4 (up to ${RENDER_LIMITS.maxDurationSec} s), with optional trims, burned-in captions and a music bed. `
+            + `Costs 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s of output. Returns the job right away; follow it with get_generation. The result's parentAssetIds are the clips and music it used.`,
+        inputSchema: {
+            clips: z.array(z.object({
+                assetId,
+                startSec: z.number().nonnegative().optional().describe("Trim: where in the clip to start."),
+                endSec: z.number().positive().optional().describe("Trim: where in the clip to stop."),
+            })).min(1).max(RENDER_LIMITS.clips).describe("Video assets (e.g. generate_video results) in playing order."),
+            title: z.string().max(200).optional().describe("Name shown in the library."),
+            aspectRatio: aspectRatio.optional().describe("Output frame; clips of another shape get black bars. Default: the first clip's shape."),
+            resolution: z.enum(RENDER_RESOLUTIONS).optional().describe("Default 720p."),
+            captions: z.array(z.object({
+                text: z.string().min(1).max(300),
+                startSec: z.number().nonnegative(),
+                endSec: z.number().positive(),
+            })).max(RENDER_LIMITS.captions).optional().describe("Captions on the finished video's timeline (seconds from its start). \\n breaks a line."),
+            music: z.object({
+                assetId: assetId.describe("An audio asset from upload_audio."),
+                volume: z.number().min(0).max(1).optional().describe("Music level under the clips' sound, 0-1. Default 0.25."),
+                startSec: z.number().nonnegative().optional().describe("Where in the track to start."),
+            }).optional(),
+            clipAudio: z.boolean().optional().describe("Keep each clip's own sound. Default true."),
+            idempotencyKey,
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, ({ idempotencyKey: key, ...input }) => run(async () => {
+        const { job, existing } = await jobs.createRender(user, { kind: "render", ...input }, { apiKeyId, idempotencyKey: key });
+        return { job: await jobToContract(store, job, sign), ...(existing ? { existing: true } : {}) };
     }));
 
     server.registerTool("generate_video", {
@@ -189,7 +239,7 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         title: "Get generation",
         description: `A job's status, progress and results (each with a download url). With waitSeconds (up to ${MAX_WAIT_SEC}) it waits for the job to finish first, returning early when it does.`,
         inputSchema: {
-            id: z.string().min(1).describe("The job id from generate_video or generate_image."),
+            id: z.string().min(1).describe("The job id from generate_video, generate_image or render_video."),
             waitSeconds: z.number().int().min(0).max(MAX_WAIT_SEC).optional(),
         },
         annotations: readOnly,

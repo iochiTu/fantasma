@@ -6,6 +6,7 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { errorCode } from "../../api";
 import { useAuth } from "../../auth";
+import { assetLabel } from "../../components/media";
 import { Chip, EmptyState, PrimaryButton } from "../../components/ui";
 import { useAssets } from "../../queries";
 import { radius, space, useTheme } from "../../theme";
@@ -16,7 +17,7 @@ function Tile({ asset, size }: { asset: Asset; size: number }) {
     const { t } = useTranslation("mobile");
     const theme = useTheme();
     const router = useRouter();
-    const label = t(asset.kind === "video" ? "library.videoLabel" : "library.imageLabel", { prompt: asset.prompt ?? "" });
+    const label = assetLabel(t, asset);
     return <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -26,7 +27,7 @@ function Tile({ asset, size }: { asset: Asset; size: number }) {
         {asset.kind === "image"
             ? <Image source={{ uri: asset.url }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
             : <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-                <Ionicons name="play-circle-outline" size={32} color={theme.textMuted} />
+                <Ionicons name={asset.kind === "audio" ? "musical-notes-outline" : "play-circle-outline"} size={32} color={theme.textMuted} />
                 {asset.durationSec ? <Text style={{ position: "absolute", right: space.xs, bottom: space.xs, color: theme.textMuted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
                     {formatDuration(asset.durationSec)}
                 </Text> : null}

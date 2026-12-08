@@ -12,6 +12,11 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 RUN pnpm --filter @fantasmai/api build
 
 FROM node:24-bookworm-slim
+# Renders (apps/api/src/render.ts): FFmpeg (Debian's build has libx264 and libass for captions) and Noto Sans
+# CJK, the caption font, which also covers Latin, Cyrillic and Greek, so captions in every locale have glyphs.
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends ffmpeg fonts-noto-cjk \
+    && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production PORT=8787
 WORKDIR /app
 COPY --from=build /app/apps/api/dist ./dist

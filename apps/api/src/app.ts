@@ -317,12 +317,28 @@ export function createApp(services: Services) {
 
     // ── Generation ───────────────────────────────────────────────────────────
 
+    const idempotencyKeyOf = (c: Context<Env>) => {
+        const header = c.req.header(IDEMPOTENCY_HEADER);
+        const key = header === undefined ? undefined : idempotencyKeySchema.safeParse(header.trim()).data;
+        if (header !== undefined && !key) throw new ApiError("VALIDATION_FAILED", { [IDEMPOTENCY_HEADER]: ["invalid"] });
+        return key;
+    };
+
     /** Starts a job. With an Idempotency-Key, repeating the request returns the first job (200) instead of a new one. */
     app.post("/v1/generations", bodyLimit({ maxSize: 64 * 1024 }), async (c) => {
-        const header = c.req.header(IDEMPOTENCY_HEADER);
-        const idempotencyKey = header === undefined ? undefined : idempotencyKeySchema.safeParse(header.trim()).data;
-        if (header !== undefined && !idempotencyKey) throw new ApiError("VALIDATION_FAILED", { [IDEMPOTENCY_HEADER]: ["invalid"] });
+        const idempotencyKey = idempotencyKeyOf(c);
         const { job, existing } = await jobs.create(c.get("user"), await c.req.json().catch(() => ({})), { apiKeyId: c.get("apiKeyId"), idempotencyKey });
+        return c.json({ job: await jobToContract(store, job, signerFor(c)) }, existing ? 200 : 202);
+    });
+
+    /**
+     * Starts a render (kind "render"): the user's clips joined in order, with captions and a music bed. It is a
+     * job like a generation, so it is followed and stopped with the /v1/generations/:id routes.
+     */
+    app.post("/v1/renders", bodyLimit({ maxSize: 256 * 1024 }), async (c) => {
+        const idempotencyKey = idempotencyKeyOf(c);
+        const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+        const { job, existing } = await jobs.createRender(c.get("user"), { kind: "render", ...body }, { apiKeyId: c.get("apiKeyId"), idempotencyKey });
         return c.json({ job: await jobToContract(store, job, signerFor(c)) }, existing ? 200 : 202);
     });
 
@@ -421,15 +437,16 @@ export function createApp(services: Services) {
     });
 
     /**
-     * Upload an image to use as a reference or a first/last frame. The body is the file itself, or JSON
+     * Upload an image to use as a reference or a first/last frame, or audio (MP3, M4A, AAC, WAV, Ogg) to use as
+     * a render's music. The body is the file itself, or JSON
      * `{ "url": "https://…" }` (the API downloads it; public addresses only) or `{ "data": "<base64>" }`.
      */
     app.post("/v1/assets", bodyLimit({ maxSize: MAX_MCP_BYTES }), async (c) => {
         const userId = c.get("user").id;
         const json = /^application\/json\b/i.test(c.req.header("Content-Type") ?? "");
         const row = json
-            ? await assets.importImage(userId, assetImportSchema.parse(await c.req.json().catch(() => ({}))))
-            : await assets.saveImage(userId, new Uint8Array(await c.req.arrayBuffer()));
+            ? await assets.importFile(userId, assetImportSchema.parse(await c.req.json().catch(() => ({}))))
+            : await assets.save(userId, new Uint8Array(await c.req.arrayBuffer()));
         return c.json({ asset: await assetToContract(row, signerFor(c)) }, 201);
     });
 

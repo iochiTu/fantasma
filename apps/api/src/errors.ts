@@ -17,7 +17,7 @@ export function validationError(error: ZodError): ApiError {
     for (const issue of error.issues) {
         const path = issue.path.join(".") || "_";
         // Send codes, not English text: clients translate them, and messages from zod aren't localized.
-        (fields[path] ??= []).push(issue.message.startsWith("LAST_FRAME") ? issue.message : issue.code);
+        (fields[path] ??= []).push(issue.message.startsWith("LAST_FRAME") || issue.message === "END_BEFORE_START" ? issue.message : issue.code);
     }
     return new ApiError("VALIDATION_FAILED", fields);
 }

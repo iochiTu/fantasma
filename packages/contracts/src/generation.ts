@@ -84,9 +84,13 @@ export function estimateCredits(entry: ModelCatalogEntry, request: GenerationReq
     return videoClipCredits(entry, request.durationSec, request.resolution);
 }
 
+/** A job makes images, a video clip, or (kind "render") a video joined from clips (render.ts). */
+export const JOB_KINDS = ["image", "video", "render"] as const;
+export type JobKind = (typeof JOB_KINDS)[number];
+
 export const generationJobSchema = z.object({
     id: z.string(),
-    kind: z.enum(["image", "video"]),
+    kind: z.enum(JOB_KINDS),
     status: generationStatusSchema,
     modelId: z.string(),
     prompt: z.string(),
@@ -97,7 +101,7 @@ export const generationJobSchema = z.object({
     /** Outputs requested and outputs finished (succeeded or failed) so far. */
     progress: z.object({ done: z.number().int().nonnegative(), total: z.number().int().positive() }),
     results: z.array(assetSchema).default([]),
-    /** Lineage: assets this job was made from (references, first/last frames). */
+    /** Lineage: assets this job was made from (references, first/last frames; a render's clips and music). */
     parentAssetIds: z.array(z.string()).default([]),
     errorCode: apiErrorCodeSchema.optional(),
     createdAt: z.string(),

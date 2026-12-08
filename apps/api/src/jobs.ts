@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { estimateCredits, generationRequestSchema, requestAssetIds, requestIssues, type ApiErrorCode, type GenerationRequest } from "@fantasmai/contracts";
+import {
+    RENDER_LIMITS, RENDER_MODEL_ID, estimateCredits, generationRequestSchema, isFinishedStatus, renderAssetIds, renderCredits, renderDurationSec,
+    renderRequestSchema, requestAssetIds, requestIssues, type ApiErrorCode, type GenerationRequest, type JobKind, type RenderRequest,
+} from "@fantasmai/contracts";
 import { FLUX_SIZES, GatewayError, type FetchLike, type GenerationTask, type MediaInput, type ProviderAdapter, type ProviderOutput } from "@fantasmai/model-gateway";
 import { CONTENT_TYPE_EXTENSIONS, EXTENSION_CONTENT_TYPES, signFileUrl, type BlobStore } from "./blobs";
 import type { Catalog, CatalogModel } from "./catalog";
@@ -7,7 +10,8 @@ import type { ApiConfig } from "./config";
 import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
 import { decodeDataUri, imageDimensions, toDataUri } from "./media";
-import type { AssetRow, JobRow, Store, TaskRow, UserRow } from "./store";
+import { RenderError, type Renderer } from "./render";
+import type { AssetRow, JobRow, NewJob, Store, TaskRow, UserRow } from "./store";
 
 /** Checks prompts before any credits are held. */
 export interface Moderator {
@@ -18,7 +22,13 @@ export interface Moderator {
 export const allowAllModerator: Moderator = { checkPrompt: async () => ({ allowed: true }) };
 
 /** After this long a job is failed and its credits returned, whatever the provider says. */
-const DEADLINE_MS = { image: 10 * 60_000, video: 30 * 60_000 };
+const DEADLINE_MS: Record<JobKind, number> = { image: 10 * 60_000, video: 30 * 60_000, render: 30 * 60_000 };
+/**
+ * A running render pushes its task's next time this far ahead, every RENDER_HEARTBEAT_MS. If the server
+ * running it stops, the task falls due once that runs out and a server starts the render over.
+ */
+const RENDER_LEASE_MS = 30_000;
+const RENDER_HEARTBEAT_MS = 5_000;
 /** Errors a task may hit (submit, poll or download) before it fails for good. */
 const MAX_ATTEMPTS = 5;
 const MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024;
@@ -47,7 +57,7 @@ function canonical(value: unknown): string {
 }
 
 /** The job an Idempotency-Key already made, if it was made from this same request. */
-function sameRequest(job: JobRow, request: GenerationRequest): JobRow {
+function sameRequest(job: JobRow, request: GenerationRequest | RenderRequest): JobRow {
     if (canonical(job.request) !== canonical(request)) throw new ApiError("IDEMPOTENCY_KEY_REUSED");
     return job;
 }
@@ -59,7 +69,11 @@ type JobDeps = {
     events: JobEvents;
     config: ApiConfig;
     now: () => number;
+    /** Joins clips (FFmpeg); null when it isn't installed, and renders are refused. */
+    renderer: Renderer | null;
 };
+
+type JobOptions = { apiKeyId?: string; idempotencyKey?: string };
 
 /** Accepts generation requests: validate, moderate, price, hold credits, queue. */
 export class JobService {
@@ -69,8 +83,9 @@ export class JobService {
      * apiKeyId: the key the request came with, which is charged and capped. idempotencyKey: a retry with the
      * same key and the same request returns the job the first call made; with a different request it fails.
      */
-    async create(user: UserRow, input: unknown, { apiKeyId, idempotencyKey }: { apiKeyId?: string; idempotencyKey?: string } = {}): Promise<{ job: JobRow; existing: boolean }> {
-        const { store, catalog, moderator, config, now } = this.deps;
+    async create(user: UserRow, input: unknown, options: JobOptions = {}): Promise<{ job: JobRow; existing: boolean }> {
+        const { store, catalog, moderator } = this.deps;
+        const { idempotencyKey } = options;
         const request = generationRequestSchema.parse(input);
         if (idempotencyKey) {
             const earlier = await store.jobByIdempotencyKey(user.id, idempotencyKey);
@@ -88,8 +103,7 @@ export class JobService {
         const credits = estimateCredits(model, request);
         if (credits === null) throw new ApiError("MODEL_UNAVAILABLE");
         const outputs = request.kind === "image" ? request.count : 1;
-        const result = await store.createJob({
-            userId: user.id,
+        return this.queue(user, {
             kind: request.kind,
             modelId: model.id,
             provider: model.provider,
@@ -98,13 +112,71 @@ export class JobService {
             parentAssetIds: requestAssetIds(request),
             heldCredits: credits,
             taskCredits: Array.from({ length: outputs }, () => credits / outputs),
-            deadlineAt: now() + DEADLINE_MS[request.kind],
+        }, options);
+    }
+
+    /**
+     * Accepts a render: the clips must be the user's videos and the music their audio; the captions and title
+     * are moderated like a prompt. Holds one credit per started 10 s of output (renderCredits).
+     */
+    async createRender(user: UserRow, input: unknown, options: JobOptions = {}): Promise<{ job: JobRow; existing: boolean }> {
+        const { store, moderator, renderer } = this.deps;
+        const request = renderRequestSchema.parse(input);
+        if (options.idempotencyKey) {
+            const earlier = await store.jobByIdempotencyKey(user.id, options.idempotencyKey);
+            if (earlier) return { job: sameRequest(earlier, request), existing: true };
+        }
+        if (!renderer) throw new ApiError("MODEL_UNAVAILABLE");
+
+        const found = new Map((await store.assetsByIds(user.id, renderAssetIds(request))).map((asset) => [asset.id, asset]));
+        const fields: Record<string, string[]> = {};
+        const add = (field: string, issue: string) => (fields[field] ??= []).push(issue);
+        request.clips.forEach((clip, index) => {
+            const asset = found.get(clip.assetId);
+            if (!asset) add(`clips.${index}.assetId`, "not_found");
+            else if (asset.kind !== "video") add(`clips.${index}.assetId`, "not_video");
+            else if (!asset.durationSec) add(`clips.${index}.assetId`, "no_duration");
+            else if ((clip.startSec ?? 0) >= asset.durationSec) add(`clips.${index}.startSec`, "out_of_range");
+        });
+        if (request.music) {
+            const asset = found.get(request.music.assetId);
+            if (!asset) add("music.assetId", "not_found");
+            else if (asset.kind !== "audio") add("music.assetId", "not_audio");
+        }
+        if (request.captions.length && !renderer.captions) add("captions", "unsupported");
+        const durationSec = renderDurationSec(request, new Map([...found].map(([id, asset]) => [id, asset.durationSec])));
+        if (durationSec !== null && durationSec > RENDER_LIMITS.maxDurationSec) add("clips", "too_long");
+        if (Object.keys(fields).length || durationSec === null) throw new ApiError("VALIDATION_FAILED", fields);
+
+        const text = [request.title, ...request.captions.map((cue) => cue.text)].filter(Boolean).join("\n");
+        if (text && !(await moderator.checkPrompt(text)).allowed) throw new ApiError("MODERATION_BLOCKED");
+
+        const credits = renderCredits(durationSec);
+        return this.queue(user, {
+            kind: "render",
+            modelId: RENDER_MODEL_ID,
+            provider: RENDER_MODEL_ID,
+            prompt: request.title,
+            request,
+            parentAssetIds: renderAssetIds(request),
+            heldCredits: credits,
+            taskCredits: [credits],
+        }, options);
+    }
+
+    /** Holds the credits and saves the job and its tasks, then wakes the runner. */
+    private async queue(user: UserRow, job: Omit<NewJob, "userId" | "deadlineAt" | "maxActiveJobs" | "apiKeyId" | "idempotencyKey">, { apiKeyId, idempotencyKey }: JobOptions) {
+        const { store, config, now } = this.deps;
+        const result = await store.createJob({
+            ...job,
+            userId: user.id,
+            deadlineAt: now() + DEADLINE_MS[job.kind],
             maxActiveJobs: config.maxActiveJobsPerUser,
             apiKeyId,
             idempotencyKey,
         });
         if (!result.ok) throw new ApiError(result.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS" : result.reason === "key_limit" ? "API_KEY_LIMIT_REACHED" : "RATE_LIMITED");
-        if (result.existing) return { job: sameRequest(result.job, request), existing: true };
+        if (result.existing) return { job: sameRequest(result.job, job.request), existing: true };
         this.deps.events.publish(user.id, result.job.id);
         this.deps.wake();
         return { job: result.job, existing: false };
@@ -141,8 +213,17 @@ export class JobRunner {
     private timer?: NodeJS.Timeout;
     private current: Promise<void> | null = null;
     private again = false;
+    /** Renders running on this server, by task id. */
+    private readonly renders = new Map<string, { jobId: string; controller: AbortController; done: Promise<void> }>();
 
-    constructor(private readonly deps: JobDeps & { fetch: FetchLike; log: Pick<Console, "info" | "error"> }) {}
+    constructor(private readonly deps: JobDeps & { fetch: FetchLike; log: Pick<Console, "info" | "error"> }) {
+        // A canceled render stops at once rather than at its next heartbeat. (Other servers' cancels arrive by heartbeat.)
+        deps.events.subscribeAll((jobId) => {
+            for (const [taskId, render] of this.renders) {
+                if (render.jobId === jobId) void this.renderHeartbeat({ id: taskId, jobId }, render.controller);
+            }
+        });
+    }
 
     start(intervalMs = 500) {
         this.timer = setInterval(() => void this.tick(), intervalMs);
@@ -150,8 +231,15 @@ export class JobRunner {
         void this.tick();
     }
 
+    /** Stops polling and kills running renders; their tasks start over on the next server once their lease runs out. */
     stop() {
         clearInterval(this.timer);
+        for (const { controller } of this.renders.values()) controller.abort();
+    }
+
+    /** Resolves once the renders running on this server have ended. */
+    async rendersDone(): Promise<void> {
+        while (this.renders.size) await Promise.all([...this.renders.values()].map((render) => render.done));
     }
 
     wake() {
@@ -188,6 +276,10 @@ export class JobRunner {
         const free = new Map<string, number>();
         const work: Promise<void>[] = [];
         for (const task of await store.dueTasks(now(), 64)) {
+            if (task.provider === RENDER_MODEL_ID) {
+                await this.startRender(task);
+                continue;
+            }
             const adapter = catalog.adapter(task.provider);
             if (!adapter) {
                 await this.fail(task, "MODEL_UNAVAILABLE", `no adapter for ${task.provider}`);
@@ -237,6 +329,7 @@ export class JobRunner {
 
     private async providerTask(job: JobRow, task: TaskRow, model: CatalogModel): Promise<GenerationTask> {
         const request = job.request;
+        if (request.kind === "render") throw new GatewayError("INVALID_INPUT", "a render is not a provider task", { retryable: false });
         const assets = new Map((await this.deps.store.assetsByIds(job.userId, requestAssetIds(request))).map((asset) => [asset.id, asset]));
         const media = async (id: string): Promise<MediaInput> => {
             const asset = assets.get(id);
@@ -285,7 +378,7 @@ export class JobRunner {
     private async storeOutput(task: TaskRow, output: ProviderOutput) {
         const { store, blobs } = this.deps;
         const job = await store.getJob(task.jobId);
-        if (!job) return;
+        if (!job || job.kind === "render") return;
         const { bytes, contentType } = await this.download(output, job.kind);
         const extension = CONTENT_TYPE_EXTENSIONS[contentType];
         const assetId = `a_${randomUUID()}`;
@@ -336,6 +429,97 @@ export class JobRunner {
         return { bytes, contentType: CONTENT_TYPE_EXTENSIONS[header] ? header : fallbackType };
     }
 
+    // ── Renders ──────────────────────────────────────────────────────────────
+
+    /**
+     * Starts a due render task on this server, unless it already runs here. A task already "submitted" was
+     * started by a server that stopped mid-render (its lease ran out): it starts over, a few times at most.
+     * The render itself runs in the background, so the runner keeps polling other jobs meanwhile.
+     */
+    private async startRender(task: TaskRow) {
+        const { store, renderer, now } = this.deps;
+        if (this.renders.has(task.id)) return;
+        if (!renderer) return this.fail(task, "MODEL_UNAVAILABLE", "renders need FFmpeg on the server");
+        if (this.renders.size >= renderer.maxConcurrent) return store.reschedule(task, now() + 2000);
+        if (task.status === "submitted") {
+            if (task.attempts + 1 >= MAX_ATTEMPTS) return this.fail(task, "RENDER_FAILED", "the render kept stopping before it finished");
+            await store.reschedule(task, now() + RENDER_LEASE_MS, { countAttempt: true });
+        } else {
+            await store.markSubmitted(task, { worker: "render" }, now() + RENDER_LEASE_MS);
+        }
+        const job = await store.getJob(task.jobId);
+        if (!job || isFinishedStatus(job.status)) return;
+        this.notify(job);
+
+        const controller = new AbortController();
+        const heartbeat = setInterval(() => void this.renderHeartbeat(task, controller), RENDER_HEARTBEAT_MS);
+        heartbeat.unref();
+        const done = this.render(job, task, renderer, controller.signal).finally(() => {
+            clearInterval(heartbeat);
+            this.renders.delete(task.id);
+        });
+        this.renders.set(task.id, { jobId: task.jobId, controller, done });
+    }
+
+    /** Keeps a running render's lease, and stops the render once its job was canceled or ran out of time. */
+    private async renderHeartbeat(task: Pick<TaskRow, "id" | "jobId">, controller: AbortController) {
+        if (controller.signal.aborted) return;
+        try {
+            const job = await this.deps.store.getJob(task.jobId);
+            if (!job || isFinishedStatus(job.status)) return controller.abort();
+            await this.deps.store.reschedule(task, this.deps.now() + RENDER_LEASE_MS);
+        } catch (error) {
+            this.deps.log.error(`[jobs] render heartbeat for ${task.id} failed`, error);
+        }
+    }
+
+    private async render(job: JobRow, task: TaskRow, renderer: Renderer, signal: AbortSignal) {
+        const { store, blobs, now, log } = this.deps;
+        try {
+            const request = renderRequestSchema.parse(job.request);
+            const assets = new Map((await store.assetsByIds(job.userId, renderAssetIds(request))).map((asset) => [asset.id, asset]));
+            const started = Date.now();
+            const video = await renderer.render({
+                request,
+                assets,
+                read: async (asset) => {
+                    const bytes = await blobs.read(asset.storageKey);
+                    if (!bytes) throw new RenderError(`file for asset ${asset.id} is missing`);
+                    return bytes;
+                },
+            }, signal);
+            if (signal.aborted) return;
+            const assetId = `a_${randomUUID()}`;
+            const storageKey = `${job.userId}/${assetId}.mp4`;
+            await blobs.put(storageKey, video.bytes, "video/mp4");
+            const stored = await store.completeTask(task, {
+                id: assetId,
+                userId: job.userId,
+                kind: "video",
+                contentType: "video/mp4",
+                storageKey,
+                bytes: video.bytes.length,
+                width: video.width,
+                height: video.height,
+                durationSec: video.durationSec,
+                source: "generated",
+                prompt: job.prompt || undefined,
+                modelId: job.modelId,
+                jobId: job.id,
+                parentAssetIds: job.parentAssetIds,
+            });
+            if (!stored) return void blobs.delete(storageKey).catch(() => undefined);
+            log.info(`[jobs] render ${job.id}: ${request.clips.length} clips, ${video.durationSec}s in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+            await this.finish(job);
+        } catch (error) {
+            if (signal.aborted) return;
+            const failure = error instanceof RenderError ? error : new RenderError((error as Error)?.message ?? String(error), { retryable: true });
+            // Due again after a pause; then startRender counts the attempt and starts over.
+            if (failure.retryable && task.attempts + 1 < MAX_ATTEMPTS) return store.reschedule(task, now() + backoffMs(task.attempts));
+            await this.fail(task, "RENDER_FAILED", failure.message);
+        }
+    }
+
     private async handleError(task: TaskRow, error: unknown) {
         const gateway = error instanceof GatewayError ? error : new GatewayError("PROVIDER_FAILED", (error as Error)?.message ?? String(error), { retryable: true });
         if (gateway.retryable && task.attempts + 1 < MAX_ATTEMPTS) {
@@ -346,7 +530,7 @@ export class JobRunner {
     }
 
     private async fail(task: TaskRow, code: ApiErrorCode, detail: string) {
-        const log = code === "MODEL_UNAVAILABLE" ? this.deps.log.error : this.deps.log.info;
+        const log = code === "MODEL_UNAVAILABLE" || code === "RENDER_FAILED" ? this.deps.log.error : this.deps.log.info;
         log(`[jobs] task ${task.id} of ${task.jobId} failed: ${code} (${detail})`);
         await this.deps.store.failTask(task, code, detail);
         const job = await this.deps.store.getJob(task.jobId);

@@ -11,6 +11,7 @@ import { lazyDatabase, memoryDatabase, openDatabase, type Database } from "./db"
 import { JobEvents } from "./events";
 import { JobRunner, JobService, allowAllModerator, type Moderator } from "./jobs";
 import { fetchPublicUrl, type RemoteFetcher } from "./remote";
+import type { Renderer } from "./render";
 import { Store } from "./store";
 import { TextService } from "./text";
 
@@ -55,10 +56,12 @@ export type ServiceOptions = {
     log?: Pick<Console, "info" | "error">;
     /** Downloads images agents give by URL. Default: public addresses only (fetchPublicUrl). */
     fetchRemote?: RemoteFetcher;
+    /** Joins clips into a video (FFmpeg, ffmpegRendererFromEnv). Default null: renders are refused. */
+    renderer?: Renderer | null;
 };
 
 /** Wires the API's parts together. Tests pass fakes for adapters, fetch and the clock. */
-export function createServices({ config, database, adapters, chat, textModels, routes, now = Date.now, fetch = globalThis.fetch, auth, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), blobs, log = console, fetchRemote = fetchPublicUrl }: ServiceOptions): Services {
+export function createServices({ config, database, adapters, chat, textModels, routes, now = Date.now, fetch = globalThis.fetch, auth, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), blobs, log = console, fetchRemote = fetchPublicUrl, renderer = null }: ServiceOptions): Services {
     auth ??= config.auth.mode === "supabase"
         ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, fetch, now })
         : devAuthenticator;
@@ -69,8 +72,8 @@ export function createServices({ config, database, adapters, chat, textModels, r
     blobs ??= config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore();
     const catalog = createCatalog(adapters, { chat, textModels, routes });
     const events = new JobEvents();
-    const runner = new JobRunner({ store, catalog, blobs, events, config, now, fetch, log });
-    const jobs = new JobService({ store, catalog, blobs, events, config, now, moderator, wake: () => runner.wake() });
+    const runner = new JobRunner({ store, catalog, blobs, events, config, now, renderer, fetch, log });
+    const jobs = new JobService({ store, catalog, blobs, events, config, now, renderer, moderator, wake: () => runner.wake() });
     const text = new TextService({ store, catalog, config, log });
     const billing = new BillingService({ store, payments, packs, config, now, log });
     const assets = new AssetService({ store, blobs, fetchRemote });

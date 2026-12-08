@@ -45,7 +45,8 @@ kill_timeout = 30
   strategy = "rolling"
 
 [[vm]]
-  # A finished video is held in memory (up to 200 MB) while it's copied to storage.
-  memory = "1gb"
+  # A finished video is held in memory (up to 200 MB) while it's copied to storage, and a render runs FFmpeg
+  # next to the API (one at a time: RENDER_CONCURRENCY), so 2 GB.
+  memory = "2gb"
   cpu_kind = "shared"
   cpus = 1

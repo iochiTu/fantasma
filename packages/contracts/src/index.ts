@@ -6,5 +6,6 @@ export * from "./credits";
 export * from "./errors";
 export * from "./generation";
 export * from "./referrals";
+export * from "./render";
 export * from "./story";
 export * from "./user";

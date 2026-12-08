@@ -1,6 +1,6 @@
 import {
     IDEMPOTENCY_HEADER, MAX_WAIT_SEC, apiErrorSchema, assetImportSchema, assetSchema, creditBalanceSchema, generationJobSchema,
-    generationRequestSchema, meResponseSchema, modelCatalogEntrySchema,
+    generationRequestSchema, meResponseSchema, modelCatalogEntrySchema, RENDER_SECONDS_PER_CREDIT, renderRequestSchema,
 } from "@fantasmai/contracts";
 import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
 import type { ZodTypeAny } from "zod";
@@ -47,12 +47,13 @@ export function openApiDocument(baseUrl: string) {
             "/v1/assets": {
                 post: {
                     operationId: "uploadImage",
-                    summary: "Add a PNG, JPEG or WebP image (≤ 20 MB) for use as a reference or a video frame: a public url, base64 data, or the raw file.",
+                    summary: "Add a PNG, JPEG or WebP image (a reference or video frame) or an MP3, M4A, AAC, WAV or Ogg file (render music), ≤ 20 MB: a public url, base64 data, or the raw file.",
                     requestBody: {
                         required: true,
                         content: {
                             "application/json": { schema: ref("AssetImport") },
                             "image/*": { schema: { type: "string", format: "binary" } },
+                            "audio/*": { schema: { type: "string", format: "binary" } },
                         },
                     },
                     responses: { 201: { description: "The new asset", ...json({ type: "object", properties: { asset: ref("Asset") }, required: ["asset"] }) }, ...errors },
@@ -81,6 +82,18 @@ export function openApiDocument(baseUrl: string) {
                     responses: { 200: { description: "Jobs", ...json({ type: "object", properties: { jobs: { type: "array", items: ref("GenerationJob") } }, required: ["jobs"] }) }, 401: error },
                 },
             },
+            "/v1/renders": {
+                post: {
+                    operationId: "startRender",
+                    summary: `Join video clips in order into one MP4 with captions and a music bed. 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s. Returns a job; follow it with getGeneration.`,
+                    parameters: [{
+                        name: IDEMPOTENCY_HEADER, in: "header", required: false, schema: { type: "string", maxLength: 255 },
+                        description: "Unique per request; a retry with the same key returns the first job instead of paying again.",
+                    }],
+                    requestBody: { required: true, ...json(ref("RenderRequest")) },
+                    responses: { 200: jobResponse("The job this Idempotency-Key already started"), 202: jobResponse("Render started"), 409: error, 503: error, ...errors },
+                },
+            },
             "/v1/generations/{id}": {
                 get: {
                     operationId: "getGeneration",
@@ -106,6 +119,7 @@ export function openApiDocument(baseUrl: string) {
                 Asset: schema(assetSchema),
                 GenerationRequest: schema(generationRequestSchema),
                 GenerationJob: schema(generationJobSchema),
+                RenderRequest: schema(renderRequestSchema.omit({ kind: true })),
                 Error: schema(apiErrorSchema),
             },
         },

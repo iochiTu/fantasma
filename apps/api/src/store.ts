@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
-import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, type ApiErrorCode, type AssetKind, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type PurchaseStatus } from "@fantasmai/contracts";
+import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, type ApiErrorCode, type AssetKind, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
 import type { Database, Row, Sql } from "./db";
 
@@ -8,12 +8,12 @@ export type UserRow = { id: string; externalId: string; email?: string; displayN
 export type JobRow = {
     id: string;
     userId: string;
-    kind: "image" | "video";
+    kind: JobKind;
     modelId: string;
     provider: string;
     status: GenerationStatus;
     prompt: string;
-    request: GenerationRequest;
+    request: GenerationRequest | RenderRequest;
     parentAssetIds: string[];
     heldCredits: number;
     holdActive: boolean;
@@ -501,7 +501,7 @@ export class Store {
         });
     }
 
-    async reschedule(task: TaskRow, nextAt: number, { countAttempt = false }: { countAttempt?: boolean } = {}): Promise<void> {
+    async reschedule(task: Pick<TaskRow, "id">, nextAt: number, { countAttempt = false }: { countAttempt?: boolean } = {}): Promise<void> {
         await this.run(this.db, "UPDATE job_tasks SET next_at = $1, attempts = attempts + $2, updated_at = $3 WHERE id = $4", nextAt, countAttempt ? 1 : 0, iso(this.now()), task.id);
     }
 

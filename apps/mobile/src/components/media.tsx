@@ -1,12 +1,20 @@
 import type { Asset } from "@fantasmai/contracts";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation } from "@tanstack/react-query";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useEffect } from "react";
 import { Image, Platform, Text, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { canShareFiles, MediaActionError, saveToDevice, shareAsset } from "../media";
 import { radius, space, useTheme } from "../theme";
 import { Chip, Row } from "./ui";
+
+/** What a screen reader says for an asset. */
+export function assetLabel(t: TFunction<"mobile">, asset: Asset): string {
+    if (asset.kind === "audio") return t("library.audioLabel");
+    return t(asset.kind === "video" ? "library.videoLabel" : "library.imageLabel", { prompt: asset.prompt ?? "" });
+}
 
 /**
  * Plays a clip on a loop, with the platform's own controls. Muted so it may start by itself
@@ -39,7 +47,11 @@ export function AssetPreview({ asset, fallbackAspect = 1 }: { asset: Asset; fall
     const screen = useWindowDimensions();
     const aspectRatio = asset.width && asset.height ? asset.width / asset.height : fallbackAspect;
     const width = Math.min(Math.min(screen.width, 640) - space.lg * 2, screen.height * 0.6 * aspectRatio);
-    const label = t(asset.kind === "video" ? "library.videoLabel" : "library.imageLabel", { prompt: asset.prompt ?? "" });
+    const label = assetLabel(t, asset);
+    // Audio (music uploaded for renders): a placeholder; it plays from Share for now.
+    if (asset.kind === "audio") return <View accessible accessibilityLabel={label} style={{ alignSelf: "stretch", aspectRatio: 2, alignItems: "center", justifyContent: "center", borderRadius: radius.lg, backgroundColor: theme.surfaceMuted }}>
+        <Ionicons name="musical-notes-outline" size={48} color={theme.textMuted} />
+    </View>;
     return <View style={{ width, alignSelf: "center" }}>
         {asset.kind === "video"
             ? <ClipPlayer key={asset.id} url={asset.url} aspectRatio={aspectRatio} label={label} />
@@ -53,17 +65,19 @@ export function MediaActions({ asset }: { asset: Asset }) {
     const theme = useTheme();
     const web = Platform.OS === "web";
     const save = useMutation({ mutationFn: () => saveToDevice(asset) });
-    const share = useMutation({ mutationFn: () => shareAsset(asset, t(asset.kind === "video" ? "media.shareVideo" : "media.shareImage")) });
+    const share = useMutation({ mutationFn: () => shareAsset(asset, t(asset.kind === "video" ? "media.shareVideo" : asset.kind === "audio" ? "media.shareAudio" : "media.shareImage")) });
+    // Photos takes images and videos only; audio can still be downloaded (web) or shared.
+    const canSave = web || asset.kind !== "audio";
     const error = save.error ?? share.error;
     const code = error instanceof MediaActionError ? error.code : error ? "failed" : undefined;
     const message = code ? t(`media.errors.${code}`) : save.isSuccess ? t(web ? "media.downloaded" : "media.saved") : undefined;
     return <View style={{ gap: space.xs }}>
         <Row style={{ justifyContent: "center" }}>
-            <Chip
+            {canSave ? <Chip
                 icon={web ? "download-outline" : "save-outline"}
                 label={save.isPending ? t("media.saving") : t(web ? "media.download" : "media.save")}
                 onPress={save.isPending ? undefined : () => { share.reset(); save.mutate(); }}
-            />
+            /> : null}
             {canShareFiles() ? <Chip
                 icon="share-outline"
                 label={t("common:actions.share")}

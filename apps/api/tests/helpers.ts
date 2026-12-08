@@ -10,6 +10,7 @@ import { testConfig, type ApiConfig } from "../src/config.ts";
 import { lazyDatabase, memoryDatabase, migrate, postgresDatabase, type Database } from "../src/db.ts";
 import type { Moderator } from "../src/jobs.ts";
 import type { RemoteFetcher } from "../src/remote.ts";
+import type { Renderer } from "../src/render.ts";
 import { createServices } from "../src/services.ts";
 
 export const quietLog = { info: () => undefined, error: () => undefined };
@@ -72,7 +73,7 @@ export { GatewayError };
 
 export type Setup = ReturnType<typeof setup>;
 
-export function setup({ config, adapters, fetch, chat, moderator, payments, packs, blobs, fetchRemote }: {
+export function setup({ config, adapters, fetch, chat, moderator, payments, packs, blobs, fetchRemote, renderer }: {
     config?: Partial<ApiConfig>;
     adapters?: (now: () => number) => Partial<Record<string, ProviderAdapter>>;
     fetch?: FetchLike;
@@ -84,6 +85,8 @@ export function setup({ config, adapters, fetch, chat, moderator, payments, pack
     blobs?: BlobStore;
     /** Stands in for downloading images agents give by URL. */
     fetchRemote?: RemoteFetcher;
+    /** Joins clips for renders; none by default (renders are refused). */
+    renderer?: Renderer;
 } = {}) {
     let clock = Date.parse("2026-12-04T10:00:00Z");
     const now = () => clock;
@@ -100,6 +103,7 @@ export function setup({ config, adapters, fetch, chat, moderator, payments, pack
         fetch,
         log: quietLog,
         fetchRemote,
+        renderer,
     });
     const app = createApp(services);
     const call = (path: string, init: RequestInit & { user?: string } = {}) => {

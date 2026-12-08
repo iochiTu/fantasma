@@ -100,3 +100,22 @@ test("requests are checked against what the model supports, and priced", async (
     assert.deepEqual(requestIssues(h3, bad), { modelId: ["unsupported"], aspectRatio: ["unsupported"], durationSec: ["unsupported"], resolution: ["unsupported"] });
     assert.equal(estimateCredits(flux, clip), null, "an image model can't price a clip");
 });
+
+test("renders: length from trimmed clips, one credit per started 10 s, output sizes", async () => {
+    const { nearestAspectRatio, renderAssetIds, renderCredits, renderDurationSec, renderRequestSchema, renderSize } = await import("../src/render.ts");
+    const request = renderRequestSchema.parse({
+        kind: "render",
+        clips: [{ assetId: "a" }, { assetId: "b", startSec: 2, endSec: 5 }, { assetId: "a", endSec: 99 }],
+        music: { assetId: "m" },
+    });
+    assert.deepEqual([request.resolution, request.clipAudio, request.music?.volume, request.title], ["720p", true, 0.25, ""]);
+    assert.deepEqual(renderAssetIds(request), ["a", "b", "m"]);
+    assert.equal(renderDurationSec(request, new Map([["a", 6], ["b", 10]])), 6 + 3 + 6, "a trim past the end stops at the end");
+    assert.equal(renderDurationSec(request, new Map([["a", 6]])), null, "unknown length");
+    assert.deepEqual([renderCredits(0.4), renderCredits(10), renderCredits(10.01), renderCredits(60)], [1, 1, 2, 6]);
+    assert.deepEqual(renderSize("9:16", "720p"), { width: 720, height: 1280 });
+    assert.deepEqual(renderSize("16:9", "1080p"), { width: 1920, height: 1080 });
+    assert.deepEqual(renderSize("1:1", "720p"), { width: 720, height: 720 });
+    assert.deepEqual([nearestAspectRatio(1920, 1080), nearestAspectRatio(720, 1280), nearestAspectRatio(1000, 1100)], ["16:9", "9:16", "1:1"]);
+    assert.equal(renderRequestSchema.safeParse({ kind: "render", clips: [{ assetId: "a", startSec: 4, endSec: 3 }] }).success, false);
+});

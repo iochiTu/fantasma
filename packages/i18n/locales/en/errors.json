@@ -9,6 +9,7 @@
   "MODERATION_BLOCKED": "This request was blocked by our content policy.",
   "MODEL_UNAVAILABLE": "This model isn't available right now. Try another one.",
   "PROVIDER_FAILED": "The generation service failed. Any credits held for it were returned.",
+  "RENDER_FAILED": "The video couldn't be put together. Any credits held for it were returned.",
   "IDEMPOTENCY_KEY_REUSED": "This Idempotency-Key was already used for a different request.",
   "SYNC_CONFLICT": "This changed on another device in the meantime. Sync again to merge both.",
   "STORAGE_QUOTA_EXCEEDED": "Your cloud storage is full. Delete some work to free up space.",

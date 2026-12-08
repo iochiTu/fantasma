@@ -307,7 +307,7 @@ Rough estimates for 2–3 engineers plus a part-time designer. Phase 2 can overl
 
 ### Phase 2: Mobile MVP for image and short video (≈5–6 weeks)
 - Auth, Home/Create, **Image Studio** with prompt tools, **Quick Clip**, **Short Story (15–60 s)** with server render, Library, push notifications, save/share, RevenueCat IAP, account deletion, report content.
-- Render worker v1 (join + captions + music).
+- Render worker v1 (join + captions + music): API done (`POST /v1/renders`, MCP `render_video`, music via audio uploads); the mobile Short Story flow that uses it is next.
 - **Exit:** TestFlight / Play internal testing; a short-form video goes from idea to shared file on a phone in under 10 minutes.
 
 ### Phase 3: Long-form Story pipeline (≈6–8 weeks)

@@ -9,6 +9,7 @@
   "MODERATION_BLOCKED": "该请求不符合内容规范，已被拦截。",
   "MODEL_UNAVAILABLE": "该模型暂时不可用，请换一个模型试试。",
   "PROVIDER_FAILED": "生成服务出错，已冻结的积分已退回。",
+  "RENDER_FAILED": "视频合成失败，已冻结的积分已退回。",
   "IDEMPOTENCY_KEY_REUSED": "此 Idempotency-Key 已用于另一个不同的请求。",
   "SYNC_CONFLICT": "其他设备上的内容刚刚有更新，请重新同步以合并两边的修改。",
   "STORAGE_QUOTA_EXCEEDED": "云端存储空间已满，请删除部分作品后再试。",

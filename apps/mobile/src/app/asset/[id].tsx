@@ -23,7 +23,7 @@ export default function AssetScreen() {
     const { id = "" } = useLocalSearchParams<{ id: string }>();
     const query = useAsset(id, fromLibrary(id));
     const asset = query.data?.asset;
-    const title = t(asset?.kind === "image" ? "media.image" : asset?.kind === "video" ? "media.video" : "library.title");
+    const title = t(asset ? `media.${asset.kind}` : "library.title");
 
     if (!asset) return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space.md, backgroundColor: theme.background, padding: space.lg }}>
         <Stack.Screen options={{ title }} />

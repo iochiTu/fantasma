@@ -3,7 +3,7 @@ import { API_KEY_PREFIX, isFinishedStatus, type ApiKey, type AssetImport } from 
 import type { BlobStore } from "./blobs";
 import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
-import { decodeDataUri, imageDimensions, sniffImage } from "./media";
+import { decodeDataUri, imageDimensions, sniffAudio, sniffImage } from "./media";
 import type { RemoteFetcher } from "./remote";
 import type { ApiKeyUsageRow, AssetRow, JobRow, Store } from "./store";
 
@@ -32,7 +32,7 @@ export function apiKeyToContract(row: ApiKeyUsageRow): ApiKey {
 }
 
 /**
- * What a request signed with an API key, or with an OAuth access token issued to a connected app, may do: make and follow generations, upload references, read the
+ * What a request signed with an API key, or with an OAuth access token issued to a connected app, may do: make and follow generations and renders, upload references and music, read the
  * account and its credits, use text models, and the MCP endpoint. Not: manage keys (a leaked key could
  * otherwise make more), buy credits, redeem invites, change the profile or touch the synced workspace.
  */
@@ -44,6 +44,7 @@ const KEY_ROUTES: [method: string, path: RegExp][] = [
     ["POST", /^\/v1\/generations$/],
     ["GET", /^\/v1\/generations\/[^/]+$/],
     ["POST", /^\/v1\/generations\/[^/]+\/cancel$/],
+    ["POST", /^\/v1\/renders$/],
     ["GET", /^\/v1\/assets$/],
     ["POST", /^\/v1\/assets$/],
     ["GET", /^\/v1\/assets\/[^/]+$/],
@@ -58,38 +59,41 @@ export function apiKeyMayUse(method: string, path: string): boolean {
 
 // ── Assets from agents ──────────────────────────────────────────────────────
 
-/** Reference images and first/last frames (PNG, JPEG or WebP). */
+/** Largest upload: reference images and first/last frames (PNG, JPEG or WebP), or music for renders. */
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 type AssetDeps = { store: Store; blobs: BlobStore; fetchRemote: RemoteFetcher };
+type UploadKind = "image" | "audio";
 
-/** Saves images a user (or their agent) sends for use as references or video frames. */
+/** Saves files a user (or their agent) sends: images for references or video frames, audio for music beds. */
 export class AssetService {
     constructor(private readonly deps: AssetDeps) {}
 
-    /** Stores the bytes as the user's image, checking the type from the bytes themselves. */
-    async saveImage(userId: string, bytes: Uint8Array, field = "file"): Promise<AssetRow> {
-        const type = sniffImage(bytes);
+    /** Stores the bytes as the user's image or audio file, checking the type from the bytes themselves. */
+    async save(userId: string, bytes: Uint8Array, { field = "file", kinds = ["image", "audio"] }: { field?: string; kinds?: UploadKind[] } = {}): Promise<AssetRow> {
+        const image = kinds.includes("image") ? sniffImage(bytes) : undefined;
+        const audio = !image && kinds.includes("audio") ? sniffAudio(bytes) : undefined;
+        const type = image ?? audio;
         if (!type) throw new ApiError("VALIDATION_FAILED", { [field]: ["unsupported_type"] });
         // A raw upload that is too large reads as the whole body being too large, as before JSON imports existed.
         if (bytes.length > MAX_IMAGE_BYTES) throw new ApiError("VALIDATION_FAILED", { [field === "file" ? "_" : field]: ["too_large"] });
         const id = `a_${randomUUID()}`;
         const storageKey = `${userId}/${id}.${type.extension}`;
         await this.deps.blobs.put(storageKey, bytes, type.contentType);
-        const size = imageDimensions(bytes);
+        const size = image ? imageDimensions(bytes) : undefined;
         return this.deps.store.createAsset({
-            id, userId, kind: "image", contentType: type.contentType, storageKey, bytes: bytes.length,
+            id, userId, kind: image ? "image" : "audio", contentType: type.contentType, storageKey, bytes: bytes.length,
             width: size?.width, height: size?.height, source: "upload", parentAssetIds: [],
         });
     }
 
-    /** An image from a public URL, or sent inline as base64 (with or without a data: prefix). */
-    async importImage(userId: string, input: AssetImport): Promise<AssetRow> {
-        if ("url" in input) return this.saveImage(userId, await this.deps.fetchRemote(input.url, { maxBytes: MAX_IMAGE_BYTES }), "url");
+    /** A file from a public URL, or sent inline as base64 (with or without a data: prefix). */
+    async importFile(userId: string, input: AssetImport, kinds?: UploadKind[]): Promise<AssetRow> {
+        if ("url" in input) return this.save(userId, await this.deps.fetchRemote(input.url, { maxBytes: MAX_IMAGE_BYTES }), { field: "url", kinds });
         const inline = input.data.trim();
         const bytes = inline.startsWith("data:") ? decodeDataUri(inline)?.bytes : base64(inline);
         if (!bytes?.length) throw new ApiError("VALIDATION_FAILED", { data: ["invalid_base64"] });
-        return this.saveImage(userId, bytes, "data");
+        return this.save(userId, bytes, { field: "data", kinds });
     }
 }
 

@@ -29,6 +29,24 @@ export function sniffImage(bytes: Uint8Array): { contentType: string; extension:
     return undefined;
 }
 
+/**
+ * An uploaded audio file's type, read from its first bytes: MP3 (ID3 tag or frame sync), M4A (an MP4 file
+ * whose brand says audio), AAC (ADTS), WAV or Ogg. Music beds for renders.
+ */
+export function sniffAudio(bytes: Uint8Array): { contentType: string; extension: "mp3" | "m4a" | "aac" | "wav" | "ogg" } | undefined {
+    const ascii = (start: number, end: number) => String.fromCharCode(...bytes.subarray(start, end));
+    if (bytes.length >= 10 && ascii(0, 3) === "ID3") return { contentType: "audio/mpeg", extension: "mp3" };
+    if (bytes.length >= 12 && ascii(4, 8) === "ftyp" && /^M4[AB] $/.test(ascii(8, 12))) return { contentType: "audio/mp4", extension: "m4a" };
+    if (bytes.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 12) === "WAVE") return { contentType: "audio/wav", extension: "wav" };
+    if (bytes.length >= 4 && ascii(0, 4) === "OggS") return { contentType: "audio/ogg", extension: "ogg" };
+    if (bytes.length >= 2 && bytes[0] === 0xff) {
+        // Frame sync (11 bits set). Layer bits 00 mark ADTS (AAC); anything else is MPEG audio (MP3).
+        if ((bytes[1] & 0xf6) === 0xf0) return { contentType: "audio/aac", extension: "aac" };
+        if ((bytes[1] & 0xe0) === 0xe0 && (bytes[1] & 0x06) !== 0) return { contentType: "audio/mpeg", extension: "mp3" };
+    }
+    return undefined;
+}
+
 /** Decodes a data: URI. Returns undefined for anything that isn't base64 data. */
 export function decodeDataUri(uri: string): { bytes: Uint8Array; contentType: string } | undefined {
     const match = /^data:([\w/+.-]+);base64,(.*)$/s.exec(uri);
