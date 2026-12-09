@@ -155,7 +155,12 @@ test("providers come from presets that need only a key, or PROVIDER_<NAME> setti
     const packy = createProviderAdapter(configs[2]);
     assert.equal(packy.provider, "packy");
     assert.equal(packy.maxConcurrent, 3);
-    assert.deepEqual(providerConfigsFromEnv({ MINIMAX_API_KEY: "m", MINIMAX_BASE_URL: "https://api.minimaxi.com" }).map((c) => c.baseUrl), ["https://api.minimaxi.com"]);
+    const minimax = providerConfigsFromEnv({ MINIMAX_API_KEY: "m", MINIMAX_BASE_URL: "https://api.minimaxi.com" });
+    assert.deepEqual(minimax.map((c) => [c.name, c.protocol, c.baseUrl]), [
+        ["minimax", "minimax-v2", "https://api.minimaxi.com"],
+        ["minimax-speech", "minimax-speech", "https://api.minimaxi.com"],
+    ]);
+    assert.deepEqual(createProviderAdapter(minimax[1]).kinds, ["audio"]);
 
     assert.throws(() => providerConfigsFromEnv({ PROVIDER_X: "smoke-signals https://x.example", PROVIDER_X_API_KEY: "k" }), /unknown protocol/);
     assert.throws(() => providerConfigsFromEnv({ PROVIDER_X: "minimax-v2" , PROVIDER_X_API_KEY: "k" }), /must look like/);

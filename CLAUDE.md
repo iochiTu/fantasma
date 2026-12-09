@@ -45,8 +45,14 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Text models (`text-fast`, `text-quality`) and prompt moderation run on any OpenAI Chat Completions provider
   (`OPENROUTER_API_KEY`, `OPENAI_API_KEY` or `OPENAI_COMPATIBLE_BASE_URL`); without a key they answer from a mock
   ("Mock reply: …"; prompts with `mock:unsafe` are blocked). The API serves them at `POST /v1/chat/completions` (OpenAI format).
+  Speech (`minimax-speech`, jobs of kind `audio`, `{kind:"audio", modelId, text, voice}` with voices from `SPEECH_VOICES`):
+  MiniMax T2A v2 (protocol `minimax-speech`, preset on `MINIMAX_API_KEY`), 15 credits per 1,000 characters. Without the key
+  development answers from a mock WAV of beeps (about 15 characters a second, after ~1.5 s).
   Renders (`POST /v1/renders`, render worker v1): a job of kind `render` that joins the user's clips in order with FFmpeg,
-  burns in captions and mixes a music bed (an uploaded audio asset), saving a video whose lineage is its clips; it is followed and
+  burns in captions and mixes a music bed (an uploaded audio asset), saving a video whose lineage is its clips. A clip may also be
+  a still image held for its `durationSec` (`motion` `zoom_in` or `none`), and any clip may lay a voice line (`voiceAssetId`, an
+  audio asset) over its own sound. Captions need FFmpeg built with libass (Homebrew's `ffmpeg` has none; renders with captions are
+  then refused with `captions: unsupported`). It is followed and
   stopped with the `/v1/generations/:id` routes and costs 1 credit per started 10 s. It runs inside the job runner (`apps/api/src/render.ts`)
   and needs `ffmpeg`/`ffprobe` on PATH (`brew install ffmpeg`; the API image installs it); without them renders are refused
   and the FFmpeg tests skip. API tests use a fake renderer (`setup({ renderer })`).
@@ -78,6 +84,14 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `PATCH /v1/stories/:id/shots/:shotId` `{version, keyframeAssetId}`; a script PUT keeps it) while that file exists, else the newest
   finished take. "Make missing keyframes" starts them from the phone 3 at a time (the server allows 4 active jobs per user;
   `RATE_LIMITED` waits and retries), so the batch stops if the screen closes.
+  Voice lines and the animatic (Storyboard step, `src/components/storyVoice.tsx`): a shot's line is its voiceover, then its
+  dialogue without the speakers' names (`shotVoiceLine`). `POST /v1/stories/:id/shots/:shotId/voice` (202) reads it in the story's
+  voice (`style.voice`, default `calm-woman`) as an audio take (target `voice`); a shot's `voiceAssetId`/`voiceSec` are the newest
+  finished take whose text and voice still match, so editing the line or changing the voice asks for a new one, and changing back
+  reuses the old one. `POST /v1/stories/:id/animatic` (`{resolution?}`, 202) renders `animaticPlan`: each shot with a keyframe as a
+  zooming still held for its length (longer if its line runs over), its line laid over it and captioned; shots without a keyframe
+  are left out. It is an ordinary render (take target `animatic`, costed like `/v1/renders`) and lands in the Library. Without
+  caption support the server makes it without captions. "Read missing lines" shares the keyframes' start queue on the phone.
   Credit packs (`/v1/billing/*`) sell through Stripe Checkout with `STRIPE_SECRET_KEY` (use an `sk_test_` key; payments that
   clear later need the webhook: `stripe listen --forward-to localhost:8787/v1/billing/webhook` and its `STRIPE_WEBHOOK_SECRET`);
   without a key a mock adds the credits without paying.

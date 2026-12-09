@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createBflAdapter, createMinimaxAdapter, createMockAdapter, GatewayError, type FetchLike, type ImageTask, type VideoTask } from "../src/index.ts";
+import {
+    createBflAdapter, createMinimaxAdapter, createMinimaxSpeechAdapter, createMockAdapter, GatewayError, minimaxLanguage, mockSpeechSeconds, parseSpeech,
+    type FetchLike, type ImageTask, type SpeechTask, type VideoTask,
+} from "../src/index.ts";
 
 type Call = { url: string; method: string; headers: Record<string, string>; body?: unknown };
 
@@ -168,4 +171,62 @@ test("mock video: waits, then returns a playable MP4 with the duration asked for
     const failed = await mock.poll({ ...(await mock.submit({ ...videoTask, prompt: "x mock:fail" })), readyAt: "0" });
     assert.equal(failed.state === "failed" && failed.error.code, "PROVIDER_FAILED");
     await assert.rejects(mock.submit(imageTask), (error: GatewayError) => error.code === "INVALID_INPUT");
+});
+
+const speechTask: SpeechTask = { kind: "audio", model: "speech-2.8-hd", text: "Hola, ¿qué tal?", voice: "calm-woman", language: "es" };
+
+test("MiniMax speech: one synchronous call with the mapped voice and language; poll returns the URL at once", async () => {
+    const { fetch, calls } = scriptedFetch([
+        { body: { data: { audio: "https://cdn.minimax.io/a/1.mp3", status: 2 }, extra_info: { audio_length: 2350 }, base_resp: { status_code: 0, status_msg: "success" } } },
+    ]);
+    const speech = createMinimaxSpeechAdapter({ apiKey: "secret", fetch });
+    assert.deepEqual(speech.kinds, ["audio"]);
+    const handle = await speech.submit(speechTask);
+    assert.equal(calls[0].url, "https://api.minimax.io/v1/t2a_v2");
+    assert.equal(calls[0].headers.authorization, "Bearer secret");
+    const body = calls[0].body as Record<string, unknown>;
+    assert.equal(body.model, "speech-2.8-hd");
+    assert.equal(body.text, "Hola, ¿qué tal?");
+    assert.equal(body.language_boost, "Spanish");
+    assert.equal(body.output_format, "url");
+    assert.deepEqual(body.voice_setting, { voice_id: "English_CalmWoman", speed: 1, vol: 1, pitch: 0 });
+    const done = await speech.poll(handle);
+    assert.deepEqual(done, { state: "succeeded", output: { url: "https://cdn.minimax.io/a/1.mp3", contentType: "audio/mpeg", durationSec: 2.35 } });
+    assert.equal(minimaxLanguage("pt-BR"), "Portuguese");
+    assert.equal(minimaxLanguage("zh-CN"), "Chinese");
+    assert.equal(minimaxLanguage("xx"), "auto");
+});
+
+test("MiniMax speech: hex audio becomes a data URI; status codes map to gateway errors", async () => {
+    assert.equal(parseSpeech({ data: { audio: "4944" }, base_resp: { status_code: 0 } }).audio, "data:audio/mpeg;base64,SUQ=");
+    const failing = (code: number) => scriptedFetch([{ body: { base_resp: { status_code: code, status_msg: "nope" } } }]).fetch;
+    const codeOf = async (code: number) => {
+        const error = await createMinimaxSpeechAdapter({ apiKey: "k", fetch: failing(code) }).submit(speechTask).catch((e: GatewayError) => e);
+        return [(error as GatewayError).code, (error as GatewayError).retryable];
+    };
+    assert.deepEqual(await codeOf(1002), ["RATE_LIMITED", true]);
+    assert.deepEqual(await codeOf(1004), ["PROVIDER_AUTH", false]);
+    assert.deepEqual(await codeOf(1026), ["MODERATION_BLOCKED", false]);
+    assert.deepEqual(await codeOf(2013), ["INVALID_INPUT", false]);
+    await assert.rejects(createMinimaxSpeechAdapter({ apiKey: "k", fetch: failing(0) }).submit({ ...speechTask, voice: "nobody" }), /unknown voice/);
+});
+
+test("mock speech: a WAV as long as the line takes to say, with mock: failures", async () => {
+    let clock = 0;
+    const mock = createMockAdapter({ provider: "mock-speech", kinds: ["audio"], now: () => clock });
+    const handle = await mock.submit({ ...speechTask, text: "one two three four five six seven eight nine ten eleven" });
+    assert.deepEqual(await mock.poll(handle), { state: "pending" });
+    clock += 2000;
+    const done = await mock.poll(handle);
+    assert.equal(done.state, "succeeded");
+    if (done.state !== "succeeded") return;
+    assert.equal(done.output.contentType, "audio/wav");
+    assert.equal(done.output.durationSec, mockSpeechSeconds("one two three four five six seven eight nine ten eleven"));
+    const wav = Buffer.from(done.output.url.split(",")[1], "base64");
+    assert.equal(wav.subarray(0, 4).toString(), "RIFF");
+    assert.equal(wav.readUInt32LE(40), Math.round(done.output.durationSec! * 16000) * 2);
+    await assert.rejects(mock.submit({ ...speechTask, text: "mock:reject" }), /mock rejection/);
+    const moderated = await mock.submit({ ...speechTask, text: "mock:moderated" });
+    clock += 2000;
+    assert.equal((await mock.poll(moderated)).state, "failed");
 });

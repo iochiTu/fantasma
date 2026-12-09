@@ -1,0 +1,175 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import {
+    SPEECH_VOICES, animaticPlan, shotVoiceLine, speechCredits, storyVoice, takeIsRunning, type ModelCatalogEntry, type Shot, type SpeechVoice, type StoryRecord,
+} from "@fantasmai/contracts";
+import { formatNumber } from "@fantasmai/i18n";
+import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+import { ActivityIndicator, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import { api } from "../api";
+import { storyChanged, useAsset } from "../queries";
+import { space, useTheme } from "../theme";
+import { ClipPlayer } from "./media";
+import { Failure } from "./story";
+import { Card, Chip, PrimaryButton, Row, TextButton } from "./ui";
+
+const VOICE_KEYS = {
+    "calm-woman": "story.voices.calmWoman",
+    "wise-woman": "story.voices.wiseWoman",
+    "friendly-man": "story.voices.friendlyMan",
+    "deep-man": "story.voices.deepMan",
+    "patient-man": "story.voices.patientMan",
+} as const satisfies Record<SpeechVoice, string>;
+const RATIO = { "16:9": 16 / 9, "9:16": 9 / 16, "1:1": 1 } as const;
+
+/** A shot whose line still has to be read: it has one, it isn't read as it is now, and no reading is running. */
+export const needsVoice = (shot: Shot) => Boolean(shotVoiceLine(shot)) && !shot.voiceAssetId && !shot.voiceTakes.some(takeIsRunning);
+export const runningVoices = (shots: Shot[]) => shots.reduce((sum, shot) => sum + shot.voiceTakes.filter(takeIsRunning).length, 0);
+
+/** Credits to read these shots' lines, or undefined when the speech model isn't priced per character. */
+export function voiceCost(model: ModelCatalogEntry | undefined, shots: Shot[]): number | undefined {
+    if (!model) return undefined;
+    let total = 0;
+    for (const shot of shots) {
+        const credits = speechCredits(model, shotVoiceLine(shot));
+        if (credits === null) return undefined;
+        total += credits;
+    }
+    return total;
+}
+
+/**
+ * Voice lines: the story's voice, how many lines are read, and "Read missing lines" with the same confirm and
+ * few-at-a-time start as keyframes (the Storyboard's queue starts them).
+ */
+export function VoiceCard({ story, shots, model, running, waiting, onStart, onStop, onFailure }: {
+    story: StoryRecord; shots: Shot[]; model?: ModelCatalogEntry; running: number; waiting: number;
+    onStart: (shotIds: string[]) => void; onStop: () => void; onFailure: (error: unknown) => void;
+}) {
+    const { t, i18n } = useTranslation(["mobile", "common", "errors"]);
+    const theme = useTheme();
+    const [confirm, setConfirm] = useState(false);
+    const number = (value: number) => formatNumber(i18n.language, value);
+    const voice = storyVoice(story);
+    const lined = shots.filter((shot) => shotVoiceLine(shot));
+    const done = lined.filter((shot) => shot.voiceAssetId).length;
+    const missing = shots.filter(needsVoice);
+    const busy = running > 0 || waiting > 0;
+    const credits = voiceCost(model, missing);
+    const pick = useMutation({
+        mutationFn: (next: SpeechVoice) => api.updateStory(story.id, { version: story.version, style: { ...story.style, voice: next } }),
+        onMutate: () => onFailure(undefined),
+        onSuccess: ({ story: next }) => storyChanged(next),
+        onError: onFailure,
+    });
+
+    return <Card>
+        <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 16, fontWeight: "700" }}>{t("story.voiceTitle")}</Text>
+        <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("story.voiceHint")}</Text>
+        <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600" }}>{t("story.voiceLabel")}</Text>
+        <Row style={{ flexWrap: "wrap" }}>
+            {SPEECH_VOICES.map((id) => <Chip key={id} label={t(VOICE_KEYS[id])} selected={id === voice}
+                onPress={() => { if (id !== voice && !pick.isPending && !busy) pick.mutate(id); }} />)}
+        </Row>
+        {lined.length ? <Text style={{ color: theme.text, fontSize: 15, fontWeight: "600" }}>{t("story.voiceDone", { done: number(done), total: number(lined.length) })}</Text>
+            : <Text style={{ color: theme.textMuted, fontSize: 14 }}>{t("story.voiceNone")}</Text>}
+        {busy ? <>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                <ActivityIndicator color={theme.text} />
+                <Text style={{ flex: 1, color: theme.textMuted, fontSize: 14 }}>{t("story.voiceProgress", { running: number(running), waiting: number(waiting) })}</Text>
+            </View>
+            {waiting ? <TextButton label={t("story.stopStarting")} onPress={onStop} /> : null}
+        </> : missing.length ? confirm ? <>
+            <Text style={{ color: theme.text, fontSize: 15 }}>{t("story.makeVoiceLinesConfirm", { count: missing.length })}</Text>
+            <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>
+                {[credits === undefined ? "" : t("story.makeKeyframesCost", { credits: t("common:credits.amount", { count: credits }) }), t("story.makeKeyframesHint")].filter(Boolean).join(" ")}
+            </Text>
+            <PrimaryButton label={t("story.startKeyframes")} onPress={() => { setConfirm(false); onStart(missing.map((shot) => shot.id)); }} />
+            <TextButton label={t("common:actions.cancel")} onPress={() => setConfirm(false)} />
+        </> : <PrimaryButton label={t("story.makeVoiceLines", { count: missing.length })} disabled={!model} onPress={() => setConfirm(true)} />
+            : null}
+        {!model ? <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("errors:MODEL_UNAVAILABLE")}</Text> : null}
+    </Card>;
+}
+
+/** In an open shot card: its line, whether it is read as it is now, and Read it (again). */
+export function ShotVoice({ story, shot, model, onFailure }: { story: StoryRecord; shot: Shot; model?: ModelCatalogEntry; onFailure: (error: unknown) => void }) {
+    const { t } = useTranslation(["mobile", "common"]);
+    const theme = useTheme();
+    const line = shotVoiceLine(shot);
+    const read = useMutation({
+        mutationFn: () => api.generateVoiceLine(story.id, shot.id),
+        onMutate: () => onFailure(undefined),
+        onSuccess: (result) => storyChanged(result.story, { charged: true }),
+        onError: onFailure,
+    });
+    if (!line) return null;
+    const running = shot.voiceTakes.some(takeIsRunning);
+    const credits = model ? speechCredits(model, line) : null;
+    const amount = credits === null ? undefined : t("common:credits.amount", { count: credits });
+    const again = Boolean(shot.voiceAssetId);
+    const status = running ? t("story.voiceReading")
+        : shot.voiceAssetId ? t("story.voiceReady")
+        : shot.voiceTakes.some((take) => take.status === "succeeded") ? t("story.voiceChanged") : t("story.voiceNotYet");
+    return <View style={{ gap: space.xs, paddingTop: space.xs }}>
+        <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600" }}>{t("story.voiceLine")}</Text>
+        <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{line}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+            {running ? <ActivityIndicator size="small" color={theme.textMuted} />
+                : <Ionicons name={shot.voiceAssetId ? "checkmark-circle" : "mic-outline"} size={16} color={theme.textMuted} />}
+            <Text style={{ color: theme.textMuted, fontSize: 13 }}>{status}</Text>
+        </View>
+        <TextButton
+            label={read.isPending ? t("story.startingSheet") : amount ? t(again ? "story.readLineAgain" : "story.readLine", { credits: amount }) : t(again ? "story.readLineAgainPlain" : "story.readLinePlain")}
+            disabled={read.isPending || running || !model} onPress={() => read.mutate()} />
+    </View>;
+}
+
+/**
+ * The animatic: the whole story as keyframes held for their shots with a slow zoom, voice lines and captions, made on
+ * the server and played here. Priced and planned like the server does (animaticPlan); the video also lands in the Library.
+ */
+export function AnimaticCard({ story, busy, reload }: { story: StoryRecord; busy: boolean; reload: () => void }) {
+    const { t } = useTranslation(["mobile", "common"]);
+    const theme = useTheme();
+    const plan = animaticPlan(story);
+    const take = story.animatic;
+    const running = take ? takeIsRunning(take) : false;
+    const make = useMutation({
+        mutationFn: () => api.renderAnimatic(story.id),
+        onSuccess: (result) => storyChanged(result.story, { charged: true }),
+    });
+    const unvoiced = plan ? Math.max(0, (plan.request.captions?.length ?? 0) - plan.voiced) : 0;
+    const credits = plan ? t("common:credits.amount", { count: plan.credits }) : undefined;
+    const again = Boolean(take);
+
+    return <Card>
+        <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 16, fontWeight: "700" }}>{t("story.animaticTitle")}</Text>
+        <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("story.animaticHint")}</Text>
+        {running ? <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+            <ActivityIndicator color={theme.text} />
+            <Text style={{ flex: 1, color: theme.textMuted, fontSize: 14 }}>{t("story.animaticRunning")}</Text>
+        </View> : take?.status === "succeeded" && take.assetId ? <>
+            <AnimaticPlayer assetId={take.assetId} aspectRatio={RATIO[story.aspect]} label={t("story.animaticLabel", { title: story.title || story.idea })} />
+            <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticSaved")}</Text>
+        </> : take?.status === "failed" ? <Text style={{ color: theme.danger, fontSize: 14 }}>{t("story.animaticFailed")}</Text> : null}
+        {plan ? <>
+            {plan.skipped ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticSkipped", { count: plan.skipped })}</Text> : null}
+            {unvoiced ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticUnvoiced", { count: unvoiced })}</Text> : null}
+            {busy && !running ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticWait")}</Text> : null}
+        </> : <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticNoKeyframes")}</Text>}
+        <PrimaryButton
+            label={make.isPending ? t("story.startingSheet") : credits ? t(again ? "story.remakeAnimatic" : "story.makeAnimatic", { credits }) : t(again ? "story.remakeAnimaticPlain" : "story.makeAnimaticPlain")}
+            disabled={!plan || busy || running || make.isPending} onPress={() => make.mutate()} />
+        {make.error ? <Failure error={make.error} reload={reload} /> : null}
+    </Card>;
+}
+
+function AnimaticPlayer({ assetId, aspectRatio, label }: { assetId: string; aspectRatio: number; label: string }) {
+    const asset = useAsset(assetId).data?.asset;
+    if (!asset) return <ActivityIndicator />;
+    return <View style={{ width: aspectRatio < 1 ? "60%" : "100%", alignSelf: "center" }}>
+        <ClipPlayer key={asset.id} url={asset.url} aspectRatio={asset.width && asset.height ? asset.width / asset.height : aspectRatio} label={label} sound />
+    </View>;
+}

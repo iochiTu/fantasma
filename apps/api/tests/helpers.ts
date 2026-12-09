@@ -51,7 +51,7 @@ function postgresSchema(url: string): Database {
 /** A provider whose behaviour each test scripts. Records every task it was given. */
 export function fakeAdapter(
     provider: string,
-    kinds: ("image" | "video")[],
+    kinds: ("image" | "video" | "audio")[],
     script: { submit?: (task: GenerationTask, n: number) => ProviderHandle | Promise<ProviderHandle>; poll?: (handle: ProviderHandle) => PollResult | Promise<PollResult> } = {},
 ): ProviderAdapter & { tasks: GenerationTask[] } {
     const tasks: GenerationTask[] = [];

@@ -112,7 +112,7 @@ test("a render checks its clips, music and length before holding anything", asyn
     assert.equal(refused.code, "VALIDATION_FAILED");
     assert.deepEqual(refused.fields, {
         "clips.0.assetId": ["not_found"],
-        "clips.1.assetId": ["not_video"],
+        "clips.1.durationSec": ["required"],
         "clips.2.assetId": ["no_duration"],
         "clips.3.startSec": ["out_of_range"],
         "music.assetId": ["not_audio"],
@@ -125,6 +125,41 @@ test("a render checks its clips, music and length before holding anything", asyn
 
     // Music is optional, and so are captions.
     assert.equal((await s.post("/v1/renders", { clips: [{ assetId: clip.id }], music: { assetId: music.id } })).status, 202);
+});
+
+test("stills are held for their durationSec; voice lines lie over clips and join the lineage", async () => {
+    const renderer = fakeRenderer();
+    const s = setup({ renderer });
+    const still = await addAsset(s, "image");
+    const clip = await addAsset(s, "video", { durationSec: 6 });
+    const line = await addAsset(s, "audio", { durationSec: 2 });
+
+    const refused = await error(await s.post("/v1/renders", {
+        clips: [
+            { assetId: still.id, durationSec: 3, startSec: 1 },
+            { assetId: clip.id, durationSec: 3 },
+            { assetId: clip.id, motion: "none" },
+            { assetId: still.id, durationSec: 2, voiceAssetId: clip.id },
+            { assetId: still.id, durationSec: 2, voiceAssetId: "a_nope" },
+        ],
+    }));
+    assert.deepEqual(refused.fields, {
+        "clips.0.startSec": ["not_for_images"],
+        "clips.1.durationSec": ["only_for_images"],
+        "clips.2.durationSec": ["only_for_images"],
+        "clips.3.voiceAssetId": ["not_audio"],
+        "clips.4.voiceAssetId": ["not_found"],
+    });
+    assert.deepEqual((await error(await s.post("/v1/renders", { clips: [{ assetId: still.id, durationSec: 61 }] }))).fields, { "clips.0.durationSec": ["too_big"] });
+
+    const queued = await job(await s.post("/v1/renders", {
+        clips: [{ assetId: still.id, durationSec: 4.5, voiceAssetId: line.id }, { assetId: clip.id, voiceAssetId: line.id }, { assetId: still.id, durationSec: 5, motion: "none" }],
+    }));
+    assert.equal(queued.heldCredits, 2, "4.5 + 6 + 5 = 15.5 s");
+    assert.deepEqual(queued.parentAssetIds, [still.id, clip.id, line.id]);
+    await runRenders(s);
+    assert.equal((await getJob(s, queued.id)).status, "succeeded");
+    assert.equal(renderer.calls[0].assets.get(line.id)?.kind, "audio");
 });
 
 test("captions and titles are moderated, and need an FFmpeg with libass", async () => {
@@ -231,6 +266,28 @@ test("each clip becomes a segment fitted to the frame, with its sound or silence
     assert.ok(!silent.join(" ").includes("[0:a]"));
 });
 
+test("a still is looped and pushed in slowly, or held still; a voice line is mixed over the segment's sound", () => {
+    const zoom = segmentArgs({ input: "in-0.png", startSec: 0, durationSec: 3, audio: false, width: 1280, height: 720, output: "seg-0.mp4", still: "zoom_in", voice: "in-1.wav" });
+    assert.deepEqual(zoom.slice(zoom.indexOf("-loop"), zoom.indexOf("-loop") + 10), ["-loop", "1", "-framerate", "30", "-t", "3.000", "-i", "in-0.png", "-i", "in-1.wav"]);
+    const graph = zoom[zoom.indexOf("-filter_complex") + 1];
+    assert.match(graph, /scale=2560:1440:force_original_aspect_ratio=decrease/, "twice the size, so the zoom is smooth");
+    assert.match(graph, /zoompan=z='1\+0\.1\*on\/90'/);
+    assert.match(graph, /s=1280x720:fps=30/);
+    assert.match(graph, /anullsrc=r=48000:cl=stereo,atrim=duration=3\.000\[base\]/);
+    assert.match(graph, /\[1:a\]aresample=48000.*apad,atrim=duration=3\.000/);
+    assert.match(graph, /\[base\]\[line\]amix=inputs=2:duration=first:dropout_transition=0:normalize=0\[a\]/);
+
+    const held = segmentArgs({ input: "in-0.png", startSec: 0, durationSec: 2, audio: true, width: 720, height: 720, output: "seg-1.mp4", still: "none" });
+    assert.deepEqual(held.slice(held.indexOf("-i") - 0, held.indexOf("-i") + 2), ["-i", "in-0.png"]);
+    assert.ok(!held.includes("-loop") && !held.includes("-ss"));
+    const heldGraph = held[held.indexOf("-filter_complex") + 1];
+    assert.match(heldGraph, /tpad=stop_mode=clone:stop_duration=2\.000/);
+    assert.ok(!heldGraph.includes("zoompan") && !heldGraph.includes("[0:a]"), "a still has no sound of its own");
+
+    const clipWithLine = segmentArgs({ input: "in-2.mp4", startSec: 0, durationSec: 4, audio: true, width: 720, height: 1280, output: "seg-2.mp4", voice: "in-1.wav" });
+    assert.match(clipWithLine[clipWithLine.indexOf("-filter_complex") + 1], /\[0:a\]aresample.*\[base\];\[1:a\]/);
+});
+
 test("the final pass burns in captions and mixes the music under the clips", () => {
     const args = finalArgs({ list: "segments.txt", durationSec: 20, captions: "captions.ass", music: { input: "in-2.mp3", startSec: 3, volume: 0.25 }, output: "out.mp4" });
     const graph = args[args.indexOf("-filter_complex") + 1];
@@ -305,6 +362,54 @@ test("FFmpeg joins a portrait clip with sound and a silent landscape one, with c
         assert.deepEqual([probe.hasVideo, probe.hasAudio, probe.width, probe.height], [true, true, 720, 1280]);
         const tags = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format_tags=comment", "-of", "default=nw=1:nk=1", out]).stdout.toString().trim();
         assert.equal(tags, AI_GENERATED_TAG, "the file says it is AI-generated");
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test("FFmpeg holds stills with a zoom, lays voice lines over them and joins them with a clip", { skip: !ffmpeg && "FFmpeg is not installed" }, async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "fantasmai-render-test-"));
+    try {
+        const make = (file: string, args: string[]) => {
+            const result = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args, path.join(dir, file)]);
+            assert.equal(result.status, 0, result.stderr?.toString());
+            return new Uint8Array(readFileSync(path.join(dir, file)));
+        };
+        const files = {
+            wide: make("wide.png", ["-f", "lavfi", "-i", "testsrc2=size=680x384", "-frames:v", "1"]),
+            square: make("square.jpg", ["-f", "lavfi", "-i", "testsrc2=size=400x400", "-frames:v", "1"]),
+            line: make("line.wav", ["-f", "lavfi", "-i", "sine=frequency=330:duration=1.2"]),
+            clip: make("clip.mp4", ["-f", "lavfi", "-i", "testsrc2=size=480x270:rate=25:duration=1", "-c:v", "libx264", "-pix_fmt", "yuv420p"]),
+        };
+        const asset = (id: keyof typeof files, kind: AssetKind, contentType: string): AssetRow => ({
+            id, userId: "u", kind, contentType, storageKey: id, bytes: files[id].length, source: "generated", parentAssetIds: [], createdAt: "",
+        });
+        const assets = new Map([asset("wide", "image", "image/png"), asset("square", "image", "image/jpeg"), asset("line", "audio", "audio/wav"), asset("clip", "video", "video/mp4")]
+            .map((row) => [row.id, row]));
+        const request = renderRequestSchema.parse({
+            kind: "render",
+            aspectRatio: "16:9",
+            clips: [
+                { assetId: "wide", durationSec: 2, voiceAssetId: "line" },
+                { assetId: "clip", voiceAssetId: "line" },
+                { assetId: "square", durationSec: 1.5, motion: "none" },
+            ],
+            captions: ffmpeg!.renderer.captions ? [{ text: "A voice line", startSec: 0, endSec: 2 }] : [],
+        });
+        const video = await ffmpeg!.renderer.render({ request, assets, read: async (row) => files[row.id as keyof typeof files] }, new AbortController().signal);
+        assert.deepEqual([video.width, video.height], [1280, 720]);
+        assert.ok(Math.abs(video.durationSec - 4.5) < 0.15, `2 + 1 + 1.5 s, got ${video.durationSec}`);
+        const out = path.join(dir, "out.mp4");
+        writeFileSync(out, video.bytes);
+        const probe = await ffmpeg!.renderer.probe(out, dir, new AbortController().signal);
+        assert.deepEqual([probe.hasVideo, probe.hasAudio], [true, true]);
+        // The voice line is heard over the first still, and the last still is silent.
+        const loudness = (from: number, to: number) => {
+            const result = spawnSync("ffmpeg", ["-hide_banner", "-ss", String(from), "-t", String(to - from), "-i", out, "-af", "volumedetect", "-f", "null", "-"]);
+            return Number(/max_volume: (-?[\d.]+|-inf) dB/.exec(result.stderr.toString())?.[1] ?? -Infinity);
+        };
+        assert.ok(loudness(0.2, 1) > -30, "the line plays over the first still");
+        assert.ok(!(loudness(3.2, 4.3) > -60), "the last still is silent");
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }

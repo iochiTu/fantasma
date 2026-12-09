@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { apiErrorSchema, assetSchema, generationJobResponseSchema, meResponseSchema, storyDraftResponseSchema, storyListResponseSchema, storyHasRunningTakes, storyResponseSchema, storySheetResponseSchema, storyTakeResponseSchema, type StoryRecord } from "@fantasmai/contracts";
+import { animaticPlan, apiErrorSchema, assetSchema, generationJobResponseSchema, meResponseSchema, shotVoiceLine, storyDraftResponseSchema, storyListResponseSchema, storyHasRunningTakes, storyResponseSchema, storySheetResponseSchema, storyTakeResponseSchema, type StoryRecord } from "@fantasmai/contracts";
 import { createMockAdapter, createMockChatProvider, type ChatProvider, type ChatRequest } from "@fantasmai/model-gateway";
 import { keyframePrompt, keyframeRefs, parseScript, parseShots, resolveScript, sceneCountFor, sheetPrompt, shotCountFor, styleLine } from "../src/stories.ts";
+import type { Renderer, RenderInput } from "../src/render.ts";
 import { fakeAdapter, setup, type Setup } from "./helpers.ts";
 
 /** A text provider that answers each request with the next of `replies`. */
@@ -493,6 +494,137 @@ test("keyframes: drawn from the shot, its cast, place and style; the newest is u
     assert.deepEqual(after.takes.map((take) => take.id), [newer.id]);
 });
 
+test("voice lines and the animatic: each shot's line read aloud, then keyframes and lines rendered together", async () => {
+    const renders: RenderInput[] = [];
+    let captions = true;
+    const renderer: Renderer = {
+        maxConcurrent: 1,
+        get captions() { return captions; },
+        async render(input) {
+            renders.push(input);
+            return { bytes: new Uint8Array([7, 7]), width: 1280, height: 720, durationSec: 9.6 };
+        },
+    };
+    const speech = (now: () => number) => createMockAdapter({ provider: "minimax-speech", kinds: ["audio"], delayMs: 1000, now });
+    const s = setup({ chat: mockChat(), renderer, adapters: (now) => ({ bfl: createMockAdapter({ provider: "bfl", delayMs: 1000, now }), "minimax-speech": speech(now) }) });
+    const me = meResponseSchema.parse(await (await s.call("/v1/me")).json());
+    const created = await story(await create(s, { targetSec: 60, contentLocale: "es" }));
+    const outlined = (await draft(await s.post(`/v1/stories/${created.id}/script/draft`, { version: created.version }))).story;
+    const scene = outlined.scenes[0];
+    const shotted = (await draft(await s.post(`/v1/stories/${created.id}/scenes/${scene.id}/shots/draft`, { version: outlined.version }))).story;
+    const shots = shotted.scenes[0].shots;
+    assert.ok(shots.length >= 2);
+    const [first, second] = shots;
+
+    // A line: the voiceover, then the dialogue without the speaker's name. A shot without one can't be read.
+    const lined = await story(await s.call(`/v1/stories/${created.id}/script`, json({ method: "PUT" }, {
+        version: shotted.version,
+        scenes: shotted.scenes.map((entry) => ({ id: entry.id, title: entry.title, summary: entry.summary, locationId: entry.locationId, shots: entry.shots.map((item, index) => ({
+            id: item.id, description: item.description, camera: item.camera, durationSec: item.durationSec, characterIds: item.characterIds, transition: item.transition,
+            ...(index === 0 ? { voiceover: "La noche cae.", dialogue: "Rojo: ¡Mira!" } : index === 1 ? {} : { voiceover: item.voiceover }),
+        })) })),
+    })));
+    const voice = (shotId: string, user?: string) => s.post(`/v1/stories/${created.id}/shots/${shotId}/voice`, {}, user);
+    assert.deepEqual((await errorOf(await voice(second.id))).fields, { shotId: ["no_line"] });
+    assert.equal((await voice("sh_nope")).status, 404);
+    assert.equal((await voice(first.id, "bob00001")).status, 404);
+
+    const res = await voice(first.id);
+    assert.equal(res.status, 202, await res.clone().text());
+    const started = storyTakeResponseSchema.parse(await res.json());
+    assert.equal(started.story.version, lined.version, "a voice line doesn't change the story");
+    assert.equal(started.story.scenes[0].shots[0].voiceTakes[0].id, started.takeId);
+    assert.ok(storyHasRunningTakes(started.story));
+    const [job] = await s.services.store.listJobs(me.user.id, 1);
+    assert.equal(job.kind, "audio");
+    assert.deepEqual(job.request, { kind: "audio", modelId: "minimax-speech", text: "La noche cae. ¡Mira!", voice: "calm-woman", language: "es" });
+    assert.equal(job.heldCredits, 1, "20 characters at 15 credits per 1,000, rounded up");
+    await s.advance(1000);
+    await s.advance(1000);
+    const spoken = (await story(await s.call(`/v1/stories/${created.id}`))).scenes[0].shots[0];
+    assert.equal(spoken.voiceTakes[0].status, "succeeded");
+    assert.equal(spoken.voiceTakes[0].kind, "audio");
+    assert.equal(spoken.voiceAssetId, spoken.voiceTakes[0].assetId);
+    assert.equal(spoken.voiceTakes[0].selected, true);
+    assert.equal(spoken.voiceSec, 1.3, "the mock reads 15 characters a second");
+    const file = assetSchema.parse((await (await s.call(`/v1/assets/${spoken.voiceAssetId}`)).json()).asset);
+    assert.deepEqual([file.kind, file.contentType], ["audio", "audio/wav"]);
+
+    // Another voice for the story: the line must be read again.
+    const revoiced = await story(await s.call(`/v1/stories/${created.id}`, json({ method: "PATCH" }, { version: lined.version, style: { ...lined.style, voice: "deep-man" } })));
+    assert.equal(revoiced.style.voice, "deep-man");
+    assert.equal(revoiced.scenes[0].shots[0].voiceAssetId, undefined);
+    assert.equal(revoiced.scenes[0].shots[0].voiceTakes[0].selected, false);
+    await voice(first.id);
+    const [revoicedJob] = await s.services.store.listJobs(me.user.id, 1);
+    assert.equal(revoicedJob.request.kind === "audio" && revoicedJob.request.voice, "deep-man");
+    await s.advance(1000);
+    await s.advance(1000);
+
+    // The animatic needs a keyframe; shots without one are left out.
+    const animatic = (body: Record<string, unknown> = {}) => s.post(`/v1/stories/${created.id}/animatic`, body);
+    assert.deepEqual((await errorOf(await animatic())).fields, { scenes: ["no_keyframes"] });
+    await s.post(`/v1/stories/${created.id}/shots/${first.id}/keyframes`, {});
+    await s.post(`/v1/stories/${created.id}/shots/${second.id}/keyframes`, {});
+    await s.advance(1000);
+    await s.advance(1000);
+    const ready = await story(await s.call(`/v1/stories/${created.id}`));
+    const plan = animaticPlan(ready)!;
+    const rendered = await animatic();
+    assert.equal(rendered.status, 202, await rendered.clone().text());
+    const withAnimatic = storyTakeResponseSchema.parse(await rendered.json()).story;
+    assert.ok(["queued", "running"].includes(withAnimatic.animatic?.status ?? ""), "the runner may have started it already");
+    const [renderJob] = await s.services.store.listJobs(me.user.id, 1);
+    assert.equal(renderJob.kind, "render");
+    assert.equal(renderJob.heldCredits, plan.credits);
+    const request = renderJob.request.kind === "render" ? renderJob.request : undefined;
+    const [one, two] = ready.scenes[0].shots;
+    assert.deepEqual(request?.clips.slice(0, 2), [
+        { assetId: one.keyframeAssetId, durationSec: one.durationSec, motion: "zoom_in", voiceAssetId: one.voiceAssetId },
+        { assetId: two.keyframeAssetId, durationSec: two.durationSec, motion: "zoom_in" },
+    ]);
+    assert.equal(request?.clips.length, 2, `${plan.skipped} shots without keyframes are left out`);
+    assert.deepEqual(request?.captions, [{ text: "La noche cae. ¡Mira!", startSec: 0, endSec: one.durationSec }]);
+    assert.equal(request?.aspectRatio, ready.aspect);
+
+    await s.advance();
+    await s.services.runner.rendersDone();
+    const done = await story(await s.call(`/v1/stories/${created.id}`));
+    assert.equal(done.animatic?.status, "succeeded");
+    assert.equal(done.animatic?.kind, "video");
+    assert.ok(done.animatic?.assetId);
+    assert.ok(!storyHasRunningTakes(done));
+    assert.equal(renders[0].assets.get(one.voiceAssetId!)?.kind, "audio");
+
+    // Without caption support (FFmpeg without libass) the animatic is still made, without captions.
+    captions = false;
+    const again = await animatic();
+    assert.equal(again.status, 202, await again.clone().text());
+    const [uncaptioned] = await s.services.store.listJobs(me.user.id, 1);
+    assert.deepEqual(uncaptioned.request.kind === "render" && uncaptioned.request.captions, []);
+});
+
+test("animatic plans: a line that runs over the shot holds the keyframe longer", () => {
+    const shot = (id: string, extra: Record<string, unknown>) => ({ id, order: 0, description: "", camera: "", durationSec: 4, characterIds: [], transition: "cut" as const, takes: [], voiceTakes: [], ...extra });
+    const plan = animaticPlan({
+        title: "", idea: "A fox", aspect: "9:16",
+        scenes: [{ id: "sc", order: 0, title: "", summary: "", shots: [
+            shot("a", { keyframeAssetId: "k1", voiceover: "Long line", voiceAssetId: "v1", voiceSec: 5.2 }),
+            shot("b", { voiceover: "No picture" }),
+            shot("c", { keyframeAssetId: "k3", dialogue: "Mia: Hi\nTom: Hey", voiceAssetId: "v3" }),
+        ] }],
+    })!;
+    assert.deepEqual(plan.request.clips, [
+        { assetId: "k1", durationSec: 5.5, motion: "zoom_in", voiceAssetId: "v1" },
+        { assetId: "k3", durationSec: 4, motion: "zoom_in", voiceAssetId: "v3" },
+    ]);
+    assert.deepEqual(plan.request.captions, [{ text: "Long line", startSec: 0, endSec: 5.5 }, { text: "Hi Hey", startSec: 5.5, endSec: 9.5 }]);
+    assert.deepEqual([plan.durationSec, plan.credits, plan.skipped, plan.voiced, plan.request.title], [9.5, 1, 1, 2, "A fox"]);
+    assert.equal(shotVoiceLine({ dialogue: "Wait" }), "Wait");
+    assert.equal(shotVoiceLine({ voiceover: "  ", dialogue: "旁白：你好" }), "你好");
+    assert.equal(animaticPlan({ title: "", idea: "", aspect: "16:9", scenes: [] }), null);
+});
+
 test("keyframe prompts and references", () => {
     const record = {
         style: { preset: "anime", palette: "", lighting: "", lens: "", negative: "", refAssetIds: ["s1"] },
@@ -500,7 +632,7 @@ test("keyframe prompts and references", () => {
         locations: [{ id: "l1", name: "Forest", description: "", refAssetIds: [] }],
     } as unknown as StoryRecord;
     const scene = { id: "sc", order: 0, title: "Night", summary: "", locationId: "l1", shots: [] };
-    const shot = { id: "sh", order: 0, description: "They look up", camera: "", durationSec: 6, characterIds: ["c2", "c1"], transition: "cut" as const, takes: [] };
+    const shot = { id: "sh", order: 0, description: "They look up", camera: "", durationSec: 6, characterIds: ["c2", "c1"], transition: "cut" as const, takes: [], voiceTakes: [] };
     assert.deepEqual(keyframeRefs(record, scene, shot, 8), ["r1", "a1", "s1", "r2"], "the story's cast order");
     assert.deepEqual(keyframeRefs(record, scene, shot, 2), ["r1", "a1"]);
     const prompt = keyframePrompt(record, scene, shot, { withRefs: false });

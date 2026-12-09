@@ -84,12 +84,14 @@
     "ready": {
       "image": "Tu imagen está lista",
       "video": "Tu video está listo",
-      "render": "Tu historia corta está lista"
+      "render": "Tu historia corta está lista",
+      "audio": "Tu locución está lista"
     },
     "failed": {
       "image": "No se pudo crear tu imagen",
       "video": "No se pudo crear tu video",
-      "render": "No se pudo terminar tu historia corta"
+      "render": "No se pudo terminar tu historia corta",
+      "audio": "No se pudo crear tu locución"
     },
     "tapToOpen": "Toca para abrirlo."
   }

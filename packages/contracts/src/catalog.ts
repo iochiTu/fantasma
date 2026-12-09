@@ -62,6 +62,22 @@ export function videoClipCredits(entry: ModelCatalogEntry, seconds: number, reso
 }
 
 /**
+ * Voices for text-to-speech. Each speech protocol maps these ids to voices of its own (gateway MINIMAX_VOICES), so
+ * a story keeps its voice whichever provider reads it. Every voice reads every language the provider supports.
+ */
+export const SPEECH_VOICES = ["calm-woman", "wise-woman", "friendly-man", "deep-man", "patient-man"] as const;
+export const speechVoiceSchema = z.enum(SPEECH_VOICES);
+export type SpeechVoice = z.infer<typeof speechVoiceSchema>;
+/** The voice a story reads its lines in until the user picks one. */
+export const DEFAULT_SPEECH_VOICE: SpeechVoice = "calm-woman";
+
+/** Credits for reading `text` aloud: per started character, rounded up, at least 1. Null if the model isn't priced per character. */
+export function speechCredits(entry: Pick<ModelCatalogEntry, "pricing">, text: string): number | null {
+    if (entry.pricing.unit !== "character") return null;
+    return Math.max(1, Math.ceil((text.length * entry.pricing.creditsPer1k) / 1000));
+}
+
+/**
  * Credits for one text request, from the provider's token counts. Rounded up, and at least 1, because the
  * ledger counts whole credits. Null if the model isn't priced per token.
  */

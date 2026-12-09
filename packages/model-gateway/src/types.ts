@@ -35,7 +35,19 @@ export type VideoTask = {
     idempotencyKey?: string;
 };
 
-export type GenerationTask = ImageTask | VideoTask;
+/** Speech: `text` read aloud in one voice. */
+export type SpeechTask = {
+    kind: "audio";
+    model: string;
+    text: string;
+    /** One of the catalog's voice ids (contracts SPEECH_VOICES); each protocol maps it to a voice of its own. */
+    voice: string;
+    /** BCP-47 language of the text, e.g. "es" or "pt-BR", so the provider reads it with the right accent. */
+    language?: string;
+    idempotencyKey?: string;
+};
+
+export type GenerationTask = ImageTask | VideoTask | SpeechTask;
 
 /** What an adapter needs to find a submitted task again. Stored as JSON, so strings only. */
 export type ProviderHandle = Record<string, string>;

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { assetSchema } from "./assets";
-import { aspectRatioSchema, videoClipCredits, type ModelCapability, type ModelCatalogEntry } from "./catalog";
+import { aspectRatioSchema, speechCredits, speechVoiceSchema, videoClipCredits, type ModelCapability, type ModelCatalogEntry } from "./catalog";
 import { apiErrorCodeSchema } from "./errors";
 
 export const GENERATION_STATUSES = ["queued", "running", "succeeded", "failed", "canceled"] as const;
@@ -43,11 +43,27 @@ export const videoGenerationRequestSchema = z.object({
 }).refine((value) => !value.lastFrameAssetId || value.firstFrameAssetId, { message: "LAST_FRAME_NEEDS_FIRST_FRAME", path: ["lastFrameAssetId"] });
 export type VideoGenerationRequest = z.infer<typeof videoGenerationRequestSchema>;
 
-export const generationRequestSchema = z.union([imageGenerationRequestSchema, videoGenerationRequestSchema]);
+/** The most characters one speech request reads (about two minutes of speech). */
+export const SPEECH_MAX_CHARS = 2000;
+
+/** Speech: `text` read aloud in `voice`. The result is an audio asset. */
+export const speechGenerationRequestSchema = z.object({
+    kind: z.literal("audio"),
+    modelId: z.string().min(1),
+    text: z.string().trim().min(1).max(SPEECH_MAX_CHARS),
+    voice: speechVoiceSchema,
+    /** BCP-47 language of the text (e.g. "es", "pt-BR"); the provider reads it with that language's sounds. */
+    language: z.string().min(2).max(20).optional(),
+    notify: z.boolean().optional(),
+});
+export type SpeechGenerationRequest = z.infer<typeof speechGenerationRequestSchema>;
+
+export const generationRequestSchema = z.union([imageGenerationRequestSchema, videoGenerationRequestSchema, speechGenerationRequestSchema]);
 export type GenerationRequest = z.infer<typeof generationRequestSchema>;
 
 /** Every asset a request reads (references and frames), in a stable order. Becomes the result's lineage. */
 export function requestAssetIds(request: GenerationRequest): string[] {
+    if (request.kind === "audio") return [];
     const ids = request.kind === "video"
         ? [request.firstFrameAssetId, request.lastFrameAssetId, ...request.referenceAssetIds]
         : request.referenceAssetIds;
@@ -56,6 +72,7 @@ export function requestAssetIds(request: GenerationRequest): string[] {
 
 /** The capability a request needs from its model. */
 export function requiredCapability(request: GenerationRequest): ModelCapability {
+    if (request.kind === "audio") return "text_to_speech";
     if (request.kind === "image") return request.referenceAssetIds.length ? "image_edit_multi_ref" : "text_to_image";
     if (request.referenceAssetIds.length) return "reference_to_video";
     if (request.lastFrameAssetId) return "image_to_video_first_last";
@@ -71,6 +88,10 @@ export function requiredCapability(request: GenerationRequest): ModelCapability 
 export function requestIssues(entry: ModelCatalogEntry, request: GenerationRequest): Record<string, string[]> {
     const issues: Record<string, string[]> = {};
     const add = (field: string, code: string) => (issues[field] ??= []).push(code);
+    if (request.kind === "audio") {
+        if (!entry.capabilities.includes("text_to_speech")) add("modelId", "unsupported");
+        return issues;
+    }
     if (!entry.capabilities.includes(requiredCapability(request))) add(request.referenceAssetIds.length ? "referenceAssetIds" : "modelId", "unsupported");
     if (entry.aspectRatios && !entry.aspectRatios.includes(request.aspectRatio)) add("aspectRatio", "unsupported");
     if (entry.maxReferenceImages !== undefined && request.referenceAssetIds.length > entry.maxReferenceImages) add("referenceAssetIds", "too_many");
@@ -85,11 +106,12 @@ export function requestIssues(entry: ModelCatalogEntry, request: GenerationReque
 /** Credits a request holds when accepted, or null when the model can't price it. */
 export function estimateCredits(entry: ModelCatalogEntry, request: GenerationRequest): number | null {
     if (request.kind === "image") return entry.pricing.unit === "image" ? Math.ceil(entry.pricing.credits) * request.count : null;
+    if (request.kind === "audio") return speechCredits(entry, request.text);
     return videoClipCredits(entry, request.durationSec, request.resolution);
 }
 
-/** A job makes images, a video clip, or (kind "render") a video joined from clips (render.ts). */
-export const JOB_KINDS = ["image", "video", "render"] as const;
+/** A job makes images, a video clip, speech (kind "audio"), or (kind "render") a video joined from clips and stills (render.ts). */
+export const JOB_KINDS = ["image", "video", "audio", "render"] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
 export const generationJobSchema = z.object({

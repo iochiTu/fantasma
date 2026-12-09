@@ -18,16 +18,17 @@ export function assetLabel(t: TFunction<"mobile">, asset: Asset): string {
 
 /**
  * Plays a clip on a loop, with the platform's own controls. Muted so it may start by itself
- * (browsers block autoplay with sound); clips are made without audio for now.
+ * (browsers block autoplay with sound); clips are made without audio for now. With `sound` (an animatic's
+ * voice lines), it plays once with sound when the user starts it.
  */
-export function ClipPlayer({ url, aspectRatio, label }: { url: string; aspectRatio: number; label: string }) {
+export function ClipPlayer({ url, aspectRatio, label, sound = false }: { url: string; aspectRatio: number; label: string; sound?: boolean }) {
     const theme = useTheme();
     const player = useVideoPlayer(url, (instance) => {
-        instance.loop = true;
-        instance.muted = true;
+        instance.loop = !sound;
+        instance.muted = !sound;
     });
     // After the view mounts: on web, play() before then has no <video> element to start.
-    useEffect(() => { player.play(); }, [player]);
+    useEffect(() => { if (!sound) player.play(); }, [player, sound]);
     return <VideoView
         player={player}
         nativeControls

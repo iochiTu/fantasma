@@ -84,12 +84,14 @@
     "ready": {
       "image": "Your image is ready",
       "video": "Your video is ready",
-      "render": "Your short story is ready"
+      "render": "Your short story is ready",
+      "audio": "Your voice line is ready"
     },
     "failed": {
       "image": "Your image couldn't be made",
       "video": "Your video couldn't be made",
-      "render": "Your short story couldn't be finished"
+      "render": "Your short story couldn't be finished",
+      "audio": "Your voice line couldn't be made"
     },
     "tapToOpen": "Tap to open it."
   }

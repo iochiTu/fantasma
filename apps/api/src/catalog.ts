@@ -7,7 +7,7 @@ import {
 /** A catalog entry plus what only the server needs: the provider's own model id. */
 export type CatalogModel = ModelCatalogEntry & {
     providerModel: string;
-    kind: "image" | "video" | "text";
+    kind: "image" | "video" | "audio" | "text";
     /** Text: the most tokens one reply may have (also what a request holds credits for). */
     maxOutputTokens?: number;
 };
@@ -16,7 +16,7 @@ export type CatalogModel = ModelCatalogEntry & {
  * Launch catalog. Credit prices are placeholders until pricing is decided (PLAN.md §10); they assume
  * 1 credit ≈ US$0.01 with margin over current third-party prices.
  */
-const MODELS: (Omit<CatalogModel, "enabled" | "provider" | "providerModel"> & { kind: "image" | "video"; routes: Route[] })[] = [
+const MODELS: (Omit<CatalogModel, "enabled" | "provider" | "providerModel"> & { kind: "image" | "video" | "audio"; routes: Route[] })[] = [
     {
         id: "flux-2-pro",
         routes: [{ provider: "bfl", providerModel: "flux-2-pro" }],
@@ -51,6 +51,16 @@ const MODELS: (Omit<CatalogModel, "enabled" | "provider" | "providerModel"> & { 
         aspectRatios: ["16:9", "9:16", "1:1"],
         maxReferenceImages: 9,
         pricing: { unit: "second", creditsByResolution: { "768p": 12, "2k": 20 } },
+    },
+    {
+        // Story voice lines. MiniMax charges about US$0.10 per 1,000 characters.
+        id: "minimax-speech",
+        routes: [{ provider: "minimax-speech", providerModel: "speech-2.8-hd" }],
+        kind: "audio",
+        displayName: "MiniMax Speech",
+        capabilities: ["text_to_speech"],
+        tier: "quality",
+        pricing: { unit: "character", creditsPer1k: 15 },
     },
 ];
 
@@ -185,8 +195,8 @@ export function chatProvidersFromEnv(
 /**
  * Media providers from the environment (gateway `providerConfigsFromEnv`): presets that only need a key
  * (BFL_API_KEY, MINIMAX_API_KEY, COMPSHARE_H3_API_KEY…) and any `PROVIDER_<NAME>="<protocol> <base URL>"`.
- * Without a BFL key, development falls back to the local image mock, and without any video provider to the
- * local video mock; set MOCK_PROVIDERS=0 to turn that off.
+ * Without a BFL key, development falls back to the local image mock, and without any video or speech provider to
+ * the local video or speech mock; set MOCK_PROVIDERS=0 to turn that off.
  */
 export function adaptersFromEnv(env: NodeJS.ProcessEnv, { fetch = globalThis.fetch, log = console.log }: { fetch?: FetchLike; log?: (message: string) => void } = {}) {
     const allowMock = env.NODE_ENV !== "production" && env.MOCK_PROVIDERS !== "0";
@@ -196,6 +206,10 @@ export function adaptersFromEnv(env: NodeJS.ProcessEnv, { fetch = globalThis.fet
     // Video: without any provider that serves video, minimax-h3's first route answers from a placeholder clip.
     if (allowMock && !Object.values(adapters).some((adapter) => adapter.mode !== "mock" && adapter.kinds.includes("video"))) {
         adapters.minimax = createMockAdapter({ provider: "minimax", kinds: ["video"] });
+    }
+    // Speech: likewise, minimax-speech answers with a beep per word.
+    if (allowMock && !Object.values(adapters).some((adapter) => adapter.mode !== "mock" && adapter.kinds.includes("audio"))) {
+        adapters["minimax-speech"] = createMockAdapter({ provider: "minimax-speech", kinds: ["audio"] });
     }
     for (const [name, adapter] of Object.entries(adapters)) log(`[api] provider ${name}: ${adapter.mode === "mock" ? "mock" : adapter.kinds.join(", ")}`);
     if (!Object.keys(adapters).length) log("[api] no image or video providers (set a provider key: deploy/fly/README.md)");

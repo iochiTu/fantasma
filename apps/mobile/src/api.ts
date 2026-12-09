@@ -28,6 +28,7 @@ import {
     type StoryScriptRequestInput,
     type StorySheetRequestInput,
     type ShotUpdateRequestInput,
+    type StoryAnimaticRequestInput,
     type StoryKeyframeRequestInput,
     type StoryUpdateRequestInput,
 } from "@fantasmai/contracts";
@@ -136,6 +137,12 @@ export const api = {
     /** Starts a shot's keyframe (charged); the story comes back with it as a running take. RATE_LIMITED while too many jobs run. */
     generateKeyframe: (id: string, shotId: string, body: StoryKeyframeRequestInput) =>
         request(`/v1/stories/${encodeURIComponent(id)}/shots/${encodeURIComponent(shotId)}/keyframes`, storyTakeResponseSchema, { method: "POST", body }),
+    /** Starts a shot's voice line (its voiceover and dialogue read aloud in the story's voice). */
+    generateVoiceLine: (id: string, shotId: string) =>
+        request(`/v1/stories/${encodeURIComponent(id)}/shots/${encodeURIComponent(shotId)}/voice`, storyTakeResponseSchema, { method: "POST", body: {} }),
+    /** Starts the story's animatic: its keyframes held for their shots, with voice lines and captions. */
+    renderAnimatic: (id: string, body: StoryAnimaticRequestInput = {}) =>
+        request(`/v1/stories/${encodeURIComponent(id)}/animatic`, storyTakeResponseSchema, { method: "POST", body }),
     /** Picks a shot's keyframe. */
     updateShot: (id: string, shotId: string, body: ShotUpdateRequestInput) =>
         request(`/v1/stories/${encodeURIComponent(id)}/shots/${encodeURIComponent(shotId)}`, storyResponseSchema, { method: "PATCH", body }),

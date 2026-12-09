@@ -41,16 +41,22 @@ test("providers come from keys in settings; a provider that can't serve a model'
     assert.equal(wrongKind.get("minimax-h3-image")?.enabled, false);
 });
 
-test("development answers from mocks without keys: images from bfl's, video from minimax's route", () => {
+test("development answers from mocks without keys: images from bfl's, video from minimax's route, speech from minimax-speech's", () => {
     const dev = adaptersFromEnv({}, { log: () => {} });
-    assert.deepEqual(Object.keys(dev).sort(), ["bfl", "minimax"]);
+    assert.deepEqual(Object.keys(dev).sort(), ["bfl", "minimax", "minimax-speech"]);
     assert.deepEqual(dev.minimax.kinds, ["video"]);
+    assert.deepEqual(dev["minimax-speech"].kinds, ["audio"]);
     const catalog = createCatalog(dev);
     assert.deepEqual(pick(catalog.get("minimax-h3")), { provider: "minimax", providerModel: "MiniMax-H3", enabled: true });
+    assert.deepEqual(pick(catalog.get("minimax-speech")), { provider: "minimax-speech", providerModel: "speech-2.8-hd", enabled: true });
 
     const withVideo = adaptersFromEnv({ COMPSHARE_H3_API_KEY: "sk-ml-x" }, { log: () => {} });
     assert.equal(withVideo.minimax, undefined, "a real video provider replaces the mock");
+    assert.equal(withVideo["minimax-speech"].mode, "mock", "Compshare reads no lines: speech stays a mock");
+    const withMinimax = adaptersFromEnv({ MINIMAX_API_KEY: "m" }, { log: () => {} });
+    assert.deepEqual([withMinimax.minimax.mode, withMinimax["minimax-speech"].mode], ["live", "live"], "one MiniMax key serves video and speech");
     assert.equal(adaptersFromEnv({ MOCK_PROVIDERS: "0" }, { log: () => {} }).minimax, undefined);
+    assert.equal(adaptersFromEnv({ MOCK_PROVIDERS: "0" }, { log: () => {} })["minimax-speech"], undefined);
 });
 
 function pick(model: { provider: string; providerModel: string; enabled: boolean } | undefined) {

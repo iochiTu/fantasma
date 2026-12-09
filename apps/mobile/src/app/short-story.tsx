@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
     SHORT_LIMITS, estimateCredits, renderCredits, shortRenderRequest, snapDuration,
-    type GenerationJob, type GenerationRequest, type ModelCatalogEntry,
+    type GenerationJob, type ModelCatalogEntry, type VideoGenerationRequest,
 } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
@@ -39,7 +39,7 @@ function shotState(shot: StoryShot, jobs: Map<string, GenerationJob>): ShotState
     return shot.waiting ? "waiting" : "draft";
 }
 
-function clipRequest(story: ShortStory, shot: StoryShot): GenerationRequest {
+function clipRequest(story: ShortStory, shot: StoryShot): VideoGenerationRequest {
     return {
         kind: "video", modelId: story.modelId, prompt: shot.prompt.trim(), durationSec: shot.durationSec, resolution: story.resolution,
         aspectRatio: story.aspectRatio, referenceAssetIds: [], generateAudio: false,

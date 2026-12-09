@@ -3,6 +3,8 @@ export { GATEWAY_ERROR_CODES, GatewayError, errorFromStatus, type GatewayErrorCo
 export { createCompshareImageAdapter, type CompshareImageOptions } from "./compshare-image";
 export { imageInfo } from "./image-info";
 export { createMinimaxAdapter, type MinimaxOptions } from "./minimax";
+export { MINIMAX_VOICES, createMinimaxSpeechAdapter, minimaxLanguage, parseSpeech, type MinimaxSpeechOptions } from "./minimax-speech";
+export { mockSpeechSeconds, renderSpeechPlaceholder } from "./mock-audio";
 export { PROTOCOLS, PROVIDER_PRESETS, createProviderAdapter, isProtocol, providerConfigsFromEnv, type ProtocolName, type ProtocolSettings, type ProviderConfig } from "./providers";
 export { createMockAdapter, type MockOptions } from "./mock";
 export { encodePng, renderPlaceholder } from "./png";

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
-    SHOT_TRANSITIONS, STORY_LIMITS, sceneShotsDraftRequestSchema, shotUpdateRequestSchema, snapDuration, storyCreateRequestSchema, storyKeyframeRequestSchema,
-    storyImageModel, storyScriptDraftRequestSchema, storyScriptRequestSchema, storySheetRequestSchema, storyUpdateRequestSchema, textCredits,
+    SHOT_TRANSITIONS, STORY_LIMITS, animaticPlan, sceneShotsDraftRequestSchema, shotUpdateRequestSchema, shotVoiceLine, snapDuration, storyAnimaticRequestSchema,
+    storyCreateRequestSchema, storyKeyframeRequestSchema, storyImageModel, storySpeechModel, storyVoice, storyScriptDraftRequestSchema, storyScriptRequestSchema, storySheetRequestSchema, storyUpdateRequestSchema, textCredits,
     type AspectRatio, type Character, type CharacterFields, type CharacterInput, type Location, type LocationFields, type LocationInput, type ModelCatalogEntry,
     type Scene, type SceneInput, type Shot, type StoryRecord, type StorySummary, type StyleBible,
 } from "@fantasmai/contracts";
@@ -454,6 +454,40 @@ export class StoryService {
             referenceAssetIds: refs, aspectRatio: aspectFor(model, story.aspect), count: 1,
         }, { apiKeyId });
         const takeId = await this.deps.store.addStoryTake({ storyId, target: "shot", targetId: shot.id, jobId: job.id });
+        return { story: await this.get(user.id, storyId), takeId };
+    }
+
+    /**
+     * Starts a shot's voice line: its voiceover and dialogue (shotVoiceLine) read aloud in the story's voice and content
+     * language, a speech job (charged per character) recorded as one of the shot's voice takes. Reads the saved story.
+     */
+    async generateVoiceLine(user: UserRow, storyId: string, shotId: string, { apiKeyId }: Options): Promise<{ story: StoryRecord; takeId: string }> {
+        const { catalog, jobs, store } = this.deps;
+        const story = await this.get(user.id, storyId);
+        const shot = story.scenes.flatMap((scene) => scene.shots).find((entry) => entry.id === shotId);
+        if (!shot) throw new ApiError("NOT_FOUND");
+        const text = shotVoiceLine(shot);
+        if (!text) throw new ApiError("VALIDATION_FAILED", { shotId: ["no_line"] });
+        const model = catalog.get(storySpeechModel(catalog.publicEntries())?.id ?? "");
+        if (!model?.enabled || model.kind !== "audio") throw new ApiError("MODEL_UNAVAILABLE");
+        const { job } = await jobs.create(user, { kind: "audio", modelId: model.id, text, voice: storyVoice(story), language: story.contentLocale }, { apiKeyId });
+        const takeId = await store.addStoryTake({ storyId, target: "voice", targetId: shot.id, jobId: job.id });
+        return { story: await this.get(user.id, storyId), takeId };
+    }
+
+    /**
+     * Starts the animatic: a render (animaticPlan) of every keyframe held for its shot with a slow zoom, its voice line
+     * over it and captioned, priced like any render. Recorded as the story's animatic take; the video lands in the Library.
+     */
+    async renderAnimatic(user: UserRow, storyId: string, input: unknown, { apiKeyId }: Options): Promise<{ story: StoryRecord; takeId: string }> {
+        const { resolution } = storyAnimaticRequestSchema.parse(input);
+        const story = await this.get(user.id, storyId);
+        const plan = animaticPlan(story, resolution);
+        if (!plan) throw new ApiError("VALIDATION_FAILED", { scenes: ["no_keyframes"] });
+        // A preview: without caption support it is still made, carried by its voice lines.
+        const request = this.deps.jobs.rendersCaptions ? plan.request : { ...plan.request, captions: [] };
+        const { job } = await this.deps.jobs.createRender(user, request, { apiKeyId });
+        const takeId = await this.deps.store.addStoryTake({ storyId, target: "animatic", targetId: story.id, jobId: job.id });
         return { story: await this.get(user.id, storyId), takeId };
     }
 

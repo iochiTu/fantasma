@@ -23,7 +23,7 @@ export interface Moderator {
 export const allowAllModerator: Moderator = { checkPrompt: async () => ({ allowed: true }) };
 
 /** After this long a job is failed and its credits returned, whatever the provider says. */
-const DEADLINE_MS: Record<JobKind, number> = { image: 10 * 60_000, video: 30 * 60_000, render: 30 * 60_000 };
+const DEADLINE_MS: Record<JobKind, number> = { image: 10 * 60_000, video: 30 * 60_000, audio: 10 * 60_000, render: 30 * 60_000 };
 /**
  * A running render pushes its task's next time this far ahead, every RENDER_HEARTBEAT_MS. If the server
  * running it stops, the task falls due once that runs out and a server starts the render over.
@@ -80,6 +80,11 @@ type JobOptions = { apiKeyId?: string; idempotencyKey?: string };
 export class JobService {
     constructor(private readonly deps: JobDeps & { moderator: Moderator; wake: () => void }) {}
 
+    /** Whether renders can burn in captions (FFmpeg built with libass); without, a render with captions is refused. */
+    get rendersCaptions(): boolean {
+        return Boolean(this.deps.renderer?.captions);
+    }
+
     /**
      * apiKeyId: the key the request came with, which is charged and capped. idempotencyKey: a retry with the
      * same key and the same request returns the job the first call made; with a different request it fails.
@@ -99,7 +104,9 @@ export class JobService {
         if (Object.keys(issues).length) throw new ApiError("VALIDATION_FAILED", issues);
         await this.checkInputAssets(user, request);
 
-        if (!(await moderator.checkPrompt(request.prompt)).allowed) throw new ApiError("MODERATION_BLOCKED");
+        // A speech request's "prompt" is the words it reads.
+        const prompt = request.kind === "audio" ? request.text : request.prompt;
+        if (!(await moderator.checkPrompt(prompt)).allowed) throw new ApiError("MODERATION_BLOCKED");
 
         const credits = estimateCredits(model, request);
         if (credits === null) throw new ApiError("MODEL_UNAVAILABLE");
@@ -108,7 +115,7 @@ export class JobService {
             kind: request.kind,
             modelId: model.id,
             provider: model.provider,
-            prompt: request.prompt,
+            prompt,
             request,
             parentAssetIds: requestAssetIds(request),
             heldCredits: credits,
@@ -117,7 +124,7 @@ export class JobService {
     }
 
     /**
-     * Accepts a render: the clips must be the user's videos and the music their audio; the captions and title
+     * Accepts a render: the clips must be the user's videos or images (stills), the voice lines and music their audio; the captions and title
      * are moderated like a prompt. Holds one credit per started 10 s of output (renderCredits).
      */
     async createRender(user: UserRow, input: unknown, options: JobOptions = {}): Promise<{ job: JobRow; existing: boolean }> {
@@ -135,9 +142,19 @@ export class JobService {
         request.clips.forEach((clip, index) => {
             const asset = found.get(clip.assetId);
             if (!asset) add(`clips.${index}.assetId`, "not_found");
-            else if (asset.kind !== "video") add(`clips.${index}.assetId`, "not_video");
+            else if (asset.kind === "image") {
+                // A still: shown for durationSec, never trimmed.
+                if (clip.durationSec === undefined) add(`clips.${index}.durationSec`, "required");
+                if (clip.startSec !== undefined || clip.endSec !== undefined) add(`clips.${index}.startSec`, "not_for_images");
+            } else if (asset.kind !== "video") add(`clips.${index}.assetId`, "not_video");
+            else if (clip.durationSec !== undefined || clip.motion !== undefined) add(`clips.${index}.durationSec`, "only_for_images");
             else if (!asset.durationSec) add(`clips.${index}.assetId`, "no_duration");
             else if ((clip.startSec ?? 0) >= asset.durationSec) add(`clips.${index}.startSec`, "out_of_range");
+            if (clip.voiceAssetId) {
+                const voice = found.get(clip.voiceAssetId);
+                if (!voice) add(`clips.${index}.voiceAssetId`, "not_found");
+                else if (voice.kind !== "audio") add(`clips.${index}.voiceAssetId`, "not_audio");
+            }
         });
         if (request.music) {
             const asset = found.get(request.music.assetId);
@@ -185,6 +202,7 @@ export class JobService {
 
     /** Every referenced asset must be the user's own image. */
     private async checkInputAssets(user: UserRow, request: GenerationRequest) {
+        if (request.kind === "audio") return;
         const ids = requestAssetIds(request);
         if (!ids.length) return;
         const found = new Map((await this.deps.store.assetsByIds(user.id, ids)).map((asset) => [asset.id, asset]));
@@ -331,6 +349,11 @@ export class JobRunner {
     private async providerTask(job: JobRow, task: TaskRow, model: CatalogModel): Promise<GenerationTask> {
         const request = job.request;
         if (request.kind === "render") throw new GatewayError("INVALID_INPUT", "a render is not a provider task", { retryable: false });
+        // The task stays with the provider it was queued for, even if settings have since changed the order.
+        const providerModel = this.deps.catalog.providerModel(model.id, task.provider) ?? model.providerModel;
+        if (request.kind === "audio") {
+            return { kind: "audio", model: providerModel, text: request.text, voice: request.voice, language: request.language, idempotencyKey: task.id };
+        }
         const assets = new Map((await this.deps.store.assetsByIds(job.userId, requestAssetIds(request))).map((asset) => [asset.id, asset]));
         const media = async (id: string): Promise<MediaInput> => {
             const asset = assets.get(id);
@@ -338,8 +361,6 @@ export class JobRunner {
             return this.mediaInput(asset);
         };
         const references = await Promise.all(request.referenceAssetIds.map(media));
-        // The task stays with the provider it was queued for, even if settings have since changed the order.
-        const providerModel = this.deps.catalog.providerModel(model.id, task.provider) ?? model.providerModel;
         if (request.kind === "image") {
             const [width, height] = FLUX_SIZES[request.aspectRatio];
             // Each output of a seeded request gets its own seed, so a batch isn't four copies.
@@ -409,8 +430,8 @@ export class JobRunner {
     }
 
     /** Copies a provider output into memory. Provider URLs expire, so this happens as soon as it's ready. */
-    private async download(output: ProviderOutput, kind: "image" | "video"): Promise<{ bytes: Uint8Array; contentType: string }> {
-        const fallbackType = output.contentType && CONTENT_TYPE_EXTENSIONS[output.contentType] ? output.contentType : kind === "image" ? "image/png" : "video/mp4";
+    private async download(output: ProviderOutput, kind: "image" | "video" | "audio"): Promise<{ bytes: Uint8Array; contentType: string }> {
+        const fallbackType = output.contentType && CONTENT_TYPE_EXTENSIONS[output.contentType] ? output.contentType : { image: "image/png", video: "video/mp4", audio: "audio/mpeg" }[kind];
         if (output.url.startsWith("data:")) {
             const decoded = decodeDataUri(output.url);
             if (!decoded) throw new GatewayError("PROVIDER_FAILED", "malformed data URI output", { retryable: false });

@@ -2,12 +2,13 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize, type CaptionCue, type RenderRequest } from "@fantasmai/contracts";
+import { nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize, type CaptionCue, type RenderRequest, type StillMotion } from "@fantasmai/contracts";
 import { CONTENT_TYPE_EXTENSIONS } from "./blobs";
 import type { AssetRow } from "./store";
 
 /**
- * Render worker v1 (PLAN.md §5): joins clips, burns in captions and mixes in a music bed with FFmpeg.
+ * Render worker v1 (PLAN.md §5): joins clips and stills (held with a slow zoom), lays voice lines over them,
+ * burns in captions and mixes in a music bed with FFmpeg.
  * It runs inside the API's job runner (jobs.ts), one render at a time per server by default; a separate
  * worker fleet can take it over later without changing the API, because all state is in the job rows.
  */
@@ -60,25 +61,51 @@ export type SegmentSpec = {
     width: number;
     height: number;
     output: string;
+    /** The input is an image, held for durationSec and moved like this. */
+    still?: StillMotion;
+    /** An audio file (a voice line) played from the start over the segment's sound, cut off at its end. */
+    voice?: string;
 };
 
+/** How far a still pushes in over its time on screen (zoom_in): 10%, slow enough to read as a camera move. */
+const STILL_ZOOM = 0.1;
+
+/** Fits a picture inside w×h: scaled down or up, black bars, never cropped. */
+const fit = (width: number, height: number) =>
+    `scale=${width}:${height}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1`;
+
 /**
- * Step 1, once per clip: trim it, fit it inside the output frame (black bars, never cropped), set one frame
- * rate and one audio format, so the segments can be joined without surprises. Each clip gets its own process,
- * which keeps memory flat however many clips there are.
+ * Step 1, once per clip: trim it (or hold a still), fit it inside the output frame (black bars, never cropped),
+ * set one frame rate and one audio format, and mix in its voice line, so the segments can be joined without
+ * surprises. Each clip gets its own process, which keeps memory flat however many clips there are.
  */
-export function segmentArgs({ input, startSec, durationSec, audio, width, height, output }: SegmentSpec): string[] {
+export function segmentArgs({ input, startSec, durationSec, audio, width, height, output, still, voice }: SegmentSpec): string[] {
     const duration = ffSeconds(durationSec);
-    const video = `[0:v]scale=${width}:${height}:force_original_aspect_ratio=decrease:force_divisible_by=2,`
-        + `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=${RENDER_FPS},format=yuv420p,`
-        // A video track a little shorter than its file holds its last frame to the full length.
-        + `tpad=stop_mode=clone:stop_duration=1,trim=duration=${duration},setpts=PTS-STARTPTS[v]`;
-    const sound = audio
-        ? `[0:a]${AUDIO_FORMAT},apad,atrim=duration=${duration},asetpts=PTS-STARTPTS[a]`
-        : `anullsrc=r=${SAMPLE_RATE}:cl=stereo,atrim=duration=${duration}[a]`;
+    let video: string;
+    if (still === "zoom_in") {
+        // The Ken Burns push: zoompan on a picture twice the output size, so the slow zoom doesn't step pixel by pixel.
+        const frames = Math.max(1, Math.round(durationSec * RENDER_FPS));
+        video = `[0:v]${fit(width * 2, height * 2)},zoompan=z='1+${STILL_ZOOM}*on/${frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`
+            + `:d=1:s=${width}x${height}:fps=${RENDER_FPS},setsar=1,format=yuv420p,trim=duration=${duration},setpts=PTS-STARTPTS[v]`;
+    } else {
+        video = `[0:v]${fit(width, height)},fps=${RENDER_FPS},format=yuv420p,`
+            // A video track a little shorter than its file holds its last frame to the full length (a still, all of it).
+            + `tpad=stop_mode=clone:stop_duration=${still ? duration : 1},trim=duration=${duration},setpts=PTS-STARTPTS[v]`;
+    }
+    const base = audio && !still
+        ? `[0:a]${AUDIO_FORMAT},apad,atrim=duration=${duration},asetpts=PTS-STARTPTS`
+        : `anullsrc=r=${SAMPLE_RATE}:cl=stereo,atrim=duration=${duration}`;
+    const sound = voice
+        ? `${base}[base];[1:a]${AUDIO_FORMAT},apad,atrim=duration=${duration},asetpts=PTS-STARTPTS[line];`
+            + "[base][line]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]"
+        : `${base}[a]`;
+    const source = still
+        ? (still === "zoom_in" ? ["-loop", "1", "-framerate", String(RENDER_FPS), "-t", duration, "-i", input] : ["-i", input])
+        : ["-ss", ffSeconds(startSec), "-t", duration, "-i", input];
     return [
         ...QUIET,
-        "-ss", ffSeconds(startSec), "-t", duration, "-i", input,
+        ...source,
+        ...(voice ? ["-i", voice] : []),
         "-filter_complex", `${video};${sound}`,
         "-map", "[v]", "-map", "[a]",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", "-r", String(RENDER_FPS),
@@ -251,10 +278,17 @@ export class FfmpegRenderer implements Renderer {
 
             const clips = request.clips.map((clip, index) => {
                 const { file, probe } = files.get(clip.assetId)!;
-                if (!probe.hasVideo || !probe.durationSec) throw new RenderError(`clip ${index} has no video`);
-                const durationSec = renderClipSeconds(clip, probe.durationSec);
+                const isStill = assets.get(clip.assetId)?.kind === "image";
+                if (!probe.hasVideo || (!isStill && !probe.durationSec)) throw new RenderError(`clip ${index} has no video`);
+                const durationSec = renderClipSeconds(clip, isStill ? undefined : probe.durationSec);
+                if (durationSec === null) throw new RenderError(`still ${index} has no length`);
                 if (durationSec < 0.1) throw new RenderError(`clip ${index} is empty after trimming`);
-                return { file, probe, startSec: clip.startSec ?? 0, durationSec };
+                const voice = clip.voiceAssetId ? files.get(clip.voiceAssetId) : undefined;
+                if (voice && !voice.probe.hasAudio) throw new RenderError(`the voice line of clip ${index} has no sound`);
+                return {
+                    file, probe, startSec: isStill ? 0 : clip.startSec ?? 0, durationSec,
+                    still: isStill ? clip.motion ?? "zoom_in" : undefined, voice: voice?.file,
+                };
             });
             const first = clips[0].probe;
             const aspect = request.aspectRatio ?? nearestAspectRatio(first.width ?? 16, first.height ?? 9);
@@ -264,7 +298,7 @@ export class FfmpegRenderer implements Renderer {
             for (const [index, clip] of clips.entries()) {
                 await run(this.tools.ffmpeg, segmentArgs({
                     input: clip.file, startSec: clip.startSec, durationSec: clip.durationSec,
-                    audio: request.clipAudio && clip.probe.hasAudio, width, height, output: `seg-${index}.mp4`,
+                    audio: request.clipAudio && clip.probe.hasAudio, width, height, output: `seg-${index}.mp4`, still: clip.still, voice: clip.voice,
                 }), { cwd: dir, signal });
             }
             await writeFile(path.join(dir, "segments.txt"), clips.map((_, index) => `file 'seg-${index}.mp4'\n`).join(""));

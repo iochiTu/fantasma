@@ -3,8 +3,9 @@ import { aspectRatioSchema } from "./catalog";
 
 /**
  * Renders (PLAN.md §5, render worker v1): join a user's clips in order, burn in captions and lay a music
- * bed under them, on the server with FFmpeg. The result is a new video asset whose lineage is its clips
- * and music. A render is a job like a generation (kind "render"): it holds credits, can be stopped, and is
+ * bed under them, on the server with FFmpeg. A clip may also be a still image held for a while with a slow
+ * zoom, and each clip may carry a voice line laid over it: a story's animatic is keyframes and voice lines
+ * joined this way. The result is a new video asset whose lineage is its clips, voice lines and music. A render is a job like a generation (kind "render"): it holds credits, can be stopped, and is
  * followed with GET /v1/generations/:id.
  */
 
@@ -28,12 +29,27 @@ export const RENDER_SECONDS_PER_CREDIT = 10;
 const assetIdSchema = z.string().min(1);
 const seconds = z.number().finite().nonnegative();
 
+/** How a still moves while it is held: a slow push in (Ken Burns), or not at all. */
+export const STILL_MOTIONS = ["zoom_in", "none"] as const;
+export const stillMotionSchema = z.enum(STILL_MOTIONS);
+export type StillMotion = z.infer<typeof stillMotionSchema>;
+
 export const renderClipSchema = z.object({
+    /** A video, or an image shown as a still for `durationSec`. */
     assetId: assetIdSchema,
-    /** Where in the clip to start, in seconds. Default: its beginning. */
+    /** Where in the clip to start, in seconds. Default: its beginning. Videos only. */
     startSec: seconds.optional(),
-    /** Where in the clip to stop, in seconds. Default: its end. */
+    /** Where in the clip to stop, in seconds. Default: its end. Videos only. */
     endSec: seconds.optional(),
+    /** How long a still is shown. Required for images, not allowed for videos. */
+    durationSec: z.number().finite().positive().max(60).optional(),
+    /** How a still moves. Default: zoom_in. */
+    motion: stillMotionSchema.optional(),
+    /**
+     * An audio asset (a voice line) played from the clip's start over its own sound. It is cut off where the
+     * clip ends, so the clip should be at least as long as the line.
+     */
+    voiceAssetId: assetIdSchema.optional(),
 }).refine((clip) => clip.endSec === undefined || clip.endSec > (clip.startSec ?? 0), { message: "END_BEFORE_START", path: ["endSec"] });
 export type RenderClip = z.infer<typeof renderClipSchema>;
 
@@ -73,23 +89,29 @@ export const renderRequestSchema = z.object({
 export type RenderRequest = z.infer<typeof renderRequestSchema>;
 export type RenderRequestInput = z.input<typeof renderRequestSchema>;
 
-/** Every asset a render reads (clips, then music), without repeats. Becomes the result's lineage. */
+/** Every asset a render reads (clips, then voice lines, then music), without repeats. Becomes the result's lineage. */
 export function renderAssetIds(request: Pick<RenderRequest, "clips" | "music">): string[] {
-    return [...new Set([...request.clips.map((clip) => clip.assetId), ...(request.music ? [request.music.assetId] : [])])];
+    return [...new Set([
+        ...request.clips.map((clip) => clip.assetId),
+        ...request.clips.flatMap((clip) => (clip.voiceAssetId ? [clip.voiceAssetId] : [])),
+        ...(request.music ? [request.music.assetId] : []),
+    ])];
 }
 
-/** Seconds of one clip after trimming, given the clip's full length. */
-export function renderClipSeconds(clip: RenderClip, clipDurationSec: number): number {
+/** Seconds of one clip in the output: a still's `durationSec`, or a video's length after trimming, given its full length. */
+export function renderClipSeconds(clip: RenderClip, clipDurationSec: number | undefined): number | null {
+    if (clip.durationSec !== undefined) return clip.durationSec;
+    if (clipDurationSec === undefined) return null;
     return Math.max(0, Math.min(clip.endSec ?? clipDurationSec, clipDurationSec) - (clip.startSec ?? 0));
 }
 
-/** Length of the finished video, from each clip asset's duration (seconds by asset id). Null if one is unknown. */
+/** Length of the finished video, from each clip asset's duration (seconds by asset id). Null if a video's is unknown. */
 export function renderDurationSec(request: Pick<RenderRequest, "clips">, durations: ReadonlyMap<string, number | undefined>): number | null {
     let total = 0;
     for (const clip of request.clips) {
-        const duration = durations.get(clip.assetId);
-        if (duration === undefined) return null;
-        total += renderClipSeconds(clip, duration);
+        const seconds = renderClipSeconds(clip, durations.get(clip.assetId));
+        if (seconds === null) return null;
+        total += seconds;
     }
     return total;
 }

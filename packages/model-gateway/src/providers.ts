@@ -1,6 +1,7 @@
 import { createBflAdapter } from "./bfl";
 import { createCompshareImageAdapter } from "./compshare-image";
 import { createMinimaxAdapter } from "./minimax";
+import { createMinimaxSpeechAdapter } from "./minimax-speech";
 import type { FetchLike, ProviderAdapter } from "./types";
 
 /** What every protocol takes. `options` are the protocol's own `name=value` settings. */
@@ -37,6 +38,8 @@ export const PROTOCOLS = {
     "minimax-v2": ({ provider, apiKey, baseUrl, fetch, options }: ProtocolSettings) => createMinimaxAdapter({
         provider, apiKey, baseUrl, fetch, maxConcurrent: concurrency(options), audioField: oneOf("audio", options.audio, ["generate_audio", "mute_audio"] as const),
     }),
+    /** MiniMax's synchronous text-to-speech (T2A v2). */
+    "minimax-speech": ({ provider, apiKey, baseUrl, fetch, options }: ProtocolSettings) => createMinimaxSpeechAdapter({ provider, apiKey, baseUrl, fetch, maxConcurrent: concurrency(options) }),
     /** Compshare's image tasks (MiniMax-H3-Image, Qwen-Image). Option: resolution=1K|2K|4K. */
     "compshare-image": ({ provider, apiKey, baseUrl, fetch, options }: ProtocolSettings) => createCompshareImageAdapter({
         provider, apiKey, baseUrl, fetch, maxConcurrent: concurrency(options), resolution: oneOf("resolution", options.resolution, ["1K", "2K", "4K"] as const),
@@ -56,6 +59,8 @@ export function isProtocol(name: string): name is ProtocolName {
 export const PROVIDER_PRESETS: Record<string, { protocol: ProtocolName; keyEnv: string; baseUrl?: string; baseUrlEnv?: string; options?: Record<string, string> }> = {
     bfl: { protocol: "bfl", keyEnv: "BFL_API_KEY", baseUrlEnv: "BFL_BASE_URL" },
     minimax: { protocol: "minimax-v2", keyEnv: "MINIMAX_API_KEY", baseUrlEnv: "MINIMAX_BASE_URL" },
+    // The same MiniMax key also reads lines aloud (story voice lines).
+    "minimax-speech": { protocol: "minimax-speech", keyEnv: "MINIMAX_API_KEY", baseUrlEnv: "MINIMAX_BASE_URL" },
     // Compshare (优云智算) MiniMax H3: one `sk-ml-` key, made in its video studio, for video and images.
     compshare: { protocol: "minimax-v2", keyEnv: "COMPSHARE_H3_API_KEY", baseUrl: "https://cp.compshare.cn/minimax", options: { audio: "mute_audio" } },
     "compshare-image": { protocol: "compshare-image", keyEnv: "COMPSHARE_H3_API_KEY", baseUrl: "https://cp.compshare.cn" },

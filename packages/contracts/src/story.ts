@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { aspectRatioSchema, type ModelCatalogEntry } from "./catalog";
+import { DEFAULT_SPEECH_VOICE, aspectRatioSchema, speechVoiceSchema, type ModelCatalogEntry, type SpeechVoice } from "./catalog";
 import { generationStatusSchema } from "./generation";
+import { RENDER_LIMITS, renderCredits, type RenderRequestInput } from "./render";
 
 /**
  * Story pipeline data (PLAN.md §5). These rows are owned by the server: background jobs update takes
@@ -39,7 +40,8 @@ const text = (max: number) => z.string().trim().max(max);
 
 /**
  * One generated try at something: a reference sheet for a character or a location (the Cast & Look step), a shot's
- * keyframe (the Storyboard step), and later a shot's clip. It is a generation job; its status, image and price are the job's.
+ * keyframe or voice line (the Storyboard step), the story's animatic, and later a shot's clip. It is a generation job
+ * (or a render); its status, file and price are the job's.
  */
 export const takeSchema = z.object({
     id: z.string(),
@@ -75,6 +77,15 @@ export const shotSchema = z.object({
     keyframeAssetId: z.string().optional(),
     /** Keyframes made for it, newest first (read only: POST /v1/stories/:id/shots/:shotId/keyframes adds one). */
     takes: z.array(takeSchema).default([]),
+    /**
+     * Its voice line (shotVoiceLine) read aloud: the newest finished voice take that reads the line as it is now, in the
+     * story's voice now. None when the shot has no line, or the line or voice changed since.
+     */
+    voiceAssetId: z.string().optional(),
+    /** How long that voice line lasts, in seconds, when known. */
+    voiceSec: z.number().positive().optional(),
+    /** Voice lines made for it, newest first (read only: POST /v1/stories/:id/shots/:shotId/voice adds one). */
+    voiceTakes: z.array(takeSchema).default([]),
 });
 export type Shot = z.infer<typeof shotSchema>;
 
@@ -130,6 +141,8 @@ export const styleBibleSchema = z.object({
     lens: text(300).default(""),
     negative: text(300).default(""),
     refAssetIds: z.array(z.string()).max(STORY_LIMITS.maxRefAssets).default([]),
+    /** The voice the story's lines are read in (storyVoice: DEFAULT_SPEECH_VOICE until picked). */
+    voice: speechVoiceSchema.optional(),
 });
 export type StyleBible = z.infer<typeof styleBibleSchema>;
 
@@ -152,6 +165,8 @@ export const storySchema = z.object({
     cast: z.array(characterSchema).default([]),
     locations: z.array(locationSchema).default([]),
     scenes: z.array(sceneSchema).default([]),
+    /** The newest animatic render (read only: POST /v1/stories/:id/animatic makes one); its asset is the video. */
+    animatic: takeSchema.optional(),
 });
 export type Story = z.infer<typeof storySchema>;
 
@@ -334,16 +349,84 @@ export function storyImageModel<T extends Pick<ModelCatalogEntry, "enabled" | "c
 
 export const takeIsRunning = (take: Pick<Take, "status">) => take.status === "queued" || take.status === "running";
 
-/** Sheets or keyframes still being made: clients poll the story while there are any. */
-export function storyHasRunningTakes(story: Pick<Story, "cast" | "locations" | "scenes">): boolean {
-    return [...story.cast, ...story.locations, ...storyShots(story)].some((item) => item.takes.some(takeIsRunning));
+/** Sheets, keyframes, voice lines or an animatic still being made: clients poll the story while there are any. */
+export function storyHasRunningTakes(story: Pick<Story, "cast" | "locations" | "scenes"> & { animatic?: Take }): boolean {
+    return [...story.cast, ...story.locations, ...storyShots(story)].some((item) => item.takes.some(takeIsRunning))
+        || storyShots(story).some((shot) => shot.voiceTakes.some(takeIsRunning))
+        || (!!story.animatic && takeIsRunning(story.animatic));
+}
+
+// ── Voice lines and the animatic ────────────────────────────────────────────
+
+/** The voice a story's lines are read in. */
+export function storyVoice(story: { style: Pick<StyleBible, "voice"> }): SpeechVoice {
+    return story.style.voice ?? DEFAULT_SPEECH_VOICE;
+}
+
+/**
+ * What a shot's voice line says: its voiceover, then its dialogue without the speakers' names ("Mia: Run!" → "Run!").
+ * Empty when the shot has neither.
+ */
+export function shotVoiceLine(shot: Pick<Shot, "dialogue" | "voiceover">): string {
+    const spoken = (shot.dialogue ?? "").split("\n").map((line) => line.replace(/^\s*[^:：\n]{1,40}[:：]\s*/, "").trim()).filter(Boolean).join(" ");
+    return [shot.voiceover?.trim() ?? "", spoken].filter(Boolean).join(" ");
+}
+
+/** The speech model stories read lines with: an enabled text-to-speech model, the quality tier first. */
+export function storySpeechModel<T extends Pick<ModelCatalogEntry, "enabled" | "capabilities" | "tier">>(models: T[]): T | undefined {
+    const usable = models.filter((model) => model.enabled && model.capabilities.includes("text_to_speech"));
+    return usable.find((model) => model.tier === "quality") ?? usable[0];
+}
+
+/** POST /v1/stories/:id/animatic. Like a sheet it reads the saved story and needs no version. */
+export const storyAnimaticRequestSchema = z.object({ resolution: z.enum(["720p", "1080p"]).default("720p") });
+export type StoryAnimaticRequestInput = z.input<typeof storyAnimaticRequestSchema>;
+
+/** A still is held this much longer than its voice line, so the line isn't cut off. */
+const LINE_TAIL_SEC = 0.3;
+
+/**
+ * The animatic as a render: each shot's keyframe held for the shot's length (longer if its voice line runs over) with a
+ * slow zoom, its voice line laid over it and captioned. Shots without a keyframe are left out (`skipped`). The phone
+ * prices it with this and the server renders it, so both agree on its length and credits. Null when no shot has a keyframe.
+ */
+export function animaticPlan(story: Pick<Story, "title" | "idea" | "aspect" | "scenes">, resolution: "720p" | "1080p" = "720p"):
+    { request: RenderRequestInput; durationSec: number; credits: number; skipped: number; voiced: number } | null {
+    const clips: NonNullable<RenderRequestInput["clips"]> = [];
+    const captions: NonNullable<RenderRequestInput["captions"]> = [];
+    let at = 0;
+    let skipped = 0;
+    let voiced = 0;
+    for (const shot of storyShots(story)) {
+        if (!shot.keyframeAssetId) {
+            skipped += 1;
+            continue;
+        }
+        if (clips.length >= RENDER_LIMITS.clips) break;
+        const line = shotVoiceLine(shot);
+        const voice = line && shot.voiceAssetId ? shot.voiceAssetId : undefined;
+        const seconds = Math.min(60, Math.max(shot.durationSec, voice && shot.voiceSec ? Math.round((shot.voiceSec + LINE_TAIL_SEC) * 10) / 10 : 0));
+        clips.push({ assetId: shot.keyframeAssetId, durationSec: seconds, motion: "zoom_in", ...(voice ? { voiceAssetId: voice } : {}) });
+        if (voice) voiced += 1;
+        if (line && captions.length < RENDER_LIMITS.captions) captions.push({ text: line.slice(0, 300), startSec: at, endSec: at + seconds });
+        at += seconds;
+    }
+    if (!clips.length) return null;
+    const durationSec = Math.round(at * 10) / 10;
+    return {
+        request: { kind: "render", title: (story.title || story.idea).slice(0, 200), aspectRatio: story.aspect, resolution, clips, clipAudio: true, captions },
+        durationSec,
+        credits: renderCredits(durationSec),
+        skipped,
+        voiced,
+    };
 }
 
 // ── Responses ───────────────────────────────────────────────────────────────
 
 export const storyResponseSchema = z.object({ story: storyRecordSchema });
 
-/** POST /v1/stories/:id/sheets and /shots/:shotId/keyframes (202): the story with the new take in it. */
+/** POST /v1/stories/:id/sheets, /shots/:shotId/keyframes, /shots/:shotId/voice and /animatic (202): the story with the new take in it. */
 export const storyTakeResponseSchema = z.object({ story: storyRecordSchema, takeId: z.string() });
 export const storySheetResponseSchema = storyTakeResponseSchema;
 

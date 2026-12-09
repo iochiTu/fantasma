@@ -1,5 +1,5 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
+import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, shotVoiceLine, storyVoice, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
 import type { Database, Row, Sql } from "./db";
 
@@ -160,8 +160,11 @@ export type StoryWrite = {
     /** The keyframe picked for one shot of the story. */
     shotKeyframe?: { shotId: string; assetId: string };
 };
-/** What a take belongs to: a character's or a location's reference sheets, or a shot's keyframes. */
-export type TakeTarget = "character" | "location" | "shot";
+/**
+ * What a take belongs to: a character's or a location's reference sheets, a shot's keyframes ("shot") or voice lines
+ * ("voice", target id the shot's), or the story's animatic renders ("animatic", target id the story's).
+ */
+export type TakeTarget = "character" | "location" | "shot" | "voice" | "animatic";
 /** Takes shown per character, location or shot: the newest ones. */
 const TAKES_PER_TARGET = 12;
 export type StoryWriteResult = { ok: true; story: StoryRecord } | { ok: false; reason: "not_found" | "conflict" };
@@ -230,10 +233,14 @@ function storyRefIds(row: Row): string[] {
     return [...new Set([...(style.refAssetIds ?? []), ...cast.flatMap((item) => item.refAssetIds ?? []), ...locations.flatMap((item) => item.refAssetIds ?? [])])];
 }
 
-type TakeList = StoryRecord["cast"][number]["takes"];
+type Take = StoryRecord["cast"][number]["takes"][number];
+/** A take as read, with what only the server looks at: a voice line's voice and its file's length. */
+type TakeRow = Take & { voice?: string; durationSec?: number };
+type TakeList = TakeRow[];
+const publicTake = ({ voice: _voice, durationSec: _durationSec, ...take }: TakeRow): Take => take;
 
 /**
- * Take rows (joined with their jobs) by "kind:target id", newest first. A finished take whose image was deleted
+ * Take rows (joined with their jobs) by "kind:target id", newest first. A finished take whose file was deleted
  * drops out, like a deleted reference image.
  */
 function takesByTarget(rows: Row[]): Map<string, TakeList> {
@@ -244,10 +251,13 @@ function takesByTarget(rows: Row[]): Map<string, TakeList> {
         const key = `${row.target_kind}:${row.target_id}`;
         const list = byTarget.get(key) ?? [];
         if (list.length >= TAKES_PER_TARGET) continue;
+        const kind = row.kind === "render" ? "video" : (row.kind as Take["kind"] | undefined) ?? "image";
         list.push({
-            id: String(row.id), kind: "image", modelId: String(row.model_id), prompt: String(row.prompt), status,
+            id: String(row.id), kind, modelId: String(row.model_id), prompt: String(row.prompt), status,
             credits: Number(row.charged_credits ?? row.held_credits), selected: false, createdAt: time(row.created_at),
             ...(row.asset_id ? { assetId: String(row.asset_id) } : {}),
+            ...(typeof row.voice === "string" ? { voice: row.voice } : {}),
+            ...(row.asset_duration_sec === null || row.asset_duration_sec === undefined ? {} : { durationSec: Number(row.asset_duration_sec) }),
         });
         byTarget.set(key, list);
     }
@@ -267,7 +277,7 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
         const refAssetIds = refs(item.refAssetIds);
         return {
             ...item, refAssetIds, locked: item.locked ?? false,
-            takes: (takes.get(`${kind}:${item.id}`) ?? []).map((take) => ({ ...take, selected: !!take.assetId && refAssetIds.includes(take.assetId) })),
+            takes: (takes.get(`${kind}:${item.id}`) ?? []).map((take) => ({ ...publicTake(take), selected: !!take.assetId && refAssetIds.includes(take.assetId) })),
         };
     };
     const style = json<StoryRecord["style"]>(row.style);
@@ -276,6 +286,8 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
     // A character taken out of the cast drops out of the shots that named it; a removed location, out of its scenes.
     const castIds = new Set(cast.map((character) => character.id));
     const locationIds = new Set(locations.map((location) => location.id));
+    const voice = storyVoice({ style });
+    const animatic = takes.get(`animatic:${String(row.id)}`)?.[0];
     const byScene = new Map<string, Row[]>();
     for (const shot of shots) byScene.set(String(shot.scene_id), [...(byScene.get(String(shot.scene_id)) ?? []), shot]);
     return {
@@ -292,17 +304,27 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
                 // The keyframe picked, while its file exists; else the newest one made, so a batch needs no picking.
                 const picked = typeof shot.keyframe_asset_id === "string" && (!live || live.has(shot.keyframe_asset_id)) ? shot.keyframe_asset_id : undefined;
                 const keyframeAssetId = picked ?? shotTakes.find((take) => take.status === "succeeded" && take.assetId)?.assetId;
+                const lines = {
+                    ...(shot.dialogue === null || shot.dialogue === undefined ? {} : { dialogue: String(shot.dialogue) }),
+                    ...(shot.voiceover === null || shot.voiceover === undefined ? {} : { voiceover: String(shot.voiceover) }),
+                };
+                // The voice line that reads the line as it is now, in the story's voice now: an edit or a new voice needs a new one.
+                const line = shotVoiceLine(lines);
+                const voiceTakes = takes.get(`voice:${String(shot.id)}`) ?? [];
+                const spoken = line ? voiceTakes.find((take) => take.status === "succeeded" && take.assetId && take.prompt === line && take.voice === voice) : undefined;
                 return {
                     id: String(shot.id), order: Number(shot.position), description: String(shot.description), camera: String(shot.camera),
                     durationSec: Number(shot.duration_sec), characterIds: json<string[]>(shot.character_ids).filter((id) => castIds.has(id)),
-                    ...(shot.dialogue === null || shot.dialogue === undefined ? {} : { dialogue: String(shot.dialogue) }),
-                    ...(shot.voiceover === null || shot.voiceover === undefined ? {} : { voiceover: String(shot.voiceover) }),
+                    ...lines,
                     transition: shot.transition as StoryRecord["scenes"][number]["shots"][number]["transition"],
                     ...(keyframeAssetId ? { keyframeAssetId } : {}),
-                    takes: shotTakes.map((take) => ({ ...take, selected: !!take.assetId && take.assetId === keyframeAssetId })),
+                    takes: shotTakes.map((take) => ({ ...publicTake(take), selected: !!take.assetId && take.assetId === keyframeAssetId })),
+                    ...(spoken ? { voiceAssetId: spoken.assetId, ...(spoken.durationSec ? { voiceSec: spoken.durationSec } : {}) } : {}),
+                    voiceTakes: voiceTakes.map((take) => ({ ...publicTake(take), selected: take === spoken })),
                 };
             }),
         })),
+        ...(animatic ? { animatic: { ...publicTake(animatic), selected: true } } : {}),
         version: Number(row.version), createdAt: time(row.created_at), updatedAt: time(row.updated_at),
     };
 }
@@ -1024,9 +1046,10 @@ export class Store {
         const shots = await this.all(sql, "SELECT * FROM story_shots WHERE story_id = $1 ORDER BY position, id", storyId);
         const refs = [...storyRefIds(row), ...shots.flatMap((shot) => (typeof shot.keyframe_asset_id === "string" ? [shot.keyframe_asset_id] : []))];
         const live = refs.length ? new Set((await this.all(sql, "SELECT id FROM assets WHERE user_id = $1 AND id = ANY($2::text[])", userId, refs)).map((asset) => String(asset.id))) : undefined;
-        const takes = await this.all(sql, `SELECT t.id, t.target_kind, t.target_id, t.created_at, j.status, j.model_id, j.prompt, j.held_credits, j.charged_credits,
-                (SELECT a.id FROM assets a WHERE a.job_id = j.id AND a.user_id = $2 ORDER BY a.created_at, a.id LIMIT 1) AS asset_id
+        const takes = await this.all(sql, `SELECT t.id, t.target_kind, t.target_id, t.created_at, j.kind, j.status, j.model_id, j.prompt, j.held_credits, j.charged_credits,
+                j.request->>'voice' AS voice, a.id AS asset_id, a.duration_sec AS asset_duration_sec
             FROM story_takes t JOIN jobs j ON j.id = t.job_id AND j.user_id = $2
+            LEFT JOIN LATERAL (SELECT a.id, a.duration_sec FROM assets a WHERE a.job_id = j.id AND a.user_id = $2 ORDER BY a.created_at, a.id LIMIT 1) a ON true
             WHERE t.story_id = $1 ORDER BY t.created_at DESC, t.id DESC`, storyId, userId);
         return toStory(row, scenes, shots, live, takesByTarget(takes));
     }
