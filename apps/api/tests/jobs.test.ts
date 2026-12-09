@@ -7,6 +7,7 @@ import { apiErrorSchema, assetListSchema, creditsResponseSchema, generationJobRe
 import { createMockAdapter, type FetchLike } from "@fantasmai/model-gateway";
 import { createApp } from "../src/app.ts";
 import { testConfig } from "../src/config.ts";
+import type { Probe, Renderer } from "../src/render.ts";
 import { createServices } from "../src/services.ts";
 import { GatewayError, fakeAdapter, quietLog, setup, type Setup } from "./helpers.ts";
 
@@ -237,6 +238,43 @@ test("image to video: the first frame goes to the provider and becomes the clip'
     const [video] = done.results;
     assert.deepEqual([video.kind, video.contentType, video.durationSec, video.parentAssetIds], ["video", "video/mp4", 6, [frame.id]]);
     assert.equal((await credits(s)).balance, 200 - 8 - 72);
+});
+
+test("a video records the length of its file, not the length asked for", async () => {
+    const measured: number[] = [];
+    let measure: (bytes: Uint8Array) => Promise<Probe | null> = async () => ({ durationSec: 2, hasVideo: true, hasAudio: false, width: 144, height: 256 });
+    const renderer: Renderer = {
+        maxConcurrent: 1, captions: false,
+        render: async () => { throw new Error("no renders here"); },
+        measure: async (bytes, contentType) => {
+            assert.equal(contentType, "video/mp4");
+            measured.push(bytes.length);
+            return measure(bytes);
+        },
+    };
+    const minimax = fakeAdapter("minimax", ["video"], {
+        poll: () => ({ state: "succeeded", output: { url: "data:video/mp4;base64,AAAAGGZ0eXBpc29t", durationSec: 6 } }),
+    });
+    const s = setup({ config: { signupCredits: 500 }, renderer, adapters: () => ({ minimax }) });
+    const clip = { kind: "video", modelId: "minimax-h3", prompt: "slow push in", durationSec: 6, resolution: "768p" };
+    const run = async () => {
+        const started = await job(await s.post("/v1/generations", clip));
+        await s.advance();
+        await s.advance(1000);
+        return getJob(s, started.id);
+    };
+
+    const [short] = (await run()).results;
+    assert.deepEqual([short.durationSec, short.width, short.height], [2, 144, 256], "the provider said 6 s; the file is 2 s");
+    assert.equal(measured.length, 1);
+
+    // Can't tell (no FFmpeg, a file ffprobe can't read): the provider's number stays.
+    measure = async () => null;
+    assert.equal((await run()).results[0].durationSec, 6);
+    measure = async () => { throw new Error("ffprobe exited with 1"); };
+    const fallback = await run();
+    assert.equal(fallback.status, "succeeded", "a failed measurement doesn't fail the job");
+    assert.equal(fallback.results[0].durationSec, 6);
 });
 
 test("with a public media URL, providers get signed links instead of inline bytes", async () => {

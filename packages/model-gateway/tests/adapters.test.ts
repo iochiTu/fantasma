@@ -4,6 +4,7 @@ import {
     createBflAdapter, createMinimaxAdapter, createMinimaxSpeechAdapter, createMockAdapter, GatewayError, minimaxLanguage, mockSpeechSeconds, parseSpeech,
     type FetchLike, type ImageTask, type SpeechTask, type VideoTask,
 } from "../src/index.ts";
+import { MOCK_CLIP } from "../src/mock-clip.ts";
 
 type Call = { url: string; method: string; headers: Record<string, string>; body?: unknown };
 
@@ -152,7 +153,7 @@ test("mock: waits, then returns a real PNG scaled to at most 768px", async () =>
     await assert.rejects(mock.submit(videoTask), (error: GatewayError) => error.code === "INVALID_INPUT");
 });
 
-test("mock video: waits, then returns a playable MP4 with the duration asked for", async () => {
+test("mock video: waits, then returns a playable MP4 and its real length (not the one asked for)", async () => {
     let clock = 1_000;
     const mock = createMockAdapter({ provider: "minimax", kinds: ["video"], now: () => clock });
     assert.deepEqual(mock.kinds, ["video"]);
@@ -164,7 +165,7 @@ test("mock video: waits, then returns a playable MP4 with the duration asked for
     assert.equal(done.state, "succeeded");
     if (done.state !== "succeeded") return;
     assert.equal(done.output.contentType, "video/mp4");
-    assert.equal(done.output.durationSec, 6);
+    assert.equal(done.output.durationSec, MOCK_CLIP.durationSec);
     const mp4 = Buffer.from(done.output.url.replace("data:video/mp4;base64,", ""), "base64");
     assert.equal(mp4.subarray(4, 8).toString("latin1"), "ftyp", "an MP4 starts with an ftyp box");
 

@@ -11,7 +11,7 @@ import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
 import type { PushService } from "./push";
 import { decodeDataUri, imageDimensions, toDataUri } from "./media";
-import { RenderError, type Renderer } from "./render";
+import { RenderError, type Probe, type Renderer } from "./render";
 import type { AssetRow, JobRow, NewJob, Store, TaskRow, UserRow } from "./store";
 
 /** Checks prompts before any credits are held. */
@@ -407,6 +407,7 @@ export class JobRunner {
         const storageKey = `${job.userId}/${assetId}.${extension}`;
         await blobs.put(storageKey, bytes, EXTENSION_CONTENT_TYPES[extension]);
         const size = job.kind === "image" ? imageDimensions(bytes) : undefined;
+        const measured = job.kind === "video" ? await this.measure(job, bytes, contentType, output.durationSec) : null;
         const stored = await store.completeTask(task, {
             id: assetId,
             userId: job.userId,
@@ -414,9 +415,9 @@ export class JobRunner {
             contentType: EXTENSION_CONTENT_TYPES[extension],
             storageKey,
             bytes: bytes.length,
-            width: size?.width ?? output.width,
-            height: size?.height ?? output.height,
-            durationSec: output.durationSec,
+            width: size?.width ?? output.width ?? measured?.width,
+            height: size?.height ?? output.height ?? measured?.height,
+            durationSec: measured?.durationSec ?? output.durationSec,
             source: "generated",
             prompt: job.prompt,
             modelId: job.modelId,
@@ -427,6 +428,26 @@ export class JobRunner {
         // Not stored (the job ended meanwhile, or its account was deleted): don't leave the file behind.
         if (!stored) return void blobs.delete(storageKey).catch(() => undefined);
         await this.finish(job);
+    }
+
+    /**
+     * A video's real length, from the file (ffprobe through the renderer). Providers report the length they were
+     * asked for, which renders, captions and render prices then rely on, so the file wins. Null when it can't be
+     * measured (no FFmpeg, unreadable file): the provider's number is kept.
+     */
+    private async measure(job: JobRow, bytes: Uint8Array, contentType: string, reportedSec: number | undefined): Promise<Probe | null> {
+        const { renderer, log } = this.deps;
+        if (!renderer?.measure) return null;
+        try {
+            const measured = await renderer.measure(bytes, contentType, AbortSignal.timeout(30_000));
+            if (measured && reportedSec !== undefined && Math.abs(measured.durationSec - reportedSec) > 0.5) {
+                log.info(`[jobs] ${job.id}: ${job.modelId} reported ${reportedSec}s, the file is ${measured.durationSec}s`);
+            }
+            return measured;
+        } catch (error) {
+            log.error(`[jobs] could not measure the video of ${job.id}`, error);
+            return null;
+        }
     }
 
     /** Copies a provider output into memory. Provider URLs expire, so this happens as soon as it's ready. */

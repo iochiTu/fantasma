@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { apiErrorSchema, assetSchema, generationJobResponseSchema, meResponseSchema, renderRequestSchema, type AssetKind, type GenerationJob } from "@fantasmai/contracts";
 import { AI_GENERATED_TAG, RenderError, assText, captionsToAss, ffmpegRendererFromEnv, finalArgs, parseProbe, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
+import { createMockAdapter } from "@fantasmai/model-gateway";
 import type { AssetRow } from "../src/store.ts";
 import { setup, type Setup } from "./helpers.ts";
 
@@ -329,6 +330,16 @@ test("ffprobe output: the video track's length wins over the file's", () => {
 // ── A real render (needs FFmpeg) ─────────────────────────────────────────────
 
 const ffmpeg = ffmpegRendererFromEnv(process.env);
+
+test("FFmpeg measures generated videos: the mock's 2-second clip is stored as 2 s, whatever was asked", { skip: !ffmpeg && "FFmpeg is not installed" }, async () => {
+    const s = setup({ config: { signupCredits: 500 }, renderer: ffmpeg!.renderer, adapters: (now) => ({ minimax: createMockAdapter({ provider: "minimax", kinds: ["video"], delayMs: 0, now }) }) });
+    const started = await job(await s.post("/v1/generations", { kind: "video", modelId: "minimax-h3", prompt: "slow push in", durationSec: 10, resolution: "768p" }));
+    await s.advance();
+    await s.advance(1000);
+    const [clip] = (await getJob(s, started.id)).results;
+    assert.ok(clip && Math.abs(clip.durationSec! - 2) < 0.05, `got ${clip?.durationSec}`);
+    assert.equal(await ffmpeg!.renderer.measure(new Uint8Array([1, 2, 3]), "video/mp4", new AbortController().signal).catch(() => "unreadable"), "unreadable");
+});
 
 test("FFmpeg joins a portrait clip with sound and a silent landscape one, with captions and music", { skip: !ffmpeg && "FFmpeg is not installed" }, async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "fantasmai-render-test-"));

@@ -28,6 +28,11 @@ export interface Renderer {
     /** Whether captions can be burned in (FFmpeg built with libass). */
     readonly captions: boolean;
     render(input: RenderInput, signal: AbortSignal): Promise<RenderedVideo>;
+    /**
+     * Reads a generated file's real length and size (ffprobe), so its asset records what was made rather than
+     * what was asked for. Null (or no method) when it can't tell: the provider's numbers are kept.
+     */
+    measure?(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<Probe | null>;
 }
 
 /** A render that failed. Retryable ones (the process was killed, storage hiccups) start over; others fail the job. */
@@ -261,6 +266,18 @@ export class FfmpegRenderer implements Renderer {
     async probe(file: string, cwd: string, signal: AbortSignal): Promise<Probe> {
         const out = await run(this.tools.ffprobe, ["-v", "error", "-print_format", "json", "-show_entries", "format=duration:stream=codec_type,width,height,duration", file], { cwd, signal, stdout: true });
         return parseProbe(JSON.parse(out) as ProbeJson);
+    }
+
+    async measure(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<Probe | null> {
+        const dir = await mkdtemp(path.join(this.tmpDir, "fantasmai-probe-"));
+        try {
+            const file = `in.${CONTENT_TYPE_EXTENSIONS[contentType] ?? "bin"}`;
+            await writeFile(path.join(dir, file), bytes);
+            const probe = await this.probe(file, dir, signal);
+            return probe.durationSec > 0 ? { ...probe, durationSec: Math.round(probe.durationSec * 100) / 100 } : null;
+        } finally {
+            await rm(dir, { recursive: true, force: true });
+        }
     }
 
     async render({ request, assets, read }: RenderInput, signal: AbortSignal): Promise<RenderedVideo> {

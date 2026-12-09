@@ -49,7 +49,7 @@ export function createMockAdapter({ provider, kinds = ["image"], delayMs, now = 
                 readyAt: String(now() + (delayMs ?? (task.kind === "video" ? 8000 : task.kind === "audio" ? 1500 : 2500))),
                 outcome: prompt.includes("mock:moderated") ? "moderated" : prompt.includes("mock:fail") ? "fail" : "ok",
             };
-            if (task.kind === "video") return { ...common, durationSec: String(task.durationSec) };
+            if (task.kind === "video") return common;
             if (task.kind === "audio") return { ...common, text: task.text };
             const scale = Math.min(1, MAX_SIDE / Math.max(task.width, task.height));
             return {
@@ -65,9 +65,9 @@ export function createMockAdapter({ provider, kinds = ["image"], delayMs, now = 
             if (handle.outcome === "moderated") return { state: "failed", error: new GatewayError("MODERATION_BLOCKED", "mock moderation") };
             if (handle.outcome === "fail") return { state: "failed", error: new GatewayError("PROVIDER_FAILED", "mock failure", { retryable: false }) };
             if (handle.kind === "video") {
-                // Always the same 2-second clip; the duration reported is the one asked for, as a provider would.
-                const { width, height, base64 } = MOCK_CLIP;
-                return { state: "succeeded", output: { url: `data:video/mp4;base64,${base64}`, contentType: "video/mp4", width, height, durationSec: Number(handle.durationSec) } };
+                // Always the same 2-second clip, whatever length was asked for, and it says so.
+                const { width, height, durationSec, base64 } = MOCK_CLIP;
+                return { state: "succeeded", output: { url: `data:video/mp4;base64,${base64}`, contentType: "video/mp4", width, height, durationSec } };
             }
             if (handle.kind === "audio") {
                 const durationSec = mockSpeechSeconds(handle.text);
