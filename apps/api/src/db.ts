@@ -423,4 +423,55 @@ const MIGRATIONS = [
     ALTER TABLE assets ADD COLUMN api_key_id TEXT;
     UPDATE assets SET api_key_id = jobs.api_key_id FROM jobs WHERE assets.job_id = jobs.id AND jobs.api_key_id IS NOT NULL;
     `,
+    `
+    -- Long-form stories (PLAN.md §5). The story row holds the idea, the style bible and the cast (JSONB: small,
+    -- edited as a whole); scenes and shots are rows of their own so that takes (a later migration) can point at
+    -- a shot that outlives edits. Every change bumps version; writers name the version they read.
+    CREATE TABLE stories (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        project_id TEXT,
+        title TEXT NOT NULL DEFAULT '',
+        idea TEXT NOT NULL,
+        format TEXT NOT NULL,
+        aspect TEXT NOT NULL,
+        target_sec INTEGER NOT NULL,
+        content_locale TEXT NOT NULL,
+        logline TEXT NOT NULL DEFAULT '',
+        step TEXT NOT NULL DEFAULT 'idea',
+        style JSONB NOT NULL,
+        cast_members JSONB NOT NULL DEFAULT '[]',
+        version INTEGER NOT NULL DEFAULT 1,
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE INDEX stories_user ON stories(user_id, updated_at DESC);
+    CREATE TABLE story_scenes (
+        id TEXT PRIMARY KEY,
+        story_id TEXT NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        summary TEXT NOT NULL DEFAULT '',
+        target_sec REAL
+    );
+    CREATE INDEX story_scenes_story ON story_scenes(story_id, position);
+    CREATE TABLE story_shots (
+        id TEXT PRIMARY KEY,
+        story_id TEXT NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+        scene_id TEXT NOT NULL REFERENCES story_scenes(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        description TEXT NOT NULL,
+        camera TEXT NOT NULL DEFAULT '',
+        duration_sec REAL NOT NULL,
+        character_ids JSONB NOT NULL DEFAULT '[]',
+        dialogue TEXT,
+        voiceover TEXT,
+        transition TEXT NOT NULL DEFAULT 'cut'
+    );
+    CREATE INDEX story_shots_scene ON story_shots(scene_id, position);
+    CREATE INDEX story_shots_story ON story_shots(story_id);
+    ALTER TABLE stories ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE story_scenes ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE story_shots ENABLE ROW LEVEL SECURITY;
+    `,
 ];

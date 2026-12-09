@@ -5,6 +5,11 @@ import { generationStatusSchema } from "./generation";
 /**
  * Story pipeline data (PLAN.md §5). These rows are owned by the server: background jobs update takes
  * while people edit, so they live in Postgres, and canvas documents only reference their ids.
+ *
+ * The script is drafted in two steps, so each text-model call stays small even for a ten-minute story:
+ * POST /v1/stories/:id/script/draft writes the logline, cast and scenes (title, summary, length), and
+ * POST /v1/stories/:id/scenes/:sceneId/shots/draft writes one scene's shots. Every change names the story's
+ * `version`; a stale one gets STORY_CHANGED (409), so two devices can't overwrite each other's edits.
  */
 
 export const storyFormatSchema = z.enum(["long", "short"]);
@@ -12,6 +17,24 @@ export const STORY_STEPS = ["idea", "script", "cast", "storyboard", "export"] as
 export const storyStepSchema = z.enum(STORY_STEPS);
 export const SHOT_TRANSITIONS = ["cut", "continue", "crossfade"] as const;
 export const shotTransitionSchema = z.enum(SHOT_TRANSITIONS);
+
+export const STORY_LIMITS = {
+    ideaChars: 2000,
+    titleChars: 120,
+    loglineChars: 500,
+    minTargetSec: 30,
+    maxTargetSec: 600,
+    maxScenes: 30,
+    maxShotsPerScene: 24,
+    maxShots: 200,
+    maxCast: 12,
+    maxRefAssets: 8,
+    noteChars: 500,
+} as const;
+/** Target lengths offered for a story, in seconds (1, 3, 5 and 10 minutes). */
+export const STORY_TARGETS_SEC = [60, 180, 300, 600] as const;
+
+const text = (max: number) => z.string().trim().max(max);
 
 export const takeSchema = z.object({
     id: z.string(),
@@ -29,9 +52,11 @@ export type Take = z.infer<typeof takeSchema>;
 export const shotSchema = z.object({
     id: z.string(),
     order: z.number().int().nonnegative(),
+    /** What the shot shows, in the story's content language. Keyframe and clip prompts are built from it. */
     description: z.string(),
     camera: z.string().default(""),
     durationSec: z.number().positive().max(30),
+    /** Ids from the story's cast. */
     characterIds: z.array(z.string()).default([]),
     dialogue: z.string().optional(),
     voiceover: z.string().optional(),
@@ -45,6 +70,8 @@ export const sceneSchema = z.object({
     order: z.number().int().nonnegative(),
     title: z.string(),
     summary: z.string().default(""),
+    /** The length the script planned for the scene; its shots' lengths add up to roughly this. */
+    targetSec: z.number().positive().optional(),
     shots: z.array(shotSchema),
 });
 export type Scene = z.infer<typeof sceneSchema>;
@@ -52,6 +79,7 @@ export type Scene = z.infer<typeof sceneSchema>;
 export const characterSchema = z.object({
     id: z.string(),
     name: z.string().min(1),
+    /** What the character looks like, for reference sheets and every keyframe they appear in. */
     description: z.string(),
     voiceId: z.string().optional(),
     refAssetIds: z.array(z.string()).default([]),
@@ -59,19 +87,23 @@ export const characterSchema = z.object({
 export type Character = z.infer<typeof characterSchema>;
 
 export const styleBibleSchema = z.object({
-    preset: z.string().default("cinematic"),
-    palette: z.string().default(""),
-    lighting: z.string().default(""),
-    lens: z.string().default(""),
-    negative: z.string().default(""),
-    refAssetIds: z.array(z.string()).default([]),
+    preset: text(40).default("cinematic"),
+    palette: text(300).default(""),
+    lighting: text(300).default(""),
+    lens: text(300).default(""),
+    negative: text(300).default(""),
+    refAssetIds: z.array(z.string()).max(STORY_LIMITS.maxRefAssets).default([]),
 });
 export type StyleBible = z.infer<typeof styleBibleSchema>;
 
 export const storySchema = z.object({
     id: z.string(),
-    projectId: z.string(),
+    /** The web canvas project the story belongs to, if any. */
+    projectId: z.string().nullable().default(null),
+    /** Empty until the user names it or the script draft does; show the idea instead. */
     title: z.string(),
+    /** The user's idea, as they wrote it. */
+    idea: z.string().default(""),
     format: storyFormatSchema,
     aspect: aspectRatioSchema,
     targetSec: z.number().positive(),
@@ -85,6 +117,14 @@ export const storySchema = z.object({
 });
 export type Story = z.infer<typeof storySchema>;
 
+/** A story as the API returns it: with the version the next change must name. */
+export const storyRecordSchema = storySchema.extend({
+    version: z.number().int().positive(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+});
+export type StoryRecord = z.infer<typeof storyRecordSchema>;
+
 export function storyShots(story: Pick<Story, "scenes">): Shot[] {
     return [...story.scenes].sort((a, b) => a.order - b.order).flatMap((scene) => [...scene.shots].sort((a, b) => a.order - b.order));
 }
@@ -92,3 +132,117 @@ export function storyShots(story: Pick<Story, "scenes">): Shot[] {
 export function storyDurationSec(story: Pick<Story, "scenes">): number {
     return storyShots(story).reduce((sum, shot) => sum + shot.durationSec, 0);
 }
+
+// ── Requests ────────────────────────────────────────────────────────────────
+
+const versionField = z.number().int().positive();
+
+/** A character as clients send it: `id` keeps an existing one (and the shots that name it); without it, a new one. */
+export const characterInputSchema = z.object({
+    id: z.string().optional(),
+    name: z.string().trim().min(1).max(60),
+    description: text(1000).default(""),
+    voiceId: z.string().max(100).optional(),
+    refAssetIds: z.array(z.string()).max(STORY_LIMITS.maxRefAssets).default([]),
+});
+export type CharacterInput = z.infer<typeof characterInputSchema>;
+
+/** POST /v1/stories */
+export const storyCreateRequestSchema = z.object({
+    idea: z.string().trim().min(1).max(STORY_LIMITS.ideaChars),
+    title: text(STORY_LIMITS.titleChars).optional(),
+    format: storyFormatSchema.default("long"),
+    aspect: aspectRatioSchema.default("16:9"),
+    targetSec: z.number().int().min(STORY_LIMITS.minTargetSec).max(STORY_LIMITS.maxTargetSec).default(180),
+    /** Default: the request's language. */
+    contentLocale: z.string().min(2).max(35).optional(),
+    style: styleBibleSchema.default({}),
+    projectId: z.string().min(1).max(200).optional(),
+});
+export type StoryCreateRequest = z.infer<typeof storyCreateRequestSchema>;
+
+/** PATCH /v1/stories/:id: the fields to change. `style` and `cast` replace the whole style or cast. */
+export const storyUpdateRequestSchema = z.object({
+    version: versionField,
+    title: text(STORY_LIMITS.titleChars).optional(),
+    idea: z.string().trim().min(1).max(STORY_LIMITS.ideaChars).optional(),
+    logline: text(STORY_LIMITS.loglineChars).optional(),
+    step: storyStepSchema.optional(),
+    aspect: aspectRatioSchema.optional(),
+    targetSec: z.number().int().min(STORY_LIMITS.minTargetSec).max(STORY_LIMITS.maxTargetSec).optional(),
+    contentLocale: z.string().min(2).max(35).optional(),
+    style: styleBibleSchema.optional(),
+    cast: z.array(characterInputSchema).max(STORY_LIMITS.maxCast).optional(),
+    projectId: z.string().min(1).max(200).nullable().optional(),
+});
+export type StoryUpdateRequest = z.infer<typeof storyUpdateRequestSchema>;
+
+/** A shot as clients send it: `id` keeps an existing shot (and, later, its takes). Empty dialogue or voiceover means none. */
+export const shotInputSchema = z.object({
+    id: z.string().optional(),
+    description: z.string().trim().min(1).max(1000),
+    camera: text(200).default(""),
+    durationSec: z.number().positive().max(30),
+    characterIds: z.array(z.string()).max(STORY_LIMITS.maxCast).default([]),
+    dialogue: text(1000).optional(),
+    voiceover: text(1000).optional(),
+    transition: shotTransitionSchema.default("cut"),
+});
+export type ShotInput = z.infer<typeof shotInputSchema>;
+
+export const sceneInputSchema = z.object({
+    id: z.string().optional(),
+    title: z.string().trim().min(1).max(STORY_LIMITS.titleChars),
+    summary: text(2000).default(""),
+    targetSec: z.number().positive().max(STORY_LIMITS.maxTargetSec).optional(),
+    shots: z.array(shotInputSchema).max(STORY_LIMITS.maxShotsPerScene).default([]),
+});
+export type SceneInput = z.infer<typeof sceneInputSchema>;
+
+/** PUT /v1/stories/:id/script: the whole script, in order. Scenes and shots left out are deleted. */
+export const storyScriptRequestSchema = z.object({
+    version: versionField,
+    scenes: z.array(sceneInputSchema).max(STORY_LIMITS.maxScenes)
+        .refine((scenes) => scenes.reduce((sum, scene) => sum + scene.shots.length, 0) <= STORY_LIMITS.maxShots, "too_many_shots"),
+});
+export type StoryScriptRequest = z.infer<typeof storyScriptRequestSchema>;
+
+/** POST /v1/stories/:id/script/draft. Replaces the scenes (and their shots); keeps a cast the story already has. */
+export const storyScriptDraftRequestSchema = z.object({ version: versionField });
+
+/** POST /v1/stories/:id/scenes/:sceneId/shots/draft. Replaces that scene's shots. */
+export const sceneShotsDraftRequestSchema = z.object({
+    version: versionField,
+    /** What to change, in the user's words ("more close-ups", "end on the moon"). */
+    note: text(STORY_LIMITS.noteChars).optional(),
+    /** The video model the clips will use: shot lengths are snapped to the lengths it can make. */
+    videoModelId: z.string().min(1).optional(),
+});
+
+// ── Responses ───────────────────────────────────────────────────────────────
+
+export const storyResponseSchema = z.object({ story: storyRecordSchema });
+
+export const storyDraftResponseSchema = z.object({
+    story: storyRecordSchema,
+    /** Credits the draft cost (text model tokens). */
+    credits: z.number().int().nonnegative(),
+});
+
+export const storySummarySchema = z.object({
+    id: z.string(),
+    title: z.string(),
+    idea: z.string(),
+    format: storyFormatSchema,
+    aspect: aspectRatioSchema,
+    targetSec: z.number().positive(),
+    step: storyStepSchema,
+    sceneCount: z.number().int().nonnegative(),
+    shotCount: z.number().int().nonnegative(),
+    durationSec: z.number().nonnegative(),
+    updatedAt: z.string(),
+});
+export type StorySummary = z.infer<typeof storySummarySchema>;
+
+/** GET /v1/stories: newest change first. */
+export const storyListResponseSchema = z.object({ stories: z.array(storySummarySchema) });

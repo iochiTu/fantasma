@@ -13,6 +13,7 @@
   "IDEMPOTENCY_KEY_REUSED": "This Idempotency-Key was already used for a different request.",
   "SYNC_CONFLICT": "This changed on another device in the meantime. Sync again to merge both.",
   "ASSET_IN_USE": "This file is being used by a job that hasn't finished. Try again when it's done.",
+  "STORY_CHANGED": "This story was changed somewhere else. Reload it and try again.",
   "STORAGE_QUOTA_EXCEEDED": "Your cloud storage is full. Delete some work to free up space.",
   "REFERRAL_CODE_INVALID": "That invite code doesn't work. Check it and try again.",
   "REFERRAL_NOT_ELIGIBLE": "Invite codes are for new accounts, and each account can use only one.",

@@ -53,6 +53,12 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Short Story (mobile `short-story.tsx`): `POST /v1/shorts/draft` has `text-quality` draft 3–8 shots as JSON (`apps/api/src/shorts.ts`;
   with the mock text provider it returns a free draft made from the idea); the phone keeps the shot list (`src/shortStory.ts`,
   AsyncStorage), starts the clips a few at a time and then calls `/v1/renders` (`shortRenderRequest` in contracts).
+  Stories (long-form, `apps/api/src/stories.ts`, types in contracts `story.ts`): the server keeps them in `stories` (style and cast
+  as JSONB), `story_scenes` and `story_shots` (`/v1/stories`, session only). Every change sends the story's `version`; a stale one gets
+  `STORY_CHANGED` (409). `text-quality` drafts in two steps so each call stays small: `POST /v1/stories/:id/script/draft` writes the
+  logline, cast and scenes (replacing the scenes, keeping an existing cast), and `POST /v1/stories/:id/scenes/:sceneId/shots/draft`
+  writes one scene's shots; `PUT /v1/stories/:id/script` saves the edited script, keeping the scene and shot ids it names. With the
+  mock text provider both drafts are free and made from the idea.
   Credit packs (`/v1/billing/*`) sell through Stripe Checkout with `STRIPE_SECRET_KEY` (use an `sk_test_` key; payments that
   clear later need the webhook: `stripe listen --forward-to localhost:8787/v1/billing/webhook` and its `STRIPE_WEBHOOK_SECRET`);
   without a key a mock adds the credits without paying.

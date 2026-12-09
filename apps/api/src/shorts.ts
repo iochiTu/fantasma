@@ -12,7 +12,7 @@ const FALLBACK_DURATIONS = [4, 6, 8, 10];
 
 type ShortDeps = { catalog: Catalog; text: TextService; moderator: Moderator };
 
-function languageName(tag: string): string {
+export function languageName(tag: string): string {
     try {
         return new Intl.DisplayNames(["en"], { type: "language" }).of(tag) ?? tag;
     } catch {
@@ -60,7 +60,7 @@ export function parseDraft(reply: string, durations: number[]): ShortDraft | nul
     return parsed.success ? parsed.data : null;
 }
 
-const CAMERAS = ["wide establishing shot", "medium shot", "close-up", "tracking shot", "low-angle shot", "over-the-shoulder shot", "aerial shot", "slow push-in"];
+export const CAMERAS = ["wide establishing shot", "medium shot", "close-up", "tracking shot", "low-angle shot", "over-the-shoulder shot", "aerial shot", "slow push-in"];
 
 /** Development without a text provider: a draft made from the idea itself, so the rest of the flow can be tried. */
 export function mockDraft(request: ShortDraftRequest, durations: number[]): ShortDraft {

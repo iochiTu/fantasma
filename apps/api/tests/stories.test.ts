@@ -1,0 +1,279 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { apiErrorSchema, meResponseSchema, storyDraftResponseSchema, storyListResponseSchema, storyResponseSchema, type StoryRecord } from "@fantasmai/contracts";
+import { createMockAdapter, createMockChatProvider, type ChatProvider, type ChatRequest } from "@fantasmai/model-gateway";
+import { parseScript, parseShots, resolveScript, sceneCountFor, shotCountFor } from "../src/stories.ts";
+import { fakeAdapter, setup, type Setup } from "./helpers.ts";
+
+/** A text provider that answers each request with the next of `replies`. */
+function fakeChat(...replies: string[]): ChatProvider & { requests: ChatRequest[] } {
+    const requests: ChatRequest[] = [];
+    return {
+        provider: "openrouter",
+        mode: "live",
+        requests,
+        async complete(request) {
+            requests.push(request);
+            const content = replies[Math.min(requests.length - 1, replies.length - 1)];
+            return { id: `gen-${requests.length}`, object: "chat.completion", model: request.model, choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }], usage: { prompt_tokens: 1500, completion_tokens: 600 } };
+        },
+        async *stream() { throw new Error("not used"); },
+    };
+}
+
+const mockChat = () => ({ openrouter: createMockChatProvider({ provider: "openrouter" }) });
+const withVideo = (now: () => number) => ({ bfl: createMockAdapter({ provider: "bfl", now }), minimax: fakeAdapter("minimax", ["video"]) });
+
+const json = (init: RequestInit & { user?: string }, body: unknown): RequestInit & { user?: string } => ({ ...init, body: JSON.stringify(body) });
+const story = async (res: Response) => {
+    assert.ok(res.ok, `${res.status} ${await res.clone().text()}`);
+    return storyResponseSchema.parse(await res.json()).story;
+};
+const draft = async (res: Response) => {
+    assert.equal(res.status, 200, await res.clone().text());
+    return storyDraftResponseSchema.parse(await res.json());
+};
+const errorOf = async (res: Response) => apiErrorSchema.parse(await res.json()).error;
+const create = (s: Setup, body: Record<string, unknown> = {}, headers: Record<string, string> = {}) =>
+    s.call("/v1/stories", json({ method: "POST", headers }, { idea: "a fox who wants to touch the moon", ...body }));
+
+test("stories are made, listed, read, renamed and deleted by their owner only", async () => {
+    const s = setup({ chat: mockChat() });
+    const created = await story(await create(s, { targetSec: 300, aspect: "9:16" }, { "Accept-Language": "es" }));
+    assert.equal(created.version, 1);
+    assert.equal(created.title, "");
+    assert.equal(created.contentLocale, "es", "the script is written in the request's language unless the client says otherwise");
+    assert.equal(created.step, "idea");
+    assert.equal(created.projectId, null);
+    assert.deepEqual(created.scenes, []);
+    assert.equal(created.style.preset, "cinematic");
+
+    const renamed = await story(await s.call(`/v1/stories/${created.id}`, json({ method: "PATCH" }, { version: 1, title: "El zorro", step: "cast" })));
+    assert.equal(renamed.version, 2);
+    assert.equal(renamed.title, "El zorro");
+    assert.equal(renamed.step, "cast");
+
+    const listed = storyListResponseSchema.parse(await (await s.call("/v1/stories")).json()).stories;
+    assert.deepEqual(listed.map((item) => [item.id, item.title, item.targetSec, item.shotCount]), [[created.id, "El zorro", 300, 0]]);
+
+    // Someone else sees nothing and can't touch it; an API key can't reach stories at all.
+    assert.equal(storyListResponseSchema.parse(await (await s.call("/v1/stories", { user: "bob00001" })).json()).stories.length, 0);
+    assert.equal((await s.call(`/v1/stories/${created.id}`, { user: "bob00001" })).status, 404);
+    assert.equal((await s.call(`/v1/stories/${created.id}`, json({ method: "PATCH", user: "bob00001" }, { version: 2, title: "Mine" }))).status, 404);
+    assert.equal((await s.call(`/v1/stories/${created.id}`, { method: "DELETE", user: "bob00001" })).status, 404);
+    const key = await (await s.post("/v1/api-keys", { name: "agent" })).json() as { secret: string };
+    assert.equal((await s.app.request("/v1/stories", { headers: { Authorization: `Bearer ${key.secret}` } })).status, 403);
+
+    assert.equal((await s.call(`/v1/stories/${created.id}`, { method: "DELETE" })).status, 204);
+    assert.equal((await s.call(`/v1/stories/${created.id}`)).status, 404);
+});
+
+test("a stale version is refused with STORY_CHANGED, in the request's language", async () => {
+    const s = setup({ chat: mockChat() });
+    const created = await story(await create(s));
+    await story(await s.call(`/v1/stories/${created.id}`, json({ method: "PATCH" }, { version: 1, logline: "Phone edit" })));
+    const res = await s.call(`/v1/stories/${created.id}`, json({ method: "PATCH", headers: { "Accept-Language": "es" } }, { version: 1, logline: "Web edit" }));
+    assert.equal(res.status, 409);
+    const error = await errorOf(res);
+    assert.equal(error.code, "STORY_CHANGED");
+    assert.match(error.message, /historia/);
+    assert.equal((await story(await s.call(`/v1/stories/${created.id}`))).logline, "Phone edit");
+
+    // A draft with a stale version is refused before anything is spent.
+    assert.equal((await errorOf(await s.post(`/v1/stories/${created.id}/script/draft`, { version: 1 }))).code, "STORY_CHANGED");
+});
+
+test("without a text provider, development drafts a free outline and free shots from the idea", async () => {
+    const s = setup({ chat: mockChat() });
+    const created = await story(await create(s, { targetSec: 180 }));
+    const outlined = await draft(await s.post(`/v1/stories/${created.id}/script/draft`, { version: 1 }));
+    assert.equal(outlined.credits, 0);
+    const script = outlined.story;
+    assert.equal(script.version, 2);
+    assert.equal(script.step, "script");
+    assert.equal(script.title, "a fox who wants to touch the moon");
+    assert.equal(script.scenes.length, sceneCountFor(180));
+    assert.deepEqual(script.cast.map((character) => character.name), ["Mock hero"]);
+    assert.ok(script.scenes.every((scene) => scene.shots.length === 0 && scene.targetSec === 36));
+
+    const [first] = script.scenes;
+    const shot = await draft(await s.post(`/v1/stories/${created.id}/scenes/${first.id}/shots/draft`, { version: 2 }));
+    const shots = shot.story.scenes[0].shots;
+    assert.equal(shots.length, shotCountFor(36));
+    assert.ok(shots.every((item) => item.durationSec === 6 && item.characterIds[0] === script.cast[0].id));
+    assert.deepEqual(shots.map((item) => item.order), [0, 1, 2, 3, 4, 5]);
+    const [summary] = storyListResponseSchema.parse(await (await s.call("/v1/stories")).json()).stories;
+    assert.deepEqual([summary.sceneCount, summary.shotCount, summary.durationSec], [5, 6, 36]);
+
+    assert.equal((await s.post(`/v1/stories/${created.id}/scenes/sc_nope/shots/draft`, { version: 3 })).status, 404);
+});
+
+const scriptJson = JSON.stringify({
+    title: "El zorro y la luna",
+    logline: "Un zorro intenta tocar la luna.",
+    cast: [{ name: "Rojo", description: "Un zorro rojo pequeño con una bufanda azul" }, { name: "Búho", description: "Un búho gris y viejo" }],
+    scenes: [
+        { title: "La noche", summary: "Rojo mira la luna desde su madriguera.", targetSec: 20 },
+        { title: "La colina", summary: "Rojo sube la colina nevada; Búho le advierte.", targetSec: "lots" },
+        { title: "", summary: "untitled scenes are dropped" },
+    ],
+});
+
+const shotsJson = JSON.stringify({
+    shots: [
+        { description: "Rojo asoma la cabeza de la madriguera", camera: "primer plano", durationSec: 5, characters: ["rojo"], dialogue: "", voiceover: "Cada noche miraba la luna.", transition: "cut" },
+        { description: "La luna llena sobre el bosque nevado", camera: "plano general", durationSec: 30, characters: ["Nadie"], transition: "fade" },
+        { description: "Búho observa desde una rama", camera: "contrapicado", durationSec: 7, characters: ["Búho", "Rojo"], dialogue: "Búho: No llegarás.", transition: "continue" },
+    ],
+});
+
+test("the text model writes the outline, then each scene's shots, charged by tokens", async () => {
+    const chat = fakeChat(scriptJson, shotsJson, scriptJson);
+    const s = setup({ chat: { openrouter: chat }, adapters: withVideo });
+    const created = await story(await create(s, { targetSec: 60 }, { "Accept-Language": "es" }));
+    const outlined = await draft(await s.post(`/v1/stories/${created.id}/script/draft`, { version: 1 }));
+    assert.ok(outlined.credits > 0);
+    const script = outlined.story;
+    assert.equal(script.title, "El zorro y la luna");
+    assert.equal(script.logline, "Un zorro intenta tocar la luna.");
+    assert.deepEqual(script.cast.map((character) => character.name), ["Rojo", "Búho"]);
+    assert.deepEqual(script.scenes.map((scene) => [scene.title, scene.targetSec]), [["La noche", 20], ["La colina", 30]], "a scene without a usable length gets an even share");
+    const [system] = chat.requests[0].messages;
+    assert.match(String(system.content), /in Spanish/);
+    assert.match(String(system.content), /About 2 scenes/);
+    assert.deepEqual(chat.requests[0].response_format, { type: "json_object" });
+
+    const [rojo, buho] = script.cast;
+    const second = script.scenes[1];
+    const shotted = await draft(await s.post(`/v1/stories/${created.id}/scenes/${second.id}/shots/draft`, { version: 2, note: "más primeros planos", videoModelId: "minimax-h3" }));
+    assert.ok(shotted.credits > 0);
+    const shots = shotted.story.scenes[1].shots;
+    assert.deepEqual(shots.map((shot) => shot.durationSec), [6, 15, 8], "snapped to the video model's lengths");
+    assert.deepEqual(shots.map((shot) => shot.characterIds), [[rojo.id], [], [buho.id, rojo.id]], "names become cast ids; unknown names are dropped");
+    assert.deepEqual(shots.map((shot) => shot.transition), ["cut", "cut", "continue"]);
+    assert.equal(shots[0].dialogue, undefined, "empty dialogue is none");
+    assert.equal(shots[0].voiceover, "Cada noche miraba la luna.");
+    const shotPrompt = String(chat.requests[1].messages[0].content);
+    assert.match(shotPrompt, /scene 2, "La colina"/);
+    assert.match(shotPrompt, /más primeros planos/);
+    assert.match(shotPrompt, /- Rojo: Un zorro rojo/);
+
+    const me = meResponseSchema.parse(await (await s.call("/v1/me")).json());
+    assert.equal(me.credits.balance, 100 - outlined.credits - shotted.credits);
+
+    // Drafting the outline again keeps the cast (and the title and logline the story now has) and replaces the scenes.
+    const again = await draft(await s.post(`/v1/stories/${created.id}/script/draft`, { version: 3 }));
+    assert.deepEqual(again.story.cast.map((character) => character.id), [rojo.id, buho.id]);
+    assert.ok(again.story.scenes.every((scene) => scene.shots.length === 0 && !script.scenes.some((old) => old.id === scene.id)));
+    assert.match(String(chat.requests[2].messages[0].content), /cast is already chosen/);
+});
+
+test("unusable replies fail, and ideas, notes and drafts go through moderation", async () => {
+    const prose = setup({ chat: { openrouter: fakeChat("Sure! Scene one: a fox…") } });
+    const created = await story(await create(prose));
+    assert.equal((await errorOf(await prose.post(`/v1/stories/${created.id}/script/draft`, { version: 1 }))).code, "PROVIDER_FAILED");
+    assert.equal((await story(await prose.call(`/v1/stories/${created.id}`))).version, 1, "nothing was written");
+
+    const moderator = { checkPrompt: async (text: string) => ({ allowed: !text.includes("forbidden") }) };
+    const blockedIdea = setup({ chat: { openrouter: fakeChat(scriptJson) }, moderator });
+    const bad = await story(await create(blockedIdea, { idea: "something forbidden" }));
+    assert.equal((await errorOf(await blockedIdea.post(`/v1/stories/${bad.id}/script/draft`, { version: 1 }))).code, "MODERATION_BLOCKED");
+
+    const blockedDraft = setup({ chat: { openrouter: fakeChat(scriptJson.replace("bufanda azul", "forbidden"), shotsJson) }, moderator });
+    const fox = await story(await create(blockedDraft));
+    assert.equal((await errorOf(await blockedDraft.post(`/v1/stories/${fox.id}/script/draft`, { version: 1 }))).code, "MODERATION_BLOCKED");
+
+    const blockedNote = setup({ chat: { openrouter: fakeChat(scriptJson, shotsJson) }, moderator });
+    const outlined = (await draft(await blockedNote.post(`/v1/stories/${(await story(await create(blockedNote))).id}/script/draft`, { version: 1 }))).story;
+    const res = await blockedNote.post(`/v1/stories/${outlined.id}/scenes/${outlined.scenes[0].id}/shots/draft`, { version: 2, note: "make it forbidden" });
+    assert.equal((await errorOf(res)).code, "MODERATION_BLOCKED");
+});
+
+test("an edited script keeps the ids it names, moves shots between scenes and deletes what it leaves out", async () => {
+    const s = setup({ chat: mockChat() });
+    const created = await story(await create(s, { targetSec: 120 }));
+    let current: StoryRecord = (await draft(await s.post(`/v1/stories/${created.id}/script/draft`, { version: 1 }))).story;
+    for (const scene of current.scenes.slice(0, 2)) {
+        current = (await draft(await s.post(`/v1/stories/${created.id}/scenes/${scene.id}/shots/draft`, { version: current.version }))).story;
+    }
+    const [a, b, c] = current.scenes;
+    const hero = current.cast[0].id;
+    const moved = a.shots[0];
+    const other = await story(await create(s, {}, {}));
+    const body = {
+        version: current.version,
+        scenes: [
+            // b first now, with a's first shot moved into it and a brand-new shot.
+            { id: b.id, title: "B, renamed", summary: b.summary, shots: [
+                { id: moved.id, description: "moved here", durationSec: 4, characterIds: [hero, "ch_gone"], dialogue: "" },
+                ...b.shots.map((shot) => ({ ...shot, takes: undefined })),
+                { description: "a new shot", durationSec: 8, voiceover: "New line" },
+            ] },
+            { id: a.id, title: a.title, shots: a.shots.slice(1).map((shot) => ({ id: shot.id, description: shot.description, durationSec: shot.durationSec })) },
+            // An id from another story (or made up) doesn't take anything over: it becomes a new scene.
+            { id: other.id, title: "New scene" },
+        ],
+    };
+    const edited = await story(await s.call(`/v1/stories/${created.id}/script`, json({ method: "PUT" }, body)));
+    assert.equal(edited.version, current.version + 1);
+    assert.deepEqual(edited.scenes.map((scene) => scene.title), ["B, renamed", a.title, "New scene"]);
+    assert.deepEqual(edited.scenes.slice(0, 2).map((scene) => scene.id), [b.id, a.id]);
+    assert.notEqual(edited.scenes[2].id, other.id);
+    assert.ok(!edited.scenes.some((scene) => scene.id === c.id), "scenes left out are deleted");
+    const [bShots, aShots] = [edited.scenes[0].shots, edited.scenes[1].shots];
+    assert.equal(bShots[0].id, moved.id);
+    assert.deepEqual(bShots[0].characterIds, [hero], "ids not in the cast are dropped");
+    assert.equal(bShots[0].dialogue, undefined);
+    assert.deepEqual(bShots.slice(1, -1).map((shot) => shot.id), b.shots.map((shot) => shot.id));
+    assert.match(bShots.at(-1)!.id, /^sh_/);
+    assert.deepEqual(aShots.map((shot) => shot.id), a.shots.slice(1).map((shot) => shot.id));
+    assert.deepEqual(edited.scenes.flatMap((scene) => scene.shots.map((shot) => shot.order)), [...bShots.keys(), ...aShots.keys()]);
+
+    // Taking a character out of the cast takes them out of the shots too.
+    const recast = await story(await s.call(`/v1/stories/${created.id}`, json({ method: "PATCH" }, { version: edited.version, cast: [{ name: "Someone new" }] })));
+    assert.notEqual(recast.cast[0].id, hero);
+    assert.deepEqual(recast.scenes[0].shots[0].characterIds, []);
+
+    const tooMany = { version: recast.version, scenes: Array.from({ length: 9 }, (_, index) => ({ title: `S${index}`, shots: Array.from({ length: 23 }, () => ({ description: "x", durationSec: 4 })) })) };
+    assert.equal((await s.call(`/v1/stories/${created.id}/script`, json({ method: "PUT" }, tooMany))).status, 422);
+});
+
+test("reference images must be the user's own images", async () => {
+    const s = setup({ chat: mockChat() });
+    const created = await story(await create(s));
+    const me = meResponseSchema.parse(await (await s.call("/v1/me")).json());
+    await s.services.store.createAsset({ id: "a_mine", userId: me.user.id, kind: "image", contentType: "image/png", storageKey: `${me.user.id}/a_mine.png`, bytes: 10, source: "upload", parentAssetIds: [] });
+    const styled = await story(await s.call(`/v1/stories/${created.id}`, json({ method: "PATCH" }, { version: 1, style: { preset: "anime", refAssetIds: ["a_mine"] }, cast: [{ name: "Rojo", refAssetIds: ["a_mine"] }] })));
+    assert.deepEqual(styled.style.refAssetIds, ["a_mine"]);
+    assert.deepEqual(styled.cast[0].refAssetIds, ["a_mine"]);
+    const res = await s.call(`/v1/stories/${created.id}`, json({ method: "PATCH" }, { version: 2, cast: [{ name: "Rojo", refAssetIds: ["a_someone_elses"] }] }));
+    assert.deepEqual((await errorOf(res)).fields, { "cast.0.refAssetIds": ["not_found"] });
+    assert.equal((await create(s, { targetSec: 5000 })).status, 422);
+});
+
+test("deleting the account deletes its stories", async () => {
+    const s = setup({ chat: mockChat() });
+    const created = await story(await create(s));
+    await draft(await s.post(`/v1/stories/${created.id}/script/draft`, { version: 1 }));
+    assert.equal((await s.call("/v1/me", json({ method: "DELETE" }, { confirm: true }))).status, 200);
+    const rows = await s.services.database.query("SELECT (SELECT count(*) FROM stories) AS stories, (SELECT count(*) FROM story_scenes) AS scenes", []);
+    assert.deepEqual([Number(rows.rows[0].stories), Number(rows.rows[0].scenes)], [0, 0]);
+});
+
+test("outline and shot replies are tidied", () => {
+    assert.equal(parseScript("no json here", 60), null);
+    assert.equal(parseScript(JSON.stringify({ scenes: [] }), 60), null);
+    const many = parseScript(JSON.stringify({ scenes: Array.from({ length: 40 }, (_, n) => ({ title: `S${n}`, targetSec: 9999 })) }), 600);
+    assert.equal(many?.scenes.length, 30);
+    assert.equal(many?.scenes[0].targetSec, 600);
+    const cast = [{ id: "ch_1", name: "Rojo", description: "", refAssetIds: [] }];
+    assert.equal(parseShots(JSON.stringify({ shots: [{ description: "  " }] }), [6], cast), null);
+    const shots = parseShots(JSON.stringify({ shots: [{ description: "x".repeat(2000), durationSec: "?", characters: [" ROJO ", "Rojo", 5] }] }), [4, 6, 8], cast);
+    assert.equal(shots?.[0].description.length, 1000);
+    assert.equal(shots?.[0].durationSec, 6);
+    assert.deepEqual(shots?.[0].characterIds, ["ch_1"]);
+    assert.deepEqual([sceneCountFor(30), sceneCountFor(600), shotCountFor(1), shotCountFor(1000)], [1, 15, 1, 24]);
+    const record = { scenes: [], cast: [] } as unknown as StoryRecord;
+    const resolved = resolveScript(record, [{ id: "x", title: "T", summary: "", shots: [{ id: "x", description: "d", camera: "", durationSec: 4, characterIds: [], transition: "cut" }] }]);
+    assert.notEqual(resolved[0].id, resolved[0].shots[0].id, "unknown ids are replaced, never reused");
+});

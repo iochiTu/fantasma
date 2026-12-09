@@ -415,6 +415,51 @@ export function createApp(services: Services) {
         return c.json(await services.shorts.draft(c.get("user"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }));
     });
 
+    // ── Stories ──────────────────────────────────────────────────────────────
+    // Long-form stories kept on the server (PLAN.md §5). Changes name the story's version and get STORY_CHANGED
+    // when another device changed it first; the drafts are charged by text-model tokens.
+
+    app.get("/v1/stories", async (c) => {
+        return c.json({ stories: await services.stories.list(c.get("user").id, clampLimit(c.req.query("limit"), 50, 200)) });
+    });
+
+    app.post("/v1/stories", bodyLimit({ maxSize: 64 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json({ story: await services.stories.create(c.get("user"), body, { locale: c.get("locale") }) }, 201);
+    });
+
+    app.get("/v1/stories/:id", async (c) => {
+        return c.json({ story: await services.stories.get(c.get("user").id, c.req.param("id")) });
+    });
+
+    app.patch("/v1/stories/:id", bodyLimit({ maxSize: 128 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json({ story: await services.stories.update(c.get("user"), c.req.param("id"), body) });
+    });
+
+    app.delete("/v1/stories/:id", async (c) => {
+        await services.stories.delete(c.get("user").id, c.req.param("id"));
+        return c.body(null, 204);
+    });
+
+    /** The whole edited script: scenes and shots in order; ones left out are deleted. */
+    app.put("/v1/stories/:id/script", bodyLimit({ maxSize: 1024 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json({ story: await services.stories.putScript(c.get("user"), c.req.param("id"), body) });
+    });
+
+    /** The text model writes the outline (logline, cast, scenes), replacing the scenes. */
+    app.post("/v1/stories/:id/script/draft", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json(await services.stories.draftScript(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }));
+    });
+
+    /** The text model writes one scene's shots, replacing them. */
+    app.post("/v1/stories/:id/scenes/:sceneId/shots/draft", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json(await services.stories.draftSceneShots(c.get("user"), c.req.param("id"), c.req.param("sceneId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }));
+    });
+
     app.get("/v1/generations", async (c) => {
         const rows = await store.listJobs(c.get("user").id, clampLimit(c.req.query("limit"), 20, 100));
         return c.json({ jobs: await jobsToContract(store, rows, signerFor(c)) });

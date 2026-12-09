@@ -1,5 +1,5 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, type ApiErrorCode, type AssetKind, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason } from "@fantasmai/contracts";
+import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, type ApiErrorCode, type AssetKind, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
 import type { Database, Row, Sql } from "./db";
 
@@ -141,6 +141,31 @@ export type PurchaseRow = {
     refundedAt?: string;
 };
 
+/** The story fields a write may change (scenes and shots go separately). */
+export type StoryFields = Pick<StoryRecord, "projectId" | "title" | "idea" | "format" | "aspect" | "targetSec" | "contentLocale" | "logline" | "step" | "style" | "cast">;
+/** A shot to store, with its id already chosen (an existing one of the story, or a new one). */
+export type ShotWrite = { id: string; description: string; camera: string; durationSec: number; characterIds: string[]; dialogue?: string; voiceover?: string; transition: string };
+export type SceneWrite = { id: string; title: string; summary: string; targetSec?: number; shots: ShotWrite[] };
+export type StoryWrite = {
+    userId: string;
+    storyId: string;
+    /** The version the writer read: the write happens only if the story is still at it. */
+    version: number;
+    fields?: Partial<StoryFields>;
+    /** The whole script: scenes and shots left out are deleted. */
+    scenes?: SceneWrite[];
+    /** One scene's shots: its shots left out are deleted. */
+    sceneShots?: { sceneId: string; shots: ShotWrite[] };
+};
+export type StoryWriteResult = { ok: true; story: StoryRecord } | { ok: false; reason: "not_found" | "conflict" };
+
+/** Story fields and their columns; JSONB ones are sent as JSON text. */
+const STORY_COLUMNS: [field: keyof StoryFields, column: string, jsonb?: true][] = [
+    ["projectId", "project_id"], ["title", "title"], ["idea", "idea"], ["format", "format"], ["aspect", "aspect"],
+    ["targetSec", "target_sec"], ["contentLocale", "content_locale"], ["logline", "logline"], ["step", "step"],
+    ["style", "style", true], ["cast", "cast_members", true],
+];
+
 const iso = (ms: number) => new Date(ms).toISOString();
 const opt = <T>(value: unknown): T | undefined => (value === null || value === undefined ? undefined : value as T);
 const optNumber = (value: unknown) => (value === null || value === undefined ? undefined : Number(value));
@@ -187,6 +212,32 @@ function toJob(row: Row): JobRow {
         finishedAt: optTime(row.finished_at),
         apiKeyId: opt(row.api_key_id),
         idempotencyKey: opt(row.idempotency_key),
+    };
+}
+
+function toStory(row: Row, scenes: Row[], shots: Row[]): StoryRecord {
+    const cast = json<StoryRecord["cast"]>(row.cast_members);
+    // A character taken out of the cast drops out of the shots that named it.
+    const castIds = new Set(cast.map((character) => character.id));
+    const byScene = new Map<string, Row[]>();
+    for (const shot of shots) byScene.set(String(shot.scene_id), [...(byScene.get(String(shot.scene_id)) ?? []), shot]);
+    return {
+        id: String(row.id), projectId: opt<string>(row.project_id) ?? null, title: String(row.title), idea: String(row.idea),
+        format: row.format as StoryRecord["format"], aspect: row.aspect as StoryRecord["aspect"], targetSec: Number(row.target_sec),
+        contentLocale: String(row.content_locale), logline: String(row.logline), step: row.step as StoryRecord["step"],
+        style: json(row.style), cast,
+        scenes: scenes.map((scene) => ({
+            id: String(scene.id), order: Number(scene.position), title: String(scene.title), summary: String(scene.summary),
+            ...(scene.target_sec === null || scene.target_sec === undefined ? {} : { targetSec: Number(scene.target_sec) }),
+            shots: (byScene.get(String(scene.id)) ?? []).map((shot) => ({
+                id: String(shot.id), order: Number(shot.position), description: String(shot.description), camera: String(shot.camera),
+                durationSec: Number(shot.duration_sec), characterIds: json<string[]>(shot.character_ids).filter((id) => castIds.has(id)),
+                ...(shot.dialogue === null || shot.dialogue === undefined ? {} : { dialogue: String(shot.dialogue) }),
+                ...(shot.voiceover === null || shot.voiceover === undefined ? {} : { voiceover: String(shot.voiceover) }),
+                transition: shot.transition as StoryRecord["scenes"][number]["shots"][number]["transition"], takes: [],
+            })),
+        })),
+        version: Number(row.version), createdAt: time(row.created_at), updatedAt: time(row.updated_at),
     };
 }
 
@@ -322,7 +373,7 @@ export class Store {
             if (!user || user.deleted_at) return { storageKeys: [] };
             const keys = await this.all(tx, "SELECT storage_key FROM assets WHERE user_id = $1 UNION SELECT storage_key FROM sync_objects WHERE user_id = $1", userId);
             await this.run(tx, "DELETE FROM job_tasks WHERE job_id IN (SELECT id FROM jobs WHERE user_id = $1)", userId);
-            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices"]) {
+            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "stories"]) {
                 await this.run(tx, `DELETE FROM ${table} WHERE user_id = $1`, userId);
             }
             await this.run(tx, "DELETE FROM purchases WHERE user_id = $1 AND status NOT IN ('paid', 'refunded')", userId);
@@ -883,6 +934,98 @@ export class Store {
     async assetsByIds(userId: string, ids: string[]): Promise<AssetRow[]> {
         if (!ids.length) return [];
         return (await this.all(this.db, "SELECT * FROM assets WHERE user_id = $1 AND id = ANY($2::text[])", userId, ids)).map(toAsset);
+    }
+
+    // ── Stories ──────────────────────────────────────────────────────────────
+
+    async createStory(userId: string, fields: StoryFields): Promise<StoryRecord> {
+        const at = iso(this.now());
+        const row = await this.one(this.db, `INSERT INTO stories (id, user_id, project_id, title, idea, format, aspect, target_sec, content_locale, logline, step, style, cast_members, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14, $14) RETURNING *`,
+        `st_${randomUUID()}`, userId, fields.projectId, fields.title, fields.idea, fields.format, fields.aspect, fields.targetSec, fields.contentLocale,
+        fields.logline, fields.step, JSON.stringify(fields.style), JSON.stringify(fields.cast), at);
+        return toStory(row!, [], []);
+    }
+
+    async getStory(userId: string, storyId: string): Promise<StoryRecord | undefined> {
+        return this.readStory(this.db, storyId, userId);
+    }
+
+    private async readStory(sql: Sql, storyId: string, userId: string): Promise<StoryRecord | undefined> {
+        const row = await this.one(sql, "SELECT * FROM stories WHERE id = $1 AND user_id = $2", storyId, userId);
+        if (!row) return undefined;
+        const scenes = await this.all(sql, "SELECT * FROM story_scenes WHERE story_id = $1 ORDER BY position, id", storyId);
+        const shots = await this.all(sql, "SELECT * FROM story_shots WHERE story_id = $1 ORDER BY position, id", storyId);
+        return toStory(row, scenes, shots);
+    }
+
+    /** The user's stories, the most recently changed first, with their size. */
+    async listStories(userId: string, limit: number): Promise<StorySummary[]> {
+        const rows = await this.all(this.db, `SELECT s.id, s.title, s.idea, s.format, s.aspect, s.target_sec, s.step, s.updated_at,
+                (SELECT count(*) FROM story_scenes c WHERE c.story_id = s.id) AS scene_count,
+                (SELECT count(*) FROM story_shots h WHERE h.story_id = s.id) AS shot_count,
+                (SELECT coalesce(sum(h.duration_sec), 0) FROM story_shots h WHERE h.story_id = s.id) AS duration_sec
+            FROM stories s WHERE s.user_id = $1 ORDER BY s.updated_at DESC, s.id LIMIT $2`, userId, limit);
+        return rows.map((row) => ({
+            id: String(row.id), title: String(row.title), idea: String(row.idea), format: row.format as StorySummary["format"],
+            aspect: row.aspect as StorySummary["aspect"], targetSec: Number(row.target_sec), step: row.step as StorySummary["step"],
+            sceneCount: Number(row.scene_count), shotCount: Number(row.shot_count), durationSec: Math.round(Number(row.duration_sec) * 100) / 100,
+            updatedAt: time(row.updated_at),
+        }));
+    }
+
+    /**
+     * Changes a story if it is still at `version`, bumping the version: its fields, its whole script, or one
+     * scene's shots. Scene and shot ids must already be the story's own or new ones (the caller picks them).
+     */
+    async writeStory({ userId, storyId, version, fields = {}, scenes, sceneShots }: StoryWrite): Promise<StoryWriteResult> {
+        return this.db.transaction(async (tx): Promise<StoryWriteResult> => {
+            const params: unknown[] = [storyId, userId, version, iso(this.now())];
+            const sets = ["version = version + 1", "updated_at = $4"];
+            for (const [field, column, jsonb] of STORY_COLUMNS) {
+                if (fields[field] === undefined) continue;
+                params.push(jsonb ? JSON.stringify(fields[field]) : fields[field]);
+                sets.push(`${column} = $${params.length}${jsonb ? "::jsonb" : ""}`);
+            }
+            const updated = await this.one(tx, `UPDATE stories SET ${sets.join(", ")} WHERE id = $1 AND user_id = $2 AND version = $3 RETURNING id`, ...params);
+            if (!updated) {
+                const exists = await this.one(tx, "SELECT 1 FROM stories WHERE id = $1 AND user_id = $2", storyId, userId);
+                return { ok: false, reason: exists ? "conflict" : "not_found" };
+            }
+            if (scenes) {
+                for (const [position, scene] of scenes.entries()) {
+                    await this.run(tx, `INSERT INTO story_scenes (id, story_id, position, title, summary, target_sec) VALUES ($1, $2, $3, $4, $5, $6)
+                        ON CONFLICT (id) DO UPDATE SET position = EXCLUDED.position, title = EXCLUDED.title, summary = EXCLUDED.summary, target_sec = EXCLUDED.target_sec`,
+                    scene.id, storyId, position, scene.title, scene.summary, scene.targetSec ?? null);
+                    await this.upsertShots(tx, storyId, scene.id, scene.shots);
+                }
+                // Shots have moved to their new scenes by now, so deleting the old scenes takes only the shots left out.
+                await this.run(tx, "DELETE FROM story_shots WHERE story_id = $1 AND NOT (id = ANY($2::text[]))", storyId, scenes.flatMap((scene) => scene.shots.map((shot) => shot.id)));
+                await this.run(tx, "DELETE FROM story_scenes WHERE story_id = $1 AND NOT (id = ANY($2::text[]))", storyId, scenes.map((scene) => scene.id));
+            }
+            if (sceneShots) {
+                await this.upsertShots(tx, storyId, sceneShots.sceneId, sceneShots.shots);
+                await this.run(tx, "DELETE FROM story_shots WHERE story_id = $1 AND scene_id = $2 AND NOT (id = ANY($3::text[]))", storyId, sceneShots.sceneId, sceneShots.shots.map((shot) => shot.id));
+            }
+            return { ok: true, story: (await this.readStory(tx, storyId, userId))! };
+        });
+    }
+
+    private async upsertShots(tx: Sql, storyId: string, sceneId: string, shots: ShotWrite[]) {
+        for (const [position, shot] of shots.entries()) {
+            await this.run(tx, `INSERT INTO story_shots (id, story_id, scene_id, position, description, camera, duration_sec, character_ids, dialogue, voiceover, transition)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11)
+                ON CONFLICT (id) DO UPDATE SET scene_id = EXCLUDED.scene_id, position = EXCLUDED.position, description = EXCLUDED.description, camera = EXCLUDED.camera,
+                    duration_sec = EXCLUDED.duration_sec, character_ids = EXCLUDED.character_ids, dialogue = EXCLUDED.dialogue, voiceover = EXCLUDED.voiceover,
+                    transition = EXCLUDED.transition`,
+            shot.id, storyId, sceneId, position, shot.description, shot.camera, shot.durationSec, JSON.stringify(shot.characterIds),
+            shot.dialogue ?? null, shot.voiceover ?? null, shot.transition);
+        }
+    }
+
+    /** Deletes a story with its scenes and shots; false if the user has no such story. */
+    async deleteStory(userId: string, storyId: string): Promise<boolean> {
+        return (await this.run(this.db, "DELETE FROM stories WHERE id = $1 AND user_id = $2", storyId, userId)) > 0;
     }
 
     // ── Push devices ─────────────────────────────────────────────────────────

@@ -16,6 +16,7 @@ import { PushService, expoPushSender, type PushSender } from "./push";
 import { fetchPublicUrl, type RemoteFetcher } from "./remote";
 import type { Renderer } from "./render";
 import { ShortService } from "./shorts";
+import { StoryService } from "./stories";
 import { Store } from "./store";
 import { TextService } from "./text";
 
@@ -30,6 +31,7 @@ export type Services = {
     runner: JobRunner;
     text: TextService;
     shorts: ShortService;
+    stories: StoryService;
     billing: BillingService;
     storeBilling: StoreBillingService;
     assets: AssetService;
@@ -95,9 +97,10 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const jobs = new JobService({ store, catalog, blobs, events, config, now, renderer, moderator, wake: () => runner.wake() });
     const text = new TextService({ store, catalog, config, log });
     const shorts = new ShortService({ catalog, text, moderator });
+    const stories = new StoryService({ store, catalog, text, moderator });
     const billing = new BillingService({ store, payments, packs, config, now, log });
     const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
     const assets = new AssetService({ store, blobs, fetchRemote, log });
     const account = new AccountService({ store, blobs, events, identities, log });
-    return { config, database, store, blobs, catalog, events, jobs, runner, text, shorts, billing, storeBilling: iap, assets, account, push, auth, now };
+    return { config, database, store, blobs, catalog, events, jobs, runner, text, shorts, stories, billing, storeBilling: iap, assets, account, push, auth, now };
 }
