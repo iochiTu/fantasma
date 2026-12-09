@@ -35,20 +35,20 @@ export default function ProjectsScreen() {
     const stories = useStories();
     const pull = usePullToRefresh(stories.refetch);
     const newStory = <PrimaryButton label={t("projects.newStory")} onPress={() => router.push("/story")} />;
-    if (auth.status !== "signedIn" || (stories.data && !stories.data.stories.length)) return <View style={{ flex: 1, backgroundColor: theme.background, padding: space.lg, gap: space.lg }}>
-        <EmptyState icon="albums-outline" title={t("projects.empty")} hint={t("projects.emptyHint")} />
-        {auth.status === "signedIn" ? newStory : null}
-    </View>;
+    const empty = <EmptyState icon="albums-outline" title={t("projects.empty")} hint={t("projects.emptyHint")} />;
+    if (auth.status !== "signedIn") return <View style={{ flex: 1, backgroundColor: theme.background, padding: space.lg }}>{empty}</View>;
     if (!stories.data) return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: theme.background, gap: space.md }}>
         {stories.error ? <Text style={{ color: theme.text, fontSize: 14 }}>{t(`errors:${errorCode(stories.error)}`)}</Text> : <ActivityIndicator color={theme.text} />}
     </View>;
+    // One list for both states, so "No projects yet" can be pulled to refresh too.
     return <FlatList
         style={{ flex: 1, backgroundColor: theme.background }}
         contentContainerStyle={{ padding: space.lg, gap: space.md }}
         data={stories.data.stories}
         keyExtractor={(story) => story.id}
         renderItem={({ item }) => <StoryRow story={item} />}
-        ListHeaderComponent={newStory}
+        ListHeaderComponent={stories.data.stories.length ? newStory : undefined}
+        ListEmptyComponent={<View style={{ gap: space.lg }}>{empty}{newStory}</View>}
         refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={theme.text} />}
     />;
 }

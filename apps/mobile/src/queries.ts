@@ -5,17 +5,25 @@ import { ApiClientError, api, errorCode } from "./api";
 import { onAccountChange, useAuth } from "./auth";
 import { forgetDeletedAsset } from "./shortStory";
 
-export const queryClient = new QueryClient({
-    defaultOptions: {
-        queries: {
-            staleTime: 10_000,
-            // Retry network blips only; API errors (auth, validation, …) won't fix themselves.
-            retry: (count, error) => error instanceof ApiClientError && error.code === "NETWORK" && count < 2,
-        },
+const defaultOptions = {
+    queries: {
+        staleTime: 10_000,
+        // Retry network blips only; API errors (auth, validation, …) won't fix themselves.
+        retry: (count: number, error: Error) => error instanceof ApiClientError && error.code === "NETWORK" && count < 2,
     },
-});
+};
 
-// A different account must never see the previous one's balance or library.
+/**
+ * One client for the app's whole life. Fast Refresh runs this module again when it changes, but mounted screens
+ * keep their `useQuery` observers (React state) on the client they started with: a new client would split the cache,
+ * so saves (`storyChanged`, …) would invalidate one the screens no longer watch until the app restarted.
+ */
+const saved = globalThis as typeof globalThis & { fantasmaiQueryClient?: QueryClient };
+export const queryClient = (saved.fantasmaiQueryClient ??= new QueryClient({ defaultOptions }));
+queryClient.setDefaultOptions(defaultOptions);
+
+// A different account must never see the previous one's balance or library. (After Fast Refresh this may be
+// registered twice; removing the same queries twice is harmless.)
 onAccountChange(() => queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "models" }));
 
 export const queryKeys = {
