@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { STORY_LIMITS, storyImageModel, takeIsRunning, type AspectRatio, type Character, type Location, type StoryRecord, type StoryUpdateRequestInput, type Take } from "@fantasmai/contracts";
-import { formatList, formatNumber } from "@fantasmai/i18n";
+import { formatDuration, formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View } from "react-native";
@@ -209,7 +209,7 @@ function SheetCard({ story, kind, item, modelId, price, blocked, footnote, onFai
  * spinner while it is being made.
  */
 export function TakeTile({ take, size, disabled, onPress, kind = "sheet" }: {
-    take: Take; size: { width: number; height: number }; disabled: boolean; onPress: () => void; kind?: "sheet" | "keyframe";
+    take: Take; size: { width: number; height: number }; disabled: boolean; onPress: () => void; kind?: "sheet" | "keyframe" | "clip";
 }) {
     const { t } = useTranslation("mobile");
     const theme = useTheme();
@@ -218,13 +218,17 @@ export function TakeTile({ take, size, disabled, onPress, kind = "sheet" }: {
     const failed = take.status === "failed" || take.status === "canceled";
     const label = running ? t("story.sheetRunning") : failed ? t("story.sheetFailed")
         : kind === "keyframe" ? (take.selected ? t("story.keyframeUsed") : t("story.keyframeUnused"))
+            : kind === "clip" ? (take.selected ? t("story.clipUsed") : t("story.clipUnused"))
             : take.selected ? t("story.sheetUsed") : t("story.sheetUnused");
     return <View style={{ gap: 4, alignItems: "center" }}>
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: take.selected, disabled: disabled || !take.assetId }} accessibilityLabel={label}
             disabled={disabled || !take.assetId} onPress={onPress}
             style={({ pressed }) => ({ ...size, borderRadius: radius.sm, overflow: "hidden", backgroundColor: theme.surfaceMuted, alignItems: "center", justifyContent: "center",
                 borderWidth: 3, borderColor: take.selected ? theme.accentStory : "transparent", opacity: pressed ? 0.7 : 1 })}>
-            {asset ? <Image source={{ uri: asset.url }} style={{ width: "100%", height: "100%" }} resizeMode="cover" accessibilityIgnoresInvertColors />
+            {asset?.kind === "video" ? <>
+                <Ionicons name="play-circle-outline" size={26} color={theme.textMuted} />
+                {asset.durationSec ? <Text style={{ position: "absolute", left: 4, bottom: 3, color: theme.textMuted, fontSize: 11, fontVariant: ["tabular-nums"] }}>{formatDuration(asset.durationSec)}</Text> : null}
+            </> : asset ? <Image source={{ uri: asset.url }} style={{ width: "100%", height: "100%" }} resizeMode="cover" accessibilityIgnoresInvertColors />
                 : running ? <ActivityIndicator color={theme.text} /> : failed ? <Ionicons name="alert-circle-outline" size={22} color={theme.textMuted} /> : null}
             {take.selected ? <View style={{ position: "absolute", top: 3, right: 3, width: 20, height: 20, borderRadius: 10, backgroundColor: theme.accentStory, alignItems: "center", justifyContent: "center" }}>
                 <Ionicons name="checkmark" size={14} color="#ffffff" />

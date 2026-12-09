@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import {
-    SHOT_TRANSITIONS, STORY_LIMITS, animaticPlan, sceneShotsDraftRequestSchema, shotUpdateRequestSchema, shotVoiceLine, snapDuration, storyAnimaticRequestSchema,
-    storyCreateRequestSchema, storyKeyframeRequestSchema, storyImageModel, storySpeechModel, storyVoice, storyScriptDraftRequestSchema, storyScriptRequestSchema, storySheetRequestSchema, storyUpdateRequestSchema, textCredits,
+    FALLBACK_CLIP_SECONDS, SHOT_TRANSITIONS, STORY_LIMITS, animaticPlan, sceneShotsDraftRequestSchema, shotClipSeconds, shotUpdateRequestSchema, shotVoiceLine, snapDuration,
+    storyAnimaticRequestSchema, storyClipRequestSchema, storyClipResolution, storyCreateRequestSchema, storyKeyframeRequestSchema, storyImageModel, storyRenderPlan,
+    storyRenderRequestSchema, storySpeechModel, storyVideoModel, storyVoice, storyScriptDraftRequestSchema, storyScriptRequestSchema, storySheetRequestSchema,
+    storyUpdateRequestSchema, textCredits, type StoryRenderPlan,
     type AspectRatio, type Character, type CharacterFields, type CharacterInput, type Location, type LocationFields, type LocationInput, type ModelCatalogEntry,
     type Scene, type SceneInput, type Shot, type StoryRecord, type StorySummary, type StyleBible,
 } from "@fantasmai/contracts";
@@ -15,7 +17,6 @@ import type { TextService } from "./text";
 
 /** The text model that writes scripts: the better one, since a weak script wastes a whole story's worth of clips. */
 const DRAFT_MODEL = "text-quality";
-const FALLBACK_DURATIONS = [4, 6, 8, 10];
 /** Characters the script draft may invent (the cast limit leaves room for ones the user adds). */
 const DRAFT_CAST = 6;
 /** Places the script draft may invent. */
@@ -262,6 +263,26 @@ export function keyframePrompt(story: StoryRecord, scene: Scene, shot: Shot, { n
     ].join("\n"), 4000);
 }
 
+/**
+ * The prompt for a shot's clip, which starts from its keyframe: what happens during the shot and how the camera moves,
+ * with who and where for context, in the story's style. Spoken lines are laid over later, so the clip has no speech.
+ */
+export function clipPrompt(story: StoryRecord, scene: Scene, shot: Shot, { note }: { note?: string }): string {
+    const { people, place } = shotCast(story, scene, shot);
+    return cut([
+        "A shot of a video story, starting exactly from the given first frame and continuing it as one continuous take.",
+        `Action: ${shot.description}`,
+        ...(shot.camera ? [`Camera: ${shot.camera}`] : []),
+        ...(place ? [`Place: ${placeLine(place)}`] : []),
+        ...(people.length ? [`Characters: ${people.map((character) => `${character.name}: ${character.description || character.name}`).join("; ")}`] : []),
+        "Keep every character's look and the place exactly as in the first frame. Natural, believable motion; no cuts.",
+        "No text, captions, subtitles or watermarks. No one speaks on camera.",
+        `Style: ${styleLine(story.style)}`,
+        ...(note ? [`Also: ${note}`] : []),
+        ...(story.style.negative ? [`Avoid: ${story.style.negative}`] : []),
+    ].join("\n"), 4000);
+}
+
 /** The aspect a model makes closest to the one wanted: it, if the model can, else the model's first. */
 const aspectFor = (model: Pick<ModelCatalogEntry, "aspectRatios">, wanted: AspectRatio): AspectRatio =>
     !model.aspectRatios || model.aspectRatios.includes(wanted) ? wanted : model.aspectRatios[0]!;
@@ -476,28 +497,68 @@ export class StoryService {
     }
 
     /**
-     * Starts the animatic: a render (animaticPlan) of every keyframe held for its shot with a slow zoom, its voice line
-     * over it and captioned, priced like any render. Recorded as the story's animatic take; the video lands in the Library.
+     * Starts a shot's clip: a video job (charged like any other) that animates the shot from its keyframe, following its
+     * description and camera, at the shot's length snapped to the model's, recorded as one of the shot's clip takes.
+     * Reads the saved story; doesn't change it.
      */
-    async renderAnimatic(user: UserRow, storyId: string, input: unknown, { apiKeyId }: Options): Promise<{ story: StoryRecord; takeId: string }> {
-        const { resolution } = storyAnimaticRequestSchema.parse(input);
+    async generateClip(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId }: Options): Promise<{ story: StoryRecord; takeId: string }> {
+        const { catalog, jobs, store } = this.deps;
+        const request = storyClipRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
-        const plan = animaticPlan(story, resolution);
-        if (!plan) throw new ApiError("VALIDATION_FAILED", { scenes: ["no_keyframes"] });
-        // A preview: without caption support it is still made, carried by its voice lines.
-        const request = this.deps.jobs.rendersCaptions ? plan.request : { ...plan.request, captions: [] };
-        const { job } = await this.deps.jobs.createRender(user, request, { apiKeyId });
-        const takeId = await this.deps.store.addStoryTake({ storyId, target: "animatic", targetId: story.id, jobId: job.id });
+        const scene = story.scenes.find((entry) => entry.shots.some((shot) => shot.id === shotId));
+        const shot = scene?.shots.find((entry) => entry.id === shotId);
+        if (!scene || !shot) throw new ApiError("NOT_FOUND");
+        if (!shot.keyframeAssetId) throw new ApiError("VALIDATION_FAILED", { shotId: ["no_keyframe"] });
+        const model = catalog.get(request.modelId ?? storyVideoModel(catalog.publicEntries())?.id ?? "");
+        if (!model?.enabled || model.kind !== "video" || !model.capabilities.includes("image_to_video_first")) throw new ApiError("MODEL_UNAVAILABLE");
+        const { job } = await jobs.create(user, {
+            kind: "video", modelId: model.id, prompt: clipPrompt(story, scene, shot, { note: request.note }), firstFrameAssetId: shot.keyframeAssetId,
+            aspectRatio: aspectFor(model, story.aspect), durationSec: shotClipSeconds(model, shot), resolution: storyClipResolution(model), generateAudio: false,
+        }, { apiKeyId });
+        const takeId = await store.addStoryTake({ storyId, target: "clip", targetId: shot.id, jobId: job.id });
         return { story: await this.get(user.id, storyId), takeId };
     }
 
-    /** Picks a shot's keyframe: one of the user's images (the apps offer the shot's takes). */
+    /**
+     * Starts the animatic: a render (animaticPlan) of every keyframe held for its shot with a slow zoom, its voice line
+     * over it and captioned, priced like any render. Recorded as the story's animatic take; the video lands in the Library.
+     */
+    async renderAnimatic(user: UserRow, storyId: string, input: unknown, options: Options): Promise<{ story: StoryRecord; takeId: string }> {
+        const { resolution } = storyAnimaticRequestSchema.parse(input);
+        const story = await this.get(user.id, storyId);
+        return this.startRender(user, story, animaticPlan(story, resolution), "animatic", options);
+    }
+
+    /**
+     * Starts the story's render (storyRenderPlan): each shot's clip, or its held keyframe while it has none, with its
+     * voice line and captions, priced like any render. Recorded as the story's render take; the video lands in the Library.
+     */
+    async renderStory(user: UserRow, storyId: string, input: unknown, options: Options): Promise<{ story: StoryRecord; takeId: string }> {
+        const { resolution } = storyRenderRequestSchema.parse(input);
+        const story = await this.get(user.id, storyId);
+        return this.startRender(user, story, storyRenderPlan(story, resolution), "render", options);
+    }
+
+    private async startRender(user: UserRow, story: StoryRecord, plan: StoryRenderPlan | null, target: "animatic" | "render", { apiKeyId }: Options) {
+        if (!plan) throw new ApiError("VALIDATION_FAILED", { scenes: ["no_keyframes"] });
+        // Without caption support it is still made, carried by its voice lines.
+        const request = this.deps.jobs.rendersCaptions ? plan.request : { ...plan.request, captions: [] };
+        const { job } = await this.deps.jobs.createRender(user, request, { apiKeyId });
+        const takeId = await this.deps.store.addStoryTake({ storyId: story.id, target, targetId: story.id, jobId: job.id });
+        return { story: await this.get(user.id, story.id), takeId };
+    }
+
+    /**
+     * Picks a shot's keyframe (one of the user's images) or clip (one of the user's videos); the apps offer the shot's
+     * takes. A new keyframe lets go of a picked clip, which started from the old one.
+     */
     async updateShot(user: UserRow, storyId: string, shotId: string, input: unknown): Promise<StoryRecord> {
-        const { version, keyframeAssetId } = shotUpdateRequestSchema.parse(input);
+        const { version, keyframeAssetId, clipAssetId } = shotUpdateRequestSchema.parse(input);
         const story = await this.current(user.id, storyId, version);
         if (!story.scenes.some((scene) => scene.shots.some((shot) => shot.id === shotId))) throw new ApiError("NOT_FOUND");
-        await this.checkImages(user.id, [keyframeAssetId], "keyframeAssetId");
-        return this.write({ userId: user.id, storyId, version, shotKeyframe: { shotId, assetId: keyframeAssetId } });
+        if (keyframeAssetId) await this.checkAssets(user.id, [keyframeAssetId], "keyframeAssetId", "image");
+        if (clipAssetId) await this.checkAssets(user.id, [clipAssetId], "clipAssetId", "video");
+        return this.write({ userId: user.id, storyId, version, shotPick: { shotId, keyframeAssetId, clipAssetId } });
     }
 
     /** The image model a sheet or keyframe uses: the one asked for, else storyImageModel's choice. */
@@ -563,7 +624,7 @@ export class StoryService {
         if (!scene) throw new ApiError("NOT_FOUND");
         const video = videoModelId ? catalog.get(videoModelId) : undefined;
         if (videoModelId && (!video?.enabled || video.kind !== "video")) throw new ApiError("VALIDATION_FAILED", { videoModelId: ["not_found"] });
-        const durations = video?.durationsSec?.length ? video.durationsSec : FALLBACK_DURATIONS;
+        const durations = video?.durationsSec?.length ? video.durationsSec : FALLBACK_CLIP_SECONDS;
         await this.moderate([scene.title, scene.summary, note ?? ""]);
         const { value: shots, credits } = await this.ask(user, {
             system: shotsPrompt(story, scene, durations, note), userText: `${scene.title}\n${scene.summary}`, maxTokens: 6000, apiKeyId,
@@ -593,9 +654,13 @@ export class StoryService {
 
     /** Reference images must be the user's own images. */
     private async checkImages(userId: string, ids: string[], field: string) {
+        return this.checkAssets(userId, ids, field, "image");
+    }
+
+    private async checkAssets(userId: string, ids: string[], field: string, kind: "image" | "video") {
         if (!ids.length) return;
         const found = await this.deps.store.assetsByIds(userId, ids);
-        if (ids.some((id) => !found.some((asset) => asset.id === id && asset.kind === "image"))) throw new ApiError("VALIDATION_FAILED", { [field]: ["not_found"] });
+        if (ids.some((id) => !found.some((asset) => asset.id === id && asset.kind === kind))) throw new ApiError("VALIDATION_FAILED", { [field]: ["not_found"] });
     }
 
     private async moderate(texts: string[]) {

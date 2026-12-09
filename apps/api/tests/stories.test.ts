@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { animaticPlan, apiErrorSchema, assetSchema, generationJobResponseSchema, meResponseSchema, shotVoiceLine, storyDraftResponseSchema, storyListResponseSchema, storyHasRunningTakes, storyResponseSchema, storySheetResponseSchema, storyTakeResponseSchema, type StoryRecord } from "@fantasmai/contracts";
+import { animaticPlan, apiErrorSchema, storyRenderPlan, assetSchema, generationJobResponseSchema, meResponseSchema, shotVoiceLine, storyDraftResponseSchema, storyListResponseSchema, storyHasRunningTakes, storyResponseSchema, storySheetResponseSchema, storyTakeResponseSchema, type StoryRecord } from "@fantasmai/contracts";
 import { createMockAdapter, createMockChatProvider, type ChatProvider, type ChatRequest } from "@fantasmai/model-gateway";
-import { keyframePrompt, keyframeRefs, parseScript, parseShots, resolveScript, sceneCountFor, sheetPrompt, shotCountFor, styleLine } from "../src/stories.ts";
+import { clipPrompt, keyframePrompt, keyframeRefs, parseScript, parseShots, resolveScript, sceneCountFor, sheetPrompt, shotCountFor, styleLine } from "../src/stories.ts";
 import type { Renderer, RenderInput } from "../src/render.ts";
 import { fakeAdapter, setup, type Setup } from "./helpers.ts";
 
@@ -604,8 +604,134 @@ test("voice lines and the animatic: each shot's line read aloud, then keyframes 
     assert.deepEqual(uncaptioned.request.kind === "render" && uncaptioned.request.captions, []);
 });
 
+test("clips: animated from the keyframe, picked, let go with the keyframe, and rendered into the story", async () => {
+    const renders: RenderInput[] = [];
+    const renderer: Renderer = {
+        maxConcurrent: 1,
+        captions: true,
+        async render(input) {
+            renders.push(input);
+            return { bytes: new Uint8Array([7, 7]), width: 1280, height: 720, durationSec: 12 };
+        },
+    };
+    const s = setup({
+        chat: mockChat(), renderer,
+        adapters: (now) => ({ bfl: createMockAdapter({ provider: "bfl", delayMs: 1000, now }), minimax: createMockAdapter({ provider: "minimax", kinds: ["video"], delayMs: 1000, now }) }),
+    });
+    const me = meResponseSchema.parse(await (await s.call("/v1/me")).json());
+    await s.services.store.grantCredits(me.user.id, 1000, "adjustment");
+    const created = await story(await create(s, { targetSec: 60, aspect: "9:16" }));
+    const outlined = (await draft(await s.post(`/v1/stories/${created.id}/script/draft`, { version: created.version }))).story;
+    const scene = outlined.scenes[0];
+    const shotted = (await draft(await s.post(`/v1/stories/${created.id}/scenes/${scene.id}/shots/draft`, { version: outlined.version, videoModelId: "minimax-h3" }))).story;
+    const [first, second] = shotted.scenes[0].shots;
+    const read = async () => story(await s.call(`/v1/stories/${created.id}`));
+    const settle = async () => { await s.advance(1000); await s.advance(1000); };
+
+    // A clip starts from the shot's keyframe.
+    const clip = (shotId: string, body: Record<string, unknown> = {}, user?: string) => s.post(`/v1/stories/${created.id}/shots/${shotId}/clip`, body, user);
+    assert.deepEqual((await errorOf(await clip(first.id))).fields, { shotId: ["no_keyframe"] });
+    assert.equal((await clip("sh_nope")).status, 404);
+    await s.post(`/v1/stories/${created.id}/shots/${first.id}/keyframes`, {});
+    await s.post(`/v1/stories/${created.id}/shots/${second.id}/keyframes`, {});
+    await settle();
+    const keyed = await read();
+    const keyframe = keyed.scenes[0].shots[0].keyframeAssetId!;
+    assert.equal((await clip(first.id, {}, "bob00001")).status, 404);
+
+    const res = await clip(first.id, { note: "wind in the grass" });
+    assert.equal(res.status, 202, await res.clone().text());
+    const started = storyTakeResponseSchema.parse(await res.json());
+    assert.equal(started.story.version, keyed.version, "a clip doesn't change the story");
+    assert.equal(started.story.scenes[0].shots[0].clipTakes[0].id, started.takeId);
+    assert.ok(storyHasRunningTakes(started.story));
+    const [job] = await s.services.store.listJobs(me.user.id, 1);
+    assert.equal(job.kind, "video");
+    const request = job.request.kind === "video" ? job.request : undefined;
+    assert.deepEqual([request?.modelId, request?.firstFrameAssetId, request?.durationSec, request?.resolution, request?.aspectRatio, request?.generateAudio],
+        ["minimax-h3", keyframe, first.durationSec, "768p", "9:16", false]);
+    assert.equal(job.heldCredits, 12 * first.durationSec, "12 credits a second at 768p");
+    for (const part of [`Action: ${first.description}`, "first frame", "Also: wind in the grass", "No one speaks"]) assert.ok(job.prompt.includes(part), `${part} in ${job.prompt}`);
+    await settle();
+    const made = (await read()).scenes[0].shots[0];
+    assert.equal(made.clipTakes[0].status, "succeeded");
+    assert.equal(made.clipTakes[0].kind, "video");
+    assert.equal(made.clipAssetId, made.clipTakes[0].assetId, "the only clip is used without picking");
+    assert.equal(made.clipSec, 2, "the clip's real length (the mock's file is 2 s), not the length asked for");
+    assert.equal(made.clipTakes[0].selected, true);
+
+    // A newer clip takes over until one is picked; only the user's videos can be picked.
+    const another = await clip(first.id);
+    assert.equal(another.status, 202, await another.clone().text());
+    await settle();
+    const two = await read();
+    const [newer, older] = two.scenes[0].shots[0].clipTakes;
+    assert.equal(two.scenes[0].shots[0].clipAssetId, newer.assetId);
+    const pick = (body: Record<string, unknown>) => s.call(`/v1/stories/${created.id}/shots/${first.id}`, json({ method: "PATCH" }, body));
+    const picked = await story(await pick({ version: two.version, clipAssetId: older.assetId }));
+    assert.equal(picked.scenes[0].shots[0].clipAssetId, older.assetId);
+    assert.deepEqual(picked.scenes[0].shots[0].clipTakes.map((take) => take.selected), [false, true]);
+    assert.equal(picked.scenes[0].shots[0].keyframeAssetId, keyframe, "picking a clip leaves the keyframe");
+    assert.equal((await pick({ version: picked.version, clipAssetId: keyframe })).status, 422, "an image isn't a clip");
+    assert.equal((await pick({ version: picked.version })).status, 422);
+
+    // Another keyframe lets go of the clip (it started from the old one); picking the old keyframe back brings its newest clip.
+    await s.post(`/v1/stories/${created.id}/shots/${first.id}/keyframes`, {});
+    await settle();
+    const rekeyed = await read();
+    const fresh = rekeyed.scenes[0].shots[0];
+    assert.notEqual(fresh.keyframeAssetId, keyframe);
+    assert.equal(fresh.clipAssetId, older.assetId, "a picked clip stays while the keyframe isn't picked");
+    const moved = await story(await pick({ version: rekeyed.version, keyframeAssetId: fresh.keyframeAssetId }));
+    assert.equal(moved.scenes[0].shots[0].clipAssetId, undefined);
+    const back = await story(await pick({ version: moved.version, keyframeAssetId: keyframe }));
+    assert.equal(back.scenes[0].shots[0].clipAssetId, newer.assetId);
+
+    // The render plays clips where there are some and held keyframes elsewhere.
+    const plan = storyRenderPlan(back)!;
+    assert.deepEqual([plan.clips, plan.skipped], [1, back.scenes.flatMap((item) => item.shots).length - 2]);
+    const rendered = await s.post(`/v1/stories/${created.id}/render`, {});
+    assert.equal(rendered.status, 202, await rendered.clone().text());
+    const withRender = storyTakeResponseSchema.parse(await rendered.json()).story;
+    assert.ok(["queued", "running"].includes(withRender.render?.status ?? ""));
+    assert.equal(withRender.animatic, undefined, "a render isn't the animatic");
+    const [renderJob] = await s.services.store.listJobs(me.user.id, 1);
+    const renderRequest = renderJob.request.kind === "render" ? renderJob.request : undefined;
+    assert.deepEqual(renderRequest?.clips, [
+        { assetId: newer.assetId },
+        { assetId: back.scenes[0].shots[1].keyframeAssetId, durationSec: second.durationSec, motion: "zoom_in" },
+    ]);
+    assert.equal(renderJob.heldCredits, plan.credits);
+    await s.advance();
+    await s.services.runner.rendersDone();
+    const done = await read();
+    assert.equal(done.render?.status, "succeeded");
+    assert.ok(done.render?.assetId);
+    assert.ok(!storyHasRunningTakes(done));
+    assert.equal(renders[0].assets.get(newer.assetId!)?.kind, "video");
+
+    const empty = await story(await create(s));
+    assert.deepEqual((await errorOf(await s.post(`/v1/stories/${empty.id}/render`, {}))).fields, { scenes: ["no_keyframes"] });
+});
+
+test("story render plans: a clip plays at its own length", () => {
+    const shot = (id: string, extra: Record<string, unknown>) => ({ id, order: 0, description: "", camera: "", durationSec: 6, characterIds: [], transition: "cut" as const, takes: [], voiceTakes: [], clipTakes: [], ...extra });
+    const scenes = [{ id: "sc", order: 0, title: "", summary: "", shots: [
+        shot("a", { keyframeAssetId: "k1", clipAssetId: "c1", clipSec: 6.04, voiceover: "Look", voiceAssetId: "v1", voiceSec: 9 }),
+        shot("b", { keyframeAssetId: "k2", voiceover: "Still" }),
+    ] }];
+    const plan = storyRenderPlan({ title: "Fox", idea: "", aspect: "16:9", scenes })!;
+    assert.deepEqual(plan.request.clips, [{ assetId: "c1", voiceAssetId: "v1" }, { assetId: "k2", durationSec: 6, motion: "zoom_in" }]);
+    assert.deepEqual(plan.request.captions, [{ text: "Look", startSec: 0, endSec: 6.04 }, { text: "Still", startSec: 6.04, endSec: 12.04 }]);
+    assert.deepEqual([plan.durationSec, plan.clips, plan.voiced], [12, 1, 1]);
+    assert.deepEqual(animaticPlan({ title: "Fox", idea: "", aspect: "16:9", scenes })!.request.clips[0], { assetId: "k1", durationSec: 9.3, motion: "zoom_in", voiceAssetId: "v1" });
+    const prompt = clipPrompt({ style: { preset: "anime", palette: "", lighting: "", lens: "", negative: "fog", refAssetIds: [] }, cast: [], locations: [] } as unknown as StoryRecord,
+        { ...scenes[0], locationId: undefined }, shot("c", { description: "The fox jumps", camera: "low angle" }), {});
+    for (const part of ["Action: The fox jumps", "Camera: low angle", "Style: anime film", "Avoid: fog"]) assert.ok(prompt.includes(part), part);
+});
+
 test("animatic plans: a line that runs over the shot holds the keyframe longer", () => {
-    const shot = (id: string, extra: Record<string, unknown>) => ({ id, order: 0, description: "", camera: "", durationSec: 4, characterIds: [], transition: "cut" as const, takes: [], voiceTakes: [], ...extra });
+    const shot = (id: string, extra: Record<string, unknown>) => ({ id, order: 0, description: "", camera: "", durationSec: 4, characterIds: [], transition: "cut" as const, takes: [], voiceTakes: [], clipTakes: [], ...extra });
     const plan = animaticPlan({
         title: "", idea: "A fox", aspect: "9:16",
         scenes: [{ id: "sc", order: 0, title: "", summary: "", shots: [
@@ -632,7 +758,7 @@ test("keyframe prompts and references", () => {
         locations: [{ id: "l1", name: "Forest", description: "", refAssetIds: [] }],
     } as unknown as StoryRecord;
     const scene = { id: "sc", order: 0, title: "Night", summary: "", locationId: "l1", shots: [] };
-    const shot = { id: "sh", order: 0, description: "They look up", camera: "", durationSec: 6, characterIds: ["c2", "c1"], transition: "cut" as const, takes: [], voiceTakes: [] };
+    const shot = { id: "sh", order: 0, description: "They look up", camera: "", durationSec: 6, characterIds: ["c2", "c1"], transition: "cut" as const, takes: [], voiceTakes: [], clipTakes: [] };
     assert.deepEqual(keyframeRefs(record, scene, shot, 8), ["r1", "a1", "s1", "r2"], "the story's cast order");
     assert.deepEqual(keyframeRefs(record, scene, shot, 2), ["r1", "a1"]);
     const prompt = keyframePrompt(record, scene, shot, { withRefs: false });

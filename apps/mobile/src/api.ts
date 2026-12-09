@@ -28,7 +28,7 @@ import {
     type StoryScriptRequestInput,
     type StorySheetRequestInput,
     type ShotUpdateRequestInput,
-    type StoryAnimaticRequestInput,
+    type StoryAnimaticRequestInput, type StoryClipRequestInput, type StoryRenderRequestInput,
     type StoryKeyframeRequestInput,
     type StoryUpdateRequestInput,
 } from "@fantasmai/contracts";
@@ -143,7 +143,13 @@ export const api = {
     /** Starts the story's animatic: its keyframes held for their shots, with voice lines and captions. */
     renderAnimatic: (id: string, body: StoryAnimaticRequestInput = {}) =>
         request(`/v1/stories/${encodeURIComponent(id)}/animatic`, storyTakeResponseSchema, { method: "POST", body }),
-    /** Picks a shot's keyframe. */
+    /** Starts a shot's clip from its keyframe (charged by the second). RATE_LIMITED while too many jobs run. */
+    generateClip: (id: string, shotId: string, body: StoryClipRequestInput = {}) =>
+        request(`/v1/stories/${encodeURIComponent(id)}/shots/${encodeURIComponent(shotId)}/clip`, storyTakeResponseSchema, { method: "POST", body }),
+    /** Starts the story's render: its clips (or held keyframes), voice lines and captions. */
+    renderStory: (id: string, body: StoryRenderRequestInput = {}) =>
+        request(`/v1/stories/${encodeURIComponent(id)}/render`, storyTakeResponseSchema, { method: "POST", body }),
+    /** Picks a shot's keyframe or clip. */
     updateShot: (id: string, shotId: string, body: ShotUpdateRequestInput) =>
         request(`/v1/stories/${encodeURIComponent(id)}/shots/${encodeURIComponent(shotId)}`, storyResponseSchema, { method: "PATCH", body }),
     deleteStory: (id: string) => request(`/v1/stories/${encodeURIComponent(id)}`, noContent, { method: "DELETE" }),

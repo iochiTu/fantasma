@@ -1,4 +1,4 @@
-import { STORY_LIMITS, STORY_STEPS, type Shot, type ShotInput, type StoryRecord } from "@fantasmai/contracts";
+import { STORY_LIMITS, STORY_STEPS, storyVideoModel, type Shot, type ShotInput, type StoryRecord } from "@fantasmai/contracts";
 import { formatDuration, formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -10,13 +10,14 @@ import { useAuth } from "../../auth";
 import { AiConsentGate } from "../../components/aiConsent";
 import { Failure, IconButton, IdeaFields, StepHeader, StepNav, useFieldStyle, type IdeaValues } from "../../components/story";
 import { StoryboardStep } from "../../components/storyBoard";
+import { ClipsStep } from "../../components/storyClips";
 import { CastStep } from "../../components/storyCast";
 import { RefCard, RefThumb, type RefDraft } from "../../components/storyRefs";
 import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, type ScreenScroll, TextButton } from "../../components/ui";
 import { forgetStory, storyChanged, useModels, useStory } from "../../queries";
 import { space, useTheme } from "../../theme";
 
-/** A saved story (PLAN.md §6.3): the five-step stepper. Idea, Script, Cast & look and Storyboard work; Clips is still to come. */
+/** A saved story (PLAN.md §6.3): the five-step stepper: Idea, Script, Cast & look, Storyboard, and Clips & export. */
 export default function StoryScreen() {
     return <AiConsentGate><StoryLoader /></AiConsentGate>;
 }
@@ -53,12 +54,15 @@ function StoryStepper({ story, reload }: { story: StoryRecord; reload: () => voi
     // Each step opens at its top, not where the last one was scrolled to.
     const scroll = useRef<ScreenScroll>(null);
     useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [step]);
+    const leave = () => {
+        if (router.canGoBack()) router.back();
+        else router.replace("/projects");
+    };
     const remove = useMutation({
         mutationFn: () => api.deleteStory(story.id),
         onSuccess: () => {
             forgetStory(story.id);
-            if (router.canGoBack()) router.back();
-            else router.replace("/projects");
+            leave();
         },
     });
     return <Screen scrollRef={scroll}>
@@ -68,11 +72,7 @@ function StoryStepper({ story, reload }: { story: StoryRecord; reload: () => voi
             : step === 1 ? <ScriptStep story={story} reload={reload} onBack={() => setStep(0)} onNext={() => setStep(2)} />
                 : step === 2 ? <CastStep story={story} reload={reload} onBack={() => setStep(1)} onNext={() => setStep(3)} />
                 : step === 3 ? <StoryboardStep story={story} reload={reload} onBack={() => setStep(2)} onNext={() => setStep(4)} />
-                : <>
-                    <Card><Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{t("story.stepComingSoon")}</Text></Card>
-                    <StepNav onBack={() => setStep(step - 1)} nextLabel={step === STORY_STEPS.length - 1 ? t("common:actions.done") : t("common:actions.next")}
-                        nextDisabled={step === STORY_STEPS.length - 1} onNext={() => setStep(step + 1)} />
-                </>}
+                : <ClipsStep story={story} reload={reload} onBack={() => setStep(3)} onDone={leave} />}
         {remove.error ? <Failure error={remove.error} reload={reload} /> : null}
         <TextButton
             tone="danger"
@@ -170,8 +170,8 @@ function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; rel
     const { t, i18n } = useTranslation(["mobile", "common", "story"]);
     const theme = useTheme();
     const models = useModels();
-    const videoModels = (models.data?.models ?? []).filter((model) => model.enabled && model.capabilities.includes("text_to_video"));
-    const videoModel = videoModels.find((model) => model.tier === "fast") ?? videoModels[0];
+    // Shot lengths are snapped to what the clips' model makes.
+    const videoModel = storyVideoModel(models.data?.models ?? []);
     const [scenes, setScenes] = useState(() => scenesOf(story));
     const [cast, setCast] = useState(() => refsOf(story.cast));
     const [places, setPlaces] = useState(() => refsOf(story.locations));

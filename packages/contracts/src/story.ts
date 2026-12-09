@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { DEFAULT_SPEECH_VOICE, aspectRatioSchema, speechVoiceSchema, type ModelCatalogEntry, type SpeechVoice } from "./catalog";
+import { DEFAULT_SPEECH_VOICE, aspectRatioSchema, speechVoiceSchema, videoClipCredits, type ModelCatalogEntry, type SpeechVoice } from "./catalog";
 import { generationStatusSchema } from "./generation";
 import { RENDER_LIMITS, renderCredits, type RenderRequestInput } from "./render";
+import { snapDuration } from "./shorts";
 
 /**
  * Story pipeline data (PLAN.md §5). These rows are owned by the server: background jobs update takes
@@ -40,7 +41,7 @@ const text = (max: number) => z.string().trim().max(max);
 
 /**
  * One generated try at something: a reference sheet for a character or a location (the Cast & Look step), a shot's
- * keyframe or voice line (the Storyboard step), the story's animatic, and later a shot's clip. It is a generation job
+ * keyframe, voice line or clip, the story's animatic, or its render. It is a generation job
  * (or a render); its status, file and price are the job's.
  */
 export const takeSchema = z.object({
@@ -52,7 +53,10 @@ export const takeSchema = z.object({
     seed: z.number().int().optional(),
     status: generationStatusSchema,
     credits: z.number().int().nonnegative(),
-    /** For a sheet: its image is one of the character's or location's reference images. For a keyframe: it is the shot's keyframe. */
+    /**
+     * For a sheet: its image is one of the character's or location's reference images. For a keyframe, voice line or
+     * clip: it is the shot's keyframe, voice line or clip.
+     */
     selected: z.boolean(),
     createdAt: z.string().optional(),
 });
@@ -86,6 +90,15 @@ export const shotSchema = z.object({
     voiceSec: z.number().positive().optional(),
     /** Voice lines made for it, newest first (read only: POST /v1/stories/:id/shots/:shotId/voice adds one). */
     voiceTakes: z.array(takeSchema).default([]),
+    /**
+     * Its video clip: the clip picked (PATCH /v1/stories/:id/shots/:shotId), else the newest finished clip that starts
+     * from the shot's keyframe as it is now. None until one is made, or after another keyframe is picked.
+     */
+    clipAssetId: z.string().optional(),
+    /** How long that clip lasts, in seconds, when known. */
+    clipSec: z.number().positive().optional(),
+    /** Clips made for it, newest first (read only: POST /v1/stories/:id/shots/:shotId/clip adds one). */
+    clipTakes: z.array(takeSchema).default([]),
 });
 export type Shot = z.infer<typeof shotSchema>;
 
@@ -167,6 +180,8 @@ export const storySchema = z.object({
     scenes: z.array(sceneSchema).default([]),
     /** The newest animatic render (read only: POST /v1/stories/:id/animatic makes one); its asset is the video. */
     animatic: takeSchema.optional(),
+    /** The newest render of the whole story from its clips (read only: POST /v1/stories/:id/render makes one). */
+    render: takeSchema.optional(),
 });
 export type Story = z.infer<typeof storySchema>;
 
@@ -334,11 +349,15 @@ export const storyKeyframeRequestSchema = z.object({
 });
 export type StoryKeyframeRequestInput = z.input<typeof storyKeyframeRequestSchema>;
 
-/** PATCH /v1/stories/:id/shots/:shotId: pick the shot's keyframe (one of the user's images, usually one of its takes). */
+/**
+ * PATCH /v1/stories/:id/shots/:shotId: pick the shot's keyframe (one of the user's images, usually one of its takes)
+ * or its clip (one of the user's videos, usually one of its clip takes).
+ */
 export const shotUpdateRequestSchema = z.object({
     version: versionField,
-    keyframeAssetId: z.string().min(1).max(100),
-});
+    keyframeAssetId: z.string().min(1).max(100).optional(),
+    clipAssetId: z.string().min(1).max(100).optional(),
+}).refine((value) => value.keyframeAssetId || value.clipAssetId, { message: "required", path: ["keyframeAssetId"] });
 export type ShotUpdateRequestInput = z.input<typeof shotUpdateRequestSchema>;
 
 /** The image model stories use by default: an enabled one that takes reference images, the quality tier first. */
@@ -349,11 +368,11 @@ export function storyImageModel<T extends Pick<ModelCatalogEntry, "enabled" | "c
 
 export const takeIsRunning = (take: Pick<Take, "status">) => take.status === "queued" || take.status === "running";
 
-/** Sheets, keyframes, voice lines or an animatic still being made: clients poll the story while there are any. */
-export function storyHasRunningTakes(story: Pick<Story, "cast" | "locations" | "scenes"> & { animatic?: Take }): boolean {
+/** Sheets, keyframes, voice lines, clips, an animatic or a render still being made: clients poll the story while there are any. */
+export function storyHasRunningTakes(story: Pick<Story, "cast" | "locations" | "scenes"> & { animatic?: Take; render?: Take }): boolean {
     return [...story.cast, ...story.locations, ...storyShots(story)].some((item) => item.takes.some(takeIsRunning))
-        || storyShots(story).some((shot) => shot.voiceTakes.some(takeIsRunning))
-        || (!!story.animatic && takeIsRunning(story.animatic));
+        || storyShots(story).some((shot) => shot.voiceTakes.some(takeIsRunning) || shot.clipTakes.some(takeIsRunning))
+        || [story.animatic, story.render].some((take) => !!take && takeIsRunning(take));
 }
 
 // ── Voice lines and the animatic ────────────────────────────────────────────
@@ -385,18 +404,27 @@ export type StoryAnimaticRequestInput = z.input<typeof storyAnimaticRequestSchem
 /** A still is held this much longer than its voice line, so the line isn't cut off. */
 const LINE_TAIL_SEC = 0.3;
 
-/**
- * The animatic as a render: each shot's keyframe held for the shot's length (longer if its voice line runs over) with a
- * slow zoom, its voice line laid over it and captioned. Shots without a keyframe are left out (`skipped`). The phone
- * prices it with this and the server renders it, so both agree on its length and credits. Null when no shot has a keyframe.
- */
-export function animaticPlan(story: Pick<Story, "title" | "idea" | "aspect" | "scenes">, resolution: "720p" | "1080p" = "720p"):
-    { request: RenderRequestInput; durationSec: number; credits: number; skipped: number; voiced: number } | null {
+/** A story as a render, and what went into it. */
+export type StoryRenderPlan = {
+    request: RenderRequestInput;
+    /** Estimated length (a clip's own length is used when known, else its shot's). */
+    durationSec: number;
+    credits: number;
+    /** Shots left out: no keyframe yet. */
+    skipped: number;
+    /** Shots whose voice line plays. */
+    voiced: number;
+    /** Shots shown as their clip (the rest are held keyframes). */
+    clips: number;
+};
+
+function storyPlan(story: Pick<Story, "title" | "idea" | "aspect" | "scenes">, resolution: "720p" | "1080p", useClips: boolean): StoryRenderPlan | null {
     const clips: NonNullable<RenderRequestInput["clips"]> = [];
     const captions: NonNullable<RenderRequestInput["captions"]> = [];
     let at = 0;
     let skipped = 0;
     let voiced = 0;
+    let moving = 0;
     for (const shot of storyShots(story)) {
         if (!shot.keyframeAssetId) {
             skipped += 1;
@@ -405,8 +433,16 @@ export function animaticPlan(story: Pick<Story, "title" | "idea" | "aspect" | "s
         if (clips.length >= RENDER_LIMITS.clips) break;
         const line = shotVoiceLine(shot);
         const voice = line && shot.voiceAssetId ? shot.voiceAssetId : undefined;
-        const seconds = Math.min(60, Math.max(shot.durationSec, voice && shot.voiceSec ? Math.round((shot.voiceSec + LINE_TAIL_SEC) * 10) / 10 : 0));
-        clips.push({ assetId: shot.keyframeAssetId, durationSec: seconds, motion: "zoom_in", ...(voice ? { voiceAssetId: voice } : {}) });
+        let seconds: number;
+        if (useClips && shot.clipAssetId) {
+            // A clip plays at its own length; a voice line longer than it is cut off where it ends.
+            seconds = shot.clipSec ?? shot.durationSec;
+            clips.push({ assetId: shot.clipAssetId, ...(voice ? { voiceAssetId: voice } : {}) });
+            moving += 1;
+        } else {
+            seconds = Math.min(60, Math.max(shot.durationSec, voice && shot.voiceSec ? Math.round((shot.voiceSec + LINE_TAIL_SEC) * 10) / 10 : 0));
+            clips.push({ assetId: shot.keyframeAssetId, durationSec: seconds, motion: "zoom_in", ...(voice ? { voiceAssetId: voice } : {}) });
+        }
         if (voice) voiced += 1;
         if (line && captions.length < RENDER_LIMITS.captions) captions.push({ text: line.slice(0, 300), startSec: at, endSec: at + seconds });
         at += seconds;
@@ -419,14 +455,74 @@ export function animaticPlan(story: Pick<Story, "title" | "idea" | "aspect" | "s
         credits: renderCredits(durationSec),
         skipped,
         voiced,
+        clips: moving,
     };
 }
+
+/**
+ * The animatic as a render: each shot's keyframe held for the shot's length (longer if its voice line runs over) with a
+ * slow zoom, its voice line laid over it and captioned. Shots without a keyframe are left out (`skipped`). The phone
+ * prices it with this and the server renders it, so both agree on its length and credits. Null when no shot has a keyframe.
+ */
+export function animaticPlan(story: Pick<Story, "title" | "idea" | "aspect" | "scenes">, resolution: "720p" | "1080p" = "720p"): StoryRenderPlan | null {
+    return storyPlan(story, resolution, false);
+}
+
+/**
+ * The story as a render: like the animatic, but a shot with a clip plays its clip (at the clip's length) instead of its
+ * held keyframe, so a story can be rendered before every clip is made. Null when no shot has a keyframe.
+ */
+export function storyRenderPlan(story: Pick<Story, "title" | "idea" | "aspect" | "scenes">, resolution: "720p" | "1080p" = "720p"): StoryRenderPlan | null {
+    return storyPlan(story, resolution, true);
+}
+
+/** POST /v1/stories/:id/render. Like the animatic it reads the saved story and needs no version. */
+export const storyRenderRequestSchema = z.object({ resolution: z.enum(["720p", "1080p"]).default("720p") });
+export type StoryRenderRequestInput = z.input<typeof storyRenderRequestSchema>;
+
+// ── Clips ───────────────────────────────────────────────────────────────────
+
+/** Clip lengths assumed for a video model that lists none. */
+export const FALLBACK_CLIP_SECONDS = [4, 6, 8, 10];
+
+/**
+ * The video model a story's clips use: an enabled one that can start from a first frame, the fast tier first (clips are
+ * the costliest part of a story; the script snaps shot lengths to the same model).
+ */
+export function storyVideoModel<T extends Pick<ModelCatalogEntry, "enabled" | "capabilities" | "tier">>(models: T[]): T | undefined {
+    const usable = models.filter((model) => model.enabled && model.capabilities.includes("image_to_video_first"));
+    return usable.find((model) => model.tier === "fast") ?? usable[0];
+}
+
+/** How long a shot's clip is asked to be: the shot's length snapped to one the model makes. */
+export function shotClipSeconds(model: Pick<ModelCatalogEntry, "durationsSec">, shot: Pick<Shot, "durationSec">): number {
+    return snapDuration(shot.durationSec, model.durationsSec?.length ? model.durationsSec : FALLBACK_CLIP_SECONDS);
+}
+
+/** The resolution story clips are made at: the model's first (its cheapest). Renders scale them to the story's. */
+export const storyClipResolution = (model: Pick<ModelCatalogEntry, "resolutions">): string => model.resolutions?.[0] ?? "768p";
+
+/** Credits for a shot's clip, or null when the model isn't priced per second at that resolution. */
+export function shotClipCredits(model: ModelCatalogEntry, shot: Pick<Shot, "durationSec">): number | null {
+    return videoClipCredits(model, shotClipSeconds(model, shot), storyClipResolution(model));
+}
+
+/**
+ * POST /v1/stories/:id/shots/:shotId/clip: animate the shot from its keyframe (its first frame), following its
+ * description and camera, in the story's style. A video job recorded as one of the shot's clip takes; like a keyframe it
+ * needs no version and doesn't change the story. Clips cost far more than keyframes: clients confirm a batch's price.
+ */
+export const storyClipRequestSchema = z.object({
+    modelId: z.string().min(1).optional(),
+    note: text(STORY_LIMITS.noteChars).optional(),
+});
+export type StoryClipRequestInput = z.input<typeof storyClipRequestSchema>;
 
 // ── Responses ───────────────────────────────────────────────────────────────
 
 export const storyResponseSchema = z.object({ story: storyRecordSchema });
 
-/** POST /v1/stories/:id/sheets, /shots/:shotId/keyframes, /shots/:shotId/voice and /animatic (202): the story with the new take in it. */
+/** POST /v1/stories/:id/sheets, /shots/:shotId/keyframes, /voice and /clip, /animatic and /render (202): the story with the new take in it. */
 export const storyTakeResponseSchema = z.object({ story: storyRecordSchema, takeId: z.string() });
 export const storySheetResponseSchema = storyTakeResponseSchema;
 

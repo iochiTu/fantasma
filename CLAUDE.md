@@ -95,6 +95,14 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   zooming still held for its length (longer if its line runs over), its line laid over it and captioned; shots without a keyframe
   are left out. It is an ordinary render (take target `animatic`, costed like `/v1/renders`) and lands in the Library. Without
   caption support the server makes it without captions. "Read missing lines" shares the keyframes' start queue on the phone.
+  Clips & export (phone step 5, `src/components/storyClips.tsx`): `POST /v1/stories/:id/shots/:shotId/clip` (`{modelId?, note?}`, 202)
+  animates the shot from its keyframe (`firstFrameAssetId`) as a video take (target `clip`) on `storyVideoModel()` (an enabled
+  `image_to_video_first` model, fast tier first; the script snaps shot lengths to it), `clipPrompt` from the shot, at the shot's length
+  snapped to the model's and its first resolution (`shotClipCredits` prices it), without audio. A shot's `clipAssetId`/`clipSec` are the
+  picked clip (`story_shots.clip_asset_id`, `PATCH …/shots/:shotId` `{version, clipAssetId}`) while it exists, else the newest finished
+  clip made from the current keyframe; picking another keyframe lets go of a picked clip. `POST /v1/stories/:id/render` renders
+  `storyRenderPlan`: like the animatic, but shots with a clip play it at its own length (take target `render`, `story.render`).
+  "Make missing clips" names the total price before starting, then shares the start queue (`src/components/storyQueue.ts`).
   Credit packs (`/v1/billing/*`) sell through Stripe Checkout with `STRIPE_SECRET_KEY` (use an `sk_test_` key; payments that
   clear later need the webhook: `stripe listen --forward-to localhost:8787/v1/billing/webhook` and its `STRIPE_WEBHOOK_SECRET`);
   without a key a mock adds the credits without paying.

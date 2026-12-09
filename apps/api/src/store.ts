@@ -157,14 +157,15 @@ export type StoryWrite = {
     scenes?: SceneWrite[];
     /** One scene's shots: its shots left out are deleted. */
     sceneShots?: { sceneId: string; shots: ShotWrite[] };
-    /** The keyframe picked for one shot of the story. */
-    shotKeyframe?: { shotId: string; assetId: string };
+    /** The keyframe or clip picked for one shot of the story. */
+    shotPick?: { shotId: string; keyframeAssetId?: string; clipAssetId?: string };
 };
 /**
- * What a take belongs to: a character's or a location's reference sheets, a shot's keyframes ("shot") or voice lines
- * ("voice", target id the shot's), or the story's animatic renders ("animatic", target id the story's).
+ * What a take belongs to: a character's or a location's reference sheets, a shot's keyframes ("shot"), voice lines
+ * ("voice") or clips ("clip", target id the shot's), or the story's animatic or full renders ("animatic", "render",
+ * target id the story's).
  */
-export type TakeTarget = "character" | "location" | "shot" | "voice" | "animatic";
+export type TakeTarget = "character" | "location" | "shot" | "voice" | "clip" | "animatic" | "render";
 /** Takes shown per character, location or shot: the newest ones. */
 const TAKES_PER_TARGET = 12;
 export type StoryWriteResult = { ok: true; story: StoryRecord } | { ok: false; reason: "not_found" | "conflict" };
@@ -234,10 +235,10 @@ function storyRefIds(row: Row): string[] {
 }
 
 type Take = StoryRecord["cast"][number]["takes"][number];
-/** A take as read, with what only the server looks at: a voice line's voice and its file's length. */
-type TakeRow = Take & { voice?: string; durationSec?: number };
+/** A take as read, with what only the server looks at: a voice line's voice, a clip's first frame and its file's length. */
+type TakeRow = Take & { voice?: string; firstFrame?: string; durationSec?: number };
 type TakeList = TakeRow[];
-const publicTake = ({ voice: _voice, durationSec: _durationSec, ...take }: TakeRow): Take => take;
+const publicTake = ({ voice: _voice, firstFrame: _firstFrame, durationSec: _durationSec, ...take }: TakeRow): Take => take;
 
 /**
  * Take rows (joined with their jobs) by "kind:target id", newest first. A finished take whose file was deleted
@@ -257,6 +258,7 @@ function takesByTarget(rows: Row[]): Map<string, TakeList> {
             credits: Number(row.charged_credits ?? row.held_credits), selected: false, createdAt: time(row.created_at),
             ...(row.asset_id ? { assetId: String(row.asset_id) } : {}),
             ...(typeof row.voice === "string" ? { voice: row.voice } : {}),
+            ...(typeof row.first_frame === "string" ? { firstFrame: row.first_frame } : {}),
             ...(row.asset_duration_sec === null || row.asset_duration_sec === undefined ? {} : { durationSec: Number(row.asset_duration_sec) }),
         });
         byTarget.set(key, list);
@@ -288,6 +290,7 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
     const locationIds = new Set(locations.map((location) => location.id));
     const voice = storyVoice({ style });
     const animatic = takes.get(`animatic:${String(row.id)}`)?.[0];
+    const render = takes.get(`render:${String(row.id)}`)?.[0];
     const byScene = new Map<string, Row[]>();
     for (const shot of shots) byScene.set(String(shot.scene_id), [...(byScene.get(String(shot.scene_id)) ?? []), shot]);
     return {
@@ -312,6 +315,11 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
                 const line = shotVoiceLine(lines);
                 const voiceTakes = takes.get(`voice:${String(shot.id)}`) ?? [];
                 const spoken = line ? voiceTakes.find((take) => take.status === "succeeded" && take.assetId && take.prompt === line && take.voice === voice) : undefined;
+                // The clip picked, while its file exists; else the newest one made from the keyframe as it is now.
+                const clipTakes = takes.get(`clip:${String(shot.id)}`) ?? [];
+                const pickedClip = typeof shot.clip_asset_id === "string" && (!live || live.has(shot.clip_asset_id)) ? shot.clip_asset_id : undefined;
+                const clip = pickedClip ? clipTakes.find((take) => take.assetId === pickedClip) ?? { assetId: pickedClip, durationSec: undefined }
+                    : keyframeAssetId ? clipTakes.find((take) => take.status === "succeeded" && take.assetId && take.firstFrame === keyframeAssetId) : undefined;
                 return {
                     id: String(shot.id), order: Number(shot.position), description: String(shot.description), camera: String(shot.camera),
                     durationSec: Number(shot.duration_sec), characterIds: json<string[]>(shot.character_ids).filter((id) => castIds.has(id)),
@@ -321,10 +329,13 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
                     takes: shotTakes.map((take) => ({ ...publicTake(take), selected: !!take.assetId && take.assetId === keyframeAssetId })),
                     ...(spoken ? { voiceAssetId: spoken.assetId, ...(spoken.durationSec ? { voiceSec: spoken.durationSec } : {}) } : {}),
                     voiceTakes: voiceTakes.map((take) => ({ ...publicTake(take), selected: take === spoken })),
+                    ...(clip?.assetId ? { clipAssetId: clip.assetId, ...(clip.durationSec ? { clipSec: clip.durationSec } : {}) } : {}),
+                    clipTakes: clipTakes.map((take) => ({ ...publicTake(take), selected: !!take.assetId && take.assetId === clip?.assetId })),
                 };
             }),
         })),
         ...(animatic ? { animatic: { ...publicTake(animatic), selected: true } } : {}),
+        ...(render ? { render: { ...publicTake(render), selected: true } } : {}),
         version: Number(row.version), createdAt: time(row.created_at), updatedAt: time(row.updated_at),
     };
 }
@@ -1044,10 +1055,10 @@ export class Store {
         if (!row) return undefined;
         const scenes = await this.all(sql, "SELECT * FROM story_scenes WHERE story_id = $1 ORDER BY position, id", storyId);
         const shots = await this.all(sql, "SELECT * FROM story_shots WHERE story_id = $1 ORDER BY position, id", storyId);
-        const refs = [...storyRefIds(row), ...shots.flatMap((shot) => (typeof shot.keyframe_asset_id === "string" ? [shot.keyframe_asset_id] : []))];
+        const refs = [...storyRefIds(row), ...shots.flatMap((shot) => [shot.keyframe_asset_id, shot.clip_asset_id].filter((id): id is string => typeof id === "string"))];
         const live = refs.length ? new Set((await this.all(sql, "SELECT id FROM assets WHERE user_id = $1 AND id = ANY($2::text[])", userId, refs)).map((asset) => String(asset.id))) : undefined;
         const takes = await this.all(sql, `SELECT t.id, t.target_kind, t.target_id, t.created_at, j.kind, j.status, j.model_id, j.prompt, j.held_credits, j.charged_credits,
-                j.request->>'voice' AS voice, a.id AS asset_id, a.duration_sec AS asset_duration_sec
+                j.request->>'voice' AS voice, j.request->>'firstFrameAssetId' AS first_frame, a.id AS asset_id, a.duration_sec AS asset_duration_sec
             FROM story_takes t JOIN jobs j ON j.id = t.job_id AND j.user_id = $2
             LEFT JOIN LATERAL (SELECT a.id, a.duration_sec FROM assets a WHERE a.job_id = j.id AND a.user_id = $2 ORDER BY a.created_at, a.id LIMIT 1) a ON true
             WHERE t.story_id = $1 ORDER BY t.created_at DESC, t.id DESC`, storyId, userId);
@@ -1081,7 +1092,7 @@ export class Store {
      * Changes a story if it is still at `version`, bumping the version: its fields, its whole script, or one
      * scene's shots. Scene and shot ids must already be the story's own or new ones (the caller picks them).
      */
-    async writeStory({ userId, storyId, version, fields = {}, scenes, sceneShots, shotKeyframe }: StoryWrite): Promise<StoryWriteResult> {
+    async writeStory({ userId, storyId, version, fields = {}, scenes, sceneShots, shotPick }: StoryWrite): Promise<StoryWriteResult> {
         return this.db.transaction(async (tx): Promise<StoryWriteResult> => {
             const params: unknown[] = [storyId, userId, version, iso(this.now())];
             const sets = ["version = version + 1", "updated_at = $4"];
@@ -1112,8 +1123,13 @@ export class Store {
                 await this.upsertShots(tx, storyId, sceneShots.sceneId, sceneShots.shots);
                 await this.run(tx, "DELETE FROM story_shots WHERE story_id = $1 AND scene_id = $2 AND NOT (id = ANY($3::text[]))", storyId, sceneShots.sceneId, sceneShots.shots.map((shot) => shot.id));
             }
-            if (shotKeyframe) {
-                await this.run(tx, "UPDATE story_shots SET keyframe_asset_id = $3 WHERE story_id = $1 AND id = $2", storyId, shotKeyframe.shotId, shotKeyframe.assetId);
+            if (shotPick?.keyframeAssetId) {
+                // A clip starts from its keyframe: another keyframe lets go of a picked clip (unless one is picked with it).
+                await this.run(tx, "UPDATE story_shots SET keyframe_asset_id = $3, clip_asset_id = NULL WHERE story_id = $1 AND id = $2 AND keyframe_asset_id IS DISTINCT FROM $3",
+                    storyId, shotPick.shotId, shotPick.keyframeAssetId);
+            }
+            if (shotPick?.clipAssetId) {
+                await this.run(tx, "UPDATE story_shots SET clip_asset_id = $3 WHERE story_id = $1 AND id = $2", storyId, shotPick.shotId, shotPick.clipAssetId);
             }
             return { ok: true, story: (await this.readStory(tx, storyId, userId))! };
         });

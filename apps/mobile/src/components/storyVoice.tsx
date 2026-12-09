@@ -151,7 +151,7 @@ export function AnimaticCard({ story, busy, reload }: { story: StoryRecord; busy
             <ActivityIndicator color={theme.text} />
             <Text style={{ flex: 1, color: theme.textMuted, fontSize: 14 }}>{t("story.animaticRunning")}</Text>
         </View> : take?.status === "succeeded" && take.assetId ? <>
-            <AnimaticPlayer assetId={take.assetId} aspectRatio={RATIO[story.aspect]} label={t("story.animaticLabel", { title: story.title || story.idea })} />
+            <StoryVideo assetId={take.assetId} aspectRatio={RATIO[story.aspect]} label={t("story.animaticLabel", { title: story.title || story.idea })} />
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticSaved")}</Text>
         </> : take?.status === "failed" ? <Text style={{ color: theme.danger, fontSize: 14 }}>{t("story.animaticFailed")}</Text> : null}
         {plan ? <>
@@ -166,7 +166,8 @@ export function AnimaticCard({ story, busy, reload }: { story: StoryRecord; busy
     </Card>;
 }
 
-function AnimaticPlayer({ assetId, aspectRatio, label }: { assetId: string; aspectRatio: number; label: string }) {
+/** A story video (the animatic or the render), with sound, once the user starts it. */
+export function StoryVideo({ assetId, aspectRatio, label }: { assetId: string; aspectRatio: number; label: string }) {
     const asset = useAsset(assetId).data?.asset;
     if (!asset) return <ActivityIndicator />;
     return <View style={{ width: aspectRatio < 1 ? "60%" : "100%", alignSelf: "center" }}>

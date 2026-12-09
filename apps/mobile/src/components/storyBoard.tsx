@@ -2,34 +2,28 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { STORY_LIMITS, storyImageModel, storySpeechModel, takeIsRunning, type AspectRatio, type ModelCatalogEntry, type Scene, type Shot, type StoryRecord, type Take } from "@fantasmai/contracts";
 import { formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View, type DimensionValue } from "react-native";
 import { useTranslation } from "react-i18next";
-import { api, errorCode } from "../api";
+import { api } from "../api";
 import { storyChanged, useAsset, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
 import { Failure, StepNav, useFieldStyle } from "./story";
 import { TILE, TakeTile } from "./storyCast";
+import { useStartQueue } from "./storyQueue";
 import { AnimaticCard, ShotVoice, VoiceCard, needsVoice, runningVoices } from "./storyVoice";
 import { Card, PrimaryButton, TextButton } from "./ui";
 
-/** Keyframes and voice lines the phone starts at once: the server runs only a few jobs per user and answers RATE_LIMITED past that. */
-const AT_ONCE = 3;
-/** When the server is busy with the user's other jobs: how long to wait before trying again. */
-const RETRY_MS = 5000;
 /** The thumbnail on a shot card. */
-const THUMB: Record<AspectRatio, { width: number; height: number }> = { "16:9": { width: 96, height: 54 }, "9:16": { width: 54, height: 96 }, "1:1": { width: 72, height: 72 } };
+export const THUMB: Record<AspectRatio, { width: number; height: number }> = { "16:9": { width: 96, height: 54 }, "9:16": { width: 54, height: 96 }, "1:1": { width: 72, height: 72 } };
 /** The open shot's keyframe: wide ones fill the card, tall ones stay a reasonable height. */
 const PREVIEW_WIDTH: Record<AspectRatio, DimensionValue> = { "16:9": "100%", "9:16": "55%", "1:1": "75%" };
 const RATIO: Record<AspectRatio, number> = { "16:9": 16 / 9, "9:16": 9 / 16, "1:1": 1 };
 
-const byOrder = <T extends { order: number }>(items: T[]) => [...items].sort((a, b) => a.order - b.order);
+export const byOrder = <T extends { order: number }>(items: T[]) => [...items].sort((a, b) => a.order - b.order);
 /** A shot still to start: no keyframe, and none being made. */
 const needsKeyframe = (shot: Shot) => !shot.keyframeAssetId && !shot.takes.some(takeIsRunning);
 const runningTakes = (shots: Shot[]) => shots.reduce((sum, shot) => sum + shot.takes.filter(takeIsRunning).length, 0);
-/** One thing the batch starts: a shot's keyframe or its voice line. */
-type Start = { kind: "keyframe" | "voice"; shotId: string };
-const sameStart = (a: Start, b: Start) => a.kind === b.kind && a.shotId === b.shotId;
 
 /**
  * The Storyboard step (PLAN.md §6.3): every shot gets a keyframe, a still its clip will start from, drawn from the shot,
@@ -49,54 +43,22 @@ export function StoryboardStep({ story, reload, onBack, onNext }: { story: Story
     const shots = scenes.flatMap((scene) => byOrder(scene.shots));
     const done = shots.filter((shot) => shot.keyframeAssetId).length;
     const missing = shots.filter(needsKeyframe);
-    // Takes this screen started that the story doesn't show yet: react-query hands the new story to the screen a tick
-    // after the queue moves on, so without these the next start would see one fewer running and start too many.
-    const [started, setStarted] = useState<string[]>([]);
-    const shown = new Set(shots.flatMap((shot) => [...shot.takes, ...shot.voiceTakes].map((take) => take.id)));
-    const running = runningTakes(shots) + runningVoices(shots) + started.filter((id) => !shown.has(id)).length;
     const [open, setOpen] = useState<string>();
     const [confirm, setConfirm] = useState(false);
     const [failure, setFailure] = useState<unknown>();
     // Keyframes and lines waiting to be started, first in line first; the rest of the batch is dropped if the screen closes.
-    const [queue, setQueue] = useState<Start[]>([]);
-    const [retry, setRetry] = useState(0);
-    const starting = useRef(false);
+    const { queue, active: running, waiting, enqueue, stop } = useStartQueue<"keyframe" | "voice">({
+        story, shots, running: runningTakes(shots) + runningVoices(shots), onFailure: setFailure,
+        needs: (kind, shot) => (kind === "keyframe" ? needsKeyframe : needsVoice)(shot),
+        start: (kind, shot) => (kind === "keyframe" ? api.generateKeyframe(story.id, shot.id, { modelId: model?.id }) : api.generateVoiceLine(story.id, shot.id)),
+    });
     const number = (value: number) => formatNumber(i18n.language, value);
 
-    useEffect(() => {
-        if (!queue.length || starting.current || running >= AT_ONCE) return;
-        const start = queue[0]!;
-        const shot = shots.find((entry) => entry.id === start.shotId);
-        const next = () => setQueue((current) => current.filter((item) => !sameStart(item, start)));
-        if (!shot || !(start.kind === "keyframe" ? needsKeyframe : needsVoice)(shot)) return next();
-        starting.current = true;
-        const request = start.kind === "keyframe" ? api.generateKeyframe(story.id, shot.id, { modelId: model?.id }) : api.generateVoiceLine(story.id, shot.id);
-        request.then((result) => {
-            starting.current = false;
-            setStarted((ids) => [...ids, result.takeId]);
-            storyChanged(result.story, { charged: true });
-            next();
-        }, (error: unknown) => {
-            starting.current = false;
-            // Other jobs of the user's fill the server's slots: wait and try the same shot again.
-            if (errorCode(error) === "RATE_LIMITED") return void setTimeout(() => setRetry((count) => count + 1), RETRY_MS);
-            setFailure(error);
-            setQueue([]);
-        });
-        // `shots` is rebuilt every render; the story itself is what changes.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [queue, running, retry, story, model?.id]);
-
     const cost = price === undefined ? undefined : t("common:credits.amount", { count: price * missing.length });
-    const waitingKeyframes = queue.filter((item) => item.kind === "keyframe").length;
-    const waitingVoices = queue.length - waitingKeyframes;
+    const waitingKeyframes = waiting("keyframe");
+    const waitingVoices = waiting("voice");
     const keyframesRunning = runningTakes(shots);
     const busy = waitingKeyframes > 0 || keyframesRunning > 0;
-    const enqueue = (kind: Start["kind"], shotIds: string[]) => {
-        setFailure(undefined);
-        setQueue((current) => [...current, ...shotIds.map((shotId) => ({ kind, shotId }))]);
-    };
-    const stop = (kind: Start["kind"]) => setQueue((current) => current.filter((item) => item.kind !== kind));
 
     return <>
         <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("story.storyboardHint")}</Text>
@@ -128,7 +90,8 @@ export function StoryboardStep({ story, reload, onBack, onNext }: { story: Story
         {shots.length > done ? <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>
             {t("story.keyframesMissing", { count: shots.length - done })}
         </Text> : null}
-        <StepNav onBack={onBack} nextLabel={t("common:actions.next")} nextDisabled={!shots.length || done < shots.length} onNext={onNext} />
+        {/* Clips start from keyframes: the next step needs at least one (a shot without is left out of the render). */}
+        <StepNav onBack={onBack} nextLabel={t("common:actions.next")} nextDisabled={!done} onNext={onNext} />
     </>;
 }
 
@@ -215,7 +178,7 @@ function ShotCard({ story, shot, number, open, onToggle, modelId, price, speechM
 }
 
 /** A keyframe image, a spinner while the first one is being made, or an empty frame. */
-function Keyframe({ assetId, running, size }: { assetId?: string; running: boolean; size: { width: DimensionValue; height: DimensionValue } }) {
+export function Keyframe({ assetId, running, size }: { assetId?: string; running: boolean; size: { width: DimensionValue; height: DimensionValue } }) {
     const theme = useTheme();
     const asset = useAsset(assetId ?? "").data?.asset;
     return <View style={{ ...size, borderRadius: radius.sm, overflow: "hidden", backgroundColor: theme.surfaceMuted, alignItems: "center", justifyContent: "center" }}>

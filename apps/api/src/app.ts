@@ -477,13 +477,25 @@ export function createApp(services: Services) {
         return c.json(await services.stories.generateVoiceLine(c.get("user"), c.req.param("id"), c.req.param("shotId"), { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
     });
 
+    /** A shot's clip: starts a video job from its keyframe, recorded as one of the shot's clip takes. */
+    app.post("/v1/stories/:id/shots/:shotId/clip", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json(await services.stories.generateClip(c.get("user"), c.req.param("id"), c.req.param("shotId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+    });
+
+    /** The story's render: its clips (or held keyframes), voice lines and captions joined, recorded as its render take. */
+    app.post("/v1/stories/:id/render", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json(await services.stories.renderStory(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+    });
+
     /** The story's animatic: starts a render of its keyframes and voice lines, recorded as its animatic take. */
     app.post("/v1/stories/:id/animatic", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
         return c.json(await services.stories.renderAnimatic(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
     });
 
-    /** Picks a shot's keyframe. */
+    /** Picks a shot's keyframe or clip. */
     app.patch("/v1/stories/:id/shots/:shotId", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
         return c.json({ story: await services.stories.updateShot(c.get("user"), c.req.param("id"), c.req.param("shotId"), body) });

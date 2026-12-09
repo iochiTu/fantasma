@@ -498,4 +498,8 @@ const MIGRATIONS = [
     -- The keyframe picked for a shot (an image asset); without one the shot uses its newest keyframe take.
     ALTER TABLE story_shots ADD COLUMN keyframe_asset_id TEXT;
     `,
+    `
+    -- The clip picked for a shot (a video asset); without one the shot uses its newest clip from its current keyframe.
+    ALTER TABLE story_shots ADD COLUMN clip_asset_id TEXT;
+    `,
 ];
