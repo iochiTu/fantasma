@@ -23,11 +23,11 @@
       },
       "retain": {
         "title": "Por quanto tempo guardamos",
-        "body": "Guardamos suas informações, incluindo os arquivos que você criou e enviou, enquanto sua conta existir. Você pode excluir sua conta a qualquer momento (no app: Perfil → Excluir conta); então excluímos seus arquivos, projetos, créditos, chaves e login. Mantemos apenas um registro de que a conta existiu, com uma impressão irreversível do seu e-mail para que uma nova conta com o mesmo endereço não receba um segundo bônus de boas-vindas, e os registros de compras pagas exigidos pela legislação fiscal e contábil. Os registros técnicos são excluídos após algumas semanas."
+        "body": "Guardamos suas informações, incluindo os arquivos que você criou e enviou, enquanto sua conta existir. Você pode excluir um arquivo específico a qualquer momento (no app: abra-o na sua Biblioteca → Excluir); ele deixa de estar disponível na hora e excluímos a cópia armazenada. Se você denunciou um arquivo, mantemos a denúncia, com o prompt, para nossa análise. Você pode excluir sua conta a qualquer momento (no app: Perfil → Excluir conta); então excluímos seus arquivos, projetos, créditos, chaves e login. Mantemos apenas um registro de que a conta existiu, com uma impressão irreversível do seu e-mail para que uma nova conta com o mesmo endereço não receba um segundo bônus de boas-vindas, e os registros de compras pagas exigidos pela legislação fiscal e contábil. Os registros técnicos são excluídos após algumas semanas."
       },
       "rights": {
         "title": "Suas escolhas e direitos",
-        "body": "Você pode salvar ou compartilhar tudo o que criou, excluir sua conta inteira no app e desativar as notificações nas configurações do celular. Dependendo de onde você mora, também pode ter o direito de acessar, corrigir, exportar ou excluir suas informações, ou de se opor ao modo como as usamos. Para exercer esses direitos, escreva para o endereço abaixo. Você também pode apresentar uma reclamação à autoridade de proteção de dados do seu país (no Brasil, a ANPD)."
+        "body": "Você pode salvar ou compartilhar tudo o que criou, excluir arquivos específicos ou sua conta inteira no app e desativar as notificações nas configurações do celular. Dependendo de onde você mora, também pode ter o direito de acessar, corrigir, exportar ou excluir suas informações, ou de se opor ao modo como as usamos. Para exercer esses direitos, escreva para o endereço abaixo. Você também pode apresentar uma reclamação à autoridade de proteção de dados do seu país (no Brasil, a ANPD)."
       },
       "security": {
         "title": "Segurança e transferências",

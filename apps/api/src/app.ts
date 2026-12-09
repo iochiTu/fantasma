@@ -515,11 +515,11 @@ export function createApp(services: Services) {
      * `{ "url": "https://…" }` (the API downloads it; public addresses only) or `{ "data": "<base64>" }`.
      */
     app.post("/v1/assets", bodyLimit({ maxSize: MAX_MCP_BYTES }), async (c) => {
-        const userId = c.get("user").id;
+        const userId = c.get("user").id, apiKeyId = c.get("apiKeyId");
         const json = /^application\/json\b/i.test(c.req.header("Content-Type") ?? "");
         const row = json
-            ? await assets.importFile(userId, assetImportSchema.parse(await c.req.json().catch(() => ({}))))
-            : await assets.save(userId, new Uint8Array(await c.req.arrayBuffer()));
+            ? await assets.importFile(userId, assetImportSchema.parse(await c.req.json().catch(() => ({}))), { apiKeyId })
+            : await assets.save(userId, new Uint8Array(await c.req.arrayBuffer()), { apiKeyId });
         return c.json({ asset: await assetToContract(row, signerFor(c)) }, 201);
     });
 
@@ -527,6 +527,15 @@ export function createApp(services: Services) {
         const [row] = await store.assetsByIds(c.get("user").id, [c.req.param("id")]);
         if (!row) throw new ApiError("NOT_FOUND");
         return c.json({ asset: await assetToContract(row, signerFor(c)) });
+    });
+
+    /**
+     * Deletes one file for good: it stops being listed and its links stop working. An API key or connected app
+     * may delete only the files it made. Refused with ASSET_IN_USE while an unfinished job uses the file.
+     */
+    app.delete("/v1/assets/:id", async (c) => {
+        await assets.delete(c.get("user").id, c.req.param("id"), c.get("apiKeyId"));
+        return c.body(null, 204);
     });
 
     // ── Web sync ─────────────────────────────────────────────────────────────

@@ -76,6 +76,7 @@
     "openClip": "Reproducir el clip de la toma {{number}}",
     "waiting": "Esperando para empezar…",
     "stale": "Editada después de crear este clip. Repítela para usar el nuevo prompt o la nueva duración.",
+    "clipDeleted": "Este clip se eliminó. Toca Repetir para crear uno nuevo.",
     "retake": "Repetir",
     "progress": "{{done}} de {{total}} clips listos",
     "generatingHint": "Los clips se crean de pocos en pocos. Puedes cerrar la app; siguen en marcha.",
@@ -163,6 +164,17 @@
     "send": "Enviar denuncia",
     "sending": "Enviando…",
     "thanks": "Gracias por avisarnos. Lo revisaremos."
+  },
+  "deleteAsset": {
+    "open": "Eliminar",
+    "title": {
+      "image": "¿Eliminar esta imagen?",
+      "video": "¿Eliminar este video?",
+      "audio": "¿Eliminar este audio?"
+    },
+    "hint": "Se elimina de tu biblioteca para siempre. Las copias que guardaste en Fotos o compartiste no se ven afectadas.",
+    "confirm": "Eliminar para siempre",
+    "deleting": "Eliminando…"
   },
   "push": {
     "title": "Notificaciones",

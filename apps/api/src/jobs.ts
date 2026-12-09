@@ -401,6 +401,7 @@ export class JobRunner {
             modelId: job.modelId,
             jobId: job.id,
             parentAssetIds: job.parentAssetIds,
+            apiKeyId: job.apiKeyId,
         });
         // Not stored (the job ended meanwhile, or its account was deleted): don't leave the file behind.
         if (!stored) return void blobs.delete(storageKey).catch(() => undefined);
@@ -510,6 +511,7 @@ export class JobRunner {
                 modelId: job.modelId,
                 jobId: job.id,
                 parentAssetIds: job.parentAssetIds,
+                apiKeyId: job.apiKeyId,
             });
             if (!stored) return void blobs.delete(storageKey).catch(() => undefined);
             log.info(`[jobs] render ${job.id}: ${request.clips.length} clips, ${video.durationSec}s in ${((Date.now() - started) / 1000).toFixed(1)}s`);

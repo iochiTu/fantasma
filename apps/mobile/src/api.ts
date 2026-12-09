@@ -87,6 +87,8 @@ export const api = {
     referral: () => request("/v1/referrals", referralResponseSchema),
     redeemReferral: (code: string) => request("/v1/referrals/redeem", redeemReferralResponseSchema, { method: "POST", body: { code } }),
     asset: (id: string) => request(`/v1/assets/${encodeURIComponent(id)}`, assetResponseSchema),
+    /** Delete a file for good. ASSET_IN_USE while an unfinished job uses it. */
+    deleteAsset: (id: string) => request(`/v1/assets/${encodeURIComponent(id)}`, noContent, { method: "DELETE" }),
     /** Upload a file (an image, or audio for a render's music); the server reads its type from the bytes. */
     uploadAsset: (file: Blob | ArrayBuffer) => request("/v1/assets", assetResponseSchema, { method: "POST", raw: file }),
     /** A short's shots, drafted from an idea by a text model. */

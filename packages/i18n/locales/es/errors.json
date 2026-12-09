@@ -12,6 +12,7 @@
   "RENDER_FAILED": "No se pudo montar el video. Se devolvieron los créditos reservados.",
   "IDEMPOTENCY_KEY_REUSED": "Esta Idempotency-Key ya se usó para otra solicitud distinta.",
   "SYNC_CONFLICT": "Esto cambió en otro dispositivo mientras tanto. Sincroniza de nuevo para combinar ambos.",
+  "ASSET_IN_USE": "Este archivo lo está usando un trabajo que aún no ha terminado. Inténtalo de nuevo cuando acabe.",
   "STORAGE_QUOTA_EXCEEDED": "Tu almacenamiento en la nube está lleno. Elimina algo de tu trabajo para liberar espacio.",
   "REFERRAL_CODE_INVALID": "Ese código de invitación no funciona. Revísalo e inténtalo de nuevo.",
   "REFERRAL_NOT_ELIGIBLE": "Los códigos de invitación son para cuentas nuevas, y cada cuenta puede usar solo uno.",

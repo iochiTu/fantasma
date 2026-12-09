@@ -76,6 +76,7 @@
     "openClip": "Play the clip for shot {{number}}",
     "waiting": "Waiting to start…",
     "stale": "Edited since this clip was made. Retake to use the new prompt or length.",
+    "clipDeleted": "This clip was deleted. Retake to make a new one.",
     "retake": "Retake",
     "progress": "{{done}} of {{total}} clips ready",
     "generatingHint": "Clips are made a few at a time. You can close the app; they keep going.",
@@ -163,6 +164,17 @@
     "send": "Send report",
     "sending": "Sending…",
     "thanks": "Thanks for the report. We'll review it."
+  },
+  "deleteAsset": {
+    "open": "Delete",
+    "title": {
+      "image": "Delete this image?",
+      "video": "Delete this video?",
+      "audio": "Delete this audio?"
+    },
+    "hint": "It's removed from your library for good. Copies you saved to Photos or shared stay where they are.",
+    "confirm": "Delete for good",
+    "deleting": "Deleting…"
   },
   "push": {
     "title": "Notifications",

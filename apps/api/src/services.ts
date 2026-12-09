@@ -97,7 +97,7 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const shorts = new ShortService({ catalog, text, moderator });
     const billing = new BillingService({ store, payments, packs, config, now, log });
     const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
-    const assets = new AssetService({ store, blobs, fetchRemote });
+    const assets = new AssetService({ store, blobs, fetchRemote, log });
     const account = new AccountService({ store, blobs, events, identities, log });
     return { config, database, store, blobs, catalog, events, jobs, runner, text, shorts, billing, storeBilling: iap, assets, account, push, auth, now };
 }

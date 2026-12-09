@@ -76,6 +76,7 @@
     "openClip": "Reproduzir o clipe da cena {{number}}",
     "waiting": "Aguardando para começar…",
     "stale": "Editada depois que este clipe foi feito. Refaça para usar o novo prompt ou a nova duração.",
+    "clipDeleted": "Este clipe foi excluído. Refaça para criar um novo.",
     "retake": "Refazer",
     "progress": "{{done}} de {{total}} clipes prontos",
     "generatingHint": "Os clipes são feitos alguns por vez. Você pode fechar o app; eles continuam.",
@@ -163,6 +164,17 @@
     "send": "Enviar denúncia",
     "sending": "Enviando…",
     "thanks": "Obrigado pela denúncia. Vamos analisá-la."
+  },
+  "deleteAsset": {
+    "open": "Excluir",
+    "title": {
+      "image": "Excluir esta imagem?",
+      "video": "Excluir este vídeo?",
+      "audio": "Excluir este áudio?"
+    },
+    "hint": "Ele é removido da sua biblioteca para sempre. As cópias que você salvou em Fotos ou compartilhou continuam onde estão.",
+    "confirm": "Excluir para sempre",
+    "deleting": "Excluindo…"
   },
   "push": {
     "title": "Notificações",

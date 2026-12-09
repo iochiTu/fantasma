@@ -23,11 +23,11 @@
       },
       "retain": {
         "title": "How long we keep it",
-        "body": "We keep your information, including the files you made and uploaded, while your account exists. You can delete your account at any time (in the app: Profile → Delete account); we then delete your files, projects, credits, keys and sign-in. We keep only a record that the account existed, with a one-way fingerprint of your email so a new account with the same address doesn’t get a second welcome bonus, and the records of paid purchases that tax and accounting law requires. Technical logs are deleted after a few weeks."
+        "body": "We keep your information, including the files you made and uploaded, while your account exists. You can delete a single file at any time (in the app: open it in your Library → Delete); it stops being available at once and we delete the stored copy. If you reported a file, we keep the report, with its prompt, for our review. You can delete your account at any time (in the app: Profile → Delete account); we then delete your files, projects, credits, keys and sign-in. We keep only a record that the account existed, with a one-way fingerprint of your email so a new account with the same address doesn’t get a second welcome bonus, and the records of paid purchases that tax and accounting law requires. Technical logs are deleted after a few weeks."
       },
       "rights": {
         "title": "Your choices and rights",
-        "body": "You can save or share anything you made, delete your whole account in the app, and turn notifications off in your phone’s settings. Depending on where you live, you may also have the right to access, correct, export or delete your information, or to object to how we use it. To use these rights, write to us at the address below. You can also complain to your local data protection authority."
+        "body": "You can save or share anything you made, delete single files or your whole account in the app, and turn notifications off in your phone’s settings. Depending on where you live, you may also have the right to access, correct, export or delete your information, or to object to how we use it. To use these rights, write to us at the address below. You can also complain to your local data protection authority."
       },
       "security": {
         "title": "Security and transfers",

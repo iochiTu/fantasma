@@ -177,7 +177,7 @@ test("the OpenAPI document describes the agent routes and needs no sign-in", asy
     assert.equal(doc.openapi, "3.1.0");
     assert.deepEqual(doc.servers, [{ url: "https://api.example.com" }]);
     const operations = Object.values(doc.paths).flatMap((methods) => Object.values(methods).map((op) => op.operationId));
-    assert.deepEqual(operations.sort(), ["cancelGeneration", "getAccount", "getAsset", "getGeneration", "listGenerations", "listModels", "startGeneration", "startRender", "uploadImage"]);
+    assert.deepEqual(operations.sort(), ["cancelGeneration", "deleteAsset", "getAccount", "getAsset", "getGeneration", "listGenerations", "listModels", "startGeneration", "startRender", "uploadImage"]);
     assert.ok(doc.components.schemas.GenerationRequest && doc.components.schemas.GenerationJob);
 });
 
@@ -203,7 +203,7 @@ test("an agent makes media over MCP with an API key", async () => {
     assert.match(client.getInstructions() ?? "", /generate_video/);
 
     const tools = (await client.listTools()).tools.map((tool) => tool.name).sort();
-    assert.deepEqual(tools, ["cancel_generation", "estimate_cost", "generate_image", "generate_video", "get_account", "get_generation", "list_generations", "list_models", "render_video", "upload_audio", "upload_image"]);
+    assert.deepEqual(tools, ["cancel_generation", "delete_asset", "estimate_cost", "generate_image", "generate_video", "get_account", "get_generation", "list_generations", "list_models", "render_video", "upload_audio", "upload_image"]);
 
     const models = (await client.callTool({ name: "list_models" }) as Structured<{ models: { id: string; kind: string }[] }>).structuredContent!.models;
     assert.deepEqual(models.map((model) => [model.id, model.kind]), [["flux-2-pro", "image"], ["minimax-h3", "video"]], "no text models");

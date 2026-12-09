@@ -64,6 +64,12 @@ export function openApiDocument(baseUrl: string) {
                     operationId: "getAsset", summary: "One asset, with a fresh download url.", parameters: [idParam],
                     responses: { 200: { description: "Asset", ...json({ type: "object", properties: { asset: ref("Asset") }, required: ["asset"] }) }, ...errors },
                 },
+                delete: {
+                    operationId: "deleteAsset",
+                    summary: "Delete a file this key made (an upload, or a job's result) for good. ASSET_IN_USE (409) while an unfinished job uses it.",
+                    parameters: [idParam],
+                    responses: { 204: { description: "Deleted" }, 409: error, ...errors },
+                },
             },
             "/v1/generations": {
                 post: {

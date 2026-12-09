@@ -61,6 +61,11 @@ function emit() {
 let nextId = Date.now();
 export const newShotId = () => `shot_${(nextId++).toString(36)}`;
 
+/** A file was deleted: if it was the short's music, the short goes without (its clips show as deleted by themselves). */
+export function forgetDeletedAsset(assetId: string) {
+    if (current?.music?.assetId === assetId) updateShortStory(({ music: _music, ...story }) => story);
+}
+
 /** Starts a new short from a draft, replacing the one before. */
 export function startShortStory(owner: string, idea: string, draft: ShortDraft, settings: Pick<ShortStory, "aspectRatio" | "modelId" | "resolution">) {
     loaded = true;

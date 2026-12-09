@@ -23,11 +23,11 @@
       },
       "retain": {
         "title": "Cuánto tiempo los guardamos",
-        "body": "Guardamos tu información, incluidos los archivos que creaste y subiste, mientras exista tu cuenta. Puedes eliminar tu cuenta en cualquier momento (en la app: Perfil → Eliminar cuenta); entonces eliminamos tus archivos, proyectos, créditos, claves e inicio de sesión. Solo conservamos un registro de que la cuenta existió, con una huella irreversible de tu correo para que una cuenta nueva con la misma dirección no reciba un segundo bono de bienvenida, y los registros de compras pagadas que exigen las leyes fiscales y contables. Los registros técnicos se eliminan después de unas semanas."
+        "body": "Guardamos tu información, incluidos los archivos que creaste y subiste, mientras exista tu cuenta. Puedes eliminar un archivo concreto en cualquier momento (en la app: ábrelo en tu Biblioteca → Eliminar); deja de estar disponible al instante y eliminamos la copia guardada. Si denunciaste un archivo, conservamos la denuncia, con su prompt, para revisarla. Puedes eliminar tu cuenta en cualquier momento (en la app: Perfil → Eliminar cuenta); entonces eliminamos tus archivos, proyectos, créditos, claves e inicio de sesión. Solo conservamos un registro de que la cuenta existió, con una huella irreversible de tu correo para que una cuenta nueva con la misma dirección no reciba un segundo bono de bienvenida, y los registros de compras pagadas que exigen las leyes fiscales y contables. Los registros técnicos se eliminan después de unas semanas."
       },
       "rights": {
         "title": "Tus opciones y derechos",
-        "body": "Puedes guardar o compartir todo lo que creaste, eliminar tu cuenta completa en la app y desactivar las notificaciones en los ajustes de tu teléfono. Según dónde vivas, también puedes tener derecho a acceder a tu información, corregirla, exportarla o eliminarla, o a oponerte a cómo la usamos. Para ejercer estos derechos, escríbenos a la dirección de abajo. También puedes presentar una reclamación ante tu autoridad de protección de datos."
+        "body": "Puedes guardar o compartir todo lo que creaste, eliminar archivos concretos o tu cuenta completa en la app y desactivar las notificaciones en los ajustes de tu teléfono. Según dónde vivas, también puedes tener derecho a acceder a tu información, corregirla, exportarla o eliminarla, o a oponerte a cómo la usamos. Para ejercer estos derechos, escríbenos a la dirección de abajo. También puedes presentar una reclamación ante tu autoridad de protección de datos."
       },
       "security": {
         "title": "Seguridad y transferencias",

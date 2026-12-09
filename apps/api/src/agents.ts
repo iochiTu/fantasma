@@ -33,7 +33,7 @@ export function apiKeyToContract(row: ApiKeyUsageRow): ApiKey {
 
 /**
  * What a request signed with an API key, or with an OAuth access token issued to a connected app, may do: make and follow generations and renders, upload references and music, read the
- * account and its credits, use text models, and the MCP endpoint. Not: manage keys (a leaked key could
+ * account and its credits, use text models, delete files the key itself made, and the MCP endpoint. Not: manage keys (a leaked key could
  * otherwise make more), buy credits, redeem invites, change the profile or touch the synced workspace.
  */
 const KEY_ROUTES: [method: string, path: RegExp][] = [
@@ -48,6 +48,7 @@ const KEY_ROUTES: [method: string, path: RegExp][] = [
     ["GET", /^\/v1\/assets$/],
     ["POST", /^\/v1\/assets$/],
     ["GET", /^\/v1\/assets\/[^/]+$/],
+    ["DELETE", /^\/v1\/assets\/[^/]+$/],
     ["GET", /^\/v1\/events$/],
     ["POST", /^\/v1\/chat\/completions$/],
     ["*", /^\/mcp$/],
@@ -62,15 +63,18 @@ export function apiKeyMayUse(method: string, path: string): boolean {
 /** Largest upload: reference images and first/last frames (PNG, JPEG or WebP), or music for renders. */
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
-type AssetDeps = { store: Store; blobs: BlobStore; fetchRemote: RemoteFetcher };
+type AssetDeps = { store: Store; blobs: BlobStore; fetchRemote: RemoteFetcher; log?: Pick<Console, "info" | "error"> };
 type UploadKind = "image" | "audio";
 
 /** Saves files a user (or their agent) sends: images for references or video frames, audio for music beds. */
 export class AssetService {
     constructor(private readonly deps: AssetDeps) {}
 
-    /** Stores the bytes as the user's image or audio file, checking the type from the bytes themselves. */
-    async save(userId: string, bytes: Uint8Array, { field = "file", kinds = ["image", "audio"] }: { field?: string; kinds?: UploadKind[] } = {}): Promise<AssetRow> {
+    /**
+     * Stores the bytes as the user's image or audio file, checking the type from the bytes themselves. `apiKeyId`:
+     * the key or connected app uploading it, which may then delete it.
+     */
+    async save(userId: string, bytes: Uint8Array, { field = "file", kinds = ["image", "audio"], apiKeyId }: { field?: string; kinds?: UploadKind[]; apiKeyId?: string } = {}): Promise<AssetRow> {
         const image = kinds.includes("image") ? sniffImage(bytes) : undefined;
         const audio = !image && kinds.includes("audio") ? sniffAudio(bytes) : undefined;
         const type = image ?? audio;
@@ -83,17 +87,29 @@ export class AssetService {
         const size = image ? imageDimensions(bytes) : undefined;
         return this.deps.store.createAsset({
             id, userId, kind: image ? "image" : "audio", contentType: type.contentType, storageKey, bytes: bytes.length,
-            width: size?.width, height: size?.height, source: "upload", parentAssetIds: [],
+            width: size?.width, height: size?.height, source: "upload", parentAssetIds: [], apiKeyId,
         });
     }
 
     /** A file from a public URL, or sent inline as base64 (with or without a data: prefix). */
-    async importFile(userId: string, input: AssetImport, kinds?: UploadKind[]): Promise<AssetRow> {
-        if ("url" in input) return this.save(userId, await this.deps.fetchRemote(input.url, { maxBytes: MAX_IMAGE_BYTES }), { field: "url", kinds });
+    async importFile(userId: string, input: AssetImport, { kinds, apiKeyId }: { kinds?: UploadKind[]; apiKeyId?: string } = {}): Promise<AssetRow> {
+        if ("url" in input) return this.save(userId, await this.deps.fetchRemote(input.url, { maxBytes: MAX_IMAGE_BYTES }), { field: "url", kinds, apiKeyId });
         const inline = input.data.trim();
         const bytes = inline.startsWith("data:") ? decodeDataUri(inline)?.bytes : base64(inline);
         if (!bytes?.length) throw new ApiError("VALIDATION_FAILED", { data: ["invalid_base64"] });
-        return this.save(userId, bytes, { field: "data", kinds });
+        return this.save(userId, bytes, { field: "data", kinds, apiKeyId });
+    }
+
+    /**
+     * Deletes one of the user's files (with `apiKeyId`, only one that key made): NOT_FOUND if there is no such
+     * file, ASSET_IN_USE while an unfinished job uses it. The row goes first, so the file stops being served at
+     * once; failing to remove the bytes afterwards is logged, not reported (the user can't retry it).
+     */
+    async delete(userId: string, assetId: string, apiKeyId?: string): Promise<void> {
+        const result = await this.deps.store.deleteAsset(userId, assetId, apiKeyId);
+        if (!result) throw new ApiError("NOT_FOUND");
+        if (result === "in_use") throw new ApiError("ASSET_IN_USE");
+        await this.deps.blobs.delete(result.storageKey).catch((error: unknown) => this.deps.log?.error("[api] file deleted, but its bytes weren't", { userId, assetId, error }));
     }
 }
 

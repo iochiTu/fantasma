@@ -12,6 +12,7 @@
   "RENDER_FAILED": "视频合成失败，已冻结的积分已退回。",
   "IDEMPOTENCY_KEY_REUSED": "此 Idempotency-Key 已用于另一个不同的请求。",
   "SYNC_CONFLICT": "其他设备上的内容刚刚有更新，请重新同步以合并两边的修改。",
+  "ASSET_IN_USE": "有尚未完成的任务正在使用此文件。请在任务完成后重试。",
   "STORAGE_QUOTA_EXCEEDED": "云端存储空间已满，请删除部分作品后再试。",
   "REFERRAL_CODE_INVALID": "邀请码无效，请检查后重试。",
   "REFERRAL_NOT_ELIGIBLE": "邀请码仅限新账户使用，每个账户只能使用一个。",

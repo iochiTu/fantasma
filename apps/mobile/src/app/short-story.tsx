@@ -114,7 +114,10 @@ function ShotCard({ story, shot, index, state, job, durations }: {
         </Row>
         {state === "waiting" ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("shortStory.waiting")}</Text>
             : state === "running" ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t(`story:status.${job?.status ?? "queued"}`)}</Text>
-                : state === "failed" ? <Text style={{ color: theme.text, fontSize: 13 }}>{t(`errors:${job?.errorCode ?? "PROVIDER_FAILED"}`)}</Text> : null}
+                : state === "failed" ? <Text style={{ color: theme.text, fontSize: 13 }}>
+                    {/* A job that succeeded but has no clip: the clip was deleted from the library. */}
+                    {job?.status === "succeeded" ? t("shortStory.clipDeleted") : t(`errors:${job?.errorCode ?? "PROVIDER_FAILED"}`)}
+                </Text> : null}
         {state === "done" && isStale(shot) ? <Text style={{ color: theme.text, fontSize: 13 }}>{t("shortStory.stale")}</Text> : null}
         {state === "done" || state === "failed" || state === "canceled" ? <TextButton
             label={state === "done" ? t("shortStory.retake") : t("common:actions.retry")}

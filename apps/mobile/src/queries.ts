@@ -3,6 +3,7 @@ import { QueryClient, useInfiniteQuery, useMutation, useQueries, useQuery } from
 import { useEffect, useState } from "react";
 import { ApiClientError, api, errorCode } from "./api";
 import { onAccountChange, useAuth } from "./auth";
+import { forgetDeletedAsset } from "./shortStory";
 
 export const queryClient = new QueryClient({
     defaultOptions: {
@@ -129,6 +130,22 @@ export function useAsset(id: string, placeholder?: Asset) {
         queryFn: () => api.asset(id),
         enabled: useSignedIn() && Boolean(id),
         placeholderData: placeholder ? { asset: placeholder } : undefined,
+    });
+}
+
+/**
+ * Deletes a library item. Afterwards the library, the item and jobs (whose results drop the file) are
+ * fetched again, and a Short Story that used it as music forgets it.
+ */
+export function useDeleteAsset(id: string) {
+    return useMutation({
+        mutationFn: () => api.deleteAsset(id),
+        onSuccess: () => {
+            forgetDeletedAsset(id);
+            queryClient.removeQueries({ queryKey: queryKeys.asset(id) });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.assets });
+            void queryClient.invalidateQueries({ queryKey: ["job"] });
+        },
     });
 }
 

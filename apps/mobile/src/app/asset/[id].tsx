@@ -6,6 +6,7 @@ import { ActivityIndicator, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { errorCode } from "../../api";
 import { AssetPreview, MediaActions } from "../../components/media";
+import { DeleteAsset } from "../../components/deleteAsset";
 import { ReportContent } from "../../components/report";
 import { Chip, Screen } from "../../components/ui";
 import { queryClient, queryKeys, useAsset } from "../../queries";
@@ -17,7 +18,7 @@ function fromLibrary(id: string): Asset | undefined {
     return library?.pages.flatMap((page) => page.assets).find((asset) => asset.id === id);
 }
 
-/** One library item: play or view it, save it to Photos, share it, report it. */
+/** One library item: play or view it, save it to Photos, share it, report it, delete it. */
 export default function AssetScreen() {
     const { t, i18n } = useTranslation(["mobile", "common", "errors"]);
     const theme = useTheme();
@@ -49,5 +50,6 @@ export default function AssetScreen() {
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>{details}</Text>
         </View>
         {asset.source === "generated" ? <ReportContent key={asset.id} assetId={asset.id} /> : null}
+        <DeleteAsset key={`delete-${asset.id}`} asset={asset} />
     </Screen>;
 }

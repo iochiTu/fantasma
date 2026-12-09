@@ -171,7 +171,7 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     }, (input) => run(async () => {
         if (!input.url === !input.data) throw new ApiError("VALIDATION_FAILED", { _: ["url_or_data_required"] });
-        const row = await assets.importFile(user.id, input.url ? { url: input.url } : { data: input.data! }, ["image"]);
+        const row = await assets.importFile(user.id, input.url ? { url: input.url } : { data: input.data! }, { kinds: ["image"], apiKeyId });
         return { asset: await assetToContract(row, sign) };
     }));
 
@@ -185,7 +185,7 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     }, (input) => run(async () => {
         if (!input.url === !input.data) throw new ApiError("VALIDATION_FAILED", { _: ["url_or_data_required"] });
-        const row = await assets.importFile(user.id, input.url ? { url: input.url } : { data: input.data! }, ["audio"]);
+        const row = await assets.importFile(user.id, input.url ? { url: input.url } : { data: input.data! }, { kinds: ["audio"], apiKeyId });
         return { asset: await assetToContract(row, sign) };
     }));
 
@@ -255,6 +255,16 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         inputSchema: { limit: z.number().int().min(1).max(50).optional() },
         annotations: readOnly,
     }, ({ limit }) => run(async () => ({ jobs: await jobsToContract(store, await store.listJobs(user.id, limit ?? 10), sign) })));
+
+    server.registerTool("delete_asset", {
+        title: "Delete file",
+        description: "Deletes a file this API key or connected app made (an upload, or a generation's or render's result) for good: it leaves the account and its links stop working. Files the user made in the apps can't be deleted here. Refused while an unfinished job uses the file.",
+        inputSchema: { id: z.string().min(1).describe("The asset id.") },
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    }, ({ id }) => run(async () => {
+        await assets.delete(user.id, id, apiKeyId);
+        return { deleted: true, id };
+    }));
 
     server.registerTool("cancel_generation", {
         title: "Cancel generation",

@@ -66,7 +66,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Account deletion (`DELETE /v1/me` with `{"confirm":true}`, session only; `apps/api/src/account.ts`) stops open jobs, deletes the
   user's rows and files, and keeps a tombstone `users` row (`deleted_at`, `email_hash`; paid purchases stay). It deletes the
   Supabase sign-in only with `SUPABASE_SECRET_KEY` (local: `SECRET_KEY` from `supabase status -o env`); without it the sign-in
-  stays and signing in again is refused. Reports (`POST /v1/reports`, mobile Library item → Report this) land in `content_reports`;
+  stays and signing in again is refused. One file goes with `DELETE /v1/assets/:id` (mobile: Library item → Delete; MCP
+  `delete_asset`): the row first, then the bytes; `ASSET_IN_USE` while an unfinished job uses it. Files made from it keep its id in
+  `parentAssetIds`. API keys and connected apps may delete only files they made (`assets.api_key_id`). Reports (`POST /v1/reports`, mobile Library item → Report this) land in `content_reports`;
   review them with `SELECT * FROM content_reports WHERE status = 'open'`.
   Push notifications: a job asks for one with `notify: true` (the phone sets it for Quick Clip and the Short Story render); when the
   runner finishes it, `apps/api/src/push.ts` sends one per phone through Expo's push service, in that phone's language

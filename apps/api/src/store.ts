@@ -66,6 +66,8 @@ export type AssetRow = {
     modelId?: string;
     jobId?: string;
     parentAssetIds: string[];
+    /** The API key or connected app that made it, if one did. */
+    apiKeyId?: string;
     createdAt: string;
 };
 
@@ -232,6 +234,7 @@ function toAsset(row: Row): AssetRow {
         modelId: opt(row.model_id),
         jobId: opt(row.job_id),
         parentAssetIds: json(row.parent_asset_ids),
+        apiKeyId: opt(row.api_key_id),
         createdAt: time(row.created_at),
     };
 }
@@ -834,10 +837,10 @@ export class Store {
     // ── Assets ───────────────────────────────────────────────────────────────
 
     private async insertAsset(sql: Sql, asset: Omit<AssetRow, "createdAt">): Promise<Row> {
-        return (await this.one(sql, `INSERT INTO assets (id, user_id, kind, content_type, storage_key, bytes, width, height, duration_sec, source, prompt, model_id, job_id, parent_asset_ids, created_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING *`,
+        return (await this.one(sql, `INSERT INTO assets (id, user_id, kind, content_type, storage_key, bytes, width, height, duration_sec, source, prompt, model_id, job_id, parent_asset_ids, api_key_id, created_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING *`,
         asset.id, asset.userId, asset.kind, asset.contentType, asset.storageKey, asset.bytes, asset.width ?? null, asset.height ?? null, asset.durationSec ?? null,
-        asset.source, asset.prompt ?? null, asset.modelId ?? null, asset.jobId ?? null, JSON.stringify(asset.parentAssetIds), iso(this.now())))!;
+        asset.source, asset.prompt ?? null, asset.modelId ?? null, asset.jobId ?? null, JSON.stringify(asset.parentAssetIds), asset.apiKeyId ?? null, iso(this.now())))!;
     }
 
     /** Files (or replaces) the user's report of one of their assets; undefined if they have no such asset. */
@@ -854,6 +857,26 @@ export class Store {
 
     async createAsset(asset: Omit<AssetRow, "createdAt">): Promise<AssetRow> {
         return toAsset(await this.insertAsset(this.db, asset));
+    }
+
+    /**
+     * Deletes one of the user's files: its row, so it stops being listed or served. Returns its storage key for the
+     * caller to remove the bytes. With `apiKeyId`, only a file that key made counts. "in_use" while a job that
+     * hasn't finished uses it (a reference, a frame, a render's clip or music). Files made from it keep their
+     * `parentAssetIds`: lineage that now names a deleted file, as it would after any other deletion.
+     */
+    async deleteAsset(userId: string, assetId: string, apiKeyId?: string): Promise<{ storageKey: string } | "in_use" | undefined> {
+        return this.db.transaction(async (tx) => {
+            await this.lockUser(tx, userId);
+            const asset = await this.one(tx, `SELECT storage_key FROM assets WHERE id = $1 AND user_id = $2${apiKeyId ? " AND api_key_id = $3" : ""}`,
+                ...(apiKeyId ? [assetId, userId, apiKeyId] : [assetId, userId]));
+            if (!asset) return undefined;
+            const busy = await this.one(tx, "SELECT 1 FROM jobs WHERE user_id = $1 AND status IN ('queued', 'running') AND parent_asset_ids @> $2::jsonb LIMIT 1",
+                userId, JSON.stringify([assetId]));
+            if (busy) return "in_use";
+            await this.run(tx, "DELETE FROM assets WHERE id = $1", assetId);
+            return { storageKey: String(asset.storage_key) };
+        });
     }
 
     /** The user's assets among `ids` (others' assets are simply not returned). */

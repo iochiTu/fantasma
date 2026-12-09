@@ -416,4 +416,11 @@ const MIGRATIONS = [
     DROP INDEX credit_entries_purchase;
     CREATE UNIQUE INDEX credit_entries_purchase ON credit_entries(purchase_id, reason) WHERE purchase_id IS NOT NULL;
     `,
+    `
+    -- The API key or connected app that made a file (uploaded it, or started the job that generated it); NULL when
+    -- the user did it in an app. A key may delete only the files it made. Files made before this are filled in
+    -- from their jobs (uploads made with a key before then stay NULL: only the user can delete them).
+    ALTER TABLE assets ADD COLUMN api_key_id TEXT;
+    UPDATE assets SET api_key_id = jobs.api_key_id FROM jobs WHERE assets.job_id = jobs.id AND jobs.api_key_id IS NOT NULL;
+    `,
 ];
