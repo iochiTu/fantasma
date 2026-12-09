@@ -1,0 +1,82 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { ASPECT_RATIO_KEYS, STORY_LIMITS, STORY_STEPS, STORY_TARGETS_SEC, aspectRatioSchema, type AspectRatio } from "@fantasmai/contracts";
+import { Pressable, Text, TextInput, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import { Chip, Row, SectionLabel } from "./ui";
+import { radius, space, useTheme } from "../theme";
+
+/**
+ * Style presets offered for a story. The value is what the story stores (and later prompts read), so it is
+ * plain English; the key names its label under story:stylePresets.
+ */
+export const STYLE_PRESETS = [
+    { value: "cinematic", key: "cinematic" },
+    { value: "3d animation", key: "animation3d" },
+    { value: "anime", key: "anime" },
+    { value: "watercolor", key: "watercolor" },
+    { value: "documentary", key: "documentary" },
+    { value: "film noir", key: "noir" },
+] as const;
+
+export type IdeaValues = { idea: string; targetSec: number; aspect: AspectRatio; preset: string };
+
+export const DEFAULT_IDEA: IdeaValues = { idea: "", targetSec: 180, aspect: "16:9", preset: "cinematic" };
+
+/** "Step 2 of 5", a bar per step and the step's name. */
+export function StepHeader({ step }: { step: number }) {
+    const { t } = useTranslation(["mobile", "story"]);
+    const theme = useTheme();
+    return <View accessibilityRole="progressbar" accessibilityValue={{ min: 1, max: STORY_STEPS.length, now: step + 1 }} style={{ gap: space.sm }}>
+        <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.stepOf", { current: step + 1, total: STORY_STEPS.length })}</Text>
+        <View style={{ flexDirection: "row", gap: 4 }}>
+            {STORY_STEPS.map((key, index) => <View key={key} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: index <= step ? theme.accentStory : theme.border }} />)}
+        </View>
+        <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 22, fontWeight: "700" }}>{t(`story:steps.${STORY_STEPS[step]}`)}</Text>
+    </View>;
+}
+
+export function useFieldStyle() {
+    const theme = useTheme();
+    return { color: theme.text, fontSize: 15, backgroundColor: theme.surfaceMuted, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm };
+}
+
+/** The idea, its length, aspect and look: the Idea step for a new story and for one being edited. */
+export function IdeaFields({ value, onChange, editable = true }: { value: IdeaValues; onChange: (next: IdeaValues) => void; editable?: boolean }) {
+    const { t } = useTranslation(["mobile", "story"]);
+    const theme = useTheme();
+    const field = useFieldStyle();
+    const set = (patch: Partial<IdeaValues>) => editable && onChange({ ...value, ...patch });
+    return <>
+        <TextInput
+            value={value.idea}
+            onChangeText={(idea) => set({ idea })}
+            editable={editable}
+            placeholder={t("story.ideaPlaceholder")}
+            placeholderTextColor={theme.textMuted}
+            multiline
+            maxLength={STORY_LIMITS.ideaChars}
+            accessibilityLabel={t("story.ideaPlaceholder")}
+            style={[field, { minHeight: 110, fontSize: 16, textAlignVertical: "top", padding: space.md }]}
+        />
+        <SectionLabel>{t("story.length")}</SectionLabel>
+        <Row>
+            {STORY_TARGETS_SEC.map((seconds) => <Chip key={seconds} label={t("story.minutes", { count: seconds / 60 })} selected={value.targetSec === seconds} onPress={() => set({ targetSec: seconds })} />)}
+        </Row>
+        <SectionLabel>{t("image.aspect")}</SectionLabel>
+        <Row>
+            {aspectRatioSchema.options.map((aspect) => <Chip key={aspect} label={t(`story:aspect.${ASPECT_RATIO_KEYS[aspect]}`)} selected={value.aspect === aspect} onPress={() => set({ aspect })} />)}
+        </Row>
+        <SectionLabel>{t("story.style")}</SectionLabel>
+        <Row>
+            {STYLE_PRESETS.map((preset) => <Chip key={preset.value} label={t(`story:stylePresets.${preset.key}`)} selected={value.preset === preset.value} onPress={() => set({ preset: preset.value })} />)}
+        </Row>
+    </>;
+}
+
+export function IconButton({ icon, label, onPress, disabled }: { icon: "chevron-up" | "chevron-down" | "trash-outline"; label: string; onPress: () => void; disabled?: boolean }) {
+    const theme = useTheme();
+    return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: Boolean(disabled) }} disabled={disabled} onPress={onPress} hitSlop={8}
+        style={({ pressed }) => ({ padding: 4, opacity: disabled ? 0.3 : pressed ? 0.6 : 1 })}>
+        <Ionicons name={icon} size={20} color={theme.text} />
+    </Pressable>;
+}

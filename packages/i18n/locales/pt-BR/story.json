@@ -40,5 +40,13 @@
     "shots_other": "{{count}} tomadas",
     "summary": "{{shots}} · {{duration}} · cerca de {{credits}}",
     "confirm": "Gerar clipes"
+  },
+  "stylePresets": {
+    "cinematic": "Cinematográfico",
+    "animation3d": "Animação 3D",
+    "anime": "Anime",
+    "watercolor": "Aquarela",
+    "documentary": "Documentário",
+    "noir": "Filme noir"
   }
 }

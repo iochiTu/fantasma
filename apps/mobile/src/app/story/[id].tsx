@@ -1,0 +1,324 @@
+import { STORY_LIMITS, STORY_STEPS, type Character, type Shot, type ShotInput, type StoryRecord } from "@fantasmai/contracts";
+import { formatDuration, formatList, formatNumber } from "@fantasmai/i18n";
+import { useMutation } from "@tanstack/react-query";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
+import { ActivityIndicator, Text, TextInput, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import { errorCode, api } from "../../api";
+import { useAuth } from "../../auth";
+import { AiConsentGate } from "../../components/aiConsent";
+import { BuyCreditsLink } from "../../components/credits";
+import { IconButton, IdeaFields, StepHeader, useFieldStyle, type IdeaValues } from "../../components/story";
+import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../../components/ui";
+import { forgetStory, storyChanged, useModels, useStory } from "../../queries";
+import { space, useTheme } from "../../theme";
+
+/** A saved story (PLAN.md §6.3): the five-step stepper. Idea and Script work; the later steps are still to come. */
+export default function StoryScreen() {
+    return <AiConsentGate><StoryLoader /></AiConsentGate>;
+}
+
+function StoryLoader() {
+    const { t } = useTranslation(["mobile", "common", "errors"]);
+    const theme = useTheme();
+    const router = useRouter();
+    const auth = useAuth();
+    const { id = "" } = useLocalSearchParams<{ id: string }>();
+    const query = useStory(id);
+    if (auth.status === "signedOut") return <Screen>
+        <EmptyState icon="film-outline" title={t("story.title")} hint={t("story.signInHint")} />
+        <PrimaryButton label={t("auth.signInToGenerate")} onPress={() => router.push("/sign-in")} />
+    </Screen>;
+    if (!query.data) {
+        if (!query.error) return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: theme.background }}><ActivityIndicator color={theme.text} /></View>;
+        const code = errorCode(query.error);
+        return <Screen>
+            <EmptyState icon="film-outline" title={code === "NOT_FOUND" ? t("story.notFound") : t(`errors:${code}`)} hint="" />
+            {code === "NOT_FOUND" ? null : <TextButton label={t("common:actions.retry")} onPress={() => void query.refetch()} />}
+        </Screen>;
+    }
+    return <StoryStepper key={id} story={query.data.story} reload={() => void query.refetch()} />;
+}
+
+function StoryStepper({ story, reload }: { story: StoryRecord; reload: () => void }) {
+    const { t } = useTranslation(["mobile", "common"]);
+    const theme = useTheme();
+    const router = useRouter();
+    // A saved story already has its idea (the story was made from it), so it opens at the Script step at least.
+    const [step, setStep] = useState(() => Math.max(1, STORY_STEPS.indexOf(story.step)));
+    const [confirmDelete, setConfirmDelete] = useState(false);
+    const remove = useMutation({
+        mutationFn: () => api.deleteStory(story.id),
+        onSuccess: () => {
+            forgetStory(story.id);
+            if (router.canGoBack()) router.back();
+            else router.replace("/projects");
+        },
+    });
+    return <Screen>
+        <Text numberOfLines={2} style={{ color: theme.textMuted, fontSize: 14 }}>{story.title || story.idea}</Text>
+        <StepHeader step={step} />
+        {step === 0 ? <IdeaStep story={story} reload={reload} onNext={() => setStep(1)} />
+            : step === 1 ? <ScriptStep story={story} reload={reload} onBack={() => setStep(0)} onNext={() => setStep(2)} />
+                : <>
+                    <Card><Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{t("story.stepComingSoon")}</Text></Card>
+                    <StepNav onBack={() => setStep(step - 1)} nextLabel={step === STORY_STEPS.length - 1 ? t("common:actions.done") : t("common:actions.next")}
+                        nextDisabled={step === STORY_STEPS.length - 1} onNext={() => setStep(step + 1)} />
+                </>}
+        {remove.error ? <Failure error={remove.error} reload={reload} /> : null}
+        <TextButton
+            tone="danger"
+            label={remove.isPending ? t("common:actions.deleting") : confirmDelete ? t("story.confirmDelete") : t("story.delete")}
+            disabled={remove.isPending}
+            onPress={() => (confirmDelete ? remove.mutate() : setConfirmDelete(true))}
+        />
+    </Screen>;
+}
+
+function StepNav({ onBack, nextLabel, onNext, nextDisabled }: { onBack?: () => void; nextLabel: string; onNext: () => void; nextDisabled?: boolean }) {
+    const { t } = useTranslation(["common"]);
+    return <View style={{ gap: space.sm }}>
+        {onBack ? <View style={{ flexDirection: "row" }}><Chip label={t("common:actions.back")} icon="chevron-back" onPress={onBack} /></View> : null}
+        <PrimaryButton label={nextLabel} disabled={nextDisabled} onPress={onNext} />
+    </View>;
+}
+
+/** An error to show under a step. A stale story offers to reload it; running out of credits, to buy more. */
+function Failure({ error, reload }: { error: unknown; reload: () => void }) {
+    const { t } = useTranslation(["mobile", "errors"]);
+    const theme = useTheme();
+    const code = errorCode(error);
+    return <View style={{ gap: space.xs }} accessibilityLiveRegion="polite">
+        <Text style={{ color: theme.text, fontSize: 14, textAlign: "center" }}>{t(`errors:${code}`)}</Text>
+        {code === "STORY_CHANGED" ? <TextButton label={t("story.reload")} onPress={reload} /> : code === "INSUFFICIENT_CREDITS" ? <BuyCreditsLink /> : null}
+    </View>;
+}
+
+const ideaOf = (story: StoryRecord): IdeaValues => ({ idea: story.idea, targetSec: story.targetSec, aspect: story.aspect, preset: story.style.preset });
+
+/** The Idea step of a saved story: Next saves what changed. */
+function IdeaStep({ story, reload, onNext }: { story: StoryRecord; reload: () => void; onNext: () => void }) {
+    const { t } = useTranslation(["mobile", "common"]);
+    const theme = useTheme();
+    const field = useFieldStyle();
+    const [values, setValues] = useState(() => ideaOf(story));
+    const [title, setTitle] = useState(story.title);
+    const [logline, setLogline] = useState(story.logline);
+    const [failure, setFailure] = useState<unknown>();
+    // When the story changes (saved here, or reloaded), start again from what the server has.
+    const [base, setBase] = useState(story.version);
+    if (base !== story.version) {
+        setBase(story.version);
+        setValues(ideaOf(story));
+        setTitle(story.title);
+        setLogline(story.logline);
+        setFailure(undefined);
+    }
+    const dirty = JSON.stringify(values) !== JSON.stringify(ideaOf(story)) || title.trim() !== story.title || logline.trim() !== story.logline;
+    const save = useMutation({
+        mutationFn: () => api.updateStory(story.id, {
+            version: story.version, title: title.trim(), idea: values.idea.trim(), logline: logline.trim(), targetSec: values.targetSec, aspect: values.aspect,
+            style: { ...story.style, preset: values.preset },
+        }),
+        onMutate: () => setFailure(undefined),
+        onSuccess: ({ story: saved }) => {
+            storyChanged(saved);
+            onNext();
+        },
+        onError: setFailure,
+    });
+    return <>
+        <Card>
+            <SectionLabel>{t("story.storyTitle")}</SectionLabel>
+            <TextInput value={title} onChangeText={setTitle} editable={!save.isPending} maxLength={STORY_LIMITS.titleChars} placeholder={t("story.titlePlaceholder")}
+                placeholderTextColor={theme.textMuted} accessibilityLabel={t("story.storyTitle")} style={field} />
+            <SectionLabel>{t("story.ideaLabel")}</SectionLabel>
+            <IdeaFields value={values} onChange={setValues} editable={!save.isPending} />
+            {story.logline || story.scenes.length ? <>
+                <SectionLabel>{t("story.logline")}</SectionLabel>
+                <TextInput value={logline} onChangeText={setLogline} editable={!save.isPending} multiline maxLength={STORY_LIMITS.loglineChars}
+                    accessibilityLabel={t("story.logline")} style={[field, { minHeight: 60, textAlignVertical: "top" }]} />
+            </> : null}
+        </Card>
+        {failure ? <Failure error={failure} reload={reload} /> : null}
+        <StepNav nextLabel={save.isPending ? t("common:actions.saving") : t("common:actions.next")} nextDisabled={!values.idea.trim() || save.isPending}
+            onNext={() => (dirty ? save.mutate() : onNext())} />
+    </>;
+}
+
+type SceneDraft = { key: string; id?: string; title: string; summary: string; targetSec?: number; shots: Shot[] };
+
+const byOrder = <T extends { order: number }>(a: T, b: T) => a.order - b.order;
+const scenesOf = (story: StoryRecord): SceneDraft[] => [...story.scenes].sort(byOrder).map((scene) => ({
+    key: scene.id, id: scene.id, title: scene.title, summary: scene.summary, targetSec: scene.targetSec, shots: [...scene.shots].sort(byOrder),
+}));
+/** What the Script step can change: the scenes' order, titles and summaries, and which scenes there are. */
+const sceneEdits = (scenes: SceneDraft[]) => JSON.stringify(scenes.map((scene) => [scene.id ?? null, scene.title.trim(), scene.summary.trim()]));
+const shotInput = (shot: Shot): ShotInput => ({
+    id: shot.id, description: shot.description, camera: shot.camera, durationSec: shot.durationSec, characterIds: shot.characterIds,
+    dialogue: shot.dialogue, voiceover: shot.voiceover, transition: shot.transition,
+});
+let newScenes = 0;
+
+/**
+ * The Script step: the AI drafts the outline, the user edits and orders the scenes (saved together), and
+ * each saved scene gets its shots drafted, again with an optional note.
+ */
+function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; reload: () => void; onBack: () => void; onNext: () => void }) {
+    const { t, i18n } = useTranslation(["mobile", "common", "story"]);
+    const theme = useTheme();
+    const models = useModels();
+    const videoModels = (models.data?.models ?? []).filter((model) => model.enabled && model.capabilities.includes("text_to_video"));
+    const videoModel = videoModels.find((model) => model.tier === "fast") ?? videoModels[0];
+    const [scenes, setScenes] = useState(() => scenesOf(story));
+    const [failure, setFailure] = useState<unknown>();
+    const [base, setBase] = useState(story.version);
+    if (base !== story.version) {
+        setBase(story.version);
+        setScenes(scenesOf(story));
+        setFailure(undefined);
+    }
+    const [notes, setNotes] = useState<Record<string, string>>({});
+    const [spent, setSpent] = useState<number>();
+    const [confirmRedraft, setConfirmRedraft] = useState(false);
+    const drafted = (result: { story: StoryRecord; credits: number }) => {
+        storyChanged(result.story, { charged: true });
+        setSpent(result.credits);
+    };
+    const draftScript = useMutation({
+        mutationFn: () => api.draftStoryScript(story.id, story.version),
+        onMutate: () => setFailure(undefined),
+        onSuccess: (result) => { drafted(result); setConfirmRedraft(false); },
+        onError: setFailure,
+    });
+    const draftShots = useMutation({
+        mutationFn: (sceneId: string) => api.draftSceneShots(story.id, sceneId, { version: story.version, note: notes[sceneId]?.trim() || undefined, videoModelId: videoModel?.id }),
+        onMutate: () => setFailure(undefined),
+        onSuccess: (result, sceneId) => { drafted(result); setNotes((current) => ({ ...current, [sceneId]: "" })); },
+        onError: setFailure,
+    });
+    const save = useMutation({
+        mutationFn: () => api.saveStoryScript(story.id, {
+            version: story.version,
+            scenes: scenes.map((scene) => ({ id: scene.id, title: scene.title.trim(), summary: scene.summary.trim(), targetSec: scene.targetSec, shots: scene.shots.map(shotInput) })),
+        }),
+        onMutate: () => setFailure(undefined),
+        onSuccess: ({ story: saved }) => storyChanged(saved),
+        onError: setFailure,
+    });
+    const busy = draftScript.isPending || draftShots.isPending || save.isPending;
+    const dirty = sceneEdits(scenes) !== sceneEdits(scenesOf(story));
+    const missingTitle = scenes.some((scene) => !scene.title.trim());
+    const update = (key: string, patch: Partial<SceneDraft>) => setScenes((current) => current.map((scene) => (scene.key === key ? { ...scene, ...patch } : scene)));
+    const move = (index: number, by: number) => setScenes((current) => {
+        const next = [...current];
+        const [moved] = next.splice(index, 1);
+        next.splice(index + by, 0, moved);
+        return next;
+    });
+    // The draft's scenes, so the summary follows removals before they are saved.
+    const totalSec = scenes.reduce((sum, scene) => sum + scene.shots.reduce((total, shot) => total + shot.durationSec, 0), 0);
+    const credits = (count: number) => t("common:credits.amount", { count });
+
+    return <>
+        {spent ? <Text accessibilityLiveRegion="polite" style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("story.spent", { credits: credits(spent) })}</Text> : null}
+        {!story.scenes.length ? <Card>
+            <Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{t("story.draftScriptHint")}</Text>
+            <PrimaryButton label={draftScript.isPending ? t("story.draftingScript") : t("story.draftScript")} disabled={busy} onPress={() => draftScript.mutate()} />
+            {draftScript.isPending ? <ActivityIndicator color={theme.text} /> : null}
+        </Card> : <>
+            {story.logline ? <Text style={{ color: theme.text, fontSize: 16, lineHeight: 22, fontStyle: "italic" }}>{story.logline}</Text> : null}
+            {story.cast.length ? <>
+                <SectionLabel>{t("story.cast")}</SectionLabel>
+                <Card>
+                    {story.cast.map((character) => <View key={character.id} style={{ gap: 2 }}>
+                        <Text style={{ color: theme.text, fontSize: 15, fontWeight: "600" }}>{character.name}</Text>
+                        {character.description ? <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{character.description}</Text> : null}
+                    </View>)}
+                </Card>
+            </> : null}
+            <SectionLabel>{t("story.scenes")}</SectionLabel>
+            <Text style={{ color: theme.textMuted, fontSize: 13 }}>
+                {totalSec ? t("story.scenesSummary", { scenes: t("story.sceneCount", { count: scenes.length }), length: formatDuration(totalSec) }) : t("story.sceneCount", { count: scenes.length })}
+            </Text>
+            {scenes.map((scene, index) => <SceneCard
+                key={scene.key}
+                scene={scene}
+                index={index}
+                count={scenes.length}
+                cast={story.cast}
+                language={i18n.language}
+                editable={!busy}
+                onChange={(patch) => update(scene.key, patch)}
+                onMove={(by) => move(index, by)}
+                onRemove={() => setScenes((current) => current.filter((item) => item.key !== scene.key))}
+                note={scene.id ? notes[scene.id] ?? "" : ""}
+                onNote={(note) => scene.id && setNotes((current) => ({ ...current, [scene.id!]: note }))}
+                drafting={draftShots.isPending && draftShots.variables === scene.id}
+                canDraft={Boolean(scene.id) && !dirty && !busy}
+                onDraft={() => scene.id && draftShots.mutate(scene.id)}
+            />)}
+            {scenes.length < STORY_LIMITS.maxScenes ? <Row style={{ justifyContent: "center" }}>
+                <Chip icon="add" label={t("story.addScene")} onPress={busy ? undefined : () => setScenes((current) => [...current, { key: `new-${++newScenes}`, title: "", summary: "", shots: [] }])} />
+            </Row> : null}
+            {dirty ? <Card>
+                <Text style={{ color: theme.textMuted, fontSize: 13 }}>{missingTitle ? t("story.missingTitle") : t("story.unsaved")}</Text>
+                <PrimaryButton label={save.isPending ? t("common:actions.saving") : t("common:actions.save")} disabled={busy || missingTitle} onPress={() => save.mutate()} />
+                <TextButton label={t("story.discardChanges")} disabled={busy} onPress={() => setScenes(scenesOf(story))} />
+            </Card> : <TextButton
+                label={draftScript.isPending ? t("story.draftingScript") : confirmRedraft ? t("story.confirmRedraft") : t("story.redraftScript")}
+                disabled={busy}
+                onPress={() => (confirmRedraft ? draftScript.mutate() : setConfirmRedraft(true))}
+            />}
+        </>}
+        {failure ? <Failure error={failure} reload={reload} /> : null}
+        <StepNav onBack={onBack} nextLabel={t("common:actions.next")} nextDisabled={dirty || busy || !story.scenes.length} onNext={onNext} />
+    </>;
+}
+
+function SceneCard({ scene, index, count, cast, language, editable, onChange, onMove, onRemove, note, onNote, drafting, canDraft, onDraft }: {
+    scene: SceneDraft; index: number; count: number; cast: Character[]; language: string; editable: boolean;
+    onChange: (patch: Partial<SceneDraft>) => void; onMove: (by: number) => void; onRemove: () => void;
+    note: string; onNote: (note: string) => void; drafting: boolean; canDraft: boolean; onDraft: () => void;
+}) {
+    const { t } = useTranslation(["mobile", "story"]);
+    const theme = useTheme();
+    const field = useFieldStyle();
+    const seconds = (value: number) => formatNumber(language, value, { style: "unit", unit: "second", unitDisplay: "short" });
+    const names = new Map(cast.map((character) => [character.id, character.name]));
+    return <Card>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+            <Text style={{ flex: 1, color: theme.text, fontSize: 15, fontWeight: "700" }}>
+                {t("story:scene.label", { number: index + 1 })}
+                {scene.targetSec ? <Text style={{ color: theme.textMuted, fontWeight: "400" }}>{` · ${t("story.about", { length: seconds(scene.targetSec) })}`}</Text> : null}
+            </Text>
+            <IconButton icon="chevron-up" label={t("story.moveUp")} disabled={!editable || index === 0} onPress={() => onMove(-1)} />
+            <IconButton icon="chevron-down" label={t("story.moveDown")} disabled={!editable || index === count - 1} onPress={() => onMove(1)} />
+            <IconButton icon="trash-outline" label={t("story.removeScene")} disabled={!editable} onPress={onRemove} />
+        </View>
+        <TextInput value={scene.title} onChangeText={(title) => onChange({ title })} editable={editable} maxLength={STORY_LIMITS.titleChars}
+            placeholder={t("story.sceneTitle")} placeholderTextColor={theme.textMuted} accessibilityLabel={t("story.sceneTitle")} style={[field, { fontWeight: "600" }]} />
+        <TextInput value={scene.summary} onChangeText={(summary) => onChange({ summary })} editable={editable} multiline maxLength={2000}
+            placeholder={t("story.sceneSummary")} placeholderTextColor={theme.textMuted} accessibilityLabel={t("story.sceneSummary")}
+            style={[field, { minHeight: 72, textAlignVertical: "top" }]} />
+        {scene.shots.length ? <View style={{ gap: space.sm, paddingTop: space.xs }}>
+            {scene.shots.map((shot, number) => {
+                const people = shot.characterIds.map((id) => names.get(id)).filter((name): name is string => Boolean(name));
+                return <View key={shot.id} style={{ gap: 2, borderLeftWidth: 2, borderLeftColor: theme.accentStory, paddingLeft: space.sm }}>
+                    <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: "600" }}>
+                        {[t("story:shot.label", { number: number + 1 }), seconds(shot.durationSec), shot.camera, people.length ? formatList(language, people) : ""].filter(Boolean).join(" · ")}
+                    </Text>
+                    <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{shot.description}</Text>
+                    {shot.dialogue ? <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{t("story.dialogueLine", { line: shot.dialogue })}</Text> : null}
+                    {shot.voiceover ? <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20, fontStyle: "italic" }}>{t("story.voiceoverLine", { line: shot.voiceover })}</Text> : null}
+                </View>;
+            })}
+        </View> : <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.noShots")}</Text>}
+        {scene.id ? <>
+            <TextInput value={note} onChangeText={onNote} editable={editable} maxLength={STORY_LIMITS.noteChars} placeholder={t("story.shotNote")}
+                placeholderTextColor={theme.textMuted} accessibilityLabel={t("story.shotNote")} style={field} />
+            <TextButton label={drafting ? t("story.draftingShots") : scene.shots.length ? t("story.redraftShots") : t("story.draftShots")} disabled={!canDraft} onPress={onDraft} />
+        </> : null}
+    </Card>;
+}

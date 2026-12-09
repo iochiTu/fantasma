@@ -40,5 +40,13 @@
     "shots_other": "{{count}} shots",
     "summary": "{{shots}} · {{duration}} · about {{credits}}",
     "confirm": "Generate clips"
+  },
+  "stylePresets": {
+    "cinematic": "Cinematic",
+    "animation3d": "3D animation",
+    "anime": "Anime",
+    "watercolor": "Watercolor",
+    "documentary": "Documentary",
+    "noir": "Film noir"
   }
 }

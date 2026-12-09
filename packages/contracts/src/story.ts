@@ -160,6 +160,7 @@ export const storyCreateRequestSchema = z.object({
     projectId: z.string().min(1).max(200).optional(),
 });
 export type StoryCreateRequest = z.infer<typeof storyCreateRequestSchema>;
+export type StoryCreateRequestInput = z.input<typeof storyCreateRequestSchema>;
 
 /** PATCH /v1/stories/:id: the fields to change. `style` and `cast` replace the whole style or cast. */
 export const storyUpdateRequestSchema = z.object({
@@ -176,6 +177,7 @@ export const storyUpdateRequestSchema = z.object({
     projectId: z.string().min(1).max(200).nullable().optional(),
 });
 export type StoryUpdateRequest = z.infer<typeof storyUpdateRequestSchema>;
+export type StoryUpdateRequestInput = z.input<typeof storyUpdateRequestSchema>;
 
 /** A shot as clients send it: `id` keeps an existing shot (and, later, its takes). Empty dialogue or voiceover means none. */
 export const shotInputSchema = z.object({
@@ -206,6 +208,7 @@ export const storyScriptRequestSchema = z.object({
         .refine((scenes) => scenes.reduce((sum, scene) => sum + scene.shots.length, 0) <= STORY_LIMITS.maxShots, "too_many_shots"),
 });
 export type StoryScriptRequest = z.infer<typeof storyScriptRequestSchema>;
+export type StoryScriptRequestInput = z.input<typeof storyScriptRequestSchema>;
 
 /** POST /v1/stories/:id/script/draft. Replaces the scenes (and their shots); keeps a cast the story already has. */
 export const storyScriptDraftRequestSchema = z.object({ version: versionField });

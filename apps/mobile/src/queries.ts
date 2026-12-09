@@ -1,4 +1,4 @@
-import { isFinishedStatus, type Asset, type GenerationJob, type GenerationRequest } from "@fantasmai/contracts";
+import { isFinishedStatus, type Asset, type GenerationJob, type GenerationRequest, type StoryRecord } from "@fantasmai/contracts";
 import { QueryClient, useInfiniteQuery, useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ApiClientError, api, errorCode } from "./api";
@@ -25,6 +25,8 @@ export const queryKeys = {
     job: (id: string) => ["job", id] as const,
     assets: ["assets"] as const,
     asset: (id: string) => ["asset", id] as const,
+    stories: ["stories"] as const,
+    story: (id: string) => ["story", id] as const,
 };
 
 export function useModels() {
@@ -157,4 +159,37 @@ export function useAssets() {
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (page) => page.nextCursor ?? undefined,
     });
+}
+
+export function useStories() {
+    return useQuery({ queryKey: queryKeys.stories, queryFn: api.stories, enabled: useSignedIn() });
+}
+
+export function useStory(id: string) {
+    return useQuery({ queryKey: queryKeys.story(id), queryFn: () => api.story(id), enabled: useSignedIn() && Boolean(id) });
+}
+
+/** A story the server just returned: shown at once, and the list (titles, sizes, order) is fetched again. */
+export function storyChanged(story: StoryRecord, { charged = false }: { charged?: boolean } = {}) {
+    queryClient.setQueryData(queryKeys.story(story.id), { story });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.stories });
+    if (charged) void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+}
+
+export function forgetStory(id: string) {
+    queryClient.removeQueries({ queryKey: queryKeys.story(id) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.stories });
+}
+
+/**
+ * Pull-to-refresh state that follows only the user's pull. Background refetches (a save invalidating the list)
+ * must not drive `RefreshControl`: on iOS a spinner turned on while the list is off screen can stay stuck.
+ */
+export function usePullToRefresh(refetch: () => Promise<unknown>) {
+    const [refreshing, setRefreshing] = useState(false);
+    const onRefresh = () => {
+        setRefreshing(true);
+        void refetch().finally(() => setRefreshing(false));
+    };
+    return { refreshing, onRefresh };
 }

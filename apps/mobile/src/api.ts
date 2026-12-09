@@ -13,12 +13,18 @@ import {
     referralResponseSchema,
     shortDraftResponseSchema,
     storeBillingResponseSchema,
+    storyDraftResponseSchema,
+    storyListResponseSchema,
+    storyResponseSchema,
     type ApiErrorCode,
     type ContentReportRequestInput,
     type GenerationRequest,
     type PushDevice,
     type RenderRequestInput,
     type ShortDraftRequest,
+    type StoryCreateRequestInput,
+    type StoryScriptRequestInput,
+    type StoryUpdateRequestInput,
 } from "@fantasmai/contracts";
 import { accessToken } from "./auth";
 import { devMachineHost } from "./devMachine";
@@ -108,5 +114,18 @@ export const api = {
     mockStorePurchase: (productId: string) => request("/v1/billing/store/mock", purchaseResponseSchema, { method: "POST", body: { productId } }),
     /** Purchases since a moment: a store purchase's credits arrive once the store reports it to the API. */
     purchasesSince: (since: string) => request(`/v1/billing/purchases?since=${encodeURIComponent(since)}`, purchasesResponseSchema),
+    /** The user's long-form stories, the most recently changed first. */
+    stories: () => request("/v1/stories?limit=100", storyListResponseSchema),
+    story: (id: string) => request(`/v1/stories/${encodeURIComponent(id)}`, storyResponseSchema),
+    createStory: (body: StoryCreateRequestInput) => request("/v1/stories", storyResponseSchema, { method: "POST", body }),
+    /** Changes name the version they were made on; STORY_CHANGED when another device changed the story first. */
+    updateStory: (id: string, body: StoryUpdateRequestInput) => request(`/v1/stories/${encodeURIComponent(id)}`, storyResponseSchema, { method: "PATCH", body }),
+    saveStoryScript: (id: string, body: StoryScriptRequestInput) => request(`/v1/stories/${encodeURIComponent(id)}/script`, storyResponseSchema, { method: "PUT", body }),
+    /** The text model writes the logline, cast and scenes, replacing the scenes. */
+    draftStoryScript: (id: string, version: number) => request(`/v1/stories/${encodeURIComponent(id)}/script/draft`, storyDraftResponseSchema, { method: "POST", body: { version } }),
+    /** The text model writes one scene's shots, replacing them. */
+    draftSceneShots: (id: string, sceneId: string, body: { version: number; note?: string; videoModelId?: string }) =>
+        request(`/v1/stories/${encodeURIComponent(id)}/scenes/${encodeURIComponent(sceneId)}/shots/draft`, storyDraftResponseSchema, { method: "POST", body }),
+    deleteStory: (id: string) => request(`/v1/stories/${encodeURIComponent(id)}`, noContent, { method: "DELETE" }),
     assets: (cursor?: string) => request(`/v1/assets?limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, assetListSchema),
 };

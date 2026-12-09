@@ -8,7 +8,7 @@ import { errorCode } from "../../api";
 import { useAuth } from "../../auth";
 import { assetLabel } from "../../components/media";
 import { Chip, EmptyState, PrimaryButton } from "../../components/ui";
-import { useAssets } from "../../queries";
+import { useAssets, usePullToRefresh } from "../../queries";
 import { radius, space, useTheme } from "../../theme";
 
 const COLUMNS = 3;
@@ -43,6 +43,7 @@ export default function LibraryScreen() {
     const router = useRouter();
     const auth = useAuth();
     const assets = useAssets();
+    const pull = usePullToRefresh(assets.refetch);
     const items = assets.data?.pages.flatMap((page) => page.assets) ?? [];
     const size = Math.floor((Math.min(width, 640) - space.lg * 2 - space.xs * (COLUMNS - 1)) / COLUMNS);
 
@@ -60,7 +61,7 @@ export default function LibraryScreen() {
         numColumns={COLUMNS}
         keyExtractor={(asset) => asset.id}
         renderItem={({ item }) => <Tile asset={item} size={size} />}
-        refreshControl={<RefreshControl refreshing={assets.isRefetching} onRefresh={() => void assets.refetch()} tintColor={theme.text} />}
+        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={theme.text} />}
         onEndReached={() => { if (assets.hasNextPage && !assets.isFetchingNextPage) void assets.fetchNextPage(); }}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={assets.isError

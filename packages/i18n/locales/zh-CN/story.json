@@ -39,5 +39,13 @@
     "shots_other": "{{count}} 个镜头",
     "summary": "{{shots}} · {{duration}} · 约 {{credits}}",
     "confirm": "生成视频片段"
+  },
+  "stylePresets": {
+    "cinematic": "电影感",
+    "animation3d": "3D 动画",
+    "anime": "日式动画",
+    "watercolor": "水彩",
+    "documentary": "纪录片",
+    "noir": "黑色电影"
   }
 }

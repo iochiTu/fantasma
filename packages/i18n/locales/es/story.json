@@ -40,5 +40,13 @@
     "shots_other": "{{count}} tomas",
     "summary": "{{shots}} · {{duration}} · unos {{credits}}",
     "confirm": "Generar clips"
+  },
+  "stylePresets": {
+    "cinematic": "Cinematográfico",
+    "animation3d": "Animación 3D",
+    "anime": "Anime",
+    "watercolor": "Acuarela",
+    "documentary": "Documental",
+    "noir": "Cine negro"
   }
 }

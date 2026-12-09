@@ -1,9 +1,54 @@
+import type { StorySummary } from "@fantasmai/contracts";
+import { formatDuration, formatRelativeTime } from "@fantasmai/i18n";
+import { useRouter } from "expo-router";
+import { ActivityIndicator, FlatList, RefreshControl, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { EmptyState, Screen } from "../../components/ui";
+import { errorCode } from "../../api";
+import { useAuth } from "../../auth";
+import { Card, EmptyState, PrimaryButton } from "../../components/ui";
+import { usePullToRefresh, useStories } from "../../queries";
+import { space, useTheme } from "../../theme";
 
+function StoryRow({ story }: { story: StorySummary }) {
+    const { t, i18n } = useTranslation(["mobile", "story"]);
+    const theme = useTheme();
+    const router = useRouter();
+    const name = story.title || story.idea;
+    const meta = [
+        t(`story:steps.${story.step}`),
+        story.sceneCount ? t("story.sceneCount", { count: story.sceneCount }) : "",
+        story.durationSec ? formatDuration(story.durationSec) : t("story.minutes", { count: Math.round(story.targetSec / 60) }),
+    ].filter(Boolean).join(" · ");
+    return <Card accessibilityLabel={name} onPress={() => router.push({ pathname: "/story/[id]", params: { id: story.id } })}>
+        <Text numberOfLines={2} style={{ color: theme.text, fontSize: 16, fontWeight: "600" }}>{name}</Text>
+        <Text style={{ color: theme.textMuted, fontSize: 13 }}>{meta}</Text>
+        <Text style={{ color: theme.textMuted, fontSize: 12 }}>{t("projects.edited", { when: formatRelativeTime(i18n.language, story.updatedAt) })}</Text>
+    </Card>;
+}
+
+/** The user's stories, newest change first. Projects from the web canvas join them later. */
 export default function ProjectsScreen() {
-    const { t } = useTranslation("mobile");
-    return <Screen>
+    const { t } = useTranslation(["mobile", "errors"]);
+    const theme = useTheme();
+    const router = useRouter();
+    const auth = useAuth();
+    const stories = useStories();
+    const pull = usePullToRefresh(stories.refetch);
+    const newStory = <PrimaryButton label={t("projects.newStory")} onPress={() => router.push("/story")} />;
+    if (auth.status !== "signedIn" || (stories.data && !stories.data.stories.length)) return <View style={{ flex: 1, backgroundColor: theme.background, padding: space.lg, gap: space.lg }}>
         <EmptyState icon="albums-outline" title={t("projects.empty")} hint={t("projects.emptyHint")} />
-    </Screen>;
+        {auth.status === "signedIn" ? newStory : null}
+    </View>;
+    if (!stories.data) return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: theme.background, gap: space.md }}>
+        {stories.error ? <Text style={{ color: theme.text, fontSize: 14 }}>{t(`errors:${errorCode(stories.error)}`)}</Text> : <ActivityIndicator color={theme.text} />}
+    </View>;
+    return <FlatList
+        style={{ flex: 1, backgroundColor: theme.background }}
+        contentContainerStyle={{ padding: space.lg, gap: space.md }}
+        data={stories.data.stories}
+        keyExtractor={(story) => story.id}
+        renderItem={({ item }) => <StoryRow story={item} />}
+        ListHeaderComponent={newStory}
+        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={theme.text} />}
+    />;
 }
