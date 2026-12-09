@@ -64,6 +64,13 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   locations and the shot prompt describes the scene's place. The phone picks images from the Library or uploads a photo
   (expo-image-picker, `src/components/storyRefs.tsx`). With the
   mock text provider both drafts are free and made from the idea.
+  Cast & Look (phone step 3, `src/components/storyCast.tsx`): `POST /v1/stories/:id/sheets` (`{target, targetId, note?}`, no
+  `version`, 202) starts a normal credit-charged image job for a character or location sheet, built by `sheetPrompt` from its look,
+  its references and the style bible (`styleLine`; style images go in as references too), on `storyImageModel()` (the best enabled
+  model that takes several references). Each run is a take in `story_takes` (`target_kind`, `target_id`, `job_id`); a story read
+  lists the newest takes per target with their job's status and image, `selected` when the image is in the target's `refAssetIds`.
+  Picking a take is an ordinary story PATCH of `refAssetIds`. `locked` on a character or location (kept when an update leaves it out)
+  refuses new sheets and makes the phone read-only; the phone polls the story while a take runs.
   Credit packs (`/v1/billing/*`) sell through Stripe Checkout with `STRIPE_SECRET_KEY` (use an `sk_test_` key; payments that
   clear later need the webhook: `stripe listen --forward-to localhost:8787/v1/billing/webhook` and its `STRIPE_WEBHOOK_SECRET`);
   without a key a mock adds the credits without paying.

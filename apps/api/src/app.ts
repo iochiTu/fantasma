@@ -460,6 +460,12 @@ export function createApp(services: Services) {
         return c.json(await services.stories.draftSceneShots(c.get("user"), c.req.param("id"), c.req.param("sceneId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }));
     });
 
+    /** A reference sheet for a character or a location: starts an image job, recorded as one of its takes. */
+    app.post("/v1/stories/:id/sheets", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json(await services.stories.generateSheet(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+    });
+
     app.get("/v1/generations", async (c) => {
         const rows = await store.listJobs(c.get("user").id, clampLimit(c.req.query("limit"), 20, 100));
         return c.json({ jobs: await jobsToContract(store, rows, signerFor(c)) });

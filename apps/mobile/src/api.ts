@@ -16,6 +16,7 @@ import {
     storyDraftResponseSchema,
     storyListResponseSchema,
     storyResponseSchema,
+    storySheetResponseSchema,
     type ApiErrorCode,
     type ContentReportRequestInput,
     type GenerationRequest,
@@ -24,6 +25,7 @@ import {
     type ShortDraftRequest,
     type StoryCreateRequestInput,
     type StoryScriptRequestInput,
+    type StorySheetRequestInput,
     type StoryUpdateRequestInput,
 } from "@fantasmai/contracts";
 import { accessToken } from "./auth";
@@ -126,6 +128,8 @@ export const api = {
     /** The text model writes one scene's shots, replacing them. */
     draftSceneShots: (id: string, sceneId: string, body: { version: number; note?: string; videoModelId?: string }) =>
         request(`/v1/stories/${encodeURIComponent(id)}/scenes/${encodeURIComponent(sceneId)}/shots/draft`, storyDraftResponseSchema, { method: "POST", body }),
+    /** Starts a reference sheet for a character or a background (charged); the story comes back with it as a running take. */
+    generateSheet: (id: string, body: StorySheetRequestInput) => request(`/v1/stories/${encodeURIComponent(id)}/sheets`, storySheetResponseSchema, { method: "POST", body }),
     deleteStory: (id: string) => request(`/v1/stories/${encodeURIComponent(id)}`, noContent, { method: "DELETE" }),
     assets: (cursor?: string) => request(`/v1/assets?limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, assetListSchema),
     images: (cursor?: string) => request(`/v1/assets?kind=image&limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, assetListSchema),

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { aspectRatioSchema } from "./catalog";
+import { aspectRatioSchema, type ModelCatalogEntry } from "./catalog";
 import { generationStatusSchema } from "./generation";
 
 /**
@@ -37,6 +37,10 @@ export const STORY_TARGETS_SEC = [60, 180, 300, 600] as const;
 
 const text = (max: number) => z.string().trim().max(max);
 
+/**
+ * One generated try at something: a reference sheet for a character or a location (the Cast & Look step), and later a
+ * shot's keyframe or clip. It is a generation job; its status, image and price are the job's.
+ */
 export const takeSchema = z.object({
     id: z.string(),
     kind: z.enum(["image", "video", "audio"]),
@@ -46,7 +50,9 @@ export const takeSchema = z.object({
     seed: z.number().int().optional(),
     status: generationStatusSchema,
     credits: z.number().int().nonnegative(),
+    /** For a sheet: its image is one of the character's or location's reference images. */
     selected: z.boolean(),
+    createdAt: z.string().optional(),
 });
 export type Take = z.infer<typeof takeSchema>;
 
@@ -86,8 +92,14 @@ export const characterSchema = z.object({
     description: z.string(),
     voiceId: z.string().optional(),
     refAssetIds: z.array(z.string()).default([]),
+    /** Approved in Cast & Look: the apps stop changing its look and no more sheets are made until it is unlocked. */
+    locked: z.boolean().default(false),
+    /** Reference sheets generated for it, newest first (read only: POST /v1/stories/:id/sheets adds one). */
+    takes: z.array(takeSchema).default([]),
 });
 export type Character = z.infer<typeof characterSchema>;
+/** A character as the server writes it: `locked` and `takes` may be left out (takes are never stored with it). */
+export type CharacterFields = z.input<typeof characterSchema>;
 
 /**
  * A place scenes happen in (the "background" in the apps). Its look and reference images keep every shot there
@@ -99,8 +111,11 @@ export const locationSchema = z.object({
     /** What the place looks like: setting, era, time of day, key objects, colors. */
     description: z.string(),
     refAssetIds: z.array(z.string()).default([]),
+    locked: z.boolean().default(false),
+    takes: z.array(takeSchema).default([]),
 });
 export type Location = z.infer<typeof locationSchema>;
+export type LocationFields = z.input<typeof locationSchema>;
 
 export const styleBibleSchema = z.object({
     preset: text(40).default("cinematic"),
@@ -161,6 +176,8 @@ export const characterInputSchema = z.object({
     description: text(1000).default(""),
     voiceId: z.string().max(100).optional(),
     refAssetIds: z.array(z.string()).max(STORY_LIMITS.maxRefAssets).default([]),
+    /** Left out: an existing character stays as locked as it was. */
+    locked: z.boolean().optional(),
 });
 export type CharacterInput = z.infer<typeof characterInputSchema>;
 
@@ -173,6 +190,7 @@ export const locationInputSchema = z.object({
     name: z.string().trim().min(1).max(60),
     description: text(1000).default(""),
     refAssetIds: z.array(z.string()).max(STORY_LIMITS.maxRefAssets).default([]),
+    locked: z.boolean().optional(),
 });
 export type LocationInput = z.infer<typeof locationInputSchema>;
 
@@ -263,9 +281,42 @@ export const sceneShotsDraftRequestSchema = z.object({
     videoModelId: z.string().min(1).optional(),
 });
 
+export const SHEET_TARGETS = ["character", "location"] as const;
+
+/**
+ * POST /v1/stories/:id/sheets: generate a reference sheet for a character (front, side and back views) or a location
+ * (an empty establishing view), from its look, its reference images and the story's style. It starts an image job
+ * (charged like any) and records it as a take; use the take's image by adding it to `refAssetIds`. It reads the saved
+ * story, so it needs no version and doesn't change it.
+ */
+export const storySheetRequestSchema = z.object({
+    target: z.enum(SHEET_TARGETS),
+    targetId: z.string().min(1).max(100),
+    /** An image model that takes reference images; default: storyImageModel's choice. */
+    modelId: z.string().min(1).optional(),
+    /** What to change, in the user's words ("red scarf", "at dusk"). */
+    note: text(STORY_LIMITS.noteChars).optional(),
+});
+export type StorySheetRequest = z.infer<typeof storySheetRequestSchema>;
+export type StorySheetRequestInput = z.input<typeof storySheetRequestSchema>;
+
+/** The image model stories use by default: an enabled one that takes reference images, the quality tier first. */
+export function storyImageModel<T extends Pick<ModelCatalogEntry, "enabled" | "capabilities" | "tier">>(models: T[]): T | undefined {
+    const usable = models.filter((model) => model.enabled && model.capabilities.includes("image_edit_multi_ref"));
+    return usable.find((model) => model.tier === "quality") ?? usable[0];
+}
+
+/** Sheets still being made: clients poll the story while there are any. */
+export function storyHasRunningTakes(story: Pick<Story, "cast" | "locations">): boolean {
+    return [...story.cast, ...story.locations].some((item) => item.takes.some((take) => take.status === "queued" || take.status === "running"));
+}
+
 // ── Responses ───────────────────────────────────────────────────────────────
 
 export const storyResponseSchema = z.object({ story: storyRecordSchema });
+
+/** POST /v1/stories/:id/sheets (202): the story with the new take in it. */
+export const storySheetResponseSchema = z.object({ story: storyRecordSchema, takeId: z.string() });
 
 export const storyDraftResponseSchema = z.object({
     story: storyRecordSchema,

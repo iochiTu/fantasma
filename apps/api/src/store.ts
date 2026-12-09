@@ -1,5 +1,5 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, type ApiErrorCode, type AssetKind, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
+import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
 import type { Database, Row, Sql } from "./db";
 
@@ -142,7 +142,8 @@ export type PurchaseRow = {
 };
 
 /** The story fields a write may change (scenes and shots go separately). */
-export type StoryFields = Pick<StoryRecord, "projectId" | "title" | "idea" | "format" | "aspect" | "targetSec" | "contentLocale" | "logline" | "step" | "style" | "cast" | "locations">;
+export type StoryFields = Pick<StoryRecord, "projectId" | "title" | "idea" | "format" | "aspect" | "targetSec" | "contentLocale" | "logline" | "step" | "style">
+    & { cast: CharacterFields[]; locations: LocationFields[] };
 /** A shot to store, with its id already chosen (an existing one of the story, or a new one). */
 export type ShotWrite = { id: string; description: string; camera: string; durationSec: number; characterIds: string[]; dialogue?: string; voiceover?: string; transition: string };
 export type SceneWrite = { id: string; title: string; summary: string; targetSec?: number; locationId?: string; shots: ShotWrite[] };
@@ -157,6 +158,10 @@ export type StoryWrite = {
     /** One scene's shots: its shots left out are deleted. */
     sceneShots?: { sceneId: string; shots: ShotWrite[] };
 };
+/** What a take belongs to: a character's or a location's reference sheets (shots come with keyframes). */
+export type TakeTarget = "character" | "location";
+/** Sheets shown per character or location: the newest ones. */
+const TAKES_PER_TARGET = 12;
 export type StoryWriteResult = { ok: true; story: StoryRecord } | { ok: false; reason: "not_found" | "conflict" };
 
 /** Story fields and their columns; JSONB ones are sent as JSON text. */
@@ -223,12 +228,49 @@ function storyRefIds(row: Row): string[] {
     return [...new Set([...(style.refAssetIds ?? []), ...cast.flatMap((item) => item.refAssetIds ?? []), ...locations.flatMap((item) => item.refAssetIds ?? [])])];
 }
 
-/** `live`: the reference images that still exist; a deleted file drops out of the story instead of showing broken. */
-function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>): StoryRecord {
+type TakeList = StoryRecord["cast"][number]["takes"];
+
+/**
+ * Take rows (joined with their jobs) by "kind:target id", newest first. A finished take whose image was deleted
+ * drops out, like a deleted reference image.
+ */
+function takesByTarget(rows: Row[]): Map<string, TakeList> {
+    const byTarget = new Map<string, TakeList>();
+    for (const row of rows) {
+        const status = row.status as GenerationStatus;
+        if (status === "succeeded" && !row.asset_id) continue;
+        const key = `${row.target_kind}:${row.target_id}`;
+        const list = byTarget.get(key) ?? [];
+        if (list.length >= TAKES_PER_TARGET) continue;
+        list.push({
+            id: String(row.id), kind: "image", modelId: String(row.model_id), prompt: String(row.prompt), status,
+            credits: Number(row.charged_credits ?? row.held_credits), selected: false, createdAt: time(row.created_at),
+            ...(row.asset_id ? { assetId: String(row.asset_id) } : {}),
+        });
+        byTarget.set(key, list);
+    }
+    return byTarget;
+}
+
+/** The cast or locations as stored: takes are rows of their own, never part of the JSON. */
+const withoutTakes = <T extends { takes?: unknown }>(items: T[]) => items.map(({ takes: _takes, ...item }) => item);
+
+/**
+ * `live`: the reference images that still exist; a deleted file drops out of the story instead of showing broken.
+ * `takes`: from takesByTarget; a take is selected when its image is one of its target's reference images.
+ */
+function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, takes = new Map<string, TakeList>()): StoryRecord {
     const refs = (ids: string[] | undefined) => (ids ?? []).filter((id) => !live || live.has(id));
+    const withTakes = <T extends { id: string; refAssetIds?: string[]; locked?: boolean }>(kind: TakeTarget, item: T) => {
+        const refAssetIds = refs(item.refAssetIds);
+        return {
+            ...item, refAssetIds, locked: item.locked ?? false,
+            takes: (takes.get(`${kind}:${item.id}`) ?? []).map((take) => ({ ...take, selected: !!take.assetId && refAssetIds.includes(take.assetId) })),
+        };
+    };
     const style = json<StoryRecord["style"]>(row.style);
-    const cast = json<StoryRecord["cast"]>(row.cast_members).map((character) => ({ ...character, refAssetIds: refs(character.refAssetIds) }));
-    const locations = (json<StoryRecord["locations"] | null>(row.locations) ?? []).map((location) => ({ ...location, refAssetIds: refs(location.refAssetIds) }));
+    const cast = json<StoryRecord["cast"]>(row.cast_members).map((character) => withTakes("character", character));
+    const locations = (json<StoryRecord["locations"] | null>(row.locations) ?? []).map((location) => withTakes("location", location));
     // A character taken out of the cast drops out of the shots that named it; a removed location, out of its scenes.
     const castIds = new Set(cast.map((character) => character.id));
     const locationIds = new Set(locations.map((location) => location.id));
@@ -957,7 +999,7 @@ export class Store {
         const row = await this.one(this.db, `INSERT INTO stories (id, user_id, project_id, title, idea, format, aspect, target_sec, content_locale, logline, step, style, cast_members, locations, created_at, updated_at)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14::jsonb, $15, $15) RETURNING *`,
         `st_${randomUUID()}`, userId, fields.projectId, fields.title, fields.idea, fields.format, fields.aspect, fields.targetSec, fields.contentLocale,
-        fields.logline, fields.step, JSON.stringify(fields.style), JSON.stringify(fields.cast), JSON.stringify(fields.locations), at);
+        fields.logline, fields.step, JSON.stringify(fields.style), JSON.stringify(withoutTakes(fields.cast)), JSON.stringify(withoutTakes(fields.locations)), at);
         return toStory(row!, [], []);
     }
 
@@ -972,7 +1014,19 @@ export class Store {
         const shots = await this.all(sql, "SELECT * FROM story_shots WHERE story_id = $1 ORDER BY position, id", storyId);
         const refs = storyRefIds(row);
         const live = refs.length ? new Set((await this.all(sql, "SELECT id FROM assets WHERE user_id = $1 AND id = ANY($2::text[])", userId, refs)).map((asset) => String(asset.id))) : undefined;
-        return toStory(row, scenes, shots, live);
+        const takes = await this.all(sql, `SELECT t.id, t.target_kind, t.target_id, t.created_at, j.status, j.model_id, j.prompt, j.held_credits, j.charged_credits,
+                (SELECT a.id FROM assets a WHERE a.job_id = j.id AND a.user_id = $2 ORDER BY a.created_at, a.id LIMIT 1) AS asset_id
+            FROM story_takes t JOIN jobs j ON j.id = t.job_id AND j.user_id = $2
+            WHERE t.story_id = $1 ORDER BY t.created_at DESC, t.id DESC`, storyId, userId);
+        return toStory(row, scenes, shots, live, takesByTarget(takes));
+    }
+
+    /** Records a job as a take of part of the story (it doesn't change the story's version). */
+    async addStoryTake({ storyId, target, targetId, jobId }: { storyId: string; target: TakeTarget; targetId: string; jobId: string }): Promise<string> {
+        const id = `tk_${randomUUID()}`;
+        await this.run(this.db, "INSERT INTO story_takes (id, story_id, target_kind, target_id, job_id, created_at) VALUES ($1, $2, $3, $4, $5, $6)",
+            id, storyId, target, targetId, jobId, iso(this.now()));
+        return id;
     }
 
     /** The user's stories, the most recently changed first, with their size. */
@@ -1000,7 +1054,8 @@ export class Store {
             const sets = ["version = version + 1", "updated_at = $4"];
             for (const [field, column, jsonb] of STORY_COLUMNS) {
                 if (fields[field] === undefined) continue;
-                params.push(jsonb ? JSON.stringify(fields[field]) : fields[field]);
+                const value = field === "cast" || field === "locations" ? withoutTakes(fields[field]!) : fields[field];
+                params.push(jsonb ? JSON.stringify(value) : value);
                 sets.push(`${column} = $${params.length}${jsonb ? "::jsonb" : ""}`);
             }
             const updated = await this.one(tx, `UPDATE stories SET ${sets.join(", ")} WHERE id = $1 AND user_id = $2 AND version = $3 RETURNING id`, ...params);

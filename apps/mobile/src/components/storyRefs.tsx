@@ -14,7 +14,8 @@ import { useFieldStyle } from "./story";
 import { Chip, EmptyState, Row, TextButton } from "./ui";
 
 /** A character or a background being edited: `key` is its id once saved. */
-export type RefDraft = { key: string; id?: string; name: string; description: string; refAssetIds: string[] };
+/** `locked`: approved in Cast & look; shown, not edited. */
+export type RefDraft = { key: string; id?: string; name: string; description: string; refAssetIds: string[]; locked?: boolean };
 
 /** A reference image from the library, by id. */
 export function RefThumb({ assetId, size, onRemove }: { assetId: string; size: number; onRemove?: () => void }) {
@@ -152,6 +153,7 @@ export function RefCard({ item, kind, editable, open, onToggle, onChange, onRemo
                     {item.description || footnote}
                 </Text> : null}
             </View>
+            {item.locked ? <Ionicons name="lock-closed" size={16} color={theme.textMuted} accessibilityLabel={t("story.locked")} /> : null}
             {item.refAssetIds.length > 1 && !open ? <Text style={{ color: theme.textMuted, fontSize: 12 }}>{t("story.imageCount", { count: item.refAssetIds.length })}</Text> : null}
             <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={theme.textMuted} />
         </Pressable>

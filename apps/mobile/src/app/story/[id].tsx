@@ -2,20 +2,20 @@ import { STORY_LIMITS, STORY_STEPS, type Shot, type ShotInput, type StoryRecord 
 import { formatDuration, formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { errorCode, api } from "../../api";
 import { useAuth } from "../../auth";
 import { AiConsentGate } from "../../components/aiConsent";
-import { BuyCreditsLink } from "../../components/credits";
-import { IconButton, IdeaFields, StepHeader, useFieldStyle, type IdeaValues } from "../../components/story";
+import { Failure, IconButton, IdeaFields, StepHeader, StepNav, useFieldStyle, type IdeaValues } from "../../components/story";
+import { CastStep } from "../../components/storyCast";
 import { RefCard, RefThumb, type RefDraft } from "../../components/storyRefs";
-import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../../components/ui";
+import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, type ScreenScroll, TextButton } from "../../components/ui";
 import { forgetStory, storyChanged, useModels, useStory } from "../../queries";
 import { space, useTheme } from "../../theme";
 
-/** A saved story (PLAN.md §6.3): the five-step stepper. Idea and Script work; the later steps are still to come. */
+/** A saved story (PLAN.md §6.3): the five-step stepper. Idea, Script and Cast & look work; the later steps are still to come. */
 export default function StoryScreen() {
     return <AiConsentGate><StoryLoader /></AiConsentGate>;
 }
@@ -49,6 +49,9 @@ function StoryStepper({ story, reload }: { story: StoryRecord; reload: () => voi
     // A saved story already has its idea (the story was made from it), so it opens at the Script step at least.
     const [step, setStep] = useState(() => Math.max(1, STORY_STEPS.indexOf(story.step)));
     const [confirmDelete, setConfirmDelete] = useState(false);
+    // Each step opens at its top, not where the last one was scrolled to.
+    const scroll = useRef<ScreenScroll>(null);
+    useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [step]);
     const remove = useMutation({
         mutationFn: () => api.deleteStory(story.id),
         onSuccess: () => {
@@ -57,11 +60,12 @@ function StoryStepper({ story, reload }: { story: StoryRecord; reload: () => voi
             else router.replace("/projects");
         },
     });
-    return <Screen>
+    return <Screen scrollRef={scroll}>
         <Text numberOfLines={2} style={{ color: theme.textMuted, fontSize: 14 }}>{story.title || story.idea}</Text>
         <StepHeader step={step} />
         {step === 0 ? <IdeaStep story={story} reload={reload} onNext={() => setStep(1)} />
             : step === 1 ? <ScriptStep story={story} reload={reload} onBack={() => setStep(0)} onNext={() => setStep(2)} />
+                : step === 2 ? <CastStep story={story} reload={reload} onBack={() => setStep(1)} onNext={() => setStep(3)} />
                 : <>
                     <Card><Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{t("story.stepComingSoon")}</Text></Card>
                     <StepNav onBack={() => setStep(step - 1)} nextLabel={step === STORY_STEPS.length - 1 ? t("common:actions.done") : t("common:actions.next")}
@@ -75,25 +79,6 @@ function StoryStepper({ story, reload }: { story: StoryRecord; reload: () => voi
             onPress={() => (confirmDelete ? remove.mutate() : setConfirmDelete(true))}
         />
     </Screen>;
-}
-
-function StepNav({ onBack, nextLabel, onNext, nextDisabled }: { onBack?: () => void; nextLabel: string; onNext: () => void; nextDisabled?: boolean }) {
-    const { t } = useTranslation(["common"]);
-    return <View style={{ gap: space.sm }}>
-        {onBack ? <View style={{ flexDirection: "row" }}><Chip label={t("common:actions.back")} icon="chevron-back" onPress={onBack} /></View> : null}
-        <PrimaryButton label={nextLabel} disabled={nextDisabled} onPress={onNext} />
-    </View>;
-}
-
-/** An error to show under a step. A stale story offers to reload it; running out of credits, to buy more. */
-function Failure({ error, reload }: { error: unknown; reload: () => void }) {
-    const { t } = useTranslation(["mobile", "errors"]);
-    const theme = useTheme();
-    const code = errorCode(error);
-    return <View style={{ gap: space.xs }} accessibilityLiveRegion="polite">
-        <Text style={{ color: theme.text, fontSize: 14, textAlign: "center" }}>{t(`errors:${code}`)}</Text>
-        {code === "STORY_CHANGED" ? <TextButton label={t("story.reload")} onPress={reload} /> : code === "INSUFFICIENT_CREDITS" ? <BuyCreditsLink /> : null}
-    </View>;
 }
 
 const ideaOf = (story: StoryRecord): IdeaValues => ({ idea: story.idea, targetSec: story.targetSec, aspect: story.aspect, preset: story.style.preset });
@@ -155,8 +140,8 @@ const byOrder = <T extends { order: number }>(a: T, b: T) => a.order - b.order;
 const scenesOf = (story: StoryRecord): SceneDraft[] => [...story.scenes].sort(byOrder).map((scene) => ({
     key: scene.id, id: scene.id, title: scene.title, summary: scene.summary, targetSec: scene.targetSec, locationKey: scene.locationId, shots: [...scene.shots].sort(byOrder),
 }));
-const refsOf = (items: { id: string; name: string; description: string; refAssetIds: string[] }[]): RefDraft[] =>
-    items.map((item) => ({ key: item.id, id: item.id, name: item.name, description: item.description, refAssetIds: item.refAssetIds }));
+const refsOf = (items: { id: string; name: string; description: string; refAssetIds: string[]; locked: boolean }[]): RefDraft[] =>
+    items.map((item) => ({ key: item.id, id: item.id, name: item.name, description: item.description, refAssetIds: item.refAssetIds, locked: item.locked }));
 /**
  * What the Script step can change: the scenes' order, titles, summaries and backgrounds, which scenes there are,
  * and the characters and backgrounds themselves.
@@ -277,7 +262,7 @@ function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; rel
         <SectionLabel>{t("story.cast")}</SectionLabel>
         <Card>
             <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>{t("story.castHint")}</Text>
-            {cast.map((item) => <RefCard key={item.key} item={item} kind="character" editable={!busy} open={open.includes(item.key)} onToggle={() => toggle(item.key)}
+            {cast.map((item) => <RefCard key={item.key} item={item} kind="character" editable={!busy && !item.locked} open={open.includes(item.key)} onToggle={() => toggle(item.key)}
                 onChange={(patch) => patchRef(setCast, item.key, patch)} onRemove={() => setCast((current) => current.filter((other) => other.key !== item.key))} />)}
             {cast.length < STORY_LIMITS.maxCast ? <Row><Chip icon="add" label={t("story.addCharacter")} onPress={busy ? undefined : () => addRef(setCast)} /></Row> : null}
         </Card>
@@ -286,7 +271,7 @@ function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; rel
             <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>{t("story.backgroundsHint")}</Text>
             {places.map((item) => {
                 const at = scenesAt(item.key);
-                return <RefCard key={item.key} item={item} kind="background" editable={!busy} open={open.includes(item.key)} onToggle={() => toggle(item.key)}
+                return <RefCard key={item.key} item={item} kind="background" editable={!busy && !item.locked} open={open.includes(item.key)} onToggle={() => toggle(item.key)}
                     onChange={(patch) => patchRef(setPlaces, item.key, patch)} onRemove={() => removePlace(item.key)}
                     footnote={at.length ? t("story.usedInScenes", { count: at.length, scenes: formatList(i18n.language, at.map((number) => formatNumber(i18n.language, number))) }) : t("story.notUsed")} />;
             })}

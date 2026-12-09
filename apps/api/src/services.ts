@@ -97,7 +97,7 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const jobs = new JobService({ store, catalog, blobs, events, config, now, renderer, moderator, wake: () => runner.wake() });
     const text = new TextService({ store, catalog, config, log });
     const shorts = new ShortService({ catalog, text, moderator });
-    const stories = new StoryService({ store, catalog, text, moderator });
+    const stories = new StoryService({ store, catalog, text, moderator, jobs });
     const billing = new BillingService({ store, payments, packs, config, now, log });
     const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
     const assets = new AssetService({ store, blobs, fetchRemote, log });

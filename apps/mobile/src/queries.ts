@@ -1,6 +1,6 @@
-import { isFinishedStatus, type Asset, type GenerationJob, type GenerationRequest, type StoryRecord } from "@fantasmai/contracts";
+import { isFinishedStatus, storyHasRunningTakes, type Asset, type GenerationJob, type GenerationRequest, type StoryRecord } from "@fantasmai/contracts";
 import { QueryClient, useInfiniteQuery, useMutation, useQueries, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiClientError, api, errorCode } from "./api";
 import { onAccountChange, useAuth } from "./auth";
 import { forgetDeletedAsset } from "./shortStory";
@@ -178,8 +178,22 @@ export function useStories() {
     return useQuery({ queryKey: queryKeys.stories, queryFn: api.stories, enabled: useSignedIn() });
 }
 
+/** A story, polled while it has sheets being made; when the last one ends, the balance and the library refresh. */
 export function useStory(id: string) {
-    return useQuery({ queryKey: queryKeys.story(id), queryFn: () => api.story(id), enabled: useSignedIn() && Boolean(id) });
+    const query = useQuery({
+        queryKey: queryKeys.story(id), queryFn: () => api.story(id), enabled: useSignedIn() && Boolean(id),
+        refetchInterval: (state) => (state.state.data && storyHasRunningTakes(state.state.data.story) ? 2500 : false),
+    });
+    const running = query.data ? storyHasRunningTakes(query.data.story) : false;
+    const wasRunning = useRef(running);
+    useEffect(() => {
+        if (wasRunning.current && !running) {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.assets });
+        }
+        wasRunning.current = running;
+    }, [running]);
+    return query;
 }
 
 /** A story the server just returned: shown at once, and the list (titles, sizes, order) is fetched again. */

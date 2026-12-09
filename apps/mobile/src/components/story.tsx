@@ -2,7 +2,9 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { ASPECT_RATIO_KEYS, STORY_LIMITS, STORY_STEPS, STORY_TARGETS_SEC, aspectRatioSchema, type AspectRatio } from "@fantasmai/contracts";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Chip, Row, SectionLabel } from "./ui";
+import { errorCode } from "../api";
+import { BuyCreditsLink } from "./credits";
+import { Chip, PrimaryButton, Row, SectionLabel, TextButton } from "./ui";
 import { radius, space, useTheme } from "../theme";
 
 /**
@@ -79,4 +81,23 @@ export function IconButton({ icon, label, onPress, disabled }: { icon: "chevron-
         style={({ pressed }) => ({ padding: 4, opacity: disabled ? 0.3 : pressed ? 0.6 : 1 })}>
         <Ionicons name={icon} size={20} color={theme.text} />
     </Pressable>;
+}
+
+export function StepNav({ onBack, nextLabel, onNext, nextDisabled }: { onBack?: () => void; nextLabel: string; onNext: () => void; nextDisabled?: boolean }) {
+    const { t } = useTranslation(["common"]);
+    return <View style={{ gap: space.sm }}>
+        {onBack ? <View style={{ flexDirection: "row" }}><Chip label={t("common:actions.back")} icon="chevron-back" onPress={onBack} /></View> : null}
+        <PrimaryButton label={nextLabel} disabled={nextDisabled} onPress={onNext} />
+    </View>;
+}
+
+/** An error to show under a step. A stale story offers to reload it; running out of credits, to buy more. */
+export function Failure({ error, reload }: { error: unknown; reload: () => void }) {
+    const { t } = useTranslation(["mobile", "errors"]);
+    const theme = useTheme();
+    const code = errorCode(error);
+    return <View style={{ gap: space.xs }} accessibilityLiveRegion="polite">
+        <Text style={{ color: theme.text, fontSize: 14, textAlign: "center" }}>{t(`errors:${code}`)}</Text>
+        {code === "STORY_CHANGED" ? <TextButton label={t("story.reload")} onPress={reload} /> : code === "INSUFFICIENT_CREDITS" ? <BuyCreditsLink /> : null}
+    </View>;
 }

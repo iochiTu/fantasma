@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { apiErrorSchema, meResponseSchema, storyDraftResponseSchema, storyListResponseSchema, storyResponseSchema, type StoryRecord } from "@fantasmai/contracts";
+import { apiErrorSchema, assetSchema, generationJobResponseSchema, meResponseSchema, storyDraftResponseSchema, storyListResponseSchema, storyResponseSchema, storySheetResponseSchema, type StoryRecord } from "@fantasmai/contracts";
 import { createMockAdapter, createMockChatProvider, type ChatProvider, type ChatRequest } from "@fantasmai/model-gateway";
-import { parseScript, parseShots, resolveScript, sceneCountFor, shotCountFor } from "../src/stories.ts";
+import { parseScript, parseShots, resolveScript, sceneCountFor, sheetPrompt, shotCountFor, styleLine } from "../src/stories.ts";
 import { fakeAdapter, setup, type Setup } from "./helpers.ts";
 
 /** A text provider that answers each request with the next of `replies`. */
@@ -324,4 +324,95 @@ test("outline and shot replies are tidied", () => {
     const record = { scenes: [], cast: [], locations: [] } as unknown as StoryRecord;
     const resolved = resolveScript(record, [{ id: "x", title: "T", summary: "", shots: [{ id: "x", description: "d", camera: "", durationSec: 4, characterIds: [], transition: "cut" }] }]);
     assert.notEqual(resolved[0].id, resolved[0].shots[0].id, "unknown ids are replaced, never reused");
+});
+
+/** A PNG signature and IHDR header: enough to be stored as an image. */
+function png(width = 64, height = 64) {
+    const bytes = new Uint8Array(33);
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+    const view = new DataView(bytes.buffer);
+    view.setUint32(16, width);
+    view.setUint32(20, height);
+    return bytes;
+}
+
+test("reference sheets: generated as takes, picked as reference images, locked", async () => {
+    const s = setup({ chat: mockChat() });
+    const me = meResponseSchema.parse(await (await s.call("/v1/me")).json());
+    const photo = assetSchema.parse((await (await s.call("/v1/assets", { method: "POST", body: png(), headers: { "Content-Type": "application/octet-stream" } })).json()).asset);
+    const created = await story(await create(s, { aspect: "9:16" }));
+    const drafted = (await draft(await s.post(`/v1/stories/${created.id}/script/draft`, { version: created.version }))).story;
+    const hero = drafted.cast[0];
+    assert.equal(hero.locked, false);
+    assert.deepEqual(hero.takes, []);
+    const styled = await story(await s.call(`/v1/stories/${created.id}`, json({ method: "PATCH" }, {
+        version: drafted.version, style: { ...drafted.style, palette: "teal and orange", negative: "blurry" },
+        cast: [{ id: hero.id, name: hero.name, description: "A small red fox", refAssetIds: [photo.id] }],
+    })));
+
+    const sheet = (body: Record<string, unknown>, user?: string) => s.post(`/v1/stories/${created.id}/sheets`, body, user);
+    const res = await sheet({ target: "character", targetId: hero.id, note: "a red scarf" });
+    assert.equal(res.status, 202, await res.clone().text());
+    const started = storySheetResponseSchema.parse(await res.json());
+    assert.equal(started.story.version, styled.version, "a sheet doesn't change the story");
+    const take = started.story.cast[0].takes[0];
+    assert.deepEqual([take.id, take.selected, take.credits, take.modelId], [started.takeId, false, 8, "flux-2-pro"]);
+    assert.ok(take.status === "queued" || take.status === "running");
+
+    // The job draws the character three ways, from the look, the photo and the style; characters are 16:9.
+    const [job] = await s.services.store.listJobs(me.user.id, 10);
+    assert.deepEqual(job.parentAssetIds, [photo.id]);
+    assert.equal(job.request.kind === "image" && job.request.aspectRatio, "16:9");
+    for (const part of ["Character reference sheet", "Mock hero: A small red fox", "teal and orange", "Also: a red scarf", "Avoid: blurry", "as in the reference images"]) {
+        assert.ok(job.prompt.includes(part), `${part} in ${job.prompt}`);
+    }
+    await s.advance(1000);
+    await s.advance(1000);
+    const done = await story(await s.call(`/v1/stories/${created.id}`));
+    const finished = done.cast[0].takes[0];
+    assert.equal(finished.status, "succeeded");
+    assert.ok(finished.assetId);
+    assert.equal(generationJobResponseSchema.parse(await (await s.call(`/v1/generations/${job.id}`)).json()).job.results[0].id, finished.assetId);
+
+    // Picking it adds its image to the references; locking stops more sheets, and a script save keeps the lock.
+    const picked = await story(await s.call(`/v1/stories/${created.id}`, json({ method: "PATCH" }, {
+        version: done.version, cast: [{ id: hero.id, name: hero.name, description: "A small red fox", refAssetIds: [photo.id, finished.assetId], locked: true }],
+    })));
+    assert.equal(picked.cast[0].locked, true);
+    assert.equal(picked.cast[0].takes[0].selected, true);
+    const locked = await sheet({ target: "character", targetId: hero.id });
+    assert.equal(locked.status, 422);
+    assert.deepEqual((await errorOf(locked)).fields, { targetId: ["locked"] });
+    const saved = await story(await s.call(`/v1/stories/${created.id}/script`, json({ method: "PUT" }, {
+        version: picked.version, cast: [{ id: hero.id, name: hero.name, description: "A small red fox", refAssetIds: [photo.id, finished.assetId] }],
+        scenes: picked.scenes.map((scene) => ({ id: scene.id, title: scene.title, summary: scene.summary, locationId: scene.locationId })),
+    })));
+    assert.equal(saved.cast[0].locked, true);
+    assert.equal(saved.cast[0].takes.length, 1, "takes are kept beside the cast, not in it");
+
+    // A place is drawn empty, framed like the story; unknown targets and other people's stories are not found.
+    const place = saved.locations[0];
+    assert.equal((await sheet({ target: "location", targetId: place.id })).status, 202);
+    const [placeJob] = await s.services.store.listJobs(me.user.id, 10);
+    assert.equal(placeJob.request.kind === "image" && placeJob.request.aspectRatio, "9:16");
+    assert.ok(placeJob.prompt.includes("no people") && placeJob.prompt.includes(`Place: ${place.name}`));
+    assert.deepEqual(placeJob.parentAssetIds, []);
+    assert.equal((await sheet({ target: "location", targetId: hero.id })).status, 404);
+    assert.equal((await sheet({ target: "character", targetId: hero.id }, "bob00001")).status, 404);
+    assert.equal((await sheet({ target: "scene", targetId: hero.id })).status, 422);
+
+    // Deleting the sheet's image takes it out of the references and the takes.
+    assert.equal((await s.call(`/v1/assets/${finished.assetId}`, { method: "DELETE" })).status, 204);
+    const after = await story(await s.call(`/v1/stories/${created.id}`));
+    assert.deepEqual(after.cast[0].refAssetIds, [photo.id]);
+    assert.deepEqual(after.cast[0].takes, []);
+});
+
+test("sheet prompts follow the style bible", () => {
+    assert.equal(styleLine({ preset: "anime", palette: "", lighting: "dusk", lens: "", negative: "", refAssetIds: [] }), "anime film, clean line art, cel shading, painted backgrounds; lighting: dusk");
+    assert.equal(styleLine({ preset: "paper cut-out", palette: "pastel", lighting: "", lens: "", negative: "", refAssetIds: [] }), "paper cut-out; palette: pastel");
+    const record = { style: { preset: "cinematic", palette: "", lighting: "", lens: "", negative: "", refAssetIds: [] } } as unknown as StoryRecord;
+    const prompt = sheetPrompt(record, "character", { name: "Rojo", description: "" }, { withRefs: false });
+    assert.ok(prompt.includes("Character: Rojo: Rojo"));
+    assert.ok(!prompt.includes("reference images") && !prompt.includes("Avoid"));
 });

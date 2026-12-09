@@ -480,4 +480,18 @@ const MIGRATIONS = [
     ALTER TABLE stories ADD COLUMN locations JSONB NOT NULL DEFAULT '[]';
     ALTER TABLE story_scenes ADD COLUMN location_id TEXT;
     `,
+    `
+    -- Takes: generated tries at part of a story (reference sheets for a character or a location now, a shot's keyframe
+    -- or clip later). Each is a generation job; its status, result and price are read from the job.
+    CREATE TABLE story_takes (
+        id TEXT PRIMARY KEY,
+        story_id TEXT NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+        target_kind TEXT NOT NULL,
+        target_id TEXT NOT NULL,
+        job_id TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE INDEX story_takes_story ON story_takes(story_id, created_at DESC);
+    ALTER TABLE story_takes ENABLE ROW LEVEL SECURITY;
+    `,
 ];
