@@ -76,6 +76,9 @@ type JobDeps = {
 
 type JobOptions = { apiKeyId?: string; idempotencyKey?: string };
 
+/** The model id a video's last frame (JobService.lastFrame) is recorded under. */
+export const LAST_FRAME_MODEL_ID = "last-frame";
+
 /** Accepts generation requests: validate, moderate, price, hold credits, queue. */
 export class JobService {
     constructor(private readonly deps: JobDeps & { moderator: Moderator; wake: () => void }) {}
@@ -83,6 +86,30 @@ export class JobService {
     /** Whether renders can burn in captions (FFmpeg built with libass); without, a render with captions is refused. */
     get rendersCaptions(): boolean {
         return Boolean(this.deps.renderer?.captions);
+    }
+
+    /**
+     * The last frame of one of the user's videos, saved as their image (made once per video, then reused), so a story's
+     * next shot can start exactly where this one ends. Null without FFmpeg, or when the video can't be read.
+     */
+    async lastFrame(userId: string, videoAssetId: string): Promise<AssetRow | null> {
+        const { store, blobs, renderer } = this.deps;
+        if (!renderer?.lastFrame) return null;
+        const earlier = await store.derivedAsset(userId, videoAssetId, LAST_FRAME_MODEL_ID);
+        if (earlier) return earlier;
+        const [video] = await store.assetsByIds(userId, [videoAssetId]);
+        if (video?.kind !== "video") return null;
+        const bytes = await blobs.read(video.storageKey);
+        if (!bytes) return null;
+        const frame = await renderer.lastFrame(bytes, video.contentType, AbortSignal.timeout(30_000)).catch(() => null);
+        if (!frame) return null;
+        const id = `a_${randomUUID()}`;
+        const storageKey = `${userId}/${id}.jpg`;
+        await blobs.put(storageKey, frame.bytes, "image/jpeg");
+        return store.createAsset({
+            id, userId, kind: "image", contentType: "image/jpeg", storageKey, bytes: frame.bytes.length, width: frame.width, height: frame.height,
+            source: "generated", prompt: video.prompt, modelId: LAST_FRAME_MODEL_ID, parentAssetIds: [video.id],
+        });
     }
 
     /**

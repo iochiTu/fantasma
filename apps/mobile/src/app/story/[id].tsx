@@ -1,4 +1,4 @@
-import { STORY_LIMITS, STORY_STEPS, storyVideoModel, type Shot, type ShotInput, type StoryRecord } from "@fantasmai/contracts";
+import { SHOT_TRANSITIONS, STORY_LIMITS, STORY_STEPS, storyVideoModel, type Shot, type ShotInput, type StoryRecord } from "@fantasmai/contracts";
 import { formatDuration, formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -145,11 +145,11 @@ const scenesOf = (story: StoryRecord): SceneDraft[] => [...story.scenes].sort(by
 const refsOf = (items: { id: string; name: string; description: string; refAssetIds: string[]; locked: boolean }[]): RefDraft[] =>
     items.map((item) => ({ key: item.id, id: item.id, name: item.name, description: item.description, refAssetIds: item.refAssetIds, locked: item.locked }));
 /**
- * What the Script step can change: the scenes' order, titles, summaries and backgrounds, which scenes there are,
- * and the characters and backgrounds themselves.
+ * What the Script step can change: the scenes' order, titles, summaries and backgrounds, which scenes there are, how
+ * each shot follows the one before, and the characters and backgrounds themselves.
  */
 const scriptEdits = (scenes: SceneDraft[], cast: RefDraft[], places: RefDraft[]) => JSON.stringify([
-    scenes.map((scene) => [scene.id ?? null, scene.title.trim(), scene.summary.trim(), scene.locationKey ?? null]),
+    scenes.map((scene) => [scene.id ?? null, scene.title.trim(), scene.summary.trim(), scene.locationKey ?? null, scene.shots.map((shot) => shot.transition)]),
     [cast, places].map((list) => list.map((item) => [item.id ?? null, item.name.trim(), item.description.trim(), item.refAssetIds])),
 ]);
 const refInput = (item: RefDraft) => ({ id: item.key, name: item.name.trim(), description: item.description.trim(), refAssetIds: item.refAssetIds });
@@ -380,6 +380,13 @@ function SceneCard({ scene, index, count, cast, places, onNewPlace, placeEditor,
                     <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{shot.description}</Text>
                     {shot.dialogue ? <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{t("story.dialogueLine", { line: shot.dialogue })}</Text> : null}
                     {shot.voiceover ? <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20, fontStyle: "italic" }}>{t("story.voiceoverLine", { line: shot.voiceover })}</Text> : null}
+                    {index > 0 || number > 0 ? <>
+                        <Text style={{ color: theme.textMuted, fontSize: 12, paddingTop: 4 }}>{t("story.transitionInto")}</Text>
+                        <Row>
+                            {SHOT_TRANSITIONS.map((transition) => <Chip key={transition} label={t(`story:transition.${transition}`)} selected={shot.transition === transition}
+                                onPress={editable ? () => onChange({ shots: scene.shots.map((other) => (other.id === shot.id ? { ...other, transition } : other)) }) : undefined} />)}
+                        </Row>
+                    </> : null}
                 </View>;
             })}
         </View> : <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.noShots")}</Text>}

@@ -138,6 +138,7 @@
     "draftingShots": "正在规划镜头…",
     "dialogueLine": "“{{line}}”",
     "voiceoverLine": "旁白：{{line}}",
+    "transitionInto": "与上一个镜头的衔接：",
     "castHint": "为每个角色写下外貌，并从素材库添加参考图，让他们在每个镜头里都保持一致。",
     "addCharacter": "添加角色",
     "unnamedCharacter": "未命名角色",
@@ -283,7 +284,19 @@
     "clipRunning": "正在生成片段…",
     "clipNotYet": "还没有片段",
     "clipNoKeyframe": "需要先有关键帧",
-    "clipLabel": "{{shot}}的片段"
+    "clipLabel": "{{shot}}的片段",
+    "clipContinues": "紧接上一个镜头的结尾。",
+    "clipWaitsForPrevious": "上一个镜头有片段后开始",
+    "music": "音乐",
+    "addMusic": "添加音乐",
+    "musicOn": "已添加音乐",
+    "musicSaving": "正在保存…",
+    "musicHint": "在整个故事下方播放，朗读台词时自动调低。请只使用你有权使用的音乐。",
+    "quality": "画质",
+    "quality_720p": "720p",
+    "quality_1080p": "1080p · 更清晰",
+    "costSoFar": "这个故事目前已花费 {{credits}}。",
+    "costPerMinute": "这个故事目前已花费 {{credits}}：成片每分钟约 {{perMinute}}。"
   },
   "projects": {
     "title": "项目",

@@ -8,6 +8,10 @@ import {
     SHOT_TRANSITIONS,
     STORY_STEPS,
     aspectRatioSchema,
+    crossfadeSec,
+    renderDurationSec,
+    renderTimeline,
+    storyMinuteCredits,
     generationRequestSchema,
     modelCatalogEntrySchema,
     storyDurationSec,
@@ -136,7 +140,19 @@ test("shorts: lengths snap to what the model makes; captions follow the clips; t
     const render = renderRequestSchema.parse(shortRenderRequest({ title: "Fox", aspectRatio: "9:16", clips, captions: true, musicAssetId: "m" }));
     assert.deepEqual(render.clips.map((clip) => clip.assetId), ["a", "b", "c"]);
     assert.equal(render.captions.length, 2);
-    assert.deepEqual(render.music, { assetId: "m", volume: 1, startSec: 0 });
+    assert.deepEqual(render.music, { assetId: "m", volume: 1, startSec: 0, duck: false });
     assert.equal(render.clipAudio, false);
     assert.deepEqual(renderRequestSchema.parse(shortRenderRequest({ title: "Fox", aspectRatio: "9:16", clips, captions: false })).captions, []);
+});
+
+test("render timelines: a crossfade overlaps two clips by up to half a second; cost per finished minute", () => {
+    assert.equal(crossfadeSec(6, 6), 0.5);
+    assert.equal(crossfadeSec(6, 0.6), 0.3, "never more than half the shorter clip");
+    const timeline = renderTimeline([{}, { crossfade: true }, {}, { crossfade: true }], [6, 4, 2, 0.8]);
+    assert.deepEqual(timeline.overlaps, [0, 0.5, 0, 0.4]);
+    assert.equal(timeline.durationSec, 12.8 - 0.9);
+    assert.deepEqual(renderTimeline([{ crossfade: true }], [3]).overlaps, [0], "the first clip has nothing to dissolve from");
+    assert.equal(renderDurationSec({ clips: [{ assetId: "a" }, { assetId: "b", durationSec: 2, crossfade: true }] }, new Map([["a", 4]])), 5.5);
+    assert.equal(storyMinuteCredits(450, 90), 300);
+    assert.equal(storyMinuteCredits(450, 0), null);
 });

@@ -2,13 +2,14 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize, type CaptionCue, type RenderRequest, type StillMotion } from "@fantasmai/contracts";
+import { LOUDNESS_LUFS, nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize, renderTimeline, type CaptionCue, type RenderRequest, type StillMotion } from "@fantasmai/contracts";
 import { CONTENT_TYPE_EXTENSIONS } from "./blobs";
 import type { AssetRow } from "./store";
 
 /**
- * Render worker v1 (PLAN.md §5): joins clips and stills (held with a slow zoom), lays voice lines over them,
- * burns in captions and mixes in a music bed with FFmpeg.
+ * Render worker v1 (PLAN.md §5): joins clips and stills (held with a slow zoom), cut or dissolving into each other,
+ * lays voice lines over them, burns in captions, mixes in a music bed (ducked under the voice lines when asked) and
+ * levels the sound to one loudness, with FFmpeg.
  * It runs inside the API's job runner (jobs.ts), one render at a time per server by default; a separate
  * worker fleet can take it over later without changing the API, because all state is in the job rows.
  */
@@ -33,7 +34,14 @@ export interface Renderer {
      * what was asked for. Null (or no method) when it can't tell: the provider's numbers are kept.
      */
     measure?(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<Probe | null>;
+    /**
+     * The last frame of a video as a JPEG, so the next shot of a story can start exactly where this one ends. Null (or
+     * no method) when it can't be read.
+     */
+    lastFrame?(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<Frame | null>;
 }
+
+export type Frame = { bytes: Uint8Array; width: number; height: number };
 
 /** A render that failed. Retryable ones (the process was killed, storage hiccups) start over; others fail the job. */
 export class RenderError extends Error {
@@ -119,35 +127,130 @@ export function segmentArgs({ input, startSec, durationSec, audio, width, height
     ];
 }
 
+export type CrossfadeSpec = {
+    /** Segments made by segmentArgs, in order, with their lengths. */
+    inputs: { file: string; durationSec: number }[];
+    /** How much each input overlaps the one before it (overlaps[0] is ignored). */
+    overlaps: number[];
+    output: string;
+};
+
+/**
+ * Step 1b, for each run of segments that dissolve into each other: one segment made of the run, each picture fading
+ * into the next (xfade) while its sound crossfades (acrossfade). Runs are usually two or three shots, so only a few
+ * inputs are open at once, and the rest of the story is still joined without re-encoding twice.
+ */
+export function crossfadeArgs({ inputs, overlaps, output }: CrossfadeSpec): string[] {
+    const filters: string[] = [];
+    let video = "[0:v]";
+    let audio = "[0:a]";
+    let end = inputs[0]!.durationSec;
+    for (let index = 1; index < inputs.length; index += 1) {
+        const overlap = overlaps[index] ?? 0;
+        const last = index === inputs.length - 1;
+        const v = last ? "[v]" : `[v${index}]`;
+        const a = last ? "[a]" : `[a${index}]`;
+        filters.push(`${video}[${index}:v]xfade=transition=fade:duration=${ffSeconds(overlap)}:offset=${ffSeconds(end - overlap)}${v}`);
+        filters.push(`${audio}[${index}:a]acrossfade=d=${ffSeconds(overlap)}:c1=tri:c2=tri${a}`);
+        end += inputs[index]!.durationSec - overlap;
+        video = v;
+        audio = a;
+    }
+    return [
+        ...QUIET,
+        ...inputs.flatMap((input) => ["-i", input.file]),
+        "-filter_complex", filters.join(";"),
+        "-map", "[v]", "-map", "[a]",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", "-r", String(RENDER_FPS),
+        "-c:a", "aac", "-b:a", "192k", "-ar", String(SAMPLE_RATE), "-ac", "2",
+        "-t", ffSeconds(end), output,
+    ];
+}
+
+/** The last frame of a video as a JPEG: each decoded frame of the final half second overwrites the file, so the last one stays. */
+export function lastFrameArgs(input: string, output: string): string[] {
+    return [...QUIET, "-sseof", "-0.5", "-i", input, "-an", "-update", "1", "-q:v", "2", output];
+}
+
+/** Highest true peak a levelled render may reach, in dBTP. */
+const TRUE_PEAK_DB = -1.5;
+/** Most a render's sound is turned up or down to reach LOUDNESS_LUFS. */
+const MAX_GAIN_DB = 20;
+
+/**
+ * The gain that brings a measured mix to LOUDNESS_LUFS without its true peak passing TRUE_PEAK_DB. A silent (or nearly
+ * silent) mix is left as it is: there is nothing to level, and turning silence up only finds noise.
+ */
+export function loudnessGainDb({ integrated, truePeak }: { integrated: number; truePeak: number }): number {
+    if (!Number.isFinite(integrated) || integrated < -60) return 0;
+    const gain = Math.min(LOUDNESS_LUFS - integrated, Number.isFinite(truePeak) ? TRUE_PEAK_DB - truePeak : 0);
+    return Math.round(Math.max(-MAX_GAIN_DB, Math.min(MAX_GAIN_DB, gain)) * 100) / 100;
+}
+
+/** Reads loudnorm's measurement (print_format=json) from FFmpeg's error output. */
+export function parseLoudness(stderr: string): { integrated: number; truePeak: number } | null {
+    const start = stderr.lastIndexOf("{");
+    const end = stderr.lastIndexOf("}");
+    if (start < 0 || end < start) return null;
+    try {
+        const json = JSON.parse(stderr.slice(start, end + 1)) as { input_i?: string; input_tp?: string };
+        if (json.input_i === undefined) return null;
+        return { integrated: Number(json.input_i), truePeak: Number(json.input_tp) };
+    } catch {
+        return null;
+    }
+}
+
 export type FinalSpec = {
     /** The concat list naming the segments, in order. */
     list: string;
     durationSec: number;
     /** An ASS file to burn in. */
     captions?: string;
-    music?: { input: string; startSec: number; volume: number };
+    music?: { input: string; startSec: number; volume: number; duck?: boolean };
     output: string;
+    /**
+     * "measure": only measure the mix's loudness (no picture, nothing written; read it with parseLoudness). A number: the
+     * gain from loudnessGainDb applied to the mix. Default: the mix as it is.
+     */
+    level?: "measure" | number;
 };
 
 /**
  * Step 2: join the segments, burn in the captions and lay the music under the clips' sound (looped if it is
- * shorter, faded in and out). Encoded once more as H.264/AAC with the index up front, so it plays while it
+ * shorter, faded in and out; with `duck`, pushed down by the clips' sound through a sidechain compressor), and turn the
+ * mix to LOUDNESS_LUFS with the gain a measuring run of the same mix found (two passes: a one-pass loudnorm pumps, and
+ * fails on silence). Encoded once more as H.264/AAC with the index up front, so it plays while it
  * downloads.
  */
-export function finalArgs({ list, durationSec, captions, music, output }: FinalSpec): string[] {
+export function finalArgs({ list, durationSec, captions, music, output, level }: FinalSpec): string[] {
     const duration = ffSeconds(durationSec);
     const video = captions ? `[0:v]subtitles=filename=${captions}[v]` : "[0:v]null[v]";
-    let sound = "[0:a]anull[a]";
+    const LEVEL = level === "measure"
+        ? `loudnorm=I=${LOUDNESS_LUFS}:TP=${TRUE_PEAK_DB}:LRA=11:print_format=json`
+        : typeof level === "number" && level !== 0 ? `volume=${level.toFixed(2)}dB` : "anull";
+    let sound = `[0:a]${LEVEL}[a]`;
     if (music) {
         const fade = Math.min(2, durationSec / 4);
-        sound = `[1:a]${AUDIO_FORMAT},atrim=duration=${duration},asetpts=PTS-STARTPTS,volume=${music.volume.toFixed(3)},`
-            + `afade=t=in:d=${ffSeconds(Math.min(0.5, fade))},afade=t=out:st=${ffSeconds(Math.max(0, durationSec - fade))}:d=${ffSeconds(fade)}[m];`
-            + "[0:a][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]";
+        const bed = `[1:a]${AUDIO_FORMAT},atrim=duration=${duration},asetpts=PTS-STARTPTS,volume=${music.volume.toFixed(3)},`
+            + `afade=t=in:d=${ffSeconds(Math.min(0.5, fade))},afade=t=out:st=${ffSeconds(Math.max(0, durationSec - fade))}:d=${ffSeconds(fade)}`;
+        sound = music.duck
+            // The clips' sound is split: one copy is mixed, the other only drives the compressor on the music.
+            ? `[0:a]asplit=2[clips][key];${bed}[bed];[bed][key]sidechaincompress=threshold=0.015:ratio=8:attack=20:release=400[m];`
+                + `[clips][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,${LEVEL}[a]`
+            : `${bed}[m];[0:a][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,${LEVEL}[a]`;
+    }
+    const inputs = [
+        "-f", "concat", "-safe", "0", "-i", list,
+        ...(music ? ["-stream_loop", "-1", "-ss", ffSeconds(music.startSec), "-i", music.input] : []),
+    ];
+    if (level === "measure") {
+        // loudnorm prints its measurement at the info level; nothing else is needed from this run.
+        return ["-hide_banner", "-nostdin", "-nostats", "-loglevel", "info", ...inputs, "-filter_complex", sound, "-map", "[a]", "-vn", "-t", duration, "-f", "null", "-"];
     }
     return [
         ...QUIET,
-        "-f", "concat", "-safe", "0", "-i", list,
-        ...(music ? ["-stream_loop", "-1", "-ss", ffSeconds(music.startSec), "-i", music.input] : []),
+        ...inputs,
         "-filter_complex", `${video};${sound}`,
         "-map", "[v]", "-map", "[a]",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-profile:v", "high", "-pix_fmt", "yuv420p",
@@ -225,7 +328,7 @@ export function parseProbe(json: ProbeJson): Probe {
 type Tools = { ffmpeg: string; ffprobe: string };
 
 /** Runs a tool in `cwd`; rejects with the end of its error output. Aborting kills it. */
-function run(command: string, args: string[], { cwd, signal, stdout = false }: { cwd: string; signal: AbortSignal; stdout?: boolean }): Promise<string> {
+function run(command: string, args: string[], { cwd, signal, stdout = false, stderr = false }: { cwd: string; signal: AbortSignal; stdout?: boolean; stderr?: boolean }): Promise<string> {
     return new Promise((resolve, reject) => {
         if (signal.aborted) return reject(new RenderError("aborted"));
         const child = spawn(command, args, { cwd, stdio: ["ignore", stdout ? "pipe" : "ignore", "pipe"] });
@@ -240,7 +343,7 @@ function run(command: string, args: string[], { cwd, signal, stdout = false }: {
         });
         child.on("close", (code, killedBy) => {
             signal.removeEventListener("abort", abort);
-            if (code === 0) return resolve(out);
+            if (code === 0) return resolve(stderr ? err : out);
             // Killed from outside (out of memory, a deploy): worth another try. A non-zero exit is about the input.
             const message = `${path.basename(command)} ${killedBy ? `killed (${killedBy})` : `exited with ${code}`}: ${err.trim().split("\n").slice(-3).join(" | ")}`;
             reject(new RenderError(message, { retryable: Boolean(killedBy) && !signal.aborted }));
@@ -280,6 +383,23 @@ export class FfmpegRenderer implements Renderer {
         }
     }
 
+    async lastFrame(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<Frame | null> {
+        const dir = await mkdtemp(path.join(this.tmpDir, "fantasmai-frame-"));
+        try {
+            const file = `in.${CONTENT_TYPE_EXTENSIONS[contentType] ?? "bin"}`;
+            await writeFile(path.join(dir, file), bytes);
+            await run(this.tools.ffmpeg, lastFrameArgs(file, "last.jpg"), { cwd: dir, signal });
+            const frame = await this.probe("last.jpg", dir, signal);
+            if (!frame.width || !frame.height) return null;
+            return { bytes: new Uint8Array(await readFile(path.join(dir, "last.jpg"))), width: frame.width, height: frame.height };
+        } catch (error) {
+            if (signal.aborted) throw error;
+            return null;
+        } finally {
+            await rm(dir, { recursive: true, force: true });
+        }
+    }
+
     async render({ request, assets, read }: RenderInput, signal: AbortSignal): Promise<RenderedVideo> {
         const dir = await mkdtemp(path.join(this.tmpDir, "fantasmai-render-"));
         try {
@@ -310,7 +430,8 @@ export class FfmpegRenderer implements Renderer {
             const first = clips[0].probe;
             const aspect = request.aspectRatio ?? nearestAspectRatio(first.width ?? 16, first.height ?? 9);
             const { width, height } = renderSize(aspect, request.resolution);
-            const durationSec = clips.reduce((sum, clip) => sum + clip.durationSec, 0);
+            const timeline = renderTimeline(request.clips, clips.map((clip) => clip.durationSec));
+            const durationSec = timeline.durationSec;
 
             for (const [index, clip] of clips.entries()) {
                 await run(this.tools.ffmpeg, segmentArgs({
@@ -318,18 +439,37 @@ export class FfmpegRenderer implements Renderer {
                     audio: request.clipAudio && clip.probe.hasAudio, width, height, output: `seg-${index}.mp4`, still: clip.still, voice: clip.voice,
                 }), { cwd: dir, signal });
             }
-            await writeFile(path.join(dir, "segments.txt"), clips.map((_, index) => `file 'seg-${index}.mp4'\n`).join(""));
+            // Runs of segments that dissolve into each other become one segment each; cuts join as they are.
+            const parts: string[] = [];
+            for (let index = 0; index < clips.length;) {
+                let end = index + 1;
+                while (end < clips.length && timeline.overlaps[end]! > 0) end += 1;
+                if (end - index === 1) parts.push(`seg-${index}.mp4`);
+                else {
+                    const output = `run-${index}.mp4`;
+                    await run(this.tools.ffmpeg, crossfadeArgs({
+                        inputs: clips.slice(index, end).map((clip, offset) => ({ file: `seg-${index + offset}.mp4`, durationSec: clip.durationSec })),
+                        overlaps: timeline.overlaps.slice(index, end),
+                        output,
+                    }), { cwd: dir, signal });
+                    parts.push(output);
+                }
+                index = end;
+            }
+            await writeFile(path.join(dir, "segments.txt"), parts.map((file) => `file '${file}'\n`).join(""));
 
             const captions = request.captions.length ? "captions.ass" : undefined;
             if (captions) await writeFile(path.join(dir, captions), captionsToAss(request.captions, { width, height, font: this.font, durationSec }));
             const music = request.music && files.get(request.music.assetId);
             if (music && !music.probe.hasAudio) throw new RenderError("the music file has no sound");
 
-            await run(this.tools.ffmpeg, finalArgs({
+            const final = {
                 list: "segments.txt", durationSec, captions,
-                music: music && request.music ? { input: music.file, startSec: request.music.startSec, volume: request.music.volume } : undefined,
+                music: music && request.music ? { input: music.file, startSec: request.music.startSec, volume: request.music.volume, duck: request.music.duck } : undefined,
                 output: "out.mp4",
-            }), { cwd: dir, signal });
+            };
+            const measured = parseLoudness(await run(this.tools.ffmpeg, finalArgs({ ...final, level: "measure" }), { cwd: dir, signal, stderr: true }));
+            await run(this.tools.ffmpeg, finalArgs({ ...final, level: measured ? loudnessGainDb(measured) : 0 }), { cwd: dir, signal });
             const bytes = new Uint8Array(await readFile(path.join(dir, "out.mp4")));
             const result = await this.probe("out.mp4", dir, signal);
             return { bytes, width, height, durationSec: Math.round((result.durationSec || durationSec) * 100) / 100 };

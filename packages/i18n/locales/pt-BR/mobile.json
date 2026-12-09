@@ -142,6 +142,7 @@
     "draftingShots": "Planejando tomadas…",
     "dialogueLine": "“{{line}}”",
     "voiceoverLine": "Narração: {{line}}",
+    "transitionInto": "A partir da tomada anterior:",
     "castHint": "Dê a cada personagem uma aparência e imagens de referência da sua Biblioteca, para que fique igual em todas as tomadas.",
     "addCharacter": "Adicionar personagem",
     "unnamedCharacter": "Personagem sem nome",
@@ -300,7 +301,19 @@
     "clipRunning": "Criando o clipe…",
     "clipNotYet": "Ainda sem clipe",
     "clipNoKeyframe": "Precisa de um quadro-chave primeiro",
-    "clipLabel": "Clipe do {{shot}}"
+    "clipLabel": "Clipe do {{shot}}",
+    "clipContinues": "Continua exatamente de onde a tomada anterior termina.",
+    "clipWaitsForPrevious": "Começa quando a tomada anterior tiver um clipe",
+    "music": "Música",
+    "addMusic": "Adicionar música",
+    "musicOn": "Música adicionada",
+    "musicSaving": "Salvando…",
+    "musicHint": "Toca por baixo da história inteira e abaixa enquanto uma fala é lida. Use só músicas cujos direitos você tem.",
+    "quality": "Qualidade",
+    "quality_720p": "720p",
+    "quality_1080p": "1080p · mais nítido",
+    "costSoFar": "Esta história custou {{credits}} até agora.",
+    "costPerMinute": "Esta história custou {{credits}} até agora: cerca de {{perMinute}} por minuto pronto."
   },
   "projects": {
     "title": "Projetos",

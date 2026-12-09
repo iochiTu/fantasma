@@ -142,6 +142,7 @@
     "draftingShots": "Planning shots…",
     "dialogueLine": "“{{line}}”",
     "voiceoverLine": "Voiceover: {{line}}",
+    "transitionInto": "From the shot before:",
     "castHint": "Give each character a look and reference images from your Library, so they look the same in every shot.",
     "addCharacter": "Add character",
     "unnamedCharacter": "Unnamed character",
@@ -300,7 +301,19 @@
     "clipRunning": "Making the clip…",
     "clipNotYet": "No clip yet",
     "clipNoKeyframe": "Needs a keyframe first",
-    "clipLabel": "Clip of {{shot}}"
+    "clipLabel": "Clip of {{shot}}",
+    "clipContinues": "Picks up where the shot before ends.",
+    "clipWaitsForPrevious": "Starts once the shot before has a clip",
+    "music": "Music",
+    "addMusic": "Add music",
+    "musicOn": "Music added",
+    "musicSaving": "Saving…",
+    "musicHint": "Plays under the whole story and gets quieter while a line is read. Only use music you have the rights to.",
+    "quality": "Quality",
+    "quality_720p": "720p",
+    "quality_1080p": "1080p · sharper",
+    "costSoFar": "This story has cost {{credits}} so far.",
+    "costPerMinute": "This story has cost {{credits}} so far: about {{perMinute}} a finished minute."
   },
   "projects": {
     "title": "Projects",

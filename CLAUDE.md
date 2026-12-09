@@ -103,6 +103,14 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   clip made from the current keyframe; picking another keyframe lets go of a picked clip. `POST /v1/stories/:id/render` renders
   `storyRenderPlan`: like the animatic, but shots with a clip play it at its own length (take target `render`, `story.render`).
   "Make missing clips" names the total price before starting, then shares the start queue (`src/components/storyQueue.ts`).
+  Finishing: a shot whose `transition` is `continue` starts from the last frame of the clip before it: once that clip exists,
+  the clip route reads its last frame with FFmpeg (`JobService.lastFrame`, saved once per clip as the user's image, `model_id`
+  `last-frame`) and picks it as the shot's keyframe, so the phone queues it after that clip (`ready` in the start queue). A
+  `crossfade` shot dissolves into the render (`crossfade` on a render clip, overlapping by up to `CROSSFADE_SEC`; `renderTimeline`
+  keeps captions and prices on the shorter timeline). `style.musicAssetId` (the user's audio upload) plays under the animatic and
+  render, ducked under the voice lines (`music.duck`, a sidechain compressor). Every render is levelled to `LOUDNESS_LUFS` (-16) in
+  two passes: a measuring run (`loudnorm` print only), then a fixed gain (`loudnessGainDb`; silence stays as it is). The render card
+  offers 1080p and shows `spentCredits` (every charged take of the story) and the cost per finished minute (`storyMinuteCredits`).
   Credit packs (`/v1/billing/*`) sell through Stripe Checkout with `STRIPE_SECRET_KEY` (use an `sk_test_` key; payments that
   clear later need the webhook: `stripe listen --forward-to localhost:8787/v1/billing/webhook` and its `STRIPE_WEBHOOK_SECRET`);
   without a key a mock adds the credits without paying.

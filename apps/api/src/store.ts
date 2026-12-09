@@ -226,12 +226,15 @@ function toJob(row: Row): JobRow {
     };
 }
 
-/** Every reference image a story row names (style, cast and locations). */
+/** Every file a story row names: reference images (style, cast and locations) and its music. */
 function storyRefIds(row: Row): string[] {
     const style = json<StoryRecord["style"]>(row.style);
     const cast = json<StoryRecord["cast"]>(row.cast_members);
     const locations = json<StoryRecord["locations"] | null>(row.locations) ?? [];
-    return [...new Set([...(style.refAssetIds ?? []), ...cast.flatMap((item) => item.refAssetIds ?? []), ...locations.flatMap((item) => item.refAssetIds ?? [])])];
+    return [...new Set([
+        ...(style.refAssetIds ?? []), ...cast.flatMap((item) => item.refAssetIds ?? []), ...locations.flatMap((item) => item.refAssetIds ?? []),
+        ...(style.musicAssetId ? [style.musicAssetId] : []),
+    ])];
 }
 
 type Take = StoryRecord["cast"][number]["takes"][number];
@@ -273,7 +276,7 @@ const withoutTakes = <T extends { takes?: unknown }>(items: T[]) => items.map(({
  * `live`: the reference images that still exist; a deleted file drops out of the story instead of showing broken.
  * `takes`: from takesByTarget; a take is selected when its image is one of its target's reference images.
  */
-function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, takes = new Map<string, TakeList>()): StoryRecord {
+function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, takes = new Map<string, TakeList>(), spentCredits = 0): StoryRecord {
     const refs = (ids: string[] | undefined) => (ids ?? []).filter((id) => !live || live.has(id));
     const withTakes = <T extends { id: string; refAssetIds?: string[]; locked?: boolean }>(kind: TakeTarget, item: T) => {
         const refAssetIds = refs(item.refAssetIds);
@@ -289,6 +292,7 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
     const castIds = new Set(cast.map((character) => character.id));
     const locationIds = new Set(locations.map((location) => location.id));
     const voice = storyVoice({ style });
+    const { musicAssetId: music, ...withoutMusic } = style;
     const animatic = takes.get(`animatic:${String(row.id)}`)?.[0];
     const render = takes.get(`render:${String(row.id)}`)?.[0];
     const byScene = new Map<string, Row[]>();
@@ -297,7 +301,12 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
         id: String(row.id), projectId: opt<string>(row.project_id) ?? null, title: String(row.title), idea: String(row.idea),
         format: row.format as StoryRecord["format"], aspect: row.aspect as StoryRecord["aspect"], targetSec: Number(row.target_sec),
         contentLocale: String(row.content_locale), logline: String(row.logline), step: row.step as StoryRecord["step"],
-        style: { ...style, refAssetIds: refs(style.refAssetIds) }, cast, locations,
+        style: {
+            ...withoutMusic, refAssetIds: refs(style.refAssetIds),
+            // Music whose file was deleted drops out, like a reference image.
+            ...(music && (!live || live.has(music)) ? { musicAssetId: music } : {}),
+        },
+        cast, locations,
         scenes: scenes.map((scene) => ({
             id: String(scene.id), order: Number(scene.position), title: String(scene.title), summary: String(scene.summary),
             ...(scene.target_sec === null || scene.target_sec === undefined ? {} : { targetSec: Number(scene.target_sec) }),
@@ -336,6 +345,7 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
         })),
         ...(animatic ? { animatic: { ...publicTake(animatic), selected: true } } : {}),
         ...(render ? { render: { ...publicTake(render), selected: true } } : {}),
+        spentCredits,
         version: Number(row.version), createdAt: time(row.created_at), updatedAt: time(row.updated_at),
     };
 }
@@ -1030,6 +1040,13 @@ export class Store {
     }
 
     /** The user's assets among `ids` (others' assets are simply not returned). */
+    /** The user's file made from `parentId` by `modelId` (a step the server runs itself, such as a video's last frame), if any. */
+    async derivedAsset(userId: string, parentId: string, modelId: string): Promise<AssetRow | undefined> {
+        const row = await this.one(this.db, `SELECT * FROM assets WHERE user_id = $1 AND model_id = $2 AND job_id IS NULL AND parent_asset_ids = $3::jsonb
+            ORDER BY created_at DESC, id DESC LIMIT 1`, userId, modelId, JSON.stringify([parentId]));
+        return row ? toAsset(row) : undefined;
+    }
+
     async assetsByIds(userId: string, ids: string[]): Promise<AssetRow[]> {
         if (!ids.length) return [];
         return (await this.all(this.db, "SELECT * FROM assets WHERE user_id = $1 AND id = ANY($2::text[])", userId, ids)).map(toAsset);
@@ -1062,7 +1079,9 @@ export class Store {
             FROM story_takes t JOIN jobs j ON j.id = t.job_id AND j.user_id = $2
             LEFT JOIN LATERAL (SELECT a.id, a.duration_sec FROM assets a WHERE a.job_id = j.id AND a.user_id = $2 ORDER BY a.created_at, a.id LIMIT 1) a ON true
             WHERE t.story_id = $1 ORDER BY t.created_at DESC, t.id DESC`, storyId, userId);
-        return toStory(row, scenes, shots, live, takesByTarget(takes));
+        // Every take counts, not only the newest few each target lists; a running one counts once it is charged.
+        const spent = takes.reduce((sum, take) => sum + Number(take.charged_credits ?? 0), 0);
+        return toStory(row, scenes, shots, live, takesByTarget(takes), spent);
     }
 
     /** Records a job as a take of part of the story (it doesn't change the story's version). */

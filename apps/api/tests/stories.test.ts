@@ -714,6 +714,114 @@ test("clips: animated from the keyframe, picked, let go with the keyframe, and r
     assert.deepEqual((await errorOf(await s.post(`/v1/stories/${empty.id}/render`, {}))).fields, { scenes: ["no_keyframes"] });
 });
 
+test("finishing: a continue shot starts from the last frame of the clip before it; crossfades, music and spent credits", async () => {
+    const renders: RenderInput[] = [];
+    const frames: number[] = [];
+    const renderer: Renderer = {
+        maxConcurrent: 1,
+        captions: true,
+        async render(input) {
+            renders.push(input);
+            return { bytes: new Uint8Array([7, 7]), width: 720, height: 1280, durationSec: 9 };
+        },
+        async lastFrame(bytes) {
+            frames.push(bytes.length);
+            return { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]), width: 144, height: 256 };
+        },
+    };
+    const s = setup({
+        chat: mockChat(), renderer,
+        adapters: (now) => ({ bfl: createMockAdapter({ provider: "bfl", delayMs: 1000, now }), minimax: createMockAdapter({ provider: "minimax", kinds: ["video"], delayMs: 1000, now }) }),
+    });
+    const me = meResponseSchema.parse(await (await s.call("/v1/me")).json());
+    await s.services.store.grantCredits(me.user.id, 1000, "adjustment");
+    const created = await story(await create(s, { targetSec: 60, aspect: "9:16" }));
+    const outlined = (await draft(await s.post(`/v1/stories/${created.id}/script/draft`, { version: created.version }))).story;
+    const shotted = (await draft(await s.post(`/v1/stories/${created.id}/scenes/${outlined.scenes[0].id}/shots/draft`, { version: outlined.version, videoModelId: "minimax-h3" }))).story;
+    // The second shot picks up where the first ends; the third dissolves in.
+    const transitions = ["cut", "continue", "crossfade"];
+    const scripted = await story(await s.call(`/v1/stories/${created.id}/script`, json({ method: "PUT" }, {
+        version: shotted.version,
+        scenes: shotted.scenes.map((scene) => ({
+            id: scene.id, title: scene.title, summary: scene.summary, locationId: scene.locationId,
+            shots: scene.shots.map((shot, index) => ({
+                id: shot.id, description: shot.description, camera: shot.camera, durationSec: shot.durationSec, characterIds: shot.characterIds,
+                transition: scene === shotted.scenes[0] ? transitions[index] ?? "cut" : "cut",
+            })),
+        })),
+    })));
+    const [first, second, third] = scripted.scenes[0].shots;
+    assert.deepEqual([first.transition, second.transition, third.transition], ["cut", "continue", "crossfade"]);
+    const read = async () => story(await s.call(`/v1/stories/${created.id}`));
+    const settle = async () => { await s.advance(1000); await s.advance(1000); };
+    const clip = (shotId: string) => s.post(`/v1/stories/${created.id}/shots/${shotId}/clip`, {});
+
+    await s.post(`/v1/stories/${created.id}/shots/${first.id}/keyframes`, {});
+    await s.post(`/v1/stories/${created.id}/shots/${third.id}/keyframes`, {});
+    await settle();
+    // Until the shot before has a clip, a continue shot needs its own keyframe.
+    assert.deepEqual((await errorOf(await clip(second.id))).fields, { shotId: ["no_keyframe"] });
+    assert.equal((await clip(first.id)).status, 202);
+    await settle();
+    const before = await read();
+    const firstClip = before.scenes[0].shots[0].clipAssetId!;
+    assert.ok(firstClip);
+
+    const res = await clip(second.id);
+    assert.equal(res.status, 202, await res.clone().text());
+    const started = storyTakeResponseSchema.parse(await res.json()).story;
+    const frame = started.scenes[0].shots[1].keyframeAssetId!;
+    assert.ok(frame, "the last frame became the shot's keyframe");
+    assert.equal(started.version, before.version + 1, "picked like any keyframe");
+    const [asset] = await s.services.store.assetsByIds(me.user.id, [frame]);
+    assert.deepEqual([asset.kind, asset.contentType, asset.width, asset.height, asset.modelId, asset.parentAssetIds], ["image", "image/jpeg", 144, 256, "last-frame", [firstClip]]);
+    const [job] = await s.services.store.listJobs(me.user.id, 1);
+    assert.equal(job.request.kind === "video" ? job.request.firstFrameAssetId : undefined, frame);
+    assert.equal(frames.length, 1);
+    await settle();
+    const continued = await read();
+    assert.ok(continued.scenes[0].shots[1].clipAssetId, "its clip counts: it starts from the shot's keyframe");
+    // Another try reuses the frame.
+    const again = storyTakeResponseSchema.parse(await (await clip(second.id)).json()).story;
+    assert.equal(again.version, continued.version);
+    assert.equal(frames.length, 1, "the last frame is read once per clip");
+    await settle();
+
+    // Music: the user's own audio, ducked under the lines; a deleted file drops out.
+    const upload = await s.call("/v1/assets", { method: "POST", body: new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0, 0xff, 0xfb]), headers: { "Content-Type": "application/octet-stream" } });
+    const music = assetSchema.parse((await upload.json()).asset);
+    const current = await read();
+    const patch = (style: Record<string, unknown>) => s.call(`/v1/stories/${created.id}`, json({ method: "PATCH" }, { version: current.version, style: { ...current.style, ...style } }));
+    assert.deepEqual((await errorOf(await patch({ musicAssetId: frame }))).fields, { "style.musicAssetId": ["not_found"] }, "an image isn't music");
+    const scored = await story(await patch({ musicAssetId: music.id }));
+    assert.equal(scored.style.musicAssetId, music.id);
+
+    // Credits so far: every finished take, including the ones the lists no longer show as the newest.
+    const finished = [...scored.scenes.flatMap((scene) => scene.shots).flatMap((shot) => [...shot.takes, ...shot.clipTakes])].filter((take) => take.status === "succeeded");
+    assert.equal(scored.spentCredits, finished.reduce((sum, take) => sum + take.credits, 0));
+    assert.ok(scored.spentCredits > 0);
+
+    const plan = storyRenderPlan(scored)!;
+    assert.equal(plan.music, true);
+    assert.deepEqual(plan.request.music, { assetId: music.id, volume: 0.35, duck: true });
+    assert.deepEqual(plan.request.clips?.map((item) => item.crossfade ?? false), [false, false, true]);
+    assert.equal(plan.durationSec, 2 + 2 + third.durationSec - 0.5, "the crossfade overlaps the second clip and the third shot");
+    const rendered = await s.post(`/v1/stories/${created.id}/render`, { resolution: "1080p" });
+    assert.equal(rendered.status, 202, await rendered.clone().text());
+    const [renderJob] = await s.services.store.listJobs(me.user.id, 1);
+    const request = renderJob.request.kind === "render" ? renderJob.request : undefined;
+    assert.deepEqual([request?.resolution, request?.music?.duck, request?.clips[2]?.crossfade], ["1080p", true, true]);
+    assert.ok(renderJob.parentAssetIds.includes(music.id), "the music is part of the render's lineage");
+    await s.advance();
+    await s.services.runner.rendersDone();
+    assert.equal(renders.length, 1);
+
+    assert.equal((await s.call(`/v1/assets/${music.id}`, { method: "DELETE" })).status, 204);
+    const unscored = await read();
+    assert.equal(unscored.style.musicAssetId, undefined);
+    assert.equal(storyRenderPlan(unscored)!.music, false);
+});
+
 test("story render plans: a clip plays at its own length", () => {
     const shot = (id: string, extra: Record<string, unknown>) => ({ id, order: 0, description: "", camera: "", durationSec: 6, characterIds: [], transition: "cut" as const, takes: [], voiceTakes: [], clipTakes: [], ...extra });
     const scenes = [{ id: "sc", order: 0, title: "", summary: "", shots: [

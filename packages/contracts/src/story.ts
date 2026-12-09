@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { DEFAULT_SPEECH_VOICE, aspectRatioSchema, speechVoiceSchema, videoClipCredits, type ModelCatalogEntry, type SpeechVoice } from "./catalog";
 import { generationStatusSchema } from "./generation";
-import { RENDER_LIMITS, renderCredits, type RenderRequestInput } from "./render";
+import { RENDER_LIMITS, crossfadeSec, renderCredits, type RenderRequestInput } from "./render";
 import { snapDuration } from "./shorts";
 
 /**
@@ -156,6 +156,8 @@ export const styleBibleSchema = z.object({
     refAssetIds: z.array(z.string()).max(STORY_LIMITS.maxRefAssets).default([]),
     /** The voice the story's lines are read in (storyVoice: DEFAULT_SPEECH_VOICE until picked). */
     voice: speechVoiceSchema.optional(),
+    /** Music under the whole story (the user's own audio file), turned down while a voice line plays. None: no music. */
+    musicAssetId: z.string().optional(),
 });
 export type StyleBible = z.infer<typeof styleBibleSchema>;
 
@@ -182,6 +184,8 @@ export const storySchema = z.object({
     animatic: takeSchema.optional(),
     /** The newest render of the whole story from its clips (read only: POST /v1/stories/:id/render makes one). */
     render: takeSchema.optional(),
+    /** Credits every finished take of the story has cost so far: sheets, keyframes, voice lines, clips and renders (read only). */
+    spentCredits: z.number().int().nonnegative().default(0),
 });
 export type Story = z.infer<typeof storySchema>;
 
@@ -403,6 +407,8 @@ export type StoryAnimaticRequestInput = z.input<typeof storyAnimaticRequestSchem
 
 /** A still is held this much longer than its voice line, so the line isn't cut off. */
 const LINE_TAIL_SEC = 0.3;
+/** How loud a story's music plays between voice lines (it ducks under them). */
+export const STORY_MUSIC_VOLUME = 0.35;
 
 /** A story as a render, and what went into it. */
 export type StoryRenderPlan = {
@@ -416,15 +422,20 @@ export type StoryRenderPlan = {
     voiced: number;
     /** Shots shown as their clip (the rest are held keyframes). */
     clips: number;
+    /** The story's music plays under it. */
+    music: boolean;
 };
 
-function storyPlan(story: Pick<Story, "title" | "idea" | "aspect" | "scenes">, resolution: "720p" | "1080p", useClips: boolean): StoryRenderPlan | null {
+type PlannedStory = Pick<Story, "title" | "idea" | "aspect" | "scenes"> & { style?: Pick<StyleBible, "musicAssetId"> };
+
+function storyPlan(story: PlannedStory, resolution: "720p" | "1080p", useClips: boolean): StoryRenderPlan | null {
     const clips: NonNullable<RenderRequestInput["clips"]> = [];
     const captions: NonNullable<RenderRequestInput["captions"]> = [];
     let at = 0;
     let skipped = 0;
     let voiced = 0;
     let moving = 0;
+    let previousSec = 0;
     for (const shot of storyShots(story)) {
         if (!shot.keyframeAssetId) {
             skipped += 1;
@@ -443,28 +454,41 @@ function storyPlan(story: Pick<Story, "title" | "idea" | "aspect" | "scenes">, r
             seconds = Math.min(60, Math.max(shot.durationSec, voice && shot.voiceSec ? Math.round((shot.voiceSec + LINE_TAIL_SEC) * 10) / 10 : 0));
             clips.push({ assetId: shot.keyframeAssetId, durationSec: seconds, motion: "zoom_in", ...(voice ? { voiceAssetId: voice } : {}) });
         }
+        // A crossfade overlaps this shot with the one before: it starts that much earlier (a "continue" shot is a cut, its
+        // clip starting from the last frame of the one before).
+        if (shot.transition === "crossfade" && clips.length > 1) {
+            clips[clips.length - 1]!.crossfade = true;
+            at -= crossfadeSec(previousSec, seconds);
+        }
         if (voice) voiced += 1;
         if (line && captions.length < RENDER_LIMITS.captions) captions.push({ text: line.slice(0, 300), startSec: at, endSec: at + seconds });
         at += seconds;
+        previousSec = seconds;
     }
     if (!clips.length) return null;
     const durationSec = Math.round(at * 10) / 10;
+    const music = story.style?.musicAssetId;
     return {
-        request: { kind: "render", title: (story.title || story.idea).slice(0, 200), aspectRatio: story.aspect, resolution, clips, clipAudio: true, captions },
+        request: {
+            kind: "render", title: (story.title || story.idea).slice(0, 200), aspectRatio: story.aspect, resolution, clips, clipAudio: true, captions,
+            ...(music ? { music: { assetId: music, volume: STORY_MUSIC_VOLUME, duck: true } } : {}),
+        },
         durationSec,
         credits: renderCredits(durationSec),
         skipped,
         voiced,
         clips: moving,
+        music: Boolean(music),
     };
 }
 
 /**
  * The animatic as a render: each shot's keyframe held for the shot's length (longer if its voice line runs over) with a
- * slow zoom, its voice line laid over it and captioned. Shots without a keyframe are left out (`skipped`). The phone
- * prices it with this and the server renders it, so both agree on its length and credits. Null when no shot has a keyframe.
+ * slow zoom, its voice line laid over it and captioned; a `crossfade` shot dissolves in, and the story's music plays under
+ * it all, ducked under the lines. Shots without a keyframe are left out (`skipped`). The phone prices it with this and the
+ * server renders it, so both agree on its length and credits. Null when no shot has a keyframe.
  */
-export function animaticPlan(story: Pick<Story, "title" | "idea" | "aspect" | "scenes">, resolution: "720p" | "1080p" = "720p"): StoryRenderPlan | null {
+export function animaticPlan(story: PlannedStory, resolution: "720p" | "1080p" = "720p"): StoryRenderPlan | null {
     return storyPlan(story, resolution, false);
 }
 
@@ -472,8 +496,13 @@ export function animaticPlan(story: Pick<Story, "title" | "idea" | "aspect" | "s
  * The story as a render: like the animatic, but a shot with a clip plays its clip (at the clip's length) instead of its
  * held keyframe, so a story can be rendered before every clip is made. Null when no shot has a keyframe.
  */
-export function storyRenderPlan(story: Pick<Story, "title" | "idea" | "aspect" | "scenes">, resolution: "720p" | "1080p" = "720p"): StoryRenderPlan | null {
+export function storyRenderPlan(story: PlannedStory, resolution: "720p" | "1080p" = "720p"): StoryRenderPlan | null {
     return storyPlan(story, resolution, true);
+}
+
+/** Credits a story costs per finished minute: what it has cost so far over its length. Null for a story with no length. */
+export function storyMinuteCredits(spentCredits: number, durationSec: number): number | null {
+    return durationSec > 0 ? Math.round((spentCredits * 60) / durationSec) : null;
 }
 
 /** POST /v1/stories/:id/render. Like the animatic it reads the saved story and needs no version. */

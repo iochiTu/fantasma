@@ -1,11 +1,14 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
-    STORY_LIMITS, shotClipCredits, storyRenderPlan, storyVideoModel, takeIsRunning, type ModelCatalogEntry, type Scene, type Shot, type StoryRecord, type Take,
+    STORY_LIMITS, shotClipCredits, storyMinuteCredits, storyRenderPlan, storyVideoModel, takeIsRunning, type ModelCatalogEntry, type RenderResolution, type Scene,
+    type Shot, type StoryRecord, type Take,
 } from "@fantasmai/contracts";
 import { formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
+import * as DocumentPicker from "expo-document-picker";
+import { File as LocalFile } from "expo-file-system";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import { storyChanged, useAsset, useModels } from "../queries";
@@ -16,12 +19,29 @@ import { Keyframe, THUMB, byOrder } from "./storyBoard";
 import { TILE, TakeTile } from "./storyCast";
 import { useStartQueue } from "./storyQueue";
 import { StoryVideo } from "./storyVoice";
-import { Card, PrimaryButton, TextButton } from "./ui";
+import { Card, Chip, PrimaryButton, Row, TextButton } from "./ui";
 
 const RATIO = { "16:9": 16 / 9, "9:16": 9 / 16, "1:1": 1 } as const;
 
-/** A shot still to animate: it has a keyframe, no clip from it, and none being made. */
-const needsClip = (shot: Shot) => Boolean(shot.keyframeAssetId) && !shot.clipAssetId && !shot.clipTakes.some(takeIsRunning);
+const clipRunning = (shot: Shot) => shot.clipTakes.some(takeIsRunning);
+
+/** The shot a "continue" shot picks up from: the one before it in the story. */
+const continuesFrom = (shots: Shot[], shot: Shot): Shot | undefined =>
+    shot.transition === "continue" ? shots[shots.findIndex((entry) => entry.id === shot.id) - 1] : undefined;
+
+/**
+ * The shots a clip can be made for: those with a keyframe, and "continue" shots once the shot before has a clip (or is
+ * getting one), since the server starts them from its last frame.
+ */
+function clippable(shots: Shot[]): Set<string> {
+    const can = new Set<string>();
+    shots.forEach((shot, index) => {
+        const previous = shot.transition === "continue" ? shots[index - 1] : undefined;
+        if (shot.keyframeAssetId || (previous && (previous.clipAssetId || clipRunning(previous) || can.has(previous.id)))) can.add(shot.id);
+    });
+    return can;
+}
+
 const runningClips = (shots: Shot[]) => shots.reduce((sum, shot) => sum + shot.clipTakes.filter(takeIsRunning).length, 0);
 
 /** Credits for these shots' clips, or undefined when the model doesn't price them per second. */
@@ -48,8 +68,11 @@ export function ClipsStep({ story, reload, onBack, onDone }: { story: StoryRecor
     const model = storyVideoModel(useModels().data?.models ?? []);
     const scenes = byOrder(story.scenes);
     const shots = scenes.flatMap((scene) => byOrder(scene.shots));
-    const keyed = shots.filter((shot) => shot.keyframeAssetId);
+    const can = clippable(shots);
+    const keyed = shots.filter((shot) => can.has(shot.id));
     const done = keyed.filter((shot) => shot.clipAssetId).length;
+    /** A shot still to animate: it can be, has no clip, and none is being made. */
+    const needsClip = (shot: Shot) => can.has(shot.id) && !shot.clipAssetId && !clipRunning(shot);
     const missing = shots.filter(needsClip);
     const [open, setOpen] = useState<string>();
     const [confirm, setConfirm] = useState(false);
@@ -57,6 +80,11 @@ export function ClipsStep({ story, reload, onBack, onDone }: { story: StoryRecor
     const { queue, active, waiting, enqueue, stop } = useStartQueue<"clip">({
         story, shots, running: runningClips(shots), onFailure: setFailure,
         needs: (_kind, shot) => needsClip(shot),
+        // A "continue" shot waits while the clip it picks up from is being made, queued or just started.
+        ready: (_kind, shot, pending) => {
+            const previous = continuesFrom(shots, shot);
+            return !previous || Boolean(previous.clipAssetId) || !(clipRunning(previous) || pending.some((item) => item.shotId === previous.id));
+        },
         start: (_kind, shot) => api.generateClip(story.id, shot.id, { modelId: model?.id }),
     });
     const number = (value: number) => formatNumber(i18n.language, value);
@@ -90,27 +118,53 @@ export function ClipsStep({ story, reload, onBack, onDone }: { story: StoryRecor
             {!model ? <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("errors:MODEL_UNAVAILABLE")}</Text> : null}
         </Card>
         <RenderCard story={story} busy={queue.length > 0 || active > 0} reload={reload} />
-        {scenes.map((scene, index) => <SceneClips key={scene.id} story={story} scene={scene} index={index} open={open}
+        {scenes.map((scene, index) => <SceneClips key={scene.id} story={story} scene={scene} index={index} open={open} shots={shots}
             onToggle={(id) => setOpen(open === id ? undefined : id)} model={model} onFailure={setFailure} />)}
         {failure ? <Failure error={failure} reload={reload} /> : null}
         <StepNav onBack={onBack} nextLabel={t("common:actions.done")} onNext={onDone} />
     </>;
 }
 
-/** The story render: each shot's clip (or its keyframe, held, while it has none) with its voice line and captions. */
+/**
+ * The story render: each shot's clip (or its keyframe, held, while it has none) with its voice line and captions, the
+ * story's music under it, at 720p or 1080p. Also what the story has cost so far, and per finished minute.
+ */
 function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean; reload: () => void }) {
     const { t } = useTranslation(["mobile", "common"]);
     const theme = useTheme();
-    const plan = storyRenderPlan(story);
+    const [resolution, setResolution] = useState<RenderResolution>("720p");
+    const plan = storyRenderPlan(story, resolution);
     const take = story.render;
     const running = take ? takeIsRunning(take) : false;
     const make = useMutation({
-        mutationFn: () => api.renderStory(story.id),
+        mutationFn: () => api.renderStory(story.id, { resolution }),
         onSuccess: (result) => storyChanged(result.story, { charged: true }),
     });
+    const setMusic = useMutation({
+        mutationFn: async (picked: DocumentPicker.DocumentPickerAsset | null) => {
+            const musicAssetId = picked
+                ? (await api.uploadAsset(Platform.OS === "web" && picked.file ? picked.file : await new LocalFile(picked.uri).arrayBuffer())).asset.id
+                : undefined;
+            const { musicAssetId: _old, ...style } = story.style;
+            return api.updateStory(story.id, { version: story.version, style: { ...style, ...(musicAssetId ? { musicAssetId } : {}) } });
+        },
+        onSuccess: (result) => storyChanged(result.story),
+    });
+    const [picking, setPicking] = useState(false);
+    const pickMusic = async () => {
+        setPicking(true);
+        try {
+            const result = await DocumentPicker.getDocumentAsync({ type: "audio/*", copyToCacheDirectory: true, multiple: false });
+            if (!result.canceled && result.assets[0]) setMusic.mutate(result.assets[0]);
+        } finally {
+            setPicking(false);
+        }
+    };
     const stills = plan ? plan.request.clips.length - plan.clips : 0;
     const credits = plan ? t("common:credits.amount", { count: plan.credits }) : undefined;
     const again = Boolean(take);
+    const perMinute = plan ? storyMinuteCredits(story.spentCredits, plan.durationSec) : null;
+    const amount = (count: number) => t("common:credits.amount", { count });
 
     return <Card>
         <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 16, fontWeight: "700" }}>{t("story.renderTitle")}</Text>
@@ -122,6 +176,21 @@ function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean
             <StoryVideo assetId={take.assetId} aspectRatio={RATIO[story.aspect]} label={t("story.renderLabel", { title: story.title || story.idea })} />
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticSaved")}</Text>
         </> : take?.status === "failed" ? <Text style={{ color: theme.danger, fontSize: 14 }}>{t("story.renderFailed")}</Text> : null}
+        <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600", paddingTop: space.xs }}>{t("story.music")}</Text>
+        <Row>
+            {story.style.musicAssetId
+                ? <Chip icon="close" label={setMusic.isPending ? t("story.musicSaving") : t("story.musicOn")} selected
+                    onPress={setMusic.isPending ? undefined : () => setMusic.mutate(null)} />
+                : <Chip icon="musical-notes-outline" label={setMusic.isPending ? t("story.musicSaving") : t("story.addMusic")}
+                    onPress={setMusic.isPending || picking ? undefined : () => void pickMusic()} />}
+        </Row>
+        <Text style={{ color: theme.textMuted, fontSize: 12, lineHeight: 17 }}>{t("story.musicHint")}</Text>
+        {setMusic.error ? <Failure error={setMusic.error} reload={reload} /> : null}
+        <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600", paddingTop: space.xs }}>{t("story.quality")}</Text>
+        <Row>
+            {(["720p", "1080p"] as const).map((value) => <Chip key={value} label={t(`story.quality_${value}`)} selected={resolution === value}
+                onPress={() => setResolution(value)} />)}
+        </Row>
         {plan ? <>
             {stills ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.renderStills", { count: stills })}</Text> : null}
             {plan.skipped ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticSkipped", { count: plan.skipped })}</Text> : null}
@@ -131,11 +200,16 @@ function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean
             label={make.isPending ? t("story.startingSheet") : credits ? t(again ? "story.renderAgain" : "story.renderStory", { credits }) : t(again ? "story.renderAgainPlain" : "story.renderStoryPlain")}
             disabled={!plan || busy || running || make.isPending} onPress={() => make.mutate()} />
         {make.error ? <Failure error={make.error} reload={reload} /> : null}
+        {story.spentCredits > 0 ? <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>
+            {perMinute === null ? t("story.costSoFar", { credits: amount(story.spentCredits) })
+                : t("story.costPerMinute", { credits: amount(story.spentCredits), perMinute: amount(perMinute) })}
+        </Text> : null}
     </Card>;
 }
 
-function SceneClips({ story, scene, index, open, onToggle, model, onFailure }: {
-    story: StoryRecord; scene: Scene; index: number; open?: string; onToggle: (shotId: string) => void; model?: ModelCatalogEntry; onFailure: (error: unknown) => void;
+function SceneClips({ story, scene, index, open, shots: all, onToggle, model, onFailure }: {
+    story: StoryRecord; scene: Scene; index: number; open?: string; shots: Shot[]; onToggle: (shotId: string) => void; model?: ModelCatalogEntry;
+    onFailure: (error: unknown) => void;
 }) {
     const { t } = useTranslation(["mobile", "story"]);
     const theme = useTheme();
@@ -145,14 +219,14 @@ function SceneClips({ story, scene, index, open, onToggle, model, onFailure }: {
         <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 16, fontWeight: "700", paddingTop: space.sm }}>
             {[t("story:scene.label", { number: index + 1 }), scene.title].filter(Boolean).join(" · ")}
         </Text>
-        {shots.map((shot, number) => <ShotClip key={shot.id} story={story} shot={shot} number={number} open={open === shot.id}
+        {shots.map((shot, number) => <ShotClip key={shot.id} story={story} shot={shot} number={number} open={open === shot.id} previous={continuesFrom(all, shot)}
             onToggle={() => onToggle(shot.id)} model={model} onFailure={onFailure} />)}
     </View>;
 }
 
 /** A shot: its keyframe and whether it has a clip; opened, the clip playing, the clips made for it, and Make another. */
-function ShotClip({ story, shot, number, open, onToggle, model, onFailure }: {
-    story: StoryRecord; shot: Shot; number: number; open: boolean; onToggle: () => void; model?: ModelCatalogEntry; onFailure: (error: unknown) => void;
+function ShotClip({ story, shot, number, open, previous, onToggle, model, onFailure }: {
+    story: StoryRecord; shot: Shot; number: number; open: boolean; previous?: Shot; onToggle: () => void; model?: ModelCatalogEntry; onFailure: (error: unknown) => void;
 }) {
     const { t, i18n } = useTranslation(["mobile", "common", "story"]);
     const theme = useTheme();
@@ -176,7 +250,10 @@ function ShotClip({ story, shot, number, open, onToggle, model, onFailure }: {
     const people = story.cast.filter((character) => shot.characterIds.includes(character.id)).map((character) => character.name);
     const price = model ? shotClipCredits(model, shot) : null;
     const credits = price === null ? undefined : t("common:credits.amount", { count: price });
-    const status = !shot.keyframeAssetId ? t("story.clipNoKeyframe") : running ? t("story.clipRunning") : shot.clipAssetId ? t("story.clipReady") : t("story.clipNotYet");
+    // A "continue" shot starts from the end of the clip before it, so it needs no keyframe of its own once that clip exists.
+    const startable = Boolean(shot.keyframeAssetId || previous?.clipAssetId);
+    const status = running ? t("story.clipRunning") : shot.clipAssetId ? t("story.clipReady")
+        : startable ? t("story.clipNotYet") : previous ? t("story.clipWaitsForPrevious") : t("story.clipNoKeyframe");
     const again = shot.clipTakes.length > 0;
 
     return <Card>
@@ -193,6 +270,7 @@ function ShotClip({ story, shot, number, open, onToggle, model, onFailure }: {
                 <Text numberOfLines={open ? undefined : 2} style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{shot.description}</Text>
                 {people.length ? <Text style={{ color: theme.textMuted, fontSize: 12 }}>{formatList(i18n.language, people)}</Text> : null}
                 <Text style={{ color: theme.textMuted, fontSize: 12 }}>{status}</Text>
+                {previous ? <Text style={{ color: theme.textMuted, fontSize: 12 }}>{t("story.clipContinues")}</Text> : null}
             </View>
             <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={theme.textMuted} />
         </Pressable>
@@ -206,7 +284,7 @@ function ShotClip({ story, shot, number, open, onToggle, model, onFailure }: {
                 </ScrollView>
                 <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.clipsTakesHint")}</Text>
             </> : <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.noClips")}</Text>}
-            {shot.keyframeAssetId ? <>
+            {startable ? <>
                 <TextInput value={note} onChangeText={setNote} editable={!generate.isPending} maxLength={STORY_LIMITS.noteChars} placeholder={t("story.clipNote")}
                     placeholderTextColor={theme.textMuted} accessibilityLabel={t("story.clipNote")} style={field} />
                 <PrimaryButton

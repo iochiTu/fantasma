@@ -5,7 +5,7 @@ import {
     storyRenderRequestSchema, storySpeechModel, storyVideoModel, storyVoice, storyScriptDraftRequestSchema, storyScriptRequestSchema, storySheetRequestSchema,
     storyUpdateRequestSchema, textCredits, type StoryRenderPlan,
     type AspectRatio, type Character, type CharacterFields, type CharacterInput, type Location, type LocationFields, type LocationInput, type ModelCatalogEntry,
-    type Scene, type SceneInput, type Shot, type StoryRecord, type StorySummary, type StyleBible,
+    storyShots, type Scene, type SceneInput, type Shot, type StoryRecord, type StorySummary, type StyleBible,
 } from "@fantasmai/contracts";
 import { chatUsage } from "@fantasmai/model-gateway";
 import type { Catalog } from "./catalog";
@@ -405,6 +405,7 @@ export class StoryService {
     async create(user: UserRow, input: unknown, { locale }: Options): Promise<StoryRecord> {
         const request = storyCreateRequestSchema.parse(input);
         await this.checkImages(user.id, request.style.refAssetIds, "style.refAssetIds");
+        await this.checkMusic(user.id, request.style);
         return this.deps.store.createStory(user.id, {
             projectId: request.projectId ?? null, title: request.title ?? "", idea: request.idea, format: request.format, aspect: request.aspect,
             targetSec: request.targetSec, contentLocale: request.contentLocale ?? locale, logline: "", step: "idea", style: request.style, cast: [], locations: [],
@@ -415,6 +416,7 @@ export class StoryService {
         const { version, cast, locations, ...fields } = storyUpdateRequestSchema.parse(input);
         const story = await this.current(user.id, storyId, version);
         if (fields.style) await this.checkImages(user.id, fields.style.refAssetIds, "style.refAssetIds");
+        await this.checkMusic(user.id, fields.style);
         for (const [index, character] of (cast ?? []).entries()) await this.checkImages(user.id, character.refAssetIds, `cast.${index}.refAssetIds`);
         await this.checkLocationImages(user.id, locations);
         return this.write({
@@ -508,15 +510,34 @@ export class StoryService {
         const scene = story.scenes.find((entry) => entry.shots.some((shot) => shot.id === shotId));
         const shot = scene?.shots.find((entry) => entry.id === shotId);
         if (!scene || !shot) throw new ApiError("NOT_FOUND");
-        if (!shot.keyframeAssetId) throw new ApiError("VALIDATION_FAILED", { shotId: ["no_keyframe"] });
         const model = catalog.get(request.modelId ?? storyVideoModel(catalog.publicEntries())?.id ?? "");
         if (!model?.enabled || model.kind !== "video" || !model.capabilities.includes("image_to_video_first")) throw new ApiError("MODEL_UNAVAILABLE");
+        const firstFrame = await this.continueFrame(user, story, shot) ?? shot.keyframeAssetId;
+        if (!firstFrame) throw new ApiError("VALIDATION_FAILED", { shotId: ["no_keyframe"] });
         const { job } = await jobs.create(user, {
-            kind: "video", modelId: model.id, prompt: clipPrompt(story, scene, shot, { note: request.note }), firstFrameAssetId: shot.keyframeAssetId,
+            kind: "video", modelId: model.id, prompt: clipPrompt(story, scene, shot, { note: request.note }), firstFrameAssetId: firstFrame,
             aspectRatio: aspectFor(model, story.aspect), durationSec: shotClipSeconds(model, shot), resolution: storyClipResolution(model), generateAudio: false,
         }, { apiKeyId });
         const takeId = await store.addStoryTake({ storyId, target: "clip", targetId: shot.id, jobId: job.id });
         return { story: await this.get(user.id, storyId), takeId };
+    }
+
+    /**
+     * A "continue" shot picks up exactly where the shot before it ends: once that shot has a clip, its last frame becomes
+     * this shot's keyframe (picked, so the animatic shows it too) and the start of its clip. Null for other shots, while
+     * the shot before has no clip, or without FFmpeg: the shot's own keyframe is used.
+     */
+    private async continueFrame(user: UserRow, story: StoryRecord, shot: Shot): Promise<string | null> {
+        if (shot.transition !== "continue") return null;
+        const shots = storyShots(story);
+        const previous = shots[shots.findIndex((entry) => entry.id === shot.id) - 1];
+        if (!previous?.clipAssetId) return null;
+        const frame = await this.deps.jobs.lastFrame(user.id, previous.clipAssetId);
+        if (!frame) return null;
+        if (frame.id !== shot.keyframeAssetId) {
+            await this.write({ userId: user.id, storyId: story.id, version: story.version, shotPick: { shotId: shot.id, keyframeAssetId: frame.id } });
+        }
+        return frame.id;
     }
 
     /**
@@ -657,7 +678,12 @@ export class StoryService {
         return this.checkAssets(userId, ids, field, "image");
     }
 
-    private async checkAssets(userId: string, ids: string[], field: string, kind: "image" | "video") {
+    /** A story's music must be the user's own audio file. */
+    private async checkMusic(userId: string, style: { musicAssetId?: string } | undefined) {
+        if (style?.musicAssetId) await this.checkAssets(userId, [style.musicAssetId], "style.musicAssetId", "audio");
+    }
+
+    private async checkAssets(userId: string, ids: string[], field: string, kind: "image" | "video" | "audio") {
         if (!ids.length) return;
         const found = await this.deps.store.assetsByIds(userId, ids);
         if (ids.some((id) => !found.some((asset) => asset.id === id && asset.kind === kind))) throw new ApiError("VALIDATION_FAILED", { [field]: ["not_found"] });

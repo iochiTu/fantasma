@@ -5,7 +5,8 @@ import { aspectRatioSchema } from "./catalog";
  * Renders (PLAN.md §5, render worker v1): join a user's clips in order, burn in captions and lay a music
  * bed under them, on the server with FFmpeg. A clip may also be a still image held for a while with a slow
  * zoom, and each clip may carry a voice line laid over it: a story's animatic is keyframes and voice lines
- * joined this way. The result is a new video asset whose lineage is its clips, voice lines and music. A render is a job like a generation (kind "render"): it holds credits, can be stopped, and is
+ * joined this way. Clips may dissolve into each other (crossfade), music may duck under the clips' own sound, and the
+ * finished sound is levelled to one loudness (LOUDNESS_LUFS). The result is a new video asset whose lineage is its clips, voice lines and music. A render is a job like a generation (kind "render"): it holds credits, can be stopped, and is
  * followed with GET /v1/generations/:id.
  */
 
@@ -22,6 +23,11 @@ export const RENDER_LIMITS = {
 export const RENDER_RESOLUTIONS = ["720p", "1080p"] as const;
 export const renderResolutionSchema = z.enum(RENDER_RESOLUTIONS);
 export type RenderResolution = z.infer<typeof renderResolutionSchema>;
+
+/** The loudness every render's sound is levelled to (integrated LUFS, as streaming services and social apps play). */
+export const LOUDNESS_LUFS = -16;
+/** How long a crossfade overlaps the two clips, at most (less when a clip is shorter than twice this). */
+export const CROSSFADE_SEC = 0.5;
 
 /** Credits per started block of this many output seconds (about 6 credits a minute). */
 export const RENDER_SECONDS_PER_CREDIT = 10;
@@ -50,6 +56,8 @@ export const renderClipSchema = z.object({
      * clip ends, so the clip should be at least as long as the line.
      */
     voiceAssetId: assetIdSchema.optional(),
+    /** Dissolve from the previous clip into this one, overlapping them by crossfadeSec(). Ignored on the first clip. */
+    crossfade: z.boolean().optional(),
 }).refine((clip) => clip.endSec === undefined || clip.endSec > (clip.startSec ?? 0), { message: "END_BEFORE_START", path: ["endSec"] });
 export type RenderClip = z.infer<typeof renderClipSchema>;
 
@@ -68,6 +76,8 @@ export const musicBedSchema = z.object({
     volume: z.number().min(0).max(1).default(0.25),
     /** Where in the track to start, in seconds. */
     startSec: seconds.default(0),
+    /** Turn the music down while the clips' own sound (a voice line) plays, and back up in between. */
+    duck: z.boolean().default(false),
 });
 export type MusicBed = z.infer<typeof musicBedSchema>;
 
@@ -105,15 +115,30 @@ export function renderClipSeconds(clip: RenderClip, clipDurationSec: number | un
     return Math.max(0, Math.min(clip.endSec ?? clipDurationSec, clipDurationSec) - (clip.startSec ?? 0));
 }
 
+/** How long two clips of these lengths overlap when the second dissolves into the first. */
+export function crossfadeSec(previousSec: number, nextSec: number): number {
+    return Math.max(0, Math.min(CROSSFADE_SEC, previousSec / 2, nextSec / 2));
+}
+
+/**
+ * Seconds each clip takes, and how much each overlaps the one before it (0 for a cut; the first is always 0). The
+ * finished video is the sum of the seconds less the sum of the overlaps.
+ */
+export function renderTimeline(clips: Pick<RenderClip, "crossfade">[], seconds: number[]): { seconds: number[]; overlaps: number[]; durationSec: number } {
+    const overlaps = clips.map((clip, index) => (index > 0 && clip.crossfade ? crossfadeSec(seconds[index - 1]!, seconds[index]!) : 0));
+    const durationSec = seconds.reduce((sum, value) => sum + value, 0) - overlaps.reduce((sum, value) => sum + value, 0);
+    return { seconds, overlaps, durationSec };
+}
+
 /** Length of the finished video, from each clip asset's duration (seconds by asset id). Null if a video's is unknown. */
 export function renderDurationSec(request: Pick<RenderRequest, "clips">, durations: ReadonlyMap<string, number | undefined>): number | null {
-    let total = 0;
+    const seconds: number[] = [];
     for (const clip of request.clips) {
-        const seconds = renderClipSeconds(clip, durations.get(clip.assetId));
-        if (seconds === null) return null;
-        total += seconds;
+        const value = renderClipSeconds(clip, durations.get(clip.assetId));
+        if (value === null) return null;
+        seconds.push(value);
     }
-    return total;
+    return renderTimeline(request.clips, seconds).durationSec;
 }
 
 /** Credits a render of this length holds and charges: one per started RENDER_SECONDS_PER_CREDIT, at least one. */

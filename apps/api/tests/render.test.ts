@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { apiErrorSchema, assetSchema, generationJobResponseSchema, meResponseSchema, renderRequestSchema, type AssetKind, type GenerationJob } from "@fantasmai/contracts";
-import { AI_GENERATED_TAG, RenderError, assText, captionsToAss, ffmpegRendererFromEnv, finalArgs, parseProbe, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
+import { AI_GENERATED_TAG, RenderError, assText, captionsToAss, crossfadeArgs, ffmpegRendererFromEnv, finalArgs, loudnessGainDb, parseLoudness, parseProbe, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
 import { createMockAdapter } from "@fantasmai/model-gateway";
 import type { AssetRow } from "../src/store.ts";
 import { setup, type Setup } from "./helpers.ts";
@@ -295,12 +295,51 @@ test("the final pass burns in captions and mixes the music under the clips", () 
     assert.match(graph, /\[0:v\]subtitles=filename=captions\.ass\[v\]/);
     assert.match(graph, /volume=0\.250/);
     assert.match(graph, /afade=t=out:st=18\.000:d=2\.000/);
-    assert.match(graph, /amix=inputs=2:duration=first:dropout_transition=0:normalize=0\[a\]/);
+    assert.match(graph, /amix=inputs=2:duration=first:dropout_transition=0:normalize=0,anull\[a\]/);
+    assert.doesNotMatch(graph, /sidechaincompress/, "music is ducked only when asked");
     assert.deepEqual(args.slice(args.indexOf("-stream_loop"), args.indexOf("-stream_loop") + 6), ["-stream_loop", "-1", "-ss", "3.000", "-i", "in-2.mp3"]);
     assert.ok(args.includes("+faststart"));
     assert.equal(args[args.indexOf("-metadata") + 1], `comment=${AI_GENERATED_TAG}`);
     const plain = finalArgs({ list: "segments.txt", durationSec: 5, output: "out.mp4" });
     assert.equal(plain[plain.indexOf("-filter_complex") + 1], "[0:v]null[v];[0:a]anull[a]");
+});
+
+test("ducked music is pushed down by the clips' sound, and the mix is levelled in two passes", () => {
+    const music = { input: "in-2.mp3", startSec: 0, volume: 0.35, duck: true };
+    const ducked = finalArgs({ list: "segments.txt", durationSec: 20, music, output: "out.mp4", level: -3.25 });
+    const graph = ducked[ducked.indexOf("-filter_complex") + 1];
+    assert.match(graph, /\[0:a\]asplit=2\[clips\]\[key\]/);
+    assert.match(graph, /\[bed\]\[key\]sidechaincompress=[^[]*\[m\]/);
+    assert.match(graph, /\[clips\]\[m\]amix=[^[]*,volume=-3\.25dB\[a\]/);
+    // The measuring run: sound only, loudnorm's report, nothing written.
+    const measure = finalArgs({ list: "segments.txt", durationSec: 20, captions: "captions.ass", music, output: "out.mp4", level: "measure" });
+    assert.match(measure[measure.indexOf("-filter_complex") + 1], /loudnorm=I=-16:TP=-1\.5:LRA=11:print_format=json\[a\]$/);
+    assert.doesNotMatch(measure.join(" "), /subtitles|out\.mp4/);
+    assert.deepEqual(measure.slice(-3), ["-f", "null", "-"]);
+
+    assert.deepEqual(parseLoudness('[Parsed_loudnorm_0 @ 0x1]\n{\n\t"input_i" : "-23.40",\n\t"input_tp" : "-9.10",\n\t"input_lra" : "3.0"\n}\n'), { integrated: -23.4, truePeak: -9.1 });
+    assert.equal(parseLoudness("no report"), null);
+    assert.equal(loudnessGainDb({ integrated: -23.4, truePeak: -9.1 }), 7.4, "turned up to -16 LUFS");
+    assert.equal(loudnessGainDb({ integrated: -20, truePeak: -2 }), 0.5, "but never past a true peak of -1.5 dB");
+    assert.equal(loudnessGainDb({ integrated: -9, truePeak: 0.5 }), -7, "too loud: turned down");
+    assert.equal(loudnessGainDb({ integrated: -Infinity, truePeak: -Infinity }), 0, "silence is left alone");
+    assert.equal(loudnessGainDb({ integrated: -70, truePeak: -50 }), 0);
+});
+
+test("a run of crossfades becomes one segment: each picture fades into the next while the sound crossfades", () => {
+    const args = crossfadeArgs({
+        inputs: [{ file: "seg-1.mp4", durationSec: 4 }, { file: "seg-2.mp4", durationSec: 3 }, { file: "seg-3.mp4", durationSec: 0.6 }],
+        overlaps: [0, 0.5, 0.3],
+        output: "run-1.mp4",
+    });
+    assert.deepEqual(args.filter((_, index) => args[index - 1] === "-i"), ["seg-1.mp4", "seg-2.mp4", "seg-3.mp4"]);
+    assert.deepEqual(args[args.indexOf("-filter_complex") + 1].split(";"), [
+        "[0:v][1:v]xfade=transition=fade:duration=0.500:offset=3.500[v1]",
+        "[0:a][1:a]acrossfade=d=0.500:c1=tri:c2=tri[a1]",
+        "[v1][2:v]xfade=transition=fade:duration=0.300:offset=6.200[v]",
+        "[a1][2:a]acrossfade=d=0.300:c1=tri:c2=tri[a]",
+    ]);
+    assert.equal(args[args.indexOf("-t") + 1], "6.800", "4 + 3 + 0.6 less the two overlaps");
 });
 
 test("captions become an ASS file in the output's size; text can't act as style tags", () => {
@@ -421,6 +460,68 @@ test("FFmpeg holds stills with a zoom, lays voice lines over them and joins them
         };
         assert.ok(loudness(0.2, 1) > -30, "the line plays over the first still");
         assert.ok(!(loudness(3.2, 4.3) > -60), "the last still is silent");
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test("FFmpeg dissolves clips into each other, ducks the music under a voice line, levels the mix and reads a clip's last frame", { skip: !ffmpeg && "FFmpeg is not installed" }, async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "fantasmai-render-test-"));
+    try {
+        const make = (file: string, args: string[]) => {
+            const result = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args, path.join(dir, file)]);
+            assert.equal(result.status, 0, result.stderr?.toString());
+            return new Uint8Array(readFileSync(path.join(dir, file)));
+        };
+        const files = {
+            red: make("red.mp4", ["-f", "lavfi", "-i", "color=c=red:size=320x180:rate=30:duration=2", "-c:v", "libx264", "-pix_fmt", "yuv420p"]),
+            blue: make("blue.mp4", ["-f", "lavfi", "-i", "color=c=blue:size=320x180:rate=30:duration=2", "-c:v", "libx264", "-pix_fmt", "yuv420p"]),
+            still: make("still.png", ["-f", "lavfi", "-i", "color=c=green:size=320x180", "-frames:v", "1"]),
+            line: make("line.wav", ["-f", "lavfi", "-i", "sine=frequency=440:duration=1.5"]),
+            music: make("music.wav", ["-f", "lavfi", "-i", "sine=frequency=220:duration=6"]),
+        };
+        const asset = (id: keyof typeof files, kind: AssetKind, contentType: string): AssetRow => ({
+            id, userId: "u", kind, contentType, storageKey: id, bytes: files[id].length, source: "generated", parentAssetIds: [], createdAt: "",
+        });
+        const assets = new Map([asset("red", "video", "video/mp4"), asset("blue", "video", "video/mp4"), asset("still", "image", "image/png"),
+            asset("line", "audio", "audio/wav"), asset("music", "audio", "audio/wav")].map((row) => [row.id, row]));
+        const request = renderRequestSchema.parse({
+            kind: "render",
+            aspectRatio: "16:9",
+            clips: [
+                { assetId: "red", voiceAssetId: "line" },
+                { assetId: "blue", crossfade: true },
+                { assetId: "still", durationSec: 2, crossfade: true },
+                { assetId: "red" },
+            ],
+            music: { assetId: "music", volume: 0.5, duck: true },
+        });
+        const video = await ffmpeg!.renderer.render({ request, assets, read: async (row) => files[row.id as keyof typeof files] }, new AbortController().signal);
+        assert.ok(Math.abs(video.durationSec - 7) < 0.15, `2 + 2 + 2 + 2 s less two 0.5 s crossfades, got ${video.durationSec}`);
+        const out = path.join(dir, "out.mp4");
+        writeFileSync(out, video.bytes);
+        // Halfway through the first dissolve the picture is a mix of red and blue.
+        const pixel = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-ss", "1.75", "-i", out, "-frames:v", "1", "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]).stdout;
+        assert.ok(pixel[0]! > 40 && pixel[2]! > 40, `red and blue at once, got rgb(${[...pixel].join(", ")})`);
+        // The whole mix is levelled to about -16 LUFS.
+        const report = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", out, "-af", "loudnorm=print_format=json", "-f", "null", "-"]).stderr.toString();
+        const measured = parseLoudness(report)!;
+        assert.ok(Math.abs(measured.integrated + 16) < 1.5, `about -16 LUFS, got ${measured.integrated}`);
+        // The music is quieter under the voice line than after it.
+        const level = (from: number, to: number) => {
+            const result = spawnSync("ffmpeg", ["-hide_banner", "-ss", String(from), "-t", String(to - from), "-i", path.join(dir, "music-only.wav"), "-af", "volumedetect", "-f", "null", "-"]);
+            return Number(/mean_volume: (-?[\d.]+) dB/.exec(result.stderr.toString())?.[1]);
+        };
+        // Isolate the 220 Hz music from the 440 Hz voice line with a low-pass filter.
+        assert.equal(spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", out, "-vn", "-af", "lowpass=f=300,lowpass=f=300,lowpass=f=300", path.join(dir, "music-only.wav")]).status, 0);
+        assert.ok(level(0.5, 1.4) < level(3, 4.5) - 3, `ducked under the line: ${level(0.5, 1.4)} dB vs ${level(3, 4.5)} dB`);
+
+        const frame = await ffmpeg!.renderer.lastFrame(files.blue, "video/mp4", new AbortController().signal);
+        assert.deepEqual([frame?.width, frame?.height], [320, 180]);
+        writeFileSync(path.join(dir, "last.jpg"), frame!.bytes);
+        const color = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", path.join(dir, "last.jpg"), "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]).stdout;
+        assert.ok(color[2]! > 200 && color[0]! < 60, `the blue clip's last frame, got rgb(${[...color].join(", ")})`);
+        assert.equal(await ffmpeg!.renderer.lastFrame(new Uint8Array([1, 2, 3]), "video/mp4", new AbortController().signal), null, "unreadable: no frame");
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
