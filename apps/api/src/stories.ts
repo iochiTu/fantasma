@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
     SHOT_TRANSITIONS, STORY_LIMITS, sceneShotsDraftRequestSchema, snapDuration, storyCreateRequestSchema, storyScriptDraftRequestSchema,
     storyScriptRequestSchema, storyUpdateRequestSchema, textCredits,
-    type Character, type CharacterInput, type Scene, type SceneInput, type StoryRecord, type StorySummary,
+    type Character, type CharacterInput, type Location, type LocationInput, type Scene, type SceneInput, type StoryRecord, type StorySummary,
 } from "@fantasmai/contracts";
 import { chatUsage } from "@fantasmai/model-gateway";
 import type { Catalog } from "./catalog";
@@ -17,6 +17,8 @@ const DRAFT_MODEL = "text-quality";
 const FALLBACK_DURATIONS = [4, 6, 8, 10];
 /** Characters the script draft may invent (the cast limit leaves room for ones the user adds). */
 const DRAFT_CAST = 6;
+/** Places the script draft may invent. */
+const DRAFT_LOCATIONS = 8;
 
 type StoryDeps = { store: Store; catalog: Catalog; text: TextService; moderator: Moderator };
 type Options = { locale: string; apiKeyId?: string };
@@ -34,7 +36,9 @@ export type ScriptDraft = {
     title: string;
     logline: string;
     cast: { name: string; description: string }[];
-    scenes: { title: string; summary: string; targetSec: number }[];
+    locations: { name: string; description: string }[];
+    /** `location`: the name of one of the draft's locations, or empty. */
+    scenes: { title: string; summary: string; targetSec: number; location: string }[];
 };
 
 export type ShotsDraft = Omit<ShotWrite, "id">[];
@@ -64,6 +68,8 @@ function storyContext(story: StoryRecord): string[] {
     ].filter(Boolean);
 }
 
+const placeLine = (location: Location) => `${location.name}: ${location.description || location.name}`;
+
 /** Instructions for the script outline: logline, cast and scenes, written in the story's content language. */
 export function scriptPrompt(story: StoryRecord): string {
     const language = languageName(story.contentLocale);
@@ -71,14 +77,20 @@ export function scriptPrompt(story: StoryRecord): string {
     return [
         `You are a screenwriter planning a ${story.aspect} video story of about ${story.targetSec} seconds, made of AI-generated shots.`,
         "Turn the user's idea into a script outline. Reply with JSON only, no prose:",
-        "{\"title\": string, \"logline\": string, \"cast\": [{\"name\": string, \"description\": string}], \"scenes\": [{\"title\": string, \"summary\": string, \"targetSec\": number}]}.",
+        "{\"title\": string, \"logline\": string, \"cast\": [{\"name\": string, \"description\": string}], \"locations\": [{\"name\": string, \"description\": string}], \"scenes\": [{\"title\": string, \"summary\": string, \"targetSec\": number, \"location\": string}]}.",
         "Rules:",
         `- About ${scenes} scenes (at most ${STORY_LIMITS.maxScenes}) in story order; their targetSec add up to about ${story.targetSec}.`,
         "- summary: what happens in the scene in two to four sentences, concrete enough to plan its shots: who, where, what changes.",
         `- cast: the characters who appear on screen (at most ${DRAFT_CAST}). description: their look in one or two sentences (age, build, face, hair, clothes, colors), so every shot can draw them the same way.`,
+        `- locations: the distinct places the scenes happen in (at most ${DRAFT_LOCATIONS}). description: what the place looks like in one or two sentences (setting, era, time of day, key objects, colors), so every shot there is drawn the same way.`,
+        "- location: the name of the scene's place, exactly as written in locations. Scenes in the same place share one location; a new place gets a new one.",
         "- logline: one sentence. title: at most 60 characters.",
         `- Write the title, logline, names, descriptions and summaries in ${language}.`,
         ...(story.cast.length ? ["The cast is already chosen: use exactly these characters and return them unchanged in \"cast\"."] : []),
+        ...(story.locations.length ? [
+            "These locations already exist: return them unchanged in \"locations\" and use them where they fit; add a new location only for a place none of them is.",
+            `Locations:\n${story.locations.map((location) => `- ${placeLine(location)}`).join("\n")}`,
+        ] : []),
         ...(story.logline ? ["Keep to the logline given below."] : []),
         "Never include real people's names or likenesses, or anything sexual, hateful or violent.",
         ...storyContext(story),
@@ -96,12 +108,14 @@ export function parseScript(reply: string, targetSec: number): ScriptDraft | nul
         title: cut(json.title, STORY_LIMITS.titleChars),
         logline: cut(json.logline, STORY_LIMITS.loglineChars),
         cast: records(json.cast).slice(0, DRAFT_CAST).map((character) => ({ name: cut(character.name, 60), description: cut(character.description, 1000) })).filter((character) => character.name),
+        locations: records(json.locations).slice(0, STORY_LIMITS.maxLocations).map((location) => ({ name: cut(location.name, 60), description: cut(location.description, 1000) })).filter((location) => location.name),
         scenes: rawScenes.map((scene) => {
             const seconds = Number(scene.targetSec);
             return {
                 title: cut(scene.title, STORY_LIMITS.titleChars),
                 summary: cut(scene.summary, 2000),
                 targetSec: Math.round(clamp(Number.isFinite(seconds) && seconds > 0 ? seconds : even, 4, STORY_LIMITS.maxTargetSec)),
+                location: cut(scene.location, 60),
             };
         }),
     };
@@ -111,7 +125,12 @@ export function parseScript(reply: string, targetSec: number): ScriptDraft | nul
 export function shotsPrompt(story: StoryRecord, scene: Scene, durations: number[], note?: string): string {
     const language = languageName(story.contentLocale);
     const seconds = scene.targetSec ?? Math.round(story.targetSec / Math.max(1, story.scenes.length));
-    const outline = [...story.scenes].sort((a, b) => a.order - b.order).map((item, index) => `${index + 1}. ${item.title}: ${item.summary}`).join("\n");
+    const places = new Map(story.locations.map((location) => [location.id, location]));
+    const place = scene.locationId ? places.get(scene.locationId) : undefined;
+    const outline = [...story.scenes].sort((a, b) => a.order - b.order).map((item, index) => {
+        const where = item.locationId ? places.get(item.locationId)?.name : undefined;
+        return `${index + 1}. ${item.title}${where ? ` [${where}]` : ""}: ${item.summary}`;
+    }).join("\n");
     return [
         "You are a film director breaking one scene of a video story into shots. Each shot becomes one AI-generated clip, drawn from a keyframe image.",
         "Reply with JSON only, no prose:",
@@ -128,6 +147,7 @@ export function shotsPrompt(story: StoryRecord, scene: Scene, durations: number[
         ...storyContext(story),
         `Scenes:\n${outline}`,
         `Plan the shots of scene ${scene.order + 1}, "${scene.title}", which lasts about ${seconds} seconds.`,
+        ...(place ? [`It takes place here, and every shot's description shows this place the same way: ${placeLine(place)}`] : []),
         ...(note ? [`The user asks for this: ${note}`] : []),
     ].join("\n");
 }
@@ -157,11 +177,17 @@ export function parseShots(reply: string, durations: number[], cast: Character[]
 export function mockScript(story: StoryRecord): ScriptDraft {
     const count = sceneCountFor(story.targetSec);
     const idea = story.idea.replace(/\s+/g, " ").trim();
+    // Two places (one for a single scene), so moving between backgrounds can be tried too.
+    const places = story.locations.length ? story.locations.map((location) => location.name) : count > 1 ? ["Mock place 1", "Mock place 2"] : ["Mock place 1"];
     return {
         title: cut(idea, 60),
         logline: cut(idea, STORY_LIMITS.loglineChars),
         cast: [{ name: "Mock hero", description: "Mock character description" }],
-        scenes: Array.from({ length: count }, (_, index) => ({ title: `Scene ${index + 1}`, summary: cut(`Mock scene ${index + 1}: ${idea}`, 2000), targetSec: Math.round(story.targetSec / count) })),
+        locations: places.map((name) => ({ name, description: `Mock description of ${name}` })),
+        scenes: Array.from({ length: count }, (_, index) => ({
+            title: `Scene ${index + 1}`, summary: cut(`Mock scene ${index + 1}: ${idea}`, 2000), targetSec: Math.round(story.targetSec / count),
+            location: places[Math.min(places.length - 1, Math.floor(index * places.length / count))],
+        })),
     };
 }
 
@@ -192,9 +218,34 @@ export function resolveCast(current: Character[], input: CharacterInput[]): Char
     });
 }
 
-/** Keeps the ids of scenes and shots the story already has (each once); anything else gets a new id. */
-export function resolveScript(story: StoryRecord, scenes: SceneInput[]): SceneWrite[] {
+/**
+ * Keeps the ids of locations the story already has (each once); anything else becomes a new location. `ids` maps
+ * every id the client sent to the one kept or given, so scenes in the same request can name a new location.
+ */
+export function resolveLocations(current: Location[], input: LocationInput[]): { locations: Location[]; ids: Map<string, string> } {
+    const known = new Set(current.map((location) => location.id));
+    const used = new Set<string>();
+    const ids = new Map<string, string>();
+    const locations = input.map((location) => {
+        const id = location.id && known.has(location.id) && !used.has(location.id) ? location.id : newId("lo");
+        used.add(id);
+        if (location.id && !ids.has(location.id)) ids.set(location.id, id);
+        return { id, name: location.name, description: location.description, refAssetIds: location.refAssetIds };
+    });
+    return { locations, ids };
+}
+
+/**
+ * Keeps the ids of scenes and shots the story already has (each once); anything else gets a new id. A scene's
+ * location must be one of `locations` (the story's, or the request's resolved through `locationIds`), or it has none.
+ */
+export function resolveScript(story: StoryRecord, scenes: SceneInput[], locations: Location[] = story.locations, locationIds?: Map<string, string>): SceneWrite[] {
     const sceneIds = new Set(story.scenes.map((scene) => scene.id));
+    const placeIds = new Set(locations.map((location) => location.id));
+    const place = (id: string | undefined) => {
+        const resolved = id === undefined ? undefined : locationIds ? locationIds.get(id) : id;
+        return resolved && placeIds.has(resolved) ? resolved : undefined;
+    };
     const shotIds = new Set(story.scenes.flatMap((scene) => scene.shots.map((shot) => shot.id)));
     const castIds = new Set(story.cast.map((character) => character.id));
     const used = new Set<string>();
@@ -208,6 +259,7 @@ export function resolveScript(story: StoryRecord, scenes: SceneInput[]): SceneWr
         title: scene.title,
         summary: scene.summary,
         ...(scene.targetSec ? { targetSec: scene.targetSec } : {}),
+        ...(place(scene.locationId) ? { locationId: place(scene.locationId) } : {}),
         shots: scene.shots.map((shot) => ({
             id: keep(shot.id, shotIds, "sh"),
             description: shot.description,
@@ -240,23 +292,32 @@ export class StoryService {
         await this.checkImages(user.id, request.style.refAssetIds, "style.refAssetIds");
         return this.deps.store.createStory(user.id, {
             projectId: request.projectId ?? null, title: request.title ?? "", idea: request.idea, format: request.format, aspect: request.aspect,
-            targetSec: request.targetSec, contentLocale: request.contentLocale ?? locale, logline: "", step: "idea", style: request.style, cast: [],
+            targetSec: request.targetSec, contentLocale: request.contentLocale ?? locale, logline: "", step: "idea", style: request.style, cast: [], locations: [],
         });
     }
 
     async update(user: UserRow, storyId: string, input: unknown): Promise<StoryRecord> {
-        const { version, cast, ...fields } = storyUpdateRequestSchema.parse(input);
+        const { version, cast, locations, ...fields } = storyUpdateRequestSchema.parse(input);
         const story = await this.current(user.id, storyId, version);
         if (fields.style) await this.checkImages(user.id, fields.style.refAssetIds, "style.refAssetIds");
         for (const [index, character] of (cast ?? []).entries()) await this.checkImages(user.id, character.refAssetIds, `cast.${index}.refAssetIds`);
-        return this.write({ userId: user.id, storyId, version, fields: { ...fields, ...(cast ? { cast: resolveCast(story.cast, cast) } : {}) } });
+        await this.checkLocationImages(user.id, locations);
+        return this.write({
+            userId: user.id, storyId, version,
+            fields: { ...fields, ...(cast ? { cast: resolveCast(story.cast, cast) } : {}), ...(locations ? { locations: resolveLocations(story.locations, locations).locations } : {}) },
+        });
     }
 
-    /** Replaces the whole script with the client's edited one. */
+    /** Replaces the whole script with the client's edited one (and the cast and locations, when it sends them). */
     async putScript(user: UserRow, storyId: string, input: unknown): Promise<StoryRecord> {
-        const { version, scenes } = storyScriptRequestSchema.parse(input);
+        const { version, scenes, cast, locations: locationInput } = storyScriptRequestSchema.parse(input);
         const story = await this.current(user.id, storyId, version);
-        return this.write({ userId: user.id, storyId, version, scenes: resolveScript(story, scenes) });
+        for (const [index, character] of (cast ?? []).entries()) await this.checkImages(user.id, character.refAssetIds, `cast.${index}.refAssetIds`);
+        await this.checkLocationImages(user.id, locationInput);
+        const fields = cast ? { cast: resolveCast(story.cast, cast) } : {};
+        if (!locationInput) return this.write({ userId: user.id, storyId, version, fields, scenes: resolveScript(story, scenes) });
+        const { locations, ids } = resolveLocations(story.locations, locationInput);
+        return this.write({ userId: user.id, storyId, version, fields: { ...fields, locations }, scenes: resolveScript(story, scenes, locations, ids) });
     }
 
     async delete(userId: string, storyId: string): Promise<void> {
@@ -275,17 +336,32 @@ export class StoryService {
             system: scriptPrompt(story), userText: story.idea, maxTokens: 4000, apiKeyId,
             parse: (reply) => parseScript(reply, story.targetSec), mock: () => mockScript(story),
         });
-        await this.moderate([draft.title, draft.logline, ...draft.cast.flatMap((character) => [character.name, character.description]), ...draft.scenes.flatMap((scene) => [scene.title, scene.summary])]);
+        await this.moderate([
+            draft.title, draft.logline, ...draft.cast.flatMap((character) => [character.name, character.description]),
+            ...draft.locations.flatMap((location) => [location.name, location.description]), ...draft.scenes.flatMap((scene) => [scene.title, scene.summary]),
+        ]);
         const cast = story.cast.length ? story.cast : draft.cast.map((character) => ({ id: newId("ch"), name: character.name, description: character.description, refAssetIds: [] }));
+        // The story's locations stay as they are (with their reference images); places the draft adds join them.
+        const key = (name: string) => name.trim().toLowerCase();
+        const locations = [...story.locations];
+        for (const place of draft.locations) {
+            if (locations.length >= STORY_LIMITS.maxLocations || locations.some((location) => key(location.name) === key(place.name))) continue;
+            locations.push({ id: newId("lo"), name: place.name, description: place.description, refAssetIds: [] });
+        }
+        const placeIds = new Map(locations.map((location) => [key(location.name), location.id]));
         const updated = await this.write({
             userId: user.id, storyId, version,
             fields: {
                 title: story.title || draft.title,
                 logline: story.logline || draft.logline,
                 cast,
+                locations,
                 step: story.step === "idea" ? "script" : story.step,
             },
-            scenes: draft.scenes.map((scene) => ({ id: newId("sc"), title: scene.title, summary: scene.summary, targetSec: scene.targetSec, shots: [] })),
+            scenes: draft.scenes.map((scene) => ({
+                id: newId("sc"), title: scene.title, summary: scene.summary, targetSec: scene.targetSec,
+                ...(placeIds.get(key(scene.location)) ? { locationId: placeIds.get(key(scene.location)) } : {}), shots: [],
+            })),
         });
         return { story: updated, credits };
     }
@@ -321,6 +397,10 @@ export class StoryService {
         const result = await this.deps.store.writeStory(write);
         if (!result.ok) throw new ApiError(result.reason === "conflict" ? "STORY_CHANGED" : "NOT_FOUND");
         return result.story;
+    }
+
+    private async checkLocationImages(userId: string, locations: LocationInput[] | undefined) {
+        for (const [index, location] of (locations ?? []).entries()) await this.checkImages(userId, location.refAssetIds, `locations.${index}.refAssetIds`);
     }
 
     /** Reference images must be the user's own images. */

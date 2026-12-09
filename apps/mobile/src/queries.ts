@@ -24,6 +24,8 @@ export const queryKeys = {
     referral: ["referral"] as const,
     job: (id: string) => ["job", id] as const,
     assets: ["assets"] as const,
+    /** Under `assets`, so whatever refreshes the library refreshes this too. */
+    images: ["assets", "image"] as const,
     asset: (id: string) => ["asset", id] as const,
     stories: ["stories"] as const,
     story: (id: string) => ["story", id] as const,
@@ -155,6 +157,17 @@ export function useAssets() {
     return useInfiniteQuery({
         queryKey: queryKeys.assets,
         queryFn: ({ pageParam }) => api.assets(pageParam),
+        enabled: useSignedIn(),
+        initialPageParam: undefined as string | undefined,
+        getNextPageParam: (page) => page.nextCursor ?? undefined,
+    });
+}
+
+/** The library's images only, newest first: what can be a reference image. */
+export function useImageAssets() {
+    return useInfiniteQuery({
+        queryKey: queryKeys.images,
+        queryFn: ({ pageParam }) => api.images(pageParam),
         enabled: useSignedIn(),
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (page) => page.nextCursor ?? undefined,

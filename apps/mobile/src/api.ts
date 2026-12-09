@@ -128,4 +128,5 @@ export const api = {
         request(`/v1/stories/${encodeURIComponent(id)}/scenes/${encodeURIComponent(sceneId)}/shots/draft`, storyDraftResponseSchema, { method: "POST", body }),
     deleteStory: (id: string) => request(`/v1/stories/${encodeURIComponent(id)}`, noContent, { method: "DELETE" }),
     assets: (cursor?: string) => request(`/v1/assets?limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, assetListSchema),
+    images: (cursor?: string) => request(`/v1/assets?kind=image&limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, assetListSchema),
 };

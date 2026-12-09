@@ -142,10 +142,10 @@ export type PurchaseRow = {
 };
 
 /** The story fields a write may change (scenes and shots go separately). */
-export type StoryFields = Pick<StoryRecord, "projectId" | "title" | "idea" | "format" | "aspect" | "targetSec" | "contentLocale" | "logline" | "step" | "style" | "cast">;
+export type StoryFields = Pick<StoryRecord, "projectId" | "title" | "idea" | "format" | "aspect" | "targetSec" | "contentLocale" | "logline" | "step" | "style" | "cast" | "locations">;
 /** A shot to store, with its id already chosen (an existing one of the story, or a new one). */
 export type ShotWrite = { id: string; description: string; camera: string; durationSec: number; characterIds: string[]; dialogue?: string; voiceover?: string; transition: string };
-export type SceneWrite = { id: string; title: string; summary: string; targetSec?: number; shots: ShotWrite[] };
+export type SceneWrite = { id: string; title: string; summary: string; targetSec?: number; locationId?: string; shots: ShotWrite[] };
 export type StoryWrite = {
     userId: string;
     storyId: string;
@@ -163,7 +163,7 @@ export type StoryWriteResult = { ok: true; story: StoryRecord } | { ok: false; r
 const STORY_COLUMNS: [field: keyof StoryFields, column: string, jsonb?: true][] = [
     ["projectId", "project_id"], ["title", "title"], ["idea", "idea"], ["format", "format"], ["aspect", "aspect"],
     ["targetSec", "target_sec"], ["contentLocale", "content_locale"], ["logline", "logline"], ["step", "step"],
-    ["style", "style", true], ["cast", "cast_members", true],
+    ["style", "style", true], ["cast", "cast_members", true], ["locations", "locations", true],
 ];
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -215,20 +215,34 @@ function toJob(row: Row): JobRow {
     };
 }
 
-function toStory(row: Row, scenes: Row[], shots: Row[]): StoryRecord {
+/** Every reference image a story row names (style, cast and locations). */
+function storyRefIds(row: Row): string[] {
+    const style = json<StoryRecord["style"]>(row.style);
     const cast = json<StoryRecord["cast"]>(row.cast_members);
-    // A character taken out of the cast drops out of the shots that named it.
+    const locations = json<StoryRecord["locations"] | null>(row.locations) ?? [];
+    return [...new Set([...(style.refAssetIds ?? []), ...cast.flatMap((item) => item.refAssetIds ?? []), ...locations.flatMap((item) => item.refAssetIds ?? [])])];
+}
+
+/** `live`: the reference images that still exist; a deleted file drops out of the story instead of showing broken. */
+function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>): StoryRecord {
+    const refs = (ids: string[] | undefined) => (ids ?? []).filter((id) => !live || live.has(id));
+    const style = json<StoryRecord["style"]>(row.style);
+    const cast = json<StoryRecord["cast"]>(row.cast_members).map((character) => ({ ...character, refAssetIds: refs(character.refAssetIds) }));
+    const locations = (json<StoryRecord["locations"] | null>(row.locations) ?? []).map((location) => ({ ...location, refAssetIds: refs(location.refAssetIds) }));
+    // A character taken out of the cast drops out of the shots that named it; a removed location, out of its scenes.
     const castIds = new Set(cast.map((character) => character.id));
+    const locationIds = new Set(locations.map((location) => location.id));
     const byScene = new Map<string, Row[]>();
     for (const shot of shots) byScene.set(String(shot.scene_id), [...(byScene.get(String(shot.scene_id)) ?? []), shot]);
     return {
         id: String(row.id), projectId: opt<string>(row.project_id) ?? null, title: String(row.title), idea: String(row.idea),
         format: row.format as StoryRecord["format"], aspect: row.aspect as StoryRecord["aspect"], targetSec: Number(row.target_sec),
         contentLocale: String(row.content_locale), logline: String(row.logline), step: row.step as StoryRecord["step"],
-        style: json(row.style), cast,
+        style: { ...style, refAssetIds: refs(style.refAssetIds) }, cast, locations,
         scenes: scenes.map((scene) => ({
             id: String(scene.id), order: Number(scene.position), title: String(scene.title), summary: String(scene.summary),
             ...(scene.target_sec === null || scene.target_sec === undefined ? {} : { targetSec: Number(scene.target_sec) }),
+            ...(typeof scene.location_id === "string" && locationIds.has(scene.location_id) ? { locationId: scene.location_id } : {}),
             shots: (byScene.get(String(scene.id)) ?? []).map((shot) => ({
                 id: String(shot.id), order: Number(shot.position), description: String(shot.description), camera: String(shot.camera),
                 durationSec: Number(shot.duration_sec), characterIds: json<string[]>(shot.character_ids).filter((id) => castIds.has(id)),
@@ -940,10 +954,10 @@ export class Store {
 
     async createStory(userId: string, fields: StoryFields): Promise<StoryRecord> {
         const at = iso(this.now());
-        const row = await this.one(this.db, `INSERT INTO stories (id, user_id, project_id, title, idea, format, aspect, target_sec, content_locale, logline, step, style, cast_members, created_at, updated_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14, $14) RETURNING *`,
+        const row = await this.one(this.db, `INSERT INTO stories (id, user_id, project_id, title, idea, format, aspect, target_sec, content_locale, logline, step, style, cast_members, locations, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14::jsonb, $15, $15) RETURNING *`,
         `st_${randomUUID()}`, userId, fields.projectId, fields.title, fields.idea, fields.format, fields.aspect, fields.targetSec, fields.contentLocale,
-        fields.logline, fields.step, JSON.stringify(fields.style), JSON.stringify(fields.cast), at);
+        fields.logline, fields.step, JSON.stringify(fields.style), JSON.stringify(fields.cast), JSON.stringify(fields.locations), at);
         return toStory(row!, [], []);
     }
 
@@ -956,7 +970,9 @@ export class Store {
         if (!row) return undefined;
         const scenes = await this.all(sql, "SELECT * FROM story_scenes WHERE story_id = $1 ORDER BY position, id", storyId);
         const shots = await this.all(sql, "SELECT * FROM story_shots WHERE story_id = $1 ORDER BY position, id", storyId);
-        return toStory(row, scenes, shots);
+        const refs = storyRefIds(row);
+        const live = refs.length ? new Set((await this.all(sql, "SELECT id FROM assets WHERE user_id = $1 AND id = ANY($2::text[])", userId, refs)).map((asset) => String(asset.id))) : undefined;
+        return toStory(row, scenes, shots, live);
     }
 
     /** The user's stories, the most recently changed first, with their size. */
@@ -994,9 +1010,10 @@ export class Store {
             }
             if (scenes) {
                 for (const [position, scene] of scenes.entries()) {
-                    await this.run(tx, `INSERT INTO story_scenes (id, story_id, position, title, summary, target_sec) VALUES ($1, $2, $3, $4, $5, $6)
-                        ON CONFLICT (id) DO UPDATE SET position = EXCLUDED.position, title = EXCLUDED.title, summary = EXCLUDED.summary, target_sec = EXCLUDED.target_sec`,
-                    scene.id, storyId, position, scene.title, scene.summary, scene.targetSec ?? null);
+                    await this.run(tx, `INSERT INTO story_scenes (id, story_id, position, title, summary, target_sec, location_id) VALUES ($1, $2, $3, $4, $5, $6, $7)
+                        ON CONFLICT (id) DO UPDATE SET position = EXCLUDED.position, title = EXCLUDED.title, summary = EXCLUDED.summary, target_sec = EXCLUDED.target_sec,
+                            location_id = EXCLUDED.location_id`,
+                    scene.id, storyId, position, scene.title, scene.summary, scene.targetSec ?? null, scene.locationId ?? null);
                     await this.upsertShots(tx, storyId, scene.id, scene.shots);
                 }
                 // Shots have moved to their new scenes by now, so deleting the old scenes takes only the shots left out.

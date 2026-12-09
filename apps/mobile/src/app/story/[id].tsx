@@ -1,8 +1,8 @@
-import { STORY_LIMITS, STORY_STEPS, type Character, type Shot, type ShotInput, type StoryRecord } from "@fantasmai/contracts";
+import { STORY_LIMITS, STORY_STEPS, type Shot, type ShotInput, type StoryRecord } from "@fantasmai/contracts";
 import { formatDuration, formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { errorCode, api } from "../../api";
@@ -10,6 +10,7 @@ import { useAuth } from "../../auth";
 import { AiConsentGate } from "../../components/aiConsent";
 import { BuyCreditsLink } from "../../components/credits";
 import { IconButton, IdeaFields, StepHeader, useFieldStyle, type IdeaValues } from "../../components/story";
+import { RefCard, RefThumb, type RefDraft } from "../../components/storyRefs";
 import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../../components/ui";
 import { forgetStory, storyChanged, useModels, useStory } from "../../queries";
 import { space, useTheme } from "../../theme";
@@ -147,23 +148,36 @@ function IdeaStep({ story, reload, onNext }: { story: StoryRecord; reload: () =>
     </>;
 }
 
-type SceneDraft = { key: string; id?: string; title: string; summary: string; targetSec?: number; shots: Shot[] };
+/** `locationKey`: the key of the background (a RefDraft) the scene happens in. */
+type SceneDraft = { key: string; id?: string; title: string; summary: string; targetSec?: number; locationKey?: string; shots: Shot[] };
 
 const byOrder = <T extends { order: number }>(a: T, b: T) => a.order - b.order;
 const scenesOf = (story: StoryRecord): SceneDraft[] => [...story.scenes].sort(byOrder).map((scene) => ({
-    key: scene.id, id: scene.id, title: scene.title, summary: scene.summary, targetSec: scene.targetSec, shots: [...scene.shots].sort(byOrder),
+    key: scene.id, id: scene.id, title: scene.title, summary: scene.summary, targetSec: scene.targetSec, locationKey: scene.locationId, shots: [...scene.shots].sort(byOrder),
 }));
-/** What the Script step can change: the scenes' order, titles and summaries, and which scenes there are. */
-const sceneEdits = (scenes: SceneDraft[]) => JSON.stringify(scenes.map((scene) => [scene.id ?? null, scene.title.trim(), scene.summary.trim()]));
+const refsOf = (items: { id: string; name: string; description: string; refAssetIds: string[] }[]): RefDraft[] =>
+    items.map((item) => ({ key: item.id, id: item.id, name: item.name, description: item.description, refAssetIds: item.refAssetIds }));
+/**
+ * What the Script step can change: the scenes' order, titles, summaries and backgrounds, which scenes there are,
+ * and the characters and backgrounds themselves.
+ */
+const scriptEdits = (scenes: SceneDraft[], cast: RefDraft[], places: RefDraft[]) => JSON.stringify([
+    scenes.map((scene) => [scene.id ?? null, scene.title.trim(), scene.summary.trim(), scene.locationKey ?? null]),
+    [cast, places].map((list) => list.map((item) => [item.id ?? null, item.name.trim(), item.description.trim(), item.refAssetIds])),
+]);
+const refInput = (item: RefDraft) => ({ id: item.key, name: item.name.trim(), description: item.description.trim(), refAssetIds: item.refAssetIds });
 const shotInput = (shot: Shot): ShotInput => ({
     id: shot.id, description: shot.description, camera: shot.camera, durationSec: shot.durationSec, characterIds: shot.characterIds,
     dialogue: shot.dialogue, voiceover: shot.voiceover, transition: shot.transition,
 });
 let newScenes = 0;
+let newRefs = 0;
 
 /**
  * The Script step: the AI drafts the outline, the user edits and orders the scenes (saved together), and
- * each saved scene gets its shots drafted, again with an optional note.
+ * each saved scene gets its shots drafted, again with an optional note. Characters and backgrounds carry
+ * reference images from the library so they look the same in every scene; each scene picks its background,
+ * keeping the last one or moving somewhere new.
  */
 function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; reload: () => void; onBack: () => void; onNext: () => void }) {
     const { t, i18n } = useTranslation(["mobile", "common", "story"]);
@@ -172,11 +186,23 @@ function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; rel
     const videoModels = (models.data?.models ?? []).filter((model) => model.enabled && model.capabilities.includes("text_to_video"));
     const videoModel = videoModels.find((model) => model.tier === "fast") ?? videoModels[0];
     const [scenes, setScenes] = useState(() => scenesOf(story));
+    const [cast, setCast] = useState(() => refsOf(story.cast));
+    const [places, setPlaces] = useState(() => refsOf(story.locations));
+    const [open, setOpen] = useState<string[]>([]);
+    // A background made from a scene's "New background" is edited in that scene until it is saved.
+    const [bornIn, setBornIn] = useState<Record<string, string>>({});
     const [failure, setFailure] = useState<unknown>();
+    const reset = () => {
+        setScenes(scenesOf(story));
+        setCast(refsOf(story.cast));
+        setPlaces(refsOf(story.locations));
+        setOpen([]);
+        setBornIn({});
+    };
     const [base, setBase] = useState(story.version);
     if (base !== story.version) {
         setBase(story.version);
-        setScenes(scenesOf(story));
+        reset();
         setFailure(undefined);
     }
     const [notes, setNotes] = useState<Record<string, string>>({});
@@ -201,16 +227,40 @@ function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; rel
     const save = useMutation({
         mutationFn: () => api.saveStoryScript(story.id, {
             version: story.version,
-            scenes: scenes.map((scene) => ({ id: scene.id, title: scene.title.trim(), summary: scene.summary.trim(), targetSec: scene.targetSec, shots: scene.shots.map(shotInput) })),
+            cast: cast.map(refInput),
+            // New backgrounds go up under their temporary keys, which scenes name until the server gives them ids.
+            locations: places.map(refInput),
+            scenes: scenes.map((scene) => ({
+                id: scene.id, title: scene.title.trim(), summary: scene.summary.trim(), targetSec: scene.targetSec, locationId: scene.locationKey, shots: scene.shots.map(shotInput),
+            })),
         }),
         onMutate: () => setFailure(undefined),
         onSuccess: ({ story: saved }) => storyChanged(saved),
         onError: setFailure,
     });
     const busy = draftScript.isPending || draftShots.isPending || save.isPending;
-    const dirty = sceneEdits(scenes) !== sceneEdits(scenesOf(story));
+    const dirty = scriptEdits(scenes, cast, places) !== scriptEdits(scenesOf(story), refsOf(story.cast), refsOf(story.locations));
     const missingTitle = scenes.some((scene) => !scene.title.trim());
+    const missingName = [...cast, ...places].some((item) => !item.name.trim());
     const update = (key: string, patch: Partial<SceneDraft>) => setScenes((current) => current.map((scene) => (scene.key === key ? { ...scene, ...patch } : scene)));
+    const toggle = (key: string) => setOpen((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
+    const patchRef = (set: typeof setCast, key: string, patch: Partial<RefDraft>) => set((current) => current.map((item) => (item.key === key ? { ...item, ...patch } : item)));
+    const addRef = (set: typeof setCast, openIt = true) => {
+        const key = `new-${++newRefs}`;
+        set((current) => [...current, { key, name: "", description: "", refAssetIds: [] }]);
+        if (openIt) setOpen((current) => [...current, key]);
+        return key;
+    };
+    const newPlaceFor = (sceneKey: string) => {
+        const key = addRef(setPlaces, false);
+        setBornIn((current) => ({ ...current, [key]: sceneKey }));
+        update(sceneKey, { locationKey: key });
+    };
+    const removePlace = (key: string) => {
+        setPlaces((current) => current.filter((item) => item.key !== key));
+        setScenes((current) => current.map((scene) => (scene.locationKey === key ? { ...scene, locationKey: undefined } : scene)));
+    };
+    const scenesAt = (key: string) => scenes.flatMap((scene, index) => (scene.locationKey === key ? [index + 1] : []));
     const move = (index: number, by: number) => setScenes((current) => {
         const next = [...current];
         const [moved] = next.splice(index, 1);
@@ -223,21 +273,30 @@ function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; rel
 
     return <>
         {spent ? <Text accessibilityLiveRegion="polite" style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("story.spent", { credits: credits(spent) })}</Text> : null}
+        {story.logline && story.scenes.length ? <Text style={{ color: theme.text, fontSize: 16, lineHeight: 22, fontStyle: "italic" }}>{story.logline}</Text> : null}
+        <SectionLabel>{t("story.cast")}</SectionLabel>
+        <Card>
+            <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>{t("story.castHint")}</Text>
+            {cast.map((item) => <RefCard key={item.key} item={item} kind="character" editable={!busy} open={open.includes(item.key)} onToggle={() => toggle(item.key)}
+                onChange={(patch) => patchRef(setCast, item.key, patch)} onRemove={() => setCast((current) => current.filter((other) => other.key !== item.key))} />)}
+            {cast.length < STORY_LIMITS.maxCast ? <Row><Chip icon="add" label={t("story.addCharacter")} onPress={busy ? undefined : () => addRef(setCast)} /></Row> : null}
+        </Card>
+        <SectionLabel>{t("story.backgrounds")}</SectionLabel>
+        <Card>
+            <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>{t("story.backgroundsHint")}</Text>
+            {places.map((item) => {
+                const at = scenesAt(item.key);
+                return <RefCard key={item.key} item={item} kind="background" editable={!busy} open={open.includes(item.key)} onToggle={() => toggle(item.key)}
+                    onChange={(patch) => patchRef(setPlaces, item.key, patch)} onRemove={() => removePlace(item.key)}
+                    footnote={at.length ? t("story.usedInScenes", { count: at.length, scenes: formatList(i18n.language, at.map((number) => formatNumber(i18n.language, number))) }) : t("story.notUsed")} />;
+            })}
+            {places.length < STORY_LIMITS.maxLocations ? <Row><Chip icon="add" label={t("story.addBackground")} onPress={busy ? undefined : () => addRef(setPlaces)} /></Row> : null}
+        </Card>
         {!story.scenes.length ? <Card>
             <Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{t("story.draftScriptHint")}</Text>
-            <PrimaryButton label={draftScript.isPending ? t("story.draftingScript") : t("story.draftScript")} disabled={busy} onPress={() => draftScript.mutate()} />
+            <PrimaryButton label={draftScript.isPending ? t("story.draftingScript") : t("story.draftScript")} disabled={busy || dirty} onPress={() => draftScript.mutate()} />
             {draftScript.isPending ? <ActivityIndicator color={theme.text} /> : null}
         </Card> : <>
-            {story.logline ? <Text style={{ color: theme.text, fontSize: 16, lineHeight: 22, fontStyle: "italic" }}>{story.logline}</Text> : null}
-            {story.cast.length ? <>
-                <SectionLabel>{t("story.cast")}</SectionLabel>
-                <Card>
-                    {story.cast.map((character) => <View key={character.id} style={{ gap: 2 }}>
-                        <Text style={{ color: theme.text, fontSize: 15, fontWeight: "600" }}>{character.name}</Text>
-                        {character.description ? <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{character.description}</Text> : null}
-                    </View>)}
-                </Card>
-            </> : null}
             <SectionLabel>{t("story.scenes")}</SectionLabel>
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>
                 {totalSec ? t("story.scenesSummary", { scenes: t("story.sceneCount", { count: scenes.length }), length: formatDuration(totalSec) }) : t("story.sceneCount", { count: scenes.length })}
@@ -247,7 +306,16 @@ function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; rel
                 scene={scene}
                 index={index}
                 count={scenes.length}
-                cast={story.cast}
+                cast={cast}
+                places={places}
+                onNewPlace={() => newPlaceFor(scene.key)}
+                placeEditor={(() => {
+                    const place = places.find((item) => item.key === scene.locationKey);
+                    return place && !place.id && bornIn[place.key] === scene.key
+                        ? <RefCard item={place} kind="background" editable={!busy} open onToggle={() => undefined}
+                            onChange={(patch) => patchRef(setPlaces, place.key, patch)} onRemove={() => removePlace(place.key)} />
+                        : null;
+                })()}
                 language={i18n.language}
                 editable={!busy}
                 onChange={(patch) => update(scene.key, patch)}
@@ -260,25 +328,27 @@ function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; rel
                 onDraft={() => scene.id && draftShots.mutate(scene.id)}
             />)}
             {scenes.length < STORY_LIMITS.maxScenes ? <Row style={{ justifyContent: "center" }}>
-                <Chip icon="add" label={t("story.addScene")} onPress={busy ? undefined : () => setScenes((current) => [...current, { key: `new-${++newScenes}`, title: "", summary: "", shots: [] }])} />
+                {/* A new scene stays where the last one is, until it picks another background. */}
+                <Chip icon="add" label={t("story.addScene")} onPress={busy ? undefined : () => setScenes((current) => [...current, { key: `scene-${++newScenes}`, title: "", summary: "", locationKey: current.at(-1)?.locationKey, shots: [] }])} />
             </Row> : null}
-            {dirty ? <Card>
-                <Text style={{ color: theme.textMuted, fontSize: 13 }}>{missingTitle ? t("story.missingTitle") : t("story.unsaved")}</Text>
-                <PrimaryButton label={save.isPending ? t("common:actions.saving") : t("common:actions.save")} disabled={busy || missingTitle} onPress={() => save.mutate()} />
-                <TextButton label={t("story.discardChanges")} disabled={busy} onPress={() => setScenes(scenesOf(story))} />
-            </Card> : <TextButton
+            {dirty ? null : <TextButton
                 label={draftScript.isPending ? t("story.draftingScript") : confirmRedraft ? t("story.confirmRedraft") : t("story.redraftScript")}
                 disabled={busy}
                 onPress={() => (confirmRedraft ? draftScript.mutate() : setConfirmRedraft(true))}
             />}
         </>}
+        {dirty ? <Card>
+            <Text style={{ color: theme.textMuted, fontSize: 13 }}>{missingTitle ? t("story.missingTitle") : missingName ? t("story.missingName") : t("story.unsaved")}</Text>
+            <PrimaryButton label={save.isPending ? t("common:actions.saving") : t("common:actions.save")} disabled={busy || missingTitle || missingName} onPress={() => save.mutate()} />
+            <TextButton label={t("story.discardChanges")} disabled={busy} onPress={reset} />
+        </Card> : null}
         {failure ? <Failure error={failure} reload={reload} /> : null}
         <StepNav onBack={onBack} nextLabel={t("common:actions.next")} nextDisabled={dirty || busy || !story.scenes.length} onNext={onNext} />
     </>;
 }
 
-function SceneCard({ scene, index, count, cast, language, editable, onChange, onMove, onRemove, note, onNote, drafting, canDraft, onDraft }: {
-    scene: SceneDraft; index: number; count: number; cast: Character[]; language: string; editable: boolean;
+function SceneCard({ scene, index, count, cast, places, onNewPlace, placeEditor, language, editable, onChange, onMove, onRemove, note, onNote, drafting, canDraft, onDraft }: {
+    scene: SceneDraft; index: number; count: number; cast: RefDraft[]; places: RefDraft[]; onNewPlace: () => void; placeEditor: ReactNode; language: string; editable: boolean;
     onChange: (patch: Partial<SceneDraft>) => void; onMove: (by: number) => void; onRemove: () => void;
     note: string; onNote: (note: string) => void; drafting: boolean; canDraft: boolean; onDraft: () => void;
 }) {
@@ -286,7 +356,8 @@ function SceneCard({ scene, index, count, cast, language, editable, onChange, on
     const theme = useTheme();
     const field = useFieldStyle();
     const seconds = (value: number) => formatNumber(language, value, { style: "unit", unit: "second", unitDisplay: "short" });
-    const names = new Map(cast.map((character) => [character.id, character.name]));
+    const names = new Map(cast.map((character) => [character.key, character.name]));
+    const place = places.find((item) => item.key === scene.locationKey);
     return <Card>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <Text style={{ flex: 1, color: theme.text, fontSize: 15, fontWeight: "700" }}>
@@ -302,6 +373,16 @@ function SceneCard({ scene, index, count, cast, language, editable, onChange, on
         <TextInput value={scene.summary} onChangeText={(summary) => onChange({ summary })} editable={editable} multiline maxLength={2000}
             placeholder={t("story.sceneSummary")} placeholderTextColor={theme.textMuted} accessibilityLabel={t("story.sceneSummary")}
             style={[field, { minHeight: 72, textAlignVertical: "top" }]} />
+        <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600" }}>{t("story.background")}</Text>
+        <Row>
+            {places.map((item) => <Chip key={item.key} label={item.name.trim() || t("story.unnamedBackground")} selected={item.key === scene.locationKey}
+                onPress={editable ? () => onChange({ locationKey: item.key === scene.locationKey ? undefined : item.key }) : undefined} />)}
+            <Chip icon="add" label={t("story.newBackground")} onPress={editable ? onNewPlace : undefined} />
+        </Row>
+        {placeEditor ? <View style={{ borderLeftWidth: 2, borderLeftColor: theme.accentStory, paddingLeft: space.sm }}>{placeEditor}</View>
+            : place?.refAssetIds.length ? <View style={{ flexDirection: "row", gap: space.xs }}>
+                {place.refAssetIds.slice(0, 5).map((id) => <RefThumb key={id} assetId={id} size={40} />)}
+            </View> : null}
         {scene.shots.length ? <View style={{ gap: space.sm, paddingTop: space.xs }}>
             {scene.shots.map((shot, number) => {
                 const people = shot.characterIds.map((id) => names.get(id)).filter((name): name is string => Boolean(name));

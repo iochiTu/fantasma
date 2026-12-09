@@ -474,4 +474,10 @@ const MIGRATIONS = [
     ALTER TABLE story_scenes ENABLE ROW LEVEL SECURITY;
     ALTER TABLE story_shots ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- A story's locations (the apps' "backgrounds": name, look, reference images) sit beside its cast as JSONB;
+    -- each scene names the one it happens in.
+    ALTER TABLE stories ADD COLUMN locations JSONB NOT NULL DEFAULT '[]';
+    ALTER TABLE story_scenes ADD COLUMN location_id TEXT;
+    `,
 ];

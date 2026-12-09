@@ -112,9 +112,10 @@ const scriptJson = JSON.stringify({
     title: "El zorro y la luna",
     logline: "Un zorro intenta tocar la luna.",
     cast: [{ name: "Rojo", description: "Un zorro rojo pequeño con una bufanda azul" }, { name: "Búho", description: "Un búho gris y viejo" }],
+    locations: [{ name: "La madriguera", description: "Una madriguera bajo un roble, de noche" }, { name: "La colina", description: "Una colina nevada bajo la luna llena" }, { name: "" }],
     scenes: [
-        { title: "La noche", summary: "Rojo mira la luna desde su madriguera.", targetSec: 20 },
-        { title: "La colina", summary: "Rojo sube la colina nevada; Búho le advierte.", targetSec: "lots" },
+        { title: "La noche", summary: "Rojo mira la luna desde su madriguera.", targetSec: 20, location: "la madriguera" },
+        { title: "La colina", summary: "Rojo sube la colina nevada; Búho le advierte.", targetSec: "lots", location: "La colina" },
         { title: "", summary: "untitled scenes are dropped" },
     ],
 });
@@ -138,6 +139,8 @@ test("the text model writes the outline, then each scene's shots, charged by tok
     assert.equal(script.logline, "Un zorro intenta tocar la luna.");
     assert.deepEqual(script.cast.map((character) => character.name), ["Rojo", "Búho"]);
     assert.deepEqual(script.scenes.map((scene) => [scene.title, scene.targetSec]), [["La noche", 20], ["La colina", 30]], "a scene without a usable length gets an even share");
+    assert.deepEqual(script.locations.map((location) => location.name), ["La madriguera", "La colina"], "nameless places are dropped");
+    assert.deepEqual(script.scenes.map((scene) => scene.locationId), script.locations.map((location) => location.id), "scenes name their place, whatever its case");
     const [system] = chat.requests[0].messages;
     assert.match(String(system.content), /in Spanish/);
     assert.match(String(system.content), /About 2 scenes/);
@@ -157,6 +160,8 @@ test("the text model writes the outline, then each scene's shots, charged by tok
     assert.match(shotPrompt, /scene 2, "La colina"/);
     assert.match(shotPrompt, /más primeros planos/);
     assert.match(shotPrompt, /- Rojo: Un zorro rojo/);
+    assert.match(shotPrompt, /takes place here.*La colina: Una colina nevada/);
+    assert.match(shotPrompt, /2\. La colina \[La colina\]/);
 
     const me = meResponseSchema.parse(await (await s.call("/v1/me")).json());
     assert.equal(me.credits.balance, 100 - outlined.credits - shotted.credits);
@@ -164,6 +169,9 @@ test("the text model writes the outline, then each scene's shots, charged by tok
     // Drafting the outline again keeps the cast (and the title and logline the story now has) and replaces the scenes.
     const again = await draft(await s.post(`/v1/stories/${created.id}/script/draft`, { version: 3 }));
     assert.deepEqual(again.story.cast.map((character) => character.id), [rojo.id, buho.id]);
+    assert.deepEqual(again.story.locations.map((location) => location.id), script.locations.map((location) => location.id), "and the locations, matched by name");
+    assert.deepEqual(again.story.scenes.map((scene) => scene.locationId), script.locations.map((location) => location.id));
+    assert.match(String(chat.requests[2].messages[0].content), /locations already exist/);
     assert.ok(again.story.scenes.every((scene) => scene.shots.length === 0 && !script.scenes.some((old) => old.id === scene.id)));
     assert.match(String(chat.requests[2].messages[0].content), /cast is already chosen/);
 });
@@ -238,6 +246,46 @@ test("an edited script keeps the ids it names, moves shots between scenes and de
     assert.equal((await s.call(`/v1/stories/${created.id}/script`, json({ method: "PUT" }, tooMany))).status, 422);
 });
 
+test("scenes happen in locations: drafted, reused, switched, and saved together with new ones", async () => {
+    const s = setup({ chat: mockChat() });
+    const created = await story(await create(s, { targetSec: 180 }));
+    const me = meResponseSchema.parse(await (await s.call("/v1/me")).json());
+    await s.services.store.createAsset({ id: "a_place", userId: me.user.id, kind: "image", contentType: "image/png", storageKey: `${me.user.id}/a_place.png`, bytes: 10, source: "upload", parentAssetIds: [] });
+    const script = (await draft(await s.post(`/v1/stories/${created.id}/script/draft`, { version: 1 }))).story;
+    const [home, away] = script.locations;
+    assert.deepEqual(script.locations.map((location) => location.name), ["Mock place 1", "Mock place 2"]);
+    assert.deepEqual(script.scenes.map((scene) => scene.locationId), [home.id, home.id, home.id, away.id, away.id]);
+
+    // The phone adds a place and moves a scene to it in one save; scenes may also share a place or have none.
+    const scenes = script.scenes.map((scene) => ({ id: scene.id, title: scene.title, summary: scene.summary, locationId: scene.locationId }));
+    scenes[1].locationId = "new_1";
+    scenes[2].locationId = "lo_unknown";
+    const saved = await story(await s.call(`/v1/stories/${created.id}/script`, json({ method: "PUT" }, {
+        version: 2,
+        locations: [{ id: home.id, name: "Home", description: "A burrow", refAssetIds: ["a_place"] }, { id: "new_1", name: "The moon" }],
+        cast: [{ id: script.cast[0].id, name: "Hero", description: "A red fox", refAssetIds: ["a_place"] }],
+        scenes,
+    })));
+    assert.deepEqual(saved.cast.map((character) => [character.id, character.name, character.refAssetIds]), [[script.cast[0].id, "Hero", ["a_place"]]], "the cast saves with the script");
+    const [kept, moon] = saved.locations;
+    assert.equal(kept.id, home.id, "a location the story has keeps its id");
+    assert.deepEqual([kept.name, kept.refAssetIds], ["Home", ["a_place"]]);
+    assert.match(moon.id, /^lo_/, "a new one gets a real id");
+    assert.deepEqual(saved.scenes.map((scene) => scene.locationId), [home.id, moon.id, undefined, undefined, undefined], "unknown and removed places are dropped");
+
+    // Renaming a location keeps its scenes; a removed one leaves them without a place.
+    const renamed = await story(await s.call(`/v1/stories/${created.id}`, json({ method: "PATCH" }, { version: 3, locations: [{ id: moon.id, name: "The Moon" }] })));
+    assert.deepEqual(renamed.scenes.map((scene) => scene.locationId), [undefined, moon.id, undefined, undefined, undefined]);
+    const res = await s.call(`/v1/stories/${created.id}`, json({ method: "PATCH" }, { version: 4, locations: [{ name: "X", refAssetIds: ["a_someone_elses"] }] }));
+    assert.deepEqual((await errorOf(res)).fields, { "locations.0.refAssetIds": ["not_found"] });
+
+    // A reference image deleted from the library drops out of the story.
+    const back = await story(await s.call(`/v1/stories/${created.id}`, json({ method: "PATCH" }, { version: 4, locations: [{ id: moon.id, name: "The Moon", refAssetIds: ["a_place"] }] })));
+    assert.deepEqual(back.locations[0].refAssetIds, ["a_place"]);
+    await s.services.database.query("DELETE FROM assets WHERE id = 'a_place'", []);
+    assert.deepEqual((await story(await s.call(`/v1/stories/${created.id}`))).locations[0].refAssetIds, []);
+});
+
 test("reference images must be the user's own images", async () => {
     const s = setup({ chat: mockChat() });
     const created = await story(await create(s));
@@ -273,7 +321,7 @@ test("outline and shot replies are tidied", () => {
     assert.equal(shots?.[0].durationSec, 6);
     assert.deepEqual(shots?.[0].characterIds, ["ch_1"]);
     assert.deepEqual([sceneCountFor(30), sceneCountFor(600), shotCountFor(1), shotCountFor(1000)], [1, 15, 1, 24]);
-    const record = { scenes: [], cast: [] } as unknown as StoryRecord;
+    const record = { scenes: [], cast: [], locations: [] } as unknown as StoryRecord;
     const resolved = resolveScript(record, [{ id: "x", title: "T", summary: "", shots: [{ id: "x", description: "d", camera: "", durationSec: 4, characterIds: [], transition: "cut" }] }]);
     assert.notEqual(resolved[0].id, resolved[0].shots[0].id, "unknown ids are replaced, never reused");
 });

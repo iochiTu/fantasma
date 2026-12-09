@@ -28,6 +28,7 @@ export const STORY_LIMITS = {
     maxShotsPerScene: 24,
     maxShots: 200,
     maxCast: 12,
+    maxLocations: 20,
     maxRefAssets: 8,
     noteChars: 500,
 } as const;
@@ -72,6 +73,8 @@ export const sceneSchema = z.object({
     summary: z.string().default(""),
     /** The length the script planned for the scene; its shots' lengths add up to roughly this. */
     targetSec: z.number().positive().optional(),
+    /** Where the scene happens: an id from the story's locations. Scenes sharing one look the same. */
+    locationId: z.string().optional(),
     shots: z.array(shotSchema),
 });
 export type Scene = z.infer<typeof sceneSchema>;
@@ -85,6 +88,19 @@ export const characterSchema = z.object({
     refAssetIds: z.array(z.string()).default([]),
 });
 export type Character = z.infer<typeof characterSchema>;
+
+/**
+ * A place scenes happen in (the "background" in the apps). Its look and reference images keep every shot there
+ * consistent; a scene moves somewhere else by picking another location.
+ */
+export const locationSchema = z.object({
+    id: z.string(),
+    name: z.string().min(1),
+    /** What the place looks like: setting, era, time of day, key objects, colors. */
+    description: z.string(),
+    refAssetIds: z.array(z.string()).default([]),
+});
+export type Location = z.infer<typeof locationSchema>;
 
 export const styleBibleSchema = z.object({
     preset: text(40).default("cinematic"),
@@ -113,6 +129,7 @@ export const storySchema = z.object({
     step: storyStepSchema.default("idea"),
     style: styleBibleSchema,
     cast: z.array(characterSchema).default([]),
+    locations: z.array(locationSchema).default([]),
     scenes: z.array(sceneSchema).default([]),
 });
 export type Story = z.infer<typeof storySchema>;
@@ -147,6 +164,18 @@ export const characterInputSchema = z.object({
 });
 export type CharacterInput = z.infer<typeof characterInputSchema>;
 
+/**
+ * A location as clients send it. An `id` the story has keeps that location; any other id (or none) makes a new one,
+ * and scenes sent in the same request may name it by that id until the server gives it a real one.
+ */
+export const locationInputSchema = z.object({
+    id: z.string().max(100).optional(),
+    name: z.string().trim().min(1).max(60),
+    description: text(1000).default(""),
+    refAssetIds: z.array(z.string()).max(STORY_LIMITS.maxRefAssets).default([]),
+});
+export type LocationInput = z.infer<typeof locationInputSchema>;
+
 /** POST /v1/stories */
 export const storyCreateRequestSchema = z.object({
     idea: z.string().trim().min(1).max(STORY_LIMITS.ideaChars),
@@ -162,7 +191,7 @@ export const storyCreateRequestSchema = z.object({
 export type StoryCreateRequest = z.infer<typeof storyCreateRequestSchema>;
 export type StoryCreateRequestInput = z.input<typeof storyCreateRequestSchema>;
 
-/** PATCH /v1/stories/:id: the fields to change. `style` and `cast` replace the whole style or cast. */
+/** PATCH /v1/stories/:id: the fields to change. `style`, `cast` and `locations` replace the whole style, cast or list. */
 export const storyUpdateRequestSchema = z.object({
     version: versionField,
     title: text(STORY_LIMITS.titleChars).optional(),
@@ -174,6 +203,7 @@ export const storyUpdateRequestSchema = z.object({
     contentLocale: z.string().min(2).max(35).optional(),
     style: styleBibleSchema.optional(),
     cast: z.array(characterInputSchema).max(STORY_LIMITS.maxCast).optional(),
+    locations: z.array(locationInputSchema).max(STORY_LIMITS.maxLocations).optional(),
     projectId: z.string().min(1).max(200).nullable().optional(),
 });
 export type StoryUpdateRequest = z.infer<typeof storyUpdateRequestSchema>;
@@ -197,20 +227,31 @@ export const sceneInputSchema = z.object({
     title: z.string().trim().min(1).max(STORY_LIMITS.titleChars),
     summary: text(2000).default(""),
     targetSec: z.number().positive().max(STORY_LIMITS.maxTargetSec).optional(),
+    /** A location of the story, or one sent in the same request's `locations`; none for no particular place. */
+    locationId: z.string().max(100).optional(),
     shots: z.array(shotInputSchema).max(STORY_LIMITS.maxShotsPerScene).default([]),
 });
 export type SceneInput = z.infer<typeof sceneInputSchema>;
 
-/** PUT /v1/stories/:id/script: the whole script, in order. Scenes and shots left out are deleted. */
+/**
+ * PUT /v1/stories/:id/script: the whole script, in order. Scenes and shots left out are deleted. With `cast` or
+ * `locations`, the story's cast or locations are replaced too, so a new place and the scenes moving to it (or a
+ * character's new reference images) are saved together with the scenes.
+ */
 export const storyScriptRequestSchema = z.object({
     version: versionField,
+    cast: z.array(characterInputSchema).max(STORY_LIMITS.maxCast).optional(),
+    locations: z.array(locationInputSchema).max(STORY_LIMITS.maxLocations).optional(),
     scenes: z.array(sceneInputSchema).max(STORY_LIMITS.maxScenes)
         .refine((scenes) => scenes.reduce((sum, scene) => sum + scene.shots.length, 0) <= STORY_LIMITS.maxShots, "too_many_shots"),
 });
 export type StoryScriptRequest = z.infer<typeof storyScriptRequestSchema>;
 export type StoryScriptRequestInput = z.input<typeof storyScriptRequestSchema>;
 
-/** POST /v1/stories/:id/script/draft. Replaces the scenes (and their shots); keeps a cast the story already has. */
+/**
+ * POST /v1/stories/:id/script/draft. Replaces the scenes (and their shots); keeps a cast the story already has and the
+ * locations it has (adding any new places the draft needs).
+ */
 export const storyScriptDraftRequestSchema = z.object({ version: versionField });
 
 /** POST /v1/stories/:id/scenes/:sceneId/shots/draft. Replaces that scene's shots. */

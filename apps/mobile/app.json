@@ -111,6 +111,14 @@
         }
       ],
       "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Fantasmai lets you pick photos to use as reference images for your characters and backgrounds.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
       "expo-sharing",
       "expo-notifications",
       [
