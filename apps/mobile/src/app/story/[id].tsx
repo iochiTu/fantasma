@@ -9,13 +9,14 @@ import { errorCode, api } from "../../api";
 import { useAuth } from "../../auth";
 import { AiConsentGate } from "../../components/aiConsent";
 import { Failure, IconButton, IdeaFields, StepHeader, StepNav, useFieldStyle, type IdeaValues } from "../../components/story";
+import { StoryboardStep } from "../../components/storyBoard";
 import { CastStep } from "../../components/storyCast";
 import { RefCard, RefThumb, type RefDraft } from "../../components/storyRefs";
 import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, type ScreenScroll, TextButton } from "../../components/ui";
 import { forgetStory, storyChanged, useModels, useStory } from "../../queries";
 import { space, useTheme } from "../../theme";
 
-/** A saved story (PLAN.md §6.3): the five-step stepper. Idea, Script and Cast & look work; the later steps are still to come. */
+/** A saved story (PLAN.md §6.3): the five-step stepper. Idea, Script, Cast & look and Storyboard work; Clips is still to come. */
 export default function StoryScreen() {
     return <AiConsentGate><StoryLoader /></AiConsentGate>;
 }
@@ -66,6 +67,7 @@ function StoryStepper({ story, reload }: { story: StoryRecord; reload: () => voi
         {step === 0 ? <IdeaStep story={story} reload={reload} onNext={() => setStep(1)} />
             : step === 1 ? <ScriptStep story={story} reload={reload} onBack={() => setStep(0)} onNext={() => setStep(2)} />
                 : step === 2 ? <CastStep story={story} reload={reload} onBack={() => setStep(1)} onNext={() => setStep(3)} />
+                : step === 3 ? <StoryboardStep story={story} reload={reload} onBack={() => setStep(2)} onNext={() => setStep(4)} />
                 : <>
                     <Card><Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{t("story.stepComingSoon")}</Text></Card>
                     <StepNav onBack={() => setStep(step - 1)} nextLabel={step === STORY_STEPS.length - 1 ? t("common:actions.done") : t("common:actions.next")}

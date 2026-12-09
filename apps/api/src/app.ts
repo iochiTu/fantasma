@@ -466,6 +466,18 @@ export function createApp(services: Services) {
         return c.json(await services.stories.generateSheet(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
     });
 
+    /** A shot's keyframe: starts an image job, recorded as one of the shot's takes. */
+    app.post("/v1/stories/:id/shots/:shotId/keyframes", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json(await services.stories.generateKeyframe(c.get("user"), c.req.param("id"), c.req.param("shotId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+    });
+
+    /** Picks a shot's keyframe. */
+    app.patch("/v1/stories/:id/shots/:shotId", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json({ story: await services.stories.updateShot(c.get("user"), c.req.param("id"), c.req.param("shotId"), body) });
+    });
+
     app.get("/v1/generations", async (c) => {
         const rows = await store.listJobs(c.get("user").id, clampLimit(c.req.query("limit"), 20, 100));
         return c.json({ jobs: await jobsToContract(store, rows, signerFor(c)) });

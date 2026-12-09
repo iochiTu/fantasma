@@ -494,4 +494,8 @@ const MIGRATIONS = [
     CREATE INDEX story_takes_story ON story_takes(story_id, created_at DESC);
     ALTER TABLE story_takes ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- The keyframe picked for a shot (an image asset); without one the shot uses its newest keyframe take.
+    ALTER TABLE story_shots ADD COLUMN keyframe_asset_id TEXT;
+    `,
 ];

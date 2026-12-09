@@ -157,10 +157,12 @@ export type StoryWrite = {
     scenes?: SceneWrite[];
     /** One scene's shots: its shots left out are deleted. */
     sceneShots?: { sceneId: string; shots: ShotWrite[] };
+    /** The keyframe picked for one shot of the story. */
+    shotKeyframe?: { shotId: string; assetId: string };
 };
-/** What a take belongs to: a character's or a location's reference sheets (shots come with keyframes). */
-export type TakeTarget = "character" | "location";
-/** Sheets shown per character or location: the newest ones. */
+/** What a take belongs to: a character's or a location's reference sheets, or a shot's keyframes. */
+export type TakeTarget = "character" | "location" | "shot";
+/** Takes shown per character, location or shot: the newest ones. */
 const TAKES_PER_TARGET = 12;
 export type StoryWriteResult = { ok: true; story: StoryRecord } | { ok: false; reason: "not_found" | "conflict" };
 
@@ -285,13 +287,21 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
             id: String(scene.id), order: Number(scene.position), title: String(scene.title), summary: String(scene.summary),
             ...(scene.target_sec === null || scene.target_sec === undefined ? {} : { targetSec: Number(scene.target_sec) }),
             ...(typeof scene.location_id === "string" && locationIds.has(scene.location_id) ? { locationId: scene.location_id } : {}),
-            shots: (byScene.get(String(scene.id)) ?? []).map((shot) => ({
-                id: String(shot.id), order: Number(shot.position), description: String(shot.description), camera: String(shot.camera),
-                durationSec: Number(shot.duration_sec), characterIds: json<string[]>(shot.character_ids).filter((id) => castIds.has(id)),
-                ...(shot.dialogue === null || shot.dialogue === undefined ? {} : { dialogue: String(shot.dialogue) }),
-                ...(shot.voiceover === null || shot.voiceover === undefined ? {} : { voiceover: String(shot.voiceover) }),
-                transition: shot.transition as StoryRecord["scenes"][number]["shots"][number]["transition"], takes: [],
-            })),
+            shots: (byScene.get(String(scene.id)) ?? []).map((shot) => {
+                const shotTakes = takes.get(`shot:${String(shot.id)}`) ?? [];
+                // The keyframe picked, while its file exists; else the newest one made, so a batch needs no picking.
+                const picked = typeof shot.keyframe_asset_id === "string" && (!live || live.has(shot.keyframe_asset_id)) ? shot.keyframe_asset_id : undefined;
+                const keyframeAssetId = picked ?? shotTakes.find((take) => take.status === "succeeded" && take.assetId)?.assetId;
+                return {
+                    id: String(shot.id), order: Number(shot.position), description: String(shot.description), camera: String(shot.camera),
+                    durationSec: Number(shot.duration_sec), characterIds: json<string[]>(shot.character_ids).filter((id) => castIds.has(id)),
+                    ...(shot.dialogue === null || shot.dialogue === undefined ? {} : { dialogue: String(shot.dialogue) }),
+                    ...(shot.voiceover === null || shot.voiceover === undefined ? {} : { voiceover: String(shot.voiceover) }),
+                    transition: shot.transition as StoryRecord["scenes"][number]["shots"][number]["transition"],
+                    ...(keyframeAssetId ? { keyframeAssetId } : {}),
+                    takes: shotTakes.map((take) => ({ ...take, selected: !!take.assetId && take.assetId === keyframeAssetId })),
+                };
+            }),
         })),
         version: Number(row.version), createdAt: time(row.created_at), updatedAt: time(row.updated_at),
     };
@@ -1012,7 +1022,7 @@ export class Store {
         if (!row) return undefined;
         const scenes = await this.all(sql, "SELECT * FROM story_scenes WHERE story_id = $1 ORDER BY position, id", storyId);
         const shots = await this.all(sql, "SELECT * FROM story_shots WHERE story_id = $1 ORDER BY position, id", storyId);
-        const refs = storyRefIds(row);
+        const refs = [...storyRefIds(row), ...shots.flatMap((shot) => (typeof shot.keyframe_asset_id === "string" ? [shot.keyframe_asset_id] : []))];
         const live = refs.length ? new Set((await this.all(sql, "SELECT id FROM assets WHERE user_id = $1 AND id = ANY($2::text[])", userId, refs)).map((asset) => String(asset.id))) : undefined;
         const takes = await this.all(sql, `SELECT t.id, t.target_kind, t.target_id, t.created_at, j.status, j.model_id, j.prompt, j.held_credits, j.charged_credits,
                 (SELECT a.id FROM assets a WHERE a.job_id = j.id AND a.user_id = $2 ORDER BY a.created_at, a.id LIMIT 1) AS asset_id
@@ -1048,7 +1058,7 @@ export class Store {
      * Changes a story if it is still at `version`, bumping the version: its fields, its whole script, or one
      * scene's shots. Scene and shot ids must already be the story's own or new ones (the caller picks them).
      */
-    async writeStory({ userId, storyId, version, fields = {}, scenes, sceneShots }: StoryWrite): Promise<StoryWriteResult> {
+    async writeStory({ userId, storyId, version, fields = {}, scenes, sceneShots, shotKeyframe }: StoryWrite): Promise<StoryWriteResult> {
         return this.db.transaction(async (tx): Promise<StoryWriteResult> => {
             const params: unknown[] = [storyId, userId, version, iso(this.now())];
             const sets = ["version = version + 1", "updated_at = $4"];
@@ -1078,6 +1088,9 @@ export class Store {
             if (sceneShots) {
                 await this.upsertShots(tx, storyId, sceneShots.sceneId, sceneShots.shots);
                 await this.run(tx, "DELETE FROM story_shots WHERE story_id = $1 AND scene_id = $2 AND NOT (id = ANY($3::text[]))", storyId, sceneShots.sceneId, sceneShots.shots.map((shot) => shot.id));
+            }
+            if (shotKeyframe) {
+                await this.run(tx, "UPDATE story_shots SET keyframe_asset_id = $3 WHERE story_id = $1 AND id = $2", storyId, shotKeyframe.shotId, shotKeyframe.assetId);
             }
             return { ok: true, story: (await this.readStory(tx, storyId, userId))! };
         });

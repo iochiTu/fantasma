@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import {
-    SHOT_TRANSITIONS, STORY_LIMITS, sceneShotsDraftRequestSchema, snapDuration, storyCreateRequestSchema, storyScriptDraftRequestSchema,
-    storyImageModel, storyScriptRequestSchema, storySheetRequestSchema, storyUpdateRequestSchema, textCredits,
-    type AspectRatio, type Character, type CharacterFields, type CharacterInput, type Location, type LocationFields, type LocationInput, type Scene,
-    type SceneInput, type StoryRecord, type StorySummary, type StyleBible,
+    SHOT_TRANSITIONS, STORY_LIMITS, sceneShotsDraftRequestSchema, shotUpdateRequestSchema, snapDuration, storyCreateRequestSchema, storyKeyframeRequestSchema,
+    storyImageModel, storyScriptDraftRequestSchema, storyScriptRequestSchema, storySheetRequestSchema, storyUpdateRequestSchema, textCredits,
+    type AspectRatio, type Character, type CharacterFields, type CharacterInput, type Location, type LocationFields, type LocationInput, type ModelCatalogEntry,
+    type Scene, type SceneInput, type Shot, type StoryRecord, type StorySummary, type StyleBible,
 } from "@fantasmai/contracts";
 import { chatUsage } from "@fantasmai/model-gateway";
 import type { Catalog } from "./catalog";
@@ -217,6 +217,55 @@ export function sheetPrompt(story: StoryRecord, target: "character" | "location"
     ].join("\n"), 4000);
 }
 
+/** The characters a shot shows and the place its scene happens in. */
+function shotCast(story: StoryRecord, scene: Scene, shot: Shot) {
+    return {
+        people: story.cast.filter((character) => shot.characterIds.includes(character.id)),
+        place: story.locations.find((location) => location.id === scene.locationId),
+    };
+}
+
+/**
+ * The reference images for a shot's keyframe, at most `max`: the first image of each character in it, of the place and
+ * of the style, then the second of each, and so on, so every one of them is shown even when the model takes few.
+ */
+export function keyframeRefs(story: StoryRecord, scene: Scene, shot: Shot, max: number): string[] {
+    const { people, place } = shotCast(story, scene, shot);
+    const groups = [...people.map((character) => character.refAssetIds), place?.refAssetIds ?? [], story.style.refAssetIds];
+    const longest = Math.max(0, ...groups.map((ids) => ids.length));
+    const refs: string[] = [];
+    for (let index = 0; index < longest; index++) {
+        for (const ids of groups) if (ids[index] && !refs.includes(ids[index]) && refs.length < max) refs.push(ids[index]);
+    }
+    return refs;
+}
+
+/**
+ * The prompt for a shot's keyframe: the frame its clip starts from, showing what the shot describes, at the scene's
+ * place, with the characters in it as their looks and reference images have them, in the story's style.
+ */
+export function keyframePrompt(story: StoryRecord, scene: Scene, shot: Shot, { note, withRefs }: { note?: string; withRefs: boolean }): string {
+    const { people, place } = shotCast(story, scene, shot);
+    const scenePart = [scene.title, scene.summary].filter(Boolean).join(": ");
+    return cut([
+        "Keyframe for a shot in a video story: a single still frame, the first frame of the shot, framed as the camera sees it.",
+        `Shot: ${shot.description}`,
+        ...(shot.camera ? [`Camera: ${shot.camera}`] : []),
+        ...(scenePart ? [`Scene: ${cut(scenePart, 600)}`] : []),
+        ...(place ? [`Place: ${placeLine(place)}`] : []),
+        ...(people.length ? [`Characters: ${people.map((character) => `${character.name}: ${character.description || character.name}`).join("; ")}`] : []),
+        ...(withRefs ? ["Keep each character's face, hair, body and clothes, and the place's layout, objects and colors, exactly as in the reference images; use them for nothing else."] : []),
+        "No text, captions, subtitles or watermarks.",
+        `Style: ${styleLine(story.style)}`,
+        ...(note ? [`Also: ${note}`] : []),
+        ...(story.style.negative ? [`Avoid: ${story.style.negative}`] : []),
+    ].join("\n"), 4000);
+}
+
+/** The aspect a model makes closest to the one wanted: it, if the model can, else the model's first. */
+const aspectFor = (model: Pick<ModelCatalogEntry, "aspectRatios">, wanted: AspectRatio): AspectRatio =>
+    !model.aspectRatios || model.aspectRatios.includes(wanted) ? wanted : model.aspectRatios[0]!;
+
 /** Development without a text provider: an outline made from the idea itself, so the rest of the flow can be tried. */
 export function mockScript(story: StoryRecord): ScriptDraft {
     const count = sceneCountFor(story.targetSec);
@@ -370,24 +419,59 @@ export class StoryService {
      * reference images and the story's style, recorded as one of its takes. Reads the saved story; doesn't change it.
      */
     async generateSheet(user: UserRow, storyId: string, input: unknown, { apiKeyId }: Options): Promise<{ story: StoryRecord; takeId: string }> {
-        const { catalog, jobs, store } = this.deps;
+        const { jobs, store } = this.deps;
         const request = storySheetRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
         const item = (request.target === "character" ? story.cast : story.locations).find((entry) => entry.id === request.targetId);
         if (!item) throw new ApiError("NOT_FOUND");
         if (item.locked) throw new ApiError("VALIDATION_FAILED", { targetId: ["locked"] });
-        const model = catalog.get(request.modelId ?? storyImageModel(catalog.publicEntries())?.id ?? "");
-        if (!model?.enabled || model.kind !== "image") throw new ApiError("MODEL_UNAVAILABLE");
+        const model = this.imageModel(request.modelId);
         const refs = [...new Set([...item.refAssetIds, ...story.style.refAssetIds])].slice(0, model.maxReferenceImages ?? STORY_LIMITS.maxRefAssets);
-        // A character's three views sit side by side; a place is framed like the story.
-        const wanted: AspectRatio = request.target === "character" ? "16:9" : story.aspect;
-        const aspectRatio = !model.aspectRatios || model.aspectRatios.includes(wanted) ? wanted : model.aspectRatios[0];
         const { job } = await jobs.create(user, {
             kind: "image", modelId: model.id, prompt: sheetPrompt(story, request.target, item, { note: request.note, withRefs: refs.length > 0 }),
-            referenceAssetIds: refs, aspectRatio, count: 1,
+            // A character's three views sit side by side; a place is framed like the story.
+            referenceAssetIds: refs, aspectRatio: aspectFor(model, request.target === "character" ? "16:9" : story.aspect), count: 1,
         }, { apiKeyId });
         const takeId = await store.addStoryTake({ storyId, target: request.target, targetId: item.id, jobId: job.id });
         return { story: await this.get(user.id, storyId), takeId };
+    }
+
+    /**
+     * Starts a shot's keyframe: an image job (charged like any other) from the shot, its scene's place, the reference
+     * images of its characters and place, and the story's style, recorded as one of the shot's takes. Reads the saved
+     * story; doesn't change it.
+     */
+    async generateKeyframe(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId }: Options): Promise<{ story: StoryRecord; takeId: string }> {
+        const request = storyKeyframeRequestSchema.parse(input);
+        const story = await this.get(user.id, storyId);
+        const scene = story.scenes.find((entry) => entry.shots.some((shot) => shot.id === shotId));
+        const shot = scene?.shots.find((entry) => entry.id === shotId);
+        if (!scene || !shot) throw new ApiError("NOT_FOUND");
+        const model = this.imageModel(request.modelId);
+        const refs = keyframeRefs(story, scene, shot, model.maxReferenceImages ?? STORY_LIMITS.maxRefAssets);
+        const { job } = await this.deps.jobs.create(user, {
+            kind: "image", modelId: model.id, prompt: keyframePrompt(story, scene, shot, { note: request.note, withRefs: refs.length > 0 }),
+            referenceAssetIds: refs, aspectRatio: aspectFor(model, story.aspect), count: 1,
+        }, { apiKeyId });
+        const takeId = await this.deps.store.addStoryTake({ storyId, target: "shot", targetId: shot.id, jobId: job.id });
+        return { story: await this.get(user.id, storyId), takeId };
+    }
+
+    /** Picks a shot's keyframe: one of the user's images (the apps offer the shot's takes). */
+    async updateShot(user: UserRow, storyId: string, shotId: string, input: unknown): Promise<StoryRecord> {
+        const { version, keyframeAssetId } = shotUpdateRequestSchema.parse(input);
+        const story = await this.current(user.id, storyId, version);
+        if (!story.scenes.some((scene) => scene.shots.some((shot) => shot.id === shotId))) throw new ApiError("NOT_FOUND");
+        await this.checkImages(user.id, [keyframeAssetId], "keyframeAssetId");
+        return this.write({ userId: user.id, storyId, version, shotKeyframe: { shotId, assetId: keyframeAssetId } });
+    }
+
+    /** The image model a sheet or keyframe uses: the one asked for, else storyImageModel's choice. */
+    private imageModel(modelId: string | undefined) {
+        const { catalog } = this.deps;
+        const model = catalog.get(modelId ?? storyImageModel(catalog.publicEntries())?.id ?? "");
+        if (!model?.enabled || model.kind !== "image") throw new ApiError("MODEL_UNAVAILABLE");
+        return model;
     }
 
     async delete(userId: string, storyId: string): Promise<void> {

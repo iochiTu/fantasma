@@ -17,6 +17,7 @@ import {
     storyListResponseSchema,
     storyResponseSchema,
     storySheetResponseSchema,
+    storyTakeResponseSchema,
     type ApiErrorCode,
     type ContentReportRequestInput,
     type GenerationRequest,
@@ -26,6 +27,8 @@ import {
     type StoryCreateRequestInput,
     type StoryScriptRequestInput,
     type StorySheetRequestInput,
+    type ShotUpdateRequestInput,
+    type StoryKeyframeRequestInput,
     type StoryUpdateRequestInput,
 } from "@fantasmai/contracts";
 import { accessToken } from "./auth";
@@ -130,6 +133,12 @@ export const api = {
         request(`/v1/stories/${encodeURIComponent(id)}/scenes/${encodeURIComponent(sceneId)}/shots/draft`, storyDraftResponseSchema, { method: "POST", body }),
     /** Starts a reference sheet for a character or a background (charged); the story comes back with it as a running take. */
     generateSheet: (id: string, body: StorySheetRequestInput) => request(`/v1/stories/${encodeURIComponent(id)}/sheets`, storySheetResponseSchema, { method: "POST", body }),
+    /** Starts a shot's keyframe (charged); the story comes back with it as a running take. RATE_LIMITED while too many jobs run. */
+    generateKeyframe: (id: string, shotId: string, body: StoryKeyframeRequestInput) =>
+        request(`/v1/stories/${encodeURIComponent(id)}/shots/${encodeURIComponent(shotId)}/keyframes`, storyTakeResponseSchema, { method: "POST", body }),
+    /** Picks a shot's keyframe. */
+    updateShot: (id: string, shotId: string, body: ShotUpdateRequestInput) =>
+        request(`/v1/stories/${encodeURIComponent(id)}/shots/${encodeURIComponent(shotId)}`, storyResponseSchema, { method: "PATCH", body }),
     deleteStory: (id: string) => request(`/v1/stories/${encodeURIComponent(id)}`, noContent, { method: "DELETE" }),
     assets: (cursor?: string) => request(`/v1/assets?limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, assetListSchema),
     images: (cursor?: string) => request(`/v1/assets?kind=image&limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, assetListSchema),

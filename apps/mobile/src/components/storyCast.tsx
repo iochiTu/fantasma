@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { STORY_LIMITS, storyImageModel, type AspectRatio, type Character, type Location, type StoryRecord, type StoryUpdateRequestInput, type Take } from "@fantasmai/contracts";
+import { STORY_LIMITS, storyImageModel, takeIsRunning, type AspectRatio, type Character, type Location, type StoryRecord, type StoryUpdateRequestInput, type Take } from "@fantasmai/contracts";
 import { formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
@@ -32,7 +32,7 @@ const styleOf = (story: StoryRecord): StyleDraft => ({ preset: story.style.prese
 const tidyStyle = (style: StyleDraft): StyleDraft => ({ ...style, palette: style.palette.trim(), lighting: style.lighting.trim() });
 
 /** Sheet tile sizes: characters are drawn three times side by side (16:9); places are framed like the story. */
-const TILE: Record<AspectRatio, { width: number; height: number }> = { "16:9": { width: 128, height: 72 }, "9:16": { width: 54, height: 96 }, "1:1": { width: 84, height: 84 } };
+export const TILE: Record<AspectRatio, { width: number; height: number }> = { "16:9": { width: 128, height: 72 }, "9:16": { width: 54, height: 96 }, "1:1": { width: 84, height: 84 } };
 
 /**
  * The Cast & look step (PLAN.md §6.3): the story's style, then a reference sheet for each character and background.
@@ -204,14 +204,21 @@ function SheetCard({ story, kind, item, modelId, price, blocked, footnote, onFai
     </Card>;
 }
 
-/** A sheet: its image once made (outlined when it is a reference image), a spinner while it is being made. */
-function TakeTile({ take, size, disabled, onPress }: { take: Take; size: { width: number; height: number }; disabled: boolean; onPress: () => void }) {
+/**
+ * A sheet or keyframe: its image once made (outlined when it is used: a reference image, or the shot's keyframe), a
+ * spinner while it is being made.
+ */
+export function TakeTile({ take, size, disabled, onPress, kind = "sheet" }: {
+    take: Take; size: { width: number; height: number }; disabled: boolean; onPress: () => void; kind?: "sheet" | "keyframe";
+}) {
     const { t } = useTranslation("mobile");
     const theme = useTheme();
     const asset = useAsset(take.assetId ?? "").data?.asset;
-    const running = take.status === "queued" || take.status === "running";
+    const running = takeIsRunning(take);
     const failed = take.status === "failed" || take.status === "canceled";
-    const label = running ? t("story.sheetRunning") : failed ? t("story.sheetFailed") : take.selected ? t("story.sheetUsed") : t("story.sheetUnused");
+    const label = running ? t("story.sheetRunning") : failed ? t("story.sheetFailed")
+        : kind === "keyframe" ? (take.selected ? t("story.keyframeUsed") : t("story.keyframeUnused"))
+            : take.selected ? t("story.sheetUsed") : t("story.sheetUnused");
     return <View style={{ gap: 4, alignItems: "center" }}>
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: take.selected, disabled: disabled || !take.assetId }} accessibilityLabel={label}
             disabled={disabled || !take.assetId} onPress={onPress}

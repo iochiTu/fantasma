@@ -38,8 +38,8 @@ export const STORY_TARGETS_SEC = [60, 180, 300, 600] as const;
 const text = (max: number) => z.string().trim().max(max);
 
 /**
- * One generated try at something: a reference sheet for a character or a location (the Cast & Look step), and later a
- * shot's keyframe or clip. It is a generation job; its status, image and price are the job's.
+ * One generated try at something: a reference sheet for a character or a location (the Cast & Look step), a shot's
+ * keyframe (the Storyboard step), and later a shot's clip. It is a generation job; its status, image and price are the job's.
  */
 export const takeSchema = z.object({
     id: z.string(),
@@ -50,7 +50,7 @@ export const takeSchema = z.object({
     seed: z.number().int().optional(),
     status: generationStatusSchema,
     credits: z.number().int().nonnegative(),
-    /** For a sheet: its image is one of the character's or location's reference images. */
+    /** For a sheet: its image is one of the character's or location's reference images. For a keyframe: it is the shot's keyframe. */
     selected: z.boolean(),
     createdAt: z.string().optional(),
 });
@@ -68,6 +68,12 @@ export const shotSchema = z.object({
     dialogue: z.string().optional(),
     voiceover: z.string().optional(),
     transition: shotTransitionSchema.default("cut"),
+    /**
+     * The still the shot's clip starts from: the keyframe picked (PATCH /v1/stories/:id/shots/:shotId), else the newest
+     * keyframe made for it. None until one is made.
+     */
+    keyframeAssetId: z.string().optional(),
+    /** Keyframes made for it, newest first (read only: POST /v1/stories/:id/shots/:shotId/keyframes adds one). */
     takes: z.array(takeSchema).default([]),
 });
 export type Shot = z.infer<typeof shotSchema>;
@@ -300,23 +306,46 @@ export const storySheetRequestSchema = z.object({
 export type StorySheetRequest = z.infer<typeof storySheetRequestSchema>;
 export type StorySheetRequestInput = z.input<typeof storySheetRequestSchema>;
 
+/**
+ * POST /v1/stories/:id/shots/:shotId/keyframes: draw the shot's keyframe (its first frame) from its description and
+ * camera, the scene's background, the reference images of the characters in it and of the background, and the story's
+ * style. Like a sheet it is an image job recorded as a take, needs no version and doesn't change the story. A shot
+ * without a picked keyframe uses its newest one, so a batch needs no picking. Each user runs only a few jobs at a time
+ * (RATE_LIMITED past that): clients start a batch a few at a time.
+ */
+export const storyKeyframeRequestSchema = z.object({
+    modelId: z.string().min(1).optional(),
+    note: text(STORY_LIMITS.noteChars).optional(),
+});
+export type StoryKeyframeRequestInput = z.input<typeof storyKeyframeRequestSchema>;
+
+/** PATCH /v1/stories/:id/shots/:shotId: pick the shot's keyframe (one of the user's images, usually one of its takes). */
+export const shotUpdateRequestSchema = z.object({
+    version: versionField,
+    keyframeAssetId: z.string().min(1).max(100),
+});
+export type ShotUpdateRequestInput = z.input<typeof shotUpdateRequestSchema>;
+
 /** The image model stories use by default: an enabled one that takes reference images, the quality tier first. */
 export function storyImageModel<T extends Pick<ModelCatalogEntry, "enabled" | "capabilities" | "tier">>(models: T[]): T | undefined {
     const usable = models.filter((model) => model.enabled && model.capabilities.includes("image_edit_multi_ref"));
     return usable.find((model) => model.tier === "quality") ?? usable[0];
 }
 
-/** Sheets still being made: clients poll the story while there are any. */
-export function storyHasRunningTakes(story: Pick<Story, "cast" | "locations">): boolean {
-    return [...story.cast, ...story.locations].some((item) => item.takes.some((take) => take.status === "queued" || take.status === "running"));
+export const takeIsRunning = (take: Pick<Take, "status">) => take.status === "queued" || take.status === "running";
+
+/** Sheets or keyframes still being made: clients poll the story while there are any. */
+export function storyHasRunningTakes(story: Pick<Story, "cast" | "locations" | "scenes">): boolean {
+    return [...story.cast, ...story.locations, ...storyShots(story)].some((item) => item.takes.some(takeIsRunning));
 }
 
 // ── Responses ───────────────────────────────────────────────────────────────
 
 export const storyResponseSchema = z.object({ story: storyRecordSchema });
 
-/** POST /v1/stories/:id/sheets (202): the story with the new take in it. */
-export const storySheetResponseSchema = z.object({ story: storyRecordSchema, takeId: z.string() });
+/** POST /v1/stories/:id/sheets and /shots/:shotId/keyframes (202): the story with the new take in it. */
+export const storyTakeResponseSchema = z.object({ story: storyRecordSchema, takeId: z.string() });
+export const storySheetResponseSchema = storyTakeResponseSchema;
 
 export const storyDraftResponseSchema = z.object({
     story: storyRecordSchema,

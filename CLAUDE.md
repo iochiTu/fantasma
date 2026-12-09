@@ -71,6 +71,13 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   lists the newest takes per target with their job's status and image, `selected` when the image is in the target's `refAssetIds`.
   Picking a take is an ordinary story PATCH of `refAssetIds`. `locked` on a character or location (kept when an update leaves it out)
   refuses new sheets and makes the phone read-only; the phone polls the story while a take runs.
+  Storyboard (phone step 4, `src/components/storyBoard.tsx`): `POST /v1/stories/:id/shots/:shotId/keyframes` (`{modelId?, note?}`,
+  no `version`, 202) starts a keyframe take (target `shot`) built by `keyframePrompt` from the shot, its scene's place, its cast and the
+  style, with `keyframeRefs` (each character's and the place's first image, then the style, then second images…, up to the model's
+  limit) in the story's aspect. A shot's `keyframeAssetId` is the picked one (`story_shots.keyframe_asset_id`, set with
+  `PATCH /v1/stories/:id/shots/:shotId` `{version, keyframeAssetId}`; a script PUT keeps it) while that file exists, else the newest
+  finished take. "Make missing keyframes" starts them from the phone 3 at a time (the server allows 4 active jobs per user;
+  `RATE_LIMITED` waits and retries), so the batch stops if the screen closes.
   Credit packs (`/v1/billing/*`) sell through Stripe Checkout with `STRIPE_SECRET_KEY` (use an `sk_test_` key; payments that
   clear later need the webhook: `stripe listen --forward-to localhost:8787/v1/billing/webhook` and its `STRIPE_WEBHOOK_SECRET`);
   without a key a mock adds the credits without paying.

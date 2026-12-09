@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { apiErrorSchema, assetSchema, generationJobResponseSchema, meResponseSchema, storyDraftResponseSchema, storyListResponseSchema, storyResponseSchema, storySheetResponseSchema, type StoryRecord } from "@fantasmai/contracts";
+import { apiErrorSchema, assetSchema, generationJobResponseSchema, meResponseSchema, storyDraftResponseSchema, storyListResponseSchema, storyHasRunningTakes, storyResponseSchema, storySheetResponseSchema, storyTakeResponseSchema, type StoryRecord } from "@fantasmai/contracts";
 import { createMockAdapter, createMockChatProvider, type ChatProvider, type ChatRequest } from "@fantasmai/model-gateway";
-import { parseScript, parseShots, resolveScript, sceneCountFor, sheetPrompt, shotCountFor, styleLine } from "../src/stories.ts";
+import { keyframePrompt, keyframeRefs, parseScript, parseShots, resolveScript, sceneCountFor, sheetPrompt, shotCountFor, styleLine } from "../src/stories.ts";
 import { fakeAdapter, setup, type Setup } from "./helpers.ts";
 
 /** A text provider that answers each request with the next of `replies`. */
@@ -415,4 +415,95 @@ test("sheet prompts follow the style bible", () => {
     const prompt = sheetPrompt(record, "character", { name: "Rojo", description: "" }, { withRefs: false });
     assert.ok(prompt.includes("Character: Rojo: Rojo"));
     assert.ok(!prompt.includes("reference images") && !prompt.includes("Avoid"));
+});
+
+test("keyframes: drawn from the shot, its cast, place and style; the newest is used until one is picked", async () => {
+    const s = setup({ chat: mockChat() });
+    const me = meResponseSchema.parse(await (await s.call("/v1/me")).json());
+    const upload = async () => assetSchema.parse((await (await s.call("/v1/assets", { method: "POST", body: png(), headers: { "Content-Type": "application/octet-stream" } })).json()).asset).id;
+    const [face, side, room, look] = [await upload(), await upload(), await upload(), await upload()];
+    const created = await story(await create(s, { aspect: "9:16", targetSec: 60 }));
+    const outlined = (await draft(await s.post(`/v1/stories/${created.id}/script/draft`, { version: created.version }))).story;
+    const scene = outlined.scenes[0];
+    const shotted = (await draft(await s.post(`/v1/stories/${created.id}/scenes/${scene.id}/shots/draft`, { version: outlined.version }))).story;
+    const hero = shotted.cast[0];
+    const place = shotted.locations.find((location) => location.id === scene.locationId)!;
+    const ready = await story(await s.call(`/v1/stories/${created.id}`, json({ method: "PATCH" }, {
+        version: shotted.version, style: { ...shotted.style, refAssetIds: [look] },
+        cast: [{ id: hero.id, name: hero.name, description: "A small red fox", refAssetIds: [face, side] }],
+        locations: shotted.locations.map((location) => ({ id: location.id, name: location.name, description: location.description, refAssetIds: location.id === place.id ? [room] : [] })),
+    })));
+    const shot = ready.scenes[0].shots[0];
+    assert.deepEqual(shot.characterIds, [hero.id]);
+    assert.equal(shot.keyframeAssetId, undefined);
+
+    const keyframe = (shotId: string, body: Record<string, unknown> = {}, user?: string) => s.post(`/v1/stories/${created.id}/shots/${shotId}/keyframes`, body, user);
+    const res = await keyframe(shot.id, { note: "low sun" });
+    assert.equal(res.status, 202, await res.clone().text());
+    const started = storyTakeResponseSchema.parse(await res.json());
+    assert.equal(started.story.version, ready.version, "a keyframe doesn't change the story");
+    assert.equal(started.story.scenes[0].shots[0].takes[0].id, started.takeId);
+    assert.ok(storyHasRunningTakes(started.story));
+
+    // One image of each reference first (character, place, style), then the rest; framed like the story.
+    const [job] = await s.services.store.listJobs(me.user.id, 10);
+    assert.deepEqual(job.parentAssetIds, [face, room, look, side]);
+    assert.equal(job.request.kind === "image" && job.request.aspectRatio, "9:16");
+    for (const part of ["Keyframe for a shot", `Shot: ${shot.description}`, `Camera: ${shot.camera}`, `Place: ${place.name}: ${place.description}`,
+        `Characters: ${hero.name}: A small red fox`, "Also: low sun", "No text", "as in the reference images"]) {
+        assert.ok(job.prompt.includes(part), `${part} in ${job.prompt}`);
+    }
+    await s.advance(1000);
+    await s.advance(1000);
+    const first = (await story(await s.call(`/v1/stories/${created.id}`))).scenes[0].shots[0];
+    assert.equal(first.takes[0].status, "succeeded");
+    assert.equal(first.keyframeAssetId, first.takes[0].assetId, "the only keyframe is used without picking");
+    assert.equal(first.takes[0].selected, true);
+
+    // A newer one takes over until one is picked; a pick changes the story (and needs its version).
+    await keyframe(shot.id);
+    await s.advance(1000);
+    await s.advance(1000);
+    const two = await story(await s.call(`/v1/stories/${created.id}`));
+    const [newer, older] = two.scenes[0].shots[0].takes;
+    assert.equal(two.scenes[0].shots[0].keyframeAssetId, newer.assetId);
+    const pick = (shotId: string, body: Record<string, unknown>, user?: string) => s.call(`/v1/stories/${created.id}/shots/${shotId}`, json({ method: "PATCH", user }, body));
+    const picked = await story(await pick(shot.id, { version: two.version, keyframeAssetId: older.assetId }));
+    assert.equal(picked.version, two.version + 1);
+    assert.equal(picked.scenes[0].shots[0].keyframeAssetId, older.assetId);
+    assert.deepEqual(picked.scenes[0].shots[0].takes.map((take) => take.selected), [false, true]);
+    assert.equal((await errorOf(await pick(shot.id, { version: two.version, keyframeAssetId: newer.assetId }))).code, "STORY_CHANGED");
+    assert.equal((await pick("sh_nope", { version: picked.version, keyframeAssetId: newer.assetId })).status, 404);
+    assert.equal((await pick(shot.id, { version: picked.version, keyframeAssetId: "a_nope" })).status, 422);
+    assert.equal((await pick(shot.id, { version: picked.version, keyframeAssetId: newer.assetId }, "bob00001")).status, 404);
+    assert.equal((await keyframe("sh_nope")).status, 404);
+    assert.equal((await keyframe(shot.id, {}, "bob00001")).status, 404);
+
+    // Saving the script keeps the pick; deleting the picked image falls back to the newest keyframe.
+    const saved = await story(await s.call(`/v1/stories/${created.id}/script`, json({ method: "PUT" }, {
+        version: picked.version,
+        scenes: picked.scenes.map((entry) => ({ id: entry.id, title: entry.title, summary: entry.summary, locationId: entry.locationId, shots: entry.shots.map((item) => ({
+            id: item.id, description: `${item.description}!`, camera: item.camera, durationSec: item.durationSec, characterIds: item.characterIds, transition: item.transition,
+        })) })),
+    })));
+    assert.equal(saved.scenes[0].shots[0].keyframeAssetId, older.assetId);
+    assert.equal((await s.call(`/v1/assets/${older.assetId}`, { method: "DELETE" })).status, 204);
+    const after = (await story(await s.call(`/v1/stories/${created.id}`))).scenes[0].shots[0];
+    assert.equal(after.keyframeAssetId, newer.assetId);
+    assert.deepEqual(after.takes.map((take) => take.id), [newer.id]);
+});
+
+test("keyframe prompts and references", () => {
+    const record = {
+        style: { preset: "anime", palette: "", lighting: "", lens: "", negative: "", refAssetIds: ["s1"] },
+        cast: [{ id: "c1", name: "Rojo", description: "", refAssetIds: ["r1", "r2"] }, { id: "c2", name: "Azul", description: "an owl", refAssetIds: ["a1"] }],
+        locations: [{ id: "l1", name: "Forest", description: "", refAssetIds: [] }],
+    } as unknown as StoryRecord;
+    const scene = { id: "sc", order: 0, title: "Night", summary: "", locationId: "l1", shots: [] };
+    const shot = { id: "sh", order: 0, description: "They look up", camera: "", durationSec: 6, characterIds: ["c2", "c1"], transition: "cut" as const, takes: [] };
+    assert.deepEqual(keyframeRefs(record, scene, shot, 8), ["r1", "a1", "s1", "r2"], "the story's cast order");
+    assert.deepEqual(keyframeRefs(record, scene, shot, 2), ["r1", "a1"]);
+    const prompt = keyframePrompt(record, scene, shot, { withRefs: false });
+    for (const part of ["Shot: They look up", "Scene: Night", "Place: Forest: Forest", "Characters: Rojo: Rojo; Azul: an owl", "Style: anime film"]) assert.ok(prompt.includes(part), part);
+    assert.ok(!prompt.includes("Camera:") && !prompt.includes("reference images"));
 });
