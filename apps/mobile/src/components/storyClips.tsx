@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
-    STORY_LIMITS, shotClipCredits, storyMinuteCredits, storyRenderPlan, storyVideoModel, takeIsRunning, type ModelCatalogEntry, type RenderResolution, type Scene,
+    STORY_LIMITS, clippableShots, continuesFrom, shotClipCredits, shotClipRunning, storyMinuteCredits, storyRenderPlan, storyVideoModel, takeIsRunning, type ModelCatalogEntry, type RenderResolution, type Scene,
     type Shot, type StoryRecord, type Take,
 } from "@fantasmai/contracts";
 import { formatList, formatNumber } from "@fantasmai/i18n";
@@ -22,25 +22,6 @@ import { StoryVideo } from "./storyVoice";
 import { Card, Chip, PrimaryButton, Row, TextButton } from "./ui";
 
 const RATIO = { "16:9": 16 / 9, "9:16": 9 / 16, "1:1": 1 } as const;
-
-const clipRunning = (shot: Shot) => shot.clipTakes.some(takeIsRunning);
-
-/** The shot a "continue" shot picks up from: the one before it in the story. */
-const continuesFrom = (shots: Shot[], shot: Shot): Shot | undefined =>
-    shot.transition === "continue" ? shots[shots.findIndex((entry) => entry.id === shot.id) - 1] : undefined;
-
-/**
- * The shots a clip can be made for: those with a keyframe, and "continue" shots once the shot before has a clip (or is
- * getting one), since the server starts them from its last frame.
- */
-function clippable(shots: Shot[]): Set<string> {
-    const can = new Set<string>();
-    shots.forEach((shot, index) => {
-        const previous = shot.transition === "continue" ? shots[index - 1] : undefined;
-        if (shot.keyframeAssetId || (previous && (previous.clipAssetId || clipRunning(previous) || can.has(previous.id)))) can.add(shot.id);
-    });
-    return can;
-}
 
 const runningClips = (shots: Shot[]) => shots.reduce((sum, shot) => sum + shot.clipTakes.filter(takeIsRunning).length, 0);
 
@@ -68,11 +49,11 @@ export function ClipsStep({ story, reload, onBack, onDone }: { story: StoryRecor
     const model = storyVideoModel(useModels().data?.models ?? []);
     const scenes = byOrder(story.scenes);
     const shots = scenes.flatMap((scene) => byOrder(scene.shots));
-    const can = clippable(shots);
+    const can = clippableShots(shots);
     const keyed = shots.filter((shot) => can.has(shot.id));
     const done = keyed.filter((shot) => shot.clipAssetId).length;
     /** A shot still to animate: it can be, has no clip, and none is being made. */
-    const needsClip = (shot: Shot) => can.has(shot.id) && !shot.clipAssetId && !clipRunning(shot);
+    const needsClip = (shot: Shot) => can.has(shot.id) && !shot.clipAssetId && !shotClipRunning(shot);
     const missing = shots.filter(needsClip);
     const [open, setOpen] = useState<string>();
     const [confirm, setConfirm] = useState(false);
@@ -83,7 +64,7 @@ export function ClipsStep({ story, reload, onBack, onDone }: { story: StoryRecor
         // A "continue" shot waits while the clip it picks up from is being made, queued or just started.
         ready: (_kind, shot, pending) => {
             const previous = continuesFrom(shots, shot);
-            return !previous || Boolean(previous.clipAssetId) || !(clipRunning(previous) || pending.some((item) => item.shotId === previous.id));
+            return !previous || Boolean(previous.clipAssetId) || !(shotClipRunning(previous) || pending.some((item) => item.shotId === previous.id));
         },
         start: (_kind, shot) => api.generateClip(story.id, shot.id, { modelId: model?.id }),
     });

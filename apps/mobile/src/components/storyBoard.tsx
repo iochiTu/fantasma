@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { STORY_LIMITS, storyImageModel, storySpeechModel, takeIsRunning, type AspectRatio, type ModelCatalogEntry, type Scene, type Shot, type StoryRecord, type Take } from "@fantasmai/contracts";
+import { STORY_LIMITS, shotNeedsKeyframe, storyImageModel, storySpeechModel, takeIsRunning, type AspectRatio, type ModelCatalogEntry, type Scene, type Shot, type StoryRecord, type Take } from "@fantasmai/contracts";
 import { formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
@@ -21,8 +21,6 @@ const PREVIEW_WIDTH: Record<AspectRatio, DimensionValue> = { "16:9": "100%", "9:
 const RATIO: Record<AspectRatio, number> = { "16:9": 16 / 9, "9:16": 9 / 16, "1:1": 1 };
 
 export const byOrder = <T extends { order: number }>(items: T[]) => [...items].sort((a, b) => a.order - b.order);
-/** A shot still to start: no keyframe, and none being made. */
-const needsKeyframe = (shot: Shot) => !shot.keyframeAssetId && !shot.takes.some(takeIsRunning);
 const runningTakes = (shots: Shot[]) => shots.reduce((sum, shot) => sum + shot.takes.filter(takeIsRunning).length, 0);
 
 /**
@@ -42,14 +40,14 @@ export function StoryboardStep({ story, reload, onBack, onNext }: { story: Story
     const scenes = byOrder(story.scenes);
     const shots = scenes.flatMap((scene) => byOrder(scene.shots));
     const done = shots.filter((shot) => shot.keyframeAssetId).length;
-    const missing = shots.filter(needsKeyframe);
+    const missing = shots.filter(shotNeedsKeyframe);
     const [open, setOpen] = useState<string>();
     const [confirm, setConfirm] = useState(false);
     const [failure, setFailure] = useState<unknown>();
     // Keyframes and lines waiting to be started, first in line first; the rest of the batch is dropped if the screen closes.
     const { queue, active: running, waiting, enqueue, stop } = useStartQueue<"keyframe" | "voice">({
         story, shots, running: runningTakes(shots) + runningVoices(shots), onFailure: setFailure,
-        needs: (kind, shot) => (kind === "keyframe" ? needsKeyframe : needsVoice)(shot),
+        needs: (kind, shot) => (kind === "keyframe" ? shotNeedsKeyframe : needsVoice)(shot),
         start: (kind, shot) => (kind === "keyframe" ? api.generateKeyframe(story.id, shot.id, { modelId: model?.id }) : api.generateVoiceLine(story.id, shot.id)),
     });
     const number = (value: number) => formatNumber(i18n.language, value);

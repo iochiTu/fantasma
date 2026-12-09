@@ -1257,6 +1257,125 @@
         "expired": "这个请求已过期或已处理。请从应用中重新开始连接。",
         "unknown": "出了点问题，请重试。"
       }
+    },
+    "stories": {
+      "title": "故事",
+      "listHint": "你的长篇故事。在手机 App 中编写剧本和角色；在这里制作关键帧、配音和片段，并渲染视频。",
+      "empty": "还没有故事。在 Fantasmai 手机 App 中开始一个，它就会出现在这里。",
+      "loadFailed": "无法加载你的故事。",
+      "shots_other": "{{count}} 个镜头",
+      "updated": "更新于{{time}}",
+      "back": "全部故事",
+      "noShots": "这个故事还没有镜头。请先在手机 App 中编写剧本。",
+      "sceneNoShots": "这个场景还没有镜头。",
+      "starting": "正在开始…",
+      "inUse": "使用中",
+      "useTake": "使用这一版",
+      "openCanvas": "打开画布",
+      "layOut": "铺到画布上",
+      "layOutAgain": "铺到新画布上",
+      "layingOut": "正在铺开…",
+      "layOutHint": "把关键帧、片段和台词放到一张新画布上，每个场景一组。",
+      "layOutFailed": "无法把故事铺到画布上。",
+      "skipped_other": "{{count}} 个没有关键帧的镜头被略过。",
+      "noKeyframes": "请先为至少一个镜头制作关键帧。",
+      "costSoFar": "这个故事目前已花费 {{credits}}。",
+      "costPerMinute": "这个故事目前已花费 {{credits}}（成片每分钟 {{perMinute}}）。",
+      "batch": {
+        "progress": "{{running}} 个进行中，{{waiting}} 个等待开始",
+        "stop": "停止开始新任务",
+        "cost": "需要 {{credits}}。",
+        "hint": "页面打开时会每次开始几个。",
+        "start": "开始"
+      },
+      "keyframes": {
+        "title": "关键帧",
+        "hint": "每个镜头一张静帧，根据角色、地点和风格生成。片段从它开始。",
+        "done": "{{total}} 个镜头中有 {{done}} 个已有关键帧",
+        "make_other": "制作缺少的 {{count}} 个关键帧",
+        "confirm_other": "为 {{count}} 个镜头制作关键帧？"
+      },
+      "voice": {
+        "title": "配音",
+        "hint": "每个镜头的旁白和对白，用故事的声音朗读。",
+        "label": "声音",
+        "done": "{{total}} 句台词中已朗读 {{done}} 句",
+        "none": "没有镜头需要朗读台词。",
+        "make_other": "朗读缺少的 {{count}} 句台词",
+        "confirm_other": "朗读 {{count}} 句台词？"
+      },
+      "voices": {
+        "calmWoman": "沉稳女声",
+        "wiseWoman": "睿智女声",
+        "friendlyMan": "亲切男声",
+        "deepMan": "低沉男声",
+        "patientMan": "耐心男声"
+      },
+      "clips": {
+        "title": "片段",
+        "hint": "每个镜头从关键帧动起来。衔接上一镜的镜头从上一个片段的结尾开始。",
+        "done": "{{total}} 个镜头中有 {{done}} 个已有片段",
+        "make_other": "制作缺少的 {{count}} 个片段",
+        "confirm_other": "为 {{count}} 个镜头制作片段？"
+      },
+      "animatic": {
+        "title": "动态分镜",
+        "hint": "关键帧按镜头时长停留，配上台词和字幕：在为片段付费前先预览。",
+        "make": "制作动态分镜",
+        "again": "重新制作动态分镜",
+        "running": "正在制作动态分镜…",
+        "failed": "动态分镜制作失败，请重试。"
+      },
+      "render": {
+        "title": "成片",
+        "hint": "每个镜头的片段（还没有片段时用其关键帧静止画面）配上台词和字幕，并在下方播放你的音乐。",
+        "make": "渲染视频",
+        "again": "重新渲染",
+        "running": "正在渲染视频…",
+        "failed": "视频渲染失败，请重试。",
+        "wait": "请等待正在制作的内容完成。",
+        "quality": "画质",
+        "quality_720p": "720p",
+        "quality_1080p": "1080p",
+        "stills_other": "{{count}} 个镜头还没有片段，将显示其关键帧。"
+      },
+      "music": {
+        "label": "音乐",
+        "add": "添加音乐",
+        "remove": "移除音乐",
+        "saving": "正在保存…",
+        "hint": "你自己的音频文件。在视频下方播放，朗读台词时会自动调低。"
+      },
+      "shot": {
+        "keyframes": "关键帧",
+        "clips": "片段",
+        "line": "台词配音",
+        "takesHint": "点击某一版即可使用。",
+        "noKeyframeYet": "还没有关键帧。",
+        "noClipYet": "还没有片段。",
+        "keyframeNote": "下一张关键帧要改什么（可选）",
+        "clipNote": "画面应该如何运动（可选）",
+        "makeKeyframe": "制作关键帧",
+        "anotherKeyframe": "再做一张",
+        "makeClip": "制作片段",
+        "anotherClip": "再做一个片段",
+        "readLine": "朗读台词",
+        "readAgain": "重新朗读",
+        "clipLabel": "{{shot}}的片段",
+        "keyframeRunning": "正在制作关键帧…",
+        "keyframeReady": "已有关键帧",
+        "noKeyframe": "没有关键帧",
+        "voiceReading": "正在朗读…",
+        "voiceReady": "台词已朗读",
+        "voiceChanged": "台词在朗读后有改动",
+        "voiceNotYet": "台词未朗读",
+        "clipRunning": "正在制作片段…",
+        "clipReady": "已有片段",
+        "clipNotYet": "没有片段",
+        "clipWaits": "等待上一个片段",
+        "clipNeedsKeyframe": "需要关键帧才能制作片段",
+        "continues": "衔接上一个镜头"
+      }
     }
   },
   "agent": {

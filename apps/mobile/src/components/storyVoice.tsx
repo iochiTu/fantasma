@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
-    SPEECH_VOICES, animaticPlan, shotVoiceLine, speechCredits, storyVoice, takeIsRunning, type ModelCatalogEntry, type Shot, type SpeechVoice, type StoryRecord,
+    SPEECH_VOICES, animaticPlan, shotNeedsVoice, shotVoiceLine, speechCredits, storyVoice, takeIsRunning, type ModelCatalogEntry, type Shot, type SpeechVoice, type StoryRecord,
 } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
@@ -23,8 +23,7 @@ const VOICE_KEYS = {
 } as const satisfies Record<SpeechVoice, string>;
 const RATIO = { "16:9": 16 / 9, "9:16": 9 / 16, "1:1": 1 } as const;
 
-/** A shot whose line still has to be read: it has one, it isn't read as it is now, and no reading is running. */
-export const needsVoice = (shot: Shot) => Boolean(shotVoiceLine(shot)) && !shot.voiceAssetId && !shot.voiceTakes.some(takeIsRunning);
+export const needsVoice = shotNeedsVoice;
 export const runningVoices = (shots: Shot[]) => shots.reduce((sum, shot) => sum + shot.voiceTakes.filter(takeIsRunning).length, 0);
 
 /** Credits to read these shots' lines, or undefined when the speech model isn't priced per character. */

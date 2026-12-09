@@ -4,6 +4,7 @@ import { registerAccountMenu } from "./account";
 import { registerCloudScripts } from "./scripts";
 import { registerGenerationCost } from "./cost";
 import { registerModelSettings } from "./model-settings";
+import { registerStoriesPage } from "./stories/page";
 import { accessToken, supabase } from "./auth";
 import { confirmReturnedPurchase } from "./billing";
 import { refreshCredits } from "./credits";
@@ -20,6 +21,7 @@ export function connectCloud(session: Session) {
     registerCloudScripts();
     registerGenerationCost();
     registerModelSettings();
+    registerStoriesPage();
     void refreshCredits();
     void redeemPendingInvite();
     void confirmReturnedPurchase();

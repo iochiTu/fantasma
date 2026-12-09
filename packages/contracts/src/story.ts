@@ -379,6 +379,40 @@ export function storyHasRunningTakes(story: Pick<Story, "cast" | "locations" | "
         || [story.animatic, story.render].some((take) => !!take && takeIsRunning(take));
 }
 
+// ── Batches: what "Make missing …" still has to start ───────────────────────
+
+/** A shot still to start a keyframe for: it has none, and none is being made. */
+export function shotNeedsKeyframe(shot: Pick<Shot, "keyframeAssetId" | "takes">): boolean {
+    return !shot.keyframeAssetId && !shot.takes.some(takeIsRunning);
+}
+
+/** A shot whose line still has to be read: it has one, it isn't read as it is now, and no reading is running. */
+export function shotNeedsVoice(shot: Pick<Shot, "dialogue" | "voiceover" | "voiceAssetId" | "voiceTakes">): boolean {
+    return Boolean(shotVoiceLine(shot)) && !shot.voiceAssetId && !shot.voiceTakes.some(takeIsRunning);
+}
+
+export function shotClipRunning(shot: Pick<Shot, "clipTakes">): boolean {
+    return shot.clipTakes.some(takeIsRunning);
+}
+
+/** The shot a "continue" shot picks up from: the one before it in story order (`shots`). */
+export function continuesFrom<T extends Pick<Shot, "id" | "transition">>(shots: T[], shot: T): T | undefined {
+    return shot.transition === "continue" ? shots[shots.findIndex((entry) => entry.id === shot.id) - 1] : undefined;
+}
+
+/**
+ * The ids of the shots (in story order) a clip can be made for: those with a keyframe, and "continue" shots once the
+ * shot before has a clip, is getting one or can get one, since the server starts them from its last frame.
+ */
+export function clippableShots(shots: Pick<Shot, "id" | "transition" | "keyframeAssetId" | "clipAssetId" | "clipTakes">[]): Set<string> {
+    const can = new Set<string>();
+    shots.forEach((shot, index) => {
+        const previous = shot.transition === "continue" ? shots[index - 1] : undefined;
+        if (shot.keyframeAssetId || (previous && (previous.clipAssetId || shotClipRunning(previous) || can.has(previous.id)))) can.add(shot.id);
+    });
+    return can;
+}
+
 // ── Voice lines and the animatic ────────────────────────────────────────────
 
 /** The voice a story's lines are read in. */

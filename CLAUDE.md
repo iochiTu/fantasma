@@ -150,6 +150,11 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Channels shows the Fantasmai models instead (`provideChannelSettings()`). Plugin installs are off too. Account menu →
   Buy credits opens Checkout, which returns with `?purchase=<id>` (confirmed at startup). Without those
   variables it is upstream's local-only workbench.
+  Stories (cloud mode only, `apps/web/src/cloud/stories/`): a built-in page in the sidebar (`registerStoriesPage()`, route
+  `/extensions/builtin%3Afantasmai-stories`, `?story=<id>` opens one) with the phone's Storyboard and Clips steps: takes to pick,
+  "Make missing keyframes / lines / clips" (one start queue, 3 at a time, `useStartQueue` in `state.ts`), the animatic and the render.
+  Asset links expire, so `loadAsset` refetches them. "Lay out on canvas" copies the story's files into browser storage and builds a
+  canvas with a group per scene (`storyCanvasGraph`, pure, tested), then PATCHes the story's `projectId`. Scripts are written on the phone.
   `startBrowser()` takes adapter wrappers for this (`packages/workbench/src/startup/browser.ts`), and generate buttons show
   a cost the host provides (`provideGenerationCost()`); keep new cloud behavior in `apps/web/src/cloud/`. To try two devices in one browser, also open `http://device-b.localhost:3100` (separate storage).
 - Agents (Claude, ChatGPT, Cursor, scripts) use an account through personal API keys (`fm_…`, account menu → Agents & API;
