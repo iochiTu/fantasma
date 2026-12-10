@@ -17,7 +17,9 @@ RUN pnpm --filter @infinite-canvas/web build
 
 FROM nginx:1.27-alpine
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Fantasmai's nginx config: upstream's plus security headers (CSP, no framing).
+COPY deploy/fly/web-nginx.conf /etc/nginx/conf.d/default.conf
+COPY deploy/fly/web-security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY apps/web/docker-entrypoint.sh /docker-entrypoint.d/40-runtime-config.sh
 RUN chmod +x /docker-entrypoint.d/40-runtime-config.sh
 EXPOSE 3000

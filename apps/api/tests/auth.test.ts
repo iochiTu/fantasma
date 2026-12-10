@@ -110,8 +110,13 @@ test("config picks the sign-in mode and refuses unsafe production settings", () 
     assert.throws(() => loadConfig({ AUTH_MODE: "magic" }), /must be "supabase" or "dev"/);
     assert.throws(() => loadConfig({ NODE_ENV: "production", MEDIA_SIGNING_SECRET: "s" }), /can't run in production/);
     assert.throws(() => loadConfig({ NODE_ENV: "production", SUPABASE_URL: PROJECT }), /MEDIA_SIGNING_SECRET/);
-    assert.throws(() => loadConfig({ NODE_ENV: "production", SUPABASE_URL: PROJECT, MEDIA_SIGNING_SECRET: "s" }), /DATABASE_URL/);
-    const production = loadConfig({ NODE_ENV: "production", SUPABASE_URL: PROJECT, MEDIA_SIGNING_SECRET: "s", DATABASE_URL: "postgresql://db.example/fantasmai" });
+    assert.throws(() => loadConfig({ NODE_ENV: "production", SUPABASE_URL: PROJECT, MEDIA_SIGNING_SECRET: "s" }), /too short/);
+    const SECRET = "0123456789abcdef0123456789abcdef";
+    assert.throws(() => loadConfig({ NODE_ENV: "production", SUPABASE_URL: PROJECT, MEDIA_SIGNING_SECRET: SECRET }), /PUBLIC_BASE_URL/);
+    assert.throws(() => loadConfig({ NODE_ENV: "production", SUPABASE_URL: PROJECT, MEDIA_SIGNING_SECRET: SECRET, PUBLIC_BASE_URL: "http://api.example" }), /PUBLIC_BASE_URL/);
+    const safe = { NODE_ENV: "production", SUPABASE_URL: PROJECT, MEDIA_SIGNING_SECRET: SECRET, PUBLIC_BASE_URL: "https://api.example" };
+    assert.throws(() => loadConfig(safe), /DATABASE_URL/);
+    const production = loadConfig({ ...safe, DATABASE_URL: "postgresql://db.example/fantasmai" });
     assert.equal(production.production, true);
     assert.equal(production.databaseUrl, "postgresql://db.example/fantasmai");
 });

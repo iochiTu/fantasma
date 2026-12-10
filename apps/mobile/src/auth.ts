@@ -1,12 +1,26 @@
 import "react-native-url-polyfill/auto";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient, type Session } from "@supabase/supabase-js";
+import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { onDevMachine } from "./devMachine";
+import { chunkedSecureStorage } from "./sessionStorage";
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ? onDevMachine(process.env.EXPO_PUBLIC_SUPABASE_URL) : undefined;
 const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+/**
+ * The session's home: the Keychain / Android Keystore on phones, readable only on this device once it has been
+ * unlocked, and kept out of backups (sessionStorage.ts). The web build has no secure store, so it uses
+ * AsyncStorage (the browser's localStorage) there.
+ */
+const SECURE_OPTIONS: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
+const sessionStorage = Platform.OS === "web" ? AsyncStorage : chunkedSecureStorage({
+    getItem: (key) => SecureStore.getItemAsync(key, SECURE_OPTIONS),
+    setItem: (key, value) => SecureStore.setItemAsync(key, value, SECURE_OPTIONS),
+    removeItem: (key) => SecureStore.deleteItemAsync(key, SECURE_OPTIONS),
+}, AsyncStorage);
 
 /**
  * Supabase Auth, when the project is configured (apps/mobile/.env). Without it, development builds sign
@@ -14,7 +28,7 @@ const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
  */
 export const supabase = SUPABASE_URL && SUPABASE_KEY
     ? createClient(SUPABASE_URL, SUPABASE_KEY, {
-        auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+        auth: { storage: sessionStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
     })
     : null;
 

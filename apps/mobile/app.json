@@ -139,7 +139,8 @@
         }
       ],
       "./plugins/android-launch-mode.js",
-      "expo-font"
+      "expo-font",
+      "expo-secure-store"
     ]
   }
 }

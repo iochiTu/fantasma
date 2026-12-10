@@ -41,10 +41,14 @@ const API_PORT = 8787;
 /** For routes that answer 204 No Content. */
 const noContent = { parse: (): void => undefined };
 
-/** Where the API runs. EXPO_PUBLIC_API_URL wins; otherwise port 8787 on the machine serving the app. */
+/**
+ * Where the API runs. EXPO_PUBLIC_API_URL wins; otherwise port 8787 on the machine serving the app. Release
+ * builds send the session token with every call, so they talk to an https address only.
+ */
 export function apiBaseUrl(): string {
-    const configured = process.env.EXPO_PUBLIC_API_URL;
-    if (configured) return configured.replace(/\/$/, "");
+    const configured = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, "");
+    if (!__DEV__ && !configured?.startsWith("https://")) throw new ApiClientError("NETWORK", 0);
+    if (configured) return configured;
     return `http://${devMachineHost()}:${API_PORT}`;
 }
 

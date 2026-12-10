@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+const headers = read("../../../deploy/fly/web-security-headers.conf");
+const policy = /Content-Security-Policy "([^"]+)"/.exec(headers)?.[1] ?? "";
+const directive = (name: string) => policy.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name} `)) ?? "";
+
+test("every inline script in index.html is allowed by its hash, and nothing else inline is", () => {
+    const inline = [...read("../index.html").matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+    assert.ok(inline.length > 0);
+    const scriptSrc = directive("script-src");
+    for (const body of inline) {
+        const hash = createHash("sha256").update(body).digest("base64");
+        assert.ok(scriptSrc.includes(`'sha256-${hash}'`), `index.html changed an inline script: put 'sha256-${hash}' in deploy/fly/web-security-headers.conf`);
+    }
+    assert.ok(!scriptSrc.includes("'unsafe-inline'") && !scriptSrc.includes("'unsafe-eval'"));
+});
+
+test("the app can't be framed and plugins and base tags can't be injected", () => {
+    assert.equal(directive("frame-ancestors"), "frame-ancestors 'none'");
+    assert.equal(directive("object-src"), "object-src 'none'");
+    assert.equal(directive("base-uri"), "base-uri 'self'");
+    assert.match(headers, /X-Frame-Options "DENY"/);
+});

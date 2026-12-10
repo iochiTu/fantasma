@@ -10,6 +10,7 @@ import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
+import { secureHeaders } from "hono/secure-headers";
 import { streamSSE } from "hono/streaming";
 import { ZodError } from "zod";
 import { MAX_IMAGE_BYTES, apiKeyMayUse, apiKeyToContract, hashApiKeySecret, isApiKeyToken, newApiKeySecret, waitForJob } from "./agents";
@@ -102,6 +103,16 @@ export function createApp(services: Services) {
     const resourceMetadataUrl = (c: Context<Env>) => `${apiOrigin(c)}${PROTECTED_RESOURCE_METADATA_PATH}${c.req.path === MCP_PATH ? MCP_PATH : ""}`;
 
     app.use("*", requestId());
+    // The API answers with JSON, files and the two legal pages: nothing it serves runs scripts or may be framed,
+    // so a file someone managed to store as HTML or SVG can't run on this origin. Files stay loadable from the
+    // web app's origin (<img>/<video> without CORS), hence a cross-origin resource policy.
+    app.use("*", secureHeaders({
+        contentSecurityPolicy: { defaultSrc: ["'none'"], styleSrc: ["'unsafe-inline'"], imgSrc: ["'self'", "data:"], mediaSrc: ["'self'"], frameAncestors: ["'none'"], baseUri: ["'none'"], formAction: ["'none'"] },
+        crossOriginResourcePolicy: "cross-origin",
+        xFrameOptions: "DENY",
+        referrerPolicy: "strict-origin-when-cross-origin",
+        strictTransportSecurity: "max-age=31536000",
+    }));
     const allowOrigin = (origin: string, c: Context<Env>) => c.req.path.startsWith(WELL_KNOWN) ? "*" : isAllowedOrigin(config, origin) ? origin : null;
     app.use("*", cors({ origin: allowOrigin, allowHeaders: ["Content-Type", "Authorization", "Accept-Language", "If-Match", "If-None-Match", IDEMPOTENCY_HEADER, "Mcp-Protocol-Version", "Mcp-Session-Id"], exposeHeaders: ["Content-Language", "X-Request-Id", "ETag", "WWW-Authenticate"], maxAge: 3600 }));
     app.use("*", async (c, next) => {

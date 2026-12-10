@@ -178,7 +178,13 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   repo root, which is the build context). The API ships as one esbuild bundle (`pnpm --filter @fantasmai/api build`);
   the web image bakes `VITE_*` in at build time from `deploy/fly/web.toml`. `.dockerignore` keeps `.env` files, `.data`
   and Supabase's signing key out of builds; keep it that way when adding local-only files.
-- Mobile: `pnpm --filter @fantasmai/mobile start`. It finds the API on the dev machine at port 8787, or `EXPO_PUBLIC_API_URL`.
+  The web image serves security headers from `deploy/fly/web-security-headers.conf` (CSP without inline scripts or eval,
+  no framing, so the OAuth consent page can't be clickjacked); changing the inline script in `apps/web/index.html` needs
+  its new hash there (`apps/web/tests/csp.test.ts` says which). The API sends its own (`secureHeaders` in `app.ts`), and
+  production refuses to start without an https `PUBLIC_BASE_URL` or with a `MEDIA_SIGNING_SECRET` under 32 characters.
+- Mobile: `pnpm --filter @fantasmai/mobile start`. It finds the API on the dev machine at port 8787, or `EXPO_PUBLIC_API_URL`
+  (release builds call only an https one). The Supabase session lives in the Keychain / Android Keystore (expo-secure-store,
+  in pieces: `src/sessionStorage.ts`, tested with `pnpm --filter @fantasmai/mobile test`), not AsyncStorage.
   Build screens on `Screen` (`src/components/ui.tsx`): it keeps the focused field above the keyboard (react-native-keyboard-controller;
   Android draws edge to edge, so the window doesn't shrink for the keyboard). Android checks run in Expo Go on an emulator (no push there).
   Store builds: `apps/mobile/RELEASE.md` (EAS profiles in `eas.json`, all on staging; what needs Apple/Google/Expo accounts).

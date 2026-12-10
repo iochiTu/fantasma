@@ -93,6 +93,20 @@ test("request locale prefers ?locale, then the profile, then Accept-Language", (
     assert.equal(requestLocale({ acceptLanguage: "de-DE" }), "en");
 });
 
+test("every response forbids framing and scripts, but files stay loadable from the web app", async () => {
+    const { app } = setup();
+    for (const path of ["/health", "/legal/privacy", "/v1/me"]) {
+        const res = await app.request(path);
+        const csp = res.headers.get("content-security-policy") ?? "";
+        assert.match(csp, /default-src 'none'/, path);
+        assert.match(csp, /frame-ancestors 'none'/, path);
+        assert.doesNotMatch(csp, /script-src/, path);
+        assert.equal(res.headers.get("x-content-type-options"), "nosniff", path);
+        assert.equal(res.headers.get("x-frame-options"), "DENY", path);
+        assert.equal(res.headers.get("cross-origin-resource-policy"), "cross-origin", path);
+    }
+});
+
 test("CORS allows local dev origins by default, and only the configured ones when set", async () => {
     const preflight = (app: ReturnType<typeof setup>["app"], origin: string) => app.request("/v1/me", { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "GET" } });
     const dev = setup().app;

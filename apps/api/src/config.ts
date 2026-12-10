@@ -74,6 +74,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     if (mode === "supabase" && !supabaseUrl) throw new Error("[api] AUTH_MODE=supabase needs SUPABASE_URL.");
     if (production && mode === "dev") throw new Error("[api] The development sign-in has no secret, so it can't run in production. Set SUPABASE_URL.");
     if (production && !env.MEDIA_SIGNING_SECRET) throw new Error("[api] Set MEDIA_SIGNING_SECRET in production: it signs file links.");
+    // Anyone who guesses it can sign links to every user's files.
+    if (production && env.MEDIA_SIGNING_SECRET!.length < 32) throw new Error("[api] MEDIA_SIGNING_SECRET is too short: use at least 32 random characters (openssl rand -hex 32).");
+    // Without it, file links and OAuth metadata name whatever Host the request claimed.
+    if (production && !/^https:\/\/[^/]+/.test(env.PUBLIC_BASE_URL ?? "")) throw new Error("[api] Set PUBLIC_BASE_URL in production to the API's https address: file links and OAuth metadata use it.");
     if (production && !env.DATABASE_URL) throw new Error("[api] Set DATABASE_URL in production: the embedded database is for development only.");
     const auth: AuthConfig = mode === "supabase"
         ? { mode, url: supabaseUrl!, publishableKey: env.SUPABASE_PUBLISHABLE_KEY || undefined, ...(env.SUPABASE_SECRET_KEY ? { secretKey: env.SUPABASE_SECRET_KEY } : {}) }
