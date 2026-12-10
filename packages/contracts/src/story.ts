@@ -19,6 +19,7 @@ export const STORY_STEPS = ["idea", "script", "cast", "storyboard", "export"] as
 export const storyStepSchema = z.enum(STORY_STEPS);
 export const SHOT_TRANSITIONS = ["cut", "continue", "crossfade"] as const;
 export const shotTransitionSchema = z.enum(SHOT_TRANSITIONS);
+export type ShotTransition = z.infer<typeof shotTransitionSchema>;
 
 export const STORY_LIMITS = {
     ideaChars: 2000,
@@ -62,6 +63,15 @@ export const takeSchema = z.object({
 });
 export type Take = z.infer<typeof takeSchema>;
 
+/** The shortest part of a clip a trim may keep. */
+export const MIN_TRIM_SEC = 0.5;
+
+/** Where a shot's clip starts and stops playing, in seconds of the clip. */
+export const clipTrimSchema = z.object({
+    startSec: z.number().finite().min(0).max(60),
+    endSec: z.number().finite().positive().max(60),
+}).refine((trim) => trim.endSec - trim.startSec >= MIN_TRIM_SEC - 1e-9, { message: "too_short", path: ["endSec"] });
+export type ClipTrim = z.infer<typeof clipTrimSchema>;
 export const shotSchema = z.object({
     id: z.string(),
     order: z.number().int().nonnegative(),
@@ -99,6 +109,10 @@ export const shotSchema = z.object({
     clipSec: z.number().positive().optional(),
     /** Clips made for it, newest first (read only: POST /v1/stories/:id/shots/:shotId/clip adds one). */
     clipTakes: z.array(takeSchema).default([]),
+    /** The part of its clip that plays (the Timeline's trim). Set for the clip it has now; gone once it has another. */
+    clipTrim: clipTrimSchema.optional(),
+    /** Left out of the animatic and the render (the Timeline's "Leave out"). */
+    hidden: z.boolean().optional(),
 });
 export type Shot = z.infer<typeof shotSchema>;
 
@@ -158,6 +172,10 @@ export const styleBibleSchema = z.object({
     voice: speechVoiceSchema.optional(),
     /** Music under the whole story (the user's own audio file), turned down while a voice line plays. None: no music. */
     musicAssetId: z.string().optional(),
+    /** How loud the music plays between voice lines, 0–1 (STORY_MUSIC_VOLUME until set on the Timeline). */
+    musicVolume: z.number().finite().min(0).max(1).optional(),
+    /** false: the animatic and the render have no captions (they do until turned off on the Timeline). */
+    captions: z.boolean().optional(),
 });
 export type StyleBible = z.infer<typeof styleBibleSchema>;
 
@@ -361,7 +379,14 @@ export const shotUpdateRequestSchema = z.object({
     version: versionField,
     keyframeAssetId: z.string().min(1).max(100).optional(),
     clipAssetId: z.string().min(1).max(100).optional(),
-}).refine((value) => value.keyframeAssetId || value.clipAssetId, { message: "required", path: ["keyframeAssetId"] });
+    /** The Timeline: how it follows the shot before. */
+    transition: shotTransitionSchema.optional(),
+    /** The Timeline: the part of the shot's clip (as it is now) that plays; null plays all of it. */
+    clipTrim: clipTrimSchema.nullable().optional(),
+    /** The Timeline: leave the shot out of the animatic and the render, or put it back. */
+    hidden: z.boolean().optional(),
+}).refine((value) => value.keyframeAssetId || value.clipAssetId || value.transition || value.clipTrim !== undefined || value.hidden !== undefined,
+    { message: "required", path: ["keyframeAssetId"] });
 export type ShotUpdateRequestInput = z.input<typeof shotUpdateRequestSchema>;
 
 /** The image model stories use by default: an enabled one that takes reference images, the quality tier first. */
@@ -452,6 +477,8 @@ export type StoryRenderPlan = {
     credits: number;
     /** Shots left out: no keyframe yet. */
     skipped: number;
+    /** Shots left out on purpose (`hidden`). */
+    hidden: number;
     /** Shots whose voice line plays. */
     voiced: number;
     /** Shots shown as their clip (the rest are held keyframes). */
@@ -460,58 +487,121 @@ export type StoryRenderPlan = {
     music: boolean;
 };
 
-type PlannedStory = Pick<Story, "title" | "idea" | "aspect" | "scenes"> & { style?: Pick<StyleBible, "musicAssetId"> };
+type PlannedStory = Pick<Story, "title" | "idea" | "aspect" | "scenes"> & { style?: Pick<StyleBible, "musicAssetId" | "musicVolume" | "captions"> };
 
-function storyPlan(story: PlannedStory, resolution: "720p" | "1080p", useClips: boolean): StoryRenderPlan | null {
-    const clips: NonNullable<RenderRequestInput["clips"]> = [];
-    const captions: NonNullable<RenderRequestInput["captions"]> = [];
+/** A shot's place in the finished video. */
+export type TimelineEntry = {
+    shotId: string;
+    /** It plays its clip, or holds its keyframe (with a slow zoom). */
+    kind: "clip" | "still";
+    assetId: string;
+    /** When it starts in the finished video (a crossfade starts it `overlapSec` before the one before ends). */
+    startSec: number;
+    /** How long it plays. */
+    seconds: number;
+    /** A clip's part that plays, in seconds of the clip, when trimmed. */
+    trim?: ClipTrim;
+    /** Its voice line, laid over it from its start (cut off where it ends). */
+    voiceAssetId?: string;
+    voiceSec?: number;
+    /** Its line, captioned while it plays unless the story's captions are off. */
+    line?: string;
+    crossfade: boolean;
+    overlapSec: number;
+};
+
+export type StoryTimeline = {
+    entries: TimelineEntry[];
+    durationSec: number;
+    /** Shots left out: no keyframe yet. */
+    skipped: number;
+    /** Shots left out on purpose (`hidden`). */
+    hidden: number;
+};
+
+/** The part of a shot's clip that plays: its trim, kept inside the clip when the clip's length is known. */
+function playedTrim(shot: Pick<Shot, "clipTrim" | "clipSec">): ClipTrim | undefined {
+    const trim = shot.clipTrim;
+    if (!trim) return undefined;
+    const end = shot.clipSec ? Math.min(trim.endSec, shot.clipSec) : trim.endSec;
+    return end - trim.startSec >= MIN_TRIM_SEC - 1e-9 ? { startSec: trim.startSec, endSec: end } : undefined;
+}
+
+/**
+ * The story as the finished video lays it out: each shot with a keyframe, in order, as its clip (with `clips`, when it
+ * has one; at the clip's own length, or its trim's) or as its keyframe held for the shot's length (longer if its voice
+ * line runs over), a `crossfade` shot overlapping the one before. The animatic and render plans are made from it, and
+ * the web Timeline draws and previews it, so they all agree on lengths.
+ */
+export function storyTimeline(story: Pick<Story, "scenes">, { clips: useClips }: { clips: boolean }): StoryTimeline {
+    const entries: TimelineEntry[] = [];
     let at = 0;
     let skipped = 0;
-    let voiced = 0;
-    let moving = 0;
-    let previousSec = 0;
+    let hidden = 0;
     for (const shot of storyShots(story)) {
+        if (shot.hidden) {
+            hidden += 1;
+            continue;
+        }
         if (!shot.keyframeAssetId) {
             skipped += 1;
             continue;
         }
-        if (clips.length >= RENDER_LIMITS.clips) break;
+        if (entries.length >= RENDER_LIMITS.clips) break;
         const line = shotVoiceLine(shot);
-        const voice = line && shot.voiceAssetId ? shot.voiceAssetId : undefined;
-        let seconds: number;
+        const voice: Pick<TimelineEntry, "voiceAssetId" | "voiceSec"> = line && shot.voiceAssetId ? { voiceAssetId: shot.voiceAssetId, ...(shot.voiceSec ? { voiceSec: shot.voiceSec } : {}) } : {};
+        let entry: Omit<TimelineEntry, "startSec" | "crossfade" | "overlapSec">;
         if (useClips && shot.clipAssetId) {
-            // A clip plays at its own length; a voice line longer than it is cut off where it ends.
-            seconds = shot.clipSec ?? shot.durationSec;
-            clips.push({ assetId: shot.clipAssetId, ...(voice ? { voiceAssetId: voice } : {}) });
-            moving += 1;
+            // A clip plays at its own length (or its trim's); a voice line longer than it is cut off where it ends.
+            const trim = playedTrim(shot);
+            const seconds = trim ? trim.endSec - trim.startSec : shot.clipSec ?? shot.durationSec;
+            entry = { shotId: shot.id, kind: "clip", assetId: shot.clipAssetId, seconds: Math.round(seconds * 100) / 100, ...(trim ? { trim } : {}), ...voice };
         } else {
-            seconds = Math.min(60, Math.max(shot.durationSec, voice && shot.voiceSec ? Math.round((shot.voiceSec + LINE_TAIL_SEC) * 10) / 10 : 0));
-            clips.push({ assetId: shot.keyframeAssetId, durationSec: seconds, motion: "zoom_in", ...(voice ? { voiceAssetId: voice } : {}) });
+            const seconds = Math.min(60, Math.max(shot.durationSec, voice.voiceAssetId && shot.voiceSec ? Math.round((shot.voiceSec + LINE_TAIL_SEC) * 10) / 10 : 0));
+            entry = { shotId: shot.id, kind: "still", assetId: shot.keyframeAssetId, seconds, ...voice };
         }
         // A crossfade overlaps this shot with the one before: it starts that much earlier (a "continue" shot is a cut, its
         // clip starting from the last frame of the one before).
-        if (shot.transition === "crossfade" && clips.length > 1) {
-            clips[clips.length - 1]!.crossfade = true;
-            at -= crossfadeSec(previousSec, seconds);
-        }
-        if (voice) voiced += 1;
-        if (line && captions.length < RENDER_LIMITS.captions) captions.push({ text: line.slice(0, 300), startSec: at, endSec: at + seconds });
-        at += seconds;
-        previousSec = seconds;
+        const previous = entries[entries.length - 1];
+        const crossfade = shot.transition === "crossfade" && Boolean(previous);
+        const overlapSec = crossfade ? crossfadeSec(previous!.seconds, entry.seconds) : 0;
+        at -= overlapSec;
+        entries.push({ ...entry, ...(line ? { line } : {}), startSec: Math.round(at * 1000) / 1000, crossfade, overlapSec });
+        at += entry.seconds;
     }
-    if (!clips.length) return null;
-    const durationSec = Math.round(at * 10) / 10;
+    return { entries, durationSec: Math.round(at * 10) / 10, skipped, hidden };
+}
+
+/** How loud a story's music plays, and whether it is captioned. */
+export const storyMusicVolume = (story: { style?: Pick<StyleBible, "musicVolume"> }) => story.style?.musicVolume ?? STORY_MUSIC_VOLUME;
+export const storyCaptions = (story: { style?: Pick<StyleBible, "captions"> }) => story.style?.captions !== false;
+
+function storyPlan(story: PlannedStory, resolution: "720p" | "1080p", useClips: boolean): StoryRenderPlan | null {
+    const timeline = storyTimeline(story, { clips: useClips });
+    if (!timeline.entries.length) return null;
+    const clips: NonNullable<RenderRequestInput["clips"]> = timeline.entries.map((entry) => ({
+        assetId: entry.assetId,
+        ...(entry.kind === "still" ? { durationSec: entry.seconds, motion: "zoom_in" as const } : entry.trim ? { startSec: entry.trim.startSec, endSec: entry.trim.endSec } : {}),
+        ...(entry.voiceAssetId ? { voiceAssetId: entry.voiceAssetId } : {}),
+        ...(entry.crossfade ? { crossfade: true } : {}),
+    }));
+    const captions = storyCaptions(story)
+        ? timeline.entries.filter((entry) => entry.line).slice(0, RENDER_LIMITS.captions)
+            .map((entry) => ({ text: entry.line!.slice(0, 300), startSec: entry.startSec, endSec: entry.startSec + entry.seconds }))
+        : [];
     const music = story.style?.musicAssetId;
+    const { durationSec } = timeline;
     return {
         request: {
             kind: "render", title: (story.title || story.idea).slice(0, 200), aspectRatio: story.aspect, resolution, clips, clipAudio: true, captions,
-            ...(music ? { music: { assetId: music, volume: STORY_MUSIC_VOLUME, duck: true } } : {}),
+            ...(music ? { music: { assetId: music, volume: storyMusicVolume(story), duck: true } } : {}),
         },
         durationSec,
         credits: renderCredits(durationSec),
-        skipped,
-        voiced,
-        clips: moving,
+        skipped: timeline.skipped,
+        hidden: timeline.hidden,
+        voiced: timeline.entries.filter((entry) => entry.voiceAssetId).length,
+        clips: timeline.entries.filter((entry) => entry.kind === "clip").length,
         music: Boolean(music),
     };
 }

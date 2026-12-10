@@ -155,6 +155,10 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   "Make missing keyframes / lines / clips" (one start queue, 3 at a time, `useStartQueue` in `state.ts`), the animatic and the render.
   Asset links expire, so `loadAsset` refetches them. "Lay out on canvas" copies the story's files into browser storage and builds a
   canvas with a group per scene (`storyCanvasGraph`, pure, tested), then PATCHes the story's `projectId`. Scripts are written on the phone.
+  Timeline (`?view=timeline`, `timeline.tsx`, `preview.tsx`): the story as `storyTimeline` (contracts) lays it out, the one function the
+  animatic and render plans are built from, in tracks under an in-browser preview (cuts instead of crossfades). A shot PATCH also takes
+  `transition`, `clipTrim` (`{startSec, endSec}` of the clip it has now, null to clear; `story_shots.clip_trim` keeps the clip's id, so
+  another clip plays whole) and `hidden` (left out of the animatic and render); `style.captions: false` and `style.musicVolume` (0–1) shape the render.
   `startBrowser()` takes adapter wrappers for this (`packages/workbench/src/startup/browser.ts`), and generate buttons show
   a cost the host provides (`provideGenerationCost()`); keep new cloud behavior in `apps/web/src/cloud/`. To try two devices in one browser, also open `http://device-b.localhost:3100` (separate storage).
 - Agents (Claude, ChatGPT, Cursor, scripts) use an account through personal API keys (`fm_…`, account menu → Agents & API;

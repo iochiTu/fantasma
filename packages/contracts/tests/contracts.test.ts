@@ -12,6 +12,7 @@ import {
     renderDurationSec,
     renderTimeline,
     storyMinuteCredits,
+    storyTimeline,
     generationRequestSchema,
     modelCatalogEntrySchema,
     storyDurationSec,
@@ -155,4 +156,22 @@ test("render timelines: a crossfade overlaps two clips by up to half a second; c
     assert.equal(renderDurationSec({ clips: [{ assetId: "a" }, { assetId: "b", durationSec: 2, crossfade: true }] }, new Map([["a", 4]])), 5.5);
     assert.equal(storyMinuteCredits(450, 90), 300);
     assert.equal(storyMinuteCredits(450, 0), null);
+});
+
+test("story timelines: start times, crossfade overlaps, trims and left-out shots", () => {
+    const story = storySchema.parse({
+        id: "s1", title: "T", format: "short", aspect: "16:9", targetSec: 30, contentLocale: "en", style: {},
+        scenes: [{ id: "a", order: 0, title: "A", shots: [
+            { id: "a1", order: 0, description: "", durationSec: 4, keyframeAssetId: "k1", clipAssetId: "c1", clipSec: 6, clipTrim: { startSec: 1, endSec: 9 }, voiceover: "Hi", voiceAssetId: "v1", voiceSec: 1 },
+            { id: "a2", order: 1, description: "", durationSec: 4, keyframeAssetId: "k2", hidden: true },
+            { id: "a3", order: 2, description: "", durationSec: 4, keyframeAssetId: "k3", transition: "crossfade" },
+            { id: "a4", order: 3, description: "", durationSec: 4 },
+        ] }],
+    });
+    const timeline = storyTimeline(story, { clips: true });
+    assert.deepEqual(timeline.entries.map((entry) => [entry.shotId, entry.kind, entry.startSec, entry.seconds, entry.overlapSec]),
+        [["a1", "clip", 0, 5, 0], ["a3", "still", 4.5, 4, 0.5]]);
+    assert.deepEqual(timeline.entries[0]!.trim, { startSec: 1, endSec: 6 }, "kept inside the clip");
+    assert.deepEqual([timeline.durationSec, timeline.hidden, timeline.skipped], [8.5, 1, 1]);
+    assert.equal(storyTimeline(story, { clips: false }).entries[0]!.kind, "still", "the animatic holds keyframes");
 });

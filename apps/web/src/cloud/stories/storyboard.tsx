@@ -4,11 +4,12 @@ import {
 } from "@fantasmai/contracts";
 import { formatDuration, formatNumber } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@infinite-canvas/plugin-sdk/ui/tooltip";
 import { ArrowLeft, LayoutGrid, Loader2, SquareArrowOutUpRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { CloudApiError } from "../api";
@@ -17,6 +18,7 @@ import { storiesApi } from "./api";
 import { layOutStoryOnCanvas, storyCanvasExists } from "./canvas";
 import { AnimaticCard, BatchCard, RenderCard, VoicePicker } from "./cards";
 import { ShotRow, type ShotActions, type StoryModels } from "./shot";
+import { TimelineView } from "./timeline";
 import { useStartQueue, useStory } from "./state";
 
 type Kind = "keyframe" | "voice" | "clip";
@@ -75,6 +77,15 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
     const shots = scenes.flatMap((scene) => byOrder(scene.shots));
     const [open, setOpen] = useState<string>();
     const [layingOut, setLayingOut] = useState(false);
+    // Storyboard or Timeline, kept in the address (?view=timeline) so a reload stays put.
+    const [params, setParams] = useSearchParams();
+    const view = params.get("view") === "timeline" ? "timeline" : "storyboard";
+    const setView = (next: "storyboard" | "timeline") => setParams((current) => {
+        const updated = new URLSearchParams(current);
+        if (next === "timeline") updated.set("view", next);
+        else updated.delete("view");
+        return updated;
+    });
     const number = (value: number) => formatNumber(i18n.language, value);
 
     const keyframesRunning = count(shots, (shot) => shot.takes);
@@ -155,7 +166,13 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
             </span>
         </div> : null}
         {!shots.length ? <p className="rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground">{t("cloud.stories.noShots")}</p> : null}
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <Tabs value={view} onValueChange={(value) => setView(value === "timeline" ? "timeline" : "storyboard")}>
+            <TabsList>
+                <TabsTrigger value="storyboard">{t("story:steps.storyboard")}</TabsTrigger>
+                <TabsTrigger value="timeline">{t("cloud.stories.timeline.title")}</TabsTrigger>
+            </TabsList>
+        </Tabs>
+        {view === "timeline" ? <TimelineView story={story} busy={queue.busy} actions={actions} /> : <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <div className="flex flex-col gap-6">
                 {scenes.map((scene, index) => {
                     const place = story.locations.find((location) => location.id === scene.locationId);
@@ -196,6 +213,6 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
                     onStart={() => queue.enqueue("clip", missingClips.map((shot) => shot.id))} onStop={() => queue.stop("clip")} />
                 <RenderCard story={story} busy={queue.busy} actions={actions} />
             </aside>
-        </div>
+        </div>}
     </div>;
 }

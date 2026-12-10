@@ -822,6 +822,85 @@ test("finishing: a continue shot starts from the last frame of the clip before i
     assert.equal(storyRenderPlan(unscored)!.music, false);
 });
 
+test("the timeline: a shot's clip trimmed, its transition changed, the shot left out; captions and music volume", async () => {
+    const renders: RenderInput[] = [];
+    const renderer: Renderer = {
+        maxConcurrent: 1,
+        captions: true,
+        async render(input) {
+            renders.push(input);
+            return { bytes: new Uint8Array([7, 7]), width: 1280, height: 720, durationSec: 4 };
+        },
+    };
+    const s = setup({
+        chat: mockChat(), renderer,
+        adapters: (now) => ({ bfl: createMockAdapter({ provider: "bfl", delayMs: 1000, now }), minimax: createMockAdapter({ provider: "minimax", kinds: ["video"], delayMs: 1000, now }) }),
+    });
+    const me = meResponseSchema.parse(await (await s.call("/v1/me")).json());
+    await s.services.store.grantCredits(me.user.id, 1000, "adjustment");
+    const created = await story(await create(s, { targetSec: 60 }));
+    const outlined = (await draft(await s.post(`/v1/stories/${created.id}/script/draft`, { version: created.version }))).story;
+    const shotted = (await draft(await s.post(`/v1/stories/${created.id}/scenes/${outlined.scenes[0].id}/shots/draft`, { version: outlined.version, videoModelId: "minimax-h3" }))).story;
+    const [first, second] = shotted.scenes[0].shots;
+    const read = async () => story(await s.call(`/v1/stories/${created.id}`));
+    const settle = async () => { await s.advance(1000); await s.advance(1000); };
+    await s.post(`/v1/stories/${created.id}/shots/${first.id}/keyframes`, {});
+    await s.post(`/v1/stories/${created.id}/shots/${second.id}/keyframes`, {});
+    await settle();
+    const edit = (shotId: string, body: Record<string, unknown>) => s.call(`/v1/stories/${created.id}/shots/${shotId}`, json({ method: "PATCH" }, body));
+
+    // A trim needs a clip, and keeps at least half a second of it.
+    const keyed = await read();
+    assert.deepEqual((await errorOf(await edit(first.id, { version: keyed.version, clipTrim: { startSec: 0, endSec: 1 } }))).fields, { clipTrim: ["no_clip"] });
+    await s.post(`/v1/stories/${created.id}/shots/${first.id}/clip`, {});
+    await settle();
+    const clipped = await read();
+    const clip = clipped.scenes[0].shots[0];
+    assert.equal(clip.clipSec, 2);
+    assert.equal((await edit(first.id, { version: clipped.version, clipTrim: { startSec: 1.8, endSec: 2 } })).status, 422, "shorter than half a second");
+    assert.deepEqual((await errorOf(await edit(first.id, { version: clipped.version, clipTrim: { startSec: 1.8, endSec: 9 } }))).fields, { clipTrim: ["past_end"] });
+    const trimmed = await story(await edit(first.id, { version: clipped.version, clipTrim: { startSec: 0.5, endSec: 9 } }));
+    assert.deepEqual(trimmed.scenes[0].shots[0].clipTrim, { startSec: 0.5, endSec: 2 }, "kept inside the clip");
+    assert.equal(trimmed.version, clipped.version + 1);
+
+    // A crossfade, captions off and quieter music go into the render; a left-out shot doesn't.
+    const faded = await story(await edit(second.id, { version: trimmed.version, transition: "crossfade" }));
+    assert.equal(faded.scenes[0].shots[1].transition, "crossfade");
+    const upload = await s.call("/v1/assets", { method: "POST", body: new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0, 0xff, 0xfb]), headers: { "Content-Type": "application/octet-stream" } });
+    const music = assetSchema.parse((await upload.json()).asset);
+    const styled = await story(await s.call(`/v1/stories/${created.id}`, json({ method: "PATCH" }, { version: faded.version, style: { ...faded.style, musicAssetId: music.id, musicVolume: 0.2, captions: false } })));
+    const plan = storyRenderPlan(styled)!;
+    assert.deepEqual(plan.request.clips.slice(0, 2), [
+        { assetId: clip.clipAssetId, startSec: 0.5, endSec: 2 },
+        { assetId: styled.scenes[0].shots[1].keyframeAssetId, durationSec: second.durationSec, motion: "zoom_in", crossfade: true },
+    ]);
+    assert.deepEqual(plan.request.captions, []);
+    assert.equal(plan.request.music?.volume, 0.2);
+    const hidden = await story(await edit(second.id, { version: styled.version, hidden: true }));
+    assert.equal(hidden.scenes[0].shots[1].hidden, true);
+    const withoutSecond = storyRenderPlan(hidden)!;
+    assert.deepEqual([withoutSecond.request.clips.length, withoutSecond.hidden], [1, 1]);
+    assert.equal(animaticPlan(hidden)!.hidden, 1, "the animatic leaves it out too");
+    const rendered = await s.post(`/v1/stories/${created.id}/render`, {});
+    assert.equal(rendered.status, 202, await rendered.clone().text());
+    const [job] = await s.services.store.listJobs(me.user.id, 1);
+    assert.deepEqual(job.request.kind === "render" ? job.request.clips : undefined, [{ assetId: clip.clipAssetId, startSec: 0.5, endSec: 2 }]);
+
+    // A script save keeps them; another clip plays whole until it is trimmed; null clears a trim.
+    const saved = await story(await s.call(`/v1/stories/${created.id}/script`, json({ method: "PUT" }, { version: hidden.version, scenes: hidden.scenes })));
+    assert.deepEqual([saved.scenes[0].shots[0].clipTrim, saved.scenes[0].shots[1].hidden, saved.scenes[0].shots[1].transition], [{ startSec: 0.5, endSec: 2 }, true, "crossfade"]);
+    await s.post(`/v1/stories/${created.id}/shots/${first.id}/clip`, {});
+    await settle();
+    const reclipped = await read();
+    assert.notEqual(reclipped.scenes[0].shots[0].clipAssetId, clip.clipAssetId);
+    assert.equal(reclipped.scenes[0].shots[0].clipTrim, undefined);
+    const back = await story(await edit(first.id, { version: reclipped.version, clipAssetId: clip.clipAssetId }));
+    assert.deepEqual(back.scenes[0].shots[0].clipTrim, { startSec: 0.5, endSec: 2 }, "picking the trimmed clip back brings its trim");
+    const cleared = await story(await edit(first.id, { version: back.version, clipTrim: null, hidden: false }));
+    assert.equal(cleared.scenes[0].shots[0].clipTrim, undefined);
+    assert.equal((await edit(first.id, { version: cleared.version })).status, 422, "nothing to change");
+});
+
 test("story render plans: a clip plays at its own length", () => {
     const shot = (id: string, extra: Record<string, unknown>) => ({ id, order: 0, description: "", camera: "", durationSec: 6, characterIds: [], transition: "cut" as const, takes: [], voiceTakes: [], clipTakes: [], ...extra });
     const scenes = [{ id: "sc", order: 0, title: "", summary: "", shots: [

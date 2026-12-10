@@ -1,5 +1,5 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, shotVoiceLine, storyVoice, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
+import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, shotVoiceLine, storyVoice, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type ShotTransition, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
 import type { Database, Row, Sql } from "./db";
 
@@ -157,8 +157,13 @@ export type StoryWrite = {
     scenes?: SceneWrite[];
     /** One scene's shots: its shots left out are deleted. */
     sceneShots?: { sceneId: string; shots: ShotWrite[] };
-    /** The keyframe or clip picked for one shot of the story. */
-    shotPick?: { shotId: string; keyframeAssetId?: string; clipAssetId?: string };
+    /** One shot's picks (keyframe, clip) and Timeline edits (transition, clip trim, left out). */
+    shotPick?: {
+        shotId: string; keyframeAssetId?: string; clipAssetId?: string; transition?: ShotTransition;
+        /** For the clip `assetId`; null clears it. */
+        clipTrim?: { assetId: string; startSec: number; endSec: number } | null;
+        hidden?: boolean;
+    };
 };
 /**
  * What a take belongs to: a character's or a location's reference sheets, a shot's keyframes ("shot"), voice lines
@@ -327,6 +332,7 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
                 // The clip picked, while its file exists; else the newest one made from the keyframe as it is now.
                 const clipTakes = takes.get(`clip:${String(shot.id)}`) ?? [];
                 const pickedClip = typeof shot.clip_asset_id === "string" && (!live || live.has(shot.clip_asset_id)) ? shot.clip_asset_id : undefined;
+                const trim = json<{ assetId: string; startSec: number; endSec: number } | null>(shot.clip_trim);
                 const clip = pickedClip ? clipTakes.find((take) => take.assetId === pickedClip) ?? { assetId: pickedClip, durationSec: undefined }
                     : keyframeAssetId ? clipTakes.find((take) => take.status === "succeeded" && take.assetId && take.firstFrame === keyframeAssetId) : undefined;
                 return {
@@ -340,6 +346,9 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
                     voiceTakes: voiceTakes.map((take) => ({ ...publicTake(take), selected: take === spoken })),
                     ...(clip?.assetId ? { clipAssetId: clip.assetId, ...(clip.durationSec ? { clipSec: clip.durationSec } : {}) } : {}),
                     clipTakes: clipTakes.map((take) => ({ ...publicTake(take), selected: !!take.assetId && take.assetId === clip?.assetId })),
+                    // A trim belongs to the clip it was set on: another clip plays whole until it is trimmed.
+                    ...(trim && clip?.assetId && trim.assetId === clip.assetId ? { clipTrim: { startSec: trim.startSec, endSec: trim.endSec } } : {}),
+                    ...(shot.hidden === true ? { hidden: true } : {}),
                 };
             }),
         })),
@@ -1149,6 +1158,16 @@ export class Store {
             }
             if (shotPick?.clipAssetId) {
                 await this.run(tx, "UPDATE story_shots SET clip_asset_id = $3 WHERE story_id = $1 AND id = $2", storyId, shotPick.shotId, shotPick.clipAssetId);
+            }
+            if (shotPick?.transition) {
+                await this.run(tx, "UPDATE story_shots SET transition = $3 WHERE story_id = $1 AND id = $2", storyId, shotPick.shotId, shotPick.transition);
+            }
+            if (shotPick?.clipTrim !== undefined) {
+                await this.run(tx, "UPDATE story_shots SET clip_trim = $3::jsonb WHERE story_id = $1 AND id = $2", storyId, shotPick.shotId,
+                    shotPick.clipTrim ? JSON.stringify(shotPick.clipTrim) : null);
+            }
+            if (shotPick?.hidden !== undefined) {
+                await this.run(tx, "UPDATE story_shots SET hidden = $3 WHERE story_id = $1 AND id = $2", storyId, shotPick.shotId, shotPick.hidden);
             }
             return { ok: true, story: (await this.readStory(tx, storyId, userId))! };
         });

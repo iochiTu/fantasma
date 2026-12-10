@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-    FALLBACK_CLIP_SECONDS, SHOT_TRANSITIONS, STORY_LIMITS, animaticPlan, sceneShotsDraftRequestSchema, shotClipSeconds, shotUpdateRequestSchema, shotVoiceLine, snapDuration,
+    FALLBACK_CLIP_SECONDS, MIN_TRIM_SEC, SHOT_TRANSITIONS, STORY_LIMITS, animaticPlan, sceneShotsDraftRequestSchema, shotClipSeconds, shotUpdateRequestSchema, shotVoiceLine, snapDuration,
     storyAnimaticRequestSchema, storyClipRequestSchema, storyClipResolution, storyCreateRequestSchema, storyKeyframeRequestSchema, storyImageModel, storyRenderPlan,
     storyRenderRequestSchema, storySpeechModel, storyVideoModel, storyVoice, storyScriptDraftRequestSchema, storyScriptRequestSchema, storySheetRequestSchema,
     storyUpdateRequestSchema, textCredits, type StoryRenderPlan,
@@ -571,15 +571,27 @@ export class StoryService {
 
     /**
      * Picks a shot's keyframe (one of the user's images) or clip (one of the user's videos); the apps offer the shot's
-     * takes. A new keyframe lets go of a picked clip, which started from the old one.
+     * takes. A new keyframe lets go of a picked clip, which started from the old one. The web Timeline also changes the
+     * shot's transition, trims its clip (the clip it has now, or the one picked with it) and leaves it out of the video.
      */
     async updateShot(user: UserRow, storyId: string, shotId: string, input: unknown): Promise<StoryRecord> {
-        const { version, keyframeAssetId, clipAssetId } = shotUpdateRequestSchema.parse(input);
+        const { version, keyframeAssetId, clipAssetId, transition, clipTrim, hidden } = shotUpdateRequestSchema.parse(input);
         const story = await this.current(user.id, storyId, version);
-        if (!story.scenes.some((scene) => scene.shots.some((shot) => shot.id === shotId))) throw new ApiError("NOT_FOUND");
+        const shot = storyShots(story).find((item) => item.id === shotId);
+        if (!shot) throw new ApiError("NOT_FOUND");
         if (keyframeAssetId) await this.checkAssets(user.id, [keyframeAssetId], "keyframeAssetId", "image");
         if (clipAssetId) await this.checkAssets(user.id, [clipAssetId], "clipAssetId", "video");
-        return this.write({ userId: user.id, storyId, version, shotPick: { shotId, keyframeAssetId, clipAssetId } });
+        let trim: { assetId: string; startSec: number; endSec: number } | null | undefined;
+        if (clipTrim) {
+            // A new keyframe lets go of the clip, so a trim goes with a clip picked in the same request or the one it has.
+            const assetId = clipAssetId ?? (keyframeAssetId && keyframeAssetId !== shot.keyframeAssetId ? undefined : shot.clipAssetId);
+            if (!assetId) throw new ApiError("VALIDATION_FAILED", { clipTrim: ["no_clip"] });
+            const length = assetId === shot.clipAssetId ? shot.clipSec : (await this.deps.store.assetsByIds(user.id, [assetId]))[0]?.durationSec;
+            const endSec = length ? Math.min(clipTrim.endSec, length) : clipTrim.endSec;
+            if (endSec - clipTrim.startSec < MIN_TRIM_SEC - 1e-9) throw new ApiError("VALIDATION_FAILED", { clipTrim: ["past_end"] });
+            trim = { assetId, startSec: clipTrim.startSec, endSec };
+        } else if (clipTrim === null) trim = null;
+        return this.write({ userId: user.id, storyId, version, shotPick: { shotId, keyframeAssetId, clipAssetId, transition, clipTrim: trim, hidden } });
     }
 
     /** The image model a sheet or keyframe uses: the one asked for, else storyImageModel's choice. */

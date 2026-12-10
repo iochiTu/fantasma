@@ -502,4 +502,10 @@ const MIGRATIONS = [
     -- The clip picked for a shot (a video asset); without one the shot uses its newest clip from its current keyframe.
     ALTER TABLE story_shots ADD COLUMN clip_asset_id TEXT;
     `,
+    `
+    -- The Timeline: the part of a shot's clip that plays ({assetId, startSec, endSec}, kept for the clip it was set on),
+    -- and shots left out of the animatic and the render.
+    ALTER TABLE story_shots ADD COLUMN clip_trim JSONB;
+    ALTER TABLE story_shots ADD COLUMN hidden BOOLEAN NOT NULL DEFAULT false;
+    `,
 ];

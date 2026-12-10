@@ -198,6 +198,7 @@ export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy:
         {plan ? <>
             {stills ? <p className="text-sm text-muted-foreground">{t("cloud.stories.render.stills", { count: stills })}</p> : null}
             {plan.skipped ? <p className="text-sm text-muted-foreground">{t("cloud.stories.skipped", { count: plan.skipped })}</p> : null}
+            {plan.hidden ? <p className="text-sm text-muted-foreground">{t("cloud.stories.timeline.hiddenCount", { count: plan.hidden })}</p> : null}
             {busy && !running ? <p className="text-sm text-muted-foreground">{t("cloud.stories.render.wait")}</p> : null}
         </> : <p className="text-sm text-muted-foreground">{t("cloud.stories.noKeyframes")}</p>}
         <div>
