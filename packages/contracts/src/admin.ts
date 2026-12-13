@@ -1,0 +1,240 @@
+import { z } from "zod";
+import type { CreditBalance, CreditEntry } from "./credits";
+import type { ApiErrorCode } from "./errors";
+import type { GenerationStatus, JobKind } from "./generation";
+import type { ReportReason } from "./safety";
+
+/**
+ * The admin portal (apps/admin) and its routes (/v1/admin/*, apps/api/src/admin.ts). Staff sign in like
+ * everyone else; an account's role decides what it may do there. Operators run support (read everything,
+ * suspend accounts, cancel jobs, close reports); admins also adjust credits and name staff.
+ */
+export const STAFF_ROLES = ["admin", "operator"] as const;
+export const staffRoleSchema = z.enum(STAFF_ROLES);
+export type StaffRole = z.infer<typeof staffRoleSchema>;
+
+export const ADMIN_PERMISSIONS = ["read", "suspend", "cancel_jobs", "reports", "credits", "roles"] as const;
+export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];
+
+export const ROLE_PERMISSIONS: Record<StaffRole, readonly AdminPermission[]> = {
+    operator: ["read", "suspend", "cancel_jobs", "reports"],
+    admin: ADMIN_PERMISSIONS,
+};
+
+/** The longest range the dashboard and usage tables cover at once. */
+export const MAX_ADMIN_RANGE_DAYS = 366;
+
+export type AdminMe = {
+    user: { id: string; email?: string; displayName: string };
+    role: StaffRole;
+    /** Named in ADMINS: an admin whatever the database says, and no one can take it away in the portal. */
+    builtIn: boolean;
+    permissions: AdminPermission[];
+};
+
+/** One UTC-or-given-timezone day of the dashboard's chart. */
+export type AdminDay = {
+    date: string;
+    signups: number;
+    activeUsers: number;
+    jobs: number;
+    failedJobs: number;
+    textRequests: number;
+    promptTokens: number;
+    completionTokens: number;
+    creditsSpent: number;
+};
+
+export type AdminOverview = {
+    from: string;
+    to: string;
+    timeZone: string;
+    users: { total: number; new: number; active: number; suspended: number; staff: number };
+    jobs: { total: number; succeeded: number; failed: number; canceled: number; open: number; credits: number };
+    text: { requests: number; failed: number; promptTokens: number; completionTokens: number; credits: number };
+    purchases: { paid: number; refunded: number; credits: number; revenue: { currency: string; amount: number }[] };
+    /** Credits granted for free in the range: signup grants, referral bonuses, staff adjustments. */
+    creditsGranted: number;
+    openReports: number;
+    days: AdminDay[];
+};
+
+export const ADMIN_USAGE_GROUPS = ["model", "provider", "user", "kind"] as const;
+export type AdminUsageGroup = (typeof ADMIN_USAGE_GROUPS)[number];
+
+/** One line of the usage table: media jobs and text requests counted together. */
+export type AdminUsageRow = {
+    key: string;
+    /** For group=user: who it is. */
+    label?: string;
+    kinds: string[];
+    requests: number;
+    succeeded: number;
+    failed: number;
+    /** Images, clips, sounds and renders made. */
+    outputs: number;
+    promptTokens: number;
+    completionTokens: number;
+    credits: number;
+};
+
+export type AdminUsage = { from: string; to: string; groupBy: AdminUsageGroup; rows: AdminUsageRow[] };
+
+export type AdminUserStatus = "active" | "suspended" | "deleted";
+
+export type AdminUserSummary = {
+    id: string;
+    externalId: string;
+    email?: string;
+    displayName: string;
+    locale: string;
+    role?: StaffRole;
+    status: AdminUserStatus;
+    createdAt: string;
+    lastActiveAt?: string;
+    balance: number;
+    creditsSpent: number;
+};
+
+export type AdminApiKey = {
+    id: string;
+    name: string;
+    hint: string;
+    oauthClientId?: string;
+    creditLimit: number | null;
+    createdAt: string;
+    lastUsedAt?: string;
+    revokedAt?: string;
+};
+
+export type AdminPurchase = {
+    id: string;
+    userId: string;
+    userEmail?: string;
+    packId: string;
+    credits: number;
+    amount: number;
+    currency: string;
+    provider: string;
+    status: string;
+    sandbox: boolean;
+    createdAt: string;
+    paidAt?: string;
+    refundedAt?: string;
+};
+
+export type AdminUserDetail = {
+    user: AdminUserSummary & { suspendedAt?: string; suspendedReason?: string; deletedAt?: string; builtInAdmin: boolean };
+    credits: CreditBalance;
+    entries: CreditEntry[];
+    usage: { jobs: number; textRequests: number; promptTokens: number; completionTokens: number; creditsSpent: number; assets: number; stories: number };
+    apiKeys: AdminApiKey[];
+    purchases: AdminPurchase[];
+};
+
+export type AdminJobTask = { idx: number; provider: string; status: string; attempts: number; errorCode?: string; errorDetail?: string };
+
+export type AdminJob = {
+    id: string;
+    userId: string;
+    userEmail?: string;
+    kind: JobKind;
+    modelId: string;
+    provider: string;
+    status: GenerationStatus;
+    prompt: string;
+    heldCredits: number;
+    chargedCredits?: number;
+    errorCode?: ApiErrorCode;
+    apiKeyId?: string;
+    createdAt: string;
+    finishedAt?: string;
+    durationMs?: number;
+    tasks: AdminJobTask[];
+};
+
+export type AdminTextRequest = {
+    id: string;
+    userId: string;
+    userEmail?: string;
+    apiKeyId?: string;
+    modelId: string;
+    provider: string;
+    promptTokens: number;
+    completionTokens: number;
+    estimated: boolean;
+    credits: number;
+    status: "succeeded" | "failed" | "canceled";
+    errorCode?: string;
+    durationMs: number;
+    createdAt: string;
+};
+
+export const ADMIN_REPORT_STATUSES = ["open", "resolved", "dismissed"] as const;
+export type AdminReportStatus = (typeof ADMIN_REPORT_STATUSES)[number];
+
+export type AdminReport = {
+    id: string;
+    userId: string;
+    userEmail?: string;
+    assetId: string;
+    /** A short-lived link to the reported file while it still exists. */
+    asset?: { kind: string; url: string; ownerId: string };
+    jobId?: string;
+    modelId?: string;
+    prompt?: string;
+    reason: ReportReason;
+    details: string;
+    status: AdminReportStatus;
+    createdAt: string;
+    resolvedAt?: string;
+    resolvedBy?: string;
+};
+
+export const ADMIN_ACTIONS = ["credits.adjust", "user.suspend", "user.unsuspend", "user.role", "job.cancel", "report.resolve", "report.dismiss", "asset.remove"] as const;
+export type AdminAction = (typeof ADMIN_ACTIONS)[number];
+
+export type AdminAuditEntry = {
+    id: string;
+    actorId: string;
+    actorEmail?: string;
+    action: AdminAction;
+    targetUserId?: string;
+    targetId?: string;
+    details: Record<string, unknown>;
+    createdAt: string;
+};
+
+export type AdminSystem = {
+    auth: "supabase" | "dev";
+    production: boolean;
+    storage: "bucket" | "disk" | "memory";
+    renders: boolean;
+    payments: { web: boolean; store: boolean };
+    models: { id: string; kind: string; displayName: string; enabled: boolean; provider?: string; tier?: string }[];
+    queue: { queuedJobs: number; runningJobs: number; dueTasks: number; submittedTasks: number; oldestOpenAt?: string };
+    limits: { signupCredits: number; maxActiveJobsPerUser: number; maxActiveTextPerUser: number };
+};
+
+/** A page of a log, newest first. Pass nextCursor back as ?cursor= for the next page. */
+export type AdminPage<T> = { items: T[]; nextCursor: string | null };
+
+/** Positive grants, negative takes away. The note is kept in the ledger's audit trail. */
+export const adminCreditAdjustmentSchema = z.object({
+    delta: z.number().int().refine((value) => value !== 0, "ZERO").refine((value) => Math.abs(value) <= 1_000_000, "TOO_LARGE"),
+    note: z.string().trim().min(1).max(500),
+});
+export type AdminCreditAdjustment = z.infer<typeof adminCreditAdjustmentSchema>;
+
+export const adminSuspendSchema = z.object({ reason: z.string().trim().min(1).max(500), cancelJobs: z.boolean().default(true) });
+export type AdminSuspend = z.infer<typeof adminSuspendSchema>;
+
+export const adminRoleSchema = z.object({ role: staffRoleSchema.nullable() });
+
+export const adminReportDecisionSchema = z.object({
+    status: z.enum(["resolved", "dismissed"]),
+    /** Delete the reported file (the owner loses it; files made from it keep working). */
+    removeAsset: z.boolean().default(false),
+    note: z.string().trim().max(500).optional(),
+});
+export type AdminReportDecision = z.infer<typeof adminReportDecisionSchema>;

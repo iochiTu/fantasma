@@ -68,13 +68,20 @@ export type PreparedChat = {
     request: ChatRequest;
     holdId: string;
     promptEstimate: number;
+    /** When the request started (ms), for the usage log. */
+    startedAt: number;
+    apiKeyId?: string;
 };
 
-type TextDeps = { store: Store; catalog: Catalog; config: ApiConfig; log: Pick<Console, "error"> };
+type TextDeps = { store: Store; catalog: Catalog; config: ApiConfig; log: Pick<Console, "error">; now?: () => number };
 
 /** Runs text requests on the catalog's chat providers, charging credits for the tokens used. */
 export class TextService {
     constructor(private readonly deps: TextDeps) {}
+
+    private now() {
+        return (this.deps.now ?? Date.now)();
+    }
 
     /** Validates the request and holds credits for the longest reply it could get. */
     async prepare(user: UserRow, input: unknown, { apiKeyId }: { apiKeyId?: string } = {}): Promise<PreparedChat> {
@@ -97,22 +104,23 @@ export class TextService {
         // OpenAI's reasoning models only take max_completion_tokens; everyone else knows max_tokens.
         const limitField = model.provider === "openai" || body.max_completion_tokens !== undefined ? "max_completion_tokens" : "max_tokens";
         const request: ChatRequest = { ...rest, model: model.providerModel, [limitField]: maxTokens, user: user.id };
-        return { userId: user.id, model, provider, request, holdId: held.holdId, promptEstimate };
+        return { userId: user.id, model, provider, request, holdId: held.holdId, promptEstimate, startedAt: this.now(), apiKeyId };
     }
 
     /** A whole completion, with the model id the client asked for. */
     async complete(chat: PreparedChat, signal?: AbortSignal): Promise<Json> {
         let usage: ChatUsage | undefined;
         let characters = 0;
+        let failure: unknown;
         try {
             const completion = await chat.provider.complete({ ...chat.request, stream: false }, { signal });
             usage = chatUsage(completion);
             characters = outputCharacters(completion);
             return { ...completion, model: chat.model.id };
         } catch (error) {
-            throw this.apiError(error);
+            throw failure = this.apiError(error);
         } finally {
-            await this.settle(chat, usage, characters);
+            await this.settle(chat, usage, characters, failure, signal);
         }
     }
 
@@ -120,24 +128,43 @@ export class TextService {
     async *stream(chat: PreparedChat, signal?: AbortSignal): AsyncGenerator<Json> {
         let usage: ChatUsage | undefined;
         let characters = 0;
+        let failure: unknown;
+        let finished = false;
         try {
             for await (const chunk of chat.provider.stream({ ...chat.request, stream: true }, { signal })) {
                 usage = chatUsage(chunk) ?? usage;
                 characters += outputCharacters(chunk);
                 yield { ...chunk, model: chat.model.id };
             }
+            finished = true;
         } catch (error) {
-            throw this.apiError(error);
+            throw failure = this.apiError(error);
         } finally {
-            await this.settle(chat, usage, characters);
+            // A stream the client stopped reading ends here without an error: it was canceled.
+            await this.settle(chat, usage, characters, failure, signal, !finished && !failure);
         }
     }
 
-    /** Charges for what was used: the provider's count, or an estimate if it sent none. Nothing if nothing came back. */
-    private async settle(chat: PreparedChat, usage: ChatUsage | undefined, characters: number) {
+    /**
+     * Charges for what was used: the provider's count, or an estimate if it sent none. Nothing if nothing came back.
+     * Every request goes in the usage log with its tokens and how it ended.
+     */
+    private async settle(chat: PreparedChat, usage: ChatUsage | undefined, characters: number, failure: unknown, signal?: AbortSignal, stopped = false) {
         const used = usage ?? (characters ? { promptTokens: chat.promptEstimate, completionTokens: Math.ceil(characters / 4) } : undefined);
         const charge = used ? textCredits(chat.model, used) ?? 0 : 0;
-        await this.deps.store.settleHold(chat.holdId, chat.userId, charge);
+        const canceled = stopped || Boolean(signal?.aborted);
+        const errorCode = failure instanceof ApiError ? failure.code : failure ? "INTERNAL" : undefined;
+        await this.deps.store.settleHold(chat.holdId, chat.userId, charge, {
+            apiKeyId: chat.apiKeyId,
+            modelId: chat.model.id,
+            provider: chat.model.provider,
+            promptTokens: used?.promptTokens ?? 0,
+            completionTokens: used?.completionTokens ?? 0,
+            estimated: !usage && Boolean(used),
+            status: canceled ? "canceled" : failure ? "failed" : "succeeded",
+            errorCode: canceled ? undefined : errorCode,
+            durationMs: this.now() - chat.startedAt,
+        });
     }
 
     private apiError(error: unknown): unknown {

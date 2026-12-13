@@ -1,0 +1,185 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+    createdApiKeySchema, generationJobResponseSchema,
+    type AdminAuditEntry, type AdminJob, type AdminMe, type AdminOverview, type AdminPage, type AdminReport, type AdminSystem, type AdminTextRequest,
+    type AdminUsage, type AdminUserDetail, type AdminUserSummary,
+} from "@fantasmai/contracts";
+import type { ChatProvider } from "@fantasmai/model-gateway";
+import { setup } from "./helpers.ts";
+
+/** A text provider that always reports the same usage. */
+const fakeChat = (usage = { prompt_tokens: 1_000, completion_tokens: 200 }): ChatProvider => ({
+    provider: "openrouter",
+    mode: "live",
+    async complete(request) {
+        return { id: "gen-1", object: "chat.completion", model: request.model, choices: [{ index: 0, message: { role: "assistant", content: "Hi" }, finish_reason: "stop" }], usage };
+    },
+    async *stream(request) {
+        yield { id: "gen-1", object: "chat.completion.chunk", model: request.model, choices: [{ index: 0, delta: { content: "Hi" }, finish_reason: null }] };
+        yield { id: "gen-1", object: "chat.completion.chunk", model: request.model, choices: [], usage };
+    },
+});
+
+/** "boss0001" is an admin from the settings; everyone else starts as a plain account. */
+const staffSetup = () => setup({ config: { admins: ["dev:boss0001"] }, chat: { openrouter: fakeChat() } });
+type S = ReturnType<typeof staffSetup>;
+
+const get = async <T>(s: S, path: string, user = "boss0001"): Promise<T> => {
+    const response = await s.call(path, { user });
+    assert.equal(response.status, 200, `${path}: ${await response.clone().text()}`);
+    return response.json() as Promise<T>;
+};
+const send = (s: S, method: string, path: string, body: unknown, user = "boss0001") => s.call(path, { method, body: JSON.stringify(body), user });
+const code = async (response: Response) => ((await response.json()) as { error: { code: string; fields?: Record<string, string[]> } }).error;
+const userId = async (s: S, user: string) => ((await (await s.call("/v1/me", { user })).json()) as { user: { id: string } }).user.id;
+
+async function makeImage(s: S, user = "alice01") {
+    const job = generationJobResponseSchema.parse(await (await s.post("/v1/generations", { kind: "image", modelId: "flux-2-pro", prompt: "a red fox" }, user)).json()).job;
+    await s.advance();
+    await s.advance(1000);
+    return job;
+}
+
+test("only staff in their own session reach the admin routes", async () => {
+    const s = staffSetup();
+    assert.equal((await s.call("/v1/admin/me", { user: "alice01" })).status, 403);
+    const me = await get<AdminMe>(s, "/v1/admin/me");
+    assert.deepEqual([me.role, me.builtIn, me.permissions.includes("roles")], ["admin", true, true]);
+
+    // An admin's own API key is still only an agent's key.
+    const { secret } = createdApiKeySchema.parse(await (await s.post("/v1/api-keys", { name: "Bot" }, "boss0001")).json());
+    assert.equal((await s.app.request("/v1/admin/me", { headers: { Authorization: `Bearer ${secret}` } })).status, 403);
+});
+
+test("text requests are logged with their tokens and show in the overview and usage", async () => {
+    const s = staffSetup();
+    const chat = await s.post("/v1/chat/completions", { model: "text-fast", messages: [{ role: "user", content: "hi" }] });
+    assert.equal(chat.status, 200, await chat.clone().text());
+    const stream = await s.post("/v1/chat/completions", { model: "text-fast", stream: true, messages: [{ role: "user", content: "hi" }] });
+    await stream.text();
+    await makeImage(s);
+
+    const log = await get<AdminPage<AdminTextRequest>>(s, "/v1/admin/text-requests");
+    assert.equal(log.items.length, 2);
+    assert.deepEqual(log.items.map((item) => [item.modelId, item.promptTokens, item.completionTokens, item.status, item.estimated]),
+        [["text-fast", 1000, 200, "succeeded", false], ["text-fast", 1000, 200, "succeeded", false]]);
+    assert.ok(log.items[0].credits > 0);
+
+    const overview = await get<AdminOverview>(s, "/v1/admin/overview?days=7&tz=Asia/Shanghai");
+    assert.equal(overview.days.length, 7);
+    assert.equal(overview.text.requests, 2);
+    assert.equal(overview.text.promptTokens, 2000);
+    assert.equal(overview.jobs.succeeded, 1);
+    assert.equal(overview.users.active, 1);
+    assert.equal(overview.users.staff, 1, "the built-in admin");
+    assert.equal(overview.days.at(-1)!.textRequests, 2, "today, in that time zone");
+    assert.equal(overview.days.reduce((sum, day) => sum + day.creditsSpent, 0), overview.jobs.credits + overview.text.credits);
+
+    const byModel = await get<AdminUsage>(s, "/v1/admin/usage?groupBy=model");
+    const text = byModel.rows.find((row) => row.key === "text-fast")!;
+    assert.deepEqual([text.requests, text.promptTokens, text.completionTokens, text.kinds], [2, 2000, 400, ["text"]]);
+    const flux = byModel.rows.find((row) => row.key === "flux-2-pro")!;
+    assert.deepEqual([flux.requests, flux.outputs, flux.kinds], [1, 1, ["image"]]);
+    const byUser = await get<AdminUsage>(s, "/v1/admin/usage?groupBy=user");
+    assert.equal(byUser.rows.length, 1);
+
+    assert.equal((await s.call("/v1/admin/overview?tz=Mars/Base", { user: "boss0001" })).status, 422);
+    assert.equal((await s.call("/v1/admin/overview?days=0", { user: "boss0001" })).status, 422);
+});
+
+test("admins adjust credits, with a note in the audit log; operators can't", async () => {
+    const s = staffSetup();
+    const alice = await userId(s, "alice01");
+    const bob = await userId(s, "bob00001");
+
+    const granted = await send(s, "POST", `/v1/admin/users/${alice}/credits`, { delta: 50, note: "Sorry for the outage" });
+    assert.equal(granted.status, 200, await granted.clone().text());
+    assert.equal(((await granted.json()) as { credits: { balance: number } }).credits.balance, 150);
+    const tooMuch = await send(s, "POST", `/v1/admin/users/${alice}/credits`, { delta: -1000, note: "oops" });
+    assert.deepEqual((await code(tooMuch)).fields, { delta: ["exceeds_balance"] });
+
+    assert.equal((await send(s, "PUT", `/v1/admin/users/${bob}/role`, { role: "operator" })).status, 200);
+    const asOperator = await send(s, "POST", `/v1/admin/users/${alice}/credits`, { delta: 5, note: "x" }, "bob00001");
+    assert.equal((await code(asOperator)).code, "FORBIDDEN");
+    assert.equal((await send(s, "PUT", `/v1/admin/users/${alice}/role`, { role: "admin" }, "bob00001")).status, 403);
+    assert.equal((await get<AdminMe>(s, "/v1/admin/me", "bob00001")).role, "operator");
+
+    const detail = await get<AdminUserDetail>(s, `/v1/admin/users/${alice}`, "bob00001");
+    assert.equal(detail.credits.balance, 150);
+    assert.equal(detail.entries[0].reason, "adjustment");
+
+    const audit = await get<AdminPage<AdminAuditEntry>>(s, "/v1/admin/audit");
+    assert.deepEqual(audit.items.map((entry) => entry.action), ["user.role", "credits.adjust"]);
+    assert.deepEqual(audit.items[1].details, { delta: 50, note: "Sorry for the outage" });
+
+    const staff = await get<AdminPage<AdminUserSummary>>(s, "/v1/admin/users?status=staff");
+    assert.deepEqual(staff.items.map((user) => user.id).sort(), [bob, await userId(s, "boss0001")].sort());
+    const found = await get<AdminPage<AdminUserSummary>>(s, `/v1/admin/users?q=${alice}`);
+    assert.deepEqual(found.items.map((user) => [user.id, user.balance]), [[alice, 150]]);
+
+    // No one changes their own role, or a built-in admin's.
+    assert.equal((await send(s, "PUT", `/v1/admin/users/${await userId(s, "boss0001")}/role`, { role: null })).status, 422);
+});
+
+test("a suspended account is turned away and its jobs stop, until staff lift it", async () => {
+    const s = staffSetup();
+    const alice = await userId(s, "alice01");
+    const job = generationJobResponseSchema.parse(await (await s.post("/v1/generations", { kind: "image", modelId: "flux-2-pro", prompt: "a fox" })).json()).job;
+
+    const suspended = await send(s, "POST", `/v1/admin/users/${alice}/suspend`, { reason: "Spam" });
+    assert.deepEqual(await suspended.json(), { ok: true, canceledJobs: 1 });
+    assert.equal((await code(await s.call("/v1/me"))).code, "ACCOUNT_SUSPENDED");
+    assert.equal((await s.services.store.getJob(job.id))!.status, "canceled");
+    const detail = await get<AdminUserDetail>(s, `/v1/admin/users/${alice}`);
+    assert.deepEqual([detail.user.status, detail.user.suspendedReason], ["suspended", "Spam"]);
+
+    // Built-in admins and yourself can't be suspended.
+    assert.equal((await send(s, "POST", `/v1/admin/users/${await userId(s, "boss0001")}/suspend`, { reason: "x" })).status, 422);
+
+    assert.equal((await send(s, "POST", `/v1/admin/users/${alice}/unsuspend`, {})).status, 200);
+    assert.equal((await s.call("/v1/me")).status, 200);
+});
+
+test("staff read the job log with task errors and cancel a running job", async () => {
+    const s = staffSetup();
+    const done = await makeImage(s);
+    const running = generationJobResponseSchema.parse(await (await s.post("/v1/generations", { kind: "image", modelId: "flux-2-pro", prompt: "a cat" }, "bob00001")).json()).job;
+
+    const log = await get<AdminPage<AdminJob>>(s, "/v1/admin/jobs?limit=1");
+    assert.deepEqual(log.items.map((item) => item.id), [running.id]);
+    const next = await get<AdminPage<AdminJob>>(s, `/v1/admin/jobs?limit=1&cursor=${log.nextCursor}`);
+    assert.deepEqual(next.items.map((item) => [item.id, item.status, item.tasks.length]), [[done.id, "succeeded", 1]]);
+    const succeeded = await get<AdminPage<AdminJob>>(s, "/v1/admin/jobs?status=succeeded");
+    assert.equal(succeeded.items.length, 1);
+
+    const canceled = await send(s, "POST", `/v1/admin/jobs/${running.id}/cancel`, {});
+    assert.deepEqual(await canceled.json(), { status: "canceled" });
+    const system = await get<AdminSystem>(s, "/v1/admin/system");
+    assert.equal(system.queue.queuedJobs + system.queue.runningJobs, 0);
+    assert.ok(system.models.some((model) => model.id === "flux-2-pro" && model.enabled));
+});
+
+test("staff close a content report and can take the file down", async () => {
+    const s = staffSetup();
+    const job = await makeImage(s);
+    const assetId = generationJobResponseSchema.parse(await (await s.call(`/v1/generations/${job.id}`)).json()).job.results[0].id;
+    assert.equal((await s.post("/v1/reports", { assetId, reason: "violence" })).status, 201);
+
+    const open = await get<AdminPage<AdminReport>>(s, "/v1/admin/reports?status=open");
+    assert.equal(open.items.length, 1);
+    assert.ok(open.items[0].asset?.url);
+    const closed = await send(s, "POST", `/v1/admin/reports/${open.items[0].id}`, { status: "resolved", removeAsset: true, note: "Gore" });
+    assert.deepEqual(await closed.json(), { ok: true, status: "resolved", removedAsset: true });
+    assert.equal((await s.call(`/v1/assets/${assetId}`)).status, 404);
+    assert.equal((await get<AdminPage<AdminReport>>(s, "/v1/admin/reports?status=open")).items.length, 0);
+    const audit = await get<AdminPage<AdminAuditEntry>>(s, "/v1/admin/audit");
+    assert.deepEqual(audit.items.map((entry) => entry.action), ["report.resolve", "asset.remove"]);
+});
+
+test("deleting an account deletes its text request log", async () => {
+    const s = staffSetup();
+    await s.post("/v1/chat/completions", { model: "text-fast", messages: [{ role: "user", content: "hi" }] });
+    assert.equal((await s.call("/v1/me", { method: "DELETE", body: JSON.stringify({ confirm: true }) })).status, 200);
+    assert.equal((await get<AdminPage<AdminTextRequest>>(s, "/v1/admin/text-requests")).items.length, 0);
+});

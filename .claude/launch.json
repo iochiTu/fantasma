@@ -56,6 +56,54 @@
         "8090"
       ],
       "port": 8090
+    },
+    {
+      "name": "admin",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@fantasmai/admin",
+        "exec",
+        "vite",
+        "--port",
+        "3200",
+        "--strictPort"
+      ],
+      "port": 3200
+    },
+    {
+      "name": "api-dev-sign-in",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "SUPABASE_URL=",
+        "DATABASE_URL=",
+        "DATA_DIR=.data/dev-sign-in",
+        "PORT=8788",
+        "ADMINS=dev:admin01",
+        "pnpm",
+        "--filter",
+        "@fantasmai/api",
+        "dev"
+      ],
+      "port": 8788
+    },
+    {
+      "name": "admin-dev-sign-in",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "VITE_SUPABASE_URL=",
+        "VITE_SUPABASE_PUBLISHABLE_KEY=",
+        "VITE_API_URL=http://localhost:8788",
+        "pnpm",
+        "--filter",
+        "@fantasmai/admin",
+        "exec",
+        "vite",
+        "--port",
+        "3201",
+        "--strictPort"
+      ],
+      "port": 3201
     }
   ]
 }

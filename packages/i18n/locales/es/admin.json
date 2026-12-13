@@ -1,0 +1,467 @@
+{
+  "app": {
+    "title": "Fantasmai Admin",
+    "signOut": "Cerrar sesión",
+    "signedInAs": "Sesión iniciada como {{name}}",
+    "role": {
+      "admin": "Administrador",
+      "operator": "Operador"
+    },
+    "builtIn": "Desde la configuración",
+    "skipToContent": "Saltar al contenido"
+  },
+  "nav": {
+    "label": "Secciones de administración",
+    "monitor": "Monitorizar",
+    "people": "Personas",
+    "logs": "Registros",
+    "overview": "Resumen",
+    "usage": "Uso y tokens",
+    "system": "Sistema",
+    "users": "Usuarios",
+    "reports": "Denuncias de contenido",
+    "purchases": "Compras",
+    "jobs": "Generaciones",
+    "text": "Solicitudes de texto",
+    "audit": "Acciones del equipo"
+  },
+  "signIn": {
+    "title": "Acceso del equipo",
+    "subtitle": "Inicia sesión con tu cuenta de Fantasmai. Solo las cuentas del equipo pueden abrir el portal.",
+    "email": "Correo de trabajo",
+    "sendCode": "Enviarme un código",
+    "sending": "Enviando…",
+    "codeSent": "Enviamos un código de 6 dígitos a {{email}}.",
+    "code": "Código",
+    "verify": "Iniciar sesión",
+    "verifying": "Iniciando sesión…",
+    "otherEmail": "Usar otro correo",
+    "devTitle": "Acceso de desarrollo",
+    "devHint": "No hay un proyecto de Supabase configurado, así que se usa el acceso de desarrollo de la API. Añade dev:<id> a ADMINS en la API para que esa cuenta sea administradora.",
+    "devId": "Id de la cuenta",
+    "devIdInvalid": "Usa de 6 a 64 letras, dígitos, - o _.",
+    "continue": "Continuar",
+    "problems": {
+      "emailInvalid": "Ese correo no se puede usar aquí. Revísalo o pregunta a un administrador si es una cuenta del equipo.",
+      "codeInvalid": "El código es incorrecto o ha caducado. Pide uno nuevo.",
+      "tooManyRequests": "Demasiados intentos. Espera un minuto y vuelve a intentarlo.",
+      "network": "No se puede conectar con el servicio de acceso. Revisa tu conexión.",
+      "unknown": "No se pudo iniciar sesión. Inténtalo de nuevo."
+    },
+    "notStaff": "Esta cuenta no es del equipo. Pide a un administrador que le asigne un rol y vuelve a iniciar sesión.",
+    "suspended": "Esta cuenta está suspendida."
+  },
+  "common": {
+    "refresh": "Actualizar",
+    "refreshing": "Actualizando…",
+    "showMore": "Mostrar más",
+    "all": "Todos",
+    "yes": "Sí",
+    "no": "No",
+    "on": "Activado",
+    "off": "Desactivado",
+    "search": "Buscar",
+    "clear": "Borrar",
+    "copyId": "Copiar id",
+    "copied": "Copiado",
+    "loadFailed": "No se pudo cargar. {{message}}",
+    "noResults": "Nada coincide con estos filtros.",
+    "duration": "{{seconds}} s"
+  },
+  "range": {
+    "label": "Periodo",
+    "today": "Hoy",
+    "days7": "Últimos 7 días",
+    "days30": "Últimos 30 días",
+    "days90": "Últimos 90 días",
+    "timeZone": "Días en {{zone}}"
+  },
+  "chart": {
+    "showTable": "Ver como tabla",
+    "showChart": "Ver como gráfico",
+    "date": "Fecha",
+    "total": "Total",
+    "legend": "Leyenda"
+  },
+  "overview": {
+    "title": "Resumen",
+    "stats": {
+      "activeUsers": "Usuarios activos",
+      "activeUsersHint": "Hicieron al menos una generación o solicitud de texto",
+      "newUsers": "Nuevos registros",
+      "totalUsers_one": "{{formatted}} cuenta en total",
+      "totalUsers_other": "{{formatted}} cuentas en total",
+      "generations": "Generaciones",
+      "generationsHint": "{{failed}} fallidas · {{canceled}} canceladas",
+      "tokens": "Tokens",
+      "tokensHint": "{{prompt}} de entrada · {{completion}} de salida",
+      "textRequests_one": "{{formatted}} solicitud de texto",
+      "textRequests_other": "{{formatted}} solicitudes de texto",
+      "creditsSpent": "Créditos gastados",
+      "creditsGranted": "{{credits}} regalados",
+      "revenue": "Ingresos",
+      "revenueNone": "Sin ventas",
+      "purchases_one": "{{formatted}} pagada · {{refunded}} reembolsadas",
+      "purchases_other": "{{formatted}} pagadas · {{refunded}} reembolsadas",
+      "openJobs": "En curso ahora",
+      "openReports": "Denuncias abiertas",
+      "suspended_one": "{{formatted}} suspendida",
+      "suspended_other": "{{formatted}} suspendidas"
+    },
+    "charts": {
+      "tokens": "Tokens por día",
+      "credits": "Créditos gastados por día",
+      "activeUsers": "Usuarios activos por día",
+      "jobs": "Generaciones por día"
+    },
+    "series": {
+      "prompt": "Tokens de entrada",
+      "completion": "Tokens de salida",
+      "credits": "Créditos gastados",
+      "activeUsers": "Usuarios activos",
+      "jobs": "Generaciones"
+    }
+  },
+  "usage": {
+    "title": "Uso y tokens",
+    "subtitle": "Generaciones de medios y solicitudes de texto del periodo, según dónde se ejecutaron. Los créditos son lo que se cobró a las cuentas.",
+    "groupBy": "Agrupar por",
+    "groups": {
+      "model": "Modelo",
+      "provider": "Proveedor",
+      "user": "Cuenta",
+      "kind": "Tipo"
+    },
+    "columns": {
+      "requests": "Solicitudes",
+      "successRate": "Éxito",
+      "outputs": "Resultados",
+      "promptTokens": "Tokens de entrada",
+      "completionTokens": "Tokens de salida",
+      "credits": "Créditos",
+      "share": "Parte de los créditos"
+    },
+    "totals": "Total",
+    "kinds": {
+      "image": "Imagen",
+      "video": "Vídeo",
+      "audio": "Voz",
+      "render": "Montaje",
+      "text": "Texto"
+    }
+  },
+  "users": {
+    "title": "Usuarios",
+    "searchPlaceholder": "Correo, nombre o id de cuenta",
+    "filters": {
+      "all": "Todos",
+      "active": "Activos",
+      "suspended": "Suspendidos",
+      "deleted": "Eliminados",
+      "staff": "Equipo"
+    },
+    "columns": {
+      "user": "Cuenta",
+      "role": "Rol",
+      "status": "Estado",
+      "balance": "Saldo",
+      "spent": "Gastado",
+      "created": "Alta",
+      "lastActive": "Última actividad"
+    },
+    "status": {
+      "active": "Activa",
+      "suspended": "Suspendida",
+      "deleted": "Eliminada"
+    },
+    "never": "Nunca"
+  },
+  "user": {
+    "back": "Todos los usuarios",
+    "profile": "Cuenta",
+    "fields": {
+      "id": "Id de la cuenta",
+      "externalId": "Id de acceso",
+      "email": "Correo",
+      "name": "Nombre",
+      "locale": "Idioma",
+      "created": "Alta",
+      "lastActive": "Última actividad",
+      "suspended": "Suspendida",
+      "reason": "Motivo",
+      "deleted": "Eliminada"
+    },
+    "credits": "Créditos",
+    "balance": "Saldo",
+    "held": "Reservados",
+    "available": "Disponibles",
+    "ledger": "Cambios recientes de créditos",
+    "reasons": {
+      "signup_grant": "Regalo de registro",
+      "generation": "Generación",
+      "refund": "Devolución",
+      "purchase": "Compra",
+      "purchase_refund": "Compra reembolsada",
+      "adjustment": "Ajuste del equipo",
+      "referral_bonus": "Bono por invitación",
+      "referral_reward": "Recompensa por invitación"
+    },
+    "usage": "Uso total",
+    "usageFields": {
+      "jobs": "Generaciones",
+      "textRequests": "Solicitudes de texto",
+      "tokens": "Tokens (entrada / salida)",
+      "spent": "Créditos gastados",
+      "assets": "Archivos",
+      "stories": "Historias"
+    },
+    "viewJobs": "Ver generaciones",
+    "viewText": "Ver solicitudes de texto",
+    "keys": "Claves de API y apps conectadas",
+    "keyFields": {
+      "name": "Nombre",
+      "kind": "Tipo",
+      "limit": "Límite de créditos",
+      "lastUsed": "Último uso",
+      "state": "Estado"
+    },
+    "keyKinds": {
+      "key": "Clave de API",
+      "app": "App conectada"
+    },
+    "keyRevoked": "Revocada",
+    "keyLive": "Activa",
+    "noLimit": "Sin límite",
+    "purchases": "Compras",
+    "activity": "Acciones del equipo sobre esta cuenta",
+    "actions": {
+      "adjustCredits": "Ajustar créditos",
+      "suspend": "Suspender",
+      "unsuspend": "Levantar suspensión",
+      "role": "Cambiar rol"
+    },
+    "adjust": {
+      "title": "Ajustar créditos",
+      "delta": "Créditos",
+      "deltaHint": "Un número positivo añade créditos; uno negativo los quita.",
+      "note": "Nota para el registro de auditoría",
+      "notePlaceholder": "Por qué, p. ej. un número de ticket",
+      "submit": "Aplicar",
+      "done": "El saldo ahora es {{balance}}."
+    },
+    "suspend": {
+      "title": "¿Suspender esta cuenta?",
+      "body": "La cuenta no podrá iniciar sesión ni usar sus claves de API hasta que se levante la suspensión. No se elimina nada.",
+      "reason": "Motivo",
+      "cancelJobs": "Detener también sus generaciones en curso",
+      "submit": "Suspender",
+      "done_one": "Suspendida. Se detuvo {{count}} generación en curso.",
+      "done_other": "Suspendida. Se detuvieron {{count}} generaciones en curso."
+    },
+    "unsuspend": {
+      "title": "¿Levantar la suspensión?",
+      "body": "La cuenta podrá volver a iniciar sesión y usar sus claves de API.",
+      "submit": "Levantar suspensión",
+      "done": "Suspensión levantada."
+    },
+    "role": {
+      "title": "Cambiar rol",
+      "label": "Rol",
+      "none": "No es del equipo",
+      "adminHint": "Los administradores pueden hacerlo todo, incluido mover créditos y nombrar al equipo.",
+      "operatorHint": "Los operadores pueden ver todo, suspender cuentas, detener generaciones y cerrar denuncias.",
+      "submit": "Guardar rol",
+      "done": "Rol guardado."
+    },
+    "builtInNote": "Esta cuenta es administradora por el ajuste ADMINS de la API, así que no se puede cambiar aquí.",
+    "selfNote": "Esta es tu propia cuenta."
+  },
+  "jobs": {
+    "title": "Generaciones",
+    "subtitle": "Trabajos de imagen, vídeo, voz y montaje, los más recientes primero.",
+    "filters": {
+      "status": "Estado",
+      "kind": "Tipo",
+      "model": "Id del modelo",
+      "user": "Id de la cuenta",
+      "id": "Id del trabajo"
+    },
+    "columns": {
+      "time": "Inicio",
+      "user": "Cuenta",
+      "kind": "Tipo",
+      "model": "Modelo",
+      "provider": "Proveedor",
+      "status": "Estado",
+      "credits": "Créditos",
+      "duration": "Duración",
+      "error": "Error"
+    },
+    "status": {
+      "queued": "En cola",
+      "running": "En curso",
+      "succeeded": "Completada",
+      "failed": "Fallida",
+      "canceled": "Cancelada",
+      "submitted": "En el proveedor"
+    },
+    "prompt": "Prompt",
+    "held": "{{credits}} reservados",
+    "viaKey": "Con una clave de API o una app",
+    "tasks": "Llamadas al proveedor",
+    "taskLine": "#{{idx}} en {{provider}} · {{status}} · {{attempts}} intentos",
+    "cancel": "Detener esta generación",
+    "canceling": "Deteniendo…",
+    "cancelConfirm": "¿Detenerla? Los resultados terminados se conservan y se cobran; el resto de lo reservado vuelve a la cuenta."
+  },
+  "text": {
+    "title": "Solicitudes de texto",
+    "subtitle": "Cada respuesta de chat y borrador, con los tokens que usó.",
+    "columns": {
+      "time": "Hora",
+      "user": "Cuenta",
+      "model": "Modelo",
+      "provider": "Proveedor",
+      "promptTokens": "Tokens de entrada",
+      "completionTokens": "Tokens de salida",
+      "credits": "Créditos",
+      "duration": "Duración",
+      "status": "Estado"
+    },
+    "estimated": "Estimado",
+    "estimatedHint": "El proveedor no envió el número de tokens, así que se estimó a partir del texto.",
+    "status": {
+      "succeeded": "Completada",
+      "failed": "Fallida",
+      "canceled": "Detenida"
+    }
+  },
+  "reports": {
+    "title": "Denuncias de contenido",
+    "subtitle": "Archivos que la gente denunció. Revisa cada uno y resuélvelo o descártalo.",
+    "status": {
+      "open": "Abierta",
+      "resolved": "Resuelta",
+      "dismissed": "Descartada"
+    },
+    "reasons": {
+      "sexual": "Contenido sexual",
+      "violence": "Violencia",
+      "hate": "Odio",
+      "harassment": "Acoso",
+      "self_harm": "Autolesión",
+      "illegal": "Ilegal",
+      "copyright": "Derechos de autor",
+      "other": "Otro"
+    },
+    "reportedBy": "Denunciado por {{user}}",
+    "model": "Modelo",
+    "prompt": "Prompt",
+    "details": "Lo que dijeron",
+    "noDetails": "Sin detalles",
+    "fileGone": "El archivo se ha eliminado.",
+    "closedBy": "{{status}} por {{user}} el {{date}}",
+    "note": "Nota (opcional)",
+    "removeFile": "Eliminar también el archivo",
+    "resolve": "Resolver",
+    "dismiss": "Descartar"
+  },
+  "purchases": {
+    "title": "Compras",
+    "subtitle": "Paquetes de créditos comprados en la web y en las apps móviles.",
+    "columns": {
+      "time": "Inicio",
+      "user": "Cuenta",
+      "pack": "Paquete",
+      "credits": "Créditos",
+      "amount": "Importe",
+      "provider": "Canal",
+      "status": "Estado"
+    },
+    "status": {
+      "pending": "Pendiente",
+      "paid": "Pagada",
+      "expired": "Caducada",
+      "failed": "Fallida",
+      "refunded": "Reembolsada"
+    },
+    "sandbox": "Prueba"
+  },
+  "audit": {
+    "title": "Acciones del equipo",
+    "subtitle": "Todo lo que el equipo cambió en este portal. Las entradas no se pueden editar ni borrar.",
+    "columns": {
+      "time": "Hora",
+      "staff": "Por",
+      "action": "Acción",
+      "target": "Cuenta",
+      "details": "Detalles"
+    },
+    "actions": {
+      "creditsAdjust": "Ajustó créditos",
+      "userSuspend": "Suspendió la cuenta",
+      "userUnsuspend": "Levantó la suspensión",
+      "userRole": "Cambió el rol",
+      "jobCancel": "Detuvo una generación",
+      "reportResolve": "Resolvió una denuncia",
+      "reportDismiss": "Descartó una denuncia",
+      "assetRemove": "Eliminó el archivo denunciado"
+    },
+    "detail": {
+      "delta": "{{delta}} créditos",
+      "note": "Nota: {{note}}",
+      "reason": "Motivo: {{reason}}",
+      "role": "{{from}} → {{to}}",
+      "model": "Modelo: {{model}}"
+    }
+  },
+  "system": {
+    "title": "Sistema",
+    "subtitle": "Cómo está configurada esta API y cuánto trabajo tiene su cola de tareas.",
+    "setup": "Configuración",
+    "fields": {
+      "environment": "Entorno",
+      "auth": "Acceso",
+      "storage": "Almacenamiento de archivos",
+      "renders": "Montajes (FFmpeg)",
+      "webPayments": "Pagos en la web",
+      "storePayments": "Compras en la app",
+      "signupCredits": "Créditos de registro",
+      "maxJobs": "Generaciones a la vez, por cuenta",
+      "maxText": "Solicitudes de texto a la vez, por cuenta"
+    },
+    "values": {
+      "production": "Producción",
+      "development": "Desarrollo",
+      "supabase": "Supabase Auth",
+      "dev": "Acceso de desarrollo",
+      "bucket": "Bucket (S3/R2)",
+      "disk": "Disco del servidor",
+      "memory": "Solo en memoria"
+    },
+    "queue": "Cola de tareas",
+    "queueFields": {
+      "queued": "Generaciones en cola",
+      "running": "Generaciones en curso",
+      "due": "Llamadas a proveedores pendientes",
+      "submitted": "Esperando a proveedores",
+      "oldest": "Abierta más antigua desde"
+    },
+    "models": "Modelos",
+    "modelFields": {
+      "id": "Id",
+      "name": "Nombre",
+      "kind": "Tipo",
+      "provider": "Proveedor",
+      "tier": "Nivel",
+      "enabled": "Disponible"
+    }
+  },
+  "validation": {
+    "exceeds_balance": "Eso dejaría el saldo por debajo de cero.",
+    "self": "No puedes hacer esto con tu propia cuenta.",
+    "built_in_admin": "Este administrador viene de la configuración de la API y no se puede cambiar aquí.",
+    "required": "Rellena este campo.",
+    "invalid": "Este valor no es válido."
+  }
+}

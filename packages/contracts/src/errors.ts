@@ -6,6 +6,7 @@ import { z } from "zod";
  */
 export const API_ERROR_CODES = [
     "UNAUTHENTICATED",
+    "ACCOUNT_SUSPENDED",
     "FORBIDDEN",
     "NOT_FOUND",
     "VALIDATION_FAILED",
@@ -33,6 +34,7 @@ export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 /** HTTP status for each code, so every handler maps errors the same way. */
 export const API_ERROR_STATUS: Record<ApiErrorCode, number> = {
     UNAUTHENTICATED: 401,
+    ACCOUNT_SUSPENDED: 403,
     FORBIDDEN: 403,
     NOT_FOUND: 404,
     VALIDATION_FAILED: 422,

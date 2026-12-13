@@ -1,0 +1,70 @@
+import type { AdminAction, AdminAuditEntry, AdminPage } from "@fantasmai/contracts";
+import { useTranslation } from "react-i18next";
+import { api, query } from "../api";
+import { Empty, ErrorNote, PageHead, ShowMore, UserLink, When, useFormat, usePaged } from "../ui";
+
+const ACTION_KEYS: Record<AdminAction, string> = {
+    "credits.adjust": "creditsAdjust",
+    "user.suspend": "userSuspend",
+    "user.unsuspend": "userUnsuspend",
+    "user.role": "userRole",
+    "job.cancel": "jobCancel",
+    "report.resolve": "reportResolve",
+    "report.dismiss": "reportDismiss",
+    "asset.remove": "assetRemove",
+};
+
+export function AuditPage() {
+    const { t } = useTranslation("admin");
+    const { items, error, loading, hasMore, more, reload } = usePaged((cursor) => api<AdminPage<AdminAuditEntry>>(`/v1/admin/audit${query({ cursor })}`), []);
+    return (
+        <>
+            <PageHead title={t("audit.title")} subtitle={t("audit.subtitle")} />
+            {error ? <ErrorNote error={error} onRetry={reload} /> : null}
+            {items.length ? <AuditRows entries={items} /> : !loading && !error && <Empty />}
+            <ShowMore hasMore={hasMore} loading={loading} onMore={() => void more()} />
+        </>
+    );
+}
+
+export function AuditRows({ entries, hideTarget }: { entries: AdminAuditEntry[]; hideTarget?: boolean }) {
+    const { t } = useTranslation("admin");
+    const format = useFormat();
+    const role = (value: unknown) => value === "admin" || value === "operator" ? t(`app.role.${value}`) : t("user.role.none");
+    const describe = (entry: AdminAuditEntry): string[] => {
+        const d = entry.details;
+        const lines: string[] = [];
+        if (typeof d.delta === "number") lines.push(t("audit.detail.delta", { delta: `${d.delta > 0 ? "+" : ""}${format.n(d.delta)}` }));
+        if (entry.action === "user.role") lines.push(t("audit.detail.role", { from: role(d.previous), to: role(d.role) }));
+        if (typeof d.reason === "string") lines.push(t("audit.detail.reason", { reason: d.reason }));
+        if (typeof d.note === "string") lines.push(t("audit.detail.note", { note: d.note }));
+        if (typeof d.modelId === "string") lines.push(t("audit.detail.model", { model: d.modelId }));
+        return lines;
+    };
+    return (
+        <div className="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>{t("audit.columns.time")}</th>
+                        <th>{t("audit.columns.staff")}</th>
+                        <th>{t("audit.columns.action")}</th>
+                        {!hideTarget && <th>{t("audit.columns.target")}</th>}
+                        <th>{t("audit.columns.details")}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {entries.map((entry) => (
+                        <tr key={entry.id}>
+                            <td><When value={entry.createdAt} /></td>
+                            <td><UserLink id={entry.actorId} email={entry.actorEmail} /></td>
+                            <td>{t(`audit.actions.${ACTION_KEYS[entry.action] ?? "creditsAdjust"}` as "audit.actions.creditsAdjust")}</td>
+                            {!hideTarget && <td>{entry.targetUserId ? <UserLink id={entry.targetUserId} /> : <span className="faint">—</span>}</td>}
+                            <td>{describe(entry).map((line, index) => <div key={index}>{line}</div>)}{entry.targetId && <div className="faint mono">{entry.targetId}</div>}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+}

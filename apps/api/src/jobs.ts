@@ -83,6 +83,11 @@ export const LAST_FRAME_MODEL_ID = "last-frame";
 export class JobService {
     constructor(private readonly deps: JobDeps & { moderator: Moderator; wake: () => void }) {}
 
+    /** Whether renders run at all (FFmpeg is installed). */
+    get rendersAvailable(): boolean {
+        return Boolean(this.deps.renderer);
+    }
+
     /** Whether renders can burn in captions (FFmpeg built with libass); without, a render with captions is refused. */
     get rendersCaptions(): boolean {
         return Boolean(this.deps.renderer?.captions);

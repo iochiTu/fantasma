@@ -13,6 +13,7 @@ import { requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
 import { streamSSE } from "hono/streaming";
 import { ZodError } from "zod";
+import { registerAdminRoutes } from "./admin";
 import { MAX_IMAGE_BYTES, apiKeyMayUse, apiKeyToContract, hashApiKeySecret, isApiKeyToken, newApiKeySecret, waitForJob } from "./agents";
 import { purchaseToContract, WebhookSignatureError } from "./billing";
 import { StoreWebhookError } from "./iap";
@@ -130,6 +131,7 @@ export function createApp(services: Services) {
         if (isApiKeyToken(token)) {
             const found = await store.authenticateApiKey(hashApiKeySecret(token));
             if (!found) throw new ApiError("UNAUTHENTICATED");
+            if (found.user.suspendedAt) throw new ApiError("ACCOUNT_SUSPENDED");
             if (!apiKeyMayUse(c.req.method, c.req.path)) throw new ApiError("FORBIDDEN");
             c.set("user", found.user);
             c.set("apiKeyId", found.key.id);
@@ -144,6 +146,8 @@ export function createApp(services: Services) {
         const user = await store.ensureUser({ ...person, locale: c.get("locale"), signupCredits: config.signupCredits });
         // A deleted account's identity is turned away: its tokens live on until they expire.
         if (user.deletedAt) throw new ApiError("UNAUTHENTICATED");
+        // A suspended account keeps everything but can't use the API until staff lift it (admin.ts).
+        if (user.suspendedAt) throw new ApiError("ACCOUNT_SUSPENDED");
         if (oauth) {
             const connected = await store.oauthApp({ userId: user.id, clientId: oauth.clientId, authorizedAt: oauth.authorizedAt });
             if (!connected) throw new ApiError("UNAUTHENTICATED");
@@ -712,6 +716,9 @@ export function createApp(services: Services) {
         end = Math.min(end, total - 1);
         return c.body(bytes.slice(start, end + 1).buffer, 206, { ...headers, "Content-Range": `bytes ${start}-${end}/${total}`, "Content-Length": String(end - start + 1) });
     });
+
+    // The admin portal (apps/admin): staff only.
+    registerAdminRoutes(app, services, signerFor);
 
     app.notFound(() => { throw new ApiError("NOT_FOUND"); });
 

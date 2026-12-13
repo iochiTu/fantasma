@@ -1,5 +1,6 @@
 {
   "UNAUTHENTICATED": "Entre para continuar.",
+  "ACCOUNT_SUSPENDED": "Esta conta foi suspensa. Fale com o suporte se achar que isso é um engano.",
   "FORBIDDEN": "Você não tem acesso a isto.",
   "NOT_FOUND": "Não encontramos o que você procurava.",
   "VALIDATION_FAILED": "Alguns campos são inválidos. Confira e tente de novo.",

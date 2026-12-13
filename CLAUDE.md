@@ -7,14 +7,14 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 ## Layout
 - Upstream (keep diffs small so `git merge upstream/main` stays easy): `apps/web`, `apps/cli`, `apps/desktop`,
   `packages/workbench`, `packages/shared`, `packages/model-runtime`, `packages/server`, `plugins/*`.
-- Fantasmai: `packages/i18n`, `packages/contracts`, `packages/model-gateway`, `apps/api`, `apps/mobile`,
+- Fantasmai: `packages/i18n`, `packages/contracts`, `packages/model-gateway`, `apps/api`, `apps/mobile`, `apps/admin`,
   `apps/web/src/cloud` (web sign-in and sync), and `deploy/` (hosting). Prefer adding new
   folders, plugins and adapters over editing upstream files.
 
 ## Multilingual from day one
 - Every user-facing string goes through `@fantasmai/i18n`. English (`en`) is the source language;
   every other locale (`es`, `pt-BR`, `zh-CN` today) must have the same keys. `pnpm --filter @fantasmai/i18n test` enforces it.
-- Namespaces: `common`, `errors` (API error codes), `story` (shared pipeline terms), `workbench` (web), `mobile`,
+- Namespaces: `common`, `errors` (API error codes), `story` (shared pipeline terms), `workbench` (web), `mobile`, `admin` (staff portal),
   `legal` (privacy policy and terms: text with `{{operator}}`/`{{email}}`/`{{minAge}}` from `LEGAL_DETAILS` in contracts).
 - Web: `useTranslation(["workbench", "common"])` in components; outside React use `t` from
   `@workbench/lib/i18n`, called when the text is shown (never at module load).
@@ -145,6 +145,17 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   web, and in Expo Go on Android (no push since SDK 53) push is off and Profile hides it. iOS Expo Go works: test taps with
   `xcrun simctl push <udid> host.exp.Exponent file.apns` (payload `aps.alert`, `body` = the data, `scopeKey` = the project's
   `extra.scopeKey` from the Metro manifest). API tests use a fake sender (`setup({ pushSender })`).
+- Admin portal (`apps/admin`, Vite + React, the "admin" entry in `.claude/launch.json` on port 3200; types in contracts `admin.ts`):
+  staff read and act through `/v1/admin/*` (`apps/api/src/admin.ts`, `AdminStore` queries apart from `Store`). Only a session
+  (never an API key or connected app) of a staff account gets in: `ADMINS` (comma-separated emails or sign-in ids, e.g.
+  `dev:admin01`) are always admins; admins give others `users.role` `admin` or `operator` (`ROLE_PERMISSIONS`: operators read,
+  suspend, stop jobs and close reports; admins also adjust credits and name staff). Every text request is logged with its tokens in
+  `text_requests` (written by `settleHold` with the charge); media usage comes from `jobs`/`job_tasks`. Dashboards bucket days in
+  the browser's time zone (`?tz=`). A suspended account (`users.suspended_at`) gets `ACCOUNT_SUSPENDED` on every route, keys
+  included. Staff changes (credit `adjustment` entries, suspensions, roles, stopped jobs, closed reports, removed files) go to
+  `admin_actions` in the same transaction. Without `VITE_SUPABASE_*` in `apps/admin/.env` the portal uses the dev sign-in; the
+  "api-dev-sign-in" + "admin-dev-sign-in" launch entries run both against a throwaway PGlite with `ADMINS=dev:admin01`.
+  Production needs the portal's origin in the API's `CORS_ORIGINS` and `VITE_API_URL` at build time.
 - Local Supabase (Auth only; Docker + `brew install supabase/tap/supabase`): `supabase start` / `supabase stop` from the repo root.
   Its `site_url` is the web dev server (`http://localhost:3100`), where OAuth consent happens. After `supabase link` (staging), the
   CLI starts the linked project's service versions from `supabase/.temp/*-version`; if an image tag there doesn't exist

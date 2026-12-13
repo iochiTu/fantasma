@@ -37,6 +37,11 @@ export type ApiConfig = {
     syncQuotaBytes: number;
     /** EXPO_ACCESS_TOKEN: needed to send push notifications only if the EAS project turns on enhanced push security. */
     expoAccessToken?: string;
+    /**
+     * ADMINS: accounts that are always admins of the admin portal, by email (lowercased) or by sign-in id
+     * (`dev:<id>` with the development sign-in). Others become staff when an admin gives them a role.
+     */
+    admins: string[];
 };
 
 export type ReferralConfig = {
@@ -104,7 +109,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         corsOrigins: env.CORS_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean) ?? [],
         syncQuotaBytes: int(env.SYNC_QUOTA_MB, 2048) * 1024 * 1024,
         ...(env.EXPO_ACCESS_TOKEN ? { expoAccessToken: env.EXPO_ACCESS_TOKEN } : {}),
+        admins: parseAdmins(env.ADMINS),
     };
+}
+
+/** ADMINS: comma-separated emails or sign-in ids; emails match in any case. */
+export function parseAdmins(value: string | undefined): string[] {
+    return (value ?? "").split(",").map((entry) => entry.trim()).filter(Boolean).map((entry) => entry.includes("@") ? entry.toLowerCase() : entry);
 }
 
 /** Settings for tests: in-memory storage, generous limits. */
@@ -121,6 +132,7 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
         maxActiveTextPerUser: 4,
         corsOrigins: [],
         syncQuotaBytes: 10 * 1024 * 1024,
+        admins: [],
         ...overrides,
     };
 }

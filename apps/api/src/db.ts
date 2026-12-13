@@ -1,3 +1,4 @@
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
@@ -115,6 +116,8 @@ export function poolConfig(url: string, ca?: string): pg.PoolConfig {
 
 /** Opens the database and brings its schema up to date. */
 export async function openDatabase({ url, ca, dataDir }: { url?: string; ca?: string; dataDir: string | null }): Promise<Database> {
+    // PGlite makes only the last folder of its path.
+    if (!url && dataDir) await mkdir(dataDir, { recursive: true });
     const db = url
         ? postgresDatabase(new pg.Pool(poolConfig(url, ca)))
         : pgliteDatabase(await (await loadPGlite()).create(dataDir ? path.join(dataDir, "pglite") : undefined));
@@ -507,5 +510,56 @@ const MIGRATIONS = [
     -- and shots left out of the animatic and the render.
     ALTER TABLE story_shots ADD COLUMN clip_trim JSONB;
     ALTER TABLE story_shots ADD COLUMN hidden BOOLEAN NOT NULL DEFAULT false;
+    `,
+    `
+    -- The admin portal. role: staff ('admin' or 'operator'), NULL for everyone else (ADMINS in the settings are
+    -- admins whatever this says). A suspended account is turned away like a deleted one, but keeps everything.
+    ALTER TABLE users ADD COLUMN role TEXT;
+    ALTER TABLE users ADD COLUMN suspended_at TIMESTAMPTZ;
+    ALTER TABLE users ADD COLUMN suspended_reason TEXT;
+    CREATE INDEX users_created ON users(created_at DESC, id DESC);
+    CREATE INDEX users_staff ON users(role) WHERE role IS NOT NULL;
+
+    -- One row per text request (chat completions, story and short drafts): the tokens the provider counted (or
+    -- the estimate, when it sent none), what it was charged and how it ended. Deleting the account deletes them.
+    CREATE TABLE text_requests (
+        seq BIGINT GENERATED ALWAYS AS IDENTITY,
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        api_key_id TEXT,
+        model_id TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        prompt_tokens INTEGER NOT NULL,
+        completion_tokens INTEGER NOT NULL,
+        estimated BOOLEAN NOT NULL,
+        credits INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        error_code TEXT,
+        duration_ms INTEGER NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE INDEX text_requests_created ON text_requests(created_at, seq);
+    CREATE INDEX text_requests_user ON text_requests(user_id, seq DESC);
+    CREATE INDEX jobs_created ON jobs(created_at, seq);
+    ALTER TABLE text_requests ENABLE ROW LEVEL SECURITY;
+
+    -- What staff did in the admin portal (credit adjustments, suspensions, roles, reports, cancelled jobs).
+    -- Append-only; kept when the account it was about is deleted.
+    CREATE TABLE admin_actions (
+        seq BIGINT GENERATED ALWAYS AS IDENTITY,
+        id TEXT PRIMARY KEY,
+        actor_id TEXT NOT NULL REFERENCES users(id),
+        action TEXT NOT NULL,
+        target_user_id TEXT,
+        target_id TEXT,
+        details JSONB NOT NULL DEFAULT '{}',
+        created_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE INDEX admin_actions_seq ON admin_actions(seq DESC);
+    ALTER TABLE admin_actions ENABLE ROW LEVEL SECURITY;
+
+    -- Who closed a content report, and when.
+    ALTER TABLE content_reports ADD COLUMN resolved_at TIMESTAMPTZ;
+    ALTER TABLE content_reports ADD COLUMN resolved_by TEXT;
     `,
 ];

@@ -1,0 +1,467 @@
+{
+  "app": {
+    "title": "Fantasmai Admin",
+    "signOut": "Sign out",
+    "signedInAs": "Signed in as {{name}}",
+    "role": {
+      "admin": "Admin",
+      "operator": "Operator"
+    },
+    "builtIn": "From settings",
+    "skipToContent": "Skip to content"
+  },
+  "nav": {
+    "label": "Admin sections",
+    "monitor": "Monitor",
+    "people": "People",
+    "logs": "Logs",
+    "overview": "Overview",
+    "usage": "Usage & tokens",
+    "system": "System",
+    "users": "Users",
+    "reports": "Content reports",
+    "purchases": "Purchases",
+    "jobs": "Generations",
+    "text": "Text requests",
+    "audit": "Staff actions"
+  },
+  "signIn": {
+    "title": "Staff sign-in",
+    "subtitle": "Sign in with your Fantasmai account. Only staff accounts can open the portal.",
+    "email": "Work email",
+    "sendCode": "Email me a code",
+    "sending": "Sending…",
+    "codeSent": "We sent a 6-digit code to {{email}}.",
+    "code": "Code",
+    "verify": "Sign in",
+    "verifying": "Signing in…",
+    "otherEmail": "Use another email",
+    "devTitle": "Development sign-in",
+    "devHint": "No Supabase project is set up, so the API's development sign-in is used. Put dev:<id> in the API's ADMINS to make that account an admin.",
+    "devId": "Account id",
+    "devIdInvalid": "Use 6 to 64 letters, digits, - or _.",
+    "continue": "Continue",
+    "problems": {
+      "emailInvalid": "That email can't be used here. Check it, or ask an admin whether it's a staff account.",
+      "codeInvalid": "That code is wrong or has expired. Ask for a new one.",
+      "tooManyRequests": "Too many tries. Wait a minute and try again.",
+      "network": "Can't reach the sign-in service. Check your connection.",
+      "unknown": "Sign-in failed. Try again."
+    },
+    "notStaff": "This account isn't staff. Ask an admin to give it a role, then sign in again.",
+    "suspended": "This account is suspended."
+  },
+  "common": {
+    "refresh": "Refresh",
+    "refreshing": "Refreshing…",
+    "showMore": "Show more",
+    "all": "All",
+    "yes": "Yes",
+    "no": "No",
+    "on": "On",
+    "off": "Off",
+    "search": "Search",
+    "clear": "Clear",
+    "copyId": "Copy id",
+    "copied": "Copied",
+    "loadFailed": "Couldn't load this. {{message}}",
+    "noResults": "Nothing matches these filters.",
+    "duration": "{{seconds}} s"
+  },
+  "range": {
+    "label": "Range",
+    "today": "Today",
+    "days7": "Last 7 days",
+    "days30": "Last 30 days",
+    "days90": "Last 90 days",
+    "timeZone": "Days in {{zone}}"
+  },
+  "chart": {
+    "showTable": "Show as table",
+    "showChart": "Show as chart",
+    "date": "Date",
+    "total": "Total",
+    "legend": "Legend"
+  },
+  "overview": {
+    "title": "Overview",
+    "stats": {
+      "activeUsers": "Active users",
+      "activeUsersHint": "Made at least one generation or text request",
+      "newUsers": "New sign-ups",
+      "totalUsers_one": "{{formatted}} account in all",
+      "totalUsers_other": "{{formatted}} accounts in all",
+      "generations": "Generations",
+      "generationsHint": "{{failed}} failed · {{canceled}} canceled",
+      "tokens": "Tokens",
+      "tokensHint": "{{prompt}} in · {{completion}} out",
+      "textRequests_one": "{{formatted}} text request",
+      "textRequests_other": "{{formatted}} text requests",
+      "creditsSpent": "Credits spent",
+      "creditsGranted": "{{credits}} given free",
+      "revenue": "Revenue",
+      "revenueNone": "No sales",
+      "purchases_one": "{{formatted}} paid · {{refunded}} refunded",
+      "purchases_other": "{{formatted}} paid · {{refunded}} refunded",
+      "openJobs": "Running now",
+      "openReports": "Open reports",
+      "suspended_one": "{{formatted}} suspended",
+      "suspended_other": "{{formatted}} suspended"
+    },
+    "charts": {
+      "tokens": "Tokens per day",
+      "credits": "Credits spent per day",
+      "activeUsers": "Active users per day",
+      "jobs": "Generations per day"
+    },
+    "series": {
+      "prompt": "Input tokens",
+      "completion": "Output tokens",
+      "credits": "Credits spent",
+      "activeUsers": "Active users",
+      "jobs": "Generations"
+    }
+  },
+  "usage": {
+    "title": "Usage & tokens",
+    "subtitle": "Media generations and text requests in the range, by what they ran on. Credits are what accounts were charged.",
+    "groupBy": "Group by",
+    "groups": {
+      "model": "Model",
+      "provider": "Provider",
+      "user": "Account",
+      "kind": "Kind"
+    },
+    "columns": {
+      "requests": "Requests",
+      "successRate": "Success",
+      "outputs": "Outputs",
+      "promptTokens": "Input tokens",
+      "completionTokens": "Output tokens",
+      "credits": "Credits",
+      "share": "Share of credits"
+    },
+    "totals": "All",
+    "kinds": {
+      "image": "Image",
+      "video": "Video",
+      "audio": "Speech",
+      "render": "Render",
+      "text": "Text"
+    }
+  },
+  "users": {
+    "title": "Users",
+    "searchPlaceholder": "Email, name or account id",
+    "filters": {
+      "all": "All",
+      "active": "Active",
+      "suspended": "Suspended",
+      "deleted": "Deleted",
+      "staff": "Staff"
+    },
+    "columns": {
+      "user": "Account",
+      "role": "Role",
+      "status": "Status",
+      "balance": "Balance",
+      "spent": "Spent",
+      "created": "Joined",
+      "lastActive": "Last active"
+    },
+    "status": {
+      "active": "Active",
+      "suspended": "Suspended",
+      "deleted": "Deleted"
+    },
+    "never": "Never"
+  },
+  "user": {
+    "back": "All users",
+    "profile": "Account",
+    "fields": {
+      "id": "Account id",
+      "externalId": "Sign-in id",
+      "email": "Email",
+      "name": "Name",
+      "locale": "Language",
+      "created": "Joined",
+      "lastActive": "Last active",
+      "suspended": "Suspended",
+      "reason": "Reason",
+      "deleted": "Deleted"
+    },
+    "credits": "Credits",
+    "balance": "Balance",
+    "held": "Reserved",
+    "available": "Available",
+    "ledger": "Recent credit changes",
+    "reasons": {
+      "signup_grant": "Sign-up grant",
+      "generation": "Generation",
+      "refund": "Refund",
+      "purchase": "Purchase",
+      "purchase_refund": "Purchase refunded",
+      "adjustment": "Staff adjustment",
+      "referral_bonus": "Invite bonus",
+      "referral_reward": "Invite reward"
+    },
+    "usage": "Usage, all time",
+    "usageFields": {
+      "jobs": "Generations",
+      "textRequests": "Text requests",
+      "tokens": "Tokens (in / out)",
+      "spent": "Credits spent",
+      "assets": "Files",
+      "stories": "Stories"
+    },
+    "viewJobs": "See generations",
+    "viewText": "See text requests",
+    "keys": "API keys & connected apps",
+    "keyFields": {
+      "name": "Name",
+      "kind": "Kind",
+      "limit": "Credit cap",
+      "lastUsed": "Last used",
+      "state": "State"
+    },
+    "keyKinds": {
+      "key": "API key",
+      "app": "Connected app"
+    },
+    "keyRevoked": "Revoked",
+    "keyLive": "Live",
+    "noLimit": "No cap",
+    "purchases": "Purchases",
+    "activity": "Staff actions on this account",
+    "actions": {
+      "adjustCredits": "Adjust credits",
+      "suspend": "Suspend",
+      "unsuspend": "Lift suspension",
+      "role": "Change role"
+    },
+    "adjust": {
+      "title": "Adjust credits",
+      "delta": "Credits",
+      "deltaHint": "Positive adds credits, negative takes them away.",
+      "note": "Note for the audit log",
+      "notePlaceholder": "Why, e.g. a ticket number",
+      "submit": "Apply",
+      "done": "Balance is now {{balance}}."
+    },
+    "suspend": {
+      "title": "Suspend this account?",
+      "body": "The account can't sign in or use its API keys until the suspension is lifted. Nothing is deleted.",
+      "reason": "Reason",
+      "cancelJobs": "Also stop its running generations",
+      "submit": "Suspend",
+      "done_one": "Suspended. {{count}} running generation was stopped.",
+      "done_other": "Suspended. {{count}} running generations were stopped."
+    },
+    "unsuspend": {
+      "title": "Lift the suspension?",
+      "body": "The account can sign in and use its API keys again.",
+      "submit": "Lift suspension",
+      "done": "Suspension lifted."
+    },
+    "role": {
+      "title": "Change role",
+      "label": "Role",
+      "none": "Not staff",
+      "adminHint": "Admins can do everything, including moving credits and naming staff.",
+      "operatorHint": "Operators can read everything, suspend accounts, stop generations and close reports.",
+      "submit": "Save role",
+      "done": "Role saved."
+    },
+    "builtInNote": "This account is an admin through the API's ADMINS setting, so it can't be changed here.",
+    "selfNote": "This is your own account."
+  },
+  "jobs": {
+    "title": "Generations",
+    "subtitle": "Image, video, speech and render jobs, newest first.",
+    "filters": {
+      "status": "Status",
+      "kind": "Kind",
+      "model": "Model id",
+      "user": "Account id",
+      "id": "Job id"
+    },
+    "columns": {
+      "time": "Started",
+      "user": "Account",
+      "kind": "Kind",
+      "model": "Model",
+      "provider": "Provider",
+      "status": "Status",
+      "credits": "Credits",
+      "duration": "Took",
+      "error": "Error"
+    },
+    "status": {
+      "queued": "Queued",
+      "running": "Running",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "canceled": "Canceled",
+      "submitted": "With provider"
+    },
+    "prompt": "Prompt",
+    "held": "Held {{credits}}",
+    "viaKey": "Through an API key or app",
+    "tasks": "Provider calls",
+    "taskLine": "#{{idx}} on {{provider}} · {{status}} · {{attempts}} tries",
+    "cancel": "Stop this generation",
+    "canceling": "Stopping…",
+    "cancelConfirm": "Stop it? Finished outputs are kept and charged; the rest of the hold goes back to the account."
+  },
+  "text": {
+    "title": "Text requests",
+    "subtitle": "Every chat completion and draft, with the tokens it used.",
+    "columns": {
+      "time": "Time",
+      "user": "Account",
+      "model": "Model",
+      "provider": "Provider",
+      "promptTokens": "Input tokens",
+      "completionTokens": "Output tokens",
+      "credits": "Credits",
+      "duration": "Took",
+      "status": "Status"
+    },
+    "estimated": "Estimated",
+    "estimatedHint": "The provider sent no token count, so it was estimated from the text.",
+    "status": {
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "canceled": "Stopped"
+    }
+  },
+  "reports": {
+    "title": "Content reports",
+    "subtitle": "Files people reported. Review each one, then resolve or dismiss it.",
+    "status": {
+      "open": "Open",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed"
+    },
+    "reasons": {
+      "sexual": "Sexual content",
+      "violence": "Violence",
+      "hate": "Hate",
+      "harassment": "Harassment",
+      "self_harm": "Self-harm",
+      "illegal": "Illegal",
+      "copyright": "Copyright",
+      "other": "Other"
+    },
+    "reportedBy": "Reported by {{user}}",
+    "model": "Model",
+    "prompt": "Prompt",
+    "details": "What they said",
+    "noDetails": "No details given",
+    "fileGone": "The file has been deleted.",
+    "closedBy": "{{status}} by {{user}} on {{date}}",
+    "note": "Note (optional)",
+    "removeFile": "Delete the file too",
+    "resolve": "Resolve",
+    "dismiss": "Dismiss"
+  },
+  "purchases": {
+    "title": "Purchases",
+    "subtitle": "Credit packs bought on the web and in the phone apps.",
+    "columns": {
+      "time": "Started",
+      "user": "Account",
+      "pack": "Pack",
+      "credits": "Credits",
+      "amount": "Amount",
+      "provider": "Through",
+      "status": "Status"
+    },
+    "status": {
+      "pending": "Pending",
+      "paid": "Paid",
+      "expired": "Expired",
+      "failed": "Failed",
+      "refunded": "Refunded"
+    },
+    "sandbox": "Test"
+  },
+  "audit": {
+    "title": "Staff actions",
+    "subtitle": "Everything staff changed in this portal. Entries can't be edited or removed.",
+    "columns": {
+      "time": "Time",
+      "staff": "By",
+      "action": "Action",
+      "target": "Account",
+      "details": "Details"
+    },
+    "actions": {
+      "creditsAdjust": "Adjusted credits",
+      "userSuspend": "Suspended account",
+      "userUnsuspend": "Lifted suspension",
+      "userRole": "Changed role",
+      "jobCancel": "Stopped generation",
+      "reportResolve": "Resolved report",
+      "reportDismiss": "Dismissed report",
+      "assetRemove": "Deleted reported file"
+    },
+    "detail": {
+      "delta": "{{delta}} credits",
+      "note": "Note: {{note}}",
+      "reason": "Reason: {{reason}}",
+      "role": "{{from}} → {{to}}",
+      "model": "Model: {{model}}"
+    }
+  },
+  "system": {
+    "title": "System",
+    "subtitle": "How this API is set up and how busy its job runner is.",
+    "setup": "Setup",
+    "fields": {
+      "environment": "Environment",
+      "auth": "Sign-in",
+      "storage": "File storage",
+      "renders": "Renders (FFmpeg)",
+      "webPayments": "Web payments",
+      "storePayments": "In-app purchases",
+      "signupCredits": "Sign-up credits",
+      "maxJobs": "Generations at once, per account",
+      "maxText": "Text requests at once, per account"
+    },
+    "values": {
+      "production": "Production",
+      "development": "Development",
+      "supabase": "Supabase Auth",
+      "dev": "Development sign-in",
+      "bucket": "Bucket (S3/R2)",
+      "disk": "Server disk",
+      "memory": "Memory only"
+    },
+    "queue": "Job runner",
+    "queueFields": {
+      "queued": "Queued generations",
+      "running": "Running generations",
+      "due": "Provider calls due",
+      "submitted": "Waiting on providers",
+      "oldest": "Oldest open since"
+    },
+    "models": "Models",
+    "modelFields": {
+      "id": "Id",
+      "name": "Name",
+      "kind": "Kind",
+      "provider": "Provider",
+      "tier": "Tier",
+      "enabled": "Available"
+    }
+  },
+  "validation": {
+    "exceeds_balance": "That would take the balance below zero.",
+    "self": "You can't do this to your own account.",
+    "built_in_admin": "This admin comes from the API's settings and can't be changed here.",
+    "required": "Fill this in.",
+    "invalid": "This value isn't valid."
+  }
+}

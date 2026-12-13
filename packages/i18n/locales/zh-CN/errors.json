@@ -1,5 +1,6 @@
 {
   "UNAUTHENTICATED": "请先登录后再继续。",
+  "ACCOUNT_SUSPENDED": "此账户已被停用。如果你认为这是误操作，请联系客服。",
   "FORBIDDEN": "你没有访问权限。",
   "NOT_FOUND": "没有找到你要的内容。",
   "VALIDATION_FAILED": "部分内容填写有误，请检查后重试。",

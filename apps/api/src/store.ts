@@ -1,10 +1,24 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, shotVoiceLine, storyVoice, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type ShotTransition, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
+import type { StaffRole } from "@fantasmai/contracts";
 import type { Database, Row, Sql } from "./db";
 
-/** deletedAt: the account was deleted; its identity can't use it again. */
-export type UserRow = { id: string; externalId: string; email?: string; displayName: string; locale: Locale; createdAt: string; deletedAt?: string };
+/**
+ * deletedAt: the account was deleted; its identity can't use it again. role: staff in the admin portal (admin.ts).
+ * suspendedAt: staff suspended the account; it is turned away until they lift it.
+ */
+export type UserRow = {
+    id: string; externalId: string; email?: string; displayName: string; locale: Locale; createdAt: string; deletedAt?: string;
+    role?: StaffRole; suspendedAt?: string; suspendedReason?: string;
+};
+
+
+/** How a text request ended, for the usage log (text_requests). */
+export type TextRequestRecord = {
+    apiKeyId?: string; modelId: string; provider: string; promptTokens: number; completionTokens: number; estimated: boolean;
+    status: "succeeded" | "failed" | "canceled"; errorCode?: string; durationMs: number;
+};
 
 export type ContentReportRow = { id: string; userId: string; assetId: string; reason: ReportReason; details: string; createdAt: string };
 
@@ -192,7 +206,10 @@ const optTime = (value: unknown) => (value === null || value === undefined ? und
 const json = <T>(value: unknown): T => (typeof value === "string" ? JSON.parse(value) : value) as T;
 
 function toUser(row: Row): UserRow {
-    return { id: String(row.id), externalId: String(row.external_id), email: opt(row.email), displayName: String(row.display_name), locale: row.locale as Locale, createdAt: time(row.created_at), deletedAt: optTime(row.deleted_at) };
+    return {
+        id: String(row.id), externalId: String(row.external_id), email: opt(row.email), displayName: String(row.display_name), locale: row.locale as Locale, createdAt: time(row.created_at), deletedAt: optTime(row.deleted_at),
+        role: row.role === "admin" || row.role === "operator" ? row.role : undefined, suspendedAt: optTime(row.suspended_at), suspendedReason: opt(row.suspended_reason),
+    };
 }
 
 function toPurchase(row: Row): PurchaseRow {
@@ -491,11 +508,11 @@ export class Store {
             if (!user || user.deleted_at) return { storageKeys: [] };
             const keys = await this.all(tx, "SELECT storage_key FROM assets WHERE user_id = $1 UNION SELECT storage_key FROM sync_objects WHERE user_id = $1", userId);
             await this.run(tx, "DELETE FROM job_tasks WHERE job_id IN (SELECT id FROM jobs WHERE user_id = $1)", userId);
-            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "stories"]) {
+            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "stories", "text_requests"]) {
                 await this.run(tx, `DELETE FROM ${table} WHERE user_id = $1`, userId);
             }
             await this.run(tx, "DELETE FROM purchases WHERE user_id = $1 AND status NOT IN ('paid', 'refunded')", userId);
-            await this.run(tx, "UPDATE users SET email = NULL, display_name = '', email_hash = $1, deleted_at = $2 WHERE id = $3",
+            await this.run(tx, "UPDATE users SET email = NULL, display_name = '', role = NULL, email_hash = $1, deleted_at = $2 WHERE id = $3",
                 user.email ? emailHash(String(user.email)) : null, iso(this.now()), userId);
             return { storageKeys: keys.map((row) => String(row.storage_key)) };
         });
@@ -576,12 +593,21 @@ export class Store {
         });
     }
 
-    /** Ends a hold and charges what the request actually used (0 for nothing). Settling twice charges once. */
-    async settleHold(holdId: string, userId: string, charge: number): Promise<void> {
+    /**
+     * Ends a hold and charges what the request actually used (0 for nothing). Settling twice charges once.
+     * With `record`, the request goes in the usage log (text_requests) with what it was charged.
+     */
+    async settleHold(holdId: string, userId: string, charge: number, record?: TextRequestRecord): Promise<void> {
         await this.db.transaction(async (tx) => {
             await this.lockUser(tx, userId);
             const removed = await this.one(tx, "DELETE FROM credit_holds WHERE id = $1 AND user_id = $2 RETURNING api_key_id", holdId, userId);
             if (removed && charge > 0) await this.addEntry(tx, userId, -charge, "generation", undefined, undefined, opt(removed.api_key_id));
+            if (removed && record) {
+                await this.run(tx, `INSERT INTO text_requests (id, user_id, api_key_id, model_id, provider, prompt_tokens, completion_tokens, estimated, credits, status, error_code, duration_ms, created_at)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+                `tr_${randomUUID()}`, userId, opt(removed.api_key_id) ?? null, record.modelId, record.provider, Math.round(record.promptTokens), Math.round(record.completionTokens),
+                record.estimated, Math.max(charge, 0), record.status, record.errorCode ?? null, Math.max(0, Math.round(record.durationMs)), iso(this.now()));
+            }
         });
     }
 
@@ -877,7 +903,7 @@ export class Store {
     /** The live key with this secret hash and its owner. Notes the use, at most once a minute per key. */
     async authenticateApiKey(secretHash: string): Promise<{ user: UserRow; key: ApiKeyRow } | undefined> {
         const row = await this.one(this.db, `SELECT k.*, u.id AS u_id, u.external_id AS u_external_id, u.email AS u_email, u.display_name AS u_display_name,
-                u.locale AS u_locale, u.created_at AS u_created_at
+                u.locale AS u_locale, u.created_at AS u_created_at, u.role AS u_role, u.suspended_at AS u_suspended_at
             FROM api_keys k JOIN users u ON u.id = k.user_id WHERE k.secret_hash = $1 AND k.revoked_at IS NULL`, secretHash);
         if (!row) return undefined;
         const key = toApiKey(row);
@@ -886,7 +912,7 @@ export class Store {
             await this.run(this.db, "UPDATE api_keys SET last_used_at = $1 WHERE id = $2", iso(now), key.id);
             key.lastUsedAt = iso(now);
         }
-        const user = toUser({ id: row.u_id, external_id: row.u_external_id, email: row.u_email, display_name: row.u_display_name, locale: row.u_locale, created_at: row.u_created_at });
+        const user = toUser({ id: row.u_id, external_id: row.u_external_id, email: row.u_email, display_name: row.u_display_name, locale: row.u_locale, created_at: row.u_created_at, role: row.u_role, suspended_at: row.u_suspended_at });
         return { user, key };
     }
 
