@@ -277,6 +277,32 @@ test("a video records the length of its file, not the length asked for", async (
     assert.equal(fallback.results[0].durationSec, 6);
 });
 
+test("speech without a length from the provider is measured from its file", async () => {
+    const measured: string[] = [];
+    const renderer: Renderer = {
+        maxConcurrent: 1, captions: false,
+        render: async () => { throw new Error("no renders here"); },
+        measure: async (_bytes, contentType) => { measured.push(contentType); return { durationSec: 1.84, hasVideo: false, hasAudio: true }; },
+    };
+    let durationSec: number | undefined;
+    const speech = fakeAdapter("minimax-speech", ["audio"], {
+        poll: () => ({ state: "succeeded", output: { url: "data:audio/mpeg;base64,SUQzBAAAAAAA", contentType: "audio/mpeg", ...(durationSec ? { durationSec } : {}) } }),
+    });
+    const s = setup({ config: { signupCredits: 100 }, renderer, adapters: () => ({ "minimax-speech": speech }) });
+    const read = async () => {
+        const started = await job(await s.post("/v1/generations", { kind: "audio", modelId: "minimax-speech", text: "The light still turns.", voice: "calm-woman" }));
+        await s.advance();
+        await s.advance(1000);
+        return (await getJob(s, started.id)).results[0];
+    };
+
+    assert.equal((await read()).durationSec, 1.84, "an OpenAI-style speech answer carries no length");
+    assert.deepEqual(measured, ["audio/mpeg"]);
+    durationSec = 2.35;
+    assert.equal((await read()).durationSec, 2.35, "MiniMax's own length is kept");
+    assert.equal(measured.length, 1);
+});
+
 test("with a public media URL, providers get signed links instead of inline bytes", async () => {
     const minimax = fakeAdapter("minimax", ["video"]);
     const s = setup({

@@ -3,7 +3,7 @@ import { createApp } from "./app";
 import { packsFromEnv, paymentsFromEnv } from "./billing";
 import { storeBillingFromEnv } from "./iap";
 import { S3BlobStore, s3SettingsFromEnv } from "./blobs";
-import { adaptersFromEnv, chatProvidersFromEnv, routesFromEnv, textModelsFromEnv } from "./catalog";
+import { adaptersFromEnv, chatProvidersFromEnv, modelDefinitionsFromEnv, routesFromEnv, textModelsFromEnv } from "./catalog";
 import { loadConfig } from "./config";
 import { openDatabase } from "./db";
 import { allowAllModerator } from "./jobs";
@@ -26,12 +26,15 @@ const ffmpeg = ffmpegRendererFromEnv(process.env);
 console.log(ffmpeg ? `[api] renders: FFmpeg ${ffmpeg.version}${ffmpeg.renderer.captions ? "" : " (no libass: captions off)"}`
     : "[api] renders: off (install FFmpeg, or set FFMPEG_PATH)");
 const textModels = textModelsFromEnv(process.env);
+const models = modelDefinitionsFromEnv(process.env);
+if (models.length) console.log(`[api] models from settings: ${models.map((model) => model.id).join(", ")}`);
 const chat = chatProvidersFromEnv(process.env, textModels);
 const services = createServices({
     config,
     database,
     adapters: adaptersFromEnv(process.env),
-    routes: routesFromEnv(process.env),
+    routes: routesFromEnv(process.env, models),
+    models,
     chat,
     textModels,
     moderator: moderatorFromEnv(process.env, chat, textModels["text-fast"]) ?? allowAllModerator,

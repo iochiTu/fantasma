@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createMockAdapter, type ProviderAdapter } from "@fantasmai/model-gateway";
-import { adaptersFromEnv, createCatalog, routesFromEnv } from "../src/catalog.ts";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { generationJobResponseSchema, modelListSchema } from "@fantasmai/contracts";
+import { createMockAdapter, type GenerationTask, type ProviderAdapter } from "@fantasmai/model-gateway";
+import { adaptersFromEnv, createCatalog, modelDefinitionsFromEnv, routesFromEnv } from "../src/catalog.ts";
+import { setup } from "./helpers.ts";
 
 const video = (provider: string): ProviderAdapter => ({ ...createMockAdapter({ provider }), provider, kinds: ["video"] });
 
@@ -62,3 +67,89 @@ test("development answers from mocks without keys: images from bfl's, video from
 function pick(model: { provider: string; providerModel: string; enabled: boolean } | undefined) {
     return model && { provider: model.provider, providerModel: model.providerModel, enabled: model.enabled };
 }
+
+const KLING = {
+    id: "kling-2.1", kind: "video", displayName: "Kling 2.1", capabilities: ["image_to_video_first", "text_to_video"], tier: "fast",
+    durationsSec: [5, 10], resolutions: ["720p", "1080p"], aspectRatios: ["16:9", "9:16", "1:1"],
+    pricing: { unit: "second", creditsByResolution: { "720p": 6, "1080p": 10 } },
+    routes: [{ provider: "fal", model: "fal-ai/kling-video/v2.1/standard/image-to-video", params: { negative_prompt: "blur" } }, "newapi:kling-v2-1"],
+};
+
+test("CATALOG_MODELS adds models, and may redefine a built-in one; each is offered once a route's provider is set up", () => {
+    const models = modelDefinitionsFromEnv({
+        CATALOG_MODELS: JSON.stringify([KLING, {
+            id: "minimax-h3-image", kind: "image", displayName: "MiniMax H3 Image", capabilities: ["text_to_image", "image_edit_multi_ref"], tier: "fast",
+            aspectRatios: ["1:1", "16:9", "9:16"], maxReferenceImages: 10, pricing: { unit: "image", credits: 4 }, routes: ["compshare-image:MiniMax-H3-Image"],
+        }]),
+    });
+    assert.deepEqual(models[0].routes, [
+        { provider: "fal", providerModel: "fal-ai/kling-video/v2.1/standard/image-to-video", params: { negative_prompt: "blur" } },
+        { provider: "newapi", providerModel: "kling-v2-1" },
+    ]);
+    const image = { ...video("compshare-image"), kinds: ["image" as const] };
+    const catalog = createCatalog({ fal: video("fal"), "compshare-image": image }, { models });
+    assert.deepEqual(pick(catalog.get("kling-2.1")), { provider: "fal", providerModel: "fal-ai/kling-video/v2.1/standard/image-to-video", enabled: true });
+    assert.deepEqual(catalog.route("kling-2.1", "fal")?.params, { negative_prompt: "blur" });
+    assert.deepEqual(catalog.get("minimax-h3-image")?.pricing, { unit: "image", credits: 4 }, "the price comes from settings");
+    assert.equal(catalog.models.filter((model) => model.id === "minimax-h3-image").length, 1);
+    const listed = modelListSchema.parse({ models: catalog.publicEntries() }).models.find((model) => model.id === "kling-2.1");
+    assert.ok(listed && !("routes" in listed) && !("params" in listed) && !("providerModel" in listed), "clients never see routes");
+
+    assert.equal(createCatalog({}, { models }).get("kling-2.1")?.enabled, false, "no fal or newapi provider");
+
+    // MODEL_<ID> reorders a defined model's routes, keeping a route's params.
+    const routes = routesFromEnv({ MODEL_KLING_2_1: "newapi:kling-v2-1,fal:fal-ai/kling-video/v2.1/standard/image-to-video" }, models);
+    const reordered = createCatalog({ fal: video("fal"), newapi: video("newapi") }, { models, routes });
+    assert.equal(reordered.get("kling-2.1")?.provider, "newapi");
+    assert.deepEqual(reordered.route("kling-2.1", "fal")?.params, { negative_prompt: "blur" });
+});
+
+test("CATALOG_MODELS_FILE reads the same list from a file; mistakes stop the server with what's wrong", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "fm-models-"));
+    try {
+        const file = path.join(dir, "models.json");
+        writeFileSync(file, JSON.stringify([KLING]));
+        assert.equal(modelDefinitionsFromEnv({ CATALOG_MODELS_FILE: file })[0].id, "kling-2.1");
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+    assert.deepEqual(modelDefinitionsFromEnv({}), []);
+    const wrong = (model: Record<string, unknown>) => () => modelDefinitionsFromEnv({ CATALOG_MODELS: JSON.stringify([{ ...KLING, ...model }]) });
+    assert.throws(() => modelDefinitionsFromEnv({ CATALOG_MODELS: "[{" }), /CATALOG_MODELS: .*JSON/);
+    assert.throws(wrong({ capabilities: ["text_to_image"] }), /capabilities: text_to_image can't be a video model's/);
+    assert.throws(wrong({ pricing: { unit: "image", credits: 3 } }), /pricing: a video model is priced per second/);
+    assert.throws(wrong({ resolutions: ["720p", "4k"] }), /no price for 4k/);
+    assert.throws(wrong({ durationsSec: undefined }), /durationsSec: a video model lists the lengths/);
+    assert.throws(wrong({ routes: ["kling-v2-1"] }), /provider:model/);
+    assert.throws(wrong({ id: "Kling 2" }), /id/);
+    assert.throws(wrong({ voice: "x" }), /Unrecognized key/);
+    assert.throws(() => modelDefinitionsFromEnv({ CATALOG_MODELS: JSON.stringify([KLING, KLING]) }), /defined twice/);
+    assert.throws(wrong({ id: "text-fast" }), /text model/);
+});
+
+test("a job on a model from settings reaches its provider with the route's model id and params", async () => {
+    const tasks: GenerationTask[] = [];
+    const models = modelDefinitionsFromEnv({
+        CATALOG_MODELS: JSON.stringify([{
+            id: "seedream-4", kind: "image", displayName: "Seedream 4", capabilities: ["text_to_image"], tier: "quality",
+            pricing: { unit: "image", credits: 3 }, routes: [{ provider: "fal", model: "fal-ai/bytedance/seedream/v4/text-to-image", params: { enhance_prompt: true } }],
+        }]),
+    });
+    const s = setup({
+        models,
+        adapters: (now) => {
+            const mock = createMockAdapter({ provider: "fal", delayMs: 0, now });
+            return { fal: { ...mock, submit: (task) => (tasks.push(task), mock.submit(task)) } };
+        },
+    });
+    const listed = modelListSchema.parse(await (await s.call("/v1/models")).json()).models.find((model) => model.id === "seedream-4");
+    assert.equal(listed?.enabled, true);
+    const res = await s.post("/v1/generations", { kind: "image", modelId: "seedream-4", prompt: "a lighthouse at dusk", aspectRatio: "9:16" });
+    assert.equal(res.status, 202, await res.clone().text());
+    const { job } = generationJobResponseSchema.parse(await res.json());
+    assert.equal(job.heldCredits, 3);
+    await s.advance();
+    await s.advance(10);
+    assert.equal(tasks.length, 1);
+    assert.deepEqual([tasks[0].model, tasks[0].params, tasks[0].kind === "image" && tasks[0].aspectRatio], ["fal-ai/bytedance/seedream/v4/text-to-image", { enhance_prompt: true }, "9:16"]);
+});

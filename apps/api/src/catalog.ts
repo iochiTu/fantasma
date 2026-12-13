@@ -1,4 +1,8 @@
-import { modelCatalogEntrySchema, type ModelCatalogEntry } from "@fantasmai/contracts";
+import { readFileSync } from "node:fs";
+import {
+    aspectRatioSchema, modelCapabilitySchema, modelCatalogEntrySchema, modelTierSchema, pricingSchema, type ModelCapability, type ModelCatalogEntry,
+} from "@fantasmai/contracts";
+import { z } from "zod";
 import {
     CHAT_PRESETS, createMockAdapter, createMockChatProvider, createOpenAICompatibleProvider, createProviderAdapter, providerConfigsFromEnv,
     type ChatProvider, type FetchLike, type ProviderAdapter,
@@ -16,7 +20,10 @@ export type CatalogModel = ModelCatalogEntry & {
  * Launch catalog. Credit prices are placeholders until pricing is decided (PLAN.md §10); they assume
  * 1 credit ≈ US$0.01 with margin over current third-party prices.
  */
-const MODELS: (Omit<CatalogModel, "enabled" | "provider" | "providerModel"> & { kind: "image" | "video" | "audio"; routes: Route[] })[] = [
+/** A media model before its provider is chosen: what it is, its price, and the routes that may serve it. */
+export type MediaModel = Omit<CatalogModel, "enabled" | "provider" | "providerModel" | "maxOutputTokens"> & { kind: "image" | "video" | "audio"; routes: Route[] };
+
+const MODELS: MediaModel[] = [
     {
         id: "flux-2-pro",
         routes: [{ provider: "bfl", providerModel: "flux-2-pro" }],
@@ -79,14 +86,19 @@ const TEXT_MODELS = [
 export type TextModelId = (typeof TEXT_MODELS)[number]["id"];
 export const DEFAULT_TEXT_MODELS: Record<TextModelId, TextModelSetting> = Object.fromEntries(TEXT_MODELS.map((model) => [model.id, model.fallback])) as Record<TextModelId, TextModelSetting>;
 
-/** One provider that can serve a catalog model, and the provider's own id for it. */
-export type Route = { provider: string; providerModel: string };
+/**
+ * One provider that can serve a catalog model, the provider's own id for it, and any extra request fields that model
+ * needs there (`params`, laid over the protocol's own by protocols that send JSON: openai-image, fal).
+ */
+export type Route = { provider: string; providerModel: string; params?: Record<string, unknown> };
 
 export type Catalog = {
     models: CatalogModel[];
     get(id: string): CatalogModel | undefined;
     /** The provider's model id for a catalog model on a given provider (a task keeps the provider it was given). */
     providerModel(modelId: string, provider: string): string | undefined;
+    /** The route that serves a catalog model on a given provider, with its params. */
+    route(modelId: string, provider: string): Route | undefined;
     adapter(provider: string): ProviderAdapter | undefined;
     chat(provider: string): ChatProvider | undefined;
     /** What clients see: no provider model ids. */
@@ -99,17 +111,23 @@ export type Catalog = {
  */
 export function createCatalog(
     adapters: Partial<Record<string, ProviderAdapter>>,
-    { chat = {}, textModels = DEFAULT_TEXT_MODELS, routes = {} }: {
+    { chat = {}, textModels = DEFAULT_TEXT_MODELS, routes = {}, models: defined = [] }: {
         chat?: Partial<Record<string, ChatProvider>>;
         textModels?: Record<TextModelId, TextModelSetting>;
         routes?: Partial<Record<string, Route[]>>;
+        /** Media models from settings (modelDefinitionsFromEnv): new ones, or built-in ones redefined (same id). */
+        models?: MediaModel[];
     } = {},
 ): Catalog {
-    const routesOf = new Map(MODELS.map((model) => [model.id, routes[model.id] ?? model.routes]));
-    const media = MODELS.map(({ routes: _routes, ...model }): CatalogModel => {
+    const mediaModels = mediaCatalog(defined);
+    // MODEL_<ID> routes keep the params a definition gave the same provider and model.
+    const routesOf = new Map(mediaModels.map((model) => [model.id, routes[model.id]?.map((route) => ({
+        ...model.routes.find((own) => own.provider === route.provider && own.providerModel === route.providerModel), ...route,
+    })) ?? model.routes]));
+    const media = mediaModels.map(({ routes: _routes, ...model }): CatalogModel => {
         const route = routesOf.get(model.id)!.find(({ provider }) => adapters[provider]?.kinds.includes(model.kind));
-        const fallback = routesOf.get(model.id)![0];
-        return { ...model, ...(route ?? fallback), enabled: Boolean(route) };
+        const { provider, providerModel } = route ?? routesOf.get(model.id)![0];
+        return { ...model, provider, providerModel, enabled: Boolean(route) };
     });
     const text = TEXT_MODELS.map(({ id, displayName, tier, maxOutputTokens }): CatalogModel => {
         const { provider, providerModel, inputPer1M, outputPer1M } = textModels[id];
@@ -125,6 +143,7 @@ export function createCatalog(
         get: (id) => models.find((model) => model.id === id),
         providerModel: (modelId, provider) => routesOf.get(modelId)?.find((route) => route.provider === provider)?.providerModel
             ?? models.find((model) => model.id === modelId && model.provider === provider)?.providerModel,
+        route: (modelId, provider) => routesOf.get(modelId)?.find((route) => route.provider === provider),
         adapter: (provider) => adapters[provider],
         chat: (provider) => chat[provider],
         publicEntries: () => models.map(({ providerModel: _providerModel, kind: _kind, maxOutputTokens: _max, ...entry }) => entry),
@@ -217,14 +236,14 @@ export function adaptersFromEnv(env: NodeJS.ProcessEnv, { fetch = globalThis.fet
 }
 
 /**
- * Which providers serve each media model, from `MODEL_<ID>` settings (the id uppercased, `-` as `_`):
+ * Which providers serve each media model, from `MODEL_<ID>` settings (the id uppercased, `-` and `.` as `_`):
  * "provider:model,provider:model", in order of preference, e.g.
  * MODEL_MINIMAX_H3="compshare:MiniMax-H3,minimax:MiniMax-H3". Models without a setting keep their built-in routes.
  */
-export function routesFromEnv(env: NodeJS.ProcessEnv): Record<string, Route[]> {
+export function routesFromEnv(env: NodeJS.ProcessEnv, defined: MediaModel[] = []): Record<string, Route[]> {
     const routes: Record<string, Route[]> = {};
-    for (const model of MODELS) {
-        const name = `MODEL_${model.id.toUpperCase().replaceAll("-", "_")}`;
+    for (const model of mediaCatalog(defined)) {
+        const name = `MODEL_${model.id.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`;
         const value = env[name]?.trim();
         if (!value) continue;
         routes[model.id] = value.split(",").map((item) => {
@@ -234,4 +253,87 @@ export function routesFromEnv(env: NodeJS.ProcessEnv): Record<string, Route[]> {
         });
     }
     return routes;
+}
+
+/** The built-in media models with settings' definitions laid over them: a definition with a built-in id replaces it. */
+function mediaCatalog(defined: MediaModel[]): MediaModel[] {
+    const byId = new Map(defined.map((model) => [model.id, model]));
+    return [...MODELS.map((model) => byId.get(model.id) ?? model), ...defined.filter((model) => !MODELS.some(({ id }) => id === model.id))];
+}
+
+const KIND_CAPABILITIES: Record<MediaModel["kind"], readonly ModelCapability[]> = {
+    image: ["text_to_image", "image_edit_multi_ref"],
+    video: ["text_to_video", "image_to_video_first", "image_to_video_first_last", "reference_to_video"],
+    audio: ["text_to_speech"],
+};
+const KIND_PRICING = { image: "image", video: "second", audio: "character" } as const;
+
+const routeSettingSchema = z.union([
+    z.string().regex(/^[a-z0-9-]+:.+$/, 'a route looks like "provider:model"'),
+    z.object({ provider: z.string().regex(/^[a-z0-9-]+$/), model: z.string().min(1), params: z.record(z.unknown()).optional() }).strict(),
+]);
+
+/** One model in CATALOG_MODELS. Text models aren't defined here: they are TEXT_FAST_* / TEXT_QUALITY_*. */
+export const modelDefinitionSchema = z.object({
+    id: modelCatalogEntrySchema.shape.id,
+    kind: z.enum(["image", "video", "audio"]),
+    displayName: z.string().min(1),
+    capabilities: z.array(modelCapabilitySchema).min(1),
+    tier: modelTierSchema,
+    durationsSec: z.array(z.number().positive()).min(1).optional(),
+    resolutions: z.array(z.string().min(1)).min(1).optional(),
+    aspectRatios: z.array(aspectRatioSchema).min(1).optional(),
+    maxReferenceImages: z.number().int().nonnegative().optional(),
+    pricing: pricingSchema,
+    /** In order of preference: "provider:model", or {provider, model, params} for a model that needs extra fields. */
+    routes: z.array(routeSettingSchema).min(1),
+}).strict().superRefine((model, context) => {
+    const issue = (path: string, message: string) => context.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
+    const wrong = model.capabilities.filter((capability) => !KIND_CAPABILITIES[model.kind].includes(capability));
+    if (wrong.length) issue("capabilities", `${wrong.join(", ")} can't be a${model.kind === "image" ? "n" : ""} ${model.kind} model's (use ${KIND_CAPABILITIES[model.kind].join(", ")})`);
+    if (model.pricing.unit !== KIND_PRICING[model.kind]) issue("pricing", `a${model.kind === "image" ? "n" : "" } ${model.kind} model is priced per ${KIND_PRICING[model.kind]}`);
+    if (model.kind === "video") {
+        if (!model.durationsSec) issue("durationsSec", "a video model lists the lengths it makes");
+        if (!model.resolutions) issue("resolutions", "a video model lists its resolutions");
+        const prices = model.pricing.unit === "second" ? model.pricing.creditsByResolution : {};
+        const unpriced = (model.resolutions ?? []).filter((resolution) => prices[resolution] === undefined);
+        if (unpriced.length) issue("pricing", `no price for ${unpriced.join(", ")}`);
+    } else {
+        if (model.durationsSec || model.resolutions) issue("durationsSec", "only video models have lengths and resolutions");
+    }
+    if (model.kind === "audio" && (model.aspectRatios || model.maxReferenceImages !== undefined)) issue("aspectRatios", "a speech model has no aspect ratios or references");
+});
+
+/**
+ * Media models from settings: CATALOG_MODELS (a JSON array) or CATALOG_MODELS_FILE (the path of one), each
+ * `modelDefinitionSchema`. A model with a new id joins the catalog; one with a built-in id replaces that model (its
+ * price, say). Like the built-in ones, a model is offered only once one of its routes' providers is set up.
+ */
+export function modelDefinitionsFromEnv(env: NodeJS.ProcessEnv): MediaModel[] {
+    const source = env.CATALOG_MODELS?.trim() ? "CATALOG_MODELS" : env.CATALOG_MODELS_FILE?.trim() ? "CATALOG_MODELS_FILE" : undefined;
+    if (!source) return [];
+    let raw: unknown;
+    try {
+        raw = JSON.parse(source === "CATALOG_MODELS" ? env.CATALOG_MODELS! : readFileSync(env.CATALOG_MODELS_FILE!.trim(), "utf8"));
+    } catch (error) {
+        throw new Error(`[api] ${source}: ${(error as Error).message}`);
+    }
+    const parsed = z.array(modelDefinitionSchema).safeParse(raw);
+    if (!parsed.success) {
+        const issues = parsed.error.issues.map((issue) => `${issue.path.join(".") || "(top)"}: ${issue.message}`);
+        throw new Error(`[api] ${source} isn't a list of models:\n  ${issues.join("\n  ")}`);
+    }
+    const ids = new Set<string>();
+    return parsed.data.map(({ routes, ...model }) => {
+        if (ids.has(model.id)) throw new Error(`[api] ${source}: "${model.id}" is defined twice.`);
+        if (TEXT_MODELS.some(({ id }) => id === model.id)) throw new Error(`[api] ${source}: "${model.id}" is a text model (set TEXT_FAST_MODEL / TEXT_QUALITY_MODEL).`);
+        ids.add(model.id);
+        return {
+            ...model,
+            routes: routes.map((route): Route => {
+                if (typeof route !== "string") return { provider: route.provider, providerModel: route.model, ...(route.params ? { params: route.params } : {}) };
+                return parseModelRef(route)!;
+            }),
+        };
+    });
 }

@@ -124,10 +124,32 @@ Features, each off without its key (the API logs which are on when it starts):
 | `COMPSHARE_H3_API_KEY` | MiniMax H3 video and H3 Image through Compshare (优云智算). The `sk-ml-…` key made with the API button in its video studio; other Compshare keys don't work. |
 | `MINIMAX_API_KEY` | MiniMax H3 video from MiniMax itself (international platform; add `MINIMAX_BASE_URL=https://api.minimaxi.com` for a mainland key). |
 | `BFL_API_KEY` | FLUX.2 images. |
-| `PROVIDER_<NAME>` and `PROVIDER_<NAME>_API_KEY` | Any other provider that speaks one of the gateway's protocols: `PROVIDER_PACKY="minimax-v2 https://cf.api.fan audio=mute_audio"`. PLAN.md §4.3 lists the protocols and who speaks them. |
-| `MODEL_<ID>` | Which providers serve a model, in order: `MODEL_MINIMAX_H3="compshare:MiniMax-H3,minimax:MiniMax-H3"`. Without it, a model uses the first of its built-in providers that has a key. |
+| `FAL_KEY` | fal.ai, for the models `CATALOG_MODELS` routes to `fal` (no built-in model uses it). |
+| `OPENAI_API_KEY` | Text models through OpenAI, and OpenAI images (`openai-image`) for the models `CATALOG_MODELS` routes there. |
+| `PROVIDER_<NAME>` and `PROVIDER_<NAME>_API_KEY` | Any other provider that speaks one of the gateway's protocols: `PROVIDER_PACKY="minimax-v2 https://cf.api.fan audio=mute_audio"`; speech from Compshare: `PROVIDER_MODELVERSE="minimax-speech https://api.modelverse.cn"` (a ModelVerse key from console.compshare.cn → API keys); images from a new-api reseller: `PROVIDER_RELAY="openai-image https://relay.example/v1"`. PLAN.md §4.3 lists the protocols and who speaks them. Set them in one `fly secrets set` with the key: a `PROVIDER_` without its key stops the API from starting. |
+| `MODEL_<ID>` | Which providers serve a model, in order: `MODEL_MINIMAX_H3="compshare:MiniMax-H3,minimax:MiniMax-H3"`, `MODEL_MINIMAX_SPEECH="modelverse:speech-2.8-turbo"`. The id is uppercased, with `-` and `.` as `_`. Without it, a model uses the first of its built-in providers that has a key. |
+| `CATALOG_MODELS` | Models beyond the built-in ones, or new prices for them: a JSON array (see `modelDefinitionSchema` in `apps/api/src/catalog.ts`). A model is offered once one of its routes' providers is set up. Example below. |
 
 The API logs each provider it set up when it starts.
+
+A model from settings, e.g. Kling through fal with a reseller as fallback (put the JSON in a file and pass
+`CATALOG_MODELS="$(cat models.json)"`):
+
+```json
+[{
+  "id": "kling-2.1", "kind": "video", "displayName": "Kling 2.1", "tier": "fast",
+  "capabilities": ["image_to_video_first", "text_to_video"],
+  "durationsSec": [5, 10], "resolutions": ["720p"], "aspectRatios": ["16:9", "9:16", "1:1"],
+  "pricing": { "unit": "second", "creditsByResolution": { "720p": 6 } },
+  "routes": [
+    { "provider": "fal", "model": "fal-ai/kling-video/v2.1/standard/image-to-video", "params": { "negative_prompt": "blur, distort" } },
+    "relay:kling-v2-1"
+  ]
+}]
+```
+
+Images are priced per image, video per second for each resolution, speech per 1,000 characters. Set the price from
+the provider's cost: about 1 credit per US$0.01, with margin.
 | `EXPO_ACCESS_TOKEN` | Only if the app's EAS project turns on enhanced push security. Push notifications need no key otherwise; APNs and FCM credentials live in the EAS project. |
 | `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` | Buy credits. Use a test-mode key (`sk_test_…`). With the key set, the API won't start without the webhook secret. |
 | `REVENUECAT_WEBHOOK_SECRET` | Buy credits in the phone apps. RevenueCat → Integrations → Webhooks: URL `https://fantasmai-api-staging.fly.dev/v1/billing/store/webhook`, HMAC signing on; its signing secret goes here. `STORE_SANDBOX=refuse` ignores sandbox purchases (keep the default on staging). |

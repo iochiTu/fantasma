@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-    createBflAdapter, createMinimaxAdapter, createMinimaxSpeechAdapter, createMockAdapter, GatewayError, minimaxLanguage, mockSpeechSeconds, parseSpeech,
+    createBflAdapter, createMinimaxAdapter, createMinimaxSpeechAdapter, createMockAdapter, createOpenAISpeechAdapter, GatewayError, minimaxLanguage, mockSpeechSeconds, parseSpeech,
     type FetchLike, type ImageTask, type SpeechTask, type VideoTask,
 } from "../src/index.ts";
 import { MOCK_CLIP } from "../src/mock-clip.ts";
@@ -210,6 +210,41 @@ test("MiniMax speech: hex audio becomes a data URI; status codes map to gateway 
     assert.deepEqual(await codeOf(1026), ["MODERATION_BLOCKED", false]);
     assert.deepEqual(await codeOf(2013), ["INVALID_INPUT", false]);
     await assert.rejects(createMinimaxSpeechAdapter({ apiKey: "k", fetch: failing(0) }).submit({ ...speechTask, voice: "nobody" }), /unknown voice/);
+});
+
+test("OpenAI-style speech: one call to {base}/audio/speech; the bytes come back as a data: URI", async () => {
+    const calls: Array<{ url: string; headers: Record<string, string>; body: Record<string, unknown> }> = [];
+    let answer = () => new Response(new Uint8Array([0x49, 0x44, 0x33]), { headers: { "content-type": "audio/mp3" } });
+    const fetch: FetchLike = async (input, init = {}) => {
+        calls.push({ url: String(input), headers: init.headers as Record<string, string>, body: JSON.parse(String(init.body)) });
+        return answer();
+    };
+    const speech = createOpenAISpeechAdapter({ apiKey: "secret", baseUrl: "https://gateway.example/v1", provider: "infistar", fetch });
+    assert.deepEqual([speech.provider, speech.kinds], ["infistar", ["audio"]]);
+    const done = await speech.poll(await speech.submit({ ...speechTask, model: "speech-2.8-turbo" }));
+    assert.equal(calls[0].url, "https://gateway.example/v1/audio/speech");
+    assert.equal(calls[0].headers.authorization, "Bearer secret");
+    assert.deepEqual(calls[0].body, { model: "speech-2.8-turbo", input: "Hola, ¿qué tal?", voice: "English_CalmWoman", response_format: "mp3" });
+    assert.deepEqual(done, { state: "succeeded", output: { url: "data:audio/mpeg;base64,SUQz", contentType: "audio/mpeg" } });
+
+    const openai = createOpenAISpeechAdapter({ apiKey: "k", fetch, voices: "openai" });
+    await openai.submit({ ...speechTask, voice: "deep-man" });
+    assert.equal(calls[1].url, "https://api.openai.com/v1/audio/speech");
+    assert.equal(calls[1].body.voice, "onyx");
+
+    // Errors: HTTP status codes, and a 200 that isn't audio.
+    const codeOf = async (response: () => Response) => {
+        answer = response;
+        const error = await speech.submit(speechTask).catch((e: GatewayError) => e) as GatewayError;
+        return [error.code, error.retryable, error.message];
+    };
+    const json = (status: number, body: unknown) => () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    assert.deepEqual((await codeOf(json(401, { error: { message: "Invalid token" } }))).slice(0, 2), ["PROVIDER_AUTH", false]);
+    assert.deepEqual((await codeOf(json(429, { error: { message: "slow down" } }))).slice(0, 2), ["RATE_LIMITED", true]);
+    const notAudio = await codeOf(json(200, { error: { message: "model not found" } }));
+    assert.equal(notAudio[0], "PROVIDER_FAILED");
+    assert.match(String(notAudio[2]), /model not found/);
+    await assert.rejects(speech.submit({ ...speechTask, voice: "nobody" }), /unknown voice/);
 });
 
 test("mock speech: a WAV as long as the line takes to say, with mock: failures", async () => {

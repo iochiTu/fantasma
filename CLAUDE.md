@@ -36,17 +36,27 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   in an embedded PGlite under `apps/api/.data/pglite`; files live in `apps/api/.data/files` (with `S3_ENDPOINT`/`S3_BUCKET`/
   `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` they go to R2 or another S3-compatible bucket and links are presigned).
   Schema changes are new entries in `MIGRATIONS` (`apps/api/src/db.ts`); never edit one that shipped, and enable row-level security on new tables. Image and video providers are
-  settings, not code (PLAN.md §4.3): a key turns on a preset (`COMPSHARE_H3_API_KEY`, `MINIMAX_API_KEY`, `BFL_API_KEY`),
-  `PROVIDER_<NAME>="<protocol> <base URL>"` adds any provider that speaks a gateway protocol, and `MODEL_<ID>` picks
-  which provider serves a model. New formats are new protocol adapters in `packages/model-gateway`, registered in
-  `PROTOCOLS`. Without `BFL_API_KEY` image models use a local mock,
+  settings, not code (PLAN.md §4.3): a key turns on a preset (`COMPSHARE_H3_API_KEY`, `MINIMAX_API_KEY`, `BFL_API_KEY`, `FAL_KEY`,
+  and `OPENAI_API_KEY` for OpenAI images), `PROVIDER_<NAME>="<protocol> <base URL> [name=value…]"` adds any provider that speaks a
+  gateway protocol (`minimax-v2`, `minimax-speech`, `openai-speech`, `openai-image` for OpenAI-style `/images/generations`+`/edits`
+  relays such as new-api, `fal` for fal.ai's queue, `compshare-image`, `bfl`), and `MODEL_<ID>` (the id uppercased, `-`/`.` as `_`)
+  picks which provider serves a model. Models themselves can be settings too: `CATALOG_MODELS` (JSON array) or `CATALOG_MODELS_FILE`
+  (`modelDefinitionSchema` in `apps/api/src/catalog.ts`: id, kind, capabilities, tier, lengths, resolutions, price, routes as
+  `"provider:model"` or `{provider, model, params}`) adds models or redefines a built-in one (its price, say); route `params` are extra
+  request fields for that model (`null` removes one), laid over the protocol's own by `openai-image` and `fal`. New formats are new
+  protocol adapters in `packages/model-gateway`, registered in `PROTOCOLS`. Without `BFL_API_KEY` image models use a local mock,
   and without a video provider `minimax-h3` answers with a mock 2-second placeholder clip after ~8 s, both in
   development only (prompts with `mock:moderated` / `mock:fail` / `mock:reject` exercise failures; `MOCK_PROVIDERS=0` turns mocks off).
   Text models (`text-fast`, `text-quality`) and prompt moderation run on any OpenAI Chat Completions provider
   (`OPENROUTER_API_KEY`, `OPENAI_API_KEY` or `OPENAI_COMPATIBLE_BASE_URL`); without a key they answer from a mock
   ("Mock reply: …"; prompts with `mock:unsafe` are blocked). The API serves them at `POST /v1/chat/completions` (OpenAI format).
   Speech (`minimax-speech`, jobs of kind `audio`, `{kind:"audio", modelId, text, voice}` with voices from `SPEECH_VOICES`):
-  MiniMax T2A v2 (protocol `minimax-speech`, preset on `MINIMAX_API_KEY`), 15 credits per 1,000 characters. Without the key
+  MiniMax T2A v2 (protocol `minimax-speech`, preset on `MINIMAX_API_KEY`, which also turns on MiniMax video), or an OpenAI-style
+  `POST {base}/audio/speech` gateway such as new-api resellers (protocol `openai-speech`, base including `/v1`, MiniMax voice names unless
+  `voices=openai`; e.g. `PROVIDER_INFISTAR="openai-speech https://infistar.ai/v1"` with `MODEL_MINIMAX_SPEECH="infistar:speech-2.8-turbo"`;
+  its answer has no length, so the runner measures the file). Compshare sells MiniMax speech on ModelVerse in MiniMax's own format:
+  `PROVIDER_MODELVERSE="minimax-speech https://api.modelverse.cn"` with a ModelVerse key (console.compshare.cn → API keys, not the
+  `sk-ml-` video key) and `MODEL_MINIMAX_SPEECH="modelverse:speech-2.8-turbo"`. 15 credits per 1,000 characters. Without the key
   development answers from a mock WAV of beeps (about 15 characters a second, after ~1.5 s).
   Renders (`POST /v1/renders`, render worker v1): a job of kind `render` that joins the user's clips in order with FFmpeg,
   burns in captions and mixes a music bed (an uploaded audio asset), saving a video whose lineage is its clips. A clip may also be

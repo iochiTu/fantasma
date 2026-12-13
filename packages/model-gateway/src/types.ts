@@ -18,6 +18,11 @@ export type ImageTask = {
     endUserId?: string;
     /** Same key, same provider task: lets a retried submit find the task it already made. */
     idempotencyKey?: string;
+    /**
+     * Extra request fields for this model on this provider (a route's `params` in CATALOG_MODELS), for models that need
+     * a field of their own. Protocols that send a JSON body (openai-image, fal) lay them over their own fields.
+     */
+    params?: Record<string, unknown>;
 };
 
 export type VideoTask = {
@@ -33,6 +38,11 @@ export type VideoTask = {
     references: MediaInput[];
     generateAudio: boolean;
     idempotencyKey?: string;
+    /**
+     * Extra request fields for this model on this provider (a route's `params` in CATALOG_MODELS), for models that need
+     * a field of their own. Protocols that send a JSON body (openai-image, fal) lay them over their own fields.
+     */
+    params?: Record<string, unknown>;
 };
 
 /** Speech: `text` read aloud in one voice. */
@@ -45,6 +55,11 @@ export type SpeechTask = {
     /** BCP-47 language of the text, e.g. "es" or "pt-BR", so the provider reads it with the right accent. */
     language?: string;
     idempotencyKey?: string;
+    /**
+     * Extra request fields for this model on this provider (a route's `params` in CATALOG_MODELS), for models that need
+     * a field of their own. Protocols that send a JSON body (openai-image, fal) lay them over their own fields.
+     */
+    params?: Record<string, unknown>;
 };
 
 export type GenerationTask = ImageTask | VideoTask | SpeechTask;

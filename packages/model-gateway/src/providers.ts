@@ -1,7 +1,10 @@
 import { createBflAdapter } from "./bfl";
 import { createCompshareImageAdapter } from "./compshare-image";
+import { createFalAdapter } from "./fal";
 import { createMinimaxAdapter } from "./minimax";
 import { createMinimaxSpeechAdapter } from "./minimax-speech";
+import { createOpenAIImageAdapter } from "./openai-image";
+import { createOpenAISpeechAdapter } from "./openai-speech";
 import type { FetchLike, ProviderAdapter } from "./types";
 
 /** What every protocol takes. `options` are the protocol's own `name=value` settings. */
@@ -40,6 +43,22 @@ export const PROTOCOLS = {
     }),
     /** MiniMax's synchronous text-to-speech (T2A v2). */
     "minimax-speech": ({ provider, apiKey, baseUrl, fetch, options }: ProtocolSettings) => createMinimaxSpeechAdapter({ provider, apiKey, baseUrl, fetch, maxConcurrent: concurrency(options) }),
+    /**
+     * OpenAI's text-to-speech route (POST {base}/audio/speech, base including /v1), as OpenAI and OpenAI-compatible
+     * gateways (new-api, one-api) serve it. Option: voices=minimax|openai, which voice names to send (default minimax).
+     */
+    "openai-speech": ({ provider, apiKey, baseUrl, fetch, options }: ProtocolSettings) => createOpenAISpeechAdapter({
+        provider, apiKey, baseUrl, fetch, maxConcurrent: concurrency(options), voices: oneOf("voices", options.voices, ["minimax", "openai"] as const),
+    }),
+    /**
+     * OpenAI's image routes ({base}/images/generations, and /images/edits with references; base including /v1), as
+     * OpenAI and OpenAI-compatible gateways serve them. Option: sizes=openai|exact|none (default openai).
+     */
+    "openai-image": ({ provider, apiKey, baseUrl, fetch, options }: ProtocolSettings) => createOpenAIImageAdapter({
+        provider, apiKey, baseUrl, fetch, maxConcurrent: concurrency(options), sizes: oneOf("sizes", options.sizes, ["openai", "exact", "none"] as const),
+    }),
+    /** fal.ai's queue, for any of its image and video models (the model id is its endpoint id). */
+    fal: ({ provider, apiKey, baseUrl, fetch, options }: ProtocolSettings) => createFalAdapter({ provider, apiKey, baseUrl, fetch, maxConcurrent: concurrency(options) }),
     /** Compshare's image tasks (MiniMax-H3-Image, Qwen-Image). Option: resolution=1K|2K|4K. */
     "compshare-image": ({ provider, apiKey, baseUrl, fetch, options }: ProtocolSettings) => createCompshareImageAdapter({
         provider, apiKey, baseUrl, fetch, maxConcurrent: concurrency(options), resolution: oneOf("resolution", options.resolution, ["1K", "2K", "4K"] as const),
@@ -64,6 +83,9 @@ export const PROVIDER_PRESETS: Record<string, { protocol: ProtocolName; keyEnv: 
     // Compshare (优云智算) MiniMax H3: one `sk-ml-` key, made in its video studio, for video and images.
     compshare: { protocol: "minimax-v2", keyEnv: "COMPSHARE_H3_API_KEY", baseUrl: "https://cp.compshare.cn/minimax", options: { audio: "mute_audio" } },
     "compshare-image": { protocol: "compshare-image", keyEnv: "COMPSHARE_H3_API_KEY", baseUrl: "https://cp.compshare.cn" },
+    // Serve only the models CATALOG_MODELS routes to them (none of the built-in models do).
+    fal: { protocol: "fal", keyEnv: "FAL_KEY" },
+    "openai-image": { protocol: "openai-image", keyEnv: "OPENAI_API_KEY", baseUrlEnv: "OPENAI_BASE_URL" },
 };
 
 /** A configured provider: what settings said, before an adapter is made from it. */

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-    createCompshareImageAdapter, createMinimaxAdapter, createProviderAdapter, encodePng, GatewayError, imageInfo, providerConfigsFromEnv,
+    createCompshareImageAdapter, createFalAdapter, createMinimaxAdapter, createOpenAIImageAdapter, createProviderAdapter, encodePng, GatewayError, imageInfo, providerConfigsFromEnv,
     type FetchLike, type ImageTask, type VideoTask,
 } from "../src/index.ts";
 
@@ -162,8 +162,123 @@ test("providers come from presets that need only a key, or PROVIDER_<NAME> setti
     ]);
     assert.deepEqual(createProviderAdapter(minimax[1]).kinds, ["audio"]);
 
+    const infistar = providerConfigsFromEnv({ PROVIDER_INFISTAR: "openai-speech https://infistar.example/v1", PROVIDER_INFISTAR_API_KEY: "i" });
+    assert.deepEqual(infistar.map((c) => [c.name, c.protocol, c.baseUrl]), [["infistar", "openai-speech", "https://infistar.example/v1"]]);
+    assert.deepEqual(createProviderAdapter(infistar[0]).kinds, ["audio"]);
+    assert.throws(() => createProviderAdapter(providerConfigsFromEnv({ PROVIDER_X: "openai-speech https://x.example voices=klingon", PROVIDER_X_API_KEY: "k" })[0]), /voices must be one of/);
+
+    const resellers = providerConfigsFromEnv({
+        FAL_KEY: "f", OPENAI_API_KEY: "o",
+        PROVIDER_NEWAPI: "openai-image https://reseller.example/v1 sizes=exact", PROVIDER_NEWAPI_API_KEY: "n",
+    });
+    assert.deepEqual(resellers.map((c) => [c.name, c.protocol, c.baseUrl]), [
+        ["fal", "fal", undefined], ["openai-image", "openai-image", undefined], ["newapi", "openai-image", "https://reseller.example/v1"],
+    ]);
+    assert.deepEqual(resellers.map((c) => createProviderAdapter(c).kinds), [["image", "video"], ["image"], ["image"]]);
+    assert.throws(() => createProviderAdapter(providerConfigsFromEnv({ PROVIDER_X: "openai-image https://x.example sizes=huge", PROVIDER_X_API_KEY: "k" })[0]), /sizes must be one of/);
+
     assert.throws(() => providerConfigsFromEnv({ PROVIDER_X: "smoke-signals https://x.example", PROVIDER_X_API_KEY: "k" }), /unknown protocol/);
     assert.throws(() => providerConfigsFromEnv({ PROVIDER_X: "minimax-v2" , PROVIDER_X_API_KEY: "k" }), /must look like/);
     assert.throws(() => providerConfigsFromEnv({ PROVIDER_X: "minimax-v2 https://x.example" }), /PROVIDER_X_API_KEY/);
     assert.throws(() => createProviderAdapter(providerConfigsFromEnv({ PROVIDER_X: "minimax-v2 https://x.example audio=loud", PROVIDER_X_API_KEY: "k" })[0]), /audio must be one of/);
+});
+
+test("openai-image: generations without references, b64 answers become a data: URI with their size", async () => {
+    const base = "https://reseller.example/v1";
+    const { fetch, calls } = routedFetch({
+        [`POST ${base}/images/generations`]: [
+            { json: { created: 1, data: [{ b64_json: png.toString("base64") }] } },
+            { json: { data: [{ url: "https://cdn.reseller.example/out.png" }] } },
+            { status: 400, json: { error: { message: "Your request was rejected as a result of our safety system.", code: "moderation_blocked" } } },
+            { status: 401, json: { error: { message: "bad key" } } },
+        ],
+    });
+    const images = createOpenAIImageAdapter({ apiKey: "secret", baseUrl: base, provider: "newapi", fetch });
+    const task: ImageTask = { ...imageTask, references: [], aspectRatio: "16:9", width: 1360, height: 768, endUserId: "u_1", params: { quality: "medium" } };
+    const done = await images.poll(await images.submit(task));
+    assert.equal(calls[0].headers.authorization, "Bearer secret");
+    assert.deepEqual(calls[0].body, { model: task.model, prompt: task.prompt, n: 1, size: "1536x1024", user: "u_1", quality: "medium" });
+    assert.deepEqual(done, { state: "succeeded", output: { url: `data:image/png;base64,${png.toString("base64")}`, contentType: "image/png", width: 3, height: 2 } });
+    assert.deepEqual(await images.poll(await images.submit(task)), { state: "succeeded", output: { url: "https://cdn.reseller.example/out.png" } });
+    const blocked = await images.submit(task).catch((error: GatewayError) => error);
+    assert.equal((blocked as GatewayError).code, "MODERATION_BLOCKED");
+    assert.equal(((await images.submit(task).catch((error: GatewayError) => error)) as GatewayError).code, "PROVIDER_AUTH");
+
+    const exact = createOpenAIImageAdapter({ apiKey: "k", baseUrl: base, fetch: routedFetch({ [`POST ${base}/images/generations`]: [{ json: { data: [{ url: "https://x.example/a.png" }] } }] }).fetch, sizes: "exact" });
+    await exact.submit(task);
+    const none = routedFetch({ [`POST ${base}/images/generations`]: [{ json: { data: [{ url: "https://x.example/a.png" }] } }] });
+    await createOpenAIImageAdapter({ apiKey: "k", baseUrl: base, fetch: none.fetch, sizes: "none" }).submit({ ...task, params: { aspect_ratio: "16:9" } });
+    assert.equal((none.calls[0].body as Record<string, unknown>).size, undefined);
+    assert.equal((none.calls[0].body as Record<string, unknown>).aspect_ratio, "16:9");
+});
+
+test("openai-image: references go to /images/edits as uploaded files", async () => {
+    const base = "https://api.openai.com/v1";
+    const { fetch, calls } = routedFetch({
+        "GET https://bucket.example/ref.png?sig=1": [new Response(new Uint8Array(png))],
+        [`POST ${base}/images/edits`]: [{ json: { data: [{ b64_json: png.toString("base64") }] } }],
+    });
+    const images = createOpenAIImageAdapter({ apiKey: "k", fetch });
+    const task: ImageTask = { ...imageTask, model: "gpt-image-1", references: [{ url: "https://bucket.example/ref.png?sig=1" }, { url: `data:image/png;base64,${png.toString("base64")}` }] };
+    const done = await images.poll(await images.submit(task));
+    assert.equal(done.state, "succeeded");
+    const form = calls[1].body as FormData;
+    assert.ok(form instanceof FormData);
+    assert.deepEqual([form.get("model"), form.get("n"), form.get("size")], ["gpt-image-1", "1", "1536x1024"]);
+    const files = form.getAll("image[]") as File[];
+    assert.equal(files.length, 2);
+    assert.deepEqual(files.map((file) => [file.type, file.size]), [["image/png", png.length], ["image/png", png.length]]);
+    assert.equal(calls[1].headers["content-type"], undefined, "fetch sets the multipart boundary itself");
+});
+
+test("fal: queues with the shared field names and route params, polls status_url, reads response_url", async () => {
+    const queue = "https://queue.fal.run";
+    const app = `${queue}/fal-ai/kling-video/requests/r1`;
+    const { fetch, calls } = routedFetch({
+        [`POST ${queue}/fal-ai/kling-video/v2.1/standard/image-to-video`]: [{ json: { request_id: "r1", status_url: `${app}/status`, response_url: app } }],
+        [`GET ${app}/status`]: [{ json: { status: "IN_QUEUE", queue_position: 2 } }, { json: { status: "IN_PROGRESS" } }, { json: { status: "COMPLETED" } }],
+        [`GET ${app}`]: [{ json: { video: { url: "https://v3.fal.media/files/clip.mp4", content_type: "video/mp4" } } }],
+    });
+    const fal = createFalAdapter({ apiKey: "secret", fetch });
+    const task: VideoTask = {
+        ...videoTask, model: "fal-ai/kling-video/v2.1/standard/image-to-video", durationSec: 5, firstFrame: { url: "https://bucket.example/frame.png" },
+        params: { negative_prompt: "blur", resolution: null },
+    };
+    const handle = await fal.submit(task);
+    assert.equal(calls[0].headers.authorization, "Key secret");
+    assert.deepEqual(calls[0].body, {
+        prompt: "slow push in", duration: "5", aspect_ratio: "9:16", generate_audio: false, image_url: "https://bucket.example/frame.png", negative_prompt: "blur",
+    }, "params add fields and can take one away");
+    assert.deepEqual(await fal.poll(handle), { state: "pending" });
+    assert.deepEqual(await fal.poll(handle), { state: "pending" });
+    assert.deepEqual(await fal.poll(handle), { state: "succeeded", output: { url: "https://v3.fal.media/files/clip.mp4", contentType: "video/mp4" } });
+    assert.equal(calls.at(-1)!.headers.authorization, "Key secret");
+});
+
+test("fal: images, refused prompts, and URLs outside fal never get the key", async () => {
+    const queue = "https://queue.fal.run";
+    const app = `${queue}/fal-ai/flux-2/requests/r2`;
+    const { fetch, calls } = routedFetch({
+        [`POST ${queue}/fal-ai/flux-2/edit`]: [
+            { json: { request_id: "r2", status_url: `${app}/status`, response_url: app } },
+            { json: { request_id: "r3", status_url: "https://evil.example/status", response_url: "https://evil.example/r" } },
+        ],
+        [`GET ${app}/status`]: [{ json: { status: "COMPLETED" } }, { json: { status: "COMPLETED" } }],
+        [`GET ${app}`]: [
+            { json: { images: [{ url: "https://v3.fal.media/files/a.jpg", width: 1360, height: 768, content_type: "image/jpeg" }] } },
+            { status: 422, json: { detail: [{ msg: "Image flagged by the content checker", type: "content_policy_violation" }] } },
+        ],
+    });
+    const fal = createFalAdapter({ apiKey: "k", fetch });
+    const task: ImageTask = { ...imageTask, model: "fal-ai/flux-2/edit", aspectRatio: "16:9", width: 1360, height: 768, seed: 3, references: [{ url: "https://bucket.example/r.png" }] };
+    const handle = await fal.submit(task);
+    assert.deepEqual(calls[0].body, {
+        prompt: task.prompt, num_images: 1, image_size: { width: 1360, height: 768 }, aspect_ratio: "16:9", enable_safety_checker: true, seed: 3,
+        image_urls: ["https://bucket.example/r.png"],
+    });
+    assert.deepEqual(await fal.poll(handle), { state: "succeeded", output: { url: "https://v3.fal.media/files/a.jpg", contentType: "image/jpeg", width: 1360, height: 768 } });
+    const refused = await fal.poll(handle);
+    assert.equal(refused.state === "failed" && refused.error.code, "MODERATION_BLOCKED");
+    await assert.rejects(fal.submit(task), /refusing to send the key to evil.example/);
+    await assert.rejects(fal.submit({ kind: "audio", model: "x", text: "hi", voice: "calm-woman" }), /images and video/);
 });

@@ -377,9 +377,12 @@ export class JobRunner {
         const request = job.request;
         if (request.kind === "render") throw new GatewayError("INVALID_INPUT", "a render is not a provider task", { retryable: false });
         // The task stays with the provider it was queued for, even if settings have since changed the order.
-        const providerModel = this.deps.catalog.providerModel(model.id, task.provider) ?? model.providerModel;
+        const route = this.deps.catalog.route(model.id, task.provider);
+        const providerModel = route?.providerModel ?? model.providerModel;
+        // Extra fields the model needs on this provider (CATALOG_MODELS route params).
+        const params = route?.params ? { params: route.params } : {};
         if (request.kind === "audio") {
-            return { kind: "audio", model: providerModel, text: request.text, voice: request.voice, language: request.language, idempotencyKey: task.id };
+            return { kind: "audio", model: providerModel, text: request.text, voice: request.voice, language: request.language, idempotencyKey: task.id, ...params };
         }
         const assets = new Map((await this.deps.store.assetsByIds(job.userId, requestAssetIds(request))).map((asset) => [asset.id, asset]));
         const media = async (id: string): Promise<MediaInput> => {
@@ -392,7 +395,7 @@ export class JobRunner {
             const [width, height] = FLUX_SIZES[request.aspectRatio];
             // Each output of a seeded request gets its own seed, so a batch isn't four copies.
             const seed = request.seed === undefined ? undefined : request.seed + task.idx;
-            return { kind: "image", model: providerModel, prompt: request.prompt, aspectRatio: request.aspectRatio, width, height, seed, references, endUserId: job.userId, idempotencyKey: task.id };
+            return { kind: "image", model: providerModel, prompt: request.prompt, aspectRatio: request.aspectRatio, width, height, seed, references, endUserId: job.userId, idempotencyKey: task.id , ...params };
         }
         return {
             kind: "video",
@@ -406,6 +409,7 @@ export class JobRunner {
             lastFrame: request.lastFrameAssetId ? await media(request.lastFrameAssetId) : undefined,
             references,
             generateAudio: request.generateAudio,
+            ...params,
         };
     }
 
@@ -434,7 +438,8 @@ export class JobRunner {
         const storageKey = `${job.userId}/${assetId}.${extension}`;
         await blobs.put(storageKey, bytes, EXTENSION_CONTENT_TYPES[extension]);
         const size = job.kind === "image" ? imageDimensions(bytes) : undefined;
-        const measured = job.kind === "video" ? await this.measure(job, bytes, contentType, output.durationSec) : null;
+        // Videos are always measured (providers report the length asked for); audio when the provider gave no length.
+        const measured = job.kind === "video" || (job.kind === "audio" && !output.durationSec) ? await this.measure(job, bytes, contentType, output.durationSec) : null;
         const stored = await store.completeTask(task, {
             id: assetId,
             userId: job.userId,
@@ -472,7 +477,7 @@ export class JobRunner {
             }
             return measured;
         } catch (error) {
-            log.error(`[jobs] could not measure the video of ${job.id}`, error);
+            log.error(`[jobs] could not measure the ${job.kind} of ${job.id}`, error);
             return null;
         }
     }

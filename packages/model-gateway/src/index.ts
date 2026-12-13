@@ -1,9 +1,12 @@
 export { FLUX_SIZES, createBflAdapter, type BflOptions } from "./bfl";
 export { GATEWAY_ERROR_CODES, GatewayError, errorFromStatus, type GatewayErrorCode } from "./errors";
 export { createCompshareImageAdapter, type CompshareImageOptions } from "./compshare-image";
+export { createFalAdapter, type FalOptions } from "./fal";
 export { imageInfo } from "./image-info";
 export { createMinimaxAdapter, type MinimaxOptions } from "./minimax";
 export { MINIMAX_VOICES, createMinimaxSpeechAdapter, minimaxLanguage, parseSpeech, type MinimaxSpeechOptions } from "./minimax-speech";
+export { createOpenAIImageAdapter, type OpenAIImageOptions } from "./openai-image";
+export { OPENAI_VOICES, createOpenAISpeechAdapter, type OpenAISpeechOptions } from "./openai-speech";
 export { mockSpeechSeconds, renderSpeechPlaceholder } from "./mock-audio";
 export { PROTOCOLS, PROVIDER_PRESETS, createProviderAdapter, isProtocol, providerConfigsFromEnv, type ProtocolName, type ProtocolSettings, type ProviderConfig } from "./providers";
 export { createMockAdapter, type MockOptions } from "./mock";

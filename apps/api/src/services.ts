@@ -7,7 +7,7 @@ import { BillingService, DEFAULT_PACKS, parsePacks, type PaymentProvider } from 
 import { StoreBillingService, type StoreBillingConfig } from "./iap";
 import { devAuthenticator, supabaseAuthenticator, supabaseIdentityAdmin, type Authenticator, type IdentityAdmin } from "./auth";
 import { LocalBlobStore, MemoryBlobStore, type BlobStore } from "./blobs";
-import { createCatalog, type Catalog, type Route, type TextModelId, type TextModelSetting } from "./catalog";
+import { createCatalog, type Catalog, type MediaModel, type Route, type TextModelId, type TextModelSetting } from "./catalog";
 import type { ApiConfig } from "./config";
 import { lazyDatabase, memoryDatabase, openDatabase, type Database } from "./db";
 import { JobEvents } from "./events";
@@ -54,6 +54,8 @@ export type ServiceOptions = {
     textModels?: Record<TextModelId, TextModelSetting>;
     /** Which providers serve each media model, when settings change the built-in order (routesFromEnv). */
     routes?: Partial<Record<string, Route[]>>;
+    /** Media models from settings (modelDefinitionsFromEnv). */
+    models?: MediaModel[];
     now?: () => number;
     fetch?: FetchLike;
     auth?: Authenticator;
@@ -77,7 +79,7 @@ export type ServiceOptions = {
 };
 
 /** Wires the API's parts together. Tests pass fakes for adapters, fetch and the clock. */
-export function createServices({ config, database, adapters, chat, textModels, routes, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), storeBilling = null, blobs, log = console, fetchRemote = fetchPublicUrl, renderer = null, pushSender }: ServiceOptions): Services {
+export function createServices({ config, database, adapters, chat, textModels, routes, models, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), storeBilling = null, blobs, log = console, fetchRemote = fetchPublicUrl, renderer = null, pushSender }: ServiceOptions): Services {
     auth ??= config.auth.mode === "supabase"
         ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, fetch, now })
         : devAuthenticator;
@@ -89,7 +91,7 @@ export function createServices({ config, database, adapters, chat, textModels, r
         : memoryDatabase();
     const store = new Store(database, now, config.referrals);
     blobs ??= config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore();
-    const catalog = createCatalog(adapters, { chat, textModels, routes });
+    const catalog = createCatalog(adapters, { chat, textModels, routes, models });
     const events = new JobEvents();
     if (pushSender === undefined) pushSender = expoPushSender({ fetch, accessToken: config.expoAccessToken });
     const push = new PushService({ store, sender: pushSender, log });
