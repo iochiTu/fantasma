@@ -1,12 +1,12 @@
 #!/bin/sh
 # Deploys a Fantasmai app to Fly.io with the repository root as the build context.
-# Usage: deploy/fly/deploy.sh api|web [more `fly deploy` flags]
+# Usage: deploy/fly/deploy.sh api|web|admin [more `fly deploy` flags]
 set -eu
 cd "$(dirname "$0")/../.."
 app="${1:-}"
 case "$app" in
-    api | web) shift ;;
-    *) echo "usage: deploy/fly/deploy.sh api|web [fly deploy flags]" >&2; exit 2 ;;
+    api | web | admin) shift ;;
+    *) echo "usage: deploy/fly/deploy.sh api|web|admin [fly deploy flags]" >&2; exit 2 ;;
 esac
 if grep -Eq '^[^#]*"[^"]*<[^"]*>[^"]*"' "deploy/fly/$app.toml"; then
     echo "Fill in the <…> values in deploy/fly/$app.toml first." >&2

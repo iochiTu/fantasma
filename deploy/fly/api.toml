@@ -12,8 +12,8 @@ kill_timeout = 30
 [env]
   NODE_ENV = "production"
   PORT = "8787"
-  # The web app's address (web.toml). Several: comma-separated.
-  CORS_ORIGINS = "https://fantasmai-web-staging.fly.dev"
+  # The addresses of the web app (web.toml) and the admin portal (admin.toml), comma-separated.
+  CORS_ORIGINS = "https://fantasmai-web-staging.fly.dev,https://fantasmai-admin-staging.fly.dev"
   # Sign-in: the Supabase project `fantasmai-staging` (public values; the web app has the same in web.toml).
   SUPABASE_URL = "https://bnuxjckkbzwigxqetzat.supabase.co"
   SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Y_BbBPGnltOgC_4yIpCDYg_ALQZrqTM"

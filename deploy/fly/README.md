@@ -4,13 +4,14 @@
 |---|---|---|
 | API and job runner | Fly app `fantasmai-api-staging` ([api.toml](api.toml)) | One machine, always on (jobs run between requests). |
 | Web app | Fly app `fantasmai-web-staging` ([web.toml](web.toml)) | Static files (nginx); stops when idle. |
+| Admin portal | Fly app `fantasmai-admin-staging` ([admin.toml](admin.toml)) | `apps/admin`, static files (nginx); stops when idle. Staff only: see step 6. |
 | Database | Fly Managed Postgres `fantasmai-db` (iad, Developer plan) | Reached over Fly's private network only. |
 | Files | Tigris bucket `fantasmai-staging-files`, attached to the API app | Private; the API hands out presigned links. |
 | Sign-in | Supabase project `fantasmai-staging` (us-east-1) | Auth only; its own database is unused. Settings in [`deploy/supabase-staging`](../supabase-staging). |
 | Sign-in email | A custom SMTP provider, set in the Supabase project | Required: see step 4. |
 | Optional features | Image/video providers (Compshare, MiniMax, BFL, any other), OpenRouter, Stripe (test mode) | Each is off until its key is set. |
 
-Both images build from the repository root with [deploy.sh](deploy.sh), which passes the right config and
+All three images build from the repository root with [deploy.sh](deploy.sh), which passes the right config and
 Dockerfile. Secrets never go in these files: Fly's own commands set them on the API app, or you do with
 `fly secrets set`. The Supabase URL and publishable key in the toml files are public.
 
@@ -41,6 +42,10 @@ fly apps create fantasmai-web-staging --org personal
 ```
 
 ```bash
+fly apps create fantasmai-admin-staging --org personal
+```
+
+```bash
 fly mpg create --plan developer --name fantasmai-db --region iad --org personal
 ```
 
@@ -49,7 +54,7 @@ fly mpg attach <cluster id> -a fantasmai-api-staging
 ```
 
 `attach` sets the API's `DATABASE_URL`. App names are global: if one is taken, use another and change it everywhere it
-appears (`app` in both toml files, `CORS_ORIGINS` in api.toml, `VITE_API_URL` in web.toml, the Supabase settings in
+appears (`app` in the toml files, `CORS_ORIGINS` in api.toml, `VITE_API_URL` in web.toml and admin.toml, the Supabase settings in
 [`config.toml`](../supabase-staging/supabase/config.toml), the Stripe webhook).
 
 The API creates its tables on first start, with row-level security on. Another Postgres works too (a Supabase
@@ -77,7 +82,7 @@ supabase projects create fantasmai-staging --org-id <org id> --region us-east-1 
 ```
 
 `supabase projects api-keys --project-ref <ref>` lists the publishable key (`sb_publishable_…`). It and the project URL
-go in api.toml (`[env]`) and web.toml (`[build.args]`). Never the secret key: it goes on the API as a secret, so that
+go in api.toml (`[env]`), web.toml and admin.toml (`[build.args]`). Never the secret key: it goes on the API as a secret, so that
 deleting an account also deletes its sign-in (without it the API logs an error and the sign-in stays):
 
 ```bash
@@ -187,6 +192,26 @@ The log lists the database, file storage and which features are on. If the machi
 deploy/fly/deploy.sh web
 ```
 
+**Admin portal.** The API decides who gets in, so set the portal up on the API first:
+
+- `CORS_ORIGINS` (api.toml `[env]`) must include the portal's origin, `https://fantasmai-admin-staging.fly.dev`
+  (it does; if you rename the app, change it there too and deploy the API). Without it the browser blocks every call.
+- `ADMINS`, comma-separated staff emails (or sign-in ids), is an API secret. These accounts are always admins; they
+  name other staff (operators or admins) in the portal. Staff sign in with an email code and need an account already
+  (the portal doesn't create one: sign in to the web or phone app once first).
+
+  ```bash
+  fly secrets set --app fantasmai-api-staging ADMINS="alice@example.com,bob@example.com"
+  ```
+
+```bash
+deploy/fly/deploy.sh admin
+```
+
+The portal's page allows API calls only to the origins of `VITE_API_URL` and `VITE_SUPABASE_URL` in admin.toml
+(its Content-Security-Policy is built from them, [admin-security-headers.conf](admin-security-headers.conf)), so a
+change there needs an admin deploy. It is served with `X-Robots-Tag: noindex` and a `robots.txt` that disallows all.
+
 ## 7. Check it
 
 - Open `https://fantasmai-web-staging.fly.dev`, sign in with the emailed code, and draw something on a canvas.
@@ -194,6 +219,8 @@ deploy/fly/deploy.sh web
   one: its credits come back.
 - Account menu → Buy credits, with Stripe's test card `4242 4242 4242 4242`.
 - Sign in on another browser or device: the canvas and results are there.
+- Open `https://fantasmai-admin-staging.fly.dev` and sign in with an address in `ADMINS`: the overview shows the day's
+  usage. Any other account is refused.
 - Mobile: in `apps/mobile/.env`, set `EXPO_PUBLIC_API_URL=https://fantasmai-api-staging.fly.dev` and the project's
   `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (the values in web.toml).
 
@@ -202,13 +229,13 @@ deploy/fly/deploy.sh web
 - Deploy again with the same two commands. With one API machine, the API is unavailable for a few seconds while the
   new one starts; jobs in progress carry on afterwards.
 - `fly secrets set` restarts the app's machines; add `--stage` to batch changes until the next deploy.
-- Changing a `[build.args]` value in web.toml needs a web deploy.
+- Changing a `[build.args]` value in web.toml or admin.toml needs a deploy of that app.
 - A look at the database: `fly mpg connect` (psql through a proxy; the database is not on the public internet).
 - More API machines (`fly scale count 2 --app fantasmai-api-staging`) can share the database: each task runs on one
   machine at a time. The live job stream (`/v1/events`) only reports jobs run on the machine the page is
   connected to; the web and mobile apps poll instead, but move the stream to Postgres LISTEN/NOTIFY before a client
   depends on it.
-- Run both images locally before deploying:
+- Run the images locally before deploying:
 
   ```bash
   docker build -f deploy/fly/api.Dockerfile -t fantasmai-api .
@@ -216,4 +243,8 @@ deploy/fly/deploy.sh web
 
   ```bash
   docker build -f deploy/fly/web.Dockerfile -t fantasmai-web --build-arg VITE_API_URL=http://localhost:8788 --build-arg VITE_SUPABASE_URL=http://127.0.0.1:54321 --build-arg VITE_SUPABASE_PUBLISHABLE_KEY=<local publishable key> .
+  ```
+
+  ```bash
+  docker build -f deploy/fly/admin.Dockerfile -t fantasmai-admin --build-arg VITE_API_URL=http://localhost:8788 --build-arg VITE_SUPABASE_URL=http://127.0.0.1:54321 --build-arg VITE_SUPABASE_PUBLISHABLE_KEY=<local publishable key> .
   ```

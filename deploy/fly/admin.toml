@@ -1,0 +1,33 @@
+# Fantasmai admin portal (apps/admin) on Fly.io, staging. Deploy from the repository root: deploy/fly/deploy.sh admin
+# Static files only; it can stop when idle and starts again on the next visit. Staff only: who gets in is decided by the
+# API (ADMINS secret and staff roles), so this app holds nothing private.
+
+app = "fantasmai-admin-staging"
+primary_region = "iad"
+
+[build.args]
+  # Public values, written into the page at build time (and into its Content-Security-Policy, which allows API calls
+  # only to these two origins). Changing them needs a new deploy.
+  VITE_API_URL = "https://fantasmai-api-staging.fly.dev"
+  # The Supabase project `fantasmai-staging`, as in web.toml (publishable key only; never the secret key).
+  VITE_SUPABASE_URL = "https://bnuxjckkbzwigxqetzat.supabase.co"
+  VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Y_BbBPGnltOgC_4yIpCDYg_ALQZrqTM"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "5s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/"
+
+[[vm]]
+  memory = "256mb"
+  cpu_kind = "shared"
+  cpus = 1

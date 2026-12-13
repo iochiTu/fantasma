@@ -195,7 +195,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   (`oauth_client_id`; `store.oauthApp`), which caps and revocation use. Try it with the MCP Inspector
   (`npx @modelcontextprotocol/inspector`, Streamable HTTP, `http://localhost:8787/mcp`) against local Supabase and the web app.
   `127.0.0.1:3100` doesn't load: Vite listens on `[::1]` only.
-- Staging runs on Fly.io: `deploy/fly/README.md` (accounts, secrets) and `deploy/fly/deploy.sh api|web` (always from the
+- Staging runs on Fly.io: `deploy/fly/README.md` (accounts, secrets) and `deploy/fly/deploy.sh api|web|admin` (always from the
   repo root, which is the build context). The API ships as one esbuild bundle (`pnpm --filter @fantasmai/api build`);
   the web image bakes `VITE_*` in at build time from `deploy/fly/web.toml`. `.dockerignore` keeps `.env` files, `.data`
   and Supabase's signing key out of builds; keep it that way when adding local-only files.
