@@ -13,7 +13,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 
 ## Multilingual from day one
 - Every user-facing string goes through `@fantasmai/i18n`. English (`en`) is the source language;
-  every other locale (`es`, `pt-BR`, `zh-CN` today) must have the same keys. `pnpm --filter @fantasmai/i18n test` enforces it.
+  every other locale (`es`, `ja`, `pt-BR`, `zh-CN` today) must have the same keys. `pnpm --filter @fantasmai/i18n test` enforces it.
 - Namespaces: `common`, `errors` (API error codes), `story` (shared pipeline terms), `workbench` (web), `mobile`, `admin` (staff portal),
   `legal` (privacy policy and terms: text with `{{operator}}`/`{{email}}`/`{{minAge}}` from `LEGAL_DETAILS` in contracts).
 - Web: `useTranslation(["workbench", "common"])` in components; outside React use `t` from

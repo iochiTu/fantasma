@@ -1,0 +1,462 @@
+{
+  "app": {
+    "title": "Fantasmai 管理画面",
+    "signOut": "サインアウト",
+    "signedInAs": "{{name}} でサインイン中",
+    "role": {
+      "admin": "管理者",
+      "operator": "オペレーター"
+    },
+    "builtIn": "設定による",
+    "skipToContent": "本文へスキップ"
+  },
+  "nav": {
+    "label": "管理セクション",
+    "monitor": "モニター",
+    "people": "ユーザー",
+    "logs": "ログ",
+    "overview": "概要",
+    "usage": "使用量とトークン",
+    "system": "システム",
+    "users": "ユーザー",
+    "reports": "コンテンツの報告",
+    "purchases": "購入",
+    "jobs": "生成",
+    "text": "テキストリクエスト",
+    "audit": "スタッフの操作"
+  },
+  "signIn": {
+    "title": "スタッフのサインイン",
+    "subtitle": "Fantasmai アカウントでサインインしてください。ポータルを開けるのはスタッフアカウントのみです。",
+    "email": "業務用メールアドレス",
+    "sendCode": "コードをメールで受け取る",
+    "sending": "送信中…",
+    "codeSent": "{{email}} に 6 桁のコードを送信しました。",
+    "code": "コード",
+    "verify": "サインイン",
+    "verifying": "サインイン中…",
+    "otherEmail": "別のメールアドレスを使う",
+    "devTitle": "開発用サインイン",
+    "devHint": "Supabase プロジェクトが設定されていないため、API の開発用サインインを使います。そのアカウントを管理者にするには、API の ADMINS に dev:<id> を追加してください。",
+    "devId": "アカウント ID",
+    "devIdInvalid": "6〜64 文字の英数字、- または _ を使ってください。",
+    "continue": "続ける",
+    "problems": {
+      "emailInvalid": "このメールアドレスはここでは使えません。確認するか、スタッフアカウントかどうか管理者に問い合わせてください。",
+      "codeInvalid": "コードが正しくないか、有効期限が切れています。新しいコードを請求してください。",
+      "tooManyRequests": "試行回数が多すぎます。1 分ほど待ってからもう一度お試しください。",
+      "network": "サインインサービスに接続できません。接続を確認してください。",
+      "unknown": "サインインに失敗しました。もう一度お試しください。"
+    },
+    "notStaff": "このアカウントはスタッフではありません。管理者にロールを付与してもらってから、もう一度サインインしてください。",
+    "suspended": "このアカウントは停止されています。"
+  },
+  "common": {
+    "refresh": "更新",
+    "refreshing": "更新中…",
+    "showMore": "さらに表示",
+    "all": "すべて",
+    "yes": "はい",
+    "no": "いいえ",
+    "on": "オン",
+    "off": "オフ",
+    "search": "検索",
+    "clear": "クリア",
+    "copyId": "ID をコピー",
+    "copied": "コピーしました",
+    "loadFailed": "読み込めませんでした。{{message}}",
+    "noResults": "この条件に一致するものはありません。",
+    "duration": "{{seconds}} 秒"
+  },
+  "range": {
+    "label": "期間",
+    "today": "今日",
+    "days7": "過去 7 日間",
+    "days30": "過去 30 日間",
+    "days90": "過去 90 日間",
+    "timeZone": "{{zone}} の日付"
+  },
+  "chart": {
+    "showTable": "表で表示",
+    "showChart": "グラフで表示",
+    "date": "日付",
+    "total": "合計",
+    "legend": "凡例"
+  },
+  "overview": {
+    "title": "概要",
+    "stats": {
+      "activeUsers": "アクティブユーザー",
+      "activeUsersHint": "1 回以上の生成またはテキストリクエストを行ったユーザー",
+      "newUsers": "新規登録",
+      "totalUsers_other": "全 {{formatted}} アカウント",
+      "generations": "生成",
+      "generationsHint": "失敗 {{failed}} · キャンセル {{canceled}}",
+      "tokens": "トークン",
+      "tokensHint": "入力 {{prompt}} · 出力 {{completion}}",
+      "textRequests_other": "テキストリクエスト {{formatted}} 件",
+      "creditsSpent": "消費クレジット",
+      "creditsGranted": "無料付与 {{credits}}",
+      "revenue": "売上",
+      "revenueNone": "売上なし",
+      "purchases_other": "支払い済み {{formatted}} · 返金 {{refunded}}",
+      "openJobs": "実行中",
+      "openReports": "未対応の報告",
+      "suspended_other": "停止中 {{formatted}}"
+    },
+    "charts": {
+      "tokens": "日別トークン",
+      "credits": "日別消費クレジット",
+      "activeUsers": "日別アクティブユーザー",
+      "jobs": "日別生成数"
+    },
+    "series": {
+      "prompt": "入力トークン",
+      "completion": "出力トークン",
+      "credits": "消費クレジット",
+      "activeUsers": "アクティブユーザー",
+      "jobs": "生成"
+    }
+  },
+  "usage": {
+    "title": "使用量とトークン",
+    "subtitle": "期間内のメディア生成とテキストリクエストを、実行先ごとに集計します。クレジットはアカウントに請求された量です。",
+    "groupBy": "集計単位",
+    "groups": {
+      "model": "モデル",
+      "provider": "プロバイダー",
+      "user": "アカウント",
+      "kind": "種類"
+    },
+    "columns": {
+      "requests": "リクエスト",
+      "successRate": "成功率",
+      "outputs": "出力",
+      "promptTokens": "入力トークン",
+      "completionTokens": "出力トークン",
+      "credits": "クレジット",
+      "share": "クレジットの割合"
+    },
+    "totals": "合計",
+    "kinds": {
+      "image": "画像",
+      "video": "動画",
+      "audio": "音声",
+      "render": "レンダリング",
+      "text": "テキスト"
+    }
+  },
+  "users": {
+    "title": "ユーザー",
+    "searchPlaceholder": "メールアドレス、名前、アカウント ID",
+    "filters": {
+      "all": "すべて",
+      "active": "有効",
+      "suspended": "停止中",
+      "deleted": "削除済み",
+      "staff": "スタッフ"
+    },
+    "columns": {
+      "user": "アカウント",
+      "role": "ロール",
+      "status": "状態",
+      "balance": "残高",
+      "spent": "消費",
+      "created": "登録日",
+      "lastActive": "最終利用"
+    },
+    "status": {
+      "active": "有効",
+      "suspended": "停止中",
+      "deleted": "削除済み"
+    },
+    "never": "なし"
+  },
+  "user": {
+    "back": "すべてのユーザー",
+    "profile": "アカウント",
+    "fields": {
+      "id": "アカウント ID",
+      "externalId": "サインイン ID",
+      "email": "メールアドレス",
+      "name": "名前",
+      "locale": "言語",
+      "created": "登録日",
+      "lastActive": "最終利用",
+      "suspended": "停止日",
+      "reason": "理由",
+      "deleted": "削除日"
+    },
+    "credits": "クレジット",
+    "balance": "残高",
+    "held": "確保中",
+    "available": "利用可能",
+    "ledger": "最近のクレジット変動",
+    "reasons": {
+      "signup_grant": "登録特典",
+      "generation": "生成",
+      "refund": "返却",
+      "purchase": "購入",
+      "purchase_refund": "購入の返金",
+      "adjustment": "スタッフによる調整",
+      "referral_bonus": "招待ボーナス",
+      "referral_reward": "招待特典"
+    },
+    "usage": "使用量（全期間）",
+    "usageFields": {
+      "jobs": "生成",
+      "textRequests": "テキストリクエスト",
+      "tokens": "トークン（入力 / 出力）",
+      "spent": "消費クレジット",
+      "assets": "ファイル",
+      "stories": "ストーリー"
+    },
+    "viewJobs": "生成を見る",
+    "viewText": "テキストリクエストを見る",
+    "keys": "API キーと接続済みアプリ",
+    "keyFields": {
+      "name": "名前",
+      "kind": "種類",
+      "limit": "クレジット上限",
+      "lastUsed": "最終使用",
+      "state": "状態"
+    },
+    "keyKinds": {
+      "key": "API キー",
+      "app": "接続済みアプリ"
+    },
+    "keyRevoked": "無効化済み",
+    "keyLive": "有効",
+    "noLimit": "上限なし",
+    "purchases": "購入",
+    "activity": "このアカウントに対するスタッフの操作",
+    "actions": {
+      "adjustCredits": "クレジットを調整",
+      "suspend": "停止",
+      "unsuspend": "停止を解除",
+      "role": "ロールを変更"
+    },
+    "adjust": {
+      "title": "クレジットを調整",
+      "delta": "クレジット",
+      "deltaHint": "正の数で追加、負の数で差し引きます。",
+      "note": "監査ログ用のメモ",
+      "notePlaceholder": "理由（例：チケット番号）",
+      "submit": "適用",
+      "done": "残高は {{balance}} になりました。"
+    },
+    "suspend": {
+      "title": "このアカウントを停止しますか？",
+      "body": "停止が解除されるまで、このアカウントはサインインも API キーの使用もできません。データは削除されません。",
+      "reason": "理由",
+      "cancelJobs": "実行中の生成も停止する",
+      "submit": "停止",
+      "done_other": "停止しました。実行中の生成 {{count}} 件を停止しました。"
+    },
+    "unsuspend": {
+      "title": "停止を解除しますか？",
+      "body": "このアカウントは再びサインインし、API キーを使えるようになります。",
+      "submit": "停止を解除",
+      "done": "停止を解除しました。"
+    },
+    "role": {
+      "title": "ロールを変更",
+      "label": "ロール",
+      "none": "スタッフではない",
+      "adminHint": "管理者は、クレジットの移動やスタッフの任命を含むすべての操作ができます。",
+      "operatorHint": "オペレーターは、すべての閲覧、アカウントの停止、生成の停止、報告のクローズができます。",
+      "submit": "ロールを保存",
+      "done": "ロールを保存しました。"
+    },
+    "builtInNote": "このアカウントは API の ADMINS 設定による管理者のため、ここでは変更できません。",
+    "selfNote": "これはあなた自身のアカウントです。"
+  },
+  "jobs": {
+    "title": "生成",
+    "subtitle": "画像、動画、音声、レンダリングのジョブ（新しい順）。",
+    "filters": {
+      "status": "ステータス",
+      "kind": "種類",
+      "model": "モデル ID",
+      "user": "アカウント ID",
+      "id": "ジョブ ID"
+    },
+    "columns": {
+      "time": "開始",
+      "user": "アカウント",
+      "kind": "種類",
+      "model": "モデル",
+      "provider": "プロバイダー",
+      "status": "ステータス",
+      "credits": "クレジット",
+      "duration": "所要時間",
+      "error": "エラー"
+    },
+    "status": {
+      "queued": "待機中",
+      "running": "実行中",
+      "succeeded": "成功",
+      "failed": "失敗",
+      "canceled": "キャンセル済み",
+      "submitted": "プロバイダー処理中"
+    },
+    "prompt": "プロンプト",
+    "held": "確保 {{credits}}",
+    "viaKey": "API キーまたはアプリ経由",
+    "tasks": "プロバイダー呼び出し",
+    "taskLine": "#{{idx}} {{provider}} · {{status}} · {{attempts}} 回試行",
+    "cancel": "この生成を停止",
+    "canceling": "停止中…",
+    "cancelConfirm": "停止しますか？ 完成した出力は保持され請求されます。残りの確保分はアカウントに返却されます。"
+  },
+  "text": {
+    "title": "テキストリクエスト",
+    "subtitle": "すべてのチャット補完と下書き、および使用したトークン。",
+    "columns": {
+      "time": "時刻",
+      "user": "アカウント",
+      "model": "モデル",
+      "provider": "プロバイダー",
+      "promptTokens": "入力トークン",
+      "completionTokens": "出力トークン",
+      "credits": "クレジット",
+      "duration": "所要時間",
+      "status": "ステータス"
+    },
+    "estimated": "推定",
+    "estimatedHint": "プロバイダーからトークン数が返されなかったため、テキストから推定しました。",
+    "status": {
+      "succeeded": "成功",
+      "failed": "失敗",
+      "canceled": "停止"
+    }
+  },
+  "reports": {
+    "title": "コンテンツの報告",
+    "subtitle": "ユーザーから報告されたファイルです。それぞれ確認し、対応済みにするか却下してください。",
+    "status": {
+      "open": "未対応",
+      "resolved": "対応済み",
+      "dismissed": "却下"
+    },
+    "reasons": {
+      "sexual": "性的なコンテンツ",
+      "violence": "暴力",
+      "hate": "ヘイト",
+      "harassment": "嫌がらせ",
+      "self_harm": "自傷行為",
+      "illegal": "違法",
+      "copyright": "著作権",
+      "other": "その他"
+    },
+    "reportedBy": "報告者：{{user}}",
+    "model": "モデル",
+    "prompt": "プロンプト",
+    "details": "報告内容",
+    "noDetails": "詳細なし",
+    "fileGone": "ファイルは削除されています。",
+    "closedBy": "{{status}}（{{user}}、{{date}}）",
+    "note": "メモ（任意）",
+    "removeFile": "ファイルも削除する",
+    "resolve": "対応済みにする",
+    "dismiss": "却下"
+  },
+  "purchases": {
+    "title": "購入",
+    "subtitle": "ウェブとスマートフォンアプリで購入されたクレジットパック。",
+    "columns": {
+      "time": "開始",
+      "user": "アカウント",
+      "pack": "パック",
+      "credits": "クレジット",
+      "amount": "金額",
+      "provider": "経由",
+      "status": "ステータス"
+    },
+    "status": {
+      "pending": "保留中",
+      "paid": "支払い済み",
+      "expired": "期限切れ",
+      "failed": "失敗",
+      "refunded": "返金済み"
+    },
+    "sandbox": "テスト"
+  },
+  "audit": {
+    "title": "スタッフの操作",
+    "subtitle": "このポータルでスタッフが行ったすべての変更。記録は編集も削除もできません。",
+    "columns": {
+      "time": "時刻",
+      "staff": "実行者",
+      "action": "操作",
+      "target": "アカウント",
+      "details": "詳細"
+    },
+    "actions": {
+      "creditsAdjust": "クレジットを調整",
+      "userSuspend": "アカウントを停止",
+      "userUnsuspend": "停止を解除",
+      "userRole": "ロールを変更",
+      "jobCancel": "生成を停止",
+      "reportResolve": "報告を対応済みに",
+      "reportDismiss": "報告を却下",
+      "assetRemove": "報告されたファイルを削除"
+    },
+    "detail": {
+      "delta": "{{delta}} クレジット",
+      "note": "メモ：{{note}}",
+      "reason": "理由：{{reason}}",
+      "role": "{{from}} → {{to}}",
+      "model": "モデル：{{model}}"
+    }
+  },
+  "system": {
+    "title": "システム",
+    "subtitle": "この API の構成と、ジョブランナーの稼働状況。",
+    "setup": "構成",
+    "fields": {
+      "environment": "環境",
+      "auth": "サインイン",
+      "storage": "ファイルストレージ",
+      "renders": "レンダリング（FFmpeg）",
+      "webPayments": "ウェブ決済",
+      "storePayments": "アプリ内課金",
+      "signupCredits": "登録時のクレジット",
+      "maxJobs": "アカウントあたりの同時生成数",
+      "maxText": "アカウントあたりの同時テキストリクエスト数"
+    },
+    "values": {
+      "production": "本番",
+      "development": "開発",
+      "supabase": "Supabase Auth",
+      "dev": "開発用サインイン",
+      "bucket": "バケット（S3/R2）",
+      "disk": "サーバーディスク",
+      "memory": "メモリのみ"
+    },
+    "queue": "ジョブランナー",
+    "queueFields": {
+      "queued": "待機中の生成",
+      "running": "実行中の生成",
+      "due": "実行予定のプロバイダー呼び出し",
+      "submitted": "プロバイダーの応答待ち",
+      "oldest": "最古の未完了ジョブの開始時刻"
+    },
+    "models": "モデル",
+    "modelFields": {
+      "id": "ID",
+      "name": "名前",
+      "kind": "種類",
+      "provider": "プロバイダー",
+      "tier": "ティア",
+      "enabled": "利用可能"
+    }
+  },
+  "validation": {
+    "exceeds_balance": "残高がマイナスになってしまいます。",
+    "self": "自分のアカウントに対してこの操作はできません。",
+    "built_in_admin": "この管理者は API の設定によるもので、ここでは変更できません。",
+    "required": "入力してください。",
+    "invalid": "この値は無効です。"
+  }
+}

@@ -6,7 +6,7 @@
 + [Added] Generate images and videos with Fantasmai models using credits. Generate buttons show what a generation will cost, and stopping a generation refunds its credits.
 + [Added] Buy credit packs from the account menu.
 + [Added] Invite friends with your referral code; you both get credits when they join.
-+ [Added] The interface is available in English, Spanish, Brazilian Portuguese and Simplified Chinese. It follows your browser's language until you pick one in Settings → Preferences or the language menu.
++ [Added] The interface is available in English, Spanish, Japanese, Brazilian Portuguese and Simplified Chinese. It follows your browser's language until you pick one in Settings → Preferences or the language menu.
 + [Added] A Fantasmai mobile app for Android and iOS that uses the same account and credits.
 + [Changed] The canvas assistant and the Create agent reply in your language.
 + [Changed] The prompt library shows prompts in your language, with translated titles and tags.

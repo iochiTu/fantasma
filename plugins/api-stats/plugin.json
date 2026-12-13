@@ -7,6 +7,10 @@
       "name": "Llamadas a modelos",
       "description": "Consulta cuántas veces se llama a los modelos, la tasa de éxito, los tiempos y el uso del chat, y abre una llamada para ver sus parámetros y la solicitud exacta enviada al servicio del modelo con su respuesta"
     },
+    "ja": {
+      "name": "モデル呼び出し",
+      "description": "モデルの呼び出し回数、成功率、所要時間、チャットの使用量を確認し、個々の呼び出しを開いてパラメータや、モデルサービスに実際に送ったリクエストとそのレスポンスを確認できます"
+    },
     "pt-BR": {
       "name": "Chamadas de modelos",
       "description": "Veja quantas vezes os modelos são chamados, a taxa de sucesso, os tempos e o uso do chat, e abra uma chamada para ver seus parâmetros e a solicitação exata enviada ao serviço do modelo com a resposta"

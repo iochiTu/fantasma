@@ -15,6 +15,8 @@ test("matchLocale maps tags to supported locales", () => {
     assert.equal(matchLocale("pt-BR"), "pt-BR");
     assert.equal(matchLocale("pt"), "pt-BR");
     assert.equal(matchLocale("pt-PT"), "pt-BR");
+    assert.equal(matchLocale("ja"), "ja");
+    assert.equal(matchLocale("ja-JP"), "ja");
     assert.equal(matchLocale("fr-FR"), null);
     assert.equal(matchLocale("*"), null);
     assert.equal(matchLocale(""), null);

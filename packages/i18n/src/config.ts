@@ -7,7 +7,7 @@
  * packages/workbench/src/lib/i18n.ts, its native strings in apps/mobile (app.json "locales" and
  * expo-localization's supportedLocales), and a branch in supabase/templates/sign-in-code.html.
  */
-export const SUPPORTED_LOCALES = ["en", "es", "pt-BR", "zh-CN"] as const;
+export const SUPPORTED_LOCALES = ["en", "es", "ja", "pt-BR", "zh-CN"] as const;
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 
 export const DEFAULT_LOCALE: Locale = "en";
@@ -16,6 +16,7 @@ export const DEFAULT_LOCALE: Locale = "en";
 export const LOCALE_NAMES: Record<Locale, string> = {
     en: "English",
     es: "Español",
+    ja: "日本語",
     "pt-BR": "Português (Brasil)",
     "zh-CN": "简体中文",
 };
@@ -29,7 +30,7 @@ export function isLocale(value: unknown): value is Locale {
 /**
  * Maps a BCP 47 tag (any case, "-" or "_") to a supported locale, or null when nothing fits.
  * An exact match wins; otherwise the first supported locale with the same language is used,
- * so "en-GB" → "en", "es-MX" → "es", "pt-PT" → "pt-BR" and "zh-Hans-SG" → "zh-CN".
+ * so "en-GB" → "en", "es-MX" → "es", "pt-PT" → "pt-BR", "ja-JP" → "ja" and "zh-Hans-SG" → "zh-CN".
  *
  * When a second locale for the same language ships (for example zh-TW), extend this with
  * script and region rules so "zh-Hant" and "zh-HK" pick it instead of the first match.

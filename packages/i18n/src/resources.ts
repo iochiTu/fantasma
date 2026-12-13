@@ -12,6 +12,13 @@ import esLegal from "../locales/es/legal.json";
 import esMobile from "../locales/es/mobile.json";
 import esStory from "../locales/es/story.json";
 import esWorkbench from "../locales/es/workbench.json";
+import jaAdmin from "../locales/ja/admin.json";
+import jaCommon from "../locales/ja/common.json";
+import jaErrors from "../locales/ja/errors.json";
+import jaLegal from "../locales/ja/legal.json";
+import jaMobile from "../locales/ja/mobile.json";
+import jaStory from "../locales/ja/story.json";
+import jaWorkbench from "../locales/ja/workbench.json";
 import ptAdmin from "../locales/pt-BR/admin.json";
 import ptCommon from "../locales/pt-BR/common.json";
 import ptErrors from "../locales/pt-BR/errors.json";
@@ -44,6 +51,7 @@ export type SourceResources = typeof en;
 export const resources: Record<Locale, Record<Namespace, Record<string, unknown>>> = {
     en,
     es: { common: esCommon, errors: esErrors, story: esStory, workbench: esWorkbench, mobile: esMobile, legal: esLegal, admin: esAdmin },
+    ja: { common: jaCommon, errors: jaErrors, story: jaStory, workbench: jaWorkbench, mobile: jaMobile, legal: jaLegal, admin: jaAdmin },
     "pt-BR": { common: ptCommon, errors: ptErrors, story: ptStory, workbench: ptWorkbench, mobile: ptMobile, legal: ptLegal, admin: ptAdmin },
     "zh-CN": { common: zhCommon, errors: zhErrors, story: zhStory, workbench: zhWorkbench, mobile: zhMobile, legal: zhLegal, admin: zhAdmin },
 };

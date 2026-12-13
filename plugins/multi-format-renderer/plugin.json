@@ -7,6 +7,10 @@
       "name": "Renderizador multiformato",
       "description": "Edita y previsualiza contenido HTML, Markdown y SVG en el lienzo"
     },
+    "ja": {
+      "name": "マルチフォーマットレンダラー",
+      "description": "キャンバス上で HTML、Markdown、SVG の内容を編集・プレビューします"
+    },
     "pt-BR": {
       "name": "Renderizador multiformato",
       "description": "Edite e visualize conteúdo HTML, Markdown e SVG na tela"

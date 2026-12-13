@@ -4,7 +4,7 @@
   the template uses {{ .Token }} and has no link). The app passes the UI language as user metadata
   (`locale`) when the account is created; Supabase renders templates itself, so every language lives
   here rather than in @fantasmai/i18n (keep it in step with SUPPORTED_LOCALES).
-  Suggested subject: "Your Fantasmai code / Tu código / Seu código / 你的 Fantasmai 验证码".
+  Suggested subject: "Your Fantasmai code / Tu código / Seu código / Fantasmai の認証コード / 你的 Fantasmai 验证码".
 -->
 {{ if and .Data.locale (eq .Data.locale "zh-CN") }}
 <h2>你的 Fantasmai 验证码</h2>
@@ -16,6 +16,11 @@
 <p>Ingresa este código en la app para iniciar sesión:</p>
 <p style="font-size: 28px; font-weight: 600; letter-spacing: 6px;">{{ .Token }}</p>
 <p>El código es válido durante una hora. Si no lo solicitaste, puedes ignorar este correo.</p>
+{{ else if and .Data.locale (eq .Data.locale "ja") }}
+<h2>Fantasmai のサインインコード</h2>
+<p>アプリに次のコードを入力してサインインしてください：</p>
+<p style="font-size: 28px; font-weight: 600; letter-spacing: 6px;">{{ .Token }}</p>
+<p>コードの有効期限は 1 時間です。心当たりがない場合は、このメールを無視してください。</p>
 {{ else if and .Data.locale (eq .Data.locale "pt-BR") }}
 <h2>Seu código de acesso ao Fantasmai</h2>
 <p>Digite este código no app para entrar:</p>

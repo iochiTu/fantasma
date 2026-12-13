@@ -36,8 +36,9 @@ test("lists supported locales without signing in", async () => {
     const res = await app.request("/v1/locales", { headers: { "Accept-Language": "zh" } });
     const body = await res.json() as { current: string; locales: { tag: string; name: string }[] };
     assert.equal(body.current, "zh-CN");
-    assert.deepEqual(body.locales.map((locale) => locale.tag), ["en", "es", "pt-BR", "zh-CN"]);
+    assert.deepEqual(body.locales.map((locale) => locale.tag), ["en", "es", "ja", "pt-BR", "zh-CN"]);
     assert.equal(body.locales.find((locale) => locale.tag === "zh-CN")?.name, "简体中文");
+    assert.equal(body.locales.find((locale) => locale.tag === "ja")?.name, "日本語");
     assert.equal(body.locales.find((locale) => locale.tag === "pt-BR")?.name, "Português (Brasil)");
 });
 

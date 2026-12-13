@@ -1,0 +1,32 @@
+{
+  "generating": "生成中…",
+  "saveFailed": "内容を保存できませんでした。もう一度編集してください。",
+  "empty": "ノードを選択し、上のツールバーの「編集」をクリックして HTML、Markdown、SVG のいずれかを選びます",
+  "node": {
+    "title": "コンテンツレンダラー",
+    "description": "HTML、Markdown、SVG",
+    "format": "コンテンツ形式",
+    "failed": "内容を生成できませんでした。もう一度お試しください。"
+  },
+  "panel": {
+    "prompt": "生成する内容",
+    "createPlaceholder": "生成したい {{format}} の内容を説明してください",
+    "editPlaceholder": "現在の {{format}} の内容をどう変えるか説明してください",
+    "hint": "既定のテキストモデルで {{format}} を生成します",
+    "failed": "生成が完了しませんでした。テキストモデルの設定を確認して、もう一度お試しください。",
+    "start": "生成を開始",
+    "stop": "生成を停止"
+  },
+  "tool": {
+    "previewTitle": "レンダリング結果をプレビュー",
+    "editTitle": "{{format}} のソースを編集",
+    "preview": "プレビュー",
+    "edit": "編集"
+  },
+  "markdown": {
+    "placeholder": "# Markdown を入力"
+  },
+  "svg": {
+    "placeholder": "<svg …>…</svg> のような SVG ソースを貼り付け"
+  }
+}

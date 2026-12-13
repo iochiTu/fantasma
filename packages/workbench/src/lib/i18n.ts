@@ -1,6 +1,7 @@
 import { createI18n, isLocale, matchLocale, negotiateLocale, textDirection, type Locale } from "@fantasmai/i18n";
 import dayjs from "dayjs";
 import "dayjs/locale/es";
+import "dayjs/locale/ja";
 import "dayjs/locale/pt-br";
 import "dayjs/locale/zh-cn";
 import { initReactI18next } from "react-i18next";
@@ -8,7 +9,7 @@ import { setDialogCloseLabel } from "@infinite-canvas/plugin-sdk/ui/dialog";
 import { setSharedTranslator } from "@infinite-canvas/shared/messages";
 
 const STORAGE_KEY = "fantasmai:locale";
-const DAYJS_LOCALES: Record<Locale, string> = { en: "en", es: "es", "pt-BR": "pt-br", "zh-CN": "zh-cn" };
+const DAYJS_LOCALES: Record<Locale, string> = { en: "en", es: "es", ja: "ja", "pt-BR": "pt-br", "zh-CN": "zh-cn" };
 
 function savedLocale(): string | null {
     try { return typeof localStorage === "undefined" ? null : localStorage.getItem(STORAGE_KEY); }
