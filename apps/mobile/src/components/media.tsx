@@ -7,7 +7,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { createAudioPlayer, type AudioStatus } from "expo-audio";
 import { useFocusEffect } from "expo-router";
 import { useReducedMotion } from "react-native-reanimated";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -37,7 +37,8 @@ export function AudioPlayer({ url, durationSec, label }: { url: string; duration
         setStatus(undefined);
         if (stopPreview === stop) stopPreview = undefined;
     }, []);
-    useFocusEffect(useCallback(() => stop, [stop, url]));
+    useFocusEffect(useCallback(() => stop, [stop]));
+    useEffect(() => stop, [stop, url]);
     const toggle = () => {
         if (!player.current || status?.error) {
             stopPreview?.();

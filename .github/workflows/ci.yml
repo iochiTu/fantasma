@@ -26,14 +26,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck Fantasmai packages & apps
+      - name: Check shared boundaries and application code
         run: |
-          pnpm --filter @fantasmai/contracts typecheck
-          pnpm --filter @fantasmai/i18n typecheck
-          pnpm --filter @fantasmai/model-gateway typecheck
-          pnpm --filter @fantasmai/api typecheck
-          pnpm --filter @fantasmai/admin typecheck
-          pnpm --filter @fantasmai/mobile typecheck
+          pnpm lint:boundaries
+          pnpm lint:apps
+          pnpm typecheck
 
       - name: Run test suites
         run: |

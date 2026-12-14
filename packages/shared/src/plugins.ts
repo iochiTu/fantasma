@@ -285,6 +285,7 @@ export async function fetchPluginTarball(fetchResource: FetchResource, registry:
     const selected = entry.versions[version];
     const bytes = new Uint8Array(await (await fetchResource(new URL(selected.tarball, registry).href, signal)).arrayBuffer());
     if (bytes.byteLength > PLUGIN_PACKAGE_MAX_BYTES) throw new PluginError("PLUGIN_PACKAGE_TOO_LARGE");
+    // eslint-disable-next-line no-restricted-globals -- 浏览器和本地服务共用标准 Web Crypto 摘要算法。
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-512", bytes));
     if (selected.integrity !== `sha512-${btoa(String.fromCharCode(...digest))}`) throw new PluginError("PLUGIN_INVALID");
     return { bytes, version };

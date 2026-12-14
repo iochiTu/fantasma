@@ -1,6 +1,6 @@
 import type { AdminAuditEntry, AdminPage, AdminUserDetail, StaffRole } from "@fantasmai/contracts";
 import { LOCALE_NAMES, isLocale } from "@fantasmai/i18n";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { useMe } from "../App";
@@ -180,7 +180,8 @@ function useSubmit() {
             setBusy(false);
         }
     };
-    return { busy, problem, submit, reset: () => setProblem(undefined) };
+    const reset = useCallback(() => setProblem(undefined), []);
+    return { busy, problem, submit, reset };
 }
 
 type DialogProps = { open: boolean; userId: string; onClose: () => void };
@@ -192,7 +193,7 @@ function CreditsDialog({ open, userId, onClose, onDone }: DialogProps & { onDone
     const { busy, problem, submit, reset } = useSubmit();
     useEffect(() => {
         if (open) { setDelta(""); setNote(""); reset(); }
-    }, [open, userId]);
+    }, [reset, open, userId]);
     const value = Number(delta);
     const valid = Number.isInteger(value) && value !== 0 && note.trim().length > 0;
     return (
@@ -221,7 +222,7 @@ function SuspendDialog({ open, userId, onClose, onDone }: DialogProps & { onDone
     const { busy, problem, submit, reset } = useSubmit();
     useEffect(() => {
         if (open) { setReason(""); setCancelJobs(true); reset(); }
-    }, [open, userId]);
+    }, [reset, open, userId]);
     return (
         <Dialog open={open} title={t("user.suspend.title")} onClose={onClose} submitLabel={t("user.suspend.submit")} danger busy={busy || !reason.trim()}
             onSubmit={() => submit(async () => {
@@ -244,7 +245,7 @@ function UnsuspendDialog({ open, userId, onClose, onDone }: DialogProps & { onDo
     const { busy, problem, submit, reset } = useSubmit();
     useEffect(() => {
         if (open) reset();
-    }, [open, userId]);
+    }, [reset, open, userId]);
     return (
         <Dialog open={open} title={t("user.unsuspend.title")} onClose={onClose} submitLabel={t("user.unsuspend.submit")} busy={busy}
             onSubmit={() => submit(async () => {
@@ -263,7 +264,7 @@ function RoleDialog({ open, userId, current, onClose, onDone }: DialogProps & { 
     const { busy, problem, submit, reset } = useSubmit();
     useEffect(() => {
         if (open) { setRole(current ?? ""); reset(); }
-    }, [open, userId, current]);
+    }, [reset, open, userId, current]);
     return (
         <Dialog open={open} title={t("user.role.title")} onClose={onClose} submitLabel={t("user.role.submit")} busy={busy}
             onSubmit={() => submit(async () => {

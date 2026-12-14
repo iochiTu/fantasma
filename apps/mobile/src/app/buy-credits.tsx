@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { renderCredits, videoClipCredits, type CreditEntry, type Purchase } from "@fantasmai/contracts";
 import { formatMoney, formatNumber, formatRelativeTime } from "@fantasmai/i18n";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { api, errorCode } from "../api";
@@ -125,7 +125,7 @@ function UsageTab() {
     const [loadingMore, setLoadingMore] = useState(false);
     const [problem, setProblem] = useState<string>();
 
-    const load = async (cursor?: string) => {
+    const load = useCallback(async (cursor?: string) => {
         if (cursor) setLoadingMore(true);
         else setProblem(undefined);
         try {
@@ -137,9 +137,9 @@ function UsageTab() {
         } finally {
             setLoadingMore(false);
         }
-    };
+    }, [t]);
 
-    useEffect(() => { void load(); }, []);
+    useEffect(() => { void load(); }, [load]);
 
     if (problem && !entries) return <Card>
         <Text style={{ color: theme.danger, fontSize: 14 }}>{problem}</Text>
@@ -173,7 +173,7 @@ function PurchasesTab() {
     const [loadingMore, setLoadingMore] = useState(false);
     const [problem, setProblem] = useState<string>();
 
-    const load = async (cursor?: string) => {
+    const load = useCallback(async (cursor?: string) => {
         if (cursor) setLoadingMore(true);
         else setProblem(undefined);
         try {
@@ -185,9 +185,9 @@ function PurchasesTab() {
         } finally {
             setLoadingMore(false);
         }
-    };
+    }, [t]);
 
-    useEffect(() => { void load(); }, []);
+    useEffect(() => { void load(); }, [load]);
 
     if (problem && !purchases) return <Card>
         <Text style={{ color: theme.danger, fontSize: 14 }}>{problem}</Text>

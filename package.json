@@ -11,6 +11,13 @@
     "test": "pnpm -r --if-present test",
     "lint:plugins": "eslint \"plugins/*/src/**/*.{ts,tsx}\"",
     "lint:boundaries": "eslint packages/shared/src",
+    "lint:apps": "eslint apps/api/src apps/admin/src apps/mobile/src apps/web/src/cloud",
+    "typecheck": "pnpm --filter @fantasmai/* --filter @infinite-canvas/web run typecheck",
+    "dev:api": "pnpm --filter @fantasmai/api dev",
+    "dev:admin": "pnpm --filter @fantasmai/admin dev",
+    "dev:mobile": "pnpm --filter @fantasmai/mobile start",
+    "build:api": "pnpm --filter @fantasmai/api build",
+    "build:admin": "pnpm --filter @fantasmai/admin build",
     "dev:web": "pnpm --filter @infinite-canvas/web dev",
     "build:web": "pnpm --filter @infinite-canvas/web build",
     "dev:desktop": "pnpm --filter @infinite-canvas/desktop dev",
@@ -20,8 +27,9 @@
   },
   "devDependencies": {
     "eslint": "^10.13.0",
-    "typescript-eslint": "^8.72.1",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "tsx": "^4.19.0",
     "typescript": "^6.0.3",
-    "tsx": "^4.19.0"
+    "typescript-eslint": "^8.72.1"
   }
 }

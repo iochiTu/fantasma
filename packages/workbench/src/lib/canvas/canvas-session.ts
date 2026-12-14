@@ -24,7 +24,7 @@ export class CanvasSession implements PublicCanvasSession {
     private controller = new AbortController();
     private document: CanvasGraph;
     private snapshot: CanvasSessionSnapshot;
-    private history = readonlySnapshot({ past: [], future: [] }) as History;
+    private history = readonlySnapshot<History>({ past: [], future: [] }) as History;
     private listeners = new Set<() => void>();
     private events = new Map<keyof CanvasSessionEvents, Set<(payload: never) => void | Promise<void>>>();
     private notifications: (() => void)[] = [];
@@ -39,8 +39,8 @@ export class CanvasSession implements PublicCanvasSession {
     constructor(private options: SessionOptions) {
         this.projectId = options.project.id;
         this.signal = this.controller.signal;
-        this.document = readonlySnapshot(applyOps({ nodes: [], connections: [] }, [{ type: "replace_graph", graph: { nodes: options.project.nodes, connections: options.project.connections } }])) as CanvasGraph;
-        this.snapshot = readonlySnapshot({ ...this.document, projectId: this.projectId, revision: 0, selection: { nodeIds: [], connectionId: null }, viewport: viewportSchema.parse(options.project.viewport), canUndo: false, canRedo: false }) as CanvasSessionSnapshot;
+        this.document = readonlySnapshot(applyOps<CanvasGraph>({ nodes: [], connections: [] }, [{ type: "replace_graph", graph: { nodes: options.project.nodes, connections: options.project.connections } }])) as CanvasGraph;
+        this.snapshot = readonlySnapshot<CanvasSessionSnapshot>({ ...this.document, projectId: this.projectId, revision: 0, selection: { nodeIds: [], connectionId: null }, viewport: viewportSchema.parse(options.project.viewport), canUndo: false, canRedo: false }) as CanvasSessionSnapshot;
         this.unsubscribeSaves = options.store.subscribeSaves((receipt) => this.saved(receipt));
         if (options.signal) {
             const close = () => { void this.close().catch((error) => console.error("[canvas] save on close", error)); };
@@ -189,14 +189,14 @@ export class CanvasSession implements PublicCanvasSession {
                 active();
                 const graph = applyOps(preview.graph, [{ type: "replace_graph", graph: updater(preview.graph) }]);
                 preview.graph = readonlySnapshot(graph) as CanvasGraph;
-                this.snapshot = readonlySnapshot({ ...this.snapshot, ...preview.graph }) as CanvasSessionSnapshot;
+                this.snapshot = readonlySnapshot<CanvasSessionSnapshot>({ ...this.snapshot, ...preview.graph }) as CanvasSessionSnapshot;
                 this.announce(() => this.publish());
             },
             commit: (source: CanvasChangeSource) => { active(); const result = this.commit(preview.graph, { source }); this.preview = undefined; return result; },
             cancel: () => {
                 active();
                 this.preview = undefined;
-                this.snapshot = readonlySnapshot({ ...this.snapshot, ...this.document }) as CanvasSessionSnapshot;
+                this.snapshot = readonlySnapshot<CanvasSessionSnapshot>({ ...this.snapshot, ...this.document }) as CanvasSessionSnapshot;
                 this.announce(() => this.publish());
             },
         };
@@ -215,7 +215,7 @@ export class CanvasSession implements PublicCanvasSession {
         this.preview = undefined;
         this.document = target;
         this.history = readonlySnapshot(next) as History;
-        this.snapshot = readonlySnapshot({ ...before, ...target, revision: before.revision + 1, selection: { nodeIds: [], connectionId: null }, canUndo: next.past.length > 0, canRedo: next.future.length > 0 }) as CanvasSessionSnapshot;
+        this.snapshot = readonlySnapshot<CanvasSessionSnapshot>({ ...before, ...target, revision: before.revision + 1, selection: { nodeIds: [], connectionId: null }, canUndo: next.past.length > 0, canRedo: next.future.length > 0 }) as CanvasSessionSnapshot;
         const snapshot = this.snapshot;
         const origin = readonlySnapshot({ ...source });
         this.options.store.updateProject(this.projectId, target, { sessionId: this.id, revision: this.snapshot.revision, source: origin });

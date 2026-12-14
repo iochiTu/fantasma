@@ -493,6 +493,8 @@ test("跨项目操作不能写回；订阅自动清理，模型响应不能跨�
     const { defaultConfig, useConfigStore } = await import("../src/stores/use-config-store");
     const { callScriptsReady } = await import("../src/stores/use-call-script-store");
     await callScriptsReady;
+    // Node may expose localStorage without backing storage. Keep this fixture in memory.
+    useConfigStore.persist?.setOptions({ storage: createMemoryCollection() });
     const previousConfig = useConfigStore.getState().config;
     useConfigStore.setState({ config: { ...defaultConfig, textModel: "group::writer", channels: [{ id: "channel", name: "测试", baseUrl: "https://model.invalid", groups: [{ id: "group", name: "组", apiKey: "test", models: [{ name: "writer", capability: "text", scriptId: "openai-chat-text" }] }] }] } });
     const entered = deferred();
