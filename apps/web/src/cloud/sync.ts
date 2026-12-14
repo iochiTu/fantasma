@@ -6,7 +6,7 @@ import { CloudSyncError } from "./transport";
 
 /** What the account menu tells the user when the last sync didn't finish. */
 export type SyncProblem = "offline" | "auth" | "quota" | "failed";
-export type CloudSyncState = { running: boolean; lastSyncedAt?: number; problem?: SyncProblem };
+export type CloudSyncState = { running: boolean; initialSyncing: boolean; lastSyncedAt?: number; problem?: SyncProblem };
 
 /** How often a visible tab syncs. Hiding the tab and coming back online also sync. */
 const INTERVAL_MS = 2 * 60_000;
@@ -14,7 +14,7 @@ const INTERVAL_MS = 2 * 60_000;
 const STALE_MS = 30_000;
 const QUICK_RETRIES = 3;
 
-let state: CloudSyncState = { running: false };
+let state: CloudSyncState = { running: false, initialSyncing: false };
 const listeners = new Set<() => void>();
 let transport: SyncTransport | null = null;
 let controller = new AbortController();
@@ -112,14 +112,23 @@ function onOnline() {
     if (autoSyncAllowed()) void syncNow();
 }
 
-/** Syncs at startup (pulling other devices' work), then every couple of minutes and on tab changes. */
-export function startCloudSync(next: SyncTransport) {
+function onBeforeUnload(event: BeforeUnloadEvent) {
+    if (!state.running) return;
+    event.preventDefault();
+    event.returnValue = "";
+}
+
+/** Syncs at startup (pulling other devices' work), then every couple of minutes and on tab changes. Returns the initial sync promise. */
+export function startCloudSync(next: SyncTransport): Promise<boolean> {
     transport = next;
     controller = new AbortController();
-    void syncNow();
+    update({ initialSyncing: true });
+    const initial = syncNow().finally(() => update({ initialSyncing: false }));
     timer = setInterval(() => { if (document.visibilityState === "visible" && autoSyncAllowed()) void syncNow(); }, INTERVAL_MS);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("online", onOnline);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return initial;
 }
 
 export function stopCloudSync() {
@@ -127,5 +136,7 @@ export function stopCloudSync() {
     clearInterval(timer);
     document.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("online", onOnline);
+    window.removeEventListener("beforeunload", onBeforeUnload);
     transport = null;
+    update({ running: false, initialSyncing: false });
 }

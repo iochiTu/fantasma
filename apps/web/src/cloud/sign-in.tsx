@@ -1,7 +1,7 @@
 import "@infinite-canvas/workbench/styles/app.css";
 import type { Session } from "@supabase/supabase-js";
 import { Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Trans, useTranslation } from "react-i18next";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
@@ -9,8 +9,10 @@ import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
 import { LanguageSwitcher } from "@workbench/components/layout/language-switcher";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
-import { authProblem, sendCode, verifyCode, type AuthProblem } from "./auth";
+import { authProblem, oauthProviders, sendCode, signInWithOAuth, verifyCode, type AuthProblem, type OAuthProvider } from "./auth";
 import { legalUrl } from "./config";
+
+const OAUTH_LABELS: Record<OAuthProvider, string> = { google: "Google", apple: "Apple" };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Same look as the top bar's buttons (builtin-application-actions imports stores, which can't load before startup). */
@@ -27,6 +29,7 @@ function SignInScreen({ invited, onSignedIn }: { invited: boolean; onSignedIn: (
     const [problem, setProblem] = useState<AuthProblem>();
     const [resendAt, setResendAt] = useState(0);
     const [now, setNow] = useState(Date.now());
+    const lastAutoSubmitted = useRef("");
 
     useEffect(() => {
         if (step !== "code") return;
@@ -49,12 +52,21 @@ function SignInScreen({ invited, onSignedIn }: { invited: boolean; onSignedIn: (
     const requestCode = () => run(async () => {
         if (!EMAIL.test(trimmed)) throw { code: "email_address_invalid" };
         await sendCode(trimmed, i18n.language);
+        lastAutoSubmitted.current = "";
         setStep("code");
         setCode("");
         setResendAt(Date.now() + RESEND_AFTER_SEC * 1000);
         setNow(Date.now());
     });
-    const submitCode = () => run(async () => onSignedIn(await verifyCode(trimmed, code.trim())));
+    const submitCode = (token = code) => run(async () => onSignedIn(await verifyCode(trimmed, token.trim())));
+    const handleCodeChange = (raw: string) => {
+        const digits = raw.replace(/\D/g, "");
+        setCode(digits);
+        if (digits.length === 6 && !busy && lastAutoSubmitted.current !== digits) {
+            lastAutoSubmitted.current = digits;
+            void submitCode(digits);
+        }
+    };
     const waitSec = Math.max(0, Math.ceil((resendAt - now) / 1000));
 
     const baseTheme = useThemeStore((state) => state.baseTheme);
@@ -74,12 +86,27 @@ function SignInScreen({ invited, onSignedIn }: { invited: boolean; onSignedIn: (
             <LanguageSwitcher className={iconButton} />
         </div>
         <main className="w-full max-w-sm">
-            <div className="mb-8 flex items-center gap-2 text-base font-medium tracking-tight">
-                <span className="size-5 bg-current" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("common:app.name")}
+            <div className="mb-8 flex flex-col gap-1">
+                <div className="flex items-center gap-2 text-base font-medium tracking-tight">
+                    <span className="size-5 bg-current" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("common:app.name")}
+                </div>
+                <p className="text-xs text-muted-foreground">{t("common:app.tagline")}</p>
             </div>
             {invited ? <p className="mb-4 rounded-md bg-muted px-3 py-2 text-sm">{t("common:referral.invitedNote")}</p> : null}
             <h1 className="text-2xl font-semibold tracking-tight">{t("cloud.signIn.title")}</h1>
             <p className="mt-2 text-sm text-muted-foreground">{step === "email" ? t("cloud.signIn.intro") : t("cloud.signIn.codeSent", { email: trimmed })}</p>
+            {step === "email" && oauthProviders.length ? <div className="mt-5 flex flex-col gap-2">
+                {oauthProviders.map((provider) => (
+                    <Button key={provider} type="button" variant="outline" disabled={busy} onClick={() => void run(() => signInWithOAuth(provider))}>
+                        {t("cloud.signIn.continueWith", { provider: OAUTH_LABELS[provider] })}
+                    </Button>
+                ))}
+                <div className="relative my-2 flex items-center justify-center">
+                    <span className="h-px w-full bg-border" />
+                    <span className="bg-background px-2 text-xs whitespace-nowrap text-muted-foreground">{t("cloud.signIn.orEmail")}</span>
+                    <span className="h-px w-full bg-border" />
+                </div>
+            </div> : null}
             <form className="mt-6 flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void (step === "email" ? requestCode() : submitCode()); }}>
                 {step === "email" ? <>
                     <Label htmlFor="cloud-email">{t("cloud.signIn.emailLabel")}</Label>
@@ -89,7 +116,7 @@ function SignInScreen({ invited, onSignedIn }: { invited: boolean; onSignedIn: (
                 </> : <>
                     <Label htmlFor="cloud-code">{t("cloud.signIn.codeLabel")}</Label>
                     <Input id="cloud-code" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={10} value={code} placeholder="000000"
-                        className="text-center text-lg tracking-[0.4em]" onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} />
+                        className="text-center text-lg tracking-[0.4em]" onChange={(event) => handleCodeChange(event.target.value)} />
                     <Button type="submit" disabled={busy || code.length < 6}>{busy ? t("cloud.signIn.verifying") : t("cloud.signIn.verify")}</Button>
                     <div className="flex items-center justify-between text-sm">
                         <Button type="button" variant="link" className="h-auto px-0" disabled={busy || waitSec > 0} onClick={() => void requestCode()}>

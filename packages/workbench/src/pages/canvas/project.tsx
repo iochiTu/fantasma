@@ -101,6 +101,26 @@ export default function CanvasPage() {
     const navigate = useNavigate();
     const hydrated = useCanvasStore((state) => state.hydrated);
     const reloadVersion = useCanvasStore((state) => state.reloads[projectId] ?? 0);
+    const remoteUpdate = useCanvasStore((state) => state.remoteUpdates[projectId] ?? 0);
+    const seenRemoteRef = useRef({ projectId, version: remoteUpdate });
+    useEffect(() => {
+        if (seenRemoteRef.current.projectId !== projectId) {
+            seenRemoteRef.current = { projectId, version: remoteUpdate };
+            return;
+        }
+        if (remoteUpdate > seenRemoteRef.current.version) {
+            seenRemoteRef.current.version = remoteUpdate;
+            toast.info(t("workbench:cloud.sync.remoteUpdated"), {
+                ...workbenchMessageOptions.info,
+                id: `canvas-remote-update:${projectId}`,
+                duration: 15_000,
+                action: {
+                    label: t("workbench:cloud.sync.reload"),
+                    onClick: () => useCanvasStore.getState().applyRemoteUpdate(projectId),
+                },
+            });
+        }
+    }, [projectId, remoteUpdate]);
     const deletionStatus = useCanvasStore((state) => state.projectDeletions[projectId]);
     const exists = useCanvasStore((state) => state.projects.some((project) => project.id === projectId));
     const { deleteProjects } = useCanvasProjectActions(`canvas-deletion:${projectId}`);

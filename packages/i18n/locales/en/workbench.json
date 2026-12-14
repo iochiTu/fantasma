@@ -1114,6 +1114,8 @@
       "resend": "Send a new code",
       "resendIn": "New code in {{seconds}} s",
       "changeEmail": "Use a different email",
+      "orEmail": "or continue with email",
+      "continueWith": "Continue with {{provider}}",
       "syncNote": "Your canvases, assets and generations sync to every device you sign in on.",
       "problems": {
         "emailInvalid": "Enter a valid email address.",
@@ -1144,7 +1146,22 @@
       "creditsLoading": "Credits…",
       "creditsHeld": "({{held}} reserved for running jobs)",
       "privacy": "Privacy Policy",
-      "terms": "Terms of Use"
+      "terms": "Terms of Use",
+      "manageStorage": "Manage storage",
+      "signOutTitle": "Unsynced changes",
+      "signOutAnyway": "Sign out anyway",
+      "retrySync": "Retry sync"
+    },
+    "boot": {
+      "loading": "Loading your workspace…"
+    },
+    "sync": {
+      "initialSyncing": "Syncing your workspace from the cloud…",
+      "remoteUpdated": "This canvas was updated on another device.",
+      "reload": "Reload"
+    },
+    "welcome": {
+      "title": "Welcome to Fantasmai! You have {{credits}} ready to create."
     },
     "reauth": {
       "title": "Sign in again",
@@ -1190,6 +1207,7 @@
       "scripts": {
         "image": "Fantasmai images",
         "video": "Fantasmai video",
+        "audio": "Fantasmai voice",
         "text": "Fantasmai text",
         "description": "Runs on Fantasmai's servers and uses your credits. No API key needed."
       },
@@ -1203,11 +1221,13 @@
       "short": "Not enough credits: this needs {{credits}} and you have {{available}}."
     },
     "modelsPage": {
+      "tab": "Models & Pricing",
       "title": "Fantasmai models",
       "intro": "These models run on Fantasmai's servers and use your credits. While you're signed in, channels and API keys of your own aren't used.",
       "sections": {
         "image": "Images",
         "video": "Video",
+        "audio": "Voice & Audio",
         "text": "Text"
       },
       "tiers": {

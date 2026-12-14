@@ -1085,6 +1085,8 @@
       "resend": "重新发送验证码",
       "resendIn": "{{seconds}} 秒后可重新发送",
       "changeEmail": "使用其他邮箱",
+      "orEmail": "或使用邮箱继续",
+      "continueWith": "使用 {{provider}} 继续",
       "syncNote": "你的画布、资产和生成记录会同步到你登录的每台设备。",
       "problems": {
         "emailInvalid": "请输入有效的邮箱地址。",
@@ -1115,7 +1117,22 @@
       "creditsLoading": "积分…",
       "creditsHeld": "（{{held}} 已预留给进行中的任务）",
       "privacy": "隐私政策",
-      "terms": "使用条款"
+      "terms": "使用条款",
+      "manageStorage": "管理存储空间",
+      "signOutTitle": "存在未同步的更改",
+      "signOutAnyway": "仍然退出",
+      "retrySync": "重试同步"
+    },
+    "boot": {
+      "loading": "正在加载你的工作区…"
+    },
+    "sync": {
+      "initialSyncing": "正在从云端同步你的工作区…",
+      "remoteUpdated": "此画布已在另一台设备上更新。",
+      "reload": "重新加载"
+    },
+    "welcome": {
+      "title": "欢迎来到 Fantasmai！你已有 {{credits}} 可立即开始创作。"
     },
     "reauth": {
       "title": "重新登录",
@@ -1161,6 +1178,7 @@
       "scripts": {
         "image": "Fantasmai 图像",
         "video": "Fantasmai 视频",
+        "audio": "Fantasmai 语音",
         "text": "Fantasmai 文本",
         "description": "在 Fantasmai 服务器上运行，消耗你的积分，无需 API Key。"
       },
@@ -1173,11 +1191,13 @@
       "short": "积分不足：需要 {{credits}}，当前余额 {{available}}。"
     },
     "modelsPage": {
+      "tab": "模型与价格",
       "title": "Fantasmai 模型",
       "intro": "这些模型在 Fantasmai 服务器上运行，消耗你的积分。登录期间不会使用你自己的渠道和 API Key。",
       "sections": {
         "image": "图像",
         "video": "视频",
+        "audio": "语音与音频",
         "text": "文本"
       },
       "tiers": {

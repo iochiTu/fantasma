@@ -1,20 +1,32 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useLocales } from "expo-localization";
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
+import { Pressable, Text } from "react-native";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+import { useAuth } from "../auth";
 import { i18n, restoreLocalePreference, syncDeviceLocale } from "../i18n";
+import { syncPurchaseIdentity } from "../purchases";
 import { usePushNotifications } from "../push";
 import { queryClient } from "../queries";
 import { useTheme } from "../theme";
 
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
 function RootStack() {
     const { t } = useTranslation(["mobile", "common"]);
     const theme = useTheme();
+    const router = useRouter();
+    const auth = useAuth();
     const deviceLocales = useLocales();
     useEffect(syncDeviceLocale, [deviceLocales]);
+    useEffect(() => {
+        if (auth.status === "loading") return;
+        void syncPurchaseIdentity(auth.status === "signedIn" && !auth.dev ? auth.userId : null);
+    }, [auth]);
     usePushNotifications();
     return <>
         <StatusBar style="auto" />
@@ -33,7 +45,15 @@ function RootStack() {
             <Stack.Screen name="asset/[id]" options={{ title: t("library.title") }} />
             <Stack.Screen name="delete-account" options={{ title: t("deleteAccount.title") }} />
             <Stack.Screen name="buy-credits" options={{ title: t("buyCredits.title") }} />
-            <Stack.Screen name="sign-in" options={{ title: t("auth.title"), presentation: "modal" }} />
+            <Stack.Screen name="sign-in" options={{
+                title: t("auth.title"),
+                presentation: "modal",
+                headerRight: () => (
+                    <Pressable accessibilityRole="button" accessibilityLabel={t("common:actions.close")} onPress={() => router.canGoBack() ? router.back() : router.replace("/")} hitSlop={8}>
+                        <Text style={{ color: theme.primary, fontSize: 16, fontWeight: "600" }}>{t("common:actions.close")}</Text>
+                    </Pressable>
+                ),
+            }} />
             {/* A modal too, so it opens on top of the sign-in sheet. */}
             <Stack.Screen name="legal/[document]" options={{ title: "", presentation: "modal" }} />
         </Stack>
@@ -43,7 +63,12 @@ function RootStack() {
 export default function RootLayout() {
     // Apply the saved language before the first screen renders, so it never flashes in another one.
     const [ready, setReady] = useState(false);
-    useEffect(() => { void restoreLocalePreference().finally(() => setReady(true)); }, []);
+    useEffect(() => {
+        void restoreLocalePreference().finally(() => {
+            setReady(true);
+            void SplashScreen.hideAsync().catch(() => undefined);
+        });
+    }, []);
     if (!ready) return null;
     return <QueryClientProvider client={queryClient}>
         <I18nextProvider i18n={i18n}>

@@ -1114,6 +1114,8 @@
       "resend": "Enviar un código nuevo",
       "resendIn": "Nuevo código en {{seconds}} s",
       "changeEmail": "Usar otro correo",
+      "orEmail": "o continúa con correo electrónico",
+      "continueWith": "Continuar con {{provider}}",
       "syncNote": "Tus lienzos, recursos y generaciones se sincronizan en todos los dispositivos donde inicies sesión.",
       "problems": {
         "emailInvalid": "Ingresa un correo electrónico válido.",
@@ -1144,7 +1146,22 @@
       "creditsLoading": "Créditos…",
       "creditsHeld": "({{held}} reservados para tareas en curso)",
       "privacy": "Política de privacidad",
-      "terms": "Términos de uso"
+      "terms": "Términos de uso",
+      "manageStorage": "Administrar almacenamiento",
+      "signOutTitle": "Cambios sin sincronizar",
+      "signOutAnyway": "Cerrar sesión de todos modos",
+      "retrySync": "Reintentar sincronización"
+    },
+    "boot": {
+      "loading": "Cargando tu espacio de trabajo…"
+    },
+    "sync": {
+      "initialSyncing": "Sincronizando tu espacio desde la nube…",
+      "remoteUpdated": "Este lienzo se actualizó en otro dispositivo.",
+      "reload": "Recargar"
+    },
+    "welcome": {
+      "title": "¡Te damos la bienvenida a Fantasmai! Tienes {{credits}} listos para crear."
     },
     "reauth": {
       "title": "Volver a iniciar sesión",
@@ -1190,6 +1207,7 @@
       "scripts": {
         "image": "Imágenes de Fantasmai",
         "video": "Video de Fantasmai",
+        "audio": "Voz de Fantasmai",
         "text": "Texto de Fantasmai",
         "description": "Se ejecuta en los servidores de Fantasmai y usa tus créditos. No necesitas clave de API."
       },
@@ -1203,11 +1221,13 @@
       "short": "No tienes créditos suficientes: se necesitan {{credits}} y tienes {{available}}."
     },
     "modelsPage": {
+      "tab": "Modelos y precios",
       "title": "Modelos de Fantasmai",
       "intro": "Estos modelos se ejecutan en los servidores de Fantasmai y usan tus créditos. Mientras tengas la sesión iniciada, no se usan tus propios canales ni claves de API.",
       "sections": {
         "image": "Imágenes",
         "video": "Video",
+        "audio": "Voz y audio",
         "text": "Texto"
       },
       "tiers": {
