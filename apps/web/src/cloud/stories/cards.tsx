@@ -1,5 +1,5 @@
 import {
-    RENDER_RESOLUTIONS, SPEECH_VOICES, animaticPlan, storyMinuteCredits, storyRenderPlan, storyVoice, takeIsRunning,
+    RENDER_RESOLUTIONS, SPEECH_VOICES, animaticPlan, storyMinuteCredits, storyRenderPlan, storyVoice, takeIsRunning, voiceSampleId,
     type RenderResolution, type SpeechVoice, type StoryRecord, type Take,
 } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
@@ -82,6 +82,7 @@ export function VoicePicker({ story, disabled, actions }: { story: StoryRecord; 
     const { t } = useTranslation(["workbench"]);
     const [saving, setSaving] = useState(false);
     const voice = storyVoice(story);
+    const sampleId = voiceSampleId(story, voice);
     const pick = (next: SpeechVoice) => {
         if (next === voice || saving) return;
         actions.onFailure(undefined);
@@ -93,6 +94,7 @@ export function VoicePicker({ story, disabled, actions }: { story: StoryRecord; 
         <div className="flex flex-wrap gap-2">
             {SPEECH_VOICES.map((id) => <Chip key={id} selected={id === voice} disabled={disabled || saving} onClick={() => pick(id)}>{t(VOICE_KEYS[id])}</Chip>)}
         </div>
+        {sampleId ? <AssetAudio assetId={sampleId} label={t(VOICE_KEYS[voice])} /> : null}
     </div>;
 }
 

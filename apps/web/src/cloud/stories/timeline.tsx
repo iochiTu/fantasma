@@ -376,7 +376,7 @@ function Tracks({ story, timeline, labels, selected, onSelect, onInlineTrim, onR
 
 function Thumb({ assetId }: { assetId: string }) {
     const asset = useAsset(assetId);
-    return asset ? <img src={asset.url} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-cover opacity-80" /> : null;
+    return asset ? <img src={asset.thumbnailUrl ?? asset.url} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-cover opacity-80" /> : null;
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {

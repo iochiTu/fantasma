@@ -231,7 +231,9 @@ function StoryItem({ story, onOpen, onDelete }: { story: StorySummary; onOpen: (
     ].filter(Boolean);
     return <li className="group flex items-start gap-2 rounded-lg border border-border bg-card transition hover:bg-accent/40">
         <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-4 p-4 text-left">
-            <Clapperboard className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
+            {story.coverUrl
+                ? <img src={story.coverUrl} alt="" draggable={false} className="mt-0.5 size-14 shrink-0 rounded-md bg-muted object-cover" />
+                : <Clapperboard className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />}
             <span className="flex min-w-0 flex-col gap-1">
                 <span className="font-medium">{story.title || story.idea}</span>
                 {story.title && story.idea && story.idea !== story.title ? <span className="line-clamp-2 text-sm text-muted-foreground">{story.idea}</span> : null}

@@ -103,7 +103,7 @@ export function createServices({ config, database, adapters, chat, textModels, r
     runner.setBatchAdvancer(() => stories.advanceBatches());
     const billing = new BillingService({ store, payments, packs, config, now, log });
     const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
-    const assets = new AssetService({ store, blobs, fetchRemote, config, log });
+    const assets = new AssetService({ store, blobs, fetchRemote, renderer, config, log });
     const account = new AccountService({ store, blobs, events, identities, log });
     return { config, database, store, blobs, catalog, events, jobs, runner, text, shorts, stories, billing, storeBilling: iap, assets, account, push, auth, now };
 }

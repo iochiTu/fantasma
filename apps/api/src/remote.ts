@@ -63,7 +63,7 @@ function getOnce(url: URL, maxBytes: number, signal: AbortSignal): Promise<{ red
         const request = client.get(url, {
             lookup: safeLookup,
             signal,
-            headers: { "User-Agent": "Fantasmai/1.0 (+asset import)", Accept: "image/*" },
+            headers: { "User-Agent": "Fantasmai/1.0 (+asset import)", Accept: "image/*, audio/*" },
         }, (response) => {
             const status = response.statusCode ?? 0;
             if (status >= 300 && status < 400 && response.headers.location) {

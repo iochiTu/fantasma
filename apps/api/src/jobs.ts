@@ -10,7 +10,7 @@ import type { ApiConfig } from "./config";
 import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
 import type { PushService } from "./push";
-import { decodeDataUri, imageDimensions, toDataUri } from "./media";
+import { decodeDataUri, imageDimensions, savePreview, toDataUri } from "./media";
 import { RenderError, type Probe, type Renderer } from "./render";
 import type { AssetRow, JobRow, NewJob, Store, TakeTarget, TaskRow, UserRow } from "./store";
 
@@ -111,8 +111,9 @@ export class JobService {
         const id = `a_${randomUUID()}`;
         const storageKey = `${userId}/${id}.jpg`;
         await blobs.put(storageKey, frame.bytes, "image/jpeg");
+        const thumbnailKey = await savePreview(this.deps, storageKey, frame.bytes, "image/jpeg", AbortSignal.timeout(20_000));
         return store.createAsset({
-            id, userId, kind: "image", contentType: "image/jpeg", storageKey, bytes: frame.bytes.length, width: frame.width, height: frame.height,
+            id, userId, kind: "image", contentType: "image/jpeg", storageKey, thumbnailKey, bytes: frame.bytes.length, width: frame.width, height: frame.height,
             source: "generated", prompt: video.prompt, modelId: LAST_FRAME_MODEL_ID, parentAssetIds: [video.id],
         });
     }
@@ -553,12 +554,14 @@ export class JobRunner {
         const size = job.kind === "image" ? imageDimensions(bytes) : undefined;
         // Videos are always measured (providers report the length asked for); audio when the provider gave no length.
         const measured = job.kind === "video" || (job.kind === "audio" && !output.durationSec) ? await this.measure(job, bytes, contentType, output.durationSec) : null;
+        const thumbnailKey = await savePreview(this.deps, storageKey, bytes, contentType, AbortSignal.timeout(20_000));
         const stored = await store.completeTask(task, {
             id: assetId,
             userId: job.userId,
             kind: job.kind,
             contentType: EXTENSION_CONTENT_TYPES[extension],
             storageKey,
+            thumbnailKey,
             bytes: bytes.length,
             width: size?.width ?? output.width ?? measured?.width,
             height: size?.height ?? output.height ?? measured?.height,
@@ -571,7 +574,11 @@ export class JobRunner {
             apiKeyId: job.apiKeyId,
         });
         // Not stored (the job ended meanwhile, or its account was deleted): don't leave the file behind.
-        if (!stored) return void blobs.delete(storageKey).catch(() => undefined);
+        if (!stored) {
+            void blobs.delete(storageKey).catch(() => undefined);
+            if (thumbnailKey) void blobs.delete(thumbnailKey).catch(() => undefined);
+            return;
+        }
         await this.finish(job);
     }
 
@@ -683,12 +690,14 @@ export class JobRunner {
             const assetId = `a_${randomUUID()}`;
             const storageKey = `${job.userId}/${assetId}.mp4`;
             await blobs.put(storageKey, video.bytes, "video/mp4");
+            const thumbnailKey = await savePreview(this.deps, storageKey, video.bytes, "video/mp4", AbortSignal.timeout(20_000));
             const stored = await store.completeTask(task, {
                 id: assetId,
                 userId: job.userId,
                 kind: "video",
                 contentType: "video/mp4",
                 storageKey,
+                thumbnailKey,
                 bytes: video.bytes.length,
                 width: video.width,
                 height: video.height,
@@ -700,7 +709,11 @@ export class JobRunner {
                 parentAssetIds: job.parentAssetIds,
                 apiKeyId: job.apiKeyId,
             });
-            if (!stored) return void blobs.delete(storageKey).catch(() => undefined);
+            if (!stored) {
+                void blobs.delete(storageKey).catch(() => undefined);
+                if (thumbnailKey) void blobs.delete(thumbnailKey).catch(() => undefined);
+                return;
+            }
             log.info(`[jobs] render ${job.id}: ${request.clips.length} clips, ${video.durationSec}s in ${((Date.now() - started) / 1000).toFixed(1)}s`);
             await this.finish(job);
         } catch (error) {

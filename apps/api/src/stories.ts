@@ -394,8 +394,8 @@ export function resolveScript(story: StoryRecord, scenes: SceneInput[], location
 export class StoryService {
     constructor(private readonly deps: StoryDeps) {}
 
-    async list(userId: string, limit: number): Promise<StorySummary[]> {
-        return this.deps.store.listStories(userId, limit);
+    async list(userId: string, limit: number, cursor?: { createdAt: string; id: string }, search?: string): Promise<StorySummary[]> {
+        return this.deps.store.listStories(userId, limit, cursor, search);
     }
 
     async get(userId: string, storyId: string): Promise<StoryRecord> {

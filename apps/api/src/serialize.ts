@@ -1,4 +1,4 @@
-import type { Asset, GenerationJob } from "@fantasmai/contracts";
+import type { Asset, GenerationJob, StoryRecord, StorySummary } from "@fantasmai/contracts";
 import type { FileLink } from "./blobs";
 import type { AssetRow, JobRow, Store } from "./store";
 
@@ -6,13 +6,17 @@ import type { AssetRow, JobRow, Store } from "./store";
 export type Signer = (key: string) => Promise<FileLink>;
 
 export async function assetToContract(row: AssetRow, sign: Signer): Promise<Asset> {
-    const { url, expiresAt } = await sign(row.storageKey);
+    const [{ url, expiresAt }, thumb] = await Promise.all([
+        sign(row.storageKey),
+        row.thumbnailKey ? sign(row.thumbnailKey) : Promise.resolve(undefined),
+    ]);
     return {
         id: row.id,
         kind: row.kind,
         contentType: row.contentType,
         url,
         urlExpiresAt: expiresAt,
+        ...(thumb ? { thumbnailUrl: thumb.url } : {}),
         bytes: row.bytes,
         width: row.width,
         height: row.height,
@@ -24,6 +28,53 @@ export async function assetToContract(row: AssetRow, sign: Signer): Promise<Asse
         parentAssetIds: row.parentAssetIds,
         createdAt: row.createdAt,
     };
+}
+
+/** Collects every unique asset id referenced anywhere on a StoryRecord. */
+function storyReferencedAssetIds(story: StoryRecord): string[] {
+    const ids = new Set<string>();
+    const add = (id: string | undefined) => { if (id) ids.add(id); };
+    for (const id of story.style.refAssetIds) add(id);
+    add(story.style.musicAssetId);
+    for (const member of [...story.cast, ...story.locations]) {
+        for (const id of member.refAssetIds) add(id);
+        for (const take of member.takes) add(take.assetId);
+    }
+    for (const scene of story.scenes) {
+        for (const shot of scene.shots) {
+            add(shot.keyframeAssetId);
+            add(shot.voiceAssetId);
+            add(shot.clipAssetId);
+            for (const take of shot.takes) add(take.assetId);
+            for (const take of shot.voiceTakes) add(take.assetId);
+            for (const take of shot.clipTakes) add(take.assetId);
+        }
+    }
+    add(story.animatic?.assetId);
+    add(story.render?.assetId);
+    return [...ids];
+}
+
+/** Embeds signed Asset metadata directly on a StoryRecord so clients avoid N+1 `GET /v1/assets/:id` waterfalls. */
+export async function attachStoryAssets(store: Store, userId: string, story: StoryRecord, sign: Signer): Promise<StoryRecord> {
+    const ids = storyReferencedAssetIds(story);
+    if (!ids.length) return { ...story, assets: {} };
+    const rows = await store.assetsByIds(userId, ids);
+    const entries = await Promise.all(rows.map(async (row) => [row.id, await assetToContract(row, sign)] as const));
+    return { ...story, assets: Object.fromEntries(entries) };
+}
+
+/** Signs cover thumbnail URLs for story summaries in one batched query. */
+export async function attachStoryCovers(store: Store, userId: string, summaries: StorySummary[], sign: Signer): Promise<StorySummary[]> {
+    const ids = [...new Set(summaries.map((s) => s.coverAssetId).filter((id): id is string => Boolean(id)))];
+    if (!ids.length) return summaries;
+    const rows = await store.assetsByIds(userId, ids);
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return Promise.all(summaries.map(async (summary) => {
+        const asset = summary.coverAssetId ? byId.get(summary.coverAssetId) : undefined;
+        const key = asset?.thumbnailKey ?? (asset?.kind === "image" ? asset.storageKey : undefined);
+        return key ? { ...summary, coverUrl: (await sign(key)).url } : summary;
+    }));
 }
 
 /** Jobs as clients see them: progress from their tasks, results with signed URLs. */

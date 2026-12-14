@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
     IDEMPOTENCY_HEADER, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
-    connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema, isLegalDocument, pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, updateApiKeySchema, updateProfileSchema, type ReferralSummary,
+    connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema, isLegalDocument, pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, updateApiKeySchema, updateProfileSchema, type ReferralSummary, type StoryRecord,
 } from "@fantasmai/contracts";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, DEFAULT_LOCALE, textDirection, type I18n, type Locale } from "@fantasmai/i18n";
@@ -25,7 +25,7 @@ import { renderLegalPage } from "./legal";
 import { createAgentMcpServer } from "./mcp";
 import { openApiDocument } from "./openapi";
 import { ConnectionLimiter, RateLimiter } from "./rate-limit";
-import { assetToContract, jobToContract, jobsToContract, type Signer } from "./serialize";
+import { assetToContract, attachStoryAssets, attachStoryCovers, jobToContract, jobsToContract, type Signer } from "./serialize";
 import type { Services } from "./services";
 import type { UserRow } from "./store";
 
@@ -495,22 +495,38 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     // Long-form stories kept on the server (PLAN.md §5). Changes name the story's version and get STORY_CHANGED
     // when another device changed it first; the drafts are charged by text-model tokens.
 
+    const withAssets = async <T extends { story: StoryRecord }>(c: Context<Env>, response: Promise<T> | T) => {
+        const result = await response;
+        return { ...result, story: await attachStoryAssets(store, c.get("user").id, result.story, signerFor(c)) };
+    };
+
     app.get("/v1/stories", async (c) => {
-        return c.json({ stories: await services.stories.list(c.get("user").id, clampLimit(c.req.query("limit"), 50, 200)) });
+        const userId = c.get("user").id;
+        const limit = clampLimit(c.req.query("limit"), 50, 200);
+        const rows = await services.stories.list(userId, limit + 1, decodeCursor(c.req.query("cursor")), c.req.query("q")?.trim());
+        const page = rows.slice(0, limit);
+        const last = page.at(-1);
+        return c.json({
+            stories: await attachStoryCovers(store, userId, page, signerFor(c)),
+            nextCursor: rows.length > limit && last ? encodeCursor(last.updatedAt, last.id) : null,
+        });
     });
 
     app.post("/v1/stories", bodyLimit({ maxSize: 64 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json({ story: await services.stories.create(c.get("user"), body, { locale: c.get("locale") }) }, 201);
+        const story = await services.stories.create(c.get("user"), body, { locale: c.get("locale") });
+        return c.json(await withAssets(c, { story }), 201);
     });
 
     app.get("/v1/stories/:id", async (c) => {
-        return c.json({ story: await services.stories.get(c.get("user").id, c.req.param("id")) });
+        const story = await services.stories.get(c.get("user").id, c.req.param("id"));
+        return c.json(await withAssets(c, { story }));
     });
 
     app.patch("/v1/stories/:id", bodyLimit({ maxSize: 128 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json({ story: await services.stories.update(c.get("user"), c.req.param("id"), body) });
+        const story = await services.stories.update(c.get("user"), c.req.param("id"), body);
+        return c.json(await withAssets(c, { story }));
     });
 
     app.delete("/v1/stories/:id", async (c) => {
@@ -521,71 +537,71 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     /** The whole edited script: scenes and shots in order; ones left out are deleted. */
     app.put("/v1/stories/:id/script", bodyLimit({ maxSize: 1024 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json({ story: await services.stories.putScript(c.get("user"), c.req.param("id"), body) });
+        return c.json(await withAssets(c, { story: await services.stories.putScript(c.get("user"), c.req.param("id"), body) }));
     });
 
     /** The text model writes the outline (logline, cast, scenes), replacing the scenes. */
     app.post("/v1/stories/:id/script/draft", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.draftScript(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }));
+        return c.json(await withAssets(c, services.stories.draftScript(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") })));
     });
 
     /** The text model writes one scene's shots, replacing them. */
     app.post("/v1/stories/:id/scenes/:sceneId/shots/draft", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.draftSceneShots(c.get("user"), c.req.param("id"), c.req.param("sceneId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }));
+        return c.json(await withAssets(c, services.stories.draftSceneShots(c.get("user"), c.req.param("id"), c.req.param("sceneId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") })));
     });
 
     /** A reference sheet for a character or a location: starts an image job, recorded atomically as one of its takes. */
     app.post("/v1/stories/:id/sheets", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.generateSheet(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) }), 202);
+        return c.json(await withAssets(c, services.stories.generateSheet(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) })), 202);
     });
 
     /** A shot's keyframe: starts an image job, recorded atomically as one of the shot's takes. */
     app.post("/v1/stories/:id/shots/:shotId/keyframes", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.generateKeyframe(c.get("user"), c.req.param("id"), c.req.param("shotId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) }), 202);
+        return c.json(await withAssets(c, services.stories.generateKeyframe(c.get("user"), c.req.param("id"), c.req.param("shotId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) })), 202);
     });
 
     /** A shot's voice line: starts a speech job, recorded atomically as one of the shot's voice takes. */
     app.post("/v1/stories/:id/shots/:shotId/voice", async (c) => {
-        return c.json(await services.stories.generateVoiceLine(c.get("user"), c.req.param("id"), c.req.param("shotId"), { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) }), 202);
+        return c.json(await withAssets(c, services.stories.generateVoiceLine(c.get("user"), c.req.param("id"), c.req.param("shotId"), { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) })), 202);
     });
 
     /** A shot's clip: starts a video job from its keyframe, recorded atomically as one of the shot's clip takes. */
     app.post("/v1/stories/:id/shots/:shotId/clip", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.generateClip(c.get("user"), c.req.param("id"), c.req.param("shotId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) }), 202);
+        return c.json(await withAssets(c, services.stories.generateClip(c.get("user"), c.req.param("id"), c.req.param("shotId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) })), 202);
     });
 
     /** Server-orchestrated background batch for missing keyframes, voice lines, or clips (continues after disconnect). */
     app.post("/v1/stories/:id/batches", bodyLimit({ maxSize: 32 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.startBatch(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+        return c.json(await withAssets(c, services.stories.startBatch(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") })), 202);
     });
 
     /** Stops a running server-side story batch so no further shots are queued. */
     app.post("/v1/stories/:id/batches/:batchId/cancel", async (c) => {
-        return c.json(await services.stories.cancelBatch(c.get("user"), c.req.param("id"), c.req.param("batchId")));
+        return c.json(await withAssets(c, services.stories.cancelBatch(c.get("user"), c.req.param("id"), c.req.param("batchId"))));
     });
 
     /** The story's render: its clips (or held keyframes), voice lines and captions joined, recorded as its render take. */
     app.post("/v1/stories/:id/render", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.renderStory(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) }), 202);
+        return c.json(await withAssets(c, services.stories.renderStory(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) })), 202);
     });
 
     /** The story's animatic: starts a render of its keyframes and voice lines, recorded as its animatic take. */
     app.post("/v1/stories/:id/animatic", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.renderAnimatic(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) }), 202);
+        return c.json(await withAssets(c, services.stories.renderAnimatic(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) })), 202);
     });
 
     /** Picks a shot's keyframe or clip. */
     app.patch("/v1/stories/:id/shots/:shotId", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json({ story: await services.stories.updateShot(c.get("user"), c.req.param("id"), c.req.param("shotId"), body) });
+        return c.json(await withAssets(c, { story: await services.stories.updateShot(c.get("user"), c.req.param("id"), c.req.param("shotId"), body) }));
     });
 
     app.get("/v1/generations", async (c) => {
@@ -685,7 +701,10 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     app.get("/v1/assets", async (c) => {
         const kind = c.req.query("kind") ? assetKindSchema.parse(c.req.query("kind")) : undefined;
         const limit = clampLimit(c.req.query("limit"), 30, 100);
-        const rows = await store.listAssets(c.get("user").id, { kind, cursor: decodeCursor(c.req.query("cursor")), limit: limit + 1 });
+        const rows = await store.listAssets(c.get("user").id, {
+            kind, cursor: decodeCursor(c.req.query("cursor")), limit: limit + 1,
+            search: c.req.query("q")?.trim(), hideIntermediates: c.req.query("hideIntermediates") === "true",
+        });
         const page = rows.slice(0, limit);
         const last = page.at(-1);
         const sign = signerFor(c);

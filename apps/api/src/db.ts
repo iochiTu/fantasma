@@ -600,4 +600,9 @@ const MIGRATIONS = [
     CREATE INDEX story_batches_story ON story_batches(story_id, created_at DESC);
     ALTER TABLE story_batches ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- Compact thumbnail / video poster frame stored alongside generated or uploaded media.
+    ALTER TABLE assets ADD COLUMN thumbnail_key TEXT;
+    CREATE INDEX story_takes_job ON story_takes(job_id);
+    `,
 ];

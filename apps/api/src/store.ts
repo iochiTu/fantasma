@@ -76,6 +76,7 @@ export type AssetRow = {
     kind: AssetKind;
     contentType: string;
     storageKey: string;
+    thumbnailKey?: string;
     bytes: number;
     width?: number;
     height?: number;
@@ -269,10 +270,10 @@ function storyRefIds(row: Row): string[] {
 }
 
 type Take = StoryRecord["cast"][number]["takes"][number];
-/** A take as read, with what only the server looks at: a voice line's voice, a clip's first frame and its file's length. */
-type TakeRow = Take & { voice?: string; firstFrame?: string; durationSec?: number };
+/** A take as read, with what only the server looks at: a clip's first frame and its file's length. */
+type TakeRow = Take & { firstFrame?: string; durationSec?: number };
 type TakeList = TakeRow[];
-const publicTake = ({ voice: _voice, firstFrame: _firstFrame, durationSec: _durationSec, ...take }: TakeRow): Take => take;
+const publicTake = ({ firstFrame: _firstFrame, durationSec: _durationSec, ...take }: TakeRow): Take => take;
 
 /**
  * Take rows (joined with their jobs) by "kind:target id", newest first. A finished take whose file was deleted
@@ -477,6 +478,7 @@ function toAsset(row: Row): AssetRow {
         kind: row.kind as AssetKind,
         contentType: String(row.content_type),
         storageKey: String(row.storage_key),
+        thumbnailKey: opt(row.thumbnail_key),
         bytes: Number(row.bytes),
         width: optNumber(row.width),
         height: optNumber(row.height),
@@ -572,7 +574,9 @@ export class Store {
         return this.db.transaction(async (tx) => {
             const user = await this.one(tx, "SELECT * FROM users WHERE id = $1 FOR UPDATE", userId);
             if (!user || user.deleted_at) return { storageKeys: [] };
-            const keys = await this.all(tx, "SELECT storage_key FROM assets WHERE user_id = $1 UNION SELECT storage_key FROM sync_objects WHERE user_id = $1", userId);
+            const keys = await this.all(tx, `SELECT storage_key FROM assets WHERE user_id = $1
+                UNION SELECT thumbnail_key AS storage_key FROM assets WHERE user_id = $1 AND thumbnail_key IS NOT NULL
+                UNION SELECT storage_key FROM sync_objects WHERE user_id = $1`, userId);
             await this.run(tx, "DELETE FROM job_tasks WHERE job_id IN (SELECT id FROM jobs WHERE user_id = $1)", userId);
             for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "story_batches", "stories", "text_requests"]) {
                 await this.run(tx, `DELETE FROM ${table} WHERE user_id = $1`, userId);
@@ -1203,9 +1207,9 @@ export class Store {
     // ── Assets ───────────────────────────────────────────────────────────────
 
     private async insertAsset(sql: Sql, asset: Omit<AssetRow, "createdAt">): Promise<Row> {
-        return (await this.one(sql, `INSERT INTO assets (id, user_id, kind, content_type, storage_key, bytes, width, height, duration_sec, source, prompt, model_id, job_id, parent_asset_ids, api_key_id, created_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING *`,
-        asset.id, asset.userId, asset.kind, asset.contentType, asset.storageKey, asset.bytes, asset.width ?? null, asset.height ?? null, asset.durationSec ?? null,
+        return (await this.one(sql, `INSERT INTO assets (id, user_id, kind, content_type, storage_key, thumbnail_key, bytes, width, height, duration_sec, source, prompt, model_id, job_id, parent_asset_ids, api_key_id, created_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING *`,
+        asset.id, asset.userId, asset.kind, asset.contentType, asset.storageKey, asset.thumbnailKey ?? null, asset.bytes, asset.width ?? null, asset.height ?? null, asset.durationSec ?? null,
         asset.source, asset.prompt ?? null, asset.modelId ?? null, asset.jobId ?? null, JSON.stringify(asset.parentAssetIds), asset.apiKeyId ?? null, iso(this.now())))!;
     }
 
@@ -1231,17 +1235,17 @@ export class Store {
      * hasn't finished uses it (a reference, a frame, a render's clip or music). Files made from it keep their
      * `parentAssetIds`: lineage that now names a deleted file, as it would after any other deletion.
      */
-    async deleteAsset(userId: string, assetId: string, apiKeyId?: string): Promise<{ storageKey: string } | "in_use" | undefined> {
+    async deleteAsset(userId: string, assetId: string, apiKeyId?: string): Promise<{ storageKey: string; thumbnailKey?: string } | "in_use" | undefined> {
         return this.db.transaction(async (tx) => {
             await this.lockUser(tx, userId);
-            const asset = await this.one(tx, `SELECT storage_key FROM assets WHERE id = $1 AND user_id = $2${apiKeyId ? " AND api_key_id = $3" : ""}`,
+            const asset = await this.one(tx, `SELECT storage_key, thumbnail_key FROM assets WHERE id = $1 AND user_id = $2${apiKeyId ? " AND api_key_id = $3" : ""}`,
                 ...(apiKeyId ? [assetId, userId, apiKeyId] : [assetId, userId]));
             if (!asset) return undefined;
             const busy = await this.one(tx, "SELECT 1 FROM jobs WHERE user_id = $1 AND status IN ('queued', 'running') AND parent_asset_ids @> $2::jsonb LIMIT 1",
                 userId, JSON.stringify([assetId]));
             if (busy) return "in_use";
             await this.run(tx, "DELETE FROM assets WHERE id = $1", assetId);
-            return { storageKey: String(asset.storage_key) };
+            return { storageKey: String(asset.storage_key), thumbnailKey: opt(asset.thumbnail_key) };
         });
     }
 
@@ -1332,16 +1336,28 @@ export class Store {
     }
 
     /** The user's stories, the most recently changed first, with their size. */
-    async listStories(userId: string, limit: number): Promise<StorySummary[]> {
+    async listStories(userId: string, limit: number, cursor?: { createdAt: string; id: string }, search = ""): Promise<StorySummary[]> {
         const rows = await this.all(this.db, `SELECT s.id, s.title, s.idea, s.format, s.aspect, s.target_sec, s.step, s.updated_at,
                 (SELECT count(*) FROM story_scenes c WHERE c.story_id = s.id) AS scene_count,
                 (SELECT count(*) FROM story_shots h WHERE h.story_id = s.id) AS shot_count,
-                (SELECT coalesce(sum(h.duration_sec), 0) FROM story_shots h WHERE h.story_id = s.id) AS duration_sec
-            FROM stories s WHERE s.user_id = $1 ORDER BY s.updated_at DESC, s.id LIMIT $2`, userId, limit);
+                (SELECT coalesce(sum(h.duration_sec), 0) FROM story_shots h WHERE h.story_id = s.id) AS duration_sec,
+                COALESCE(
+                    (SELECT h.keyframe_asset_id FROM story_shots h JOIN story_scenes c ON c.id = h.scene_id
+                        JOIN assets a ON a.id = h.keyframe_asset_id AND a.user_id = s.user_id
+                        WHERE h.story_id = s.id ORDER BY c.position, h.position LIMIT 1),
+                    (SELECT a.id FROM story_takes st JOIN assets a ON a.job_id = st.job_id AND a.user_id = s.user_id
+                        WHERE st.story_id = s.id AND (a.kind = 'image' OR a.thumbnail_key IS NOT NULL)
+                        ORDER BY st.created_at DESC, a.id LIMIT 1)
+                ) AS cover_asset_id
+            FROM stories s WHERE s.user_id = $1
+                AND ($3::timestamptz IS NULL OR (s.updated_at, s.id) < ($3::timestamptz, $4))
+                AND ($5 = '' OR strpos(lower(s.title), lower($5)) > 0 OR strpos(lower(s.idea), lower($5)) > 0)
+            ORDER BY s.updated_at DESC, s.id DESC LIMIT $2`, userId, limit, cursor?.createdAt ?? null, cursor?.id ?? null, search);
         return rows.map((row) => ({
             id: String(row.id), title: String(row.title), idea: String(row.idea), format: row.format as StorySummary["format"],
             aspect: row.aspect as StorySummary["aspect"], targetSec: Number(row.target_sec), step: row.step as StorySummary["step"],
             sceneCount: Number(row.scene_count), shotCount: Number(row.shot_count), durationSec: Math.round(Number(row.duration_sec) * 100) / 100,
+            ...(typeof row.cover_asset_id === "string" && row.cover_asset_id ? { coverAssetId: row.cover_asset_id } : {}),
             updatedAt: time(row.updated_at),
         }));
     }
@@ -1455,9 +1471,17 @@ export class Store {
     }
 
     /** Newest first. The cursor is the last row's (createdAt, id). */
-    async listAssets(userId: string, { kind, cursor, limit }: { kind?: AssetKind; cursor?: { createdAt: string; id: string }; limit: number }): Promise<AssetRow[]> {
+    async listAssets(userId: string, { kind, cursor, limit, search, hideIntermediates }: { kind?: AssetKind; search?: string; hideIntermediates?: boolean; cursor?: { createdAt: string; id: string }; limit: number }): Promise<AssetRow[]> {
         const params: unknown[] = [userId];
         const where = ["user_id = $1"];
+        if (search) {
+            params.push(search);
+            where.push(`strpos(lower(prompt), lower(${params.length})) > 0`);
+        }
+        if (hideIntermediates) {
+            where.push("model_id IS DISTINCT FROM 'last-frame'");
+            where.push("NOT EXISTS (SELECT 1 FROM story_takes t WHERE t.job_id = assets.job_id AND t.target_kind IN ('voice', 'character', 'location'))");
+        }
         if (kind) {
             params.push(kind);
             where.push(`kind = $${params.length}`);

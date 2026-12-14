@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { assetSchema } from "./assets";
 import { DEFAULT_SPEECH_VOICE, SPEECH_VOICES, aspectRatioSchema, speechVoiceSchema, videoClipCredits, type ModelCatalogEntry, type SpeechVoice } from "./catalog";
 import { apiErrorCodeSchema } from "./errors";
 import { generationStatusSchema } from "./generation";
@@ -53,6 +54,7 @@ export const takeSchema = z.object({
     modelId: z.string(),
     prompt: z.string(),
     seed: z.number().int().optional(),
+    voice: z.string().optional(),
     status: generationStatusSchema,
     credits: z.number().int().nonnegative(),
     /**
@@ -239,11 +241,13 @@ export const storySchema = z.object({
 });
 export type Story = z.infer<typeof storySchema>;
 
-/** A story as the API returns it: with the version the next change must name. */
+/** A story as the API returns it: with the version the next change must name and optional embedded signed assets. */
 export const storyRecordSchema = storySchema.extend({
     version: z.number().int().positive(),
     createdAt: z.string(),
     updatedAt: z.string(),
+    /** Embedded asset metadata (signed URLs & thumbnails) for assets referenced by this story, eliminating N+1 fetches. */
+    assets: z.record(assetSchema).optional(),
 });
 export type StoryRecord = z.infer<typeof storyRecordSchema>;
 
@@ -472,6 +476,13 @@ export function clippableShots(shots: Pick<Shot, "id" | "transition" | "keyframe
 }
 
 // ── Voice lines and the animatic ────────────────────────────────────────────
+
+export function voiceSampleId(story: StoryRecord, voice: SpeechVoice): string | undefined {
+    for (const shot of storyShots(story)) {
+        const sample = shot.voiceTakes.find((take) => take.voice === voice && take.assetId);
+        if (sample) return sample.assetId;
+    }
+}
 
 /** The voice a story's lines are read in. */
 export function storyVoice(story: { style: Pick<StyleBible, "voice"> }): SpeechVoice {
@@ -756,9 +767,11 @@ export const storySummarySchema = z.object({
     sceneCount: z.number().int().nonnegative(),
     shotCount: z.number().int().nonnegative(),
     durationSec: z.number().nonnegative(),
+    coverAssetId: z.string().optional(),
+    coverUrl: z.string().optional(),
     updatedAt: z.string(),
 });
 export type StorySummary = z.infer<typeof storySummarySchema>;
 
 /** GET /v1/stories: newest change first. */
-export const storyListResponseSchema = z.object({ stories: z.array(storySummarySchema) });
+export const storyListResponseSchema = z.object({ stories: z.array(storySummarySchema), nextCursor: z.string().nullable() });

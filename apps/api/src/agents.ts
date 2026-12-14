@@ -4,8 +4,9 @@ import type { ApiConfig } from "./config";
 import type { BlobStore } from "./blobs";
 import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
-import { decodeDataUri, imageDimensions, sniffAudio, sniffImage } from "./media";
+import { decodeDataUri, imageDimensions, savePreview, sniffAudio, sniffImage } from "./media";
 import type { RemoteFetcher } from "./remote";
+import type { Renderer } from "./render";
 import type { ApiKeyUsageRow, AssetRow, JobRow, Store } from "./store";
 
 // ── API keys ─────────────────────────────────────────────────────────────────
@@ -64,7 +65,7 @@ export function apiKeyMayUse(method: string, path: string): boolean {
 /** Largest upload: reference images and first/last frames (PNG, JPEG or WebP), or music for renders. */
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
-type AssetDeps = { store: Store; blobs: BlobStore; fetchRemote: RemoteFetcher; config: Pick<ApiConfig, "assetQuotaBytes" | "paidAssetQuotaBytes">; log?: Pick<Console, "info" | "error"> };
+type AssetDeps = { store: Store; blobs: BlobStore; fetchRemote: RemoteFetcher; renderer?: Renderer | null; config: Pick<ApiConfig, "assetQuotaBytes" | "paidAssetQuotaBytes">; log?: Pick<Console, "info" | "error"> };
 type UploadKind = "image" | "audio";
 
 /** Saves files a user (or their agent) sends: images for references or video frames, audio for music beds. */
@@ -88,9 +89,13 @@ export class AssetService {
         const storageKey = `${userId}/${id}.${type.extension}`;
         await this.deps.blobs.put(storageKey, bytes, type.contentType);
         const size = image ? imageDimensions(bytes) : undefined;
+        const signal = AbortSignal.timeout(15_000);
+        const measured = audio ? await this.deps.renderer?.measure?.(bytes, type.contentType, signal).catch(() => null) : null;
+        const durationSec = measured?.durationSec || undefined;
+        const thumbnailKey = image ? await savePreview(this.deps, storageKey, bytes, type.contentType, signal) : undefined;
         return this.deps.store.createAsset({
-            id, userId, kind: image ? "image" : "audio", contentType: type.contentType, storageKey, bytes: bytes.length,
-            width: size?.width, height: size?.height, source: "upload", parentAssetIds: [], apiKeyId,
+            id, userId, kind: image ? "image" : "audio", contentType: type.contentType, storageKey, thumbnailKey, bytes: bytes.length,
+            width: size?.width, height: size?.height, durationSec, source: "upload", parentAssetIds: [], apiKeyId,
         });
     }
 
@@ -113,6 +118,7 @@ export class AssetService {
         if (!result) throw new ApiError("NOT_FOUND");
         if (result === "in_use") throw new ApiError("ASSET_IN_USE");
         await this.deps.blobs.delete(result.storageKey).catch((error: unknown) => this.deps.log?.error("[api] file deleted, but its bytes weren't", { userId, assetId, error }));
+        if (result.thumbnailKey) await this.deps.blobs.delete(result.thumbnailKey).catch(() => undefined);
     }
 }
 
