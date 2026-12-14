@@ -54,7 +54,10 @@
     "stopping": "正在停止…",
     "stopped": "已停止",
     "stoppedHint": "此短片的积分已退回。",
-    "noModel": "目前没有可用的视频模型。"
+    "noModel": "目前没有可用的视频模型。",
+    "frames": "首尾帧图片（可选）",
+    "firstFrame": "首帧",
+    "lastFrame": "尾帧"
   },
   "shortStory": {
     "targetLength": "目标时长",
@@ -96,7 +99,10 @@
     "rendering": "正在合成你的视频…",
     "renderHint": "大约需要一分钟。你可以离开此页面。",
     "newShort": "新建短片",
-    "confirmDiscard": "再点一次以放弃这个短片"
+    "confirmDiscard": "再点一次以放弃这个短片",
+    "overwriteTitle": "替换当前进行中的短片？",
+    "overwriteBody": "你已有一个进行中的短故事。重新生成分镜将替换当前草稿（已生成的片段仍保存在素材库中）。",
+    "overwriteConfirm": "替换"
   },
   "story": {
     "title": "故事",
@@ -301,7 +307,33 @@
     "quality_720p": "720p",
     "quality_1080p": "1080p · 更清晰",
     "costSoFar": "这个故事目前已花费 {{credits}}。",
-    "costPerMinute": "这个故事目前已花费 {{credits}}：成片每分钟约 {{perMinute}}。"
+    "costPerMinute": "这个故事目前已花费 {{credits}}：成片每分钟约 {{perMinute}}。",
+    "missingShot": "每个镜头都需要画面描述。",
+    "editShot": "编辑镜头",
+    "removeShot": "删除镜头",
+    "addShot": "添加镜头",
+    "shotDescription": "描述画面中呈现的内容…",
+    "shotCamera": "运镜（可选）：例如缓慢推进",
+    "shotDuration": "镜头时长",
+    "shotDialogue": "对白（可选）：角色名：台词",
+    "shotVoiceover": "旁白（可选）",
+    "lens": "镜头与构图（可选）：例如 35mm 变形宽银幕",
+    "negative": "避免元素（可选）：例如画面文字、现代标志",
+    "characterVoice": "角色声音",
+    "storyVoiceDefault": "跟随故事默认",
+    "musicVolume": "音乐音量",
+    "captions": "字幕",
+    "hiddenCount_other": "{{count}} 个镜头已从成片中略去。",
+    "leftOutBadge": "已略去",
+    "lineCut": "配音比片段长 {{seconds}}，超出部分会被截断。",
+    "trimTitle": "裁剪片段",
+    "trimStart": "开始",
+    "trimEnd": "结束",
+    "trimKept": "播放 {{length}} 中的 {{kept}}。",
+    "saveTrim": "保存裁剪",
+    "untrim": "重置裁剪",
+    "leaveOut": "从视频中略去",
+    "putBack": "放回视频中"
   },
   "projects": {
     "title": "项目",

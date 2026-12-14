@@ -1,12 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { AspectRatio, ShortDraft } from "@fantasmai/contracts";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useAuth } from "./auth";
 
 /**
  * The short story being made (PLAN.md §6.2), kept on the phone between visits: the clips and the render run
  * on the server, so closing the app loses nothing, and this remembers which jobs belong to which shot.
- * One at a time, per signed-in account.
+ * Scoped per signed-in account in AsyncStorage with debounced writes for smooth typing.
  */
 
 export type StoryShot = {
@@ -36,26 +36,84 @@ export type ShortStory = {
     renderJobId?: string;
 };
 
-const KEY = "fantasmai.shortStory.v1";
+const KEY_PREFIX = "fantasmai.shortStory.v1.";
+const LEGACY_KEY = "fantasmai.shortStory.v1";
+const WRITE_DEBOUNCE_MS = 300;
+
+let activeUserId: string | undefined;
 let current: ShortStory | null = null;
 let loaded = false;
+let writeTimer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
-void AsyncStorage.getItem(KEY).then((saved) => {
-    // Something set while it was loading is newer than what was saved.
-    if (!loaded && saved) {
-        try { current = JSON.parse(saved) as ShortStory; } catch { /* a broken save starts fresh */ }
-    }
-    loaded = true;
-    listeners.forEach((listener) => listener());
-}).catch(() => {
-    loaded = true;
-    listeners.forEach((listener) => listener());
-});
+const keyFor = (userId: string) => `${KEY_PREFIX}${userId}`;
 
-function emit() {
+function notify() {
     listeners.forEach((listener) => listener());
-    void (current ? AsyncStorage.setItem(KEY, JSON.stringify(current)) : AsyncStorage.removeItem(KEY)).catch(() => undefined);
+}
+
+function flushPersist(owner: string, value: ShortStory | null) {
+    if (writeTimer) {
+        clearTimeout(writeTimer);
+        writeTimer = undefined;
+    }
+    const key = keyFor(owner);
+    void (value ? AsyncStorage.setItem(key, JSON.stringify(value)) : AsyncStorage.removeItem(key)).catch(() => undefined);
+}
+
+function schedulePersist(owner: string, value: ShortStory | null, immediate = false) {
+    if (immediate) return flushPersist(owner, value);
+    if (writeTimer) clearTimeout(writeTimer);
+    writeTimer = setTimeout(() => {
+        writeTimer = undefined;
+        flushPersist(owner, current && current.owner === owner ? current : null);
+    }, WRITE_DEBOUNCE_MS);
+}
+
+function loadForUser(userId: string | undefined) {
+    if (userId === activeUserId && loaded) return;
+    if (writeTimer && activeUserId) {
+        flushPersist(activeUserId, current && current.owner === activeUserId ? current : null);
+    }
+    activeUserId = userId;
+    if (!userId) {
+        current = null;
+        loaded = true;
+        notify();
+        return;
+    }
+    loaded = false;
+    current = null;
+    notify();
+    const target = userId;
+    void AsyncStorage.getItem(keyFor(target)).then(async (saved) => {
+        if (activeUserId !== target) return;
+        let parsed: ShortStory | null = null;
+        if (saved) {
+            try { parsed = JSON.parse(saved) as ShortStory; } catch { /* broken save starts fresh */ }
+        } else {
+            // One-time read of legacy unscoped key if it belonged to this account.
+            const legacy = await AsyncStorage.getItem(LEGACY_KEY).catch(() => null);
+            if (legacy && activeUserId === target) {
+                try {
+                    const candidate = JSON.parse(legacy) as ShortStory;
+                    if (candidate?.owner === target) {
+                        parsed = candidate;
+                        void AsyncStorage.setItem(keyFor(target), legacy).catch(() => undefined);
+                        void AsyncStorage.removeItem(LEGACY_KEY).catch(() => undefined);
+                    }
+                } catch { /* ignore */ }
+            }
+        }
+        if (activeUserId !== target) return;
+        if (!loaded) current = parsed && parsed.owner === target ? parsed : null;
+        loaded = true;
+        notify();
+    }).catch(() => {
+        if (activeUserId !== target) return;
+        loaded = true;
+        notify();
+    });
 }
 
 let nextId = Date.now();
@@ -68,12 +126,14 @@ export function forgetDeletedAsset(assetId: string) {
 
 /** Starts a new short from a draft, replacing the one before. */
 export function startShortStory(owner: string, idea: string, draft: ShortDraft, settings: Pick<ShortStory, "aspectRatio" | "modelId" | "resolution">) {
+    activeUserId = owner;
     loaded = true;
     current = {
         owner, idea, title: draft.title, ...settings, captions: true,
         shots: draft.shots.map((shot) => ({ id: newShotId(), prompt: shot.prompt, caption: shot.caption, durationSec: shot.durationSec })),
     };
-    emit();
+    notify();
+    schedulePersist(owner, current, true);
 }
 
 /**
@@ -84,7 +144,8 @@ export function updateShortStory(change: (story: ShortStory) => ShortStory, { ke
     if (!current) return;
     const next = change(current);
     current = keepRender ? next : { ...next, renderJobId: undefined };
-    emit();
+    notify();
+    schedulePersist(current.owner, current, false);
 }
 
 export function updateShot(id: string, change: (shot: StoryShot) => StoryShot) {
@@ -92,8 +153,10 @@ export function updateShot(id: string, change: (shot: StoryShot) => StoryShot) {
 }
 
 export function discardShortStory() {
+    const owner = current?.owner ?? activeUserId;
     current = null;
-    emit();
+    notify();
+    if (owner) schedulePersist(owner, null, true);
 }
 
 const subscribe = (listener: () => void) => {
@@ -104,8 +167,9 @@ const subscribe = (listener: () => void) => {
 /** The signed-in account's short story; `loaded` is false until the saved one has been read. */
 export function useShortStory(): { story: ShortStory | null; loaded: boolean } {
     const auth = useAuth();
+    const userId = auth.status === "signedIn" ? auth.userId : undefined;
+    useEffect(() => { loadForUser(userId); }, [userId]);
     const story = useSyncExternalStore(subscribe, () => current);
     const ready = useSyncExternalStore(subscribe, () => loaded);
-    const userId = auth.status === "signedIn" ? auth.userId : undefined;
     return { story: story && story.owner === userId ? story : null, loaded: ready };
 }

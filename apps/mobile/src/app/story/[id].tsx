@@ -3,7 +3,7 @@ import { formatDuration, formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { errorCode, api } from "../../api";
 import { useAuth } from "../../auth";
@@ -153,20 +153,34 @@ const scenesOf = (story: StoryRecord): SceneDraft[] => [...story.scenes].sort(by
 const refsOf = (items: { id: string; name: string; description: string; refAssetIds: string[]; locked: boolean }[]): RefDraft[] =>
     items.map((item) => ({ key: item.id, id: item.id, name: item.name, description: item.description, refAssetIds: item.refAssetIds, locked: item.locked }));
 /**
- * What the Script step can change: the scenes' order, titles, summaries and backgrounds, which scenes there are, how
- * each shot follows the one before, and the characters and backgrounds themselves.
+ * What the Script step can change: the scenes' order, titles, summaries and backgrounds, every shot's fields,
+ * and the characters and backgrounds themselves.
  */
 const scriptEdits = (scenes: SceneDraft[], cast: RefDraft[], places: RefDraft[]) => JSON.stringify([
-    scenes.map((scene) => [scene.id ?? null, scene.title.trim(), scene.summary.trim(), scene.locationKey ?? null, scene.shots.map((shot) => shot.transition)]),
+    scenes.map((scene) => [
+        scene.id ?? null, scene.title.trim(), scene.summary.trim(), scene.locationKey ?? null,
+        scene.shots.map((shot) => [
+            shot.id, shot.description.trim(), shot.camera.trim(), shot.durationSec,
+            shot.characterIds, (shot.dialogue ?? "").trim(), (shot.voiceover ?? "").trim(), shot.transition,
+        ]),
+    ]),
     [cast, places].map((list) => list.map((item) => [item.id ?? null, item.name.trim(), item.description.trim(), item.refAssetIds])),
 ]);
 const refInput = (item: RefDraft) => ({ id: item.key, name: item.name.trim(), description: item.description.trim(), refAssetIds: item.refAssetIds });
 const shotInput = (shot: Shot): ShotInput => ({
-    id: shot.id, description: shot.description, camera: shot.camera, durationSec: shot.durationSec, characterIds: shot.characterIds,
-    dialogue: shot.dialogue, voiceover: shot.voiceover, transition: shot.transition,
+    ...(shot.id.startsWith("local-shot-") ? {} : { id: shot.id }),
+    description: shot.description.trim(),
+    camera: shot.camera.trim(),
+    durationSec: shot.durationSec,
+    characterIds: shot.characterIds,
+    ...(shot.dialogue?.trim() ? { dialogue: shot.dialogue.trim() } : {}),
+    ...(shot.voiceover?.trim() ? { voiceover: shot.voiceover.trim() } : {}),
+    transition: shot.transition,
 });
 let newScenes = 0;
 let newRefs = 0;
+let newShots = 0;
+const SHOT_SECONDS = [3, 4, 5, 6, 8, 10] as const;
 
 /**
  * The Script step: the AI drafts the outline, the user edits and orders the scenes (saved together), and
@@ -237,6 +251,7 @@ function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; rel
     const dirty = scriptEdits(scenes, cast, places) !== scriptEdits(scenesOf(story), refsOf(story.cast), refsOf(story.locations));
     const missingTitle = scenes.some((scene) => !scene.title.trim());
     const missingName = [...cast, ...places].some((item) => !item.name.trim());
+    const missingShot = scenes.some((scene) => scene.shots.some((shot) => !shot.description.trim()));
     const update = (key: string, patch: Partial<SceneDraft>) => setScenes((current) => current.map((scene) => (scene.key === key ? { ...scene, ...patch } : scene)));
     const toggle = (key: string) => setOpen((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
     const patchRef = (set: typeof setCast, key: string, patch: Partial<RefDraft>) => set((current) => current.map((item) => (item.key === key ? { ...item, ...patch } : item)));
@@ -333,8 +348,8 @@ function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; rel
             />}
         </>}
         {dirty ? <Card>
-            <Text style={{ color: theme.textMuted, fontSize: 13 }}>{missingTitle ? t("story.missingTitle") : missingName ? t("story.missingName") : t("story.unsaved")}</Text>
-            <PrimaryButton label={save.isPending ? t("common:actions.saving") : t("common:actions.save")} disabled={busy || missingTitle || missingName} onPress={() => save.mutate()} />
+            <Text style={{ color: theme.textMuted, fontSize: 13 }}>{missingTitle ? t("story.missingTitle") : missingName ? t("story.missingName") : missingShot ? t("story.missingShot") : t("story.unsaved")}</Text>
+            <PrimaryButton label={save.isPending ? t("common:actions.saving") : t("common:actions.save")} disabled={busy || missingTitle || missingName || missingShot} onPress={() => save.mutate()} />
             <TextButton label={t("story.discardChanges")} disabled={busy} onPress={reset} />
         </Card> : null}
         {failure ? <Failure error={failure} reload={reload} /> : null}
@@ -350,9 +365,29 @@ function SceneCard({ scene, index, count, cast, places, onNewPlace, placeEditor,
     const { t } = useTranslation(["mobile", "story"]);
     const theme = useTheme();
     const field = useFieldStyle();
+    const [editingShotId, setEditingShotId] = useState<string | null>(null);
     const seconds = (value: number) => formatNumber(language, value, { style: "unit", unit: "second", unitDisplay: "short" });
     const names = new Map(cast.map((character) => [character.key, character.name]));
     const place = places.find((item) => item.key === scene.locationKey);
+    const updateShot = (shotId: string, patch: Partial<Shot>) =>
+        onChange({ shots: scene.shots.map((other) => (other.id === shotId ? { ...other, ...patch } : other)) });
+    const moveShot = (shotIndex: number, by: number) => {
+        const target = shotIndex + by;
+        if (target < 0 || target >= scene.shots.length) return;
+        const next = [...scene.shots];
+        const [moved] = next.splice(shotIndex, 1);
+        next.splice(target, 0, moved!);
+        onChange({ shots: next });
+    };
+    const addShot = () => {
+        const id = `local-shot-${++newShots}`;
+        const created: Shot = {
+            id, order: scene.shots.length, description: "", camera: "", durationSec: 4, characterIds: [],
+            transition: "cut", takes: [], voiceTakes: [], clipTakes: [],
+        };
+        onChange({ shots: [...scene.shots, created] });
+        setEditingShotId(id);
+    };
     return <Card>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <Text style={{ flex: 1, color: theme.text, fontSize: 15, fontWeight: "700" }}>
@@ -381,23 +416,67 @@ function SceneCard({ scene, index, count, cast, places, onNewPlace, placeEditor,
         {scene.shots.length ? <View style={{ gap: space.sm, paddingTop: space.xs }}>
             {scene.shots.map((shot, number) => {
                 const people = shot.characterIds.map((id) => names.get(id)).filter((name): name is string => Boolean(name));
-                return <View key={shot.id} style={{ gap: 2, borderLeftWidth: 2, borderLeftColor: theme.accentStory, paddingLeft: space.sm }}>
-                    <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: "600" }}>
-                        {[t("story:shot.label", { number: number + 1 }), seconds(shot.durationSec), shot.camera, people.length ? formatList(language, people) : ""].filter(Boolean).join(" · ")}
-                    </Text>
-                    <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{shot.description}</Text>
-                    {shot.dialogue ? <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{t("story.dialogueLine", { line: shot.dialogue })}</Text> : null}
-                    {shot.voiceover ? <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20, fontStyle: "italic" }}>{t("story.voiceoverLine", { line: shot.voiceover })}</Text> : null}
-                    {index > 0 || number > 0 ? <>
-                        <Text style={{ color: theme.textMuted, fontSize: 12, paddingTop: 4 }}>{t("story.transitionInto")}</Text>
+                const expanded = editingShotId === shot.id;
+                return <View key={shot.id} style={{ gap: space.xs, borderLeftWidth: 2, borderLeftColor: theme.accentStory, paddingLeft: space.sm }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+                        <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setEditingShotId(expanded ? null : shot.id)}
+                            style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.7 : 1 })}>
+                            <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: "600" }}>
+                                {[t("story:shot.label", { number: number + 1 }), seconds(shot.durationSec), shot.camera, people.length ? formatList(language, people) : ""].filter(Boolean).join(" · ")}
+                            </Text>
+                        </Pressable>
+                        <IconButton icon={expanded ? "chevron-up" : "create-outline"} label={t("story.editShot")} disabled={!editable}
+                            onPress={() => setEditingShotId(expanded ? null : shot.id)} />
+                        <IconButton icon="arrow-up" label={t("story.moveUp")} disabled={!editable || number === 0} onPress={() => moveShot(number, -1)} />
+                        <IconButton icon="arrow-down" label={t("story.moveDown")} disabled={!editable || number === scene.shots.length - 1} onPress={() => moveShot(number, 1)} />
+                        <IconButton icon="trash-outline" label={t("story.removeShot")} disabled={!editable}
+                            onPress={() => { if (expanded) setEditingShotId(null); onChange({ shots: scene.shots.filter((other) => other.id !== shot.id) }); }} />
+                    </View>
+                    {expanded ? <View style={{ gap: space.xs, paddingBottom: space.xs }}>
+                        <TextInput value={shot.description} onChangeText={(description) => updateShot(shot.id, { description })} editable={editable} multiline maxLength={1000}
+                            placeholder={t("story.shotDescription")} placeholderTextColor={theme.textMuted} accessibilityLabel={t("story.shotDescription")}
+                            style={[field, { minHeight: 60, textAlignVertical: "top" }]} />
+                        <TextInput value={shot.camera} onChangeText={(camera) => updateShot(shot.id, { camera })} editable={editable} maxLength={200}
+                            placeholder={t("story.shotCamera")} placeholderTextColor={theme.textMuted} accessibilityLabel={t("story.shotCamera")} style={field} />
+                        <Text style={{ color: theme.textMuted, fontSize: 12 }}>{t("story.shotDuration")}</Text>
                         <Row>
-                            {SHOT_TRANSITIONS.map((transition) => <Chip key={transition} label={t(`story:transition.${transition}`)} selected={shot.transition === transition}
-                                onPress={editable ? () => onChange({ shots: scene.shots.map((other) => (other.id === shot.id ? { ...other, transition } : other)) }) : undefined} />)}
+                            {SHOT_SECONDS.map((sec) => <Chip key={sec} label={seconds(sec)} selected={shot.durationSec === sec}
+                                onPress={editable ? () => updateShot(shot.id, { durationSec: sec }) : undefined} />)}
                         </Row>
-                    </> : null}
+                        {cast.length ? <>
+                            <Text style={{ color: theme.textMuted, fontSize: 12 }}>{t("story.cast")}</Text>
+                            <Row>
+                                {cast.map((member) => {
+                                    const picked = shot.characterIds.includes(member.key);
+                                    return <Chip key={member.key} label={member.name.trim() || t("story.unnamedCharacter")} selected={picked}
+                                        onPress={editable ? () => updateShot(shot.id, {
+                                            characterIds: picked ? shot.characterIds.filter((id) => id !== member.key) : [...shot.characterIds, member.key],
+                                        }) : undefined} />;
+                                })}
+                            </Row>
+                        </> : null}
+                        <TextInput value={shot.dialogue ?? ""} onChangeText={(dialogue) => updateShot(shot.id, { dialogue: dialogue || undefined })} editable={editable} maxLength={1000}
+                            placeholder={t("story.shotDialogue")} placeholderTextColor={theme.textMuted} accessibilityLabel={t("story.shotDialogue")} style={field} />
+                        <TextInput value={shot.voiceover ?? ""} onChangeText={(voiceover) => updateShot(shot.id, { voiceover: voiceover || undefined })} editable={editable} maxLength={1000}
+                            placeholder={t("story.shotVoiceover")} placeholderTextColor={theme.textMuted} accessibilityLabel={t("story.shotVoiceover")} style={field} />
+                        {index > 0 || number > 0 ? <>
+                            <Text style={{ color: theme.textMuted, fontSize: 12 }}>{t("story.transitionInto")}</Text>
+                            <Row>
+                                {SHOT_TRANSITIONS.map((transition) => <Chip key={transition} label={t(`story:transition.${transition}`)} selected={shot.transition === transition}
+                                    onPress={editable ? () => updateShot(shot.id, { transition }) : undefined} />)}
+                            </Row>
+                        </> : null}
+                    </View> : <Pressable onPress={editable ? () => setEditingShotId(shot.id) : undefined} style={({ pressed }) => ({ gap: 2, opacity: pressed ? 0.7 : 1 })}>
+                        <Text style={{ color: shot.description ? theme.text : theme.textMuted, fontSize: 14, lineHeight: 20 }}>{shot.description || t("story.shotDescription")}</Text>
+                        {shot.dialogue ? <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{t("story.dialogueLine", { line: shot.dialogue })}</Text> : null}
+                        {shot.voiceover ? <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20, fontStyle: "italic" }}>{t("story.voiceoverLine", { line: shot.voiceover })}</Text> : null}
+                    </Pressable>}
                 </View>;
             })}
         </View> : <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.noShots")}</Text>}
+        {scene.shots.length < STORY_LIMITS.maxShotsPerScene ? <Row>
+            <Chip icon="add" label={t("story.addShot")} onPress={editable ? addShot : undefined} />
+        </Row> : null}
         {scene.id ? <>
             <TextInput value={note} onChangeText={onNote} editable={editable} maxLength={STORY_LIMITS.noteChars} placeholder={t("story.shotNote")}
                 placeholderTextColor={theme.textMuted} accessibilityLabel={t("story.shotNote")} style={field} />

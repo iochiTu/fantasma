@@ -204,8 +204,8 @@ function NewStoryDialog({ open, onOpenChange, locale, onCreated }: {
                     <div className="flex flex-col gap-1.5">
                         <span className="text-xs font-medium text-muted-foreground">{translate("cloud.stories.cast.styleTitle")}</span>
                         <div className="flex flex-wrap gap-1.5">
-                            {STYLE_PRESETS.map((value) => <Button key={value} type="button" size="xs" variant={preset === value ? "default" : "outline"}
-                                onClick={() => setPreset(value)}>{translate(`story:stylePresets.${value}`)}</Button>)}
+                            {STYLE_PRESETS.map((item) => <Button key={item.value} type="button" size="xs" variant={preset === item.value ? "default" : "outline"}
+                                onClick={() => setPreset(item.value)}>{translate(`story:stylePresets.${item.key}`)}</Button>)}
                         </div>
                     </div>
                     {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}

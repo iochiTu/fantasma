@@ -11,7 +11,7 @@ import { api } from "../api";
 import { storyChanged, useAsset, useMe } from "../queries";
 import { space, useTheme } from "../theme";
 import { BuyCreditsLink } from "./credits";
-import { ClipPlayer } from "./media";
+import { ClipPlayer, MediaActions } from "./media";
 import { Failure } from "./story";
 import { Card, Chip, PrimaryButton, Row, TextButton } from "./ui";
 
@@ -172,11 +172,14 @@ export function AnimaticCard({ story, busy, reload }: { story: StoryRecord; busy
     </Card>;
 }
 
-/** A story video (the animatic or the render), with sound, once the user starts it. */
+/** A story video (the animatic or the render), with sound and inline Save/Share/Report actions. */
 export function StoryVideo({ assetId, aspectRatio, label }: { assetId: string; aspectRatio: number; label: string }) {
     const asset = useAsset(assetId).data?.asset;
     if (!asset) return <ActivityIndicator />;
-    return <View style={{ width: aspectRatio < 1 ? "60%" : "100%", alignSelf: "center" }}>
-        <ClipPlayer key={asset.id} url={asset.url} aspectRatio={asset.width && asset.height ? asset.width / asset.height : aspectRatio} label={label} sound />
+    return <View style={{ gap: space.sm }}>
+        <View style={{ width: aspectRatio < 1 ? "60%" : "100%", alignSelf: "center" }}>
+            <ClipPlayer key={asset.id} url={asset.url} aspectRatio={asset.width && asset.height ? asset.width / asset.height : aspectRatio} label={label} sound />
+        </View>
+        <MediaActions asset={asset} />
     </View>;
 }

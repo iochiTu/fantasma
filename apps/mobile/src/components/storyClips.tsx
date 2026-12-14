@@ -1,14 +1,15 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
-    STORY_LIMITS, clippableShots, continuesFrom, shotClipCredits, shotClipRunning, storyMinuteCredits, storyRenderPlan, storyVideoModel, takeIsRunning, type ModelCatalogEntry, type RenderResolution, type Scene,
-    type Shot, type StoryRecord, type Take,
+    MIN_TRIM_SEC, SHOT_TRANSITIONS, STORY_LIMITS, clippableShots, continuesFrom, shotClipCredits, shotClipRunning,
+    storyCaptions, storyMinuteCredits, storyMusicVolume, storyRenderPlan, storyVideoModel, takeIsRunning,
+    type ModelCatalogEntry, type RenderResolution, type Scene, type Shot, type ShotTransition, type StoryRecord, type Take,
 } from "@fantasmai/contracts";
 import { formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
 import { File as LocalFile } from "expo-file-system";
 import { useState } from "react";
-import { ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -148,6 +149,13 @@ function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean
         },
         onSuccess: (result) => storyChanged(result.story),
     });
+    const updateStyle = useMutation({
+        mutationFn: (change: Partial<StoryRecord["style"]>) => api.updateStory(story.id, { version: story.version, style: { ...story.style, ...change } }),
+        onSuccess: (result) => storyChanged(result.story),
+    });
+    const VOLUME_STEPS = [0, 20, 35, 50, 75, 100] as const;
+    const currentVolume = Math.round(storyMusicVolume(story) * 100);
+    const captionsOn = storyCaptions(story);
     const [picking, setPicking] = useState(false);
     const pickMusic = async () => {
         setPicking(true);
@@ -183,7 +191,20 @@ function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean
                     onPress={setMusic.isPending || picking ? undefined : () => void pickMusic()} />}
         </Row>
         <Text style={{ color: theme.textMuted, fontSize: 12, lineHeight: 17 }}>{t("story.musicHint")}</Text>
+        {story.style.musicAssetId ? <>
+            <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600", paddingTop: space.xs }}>{t("story.musicVolume")}</Text>
+            <Row>
+                {VOLUME_STEPS.map((pct) => <Chip key={pct} label={`${pct}%`} selected={Math.abs(currentVolume - pct) <= 5}
+                    onPress={updateStyle.isPending ? undefined : () => updateStyle.mutate({ musicVolume: pct / 100 })} />)}
+            </Row>
+        </> : null}
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: space.xs }}>
+            <Text style={{ color: theme.text, fontSize: 14, fontWeight: "600" }}>{t("story.captions")}</Text>
+            <Switch value={captionsOn} disabled={updateStyle.isPending} onValueChange={(captions) => updateStyle.mutate({ captions })}
+                accessibilityLabel={t("story.captions")} />
+        </View>
         {setMusic.error ? <Failure error={setMusic.error} reload={reload} /> : null}
+        {updateStyle.error ? <Failure error={updateStyle.error} reload={reload} /> : null}
         <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600", paddingTop: space.xs }}>{t("story.quality")}</Text>
         <Row>
             {(["720p", "1080p"] as const).map((value) => <Chip key={value} label={t(`story.quality_${value}`)} selected={resolution === value}
@@ -192,6 +213,7 @@ function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean
         {plan ? <>
             {stills ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.renderStills", { count: stills })}</Text> : null}
             {plan.skipped ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticSkipped", { count: plan.skipped })}</Text> : null}
+            {plan.hidden ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.hiddenCount", { count: plan.hidden })}</Text> : null}
             {busy && !running ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.renderWait")}</Text> : null}
         </> : <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticNoKeyframes")}</Text>}
         <PrimaryButton
@@ -236,12 +258,44 @@ function ShotClip({ story, shot, number, open, previous, onToggle, model, onFail
         onSuccess: ({ story: next }) => storyChanged(next),
         onError: onFailure,
     });
+    const patchShot = useMutation({
+        mutationFn: (body: { transition?: ShotTransition; clipTrim?: { startSec: number; endSec: number } | null; hidden?: boolean }) =>
+            api.updateShot(story.id, shot.id, { version: story.version, ...body }),
+        onMutate: () => onFailure(undefined),
+        onSuccess: ({ story: next }) => storyChanged(next),
+        onError: onFailure,
+    });
     const generate = useMutation({
         mutationFn: () => api.generateClip(story.id, shot.id, { modelId: model?.id, note: note.trim() || undefined }),
         onMutate: () => onFailure(undefined),
         onSuccess: (result) => { storyChanged(result.story, { charged: true }); setNote(""); },
         onError: onFailure,
     });
+    const clipLen = shot.clipSec ?? 0;
+    const savedStart = shot.clipTrim?.startSec ?? 0;
+    const savedEnd = shot.clipTrim?.endSec ?? clipLen;
+    const [trimStart, setTrimStart] = useState(savedStart);
+    const [trimEnd, setTrimEnd] = useState(savedEnd);
+    const trimKey = `${shot.clipAssetId ?? ""}:${savedStart}:${savedEnd}:${clipLen}`;
+    const [trimBase, setTrimBase] = useState(trimKey);
+    if (trimBase !== trimKey) {
+        setTrimBase(trimKey);
+        setTrimStart(savedStart);
+        setTrimEnd(savedEnd);
+    }
+    const trimChanged = Math.abs(trimStart - savedStart) > 0.01 || Math.abs(trimEnd - savedEnd) > 0.01;
+    const effectiveClipSec = shot.clipTrim ? shot.clipTrim.endSec - shot.clipTrim.startSec : clipLen || shot.durationSec;
+    const voiceOver = shot.clipAssetId && shot.voiceSec ? shot.voiceSec - effectiveClipSec : 0;
+    const stepTrim = (edge: "start" | "end", delta: number) => {
+        if (edge === "start") {
+            const next = Math.round(Math.max(0, Math.min(trimEnd - MIN_TRIM_SEC, trimStart + delta)) * 10) / 10;
+            setTrimStart(next);
+        } else {
+            const next = Math.round(Math.min(clipLen, Math.max(trimStart + MIN_TRIM_SEC, trimEnd + delta)) * 10) / 10;
+            setTrimEnd(next);
+        }
+    };
+    const secLabel = (val: number) => formatNumber(i18n.language, val, { style: "unit", unit: "second", unitDisplay: "short", minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const running = shot.clipTakes.some(takeIsRunning);
     const label = t("story:shot.label", { number: number + 1 });
     const seconds = formatNumber(i18n.language, shot.durationSec, { style: "unit", unit: "second", unitDisplay: "short" });
@@ -256,7 +310,7 @@ function ShotClip({ story, shot, number, open, previous, onToggle, model, onFail
 
     return <Card>
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}, ${status}`} onPress={onToggle}
-            style={({ pressed }) => ({ flexDirection: "row", gap: space.md, alignItems: "center", opacity: pressed ? 0.7 : 1 })}>
+            style={({ pressed }) => ({ flexDirection: "row", gap: space.md, alignItems: "center", opacity: pressed ? 0.7 : shot.hidden ? 0.55 : 1 })}>
             <View>
                 <Keyframe assetId={shot.keyframeAssetId} running={false} size={THUMB[story.aspect]} />
                 {shot.clipAssetId || running ? <View style={{ position: "absolute", right: 3, bottom: 3, width: 22, height: 22, borderRadius: 11, backgroundColor: "rgba(0, 0, 0, 0.55)", alignItems: "center", justifyContent: "center" }}>
@@ -264,16 +318,57 @@ function ShotClip({ story, shot, number, open, previous, onToggle, model, onFail
                 </View> : null}
             </View>
             <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: "600" }}>{[label, seconds, shot.camera].filter(Boolean).join(" · ")}</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap" }}>
+                    <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: "600" }}>{[label, seconds, shot.camera].filter(Boolean).join(" · ")}</Text>
+                    {shot.hidden ? <View style={{ backgroundColor: theme.surfaceMuted, paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.sm }}>
+                        <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: "600" }}>{t("story.leftOutBadge")}</Text>
+                    </View> : null}
+                </View>
                 <Text numberOfLines={open ? undefined : 2} style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{shot.description}</Text>
                 {people.length ? <Text style={{ color: theme.textMuted, fontSize: 12 }}>{formatList(i18n.language, people)}</Text> : null}
                 <Text style={{ color: theme.textMuted, fontSize: 12 }}>{status}</Text>
+                {voiceOver > 0.05 ? <Text style={{ color: theme.danger, fontSize: 12 }}>{t("story.lineCut", { seconds: secLabel(voiceOver) })}</Text> : null}
                 {previous ? <Text style={{ color: theme.textMuted, fontSize: 12 }}>{t("story.clipContinues")}</Text> : null}
             </View>
             <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={theme.textMuted} />
         </Pressable>
         {open ? <>
             {shot.clipAssetId ? <ShotClipPlayer assetId={shot.clipAssetId} aspect={RATIO[story.aspect]} label={t("story.clipLabel", { shot: label })} /> : null}
+            {shot.clipAssetId && clipLen > MIN_TRIM_SEC ? <View style={{ gap: space.xs, paddingTop: space.xs }}>
+                <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600" }}>{t("story.trimTitle")}</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm }}>
+                    <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.trimStart")}: {secLabel(trimStart)}</Text>
+                    <Row>
+                        <Chip label="-0.5s" onPress={patchShot.isPending ? undefined : () => stepTrim("start", -0.5)} />
+                        <Chip label="+0.5s" onPress={patchShot.isPending ? undefined : () => stepTrim("start", 0.5)} />
+                    </Row>
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm }}>
+                    <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.trimEnd")}: {secLabel(trimEnd)}</Text>
+                    <Row>
+                        <Chip label="-0.5s" onPress={patchShot.isPending ? undefined : () => stepTrim("end", -0.5)} />
+                        <Chip label="+0.5s" onPress={patchShot.isPending ? undefined : () => stepTrim("end", 0.5)} />
+                    </Row>
+                </View>
+                <Text style={{ color: theme.textMuted, fontSize: 12 }}>{t("story.trimKept", { kept: secLabel(trimEnd - trimStart), length: secLabel(clipLen) })}</Text>
+                <Row>
+                    {trimChanged ? <Chip label={t("story.saveTrim")} selected onPress={patchShot.isPending ? undefined : () => patchShot.mutate({
+                        clipTrim: trimStart <= 0.05 && trimEnd >= clipLen - 0.05 ? null : { startSec: trimStart, endSec: trimEnd },
+                    })} /> : null}
+                    {shot.clipTrim ? <Chip label={t("story.untrim")} onPress={patchShot.isPending ? undefined : () => patchShot.mutate({ clipTrim: null })} /> : null}
+                </Row>
+            </View> : null}
+            <View style={{ gap: space.xs, paddingTop: space.xs }}>
+                <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600" }}>{t("story.transitionInto")}</Text>
+                <Row>
+                    {SHOT_TRANSITIONS.map((transition) => <Chip key={transition} label={t(`story:transition.${transition}`)} selected={shot.transition === transition}
+                        onPress={patchShot.isPending || shot.transition === transition ? undefined : () => patchShot.mutate({ transition })} />)}
+                </Row>
+                <Row>
+                    <Chip icon={shot.hidden ? "eye-outline" : "eye-off-outline"} label={shot.hidden ? t("story.putBack") : t("story.leaveOut")} selected={Boolean(shot.hidden)}
+                        onPress={patchShot.isPending ? undefined : () => patchShot.mutate({ hidden: !shot.hidden })} />
+                </Row>
+            </View>
             <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600", paddingTop: space.xs }}>{t("story.clips")}</Text>
             {again ? <>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingTop: 6, paddingRight: space.sm }}>

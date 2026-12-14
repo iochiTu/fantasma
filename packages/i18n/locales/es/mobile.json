@@ -54,7 +54,10 @@
     "stopping": "Deteniendo…",
     "stopped": "Detenido",
     "stoppedHint": "Se te devolvieron los créditos de este clip.",
-    "noModel": "No hay ningún modelo de video disponible en este momento."
+    "noModel": "No hay ningún modelo de video disponible en este momento.",
+    "frames": "Fotogramas inicial y final (opcional)",
+    "firstFrame": "Primer fotograma",
+    "lastFrame": "Último fotograma"
   },
   "shortStory": {
     "targetLength": "Duración objetivo",
@@ -98,7 +101,10 @@
     "rendering": "Montando tu video…",
     "renderHint": "Tarda alrededor de un minuto. Puedes salir de esta pantalla.",
     "newShort": "Nuevo short",
-    "confirmDiscard": "Toca de nuevo para descartar este short"
+    "confirmDiscard": "Toca de nuevo para descartar este short",
+    "overwriteTitle": "¿Reemplazar tu short actual?",
+    "overwriteBody": "Ya tienes una historia corta en curso. Escribir una nueva la reemplazará (los clips generados permanecen en tu biblioteca).",
+    "overwriteConfirm": "Reemplazar"
   },
   "story": {
     "title": "Historia",
@@ -318,7 +324,34 @@
     "quality_720p": "720p",
     "quality_1080p": "1080p · más nítido",
     "costSoFar": "Esta historia lleva {{credits}} hasta ahora.",
-    "costPerMinute": "Esta historia lleva {{credits}} hasta ahora: unos {{perMinute}} por minuto terminado."
+    "costPerMinute": "Esta historia lleva {{credits}} hasta ahora: unos {{perMinute}} por minuto terminado.",
+    "missingShot": "Cada toma necesita una descripción.",
+    "editShot": "Editar toma",
+    "removeShot": "Quitar toma",
+    "addShot": "Añadir toma",
+    "shotDescription": "Qué muestra la cámara…",
+    "shotCamera": "Cámara (opcional): p. ej. travelling lento",
+    "shotDuration": "Duración de la toma",
+    "shotDialogue": "Diálogo (opcional): Personaje: Frase",
+    "shotVoiceover": "Voz en off (opcional)",
+    "lens": "Óptica y encuadre (opcional): p. ej. 35 mm anamórfico",
+    "negative": "Evitar (opcional): p. ej. textos superpuestos, logotipos",
+    "characterVoice": "Voz del personaje",
+    "storyVoiceDefault": "Predeterminada de la historia",
+    "musicVolume": "Volumen de la música",
+    "captions": "Subtítulos",
+    "hiddenCount_one": "{{count}} toma se omite del render.",
+    "hiddenCount_other": "{{count}} tomas se omiten del render.",
+    "leftOutBadge": "Omitida",
+    "lineCut": "La voz dura {{seconds}} más que el clip y se cortará.",
+    "trimTitle": "Recortar clip",
+    "trimStart": "Inicio",
+    "trimEnd": "Fin",
+    "trimKept": "Reproduce {{kept}} de {{length}}.",
+    "saveTrim": "Guardar recorte",
+    "untrim": "Restablecer recorte",
+    "leaveOut": "Omitir del video",
+    "putBack": "Volver a incluir"
   },
   "projects": {
     "title": "Proyectos",

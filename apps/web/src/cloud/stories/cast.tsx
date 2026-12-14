@@ -13,7 +13,14 @@ import { Card } from "./cards";
 import { AssetImage } from "./media";
 import type { ShotActions } from "./shot";
 
-export const STYLE_PRESETS = ["cinematic", "animation3d", "anime", "watercolor", "documentary", "noir"] as const;
+export const STYLE_PRESETS = [
+    { value: "cinematic", key: "cinematic" },
+    { value: "3d animation", key: "animation3d" },
+    { value: "anime", key: "anime" },
+    { value: "watercolor", key: "watercolor" },
+    { value: "documentary", key: "documentary" },
+    { value: "film noir", key: "noir" },
+] as const;
 
 const VOICE_KEYS = {
     "calm-woman": "cloud.stories.voices.calmWoman",
@@ -230,8 +237,8 @@ export function CastAndLookEditor({ story, imageModel, actions }: {
     return <div className="flex flex-col gap-6">
         <Card title={t("cloud.stories.cast.styleTitle")} hint={t("cloud.stories.cast.styleHint")}>
             <div className="flex flex-wrap gap-1.5">
-                {STYLE_PRESETS.map((value) => <Button key={value} type="button" size="xs" variant={preset === value ? "default" : "outline"}
-                    onClick={() => { setPreset(value); setStyleDirty(true); }}>{t(`story:stylePresets.${value}`)}</Button>)}
+                {STYLE_PRESETS.map((item) => <Button key={item.value} type="button" size="xs" variant={preset === item.value ? "default" : "outline"}
+                    onClick={() => { setPreset(item.value); setStyleDirty(true); }}>{t(`story:stylePresets.${item.key}`)}</Button>)}
             </div>
             <div className="grid gap-3 md:grid-cols-2">
                 <label className="flex flex-col gap-1 text-xs">

@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { STORY_LIMITS, storyImageModel, takeIsRunning, type AspectRatio, type Character, type Location, type StoryRecord, type StoryUpdateRequestInput, type Take } from "@fantasmai/contracts";
+import { SPEECH_VOICES, STORY_LIMITS, storyImageModel, takeIsRunning, type AspectRatio, type Character, type Location, type SpeechVoice, type StoryRecord, type StoryUpdateRequestInput, type Take } from "@fantasmai/contracts";
 import { formatDuration, formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
@@ -12,9 +12,17 @@ import { Failure, STYLE_PRESETS, StepNav, useFieldStyle } from "./story";
 import { RefImages, RefThumb } from "./storyRefs";
 import { Card, Chip, PrimaryButton, Row, SectionLabel, TextButton } from "./ui";
 
+const VOICE_KEYS = {
+    "calm-woman": "story.voices.calmWoman",
+    "wise-woman": "story.voices.wiseWoman",
+    "friendly-man": "story.voices.friendlyMan",
+    "deep-man": "story.voices.deepMan",
+    "patient-man": "story.voices.patientMan",
+} as const satisfies Record<SpeechVoice, string>;
+
 type Kind = "character" | "location";
 type Item = Character | Location;
-type ItemPatch = { description?: string; refAssetIds?: string[]; locked?: boolean };
+type ItemPatch = { description?: string; refAssetIds?: string[]; locked?: boolean; voiceId?: string };
 
 const inputOf = (item: Item) => ({
     id: item.id, name: item.name, description: item.description, refAssetIds: item.refAssetIds,
@@ -23,13 +31,23 @@ const inputOf = (item: Item) => ({
 
 /** A PATCH changing one character or location; the rest of the list goes as saved. */
 function itemUpdate(story: StoryRecord, kind: Kind, id: string, patch: ItemPatch): StoryUpdateRequestInput {
-    const apply = (item: Item) => (item.id === id ? { ...inputOf(item), ...patch } : inputOf(item));
+    const apply = (item: Item) => {
+        if (item.id !== id) return inputOf(item);
+        const merged = { ...inputOf(item), ...patch };
+        if (patch.voiceId === undefined && "voiceId" in patch) delete merged.voiceId;
+        return merged;
+    };
     return kind === "character" ? { version: story.version, cast: story.cast.map(apply) } : { version: story.version, locations: story.locations.map(apply) };
 }
 
-type StyleDraft = { preset: string; palette: string; lighting: string; refAssetIds: string[] };
-const styleOf = (story: StoryRecord): StyleDraft => ({ preset: story.style.preset, palette: story.style.palette, lighting: story.style.lighting, refAssetIds: story.style.refAssetIds });
-const tidyStyle = (style: StyleDraft): StyleDraft => ({ ...style, palette: style.palette.trim(), lighting: style.lighting.trim() });
+type StyleDraft = { preset: string; palette: string; lighting: string; lens: string; negative: string; refAssetIds: string[] };
+const styleOf = (story: StoryRecord): StyleDraft => ({
+    preset: story.style.preset, palette: story.style.palette, lighting: story.style.lighting,
+    lens: story.style.lens, negative: story.style.negative, refAssetIds: story.style.refAssetIds,
+});
+const tidyStyle = (style: StyleDraft): StyleDraft => ({
+    ...style, palette: style.palette.trim(), lighting: style.lighting.trim(), lens: style.lens.trim(), negative: style.negative.trim(),
+});
 
 /** Sheet tile sizes: characters are drawn three times side by side (16:9); places are framed like the story. */
 export const TILE: Record<AspectRatio, { width: number; height: number }> = { "16:9": { width: 128, height: 72 }, "9:16": { width: 54, height: 96 }, "1:1": { width: 84, height: 84 } };
@@ -81,6 +99,10 @@ export function CastStep({ story, reload, onBack, onNext }: { story: StoryRecord
                 placeholder={t("story.palette")} placeholderTextColor={theme.textMuted} accessibilityLabel={t("story.palette")} style={field} />
             <TextInput value={style.lighting} onChangeText={(lighting) => setStyle((current) => ({ ...current, lighting }))} editable={!saveStyle.isPending} maxLength={300}
                 placeholder={t("story.lighting")} placeholderTextColor={theme.textMuted} accessibilityLabel={t("story.lighting")} style={field} />
+            <TextInput value={style.lens} onChangeText={(lens) => setStyle((current) => ({ ...current, lens }))} editable={!saveStyle.isPending} maxLength={300}
+                placeholder={t("story.lens")} placeholderTextColor={theme.textMuted} accessibilityLabel={t("story.lens")} style={field} />
+            <TextInput value={style.negative} onChangeText={(negative) => setStyle((current) => ({ ...current, negative }))} editable={!saveStyle.isPending} maxLength={300}
+                placeholder={t("story.negative")} placeholderTextColor={theme.textMuted} accessibilityLabel={t("story.negative")} style={field} />
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.styleImagesHint")}</Text>
             <RefImages ids={style.refAssetIds} onChange={(refAssetIds) => setStyle((current) => ({ ...current, refAssetIds }))} editable={!saveStyle.isPending} />
             {styleDirty ? <>
@@ -119,7 +141,7 @@ function SheetCard({ story, kind, item, modelId, price, blocked, footnote, onFai
     const { t } = useTranslation(["mobile", "common", "errors"]);
     const theme = useTheme();
     const field = useFieldStyle();
-    const saved = { description: item.description, refAssetIds: item.refAssetIds };
+    const saved = { description: item.description, refAssetIds: item.refAssetIds, voiceId: "voiceId" in item ? item.voiceId : undefined };
     const savedKey = JSON.stringify(saved);
     const [draft, setDraft] = useState(saved);
     const [base, setBase] = useState(savedKey);
@@ -128,7 +150,7 @@ function SheetCard({ story, kind, item, modelId, price, blocked, footnote, onFai
         setDraft(saved);
     }
     const [note, setNote] = useState("");
-    const edits = { description: draft.description.trim(), refAssetIds: draft.refAssetIds };
+    const edits = { description: draft.description.trim(), refAssetIds: draft.refAssetIds, ...(kind === "character" ? { voiceId: draft.voiceId } : {}) };
     const dirty = JSON.stringify(edits) !== savedKey;
     const save = useMutation({
         mutationFn: (patch: ItemPatch) => api.updateStory(story.id, itemUpdate(story, kind, item.id, { ...edits, ...patch })),
@@ -175,6 +197,15 @@ function SheetCard({ story, kind, item, modelId, price, blocked, footnote, onFai
             <TextInput value={draft.description} onChangeText={(description) => setDraft((current) => ({ ...current, description }))} editable={editable} multiline maxLength={1000}
                 placeholder={kind === "character" ? t("story.characterLook") : t("story.backgroundLook")} placeholderTextColor={theme.textMuted}
                 accessibilityLabel={kind === "character" ? t("story.characterLook") : t("story.backgroundLook")} style={[field, { minHeight: 60, textAlignVertical: "top" }]} />
+            {kind === "character" ? <>
+                <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600" }}>{t("story.characterVoice")}</Text>
+                <Row>
+                    <Chip label={t("story.storyVoiceDefault")} selected={!draft.voiceId}
+                        onPress={editable ? () => setDraft((current) => ({ ...current, voiceId: undefined })) : undefined} />
+                    {SPEECH_VOICES.map((voice) => <Chip key={voice} label={t(VOICE_KEYS[voice])} selected={draft.voiceId === voice}
+                        onPress={editable ? () => setDraft((current) => ({ ...current, voiceId: voice })) : undefined} />)}
+                </Row>
+            </> : null}
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>{kind === "character" ? t("story.characterImagesHint") : t("story.backgroundImagesHint")}</Text>
             <RefImages ids={draft.refAssetIds} onChange={(refAssetIds) => setDraft((current) => ({ ...current, refAssetIds }))} editable={editable} />
             {dirty ? <Row style={{ justifyContent: "flex-end" }}>
