@@ -11,7 +11,7 @@ import { storiesApi, useAsset } from "./api";
 import { openBuyCredits } from "../billing";
 import { useCredits } from "../credits";
 import { ReportContentButton } from "../report";
-import { AssetVideo } from "./media";
+import { AssetAudio, AssetVideo } from "./media";
 import type { ShotActions } from "./shot";
 
 const VOICE_KEYS = {
@@ -201,7 +201,12 @@ export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy:
                     if (picked) void setMusic(picked);
                 }} />
                 {story.style.musicAssetId
-                    ? <Chip selected disabled={savingMusic} onClick={() => void setMusic(null)}><X className="size-3.5" aria-hidden />{savingMusic ? t("cloud.stories.music.saving") : t("cloud.stories.music.remove")}</Chip>
+                    ? <div className="flex flex-col gap-2">
+                        <div>
+                            <Chip selected disabled={savingMusic} onClick={() => void setMusic(null)}><X className="size-3.5" aria-hidden />{savingMusic ? t("cloud.stories.music.saving") : t("cloud.stories.music.remove")}</Chip>
+                        </div>
+                        <AssetAudio assetId={story.style.musicAssetId} label={t("cloud.stories.music.label")} />
+                    </div>
                     : <Chip selected={false} disabled={savingMusic} onClick={() => file.current?.click()}><Music className="size-3.5" aria-hidden />{savingMusic ? t("cloud.stories.music.saving") : t("cloud.stories.music.add")}</Chip>}
             </div>
             <p className="text-xs text-muted-foreground">{t("cloud.stories.music.hint")}</p>

@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import {
     FALLBACK_CLIP_SECONDS, MIN_TRIM_SEC, SHOT_TRANSITIONS, STORY_LIMITS, animaticPlan, clippableShots, continuesFrom, sceneShotsDraftRequestSchema,
-    shotClipRunning, shotClipSeconds, shotNeedsKeyframe, shotNeedsVoice, shotUpdateRequestSchema, shotVoiceLine, snapDuration,
+    shotClipRunning, shotClipSeconds, shotNeedsKeyframe, shotNeedsVoice, shotUpdateRequestSchema, shotVoice, shotVoiceLine, snapDuration,
     storyAnimaticRequestSchema, storyBatchRequestSchema, storyClipRequestSchema, storyClipResolution, storyCreateRequestSchema, storyKeyframeRequestSchema,
-    storyImageModel, storyRenderPlan, storyRenderRequestSchema, storySpeechModel, storyVideoModel, storyVoice, storyScriptDraftRequestSchema,
+    storyImageModel, storyRenderPlan, storyRenderRequestSchema, storySpeechModel, storyVideoModel, storyScriptDraftRequestSchema,
     storyScriptRequestSchema, storySheetRequestSchema, storyUpdateRequestSchema, takeIsRunning, textCredits,
     type AspectRatio, type Character, type CharacterFields, type CharacterInput, type Location, type LocationFields, type LocationInput, type ModelCatalogEntry,
     storyShots, type Scene, type SceneInput, type Shot, type StoryBatch, type StoryRecord, type StoryRenderPlan, type StorySummary, type StyleBible,
@@ -492,7 +492,7 @@ export class StoryService {
         if (!text) throw new ApiError("VALIDATION_FAILED", { shotId: ["no_line"] });
         const model = catalog.get(storySpeechModel(catalog.publicEntries())?.id ?? "");
         if (!model?.enabled || model.kind !== "audio") throw new ApiError("MODEL_UNAVAILABLE");
-        const { takeId } = await jobs.create(user, { kind: "audio", modelId: model.id, text, voice: storyVoice(story), language: story.contentLocale }, {
+        const { takeId } = await jobs.create(user, { kind: "audio", modelId: model.id, text, voice: shotVoice(story, shot), language: story.contentLocale }, {
             apiKeyId, idempotencyKey, storyTake: { storyId, target: "voice", targetId: shot.id },
         });
         return { story: await this.get(user.id, storyId), takeId: takeId! };

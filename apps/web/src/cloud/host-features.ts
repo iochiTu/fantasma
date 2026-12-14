@@ -7,6 +7,7 @@ import { CloudExternalAgentPanel } from "./agents";
 import { CLOUD_GROUP_ID, catalogEntries, catalogEntry, workbenchCapability } from "./channels";
 import { MAX_IMAGES_PER_JOB } from "./generation-options";
 import { formatModelPrices } from "./model-settings";
+import { HomeStoriesTab, SidebarStoriesSection } from "./stories/widgets";
 
 const VOICE_KEYS = {
     "calm-woman": "workbench:cloud.stories.voices.calmWoman",
@@ -84,5 +85,7 @@ export function registerCloudHostFeatures() {
         hiddenCapabilities: hasAudio ? [] : ["audio"],
         describeModel: describeCloudModel,
         modelConstraints: cloudModelConstraints,
+        sidebarSection: SidebarStoriesSection,
+        homeMode: { id: "stories", label: () => t("workbench:cloud.stories.title"), Component: HomeStoriesTab },
     });
 }

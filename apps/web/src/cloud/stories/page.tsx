@@ -1,58 +1,236 @@
-import type { StorySummary } from "@fantasmai/contracts";
+import { ASPECT_RATIO_KEYS, RENDER_LIMITS, STORY_LIMITS, STORY_TARGETS_SEC, type AspectRatio, type StorySummary } from "@fantasmai/contracts";
 import { formatDuration, formatRelativeTime } from "@fantasmai/i18n";
 import type { PluginPage } from "@infinite-canvas/plugin-sdk";
 import { pages } from "@infinite-canvas/plugin-sdk/builtin";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
+import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
+import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
+import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { t } from "@workbench/lib/i18n";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
-import { Clapperboard, Loader2, Smartphone } from "lucide-react";
+import { Dialog } from "radix-ui";
+import { Clapperboard, Loader2, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import { storiesApi } from "./api";
+import { STYLE_PRESETS } from "./cast";
 import { useStories } from "./state";
 import { Storyboard, problemText } from "./storyboard";
 
 export const STORIES_PAGE_ID = "builtin:fantasmai-stories";
 
-/** The Stories page: the user's long-form stories; `?story=<id>` opens one's Storyboard. */
-function StoriesPage() {
-    const [params, setParams] = useSearchParams();
-    const storyId = params.get("story");
-    const open = (id: string | null) => setParams(id ? { story: id } : {});
+const ASPECTS: readonly AspectRatio[] = ["16:9", "9:16", "1:1"];
+const TARGETS = STORY_TARGETS_SEC.filter((sec) => sec <= RENDER_LIMITS.maxDurationSec);
+
+/** First-class `/stories` and `/stories/:id` route component. */
+export function StoriesRoute() {
+    const { id } = useParams<{ id?: string }>();
+    const navigate = useNavigate();
     return <div className="h-full overflow-y-auto">
-        {storyId ? <Storyboard storyId={storyId} onBack={() => open(null)} /> : <StoryList onOpen={open} />}
+        {id ? <Storyboard storyId={id} onBack={() => navigate("/stories")} />
+            : <StoryList onOpen={(storyId, view) => navigate(view ? `/stories/${encodeURIComponent(storyId)}?view=${view}` : `/stories/${encodeURIComponent(storyId)}`)} />}
     </div>;
 }
 
-function StoryList({ onOpen }: { onOpen: (id: string) => void }) {
-    const { t: translate } = useTranslation(["workbench", "common"]);
+/** Legacy `/extensions/builtin%3Afantasmai-stories` redirect so older bookmarks open the first-class route. */
+function LegacyStoriesRedirect() {
+    const [params] = useSearchParams();
+    const storyId = params.get("story");
+    const view = params.get("view");
+    const to = storyId
+        ? `/stories/${encodeURIComponent(storyId)}${view ? `?view=${encodeURIComponent(view)}` : ""}`
+        : "/stories";
+    return <Navigate to={to} replace />;
+}
+
+function StoryList({ onOpen }: { onOpen: (id: string, view?: string) => void }) {
+    const { t: translate, i18n } = useTranslation(["workbench", "common", "story"]);
     const { stories, error, reload } = useStories();
+    const [params, setParams] = useSearchParams();
+    const [createOpen, setCreateOpen] = useState(() => params.get("new") === "1");
+    const [deleteTarget, setDeleteTarget] = useState<StorySummary | null>(null);
+    const [deleting, setDeleting] = useState(false);
+
+    useEffect(() => {
+        if (params.get("new") === "1") {
+            setCreateOpen(true);
+            setParams((current) => {
+                const next = new URLSearchParams(current);
+                next.delete("new");
+                return next;
+            }, { replace: true });
+        }
+    }, [params, setParams]);
+
+    const confirmDelete = async () => {
+        if (!deleteTarget || deleting) return;
+        setDeleting(true);
+        try {
+            await storiesApi.delete(deleteTarget.id);
+            toast.success(translate("cloud.stories.deleted"), workbenchMessageOptions.success);
+            setDeleteTarget(null);
+            reload();
+        } catch (err) {
+            toast.error(problemText(err, translate("common:status.error")), workbenchMessageOptions.error);
+        } finally {
+            setDeleting(false);
+        }
+    };
+
     return <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-6">
-        <header className="flex flex-col gap-1">
-            <h1 className="text-2xl font-semibold">{translate("cloud.stories.title")}</h1>
-            <p className="text-sm text-muted-foreground">{translate("cloud.stories.listHint")}</p>
+        <header className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
+                <h1 className="text-2xl font-semibold">{translate("cloud.stories.title")}</h1>
+                <p className="text-sm text-muted-foreground">{translate("cloud.stories.listHint")}</p>
+            </div>
+            <Button type="button" onClick={() => setCreateOpen(true)}>
+                <Plus className="size-4" aria-hidden />{translate("cloud.stories.newStory")}
+            </Button>
         </header>
+
         {error && !stories ? <div className="flex flex-col items-start gap-3">
             <p className="text-sm text-destructive">{problemText(error, translate("cloud.stories.loadFailed"))}</p>
             <Button type="button" variant="outline" onClick={reload}>{translate("common:actions.retry")}</Button>
         </div> : !stories ? <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden />{translate("common:status.loading")}</div>
-            : stories.length ? <ul className="flex flex-col gap-2">{stories.map((story) => <StoryItem key={story.id} story={story} onOpen={() => onOpen(story.id)} />)}</ul>
-            : <div className="flex items-start gap-3 rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground">
-                <Smartphone className="mt-0.5 size-5 shrink-0" aria-hidden />
-                <p>{translate("cloud.stories.empty")}</p>
+            : stories.length ? <ul className="flex flex-col gap-2">
+                {stories.map((story) => <StoryItem key={story.id} story={story} onOpen={() => onOpen(story.id)} onDelete={() => setDeleteTarget(story)} />)}
+            </ul>
+            : <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+                <Clapperboard className="size-8 opacity-50" aria-hidden />
+                <p className="max-w-md">{translate("cloud.stories.empty")}</p>
+                <Button type="button" size="sm" onClick={() => setCreateOpen(true)}>
+                    <Plus className="size-4" aria-hidden />{translate("cloud.stories.newStory")}
+                </Button>
             </div>}
+
+        <NewStoryDialog open={createOpen} onOpenChange={setCreateOpen} locale={i18n.language}
+            onCreated={(createdId) => { setCreateOpen(false); onOpen(createdId, "script"); }} />
+
+        <Dialog.Root open={Boolean(deleteTarget)} onOpenChange={(open) => { if (!open && !deleting) setDeleteTarget(null); }}>
+            <Dialog.Portal>
+                <Dialog.Overlay className="fixed inset-0 z-[1100] bg-black/45" />
+                <Dialog.Content className="fixed left-1/2 top-1/2 z-[1100] w-[min(420px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-xl outline-none">
+                    <Dialog.Title className="text-base font-semibold">{translate("cloud.stories.deleteTitle")}</Dialog.Title>
+                    <Dialog.Description className="mt-2 text-sm text-muted-foreground">
+                        {translate("cloud.stories.deleteBody", { title: deleteTarget?.title || deleteTarget?.idea || "" })}
+                    </Dialog.Description>
+                    <footer className="mt-5 flex justify-end gap-2">
+                        <Button type="button" variant="outline" disabled={deleting} onClick={() => setDeleteTarget(null)}>{translate("common:actions.cancel")}</Button>
+                        <Button type="button" variant="destructive" disabled={deleting} onClick={() => void confirmDelete()}>
+                            {deleting ? translate("common:actions.deleting") : translate("common:actions.confirmDelete")}
+                        </Button>
+                    </footer>
+                </Dialog.Content>
+            </Dialog.Portal>
+        </Dialog.Root>
     </div>;
 }
 
-function StoryItem({ story, onOpen }: { story: StorySummary; onOpen: () => void }) {
-    const { t: translate, i18n } = useTranslation(["workbench", "story"]);
+function NewStoryDialog({ open, onOpenChange, locale, onCreated }: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    locale: string;
+    onCreated: (storyId: string) => void;
+}) {
+    const { t: translate } = useTranslation(["workbench", "common", "story"]);
+    const [idea, setIdea] = useState("");
+    const [title, setTitle] = useState("");
+    const [aspect, setAspect] = useState<AspectRatio>("16:9");
+    const [targetSec, setTargetSec] = useState<number>(180);
+    const [preset, setPreset] = useState<string>("cinematic");
+    const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState<string>();
+
+    const submit = async () => {
+        if (!idea.trim() || submitting) return;
+        setError(undefined);
+        setSubmitting(true);
+        try {
+            const { story } = await storiesApi.create({
+                idea: idea.trim(),
+                ...(title.trim() ? { title: title.trim() } : {}),
+                aspect,
+                targetSec,
+                contentLocale: locale,
+                style: { preset },
+            });
+            setIdea("");
+            setTitle("");
+            onCreated(story.id);
+        } catch (err) {
+            setError(problemText(err, translate("common:status.error")));
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    return <Dialog.Root open={open} onOpenChange={(next) => { if (!submitting) onOpenChange(next); }}>
+        <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-[1100] bg-black/45" />
+            <Dialog.Content className="fixed left-1/2 top-1/2 z-[1100] w-[min(520px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-xl outline-none">
+                <Dialog.Title className="text-base font-semibold">{translate("cloud.stories.newStory")}</Dialog.Title>
+                <Dialog.Description className="mt-1 text-sm text-muted-foreground">{translate("cloud.stories.newStoryHint")}</Dialog.Description>
+                <div className="mt-4 flex flex-col gap-4">
+                    <label className="flex flex-col gap-1.5 text-sm">
+                        <span className="text-xs font-medium text-muted-foreground">{translate("cloud.stories.author.ideaLabel")}</span>
+                        <Textarea rows={3} autoFocus value={idea} maxLength={STORY_LIMITS.ideaChars}
+                            placeholder={translate("cloud.stories.author.ideaPlaceholder")}
+                            onChange={(event) => setIdea(event.target.value)} />
+                    </label>
+                    <label className="flex flex-col gap-1.5 text-sm">
+                        <span className="text-xs font-medium text-muted-foreground">{translate("cloud.stories.author.titleLabel")}</span>
+                        <Input value={title} maxLength={STORY_LIMITS.titleChars}
+                            placeholder={translate("cloud.stories.author.titlePlaceholder")}
+                            onChange={(event) => setTitle(event.target.value)} />
+                    </label>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="flex flex-col gap-1.5">
+                            <span className="text-xs font-medium text-muted-foreground">{translate("cloud.stories.author.aspectLabel")}</span>
+                            <div className="flex flex-wrap gap-1.5">
+                                {ASPECTS.map((value) => <Button key={value} type="button" size="xs" variant={aspect === value ? "default" : "outline"}
+                                    onClick={() => setAspect(value)}>{translate(`story:aspect.${ASPECT_RATIO_KEYS[value]}`)}</Button>)}
+                            </div>
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                            <span className="text-xs font-medium text-muted-foreground">{translate("cloud.stories.author.lengthLabel")}</span>
+                            <div className="flex flex-wrap gap-1.5">
+                                {TARGETS.map((sec) => <Button key={sec} type="button" size="xs" variant={targetSec === sec ? "default" : "outline"}
+                                    onClick={() => setTargetSec(sec)}>{formatDuration(sec)}</Button>)}
+                            </div>
+                        </div>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                        <span className="text-xs font-medium text-muted-foreground">{translate("cloud.stories.cast.styleTitle")}</span>
+                        <div className="flex flex-wrap gap-1.5">
+                            {STYLE_PRESETS.map((value) => <Button key={value} type="button" size="xs" variant={preset === value ? "default" : "outline"}
+                                onClick={() => setPreset(value)}>{translate(`story:stylePresets.${value}`)}</Button>)}
+                        </div>
+                    </div>
+                    {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+                </div>
+                <footer className="mt-5 flex justify-end gap-2">
+                    <Button type="button" variant="outline" disabled={submitting} onClick={() => onOpenChange(false)}>{translate("common:actions.cancel")}</Button>
+                    <Button type="button" disabled={submitting || !idea.trim()} onClick={() => void submit()}>
+                        {submitting ? <Loader2 className="animate-spin" aria-hidden /> : null}{translate("cloud.stories.createStory")}
+                    </Button>
+                </footer>
+            </Dialog.Content>
+        </Dialog.Portal>
+    </Dialog.Root>;
+}
+
+function StoryItem({ story, onOpen, onDelete }: { story: StorySummary; onOpen: () => void; onDelete: () => void }) {
+    const { t: translate, i18n } = useTranslation(["workbench", "common", "story"]);
     const details = [
         translate(`story:steps.${story.step}`),
         translate("cloud.stories.shots", { count: story.shotCount }),
         story.durationSec ? formatDuration(story.durationSec) : "",
         translate("cloud.stories.updated", { time: formatRelativeTime(i18n.language, story.updatedAt) }),
     ].filter(Boolean);
-    return <li>
-        <button type="button" onClick={onOpen} className="flex w-full items-start gap-4 rounded-lg border border-border bg-card p-4 text-left hover:bg-accent/40">
+    return <li className="group flex items-start gap-2 rounded-lg border border-border bg-card transition hover:bg-accent/40">
+        <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-4 p-4 text-left">
             <Clapperboard className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
             <span className="flex min-w-0 flex-col gap-1">
                 <span className="font-medium">{story.title || story.idea}</span>
@@ -60,17 +238,21 @@ function StoryItem({ story, onOpen }: { story: StorySummary; onOpen: () => void 
                 <span className="text-xs text-muted-foreground">{details.join(" · ")}</span>
             </span>
         </button>
+        <Button type="button" size="icon-sm" variant="ghost" aria-label={translate("cloud.stories.deleteStory")} onClick={onDelete}
+            className="mr-2 mt-3 shrink-0 text-muted-foreground opacity-60 hover:text-destructive group-hover:opacity-100">
+            <Trash2 className="size-4" aria-hidden />
+        </Button>
     </li>;
 }
 
-/** Adds Stories to the sidebar (cloud mode only: stories live on the server). */
+/** Keeps the legacy plugin URL working as a redirect without duplicating the first-class `/stories` nav item. */
 export function registerStoriesPage() {
     const page: PluginPage = {
         id: STORIES_PAGE_ID,
         get title() { return t("workbench:cloud.stories.title"); },
         icon: <Clapperboard className="size-4" aria-hidden />,
-        navigation: true,
-        Content: StoriesPage,
+        navigation: false,
+        Content: LegacyStoriesRedirect,
     };
     return builtinPlugin.extensions.contribute(pages, { id: STORIES_PAGE_ID, value: page });
 }

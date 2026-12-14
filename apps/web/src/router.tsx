@@ -2,6 +2,8 @@ import { PluginPageView } from "@infinite-canvas/workbench/components/plugins/pl
 import { createBrowserRouter, Outlet } from "react-router-dom";
 
 import { AnalyticsTracker } from "@/components/layout/analytics-tracker";
+import { cloudEnabled } from "@/cloud/config";
+import { StoriesRoute } from "@/cloud/stories/page";
 import UserLayout from "@infinite-canvas/workbench/layouts/user-layout";
 import AssetsPage from "@infinite-canvas/workbench/pages/assets";
 import CanvasPage from "@infinite-canvas/workbench/pages/canvas";
@@ -29,6 +31,10 @@ export const router = createBrowserRouter([
             { path: "/prompts", element: <PromptsPage /> },
             { path: "/canvas", element: <CanvasPage /> },
             { path: "/canvas/:id", element: <CanvasProjectPage /> },
+            ...(cloudEnabled ? [
+                { path: "/stories", element: <StoriesRoute /> },
+                { path: "/stories/:id", element: <StoriesRoute /> },
+            ] : []),
             { path: "*", element: <NotFound /> },
         ],
     },

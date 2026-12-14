@@ -28,9 +28,10 @@ import { stageCreateDraft } from "@workbench/services/create/draft";
 import { greetingKey } from "@workbench/lib/greeting";
 import { useCanvasStore } from "@workbench/stores/canvas/use-canvas-store";
 import { useConfigStore, useEffectiveConfig } from "@workbench/stores/use-config-store";
+import { useHostFeatures } from "@workbench/services/host-features";
 import type { CreateMode } from "@workbench/services/create/logs";
 
-type HomeMode = "create" | "canvas";
+type HomeMode = string;
 
 const HOME_SECTION_EASE = [0.22, 1, 0.36, 1] as const;
 const MATERIALS_LOAD_AHEAD = 480;
@@ -43,6 +44,7 @@ export default function HomePage() {
     const openConfigDialog = useConfigStore((state) => state.openConfigDialog);
     const projects = useCanvasStore((state) => state.projects);
     const hydrated = useCanvasStore((state) => state.hydrated);
+    const homeMode = useHostFeatures().homeMode;
     const [mode, setMode] = useState<HomeMode>("create");
     const [type, setType] = useState<CreateMode>("agent");
     const [prompt, setPrompt] = useState("");
@@ -116,17 +118,17 @@ export default function HomePage() {
                     <Trans t={t} i18nKey="home.headline" values={{ greeting: t(greetingKey()) }} components={{ highlight: <span className="text-primary" /> }} />
                 </h1>
                 <div className="relative mt-8 inline-flex items-center rounded-full border border-border bg-foreground/[0.03] p-1" aria-label={t("home.modes")}>
-                    {(["create", "canvas"] as const).map((item) => <button key={item} type="button" aria-pressed={mode === item}
+                    {(homeMode ? ["create", "canvas", homeMode.id] : ["create", "canvas"]).map((item) => <button key={item} type="button" aria-pressed={mode === item}
                         className={cn("relative h-9 min-w-32 rounded-full px-6 text-sm transition-colors", mode === item ? "font-medium text-background" : "text-muted-foreground hover:text-foreground")}
                         onClick={() => setMode(item)}>
                         {mode === item ? <motion.span layoutId="home-mode-indicator" className="absolute inset-0 rounded-full bg-foreground shadow-sm" transition={{ type: "spring", stiffness: 420, damping: 34 }} /> : null}
-                        <span className="relative">{item === "create" ? t("home.modeCreate") : t("home.modeCanvas")}</span>
+                        <span className="relative">{item === "create" ? t("home.modeCreate") : item === "canvas" ? t("home.modeCanvas") : homeMode!.label()}</span>
                     </button>)}
                 </div>
             </header>
 
-            <motion.section key={mode} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: HOME_SECTION_EASE }} className="mt-8" aria-label={mode === "create" ? t("home.startCreating") : t("home.recentCanvases")}>
-                {mode === "create" ? <CreateComposer
+            <motion.section key={mode} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: HOME_SECTION_EASE }} className="mt-8" aria-label={mode === "create" ? t("home.startCreating") : mode === "canvas" ? t("home.recentCanvases") : homeMode?.label()}>
+                {homeMode && mode === homeMode.id ? <homeMode.Component /> : mode === "create" ? <CreateComposer
                     inline
                     type={type}
                     onTypeChange={setType}

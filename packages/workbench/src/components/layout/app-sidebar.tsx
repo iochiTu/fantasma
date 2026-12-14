@@ -13,6 +13,7 @@ import type { CreateSession } from "@workbench/services/create/logs";
 import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import { useCanvasStore } from "@workbench/stores/canvas/use-canvas-store";
 import { useCreateSessionStore } from "@workbench/stores/use-create-session-store";
+import { useHostFeatures } from "@workbench/services/host-features";
 
 const RECENT_LIMIT = 5;
 const SIDEBAR_MOTION_MS = 260;
@@ -36,6 +37,7 @@ export function AppSidebar({ items, brand, collapsed = false, onToggle }: Pick<P
     const [busy, setBusy] = useState(false);
     // 收起时先让宽度动画走完再切换成图标布局，避免文字和图标提前跳位。
     const [folded, setFolded] = useState(collapsed);
+    const SidebarExtra = useHostFeatures().sidebarSection;
 
     useEffect(() => { void useCreateSessionStore.getState().load(); }, []);
     useEffect(() => {
@@ -135,6 +137,7 @@ export function AppSidebar({ items, brand, collapsed = false, onToggle }: Pick<P
                     <span className="min-w-0 flex-1 truncate">{project.title || t("sidebar.untitledCanvas")}</span>
                 </Link>) : <Empty>{t("sidebar.noCanvases")}</Empty>}
             </Section>
+            {SidebarExtra ? <SidebarExtra /> : null}
         </div>
         {folded ? <div className="flex shrink-0 justify-center pb-3"><button type="button" onClick={onToggle} aria-label={t("sidebar.expand")} title={t("sidebar.expand")} className="grid size-8 place-items-center rounded-md text-muted-foreground cursor-pointer transition hover:text-foreground"><PanelLeftOpen className="size-4" /></button></div> : null}
     </motion.aside>

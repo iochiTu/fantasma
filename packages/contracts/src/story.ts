@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEFAULT_SPEECH_VOICE, aspectRatioSchema, speechVoiceSchema, videoClipCredits, type ModelCatalogEntry, type SpeechVoice } from "./catalog";
+import { DEFAULT_SPEECH_VOICE, SPEECH_VOICES, aspectRatioSchema, speechVoiceSchema, videoClipCredits, type ModelCatalogEntry, type SpeechVoice } from "./catalog";
 import { apiErrorCodeSchema } from "./errors";
 import { generationStatusSchema } from "./generation";
 import { RENDER_LIMITS, crossfadeSec, renderCredits, type RenderRequestInput } from "./render";
@@ -476,6 +476,32 @@ export function clippableShots(shots: Pick<Shot, "id" | "transition" | "keyframe
 /** The voice a story's lines are read in. */
 export function storyVoice(story: { style: Pick<StyleBible, "voice"> }): SpeechVoice {
     return story.style.voice ?? DEFAULT_SPEECH_VOICE;
+}
+
+/**
+ * The voice a shot's line is read in: if dialogue names a cast speaker ("Mia: Run!") who has a valid voiceId,
+ * or the shot has a single character with a valid voiceId (without narrator voiceover), use that character's
+ * voice; otherwise fall back to the story's voice.
+ */
+export function shotVoice(
+    story: { style: Pick<StyleBible, "voice">; cast?: ReadonlyArray<Pick<Character, "id" | "name" | "voiceId">> },
+    shot: Pick<Shot, "dialogue" | "voiceover" | "characterIds">,
+): SpeechVoice {
+    const cast = story.cast ?? [];
+    const valid = (value: string | undefined): value is SpeechVoice => Boolean(value && (SPEECH_VOICES as readonly string[]).includes(value));
+    if (shot.dialogue) {
+        const match = shot.dialogue.match(/^\s*([^:：\n]{1,40})[:：]/);
+        if (match) {
+            const speaker = match[1]!.trim().toLowerCase();
+            const found = cast.find((member) => member.name.trim().toLowerCase() === speaker);
+            if (found && valid(found.voiceId)) return found.voiceId;
+        }
+    }
+    if (!shot.voiceover?.trim() && shot.characterIds.length === 1) {
+        const sole = cast.find((member) => member.id === shot.characterIds[0]);
+        if (sole && valid(sole.voiceId)) return sole.voiceId;
+    }
+    return storyVoice(story);
 }
 
 /**

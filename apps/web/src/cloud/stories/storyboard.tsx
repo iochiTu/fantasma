@@ -6,7 +6,8 @@ import { formatDuration, formatNumber } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@infinite-canvas/plugin-sdk/ui/tooltip";
-import { ArrowLeft, LayoutGrid, Loader2, SquareArrowOutUpRight } from "lucide-react";
+import { Dialog } from "radix-ui";
+import { ArrowLeft, LayoutGrid, Loader2, SquareArrowOutUpRight, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -17,13 +18,16 @@ import { refreshActiveJobs } from "../active-jobs";
 import { openBuyCredits } from "../billing";
 import { catalogEntries } from "../channels";
 import { storiesApi } from "./api";
-import { layOutStoryOnCanvas, storyCanvasExists } from "./canvas";
+import { layOutStoryOnCanvas, useStoryCanvasExists } from "./canvas";
 import { AnimaticCard, BatchCard, RenderCard, VoicePicker } from "./cards";
+import { CastAndLookEditor } from "./cast";
+import { ScriptEditor } from "./script";
 import { ShotRow, type ShotActions, type StoryModels } from "./shot";
 import { TimelineView } from "./timeline";
 import { useStory } from "./state";
 
 type Kind = "keyframe" | "voice" | "clip";
+type StoryView = "script" | "cast" | "storyboard" | "timeline";
 
 const byOrder = <T extends { order: number }>(items: T[]) => [...items].sort((a, b) => a.order - b.order);
 const count = (shots: Shot[], pick: (shot: Shot) => Take[]) => shots.reduce((sum, shot) => sum + pick(shot).filter(takeIsRunning).length, 0);
@@ -44,9 +48,8 @@ export function problemText(error: unknown, fallback: string) {
 }
 
 /**
- * A story's Storyboard on the web (PLAN.md §6.3–6.4): every shot's keyframe, voice line and clip with their takes,
- * "Make missing …" batches that name their price first and start a few at a time while the page is open, the animatic,
- * and the finished render with music, quality and what it cost. The script and cast are written on the phone.
+ * Full Web Story Studio (Script, Cast & Look, Storyboard, and Timeline) with durable server-side batches,
+ * selectable Fast/Quality model tiers, canvas export progress + in-place update, and story deletion.
  */
 export function Storyboard({ storyId, onBack }: { storyId: string; onBack: () => void }) {
     const { t } = useTranslation(["workbench", "common", "story"]);
@@ -73,21 +76,42 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
     const { t, i18n } = useTranslation(["workbench", "common", "story"]);
     const navigate = useNavigate();
     const catalog = catalogEntries() as ModelCatalogEntry[];
-    const models: StoryModels = useMemo(() => ({ image: storyImageModel(catalog), speech: storySpeechModel(catalog), video: storyVideoModel(catalog) }), [catalog]);
+    const imageModels = useMemo(() => catalog.filter((m) => m.enabled && m.capabilities.includes("image_edit_multi_ref")), [catalog]);
+    const videoModels = useMemo(() => catalog.filter((m) => m.enabled && m.capabilities.includes("image_to_video_first")), [catalog]);
+    const defaultImage = useMemo(() => storyImageModel(catalog), [catalog]);
+    const defaultVideo = useMemo(() => storyVideoModel(catalog), [catalog]);
+    const [imageModelId, setImageModelId] = useState<string | undefined>(() => defaultImage?.id);
+    const [videoModelId, setVideoModelId] = useState<string | undefined>(() => defaultVideo?.id);
+
+    const models: StoryModels = useMemo(() => ({
+        image: imageModels.find((m) => m.id === imageModelId) ?? defaultImage,
+        speech: storySpeechModel(catalog),
+        video: videoModels.find((m) => m.id === videoModelId) ?? defaultVideo,
+    }), [catalog, imageModels, videoModels, imageModelId, videoModelId, defaultImage, defaultVideo]);
+
     const actions: ShotActions = { onStory: apply, onFailure: setFailure };
     const scenes = byOrder(story.scenes);
     const shots = scenes.flatMap((scene) => byOrder(scene.shots));
     const [open, setOpen] = useState<string>();
-    const [layingOut, setLayingOut] = useState(false);
-    // Storyboard or Timeline, kept in the address (?view=timeline) so a reload stays put.
+    const [layingOut, setLayingOut] = useState<{ done: number; total: number } | null>(null);
+    const [layOutChoiceOpen, setLayOutChoiceOpen] = useState(false);
+    const layOutAbort = useRef<AbortController | null>(null);
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+
+    useEffect(() => () => layOutAbort.current?.abort(), []);
+
+    // Active tab kept in ?view=script|cast|storyboard|timeline (defaults to script when story has no shots yet).
     const [params, setParams] = useSearchParams();
-    const view = params.get("view") === "timeline" ? "timeline" : "storyboard";
-    const setView = (next: "storyboard" | "timeline") => setParams((current) => {
+    const rawView = params.get("view");
+    const view: StoryView = rawView === "script" || rawView === "cast" || rawView === "storyboard" || rawView === "timeline"
+        ? rawView
+        : shots.length ? "storyboard" : "script";
+    const setView = (next: StoryView) => setParams((current) => {
         const updated = new URLSearchParams(current);
-        if (next === "timeline") updated.set("view", next);
-        else updated.delete("view");
+        updated.set("view", next);
         return updated;
-    });
+    }, { replace: true });
     const number = (value: number) => formatNumber(i18n.language, value);
 
     const keyframesRunning = count(shots, (shot) => shot.takes);
@@ -121,27 +145,62 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
     const missingClips = shots.filter((shot) => needs("clip", shot));
     const lined = shots.filter((shot) => shotVoiceLine(shot));
     const imagePrice = models.image?.pricing.unit === "image" ? Math.ceil(models.image.pricing.credits) : undefined;
-    const canvasOpen = storyCanvasExists(story.projectId);
+    const canvasOpen = useStoryCanvasExists(story.projectId);
 
-    const layOut = () => {
-        setLayingOut(true);
+    const runLayOut = (mode: "new" | "update") => {
+        setLayOutChoiceOpen(false);
+        layOutAbort.current?.abort();
+        const controller = new AbortController();
+        layOutAbort.current = controller;
+        const timeout = setTimeout(() => controller.abort(), 10 * 60_000);
+        setLayingOut({ done: 0, total: 0 });
         const title = story.title || story.idea;
         layOutStoryOnCanvas(story, {
             canvasTitle: title.slice(0, 80),
             scene: (index, sceneTitle) => [t("story:scene.label", { number: index }), sceneTitle].filter(Boolean).join(" · "),
             shot: (index) => t("story:shot.label", { number: index }),
+            voice: (index) => `${t("story:shot.label", { number: index })} · ${t("cloud.stories.timeline.voice")}`,
+            music: t("cloud.stories.music.label"),
             render: t("cloud.stories.render.title"),
-        }, AbortSignal.timeout(10 * 60_000)).then(({ projectId, story: linked }) => {
+        }, controller.signal, {
+            mode,
+            onProgress: (done, totalFiles) => setLayingOut({ done, total: totalFiles }),
+        }).then(({ projectId, story: linked }) => {
             apply(linked);
             navigate(`/canvas/${projectId}`);
         }, (error: unknown) => {
+            if (controller.signal.aborted) return;
             toast.error(problemText(error, t("cloud.stories.layOutFailed")), workbenchMessageOptions.error);
-        }).finally(() => setLayingOut(false));
+        }).finally(() => {
+            clearTimeout(timeout);
+            if (layOutAbort.current === controller) layOutAbort.current = null;
+            setLayingOut(null);
+        });
+    };
+
+    const confirmDeleteStory = async () => {
+        if (deleting) return;
+        setDeleting(true);
+        try {
+            await storiesApi.delete(story.id);
+            toast.success(t("cloud.stories.deleted"), workbenchMessageOptions.success);
+            onBack();
+        } catch (error) {
+            setFailure(error);
+            setDeleteOpen(false);
+        } finally {
+            setDeleting(false);
+        }
     };
 
     return <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-6">
         <header className="flex flex-col gap-3">
-            <div><Button type="button" variant="ghost" size="sm" onClick={onBack}><ArrowLeft aria-hidden />{t("cloud.stories.back")}</Button></div>
+            <div className="flex items-center justify-between gap-2">
+                <Button type="button" variant="ghost" size="sm" onClick={onBack}><ArrowLeft aria-hidden />{t("cloud.stories.back")}</Button>
+                <Button type="button" variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleteOpen(true)}>
+                    <Trash2 className="size-4" aria-hidden />{t("cloud.stories.deleteStory")}
+                </Button>
+            </div>
             <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex min-w-0 flex-col gap-1">
                     <h1 className="text-2xl font-semibold">{story.title || story.idea}</h1>
@@ -150,19 +209,30 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
                         {[t("cloud.stories.shots", { count: shots.length }), formatDuration(shots.reduce((sum, shot) => sum + shot.durationSec, 0)), t(`story:aspect.${ASPECT_RATIO_KEYS[story.aspect]}`)].join(" · ")}
                     </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {canvasOpen ? <Button type="button" variant="outline" onClick={() => navigate(`/canvas/${story.projectId}`)}><SquareArrowOutUpRight aria-hidden />{t("cloud.stories.openCanvas")}</Button> : null}
-                    <TooltipProvider>
+                    {layingOut ? <div className="flex items-center gap-1.5">
+                        <Button type="button" variant="outline" disabled>
+                            <Loader2 className="animate-spin" aria-hidden />
+                            {layingOut.total > 0
+                                ? t("cloud.stories.layingOutProgress", { done: number(layingOut.done), total: number(layingOut.total) })
+                                : t("cloud.stories.layingOut")}
+                        </Button>
+                        <Button type="button" size="icon-sm" variant="ghost" aria-label={t("common:actions.cancel")} onClick={() => layOutAbort.current?.abort()}>
+                            <X className="size-4" aria-hidden />
+                        </Button>
+                    </div> : <TooltipProvider>
                         <Tooltip>
                             <TooltipTrigger asChild>
-                                <Button type="button" variant={canvasOpen ? "ghost" : "outline"} disabled={layingOut || !shots.length} onClick={layOut}>
-                                    {layingOut ? <Loader2 className="animate-spin" aria-hidden /> : <LayoutGrid aria-hidden />}
-                                    {layingOut ? t("cloud.stories.layingOut") : t(canvasOpen ? "cloud.stories.layOutAgain" : "cloud.stories.layOut")}
+                                <Button type="button" variant={canvasOpen ? "ghost" : "outline"} disabled={!shots.length}
+                                    onClick={() => canvasOpen ? setLayOutChoiceOpen(true) : runLayOut("new")}>
+                                    <LayoutGrid aria-hidden />
+                                    {t(canvasOpen ? "cloud.stories.updateOrNewCanvas" : "cloud.stories.layOut")}
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent>{t("cloud.stories.layOutHint")}</TooltipContent>
                         </Tooltip>
-                    </TooltipProvider>
+                    </TooltipProvider>}
                 </div>
             </div>
         </header>
@@ -176,54 +246,121 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
                 <Button type="button" size="sm" variant="ghost" onClick={() => setFailure(undefined)}>{t("common:actions.close")}</Button>
             </span>
         </div> : null}
-        {!shots.length ? <p className="rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground">{t("cloud.stories.noShots")}</p> : null}
-        <Tabs value={view} onValueChange={(value) => setView(value === "timeline" ? "timeline" : "storyboard")}>
+
+        <Tabs value={view} onValueChange={(value) => setView(value as StoryView)}>
             <TabsList>
+                <TabsTrigger value="script">{t("story:steps.script")}</TabsTrigger>
+                <TabsTrigger value="cast">{t("story:steps.cast")}</TabsTrigger>
                 <TabsTrigger value="storyboard">{t("story:steps.storyboard")}</TabsTrigger>
                 <TabsTrigger value="timeline">{t("cloud.stories.timeline.title")}</TabsTrigger>
             </TabsList>
         </Tabs>
-        {view === "timeline" ? <TimelineView story={story} busy={batchBusy} actions={actions} /> : <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            <div className="flex flex-col gap-6">
-                {scenes.map((scene, index) => {
-                    const place = story.locations.find((location) => location.id === scene.locationId);
-                    const sceneShots = byOrder(scene.shots);
-                    return <section key={scene.id} className="flex flex-col gap-3">
-                        <div>
-                            <h2 className="text-lg font-semibold">{[t("story:scene.label", { number: index + 1 }), scene.title].filter(Boolean).join(" · ")}</h2>
-                            {place || scene.summary ? <p className="text-sm text-muted-foreground">{[place?.name, scene.summary].filter(Boolean).join(" — ")}</p> : null}
-                        </div>
-                        {sceneShots.length ? <ul className="flex flex-col gap-2">
-                            {sceneShots.map((shot, shotIndex) => <ShotRow key={shot.id} story={story} shot={shot} number={shotIndex + 1} previous={continuesFrom(shots, shot)}
-                                models={models} open={open === shot.id} onToggle={() => setOpen(open === shot.id ? undefined : shot.id)} actions={actions} />)}
-                        </ul> : <p className="text-sm text-muted-foreground">{t("cloud.stories.sceneNoShots")}</p>}
-                    </section>;
-                })}
-            </div>
-            <aside className="flex flex-col gap-4">
-                <BatchCard title={t("cloud.stories.keyframes.title")} hint={t("cloud.stories.keyframes.hint")}
-                    done={t("cloud.stories.keyframes.done", { done: number(shots.filter((shot) => shot.keyframeAssetId).length), total: number(shots.length) })}
-                    missing={missingKeyframes.length} running={keyframesRunning} waiting={keyframeBatch ? Math.max(0, keyframeBatch.pending - keyframesRunning) : 0}
-                    cost={imagePrice === undefined ? undefined : imagePrice * missingKeyframes.length} unavailable={!models.image}
-                    labels={{ make: t("cloud.stories.keyframes.make", { count: missingKeyframes.length }), confirm: t("cloud.stories.keyframes.confirm", { count: missingKeyframes.length }) }}
-                    onStart={() => startBatch("keyframe", missingKeyframes.map((shot) => shot.id), models.image?.id)} onStop={() => cancelBatch(keyframeBatch?.id)} />
-                <BatchCard title={t("cloud.stories.voice.title")} hint={t("cloud.stories.voice.hint")}
-                    done={lined.length ? t("cloud.stories.voice.done", { done: number(lined.filter((shot) => shot.voiceAssetId).length), total: number(lined.length) }) : t("cloud.stories.voice.none")}
-                    missing={missingVoices.length} running={voicesRunning} waiting={voiceBatch ? Math.max(0, voiceBatch.pending - voicesRunning) : 0}
-                    cost={models.speech ? total(missingVoices, (shot) => speechCredits(models.speech!, shotVoiceLine(shot))) : undefined} unavailable={!models.speech}
-                    labels={{ make: t("cloud.stories.voice.make", { count: missingVoices.length }), confirm: t("cloud.stories.voice.confirm", { count: missingVoices.length }) }}
-                    onStart={() => startBatch("voice", missingVoices.map((shot) => shot.id))} onStop={() => cancelBatch(voiceBatch?.id)}>
-                    <VoicePicker story={story} disabled={voicesRunning > 0 || Boolean(voiceBatch)} actions={actions} />
-                </BatchCard>
-                <AnimaticCard story={story} busy={batchBusy} actions={actions} />
-                <BatchCard title={t("cloud.stories.clips.title")} hint={t("cloud.stories.clips.hint")}
-                    done={t("cloud.stories.clips.done", { done: number(shots.filter((shot) => shot.clipAssetId).length), total: number(shots.length) })}
-                    missing={missingClips.length} running={clipsRunning} waiting={clipBatch ? Math.max(0, clipBatch.pending - clipsRunning) : 0}
-                    cost={models.video ? total(missingClips, (shot) => shotClipCredits(models.video!, shot)) : undefined} unavailable={!models.video}
-                    labels={{ make: t("cloud.stories.clips.make", { count: missingClips.length }), confirm: t("cloud.stories.clips.confirm", { count: missingClips.length }) }}
-                    onStart={() => startBatch("clip", missingClips.map((shot) => shot.id), models.video?.id)} onStop={() => cancelBatch(clipBatch?.id)} />
-                <RenderCard story={story} busy={batchBusy} actions={actions} />
-            </aside>
-        </div>}
+
+        {view === "script" ? <ScriptEditor story={story} videoModelId={models.video?.id} actions={actions} />
+            : view === "cast" ? <CastAndLookEditor story={story} imageModel={models.image} actions={actions} />
+            : view === "timeline" ? <TimelineView story={story} busy={batchBusy} actions={actions} />
+            : <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+                <div className="flex flex-col gap-6">
+                    {!shots.length ? <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground">
+                        <p>{t("cloud.stories.noShots")}</p>
+                        <Button type="button" size="sm" variant="secondary" onClick={() => setView("script")}>{t("cloud.stories.openScript")}</Button>
+                    </div> : scenes.map((scene, index) => {
+                        const place = story.locations.find((location) => location.id === scene.locationId);
+                        const sceneShots = byOrder(scene.shots);
+                        return <section key={scene.id} className="flex flex-col gap-3">
+                            <div>
+                                <h2 className="text-lg font-semibold">{[t("story:scene.label", { number: index + 1 }), scene.title].filter(Boolean).join(" · ")}</h2>
+                                {place || scene.summary ? <p className="text-sm text-muted-foreground">{[place?.name, scene.summary].filter(Boolean).join(" — ")}</p> : null}
+                            </div>
+                            {sceneShots.length ? <ul className="flex flex-col gap-2">
+                                {sceneShots.map((shot, shotIndex) => <ShotRow key={shot.id} story={story} shot={shot} number={shotIndex + 1} previous={continuesFrom(shots, shot)}
+                                    models={models} open={open === shot.id} onToggle={() => setOpen(open === shot.id ? undefined : shot.id)} actions={actions} />)}
+                            </ul> : <p className="text-sm text-muted-foreground">{t("cloud.stories.sceneNoShots")}</p>}
+                        </section>;
+                    })}
+                </div>
+                <aside className="flex flex-col gap-4">
+                    <BatchCard title={t("cloud.stories.keyframes.title")} hint={t("cloud.stories.keyframes.hint")}
+                        done={t("cloud.stories.keyframes.done", { done: number(shots.filter((shot) => shot.keyframeAssetId).length), total: number(shots.length) })}
+                        missing={missingKeyframes.length} running={keyframesRunning} waiting={keyframeBatch ? Math.max(0, keyframeBatch.pending - keyframesRunning) : 0}
+                        cost={imagePrice === undefined ? undefined : imagePrice * missingKeyframes.length} unavailable={!models.image}
+                        labels={{ make: t("cloud.stories.keyframes.make", { count: missingKeyframes.length }), confirm: t("cloud.stories.keyframes.confirm", { count: missingKeyframes.length }) }}
+                        onStart={() => startBatch("keyframe", missingKeyframes.map((shot) => shot.id), models.image?.id)} onStop={() => cancelBatch(keyframeBatch?.id)}>
+                        {imageModels.length > 1 ? <ModelSelect label={t("cloud.stories.modelLabel")} models={imageModels} selected={models.image?.id} disabled={Boolean(keyframeBatch)} onChange={setImageModelId} /> : null}
+                    </BatchCard>
+                    <BatchCard title={t("cloud.stories.voice.title")} hint={t("cloud.stories.voice.hint")}
+                        done={lined.length ? t("cloud.stories.voice.done", { done: number(lined.filter((shot) => shot.voiceAssetId).length), total: number(lined.length) }) : t("cloud.stories.voice.none")}
+                        missing={missingVoices.length} running={voicesRunning} waiting={voiceBatch ? Math.max(0, voiceBatch.pending - voicesRunning) : 0}
+                        cost={models.speech ? total(missingVoices, (shot) => speechCredits(models.speech!, shotVoiceLine(shot))) : undefined} unavailable={!models.speech}
+                        labels={{ make: t("cloud.stories.voice.make", { count: missingVoices.length }), confirm: t("cloud.stories.voice.confirm", { count: missingVoices.length }) }}
+                        onStart={() => startBatch("voice", missingVoices.map((shot) => shot.id))} onStop={() => cancelBatch(voiceBatch?.id)}>
+                        <VoicePicker story={story} disabled={voicesRunning > 0 || Boolean(voiceBatch)} actions={actions} />
+                    </BatchCard>
+                    <AnimaticCard story={story} busy={batchBusy} actions={actions} />
+                    <BatchCard title={t("cloud.stories.clips.title")} hint={t("cloud.stories.clips.hint")}
+                        done={t("cloud.stories.clips.done", { done: number(shots.filter((shot) => shot.clipAssetId).length), total: number(shots.length) })}
+                        missing={missingClips.length} running={clipsRunning} waiting={clipBatch ? Math.max(0, clipBatch.pending - clipsRunning) : 0}
+                        cost={models.video ? total(missingClips, (shot) => shotClipCredits(models.video!, shot)) : undefined} unavailable={!models.video}
+                        labels={{ make: t("cloud.stories.clips.make", { count: missingClips.length }), confirm: t("cloud.stories.clips.confirm", { count: missingClips.length }) }}
+                        onStart={() => startBatch("clip", missingClips.map((shot) => shot.id), models.video?.id)} onStop={() => cancelBatch(clipBatch?.id)}>
+                        {videoModels.length > 1 ? <ModelSelect label={t("cloud.stories.modelLabel")} models={videoModels} selected={models.video?.id} disabled={Boolean(clipBatch)} onChange={setVideoModelId} /> : null}
+                    </BatchCard>
+                    <RenderCard story={story} busy={batchBusy} actions={actions} />
+                </aside>
+            </div>}
+
+        <Dialog.Root open={layOutChoiceOpen} onOpenChange={setLayOutChoiceOpen}>
+            <Dialog.Portal>
+                <Dialog.Overlay className="fixed inset-0 z-[1100] bg-black/45" />
+                <Dialog.Content className="fixed left-1/2 top-1/2 z-[1100] w-[min(440px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-xl outline-none">
+                    <Dialog.Title className="text-base font-semibold">{t("cloud.stories.canvasChoiceTitle")}</Dialog.Title>
+                    <Dialog.Description className="mt-2 text-sm text-muted-foreground">{t("cloud.stories.canvasChoiceBody")}</Dialog.Description>
+                    <footer className="mt-5 flex flex-wrap justify-end gap-2">
+                        <Button type="button" variant="ghost" onClick={() => setLayOutChoiceOpen(false)}>{t("common:actions.cancel")}</Button>
+                        <Button type="button" variant="outline" onClick={() => runLayOut("new")}>{t("cloud.stories.layOutAgain")}</Button>
+                        <Button type="button" onClick={() => runLayOut("update")}>{t("cloud.stories.updateCanvas")}</Button>
+                    </footer>
+                </Dialog.Content>
+            </Dialog.Portal>
+        </Dialog.Root>
+
+        <Dialog.Root open={deleteOpen} onOpenChange={(next) => { if (!deleting) setDeleteOpen(next); }}>
+            <Dialog.Portal>
+                <Dialog.Overlay className="fixed inset-0 z-[1100] bg-black/45" />
+                <Dialog.Content className="fixed left-1/2 top-1/2 z-[1100] w-[min(420px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-xl outline-none">
+                    <Dialog.Title className="text-base font-semibold">{t("cloud.stories.deleteTitle")}</Dialog.Title>
+                    <Dialog.Description className="mt-2 text-sm text-muted-foreground">{t("cloud.stories.deleteBody", { title: story.title || story.idea })}</Dialog.Description>
+                    <footer className="mt-5 flex justify-end gap-2">
+                        <Button type="button" variant="outline" disabled={deleting} onClick={() => setDeleteOpen(false)}>{t("common:actions.cancel")}</Button>
+                        <Button type="button" variant="destructive" disabled={deleting} onClick={() => void confirmDeleteStory()}>
+                            {deleting ? t("common:actions.deleting") : t("common:actions.confirmDelete")}
+                        </Button>
+                    </footer>
+                </Dialog.Content>
+            </Dialog.Portal>
+        </Dialog.Root>
+    </div>;
+}
+
+function ModelSelect({ label, models, selected, disabled, onChange }: {
+    label: string;
+    models: ModelCatalogEntry[];
+    selected?: string;
+    disabled: boolean;
+    onChange: (id: string) => void;
+}) {
+    const { t } = useTranslation(["workbench"]);
+    return <div className="flex flex-col gap-1.5">
+        <span className="text-xs font-medium text-muted-foreground">{label}</span>
+        <div className="flex flex-wrap gap-1.5">
+            {models.map((entry) => {
+                const active = entry.id === selected;
+                return <button key={entry.id} type="button" aria-pressed={active} disabled={disabled} onClick={() => onChange(entry.id)}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs transition-colors disabled:opacity-60 ${active ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-accent"}`}>
+                    <span>{entry.displayName}</span>
+                    <span className="opacity-75">· {t(`cloud.modelsPage.tiers.${entry.tier}`)}</span>
+                </button>;
+            })}
+        </div>
     </div>;
 }

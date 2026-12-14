@@ -35,6 +35,8 @@ export type HostFeatures = {
     maxImageCount?: number;
     describeModel?: (model: string) => HostModelOptionMeta | undefined;
     modelConstraints?: (capability: ModelCapability, model: string) => HostModelConstraints | undefined;
+    sidebarSection?: ComponentType;
+    homeMode?: { id: string; label: () => string; Component: ComponentType };
 };
 
 let current: HostFeatures = {};

@@ -1,5 +1,5 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, shotVoiceLine, storyVoice, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type ShotTransition, type StoryBatch, type StoryBatchKind, type StoryBatchStatus, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
+import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, shotVoice, shotVoiceLine, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type ShotTransition, type StoryBatch, type StoryBatchKind, type StoryBatchStatus, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
 import type { StaffRole } from "@fantasmai/contracts";
 import type { Database, Row, Sql } from "./db";
@@ -377,7 +377,6 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
     // A character taken out of the cast drops out of the shots that named it; a removed location, out of its scenes.
     const castIds = new Set(cast.map((character) => character.id));
     const locationIds = new Set(locations.map((location) => location.id));
-    const voice = storyVoice({ style });
     const { musicAssetId: music, ...withoutMusic } = style;
     const animatic = takes.get(`animatic:${String(row.id)}`)?.[0];
     const render = takes.get(`render:${String(row.id)}`)?.[0];
@@ -406,10 +405,12 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
                     ...(shot.dialogue === null || shot.dialogue === undefined ? {} : { dialogue: String(shot.dialogue) }),
                     ...(shot.voiceover === null || shot.voiceover === undefined ? {} : { voiceover: String(shot.voiceover) }),
                 };
-                // The voice line that reads the line as it is now, in the story's voice now: an edit or a new voice needs a new one.
+                const characterIds = json<string[]>(shot.character_ids).filter((id) => castIds.has(id));
+                // The voice line that reads the line as it is now, in the speaker's (or story's) voice now: an edit or voice change needs a new one.
                 const line = shotVoiceLine(lines);
+                const expectedVoice = shotVoice({ style, cast }, { ...lines, characterIds });
                 const voiceTakes = takes.get(`voice:${String(shot.id)}`) ?? [];
-                const spoken = line ? voiceTakes.find((take) => take.status === "succeeded" && take.assetId && take.prompt === line && take.voice === voice) : undefined;
+                const spoken = line ? voiceTakes.find((take) => take.status === "succeeded" && take.assetId && take.prompt === line && take.voice === expectedVoice) : undefined;
                 // The clip picked, while its file exists; else the newest one made from the keyframe as it is now.
                 const clipTakes = takes.get(`clip:${String(shot.id)}`) ?? [];
                 const pickedClip = typeof shot.clip_asset_id === "string" && (!live || live.has(shot.clip_asset_id)) ? shot.clip_asset_id : undefined;
@@ -418,7 +419,7 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
                     : keyframeAssetId ? clipTakes.find((take) => take.status === "succeeded" && take.assetId && take.firstFrame === keyframeAssetId) : undefined;
                 return {
                     id: String(shot.id), order: Number(shot.position), description: String(shot.description), camera: String(shot.camera),
-                    durationSec: Number(shot.duration_sec), characterIds: json<string[]>(shot.character_ids).filter((id) => castIds.has(id)),
+                    durationSec: Number(shot.duration_sec), characterIds,
                     ...lines,
                     transition: shot.transition as StoryRecord["scenes"][number]["shots"][number]["transition"],
                     ...(keyframeAssetId ? { keyframeAssetId } : {}),
