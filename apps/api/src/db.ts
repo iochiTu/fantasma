@@ -1,3 +1,4 @@
+import { logger } from "./log";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
@@ -41,7 +42,7 @@ function clientSql(client: pg.Pool | pg.PoolClient): Sql {
 
 export function postgresDatabase(pool: pg.Pool): Database {
     // An idle connection the server dropped (restart, failover) is replaced on next use; unhandled, it would crash the process.
-    pool.on("error", (error) => console.error("[db] idle connection lost:", error.message));
+    pool.on("error", (error) => logger.error("[db] idle connection lost", error));
     return {
         ...clientSql(pool),
         async transaction(fn) {

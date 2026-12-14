@@ -744,7 +744,7 @@ export class JobRunner {
 
     private async fail(task: TaskRow, code: ApiErrorCode, detail: string) {
         const log = code === "MODEL_UNAVAILABLE" || code === "RENDER_FAILED" ? this.deps.log.error : this.deps.log.info;
-        log(`[jobs] task ${task.id} of ${task.jobId} failed: ${code} (${detail})`);
+        log("[jobs] task failed", { taskId: task.id, jobId: task.jobId, code, provider: task.provider });
         await this.deps.store.failTask(task, code, detail);
         const job = await this.deps.store.getJob(task.jobId);
         if (job) await this.finish(job);

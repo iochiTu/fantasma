@@ -1,8 +1,15 @@
+import { diagnosticEvent } from "@fantasmai/contracts";
 import { startBrowser } from "@infinite-canvas/workbench/startup/browser";
 import { t } from "@infinite-canvas/workbench/lib/i18n";
 import { cloudEnabled } from "./cloud/config";
 
 // Fantasmai Cloud (sign-in and sync) when configured; otherwise upstream's local-only browser workbench.
+if (import.meta.env.VITE_SENTRY_DSN) {
+    void import("@sentry/browser").then(({ init }) => init({
+        dsn: import.meta.env.VITE_SENTRY_DSN, beforeSend: diagnosticEvent,
+    }));
+}
+
 const start = cloudEnabled ? () => import("./cloud/start").then(({ startCloud }) => startCloud()) : startBrowser;
 
 function renderStartupError() {

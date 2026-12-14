@@ -1,3 +1,4 @@
+import { logger } from "./log";
 import path from "node:path";
 import type { CreditPack } from "@fantasmai/contracts";
 import type { ChatProvider, FetchLike, ProviderAdapter } from "@fantasmai/model-gateway";
@@ -79,7 +80,7 @@ export type ServiceOptions = {
 };
 
 /** Wires the API's parts together. Tests pass fakes for adapters, fetch and the clock. */
-export function createServices({ config, database, adapters, chat, textModels, routes, models, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), storeBilling = null, blobs, log = console, fetchRemote = fetchPublicUrl, renderer = null, pushSender }: ServiceOptions): Services {
+export function createServices({ config, database, adapters, chat, textModels, routes, models, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), storeBilling = null, blobs, log = logger, fetchRemote = fetchPublicUrl, renderer = null, pushSender }: ServiceOptions): Services {
     auth ??= config.auth.mode === "supabase"
         ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, allowLegacyHs256: Boolean(config.auth.allowLegacyHs256), fetch, now })
         : devAuthenticator;

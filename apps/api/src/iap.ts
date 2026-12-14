@@ -1,3 +1,4 @@
+import { logger } from "./log";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { storeMockPurchaseRequestSchema, type CreditPack, type StoreBillingResponse, type StoreProduct } from "@fantasmai/contracts";
 import { currencyDigits } from "@fantasmai/i18n";
@@ -89,7 +90,7 @@ export function signStoreWebhook(payload: string, secret: string, now: number): 
  * mock; MOCK_PROVIDERS=0 turns it off) and production can't sell in the apps. In production sandbox purchases are
  * refused by default unless STORE_SANDBOX=allow or the account is in STORE_SANDBOX_ALLOWLIST (emails or user ids).
  */
-export function storeBillingFromEnv(env: NodeJS.ProcessEnv, { log = console.log }: { log?: (message: string) => void } = {}): StoreBillingConfig | null {
+export function storeBillingFromEnv(env: NodeJS.ProcessEnv, { log = logger.info }: { log?: (message: string) => void } = {}): StoreBillingConfig | null {
     const production = env.NODE_ENV === "production";
     const allowSandbox = env.STORE_SANDBOX === "allow" ? true : env.STORE_SANDBOX === "refuse" ? false : !production;
     const sandboxAllowlist = (env.STORE_SANDBOX_ALLOWLIST ?? "")

@@ -1,3 +1,4 @@
+import { logger } from "./log";
 import { checkoutRequestSchema, purchaseReturnUrl, type BillingResponse, type CreditPack, type Purchase } from "@fantasmai/contracts";
 import { currencyDigits, formatNumber, type I18n, type Locale } from "@fantasmai/i18n";
 import Stripe from "stripe";
@@ -189,7 +190,7 @@ export function packsFromEnv(env: NodeJS.ProcessEnv): CreditPack[] {
  * Stripe when STRIPE_SECRET_KEY is set. Without it, development adds credits without paying (the mock;
  * MOCK_PROVIDERS=0 turns it off) and production can't sell credits.
  */
-export function paymentsFromEnv(env: NodeJS.ProcessEnv, { log = console.log }: { log?: (message: string) => void } = {}): PaymentProvider | null {
+export function paymentsFromEnv(env: NodeJS.ProcessEnv, { log = logger.info }: { log?: (message: string) => void } = {}): PaymentProvider | null {
     const production = env.NODE_ENV === "production";
     if (env.STRIPE_SECRET_KEY) {
         if (production && !env.STRIPE_WEBHOOK_SECRET) throw new Error("[api] Set STRIPE_WEBHOOK_SECRET in production: payments that clear later only arrive by webhook.");

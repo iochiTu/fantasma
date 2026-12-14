@@ -1,3 +1,5 @@
+import { diagnosticEvent } from "@fantasmai/contracts";
+import * as Sentry from "@sentry/react-native";
 import NetInfo from "@react-native-community/netinfo";
 import { QueryClientProvider, focusManager, onlineManager } from "@tanstack/react-query";
 import { useLocales } from "expo-localization";
@@ -16,9 +18,14 @@ import { queryClient } from "../queries";
 import { PrimaryButton } from "../components/ui";
 import { restoreTheme, space, useTheme } from "../theme";
 
+if (process.env.EXPO_PUBLIC_SENTRY_DSN) Sentry.init({
+    dsn: process.env.EXPO_PUBLIC_SENTRY_DSN, enableNative: false, sendDefaultPii: false, beforeSend: diagnosticEvent,
+});
+
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+    useEffect(() => { if (process.env.EXPO_PUBLIC_SENTRY_DSN) Sentry.captureException(error); }, [error]);
     const theme = useTheme();
     return <View style={{ flex: 1, justifyContent: "center", backgroundColor: theme.background, padding: space.xl, gap: space.lg }}>
         <Text accessibilityRole="alert" style={{ color: theme.text, fontSize: 16 }}>{i18n.t("errors:INTERNAL")}</Text>

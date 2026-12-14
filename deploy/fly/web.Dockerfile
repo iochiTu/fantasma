@@ -12,6 +12,7 @@ COPY --parents apps/*/package.json packages/*/package.json plugins/*/package.jso
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store
 COPY . .
+ARG VITE_SENTRY_DSN
 ARG VITE_API_URL
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_PUBLISHABLE_KEY

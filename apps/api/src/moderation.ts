@@ -1,3 +1,4 @@
+import { logger } from "./log";
 import { ApiError } from "./errors";
 import { toDataUri } from "./media";
 import { recordTextRequest } from "./store";
@@ -37,7 +38,7 @@ export type ChatModeratorOptions = {
  * fails (provider down, unreadable answer) the prompt is allowed and the failure logged: an outage of the
  * moderation model shouldn't stop all generation while the providers still filter on their side.
  */
-export function createChatModerator({ provider, model, log = console, timeoutMs = 15_000, sql }: ChatModeratorOptions): Moderator {
+export function createChatModerator({ provider, model, log = logger, timeoutMs = 15_000, sql }: ChatModeratorOptions): Moderator {
     async function classify(content: unknown, purpose: "prompt" | "image" | "video", userId?: string, apiKeyId?: string) {
         const start = Date.now();
         let usage, errorCode: string | undefined;
@@ -103,7 +104,7 @@ export function moderatorFromEnv(
     env: NodeJS.ProcessEnv,
     chat: Partial<Record<string, ChatProvider>>,
     fallback: { provider: string; providerModel: string },
-    log: (message: string) => void = console.log,
+    log: (message: string) => void = logger.info,
     sql?: Sql,
 ): Moderator | undefined {
     const match = /^([a-z0-9-]+):(.+)$/.exec(env.MODERATION_MODEL?.trim() ?? "");

@@ -1,3 +1,4 @@
+import { logger } from "./log";
 import { readFileSync } from "node:fs";
 import {
     aspectRatioSchema, modelCapabilitySchema, modelCatalogEntrySchema, modelTierSchema, pricingSchema, type ModelCapability, type ModelCatalogEntry,
@@ -189,7 +190,7 @@ export function textModelsFromEnv(env: NodeJS.ProcessEnv): Record<TextModelId, T
 export function chatProvidersFromEnv(
     env: NodeJS.ProcessEnv,
     textModels: Record<TextModelId, TextModelSetting>,
-    { fetch = globalThis.fetch, log = console.log }: { fetch?: FetchLike; log?: (message: string) => void } = {},
+    { fetch = globalThis.fetch, log = logger.info }: { fetch?: FetchLike; log?: (message: string) => void } = {},
 ): Record<string, ChatProvider> {
     const providers: Record<string, ChatProvider> = {};
     if (env.OPENROUTER_API_KEY) {
@@ -217,7 +218,7 @@ export function chatProvidersFromEnv(
  * Without a BFL key, development falls back to the local image mock, and without any video or speech provider to
  * the local video or speech mock; set MOCK_PROVIDERS=0 to turn that off.
  */
-export function adaptersFromEnv(env: NodeJS.ProcessEnv, { fetch = globalThis.fetch, log = console.log }: { fetch?: FetchLike; log?: (message: string) => void } = {}) {
+export function adaptersFromEnv(env: NodeJS.ProcessEnv, { fetch = globalThis.fetch, log = logger.info }: { fetch?: FetchLike; log?: (message: string) => void } = {}) {
     const allowMock = env.NODE_ENV !== "production" && env.MOCK_PROVIDERS !== "0";
     const adapters: Record<string, ProviderAdapter> = {};
     for (const config of providerConfigsFromEnv(env)) adapters[config.name] = createProviderAdapter(config, fetch);

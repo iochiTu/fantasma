@@ -1,3 +1,4 @@
+import { logger } from "./log";
 import { randomUUID } from "node:crypto";
 import {
     IDEMPOTENCY_HEADER, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
@@ -108,6 +109,14 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     const resourceMetadataUrl = (c: Context<Env>) => `${apiOrigin(c)}${PROTECTED_RESOURCE_METADATA_PATH}${c.req.path === MCP_PATH ? MCP_PATH : ""}`;
 
     app.use("*", requestId());
+    app.use("*", async (c, next) => {
+        const start = performance.now();
+        await next();
+        if (config.production || process.env.HTTP_LOGS === "1") logger.info("http", {
+            requestId: c.get("requestId"), route: c.req.routePath, method: c.req.method,
+            status: c.res.status, durationMs: Math.round(performance.now() - start),
+        });
+    });
     // The API answers with JSON, files and the two legal pages: nothing it serves runs scripts or may be framed,
     // so a file someone managed to store as HTML or SVG can't run on this origin. Files stay loadable from the
     // web app's origin (<img>/<video> without CORS), hence a cross-origin resource policy.
@@ -688,7 +697,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
             } catch (error) {
                 if (stream.aborted) return;
                 const apiError = error instanceof ApiError ? error : new ApiError("PROVIDER_FAILED");
-                if (!(error instanceof ApiError)) console.error("[api] chat stream failed", { requestId: c.get("requestId"), error });
+                if (!(error instanceof ApiError)) logger.error("[api] chat stream failed", { requestId: c.get("requestId"), error });
                 await stream.writeSSE({ data: JSON.stringify(errorBody(apiError, c.get("i18n"), c.get("requestId"))) });
             } finally {
                 await chunks.return(undefined);
@@ -833,7 +842,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
                 : error instanceof HTTPException && error.status === 404 ? new ApiError("NOT_FOUND")
                     : error instanceof HTTPException && error.status === 413 ? new ApiError("VALIDATION_FAILED", { _: ["too_large"] })
                         : null;
-        if (!apiError) console.error("[api] unhandled error", { requestId: c.get("requestId"), error });
+        if (!apiError) logger.error("[api] unhandled error", { requestId: c.get("requestId"), error });
         const resolved = apiError ?? new ApiError("INTERNAL");
         // resource_metadata tells OAuth-capable clients where to sign in (RFC 9728 §5.1, MCP authorization).
         if (resolved.code === "UNAUTHENTICATED") {
