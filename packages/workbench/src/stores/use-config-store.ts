@@ -234,7 +234,7 @@ export function modelOptionLabel(config: AiConfig, value: string) {
     const decoded = decodeGroupModel(value);
     if (!decoded) return value;
     const target = findModelGroup(config.channels, decoded.groupId);
-    return target ? `${decoded.model}（${target.channel.name} / ${target.group.name}）` : decoded.model;
+    return target ? `${decoded.model} (${target.channel.name} / ${target.group.name})` : decoded.model;
 }
 
 export function modelOptionsFromChannels(channels: ModelChannel[]) {

@@ -1,6 +1,7 @@
 {
   "startup": {
-    "failed": "暂时无法打开画布。请确认浏览器允许保存网站数据，然后重试。"
+    "failed": "暂时无法打开画布。请确认浏览器允许保存网站数据，然后重试。",
+    "localFailed": "暂时无法打开工作台。请确认本地程序仍在运行，并从启动命令显示的地址重新打开。"
   },
   "nav": {
     "main": "主导航",
@@ -397,18 +398,6 @@
     "emptyHint": "选择渠道和分组，管理模型及调用方式。",
     "sponsors": "赞助商渠道",
     "sponsorsHint": "选择后自动填写渠道名称和服务地址；也可在上方手动填写地址，填写 API Key 后拉取模型列表。",
-    "sponsorDescriptions": {
-      "kunrouai": "AI 视觉创作与 API 开放平台",
-      "apimart": "低价图片、视频生成 API",
-      "atlascloud": "全模态 AI 推理平台",
-      "metaso": "MiniMax H3 视频生成 API",
-      "88api": "无限画布深度优化分支",
-      "infistar": "全能多模态 API",
-      "compshare": "H3 视频生成 API",
-      "packycode": "稳定高效的 API 中转服务",
-      "klong": "AI API 中转服务",
-      "heyroute": "全能多模态 API 服务商"
-    },
     "openWebsite": "打开 {{name}} 官网",
     "website": "官网",
     "use": "使用",

@@ -1,6 +1,7 @@
 {
   "startup": {
-    "failed": "We couldn't open the canvas. Make sure your browser allows this site to store data, then try again."
+    "failed": "We couldn't open the canvas. Make sure your browser allows this site to store data, then try again.",
+    "localFailed": "We couldn't open the workbench. Make sure the local app is running and reopen the address shown by the start command."
   },
   "nav": {
     "main": "Main navigation",
@@ -404,18 +405,6 @@
     "emptyHint": "Select a channel and group to manage models and call methods.",
     "sponsors": "Sponsor channels",
     "sponsorsHint": "Picking one fills in the channel name and base URL. You can also enter the URL above, then add an API key and fetch the model list.",
-    "sponsorDescriptions": {
-      "kunrouai": "AI visual creation and open API platform",
-      "apimart": "Low-cost image and video generation API",
-      "atlascloud": "Multimodal AI inference platform",
-      "metaso": "MiniMax H3 video generation API",
-      "88api": "Infinite Canvas fork with deep optimizations",
-      "infistar": "All-in-one multimodal API",
-      "compshare": "H3 video generation API",
-      "packycode": "Stable, efficient API relay service",
-      "klong": "AI API relay service",
-      "heyroute": "All-in-one multimodal API provider"
-    },
     "openWebsite": "Open the {{name}} website",
     "website": "Website",
     "use": "Use",
@@ -2126,7 +2115,7 @@
     },
     "atlascloud": {
       "name": "Atlas Cloud",
-      "description": "All-modality AI inference platform"
+      "description": "Multimodal AI inference platform"
     },
     "metaso": {
       "name": "Metaso",
@@ -2134,7 +2123,7 @@
     },
     "88api": {
       "name": "88API",
-      "description": "Deeply optimized Infinite Canvas fork"
+      "description": "Infinite Canvas fork with deep optimizations"
     },
     "infistar": {
       "name": "Infistar.ai",

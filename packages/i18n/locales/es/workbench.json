@@ -1,6 +1,7 @@
 {
   "startup": {
-    "failed": "No pudimos abrir el lienzo. Asegúrate de que tu navegador permita a este sitio guardar datos e inténtalo de nuevo."
+    "failed": "No pudimos abrir el lienzo. Asegúrate de que tu navegador permita a este sitio guardar datos e inténtalo de nuevo.",
+    "localFailed": "No se pudo abrir el espacio de trabajo. Comprueba que la aplicación local esté en ejecución y vuelve a abrir la dirección que muestra el comando de inicio."
   },
   "nav": {
     "main": "Navegación principal",
@@ -404,18 +405,6 @@
     "emptyHint": "Selecciona un canal y un grupo para administrar los modelos y los métodos de llamada.",
     "sponsors": "Canales patrocinadores",
     "sponsorsHint": "Al elegir uno se completan el nombre del canal y la URL base. También puedes escribir la URL arriba y luego agregar una clave de API y obtener la lista de modelos.",
-    "sponsorDescriptions": {
-      "kunrouai": "Plataforma de creación visual con IA y API abierta",
-      "apimart": "API de generación de imágenes y video a bajo costo",
-      "atlascloud": "Plataforma de inferencia de IA multimodal",
-      "metaso": "API de generación de video MiniMax H3",
-      "88api": "Fork de Infinite Canvas con optimizaciones profundas",
-      "infistar": "API multimodal todo en uno",
-      "compshare": "API de generación de video H3",
-      "packycode": "Servicio de retransmisión de API estable y eficiente",
-      "klong": "Servicio de retransmisión de API de IA",
-      "heyroute": "Proveedor de API multimodal todo en uno"
-    },
     "openWebsite": "Abrir el sitio web de {{name}}",
     "website": "Sitio web",
     "use": "Usar",
@@ -1735,7 +1724,6 @@
     "title": "¿Eliminar lienzos?",
     "partial": "Algunos lienzos no se eliminaron. Inténtalo de nuevo.",
     "description_one": "Se eliminará {{count}} lienzo junto con sus nodos, conexiones e historial de chat. Cualquier chat en curso se detendrá.",
-    "description_many": "Se eliminarán {{count}} lienzos junto con sus nodos, conexiones e historial de chat. Cualquier chat en curso se detendrá.",
     "description_other": "Se eliminarán {{count}} lienzos junto con sus nodos, conexiones e historial de chat. Cualquier chat en curso se detendrá.",
     "retry": "Reintentar eliminación"
   },
@@ -2019,7 +2007,6 @@
     "empty": "Aún no hay generaciones",
     "deleteTitle": "Eliminar registros de generación",
     "deleteQuestion_one": "¿Eliminar {{count}} registro seleccionado?",
-    "deleteQuestion_many": "¿Eliminar {{count}} registros seleccionados?",
     "deleteQuestion_other": "¿Eliminar {{count}} registros seleccionados?"
   },
   "mediaPlayer": {
@@ -2048,10 +2035,8 @@
     "previous": "Página anterior",
     "next": "Página siguiente",
     "back_one": "Retroceder {{count}} página",
-    "back_many": "Retroceder {{count}} páginas",
     "back_other": "Retroceder {{count}} páginas",
     "forward_one": "Avanzar {{count}} página",
-    "forward_many": "Avanzar {{count}} páginas",
     "forward_other": "Avanzar {{count}} páginas",
     "pageSize": "Tamaño de página"
   },
@@ -2091,7 +2076,6 @@
     "readFailed": "No se pudieron leer los ajustes de sincronización. Vuelve a abrirlos.",
     "synced": "Sincronización completada: {{details}}.",
     "domainCount_one": "{{title}}: {{count}} elemento",
-    "domainCount_many": "{{title}}: {{count}} elementos",
     "domainCount_other": "{{title}}: {{count}} elementos",
     "connectionOk": "La conexión funciona",
     "saved": "Guardado",
@@ -2117,7 +2101,6 @@
     "coverFailed": "Se añadió el texto, pero no se pudo guardar la imagen de portada.",
     "centerTitle": "Centro de prompts",
     "total_one": "{{count}} prompt",
-    "total_many": "{{count}} prompts",
     "total_other": "{{count}} prompts",
     "searchAll": "Buscar títulos, contenido o etiquetas"
   },
@@ -2140,7 +2123,7 @@
     },
     "88api": {
       "name": "88API",
-      "description": "Bifurcación muy optimizada de Infinite Canvas"
+      "description": "Fork de Infinite Canvas con optimizaciones profundas"
     },
     "infistar": {
       "name": "Infistar.ai",
@@ -2171,7 +2154,6 @@
     "clear": "Vaciar lienzo",
     "exportItem": "elemento",
     "exportItemsFile_one": "{{count}} elemento del lienzo",
-    "exportItemsFile_many": "{{count}} elementos del lienzo",
     "exportItemsFile_other": "{{count}} elementos del lienzo",
     "partialSave": "Se guardaron {{done}} de {{total}} obras; el resto no se guardó. Importar de nuevo crea copias de las obras guardadas, así que quizá quieras eliminar antes las copias sobrantes.",
     "exportCurrent": "Exportar el lienzo actual",
@@ -2183,15 +2165,12 @@
     "limit": "Alcanzaste el límite de imágenes de referencia. Quita una primero.",
     "addFailed": "No se pudo añadir la imagen de referencia. Revisa la imagen original e inténtalo de nuevo.",
     "addedToAssets_one": "Se añadió {{count}} imagen de referencia. Está en Mis recursos / Predeterminado.",
-    "addedToAssets_many": "Se añadieron {{count}} imágenes de referencia. Están en Mis recursos / Predeterminado.",
     "addedToAssets_other": "Se añadieron {{count}} imágenes de referencia. Están en Mis recursos / Predeterminado.",
     "saveFailed": "No se añadió la imagen de referencia. Asegúrate de que el archivo se pueda leer y guardar.",
     "clipboardUnreadable": "No se puede leer la imagen del portapapeles. Haz clic en + para añadir una imagen.",
     "pastedToAssets_one": "Se pegó {{count}} imagen de referencia. Está en Mis recursos / Predeterminado.",
-    "pastedToAssets_many": "Se pegaron {{count}} imágenes de referencia. Están en Mis recursos / Predeterminado.",
     "pastedToAssets_other": "Se pegaron {{count}} imágenes de referencia. Están en Mis recursos / Predeterminado.",
     "pasted_one": "Se pegó {{count}} imagen de referencia",
-    "pasted_many": "Se pegaron {{count}} imágenes de referencia",
     "pasted_other": "Se pegaron {{count}} imágenes de referencia",
     "clipboardFailed": "No se añadió la imagen pegada. Asegúrate de que el archivo se pueda leer y guardar."
   },
@@ -2242,14 +2221,12 @@
   "canvasLibrary": {
     "numbered": "Lienzo {{number}}",
     "imported_one": "Se importó {{count}} lienzo",
-    "imported_many": "Se importaron {{count}} lienzos",
     "imported_other": "Se importaron {{count}} lienzos",
     "importFailed": "No se pudo importar. Elige un paquete de lienzo que incluya todos sus archivos.",
     "opening": "Abriendo el lienzo…",
     "eyebrow": "Biblioteca de lienzos",
     "title": "Lienzos",
     "exportName_one": "Lienzos-{{count}}",
-    "exportName_many": "Lienzos-{{count}}",
     "exportName_other": "Lienzos-{{count}}",
     "deleteSelected": "Eliminar selección",
     "deleteAll": "Eliminar todo",

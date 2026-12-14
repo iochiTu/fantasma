@@ -34,9 +34,10 @@ for (const ns of NAMESPACES) {
             assert.deepEqual(extra, [], `${locale}/${ns} has keys that English doesn't`);
 
             for (const [key, text] of target) {
-                const sourceText = sourceBases.get(baseKey(key))!;
-                // Plural forms may drop {{count}} (e.g. English "one credit"), so ignore it for plural keys.
-                const comparable = (names: string[]) => PLURAL_SUFFIX.test(key) ? names.filter((name) => name !== "count") : names;
+                const base = baseKey(key);
+                const sourceText = source.get(key) ?? source.get(`${base}_other`) ?? sourceBases.get(base)!;
+                // A singular may spell out the count. Plural totals must still include it.
+                const comparable = (names: string[]) => key.endsWith("_one") ? names.filter((name) => name !== "count") : names;
                 assert.deepEqual(comparable(placeholders(text)), comparable(placeholders(sourceText)), `${locale}/${ns}: "${key}" placeholders differ from English`);
                 assert.deepEqual(tags(text), tags(sourceText), `${locale}/${ns}: "${key}" markup differs from English`);
             }
