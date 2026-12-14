@@ -123,7 +123,7 @@
     "rendering": "正在合成你的视频…",
     "renderHint": "大约需要一分钟。你可以离开此页面。",
     "newShort": "新建短片",
-    "confirmDiscard": "再点一次以放弃这个短片",
+    "confirmDiscard": "要放弃当前短片并重新开始吗？已生成的片段会保留在素材库中。",
     "overwriteTitle": "替换当前进行中的短片？",
     "overwriteBody": "你已有一个进行中的短故事。重新生成分镜将替换当前草稿（已生成的片段仍保存在素材库中）。",
     "overwriteConfirm": "替换"
@@ -138,7 +138,7 @@
     "signInHint": "登录后即可查看和编辑你的故事。",
     "notFound": "这个故事已不存在。",
     "delete": "删除故事",
-    "confirmDelete": "要永久删除这个故事吗？再点一次以确认。",
+    "confirmDelete": "要永久删除此故事吗？此操作无法撤销。",
     "reload": "重新加载",
     "storyTitle": "标题",
     "titlePlaceholder": "未命名：生成剧本时可以自动起名",
@@ -151,7 +151,7 @@
     "draftScript": "生成剧本",
     "draftingScript": "正在写剧本…",
     "redraftScript": "重新生成剧本",
-    "confirmRedraft": "要替换所有场景和镜头吗？再点一次以确认。",
+    "confirmRedraft": "要用新草稿替换现有剧本、场景和分镜吗？",
     "cast": "角色",
     "scenes": "场景",
     "scenesSummary": "{{scenes}} · {{length}}",
@@ -357,7 +357,9 @@
     "saveTrim": "保存裁剪",
     "untrim": "重置裁剪",
     "leaveOut": "从视频中略去",
-    "putBack": "放回视频中"
+    "putBack": "放回视频中",
+    "confirmRedraftShots": "要替换此场景中的现有分镜吗？",
+    "confirmDiscard": "要离开此步骤并放弃未保存的更改吗？"
   },
   "projects": {
     "title": "项目",
@@ -423,7 +425,7 @@
     "kept": "过往购买记录会出于记账需要保留，但不含你的邮箱。",
     "saveFirst": "此操作无法撤销。请先把想保留的内容保存到相册。",
     "delete": "删除账号",
-    "confirm": "再点一次以永久删除",
+    "confirm": "要永久删除账号和所有作品吗？此操作无法撤销。",
     "deleting": "正在删除…",
     "done": "你的账号已删除",
     "doneHint": "你已在此设备上退出登录。",

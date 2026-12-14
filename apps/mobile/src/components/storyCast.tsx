@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import { storyChanged, useAsset, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
-import { Failure, STYLE_PRESETS, StepNav, useFieldStyle } from "./story";
+import { STYLE_PRESETS, StoryStep, useFieldStyle } from "./story";
 import { RefImages, RefThumb } from "./storyRefs";
 import { Card, Chip, PrimaryButton, Row, SectionLabel, TextButton } from "./ui";
 
@@ -87,7 +87,9 @@ export function CastStep({ story, reload, onBack, onNext }: { story: StoryRecord
     const card = (kind: Kind, item: Item, footnote?: string) => <SheetCard key={item.id} story={story} kind={kind} item={item} modelId={model?.id} price={price}
         blocked={styleDirty} footnote={footnote} onFailure={setFailure} />;
 
-    return <>
+    return <StoryStep error={failure} reload={reload} onBack={onBack} dirty={styleDirty} loading={saveStyle.isPending}
+        nextLabel={saveStyle.isPending ? t("common:actions.saving") : styleDirty ? t("common:actions.save") : t("common:actions.next")}
+        nextDisabled={!styleDirty && missing.length > 0} onNext={() => styleDirty ? saveStyle.mutate() : onNext()}>
         <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("story.castLookHint")}</Text>
         <SectionLabel>{t("story.style")}</SectionLabel>
         <Card>
@@ -108,7 +110,6 @@ export function CastStep({ story, reload, onBack, onNext }: { story: StoryRecord
             <RefImages ids={style.refAssetIds} onChange={(refAssetIds) => setStyle((current) => ({ ...current, refAssetIds }))} editable={!saveStyle.isPending} />
             {styleDirty ? <>
                 <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.saveStyleFirst")}</Text>
-                <PrimaryButton label={saveStyle.isPending ? t("common:actions.saving") : t("common:actions.save")} disabled={saveStyle.isPending} onPress={() => saveStyle.mutate()} />
                 <TextButton label={t("story.discardChanges")} disabled={saveStyle.isPending} onPress={() => setStyle(styleOf(story))} />
             </> : null}
         </Card>
@@ -124,12 +125,10 @@ export function CastStep({ story, reload, onBack, onNext }: { story: StoryRecord
                     : t("story.notUsed"));
             })}
         </> : null}
-        {failure ? <Failure error={failure} reload={reload} /> : null}
         {missing.length ? <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>
             {t("story.needsImages", { names: formatList(i18n.language, missing.map((character) => character.name)) })}
         </Text> : null}
-        <StepNav onBack={onBack} nextLabel={t("common:actions.next")} nextDisabled={styleDirty || missing.length > 0} onNext={onNext} />
-    </>;
+    </StoryStep>;
 }
 
 /**

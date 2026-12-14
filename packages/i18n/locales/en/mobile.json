@@ -125,7 +125,7 @@
     "rendering": "Putting your video together…",
     "renderHint": "This takes about a minute. You can leave this screen.",
     "newShort": "New short",
-    "confirmDiscard": "Tap again to discard this short",
+    "confirmDiscard": "Discard this short and start over? Generated clips will stay in your Library.",
     "overwriteTitle": "Replace your current short?",
     "overwriteBody": "You already have a short story in progress. Drafting a new one replaces it (generated clips stay in your library).",
     "overwriteConfirm": "Replace"
@@ -141,7 +141,7 @@
     "signInHint": "Sign in to see and edit your stories.",
     "notFound": "This story doesn't exist anymore.",
     "delete": "Delete story",
-    "confirmDelete": "Delete this story for good? Tap again to confirm.",
+    "confirmDelete": "Permanently delete this story? This cannot be undone.",
     "reload": "Reload",
     "storyTitle": "Title",
     "titlePlaceholder": "Untitled: the script draft can name it",
@@ -154,7 +154,7 @@
     "draftScript": "Draft the script",
     "draftingScript": "Writing the script…",
     "redraftScript": "Write the script again",
-    "confirmRedraft": "Replace all scenes and shots? Tap again to confirm.",
+    "confirmRedraft": "Replace the current script, scenes and shots with a new draft?",
     "cast": "Characters",
     "scenes": "Scenes",
     "scenesSummary": "{{scenes}} · {{length}}",
@@ -375,7 +375,9 @@
     "saveTrim": "Save trim",
     "untrim": "Reset trim",
     "leaveOut": "Leave out of video",
-    "putBack": "Put back in video"
+    "putBack": "Put back in video",
+    "confirmRedraftShots": "Replace the existing shots in this scene?",
+    "confirmDiscard": "Leave this step and discard your unsaved changes?"
   },
   "projects": {
     "title": "Projects",
@@ -441,7 +443,7 @@
     "kept": "Records of past purchases are kept for accounting, without your email.",
     "saveFirst": "This can't be undone. Save anything you want to keep to Photos first.",
     "delete": "Delete account",
-    "confirm": "Tap again to delete for good",
+    "confirm": "Permanently delete your account and creations? This cannot be undone.",
     "deleting": "Deleting…",
     "done": "Your account has been deleted",
     "doneHint": "You've been signed out on this device.",

@@ -19,7 +19,7 @@ export default function TabsLayout() {
     return <View style={{ flex: 1, backgroundColor: theme.background }}>
         <View style={{ flex: 1 }}>
             <Tabs screenOptions={{
-                tabBarActiveTintColor: theme.text,
+                tabBarActiveTintColor: theme.primary,
                 tabBarInactiveTintColor: theme.textMuted,
                 tabBarStyle: { backgroundColor: theme.surface, borderTopColor: theme.border },
                 headerStyle: { backgroundColor: theme.background },

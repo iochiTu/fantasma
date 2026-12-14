@@ -112,7 +112,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   picked clip (`story_shots.clip_asset_id`, `PATCH …/shots/:shotId` `{version, clipAssetId}`) while it exists, else the newest finished
   clip made from the current keyframe; picking another keyframe lets go of a picked clip. `POST /v1/stories/:id/render` renders
   `storyRenderPlan`: like the animatic, but shots with a clip play it at its own length (take target `render`, `story.render`).
-  "Make missing clips" names the total price before starting, then shares the start queue (`src/components/storyQueue.ts`).
+  "Make missing clips" names the total price before starting a server-managed Story batch.
   Finishing: a shot whose `transition` is `continue` starts from the last frame of the clip before it: once that clip exists,
   the clip route reads its last frame with FFmpeg (`JobService.lastFrame`, saved once per clip as the user's image, `model_id`
   `last-frame`) and picks it as the shot's keyframe, so the phone queues it after that clip (`ready` in the start queue). A

@@ -4,7 +4,7 @@ import { formatNumber } from "@fantasmai/i18n";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Keyboard, Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { api, errorCode } from "../api";
 import { useAuth } from "../auth";
@@ -15,7 +15,7 @@ import { AiConsentGate } from "../components/aiConsent";
 import { AssetPreview, MediaActions } from "../components/media";
 import { BuyCreditsLink } from "../components/credits";
 import { ImagePickerSheet, RefThumb } from "../components/storyRefs";
-import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
+import { Card, Chip, confirmDestructive, EmptyState, ErrorBanner, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
 import { useGeneration, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
 
@@ -97,7 +97,7 @@ function ShortVideo() {
     const generation = useGeneration();
     const { job, running } = generation;
     useWatchedJobs([job?.id]);
-    const failure = generation.failure ?? (models.error ? errorCode(models.error) : undefined);
+    const failure = generation.failure ?? (!affordable ? "INSUFFICIENT_CREDITS" : undefined) ?? (models.error ? errorCode(models.error) : undefined);
     const result = job?.status === "succeeded" ? job.results[0] : undefined;
     const quickClip = mode === "quickClip";
 
@@ -115,15 +115,9 @@ function ShortVideo() {
     });
 
     const handleDraftPress = () => {
+        Keyboard.dismiss();
         if (!story) return draft.mutate();
-        if (Platform.OS === "web") {
-            if (typeof window !== "undefined" && window.confirm(t("shortStory.overwriteBody"))) draft.mutate();
-            return;
-        }
-        Alert.alert(t("shortStory.overwriteTitle"), t("shortStory.overwriteBody"), [
-            { text: t("common:actions.cancel"), style: "cancel" },
-            { text: t("shortStory.overwriteConfirm"), style: "destructive", onPress: () => draft.mutate() },
-        ]);
+        confirmDestructive(t("shortStory.overwriteTitle"), t("shortStory.overwriteBody"), t("shortStory.overwriteConfirm"), () => draft.mutate());
     };
 
     const options: { value: Mode; icon: "flash-outline" | "albums-outline"; description: string }[] = [
@@ -132,10 +126,43 @@ function ShortVideo() {
     ];
     const secondsLabel = (value: number) => formatNumber(i18n.language, value, { style: "unit", unit: "second", unitDisplay: "short" });
 
-    return <Screen>
+    const problem = quickClip ? failure : draft.error ? errorCode(draft.error) : undefined;
+    return <Screen banner={problem ? <View>
+        <ErrorBanner>{t(`errors:${problem}`)}</ErrorBanner>
+        {problem === "INSUFFICIENT_CREDITS" ? <BuyCreditsLink /> : null}
+    </View> : null} footer={<>
+            <TextInput
+                value={prompt}
+                onChangeText={setPrompt}
+                placeholder={t("short.placeholder")}
+                placeholderTextColor={theme.textMuted}
+                multiline
+                accessibilityLabel={t("short.placeholder")}
+                style={{ minHeight: 54, maxHeight: 112, color: theme.text, fontSize: 16, textAlignVertical: "top", backgroundColor: theme.surfaceMuted, borderRadius: radius.md, padding: space.md }}
+            />
+            {signedOut ? <PrimaryButton label={t("auth.signInToGenerate")} onPress={() => router.push("/sign-in")} />
+                : !quickClip ? <PrimaryButton
+                    label={draft.isPending ? t("shortStory.drafting") : t("shortStory.draft")}
+                    loading={draft.isPending}
+                    disabled={!prompt.trim() || draft.isPending || !storyModel}
+                    onPress={handleDraftPress}
+                />
+                    : <PrimaryButton
+                        label={running ? t("short.generating") : cost !== null ? t("image.generateCost", { credits: t("common:credits.amount", { count: cost }) }) : t("image.generate")}
+                        loading={running}
+                        disabled={!request || running || !affordable}
+                        onPress={() => {
+                            if (!request || auth.status !== "signedIn") return;
+                            // A clip takes a minute or two: offer a notification for when it's done.
+                            Keyboard.dismiss();
+                            void registerForPush({ account: auth.userId, ask: true });
+                            generation.start({ ...request, notify: true });
+                        }}
+                    />}
+        </>}>
         {options.map(({ value, icon, description }) => {
             const selected = mode === value;
-            return <Card key={value} onPress={() => setMode(value)} accessibilityLabel={t(`short.${value}`)}>
+            return <Card key={value} onPress={() => setMode(value)} selected={selected}>
                 <View style={{ flexDirection: "row", gap: space.md, alignItems: "center" }}>
                     <Ionicons name={icon} size={22} color={selected ? theme.accentShort : theme.textMuted} />
                     <View style={{ flex: 1, gap: 2 }}>
@@ -157,7 +184,7 @@ function ShortVideo() {
             {job ? <TextButton label={generation.stopping ? t("short.stopping") : t("short.stop")} disabled={generation.stopping} onPress={generation.stop} /> : null}
         </View> : job?.status === "canceled" ? <EmptyState icon="stop-circle-outline" title={t("short.stopped")} hint={t("short.stoppedHint")} />
             : <EmptyState icon="film-outline" title={t("short.quickClip")} hint={t("short.empty")} />
-            : story ? <Card onPress={() => router.push("/short-story")} accessibilityLabel={t("shortStory.continue")}>
+            : story ? <Card onPress={() => router.push("/short-story")}>
                 <View style={{ flexDirection: "row", gap: space.md, alignItems: "center" }}>
                     <Ionicons name="albums-outline" size={22} color={theme.accentShort} />
                     <View style={{ flex: 1, gap: 2 }}>
@@ -169,15 +196,6 @@ function ShortVideo() {
             </Card> : null}
 
         <Card>
-            <TextInput
-                value={prompt}
-                onChangeText={setPrompt}
-                placeholder={t("short.placeholder")}
-                placeholderTextColor={theme.textMuted}
-                multiline
-                accessibilityLabel={t("short.placeholder")}
-                style={{ minHeight: 96, color: theme.text, fontSize: 16, textAlignVertical: "top", backgroundColor: theme.surfaceMuted, borderRadius: radius.md, padding: space.md }}
-            />
             {quickClip && !signedOut && hasFirstFrameModels ? <View style={{ gap: space.xs }}>
                 <SectionLabel>{t("short.frames")}</SectionLabel>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md }}>
@@ -230,34 +248,10 @@ function ShortVideo() {
             </> : null}
             {models.isSuccess && !(quickClip ? model : storyModel) ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("short.noModel")}</Text> : null}
 
-            {signedOut ? <PrimaryButton label={t("auth.signInToGenerate")} onPress={() => router.push("/sign-in")} />
-                : !quickClip ? <PrimaryButton
-                    label={draft.isPending ? t("shortStory.drafting") : t("shortStory.draft")}
-                    disabled={!prompt.trim() || draft.isPending || !storyModel}
-                    onPress={handleDraftPress}
-                />
-                    : <PrimaryButton
-                        label={running ? t("short.generating") : cost !== null ? t("image.generateCost", { credits: t("common:credits.amount", { count: cost }) }) : t("image.generate")}
-                        disabled={!request || running || !affordable}
-                        onPress={() => {
-                            if (!request || auth.status !== "signedIn") return;
-                            // A clip takes a minute or two: offer a notification for when it's done.
-                            void registerForPush({ account: auth.userId, ask: true });
-                            generation.start({ ...request, notify: true });
-                        }}
-                    />}
-            {!quickClip && draft.error ? <View style={{ gap: space.xs }}>
-                <Text accessibilityLiveRegion="polite" style={{ color: theme.danger, fontSize: 14, textAlign: "center" }}>{t(`errors:${errorCode(draft.error)}`)}</Text>
-                {errorCode(draft.error) === "INSUFFICIENT_CREDITS" ? <BuyCreditsLink /> : null}
-            </View> : null}
-            {quickClip && available !== undefined ? <Text style={{ color: affordable ? theme.textMuted : theme.danger, fontSize: 13, textAlign: "center" }}>
-                {affordable ? t("common:credits.available", { credits: t("common:credits.amount", { count: available }) }) : t("errors:INSUFFICIENT_CREDITS")}
+            {quickClip && available !== undefined && affordable ? <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>
+                {t("common:credits.available", { credits: t("common:credits.amount", { count: available }) })}
             </Text> : null}
-            {quickClip && available !== undefined && !affordable ? <BuyCreditsLink /> : null}
-            {quickClip && failure ? <View style={{ gap: space.xs }}>
-                <Text accessibilityLiveRegion="polite" style={{ color: theme.danger, fontSize: 14, textAlign: "center" }}>{t(`errors:${failure}`)}</Text>
-                {failure === "INSUFFICIENT_CREDITS" ? <BuyCreditsLink /> : null}
-            </View> : null}
+
         </Card>
         {pickingFrame ? <ImagePickerSheet
             selected={pickingFrame === "first" ? (firstFrameAssetId ? [firstFrameAssetId] : []) : (lastFrameAssetId ? [lastFrameAssetId] : [])}

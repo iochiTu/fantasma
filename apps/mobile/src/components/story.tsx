@@ -1,10 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ASPECT_RATIO_KEYS, RENDER_LIMITS, STORY_LIMITS, STORY_STEPS, STORY_TARGETS_SEC, aspectRatioSchema, type AspectRatio } from "@fantasmai/contracts";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { createContext, useContext, type ReactNode } from "react";
+import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { errorCode } from "../api";
 import { BuyCreditsLink, CreditsPill } from "./credits";
-import { Chip, PrimaryButton, Row, SectionLabel, TextButton } from "./ui";
+import { Chip, confirmDestructive, ErrorBanner, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "./ui";
 import { radius, space, useTheme } from "../theme";
 
 /**
@@ -24,29 +25,18 @@ export type IdeaValues = { idea: string; targetSec: number; aspect: AspectRatio;
 
 export const DEFAULT_IDEA: IdeaValues = { idea: "", targetSec: 180, aspect: "16:9", preset: "cinematic" };
 
-/** "Step 2 of 5", a bar per step (tappable when `onSelect` is given) and the step's name. */
+/** "Step 2 of 5", a progress bar and selectable steps and the step's name. */
 export function StepHeader({ step, onSelect }: { step: number; onSelect?: (index: number) => void }) {
     const { t } = useTranslation(["mobile", "story"]);
     const theme = useTheme();
-    return <View accessibilityRole="progressbar" accessibilityValue={{ min: 1, max: STORY_STEPS.length, now: step + 1 }} style={{ gap: space.sm }}>
+    return <View style={{ gap: space.sm }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm }}>
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.stepOf", { current: step + 1, total: STORY_STEPS.length })}</Text>
             <CreditsPill />
         </View>
-        <View style={{ flexDirection: "row", gap: 4 }}>
-            {STORY_STEPS.map((key, index) => onSelect ? (
-                <Pressable
-                    key={key}
-                    accessibilityRole="button"
-                    accessibilityLabel={t(`story:steps.${key}`)}
-                    accessibilityState={{ selected: index === step }}
-                    onPress={() => onSelect(index)}
-                    hitSlop={{ top: 10, bottom: 10 }}
-                    style={({ pressed }) => ({ flex: 1, paddingVertical: 6, opacity: pressed ? 0.65 : 1 })}
-                >
-                    <View style={{ height: 5, borderRadius: 3, backgroundColor: index <= step ? theme.accentStory : theme.border }} />
-                </Pressable>
-            ) : <View key={key} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: index <= step ? theme.accentStory : theme.border }} />)}
+        <View style={{ flexDirection: "row", gap: space.xs }}>
+            {STORY_STEPS.map((key, index) => <View key={key}
+                style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: index <= step ? theme.accentStory : theme.border }} />)}
         </View>
         {onSelect ? <Row>
             {STORY_STEPS.map((key, index) => (
@@ -98,27 +88,52 @@ export function IdeaFields({ value, onChange, editable = true }: { value: IdeaVa
 
 export function IconButton({ icon, label, onPress, disabled }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; onPress: () => void; disabled?: boolean }) {
     const theme = useTheme();
-    return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: Boolean(disabled) }} disabled={disabled} onPress={onPress} hitSlop={8}
-        style={({ pressed }) => ({ padding: 4, opacity: disabled ? 0.3 : pressed ? 0.6 : 1 })}>
+    return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: Boolean(disabled) }} disabled={disabled} onPress={onPress}
+        style={({ pressed }) => ({ width: 44, height: 44, justifyContent: "center", alignItems: "center", opacity: disabled ? 0.3 : pressed ? 0.6 : 1 })}>
         <Ionicons name={icon} size={20} color={theme.text} />
     </Pressable>;
 }
 
-export function StepNav({ onBack, nextLabel, onNext, nextDisabled }: { onBack?: () => void; nextLabel: string; onNext: () => void; nextDisabled?: boolean }) {
-    const { t } = useTranslation(["common"]);
-    return <View style={{ gap: space.sm }}>
-        {onBack ? <View style={{ flexDirection: "row" }}><Chip label={t("common:actions.back")} icon="chevron-back" onPress={onBack} /></View> : null}
-        <PrimaryButton label={nextLabel} disabled={nextDisabled} onPress={onNext} />
-    </View>;
+export const StoryFrame = createContext<{
+    title: string; step: number; select: (step: number) => void; end: ReactNode; problem: ReactNode;
+} | null>(null);
+
+export function StoryStep({ children, error, reload, dirty, onBack, nextLabel, onNext, nextDisabled, loading }: {
+    children: ReactNode; error: unknown; reload: () => void; dirty?: boolean; onBack?: () => void;
+    nextLabel: string; onNext: () => void; nextDisabled?: boolean; loading?: boolean;
+}) {
+    const { t } = useTranslation(["mobile", "common"]);
+    const frame = useContext(StoryFrame);
+    const theme = useTheme();
+    function leaveStep(proceed: () => void) {
+        if (loading) return;
+        Keyboard.dismiss();
+        if (!dirty) return proceed();
+        confirmDestructive(t("story.discardChanges"), t("story.confirmDiscard"), t("story.discardChanges"), proceed);
+    }
+    return <Screen banner={frame?.problem ?? (error ? <Failure error={error} reload={reload} /> : null)}
+        footer={<View style={{ flexDirection: "row", gap: space.sm }}>
+            {onBack && <PrimaryButton variant="secondary" disabled={loading} label={t("common:actions.back")} onPress={() => leaveStep(onBack)} />}
+            <View style={{ flex: 1 }}>
+                <PrimaryButton label={nextLabel} disabled={nextDisabled} loading={loading} onPress={() => { Keyboard.dismiss(); onNext(); }} />
+            </View>
+        </View>}>
+        {frame && <>
+            <Text numberOfLines={2} style={{ color: theme.textMuted, fontSize: 14 }}>{frame.title}</Text>
+            <StepHeader step={frame.step} onSelect={(index) => {
+                if (index !== frame.step) leaveStep(() => frame.select(index));
+            }} />
+        </>}
+        {children}
+        {frame?.end}
+    </Screen>;
 }
 
-/** An error to show under a step. A stale story offers to reload it; running out of credits, to buy more. */
 export function Failure({ error, reload }: { error: unknown; reload: () => void }) {
     const { t } = useTranslation(["mobile", "errors"]);
-    const theme = useTheme();
     const code = errorCode(error);
-    return <View style={{ gap: space.xs }} accessibilityLiveRegion="polite">
-        <Text style={{ color: theme.danger, fontSize: 14, textAlign: "center" }}>{t(`errors:${code}`)}</Text>
+    return <View style={{ gap: space.xs }}>
+        <ErrorBanner>{t(`errors:${code}`)}</ErrorBanner>
         {code === "STORY_CHANGED" ? <TextButton label={t("story.reload")} onPress={reload} /> : code === "INSUFFICIENT_CREDITS" ? <BuyCreditsLink /> : null}
     </View>;
 }

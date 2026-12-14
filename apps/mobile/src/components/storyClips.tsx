@@ -18,7 +18,7 @@ import { storyChanged, useAsset, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
 import { BuyCreditsLink } from "./credits";
 import { AssetAudioPlayer, ClipPlayer } from "./media";
-import { Failure, StepNav, useFieldStyle } from "./story";
+import { Failure, StoryStep, useFieldStyle } from "./story";
 import { Keyframe, THUMB, byOrder } from "./storyBoard";
 import { TILE, TakeTile } from "./storyCast";
 import { StoryVideo } from "./storyVoice";
@@ -88,7 +88,7 @@ export function ClipsStep({ story, reload, onBack, onDone }: { story: StoryRecor
     const short = credits !== undefined && available !== undefined && available < credits;
     const seconds = missing.reduce((sum, shot) => sum + shot.durationSec, 0);
 
-    return <>
+    return <StoryStep error={failure} reload={reload} onBack={onBack} nextLabel={t("common:actions.done")} onNext={onDone}>
         <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("story.clipsHint")}</Text>
         <Card>
             <Text style={{ color: theme.text, fontSize: 15, fontWeight: "600" }}>{t("story.clipsDone", { done: number(done), total: number(keyed.length) })}</Text>
@@ -119,9 +119,7 @@ export function ClipsStep({ story, reload, onBack, onDone }: { story: StoryRecor
         <RenderCard story={story} busy={busy} reload={reload} />
         {scenes.map((scene, index) => <SceneClips key={scene.id} story={story} scene={scene} index={index} open={open} shots={shots}
             onToggle={(id) => setOpen(open === id ? undefined : id)} model={model} onFailure={setFailure} />)}
-        {failure ? <Failure error={failure} reload={reload} /> : null}
-        <StepNav onBack={onBack} nextLabel={t("common:actions.done")} onNext={onDone} />
-    </>;
+    </StoryStep>;
 }
 
 /**

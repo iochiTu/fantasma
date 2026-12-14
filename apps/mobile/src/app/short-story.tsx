@@ -15,7 +15,8 @@ import { ApiClientError, api, errorCode } from "../api";
 import { AiConsentGate } from "../components/aiConsent";
 import { AssetAudioPlayer, AssetPreview, MediaActions } from "../components/media";
 import { BuyCreditsLink } from "../components/credits";
-import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
+import { IconButton } from "../components/story";
+import { Card, Chip, confirmDestructive, EmptyState, ErrorBanner, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
 import { registerForPush, useWatchedJobs } from "../push";
 import { queryClient, queryKeys, useJobs, useMe, useModels } from "../queries";
 import { discardShortStory, newShotId, updateShortStory, updateShot, useShortStory, type ShortStory, type StoryShot } from "../shortStory";
@@ -129,14 +130,6 @@ function ShotCard({ story, shot, index, state, job, durations, retakeCost }: {
     </Card>;
 }
 
-function IconButton({ icon, label, onPress, disabled }: { icon: "chevron-up" | "chevron-down" | "trash-outline"; label: string; onPress: () => void; disabled?: boolean }) {
-    const theme = useTheme();
-    return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: Boolean(disabled) }} disabled={disabled} onPress={onPress} hitSlop={8}
-        style={({ pressed }) => ({ padding: 4, opacity: disabled ? 0.3 : pressed ? 0.6 : 1 })}>
-        <Ionicons name={icon} size={20} color={theme.text} />
-    </Pressable>;
-}
-
 /** Short story (PLAN.md §6.2): edit the drafted shots, make a clip for each, then join them into one video. */
 export default function ShortStoryScreen() {
     return <AiConsentGate><ShortStoryEditor /></AiConsentGate>;
@@ -155,7 +148,6 @@ function ShortStoryEditor() {
     const states = new Map(story?.shots.map((shot) => [shot.id, shotState(shot, jobs)]) ?? []);
     useWatchedJobs([story?.renderJobId]);
     const [startError, setStartError] = useState<ReturnType<typeof errorCode>>();
-    const [confirmDiscard, setConfirmDiscard] = useState(false);
 
     // Starts waiting shots a few at a time. Reopening the app picks up where it stopped: the jobs are on the server.
     const starting = useRef(new Set<string>());
@@ -263,7 +255,10 @@ function ShortStoryEditor() {
     // The server's FFmpeg can't burn in captions (no libass): say so, rather than "some fields are invalid".
     const captionsUnavailable = render.error instanceof ApiClientError && Boolean(render.error.fields?.captions?.includes("unsupported"));
 
-    return <Screen>
+    return <Screen banner={failure ? <View>
+        <ErrorBanner>{captionsUnavailable ? t("shortStory.captionsUnavailable") : t(`errors:${failure}`)}</ErrorBanner>
+        {failure === "INSUFFICIENT_CREDITS" ? <BuyCreditsLink /> : null}
+    </View> : null}>
         <View style={{ gap: space.xs }}>
             <TextInput
                 value={story.title}
@@ -350,19 +345,10 @@ function ShortStoryEditor() {
             </>}
         </Card>}
 
-        {failure ? <View style={{ gap: space.xs }} accessibilityLiveRegion="polite">
-            <Text style={{ color: theme.danger, fontSize: 14, textAlign: "center" }}>
-                {captionsUnavailable ? t("shortStory.captionsUnavailable") : t(`errors:${failure}`)}
-            </Text>
-            {failure === "INSUFFICIENT_CREDITS" ? <BuyCreditsLink /> : null}
-        </View> : null}
-        <TextButton
-            label={confirmDiscard ? t("shortStory.confirmDiscard") : t("shortStory.newShort")}
-            onPress={() => {
-                if (!confirmDiscard) return setConfirmDiscard(true);
+        <TextButton label={t("shortStory.newShort")} onPress={() =>
+            confirmDestructive(t("shortStory.newShort"), t("shortStory.confirmDiscard"), t("shortStory.newShort"), () => {
                 discardShortStory();
                 router.replace("/short");
-            }}
-        />
+            })} />
     </Screen>;
 }

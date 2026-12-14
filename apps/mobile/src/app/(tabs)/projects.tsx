@@ -4,11 +4,11 @@ import type { StorySummary } from "@fantasmai/contracts";
 import { formatDuration, formatRelativeTime } from "@fantasmai/i18n";
 import { useRouter } from "expo-router";
 import { useDeferredValue, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, Text, TextInput, View } from "react-native";
+import { FlatList, RefreshControl, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { errorCode, type CanvasOutline } from "../../api";
 import { useAuth } from "../../auth";
-import { Card, Chip, EmptyState, PrimaryButton, SectionLabel } from "../../components/ui";
+import { Card, Chip, EmptyState, LoadingCards, PrimaryButton, SectionLabel } from "../../components/ui";
 import { useCanvasOutline, usePullToRefresh, useStories } from "../../queries";
 import { useShortStory } from "../../shortStory";
 import { radius, space, useTheme } from "../../theme";
@@ -23,7 +23,7 @@ function StoryRow({ story }: { story: StorySummary }) {
         story.sceneCount ? t("story.sceneCount", { count: story.sceneCount }) : "",
         story.durationSec ? formatDuration(story.durationSec) : t("story.minutes", { count: Math.round(story.targetSec / 60) }),
     ].filter(Boolean).join(" · ");
-    return <Card accessibilityLabel={name} onPress={() => router.push({ pathname: "/story/[id]", params: { id: story.id } })}>
+    return <Card onPress={() => router.push({ pathname: "/story/[id]", params: { id: story.id } })}>
         <View style={{ flexDirection: "row", gap: space.md, alignItems: "center" }}>
             {story.coverUrl
                 ? <Image source={{ uri: story.coverUrl }} style={{ width: 64, height: 64, borderRadius: radius.sm, backgroundColor: theme.surfaceMuted }} contentFit="cover" />
@@ -104,7 +104,7 @@ export default function ProjectsScreen() {
     </View>;
 
     const header = <View style={{ gap: space.md }}>
-        {activeShort && showShort ? <Card onPress={() => router.push("/short-story")} accessibilityLabel={t("shortStory.continue")}>
+        {activeShort && showShort ? <Card onPress={() => router.push("/short-story")}>
             <View style={{ flexDirection: "row", gap: space.md, alignItems: "center" }}>
                 <Ionicons name="albums-outline" size={22} color={theme.accentShort} />
                 <View style={{ flex: 1, gap: 2 }}>
@@ -147,7 +147,7 @@ export default function ProjectsScreen() {
         keyExtractor={(story) => story.id}
         renderItem={({ item }) => <StoryRow story={item} />}
         ListHeaderComponent={header}
-        ListEmptyComponent={stories.isPending || canvases.isPending ? <ActivityIndicator color={theme.text} />
+        ListEmptyComponent={stories.isPending || canvases.isPending ? <LoadingCards />
             : stories.error || canvases.error || showShort || filteredCanvases.length ? undefined
                 : search ? <EmptyState icon="search-outline" title={t("library.noMatches")} hint="" /> : empty}
         ListFooterComponent={footer ?? undefined}

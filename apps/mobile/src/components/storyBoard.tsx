@@ -12,7 +12,7 @@ import { registerForPush } from "../push";
 import { storyChanged, useAsset, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
 import { BuyCreditsLink } from "./credits";
-import { Failure, StepNav, useFieldStyle } from "./story";
+import { StoryStep, useFieldStyle } from "./story";
 import { TILE, TakeTile } from "./storyCast";
 import { AnimaticCard, ShotVoice, VoiceCard, needsVoice, runningVoices } from "./storyVoice";
 import { Card, PrimaryButton, TextButton } from "./ui";
@@ -78,7 +78,7 @@ export function StoryboardStep({ story, reload, onBack, onNext }: { story: Story
     const busy = Boolean(keyframeBatch) || keyframesRunning > 0;
     const anyBusy = busy || Boolean(voiceBatch) || runningVoices(shots) > 0;
 
-    return <>
+    return <StoryStep error={failure} reload={reload} onBack={onBack} nextLabel={t("common:actions.next")} nextDisabled={!done} onNext={onNext}>
         <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("story.storyboardHint")}</Text>
         <Card>
             <Text style={{ color: theme.text, fontSize: 15, fontWeight: "600" }}>{t("story.keyframesDone", { done: number(done), total: number(shots.length) })}</Text>
@@ -108,13 +108,10 @@ export function StoryboardStep({ story, reload, onBack, onNext }: { story: Story
         <AnimaticCard story={story} busy={anyBusy} reload={reload} />
         {scenes.map((scene, index) => <SceneShots key={scene.id} story={story} scene={scene} index={index} open={open} onToggle={(id) => setOpen(open === id ? undefined : id)}
             modelId={model?.id} price={price} speechModel={speechModel} onFailure={setFailure} />)}
-        {failure ? <Failure error={failure} reload={reload} /> : null}
         {shots.length > done ? <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>
             {t("story.keyframesMissing", { count: shots.length - done })}
         </Text> : null}
-        {/* Clips start from keyframes: the next step needs at least one (a shot without is left out of the render). */}
-        <StepNav onBack={onBack} nextLabel={t("common:actions.next")} nextDisabled={!done} onNext={onNext} />
-    </>;
+    </StoryStep>;
 }
 
 function SceneShots({ story, scene, index, open, onToggle, modelId, price, speechModel, onFailure }: {

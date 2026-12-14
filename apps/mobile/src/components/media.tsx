@@ -6,7 +6,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { createAudioPlayer, type AudioStatus } from "expo-audio";
 import { useFocusEffect } from "expo-router";
-import { useReducedMotion } from "react-native-reanimated";
+import Animated, { FadeIn, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -14,7 +14,7 @@ import type { TFunction } from "i18next";
 import { canShareFiles, MediaActionError, saveToDevice, shareAsset } from "../media";
 import { useAsset } from "../queries";
 import { radius, space, useTheme } from "../theme";
-import { Chip, Row } from "./ui";
+import { Chip, ErrorBanner, Row, TextButton } from "./ui";
 
 /** What a screen reader says for an asset. */
 export function assetLabel(t: TFunction<"mobile">, asset: Asset): string {
@@ -168,6 +168,11 @@ export function MediaActions({ asset }: { asset: Asset }) {
                 onPress={share.isPending ? undefined : () => { save.reset(); share.mutate(); }}
             /> : null}
         </Row>
-        {message ? <Text accessibilityLiveRegion="polite" style={{ color: code ? theme.text : theme.textMuted, fontSize: 13, textAlign: "center" }}>{message}</Text> : null}
+        {code ? <ErrorBanner>{message}</ErrorBanner> : message ? <Animated.View entering={FadeIn.reduceMotion(ReduceMotion.System)}
+            style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, backgroundColor: theme.surfaceMuted, borderRadius: radius.md }}>
+            <Ionicons name="checkmark-circle" size={20} color={theme.primary} />
+            <Text accessibilityLiveRegion="polite" style={{ color: theme.text, fontSize: 14, flex: 1 }}>{message}</Text>
+            <TextButton label={t("common:actions.close")} onPress={() => save.reset()} />
+        </Animated.View> : null}
     </View>;
 }

@@ -4,7 +4,6 @@ import { useMutation } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Keyboard, Pressable, Text, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { api, errorCode } from "../api";
 import { useAuth } from "../auth";
@@ -14,7 +13,7 @@ import { AssetPreview, MediaActions } from "../components/media";
 import { BuyCreditsLink } from "../components/credits";
 import { STYLE_PRESETS } from "../components/story";
 import { ImagePickerSheet, RefThumb } from "../components/storyRefs";
-import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, type ScreenScroll } from "../components/ui";
+import { Card, Chip, EmptyState, ErrorBanner, PrimaryButton, Row, Screen, SectionLabel, type ScreenScroll } from "../components/ui";
 import { queryClient, queryKeys, useGeneration, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
 
@@ -48,7 +47,6 @@ function ImageStudio() {
     const [lightbox, setLightbox] = useState<{ items: Asset[]; index: number } | null>(null);
     const scroll = useRef<ScreenScroll>(null);
     const composerTop = useRef(0);
-    const insets = useSafeAreaInsets();
     const recordedJobId = useRef<string | undefined>(undefined);
 
     const signedOut = useAuth().status === "signedOut";
@@ -129,7 +127,7 @@ function ImageStudio() {
     }, [job]);
 
     const toolError = enhance.error ?? fromImage.error;
-    const failure = generation.failure ?? (toolError ? errorCode(toolError) : models.error ? errorCode(models.error) : undefined);
+    const failure = generation.failure ?? (!affordable ? "INSUFFICIENT_CREDITS" : undefined) ?? (toolError ? errorCode(toolError) : models.error ? errorCode(models.error) : undefined);
 
     const useAsRef = (asset: Asset, withPrompt: boolean) => {
         if (withPrompt) {
@@ -143,7 +141,33 @@ function ImageStudio() {
     };
 
     return <>
-        <Screen scrollRef={scroll}>
+        <Screen scrollRef={scroll} banner={failure ? <View>
+            <ErrorBanner>{t(`errors:${failure}`)}</ErrorBanner>
+            {failure === "INSUFFICIENT_CREDITS" ? <BuyCreditsLink /> : null}
+        </View> : null} footer={<>
+            <TextInput
+                value={prompt}
+                onChangeText={setPrompt}
+                editable={!promptToolBusy}
+                placeholder={t("image.placeholder")}
+                placeholderTextColor={theme.textMuted}
+                multiline
+                accessibilityLabel={t("image.placeholder")}
+                style={{ minHeight: 54, maxHeight: 112, color: theme.text, fontSize: 16, textAlignVertical: "top", backgroundColor: theme.surfaceMuted, borderRadius: radius.md, padding: space.md }}
+            />
+            {signedOut ? <PrimaryButton label={t("auth.signInToGenerate")} onPress={() => router.push("/sign-in")} /> : <PrimaryButton
+                label={running ? t("image.generating") : cost !== null ? t("image.generateCost", { credits: t("common:credits.amount", { count: cost }) }) : t("image.generate")}
+                loading={running}
+                disabled={!request || running || promptToolBusy || !affordable}
+                onPress={() => {
+                    if (!request) return;
+                    Keyboard.dismiss();
+                    scroll.current?.scrollTo({ y: 0, animated: true });
+                    pendingAspect.current = activeAspect;
+                    generation.start(request);
+                }}
+            />}
+        </>}>
             {running ? <Card>
                 <View style={{ alignItems: "center", gap: space.sm, paddingVertical: space.lg }} accessibilityLiveRegion="polite">
                     <ActivityIndicator color={theme.text} />
@@ -173,16 +197,6 @@ function ImageStudio() {
             </Card>) : !running ? <EmptyState icon="image-outline" title={t("image.title")} hint={t("image.empty")} /> : null}
 
             <View onLayout={(event) => { composerTop.current = event.nativeEvent.layout.y; }}><Card>
-                <TextInput
-                    value={prompt}
-                    onChangeText={setPrompt}
-                    editable={!promptToolBusy}
-                    placeholder={t("image.placeholder")}
-                    placeholderTextColor={theme.textMuted}
-                    multiline
-                    accessibilityLabel={t("image.placeholder")}
-                    style={{ minHeight: 88, color: theme.text, fontSize: 16, textAlignVertical: "top", backgroundColor: theme.surfaceMuted, borderRadius: radius.md, padding: space.md }}
-                />
                 {!prompt.trim() ? <View style={{ gap: space.xs }}>
                     <SectionLabel>{t("image.templatesLabel")}</SectionLabel>
                     <Row>
@@ -236,26 +250,11 @@ function ImageStudio() {
                         <Chip key={value} label={t(`image.${value}`)} selected={activeTier === value} onPress={() => setTier(value)} />)}
                 </Row> : null}
                 {models.isSuccess && !model ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("image.noModel")}</Text> : null}
-                {available !== undefined ? <Text style={{ color: affordable ? theme.textMuted : theme.danger, fontSize: 13, textAlign: "center" }}>
-                    {affordable ? t("common:credits.available", { credits: t("common:credits.amount", { count: available }) }) : t("errors:INSUFFICIENT_CREDITS")}
+                {available !== undefined && affordable ? <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>
+                    {t("common:credits.available", { credits: t("common:credits.amount", { count: available }) })}
                 </Text> : null}
-                {available !== undefined && !affordable ? <BuyCreditsLink /> : null}
-                {failure ? <Text accessibilityLiveRegion="polite" style={{ color: theme.danger, fontSize: 14, textAlign: "center" }}>{t(`errors:${failure}`)}</Text> : null}
             </Card></View>
         </Screen>
-        <View style={{ backgroundColor: theme.background, paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: insets.bottom + space.sm }}>
-            {signedOut ? <PrimaryButton label={t("auth.signInToGenerate")} onPress={() => router.push("/sign-in")} /> : <PrimaryButton
-                label={running ? t("image.generating") : cost !== null ? t("image.generateCost", { credits: t("common:credits.amount", { count: cost }) }) : t("image.generate")}
-                disabled={!request || running || promptToolBusy || !affordable}
-                onPress={() => {
-                    if (!request) return;
-                    Keyboard.dismiss();
-                    scroll.current?.scrollTo({ y: 0, animated: true });
-                    pendingAspect.current = activeAspect;
-                    generation.start(request);
-                }}
-            />}
-        </View>
         {pickerMode === "references" ? <ImagePickerSheet
             selected={referenceIds}
             max={maxReferences}

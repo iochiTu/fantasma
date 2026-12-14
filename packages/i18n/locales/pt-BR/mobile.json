@@ -125,7 +125,7 @@
     "rendering": "Montando seu vídeo…",
     "renderHint": "Leva cerca de um minuto. Você pode sair desta tela.",
     "newShort": "Novo short",
-    "confirmDiscard": "Toque de novo para descartar este short",
+    "confirmDiscard": "Descartar este curta e começar de novo? Os clipes gerados ficarão na sua biblioteca.",
     "overwriteTitle": "Substituir seu short atual?",
     "overwriteBody": "Você já tem uma história curta em andamento. Criar uma nova vai substituí-la (os clipes gerados continuam na sua biblioteca).",
     "overwriteConfirm": "Substituir"
@@ -141,7 +141,7 @@
     "signInHint": "Entre para ver e editar suas histórias.",
     "notFound": "Esta história não existe mais.",
     "delete": "Excluir história",
-    "confirmDelete": "Excluir esta história para sempre? Toque de novo para confirmar.",
+    "confirmDelete": "Excluir esta história permanentemente? Essa ação não pode ser desfeita.",
     "reload": "Recarregar",
     "storyTitle": "Título",
     "titlePlaceholder": "Sem título: o rascunho do roteiro pode dar um nome",
@@ -154,7 +154,7 @@
     "draftScript": "Escrever o roteiro",
     "draftingScript": "Escrevendo o roteiro…",
     "redraftScript": "Escrever o roteiro de novo",
-    "confirmRedraft": "Substituir todas as cenas e tomadas? Toque de novo para confirmar.",
+    "confirmRedraft": "Substituir o roteiro, as cenas e os planos atuais por um novo rascunho?",
     "cast": "Personagens",
     "scenes": "Cenas",
     "scenesSummary": "{{scenes}} · {{length}}",
@@ -375,7 +375,9 @@
     "saveTrim": "Salvar corte",
     "untrim": "Redefinir corte",
     "leaveOut": "Deixar fora do vídeo",
-    "putBack": "Incluir de novo"
+    "putBack": "Incluir de novo",
+    "confirmRedraftShots": "Substituir os planos existentes nesta cena?",
+    "confirmDiscard": "Sair desta etapa e descartar as alterações não salvas?"
   },
   "projects": {
     "title": "Projetos",
@@ -441,7 +443,7 @@
     "kept": "Os registros de compras anteriores são mantidos para a contabilidade, sem o seu e-mail.",
     "saveFirst": "Isso não pode ser desfeito. Salve antes em Fotos o que quiser guardar.",
     "delete": "Excluir conta",
-    "confirm": "Toque de novo para excluir de vez",
+    "confirm": "Excluir sua conta e suas criações permanentemente? Essa ação não pode ser desfeita.",
     "deleting": "Excluindo…",
     "done": "Sua conta foi excluída",
     "doneHint": "Você saiu da conta neste dispositivo.",

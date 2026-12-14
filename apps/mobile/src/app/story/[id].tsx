@@ -2,18 +2,18 @@ import { SHOT_TRANSITIONS, STORY_LIMITS, STORY_STEPS, storyVideoModel, type Shot
 import { formatDuration, formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { errorCode, api } from "../../api";
 import { useAuth } from "../../auth";
 import { AiConsentGate } from "../../components/aiConsent";
-import { Failure, IconButton, IdeaFields, StepHeader, StepNav, useFieldStyle, type IdeaValues } from "../../components/story";
+import { Failure, IconButton, IdeaFields, StoryFrame, StoryStep, useFieldStyle, type IdeaValues } from "../../components/story";
 import { StoryboardStep } from "../../components/storyBoard";
 import { ClipsStep } from "../../components/storyClips";
 import { CastStep } from "../../components/storyCast";
 import { RefCard, RefThumb, type RefDraft } from "../../components/storyRefs";
-import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, type ScreenScroll, TextButton } from "../../components/ui";
+import { Card, Chip, confirmDestructive, EmptyState, LoadingCards, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../../components/ui";
 import { forgetStory, storyChanged, useModels, useStory } from "../../queries";
 import { space, useTheme } from "../../theme";
 
@@ -24,7 +24,6 @@ export default function StoryScreen() {
 
 function StoryLoader() {
     const { t } = useTranslation(["mobile", "common", "errors"]);
-    const theme = useTheme();
     const router = useRouter();
     const auth = useAuth();
     const { id = "" } = useLocalSearchParams<{ id: string }>();
@@ -34,7 +33,7 @@ function StoryLoader() {
         <PrimaryButton label={t("auth.signInToGenerate")} onPress={() => router.push("/sign-in")} />
     </Screen>;
     if (!query.data) {
-        if (!query.error) return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: theme.background }}><ActivityIndicator color={theme.text} /></View>;
+        if (!query.error) return <Screen><LoadingCards /></Screen>;
         const code = errorCode(query.error);
         return <Screen>
             <EmptyState icon="film-outline" title={code === "NOT_FOUND" ? t("story.notFound") : t(`errors:${code}`)} hint="" />
@@ -46,14 +45,9 @@ function StoryLoader() {
 
 function StoryStepper({ story, reload }: { story: StoryRecord; reload: () => void }) {
     const { t } = useTranslation(["mobile", "common"]);
-    const theme = useTheme();
     const router = useRouter();
     // A saved story already has its idea (the story was made from it), so it opens at its last saved step (at least Script).
     const [step, setStep] = useState(() => Math.max(1, STORY_STEPS.indexOf(story.step)));
-    const [confirmDelete, setConfirmDelete] = useState(false);
-    // Each step opens at its top, not where the last one was scrolled to.
-    const scroll = useRef<ScreenScroll>(null);
-    useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [step]);
     const goStep = (next: number) => {
         setStep(next);
         const stepKey = STORY_STEPS[next];
@@ -73,22 +67,19 @@ function StoryStepper({ story, reload }: { story: StoryRecord; reload: () => voi
             leave();
         },
     });
-    return <Screen scrollRef={scroll}>
-        <Text numberOfLines={2} style={{ color: theme.textMuted, fontSize: 14 }}>{story.title || story.idea}</Text>
-        <StepHeader step={step} onSelect={goStep} />
+    return <StoryFrame.Provider value={{
+        title: story.title || story.idea, step, select: goStep,
+        problem: remove.error ? <Failure error={remove.error} reload={() => { remove.reset(); reload(); }} /> : null,
+        end: <TextButton tone="danger" disabled={remove.isPending}
+            label={remove.isPending ? t("common:actions.deleting") : t("story.delete")}
+            onPress={() => confirmDestructive(t("story.delete"), t("story.confirmDelete"), t("story.delete"), () => remove.mutate())} />,
+    }}>
         {step === 0 ? <IdeaStep story={story} reload={reload} onNext={() => goStep(1)} />
             : step === 1 ? <ScriptStep story={story} reload={reload} onBack={() => goStep(0)} onNext={() => goStep(2)} />
                 : step === 2 ? <CastStep story={story} reload={reload} onBack={() => goStep(1)} onNext={() => goStep(3)} />
                 : step === 3 ? <StoryboardStep story={story} reload={reload} onBack={() => goStep(2)} onNext={() => goStep(4)} />
                 : <ClipsStep story={story} reload={reload} onBack={() => goStep(3)} onDone={leave} />}
-        {remove.error ? <Failure error={remove.error} reload={reload} /> : null}
-        <TextButton
-            tone="danger"
-            label={remove.isPending ? t("common:actions.deleting") : confirmDelete ? t("story.confirmDelete") : t("story.delete")}
-            disabled={remove.isPending}
-            onPress={() => (confirmDelete ? remove.mutate() : setConfirmDelete(true))}
-        />
-    </Screen>;
+    </StoryFrame.Provider>;
 }
 
 const ideaOf = (story: StoryRecord): IdeaValues => ({ idea: story.idea, targetSec: story.targetSec, aspect: story.aspect, preset: story.style.preset });
@@ -124,7 +115,9 @@ function IdeaStep({ story, reload, onNext }: { story: StoryRecord; reload: () =>
         },
         onError: setFailure,
     });
-    return <>
+    return <StoryStep error={failure} reload={reload} dirty={dirty} loading={save.isPending}
+        nextLabel={save.isPending ? t("common:actions.saving") : t("common:actions.next")}
+        nextDisabled={!values.idea.trim()} onNext={() => (dirty ? save.mutate() : onNext())}>
         <Card>
             <SectionLabel>{t("story.storyTitle")}</SectionLabel>
             <TextInput value={title} onChangeText={setTitle} editable={!save.isPending} maxLength={STORY_LIMITS.titleChars} placeholder={t("story.titlePlaceholder")}
@@ -137,10 +130,7 @@ function IdeaStep({ story, reload, onNext }: { story: StoryRecord; reload: () =>
                     accessibilityLabel={t("story.logline")} style={[field, { minHeight: 60, textAlignVertical: "top" }]} />
             </> : null}
         </Card>
-        {failure ? <Failure error={failure} reload={reload} /> : null}
-        <StepNav nextLabel={save.isPending ? t("common:actions.saving") : t("common:actions.next")} nextDisabled={!values.idea.trim() || save.isPending}
-            onNext={() => (dirty ? save.mutate() : onNext())} />
-    </>;
+    </StoryStep>;
 }
 
 /** `locationKey`: the key of the background (a RefDraft) the scene happens in. */
@@ -216,7 +206,6 @@ function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; rel
     }
     const [notes, setNotes] = useState<Record<string, string>>({});
     const [spent, setSpent] = useState<number>();
-    const [confirmRedraft, setConfirmRedraft] = useState(false);
     const drafted = (result: { story: StoryRecord; credits: number }) => {
         storyChanged(result.story, { charged: true });
         setSpent(result.credits);
@@ -224,7 +213,7 @@ function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; rel
     const draftScript = useMutation({
         mutationFn: () => api.draftStoryScript(story.id, story.version),
         onMutate: () => setFailure(undefined),
-        onSuccess: (result) => { drafted(result); setConfirmRedraft(false); },
+        onSuccess: (result) => drafted(result),
         onError: setFailure,
     });
     const draftShots = useMutation({
@@ -281,7 +270,10 @@ function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; rel
     const totalSec = scenes.reduce((sum, scene) => sum + scene.shots.reduce((total, shot) => total + shot.durationSec, 0), 0);
     const credits = (count: number) => t("common:credits.amount", { count });
 
-    return <>
+    return <StoryStep error={failure} reload={reload} onBack={onBack} dirty={dirty} loading={save.isPending}
+        nextLabel={save.isPending ? t("common:actions.saving") : dirty ? t("common:actions.save") : t("common:actions.next")}
+        nextDisabled={busy || (dirty ? missingTitle || missingName || missingShot : !story.scenes.length)}
+        onNext={() => dirty ? save.mutate() : onNext()}>
         {spent ? <Text accessibilityLiveRegion="polite" style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("story.spent", { credits: credits(spent) })}</Text> : null}
         {story.logline && story.scenes.length ? <Text style={{ color: theme.text, fontSize: 16, lineHeight: 22, fontStyle: "italic" }}>{story.logline}</Text> : null}
         <SectionLabel>{t("story.cast")}</SectionLabel>
@@ -304,8 +296,7 @@ function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; rel
         </Card>
         {!story.scenes.length ? <Card>
             <Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{t("story.draftScriptHint")}</Text>
-            <PrimaryButton label={draftScript.isPending ? t("story.draftingScript") : t("story.draftScript")} disabled={busy || dirty} onPress={() => draftScript.mutate()} />
-            {draftScript.isPending ? <ActivityIndicator color={theme.text} /> : null}
+            <PrimaryButton label={draftScript.isPending ? t("story.draftingScript") : t("story.draftScript")} disabled={busy || dirty} loading={draftScript.isPending} onPress={() => draftScript.mutate()} />
         </Card> : <>
             <SectionLabel>{t("story.scenes")}</SectionLabel>
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>
@@ -342,19 +333,16 @@ function ScriptStep({ story, reload, onBack, onNext }: { story: StoryRecord; rel
                 <Chip icon="add" label={t("story.addScene")} onPress={busy ? undefined : () => setScenes((current) => [...current, { key: `scene-${++newScenes}`, title: "", summary: "", locationKey: current.at(-1)?.locationKey, shots: [] }])} />
             </Row> : null}
             {dirty ? null : <TextButton
-                label={draftScript.isPending ? t("story.draftingScript") : confirmRedraft ? t("story.confirmRedraft") : t("story.redraftScript")}
+                label={draftScript.isPending ? t("story.draftingScript") : t("story.redraftScript")}
                 disabled={busy}
-                onPress={() => (confirmRedraft ? draftScript.mutate() : setConfirmRedraft(true))}
+                onPress={() => confirmDestructive(t("story.redraftScript"), t("story.confirmRedraft"), t("story.redraftScript"), () => draftScript.mutate())}
             />}
         </>}
         {dirty ? <Card>
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>{missingTitle ? t("story.missingTitle") : missingName ? t("story.missingName") : missingShot ? t("story.missingShot") : t("story.unsaved")}</Text>
-            <PrimaryButton label={save.isPending ? t("common:actions.saving") : t("common:actions.save")} disabled={busy || missingTitle || missingName || missingShot} onPress={() => save.mutate()} />
             <TextButton label={t("story.discardChanges")} disabled={busy} onPress={reset} />
         </Card> : null}
-        {failure ? <Failure error={failure} reload={reload} /> : null}
-        <StepNav onBack={onBack} nextLabel={t("common:actions.next")} nextDisabled={dirty || busy || !story.scenes.length} onNext={onNext} />
-    </>;
+    </StoryStep>;
 }
 
 function SceneCard({ scene, index, count, cast, places, onNewPlace, placeEditor, language, editable, onChange, onMove, onRemove, note, onNote, drafting, canDraft, onDraft }: {
@@ -480,7 +468,10 @@ function SceneCard({ scene, index, count, cast, places, onNewPlace, placeEditor,
         {scene.id ? <>
             <TextInput value={note} onChangeText={onNote} editable={editable} maxLength={STORY_LIMITS.noteChars} placeholder={t("story.shotNote")}
                 placeholderTextColor={theme.textMuted} accessibilityLabel={t("story.shotNote")} style={field} />
-            <TextButton label={drafting ? t("story.draftingShots") : scene.shots.length ? t("story.redraftShots") : t("story.draftShots")} disabled={!canDraft} onPress={onDraft} />
+            <TextButton label={drafting ? t("story.draftingShots") : scene.shots.length ? t("story.redraftShots") : t("story.draftShots")} disabled={!canDraft}
+                onPress={() => scene.shots.length
+                    ? confirmDestructive(t("story.redraftShots"), t("story.confirmRedraftShots"), t("story.redraftShots"), onDraft)
+                    : onDraft()} />
         </> : null}
     </Card>;
 }

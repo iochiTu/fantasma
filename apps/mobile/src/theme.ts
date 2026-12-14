@@ -20,13 +20,13 @@ const light = {
 
 const dark: typeof light = {
     isDark: true,
-    background: "#0c0a09",
+    background: "#100f13",
     surface: "#1c1917",
     surfaceMuted: "#292524",
     border: "#292524",
     text: "#f5f5f4",
     textMuted: "#a8a29e",
-    primary: "#818cf8",
+    primary: "#a5b4fc",
     primaryText: "#0c0a09",
     accentImage: "#38bdf8",
     accentShort: "#fb923c",

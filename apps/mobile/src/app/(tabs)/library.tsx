@@ -4,13 +4,13 @@ import type { Asset, AssetKind } from "@fantasmai/contracts";
 import { formatDuration } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Platform, Pressable, RefreshControl, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { api, errorCode } from "../../api";
 import { useAuth } from "../../auth";
 import { assetLabel } from "../../components/media";
-import { Chip, EmptyState, PrimaryButton, Row, TextButton } from "../../components/ui";
+import { Chip, confirmDestructive, EmptyState, LoadingCards, PrimaryButton, Row, TextButton } from "../../components/ui";
 import { assetsDeleted, useAssets, usePullToRefresh } from "../../queries";
 import { radius, space, useTheme } from "../../theme";
 
@@ -103,14 +103,7 @@ export default function LibraryScreen() {
     const confirmBulkDelete = () => {
         if (!selectedIds.length || bulkDelete.isPending) return;
         const message = t("library.bulkDeleteBody", { count: selectedIds.length });
-        if (Platform.OS === "web") {
-            if (typeof window !== "undefined" && window.confirm(message)) bulkDelete.mutate(selectedIds);
-            return;
-        }
-        Alert.alert(t("library.bulkDeleteTitle"), message, [
-            { text: t("common:actions.cancel"), style: "cancel" },
-            { text: t("common:actions.delete"), style: "destructive", onPress: () => bulkDelete.mutate(selectedIds) },
-        ]);
+        confirmDestructive(t("library.bulkDeleteTitle"), message, t("common:actions.delete"), () => bulkDelete.mutate(selectedIds));
     };
 
     const toggleSelect = (id: string) => {
@@ -170,7 +163,7 @@ export default function LibraryScreen() {
         onEndReached={() => { if (assets.hasNextPage && !assets.isFetching && !assets.isError) void assets.fetchNextPage(); }}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={assets.isPending
-            ? <ActivityIndicator color={theme.text} style={{ marginTop: space.xl }} />
+            ? <LoadingCards />
             : assets.isError ? undefined
                 : <EmptyState icon="images-outline" title={query.trim() ? t("library.noMatches") : t("library.empty")} hint={query.trim() ? "" : t("library.emptyHint")} />}
         ListFooterComponent={assets.isFetchingNextPage ? <ActivityIndicator color={theme.text} style={{ marginTop: space.lg }} /> : undefined}

@@ -125,7 +125,7 @@
     "rendering": "Montando tu video…",
     "renderHint": "Tarda alrededor de un minuto. Puedes salir de esta pantalla.",
     "newShort": "Nuevo short",
-    "confirmDiscard": "Toca de nuevo para descartar este short",
+    "confirmDiscard": "¿Descartar este corto y empezar de nuevo? Los clips generados se conservarán en tu biblioteca.",
     "overwriteTitle": "¿Reemplazar tu short actual?",
     "overwriteBody": "Ya tienes una historia corta en curso. Escribir una nueva la reemplazará (los clips generados permanecen en tu biblioteca).",
     "overwriteConfirm": "Reemplazar"
@@ -141,7 +141,7 @@
     "signInHint": "Inicia sesión para ver y editar tus historias.",
     "notFound": "Esta historia ya no existe.",
     "delete": "Eliminar historia",
-    "confirmDelete": "¿Eliminar esta historia para siempre? Toca de nuevo para confirmar.",
+    "confirmDelete": "¿Eliminar esta historia de forma permanente? Esta acción no se puede deshacer.",
     "reload": "Volver a cargar",
     "storyTitle": "Título",
     "titlePlaceholder": "Sin título: el borrador del guion puede ponerle uno",
@@ -154,7 +154,7 @@
     "draftScript": "Escribir el guion",
     "draftingScript": "Escribiendo el guion…",
     "redraftScript": "Escribir el guion de nuevo",
-    "confirmRedraft": "¿Reemplazar todas las escenas y tomas? Toca de nuevo para confirmar.",
+    "confirmRedraft": "¿Reemplazar el guion, las escenas y los planos actuales con un nuevo borrador?",
     "cast": "Personajes",
     "scenes": "Escenas",
     "scenesSummary": "{{scenes}} · {{length}}",
@@ -375,7 +375,9 @@
     "saveTrim": "Guardar recorte",
     "untrim": "Restablecer recorte",
     "leaveOut": "Omitir del video",
-    "putBack": "Volver a incluir"
+    "putBack": "Volver a incluir",
+    "confirmRedraftShots": "¿Reemplazar los planos de esta escena?",
+    "confirmDiscard": "¿Salir de este paso y descartar los cambios sin guardar?"
   },
   "projects": {
     "title": "Proyectos",
@@ -441,7 +443,7 @@
     "kept": "Los registros de compras anteriores se conservan para la contabilidad, sin tu correo.",
     "saveFirst": "Esto no se puede deshacer. Guarda primero en Fotos lo que quieras conservar.",
     "delete": "Eliminar cuenta",
-    "confirm": "Toca de nuevo para eliminarla definitivamente",
+    "confirm": "¿Eliminar tu cuenta y tus creaciones de forma permanente? Esta acción no se puede deshacer.",
     "deleting": "Eliminando…",
     "done": "Tu cuenta se eliminó",
     "doneHint": "Se cerró la sesión en este dispositivo.",
