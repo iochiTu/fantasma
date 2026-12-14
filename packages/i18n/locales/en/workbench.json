@@ -1022,7 +1022,7 @@
     "collapsePanel": "Collapse panel",
     "expandPanel": "Expand panel",
     "openMenu": "Open canvas menu",
-    "renameHint": "Double-click to rename the canvas",
+    "renameHint": "Rename canvas",
     "saveStatus": {
       "saved": "Saved",
       "pending": "Unsaved changes",

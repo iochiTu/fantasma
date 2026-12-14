@@ -44,6 +44,7 @@ function hostOf(url: string): string {
 
 function ConsentScreen({ session, authorizationId }: { session: Session; authorizationId: string | null }) {
     const { t } = useTranslation(["workbench", "common", "errors"]);
+    const [attempt, setAttempt] = useState(0);
     const [request, setRequest] = useState<Request>();
     const [problem, setProblem] = useState<Problem | undefined>(authorizationId ? undefined : "missing");
     const [leaving, setLeaving] = useState(false);
@@ -54,6 +55,8 @@ function ConsentScreen({ session, authorizationId }: { session: Session; authori
     useEffect(() => {
         if (!authorizationId) return;
         let cancelled = false;
+        setProblem(undefined);
+        setRequest(undefined);
         void (async () => {
             const { data, error } = await supabase.auth.oauth.getAuthorizationDetails(authorizationId);
             if (cancelled) return;
@@ -73,7 +76,7 @@ function ConsentScreen({ session, authorizationId }: { session: Session; authori
             if (!cancelled && existing?.creditLimit) setCap(String(existing.creditLimit));
         })().catch((error: unknown) => { if (!cancelled) setProblem(problemOf(error)); });
         return () => { cancelled = true; };
-    }, [authorizationId, session.user.email]);
+    }, [authorizationId, session.user.email, attempt]);
 
     const capValue = cap.trim() ? Number(cap) : null;
     const capInvalid = capValue !== null && !(Number.isInteger(capValue) && capValue > 0 && capValue <= 10_000_000);
@@ -135,6 +138,9 @@ function ConsentScreen({ session, authorizationId }: { session: Session; authori
             {problem ? <>
                 <h1 className="text-2xl font-semibold tracking-tight">{t("cloud.consent.problemTitle")}</h1>
                 <p role="alert" className="mt-2 text-sm text-muted-foreground">{problem === "network" ? t("errors:NETWORK") : t(`cloud.consent.problems.${problem}`)}</p>
+                {(problem === "network" || problem === "unknown") && (
+                    <Button type="button" className="mt-4" variant="outline" onClick={() => setAttempt((value) => value + 1)}>{t("common:actions.retry")}</Button>
+                )}
             </> : leaving ? <p role="status" className="text-sm text-muted-foreground">{t("cloud.consent.redirecting")}</p>
                 : !request ? <p role="status" className="text-sm text-muted-foreground">{t("common:status.loading")}</p>
                     : <>

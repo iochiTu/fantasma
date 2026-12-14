@@ -90,6 +90,7 @@ function CanvasProjectTitle({ ctx, canvasScope }: CanvasActionProps) {
     const { scope, renameProject } = useCanvasProjectActions(`canvas-title:${projectId}`, ctx.signal);
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const titleRef = useRef<HTMLDivElement>(null);
+    const renameRef = useRef<HTMLButtonElement>(null);
     const edit = useRef<{ title: string; pending: boolean } | null>(null);
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState("");
@@ -101,8 +102,10 @@ function CanvasProjectTitle({ ctx, canvasScope }: CanvasActionProps) {
         if (edit.current !== record || ctx.signal.aborted || scope?.signal.aborted) return;
         record.pending = false;
         if (saved) {
+            const restore = titleRef.current?.contains(document.activeElement);
             edit.current = null;
             setEditing(false);
+            if (restore) requestAnimationFrame(() => renameRef.current?.focus());
         }
     }, [ctx.signal, projectId, renameProject, scope]);
     useEffect(() => {
@@ -117,6 +120,8 @@ function CanvasProjectTitle({ ctx, canvasScope }: CanvasActionProps) {
     return <div ref={titleRef} className="flex min-w-0 items-center gap-2">
         {editing ? <input
             autoFocus
+            aria-label={t("canvasLeading.renameHint")}
+            onFocus={(event) => event.target.select()}
             value={draft}
             onChange={(event) => {
                 if (ctx.signal.aborted) return;
@@ -125,16 +130,17 @@ function CanvasProjectTitle({ ctx, canvasScope }: CanvasActionProps) {
             }}
             onBlur={() => { void finishEditing(); }}
             onKeyDown={(event) => {
-                if (ctx.signal.aborted) return;
+                if (ctx.signal.aborted || event.nativeEvent.isComposing) return;
                 if (event.key === "Enter") void finishEditing();
-                if (event.key === "Escape") { edit.current = null; setEditing(false); }
+                if (event.key === "Escape" && !edit.current?.pending) { edit.current = null; setEditing(false); requestAnimationFrame(() => renameRef.current?.focus()); }
             }}
             className="min-w-0 max-w-[280px] bg-transparent p-0 text-left text-lg font-semibold tracking-normal outline-none"
             style={{ color: theme.node.text }}
         /> : <button
             type="button"
-            className="max-w-[280px] truncate border-b border-dashed border-transparent text-left text-lg font-semibold tracking-normal transition hover:border-current"
-            onDoubleClick={() => {
+            className="max-w-[280px] truncate border-b border-dashed border-transparent text-left text-lg font-semibold tracking-normal transition hover:border-current focus-visible:border-current"
+            ref={renameRef}
+            onClick={() => {
                 if (ctx.signal.aborted) return;
                 edit.current = { title: project.title, pending: false };
                 setDraft(project.title);

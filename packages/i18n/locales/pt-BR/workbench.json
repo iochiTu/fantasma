@@ -1022,7 +1022,7 @@
     "collapsePanel": "Recolher painel",
     "expandPanel": "Expandir painel",
     "openMenu": "Abrir menu da tela",
-    "renameHint": "Clique duas vezes para renomear a tela",
+    "renameHint": "Renomear canvas",
     "saveStatus": {
       "saved": "Salvo",
       "pending": "Alterações não salvas",

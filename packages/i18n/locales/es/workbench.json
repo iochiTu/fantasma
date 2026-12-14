@@ -1022,7 +1022,7 @@
     "collapsePanel": "Contraer panel",
     "expandPanel": "Expandir panel",
     "openMenu": "Abrir menú del lienzo",
-    "renameHint": "Haz doble clic para cambiar el nombre del lienzo",
+    "renameHint": "Cambiar el nombre del lienzo",
     "saveStatus": {
       "saved": "Guardado",
       "pending": "Cambios sin guardar",

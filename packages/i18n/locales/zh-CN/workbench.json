@@ -993,7 +993,7 @@
     "collapsePanel": "收起面板",
     "expandPanel": "展开面板",
     "openMenu": "打开画布菜单",
-    "renameHint": "双击修改画布名称",
+    "renameHint": "修改画布名称",
     "saveStatus": {
       "saved": "已保存",
       "pending": "待保存",
