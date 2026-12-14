@@ -9,6 +9,7 @@ import { History, MessageSquare, PanelRightClose, Plug, Plus } from "lucide-reac
 import { AgentChat } from "./agent-chat";
 import { AgentHistoryView } from "./agent-history-view";
 import { ConfigExternalAgent } from "@workbench/components/layout/config-external-agent";
+import { useHostFeatures } from "@workbench/services/host-features";
 import { AgentPanelTabs } from "./agent-panel-tabs";
 import { useAgentChatStore } from "@workbench/stores/use-agent-chat-store";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
@@ -20,6 +21,7 @@ const PANEL_MOTION_SECONDS = CANVAS_AGENT_PANEL_MOTION_MS / 1000;
 
 export function AgentPanel() {
     const { t } = useTranslation(["workbench", "common"]);
+    const hasHostAgent = Boolean(useHostFeatures().externalAgentComponent);
     const projectId = useMatch("/canvas/:id")?.params.id;
     const activeTab = useAgentStore((state) => state.activeTab);
     const busy = useAgentStore((state) => Boolean(state.runningThreadId));
@@ -77,7 +79,7 @@ export function AgentPanel() {
                         <PanelHeaderAction label={t("agent.panel.close")} onClick={() => useAgentStore.getState().closePanel()}><PanelRightClose className="size-4" /></PanelHeaderAction>
                     </>}
                 />
-                {activeTab === "chat" ? <AgentChat key={projectId} /> : activeTab === "history" ? <AgentHistoryView /> : <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5"><p className="text-center text-sm font-medium">{t("agent.panel.mcpIntro")}</p><ConfigExternalAgent /></div>}
+                {activeTab === "chat" ? <AgentChat key={projectId} /> : activeTab === "history" ? <AgentHistoryView /> : <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">{hasHostAgent ? null : <p className="text-center text-sm font-medium">{t("agent.panel.mcpIntro")}</p>}<ConfigExternalAgent /></div>}
             </motion.aside>
         </motion.div>
     );

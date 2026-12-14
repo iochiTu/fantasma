@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@infinite-canvas/plugin
 import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import type { ModelCapability } from "@infinite-canvas/shared/models";
 import { findGroupModel, modelOptionLabel, modelOptionName, selectableModelsByCapability, type AiConfig } from "@workbench/stores/use-config-store";
+import { useHostFeatures } from "@workbench/services/host-features";
 
 type ModelPickerProps = {
     id?: string;
@@ -25,6 +26,7 @@ type ModelPickerProps = {
 
 export function ModelPicker({ id, config, value, onChange, capability, className, fullWidth = false, placeholder, onMissingConfig }: ModelPickerProps) {
     const { t } = useTranslation(["workbench", "common"]);
+    const describeModel = useHostFeatures().describeModel;
     const pickerId = useId();
     const triggerRef = useRef<HTMLButtonElement>(null);
     const searchInput = useRef<HTMLInputElement>(null);
@@ -36,9 +38,13 @@ export function ModelPicker({ id, config, value, onChange, capability, className
     const [activeIndex, setActiveIndex] = useState(0);
     const options = useMemo(() => Array.from(new Set([...(config.channelMode === "local" && !capability ? [value] : []), ...selectableModelsByCapability(config, capability)].filter((model): model is string => Boolean(model)))), [capability, config, value]);
     const keyword = search.toLowerCase();
-    const visibleOptions = useMemo(() => keyword ? options.filter((model) => `${modelOptionName(model)} ${modelProviderLabel(config, model)}`.toLowerCase().includes(keyword)) : options, [config, keyword, options]);
+    const visibleOptions = useMemo(() => keyword ? options.filter((model) => {
+        const meta = describeModel?.(model);
+        return `${meta?.label ?? ""} ${meta?.badge ?? ""} ${meta?.subtitle ?? ""} ${modelOptionName(model)} ${modelProviderLabel(config, model)}`.toLowerCase().includes(keyword);
+    }) : options, [config, describeModel, keyword, options]);
     const current = value || "";
     const selected = current && options.includes(current) ? current : "";
+    const selectedMeta = selected ? describeModel?.(selected) : undefined;
     const pickerPlaceholder = placeholder || t("composer.selectModel");
 
     useEffect(() => {
@@ -93,10 +99,10 @@ export function ModelPicker({ id, config, value, onChange, capability, className
                     )}
                     onMouseDown={(event) => event.stopPropagation()}
                     onPointerDown={(event) => event.stopPropagation()}
-                    title={selected ? modelOptionLabel(config, selected) : pickerPlaceholder}
+                    title={selected ? (selectedMeta?.label ?? modelOptionLabel(config, selected)) : pickerPlaceholder}
                 >
                     <ModelIcon model={selected} />
-                    <span className="min-w-0 flex-1 truncate text-left">{selected ? modelOptionName(selected) : current ? t("composer.selectModelFirst") : pickerPlaceholder}</span>
+                    <span className="min-w-0 flex-1 truncate text-left">{selected ? (selectedMeta?.label ?? modelOptionName(selected)) : current ? t("composer.selectModelFirst") : pickerPlaceholder}</span>
                     <ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" />
                 </button>
             </PopoverTrigger>
@@ -142,24 +148,31 @@ export function ModelPicker({ id, config, value, onChange, capability, className
                     />
                 </div>
                 <div ref={list} role="listbox" aria-label={t("composer.modelList")} className="thin-scrollbar max-h-[min(18rem,calc(var(--radix-popover-content-available-height)_-_3rem))] overflow-y-auto overscroll-contain p-1">
-                    {visibleOptions.map((model, index) => (
-                        <button
-                            key={model}
-                            type="button"
-                            role="option"
-                            aria-selected={model === current}
-                            className={cn("flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-sm outline-none", index === activeIndex ? "bg-accent text-accent-foreground" : "hover:bg-accent hover:text-accent-foreground")}
-                            onMouseEnter={() => setActiveIndex(index)}
-                            onClick={() => choose(model)}
-                        >
-                            <ModelIcon model={model} />
-                            <span className="min-w-0 flex-1">
-                                <span className="block truncate">{modelOptionName(model)}</span>
-                                {modelProviderLabel(config, model) ? <span className="block truncate text-xs text-muted-foreground">{modelProviderLabel(config, model)}</span> : null}
-                            </span>
-                            {model === current ? <CheckIcon className="size-4 shrink-0" /> : null}
-                        </button>
-                    ))}
+                    {visibleOptions.map((model, index) => {
+                        const meta = describeModel?.(model);
+                        const subtitle = meta?.subtitle ?? modelProviderLabel(config, model);
+                        return (
+                            <button
+                                key={model}
+                                type="button"
+                                role="option"
+                                aria-selected={model === current}
+                                className={cn("flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-sm outline-none", index === activeIndex ? "bg-accent text-accent-foreground" : "hover:bg-accent hover:text-accent-foreground")}
+                                onMouseEnter={() => setActiveIndex(index)}
+                                onClick={() => choose(model)}
+                            >
+                                <ModelIcon model={model} />
+                                <span className="min-w-0 flex-1">
+                                    <span className="flex items-center gap-1.5">
+                                        <span className="min-w-0 truncate">{meta?.label ?? modelOptionName(model)}</span>
+                                        {meta?.badge ? <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted-foreground">{meta.badge}</span> : null}
+                                    </span>
+                                    {subtitle ? <span className="block truncate text-xs text-muted-foreground">{subtitle}</span> : null}
+                                </span>
+                                {model === current ? <CheckIcon className="size-4 shrink-0" /> : null}
+                            </button>
+                        );
+                    })}
                     {visibleOptions.length ? null : <div className="px-2 py-3 text-sm text-muted-foreground">{options.length ? t("composer.noMatchingModels") : emptyModelLabel(config, capability)}</div>}
                 </div>
             </PopoverContent>

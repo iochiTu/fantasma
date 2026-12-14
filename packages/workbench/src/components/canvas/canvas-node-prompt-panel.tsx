@@ -153,7 +153,7 @@ export function CanvasNodePromptPanel({ ctx, mode, onImageSettingsOpenChange }: 
                     )}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                {isRunning ? null : <GenerationCost capability={mode} model={config.model} count={mode === "image" ? getGenerationCount(config.count) : 1} config={config} />}
+                {isRunning ? null : <GenerationCost capability={mode} model={config.model} count={mode === "image" ? getGenerationCount(config.count) : 1} prompt={prompt} config={config} />}
                 <Button
                     type="button" variant={isRunning ? "destructive" : "default"}
                     className="h-10 min-w-16 shrink-0 rounded-full px-3"

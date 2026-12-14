@@ -193,7 +193,7 @@ function CreateKeyForm({ onCreated }: { onCreated: (key: ApiKey, secret: string)
     </form>;
 }
 
-export function AgentsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+function AgentsContent({ active }: { active: boolean }) {
     const { t } = useTranslation(["workbench", "common", "errors"]);
     const [keys, setKeys] = useState<ApiKey[]>();
     const [problem, setProblem] = useState<string>();
@@ -207,50 +207,68 @@ export function AgentsDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     const apps = keys?.filter((key) => key.kind === "app");
     const apiKeys = keys?.filter((key) => key.kind !== "app");
     useEffect(() => {
-        if (open) void load();
-        else setCreated(undefined); // the secret is shown once: closing the dialog forgets it
-    }, [open, load]);
+        if (active) void load();
+        else setCreated(undefined); // the secret is shown once: closing the panel forgets it
+    }, [active, load]);
+    return <div className="flex flex-col gap-4">
+        {created ? <div role="status" className="flex flex-col gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
+            <p className="text-sm font-medium">{t("cloud.agents.createdTitle", { name: created.key.name })}</p>
+            <p className="text-xs text-muted-foreground">{t("cloud.agents.createdHint")}</p>
+            <Snippet code={created.secret} label={t("cloud.agents.secretLabel")} />
+        </div> : null}
+
+        <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">{t("cloud.agents.apps")}</h3>
+            {problem ? null
+                : !apps ? <p className="text-sm text-muted-foreground">{t("common:status.loading")}</p>
+                    : apps.length ? <ul className="divide-y divide-border">{apps.map((app) => <KeyRow key={app.id} apiKey={app} onRevoked={() => void load()} />)}</ul>
+                        : <p className="text-sm text-muted-foreground">{t("cloud.agents.noApps")}</p>}
+        </section>
+
+        <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">{t("cloud.agents.keys")}</h3>
+            {problem ? <div role="alert" className="flex items-center justify-between gap-2 text-sm text-destructive">
+                <span>{problem}</span>
+                <Button type="button" size="xs" variant="outline" onClick={() => void load()}>{t("common:actions.retry")}</Button>
+            </div>
+                : !apiKeys ? <p className="text-sm text-muted-foreground">{t("common:status.loading")}</p>
+                    : apiKeys.length ? <ul className="divide-y divide-border">{apiKeys.map((key) => <KeyRow key={key.id} apiKey={key} onRevoked={() => {
+                        if (created?.key.id === key.id) setCreated(undefined);
+                        void load();
+                    }} />)}</ul>
+                        : <p className="text-sm text-muted-foreground">{t("cloud.agents.noKeys")}</p>}
+            <CreateKeyForm onCreated={(key, secret) => {
+                setCreated({ key, secret });
+                void load();
+            }} />
+        </section>
+
+        <section className="flex flex-col gap-2 border-t border-border pt-4">
+            <h3 className="text-sm font-medium">{t("cloud.agents.connect.title")}</h3>
+            <p className="text-xs text-muted-foreground">{t("cloud.agents.connect.intro")}</p>
+            <ConnectGuide secret={created?.secret} />
+        </section>
+    </div>;
+}
+
+/** Embedded Fantasmai Agents & API view for Settings -> External Agent and Canvas Agent Panel -> MCP. */
+export function CloudExternalAgentPanel() {
+    const { t } = useTranslation(["workbench"]);
+    return <div className="flex max-w-2xl flex-col gap-4">
+        <p className="text-sm text-muted-foreground">{t("cloud.agents.intro")}</p>
+        <AgentsContent active />
+    </div>;
+}
+
+export function AgentsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+    const { t } = useTranslation(["workbench"]);
     return <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="workbench-dialog max-h-[90vh] overflow-y-auto sm:max-w-xl">
             <DialogHeader>
                 <DialogTitle>{t("cloud.agents.title")}</DialogTitle>
                 <DialogDescription>{t("cloud.agents.intro")}</DialogDescription>
             </DialogHeader>
-
-            {created ? <div role="status" className="flex flex-col gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
-                <p className="text-sm font-medium">{t("cloud.agents.createdTitle", { name: created.key.name })}</p>
-                <p className="text-xs text-muted-foreground">{t("cloud.agents.createdHint")}</p>
-                <Snippet code={created.secret} label={t("cloud.agents.secretLabel")} />
-            </div> : null}
-
-            <section className="flex flex-col gap-2">
-                <h3 className="text-sm font-medium">{t("cloud.agents.apps")}</h3>
-                {problem ? null
-                    : !apps ? <p className="text-sm text-muted-foreground">{t("common:status.loading")}</p>
-                        : apps.length ? <ul className="divide-y divide-border">{apps.map((app) => <KeyRow key={app.id} apiKey={app} onRevoked={() => void load()} />)}</ul>
-                            : <p className="text-sm text-muted-foreground">{t("cloud.agents.noApps")}</p>}
-            </section>
-
-            <section className="flex flex-col gap-2">
-                <h3 className="text-sm font-medium">{t("cloud.agents.keys")}</h3>
-                {problem ? <p role="alert" className="text-sm text-destructive">{problem}</p>
-                    : !apiKeys ? <p className="text-sm text-muted-foreground">{t("common:status.loading")}</p>
-                        : apiKeys.length ? <ul className="divide-y divide-border">{apiKeys.map((key) => <KeyRow key={key.id} apiKey={key} onRevoked={() => {
-                            if (created?.key.id === key.id) setCreated(undefined);
-                            void load();
-                        }} />)}</ul>
-                            : <p className="text-sm text-muted-foreground">{t("cloud.agents.noKeys")}</p>}
-                <CreateKeyForm onCreated={(key, secret) => {
-                    setCreated({ key, secret });
-                    void load();
-                }} />
-            </section>
-
-            <section className="flex flex-col gap-2 border-t border-border pt-4">
-                <h3 className="text-sm font-medium">{t("cloud.agents.connect.title")}</h3>
-                <p className="text-xs text-muted-foreground">{t("cloud.agents.connect.intro")}</p>
-                <ConnectGuide secret={created?.secret} />
-            </section>
+            <AgentsContent active={open} />
         </DialogContent>
     </Dialog>;
 }

@@ -21,7 +21,7 @@ const TEXT_SOURCE = `async function main(params) {
  * before it will generate; these are read-only and shown as "Fantasmai" in the channel settings.
  */
 export function registerCloudScripts() {
-    for (const capability of ["image", "video", "text"] as const) {
+    for (const capability of ["image", "video", "audio", "text"] as const) {
         builtinPlugin.extensions.contribute(callScripts, {
             id: CLOUD_SCRIPT_IDS[capability],
             value: { name: t(`workbench:cloud.models.scripts.${capability}`), description: t("workbench:cloud.models.scripts.description"), capability, source: capability === "text" ? TEXT_SOURCE : SOURCE },

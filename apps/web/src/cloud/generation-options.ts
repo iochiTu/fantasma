@@ -1,4 +1,7 @@
-import { estimateCredits, type AspectRatio, type ImageGenerationRequest, type ModelCatalogEntry, type VideoGenerationRequest } from "@fantasmai/contracts";
+import {
+    DEFAULT_SPEECH_VOICE, SPEECH_MAX_CHARS, SPEECH_VOICES, estimateCredits, speechCredits,
+    type AspectRatio, type ImageGenerationRequest, type ModelCatalogEntry, type SpeechGenerationRequest, type SpeechVoice, type VideoGenerationRequest,
+} from "@fantasmai/contracts";
 
 /**
  * Turns the workbench's generation options into API requests the model supports. The workbench offers
@@ -65,7 +68,26 @@ export function videoRequest(entry: ModelCatalogEntry, prompt: string, imageAsse
     };
 }
 
-export type CostOptions = { kind: "image"; count: number } | { kind: "video"; seconds: string; resolution: string };
+export type AudioOptions = { voice?: string };
+
+export function normalizeCloudSpeechVoice(value: string | undefined): SpeechVoice {
+    return (SPEECH_VOICES as readonly string[]).includes(value ?? "") ? (value as SpeechVoice) : DEFAULT_SPEECH_VOICE;
+}
+
+export function audioRequest(entry: ModelCatalogEntry, text: string, options: AudioOptions, language?: string): SpeechGenerationRequest {
+    return {
+        kind: "audio",
+        modelId: entry.id,
+        text: text.trim().slice(0, SPEECH_MAX_CHARS),
+        voice: normalizeCloudSpeechVoice(options.voice),
+        ...(language ? { language } : {}),
+    };
+}
+
+export type CostOptions =
+    | { kind: "image"; count: number }
+    | { kind: "video"; seconds: string; resolution: string }
+    | { kind: "audio"; text: string };
 
 /**
  * Credits a generate button would hold, priced like the requests above: images as one job each (the
@@ -76,6 +98,10 @@ export function generationCredits(entry: ModelCatalogEntry, options: CostOptions
     if (options.kind === "image") {
         const each = estimateCredits(entry, imageRequest(entry, "", [], { count: 1 }));
         return each === null ? null : each * Math.max(1, Math.floor(options.count) || 1);
+    }
+    if (options.kind === "audio") {
+        const text = options.text.trim();
+        return text ? speechCredits(entry, text.slice(0, SPEECH_MAX_CHARS)) : null;
     }
     return estimateCredits(entry, videoRequest(entry, "", [], { seconds: options.seconds, size: null, resolution: options.resolution, ratio: "", generateAudio: false, mode: "frames" }));
 }
