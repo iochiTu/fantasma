@@ -8,6 +8,7 @@ import { Download, Loader2, Music, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { storiesApi, useAsset } from "./api";
+import { ReportContentButton } from "../report";
 import { AssetVideo } from "./media";
 import type { ShotActions } from "./shot";
 
@@ -94,9 +95,12 @@ function Finished({ take, story, label }: { take: Take; story: StoryRecord; labe
     const asset = useAsset(take.assetId);
     return <div className="flex flex-col gap-2">
         <AssetVideo assetId={take.assetId!} aspect={story.aspect} label={label} className="max-h-[28rem] w-auto max-w-full self-center" />
-        {asset ? <a href={asset.url} download className="inline-flex items-center gap-1.5 self-start text-sm text-primary hover:underline">
-            <Download className="size-4" aria-hidden />{t("common:actions.download")}
-        </a> : null}
+        {asset ? <div className="flex flex-wrap items-center gap-3">
+            <a href={asset.url} download className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
+                <Download className="size-4" aria-hidden />{t("common:actions.download")}
+            </a>
+            <ReportContentButton assetId={take.assetId!} />
+        </div> : null}
     </div>;
 }
 

@@ -1132,10 +1132,11 @@
       "notSynced": "Ainda não sincronizado",
       "problems": {
         "offline": "Você está off-line. As alterações serão sincronizadas quando você voltar a ficar on-line.",
-        "auth": "Sua sessão expirou. Saia e entre de novo para continuar sincronizando.",
+        "auth": "Sua sessão expirou. Entre novamente para continuar sincronizando sem perder alterações locais.",
         "quota": "Seu armazenamento na nuvem está cheio. As novas alterações ficam neste navegador.",
         "failed": "Não foi possível sincronizar. Tentando de novo em instantes."
       },
+      "reauth": "Entrar novamente",
       "signOut": "Sair",
       "signingOut": "Saindo…",
       "signOutUnsynced": "Algumas alterações ainda não foram sincronizadas. Se você sair agora, elas serão removidas deste navegador. Sair mesmo assim?",
@@ -1144,6 +1145,30 @@
       "creditsHeld": "({{held}} reservados para tarefas em andamento)",
       "privacy": "Política de Privacidade",
       "terms": "Termos de Uso"
+    },
+    "reauth": {
+      "title": "Entrar novamente",
+      "intro": "Seu trabalho local continua intacto. Enviaremos um código de 6 dígitos para {{email}} para retomar a sincronização.",
+      "done": "Sessão renovada. Sincronizando suas alterações…"
+    },
+    "report": {
+      "open": "Denunciar",
+      "title": "Denunciar um problema",
+      "hint": "Conte o que há de errado com este resultado. Analisamos todas as denúncias.",
+      "reasons": {
+        "sexual": "Conteúdo sexual",
+        "violence": "Violência ou gore",
+        "hate": "Ódio",
+        "harassment": "Assédio ou bullying",
+        "self_harm": "Automutilação",
+        "illegal": "Atividade ilegal",
+        "copyright": "Direitos autorais ou de imagem",
+        "other": "Outra coisa"
+      },
+      "detailsPlaceholder": "Adicione detalhes (opcional)",
+      "send": "Enviar denúncia",
+      "sending": "Enviando…",
+      "thanks": "Obrigado pela denúncia. Vamos analisá-la."
     },
     "deleteAccount": {
       "menu": "Excluir conta…",

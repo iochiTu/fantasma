@@ -1132,10 +1132,11 @@
       "notSynced": "Not synced yet",
       "problems": {
         "offline": "You're offline. Changes will sync when you're back online.",
-        "auth": "Your session has expired. Sign out and sign in again to keep syncing.",
+        "auth": "Your session has expired. Sign in again to keep syncing without losing unsynced changes.",
         "quota": "Your cloud storage is full. New changes stay in this browser.",
         "failed": "Couldn't sync. Trying again shortly."
       },
+      "reauth": "Sign in again",
       "signOut": "Sign out",
       "signingOut": "Signing out…",
       "signOutUnsynced": "Some changes haven't synced yet. If you sign out now, they'll be removed from this browser. Sign out anyway?",
@@ -1144,6 +1145,30 @@
       "creditsHeld": "({{held}} reserved for running jobs)",
       "privacy": "Privacy Policy",
       "terms": "Terms of Use"
+    },
+    "reauth": {
+      "title": "Sign in again",
+      "intro": "Your local work stays untouched. We'll email a 6-digit code to {{email}} to resume syncing.",
+      "done": "Signed in again. Syncing your changes…"
+    },
+    "report": {
+      "open": "Report this",
+      "title": "Report a problem",
+      "hint": "Tell us what's wrong with this result. We review every report.",
+      "reasons": {
+        "sexual": "Sexual content",
+        "violence": "Violence or gore",
+        "hate": "Hate",
+        "harassment": "Harassment or bullying",
+        "self_harm": "Self-harm",
+        "illegal": "Illegal activity",
+        "copyright": "Copyright or likeness",
+        "other": "Something else"
+      },
+      "detailsPlaceholder": "Add details (optional)",
+      "send": "Send report",
+      "sending": "Sending…",
+      "thanks": "Thanks for the report. We'll review it."
     },
     "deleteAccount": {
       "menu": "Delete account…",

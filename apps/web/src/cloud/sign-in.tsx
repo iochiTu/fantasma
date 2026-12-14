@@ -1,5 +1,6 @@
 import "@infinite-canvas/workbench/styles/app.css";
 import type { Session } from "@supabase/supabase-js";
+import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Trans, useTranslation } from "react-i18next";
@@ -56,8 +57,22 @@ function SignInScreen({ invited, onSignedIn }: { invited: boolean; onSignedIn: (
     const submitCode = () => run(async () => onSignedIn(await verifyCode(trimmed, code.trim())));
     const waitSec = Math.max(0, Math.ceil((resendAt - now) / 1000));
 
+    const baseTheme = useThemeStore((state) => state.baseTheme);
+    const setTheme = useThemeStore((state) => state.setTheme);
+    const toggleTheme = () => {
+        const next = baseTheme === "dark" ? "light" : "dark";
+        setTheme(next);
+        document.documentElement.classList.toggle("dark", next === "dark");
+        document.documentElement.style.colorScheme = next;
+    };
+
     return <div className="relative flex min-h-dvh items-center justify-center bg-background px-4 text-foreground">
-        <div className="absolute top-3 right-3"><LanguageSwitcher className={iconButton} /></div>
+        <div className="absolute top-3 right-3 flex items-center gap-1">
+            <button type="button" className={iconButton} onClick={toggleTheme} aria-label={t(baseTheme === "dark" ? "common:theme.toLight" : "common:theme.toDark")} title={t(baseTheme === "dark" ? "common:theme.toLight" : "common:theme.toDark")}>
+                {baseTheme === "dark" ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
+            </button>
+            <LanguageSwitcher className={iconButton} />
+        </div>
         <main className="w-full max-w-sm">
             <div className="mb-8 flex items-center gap-2 text-base font-medium tracking-tight">
                 <span className="size-5 bg-current" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("common:app.name")}
@@ -100,7 +115,9 @@ function SignInScreen({ invited, onSignedIn }: { invited: boolean; onSignedIn: (
 
 /** Shows the sign-in screen in place of the app and resolves once the user has signed in. */
 export function showSignIn({ invited = false }: { invited?: boolean } = {}): Promise<Session> {
-    document.documentElement.classList.toggle("dark", useThemeStore.getState().theme === "dark");
+    const initialTheme = useThemeStore.getState().baseTheme;
+    document.documentElement.classList.toggle("dark", initialTheme === "dark");
+    document.documentElement.style.colorScheme = initialTheme;
     const root = createRoot(document.getElementById("root")!);
     return new Promise((resolve) => {
         root.render(<SignInScreen invited={invited} onSignedIn={(session) => {

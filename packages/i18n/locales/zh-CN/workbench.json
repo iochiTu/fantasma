@@ -1103,10 +1103,11 @@
       "notSynced": "尚未同步",
       "problems": {
         "offline": "当前处于离线状态，恢复联网后会自动同步。",
-        "auth": "登录已过期，请退出后重新登录以继续同步。",
+        "auth": "登录已过期，请重新验证以继续同步，不会丢失本地未同步内容。",
         "quota": "云端存储空间已满，新的修改只保存在此浏览器中。",
         "failed": "同步失败，稍后会自动重试。"
       },
+      "reauth": "重新登录",
       "signOut": "退出登录",
       "signingOut": "正在退出…",
       "signOutUnsynced": "部分修改尚未同步。现在退出，这些修改会从此浏览器中删除。仍要退出吗？",
@@ -1115,6 +1116,30 @@
       "creditsHeld": "（{{held}} 已预留给进行中的任务）",
       "privacy": "隐私政策",
       "terms": "使用条款"
+    },
+    "reauth": {
+      "title": "重新登录",
+      "intro": "本地作品将保持不变。我们会向 {{email}} 发送 6 位验证码以恢复云同步。",
+      "done": "已重新登录，正在同步你的修改…"
+    },
+    "report": {
+      "open": "举报",
+      "title": "举报问题",
+      "hint": "告诉我们这个结果有什么问题。我们会审核每一条举报。",
+      "reasons": {
+        "sexual": "色情内容",
+        "violence": "暴力或血腥",
+        "hate": "仇恨",
+        "harassment": "骚扰或欺凌",
+        "self_harm": "自残",
+        "illegal": "违法活动",
+        "copyright": "侵犯版权或肖像",
+        "other": "其他"
+      },
+      "detailsPlaceholder": "补充说明（可选）",
+      "send": "提交举报",
+      "sending": "正在提交…",
+      "thanks": "感谢你的举报，我们会进行审核。"
     },
     "deleteAccount": {
       "menu": "删除账号…",

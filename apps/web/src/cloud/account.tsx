@@ -1,6 +1,6 @@
 import { formatNumber, formatRelativeTime } from "@fantasmai/i18n";
 import { applicationActions } from "@infinite-canvas/plugin-sdk/builtin";
-import { Bot, CircleAlert, Coins, CreditCard, FileText, Gift, LoaderCircle, LogOut, RefreshCw, ShieldCheck, Trash2, UserRound } from "lucide-react";
+import { Bot, CircleAlert, Coins, CreditCard, FileText, Gift, KeyRound, LoaderCircle, LogOut, RefreshCw, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,6 +14,7 @@ import { legalUrl } from "./config";
 import { BuyCreditsDialog, openBuyCredits } from "./billing";
 import { refreshCredits, useCredits } from "./credits";
 import { DeleteAccountDialog } from "./delete-account";
+import { ReauthDialog } from "./reauth";
 import { ReferralDialog } from "./referral";
 import { syncNow, useCloudSync } from "./sync";
 
@@ -27,6 +28,7 @@ function AccountMenu({ email, onSignOut, onDeleted, style }: { email: string; on
     const [signingOut, setSigningOut] = useState(false);
     const [inviting, setInviting] = useState(false);
     const [agents, setAgents] = useState(false);
+    const [reauthing, setReauthing] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [, setTick] = useState(0);
     useEffect(() => {
@@ -62,6 +64,11 @@ function AccountMenu({ email, onSignOut, onDeleted, style }: { email: string; on
                     </p>
                 </div>
                 <DropdownMenu.Separator className="my-1 h-px bg-border" />
+                {sync.problem === "auth" && email ? (
+                    <DropdownMenu.Item className={`${itemClass} font-medium text-amber-700 dark:text-amber-400`} onSelect={() => setReauthing(true)}>
+                        <KeyRound className="size-4" aria-hidden />{t("cloud.account.reauth")}
+                    </DropdownMenu.Item>
+                ) : null}
                 <DropdownMenu.Item className={itemClass} onSelect={() => openBuyCredits()}>
                     <CreditCard className="size-4" aria-hidden />{t("cloud.billing.title")}
                 </DropdownMenu.Item>
@@ -97,6 +104,7 @@ function AccountMenu({ email, onSignOut, onDeleted, style }: { email: string; on
     </DropdownMenu.Root>
     <ReferralDialog open={inviting} onOpenChange={setInviting} />
     <AgentsDialog open={agents} onOpenChange={setAgents} />
+    <ReauthDialog open={reauthing} onOpenChange={setReauthing} email={email} />
     <DeleteAccountDialog open={deleting} onOpenChange={setDeleting} email={email} onDeleted={onDeleted} />
     <BuyCreditsDialog />
     </>;

@@ -1132,10 +1132,11 @@
       "notSynced": "Aún sin sincronizar",
       "problems": {
         "offline": "Estás sin conexión. Los cambios se sincronizarán cuando vuelvas a conectarte.",
-        "auth": "Tu sesión expiró. Cierra sesión y vuelve a iniciarla para seguir sincronizando.",
+        "auth": "Tu sesión expiró. Vuelve a iniciar sesión para seguir sincronizando sin perder cambios locales.",
         "quota": "Tu almacenamiento en la nube está lleno. Los cambios nuevos se quedan en este navegador.",
         "failed": "No se pudo sincronizar. Se volverá a intentar en breve."
       },
+      "reauth": "Volver a iniciar sesión",
       "signOut": "Cerrar sesión",
       "signingOut": "Cerrando sesión…",
       "signOutUnsynced": "Algunos cambios aún no se sincronizaron. Si cierras sesión ahora, se quitarán de este navegador. ¿Cerrar sesión de todos modos?",
@@ -1144,6 +1145,30 @@
       "creditsHeld": "({{held}} reservados para tareas en curso)",
       "privacy": "Política de privacidad",
       "terms": "Términos de uso"
+    },
+    "reauth": {
+      "title": "Volver a iniciar sesión",
+      "intro": "Tu trabajo local permanece intacto. Enviaremos un código de 6 dígitos a {{email}} para reanudar la sincronización.",
+      "done": "Sesión iniciada de nuevo. Sincronizando tus cambios…"
+    },
+    "report": {
+      "open": "Denunciar",
+      "title": "Denunciar un problema",
+      "hint": "Cuéntanos qué está mal en este resultado. Revisamos todas las denuncias.",
+      "reasons": {
+        "sexual": "Contenido sexual",
+        "violence": "Violencia o gore",
+        "hate": "Odio",
+        "harassment": "Acoso o intimidación",
+        "self_harm": "Autolesiones",
+        "illegal": "Actividad ilegal",
+        "copyright": "Derechos de autor o imagen",
+        "other": "Otra cosa"
+      },
+      "detailsPlaceholder": "Agrega detalles (opcional)",
+      "send": "Enviar denuncia",
+      "sending": "Enviando…",
+      "thanks": "Gracias por avisarnos. Lo revisaremos."
     },
     "deleteAccount": {
       "menu": "Eliminar cuenta…",

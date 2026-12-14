@@ -1,7 +1,7 @@
 import "@infinite-canvas/workbench/styles/app.css";
 import { apiKeyListSchema, apiKeyResponseSchema } from "@fantasmai/contracts";
 import type { Session } from "@supabase/supabase-js";
-import { Check, X } from "lucide-react";
+import { Check, Moon, Sun, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
@@ -111,9 +111,23 @@ function ConsentScreen({ session, authorizationId }: { session: Session; authori
         location.reload(); // the address keeps the authorization id: sign in, then this screen again
     };
 
+    const baseTheme = useThemeStore((state) => state.baseTheme);
+    const setTheme = useThemeStore((state) => state.setTheme);
+    const toggleTheme = () => {
+        const next = baseTheme === "dark" ? "light" : "dark";
+        setTheme(next);
+        document.documentElement.classList.toggle("dark", next === "dark");
+        document.documentElement.style.colorScheme = next;
+    };
+
     const can = ["generate", "assets", "credits"] as const;
     return <div className="relative flex min-h-dvh items-center justify-center bg-background px-4 py-10 text-foreground">
-        <div className="absolute top-3 right-3"><LanguageSwitcher className={iconButton} /></div>
+        <div className="absolute top-3 right-3 flex items-center gap-1">
+            <button type="button" className={iconButton} onClick={toggleTheme} aria-label={t(baseTheme === "dark" ? "common:theme.toLight" : "common:theme.toDark")} title={t(baseTheme === "dark" ? "common:theme.toLight" : "common:theme.toDark")}>
+                {baseTheme === "dark" ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
+            </button>
+            <LanguageSwitcher className={iconButton} />
+        </div>
         <main className="w-full max-w-md">
             <div className="mb-8 flex items-center gap-2 text-base font-medium tracking-tight">
                 <span className="size-5 bg-current" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("common:app.name")}
@@ -168,7 +182,9 @@ function ConsentScreen({ session, authorizationId }: { session: Session; authori
 
 /** Shows the consent screen in place of the app. It ends by leaving the page (back to the app that asked). */
 export function showConsent(session: Session): Promise<never> {
-    document.documentElement.classList.toggle("dark", useThemeStore.getState().theme === "dark");
+    const initialTheme = useThemeStore.getState().baseTheme;
+    document.documentElement.classList.toggle("dark", initialTheme === "dark");
+    document.documentElement.style.colorScheme = initialTheme;
     const authorizationId = new URL(location.href).searchParams.get("authorization_id");
     createRoot(document.getElementById("root")!).render(<ConsentScreen session={session} authorizationId={authorizationId} />);
     return new Promise<never>(() => undefined);

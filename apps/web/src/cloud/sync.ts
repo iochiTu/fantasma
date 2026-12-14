@@ -98,13 +98,18 @@ export function syncNow(): Promise<boolean> {
     return current;
 }
 
+function autoSyncAllowed() {
+    return state.problem !== "auth" && state.problem !== "quota";
+}
+
 function onVisibility() {
+    if (!autoSyncAllowed()) return;
     if (document.visibilityState === "hidden") void syncNow();
     else if (Date.now() - (state.lastSyncedAt ?? 0) > STALE_MS) void syncNow();
 }
 
 function onOnline() {
-    void syncNow();
+    if (autoSyncAllowed()) void syncNow();
 }
 
 /** Syncs at startup (pulling other devices' work), then every couple of minutes and on tab changes. */
@@ -112,7 +117,7 @@ export function startCloudSync(next: SyncTransport) {
     transport = next;
     controller = new AbortController();
     void syncNow();
-    timer = setInterval(() => { if (document.visibilityState === "visible") void syncNow(); }, INTERVAL_MS);
+    timer = setInterval(() => { if (document.visibilityState === "visible" && autoSyncAllowed()) void syncNow(); }, INTERVAL_MS);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("online", onOnline);
 }
