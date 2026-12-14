@@ -5,6 +5,7 @@ import { formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View, type DimensionValue } from "react-native";
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -164,7 +165,7 @@ function ShotCard({ story, shot, number, open, onToggle, modelId, price, speechM
     const again = shot.takes.length > 0;
 
     return <Card>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={label} onPress={onToggle}
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onToggle}
             style={({ pressed }) => ({ flexDirection: "row", gap: space.md, alignItems: "center", opacity: pressed ? 0.7 : 1 })}>
             <Keyframe assetId={shot.keyframeAssetId} running={running} size={THUMB[story.aspect]} />
             <View style={{ flex: 1, gap: 2 }}>
@@ -174,7 +175,7 @@ function ShotCard({ story, shot, number, open, onToggle, modelId, price, speechM
             </View>
             <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={theme.textMuted} />
         </Pressable>
-        {open ? <>
+        {open ? <Animated.View entering={FadeIn.reduceMotion(ReduceMotion.System)} style={{ gap: space.sm }}>
             {shot.keyframeAssetId ? <View style={{ width: PREVIEW_WIDTH[story.aspect], alignSelf: "center", aspectRatio: RATIO[story.aspect] }}>
                 <Keyframe assetId={shot.keyframeAssetId} running={false} size={{ width: "100%", height: "100%" }} />
             </View> : null}
@@ -192,7 +193,7 @@ function ShotCard({ story, shot, number, open, onToggle, modelId, price, speechM
                 label={generate.isPending ? t("story.startingSheet") : credits ? t(again ? "story.makeAnotherKeyframe" : "story.makeKeyframe", { credits }) : t(again ? "story.makeAnotherKeyframePlain" : "story.makeKeyframePlain")}
                 disabled={generate.isPending || !modelId} onPress={() => generate.mutate()} />
             <ShotVoice story={story} shot={shot} model={speechModel} onFailure={onFailure} />
-        </> : null}
+        </Animated.View> : null}
     </Card>;
 }
 

@@ -10,6 +10,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { File as LocalFile } from "expo-file-system";
 import { useState } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -308,7 +309,7 @@ function ShotClip({ story, shot, number, open, previous, onToggle, model, onFail
     const again = shot.clipTakes.length > 0;
 
     return <Card>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}, ${status}`} onPress={onToggle}
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onToggle}
             style={({ pressed }) => ({ flexDirection: "row", gap: space.md, alignItems: "center", opacity: pressed ? 0.7 : shot.hidden ? 0.55 : 1 })}>
             <View>
                 <Keyframe assetId={shot.keyframeAssetId} running={false} size={THUMB[story.aspect]} />
@@ -331,7 +332,7 @@ function ShotClip({ story, shot, number, open, previous, onToggle, model, onFail
             </View>
             <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={theme.textMuted} />
         </Pressable>
-        {open ? <>
+        {open ? <Animated.View entering={FadeIn.reduceMotion(ReduceMotion.System)} style={{ gap: space.sm }}>
             {shot.clipAssetId ? <ShotClipPlayer assetId={shot.clipAssetId} aspect={RATIO[story.aspect]} label={t("story.clipLabel", { shot: label })} /> : null}
             {shot.clipAssetId && clipLen > MIN_TRIM_SEC ? <View style={{ gap: space.xs, paddingTop: space.xs }}>
                 <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600" }}>{t("story.trimTitle")}</Text>
@@ -383,7 +384,7 @@ function ShotClip({ story, shot, number, open, previous, onToggle, model, onFail
                     label={generate.isPending ? t("story.startingSheet") : credits ? t(again ? "story.makeAnotherClip" : "story.makeClip", { credits }) : t(again ? "story.makeAnotherClipPlain" : "story.makeClipPlain")}
                     disabled={generate.isPending || running || !model} onPress={() => generate.mutate()} />
             </> : null}
-        </> : null}
+        </Animated.View> : null}
     </Card>;
 }
 

@@ -3,15 +3,18 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { api } from "../api";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { api, errorCode } from "../api";
+import { ErrorBanner } from "./ui";
 import { queryClient, queryKeys, useActiveJobs } from "../queries";
 import { radius, space, useTheme } from "../theme";
 
 /** Persistent collapsible bar showing queued/running jobs across all screens with one-tap Stop/Cancel. */
 export function ActiveJobsBar() {
-    const { t } = useTranslation(["common", "story"]);
+    const { t } = useTranslation(["common", "story", "errors"]);
     const theme = useTheme();
     const active = useActiveJobs();
+    const insets = useSafeAreaInsets();
     const [expanded, setExpanded] = useState(false);
     const [stoppingId, setStoppingId] = useState<string>();
     const cancel = useMutation({
@@ -28,12 +31,12 @@ export function ActiveJobsBar() {
     if (!jobs.length) return null;
 
     return (
-        <View style={{ backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.border }}>
+        <View style={{ paddingBottom: insets.bottom, backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.border }}>
             <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ expanded }}
                 onPress={() => setExpanded((open) => !open)}
-                style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, paddingVertical: 10 }}
+                style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, minHeight: 44 }}
             >
                 <ActivityIndicator size="small" color={theme.primary} />
                 <Text style={{ flex: 1, color: theme.text, fontSize: 13, fontWeight: "600" }}>
@@ -43,6 +46,7 @@ export function ActiveJobsBar() {
             </Pressable>
             {expanded ? (
                 <ScrollView style={{ maxHeight: 200, borderTopWidth: 1, borderTopColor: theme.border }}>
+                    {cancel.error ? <ErrorBanner>{t(`errors:${errorCode(cancel.error)}`)}</ErrorBanner> : null}
                     {jobs.map((job) => {
                         const stopping = stoppingId === job.id && cancel.isPending;
                         return (
@@ -61,6 +65,8 @@ export function ActiveJobsBar() {
                                     style={({ pressed }) => ({
                                         paddingHorizontal: space.sm,
                                         minHeight: 44,
+                                        minWidth: 44,
+                                        alignItems: "center",
                                         justifyContent: "center",
                                         borderRadius: radius.sm,
                                         borderWidth: 1,

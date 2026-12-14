@@ -29,12 +29,13 @@ export function CreditsPill() {
         <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("credits.openBilling")}
+            accessibilityValue={{ text: available === undefined ? t("status.loading") : t("credits.available", { credits: t("credits.amount", { count: available }) }) }}
             onPress={() => router.push("/buy-credits")}
             style={({ pressed }) => ({
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 6,
-                minHeight: 36,
+                minHeight: 44,
                 paddingHorizontal: space.md,
                 paddingVertical: 6,
                 borderRadius: radius.pill,

@@ -88,11 +88,11 @@ export function SectionLabel({ children }: { children: ReactNode }) {
     return <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>{children}</Text>;
 }
 
-export function Card({ children, onPress, accessibilityLabel, selected }: { children: ReactNode; selected?: boolean; onPress?: () => void; accessibilityLabel?: string }) {
+export function Card({ children, onPress, selected }: { children: ReactNode; selected?: boolean; onPress?: () => void }) {
     const theme = useTheme();
     const style = [styles.card, { backgroundColor: theme.surface, borderColor: theme.border }];
     if (!onPress) return <View style={style}>{children}</View>;
-    return <Pressable accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => [style, pressed && { opacity: 0.7 }]}>
+    return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [style, pressed && { opacity: 0.7 }]}>
         {children}
     </Pressable>;
 }
