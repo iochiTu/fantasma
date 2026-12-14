@@ -18,8 +18,8 @@ export type StoryShot = {
     jobId?: string;
     /** What that clip was made from: when the shot is edited afterwards, the clip is out of date until retaken. */
     take?: { prompt: string; durationSec: number };
-    /** Wants a clip but hasn't started one yet (Generate all starts a few at a time). */
-    waiting?: boolean;
+    /** A unique request for this take, retained across disconnects until its job id is known. */
+    pendingKey?: string;
 };
 
 export type ShortStory = {
@@ -143,12 +143,15 @@ export function startShortStory(owner: string, idea: string, draft: ShortDraft, 
 export function updateShortStory(change: (story: ShortStory) => ShortStory, { keepRender = false } = {}) {
     if (!current) return;
     const next = change(current);
+    const jobChanged = next.renderJobId !== current.renderJobId || next.shots.some((shot, index) =>
+        shot.pendingKey !== current?.shots[index]?.pendingKey || shot.jobId !== current?.shots[index]?.jobId);
     current = keepRender ? next : { ...next, renderJobId: undefined };
     notify();
-    schedulePersist(current.owner, current, false);
+    schedulePersist(current.owner, current, jobChanged);
 }
 
 export function updateShot(id: string, change: (shot: StoryShot) => StoryShot) {
+    if (!current?.shots.some((shot) => shot.id === id)) return;
     updateShortStory((story) => ({ ...story, shots: story.shots.map((shot) => (shot.id === id ? change(shot) : shot)) }));
 }
 

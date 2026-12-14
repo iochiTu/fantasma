@@ -1,4 +1,5 @@
 import {
+    IDEMPOTENCY_HEADER,
     apiErrorSchema,
     assetListSchema,
     assetResponseSchema,
@@ -66,7 +67,7 @@ export class ApiClientError extends Error {
 }
 
 /** A JSON body, or (raw) a file sent as it is. */
-type RequestInit = { method?: string; body?: unknown; raw?: Blob | ArrayBuffer; public?: boolean; timeoutMs?: number };
+type RequestInit = { method?: string; body?: unknown; raw?: Blob | ArrayBuffer; public?: boolean; idempotencyKey?: string; timeoutMs?: number };
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
@@ -82,6 +83,7 @@ async function request<T>(path: string, schema: { parse(input: unknown): T }, in
             headers: {
                 ...(token ? { Authorization: `Bearer ${token}` } : {}),
                 "Accept-Language": i18n.language,
+                ...(init.idempotencyKey ? { [IDEMPOTENCY_HEADER]: init.idempotencyKey } : {}),
                 ...(init.raw ? { "Content-Type": "application/octet-stream" } : init.body === undefined ? {} : { "Content-Type": "application/json" }),
             },
             body: init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
@@ -153,7 +155,7 @@ export function errorCode(error: unknown): ApiErrorCode | "NETWORK" {
 export const api = {
     models: () => request("/v1/models", modelListSchema, { public: true }),
     me: () => request("/v1/me", meResponseSchema),
-    createGeneration: (body: GenerationRequest) => request("/v1/generations", generationJobResponseSchema, { method: "POST", body }),
+    createGeneration: (body: GenerationRequest, idempotencyKey?: string) => request("/v1/generations", generationJobResponseSchema, { method: "POST", body, idempotencyKey }),
     generation: (id: string) => request(`/v1/generations/${encodeURIComponent(id)}`, generationJobResponseSchema),
     /** Currently queued or running jobs across all screens and devices. */
     activeGenerations: () => request("/v1/generations?status=active&limit=20", generationJobListSchema),

@@ -109,7 +109,7 @@
     "retakeCost": "Repetir · {{credits}}",
     "retryCost": "Reintentar · {{credits}}",
     "progress": "{{done}} de {{total}} clips listos",
-    "generatingHint": "Los clips se crean de pocos en pocos. Puedes cerrar la app; siguen en marcha.",
+    "generatingHint": "Los clips enviados se generan en segundo plano. Abre de nuevo el corto para iniciar las tomas en espera.",
     "generate_one": "Generar 1 clip · {{credits}}",
     "generate_other": "Generar {{count}} clips · {{credits}}",
     "missingPrompt": "Cada toma necesita un prompt.",

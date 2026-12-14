@@ -109,7 +109,7 @@
     "retakeCost": "Refazer · {{credits}}",
     "retryCost": "Tentar novamente · {{credits}}",
     "progress": "{{done}} de {{total}} clipes prontos",
-    "generatingHint": "Os clipes são feitos alguns por vez. Você pode fechar o app; eles continuam.",
+    "generatingHint": "Os clipes enviados continuam em segundo plano. Reabra o curta para iniciar as cenas em espera.",
     "generate_one": "Gerar 1 clipe · {{credits}}",
     "generate_other": "Gerar {{count}} clipes · {{credits}}",
     "missingPrompt": "Cada cena precisa de um prompt.",

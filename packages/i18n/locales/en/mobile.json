@@ -109,7 +109,7 @@
     "retakeCost": "Retake · {{credits}}",
     "retryCost": "Retry · {{credits}}",
     "progress": "{{done}} of {{total}} clips ready",
-    "generatingHint": "Clips are made a few at a time. You can close the app; they keep going.",
+    "generatingHint": "Submitted clips keep running in the background. Reopen this short to start any waiting shots.",
     "generate_one": "Generate 1 clip · {{credits}}",
     "generate_other": "Generate {{count}} clips · {{credits}}",
     "missingPrompt": "Every shot needs a prompt.",

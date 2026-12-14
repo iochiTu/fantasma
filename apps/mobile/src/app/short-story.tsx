@@ -36,7 +36,7 @@ function shotState(shot: StoryShot, jobs: Map<string, GenerationJob>): ShotState
         if (job.status === "canceled") return "canceled";
         return "running";
     }
-    return shot.waiting ? "waiting" : "draft";
+    return shot.pendingKey ? "waiting" : "draft";
 }
 
 function clipRequest(story: ShortStory, shot: StoryShot): VideoGenerationRequest {
@@ -124,7 +124,7 @@ function ShotCard({ story, shot, index, state, job, durations, retakeCost }: {
                 ? t(state === "done" ? "shortStory.retakeCost" : "shortStory.retryCost", { credits: t("common:credits.amount", { count: retakeCost }) })
                 : state === "done" ? t("shortStory.retake") : t("common:actions.retry")}
             disabled={!shot.prompt.trim()}
-            onPress={() => updateShot(shot.id, (current) => ({ ...current, jobId: undefined, take: undefined, waiting: true }))}
+            onPress={() => updateShot(shot.id, (current) => ({ ...current, jobId: undefined, take: undefined, pendingKey: newShotId() }))}
         /> : null}
     </Card>;
 }
@@ -160,26 +160,47 @@ function ShortStoryEditor() {
     // Starts waiting shots a few at a time. Reopening the app picks up where it stopped: the jobs are on the server.
     const starting = useRef(new Set<string>());
     const [tick, setTick] = useState(0);
+    const retries = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+    useEffect(() => {
+        const pending = retries.current;
+        const submitted = starting.current;
+        return () => {
+            for (const timer of pending.values()) clearTimeout(timer);
+            pending.clear();
+            submitted.clear();
+        };
+    }, []);
     useEffect(() => {
         if (!story) return;
         const active = story.shots.filter((shot) => states.get(shot.id) === "running").length + starting.current.size;
-        const next = story.shots.filter((shot) => shot.waiting && !shot.jobId && !starting.current.has(shot.id)).slice(0, Math.max(0, MAX_PARALLEL - active));
+        const next = story.shots.filter((shot) => shot.pendingKey && !shot.jobId && !starting.current.has(shot.pendingKey) && !retries.current.has(shot.pendingKey)).slice(0, Math.max(0, MAX_PARALLEL - active));
         for (const shot of next) {
-            starting.current.add(shot.id);
+            const key = shot.pendingKey!;
+            starting.current.add(key);
             const request = clipRequest(story, shot);
-            api.createGeneration(request).then(({ job }) => {
+            api.createGeneration(request, key).then(({ job }) => {
+                if (!starting.current.has(key)) return;
                 queryClient.setQueryData(queryKeys.job(job.id), { job });
                 void queryClient.invalidateQueries({ queryKey: queryKeys.me });
-                updateShot(shot.id, (current) => ({ ...current, jobId: job.id, waiting: false, take: { prompt: request.prompt, durationSec: shot.durationSec } }));
+                void queryClient.invalidateQueries({ queryKey: queryKeys.activeJobs });
+                updateShot(shot.id, (current) => current.pendingKey === key
+                    ? { ...current, jobId: job.id, pendingKey: undefined, take: { prompt: request.prompt, durationSec: shot.durationSec } }
+                    : current);
             }).catch((error: unknown) => {
+                if (!starting.current.has(key)) return;
                 const code = errorCode(error);
                 // Too many running, or offline: try again shortly. Anything else needs the user.
-                if (code === "RATE_LIMITED" || code === "NETWORK") return void setTimeout(() => setTick((value) => value + 1), 5000);
-                updateShot(shot.id, (current) => ({ ...current, waiting: false }));
+                if (code === "RATE_LIMITED" || code === "NETWORK") {
+                    retries.current.set(key, setTimeout(() => {
+                        retries.current.delete(key);
+                        setTick((value) => value + 1);
+                    }, 5000));
+                    return;
+                }
+                updateShot(shot.id, (current) => current.pendingKey === key ? { ...current, pendingKey: undefined } : current);
                 setStartError(code);
             }).finally(() => {
-                starting.current.delete(shot.id);
-                setTick((value) => value + 1);
+                if (starting.current.delete(key) && !retries.current.has(key)) setTick((value) => value + 1);
             });
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -275,7 +296,7 @@ function ShortStoryEditor() {
                 <Text style={{ color: theme.text, fontSize: 15 }}>{t("shortStory.progress", { done: story.shots.filter((shot) => states.get(shot.id) === "done").length, total: story.shots.length })}</Text>
                 <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("shortStory.generatingHint")}</Text>
                 <TextButton label={stop.isPending ? t("short.stopping") : t("short.stop")} disabled={stop.isPending} onPress={() => {
-                    updateShortStory((current) => ({ ...current, shots: current.shots.map((shot) => ({ ...shot, waiting: false })) }));
+                    updateShortStory((current) => ({ ...current, shots: current.shots.map((shot) => ({ ...shot, pendingKey: undefined })) }));
                     stop.mutate(inFlight.flatMap((shot) => (shot.jobId && states.get(shot.id) === "running" ? [shot.jobId] : [])));
                 }} />
             </View> : null}
@@ -285,7 +306,7 @@ function ShortStoryEditor() {
                 onPress={() => {
                     setStartError(undefined);
                     const ids = new Set(needClips.map((shot) => shot.id));
-                    updateShortStory((current) => ({ ...current, shots: current.shots.map((shot) => (ids.has(shot.id) ? { ...shot, jobId: undefined, take: undefined, waiting: true } : shot)) }));
+                    updateShortStory((current) => ({ ...current, shots: current.shots.map((shot) => (ids.has(shot.id) ? { ...shot, jobId: undefined, take: undefined, pendingKey: newShotId() } : shot)) }));
                 }}
             /> : null}
             {missingPrompt ? <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("shortStory.missingPrompt")}</Text>

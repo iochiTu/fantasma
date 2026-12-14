@@ -112,7 +112,7 @@ export function useJobs(ids: string[]): Map<string, GenerationJob> {
 export function useGeneration() {
     const [jobId, setJobId] = useState<string>();
     const start = useMutation({
-        mutationFn: api.createGeneration,
+        mutationFn: (request: GenerationRequest) => api.createGeneration(request),
         onSuccess: ({ job }) => {
             setJobId(job.id);
             void queryClient.invalidateQueries({ queryKey: queryKeys.me });
@@ -126,19 +126,20 @@ export function useGeneration() {
             void queryClient.invalidateQueries({ queryKey: queryKeys.activeJobs });
         },
     });
-    const job = useJob(jobId).data?.job;
+    const lookup = useJob(jobId);
+    const job = lookup.data?.job;
     const finished = job !== undefined && isFinishedStatus(job.status);
     useEffect(() => {
         if (!finished) return;
         void queryClient.invalidateQueries({ queryKey: queryKeys.me });
         void queryClient.invalidateQueries({ queryKey: queryKeys.assets });
     }, [finished]);
-    const failure = start.error ? errorCode(start.error)
+    const failure = start.error ? errorCode(start.error) : lookup.error ? errorCode(lookup.error)
         : job?.status === "failed" ? job.errorCode ?? "PROVIDER_FAILED"
             : stop.error ? errorCode(stop.error) : undefined;
     return {
         job,
-        running: start.isPending || (job !== undefined && !finished),
+        running: start.isPending || (Boolean(jobId) && !lookup.isError && !finished),
         stopping: stop.isPending,
         failure,
         start: (request: GenerationRequest) => { stop.reset(); start.mutate(request); },
