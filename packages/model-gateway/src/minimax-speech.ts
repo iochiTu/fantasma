@@ -57,6 +57,33 @@ const STATUS_CODES: Record<number, GatewayErrorCode> = {
 export function createMinimaxSpeechAdapter({
     apiKey, baseUrl = "https://api.minimax.io", provider = "minimax-speech", fetch = globalThis.fetch, maxConcurrent = 5,
 }: MinimaxSpeechOptions): ProviderAdapter {
+    async function synthesize(task: Parameters<ProviderAdapter["submit"]>[0]) {
+        if (task.kind !== "audio") throw new GatewayError("INVALID_INPUT", "MiniMax speech only makes audio", { retryable: false });
+        const voice = MINIMAX_VOICES[task.voice];
+        if (!voice) throw new GatewayError("INVALID_INPUT", `unknown voice ${task.voice}`, { retryable: false });
+        const json = await requestJson(fetch, endpoint(baseUrl, "v1/t2a_v2"), {
+            method: "POST",
+            headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", accept: "application/json" },
+            body: JSON.stringify({
+                model: task.model,
+                text: task.text,
+                stream: false,
+                voice_setting: { voice_id: voice, speed: 1, vol: 1, pitch: 0 },
+                audio_setting: { sample_rate: 32000, bitrate: 128000, format: "mp3", channel: 1 },
+                language_boost: minimaxLanguage(task.language),
+                output_format: "url",
+            }),
+            // Speech for a long line can take a while; it is still one request.
+            signal: AbortSignal.timeout(120_000),
+        });
+        return parseSpeech(json);
+    }
+
+    const toOutput = (handle: Record<string, string>) => {
+        const durationSec = Number(handle.durationMs) / 1000;
+        return { url: handle.audio, contentType: "audio/mpeg", ...(durationSec > 0 ? { durationSec } : {}) };
+    };
+
     return {
         provider,
         mode: "live",
@@ -64,34 +91,16 @@ export function createMinimaxSpeechAdapter({
         maxConcurrent,
         pollIntervalMs: 200,
 
+        async run(task) {
+            return toOutput(await synthesize(task));
+        },
+
         async submit(task) {
-            if (task.kind !== "audio") throw new GatewayError("INVALID_INPUT", "MiniMax speech only makes audio", { retryable: false });
-            const voice = MINIMAX_VOICES[task.voice];
-            if (!voice) throw new GatewayError("INVALID_INPUT", `unknown voice ${task.voice}`, { retryable: false });
-            const json = await requestJson(fetch, endpoint(baseUrl, "v1/t2a_v2"), {
-                method: "POST",
-                headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", accept: "application/json" },
-                body: JSON.stringify({
-                    model: task.model,
-                    text: task.text,
-                    stream: false,
-                    voice_setting: { voice_id: voice, speed: 1, vol: 1, pitch: 0 },
-                    audio_setting: { sample_rate: 32000, bitrate: 128000, format: "mp3", channel: 1 },
-                    language_boost: minimaxLanguage(task.language),
-                    output_format: "url",
-                }),
-                // Speech for a long line can take a while; it is still one request.
-                signal: AbortSignal.timeout(120_000),
-            });
-            return parseSpeech(json);
+            return synthesize(task);
         },
 
         async poll(handle) {
-            const durationSec = Number(handle.durationMs) / 1000;
-            return {
-                state: "succeeded",
-                output: { url: handle.audio, contentType: "audio/mpeg", ...(durationSec > 0 ? { durationSec } : {}) },
-            };
+            return { state: "succeeded", output: toOutput(handle) };
         },
     };
 }

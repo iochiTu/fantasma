@@ -46,7 +46,8 @@ const services = createServices({
 });
 services.runner.start();
 
-const server = serve({ fetch: createApp(services).fetch, port: config.port }, (info) => {
+const shutdown = new AbortController();
+const server = serve({ fetch: createApp(services, { shutdownSignal: shutdown.signal }).fetch, port: config.port }, (info) => {
     const auth = config.auth.mode === "supabase" ? `Supabase Auth at ${config.auth.url}` : "development sign-in (Bearer dev_<id>)";
     console.log(`[api] listening on http://localhost:${info.port} (sign-in: ${auth}; data: ${config.dataDir ?? "in memory"})`);
 });
@@ -56,12 +57,19 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.on(signal, () => {
         if (stopping) return;
         stopping = true;
+        // Close long-lived SSE streams cleanly while letting active HTTP requests (checkouts, webhooks, uploads) drain.
+        shutdown.abort();
         services.runner.stop();
-        // Killed renders start over on the next server; wait for them to let go of their temp files.
-        // Live job streams never end by themselves: drop open connections, then close the database cleanly
-        // (the embedded one must be closed before `tsx watch` starts the next process on the same files).
-        server.close();
-        if ("closeAllConnections" in server) server.closeAllConnections();
-        void Promise.all([services.runner.rendersDone(), services.push.idle()]).then(() => database.close()).finally(() => process.exit(0));
+        const httpClosed = new Promise<void>((resolve) => {
+            const force = setTimeout(() => {
+                if ("closeAllConnections" in server) server.closeAllConnections();
+                resolve();
+            }, 25_000);
+            force.unref();
+            server.close(() => { clearTimeout(force); resolve(); });
+        });
+        void Promise.all([httpClosed, services.runner.idle(), services.push.idle()])
+            .then(() => database.close())
+            .finally(() => process.exit(0));
     });
 }

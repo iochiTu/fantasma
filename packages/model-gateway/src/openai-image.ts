@@ -61,6 +61,27 @@ export function createOpenAIImageAdapter({
         return json;
     }
 
+    async function generate(task: ImageTask): Promise<Record<string, string>> {
+        const fields: Record<string, unknown> = { model: task.model, prompt: task.prompt, n: 1, size: size(task), user: task.endUserId, ...task.params };
+        let json: Json;
+        if (!task.references.length) {
+            json = await call("images/generations", JSON.stringify(dropEmpty(fields)), { "content-type": "application/json" });
+        } else {
+            const form = new FormData();
+            for (const [name, value] of Object.entries(dropEmpty(fields))) form.append(name, typeof value === "string" ? value : JSON.stringify(value));
+            const files = await Promise.all(task.references.map((reference) => download(fetch, reference)));
+            files.forEach((file, index) => form.append(files.length === 1 ? "image" : "image[]", file, `reference-${index + 1}.${file.type.split("/")[1] ?? "png"}`));
+            json = await call("images/edits", form, {});
+        }
+        return parseImage(json);
+    }
+
+    const toOutput = (handle: Record<string, string>) => {
+        const width = Number(handle.width) || undefined;
+        const height = Number(handle.height) || undefined;
+        return { url: handle.image, ...(handle.contentType ? { contentType: handle.contentType } : {}), ...(width && height ? { width, height } : {}) };
+    };
+
     return {
         provider,
         mode: "live",
@@ -68,26 +89,18 @@ export function createOpenAIImageAdapter({
         maxConcurrent,
         pollIntervalMs: 200,
 
+        async run(task) {
+            if (task.kind !== "image") throw new GatewayError("INVALID_INPUT", "the image routes only make images", { retryable: false });
+            return toOutput(await generate(task));
+        },
+
         async submit(task) {
             if (task.kind !== "image") throw new GatewayError("INVALID_INPUT", "the image routes only make images", { retryable: false });
-            const fields: Record<string, unknown> = { model: task.model, prompt: task.prompt, n: 1, size: size(task), user: task.endUserId, ...task.params };
-            let json: Json;
-            if (!task.references.length) {
-                json = await call("images/generations", JSON.stringify(dropEmpty(fields)), { "content-type": "application/json" });
-            } else {
-                const form = new FormData();
-                for (const [name, value] of Object.entries(dropEmpty(fields))) form.append(name, typeof value === "string" ? value : JSON.stringify(value));
-                const files = await Promise.all(task.references.map((reference) => download(fetch, reference)));
-                files.forEach((file, index) => form.append(files.length === 1 ? "image" : "image[]", file, `reference-${index + 1}.${file.type.split("/")[1] ?? "png"}`));
-                json = await call("images/edits", form, {});
-            }
-            return parseImage(json);
+            return generate(task);
         },
 
         async poll(handle) {
-            const width = Number(handle.width) || undefined;
-            const height = Number(handle.height) || undefined;
-            return { state: "succeeded", output: { url: handle.image, ...(handle.contentType ? { contentType: handle.contentType } : {}), ...(width && height ? { width, height } : {}) } };
+            return { state: "succeeded", output: toOutput(handle) };
         },
     };
 }

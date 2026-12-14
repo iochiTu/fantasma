@@ -77,8 +77,9 @@ function decodeCursor(cursor: string | undefined) {
     return { createdAt, id };
 }
 
-export function createApp(services: Services) {
+export function createApp(services: Services, options: { shutdownSignal?: AbortSignal } = {}) {
     const { config, database, store, catalog, jobs, events, auth, blobs, text, billing, storeBilling, assets, account, push, now } = services;
+    const shutdownSignal = options.shutdownSignal;
     const app = new Hono<Env>();
     const rateLimiter = new RateLimiter(now);
     const sseLimiter = new ConnectionLimiter();
@@ -586,12 +587,15 @@ export function createApp(services: Services) {
             });
             const cleanup = () => { unsubscribe(); release(); };
             stream.onAbort(cleanup);
+            const onShutdown = () => { void stream.close(); };
+            shutdownSignal?.addEventListener("abort", onShutdown, { once: true });
             try {
-                while (!stream.aborted) {
+                while (!stream.aborted && !shutdownSignal?.aborted) {
                     await stream.writeSSE({ event: "ping", data: "" });
                     await stream.sleep(20_000);
                 }
             } finally {
+                shutdownSignal?.removeEventListener("abort", onShutdown);
                 cleanup();
             }
         });

@@ -821,7 +821,7 @@ export class Store {
 
     async submittedCount(provider: string): Promise<number> {
         return Number((await this.one(this.db, `SELECT COUNT(*) AS n FROM job_tasks t JOIN jobs j ON j.id = t.job_id
-            WHERE t.provider = $1 AND t.status = 'submitted' AND j.status IN ('queued', 'running')`, provider))!.n);
+            WHERE t.provider = $1 AND (t.status = 'submitted' OR (t.status = 'queued' AND t.next_at > $2)) AND j.status IN ('queued', 'running')`, provider, this.now()))!.n);
     }
 
     async markSubmitted(task: TaskRow, handle: Record<string, string>, nextAt: number): Promise<void> {
@@ -838,11 +838,11 @@ export class Store {
         await this.run(this.db, "UPDATE job_tasks SET next_at = $1, attempts = attempts + $2, updated_at = $3 WHERE id = $4", nextAt, countAttempt ? 1 : 0, iso(this.now()), task.id);
     }
 
-    /** Records a task's output. Returns false (and stores nothing) if the task already ended, e.g. its job expired. */
+    /** Records a task's output. Returns false (and stores nothing) if the task already ended, e.g. its job expired or was canceled. */
     async completeTask(task: TaskRow, asset: Omit<AssetRow, "createdAt">): Promise<boolean> {
         return this.db.transaction(async (tx) => {
             const current = await this.one(tx, "SELECT status FROM job_tasks WHERE id = $1 FOR UPDATE", task.id);
-            if (current?.status !== "submitted") return false;
+            if (current?.status !== "submitted" && current?.status !== "queued") return false;
             await this.insertAsset(tx, asset);
             await this.run(tx, "UPDATE job_tasks SET status = 'succeeded', asset_id = $1, updated_at = $2 WHERE id = $3", asset.id, iso(this.now()), task.id);
             return true;

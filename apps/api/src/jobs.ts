@@ -286,8 +286,13 @@ export class JobService {
  */
 export class JobRunner {
     private timer?: NodeJS.Timeout;
+    private intervalMs = 500;
+    private idleDelayMs = 500;
+    private stopped = false;
     private current: Promise<void> | null = null;
     private again = false;
+    /** Non-render provider tasks currently executing in the background (submit / sync run / poll / download). */
+    private readonly inFlight = new Map<string, Promise<void>>();
     /** Renders running on this server, by task id. */
     private readonly renders = new Map<string, { jobId: string; controller: AbortController; done: Promise<void> }>();
 
@@ -301,14 +306,27 @@ export class JobRunner {
     }
 
     start(intervalMs = 500) {
-        this.timer = setInterval(() => void this.tick(), intervalMs);
+        this.stopped = false;
+        this.intervalMs = intervalMs;
+        this.idleDelayMs = intervalMs;
+        this.schedule(0);
+    }
+
+    private schedule(delayMs: number) {
+        if (this.stopped) return;
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => {
+            void this.pump().finally(() => {
+                if (!this.stopped) this.schedule(this.idleDelayMs);
+            });
+        }, delayMs);
         this.timer.unref();
-        void this.tick();
     }
 
     /** Stops polling and kills running renders; their tasks start over on the next server once their lease runs out. */
     stop() {
-        clearInterval(this.timer);
+        this.stopped = true;
+        clearTimeout(this.timer);
         for (const { controller } of this.renders.values()) controller.abort();
     }
 
@@ -317,12 +335,23 @@ export class JobRunner {
         while (this.renders.size) await Promise.all([...this.renders.values()].map((render) => render.done));
     }
 
-    wake() {
-        void this.tick();
+    /** Resolves once the active pass, all in-flight provider tasks, and all renders have finished. */
+    async idle(): Promise<void> {
+        while (this.current || this.inFlight.size || this.renders.size) {
+            if (this.current) await this.current;
+            if (this.inFlight.size) await Promise.all([...this.inFlight.values()]);
+            if (this.renders.size) await this.rendersDone();
+        }
     }
 
-    /** Runs one pass; if a pass is already running, it runs again afterwards and this resolves then. */
-    tick(): Promise<void> {
+    wake() {
+        this.idleDelayMs = this.intervalMs;
+        if (!this.stopped) this.schedule(0);
+        else void this.pump();
+    }
+
+    /** Background non-blocking pass: claims due tasks and dispatches them into inFlight without head-of-line blocking. */
+    private pump(): Promise<void> {
         if (this.current) {
             this.again = true;
             return this.current;
@@ -331,8 +360,11 @@ export class JobRunner {
             try {
                 do {
                     this.again = false;
-                    await this.step();
-                } while (this.again);
+                    const dispatched = await this.step();
+                    this.idleDelayMs = dispatched > 0 || this.inFlight.size > 0 || this.renders.size > 0
+                        ? this.intervalMs
+                        : Math.min(2_000, this.idleDelayMs + this.intervalMs);
+                } while (this.again && !this.stopped);
             } catch (error) {
                 this.deps.log.error("[jobs] pass failed", error);
             } finally {
@@ -342,15 +374,42 @@ export class JobRunner {
         return this.current;
     }
 
-    private async step() {
+    /** Runs one pass and awaits all tasks launched in that pass (deterministic for tests). */
+    async tick(): Promise<void> {
+        await this.pump();
+        while (this.inFlight.size) await Promise.all([...this.inFlight.values()]);
+    }
+
+    private launch(taskId: string, run: () => Promise<void>) {
+        if (this.inFlight.has(taskId)) return;
+        const done = run().catch((error) => {
+            this.deps.log.error(`[jobs] task ${taskId} crashed`, error);
+        }).finally(() => {
+            this.inFlight.delete(taskId);
+        });
+        this.inFlight.set(taskId, done);
+    }
+
+    private async step(): Promise<number> {
         const { store, catalog, now } = this.deps;
+        let dispatched = 0;
         for (const job of await store.overdueJobs(now())) {
             const finished = await store.expireJob(job.id);
             if (finished) this.finished(finished);
+            dispatched++;
         }
+        const capacity = Math.max(0, 64 - this.inFlight.size);
+        if (capacity === 0) return dispatched;
         const free = new Map<string, number>();
-        const work: Promise<void>[] = [];
-        for (const task of await store.dueTasks(now(), 64)) {
+        const due = await store.dueTasks(now(), capacity);
+        const claimedQueuedByProvider = new Map<string, number>();
+        for (const task of due) {
+            if (task.status === "queued" && task.provider !== RENDER_MODEL_ID) {
+                claimedQueuedByProvider.set(task.provider, (claimedQueuedByProvider.get(task.provider) ?? 0) + 1);
+            }
+        }
+        for (const task of due) {
+            dispatched++;
             if (task.provider === RENDER_MODEL_ID) {
                 await this.startRender(task);
                 continue;
@@ -361,19 +420,23 @@ export class JobRunner {
                 continue;
             }
             if (task.status === "submitted") {
-                work.push(this.poll(task, adapter));
+                this.launch(task.id, () => this.poll(task, adapter));
                 continue;
             }
-            if (!free.has(task.provider)) free.set(task.provider, adapter.maxConcurrent - await store.submittedCount(task.provider));
+            if (!free.has(task.provider)) {
+                // submittedCount includes leased queued tasks (including the batch we just claimed), so subtract our own batch before handing slots out.
+                const inFlightOther = Math.max(0, (await store.submittedCount(task.provider)) - (claimedQueuedByProvider.get(task.provider) ?? 0));
+                free.set(task.provider, adapter.maxConcurrent - inFlightOther);
+            }
             const slots = free.get(task.provider)!;
             if (slots <= 0) {
                 await store.reschedule(task, now() + 1000);
                 continue;
             }
             free.set(task.provider, slots - 1);
-            work.push(this.submit(task, adapter));
+            this.launch(task.id, () => this.submit(task, adapter));
         }
-        await Promise.all(work);
+        return dispatched;
     }
 
     private async submit(task: TaskRow, adapter: ProviderAdapter) {
@@ -382,7 +445,13 @@ export class JobRunner {
         const model = job && catalog.get(job.modelId);
         if (!job || !model) return this.fail(task, "MODEL_UNAVAILABLE", "model removed from catalog");
         try {
-            const handle = await adapter.submit(await this.providerTask(job, task, model));
+            const providerTask = await this.providerTask(job, task, model);
+            if (adapter.run) {
+                const output = await adapter.run(providerTask);
+                await this.storeOutput(task, output);
+                return;
+            }
+            const handle = await adapter.submit(providerTask);
             await store.markSubmitted(task, handle, now() + adapter.pollIntervalMs);
             this.notify(job);
         } catch (error) {
