@@ -612,4 +612,9 @@ const MIGRATIONS = [
     ALTER TABLE jobs ADD COLUMN provider_cost_microusd BIGINT;
     ALTER TABLE job_tasks ADD COLUMN provider_cost_microusd BIGINT;
     `,
+    `
+    ALTER TABLE content_reports ADD COLUMN resolution_note TEXT;
+    CREATE INDEX admin_actions_target ON admin_actions(target_id, action);
+    CREATE INDEX content_reports_reason ON content_reports(status, reason, created_at);
+    `,
 ];

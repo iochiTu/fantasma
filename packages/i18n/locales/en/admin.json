@@ -411,7 +411,11 @@
       "jobCancel": "Stopped generation",
       "reportResolve": "Resolved report",
       "reportDismiss": "Dismissed report",
-      "assetRemove": "Deleted reported file"
+      "assetRemove": "Deleted reported file",
+      "keyRevoke": "Revoked access",
+      "purchaseRefund": "Requested payment refund",
+      "reportRefund": "Returned job credits",
+      "modelToggle": "Changed model availability"
     },
     "detail": {
       "delta": "{{delta}} credits",
@@ -469,5 +473,17 @@
     "built_in_admin": "This admin comes from the API's settings and can't be changed here.",
     "required": "Fill this in.",
     "invalid": "This value isn't valid."
+  },
+  "ops": {
+    "revoke": "Revoke access",
+    "revokeInfo": "Revoke {{name}} ({{id}})? Requests using this credential will stop working.",
+    "reporter": "Reporter",
+    "owner": "File owner",
+    "job": "Job",
+    "refundCredits": "Return credits",
+    "creditInfo": "Return all {{amount}} credits for job {{id}}? Each job can be reimbursed once.",
+    "refund": "Refund payment",
+    "refundInfo": "Refund {{amount}} for {{id}} through Stripe? This removes {{credits}} credits once confirmed and may leave a negative balance.",
+    "pending": "Stripe is processing the refund for {{id}}."
   }
 }

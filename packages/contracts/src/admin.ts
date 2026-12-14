@@ -13,7 +13,7 @@ export const STAFF_ROLES = ["admin", "operator"] as const;
 export const staffRoleSchema = z.enum(STAFF_ROLES);
 export type StaffRole = z.infer<typeof staffRoleSchema>;
 
-export const ADMIN_PERMISSIONS = ["read", "suspend", "cancel_jobs", "reports", "credits", "roles"] as const;
+export const ADMIN_PERMISSIONS = ["read", "suspend", "cancel_jobs", "reports", "credits", "roles", "revoke", "refund", "models"] as const;
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];
 
 export const ROLE_PERMISSIONS: Record<StaffRole, readonly AdminPermission[]> = {
@@ -121,6 +121,8 @@ export type AdminPurchase = {
     createdAt: string;
     paidAt?: string;
     refundedAt?: string;
+    transactionId?: string;
+    refundable?: boolean;
 };
 
 export type AdminUserDetail = {
@@ -131,6 +133,9 @@ export type AdminUserDetail = {
     apiKeys: AdminApiKey[];
     purchases: AdminPurchase[];
 };
+
+export type AdminLedgerEntry = CreditEntry & { note?: string };
+export type AdminItem = { id: string; label: string; createdAt: string; jobId?: string };
 
 export type AdminJobTask = { idx: number; provider: string; status: string; attempts: number; errorCode?: string; errorDetail?: string };
 
@@ -179,7 +184,7 @@ export type AdminReport = {
     userEmail?: string;
     assetId: string;
     /** A short-lived link to the reported file while it still exists. */
-    asset?: { kind: string; url: string; ownerId: string };
+    asset?: { kind: string; url: string; ownerId: string; ownerEmail?: string };
     jobId?: string;
     modelId?: string;
     prompt?: string;
@@ -189,9 +194,11 @@ export type AdminReport = {
     createdAt: string;
     resolvedAt?: string;
     resolvedBy?: string;
+    resolutionNote?: string;
+    refundableCredits?: number;
 };
 
-export const ADMIN_ACTIONS = ["credits.adjust", "user.suspend", "user.unsuspend", "user.role", "job.cancel", "report.resolve", "report.dismiss", "asset.remove"] as const;
+export const ADMIN_ACTIONS = ["credits.adjust", "user.suspend", "user.unsuspend", "user.role", "job.cancel", "report.resolve", "report.dismiss", "asset.remove", "key.revoke", "purchase.refund", "report.refund", "model.toggle"] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 
 export type AdminAuditEntry = {

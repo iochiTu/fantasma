@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-    ADMIN_REPORT_STATUSES, ADMIN_USAGE_GROUPS, GENERATION_STATUSES, JOB_KINDS, MAX_ADMIN_RANGE_DAYS, ROLE_PERMISSIONS, adminCreditAdjustmentSchema,
+    ADMIN_REPORT_STATUSES, REPORT_REASONS, ADMIN_USAGE_GROUPS, GENERATION_STATUSES, JOB_KINDS, MAX_ADMIN_RANGE_DAYS, ROLE_PERMISSIONS, adminCreditAdjustmentSchema,
     adminReportDecisionSchema, adminRoleSchema, adminSuspendSchema,
     type AdminAction, type AdminApiKey, type AdminAuditEntry, type AdminDay, type AdminJob, type AdminMe, type AdminOverview, type AdminPage, type AdminPermission,
     type AdminPurchase, type AdminReport, type AdminSystem, type AdminTextRequest, type AdminUsage, type AdminUsageGroup, type AdminUsageRow, type AdminUserDetail,
@@ -353,8 +353,8 @@ export class AdminStore {
         };
     }
 
-    async purchases(filter: { userId?: string; status?: string; cursor?: string; limit: number }): Promise<AdminPage<AdminPurchase>> {
-        const where = new Where().add("p.user_id = ?", filter.userId).add("p.status = ?", filter.status);
+    async purchases(filter: { sandbox?: boolean; userId?: string; status?: string; cursor?: string; limit: number }): Promise<AdminPage<AdminPurchase>> {
+        const where = new Where().add("p.sandbox = ?", filter.sandbox).add("p.user_id = ?", filter.userId).add("p.status = ?", filter.status);
         const after = decodePair(filter.cursor);
         if (after) where.raw(`(p.created_at, p.id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
         const rows = await this.all(this.db, `SELECT p.*, u.email AS user_email FROM purchases p JOIN users u ON u.id = p.user_id ${where}
@@ -365,32 +365,31 @@ export class AdminStore {
             items: page.map((row): AdminPurchase => ({
                 id: String(row.id), userId: String(row.user_id), userEmail: opt(row.user_email), packId: String(row.pack_id), credits: num(row.credits),
                 amount: num(row.amount), currency: String(row.currency), provider: String(row.provider), status: String(row.status), sandbox: Boolean(row.sandbox),
-                createdAt: time(row.created_at), paidAt: optTime(row.paid_at), refundedAt: optTime(row.refunded_at),
+                createdAt: time(row.created_at), paidAt: optTime(row.paid_at), refundedAt: optTime(row.refunded_at), transactionId: opt(row.transaction_id ?? row.payment_intent_id ?? row.checkout_id), refundable: Boolean(row.payment_intent_id && row.status === "paid"),
             })),
             nextCursor: rows.length > filter.limit && last ? pairCursor(last.created_at, last.id) : null,
         };
     }
 
-    async reports(filter: { status?: string; cursor?: string; limit: number }, sign: Signer): Promise<AdminPage<AdminReport>> {
-        const where = new Where().add("r.status = ?", filter.status);
+    async reports(filter: { userId?: string; reason?: string; status?: string; cursor?: string; limit: number }, sign: Signer): Promise<AdminPage<AdminReport>> {
+        const where = new Where().add("r.status = ?", filter.status).add("r.reason = ?", filter.reason).add("r.user_id = ?", filter.userId);
         const after = decodePair(filter.cursor);
         if (after) where.raw(`(r.created_at, r.id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
-        const rows = await this.all(this.db, `SELECT r.*, u.email AS user_email, a.kind AS asset_kind, a.storage_key AS asset_key, a.user_id AS asset_owner
-            FROM content_reports r JOIN users u ON u.id = r.user_id LEFT JOIN assets a ON a.id = r.asset_id ${where}
+        const rows = await this.all(this.db, `SELECT r.*, u.email AS user_email, a.kind AS asset_kind, a.storage_key AS asset_key, a.user_id AS asset_owner, owner.email AS owner_email, j.charged_credits
+            FROM content_reports r JOIN users u ON u.id = r.user_id LEFT JOIN assets a ON a.id = r.asset_id
+            LEFT JOIN users owner ON owner.id = a.user_id
+            LEFT JOIN jobs j ON j.id = r.job_id AND j.user_id = r.user_id AND j.charged_credits > 0
+                AND NOT EXISTS (SELECT 1 FROM credit_entries ce WHERE ce.job_id = j.id AND ce.reason = 'adjustment') ${where}
             ORDER BY r.created_at DESC, r.id DESC LIMIT ${where.param(filter.limit + 1)}`, where.params);
         const page = rows.slice(0, filter.limit);
         const last = page.at(-1);
         const items = await Promise.all(page.map(async (row): Promise<AdminReport> => ({
             id: String(row.id), userId: String(row.user_id), userEmail: opt(row.user_email), assetId: String(row.asset_id),
-            asset: row.asset_key ? { kind: String(row.asset_kind), url: (await sign(String(row.asset_key))).url, ownerId: String(row.asset_owner) } : undefined,
+            asset: row.asset_key ? { kind: String(row.asset_kind), url: (await sign(String(row.asset_key))).url, ownerId: String(row.asset_owner), ownerEmail: opt(row.owner_email) } : undefined,
             jobId: opt(row.job_id), modelId: opt(row.model_id), prompt: opt(row.prompt), reason: row.reason as AdminReport["reason"], details: String(row.details),
-            status: row.status as AdminReport["status"], createdAt: time(row.created_at), resolvedAt: optTime(row.resolved_at), resolvedBy: opt(row.resolved_by),
+            status: row.status as AdminReport["status"], createdAt: time(row.created_at), resolvedAt: optTime(row.resolved_at), resolvedBy: opt(row.resolved_by), resolutionNote: opt(row.resolution_note), refundableCredits: row.charged_credits ? num(row.charged_credits) : undefined,
         })));
         return { items, nextCursor: rows.length > filter.limit && last ? pairCursor(last.created_at, last.id) : null };
-    }
-
-    async report(id: string): Promise<Row | undefined> {
-        return (await this.all(this.db, "SELECT r.*, a.user_id AS asset_owner FROM content_reports r LEFT JOIN assets a ON a.id = r.asset_id WHERE r.id = $1", [id]))[0];
     }
 
     async audit(filter: { targetUserId?: string; cursor?: string; limit: number }): Promise<AdminPage<AdminAuditEntry>> {
@@ -451,14 +450,6 @@ export class AdminStore {
         await this.db.transaction(async (tx) => {
             await tx.query("UPDATE users SET role = $1 WHERE id = $2", [role, userId]);
             await this.record(tx, actorId, "user.role", { userId }, { role, previous });
-        });
-    }
-
-    async closeReport(actorId: string, reportId: string, ownerId: string | undefined, decision: { status: "resolved" | "dismissed"; note?: string; removedAsset: boolean }) {
-        await this.db.transaction(async (tx) => {
-            await tx.query("UPDATE content_reports SET status = $1, resolved_at = $2, resolved_by = $3 WHERE id = $4", [decision.status, iso(this.now()), actorId, reportId]);
-            await this.record(tx, actorId, decision.status === "resolved" ? "report.resolve" : "report.dismiss", { userId: ownerId, id: reportId },
-                { ...(decision.note ? { note: decision.note } : {}), removedAsset: decision.removedAsset });
         });
     }
 
@@ -549,6 +540,41 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
         return c.json(detail);
     });
 
+    routes.get("/v1/admin/users/:id/ledger", async (c) => {
+        const after = decodePair(c.req.query("cursor"));
+        const { entries, hasMore } = await store.creditEntriesPage(c.req.param("id"), {
+            limit: pageLimit(c), cursor: after && { createdAt: after.createdAt, seq: Number(after.id) },
+        });
+        const { rows } = await database.query("SELECT target_id, details->>'note' AS note FROM admin_actions WHERE action IN ('credits.adjust','report.refund') AND target_id = ANY($1::text[])", [entries.map((e) => e.id)]);
+        const notes = new Map(rows.map((r) => [r.target_id, r.note]));
+        const last = entries.at(-1);
+        return c.json({ items: entries.map(({ seq, ...entry }) => ({ ...entry, note: notes.get(entry.id) })), nextCursor: hasMore && last ? pairCursor(last.createdAt, last.seq) : null });
+    });
+
+    routes.get("/v1/admin/users/:id/items", async (c) => {
+        const stories = oneOf(["assets", "stories"], c.req.query("kind"), "kind") === "stories";
+        const where = new Where().add("user_id = ?", c.req.param("id"));
+        const after = decodePair(c.req.query("cursor"));
+        if (after) where.raw(`(created_at, id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
+        const limit = pageLimit(c);
+        const { rows } = await database.query(`SELECT id, created_at, ${stories ? "title AS label FROM stories" : "kind AS label, job_id FROM assets"}
+            ${where} ORDER BY created_at DESC, id DESC LIMIT ${where.param(limit + 1)}`, where.params);
+        const page = rows.slice(0, limit), last = page.at(-1);
+        return c.json({ items: page.map((r) => ({ id: r.id, label: r.label, jobId: r.job_id, createdAt: time(r.created_at) })), nextCursor: rows.length > limit && last ? pairCursor(last.created_at, last.id) : null });
+    });
+
+    routes.delete("/v1/admin/users/:id/keys/:key", async (c) => {
+        need(c, "revoke");
+        const user = await target(c.req.param("id"));
+        const id = c.req.param("key");
+        await database.transaction(async (tx) => {
+            const result = await tx.query("UPDATE api_keys SET revoked_at = $1 WHERE id = $2 AND user_id = $3 AND revoked_at IS NULL", [iso(now()), id, user.id]);
+            if (!result.rowCount) throw new ApiError("NOT_FOUND");
+            await admin.record(tx, c.get("user").id, "key.revoke", { id, userId: user.id });
+        });
+        return c.json({ ok: true });
+    });
+
     routes.post("/v1/admin/users/:id/credits", bodyLimit({ maxSize: 8 * 1024 }), async (c) => {
         need(c, "credits");
         const input = adminCreditAdjustmentSchema.parse(await body(c));
@@ -629,18 +655,35 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
         limit: pageLimit(c),
     })));
 
-    routes.get("/v1/admin/purchases", async (c) => c.json(await admin.purchases({
+    routes.get("/v1/admin/purchases", async (c) => {
+        const sandbox = oneOf(["true", "false"], c.req.query("sandbox"), "sandbox");
+        const page = await admin.purchases({
+        sandbox: sandbox ? sandbox === "true" : undefined,
         userId: c.req.query("userId") || undefined,
         status: oneOf(["pending", "paid", "expired", "failed", "refunded"] as const, c.req.query("status"), "status"),
         cursor: c.req.query("cursor"),
         limit: pageLimit(c),
-    })));
+        });
+        for (const item of page.items) item.refundable &&= billing.canRefund(item.provider);
+        return c.json(page);
+    });
+
+    routes.post("/v1/admin/purchases/:id/refund", async (c) => {
+        need(c, "refund");
+        const purchase = await store.getPurchase(c.req.param("id"));
+        if (!purchase) throw new ApiError("NOT_FOUND");
+        if (purchase.status !== "paid" || !purchase.paymentIntentId || !billing.canRefund(purchase.provider)) throw new ApiError("VALIDATION_FAILED");
+        await admin.recordAction(c.get("user").id, "purchase.refund", { id: purchase.id, userId: purchase.userId }, { amount: purchase.amount, currency: purchase.currency });
+        return c.json(await billing.refund(purchase));
+    });
 
     routes.get("/v1/admin/audit", async (c) => c.json(await admin.audit({ targetUserId: c.req.query("userId") || undefined, cursor: c.req.query("cursor"), limit: pageLimit(c) })));
 
     // ── Content reports ──────────────────────────────────────────────────────
 
     routes.get("/v1/admin/reports", async (c) => c.json(await admin.reports({
+        userId: c.req.query("userId") || undefined,
+        reason: oneOf(REPORT_REASONS, c.req.query("reason"), "reason"),
         status: oneOf(ADMIN_REPORT_STATUSES, c.req.query("status"), "status"),
         cursor: c.req.query("cursor"),
         limit: pageLimit(c),
@@ -649,17 +692,44 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
     routes.post("/v1/admin/reports/:id", bodyLimit({ maxSize: 8 * 1024 }), async (c) => {
         need(c, "reports");
         const decision = adminReportDecisionSchema.parse(await body(c));
-        const report = await admin.report(c.req.param("id"));
-        if (!report) throw new ApiError("NOT_FOUND");
-        const ownerId = report.asset_owner ? String(report.asset_owner) : String(report.user_id);
-        let removedAsset = false;
-        if (decision.removeAsset && report.asset_owner) {
-            await assets.delete(ownerId, String(report.asset_id));
-            await admin.recordAction(c.get("user").id, "asset.remove", { userId: ownerId, id: String(report.asset_id) }, { reportId: String(report.id) });
-            removedAsset = true;
-        }
-        await admin.closeReport(c.get("user").id, String(report.id), ownerId, { status: decision.status, note: decision.note, removedAsset });
-        return c.json({ ok: true, status: decision.status, removedAsset });
+        const actorId = c.get("user").id, id = c.req.param("id");
+        const removed = await database.transaction(async (tx) => {
+            const [report] = (await tx.query("SELECT * FROM content_reports WHERE id = $1 FOR UPDATE", [id])).rows;
+            if (!report) throw new ApiError("NOT_FOUND");
+            if (report.status !== "open" || (decision.removeAsset && decision.status !== "resolved")) throw new ApiError("VALIDATION_FAILED");
+            const assetId = String(report.asset_id);
+            const [owner] = (await tx.query("SELECT user_id FROM assets WHERE id = $1", [assetId])).rows;
+            const userId = String(owner?.user_id ?? report.user_id);
+            const files = decision.removeAsset ? await store.deleteAssetIn(tx, userId, assetId) : undefined;
+            if (files === "in_use") throw new ApiError("ASSET_IN_USE");
+            if (decision.removeAsset && !files) throw new ApiError("NOT_FOUND");
+            if (files) await admin.record(tx, actorId, "asset.remove", { userId, id: assetId }, { reportId: id });
+            await tx.query("UPDATE content_reports SET status=$1, resolved_at=$2, resolved_by=$3, resolution_note=$4 WHERE id=$5",
+                [decision.status, iso(now()), actorId, decision.note || null, id]);
+            await admin.record(tx, actorId, decision.status === "resolved" ? "report.resolve" : "report.dismiss", { userId, id },
+                { note: decision.note, removedAsset: Boolean(files) });
+            return files && { files, userId, assetId };
+        });
+        if (removed) await assets.removeFiles(removed.files, removed.userId, removed.assetId);
+        return c.json({ ok: true, status: decision.status, removedAsset: Boolean(removed) });
+    });
+
+    routes.post("/v1/admin/reports/:id/refund", async (c) => {
+        need(c, "credits");
+        const id = c.req.param("id");
+        await database.transaction(async (tx) => {
+            const [report] = (await tx.query(`SELECT j.id, j.user_id, j.charged_credits FROM content_reports r
+                JOIN jobs j ON j.id = r.job_id AND j.user_id = r.user_id
+                WHERE r.id = $1 AND r.status = 'open' AND j.charged_credits > 0 FOR UPDATE`, [id])).rows;
+            if (!report) throw new ApiError("VALIDATION_FAILED");
+            const entryId = "ce_" + randomUUID();
+            const result = await tx.query(`INSERT INTO credit_entries (id, user_id, delta, reason, job_id, created_at)
+                VALUES ($1,$2,$3,'adjustment',$4,$5) ON CONFLICT DO NOTHING`, [entryId, report.user_id, report.charged_credits, report.id, iso(now())]);
+            if (!result.rowCount) throw new ApiError("VALIDATION_FAILED");
+            await admin.record(tx, c.get("user").id, "report.refund", { userId: String(report.user_id), id: entryId },
+                { reportId: id, jobId: report.id, delta: report.charged_credits });
+        });
+        return c.json({ ok: true });
     });
 
     // ── System ───────────────────────────────────────────────────────────────

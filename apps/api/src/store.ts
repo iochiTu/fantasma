@@ -1236,7 +1236,7 @@ export class Store {
         if (!asset) return undefined;
         const row = await this.one(this.db,
             `INSERT INTO content_reports (id, user_id, asset_id, job_id, model_id, prompt, reason, details, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-             ON CONFLICT (user_id, asset_id) DO UPDATE SET reason = excluded.reason, details = excluded.details, status = 'open', created_at = excluded.created_at
+             ON CONFLICT (user_id, asset_id) DO UPDATE SET reason = excluded.reason, details = excluded.details, status = 'open', resolved_by = NULL, resolved_at = NULL, resolution_note = NULL, created_at = excluded.created_at
              RETURNING *`,
             `rep_${randomUUID()}`, userId, assetId, asset.job_id ?? null, asset.model_id ?? null, asset.prompt ?? null, reason, details, iso(this.now()));
         return { id: String(row!.id), userId, assetId, reason: row!.reason as ReportReason, details: String(row!.details), createdAt: time(row!.created_at) };
@@ -1253,17 +1253,19 @@ export class Store {
      * `parentAssetIds`: lineage that now names a deleted file, as it would after any other deletion.
      */
     async deleteAsset(userId: string, assetId: string, apiKeyId?: string): Promise<{ storageKey: string; thumbnailKey?: string } | "in_use" | undefined> {
-        return this.db.transaction(async (tx) => {
-            await this.lockUser(tx, userId);
-            const asset = await this.one(tx, `SELECT storage_key, thumbnail_key FROM assets WHERE id = $1 AND user_id = $2${apiKeyId ? " AND api_key_id = $3" : ""}`,
-                ...(apiKeyId ? [assetId, userId, apiKeyId] : [assetId, userId]));
-            if (!asset) return undefined;
-            const busy = await this.one(tx, "SELECT 1 FROM jobs WHERE user_id = $1 AND status IN ('queued', 'running') AND parent_asset_ids @> $2::jsonb LIMIT 1",
-                userId, JSON.stringify([assetId]));
-            if (busy) return "in_use";
-            await this.run(tx, "DELETE FROM assets WHERE id = $1", assetId);
-            return { storageKey: String(asset.storage_key), thumbnailKey: opt(asset.thumbnail_key) };
-        });
+        return this.db.transaction((tx) => this.deleteAssetIn(tx, userId, assetId, apiKeyId));
+    }
+
+    async deleteAssetIn(tx: Sql, userId: string, assetId: string, apiKeyId?: string) {
+        await this.lockUser(tx, userId);
+        const asset = await this.one(tx, `SELECT storage_key, thumbnail_key FROM assets WHERE id = $1 AND user_id = $2${apiKeyId ? " AND api_key_id = $3" : ""}`,
+            ...(apiKeyId ? [assetId, userId, apiKeyId] : [assetId, userId]));
+        if (!asset) return undefined;
+        const busy = await this.one(tx, "SELECT 1 FROM jobs WHERE user_id = $1 AND status IN ('queued', 'running') AND parent_asset_ids @> $2::jsonb LIMIT 1",
+            userId, JSON.stringify([assetId]));
+        if (busy) return "in_use";
+        await this.run(tx, "DELETE FROM assets WHERE id = $1", assetId);
+        return { storageKey: String(asset.storage_key), thumbnailKey: opt<string>(asset.thumbnail_key) };
     }
 
     /** The user's assets among `ids` (others' assets are simply not returned). */

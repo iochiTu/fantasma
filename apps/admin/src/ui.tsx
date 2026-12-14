@@ -1,5 +1,5 @@
 import { formatDate, formatMoney, formatNumber, formatRelativeTime } from "@fantasmai/i18n";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { ApiError } from "./api";
@@ -53,6 +53,9 @@ export function usePaged<T>(load: (cursor?: string) => Promise<Page<T>>, deps: u
     const generation = useRef(0);
     useEffect(() => {
         const mine = ++generation.current;
+        setItems([]);
+        setCursor(null);
+        setError(undefined);
         setLoading(true);
         load().then((page) => {
             if (mine !== generation.current) return;
@@ -74,6 +77,7 @@ export function usePaged<T>(load: (cursor?: string) => Promise<Page<T>>, deps: u
         try {
             const page = await load(cursor);
             if (mine !== generation.current) return;
+            setError(undefined);
             setItems((previous) => [...previous, ...page.items]);
             setCursor(page.nextCursor);
         } catch (failure) {
@@ -233,6 +237,7 @@ export function Dialog({ open, title, onClose, onSubmit, submitLabel, busy, dang
     open: boolean; title: string; onClose: () => void; onSubmit: () => void | Promise<void>; submitLabel: string; busy?: boolean; danger?: boolean; children?: ReactNode;
 }) {
     const { t } = useTranslation("common");
+    const titleId = useId();
     const ref = useRef<HTMLDialogElement>(null);
     useEffect(() => {
         const dialog = ref.current;
@@ -245,10 +250,10 @@ export function Dialog({ open, title, onClose, onSubmit, submitLabel, busy, dang
         void onSubmit();
     };
     return (
-        <dialog ref={ref} onClose={onClose} aria-labelledby="dialog-title">
+        <dialog ref={ref} onClose={onClose} aria-labelledby={titleId}>
             {open && (
                 <form className="dialog-body" onSubmit={submit}>
-                    <h2 id="dialog-title">{title}</h2>
+                    <h2 id={titleId}>{title}</h2>
                     {children}
                     <div className="dialog-actions">
                         <button type="button" onClick={onClose}>{t("actions.cancel")}</button>
@@ -258,4 +263,27 @@ export function Dialog({ open, title, onClose, onSubmit, submitLabel, busy, dang
             )}
         </dialog>
     );
+}
+
+
+export function ConfirmAction({ label, detail, run, onDone }: {
+    label: string; detail: string; run: () => Promise<unknown>; onDone: () => void;
+}) {
+    const [open, setOpen] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [problem, setProblem] = useState<string>();
+    return <>
+        <button type="button" className="small danger" disabled={busy} onClick={() => { setProblem(undefined); setOpen(true); }}>{label}</button>
+        {open && <Dialog open title={label} submitLabel={label} busy={busy} danger onClose={() => setOpen(false)}
+            onSubmit={async () => {
+                if (busy) return;
+                setBusy(true);
+                try { await run(); setOpen(false); onDone(); }
+                catch (error) { setProblem(apiProblem(error)); }
+                finally { setBusy(false); }
+            }}>
+            <p>{detail}</p>
+            {problem && <div role="alert" className="note error">{problem}</div>}
+        </Dialog>}
+    </>;
 }

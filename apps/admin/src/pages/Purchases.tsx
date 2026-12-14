@@ -1,7 +1,9 @@
 import type { AdminPage, AdminPurchase } from "@fantasmai/contracts";
+import { useState } from "react";
+import { useMe } from "../App";
 import { useTranslation } from "react-i18next";
 import { api, query } from "../api";
-import { Badge, Empty, ErrorNote, PageHead, ShowMore, STATUS_TONE, UserLink, When, useFormat, useParam, usePaged } from "../ui";
+import { Badge, ConfirmAction, Empty, ErrorNote, PageHead, ShowMore, STATUS_TONE, UserLink, When, useFormat, useParam, usePaged } from "../ui";
 import { FilterInput } from "./Jobs";
 
 const STATUSES = ["pending", "paid", "expired", "failed", "refunded"] as const;
@@ -9,17 +11,26 @@ const STATUSES = ["pending", "paid", "expired", "failed", "refunded"] as const;
 export function PurchasesPage() {
     const { t } = useTranslation("admin");
     const format = useFormat();
+    const me = useMe();
+    const [sandbox, setSandbox] = useParam("sandbox");
+    const [pending, setPending] = useState<string>();
     const [status, setStatus] = useParam("status");
     const [userId, setUserId] = useParam("userId");
     const { items, error, loading, hasMore, more, reload } = usePaged((cursor) =>
-        api<AdminPage<AdminPurchase>>(`/v1/admin/purchases${query({ status, userId, cursor })}`), [status, userId]);
+        api<AdminPage<AdminPurchase>>(`/v1/admin/purchases${query({ status, userId, sandbox, cursor })}`), [status, userId, sandbox]);
     return (
         <>
-            <PageHead title={t("purchases.title")} subtitle={t("purchases.subtitle")} />
+            <PageHead title={t("purchases.title")} subtitle={t("purchases.subtitle")}>
+                <button type="button" onClick={reload} disabled={loading}>{t("common.refresh")}</button>
+            </PageHead>
+            {pending && <div role="status" className="note">{t("ops.pending", { id: pending })}</div>}
             <div className="toolbar">
                 <select aria-label={t("purchases.columns.status")} value={status} onChange={(event) => setStatus(event.target.value)}>
                     <option value="">{t("purchases.columns.status")}: {t("common.all")}</option>
                     {STATUSES.map((value) => <option key={value} value={value}>{t(`purchases.status.${value}`)}</option>)}
+                </select>
+                <select value={sandbox} aria-label={t("purchases.sandbox")} onChange={(e) => setSandbox(e.target.value)}>
+                    <option value="">{t("common.all")}</option><option value="false">{t("system.values.production")}</option><option value="true">{t("purchases.sandbox")}</option>
                 </select>
                 <FilterInput label={t("jobs.filters.user")} value={userId} onChange={setUserId} />
             </div>
@@ -40,14 +51,23 @@ export function PurchasesPage() {
                     <tbody>
                         {items.map((purchase) => (
                             <tr key={purchase.id}>
-                                <td><When value={purchase.createdAt} /></td>
+                                <td><When value={purchase.createdAt} />
+                                    {purchase.paidAt && <div className="muted">{t("purchases.status.paid")} · {format.dateTime(purchase.paidAt)}</div>}
+                                    {purchase.refundedAt && <div className="muted">{t("purchases.status.refunded")} · {format.dateTime(purchase.refundedAt)}</div>}
+                                </td>
                                 <td><UserLink id={purchase.userId} email={purchase.userEmail} /></td>
                                 <td><code>{purchase.packId}</code></td>
                                 <td className="num">{format.n(purchase.credits)}</td>
                                 <td className="num">{format.money(purchase.amount, purchase.currency)}</td>
-                                <td className="muted">{purchase.provider}</td>
+                                <td className="muted">{purchase.provider}<div><code>{purchase.transactionId}</code></div></td>
                                 <td>
                                     <Badge tone={STATUS_TONE[purchase.status]}>{t(`purchases.status.${purchase.status}` as "purchases.status.paid", { defaultValue: purchase.status })}</Badge>
+                                    {purchase.refundable && me.permissions.includes("refund") && <ConfirmAction label={t("ops.refund")}
+                                        detail={t("ops.refundInfo", { amount: format.money(purchase.amount, purchase.currency), id: purchase.transactionId, credits: format.n(purchase.credits) })}
+                                        run={async () => {
+                                            const result = await api<{ status: string }>(`/v1/admin/purchases/${purchase.id}/refund`, { method: "POST" });
+                                            setPending(result.status === "pending" ? purchase.transactionId : undefined);
+                                        }} onDone={reload} />}
                                     {purchase.sandbox && <> <Badge tone="info">{t("purchases.sandbox")}</Badge></>}
                                 </td>
                             </tr>

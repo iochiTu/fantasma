@@ -118,6 +118,10 @@ export class AssetService {
         const result = await this.deps.store.deleteAsset(userId, assetId, apiKeyId);
         if (!result) throw new ApiError("NOT_FOUND");
         if (result === "in_use") throw new ApiError("ASSET_IN_USE");
+        await this.removeFiles(result, userId, assetId);
+    }
+
+    async removeFiles(result: { storageKey: string; thumbnailKey?: string }, userId: string, assetId: string) {
         await this.deps.blobs.delete(result.storageKey).catch((error: unknown) => this.deps.log?.error("[api] file deleted, but its bytes weren't", { userId, assetId, error }));
         if (result.thumbnailKey) await this.deps.blobs.delete(result.thumbnailKey).catch(() => undefined);
     }

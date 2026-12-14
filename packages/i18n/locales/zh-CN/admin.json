@@ -405,7 +405,11 @@
       "jobCancel": "停止生成任务",
       "reportResolve": "处理举报",
       "reportDismiss": "驳回举报",
-      "assetRemove": "删除被举报文件"
+      "assetRemove": "删除被举报文件",
+      "keyRevoke": "撤销授权",
+      "purchaseRefund": "申请支付退款",
+      "reportRefund": "退还任务积分",
+      "modelToggle": "调整模型可用性"
     },
     "detail": {
       "delta": "{{delta}} 积分",
@@ -463,5 +467,17 @@
     "built_in_admin": "该管理员来自 API 配置，无法在此更改。",
     "required": "请填写此项。",
     "invalid": "这个值无效。"
+  },
+  "ops": {
+    "revoke": "撤销授权",
+    "revokeInfo": "撤销 {{name}}（{{id}}）的权限？使用该凭据的请求将失效。",
+    "reporter": "举报人",
+    "owner": "素材所有者",
+    "job": "任务",
+    "refundCredits": "退还积分",
+    "creditInfo": "退还任务 {{id}} 的全部 {{amount}} 积分？每个任务仅能退还一次。",
+    "refund": "原路退款",
+    "refundInfo": "通过 Stripe 为 {{id}} 退还 {{amount}}？确认后会扣回 {{credits}} 积分，余额可能为负。",
+    "pending": "Stripe 正在处理 {{id}} 的退款。"
   }
 }

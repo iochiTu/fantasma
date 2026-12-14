@@ -48,6 +48,7 @@ export interface PaymentProvider {
     readonly mode: "live" | "test" | "mock";
     /** Opens a payment page for one pack and returns its address. */
     createCheckout(input: CheckoutInput): Promise<{ id: string; url: string }>;
+    refund?(intent: string, purchaseId: string): Promise<{ id: string; status: string | null }>;
     getCheckout(id: string): Promise<CheckoutState>;
     /** Checks a webhook's signature and returns the checkout it reports on, or null for events that don't concern purchases. */
     readWebhook(payload: string, signature: string | undefined): Promise<CheckoutState | null>;
@@ -87,6 +88,10 @@ export function stripePayments({ secretKey, webhookSecret, fetch }: { secretKey:
     });
     return {
         name: "stripe",
+        async refund(intent, purchaseId) {
+            const result = await stripe.refunds.create({ payment_intent: intent }, { idempotencyKey: "refund-" + purchaseId });
+            return { id: result.id, status: result.status };
+        },
         mode: secretKey.startsWith("sk_live_") || secretKey.startsWith("rk_live_") ? "live" : "test",
         async createCheckout({ purchaseId, userId, email, pack, productName, locale, successUrl, cancelUrl, expiresAt }) {
             const metadata = { purchase_id: purchaseId, user_id: userId, pack_id: pack.id };
@@ -278,6 +283,18 @@ export class BillingService {
             }
         }
         return purchaseToContract(row);
+    }
+
+    canRefund(provider: string) {
+        return provider === this.payments?.name && Boolean(this.payments?.refund);
+    }
+
+    async refund(row: PurchaseRow) {
+        if (!this.canRefund(row.provider) || !row.paymentIntentId || row.status !== "paid") throw new ApiError("VALIDATION_FAILED");
+        const result = await this.payments!.refund!(row.paymentIntentId, row.id);
+        if (result.status === "succeeded") await this.store.refundPurchase(row.id);
+        else if (result.status !== "pending") throw new ApiError("PAYMENTS_UNAVAILABLE");
+        return result;
     }
 
     /** A payment provider's webhook. Throws WebhookSignatureError if it isn't genuine. */

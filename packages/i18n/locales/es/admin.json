@@ -411,7 +411,11 @@
       "jobCancel": "Detuvo una generación",
       "reportResolve": "Resolvió una denuncia",
       "reportDismiss": "Descartó una denuncia",
-      "assetRemove": "Eliminó el archivo denunciado"
+      "assetRemove": "Eliminó el archivo denunciado",
+      "keyRevoke": "Acceso revocado",
+      "purchaseRefund": "Reembolso solicitado",
+      "reportRefund": "Créditos devueltos",
+      "modelToggle": "Disponibilidad del modelo modificada"
     },
     "detail": {
       "delta": "{{delta}} créditos",
@@ -469,5 +473,17 @@
     "built_in_admin": "Este administrador viene de la configuración de la API y no se puede cambiar aquí.",
     "required": "Rellena este campo.",
     "invalid": "Este valor no es válido."
+  },
+  "ops": {
+    "revoke": "Revocar acceso",
+    "revokeInfo": "¿Revocar {{name}} ({{id}})? Las solicitudes con esta credencial dejarán de funcionar.",
+    "reporter": "Denunciante",
+    "owner": "Propietario",
+    "job": "Tarea",
+    "refundCredits": "Devolver créditos",
+    "creditInfo": "¿Devolver los {{amount}} créditos de la tarea {{id}}? Solo se permite una devolución por tarea.",
+    "refund": "Reembolsar pago",
+    "refundInfo": "¿Reembolsar {{amount}} por {{id}} mediante Stripe? Al confirmarse se retirarán {{credits}} créditos y el saldo podría quedar negativo.",
+    "pending": "Stripe está procesando el reembolso de {{id}}."
   }
 }

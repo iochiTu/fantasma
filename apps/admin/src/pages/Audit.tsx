@@ -11,6 +11,10 @@ const ACTION_KEYS: Record<AdminAction, string> = {
     "job.cancel": "jobCancel",
     "report.resolve": "reportResolve",
     "report.dismiss": "reportDismiss",
+    "key.revoke": "keyRevoke",
+    "purchase.refund": "purchaseRefund",
+    "report.refund": "reportRefund",
+    "model.toggle": "modelToggle",
     "asset.remove": "assetRemove",
 };
 
