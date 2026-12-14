@@ -112,71 +112,120 @@ export class AdminStore {
         return { from: time(row.from_at), to: iso(this.now()) };
     }
 
+    /**
+     * The dashboard: totals for the range, the same totals for the period just before it (as far into it as
+     * now is into this one, so a partial day compares with the same hours), and one bucket per day, or per
+     * hour for a one-day range. Buckets and totals come from the same grouped queries, run side by side.
+     */
     async overview(days: number, timeZone: string): Promise<AdminOverview> {
         const { from, to } = await this.range(days, timeZone);
-        const p = [from, to];
-        const [users] = await this.all(this.db, `SELECT
-            COUNT(*) FILTER (WHERE deleted_at IS NULL) AS total,
-            COUNT(*) FILTER (WHERE deleted_at IS NULL AND created_at >= $1 AND created_at <= $2) AS new,
-            COUNT(*) FILTER (WHERE deleted_at IS NULL AND suspended_at IS NOT NULL) AS suspended,
-            COUNT(*) FILTER (WHERE ${this.staffSql("$3", "$4")}) AS staff
-            FROM users u`, [...p, ...this.builtIns()]);
-        const [active] = await this.all(this.db, `SELECT COUNT(DISTINCT user_id) AS n FROM (
-            SELECT user_id FROM jobs WHERE created_at >= $1 AND created_at <= $2
-            UNION SELECT user_id FROM text_requests WHERE created_at >= $1 AND created_at <= $2) used`, p);
-        const [jobs] = await this.all(this.db, `SELECT COUNT(*) AS total,
-            COUNT(*) FILTER (WHERE status = 'succeeded') AS succeeded, COUNT(*) FILTER (WHERE status = 'failed') AS failed,
-            COUNT(*) FILTER (WHERE status = 'canceled') AS canceled, COALESCE(SUM(charged_credits), 0) AS credits
-            FROM jobs WHERE created_at >= $1 AND created_at <= $2`, p);
-        const [open] = await this.all(this.db, "SELECT COUNT(*) AS n FROM jobs WHERE status IN ('queued', 'running')");
-        const [text] = await this.all(this.db, `SELECT COUNT(*) AS requests, COUNT(*) FILTER (WHERE status = 'failed') AS failed,
-            COALESCE(SUM(prompt_tokens), 0) AS prompt, COALESCE(SUM(completion_tokens), 0) AS completion, COALESCE(SUM(credits), 0) AS credits
-            FROM text_requests WHERE created_at >= $1 AND created_at <= $2`, p);
-        const [paid] = await this.all(this.db, `SELECT COUNT(*) AS n, COALESCE(SUM(credits), 0) AS credits FROM purchases
-            WHERE paid_at >= $1 AND paid_at <= $2 AND status IN ('paid', 'refunded') AND NOT sandbox`, p);
-        const [refunded] = await this.all(this.db, "SELECT COUNT(*) AS n FROM purchases WHERE refunded_at >= $1 AND refunded_at <= $2 AND NOT sandbox", p);
-        const revenue = await this.all(this.db, `SELECT currency, SUM(amount) AS amount FROM purchases
-            WHERE paid_at >= $1 AND paid_at <= $2 AND status = 'paid' AND NOT sandbox GROUP BY currency ORDER BY currency`, p);
-        const [granted] = await this.all(this.db, `SELECT COALESCE(SUM(delta), 0) AS n FROM credit_entries
-            WHERE created_at >= $1 AND created_at <= $2 AND delta > 0 AND reason IN ('signup_grant', 'referral_bonus', 'referral_reward', 'adjustment')`, p);
-        const [reports] = await this.all(this.db, "SELECT COUNT(*) AS n FROM content_reports WHERE status = 'open'");
-
-        const day = (column: string) => `to_char(${column} AT TIME ZONE $3, 'YYYY-MM-DD')`;
+        const previous = { from: (await this.range(days * 2, timeZone)).from, to: iso(Date.parse(to) - days * 86_400_000) };
+        const bucket: AdminOverview["bucket"] = days === 1 ? "hour" : "day";
+        const label = (column: string) => `to_char(${column} AT TIME ZONE $3, '${bucket === "hour" ? 'YYYY-MM-DD"T"HH24' : "YYYY-MM-DD"}')`;
         const q = [from, to, timeZone];
-        const byDay = new Map<string, AdminDay>();
-        const at = (date: string) => {
-            let entry = byDay.get(date);
-            if (!entry) byDay.set(date, entry = { date, signups: 0, activeUsers: 0, jobs: 0, failedJobs: 0, textRequests: 0, promptTokens: 0, completionTokens: 0, creditsSpent: 0 });
+        const inRange = "created_at >= $1 AND created_at <= $2";
+        const [emails, ids] = this.builtIns();
+        const [[totals], revenue, jobRows, textRows, signupRows, activeRows, spentRows] = await Promise.all([
+            this.all(this.db, `SELECT
+                (SELECT COUNT(*) FROM users WHERE deleted_at IS NULL) AS users,
+                (SELECT COUNT(*) FROM users WHERE deleted_at IS NULL AND suspended_at IS NOT NULL) AS suspended,
+                (SELECT COUNT(*) FROM users u WHERE ${this.staffSql("$5", "$6")}) AS staff,
+                (SELECT COUNT(*) FROM jobs WHERE status IN ('queued', 'running')) AS open_jobs,
+                (SELECT COUNT(*) FROM content_reports WHERE status = 'open') AS open_reports,
+                (SELECT COUNT(*) FROM purchases WHERE paid_at >= $1 AND paid_at <= $2 AND status IN ('paid', 'refunded') AND NOT sandbox) AS paid,
+                (SELECT COALESCE(SUM(credits), 0) FROM purchases WHERE paid_at >= $1 AND paid_at <= $2 AND status IN ('paid', 'refunded') AND NOT sandbox) AS paid_credits,
+                (SELECT COUNT(*) FROM purchases WHERE refunded_at >= $1 AND refunded_at <= $2 AND NOT sandbox) AS refunded,
+                (SELECT COALESCE(SUM(delta), 0) FROM credit_entries WHERE created_at >= $1 AND created_at <= $2 AND delta > 0
+                    AND reason IN ('signup_grant', 'referral_bonus', 'referral_reward', 'adjustment')) AS granted,
+                (SELECT COUNT(*) FROM users WHERE deleted_at IS NULL AND created_at >= $3 AND created_at <= $4) AS p_signups,
+                (SELECT COUNT(DISTINCT user_id) FROM (SELECT user_id FROM jobs WHERE created_at >= $3 AND created_at <= $4
+                    UNION SELECT user_id FROM text_requests WHERE created_at >= $3 AND created_at <= $4) used) AS p_active,
+                (SELECT COUNT(*) FROM jobs WHERE created_at >= $3 AND created_at <= $4) AS p_jobs,
+                (SELECT COUNT(*) FROM jobs WHERE created_at >= $3 AND created_at <= $4 AND status = 'failed') AS p_failed,
+                (SELECT COUNT(*) FROM text_requests WHERE created_at >= $3 AND created_at <= $4) AS p_text,
+                (SELECT COALESCE(SUM(prompt_tokens + completion_tokens), 0) FROM text_requests WHERE created_at >= $3 AND created_at <= $4) AS p_tokens,
+                (SELECT COALESCE(SUM(charged_credits), 0) FROM jobs WHERE created_at >= $3 AND created_at <= $4)
+                    + (SELECT COALESCE(SUM(credits), 0) FROM text_requests WHERE created_at >= $3 AND created_at <= $4) AS p_credits,
+                (SELECT COALESCE(SUM(provider_cost_microusd), 0) FROM jobs WHERE created_at >= $3 AND created_at <= $4)
+                    + (SELECT COALESCE(SUM(provider_cost_microusd), 0) FROM text_requests WHERE created_at >= $3 AND created_at <= $4) AS p_cost`,
+                [from, to, previous.from, previous.to, emails, ids]),
+            this.all(this.db, `SELECT currency, SUM(amount) AS amount FROM purchases
+                WHERE paid_at >= $1 AND paid_at <= $2 AND status = 'paid' AND NOT sandbox GROUP BY currency ORDER BY currency`, [from, to]),
+            this.all(this.db, `SELECT ${label("created_at")} AS b, COUNT(*) AS n, COUNT(*) FILTER (WHERE status = 'failed') AS failed,
+                    COUNT(*) FILTER (WHERE status = 'succeeded') AS succeeded, COUNT(*) FILTER (WHERE status = 'canceled') AS canceled,
+                    COALESCE(SUM(charged_credits), 0) AS credits, COALESCE(SUM(provider_cost_microusd), 0) AS cost,
+                    COUNT(*) FILTER (WHERE status = 'succeeded' AND provider_cost_microusd IS NOT NULL) AS priced,
+                    COUNT(*) FILTER (WHERE status = 'succeeded' AND provider_cost_microusd IS NULL) AS unpriced
+                FROM jobs WHERE ${inRange} GROUP BY b`, q),
+            this.all(this.db, `SELECT ${label("created_at")} AS b, COUNT(*) AS n, COUNT(*) FILTER (WHERE status = 'failed') AS failed,
+                    COALESCE(SUM(prompt_tokens), 0) AS prompt, COALESCE(SUM(completion_tokens), 0) AS completion, COALESCE(SUM(credits), 0) AS credits,
+                    COALESCE(SUM(provider_cost_microusd), 0) AS cost,
+                    COUNT(*) FILTER (WHERE status = 'succeeded' AND provider_cost_microusd IS NOT NULL) AS priced,
+                    COUNT(*) FILTER (WHERE status = 'succeeded' AND provider_cost_microusd IS NULL) AS unpriced
+                FROM text_requests WHERE ${inRange} GROUP BY b`, q),
+            this.all(this.db, `SELECT ${label("created_at")} AS b, COUNT(*) AS n FROM users WHERE ${inRange} AND deleted_at IS NULL GROUP BY b`, q),
+            // Distinct accounts per bucket, and (the row without a bucket) over the whole range.
+            this.all(this.db, `SELECT b, COUNT(DISTINCT user_id) AS n FROM (
+                    SELECT ${label("created_at")} AS b, user_id FROM jobs WHERE ${inRange}
+                    UNION ALL SELECT ${label("created_at")} AS b, user_id FROM text_requests WHERE ${inRange}) used
+                GROUP BY GROUPING SETS ((b), ())`, q),
+            this.all(this.db, `SELECT ${label("created_at")} AS b, -SUM(delta) AS n FROM credit_entries WHERE ${inRange} AND reason = 'generation' GROUP BY b`, q),
+        ]);
+
+        const byKey = new Map<string, AdminDay>();
+        const at = (key: unknown) => {
+            let entry = byKey.get(String(key));
+            if (!entry) byKey.set(String(key), entry = {
+                date: String(key), signups: 0, activeUsers: 0, jobs: 0, failedJobs: 0, textRequests: 0, failedTextRequests: 0,
+                promptTokens: 0, completionTokens: 0, creditsSpent: 0, providerCostMicrousd: 0,
+            });
             return entry;
         };
-        for (const row of await this.all(this.db, `SELECT ${day("created_at")} AS d, COUNT(*) AS n FROM users WHERE created_at >= $1 AND created_at <= $2 AND deleted_at IS NULL GROUP BY d`, q)) at(String(row.d)).signups = num(row.n);
-        for (const row of await this.all(this.db, `SELECT d, COUNT(DISTINCT user_id) AS n FROM (
-                SELECT ${day("created_at")} AS d, user_id FROM jobs WHERE created_at >= $1 AND created_at <= $2
-                UNION SELECT ${day("created_at")} AS d, user_id FROM text_requests WHERE created_at >= $1 AND created_at <= $2) used GROUP BY d`, q)) at(String(row.d)).activeUsers = num(row.n);
-        for (const row of await this.all(this.db, `SELECT ${day("created_at")} AS d, COUNT(*) AS n, COUNT(*) FILTER (WHERE status = 'failed') AS failed
-                FROM jobs WHERE created_at >= $1 AND created_at <= $2 GROUP BY d`, q)) Object.assign(at(String(row.d)), { jobs: num(row.n), failedJobs: num(row.failed) });
-        for (const row of await this.all(this.db, `SELECT ${day("created_at")} AS d, COUNT(*) AS n, SUM(prompt_tokens) AS prompt, SUM(completion_tokens) AS completion
-                FROM text_requests WHERE created_at >= $1 AND created_at <= $2 GROUP BY d`, q)) Object.assign(at(String(row.d)), { textRequests: num(row.n), promptTokens: num(row.prompt), completionTokens: num(row.completion) });
-        for (const row of await this.all(this.db, `SELECT ${day("created_at")} AS d, -SUM(delta) AS n FROM credit_entries
-                WHERE created_at >= $1 AND created_at <= $2 AND reason = 'generation' GROUP BY d`, q)) at(String(row.d)).creditsSpent = num(row.n);
+        const sum = (rows: Row[], column: string) => rows.reduce((total, row) => total + num(row[column]), 0);
+        for (const row of jobRows) Object.assign(at(row.b), { jobs: num(row.n), failedJobs: num(row.failed), providerCostMicrousd: at(row.b).providerCostMicrousd + num(row.cost) });
+        for (const row of textRows) Object.assign(at(row.b), {
+            textRequests: num(row.n), failedTextRequests: num(row.failed), promptTokens: num(row.prompt), completionTokens: num(row.completion),
+            providerCostMicrousd: at(row.b).providerCostMicrousd + num(row.cost),
+        });
+        for (const row of signupRows) at(row.b).signups = num(row.n);
+        for (const row of activeRows) if (row.b !== null) at(row.b).activeUsers = num(row.n);
+        for (const row of spentRows) at(row.b).creditsSpent = num(row.n);
 
-        // Every day of the range, empty ones included.
-        const dates: string[] = [];
-        const format = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
-        for (let ms = Date.parse(from) + 12 * 3600_000; dates.length < days; ms += 86_400_000) {
-            const date = format.format(new Date(ms));
-            if (dates.at(-1) !== date) dates.push(date);
-        }
         return {
-            from, to, timeZone,
-            users: { total: num(users.total), new: num(users.new), active: num(active.n), suspended: num(users.suspended), staff: num(users.staff) },
-            jobs: { total: num(jobs.total), succeeded: num(jobs.succeeded), failed: num(jobs.failed), canceled: num(jobs.canceled), open: num(open.n), credits: num(jobs.credits) },
-            text: { requests: num(text.requests), failed: num(text.failed), promptTokens: num(text.prompt), completionTokens: num(text.completion), credits: num(text.credits) },
-            purchases: { paid: num(paid.n), refunded: num(refunded.n), credits: num(paid.credits), revenue: revenue.map((row) => ({ currency: String(row.currency), amount: num(row.amount) })) },
-            creditsGranted: num(granted.n),
-            openReports: num(reports.n),
-            days: dates.map(at),
+            from, to, timeZone, bucket,
+            users: { total: num(totals.users), new: sum(signupRows, "n"), active: num(activeRows.find((row) => row.b === null)?.n), suspended: num(totals.suspended), staff: num(totals.staff) },
+            jobs: { total: sum(jobRows, "n"), succeeded: sum(jobRows, "succeeded"), failed: sum(jobRows, "failed"), canceled: sum(jobRows, "canceled"), open: num(totals.open_jobs), credits: sum(jobRows, "credits") },
+            text: { requests: sum(textRows, "n"), failed: sum(textRows, "failed"), promptTokens: sum(textRows, "prompt"), completionTokens: sum(textRows, "completion"), credits: sum(textRows, "credits") },
+            purchases: { paid: num(totals.paid), refunded: num(totals.refunded), credits: num(totals.paid_credits), revenue: revenue.map((row) => ({ currency: String(row.currency), amount: num(row.amount) })) },
+            providerCost: { microusd: sum(jobRows, "cost") + sum(textRows, "cost"), priced: sum(jobRows, "priced") + sum(textRows, "priced"), unpriced: sum(jobRows, "unpriced") + sum(textRows, "unpriced") },
+            creditsGranted: num(totals.granted),
+            openReports: num(totals.open_reports),
+            previous: {
+                ...previous, newUsers: num(totals.p_signups), activeUsers: num(totals.p_active), jobs: num(totals.p_jobs), failedJobs: num(totals.p_failed),
+                textRequests: num(totals.p_text), tokens: num(totals.p_tokens), creditsSpent: num(totals.p_credits), providerCostMicrousd: num(totals.p_cost),
+            },
+            days: this.buckets(from, to, timeZone, bucket, days).map(at),
         };
+    }
+
+    /** Every bucket of the range, empty ones included: each day, or each hour up to now. */
+    private buckets(from: string, to: string, timeZone: string, bucket: AdminOverview["bucket"], days: number): string[] {
+        const keys: string[] = [];
+        if (bucket === "hour") {
+            const format = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
+            for (let ms = Date.parse(from); ms <= Date.parse(to); ms += 3_600_000) {
+                const part = Object.fromEntries(format.formatToParts(new Date(ms)).map(({ type, value }) => [type, value]));
+                const key = `${part.year}-${part.month}-${part.day}T${part.hour}`;
+                if (keys.at(-1) !== key) keys.push(key);
+            }
+            return keys;
+        }
+        const format = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+        for (let ms = Date.parse(from) + 12 * 3600_000; keys.length < days; ms += 86_400_000) {
+            const key = format.format(new Date(ms));
+            if (keys.at(-1) !== key) keys.push(key);
+        }
+        return keys;
     }
 
     async usage(days: number, timeZone: string, groupBy: AdminUsageGroup): Promise<AdminUsage> {

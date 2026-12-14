@@ -101,6 +101,7 @@ code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; 
 .stat-label { color: var(--text-secondary); font-size: 13px; }
 .stat-value { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; margin: 2px 0; letter-spacing: -0.02em; }
 .stat-hint { color: var(--text-tertiary); font-size: 12px; }
+.stat-delta { color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; margin-bottom: 2px; }
 .loading-frame { opacity: 0.55; transition: opacity 0.15s; }
 dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
 dl.facts dt { color: var(--text-secondary); }

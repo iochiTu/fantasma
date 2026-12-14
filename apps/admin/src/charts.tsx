@@ -13,14 +13,17 @@ const HEIGHT = 180;
 const PAD = { top: 8, right: 8, bottom: 24, left: 44 };
 const GAP = 2;
 
-/** 0, then 3–5 round steps up to the largest value. */
-function ticks(max: number): number[] {
+/** 0, then 3–5 round steps up to the largest value; whole-number steps for counts. */
+function ticks(max: number, integer: boolean): number[] {
     if (max <= 0) return [0, 1];
     const rough = max / 4;
     const power = 10 ** Math.floor(Math.log10(rough));
-    const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((candidate) => candidate >= rough) ?? 10 * power;
+    const steps = integer ? [1, 2, 5, 10] : [1, 2, 2.5, 5, 10];
+    let step = steps.map((m) => m * power).find((candidate) => candidate >= rough) ?? 10 * power;
+    if (integer) step = Math.max(1, Math.round(step));
     const out: number[] = [];
-    for (let value = 0; value < max + step; value += step) out.push(value);
+    // Multiply rather than add, so fractional steps don't drift (0.1 + 0.2 …).
+    for (let index = 0; out.length === 0 || out.at(-1)! < max; index++) out.push(Number((index * step).toPrecision(12)));
     return out;
 }
 
@@ -31,10 +34,18 @@ function barPath(x: number, y: number, w: number, h: number, r: number): string 
     return `M${x},${y + h}V${y + radius}Q${x},${y} ${x + radius},${y}H${x + w - radius}Q${x + w},${y} ${x + w},${y + radius}V${y + h}Z`;
 }
 
-export function BarChart({ title, dates, series, format: formatValue }: { title: string; dates: string[]; series: Series[]; format?: (value: number) => string }) {
+/**
+ * `dates` are bucket keys: days ("2026-12-14") or, with bucket="hour", hours ("2026-12-14T09"). `integer` keeps
+ * the axis on whole numbers (counts); `format` writes values on the axis, in the tooltip and in the table.
+ */
+export function BarChart({ title, dates, series, format: formatValue, bucket = "day", integer = false }: {
+    title: string; dates: string[]; series: Series[]; format?: (value: number) => string; bucket?: "day" | "hour"; integer?: boolean;
+}) {
     const { t } = useTranslation("admin");
     const format = useFormat();
-    const show = formatValue ?? format.compact;
+    const axisValue = formatValue ?? format.compact;
+    const valueText = formatValue ?? format.n;
+    const label = bucket === "hour" ? format.hour : format.day;
     const [asTable, setAsTable] = useState(false);
     const [width, setWidth] = useState(600);
     const [active, setActive] = useState<number | null>(null);
@@ -50,7 +61,7 @@ export function BarChart({ title, dates, series, format: formatValue }: { title:
     }, [asTable]);
 
     const totals = useMemo(() => dates.map((_, index) => series.reduce((sum, s) => sum + (s.values[index] ?? 0), 0)), [dates, series]);
-    const scale = ticks(Math.max(0, ...totals));
+    const scale = ticks(Math.max(0, ...totals), integer);
     const top = scale.at(-1)!;
     const plotW = width - PAD.left - PAD.right;
     const plotH = HEIGHT - PAD.top - PAD.bottom;
@@ -82,14 +93,14 @@ export function BarChart({ title, dates, series, format: formatValue }: { title:
                 <div className="table-wrap" style={{ maxHeight: HEIGHT + 40, overflowY: "auto" }}>
                     <table>
                         <thead>
-                            <tr><th>{t("chart.date")}</th>{series.map((s) => <th key={s.key} className="num">{s.label}</th>)}{series.length > 1 && <th className="num">{t("chart.total")}</th>}</tr>
+                            <tr><th>{t(bucket === "hour" ? "chart.time" : "chart.date")}</th>{series.map((s) => <th key={s.key} className="num">{s.label}</th>)}{series.length > 1 && <th className="num">{t("chart.total")}</th>}</tr>
                         </thead>
                         <tbody>
                             {dates.map((date, index) => (
                                 <tr key={date}>
-                                    <td>{format.day(date)}</td>
-                                    {series.map((s) => <td key={s.key} className="num">{format.n(s.values[index] ?? 0)}</td>)}
-                                    {series.length > 1 && <td className="num">{format.n(totals[index])}</td>}
+                                    <td>{label(date)}</td>
+                                    {series.map((s) => <td key={s.key} className="num">{valueText(s.values[index] ?? 0)}</td>)}
+                                    {series.length > 1 && <td className="num">{valueText(totals[index])}</td>}
                                 </tr>
                             ))}
                         </tbody>
@@ -102,11 +113,11 @@ export function BarChart({ title, dates, series, format: formatValue }: { title:
                             {scale.map((value) => (
                                 <g key={value}>
                                     <line className={value === 0 ? "baseline" : "gridline"} x1={PAD.left} x2={width - PAD.right} y1={y(value)} y2={y(value)} />
-                                    <text x={PAD.left - 8} y={y(value)} dy="0.32em" textAnchor="end">{show(value)}</text>
+                                    <text x={PAD.left - 8} y={y(value)} dy="0.32em" textAnchor="end">{axisValue(value)}</text>
                                 </g>
                             ))}
                             {dates.map((date, index) => (index % every === 0 || index === dates.length - 1) && (index === dates.length - 1 || dates.length - 1 - index >= every / 2) ? (
-                                <text key={date} x={PAD.left + slot * index + slot / 2} y={HEIGHT - 6} textAnchor="middle">{format.day(date)}</text>
+                                <text key={date} x={PAD.left + slot * index + slot / 2} y={HEIGHT - 6} textAnchor="middle">{label(date)}</text>
                             ) : null)}
                         </g>
                         {dates.map((date, index) => {
@@ -130,7 +141,7 @@ export function BarChart({ title, dates, series, format: formatValue }: { title:
                                     {segments}
                                     <rect
                                         className="hit" data-index={index} x={PAD.left + slot * index} y={PAD.top} width={slot} height={plotH} tabIndex={0}
-                                        aria-label={`${format.day(date)}: ${series.map((s) => `${s.label} ${format.n(s.values[index] ?? 0)}`).join(", ")}`}
+                                        aria-label={`${label(date)}: ${series.map((s) => `${s.label} ${valueText(s.values[index] ?? 0)}`).join(", ")}`}
                                         onPointerEnter={() => setActive(index)} onFocus={() => setActive(index)} onBlur={() => setActive(null)} onKeyDown={(event) => onKey(event, index)}
                                     />
                                 </g>
@@ -142,14 +153,14 @@ export function BarChart({ title, dates, series, format: formatValue }: { title:
                             top: PAD.top,
                             ...(PAD.left + slot * active > width / 2 ? { right: width - (PAD.left + slot * active) + 8 } : { left: PAD.left + slot * (active + 1) + 8 }),
                         }}>
-                            <div className="t-date">{format.day(dates[active])}</div>
+                            <div className="t-date">{label(dates[active])}</div>
                             {series.map((s) => (
                                 <div className="t-row" key={s.key}>
                                     <span className="t-key"><i style={{ background: s.color }} />{s.label}</span>
-                                    <b>{format.n(s.values[active] ?? 0)}</b>
+                                    <b>{valueText(s.values[active] ?? 0)}</b>
                                 </div>
                             ))}
-                            {series.length > 1 && <div className="t-row"><span className="t-key">{t("chart.total")}</span><b>{format.n(totals[active])}</b></div>}
+                            {series.length > 1 && <div className="t-row"><span className="t-key">{t("chart.total")}</span><b>{valueText(totals[active])}</b></div>}
                         </div>
                     )}
                 </div>

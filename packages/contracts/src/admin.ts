@@ -33,7 +33,7 @@ export type AdminMe = {
     permissions: AdminPermission[];
 };
 
-/** One UTC-or-given-timezone day of the dashboard's chart. */
+/** One bucket of the dashboard's charts, in the given time zone: a day ("2026-12-14"), or an hour ("2026-12-14T09"). */
 export type AdminDay = {
     date: string;
     signups: number;
@@ -41,22 +41,42 @@ export type AdminDay = {
     jobs: number;
     failedJobs: number;
     textRequests: number;
+    failedTextRequests: number;
     promptTokens: number;
     completionTokens: number;
     creditsSpent: number;
+    providerCostMicrousd: number;
 };
 
 export type AdminOverview = {
     from: string;
     to: string;
     timeZone: string;
+    /** Hours for a one-day range, days otherwise. */
+    bucket: "day" | "hour";
     users: { total: number; new: number; active: number; suspended: number; staff: number };
     jobs: { total: number; succeeded: number; failed: number; canceled: number; open: number; credits: number };
     text: { requests: number; failed: number; promptTokens: number; completionTokens: number; credits: number };
     purchases: { paid: number; refunded: number; credits: number; revenue: { currency: string; amount: number }[] };
     /** Credits granted for free in the range: signup grants, referral bonuses, staff adjustments. */
+    /** What providers reported charging (millionths of a US dollar), and how many finished requests they priced. */
+    providerCost: { microusd: number; priced: number; unpriced: number };
     creditsGranted: number;
     openReports: number;
+    /** The same totals for the period before, as far into it as now is into this one. */
+    previous: {
+        from: string;
+        to: string;
+        newUsers: number;
+        activeUsers: number;
+        jobs: number;
+        failedJobs: number;
+        textRequests: number;
+        tokens: number;
+        creditsSpent: number;
+        providerCostMicrousd: number;
+    };
+    /** Every bucket of the range, empty ones included. */
     days: AdminDay[];
 };
 

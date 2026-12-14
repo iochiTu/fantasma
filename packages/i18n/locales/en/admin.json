@@ -82,7 +82,8 @@
     "showChart": "Show as chart",
     "date": "Date",
     "total": "Total",
-    "legend": "Legend"
+    "legend": "Legend",
+    "time": "Time"
   },
   "overview": {
     "title": "Overview",
@@ -107,20 +108,41 @@
       "openJobs": "Queued and running",
       "openReports": "Open reports",
       "suspended_one": "{{formatted}} suspended",
-      "suspended_other": "{{formatted}} suspended"
+      "suspended_other": "{{formatted}} suspended",
+      "providerCost": "Provider cost",
+      "margin": "{{margin}} after provider costs (USD sales)",
+      "marginNone": "No USD sales to compare",
+      "priced": "{{priced}} of {{total}} finished requests priced"
     },
     "charts": {
-      "tokens": "Tokens per day",
-      "credits": "Credits spent per day",
-      "activeUsers": "Active users per day",
-      "jobs": "Generations per day"
+      "tokens": "Tokens",
+      "credits": "Credits spent",
+      "activeUsers": "Active users",
+      "jobs": "Generations",
+      "perDay": "{{title}} per day",
+      "perHour": "{{title}} per hour",
+      "failureRate": "Failure rate",
+      "signups": "Sign-ups",
+      "textRequests": "Text requests",
+      "providerCost": "Provider cost"
     },
     "series": {
       "prompt": "Input tokens",
       "completion": "Output tokens",
       "credits": "Credits spent",
       "activeUsers": "Active users",
-      "jobs": "Generations"
+      "jobs": "Generations",
+      "failureRate": "Failed generations and text requests",
+      "signups": "Sign-ups",
+      "textRequests": "Text requests",
+      "providerCost": "Provider cost"
+    },
+    "delta": {
+      "up": "Up {{pct}}",
+      "down": "Down {{pct}}",
+      "same": "No change",
+      "new": "New",
+      "vs": "vs. the period before"
     }
   },
   "usage": {

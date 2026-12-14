@@ -82,7 +82,8 @@
     "showChart": "Ver como gráfico",
     "date": "Data",
     "total": "Total",
-    "legend": "Legenda"
+    "legend": "Legenda",
+    "time": "Hora"
   },
   "overview": {
     "title": "Visão geral",
@@ -107,20 +108,41 @@
       "openJobs": "Na fila e em andamento",
       "openReports": "Denúncias abertas",
       "suspended_one": "{{formatted}} suspensa",
-      "suspended_other": "{{formatted}} suspensas"
+      "suspended_other": "{{formatted}} suspensas",
+      "providerCost": "Custo dos provedores",
+      "margin": "{{margin}} após custos dos provedores (vendas em USD)",
+      "marginNone": "Sem vendas em USD para comparar",
+      "priced": "{{priced}} de {{total}} solicitações concluídas com preço"
     },
     "charts": {
-      "tokens": "Tokens por dia",
-      "credits": "Créditos gastos por dia",
-      "activeUsers": "Usuários ativos por dia",
-      "jobs": "Gerações por dia"
+      "tokens": "Tokens",
+      "credits": "Créditos gastos",
+      "activeUsers": "Usuários ativos",
+      "jobs": "Gerações",
+      "perDay": "{{title}} por dia",
+      "perHour": "{{title}} por hora",
+      "failureRate": "Taxa de falhas",
+      "signups": "Cadastros",
+      "textRequests": "Solicitações de texto",
+      "providerCost": "Custo dos provedores"
     },
     "series": {
       "prompt": "Tokens de entrada",
       "completion": "Tokens de saída",
       "credits": "Créditos gastos",
       "activeUsers": "Usuários ativos",
-      "jobs": "Gerações"
+      "jobs": "Gerações",
+      "failureRate": "Gerações e solicitações de texto com falha",
+      "signups": "Cadastros",
+      "textRequests": "Solicitações de texto",
+      "providerCost": "Custo dos provedores"
+    },
+    "delta": {
+      "up": "Alta de {{pct}}",
+      "down": "Queda de {{pct}}",
+      "same": "Sem alteração",
+      "new": "Novo",
+      "vs": "em relação ao período anterior"
     }
   },
   "usage": {

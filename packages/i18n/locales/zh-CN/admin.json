@@ -82,7 +82,8 @@
     "showChart": "以图表显示",
     "date": "日期",
     "total": "合计",
-    "legend": "图例"
+    "legend": "图例",
+    "time": "时间"
   },
   "overview": {
     "title": "总览",
@@ -103,20 +104,41 @@
       "purchases_other": "已付款 {{formatted}} · 已退款 {{refunded}}",
       "openJobs": "排队中和运行中",
       "openReports": "待处理举报",
-      "suspended_other": "已停用 {{formatted}} 个"
+      "suspended_other": "已停用 {{formatted}} 个",
+      "providerCost": "服务商成本",
+      "margin": "扣除服务商成本后 {{margin}}（美元收入）",
+      "marginNone": "暂无可对比的美元收入",
+      "priced": "已完成请求中 {{priced}} / {{total}} 有计价"
     },
     "charts": {
-      "tokens": "每日 Token",
-      "credits": "每日消耗积分",
-      "activeUsers": "每日活跃用户",
-      "jobs": "每日生成任务"
+      "tokens": "Token",
+      "credits": "积分消耗",
+      "activeUsers": "活跃用户",
+      "jobs": "生成任务",
+      "perDay": "每日{{title}}",
+      "perHour": "每小时{{title}}",
+      "failureRate": "失败率",
+      "signups": "注册",
+      "textRequests": "文本请求",
+      "providerCost": "服务商成本"
     },
     "series": {
       "prompt": "输入 Token",
       "completion": "输出 Token",
       "credits": "消耗积分",
       "activeUsers": "活跃用户",
-      "jobs": "生成任务"
+      "jobs": "生成任务",
+      "failureRate": "失败的生成任务和文本请求",
+      "signups": "注册",
+      "textRequests": "文本请求",
+      "providerCost": "服务商成本"
+    },
+    "delta": {
+      "up": "上升 {{pct}}",
+      "down": "下降 {{pct}}",
+      "same": "持平",
+      "new": "新增",
+      "vs": "较上一周期"
     }
   },
   "usage": {

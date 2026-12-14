@@ -89,6 +89,32 @@ test("text requests are logged with their tokens and show in the overview and us
     assert.equal((await s.call("/v1/admin/overview?days=0", { user: "boss0001" })).status, 422);
 });
 
+test("a one-day overview is hourly and compares with the same hours of the day before", async () => {
+    const s = setup({ config: { admins: ["dev:boss0001"] }, chat: { openrouter: fakeChat({ prompt_tokens: 1_000, completion_tokens: 200, cost: 0.002 }) } });
+    const ask = async () => assert.equal((await s.post("/v1/chat/completions", { model: "text-fast", messages: [{ role: "user", content: "hi" }] })).status, 200);
+    await ask(); // Dec 4, 10:00 UTC
+    await s.advance(24 * 3_600_000 + 60_000);
+    await ask(); // Dec 5, 10:01
+    await ask();
+
+    const today = await get<AdminOverview>(s, "/v1/admin/overview?days=1&tz=UTC");
+    assert.equal(today.bucket, "hour");
+    assert.deepEqual([today.days[0].date, today.days.at(-1)!.date, today.days.length], ["2026-12-05T00", "2026-12-05T10", 11]);
+    assert.equal(today.days.at(-1)!.textRequests, 2);
+    assert.deepEqual([today.text.requests, today.previous.textRequests, today.previous.tokens], [2, 1, 1_200]);
+    assert.deepEqual(today.providerCost, { microusd: 4_000, priced: 2, unpriced: 0 });
+    assert.equal(today.days.at(-1)!.providerCostMicrousd, 4_000);
+    assert.equal(today.previous.providerCostMicrousd, 2_000);
+    assert.equal(today.previous.activeUsers, 1);
+
+    // In Shanghai (UTC+8) it is 18:01 on Dec 5: hours 00 to 18, and the requests fall in the 18:00 hour.
+    const shanghai = await get<AdminOverview>(s, "/v1/admin/overview?days=1&tz=Asia/Shanghai");
+    assert.deepEqual([shanghai.days.length, shanghai.days.at(-1)!.date, shanghai.days.at(-1)!.textRequests], [19, "2026-12-05T18", 2]);
+
+    const week = await get<AdminOverview>(s, "/v1/admin/overview?days=7&tz=UTC");
+    assert.deepEqual([week.bucket, week.days.length, week.text.requests, week.days.at(-2)!.textRequests], ["day", 7, 3, 1]);
+});
+
 test("admins adjust credits, with a note in the audit log; operators can't", async () => {
     const s = staffSetup();
     const alice = await userId(s, "alice01");

@@ -17,6 +17,8 @@ export function useFormat() {
         pct: (value: number) => formatNumber(locale, value, { style: "percent", maximumFractionDigits: 1 }),
         date: (value: string | number) => formatDate(locale, value),
         day: (value: string) => formatDate(locale, `${value}T12:00:00Z`, { month: "short", day: "numeric", timeZone: "UTC" }),
+        /** An hour bucket ("2026-12-14T09"), already in the dashboard's time zone. */
+        hour: (value: string) => formatDate(locale, `${value}:00:00Z`, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }),
         dateTime: (value: string | number) => formatDate(locale, value, { dateStyle: "medium", timeStyle: "short" }),
         relative: (value: string | number) => formatRelativeTime(locale, value),
         money: (amount: number, currency: string) => formatMoney(locale, amount, currency),
@@ -153,12 +155,30 @@ export function RangePicker({ days, onChange }: { days: number; onChange: (days:
     return <Segmented label={t("range.label")} value={days} options={RANGE_DAYS.map((value) => ({ value, label: labels[value] }))} onChange={onChange} />;
 }
 
-export function Stat({ label, value, hint, title }: { label: string; value: ReactNode; hint?: ReactNode; title?: string }) {
+export function Stat({ label, value, hint, title, delta }: { label: string; value: ReactNode; hint?: ReactNode; title?: string; delta?: ReactNode }) {
     return (
         <div className="card" title={title}>
             <div className="stat-label">{label}</div>
             <div className="stat-value">{value}</div>
+            {delta}
             {hint && <div className="stat-hint">{hint}</div>}
+        </div>
+    );
+}
+
+/** The change from the period before, in words with an arrow beside them; nothing when both are zero. */
+export function Delta({ current, previous }: { current: number; previous: number }) {
+    const { t } = useTranslation("admin");
+    const format = useFormat();
+    if (!current && !previous) return null;
+    const change = previous ? (current - previous) / previous : undefined;
+    const text = change === undefined ? t("overview.delta.new")
+        : change === 0 ? t("overview.delta.same")
+            : t(change > 0 ? "overview.delta.up" : "overview.delta.down", { pct: format.pct(Math.abs(change)) });
+    return (
+        <div className="stat-delta">
+            {change ? <span aria-hidden="true">{change > 0 ? "▲" : "▼"} </span> : null}
+            {text} <span className="faint">{t("overview.delta.vs")}</span>
         </div>
     );
 }
