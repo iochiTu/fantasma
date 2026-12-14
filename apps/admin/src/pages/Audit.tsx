@@ -1,7 +1,8 @@
-import type { AdminAction, AdminAuditEntry, AdminPage } from "@fantasmai/contracts";
+import { ADMIN_ACTIONS, type AdminAction, type AdminAuditEntry, type AdminPage } from "@fantasmai/contracts";
 import { useTranslation } from "react-i18next";
 import { api, query } from "../api";
-import { Empty, ErrorNote, PageHead, ShowMore, UserLink, When, useFormat, usePaged } from "../ui";
+import { DateRange, Empty, ErrorNote, ExportButton, PageHead, ShowMore, UserLink, When, useFormat, useParam, usePaged, usePeriod } from "../ui";
+import { FilterInput } from "./Jobs";
 
 const ACTION_KEYS: Record<AdminAction, string> = {
     "credits.adjust": "creditsAdjust",
@@ -20,10 +21,28 @@ const ACTION_KEYS: Record<AdminAction, string> = {
 
 export function AuditPage() {
     const { t } = useTranslation("admin");
-    const { items, error, loading, hasMore, more, reload } = usePaged((cursor) => api<AdminPage<AdminAuditEntry>>(`/v1/admin/audit${query({ cursor })}`), []);
+    const [action, setAction] = useParam("action");
+    const [actorId, setActorId] = useParam("actorId");
+    const [userId, setUserId] = useParam("userId");
+    const period = usePeriod();
+    const filters = query({ action, actorId, userId, ...period.params });
+    const { items, error, loading, hasMore, more, reload } = usePaged((cursor) =>
+        api<AdminPage<AdminAuditEntry>>(`/v1/admin/audit${filters}${cursor ? `${filters ? "&" : "?"}cursor=${encodeURIComponent(cursor)}` : ""}`), [filters]);
     return (
         <>
-            <PageHead title={t("audit.title")} subtitle={t("audit.subtitle")} />
+            <PageHead title={t("audit.title")} subtitle={t("audit.subtitle")}>
+                <ExportButton path={`/v1/admin/audit${filters}`} name="audit" />
+                <button type="button" onClick={reload} disabled={loading}>{t("common.refresh")}</button>
+            </PageHead>
+            <div className="toolbar">
+                <select aria-label={t("audit.columns.action")} value={action} onChange={(event) => setAction(event.target.value)}>
+                    <option value="">{t("audit.columns.action")}: {t("common.all")}</option>
+                    {ADMIN_ACTIONS.map((value) => <option key={value} value={value}>{t(`audit.actions.${ACTION_KEYS[value]}` as "audit.actions.creditsAdjust")}</option>)}
+                </select>
+                <FilterInput label={t("audit.filters.actor")} value={actorId} onChange={setActorId} />
+                <FilterInput label={t("audit.filters.target")} value={userId} onChange={setUserId} />
+                <DateRange {...period} />
+            </div>
             {error ? <ErrorNote error={error} onRetry={reload} /> : null}
             {items.length ? <AuditRows entries={items} /> : !loading && !error && <Empty />}
             <ShowMore hasMore={hasMore} loading={loading} onMore={() => void more()} />

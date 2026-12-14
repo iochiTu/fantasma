@@ -83,7 +83,8 @@
     "date": "Date",
     "total": "Total",
     "legend": "Legend",
-    "time": "Time"
+    "time": "Time",
+    "empty": "No data in this range"
   },
   "overview": {
     "title": "Overview",
@@ -309,7 +310,10 @@
       "kind": "Kind",
       "model": "Model id",
       "user": "Account id",
-      "id": "Job id"
+      "id": "Job id",
+      "provider": "Provider",
+      "errorCode": "Error code",
+      "apiKey": "API key id"
     },
     "columns": {
       "time": "Started",
@@ -353,7 +357,8 @@
       "completionTokens": "Output tokens",
       "credits": "Credits",
       "duration": "Took",
-      "status": "Status"
+      "status": "Status",
+      "purpose": "Purpose"
     },
     "estimated": "Estimated",
     "estimatedHint": "The provider sent no token count, so it was estimated from the text.",
@@ -361,6 +366,12 @@
       "succeeded": "Succeeded",
       "failed": "Failed",
       "canceled": "Stopped"
+    },
+    "purpose": {
+      "chat": "Chat",
+      "prompt": "Prompt check",
+      "image": "Image check",
+      "video": "Video check"
     }
   },
   "reports": {
@@ -449,6 +460,10 @@
       "model": "Model: {{model}}",
       "enabled": "Turned on",
       "disabled": "Turned off"
+    },
+    "filters": {
+      "actor": "Staff account id",
+      "target": "Account id"
     }
   },
   "system": {
@@ -555,5 +570,13 @@
       "ruleOff": "Off",
       "hint": "Counts only what providers report charging. An alert is logged as an error, which reaches Sentry when it is set up."
     }
+  },
+  "filters": {
+    "dates": "Dates",
+    "from": "From",
+    "to": "To",
+    "export": "Export CSV",
+    "exporting": "Exporting…",
+    "exportHint": "The rows these filters match, newest first, up to 5,000. Account ids, without emails or prompts."
   }
 }

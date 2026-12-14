@@ -2,7 +2,7 @@ import { formatDate, formatMoney, formatNumber, formatRelativeTime } from "@fant
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
-import { ApiError } from "./api";
+import { ApiError, download } from "./api";
 import { i18n } from "./i18n";
 
 // ── Formatting ───────────────────────────────────────────────────────────────
@@ -114,12 +114,25 @@ export function useParam(name: string, fallback = ""): [string, (value: string) 
 
 export const RANGE_DAYS = [1, 7, 30, 90] as const;
 
+/** The browser's time zone: dashboards bucket days in it, and log date filters mean its days. */
+export function useTimeZone() {
+    return useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", []);
+}
+
 /** The dashboard range (?days=) and the browser's time zone, which the API buckets days in. */
 export function useRange() {
     const [raw, setRaw] = useParam("days", "30");
     const days = (RANGE_DAYS as readonly number[]).includes(Number(raw)) ? Number(raw) : 30;
-    const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", []);
+    const timeZone = useTimeZone();
     return { days, timeZone, setDays: (value: number) => setRaw(String(value)) };
+}
+
+/** A log's date filter (?from= and ?to=, whole days in the browser's time zone), as query parameters for the API. */
+export function usePeriod() {
+    const [from, setFrom] = useParam("from");
+    const [to, setTo] = useParam("to");
+    const timeZone = useTimeZone();
+    return { from, to, setFrom, setTo, params: from || to ? { from, to, tz: timeZone } : {} };
 }
 
 // ── Pieces ───────────────────────────────────────────────────────────────────
@@ -153,6 +166,45 @@ export function RangePicker({ days, onChange }: { days: number; onChange: (days:
     const { t } = useTranslation("admin");
     const labels: Record<number, string> = { 1: t("range.today"), 7: t("range.days7"), 30: t("range.days30"), 90: t("range.days90") };
     return <Segmented label={t("range.label")} value={days} options={RANGE_DAYS.map((value) => ({ value, label: labels[value] }))} onChange={onChange} />;
+}
+
+/** From and to dates for a log; either may be left empty. */
+export function DateRange({ from, to, setFrom, setTo }: Pick<ReturnType<typeof usePeriod>, "from" | "to" | "setFrom" | "setTo">) {
+    const { t } = useTranslation("admin");
+    return (
+        <div className="toolbar" role="group" aria-label={t("filters.dates")}>
+            <label className="inline-field"><span>{t("filters.from")}</span>
+                <input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} />
+            </label>
+            <label className="inline-field"><span>{t("filters.to")}</span>
+                <input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} />
+            </label>
+        </div>
+    );
+}
+
+/** Downloads the current view's rows as CSV (the API's ?format=csv, up to its row limit). */
+export function ExportButton({ path, name }: { path: string; name: string }) {
+    const { t } = useTranslation("admin");
+    const [busy, setBusy] = useState(false);
+    const [problem, setProblem] = useState<string>();
+    const run = async () => {
+        setBusy(true);
+        setProblem(undefined);
+        try {
+            await download(`${path}${path.includes("?") ? "&" : "?"}format=csv`, `${name}-${new Date().toISOString().slice(0, 10)}.csv`);
+        } catch (error) {
+            setProblem(apiProblem(error));
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <>
+            <button type="button" onClick={() => void run()} disabled={busy} title={t("filters.exportHint")}>{busy ? t("filters.exporting") : t("filters.export")}</button>
+            {problem && <span role="alert" className="note error small">{problem}</span>}
+        </>
+    );
 }
 
 export function Stat({ label, value, hint, title, delta }: { label: string; value: ReactNode; hint?: ReactNode; title?: string; delta?: ReactNode }) {

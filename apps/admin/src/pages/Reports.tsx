@@ -6,15 +6,17 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMe } from "../App";
 import { api, query } from "../api";
-import { apiProblem, Badge, ConfirmAction, Empty, ErrorNote, PageHead, Segmented, ShowMore, STATUS_TONE, UserLink, When, useFormat, useParam, usePaged } from "../ui";
+import { apiProblem, Badge, ConfirmAction, DateRange, Empty, ErrorNote, PageHead, Segmented, ShowMore, STATUS_TONE, UserLink, When, useFormat, useParam, usePaged, usePeriod } from "../ui";
 
 export function ReportsPage() {
     const { t } = useTranslation("admin");
     const [reason, setReason] = useParam("reason");
     const [userId, setUserId] = useParam("userId");
     const [status, setStatus] = useParam("status", "open");
+    const period = usePeriod();
+    const filters = query({ status, reason, userId, ...period.params });
     const { items, error, loading, hasMore, more, reload } = usePaged((cursor) =>
-        api<AdminPage<AdminReport>>(`/v1/admin/reports${query({ status, reason, userId, cursor })}`), [status, reason, userId]);
+        api<AdminPage<AdminReport>>(`/v1/admin/reports${filters}${cursor ? `${filters ? "&" : "?"}cursor=${encodeURIComponent(cursor)}` : ""}`), [filters]);
     return (
         <>
             <PageHead title={t("reports.title")} subtitle={t("reports.subtitle")}>
@@ -27,6 +29,7 @@ export function ReportsPage() {
                     {REPORT_REASONS.map((value) => <option key={value} value={value}>{t(`reports.reasons.${value}`)}</option>)}
                 </select>
                 <FilterInput value={userId} label={t("jobs.filters.user")} onChange={setUserId} />
+                <DateRange {...period} />
             </div>
             {error ? <ErrorNote error={error} onRetry={reload} /> : null}
             <div className="grid" style={{ gap: 12 }}>

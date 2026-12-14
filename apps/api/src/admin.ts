@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-    ADMIN_REPORT_STATUSES, REPORT_REASONS, ADMIN_USAGE_GROUPS, GENERATION_STATUSES, JOB_KINDS, MAX_ADMIN_RANGE_DAYS, ROLE_PERMISSIONS, adminCreditAdjustmentSchema,
+    ADMIN_ACTIONS, ADMIN_REPORT_STATUSES, TEXT_PURPOSES, REPORT_REASONS, ADMIN_USAGE_GROUPS, GENERATION_STATUSES, JOB_KINDS, MAX_ADMIN_RANGE_DAYS, ROLE_PERMISSIONS, adminCreditAdjustmentSchema,
     adminReportDecisionSchema, adminRoleSchema, adminSuspendSchema,
     type AdminAction, type AdminApiKey, type AdminAuditEntry, type AdminDay, type AdminJob, type AdminMe, type AdminOverview, type AdminPage, type AdminPermission,
     type AdminPurchase, type AdminReport, type AdminSystem, type AdminTextRequest, type AdminUsage, type AdminUsageGroup, type AdminUsageRow, type AdminUserDetail,
@@ -66,6 +66,12 @@ function decodePair(cursor: string | undefined): { createdAt: string; id: string
     return { createdAt, id };
 }
 
+/** A log's date filter: whole days ("2026-12-14") in the staff member's time zone, either end optional. */
+export type Period = { from?: string; to?: string; timeZone: string };
+
+type JobFilter = { userId?: string; status?: string; kind?: string; modelId?: string; provider?: string; errorCode?: string; apiKeyId?: string; q?: string; period?: Period };
+type TextFilter = { userId?: string; status?: string; modelId?: string; provider?: string; errorCode?: string; apiKeyId?: string; purpose?: string; period?: Period };
+
 /** Builds a WHERE clause from optional conditions, numbering parameters as it goes. */
 class Where {
     readonly params: unknown[] = [];
@@ -87,6 +93,12 @@ class Where {
     param(value: unknown): string {
         this.params.push(value);
         return `$${this.params.length}`;
+    }
+    /** Rows of `column` from the start of `from` to the end of `to` (dates in the time zone), when given. */
+    period(column: string, range: Period | undefined): this {
+        if (range?.from) this.raw(`${column} >= (${this.param(range.from)}::date::timestamp AT TIME ZONE ${this.param(range.timeZone)})`);
+        if (range?.to) this.raw(`${column} < ((${this.param(range.to)}::date + 1)::timestamp AT TIME ZONE ${this.param(range.timeZone)})`);
+        return this;
     }
     toString() {
         return this.parts.length ? `WHERE ${this.parts.join(" AND ")}` : "";
@@ -296,10 +308,19 @@ export class AdminStore {
         };
     }
 
-    private static readonly USER_COLUMNS = `u.*,
-        (SELECT COALESCE(SUM(delta), 0) FROM credit_entries WHERE user_id = u.id) AS balance,
-        (SELECT COALESCE(-SUM(delta), 0) FROM credit_entries WHERE user_id = u.id AND reason = 'generation') AS credits_spent,
-        GREATEST((SELECT MAX(created_at) FROM jobs WHERE user_id = u.id), (SELECT MAX(created_at) FROM text_requests WHERE user_id = u.id)) AS last_active_at`;
+    /** Balance, credits spent and last activity for a page of accounts: one grouped pass per table, not three subqueries per row. */
+    private async withStats(rows: Row[]): Promise<Row[]> {
+        if (!rows.length) return rows;
+        const stats = await this.all(this.db, `SELECT u.id, COALESCE(c.balance, 0) AS balance, COALESCE(c.spent, 0) AS credits_spent, GREATEST(j.last, t.last) AS last_active_at
+            FROM unnest($1::text[]) AS u(id)
+            LEFT JOIN (SELECT user_id, SUM(delta) AS balance, -SUM(delta) FILTER (WHERE reason = 'generation') AS spent
+                FROM credit_entries WHERE user_id = ANY($1::text[]) GROUP BY user_id) c ON c.user_id = u.id
+            LEFT JOIN (SELECT user_id, MAX(created_at) AS last FROM jobs WHERE user_id = ANY($1::text[]) GROUP BY user_id) j ON j.user_id = u.id
+            LEFT JOIN (SELECT user_id, MAX(created_at) AS last FROM text_requests WHERE user_id = ANY($1::text[]) GROUP BY user_id) t ON t.user_id = u.id`,
+            [rows.map((row) => String(row.id))]);
+        const byId = new Map(stats.map((row) => [String(row.id), row]));
+        return rows.map((row) => ({ ...row, ...byId.get(String(row.id)), id: row.id }));
+    }
 
     async users({ q, status, cursor, limit }: { q?: string; status?: string; cursor?: string; limit: number }): Promise<AdminPage<AdminUserSummary>> {
         const where = new Where();
@@ -318,14 +339,15 @@ export class AdminStore {
         } else if (status !== undefined) throw new ApiError("VALIDATION_FAILED", { status: ["invalid"] });
         const after = decodePair(cursor);
         if (after) where.raw(`(u.created_at, u.id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
-        const rows = await this.all(this.db, `SELECT ${AdminStore.USER_COLUMNS} FROM users u ${where} ORDER BY u.created_at DESC, u.id DESC LIMIT ${where.param(limit + 1)}`, where.params);
-        const page = rows.slice(0, limit);
+        const rows = await this.all(this.db, `SELECT u.* FROM users u ${where} ORDER BY u.created_at DESC, u.id DESC LIMIT ${where.param(limit + 1)}`, where.params);
+        const page = await this.withStats(rows.slice(0, limit));
         const last = page.at(-1);
         return { items: page.map((row) => this.summary(row)), nextCursor: rows.length > limit && last ? pairCursor(last.created_at, last.id) : null };
     }
 
     async userRow(id: string): Promise<Row | undefined> {
-        return (await this.all(this.db, `SELECT ${AdminStore.USER_COLUMNS} FROM users u WHERE u.id = $1`, [id]))[0];
+        const [row] = await this.withStats(await this.all(this.db, "SELECT u.* FROM users u WHERE u.id = $1", [id]));
+        return row;
     }
 
     async userDetail(id: string, extra: Pick<AdminUserDetail, "credits" | "entries">): Promise<AdminUserDetail | undefined> {
@@ -360,10 +382,11 @@ export class AdminStore {
         };
     }
 
-    async jobs(filter: { userId?: string; status?: string; kind?: string; modelId?: string; q?: string; cursor?: string; limit: number }): Promise<AdminPage<AdminJob>> {
+    async jobs(filter: JobFilter & { cursor?: string; limit: number }): Promise<AdminPage<AdminJob>> {
         const where = new Where()
             .add("j.user_id = ?", filter.userId).add("j.kind = ?", filter.kind).add("j.model_id = ?", filter.modelId)
-            .add("j.id = ?", filter.q?.trim() || undefined).add("j.seq < ?", decodeSeq(filter.cursor));
+            .add("j.provider = ?", filter.provider).add("j.error_code = ?", filter.errorCode).add("j.api_key_id = ?", filter.apiKeyId)
+            .add("j.id = ?", filter.q?.trim() || undefined).add("j.seq < ?", decodeSeq(filter.cursor)).period("j.created_at", filter.period);
         if (filter.status === "active") where.raw("j.status IN ('queued', 'running')");
         else where.add("j.status = ?", filter.status);
         const rows = await this.all(this.db, `SELECT j.*, u.email AS user_email FROM jobs j JOIN users u ON u.id = j.user_id ${where}
@@ -378,6 +401,7 @@ export class AdminStore {
                 provider: String(row.provider), status: row.status as AdminJob["status"], prompt: String(row.prompt), heldCredits: num(row.held_credits),
                 chargedCredits: opt<number>(row.charged_credits) === undefined ? undefined : num(row.charged_credits), errorCode: opt(row.error_code),
                 apiKeyId: opt(row.api_key_id), createdAt: time(row.created_at), finishedAt,
+                providerCostMicrousd: row.provider_cost_microusd === null || row.provider_cost_microusd === undefined ? undefined : num(row.provider_cost_microusd),
                 durationMs: finishedAt ? Date.parse(finishedAt) - Date.parse(time(row.created_at)) : undefined,
                 tasks: tasks.filter((task) => task.job_id === row.id).map((task) => ({
                     idx: num(task.idx), provider: String(task.provider), status: String(task.status), attempts: num(task.attempts),
@@ -388,9 +412,11 @@ export class AdminStore {
         return { items, nextCursor: rows.length > filter.limit && page.length ? seqCursor(page.at(-1)!.seq) : null };
     }
 
-    async textRequests(filter: { userId?: string; status?: string; modelId?: string; cursor?: string; limit: number }): Promise<AdminPage<AdminTextRequest>> {
+    async textRequests(filter: TextFilter & { cursor?: string; limit: number }): Promise<AdminPage<AdminTextRequest>> {
         const where = new Where()
-            .add("t.user_id = ?", filter.userId).add("t.status = ?", filter.status).add("t.model_id = ?", filter.modelId).add("t.seq < ?", decodeSeq(filter.cursor));
+            .add("t.user_id = ?", filter.userId).add("t.status = ?", filter.status).add("t.model_id = ?", filter.modelId)
+            .add("t.provider = ?", filter.provider).add("t.error_code = ?", filter.errorCode).add("t.api_key_id = ?", filter.apiKeyId).add("t.purpose = ?", filter.purpose)
+            .add("t.seq < ?", decodeSeq(filter.cursor)).period("t.created_at", filter.period);
         const rows = await this.all(this.db, `SELECT t.*, u.email AS user_email FROM text_requests t JOIN users u ON u.id = t.user_id ${where}
             ORDER BY t.seq DESC LIMIT ${where.param(filter.limit + 1)}`, where.params);
         const page = rows.slice(0, filter.limit);
@@ -399,13 +425,15 @@ export class AdminStore {
                 id: String(row.id), userId: String(row.user_id), userEmail: opt(row.user_email), apiKeyId: opt(row.api_key_id), modelId: String(row.model_id),
                 provider: String(row.provider), promptTokens: num(row.prompt_tokens), completionTokens: num(row.completion_tokens), estimated: Boolean(row.estimated),
                 credits: num(row.credits), status: row.status as AdminTextRequest["status"], errorCode: opt(row.error_code), durationMs: num(row.duration_ms), createdAt: time(row.created_at),
+                purpose: String(row.purpose ?? "chat") as AdminTextRequest["purpose"],
+                providerCostMicrousd: row.provider_cost_microusd === null || row.provider_cost_microusd === undefined ? undefined : num(row.provider_cost_microusd),
             })),
             nextCursor: rows.length > filter.limit && page.length ? seqCursor(page.at(-1)!.seq) : null,
         };
     }
 
-    async purchases(filter: { sandbox?: boolean; userId?: string; status?: string; cursor?: string; limit: number }): Promise<AdminPage<AdminPurchase>> {
-        const where = new Where().add("p.sandbox = ?", filter.sandbox).add("p.user_id = ?", filter.userId).add("p.status = ?", filter.status);
+    async purchases(filter: { sandbox?: boolean; userId?: string; status?: string; period?: Period; cursor?: string; limit: number }): Promise<AdminPage<AdminPurchase>> {
+        const where = new Where().add("p.sandbox = ?", filter.sandbox).add("p.user_id = ?", filter.userId).add("p.status = ?", filter.status).period("p.created_at", filter.period);
         const after = decodePair(filter.cursor);
         if (after) where.raw(`(p.created_at, p.id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
         const rows = await this.all(this.db, `SELECT p.*, u.email AS user_email FROM purchases p JOIN users u ON u.id = p.user_id ${where}
@@ -422,8 +450,8 @@ export class AdminStore {
         };
     }
 
-    async reports(filter: { userId?: string; reason?: string; status?: string; cursor?: string; limit: number }, sign: Signer): Promise<AdminPage<AdminReport>> {
-        const where = new Where().add("r.status = ?", filter.status).add("r.reason = ?", filter.reason).add("r.user_id = ?", filter.userId);
+    async reports(filter: { userId?: string; reason?: string; status?: string; period?: Period; cursor?: string; limit: number }, sign: Signer): Promise<AdminPage<AdminReport>> {
+        const where = new Where().add("r.status = ?", filter.status).add("r.reason = ?", filter.reason).add("r.user_id = ?", filter.userId).period("r.created_at", filter.period);
         const after = decodePair(filter.cursor);
         if (after) where.raw(`(r.created_at, r.id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
         const rows = await this.all(this.db, `SELECT r.*, u.email AS user_email, a.kind AS asset_kind, a.storage_key AS asset_key, a.user_id AS asset_owner, owner.email AS owner_email, j.charged_credits
@@ -443,8 +471,9 @@ export class AdminStore {
         return { items, nextCursor: rows.length > filter.limit && last ? pairCursor(last.created_at, last.id) : null };
     }
 
-    async audit(filter: { targetUserId?: string; cursor?: string; limit: number }): Promise<AdminPage<AdminAuditEntry>> {
-        const where = new Where().add("x.target_user_id = ?", filter.targetUserId).add("x.seq < ?", decodeSeq(filter.cursor));
+    async audit(filter: { targetUserId?: string; actorId?: string; action?: AdminAction; period?: Period; cursor?: string; limit: number }): Promise<AdminPage<AdminAuditEntry>> {
+        const where = new Where().add("x.target_user_id = ?", filter.targetUserId).add("x.actor_id = ?", filter.actorId).add("x.action = ?", filter.action)
+            .add("x.seq < ?", decodeSeq(filter.cursor)).period("x.created_at", filter.period);
         const rows = await this.all(this.db, `SELECT x.*, u.email AS actor_email FROM admin_actions x JOIN users u ON u.id = x.actor_id ${where}
             ORDER BY x.seq DESC LIMIT ${where.param(filter.limit + 1)}`, where.params);
         const page = rows.slice(0, filter.limit);
@@ -513,17 +542,69 @@ export class AdminStore {
 
 type AdminEnv = { Variables: { user: UserRow; apiKeyId?: string; staff: StaffAccess } };
 
-/** ?days=1…366 (default 30) and ?tz=<IANA zone> (default UTC) for dashboards. */
-function rangeQuery(c: Context<AdminEnv>): { days: number; timeZone: string } {
-    const days = c.req.query("days") === undefined ? 30 : Number(c.req.query("days"));
-    if (!Number.isInteger(days) || days < 1 || days > MAX_ADMIN_RANGE_DAYS) throw new ApiError("VALIDATION_FAILED", { days: ["invalid"] });
+/** ?tz=<IANA zone> (default UTC). */
+function zoneQuery(c: Context<AdminEnv>): string {
     const timeZone = c.req.query("tz") || "UTC";
     try {
         new Intl.DateTimeFormat("en", { timeZone });
     } catch {
         throw new ApiError("VALIDATION_FAILED", { tz: ["invalid"] });
     }
-    return { days, timeZone };
+    return timeZone;
+}
+
+/** ?days=1…366 (default 30) and ?tz=<IANA zone> (default UTC) for dashboards. */
+function rangeQuery(c: Context<AdminEnv>): { days: number; timeZone: string } {
+    const days = c.req.query("days") === undefined ? 30 : Number(c.req.query("days"));
+    if (!Number.isInteger(days) || days < 1 || days > MAX_ADMIN_RANGE_DAYS) throw new ApiError("VALIDATION_FAILED", { days: ["invalid"] });
+    return { days, timeZone: zoneQuery(c) };
+}
+
+/** ?from= and ?to= (whole days, YYYY-MM-DD, either optional) in ?tz= for a log. */
+function periodQuery(c: Context<AdminEnv>): Period | undefined {
+    const day = (field: "from" | "to") => {
+        const value = c.req.query(field) || undefined;
+        if (value !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`)))) throw new ApiError("VALIDATION_FAILED", { [field]: ["invalid"] });
+        return value;
+    };
+    const from = day("from"), to = day("to");
+    if (from && to && from > to) throw new ApiError("VALIDATION_FAILED", { to: ["before_from"] });
+    return from || to ? { from, to, timeZone: zoneQuery(c) } : undefined;
+}
+
+/** The most rows one CSV download carries, newest first. */
+export const EXPORT_ROWS = 5_000;
+const EXPORT_PAGE = 500;
+
+const wantsCsv = (c: Context<AdminEnv>) => oneOf(["json", "csv"], c.req.query("format"), "format") === "csv";
+
+/** Reads a log page after page for a download, up to EXPORT_ROWS. */
+async function allPages<T>(load: (cursor: string | undefined, limit: number) => Promise<AdminPage<T>>): Promise<T[]> {
+    const items: T[] = [];
+    let cursor: string | undefined;
+    do {
+        const page = await load(cursor, Math.min(EXPORT_PAGE, EXPORT_ROWS - items.length));
+        items.push(...page.items);
+        cursor = page.nextCursor ?? undefined;
+    } while (cursor && items.length < EXPORT_ROWS);
+    return items;
+}
+
+/** One CSV cell. Text a spreadsheet would run as a formula (=, +, -, @) is kept as text. */
+export function csvCell(value: unknown): string {
+    if (value === undefined || value === null) return "";
+    if (typeof value === "number" || typeof value === "boolean") return String(value);
+    let text = typeof value === "string" ? value : JSON.stringify(value);
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+/** A CSV download (UTF-8 with a byte-order mark, so spreadsheets read accents and CJK). Ids, not emails or prompts. */
+function csvResponse(c: Context<AdminEnv>, name: string, columns: readonly string[], rows: readonly object[]): Response {
+    const lines = [columns.join(","), ...rows.map((row) => columns.map((column) => csvCell((row as Record<string, unknown>)[column])).join(","))];
+    c.header("Content-Type", "text/csv; charset=utf-8");
+    c.header("Content-Disposition", `attachment; filename="${name}.csv"`);
+    return c.body(`\uFEFF${lines.join("\r\n")}\r\n`);
 }
 
 function pageLimit(c: Context<AdminEnv>): number {
@@ -577,7 +658,12 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
     routes.get("/v1/admin/usage", async (c) => {
         const { days, timeZone } = rangeQuery(c);
         const groupBy = oneOf(ADMIN_USAGE_GROUPS, c.req.query("groupBy"), "groupBy") ?? "model";
-        return c.json(await admin.usage(days, timeZone, groupBy));
+        const usage = await admin.usage(days, timeZone, groupBy);
+        if (wantsCsv(c)) {
+            return csvResponse(c, `usage-${groupBy}`, ["key", "kinds", "requests", "succeeded", "failed", "outputs", "promptTokens", "completionTokens", "credits", "costMicrousd"],
+                usage.rows.map((row) => ({ ...row, kinds: row.kinds.join(" ") })));
+        }
+        return c.json(usage);
     });
 
     // ── Accounts ─────────────────────────────────────────────────────────────
@@ -675,15 +761,27 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
 
     // ── Logs ─────────────────────────────────────────────────────────────────
 
-    routes.get("/v1/admin/jobs", async (c) => c.json(await admin.jobs({
-        userId: c.req.query("userId") || undefined,
-        status: oneOf(["active", ...GENERATION_STATUSES], c.req.query("status"), "status"),
-        kind: oneOf(JOB_KINDS, c.req.query("kind"), "kind"),
-        modelId: c.req.query("modelId") || undefined,
-        q: c.req.query("q"),
-        cursor: c.req.query("cursor"),
-        limit: pageLimit(c),
-    })));
+    const text = (c: Context<AdminEnv>, name: string) => c.req.query(name)?.trim() || undefined;
+
+    routes.get("/v1/admin/jobs", async (c) => {
+        const filter: JobFilter = {
+            userId: text(c, "userId"),
+            status: oneOf(["active", ...GENERATION_STATUSES], c.req.query("status"), "status"),
+            kind: oneOf(JOB_KINDS, c.req.query("kind"), "kind"),
+            modelId: text(c, "modelId"),
+            provider: text(c, "provider"),
+            errorCode: text(c, "errorCode"),
+            apiKeyId: text(c, "apiKeyId"),
+            q: c.req.query("q"),
+            period: periodQuery(c),
+        };
+        if (wantsCsv(c)) {
+            const items = await allPages((cursor, limit) => admin.jobs({ ...filter, cursor, limit }));
+            return csvResponse(c, "jobs", ["id", "createdAt", "finishedAt", "userId", "apiKeyId", "kind", "modelId", "provider", "status", "heldCredits",
+                "chargedCredits", "providerCostMicrousd", "errorCode", "durationMs", "attempts"], items.map((job) => ({ ...job, attempts: job.tasks.reduce((sum, task) => sum + task.attempts, 0) })));
+        }
+        return c.json(await admin.jobs({ ...filter, cursor: c.req.query("cursor"), limit: pageLimit(c) }));
+    });
 
     routes.post("/v1/admin/jobs/:id/cancel", async (c) => {
         need(c, "cancel_jobs");
@@ -698,23 +796,39 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
         return c.json({ status: job.status });
     });
 
-    routes.get("/v1/admin/text-requests", async (c) => c.json(await admin.textRequests({
-        userId: c.req.query("userId") || undefined,
-        status: oneOf(["succeeded", "failed", "canceled"] as const, c.req.query("status"), "status"),
-        modelId: c.req.query("modelId") || undefined,
-        cursor: c.req.query("cursor"),
-        limit: pageLimit(c),
-    })));
+    routes.get("/v1/admin/text-requests", async (c) => {
+        const filter: TextFilter = {
+            userId: text(c, "userId"),
+            status: oneOf(["succeeded", "failed", "canceled"] as const, c.req.query("status"), "status"),
+            modelId: text(c, "modelId"),
+            provider: text(c, "provider"),
+            errorCode: text(c, "errorCode"),
+            apiKeyId: text(c, "apiKeyId"),
+            purpose: oneOf(TEXT_PURPOSES, c.req.query("purpose"), "purpose"),
+            period: periodQuery(c),
+        };
+        if (wantsCsv(c)) {
+            const items = await allPages((cursor, limit) => admin.textRequests({ ...filter, cursor, limit }));
+            return csvResponse(c, "text-requests", ["id", "createdAt", "userId", "apiKeyId", "purpose", "modelId", "provider", "status", "promptTokens", "completionTokens",
+                "estimated", "credits", "providerCostMicrousd", "errorCode", "durationMs"], items);
+        }
+        return c.json(await admin.textRequests({ ...filter, cursor: c.req.query("cursor"), limit: pageLimit(c) }));
+    });
 
     routes.get("/v1/admin/purchases", async (c) => {
         const sandbox = oneOf(["true", "false"], c.req.query("sandbox"), "sandbox");
-        const page = await admin.purchases({
-        sandbox: sandbox ? sandbox === "true" : undefined,
-        userId: c.req.query("userId") || undefined,
-        status: oneOf(["pending", "paid", "expired", "failed", "refunded"] as const, c.req.query("status"), "status"),
-        cursor: c.req.query("cursor"),
-        limit: pageLimit(c),
-        });
+        const filter = {
+            sandbox: sandbox ? sandbox === "true" : undefined,
+            userId: text(c, "userId"),
+            status: oneOf(["pending", "paid", "expired", "failed", "refunded"] as const, c.req.query("status"), "status"),
+            period: periodQuery(c),
+        };
+        if (wantsCsv(c)) {
+            const items = await allPages((cursor, limit) => admin.purchases({ ...filter, cursor, limit }));
+            return csvResponse(c, "purchases", ["id", "createdAt", "paidAt", "refundedAt", "userId", "packId", "credits", "amount", "currency", "provider",
+                "status", "sandbox", "transactionId"], items);
+        }
+        const page = await admin.purchases({ ...filter, cursor: c.req.query("cursor"), limit: pageLimit(c) });
         for (const item of page.items) item.refundable &&= billing.canRefund(item.provider);
         return c.json(page);
     });
@@ -728,14 +842,22 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
         return c.json(await billing.refund(purchase));
     });
 
-    routes.get("/v1/admin/audit", async (c) => c.json(await admin.audit({ targetUserId: c.req.query("userId") || undefined, cursor: c.req.query("cursor"), limit: pageLimit(c) })));
+    routes.get("/v1/admin/audit", async (c) => {
+        const filter = { targetUserId: text(c, "userId"), actorId: text(c, "actorId"), action: oneOf(ADMIN_ACTIONS, c.req.query("action"), "action"), period: periodQuery(c) };
+        if (wantsCsv(c)) {
+            const items = await allPages((cursor, limit) => admin.audit({ ...filter, cursor, limit }));
+            return csvResponse(c, "audit", ["id", "createdAt", "actorId", "action", "targetUserId", "targetId", "details"], items);
+        }
+        return c.json(await admin.audit({ ...filter, cursor: c.req.query("cursor"), limit: pageLimit(c) }));
+    });
 
     // ── Content reports ──────────────────────────────────────────────────────
 
     routes.get("/v1/admin/reports", async (c) => c.json(await admin.reports({
-        userId: c.req.query("userId") || undefined,
+        userId: text(c, "userId"),
         reason: oneOf(REPORT_REASONS, c.req.query("reason"), "reason"),
         status: oneOf(ADMIN_REPORT_STATUSES, c.req.query("status"), "status"),
+        period: periodQuery(c),
         cursor: c.req.query("cursor"),
         limit: pageLimit(c),
     }, signerFor(c))));

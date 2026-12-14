@@ -3,7 +3,7 @@ import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMe } from "../App";
 import { api, query } from "../api";
-import { apiProblem, Badge, Dialog, Empty, ErrorNote, PageHead, ShowMore, STATUS_TONE, UserLink, When, useFormat, useParam, usePaged } from "../ui";
+import { apiProblem, Badge, DateRange, Dialog, Empty, ErrorNote, ExportButton, PageHead, ShowMore, STATUS_TONE, UserLink, When, useFormat, useParam, usePaged, usePeriod } from "../ui";
 
 export function JobsPage() {
     const { t } = useTranslation(["admin", "errors"]);
@@ -14,12 +14,17 @@ export function JobsPage() {
     const [modelId, setModelId] = useParam("modelId");
     const [userId, setUserId] = useParam("userId");
     const [q, setQ] = useParam("q");
+    const [provider, setProvider] = useParam("provider");
+    const [errorCode, setErrorCode] = useParam("errorCode");
+    const [apiKeyId, setApiKeyId] = useParam("apiKeyId");
+    const period = usePeriod();
+    const filters = query({ status, kind, modelId, userId, q, provider, errorCode, apiKeyId, ...period.params });
     const [open, setOpen] = useState<string | null>(null);
     const [target, setTarget] = useState<string | null>(null);
     const [canceling, setCanceling] = useState(false);
     const [problem, setProblem] = useState<string>();
     const { items, error, loading, hasMore, more, reload } = usePaged((cursor) =>
-        api<AdminPage<AdminJob>>(`/v1/admin/jobs${query({ status, kind, modelId, userId, q, cursor })}`), [status, kind, modelId, userId, q]);
+        api<AdminPage<AdminJob>>(`/v1/admin/jobs${filters}${cursor ? `${filters ? "&" : "?"}cursor=${encodeURIComponent(cursor)}` : ""}`), [filters]);
 
     const cancel = async () => {
         if (!target || canceling) return;
@@ -39,6 +44,7 @@ export function JobsPage() {
     return (
         <>
             <PageHead title={t("jobs.title")} subtitle={t("jobs.subtitle")}>
+                <ExportButton path={`/v1/admin/jobs${filters}`} name="jobs" />
                 <button type="button" onClick={reload} disabled={loading}>{t("common.refresh")}</button>
             </PageHead>
             <div className="toolbar">
@@ -53,7 +59,11 @@ export function JobsPage() {
                 </select>
                 <FilterInput label={t("jobs.filters.model")} value={modelId} onChange={setModelId} />
                 <FilterInput label={t("jobs.filters.user")} value={userId} onChange={setUserId} />
+                <FilterInput label={t("jobs.filters.provider")} value={provider} onChange={setProvider} />
+                <FilterInput label={t("jobs.filters.errorCode")} value={errorCode} onChange={setErrorCode} />
+                <FilterInput label={t("jobs.filters.apiKey")} value={apiKeyId} onChange={setApiKeyId} />
                 <FilterInput label={t("jobs.filters.id")} value={q} onChange={setQ} />
+                <DateRange {...period} />
             </div>
             {error ? <ErrorNote error={error} onRetry={reload} /> : null}
             <div className="table-wrap">
@@ -98,6 +108,7 @@ export function JobsPage() {
                                                 <dl className="facts">
                                                     <dt>{t("jobs.filters.id")}</dt><dd><code>{job.id}</code></dd>
                                                     {job.apiKeyId && <><dt>{t("jobs.viaKey")}</dt><dd><code>{job.apiKeyId}</code></dd></>}
+                                                    {job.providerCostMicrousd !== undefined && <><dt>{t("usage.columns.cost")}</dt><dd>{format.usd(job.providerCostMicrousd)}</dd></>}
                                                 </dl>
                                                 <div><h3>{t("jobs.prompt")}</h3><pre className="block">{job.prompt}</pre></div>
                                                 <div>

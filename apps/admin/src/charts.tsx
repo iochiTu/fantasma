@@ -62,6 +62,8 @@ export function BarChart({ title, dates, series, format: formatValue, bucket = "
 
     const totals = useMemo(() => dates.map((_, index) => series.reduce((sum, s) => sum + (s.values[index] ?? 0), 0)), [dates, series]);
     const scale = ticks(Math.max(0, ...totals), integer);
+    // Nothing to plot: only the baseline gets a label, and the plot says so.
+    const empty = totals.every((total) => total <= 0);
     const top = scale.at(-1)!;
     const plotW = width - PAD.left - PAD.right;
     const plotH = HEIGHT - PAD.top - PAD.bottom;
@@ -113,12 +115,13 @@ export function BarChart({ title, dates, series, format: formatValue, bucket = "
                             {scale.map((value) => (
                                 <g key={value}>
                                     <line className={value === 0 ? "baseline" : "gridline"} x1={PAD.left} x2={width - PAD.right} y1={y(value)} y2={y(value)} />
-                                    <text x={PAD.left - 8} y={y(value)} dy="0.32em" textAnchor="end">{axisValue(value)}</text>
+                                    {(!empty || value === 0) && <text x={PAD.left - 8} y={y(value)} dy="0.32em" textAnchor="end">{axisValue(value)}</text>}
                                 </g>
                             ))}
                             {dates.map((date, index) => (index % every === 0 || index === dates.length - 1) && (index === dates.length - 1 || dates.length - 1 - index >= every / 2) ? (
                                 <text key={date} x={PAD.left + slot * index + slot / 2} y={HEIGHT - 6} textAnchor="middle">{label(date)}</text>
                             ) : null)}
+                            {empty && <text className="chart-empty" x={PAD.left + plotW / 2} y={PAD.top + plotH / 2} textAnchor="middle">{t("chart.empty")}</text>}
                         </g>
                         {dates.map((date, index) => {
                             const x = PAD.left + slot * index + (slot - barW) / 2;

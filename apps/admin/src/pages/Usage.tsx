@@ -2,7 +2,7 @@ import { ADMIN_USAGE_GROUPS, type AdminUsage, type AdminUsageGroup } from "@fant
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { api, query } from "../api";
-import { Empty, ErrorNote, PageHead, RangePicker, Segmented, UserLink, useAsync, useFormat, useParam, useRange } from "../ui";
+import { Empty, ErrorNote, ExportButton, PageHead, RangePicker, Segmented, UserLink, useAsync, useFormat, useParam, useRange } from "../ui";
 
 export function UsagePage() {
     const { t } = useTranslation("admin");
@@ -26,6 +26,8 @@ export function UsagePage() {
                 <RangePicker days={days} onChange={setDays} />
                 <Segmented label={t("usage.groupBy")} value={groupBy} onChange={setGroup}
                     options={ADMIN_USAGE_GROUPS.map((value) => ({ value, label: t(`usage.groups.${value}`) }))} />
+                <ExportButton path={`/v1/admin/usage${query({ days, tz: timeZone, groupBy })}`} name={`usage-${groupBy}`} />
+                <button type="button" onClick={reload} disabled={loading}>{loading ? t("common.refreshing") : t("common.refresh")}</button>
             </PageHead>
             {error ? <ErrorNote error={error} onRetry={reload} /> : null}
             <div className={`table-wrap${loading && data ? " loading-frame" : ""}`}>

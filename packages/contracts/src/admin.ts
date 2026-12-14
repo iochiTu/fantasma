@@ -178,8 +178,14 @@ export type AdminJob = {
     createdAt: string;
     finishedAt?: string;
     durationMs?: number;
+    /** What the provider reported charging, once every task has a price (millionths of a US dollar). */
+    providerCostMicrousd?: number;
     tasks: AdminJobTask[];
 };
+
+/** Why a text request ran: a chat completion, or moderation of a prompt, an image or a video. */
+export const TEXT_PURPOSES = ["chat", "prompt", "image", "video"] as const;
+export type TextPurpose = (typeof TEXT_PURPOSES)[number];
 
 export type AdminTextRequest = {
     id: string;
@@ -196,6 +202,8 @@ export type AdminTextRequest = {
     errorCode?: string;
     durationMs: number;
     createdAt: string;
+    purpose: TextPurpose;
+    providerCostMicrousd?: number;
 };
 
 export const ADMIN_REPORT_STATUSES = ["open", "resolved", "dismissed"] as const;

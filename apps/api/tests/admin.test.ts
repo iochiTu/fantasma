@@ -272,6 +272,59 @@ test("staff close a content report and can take the file down", async () => {
     assert.deepEqual(audit.items.map((entry) => entry.action), ["report.resolve", "asset.remove"]);
 });
 
+test("logs filter by provider, error, key, staff, action and dates, and download as CSV", async () => {
+    const s = staffSetup();
+    const job = await makeImage(s);
+    await s.post("/v1/chat/completions", { model: "text-fast", messages: [{ role: "user", content: "=HYPERLINK(\"x\")" }] });
+    const alice = await userId(s, "alice01");
+    await send(s, "POST", `/v1/admin/users/${alice}/credits`, { delta: 5, note: "=cmd|' /C calc'!A0" });
+
+    const jobs = (query: string) => get<AdminPage<AdminJob>>(s, `/v1/admin/jobs?${query}`).then((page) => page.items.map((item) => item.id));
+    assert.deepEqual(await jobs("provider=bfl"), [job.id]);
+    assert.deepEqual(await jobs("provider=minimax"), []);
+    assert.deepEqual(await jobs("errorCode=RENDER_FAILED"), []);
+    assert.deepEqual(await jobs("apiKeyId=key_none"), []);
+    // Dec 4 10:00 UTC is still Dec 4 in UTC, and already Dec 4 18:00 in Shanghai; Dec 3 holds nothing.
+    assert.deepEqual(await jobs("from=2026-12-04&to=2026-12-04&tz=UTC"), [job.id]);
+    assert.deepEqual(await jobs("to=2026-12-03&tz=Asia/Shanghai"), []);
+    assert.deepEqual(await jobs("from=2026-12-05&tz=America/New_York"), []);
+    assert.equal((await s.call("/v1/admin/jobs?from=2026-13-40", { user: "boss0001" })).status, 422);
+    assert.deepEqual((await code(await s.call("/v1/admin/jobs?from=2026-12-05&to=2026-12-04", { user: "boss0001" }))).fields, { to: ["before_from"] });
+
+    const text = await get<AdminPage<AdminTextRequest>>(s, "/v1/admin/text-requests?purpose=chat&provider=openrouter");
+    assert.deepEqual(text.items.map((item) => item.purpose), ["chat"]);
+    assert.equal((await get<AdminPage<AdminTextRequest>>(s, "/v1/admin/text-requests?purpose=image")).items.length, 0);
+
+    const boss = await userId(s, "boss0001");
+    const audit = await get<AdminPage<AdminAuditEntry>>(s, `/v1/admin/audit?action=credits.adjust&actorId=${boss}`);
+    assert.equal(audit.items.length, 1);
+    assert.equal((await get<AdminPage<AdminAuditEntry>>(s, "/v1/admin/audit?action=user.suspend")).items.length, 0);
+    assert.equal((await s.call("/v1/admin/audit?action=nope", { user: "boss0001" })).status, 422);
+
+    const csv = await s.call("/v1/admin/jobs?format=csv&provider=bfl", { user: "boss0001" });
+    assert.equal(csv.status, 200);
+    assert.match(csv.headers.get("Content-Type") ?? "", /^text\/csv/);
+    assert.match(csv.headers.get("Content-Disposition") ?? "", /filename="jobs\.csv"/);
+    const lines = (await csv.text()).replace(/^﻿/, "").trim().split("\r\n");
+    assert.equal(lines.length, 2);
+    assert.equal(lines[0].split(",")[0], "id");
+    assert.ok(lines[1].startsWith(`${job.id},`));
+    assert.ok(!lines.join("").includes("a red fox"), "prompts stay out of downloads");
+
+    // A note that looks like a formula is kept as text.
+    const auditCsv = await (await s.call("/v1/admin/audit?format=csv", { user: "boss0001" })).text();
+    assert.ok(auditCsv.includes(`""note"":""=cmd|' /C calc'!A0""`) && !auditCsv.includes(",=cmd"), "inside the quoted details, never a cell of its own");
+    const usageCsv = await (await s.call("/v1/admin/usage?format=csv&groupBy=user", { user: "boss0001" })).text();
+    assert.ok(!usageCsv.includes("@"), "account ids, not emails");
+    assert.equal((await s.call("/v1/admin/jobs?format=xml", { user: "boss0001" })).status, 422);
+});
+
+test("CSV cells keep commas, quotes and formulas safe", async () => {
+    const { csvCell } = await import("../src/admin.ts");
+    assert.deepEqual([csvCell(undefined), csvCell(-5), csvCell(true), csvCell("a,b"), csvCell('say "hi"'), csvCell("=1+1"), csvCell("-2"), csvCell("@x"), csvCell({ a: 1 })],
+        ["", "-5", "true", '"a,b"', '"say ""hi"""', "'=1+1", "'-2", "'@x", '"{""a"":1}"']);
+});
+
 test("deleting an account deletes its text request log", async () => {
     const s = staffSetup();
     await s.post("/v1/chat/completions", { model: "text-fast", messages: [{ role: "user", content: "hi" }] });

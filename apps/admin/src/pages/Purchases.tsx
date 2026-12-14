@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useMe } from "../App";
 import { useTranslation } from "react-i18next";
 import { api, query } from "../api";
-import { Badge, ConfirmAction, Empty, ErrorNote, PageHead, ShowMore, STATUS_TONE, UserLink, When, useFormat, useParam, usePaged } from "../ui";
+import { Badge, ConfirmAction, DateRange, Empty, ErrorNote, ExportButton, PageHead, ShowMore, STATUS_TONE, UserLink, When, useFormat, useParam, usePaged, usePeriod } from "../ui";
 import { FilterInput } from "./Jobs";
 
 const STATUSES = ["pending", "paid", "expired", "failed", "refunded"] as const;
@@ -16,11 +16,14 @@ export function PurchasesPage() {
     const [pending, setPending] = useState<string>();
     const [status, setStatus] = useParam("status");
     const [userId, setUserId] = useParam("userId");
+    const period = usePeriod();
+    const filters = query({ status, userId, sandbox, ...period.params });
     const { items, error, loading, hasMore, more, reload } = usePaged((cursor) =>
-        api<AdminPage<AdminPurchase>>(`/v1/admin/purchases${query({ status, userId, sandbox, cursor })}`), [status, userId, sandbox]);
+        api<AdminPage<AdminPurchase>>(`/v1/admin/purchases${filters}${cursor ? `${filters ? "&" : "?"}cursor=${encodeURIComponent(cursor)}` : ""}`), [filters]);
     return (
         <>
             <PageHead title={t("purchases.title")} subtitle={t("purchases.subtitle")}>
+                <ExportButton path={`/v1/admin/purchases${filters}`} name="purchases" />
                 <button type="button" onClick={reload} disabled={loading}>{t("common.refresh")}</button>
             </PageHead>
             {pending && <div role="status" className="note">{t("ops.pending", { id: pending })}</div>}
@@ -33,6 +36,7 @@ export function PurchasesPage() {
                     <option value="">{t("common.all")}</option><option value="false">{t("system.values.production")}</option><option value="true">{t("purchases.sandbox")}</option>
                 </select>
                 <FilterInput label={t("jobs.filters.user")} value={userId} onChange={setUserId} />
+                <DateRange {...period} />
             </div>
             {error ? <ErrorNote error={error} onRetry={reload} /> : null}
             <div className="table-wrap">

@@ -83,7 +83,8 @@
     "date": "Data",
     "total": "Total",
     "legend": "Legenda",
-    "time": "Hora"
+    "time": "Hora",
+    "empty": "Sem dados neste período"
   },
   "overview": {
     "title": "Visão geral",
@@ -309,7 +310,10 @@
       "kind": "Tipo",
       "model": "Id do modelo",
       "user": "Id da conta",
-      "id": "Id do trabalho"
+      "id": "Id do trabalho",
+      "provider": "Provedor",
+      "errorCode": "Código de erro",
+      "apiKey": "Id da chave de API"
     },
     "columns": {
       "time": "Início",
@@ -353,7 +357,8 @@
       "completionTokens": "Tokens de saída",
       "credits": "Créditos",
       "duration": "Duração",
-      "status": "Status"
+      "status": "Status",
+      "purpose": "Finalidade"
     },
     "estimated": "Estimado",
     "estimatedHint": "O provedor não enviou a contagem de tokens, então ela foi estimada pelo texto.",
@@ -361,6 +366,12 @@
       "succeeded": "Concluída",
       "failed": "Com falha",
       "canceled": "Interrompida"
+    },
+    "purpose": {
+      "chat": "Chat",
+      "prompt": "Verificação de prompt",
+      "image": "Verificação de imagem",
+      "video": "Verificação de vídeo"
     }
   },
   "reports": {
@@ -449,6 +460,10 @@
       "model": "Modelo: {{model}}",
       "enabled": "Ativado",
       "disabled": "Desativado"
+    },
+    "filters": {
+      "actor": "Id da conta da equipe",
+      "target": "Id da conta"
     }
   },
   "system": {
@@ -555,5 +570,13 @@
       "ruleOff": "Desativado",
       "hint": "Conta apenas o que os provedores informam cobrar. Cada alerta é registrado como erro e chega ao Sentry quando ele está configurado."
     }
+  },
+  "filters": {
+    "dates": "Datas",
+    "from": "De",
+    "to": "Até",
+    "export": "Exportar CSV",
+    "exporting": "Exportando…",
+    "exportHint": "As linhas que correspondem a estes filtros, das mais recentes às mais antigas, até 5.000. Com ids de conta, sem e-mails nem prompts."
   }
 }
