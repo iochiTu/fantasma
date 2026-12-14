@@ -8,6 +8,8 @@ import { Download, Loader2, Music, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { storiesApi, useAsset } from "./api";
+import { openBuyCredits } from "../billing";
+import { useCredits } from "../credits";
 import { ReportContentButton } from "../report";
 import { AssetVideo } from "./media";
 import type { ShotActions } from "./shot";
@@ -46,9 +48,11 @@ export function BatchCard({ title, hint, done, missing, running, waiting, cost, 
     labels: { make: string; confirm: string }; onStart: () => void; onStop: () => void; children?: ReactNode;
 }) {
     const { t, i18n } = useTranslation(["workbench", "common", "errors"]);
+    const balance = useCredits();
     const [confirm, setConfirm] = useState(false);
     const number = (value: number) => formatNumber(i18n.language, value);
     const busy = running > 0 || waiting > 0;
+    const short = cost !== undefined && balance !== undefined && balance.available < cost;
     return <Card title={title} hint={hint}>
         {children}
         <p className="text-sm font-medium">{done}</p>
@@ -61,8 +65,11 @@ export function BatchCard({ title, hint, done, missing, running, waiting, cost, 
             <p className="text-sm text-muted-foreground">
                 {[cost === undefined ? "" : t("cloud.stories.batch.cost", { credits: t("common:credits.amount", { count: cost }) }), t("cloud.stories.batch.hint")].filter(Boolean).join(" ")}
             </p>
-            <div className="flex gap-2">
-                <Button type="button" size="sm" onClick={() => { setConfirm(false); onStart(); }}>{t("cloud.stories.batch.start")}</Button>
+            {short ? <p className="text-sm text-destructive">{t("errors:INSUFFICIENT_CREDITS")}</p> : null}
+            <div className="flex flex-wrap gap-2">
+                {short
+                    ? <Button type="button" size="sm" onClick={() => openBuyCredits("buy")}>{t("common:credits.buyAction")}</Button>
+                    : <Button type="button" size="sm" onClick={() => { setConfirm(false); onStart(); }}>{t("cloud.stories.batch.start")}</Button>}
                 <Button type="button" size="sm" variant="ghost" onClick={() => setConfirm(false)}>{t("common:actions.cancel")}</Button>
             </div>
         </div> : <div><Button type="button" disabled={unavailable} onClick={() => setConfirm(true)}>{labels.make}</Button></div> : null}
@@ -114,11 +121,13 @@ function TakeState({ take, story, label, runningText, failedText }: { take?: Tak
 
 /** The animatic: keyframes held for their shots, with their lines and captions, before any clip is paid for. */
 export function AnimaticCard({ story, busy, actions }: { story: StoryRecord; busy: boolean; actions: ShotActions }) {
-    const { t } = useTranslation(["workbench", "common"]);
+    const { t } = useTranslation(["workbench", "common", "errors"]);
+    const balance = useCredits();
     const [starting, setStarting] = useState(false);
     const plan = animaticPlan(story);
     const take = story.animatic;
     const running = take ? takeIsRunning(take) : false;
+    const short = plan !== null && balance !== undefined && balance.available < plan.credits;
     const price = plan ? t("common:credits.amount", { count: plan.credits }) : undefined;
     const label = t(take ? "cloud.stories.animatic.again" : "cloud.stories.animatic.make");
     const make = () => {
@@ -131,10 +140,12 @@ export function AnimaticCard({ story, busy, actions }: { story: StoryRecord; bus
         {plan ? plan.skipped ? <p className="text-sm text-muted-foreground">{t("cloud.stories.skipped", { count: plan.skipped })}</p> : null
             : <p className="text-sm text-muted-foreground">{t("cloud.stories.noKeyframes")}</p>}
         {busy && !running ? <p className="text-sm text-muted-foreground">{t("cloud.stories.render.wait")}</p> : null}
-        <div>
-            <Button type="button" variant="secondary" disabled={!plan || busy || running || starting} onClick={make}>
+        {short ? <p className="text-sm text-destructive">{t("errors:INSUFFICIENT_CREDITS")}</p> : null}
+        <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" disabled={!plan || busy || running || starting || short} onClick={make}>
                 {starting ? t("cloud.stories.starting") : price ? `${label} · ${price}` : label}
             </Button>
+            {short ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>{t("common:credits.buyAction")}</Button> : null}
         </div>
     </Card>;
 }
@@ -144,7 +155,8 @@ export function AnimaticCard({ story, busy, actions }: { story: StoryRecord; bus
  * story's music under it, at 720p or 1080p; and what the story has cost so far, per finished minute too.
  */
 export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy: boolean; actions: ShotActions }) {
-    const { t } = useTranslation(["workbench", "common"]);
+    const { t } = useTranslation(["workbench", "common", "errors"]);
+    const balance = useCredits();
     const [resolution, setResolution] = useState<RenderResolution>("720p");
     const [starting, setStarting] = useState(false);
     const [savingMusic, setSavingMusic] = useState(false);
@@ -152,6 +164,7 @@ export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy:
     const plan = storyRenderPlan(story, resolution);
     const take = story.render;
     const running = take ? takeIsRunning(take) : false;
+    const short = plan !== null && balance !== undefined && balance.available < plan.credits;
     const stills = plan ? plan.request.clips.length - plan.clips : 0;
     const amount = (count: number) => t("common:credits.amount", { count });
     const perMinute = plan ? storyMinuteCredits(story.spentCredits, plan.durationSec) : null;
@@ -205,10 +218,12 @@ export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy:
             {plan.hidden ? <p className="text-sm text-muted-foreground">{t("cloud.stories.timeline.hiddenCount", { count: plan.hidden })}</p> : null}
             {busy && !running ? <p className="text-sm text-muted-foreground">{t("cloud.stories.render.wait")}</p> : null}
         </> : <p className="text-sm text-muted-foreground">{t("cloud.stories.noKeyframes")}</p>}
-        <div>
-            <Button type="button" disabled={!plan || busy || running || starting} onClick={make}>
+        {short ? <p className="text-sm text-destructive">{t("errors:INSUFFICIENT_CREDITS")}</p> : null}
+        <div className="flex flex-wrap gap-2">
+            <Button type="button" disabled={!plan || busy || running || starting || short} onClick={make}>
                 {starting ? t("cloud.stories.starting") : plan ? `${label} · ${amount(plan.credits)}` : label}
             </Button>
+            {short ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>{t("common:credits.buyAction")}</Button> : null}
         </div>
         {story.spentCredits > 0 ? <p className="text-sm text-muted-foreground">
             {perMinute === null ? t("cloud.stories.costSoFar", { credits: amount(story.spentCredits) })

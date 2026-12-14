@@ -6,8 +6,9 @@ import { useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View, type DimensionValue } from "react-native";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
-import { storyChanged, useAsset, useModels } from "../queries";
+import { storyChanged, useAsset, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
+import { BuyCreditsLink } from "./credits";
 import { Failure, StepNav, useFieldStyle } from "./story";
 import { TILE, TakeTile } from "./storyCast";
 import { useStartQueue } from "./storyQueue";
@@ -34,6 +35,7 @@ export function StoryboardStep({ story, reload, onBack, onNext }: { story: Story
     const { t, i18n } = useTranslation(["mobile", "common", "errors"]);
     const theme = useTheme();
     const models = useModels().data?.models ?? [];
+    const available = useMe().data?.credits.available;
     const model = storyImageModel(models);
     const speechModel = storySpeechModel(models);
     const price = model?.pricing.unit === "image" ? Math.ceil(model.pricing.credits) : undefined;
@@ -52,7 +54,9 @@ export function StoryboardStep({ story, reload, onBack, onNext }: { story: Story
     });
     const number = (value: number) => formatNumber(i18n.language, value);
 
-    const cost = price === undefined ? undefined : t("common:credits.amount", { count: price * missing.length });
+    const totalCost = price === undefined ? undefined : price * missing.length;
+    const cost = totalCost === undefined ? undefined : t("common:credits.amount", { count: totalCost });
+    const short = totalCost !== undefined && available !== undefined && available < totalCost;
     const waitingKeyframes = waiting("keyframe");
     const waitingVoices = waiting("voice");
     const keyframesRunning = runningTakes(shots);
@@ -73,7 +77,11 @@ export function StoryboardStep({ story, reload, onBack, onNext }: { story: Story
                 <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>
                     {[cost ? t("story.makeKeyframesCost", { credits: cost }) : "", t("story.makeKeyframesHint")].filter(Boolean).join(" ")}
                 </Text>
-                <PrimaryButton label={t("story.startKeyframes")} onPress={() => { setConfirm(false); enqueue("keyframe", missing.map((shot) => shot.id)); }} />
+                {short ? <>
+                    <Text style={{ color: theme.danger, fontSize: 13, textAlign: "center" }}>{t("errors:INSUFFICIENT_CREDITS")}</Text>
+                    <BuyCreditsLink />
+                </> : null}
+                <PrimaryButton label={t("story.startKeyframes")} disabled={short} onPress={() => { setConfirm(false); enqueue("keyframe", missing.map((shot) => shot.id)); }} />
                 <TextButton label={t("common:actions.cancel")} onPress={() => setConfirm(false)} />
             </> : <PrimaryButton label={t("story.makeKeyframes", { count: missing.length })} disabled={!model} onPress={() => setConfirm(true)} />
                 : null}

@@ -3,7 +3,7 @@ import { ASPECT_RATIO_KEYS, RENDER_LIMITS, STORY_LIMITS, STORY_STEPS, STORY_TARG
 import { Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { errorCode } from "../api";
-import { BuyCreditsLink } from "./credits";
+import { BuyCreditsLink, CreditsPill } from "./credits";
 import { Chip, PrimaryButton, Row, SectionLabel, TextButton } from "./ui";
 import { radius, space, useTheme } from "../theme";
 
@@ -29,7 +29,10 @@ export function StepHeader({ step, onSelect }: { step: number; onSelect?: (index
     const { t } = useTranslation(["mobile", "story"]);
     const theme = useTheme();
     return <View accessibilityRole="progressbar" accessibilityValue={{ min: 1, max: STORY_STEPS.length, now: step + 1 }} style={{ gap: space.sm }}>
-        <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.stepOf", { current: step + 1, total: STORY_STEPS.length })}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm }}>
+            <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.stepOf", { current: step + 1, total: STORY_STEPS.length })}</Text>
+            <CreditsPill />
+        </View>
         <View style={{ flexDirection: "row", gap: 4 }}>
             {STORY_STEPS.map((key, index) => onSelect ? (
                 <Pressable

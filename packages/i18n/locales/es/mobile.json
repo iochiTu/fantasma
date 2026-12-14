@@ -58,7 +58,7 @@
   },
   "shortStory": {
     "targetLength": "Duración objetivo",
-    "draftHint": "La IA escribe de 3 a 8 tomas con subtítulos para que las edites. Los clips solo se crean cuando tú lo decides.",
+    "draftHint": "La IA escribe de 3 a 8 tomas con subtítulos para que las edites (usa algunos créditos de texto). Los clips solo se crean cuando tú lo decides.",
     "draft": "Escribir tomas",
     "drafting": "Escribiendo tomas…",
     "continue": "Sigue con tu short",
@@ -81,6 +81,8 @@
     "stale": "Editada después de crear este clip. Repítela para usar el nuevo prompt o la nueva duración.",
     "clipDeleted": "Este clip se eliminó. Toca Repetir para crear uno nuevo.",
     "retake": "Repetir",
+    "retakeCost": "Repetir · {{credits}}",
+    "retryCost": "Reintentar · {{credits}}",
     "progress": "{{done}} de {{total}} clips listos",
     "generatingHint": "Los clips se crean de pocos en pocos. Puedes cerrar la app; siguen en marcha.",
     "generate_one": "Generar 1 clip · {{credits}}",
@@ -414,6 +416,10 @@
     "failed": "La compra no se completó, así que no se te cobró nada.",
     "testMode": "Modo de prueba: no se cobra dinero real.",
     "storeNote": "El pago lo gestiona {{store}}.",
+    "restore": "Restaurar compras",
+    "restoring": "Restaurando…",
+    "restored": "Compras sincronizadas con {{store}}.",
+    "restoreFailed": "No se pudieron restaurar las compras ahora. Inténtalo de nuevo en un momento.",
     "needsStoreApp": "No puedes comprar créditos en esta versión de la app. Usa la app de App Store o Google Play."
   },
   "aiConsent": {

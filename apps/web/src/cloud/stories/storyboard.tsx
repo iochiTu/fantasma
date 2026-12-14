@@ -13,6 +13,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { CloudApiError } from "../api";
+import { openBuyCredits } from "../billing";
 import { catalogEntries } from "../channels";
 import { storiesApi } from "./api";
 import { layOutStoryOnCanvas, storyCanvasExists } from "./canvas";
@@ -160,7 +161,10 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
         </header>
         {failure ? <div ref={failureRef} role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
             <span>{problemText(failure, t("common:status.error"))}</span>
-            <span className="flex gap-2">
+            <span className="flex flex-wrap gap-2">
+                {failure instanceof CloudApiError && failure.code === "INSUFFICIENT_CREDITS"
+                    ? <Button type="button" size="sm" onClick={() => openBuyCredits("buy")}>{t("common:credits.buyAction")}</Button>
+                    : null}
                 <Button type="button" size="sm" variant="outline" onClick={() => { setFailure(undefined); void reload(); }}>{t("common:actions.retry")}</Button>
                 <Button type="button" size="sm" variant="ghost" onClick={() => setFailure(undefined)}>{t("common:actions.close")}</Button>
             </span>

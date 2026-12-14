@@ -54,7 +54,41 @@
     "available": "{{credits}} available",
     "held": "{{credits}} reserved for running jobs",
     "packName_one": "{{credits}} Fantasmai credit",
-    "packName_other": "{{credits}} Fantasmai credits"
+    "packName_other": "{{credits}} Fantasmai credits",
+    "openBilling": "Credits balance — open billing & usage",
+    "buyAction": "Buy credits",
+    "tabs": {
+      "buy": "Buy",
+      "usage": "Usage",
+      "purchases": "Purchases"
+    },
+    "reasons": {
+      "signup_grant": "Welcome credits",
+      "generation": "AI generation",
+      "refund": "Generation refund",
+      "purchase": "Credit pack purchase",
+      "purchase_refund": "Purchase refund",
+      "adjustment": "Account adjustment",
+      "referral_bonus": "Invite bonus",
+      "referral_reward": "Referral reward"
+    },
+    "purchaseStatus": {
+      "pending": "Pending",
+      "paid": "Paid",
+      "expired": "Expired",
+      "failed": "Failed",
+      "refunded": "Refunded"
+    },
+    "emptyUsage": "No credit activity yet.",
+    "emptyPurchases": "No purchases yet.",
+    "loadMore": "Load more",
+    "guide": {
+      "title": "What credits buy",
+      "image": "Image: from {{credits}}",
+      "video": "6s video clip: from {{credits}}",
+      "audio": "Voice (1,000 chars): from {{credits}}",
+      "render": "1 min story render: {{credits}}"
+    }
   },
   "referral": {
     "title": "Invite friends",

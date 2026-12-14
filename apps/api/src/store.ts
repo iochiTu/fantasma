@@ -572,10 +572,26 @@ export class Store {
     }
 
     async creditEntries(userId: string, limit = 50): Promise<CreditEntry[]> {
-        const rows = await this.all(this.db, "SELECT * FROM credit_entries WHERE user_id = $1 ORDER BY created_at DESC, seq DESC LIMIT $2", userId, limit);
-        return rows.map((row) => ({
-            id: String(row.id), delta: Number(row.delta), reason: row.reason as CreditReason, jobId: opt(row.job_id), purchaseId: opt(row.purchase_id), createdAt: time(row.created_at),
-        }));
+        return (await this.creditEntriesPage(userId, { limit })).entries.map(({ seq: _seq, ...entry }) => entry);
+    }
+
+    async creditEntriesPage(userId: string, { limit = 50, cursor }: { limit?: number; cursor?: { createdAt: string; seq: number } } = {}): Promise<{ entries: (CreditEntry & { seq: number })[]; hasMore: boolean }> {
+        const params: unknown[] = [userId];
+        const where = ["user_id = $1"];
+        if (cursor) {
+            params.push(cursor.createdAt, cursor.seq);
+            where.push(`(created_at, seq) < ($${params.length - 1}::timestamptz, $${params.length}::bigint)`);
+        }
+        params.push(limit + 1);
+        const rows = await this.all(this.db, `SELECT * FROM credit_entries WHERE ${where.join(" AND ")} ORDER BY created_at DESC, seq DESC LIMIT $${params.length}`, ...params);
+        const hasMore = rows.length > limit;
+        const page = hasMore ? rows.slice(0, limit) : rows;
+        return {
+            entries: page.map((row) => ({
+                id: String(row.id), seq: Number(row.seq), delta: Number(row.delta), reason: row.reason as CreditReason, jobId: opt(row.job_id), purchaseId: opt(row.purchase_id), createdAt: time(row.created_at),
+            })),
+            hasMore,
+        };
     }
 
     async grantCredits(userId: string, delta: number, reason: CreditReason): Promise<void> {
@@ -738,6 +754,18 @@ export class Store {
     async purchasesSince(userId: string, since: number, limit = 20): Promise<PurchaseRow[]> {
         const rows = await this.all(this.db, "SELECT * FROM purchases WHERE user_id = $1 AND created_at >= $2 ORDER BY created_at DESC LIMIT $3", userId, iso(since), limit);
         return rows.map(toPurchase);
+    }
+
+    /** The user's full purchase history, newest first, cursor-paginated by (createdAt, id). */
+    async listPurchases(userId: string, { cursor, limit }: { cursor?: { createdAt: string; id: string }; limit: number }): Promise<PurchaseRow[]> {
+        const params: unknown[] = [userId];
+        const where = ["user_id = $1"];
+        if (cursor) {
+            params.push(cursor.createdAt, cursor.id);
+            where.push(`(created_at, id) < ($${params.length - 1}::timestamptz, $${params.length})`);
+        }
+        params.push(limit);
+        return (await this.all(this.db, `SELECT * FROM purchases WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT $${params.length}`, ...params)).map(toPurchase);
     }
 
     /** A pending purchase that will never be paid: checkout expired, or the payment failed. */

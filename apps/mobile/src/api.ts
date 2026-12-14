@@ -3,6 +3,7 @@ import {
     assetListSchema,
     assetResponseSchema,
     contentReportResponseSchema,
+    creditsResponseSchema,
     deleteAccountResponseSchema,
     generationJobResponseSchema,
     meResponseSchema,
@@ -142,6 +143,10 @@ export const api = {
     mockStorePurchase: (productId: string) => request("/v1/billing/store/mock", purchaseResponseSchema, { method: "POST", body: { productId } }),
     /** Purchases since a moment: a store purchase's credits arrive once the store reports it to the API. */
     purchasesSince: (since: string) => request(`/v1/billing/purchases?since=${encodeURIComponent(since)}`, purchasesResponseSchema),
+    /** Paginated credit ledger entries, newest first. */
+    credits: (cursor?: string) => request(`/v1/credits?limit=25${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, creditsResponseSchema),
+    /** Paginated purchase history, newest first. */
+    purchases: (cursor?: string) => request(`/v1/billing/purchases?limit=25${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, purchasesResponseSchema),
     /** The user's long-form stories, the most recently changed first. */
     stories: () => request("/v1/stories?limit=100", storyListResponseSchema),
     story: (id: string) => request(`/v1/stories/${encodeURIComponent(id)}`, storyResponseSchema),

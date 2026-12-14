@@ -11,8 +11,9 @@ import { useState } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
-import { storyChanged, useAsset, useModels } from "../queries";
+import { storyChanged, useAsset, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
+import { BuyCreditsLink } from "./credits";
 import { ClipPlayer } from "./media";
 import { Failure, StepNav, useFieldStyle } from "./story";
 import { Keyframe, THUMB, byOrder } from "./storyBoard";
@@ -46,6 +47,7 @@ function clipsCost(model: ModelCatalogEntry | undefined, shots: Shot[]): number 
 export function ClipsStep({ story, reload, onBack, onDone }: { story: StoryRecord; reload: () => void; onBack: () => void; onDone: () => void }) {
     const { t, i18n } = useTranslation(["mobile", "common", "errors"]);
     const theme = useTheme();
+    const available = useMe().data?.credits.available;
     const model = storyVideoModel(useModels().data?.models ?? []);
     const scenes = byOrder(story.scenes);
     const shots = scenes.flatMap((scene) => byOrder(scene.shots));
@@ -72,6 +74,7 @@ export function ClipsStep({ story, reload, onBack, onDone }: { story: StoryRecor
     const running = runningClips(shots);
     const busy = running > 0 || waiting("clip") > 0;
     const credits = clipsCost(model, missing);
+    const short = credits !== undefined && available !== undefined && available < credits;
     const seconds = missing.reduce((sum, shot) => sum + shot.durationSec, 0);
 
     return <>
@@ -91,7 +94,11 @@ export function ClipsStep({ story, reload, onBack, onDone }: { story: StoryRecor
                         : t("story.makeClipsCost", { credits: t("common:credits.amount", { count: credits }) })}
                 </Text>
                 <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>{t("story.makeClipsHint")}</Text>
-                <PrimaryButton label={t("story.startClips")} onPress={() => { setConfirm(false); enqueue("clip", missing.map((shot) => shot.id)); }} />
+                {short ? <>
+                    <Text style={{ color: theme.danger, fontSize: 13, textAlign: "center" }}>{t("errors:INSUFFICIENT_CREDITS")}</Text>
+                    <BuyCreditsLink />
+                </> : null}
+                <PrimaryButton label={t("story.startClips")} disabled={short} onPress={() => { setConfirm(false); enqueue("clip", missing.map((shot) => shot.id)); }} />
                 <TextButton label={t("common:actions.cancel")} onPress={() => setConfirm(false)} />
             </> : <PrimaryButton label={t("story.makeClips", { count: missing.length })} disabled={!model} onPress={() => setConfirm(true)} />
                 : null}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { apiErrorSchema, billingResponseSchema, checkoutResponseSchema, creditsResponseSchema, purchaseResponseSchema } from "@fantasmai/contracts";
+import { apiErrorSchema, billingResponseSchema, checkoutResponseSchema, creditsResponseSchema, purchaseResponseSchema, purchasesResponseSchema } from "@fantasmai/contracts";
 import Stripe from "stripe";
 import { mockPayments, parsePacks, stripePayments, WebhookSignatureError, type CheckoutInput, type CheckoutState, type PaymentProvider } from "../src/billing.ts";
 import { setup, type Setup } from "./helpers.ts";
@@ -211,4 +211,30 @@ test("packs are configured as credits:price in one currency", () => {
     assert.throws(() => parsePacks("500", "usd"), /credits:price/);
     assert.throws(() => parsePacks("500:5,500:6", "usd"), /same number/);
     assert.throws(() => parsePacks("500:5", "dollars"), /three-letter/);
+});
+
+test("credits ledger and purchase history paginate cleanly without since", async () => {
+    const s = setup({ payments: mockPayments() });
+    for (let i = 0; i < 3; i++) {
+        const res = await checkout(s);
+        assert.equal(res.status, 201);
+        const { purchase: created } = checkoutResponseSchema.parse(await res.json());
+        await purchase(s, created.id);
+    }
+
+    const p1 = purchasesResponseSchema.parse(await (await s.call("/v1/billing/purchases?limit=2")).json());
+    assert.equal(p1.purchases.length, 2);
+    assert.ok(p1.nextCursor);
+    const p2 = purchasesResponseSchema.parse(await (await s.call(`/v1/billing/purchases?limit=2&cursor=${encodeURIComponent(p1.nextCursor!)}`)).json());
+    assert.equal(p2.purchases.length, 1);
+    assert.equal(p2.nextCursor, undefined);
+    assert.equal(new Set([...p1.purchases, ...p2.purchases].map((p) => p.id)).size, 3);
+
+    const c1 = creditsResponseSchema.parse(await (await s.call("/v1/credits?limit=2")).json());
+    assert.equal(c1.entries.length, 2);
+    assert.ok(c1.nextCursor);
+    const c2 = creditsResponseSchema.parse(await (await s.call(`/v1/credits?limit=2&cursor=${encodeURIComponent(c1.nextCursor!)}`)).json());
+    assert.equal(c2.entries.length, 2);
+    assert.equal(c2.nextCursor, undefined);
+    assert.equal(new Set([...c1.entries, ...c2.entries].map((e) => e.id)).size, 4, "1 signup grant + 3 pack purchases");
 });

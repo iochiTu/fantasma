@@ -58,7 +58,7 @@
   },
   "shortStory": {
     "targetLength": "目标时长",
-    "draftHint": "AI 会写好 3–8 个镜头和字幕，供你修改。只有你确认后才会生成片段。",
+    "draftHint": "AI 会写好 3–8 个镜头和字幕供你修改（消耗少量文本积分）。只有你确认后才会生成片段。",
     "draft": "生成分镜",
     "drafting": "正在写分镜…",
     "continue": "继续你的短片",
@@ -80,6 +80,8 @@
     "stale": "生成片段后又修改过。重拍才会使用新的提示词或时长。",
     "clipDeleted": "此片段已被删除。请重拍以生成新的片段。",
     "retake": "重拍",
+    "retakeCost": "重拍 · {{credits}}",
+    "retryCost": "重试 · {{credits}}",
     "progress": "已完成 {{done}}/{{total}} 个片段",
     "generatingHint": "片段会分批生成。你可以关闭应用，生成会继续进行。",
     "generate_other": "生成 {{count}} 个片段 · {{credits}}",
@@ -397,6 +399,10 @@
     "failed": "购买未完成，因此没有扣款。",
     "testMode": "测试模式：不会产生真实扣款。",
     "storeNote": "付款由 {{store}} 处理。",
+    "restore": "恢复购买",
+    "restoring": "正在恢复…",
+    "restored": "已与 {{store}} 同步购买记录。",
+    "restoreFailed": "暂时无法恢复购买，请稍后重试。",
     "needsStoreApp": "此版本的应用无法购买积分。请使用 App Store 或 Google Play 上的应用。"
   },
   "aiConsent": {

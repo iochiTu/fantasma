@@ -54,7 +54,41 @@
     "available": "{{credits}} disponibles",
     "held": "{{credits}} reservados para tareas en curso",
     "packName_one": "{{credits}} crédito de Fantasmai",
-    "packName_other": "{{credits}} créditos de Fantasmai"
+    "packName_other": "{{credits}} créditos de Fantasmai",
+    "openBilling": "Saldo de créditos — abrir facturación y uso",
+    "buyAction": "Comprar créditos",
+    "tabs": {
+      "buy": "Comprar",
+      "usage": "Uso",
+      "purchases": "Compras"
+    },
+    "reasons": {
+      "signup_grant": "Créditos de bienvenida",
+      "generation": "Generación con IA",
+      "refund": "Reembolso de generación",
+      "purchase": "Compra de paquete",
+      "purchase_refund": "Reembolso de compra",
+      "adjustment": "Ajuste de cuenta",
+      "referral_bonus": "Bono de invitación",
+      "referral_reward": "Recompensa por referir"
+    },
+    "purchaseStatus": {
+      "pending": "Pendiente",
+      "paid": "Pagado",
+      "expired": "Vencido",
+      "failed": "Fallido",
+      "refunded": "Reembolsado"
+    },
+    "emptyUsage": "Aún no hay actividad de créditos.",
+    "emptyPurchases": "Aún no hay compras.",
+    "loadMore": "Cargar más",
+    "guide": {
+      "title": "Qué puedes hacer con créditos",
+      "image": "Imagen: desde {{credits}}",
+      "video": "Clip de video de 6 s: desde {{credits}}",
+      "audio": "Voz (1.000 caracteres): desde {{credits}}",
+      "render": "Renderizado de 1 min: {{credits}}"
+    }
   },
   "referral": {
     "title": "Invita a tus amigos",

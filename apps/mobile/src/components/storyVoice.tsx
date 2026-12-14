@@ -8,8 +8,9 @@ import { useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
-import { storyChanged, useAsset } from "../queries";
+import { storyChanged, useAsset, useMe } from "../queries";
 import { space, useTheme } from "../theme";
+import { BuyCreditsLink } from "./credits";
 import { ClipPlayer } from "./media";
 import { Failure } from "./story";
 import { Card, Chip, PrimaryButton, Row, TextButton } from "./ui";
@@ -48,6 +49,7 @@ export function VoiceCard({ story, shots, model, running, waiting, onStart, onSt
 }) {
     const { t, i18n } = useTranslation(["mobile", "common", "errors"]);
     const theme = useTheme();
+    const available = useMe().data?.credits.available;
     const [confirm, setConfirm] = useState(false);
     const number = (value: number) => formatNumber(i18n.language, value);
     const voice = storyVoice(story);
@@ -56,6 +58,7 @@ export function VoiceCard({ story, shots, model, running, waiting, onStart, onSt
     const missing = shots.filter(needsVoice);
     const busy = running > 0 || waiting > 0;
     const credits = voiceCost(model, missing);
+    const short = credits !== undefined && available !== undefined && available < credits;
     const pick = useMutation({
         mutationFn: (next: SpeechVoice) => api.updateStory(story.id, { version: story.version, style: { ...story.style, voice: next } }),
         onMutate: () => onFailure(undefined),
@@ -84,7 +87,11 @@ export function VoiceCard({ story, shots, model, running, waiting, onStart, onSt
             <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>
                 {[credits === undefined ? "" : t("story.makeKeyframesCost", { credits: t("common:credits.amount", { count: credits }) }), t("story.makeKeyframesHint")].filter(Boolean).join(" ")}
             </Text>
-            <PrimaryButton label={t("story.startKeyframes")} onPress={() => { setConfirm(false); onStart(missing.map((shot) => shot.id)); }} />
+            {short ? <>
+                <Text style={{ color: theme.danger, fontSize: 13, textAlign: "center" }}>{t("errors:INSUFFICIENT_CREDITS")}</Text>
+                <BuyCreditsLink />
+            </> : null}
+            <PrimaryButton label={t("story.startKeyframes")} disabled={short} onPress={() => { setConfirm(false); onStart(missing.map((shot) => shot.id)); }} />
             <TextButton label={t("common:actions.cancel")} onPress={() => setConfirm(false)} />
         </> : <PrimaryButton label={t("story.makeVoiceLines", { count: missing.length })} disabled={!model} onPress={() => setConfirm(true)} />
             : null}

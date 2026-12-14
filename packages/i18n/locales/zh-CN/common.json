@@ -52,7 +52,41 @@
     "amount_other": "{{count}} 积分",
     "available": "可用 {{credits}}",
     "held": "{{credits}} 正被进行中的任务占用",
-    "packName_other": "{{credits}} Fantasmai 积分"
+    "packName_other": "{{credits}} Fantasmai 积分",
+    "openBilling": "积分余额 — 查看充值与明细",
+    "buyAction": "购买积分",
+    "tabs": {
+      "buy": "充值",
+      "usage": "使用明细",
+      "purchases": "购买记录"
+    },
+    "reasons": {
+      "signup_grant": "注册赠送积分",
+      "generation": "AI 生成消费",
+      "refund": "生成退回积分",
+      "purchase": "充值积分包",
+      "purchase_refund": "充值退款扣回",
+      "adjustment": "账户积分调整",
+      "referral_bonus": "受邀奖励积分",
+      "referral_reward": "邀请好友奖励"
+    },
+    "purchaseStatus": {
+      "pending": "处理中",
+      "paid": "已支付",
+      "expired": "已过期",
+      "failed": "失败",
+      "refunded": "已退款"
+    },
+    "emptyUsage": "暂无积分变动记录。",
+    "emptyPurchases": "暂无购买记录。",
+    "loadMore": "加载更多",
+    "guide": {
+      "title": "积分参考消耗",
+      "image": "图片生成：{{credits}} 起",
+      "video": "6 秒视频片段：{{credits}} 起",
+      "audio": "语音配音（每千字）：{{credits}} 起",
+      "render": "1 分钟视频合成：{{credits}}"
+    }
   },
   "referral": {
     "title": "邀请好友",

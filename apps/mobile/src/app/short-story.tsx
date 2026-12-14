@@ -48,8 +48,8 @@ function clipRequest(story: ShortStory, shot: StoryShot): VideoGenerationRequest
 
 const isStale = (shot: StoryShot) => Boolean(shot.take && (shot.take.prompt !== shot.prompt.trim() || shot.take.durationSec !== shot.durationSec));
 
-function ShotCard({ story, shot, index, state, job, durations }: {
-    story: ShortStory; shot: StoryShot; index: number; state: ShotState; job?: GenerationJob; durations: number[];
+function ShotCard({ story, shot, index, state, job, durations, retakeCost }: {
+    story: ShortStory; shot: StoryShot; index: number; state: ShotState; job?: GenerationJob; durations: number[]; retakeCost?: number;
 }) {
     const { t, i18n } = useTranslation(["mobile", "common", "story", "errors"]);
     const theme = useTheme();
@@ -120,7 +120,9 @@ function ShotCard({ story, shot, index, state, job, durations }: {
                 </Text> : null}
         {state === "done" && isStale(shot) ? <Text style={{ color: theme.text, fontSize: 13 }}>{t("shortStory.stale")}</Text> : null}
         {state === "done" || state === "failed" || state === "canceled" ? <TextButton
-            label={state === "done" ? t("shortStory.retake") : t("common:actions.retry")}
+            label={retakeCost !== undefined
+                ? t(state === "done" ? "shortStory.retakeCost" : "shortStory.retryCost", { credits: t("common:credits.amount", { count: retakeCost }) })
+                : state === "done" ? t("shortStory.retake") : t("common:actions.retry")}
             disabled={!shot.prompt.trim()}
             onPress={() => updateShot(shot.id, (current) => ({ ...current, jobId: undefined, take: undefined, waiting: true }))}
         /> : null}
@@ -260,7 +262,8 @@ function ShortStoryEditor() {
         </View>
 
         {story.shots.map((shot, index) => <ShotCard key={shot.id} story={story} shot={shot} index={index} state={states.get(shot.id)!}
-            job={shot.jobId ? jobs.get(shot.jobId) : undefined} durations={durations} />)}
+            job={shot.jobId ? jobs.get(shot.jobId) : undefined} durations={durations}
+            retakeCost={model ? (estimateCredits(model, clipRequest(story, shot)) ?? undefined) : undefined} />)}
         {story.shots.length < SHORT_LIMITS.maxShots ? <Row style={{ justifyContent: "center" }}>
             <Chip icon="add" label={t("shortStory.addShot")} onPress={() => updateShortStory((current) => ({
                 ...current, shots: [...current.shots, { id: newShotId(), prompt: "", caption: "", durationSec: snapDuration(6, durations) }],
@@ -287,7 +290,7 @@ function ShortStoryEditor() {
             /> : null}
             {missingPrompt ? <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("shortStory.missingPrompt")}</Text>
                 : available !== undefined && available < clipCost ? <>
-                    <Text style={{ color: theme.text, fontSize: 13, textAlign: "center" }}>{t("errors:INSUFFICIENT_CREDITS")}</Text>
+                    <Text style={{ color: theme.danger, fontSize: 13, textAlign: "center" }}>{t("errors:INSUFFICIENT_CREDITS")}</Text>
                     <BuyCreditsLink />
                 </> : null}
         </Card> : <Card>
@@ -308,20 +311,29 @@ function ShortStoryEditor() {
                 <ActivityIndicator color={theme.text} />
                 <Text style={{ color: theme.text, fontSize: 15 }}>{t("shortStory.rendering")}</Text>
                 <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("shortStory.renderHint")}</Text>
-            </View> : <PrimaryButton
-                label={t("shortStory.render", { credits: credits(renderCost) })}
-                disabled={available !== undefined && available < renderCost}
-                onPress={() => {
-                    // The render runs on the server whether or not the app stays open: offer a notification for when it's done.
-                    void registerForPush({ account: story.owner, ask: true });
-                    render.mutate({ ...shortRenderRequest({ title: story.title || story.idea, aspectRatio: story.aspectRatio, clips, captions: story.captions, musicAssetId: story.music?.assetId }), notify: true });
-                }}
-            />}
+            </View> : <>
+                <PrimaryButton
+                    label={t("shortStory.render", { credits: credits(renderCost) })}
+                    disabled={available !== undefined && available < renderCost}
+                    onPress={() => {
+                        // The render runs on the server whether or not the app stays open: offer a notification for when it's done.
+                        void registerForPush({ account: story.owner, ask: true });
+                        render.mutate({ ...shortRenderRequest({ title: story.title || story.idea, aspectRatio: story.aspectRatio, clips, captions: story.captions, musicAssetId: story.music?.assetId }), notify: true });
+                    }}
+                />
+                {available !== undefined && available < renderCost ? <>
+                    <Text style={{ color: theme.danger, fontSize: 13, textAlign: "center" }}>{t("errors:INSUFFICIENT_CREDITS")}</Text>
+                    <BuyCreditsLink />
+                </> : null}
+            </>}
         </Card>}
 
-        {failure ? <Text accessibilityLiveRegion="polite" style={{ color: theme.text, fontSize: 14, textAlign: "center" }}>
-            {captionsUnavailable ? t("shortStory.captionsUnavailable") : t(`errors:${failure}`)}
-        </Text> : null}
+        {failure ? <View style={{ gap: space.xs }} accessibilityLiveRegion="polite">
+            <Text style={{ color: theme.danger, fontSize: 14, textAlign: "center" }}>
+                {captionsUnavailable ? t("shortStory.captionsUnavailable") : t(`errors:${failure}`)}
+            </Text>
+            {failure === "INSUFFICIENT_CREDITS" ? <BuyCreditsLink /> : null}
+        </View> : null}
         <TextButton
             label={confirmDiscard ? t("shortStory.confirmDiscard") : t("shortStory.newShort")}
             onPress={() => {

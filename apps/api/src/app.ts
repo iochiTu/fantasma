@@ -331,7 +331,22 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
 
     app.get("/v1/credits", async (c) => {
         const user = c.get("user");
-        return c.json({ credits: await store.balance(user.id), entries: await store.creditEntries(user.id, clampLimit(c.req.query("limit"), 50, 200)) });
+        const limit = clampLimit(c.req.query("limit"), 50, 200);
+        const rawCursor = c.req.query("cursor");
+        let cursor: { createdAt: string; seq: number } | undefined;
+        if (rawCursor) {
+            const decoded = decodeCursor(rawCursor);
+            const seq = decoded ? Number(decoded.id) : NaN;
+            if (!decoded || !Number.isInteger(seq) || seq < 0) throw new ApiError("VALIDATION_FAILED", { cursor: ["invalid"] });
+            cursor = { createdAt: decoded.createdAt, seq };
+        }
+        const { entries, hasMore } = await store.creditEntriesPage(user.id, { limit, cursor });
+        const last = hasMore ? entries[entries.length - 1] : undefined;
+        return c.json({
+            credits: await store.balance(user.id),
+            entries: entries.map(({ seq: _seq, ...entry }) => entry),
+            ...(last ? { nextCursor: encodeCursor(last.createdAt, String(last.seq)) } : {}),
+        });
     });
 
     // ── Referrals ────────────────────────────────────────────────────────────
@@ -397,11 +412,27 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         return c.json({ received: true });
     });
 
-    /** The user's purchases since a moment (the app waits for an in-app purchase's credits to arrive). */
+    /** The user's purchases: either since a moment (mobile IAP arrival polling) or cursor-paginated full history. */
     app.get("/v1/billing/purchases", async (c) => {
-        const since = Date.parse(c.req.query("since") ?? "");
-        if (Number.isNaN(since)) throw new ApiError("VALIDATION_FAILED", { since: ["invalid"] });
-        return c.json({ purchases: (await store.purchasesSince(c.get("user").id, since)).map(purchaseToContract) });
+        const user = c.get("user");
+        const rawSince = c.req.query("since");
+        if (rawSince !== undefined) {
+            const since = Date.parse(rawSince);
+            if (Number.isNaN(since)) throw new ApiError("VALIDATION_FAILED", { since: ["invalid"] });
+            return c.json({ purchases: (await store.purchasesSince(user.id, since)).map(purchaseToContract) });
+        }
+        const limit = clampLimit(c.req.query("limit"), 20, 50);
+        const rawCursor = c.req.query("cursor");
+        const cursor = decodeCursor(rawCursor);
+        if (rawCursor && !cursor) throw new ApiError("VALIDATION_FAILED", { cursor: ["invalid"] });
+        const rows = await store.listPurchases(user.id, { cursor, limit: limit + 1 });
+        const hasMore = rows.length > limit;
+        const page = hasMore ? rows.slice(0, limit) : rows;
+        const last = hasMore ? page[page.length - 1] : undefined;
+        return c.json({
+            purchases: page.map(purchaseToContract),
+            ...(last ? { nextCursor: encodeCursor(last.createdAt, last.id) } : {}),
+        });
     });
 
     // ── Buying credits in the phone apps (App Store, Google Play) ───────────

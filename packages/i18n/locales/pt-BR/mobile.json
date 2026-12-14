@@ -58,7 +58,7 @@
   },
   "shortStory": {
     "targetLength": "Duração desejada",
-    "draftHint": "A IA escreve de 3 a 8 cenas com legendas para você editar. Os clipes só são criados quando você mandar.",
+    "draftHint": "A IA escreve de 3 a 8 cenas com legendas para você editar (usa alguns créditos de texto). Os clipes só são criados quando você mandar.",
     "draft": "Escrever cenas",
     "drafting": "Escrevendo cenas…",
     "continue": "Continue seu short",
@@ -81,6 +81,8 @@
     "stale": "Editada depois que este clipe foi feito. Refaça para usar o novo prompt ou a nova duração.",
     "clipDeleted": "Este clipe foi excluído. Refaça para criar um novo.",
     "retake": "Refazer",
+    "retakeCost": "Refazer · {{credits}}",
+    "retryCost": "Tentar novamente · {{credits}}",
     "progress": "{{done}} de {{total}} clipes prontos",
     "generatingHint": "Os clipes são feitos alguns por vez. Você pode fechar o app; eles continuam.",
     "generate_one": "Gerar 1 clipe · {{credits}}",
@@ -414,6 +416,10 @@
     "failed": "A compra não foi concluída, então nada foi cobrado.",
     "testMode": "Modo de teste: nenhum pagamento real é cobrado.",
     "storeNote": "O pagamento é feito pela {{store}}.",
+    "restore": "Restaurar compras",
+    "restoring": "Restaurando…",
+    "restored": "Compras sincronizadas com a {{store}}.",
+    "restoreFailed": "Não foi possível restaurar as compras agora. Tente novamente em instantes.",
     "needsStoreApp": "Não é possível comprar créditos nesta versão do app. Use o app da App Store ou do Google Play."
   },
   "aiConsent": {

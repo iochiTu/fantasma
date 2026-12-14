@@ -4,10 +4,10 @@ import { cloudJson } from "./api";
 
 let balance: CreditBalance | undefined;
 const listeners = new Set<() => void>();
-let loading: Promise<void> | null = null;
+let loading: Promise<CreditBalance | undefined> | null = null;
 
 /** Reloads the balance (after a generation is accepted or finishes, and when the account menu opens). */
-export function refreshCredits(): Promise<void> {
+export function refreshCredits(): Promise<CreditBalance | undefined> {
     loading ??= (async () => {
         try {
             balance = (await cloudJson("/v1/credits?limit=1", creditsResponseSchema)).credits;
@@ -17,6 +17,7 @@ export function refreshCredits(): Promise<void> {
         } finally {
             loading = null;
         }
+        return balance;
     })();
     return loading;
 }

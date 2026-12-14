@@ -33,5 +33,6 @@ export type CreditEntry = z.infer<typeof creditEntrySchema>;
 export const creditsResponseSchema = z.object({
     credits: creditBalanceSchema,
     entries: z.array(creditEntrySchema),
+    nextCursor: z.string().optional(),
 });
 export type CreditsResponse = z.infer<typeof creditsResponseSchema>;

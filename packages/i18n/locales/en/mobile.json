@@ -58,7 +58,7 @@
   },
   "shortStory": {
     "targetLength": "Target length",
-    "draftHint": "AI writes 3–8 shots with captions for you to edit. Clips are only made when you say so.",
+    "draftHint": "AI writes 3–8 shots with captions for you to edit (uses a few text credits). Clips are only made when you say so.",
     "draft": "Draft shots",
     "drafting": "Writing shots…",
     "continue": "Continue your short",
@@ -81,6 +81,8 @@
     "stale": "Edited since this clip was made. Retake to use the new prompt or length.",
     "clipDeleted": "This clip was deleted. Retake to make a new one.",
     "retake": "Retake",
+    "retakeCost": "Retake · {{credits}}",
+    "retryCost": "Retry · {{credits}}",
     "progress": "{{done}} of {{total}} clips ready",
     "generatingHint": "Clips are made a few at a time. You can close the app; they keep going.",
     "generate_one": "Generate 1 clip · {{credits}}",
@@ -414,6 +416,10 @@
     "failed": "The purchase didn't go through, so you weren't charged.",
     "testMode": "Test mode: no real payment is taken.",
     "storeNote": "Payment is handled by {{store}}.",
+    "restore": "Restore purchases",
+    "restoring": "Restoring…",
+    "restored": "Purchases synced with {{store}}.",
+    "restoreFailed": "Couldn't restore purchases right now. Try again in a moment.",
     "needsStoreApp": "Buying credits isn't available in this version of the app. Use the app from the App Store or Google Play."
   },
   "aiConsent": {
