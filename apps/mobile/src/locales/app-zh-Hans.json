@@ -1,4 +1,5 @@
 {
   "CFBundleDisplayName": "Fantasmai",
-  "NSPhotoLibraryAddUsageDescription": "Fantasmai 会把你创作的图片和视频保存到你的相册。"
+  "NSPhotoLibraryAddUsageDescription": "Fantasmai 会把你创作的图片和视频保存到你的相册。",
+  "NSPhotoLibraryUsageDescription": "Fantasmai 需要访问你的相册，以便你选择参考图片用于创作。"
 }

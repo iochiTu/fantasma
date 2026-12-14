@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps, ReactNode, RefObject } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { radius, space, useTheme } from "../theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -13,12 +14,13 @@ export type ScreenScroll = { scrollTo: (to: { x?: number; y?: number; animated?:
 
 export function Screen({ children, contentStyle, scrollRef }: { children: ReactNode; contentStyle?: StyleProp<ViewStyle>; scrollRef?: RefObject<ScreenScroll | null> }) {
     const theme = useTheme();
+    const insets = useSafeAreaInsets();
     // Keeps the focused field above the keyboard. Android draws edge to edge, so the window no longer shrinks for
     // the keyboard and React Native's KeyboardAvoidingView can't tell where the screen is. The offset is measured
     // from the caret, so it leaves room for the rest of a multi-line field too. (The library sees another copy of
     // React's types, so its ref type is never; hence the cast.)
     return <KeyboardAwareScrollView ref={scrollRef as never} bottomOffset={CARET_ROOM} style={{ flex: 1, backgroundColor: theme.background }}
-        contentContainerStyle={[styles.screen, contentStyle]} keyboardShouldPersistTaps="handled">
+        contentContainerStyle={[styles.screen, { paddingBottom: space.xxl + insets.bottom }, contentStyle]} keyboardShouldPersistTaps="handled">
         {children}
     </KeyboardAwareScrollView>;
 }
@@ -44,8 +46,9 @@ export function Card({ children, onPress, accessibilityLabel }: { children: Reac
 
 export function Chip({ label, selected, icon, onPress }: { label: string; selected?: boolean; icon?: IconName; onPress?: () => void }) {
     const theme = useTheme();
-    return <Pressable accessibilityRole="button" accessibilityState={{ selected: Boolean(selected) }} onPress={onPress}
-        style={[styles.chip, { borderColor: selected ? theme.text : theme.border, backgroundColor: selected ? theme.surfaceMuted : "transparent" }]}>
+    const disabled = !onPress;
+    return <Pressable accessibilityRole="button" accessibilityState={{ selected: Boolean(selected), disabled }} disabled={disabled} onPress={onPress}
+        style={({ pressed }) => [styles.chip, { borderColor: selected ? theme.text : theme.border, backgroundColor: selected ? theme.surfaceMuted : "transparent", opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}>
         {icon ? <Ionicons name={icon} size={14} color={theme.text} /> : null}
         <Text style={{ color: theme.text, fontSize: 13, fontWeight: selected ? "600" : "400" }}>{label}</Text>
     </Pressable>;

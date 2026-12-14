@@ -5,7 +5,7 @@ import { ActivityIndicator, FlatList, RefreshControl, Text, View } from "react-n
 import { useTranslation } from "react-i18next";
 import { errorCode } from "../../api";
 import { useAuth } from "../../auth";
-import { Card, EmptyState, PrimaryButton } from "../../components/ui";
+import { Card, Chip, EmptyState, PrimaryButton } from "../../components/ui";
 import { usePullToRefresh, useStories } from "../../queries";
 import { space, useTheme } from "../../theme";
 
@@ -28,7 +28,7 @@ function StoryRow({ story }: { story: StorySummary }) {
 
 /** The user's stories, newest change first. Projects from the web canvas join them later. */
 export default function ProjectsScreen() {
-    const { t } = useTranslation(["mobile", "errors"]);
+    const { t } = useTranslation(["mobile", "common", "errors"]);
     const theme = useTheme();
     const router = useRouter();
     const auth = useAuth();
@@ -36,9 +36,15 @@ export default function ProjectsScreen() {
     const pull = usePullToRefresh(stories.refetch);
     const newStory = <PrimaryButton label={t("projects.newStory")} onPress={() => router.push("/story")} />;
     const empty = <EmptyState icon="albums-outline" title={t("projects.empty")} hint={t("projects.emptyHint")} />;
-    if (auth.status !== "signedIn") return <View style={{ flex: 1, backgroundColor: theme.background, padding: space.lg }}>{empty}</View>;
-    if (!stories.data) return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: theme.background, gap: space.md }}>
-        {stories.error ? <Text style={{ color: theme.text, fontSize: 14 }}>{t(`errors:${errorCode(stories.error)}`)}</Text> : <ActivityIndicator color={theme.text} />}
+    if (auth.status !== "signedIn") return <View style={{ flex: 1, backgroundColor: theme.background, padding: space.lg, gap: space.lg }}>
+        {empty}
+        <PrimaryButton label={t("auth.signInToGenerate")} onPress={() => router.push("/sign-in")} />
+    </View>;
+    if (!stories.data) return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: theme.background, padding: space.lg, gap: space.md }}>
+        {stories.error ? <>
+            <Text style={{ color: theme.danger, fontSize: 14, textAlign: "center" }}>{t(`errors:${errorCode(stories.error)}`)}</Text>
+            <Chip icon="refresh" label={t("common:actions.retry")} onPress={() => void stories.refetch()} />
+        </> : <ActivityIndicator color={theme.text} />}
     </View>;
     // One list for both states, so "No projects yet" can be pulled to refresh too.
     return <FlatList

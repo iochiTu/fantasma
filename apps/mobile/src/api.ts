@@ -61,11 +61,15 @@ export class ApiClientError extends Error {
 }
 
 /** A JSON body, or (raw) a file sent as it is. */
-type RequestInit = { method?: string; body?: unknown; raw?: Blob | ArrayBuffer; public?: boolean };
+type RequestInit = { method?: string; body?: unknown; raw?: Blob | ArrayBuffer; public?: boolean; timeoutMs?: number };
+
+const DEFAULT_TIMEOUT_MS = 30_000;
 
 async function request<T>(path: string, schema: { parse(input: unknown): T }, init: RequestInit = {}): Promise<T> {
     const token = await accessToken();
     if (!token && !init.public) throw new ApiClientError("UNAUTHENTICATED", 401);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), init.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     let response: Response;
     try {
         response = await fetch(`${apiBaseUrl()}${path}`, {
@@ -76,9 +80,12 @@ async function request<T>(path: string, schema: { parse(input: unknown): T }, in
                 ...(init.raw ? { "Content-Type": "application/octet-stream" } : init.body === undefined ? {} : { "Content-Type": "application/json" }),
             },
             body: init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
+            signal: controller.signal,
         });
     } catch {
         throw new ApiClientError("NETWORK", 0);
+    } finally {
+        clearTimeout(timer);
     }
     const json: unknown = await response.json().catch(() => undefined);
     if (!response.ok) {
@@ -87,6 +94,14 @@ async function request<T>(path: string, schema: { parse(input: unknown): T }, in
     }
     return schema.parse(json);
 }
+
+const chatReplySchema = {
+    parse(input: unknown): string {
+        const choices = (input as { choices?: Array<{ message?: { content?: unknown } }> })?.choices;
+        const content = choices?.[0]?.message?.content;
+        return typeof content === "string" ? content.trim() : "";
+    },
+};
 
 /** The error code to translate for anything thrown by the API client. */
 export function errorCode(error: unknown): ApiErrorCode | "NETWORK" {
@@ -106,7 +121,10 @@ export const api = {
     /** Delete a file for good. ASSET_IN_USE while an unfinished job uses it. */
     deleteAsset: (id: string) => request(`/v1/assets/${encodeURIComponent(id)}`, noContent, { method: "DELETE" }),
     /** Upload a file (an image, or audio for a render's music); the server reads its type from the bytes. */
-    uploadAsset: (file: Blob | ArrayBuffer) => request("/v1/assets", assetResponseSchema, { method: "POST", raw: file }),
+    uploadAsset: (file: Blob | ArrayBuffer) => request("/v1/assets", assetResponseSchema, { method: "POST", raw: file, timeoutMs: 120_000 }),
+    /** Single-turn OpenAI-compatible text completion (prompt enhancement, image-to-prompt). */
+    chatCompletion: (body: { model: string; messages: unknown[]; max_tokens?: number }) =>
+        request("/v1/chat/completions", chatReplySchema, { method: "POST", body, timeoutMs: 60_000 }),
     /** A short's shots, drafted from an idea by a text model. */
     draftShort: (body: Partial<ShortDraftRequest> & Pick<ShortDraftRequest, "idea">) => request("/v1/shorts/draft", shortDraftResponseSchema, { method: "POST", body }),
     /** Join clips into one video. Followed like a generation (kind "render"). */

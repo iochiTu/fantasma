@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { ASPECT_RATIO_KEYS, STORY_LIMITS, STORY_STEPS, STORY_TARGETS_SEC, aspectRatioSchema, type AspectRatio } from "@fantasmai/contracts";
+import { ASPECT_RATIO_KEYS, RENDER_LIMITS, STORY_LIMITS, STORY_STEPS, STORY_TARGETS_SEC, aspectRatioSchema, type AspectRatio } from "@fantasmai/contracts";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { errorCode } from "../api";
@@ -24,15 +24,32 @@ export type IdeaValues = { idea: string; targetSec: number; aspect: AspectRatio;
 
 export const DEFAULT_IDEA: IdeaValues = { idea: "", targetSec: 180, aspect: "16:9", preset: "cinematic" };
 
-/** "Step 2 of 5", a bar per step and the step's name. */
-export function StepHeader({ step }: { step: number }) {
+/** "Step 2 of 5", a bar per step (tappable when `onSelect` is given) and the step's name. */
+export function StepHeader({ step, onSelect }: { step: number; onSelect?: (index: number) => void }) {
     const { t } = useTranslation(["mobile", "story"]);
     const theme = useTheme();
     return <View accessibilityRole="progressbar" accessibilityValue={{ min: 1, max: STORY_STEPS.length, now: step + 1 }} style={{ gap: space.sm }}>
         <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.stepOf", { current: step + 1, total: STORY_STEPS.length })}</Text>
         <View style={{ flexDirection: "row", gap: 4 }}>
-            {STORY_STEPS.map((key, index) => <View key={key} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: index <= step ? theme.accentStory : theme.border }} />)}
+            {STORY_STEPS.map((key, index) => onSelect ? (
+                <Pressable
+                    key={key}
+                    accessibilityRole="button"
+                    accessibilityLabel={t(`story:steps.${key}`)}
+                    accessibilityState={{ selected: index === step }}
+                    onPress={() => onSelect(index)}
+                    hitSlop={{ top: 10, bottom: 10 }}
+                    style={({ pressed }) => ({ flex: 1, paddingVertical: 6, opacity: pressed ? 0.65 : 1 })}
+                >
+                    <View style={{ height: 5, borderRadius: 3, backgroundColor: index <= step ? theme.accentStory : theme.border }} />
+                </Pressable>
+            ) : <View key={key} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: index <= step ? theme.accentStory : theme.border }} />)}
         </View>
+        {onSelect ? <Row>
+            {STORY_STEPS.map((key, index) => (
+                <Chip key={key} label={`${index + 1}. ${t(`story:steps.${key}`)}`} selected={index === step} onPress={() => onSelect(index)} />
+            ))}
+        </Row> : null}
         <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 22, fontWeight: "700" }}>{t(`story:steps.${STORY_STEPS[step]}`)}</Text>
     </View>;
 }
@@ -62,7 +79,8 @@ export function IdeaFields({ value, onChange, editable = true }: { value: IdeaVa
         />
         <SectionLabel>{t("story.length")}</SectionLabel>
         <Row>
-            {STORY_TARGETS_SEC.map((seconds) => <Chip key={seconds} label={t("story.minutes", { count: seconds / 60 })} selected={value.targetSec === seconds} onPress={() => set({ targetSec: seconds })} />)}
+            {STORY_TARGETS_SEC.filter((seconds) => seconds <= RENDER_LIMITS.maxDurationSec || seconds === value.targetSec).map((seconds) =>
+                <Chip key={seconds} label={t("story.minutes", { count: seconds / 60 })} selected={value.targetSec === seconds} onPress={() => set({ targetSec: seconds })} />)}
         </Row>
         <SectionLabel>{t("image.aspect")}</SectionLabel>
         <Row>
@@ -97,7 +115,7 @@ export function Failure({ error, reload }: { error: unknown; reload: () => void 
     const theme = useTheme();
     const code = errorCode(error);
     return <View style={{ gap: space.xs }} accessibilityLiveRegion="polite">
-        <Text style={{ color: theme.text, fontSize: 14, textAlign: "center" }}>{t(`errors:${code}`)}</Text>
+        <Text style={{ color: theme.danger, fontSize: 14, textAlign: "center" }}>{t(`errors:${code}`)}</Text>
         {code === "STORY_CHANGED" ? <TextButton label={t("story.reload")} onPress={reload} /> : code === "INSUFFICIENT_CREDITS" ? <BuyCreditsLink /> : null}
     </View>;
 }

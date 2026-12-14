@@ -43,7 +43,7 @@ export default function AssetScreen() {
 
     return <Screen>
         <Stack.Screen options={{ title }} />
-        <AssetPreview asset={asset} />
+        <AssetPreview asset={asset} sound />
         <MediaActions asset={asset} />
         <View style={{ gap: space.xs }}>
             {asset.prompt ? <Text selectable style={{ color: theme.text, fontSize: 16, lineHeight: 22 }}>{asset.prompt}</Text> : null}

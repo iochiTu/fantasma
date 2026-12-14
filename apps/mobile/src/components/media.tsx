@@ -1,4 +1,4 @@
-import type { Asset } from "@fantasmai/contracts";
+import { RENDER_MODEL_ID, type Asset } from "@fantasmai/contracts";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation } from "@tanstack/react-query";
 import { useVideoPlayer, VideoView } from "expo-video";
@@ -27,8 +27,10 @@ export function ClipPlayer({ url, aspectRatio, label, sound = false }: { url: st
         instance.loop = !sound;
         instance.muted = !sound;
     });
-    // After the view mounts: on web, play() before then has no <video> element to start.
-    useEffect(() => { if (!sound) player.play(); }, [player, sound]);
+    // Autoplay muted previews everywhere, and play with sound automatically on native (browsers restrict autoplay with sound).
+    useEffect(() => {
+        if (!sound || Platform.OS !== "web") player.play();
+    }, [player, sound]);
     return <VideoView
         player={player}
         nativeControls
@@ -42,20 +44,21 @@ export function ClipPlayer({ url, aspectRatio, label, sound = false }: { url: st
  * An image or a playing clip at its own shape (`fallbackAspect` when the size isn't known), no taller than
  * 60% of the screen so a portrait clip leaves room for what's below it.
  */
-export function AssetPreview({ asset, fallbackAspect = 1 }: { asset: Asset; fallbackAspect?: number }) {
+export function AssetPreview({ asset, fallbackAspect = 1, sound }: { asset: Asset; fallbackAspect?: number; sound?: boolean }) {
     const { t } = useTranslation("mobile");
     const theme = useTheme();
     const screen = useWindowDimensions();
     const aspectRatio = asset.width && asset.height ? asset.width / asset.height : fallbackAspect;
     const width = Math.min(Math.min(screen.width, 640) - space.lg * 2, screen.height * 0.6 * aspectRatio);
     const label = assetLabel(t, asset);
+    const playWithSound = sound ?? asset.modelId === RENDER_MODEL_ID;
     // Audio (music uploaded for renders): a placeholder; it plays from Share for now.
     if (asset.kind === "audio") return <View accessible accessibilityLabel={label} style={{ alignSelf: "stretch", aspectRatio: 2, alignItems: "center", justifyContent: "center", borderRadius: radius.lg, backgroundColor: theme.surfaceMuted }}>
         <Ionicons name="musical-notes-outline" size={48} color={theme.textMuted} />
     </View>;
     return <View style={{ width, alignSelf: "center" }}>
         {asset.kind === "video"
-            ? <ClipPlayer key={asset.id} url={asset.url} aspectRatio={aspectRatio} label={label} />
+            ? <ClipPlayer key={asset.id} url={asset.url} aspectRatio={aspectRatio} label={label} sound={playWithSound} />
             : <Image source={{ uri: asset.url }} accessibilityLabel={label} style={{ width: "100%", aspectRatio, borderRadius: radius.lg, backgroundColor: theme.surfaceMuted }} />}
         {asset.source === "generated" ? <AiBadge /> : null}
     </View>;

@@ -48,12 +48,20 @@ function StoryStepper({ story, reload }: { story: StoryRecord; reload: () => voi
     const { t } = useTranslation(["mobile", "common"]);
     const theme = useTheme();
     const router = useRouter();
-    // A saved story already has its idea (the story was made from it), so it opens at the Script step at least.
+    // A saved story already has its idea (the story was made from it), so it opens at its last saved step (at least Script).
     const [step, setStep] = useState(() => Math.max(1, STORY_STEPS.indexOf(story.step)));
     const [confirmDelete, setConfirmDelete] = useState(false);
     // Each step opens at its top, not where the last one was scrolled to.
     const scroll = useRef<ScreenScroll>(null);
     useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [step]);
+    const goStep = (next: number) => {
+        setStep(next);
+        const stepKey = STORY_STEPS[next];
+        if (!stepKey || stepKey === story.step) return;
+        void api.updateStory(story.id, { version: story.version, step: stepKey })
+            .then(({ story: saved }) => storyChanged(saved))
+            .catch(() => undefined);
+    };
     const leave = () => {
         if (router.canGoBack()) router.back();
         else router.replace("/projects");
@@ -67,12 +75,12 @@ function StoryStepper({ story, reload }: { story: StoryRecord; reload: () => voi
     });
     return <Screen scrollRef={scroll}>
         <Text numberOfLines={2} style={{ color: theme.textMuted, fontSize: 14 }}>{story.title || story.idea}</Text>
-        <StepHeader step={step} />
-        {step === 0 ? <IdeaStep story={story} reload={reload} onNext={() => setStep(1)} />
-            : step === 1 ? <ScriptStep story={story} reload={reload} onBack={() => setStep(0)} onNext={() => setStep(2)} />
-                : step === 2 ? <CastStep story={story} reload={reload} onBack={() => setStep(1)} onNext={() => setStep(3)} />
-                : step === 3 ? <StoryboardStep story={story} reload={reload} onBack={() => setStep(2)} onNext={() => setStep(4)} />
-                : <ClipsStep story={story} reload={reload} onBack={() => setStep(3)} onDone={leave} />}
+        <StepHeader step={step} onSelect={goStep} />
+        {step === 0 ? <IdeaStep story={story} reload={reload} onNext={() => goStep(1)} />
+            : step === 1 ? <ScriptStep story={story} reload={reload} onBack={() => goStep(0)} onNext={() => goStep(2)} />
+                : step === 2 ? <CastStep story={story} reload={reload} onBack={() => goStep(1)} onNext={() => goStep(3)} />
+                : step === 3 ? <StoryboardStep story={story} reload={reload} onBack={() => goStep(2)} onNext={() => goStep(4)} />
+                : <ClipsStep story={story} reload={reload} onBack={() => goStep(3)} onDone={leave} />}
         {remove.error ? <Failure error={remove.error} reload={reload} /> : null}
         <TextButton
             tone="danger"
