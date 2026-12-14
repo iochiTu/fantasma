@@ -311,8 +311,10 @@ export class AdminStore {
 
     async jobs(filter: { userId?: string; status?: string; kind?: string; modelId?: string; q?: string; cursor?: string; limit: number }): Promise<AdminPage<AdminJob>> {
         const where = new Where()
-            .add("j.user_id = ?", filter.userId).add("j.status = ?", filter.status).add("j.kind = ?", filter.kind).add("j.model_id = ?", filter.modelId)
+            .add("j.user_id = ?", filter.userId).add("j.kind = ?", filter.kind).add("j.model_id = ?", filter.modelId)
             .add("j.id = ?", filter.q?.trim() || undefined).add("j.seq < ?", decodeSeq(filter.cursor));
+        if (filter.status === "active") where.raw("j.status IN ('queued', 'running')");
+        else where.add("j.status = ?", filter.status);
         const rows = await this.all(this.db, `SELECT j.*, u.email AS user_email FROM jobs j JOIN users u ON u.id = j.user_id ${where}
             ORDER BY j.seq DESC LIMIT ${where.param(filter.limit + 1)}`, where.params);
         const page = rows.slice(0, filter.limit);
@@ -598,7 +600,7 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
 
     routes.get("/v1/admin/jobs", async (c) => c.json(await admin.jobs({
         userId: c.req.query("userId") || undefined,
-        status: oneOf(GENERATION_STATUSES, c.req.query("status"), "status"),
+        status: oneOf(["active", ...GENERATION_STATUSES], c.req.query("status"), "status"),
         kind: oneOf(JOB_KINDS, c.req.query("kind"), "kind"),
         modelId: c.req.query("modelId") || undefined,
         q: c.req.query("q"),

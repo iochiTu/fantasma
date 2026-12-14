@@ -104,7 +104,7 @@
       "revenueNone": "Sem vendas",
       "purchases_one": "{{formatted}} paga · {{refunded}} reembolsadas",
       "purchases_other": "{{formatted}} pagas · {{refunded}} reembolsadas",
-      "openJobs": "Em andamento agora",
+      "openJobs": "Na fila e em andamento",
       "openReports": "Denúncias abertas",
       "suspended_one": "{{formatted}} suspensa",
       "suspended_other": "{{formatted}} suspensas"
@@ -310,7 +310,9 @@
     "held": "{{credits}} reservados",
     "viaKey": "Por uma chave de API ou app",
     "tasks": "Chamadas ao provedor",
-    "taskLine": "#{{idx}} em {{provider}} · {{status}} · {{attempts}} tentativas",
+    "details": "Detalhes da geração {{id}}",
+    "taskLine_one": "#{{idx}} em {{provider}} · {{status}} · {{count}} tentativa",
+    "taskLine_other": "#{{idx}} em {{provider}} · {{status}} · {{count}} tentativas",
     "cancel": "Parar esta geração",
     "canceling": "Parando…",
     "cancelConfirm": "Parar? Os resultados prontos são mantidos e cobrados; o restante da reserva volta para a conta."

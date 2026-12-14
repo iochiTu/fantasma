@@ -101,7 +101,7 @@
       "revenue": "收入",
       "revenueNone": "暂无销售",
       "purchases_other": "已付款 {{formatted}} · 已退款 {{refunded}}",
-      "openJobs": "正在运行",
+      "openJobs": "排队中和运行中",
       "openReports": "待处理举报",
       "suspended_other": "已停用 {{formatted}} 个"
     },
@@ -305,7 +305,8 @@
     "held": "预留 {{credits}}",
     "viaKey": "通过 API 密钥或应用",
     "tasks": "服务商调用",
-    "taskLine": "#{{idx}} · {{provider}} · {{status}} · 尝试 {{attempts}} 次",
+    "details": "生成任务 {{id}} 的详情",
+    "taskLine_other": "#{{idx}} · {{provider}} · {{status}} · 尝试 {{count}} 次",
     "cancel": "停止这个生成任务",
     "canceling": "正在停止…",
     "cancelConfirm": "确定停止？已完成的产出会保留并计费，其余预留积分将退还给账户。"

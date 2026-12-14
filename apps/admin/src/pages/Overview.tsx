@@ -33,7 +33,7 @@ export function OverviewPage() {
                         <Stat label={t("overview.stats.revenue")}
                             value={data.purchases.revenue.length ? data.purchases.revenue.map((r) => format.money(r.amount, r.currency)).join(" · ") : <span className="muted" style={{ fontSize: 18 }}>{t("overview.stats.revenueNone")}</span>}
                             hint={t("overview.stats.purchases", { count: data.purchases.paid, formatted: format.n(data.purchases.paid), refunded: format.n(data.purchases.refunded) })} />
-                        <Stat label={t("overview.stats.openJobs")} value={<Link to="/logs/jobs?status=running">{format.n(data.jobs.open)}</Link>} />
+                        <Stat label={t("overview.stats.openJobs")} value={<Link to="/logs/jobs?status=active">{format.n(data.jobs.open)}</Link>} />
                         <Stat label={t("overview.stats.openReports")} value={<Link to="/reports">{format.n(data.openReports)}</Link>} hint={t("overview.stats.suspended", { count: data.users.suspended, formatted: format.n(data.users.suspended) })} />
                     </div>
                     <div className="grid two">

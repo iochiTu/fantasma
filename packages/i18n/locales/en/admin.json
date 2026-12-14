@@ -104,7 +104,7 @@
       "revenueNone": "No sales",
       "purchases_one": "{{formatted}} paid · {{refunded}} refunded",
       "purchases_other": "{{formatted}} paid · {{refunded}} refunded",
-      "openJobs": "Running now",
+      "openJobs": "Queued and running",
       "openReports": "Open reports",
       "suspended_one": "{{formatted}} suspended",
       "suspended_other": "{{formatted}} suspended"
@@ -310,7 +310,9 @@
     "held": "Held {{credits}}",
     "viaKey": "Through an API key or app",
     "tasks": "Provider calls",
-    "taskLine": "#{{idx}} on {{provider}} · {{status}} · {{attempts}} tries",
+    "details": "Details for generation {{id}}",
+    "taskLine_one": "#{{idx}} on {{provider}} · {{status}} · {{count}} try",
+    "taskLine_other": "#{{idx}} on {{provider}} · {{status}} · {{count}} tries",
     "cancel": "Stop this generation",
     "canceling": "Stopping…",
     "cancelConfirm": "Stop it? Finished outputs are kept and charged; the rest of the hold goes back to the account."
