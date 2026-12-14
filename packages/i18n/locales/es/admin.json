@@ -49,7 +49,8 @@
       "unknown": "No se pudo iniciar sesión. Inténtalo de nuevo."
     },
     "notStaff": "Esta cuenta no es del equipo. Pide a un administrador que le asigne un rol y vuelve a iniciar sesión.",
-    "suspended": "Esta cuenta está suspendida."
+    "suspended": "Esta cuenta está suspendida.",
+    "sessionExpired": "Tu sesión expiró. Vuelve a iniciar sesión para continuar."
   },
   "common": {
     "refresh": "Actualizar",
@@ -360,6 +361,9 @@
     "details": "Lo que dijeron",
     "noDetails": "Sin detalles",
     "fileGone": "El archivo se ha eliminado.",
+    "sensitiveNotice": "Contenido denunciado oculto por defecto",
+    "revealMedia": "Mostrar contenido",
+    "hideMedia": "Ocultar contenido",
     "closedBy": "{{status}} por {{user}} el {{date}}",
     "note": "Nota (opcional)",
     "removeFile": "Eliminar también el archivo",

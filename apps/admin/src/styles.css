@@ -113,6 +113,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 button.primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--accent); }
 button.danger { color: var(--critical-text); border-color: color-mix(in srgb, var(--critical) 45%, var(--border-strong)); }
+button.primary.danger { background: var(--critical); border-color: var(--critical); color: #ffffff; }
+button.primary.danger:hover:not(:disabled) { filter: brightness(1.08); background: var(--critical); }
 button.link { border: none; background: none; padding: 0; color: var(--accent); }
 button.small { padding: 3px 8px; font-size: 12px; }
 input, select, textarea { font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border-strong); border-radius: 6px; padding: 6px 10px; min-width: 0; }
@@ -160,6 +162,10 @@ tfoot td { font-weight: 600; background: var(--surface-2); }
 .note { border-radius: var(--radius); padding: 10px 12px; border: 1px solid var(--border); background: var(--surface-2); }
 .note.error { border-color: color-mix(in srgb, var(--critical) 40%, transparent); color: var(--critical-text); background: color-mix(in srgb, var(--critical) 8%, var(--surface-1)); }
 .note.success { border-color: color-mix(in srgb, var(--good) 40%, transparent); color: var(--good-text); background: color-mix(in srgb, var(--good) 8%, var(--surface-1)); }
+.media-shield { position: relative; border-radius: 6px; overflow: hidden; background: var(--surface-2); }
+.media-shield.blurred img, .media-shield.blurred video { filter: blur(22px) brightness(0.7); transform: scale(1.06); pointer-events: none; }
+.media-shield-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; text-align: center; background: rgb(0 0 0 / 35%); color: #ffffff; }
+.media-shield-overlay span { font-size: 12px; font-weight: 500; text-shadow: 0 1px 2px rgb(0 0 0 / 50%); }
 pre.block { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; max-height: 240px; overflow: auto; font-size: 12px; }
 
 /* Dialog */

@@ -1,8 +1,7 @@
-name: Docker image
+name: Docker image (upstream manual)
 
+# Fantasmai staging/production deploys run from deploy/fly/. Kept as manual dispatch only so tags do not target upstream's registry.
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:

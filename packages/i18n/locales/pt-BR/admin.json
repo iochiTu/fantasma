@@ -49,7 +49,8 @@
       "unknown": "Não foi possível entrar. Tente de novo."
     },
     "notStaff": "Esta conta não é da equipe. Peça a um administrador para atribuir um papel e entre de novo.",
-    "suspended": "Esta conta está suspensa."
+    "suspended": "Esta conta está suspensa.",
+    "sessionExpired": "Sua sessão expirou. Entre novamente para continuar."
   },
   "common": {
     "refresh": "Atualizar",
@@ -360,6 +361,9 @@
     "details": "O que disseram",
     "noDetails": "Sem detalhes",
     "fileGone": "O arquivo foi excluído.",
+    "sensitiveNotice": "Mídia denunciada oculta por padrão",
+    "revealMedia": "Mostrar mídia",
+    "hideMedia": "Ocultar mídia",
     "closedBy": "{{status}} por {{user}} em {{date}}",
     "note": "Nota (opcional)",
     "removeFile": "Excluir também o arquivo",

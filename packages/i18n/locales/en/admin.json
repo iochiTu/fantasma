@@ -49,7 +49,8 @@
       "unknown": "Sign-in failed. Try again."
     },
     "notStaff": "This account isn't staff. Ask an admin to give it a role, then sign in again.",
-    "suspended": "This account is suspended."
+    "suspended": "This account is suspended.",
+    "sessionExpired": "Your session expired. Sign in again to continue."
   },
   "common": {
     "refresh": "Refresh",
@@ -360,6 +361,9 @@
     "details": "What they said",
     "noDetails": "No details given",
     "fileGone": "The file has been deleted.",
+    "sensitiveNotice": "Reported media hidden by default",
+    "revealMedia": "Reveal media",
+    "hideMedia": "Hide media",
     "closedBy": "{{status}} by {{user}} on {{date}}",
     "note": "Note (optional)",
     "removeFile": "Delete the file too",

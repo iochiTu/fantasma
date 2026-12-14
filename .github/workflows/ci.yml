@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, test, i18n & build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck Fantasmai packages & apps
+        run: |
+          pnpm --filter @fantasmai/contracts typecheck
+          pnpm --filter @fantasmai/i18n typecheck
+          pnpm --filter @fantasmai/model-gateway typecheck
+          pnpm --filter @fantasmai/api typecheck
+          pnpm --filter @fantasmai/admin typecheck
+          pnpm --filter @fantasmai/mobile typecheck
+
+      - name: Run test suites
+        run: |
+          pnpm --filter @fantasmai/contracts test
+          pnpm --filter @fantasmai/i18n test
+          pnpm --filter @fantasmai/model-gateway test
+          pnpm --filter @fantasmai/api test
+          pnpm --filter @infinite-canvas/web test
+          pnpm --filter @fantasmai/mobile test
+
+      - name: Check i18n baseline & plugin catalogs
+        run: pnpm i18n:check
+
+      - name: Build API & Admin
+        run: |
+          pnpm --filter @fantasmai/api build
+          pnpm --filter @fantasmai/admin build

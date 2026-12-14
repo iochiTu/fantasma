@@ -49,7 +49,8 @@
       "unknown": "登录失败，请重试。"
     },
     "notStaff": "这个账户不是员工账户。请让管理员为它分配角色，然后重新登录。",
-    "suspended": "这个账户已被停用。"
+    "suspended": "这个账户已被停用。",
+    "sessionExpired": "登录已过期，请重新登录以继续。"
   },
   "common": {
     "refresh": "刷新",
@@ -355,6 +356,9 @@
     "details": "举报说明",
     "noDetails": "未填写说明",
     "fileGone": "该文件已被删除。",
+    "sensitiveNotice": "被举报媒体默认已模糊隐藏",
+    "revealMedia": "查看内容",
+    "hideMedia": "隐藏内容",
     "closedBy": "{{user}} 于 {{date}} 标记为{{status}}",
     "note": "备注（可选）",
     "removeFile": "同时删除该文件",

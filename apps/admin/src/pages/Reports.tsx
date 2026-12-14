@@ -31,6 +31,7 @@ function ReportCard({ report, onClosed }: { report: AdminReport; onClosed: () =>
     const me = useMe();
     const [note, setNote] = useState("");
     const [removeAsset, setRemoveAsset] = useState(false);
+    const [revealed, setRevealed] = useState(false);
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string>();
 
@@ -51,9 +52,22 @@ function ReportCard({ report, onClosed }: { report: AdminReport; onClosed: () =>
         <article className="card" style={{ display: "grid", gridTemplateColumns: "minmax(160px, 240px) 1fr", gap: 16 }}>
             <div>
                 {report.asset ? (
-                    report.asset.kind === "video" ? <video src={report.asset.url} controls muted style={{ width: "100%", borderRadius: 6 }} />
-                        : report.asset.kind === "audio" ? <audio src={report.asset.url} controls style={{ width: "100%" }} />
-                            : <a href={report.asset.url} target="_blank" rel="noreferrer noopener"><img src={report.asset.url} alt="" style={{ width: "100%", borderRadius: 6, display: "block" }} /></a>
+                    report.asset.kind === "audio" ? <audio src={report.asset.url} controls style={{ width: "100%" }} /> : (
+                        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                            <div className={`media-shield${revealed ? "" : " blurred"}`}>
+                                {report.asset.kind === "video" ? <video src={report.asset.url} controls={revealed} muted style={{ width: "100%", borderRadius: 6, display: "block" }} />
+                                    : revealed ? <a href={report.asset.url} target="_blank" rel="noreferrer noopener"><img src={report.asset.url} alt="" style={{ width: "100%", borderRadius: 6, display: "block" }} /></a>
+                                        : <img src={report.asset.url} alt="" style={{ width: "100%", borderRadius: 6, display: "block" }} />}
+                                {!revealed && (
+                                    <div className="media-shield-overlay">
+                                        <span>{t("reports.sensitiveNotice")}</span>
+                                        <button type="button" className="small" onClick={() => setRevealed(true)}>{t("reports.revealMedia")}</button>
+                                    </div>
+                                )}
+                            </div>
+                            {revealed && <button type="button" className="small" style={{ alignSelf: "flex-start" }} onClick={() => setRevealed(false)}>{t("reports.hideMedia")}</button>}
+                        </div>
+                    )
                 ) : <div className="note">{t("reports.fileGone")}</div>}
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
