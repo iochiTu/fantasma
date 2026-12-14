@@ -1,5 +1,5 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, shotVoiceLine, storyVoice, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type ShotTransition, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
+import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, shotVoiceLine, storyVoice, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type ShotTransition, type StoryBatch, type StoryBatchKind, type StoryBatchStatus, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
 import type { StaffRole } from "@fantasmai/contracts";
 import type { Database, Row, Sql } from "./db";
@@ -93,10 +93,12 @@ export type AssetRow = {
 export type NewJob = Omit<JobRow, "id" | "status" | "holdActive" | "chargedCredits" | "errorCode" | "createdAt" | "updatedAt" | "finishedAt"> & {
     taskCredits: number[];
     maxActiveJobs: number;
+    /** When provided, creates the story_takes row atomically in the same DB transaction as the job. */
+    storyTake?: { storyId: string; target: TakeTarget; targetId: string };
 };
 
 /** existing: the Idempotency-Key was used before, and job is the job that request made (nothing new was created). */
-export type CreateJobResult = { ok: true; job: JobRow; existing?: boolean } | { ok: false; reason: "insufficient_credits" | "too_many_jobs" | "key_limit" };
+export type CreateJobResult = { ok: true; job: JobRow; takeId?: string; existing?: boolean } | { ok: false; reason: "insufficient_credits" | "too_many_jobs" | "key_limit" };
 export type HoldResult = { ok: true; holdId: string } | { ok: false; reason: "insufficient_credits" | "too_many_requests" | "key_limit" };
 
 /** A personal API key, or an app connected through OAuth (oauthClientId set, no secret). */
@@ -305,7 +307,62 @@ const withoutTakes = <T extends { takes?: unknown }>(items: T[]) => items.map(({
  * `live`: the reference images that still exist; a deleted file drops out of the story instead of showing broken.
  * `takes`: from takesByTarget; a take is selected when its image is one of its target's reference images.
  */
-function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, takes = new Map<string, TakeList>(), spentCredits = 0): StoryRecord {
+export type StoryBatchRow = {
+    id: string;
+    storyId: string;
+    userId: string;
+    kind: StoryBatchKind;
+    modelId?: string;
+    shotIds: string[];
+    completedShotIds: string[];
+    failedShotIds: string[];
+    status: StoryBatchStatus;
+    errorCode?: ApiErrorCode;
+    notify: boolean;
+    createdAt: string;
+    updatedAt: string;
+    finishedAt?: string;
+};
+
+function toStoryBatchRow(row: Row): StoryBatchRow {
+    return {
+        id: String(row.id),
+        storyId: String(row.story_id),
+        userId: String(row.user_id),
+        kind: row.kind as StoryBatchKind,
+        modelId: opt(row.model_id),
+        shotIds: json<string[]>(row.shot_ids),
+        completedShotIds: json<string[]>(row.completed_shot_ids),
+        failedShotIds: json<string[]>(row.failed_shot_ids),
+        status: row.status as StoryBatchStatus,
+        errorCode: opt(row.error_code),
+        notify: Boolean(row.notify),
+        createdAt: time(row.created_at),
+        updatedAt: time(row.updated_at),
+        finishedAt: optTime(row.finished_at),
+    };
+}
+
+export function storyBatchToContract(row: StoryBatchRow): StoryBatch {
+    const done = row.completedShotIds.length;
+    const failed = row.failedShotIds.length;
+    const total = row.shotIds.length;
+    return {
+        id: row.id,
+        kind: row.kind,
+        ...(row.modelId ? { modelId: row.modelId } : {}),
+        total,
+        done,
+        failed,
+        pending: row.status === "running" ? Math.max(0, total - done - failed) : 0,
+        status: row.status,
+        ...(row.errorCode ? { errorCode: row.errorCode } : {}),
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+    };
+}
+
+function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, takes = new Map<string, TakeList>(), spentCredits = 0, batches: StoryBatch[] = []): StoryRecord {
     const refs = (ids: string[] | undefined) => (ids ?? []).filter((id) => !live || live.has(id));
     const withTakes = <T extends { id: string; refAssetIds?: string[]; locked?: boolean }>(kind: TakeTarget, item: T) => {
         const refAssetIds = refs(item.refAssetIds);
@@ -378,6 +435,7 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
         })),
         ...(animatic ? { animatic: { ...publicTake(animatic), selected: true } } : {}),
         ...(render ? { render: { ...publicTake(render), selected: true } } : {}),
+        batches,
         spentCredits,
         version: Number(row.version), createdAt: time(row.created_at), updatedAt: time(row.updated_at),
     };
@@ -515,7 +573,7 @@ export class Store {
             if (!user || user.deleted_at) return { storageKeys: [] };
             const keys = await this.all(tx, "SELECT storage_key FROM assets WHERE user_id = $1 UNION SELECT storage_key FROM sync_objects WHERE user_id = $1", userId);
             await this.run(tx, "DELETE FROM job_tasks WHERE job_id IN (SELECT id FROM jobs WHERE user_id = $1)", userId);
-            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "stories", "text_requests"]) {
+            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "story_batches", "stories", "text_requests"]) {
                 await this.run(tx, `DELETE FROM ${table} WHERE user_id = $1`, userId);
             }
             await this.run(tx, "DELETE FROM purchases WHERE user_id = $1 AND status NOT IN ('paid', 'refunded')", userId);
@@ -792,7 +850,10 @@ export class Store {
             // Locked, so two retries with one Idempotency-Key that arrive together make one job.
             if (input.idempotencyKey) {
                 const existing = await this.one(tx, "SELECT * FROM jobs WHERE user_id = $1 AND idempotency_key = $2", input.userId, input.idempotencyKey);
-                if (existing) return { ok: true, job: toJob(existing), existing: true };
+                if (existing) {
+                    const take = input.storyTake ? await this.one(tx, "SELECT id FROM story_takes WHERE job_id = $1 LIMIT 1", String(existing.id)) : undefined;
+                    return { ok: true, job: toJob(existing), takeId: take ? String(take.id) : undefined, existing: true };
+                }
             }
             const active = Number((await this.one(tx, "SELECT COUNT(*) AS n FROM jobs WHERE user_id = $1 AND status IN ('queued', 'running')", input.userId))!.n);
             if (active >= input.maxActiveJobs) return { ok: false, reason: "too_many_jobs" };
@@ -807,7 +868,13 @@ export class Store {
             await this.run(tx, `INSERT INTO job_tasks (id, job_id, idx, provider, status, unit_credits, next_at, updated_at)
                 SELECT t.id, $1, t.idx - 1, $2, 'queued', t.credits, $3, $4 FROM unnest($5::text[], $6::int[]) WITH ORDINALITY AS t(id, credits, idx)`,
             id, input.provider, now, iso(now), input.taskCredits.map(() => `task_${randomUUID()}`), input.taskCredits);
-            return { ok: true, job: toJob(job!) };
+            let takeId: string | undefined;
+            if (input.storyTake) {
+                takeId = `tk_${randomUUID()}`;
+                await this.run(tx, "INSERT INTO story_takes (id, story_id, target_kind, target_id, job_id, created_at) VALUES ($1, $2, $3, $4, $5, $6)",
+                    takeId, input.storyTake.storyId, input.storyTake.target, input.storyTake.targetId, id, iso(now));
+            }
+            return { ok: true, job: toJob(job!), takeId };
         });
     }
 
@@ -823,8 +890,19 @@ export class Store {
         return row ? toJob(row) : undefined;
     }
 
-    async listJobs(userId: string, limit: number): Promise<JobRow[]> {
-        return (await this.all(this.db, "SELECT * FROM jobs WHERE user_id = $1 ORDER BY created_at DESC, seq DESC LIMIT $2", userId, limit)).map(toJob);
+    async listJobs(userId: string, limit: number, { activeOnly = false }: { activeOnly?: boolean } = {}): Promise<JobRow[]> {
+        const filter = activeOnly ? " AND status IN ('queued', 'running')" : "";
+        return (await this.all(this.db, `SELECT * FROM jobs WHERE user_id = $1${filter} ORDER BY created_at DESC, seq DESC LIMIT $2`, userId, limit)).map(toJob);
+    }
+
+    async storyForJob(jobId: string): Promise<string | undefined> {
+        const row = await this.one(this.db, "SELECT story_id FROM story_takes WHERE job_id = $1 LIMIT 1", jobId);
+        return row ? String(row.story_id) : undefined;
+    }
+
+    async storyTakeForJob(jobId: string): Promise<string | undefined> {
+        const row = await this.one(this.db, "SELECT id FROM story_takes WHERE job_id = $1 LIMIT 1", jobId);
+        return row ? String(row.id) : undefined;
     }
 
     async tasksForJobs(jobIds: string[]): Promise<TaskRow[]> {
@@ -1208,7 +1286,40 @@ export class Store {
             WHERE t.story_id = $1 ORDER BY t.created_at DESC, t.id DESC`, storyId, userId);
         // Every take counts, not only the newest few each target lists; a running one counts once it is charged.
         const spent = takes.reduce((sum, take) => sum + Number(take.charged_credits ?? 0), 0);
-        return toStory(row, scenes, shots, live, takesByTarget(takes), spent);
+        const batchRows = await this.all(sql, "SELECT * FROM story_batches WHERE story_id = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT 6", storyId, userId);
+        return toStory(row, scenes, shots, live, takesByTarget(takes), spent, batchRows.map((batch) => storyBatchToContract(toStoryBatchRow(batch))));
+    }
+
+    async createStoryBatch(input: { storyId: string; userId: string; kind: StoryBatchKind; modelId?: string; shotIds: string[]; notify: boolean }): Promise<StoryBatchRow> {
+        const id = `sb_${randomUUID()}`;
+        const at = iso(this.now());
+        const row = await this.one(this.db, `INSERT INTO story_batches (id, story_id, user_id, kind, model_id, shot_ids, completed_shot_ids, failed_shot_ids, status, notify, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5, $6::jsonb, '[]'::jsonb, '[]'::jsonb, 'running', $7, $8, $8) RETURNING *`,
+        id, input.storyId, input.userId, input.kind, input.modelId ?? null, JSON.stringify(input.shotIds), input.notify, at);
+        return toStoryBatchRow(row!);
+    }
+
+    async runningStoryBatches(limit = 50): Promise<StoryBatchRow[]> {
+        return (await this.all(this.db, "SELECT * FROM story_batches WHERE status = 'running' ORDER BY created_at ASC LIMIT $1", limit)).map(toStoryBatchRow);
+    }
+
+    async updateStoryBatch(id: string, patch: { completedShotIds: string[]; failedShotIds: string[]; status: StoryBatchStatus; errorCode?: ApiErrorCode }): Promise<StoryBatchRow | undefined> {
+        const at = iso(this.now());
+        const finishedAt = patch.status === "running" ? null : at;
+        const row = await this.one(this.db, `UPDATE story_batches SET completed_shot_ids = $2::jsonb, failed_shot_ids = $3::jsonb, status = $4, error_code = $5, updated_at = $6, finished_at = COALESCE(finished_at, $7)
+            WHERE id = $1 AND status = 'running' RETURNING *`,
+        id, JSON.stringify(patch.completedShotIds), JSON.stringify(patch.failedShotIds), patch.status, patch.errorCode ?? null, at, finishedAt);
+        return row ? toStoryBatchRow(row) : undefined;
+    }
+
+    async cancelStoryBatch(userId: string, storyId: string, batchId: string): Promise<StoryBatchRow | undefined> {
+        const at = iso(this.now());
+        const row = await this.one(this.db, `UPDATE story_batches SET status = 'canceled', updated_at = $4, finished_at = COALESCE(finished_at, $4)
+            WHERE id = $1 AND story_id = $2 AND user_id = $3 AND status = 'running' RETURNING *`,
+        batchId, storyId, userId, at);
+        if (row) return toStoryBatchRow(row);
+        const existing = await this.one(this.db, "SELECT * FROM story_batches WHERE id = $1 AND story_id = $2 AND user_id = $3", batchId, storyId, userId);
+        return existing ? toStoryBatchRow(existing) : undefined;
     }
 
     /** Records a job as a take of part of the story (it doesn't change the story's version). */

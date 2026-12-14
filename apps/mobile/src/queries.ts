@@ -30,6 +30,7 @@ export const queryKeys = {
     models: ["models"] as const,
     me: ["me"] as const,
     referral: ["referral"] as const,
+    activeJobs: ["activeJobs"] as const,
     job: (id: string) => ["job", id] as const,
     assets: ["assets"] as const,
     /** Under `assets`, so whatever refreshes the library refreshes this too. */
@@ -54,6 +55,16 @@ export function useMe() {
 
 export function useReferral() {
     return useQuery({ queryKey: queryKeys.referral, queryFn: api.referral, enabled: useSignedIn() });
+}
+
+/** Currently queued/running jobs across all screens and devices; polls quickly while active. */
+export function useActiveJobs() {
+    return useQuery({
+        queryKey: queryKeys.activeJobs,
+        queryFn: api.activeGenerations,
+        enabled: useSignedIn(),
+        refetchInterval: (query) => ((query.state.data?.jobs.length ?? 0) > 0 ? 4_000 : 30_000),
+    });
 }
 
 /** Enter someone's invite code: adds the bonus to the balance shown everywhere. */
@@ -106,11 +117,15 @@ export function useGeneration() {
         onSuccess: ({ job }) => {
             setJobId(job.id);
             void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.activeJobs });
         },
     });
     const stop = useMutation({
         mutationFn: api.cancelGeneration,
-        onSuccess: (result) => queryClient.setQueryData(queryKeys.job(result.job.id), result),
+        onSuccess: (result) => {
+            queryClient.setQueryData(queryKeys.job(result.job.id), result);
+            void queryClient.invalidateQueries({ queryKey: queryKeys.activeJobs });
+        },
     });
     const job = useJob(jobId).data?.job;
     const finished = job !== undefined && isFinishedStatus(job.status);
@@ -208,7 +223,10 @@ export function useStory(id: string) {
 export function storyChanged(story: StoryRecord, { charged = false }: { charged?: boolean } = {}) {
     queryClient.setQueryData(queryKeys.story(story.id), { story });
     void queryClient.invalidateQueries({ queryKey: queryKeys.stories });
-    if (charged) void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+    if (charged) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.activeJobs });
+    }
 }
 
 export function forgetStory(id: string) {

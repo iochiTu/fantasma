@@ -13,6 +13,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { CloudApiError } from "../api";
+import { refreshActiveJobs } from "../active-jobs";
 import { openBuyCredits } from "../billing";
 import { catalogEntries } from "../channels";
 import { storiesApi } from "./api";
@@ -20,7 +21,7 @@ import { layOutStoryOnCanvas, storyCanvasExists } from "./canvas";
 import { AnimaticCard, BatchCard, RenderCard, VoicePicker } from "./cards";
 import { ShotRow, type ShotActions, type StoryModels } from "./shot";
 import { TimelineView } from "./timeline";
-import { useStartQueue, useStory } from "./state";
+import { useStory } from "./state";
 
 type Kind = "keyframe" | "voice" | "clip";
 
@@ -95,19 +96,25 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
     const clippable = clippableShots(shots);
     const needs = (kind: Kind, shot: Shot) => kind === "keyframe" ? shotNeedsKeyframe(shot) : kind === "voice" ? shotNeedsVoice(shot)
         : clippable.has(shot.id) && !shot.clipAssetId && !shotClipRunning(shot);
-    const queue = useStartQueue<Kind>({
-        shots, running: keyframesRunning + voicesRunning + clipsRunning, needs,
-        // A "continue" shot starts from the end of the clip before it: it waits while that clip is queued or being made.
-        ready: (kind, shot, pending) => {
-            if (kind !== "clip") return true;
-            const previous = continuesFrom(shots, shot);
-            return !previous || Boolean(previous.clipAssetId) || !(shotClipRunning(previous) || pending.some((item) => item.kind === "clip" && item.shotId === previous.id));
-        },
-        start: (kind, shot) => kind === "keyframe" ? storiesApi.keyframe(story.id, shot.id, { modelId: models.image?.id })
-            : kind === "voice" ? storiesApi.voice(story.id, shot.id) : storiesApi.clip(story.id, shot.id, { modelId: models.video?.id }),
-        onStarted: (next) => apply(next, { charged: true }),
-        onFailure: setFailure,
-    });
+
+    const activeBatch = (kind: Kind) => story.batches.find((batch) => batch.kind === kind && batch.status === "running");
+    const keyframeBatch = activeBatch("keyframe");
+    const voiceBatch = activeBatch("voice");
+    const clipBatch = activeBatch("clip");
+    const batchBusy = Boolean(keyframeBatch || voiceBatch || clipBatch || keyframesRunning || voicesRunning || clipsRunning);
+
+    const startBatch = (kind: Kind, shotIds: string[], modelId?: string) => {
+        setFailure(undefined);
+        void storiesApi.startBatch(story.id, { kind, shotIds, modelId, notify: true }).then(({ story: next }) => {
+            apply(next, { charged: true });
+            void refreshActiveJobs();
+        }, setFailure);
+    };
+    const cancelBatch = (batchId: string | undefined) => {
+        if (!batchId) return;
+        setFailure(undefined);
+        void storiesApi.cancelBatch(story.id, batchId).then(({ story: next }) => apply(next), setFailure);
+    };
 
     const missingKeyframes = shots.filter(shotNeedsKeyframe);
     const missingVoices = shots.filter(shotNeedsVoice);
@@ -176,7 +183,7 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
                 <TabsTrigger value="timeline">{t("cloud.stories.timeline.title")}</TabsTrigger>
             </TabsList>
         </Tabs>
-        {view === "timeline" ? <TimelineView story={story} busy={queue.busy} actions={actions} /> : <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        {view === "timeline" ? <TimelineView story={story} busy={batchBusy} actions={actions} /> : <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <div className="flex flex-col gap-6">
                 {scenes.map((scene, index) => {
                     const place = story.locations.find((location) => location.id === scene.locationId);
@@ -196,26 +203,26 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
             <aside className="flex flex-col gap-4">
                 <BatchCard title={t("cloud.stories.keyframes.title")} hint={t("cloud.stories.keyframes.hint")}
                     done={t("cloud.stories.keyframes.done", { done: number(shots.filter((shot) => shot.keyframeAssetId).length), total: number(shots.length) })}
-                    missing={missingKeyframes.length} running={keyframesRunning} waiting={queue.waiting("keyframe")}
+                    missing={missingKeyframes.length} running={keyframesRunning} waiting={keyframeBatch ? Math.max(0, keyframeBatch.pending - keyframesRunning) : 0}
                     cost={imagePrice === undefined ? undefined : imagePrice * missingKeyframes.length} unavailable={!models.image}
                     labels={{ make: t("cloud.stories.keyframes.make", { count: missingKeyframes.length }), confirm: t("cloud.stories.keyframes.confirm", { count: missingKeyframes.length }) }}
-                    onStart={() => queue.enqueue("keyframe", missingKeyframes.map((shot) => shot.id))} onStop={() => queue.stop("keyframe")} />
+                    onStart={() => startBatch("keyframe", missingKeyframes.map((shot) => shot.id), models.image?.id)} onStop={() => cancelBatch(keyframeBatch?.id)} />
                 <BatchCard title={t("cloud.stories.voice.title")} hint={t("cloud.stories.voice.hint")}
                     done={lined.length ? t("cloud.stories.voice.done", { done: number(lined.filter((shot) => shot.voiceAssetId).length), total: number(lined.length) }) : t("cloud.stories.voice.none")}
-                    missing={missingVoices.length} running={voicesRunning} waiting={queue.waiting("voice")}
+                    missing={missingVoices.length} running={voicesRunning} waiting={voiceBatch ? Math.max(0, voiceBatch.pending - voicesRunning) : 0}
                     cost={models.speech ? total(missingVoices, (shot) => speechCredits(models.speech!, shotVoiceLine(shot))) : undefined} unavailable={!models.speech}
                     labels={{ make: t("cloud.stories.voice.make", { count: missingVoices.length }), confirm: t("cloud.stories.voice.confirm", { count: missingVoices.length }) }}
-                    onStart={() => queue.enqueue("voice", missingVoices.map((shot) => shot.id))} onStop={() => queue.stop("voice")}>
-                    <VoicePicker story={story} disabled={voicesRunning > 0 || queue.waiting("voice") > 0} actions={actions} />
+                    onStart={() => startBatch("voice", missingVoices.map((shot) => shot.id))} onStop={() => cancelBatch(voiceBatch?.id)}>
+                    <VoicePicker story={story} disabled={voicesRunning > 0 || Boolean(voiceBatch)} actions={actions} />
                 </BatchCard>
-                <AnimaticCard story={story} busy={queue.busy} actions={actions} />
+                <AnimaticCard story={story} busy={batchBusy} actions={actions} />
                 <BatchCard title={t("cloud.stories.clips.title")} hint={t("cloud.stories.clips.hint")}
                     done={t("cloud.stories.clips.done", { done: number(shots.filter((shot) => shot.clipAssetId).length), total: number(shots.length) })}
-                    missing={missingClips.length} running={clipsRunning} waiting={queue.waiting("clip")}
+                    missing={missingClips.length} running={clipsRunning} waiting={clipBatch ? Math.max(0, clipBatch.pending - clipsRunning) : 0}
                     cost={models.video ? total(missingClips, (shot) => shotClipCredits(models.video!, shot)) : undefined} unavailable={!models.video}
                     labels={{ make: t("cloud.stories.clips.make", { count: missingClips.length }), confirm: t("cloud.stories.clips.confirm", { count: missingClips.length }) }}
-                    onStart={() => queue.enqueue("clip", missingClips.map((shot) => shot.id))} onStop={() => queue.stop("clip")} />
-                <RenderCard story={story} busy={queue.busy} actions={actions} />
+                    onStart={() => startBatch("clip", missingClips.map((shot) => shot.id), models.video?.id)} onStop={() => cancelBatch(clipBatch?.id)} />
+                <RenderCard story={story} busy={batchBusy} actions={actions} />
             </aside>
         </div>}
     </div>;

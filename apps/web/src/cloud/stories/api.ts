@@ -1,6 +1,6 @@
 import {
-    assetResponseSchema, storyListResponseSchema, storyResponseSchema, storyTakeResponseSchema,
-    type Asset, type ShotUpdateRequestInput, type StoryClipRequestInput, type StoryKeyframeRequestInput,
+    assetResponseSchema, storyBatchResponseSchema, storyListResponseSchema, storyResponseSchema, storyTakeResponseSchema,
+    type Asset, type ShotUpdateRequestInput, type StoryBatchRequestInput, type StoryClipRequestInput, type StoryKeyframeRequestInput,
     type StoryRenderRequestInput, type StoryUpdateRequestInput,
 } from "@fantasmai/contracts";
 import { useEffect, useState } from "react";
@@ -23,6 +23,10 @@ export const storiesApi = {
     voice: (id: string, shotId: string) => cloudJson(path(id, `/shots/${encodeURIComponent(shotId)}/voice`), storyTakeResponseSchema, json("POST", {})),
     /** Starts a shot's clip from its keyframe (or, for a "continue" shot, from the end of the clip before it). */
     clip: (id: string, shotId: string, body: StoryClipRequestInput) => cloudJson(path(id, `/shots/${encodeURIComponent(shotId)}/clip`), storyTakeResponseSchema, json("POST", body)),
+    /** Starts a server-driven background batch (keyframes, voice lines, or clips) that survives closing the tab. */
+    startBatch: (id: string, body: StoryBatchRequestInput) => cloudJson(path(id, "/batches"), storyBatchResponseSchema, json("POST", body)),
+    /** Cancels a running server-side story batch so no further shots are queued. */
+    cancelBatch: (id: string, batchId: string) => cloudJson(path(id, `/batches/${encodeURIComponent(batchId)}/cancel`), storyBatchResponseSchema, { method: "POST" }),
     animatic: (id: string) => cloudJson(path(id, "/animatic"), storyTakeResponseSchema, json("POST", {})),
     render: (id: string, body: StoryRenderRequestInput) => cloudJson(path(id, "/render"), storyTakeResponseSchema, json("POST", body)),
     /** Uploads a file (music for the render) as the user's asset. */

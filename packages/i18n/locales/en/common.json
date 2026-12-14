@@ -127,6 +127,23 @@
       "render": "Your short story couldn't be finished",
       "audio": "Your voice line couldn't be made"
     },
-    "tapToOpen": "Tap to open it."
+    "tapToOpen": "Tap to open it.",
+    "batchReady": "Your story batch is ready",
+    "batchFailed": "Your story batch stopped",
+    "batchSummary": "{{done}} of {{total}} finished"
+  },
+  "jobs": {
+    "title": "Active jobs",
+    "active_one": "{{count}} running",
+    "active_other": "{{count}} running",
+    "empty": "No active jobs.",
+    "stop": "Stop",
+    "stopping": "Stopping…",
+    "kinds": {
+      "image": "Image",
+      "video": "Video",
+      "audio": "Voice",
+      "render": "Render"
+    }
   }
 }

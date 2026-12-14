@@ -11,6 +11,7 @@ import { readImageBlob } from "@workbench/services/image-storage";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { i18n, t } from "@workbench/lib/i18n";
 import { CloudApiError, cloudFetch, cloudJson } from "./api";
+import { refreshActiveJobs } from "./active-jobs";
 import { buyCreditsAction } from "./billing";
 import { accessToken } from "./auth";
 import { CLOUD_GROUP_ID, catalogEntry } from "./channels";
@@ -109,6 +110,7 @@ async function submit(request: ImageGenerationRequest | VideoGenerationRequest |
         method: "POST", body: JSON.stringify(request), headers: { "Content-Type": "application/json" },
     });
     void refreshCredits();
+    void refreshActiveJobs();
     if (signal?.aborted) {
         cancel(job.id);
         signal.throwIfAborted();
@@ -161,6 +163,7 @@ async function finished(job: GenerationJob, signal?: AbortSignal): Promise<Gener
         throw error;
     }
     void refreshCredits();
+    void refreshActiveJobs();
     return job;
 }
 
@@ -274,6 +277,7 @@ async function streamText(model: string, messages: AiTextMessage[], signal: Abor
 function refreshWhenRead(response: Response): Response {
     if (!response.body) {
         void refreshCredits();
+    void refreshActiveJobs();
         return response;
     }
     const body = response.body.pipeThrough(new TransformStream({ flush: () => { void refreshCredits(); } }));
@@ -297,6 +301,7 @@ async function fetchCloudText(url: string, init: RequestInit = {}): Promise<Resp
         const body = await response.clone().json().catch(() => null) as { error?: { message?: string } } | null;
         toast.error(body?.error?.message ?? t("errors:INTERNAL"), { ...workbenchMessageOptions.error, ...(response.status === 402 ? buyCreditsAction() : {}) });
         void refreshCredits();
+    void refreshActiveJobs();
         return response;
     }
     return refreshWhenRead(response);
@@ -370,6 +375,7 @@ export function cloudModels(browser: ModelAdapter): ModelAdapter {
                 if (!isFinishedStatus(job.status)) return { status: "pending" };
                 stopWatching(job.id, signal);
                 void refreshCredits();
+    void refreshActiveJobs();
                 const video = job.results.find((asset) => asset.kind === "video");
                 if (!video) return { status: "failed", error: failure(job) };
                 return { status: "completed", result: { blob: await download(video.url, signal), mimeType: video.contentType } };

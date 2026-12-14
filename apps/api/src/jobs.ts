@@ -12,7 +12,7 @@ import type { JobEvents } from "./events";
 import type { PushService } from "./push";
 import { decodeDataUri, imageDimensions, toDataUri } from "./media";
 import { RenderError, type Probe, type Renderer } from "./render";
-import type { AssetRow, JobRow, NewJob, Store, TaskRow, UserRow } from "./store";
+import type { AssetRow, JobRow, NewJob, Store, TakeTarget, TaskRow, UserRow } from "./store";
 
 /** Checks prompts before any credits are held. */
 export interface Moderator {
@@ -74,7 +74,7 @@ type JobDeps = {
     renderer: Renderer | null;
 };
 
-type JobOptions = { apiKeyId?: string; idempotencyKey?: string };
+type JobOptions = { apiKeyId?: string; idempotencyKey?: string; storyTake?: { storyId: string; target: TakeTarget; targetId: string } };
 
 /** The model id a video's last frame (JobService.lastFrame) is recorded under. */
 export const LAST_FRAME_MODEL_ID = "last-frame";
@@ -121,13 +121,16 @@ export class JobService {
      * apiKeyId: the key the request came with, which is charged and capped. idempotencyKey: a retry with the
      * same key and the same request returns the job the first call made; with a different request it fails.
      */
-    async create(user: UserRow, input: unknown, options: JobOptions = {}): Promise<{ job: JobRow; existing: boolean }> {
+    async create(user: UserRow, input: unknown, options: JobOptions = {}): Promise<{ job: JobRow; takeId?: string; existing: boolean }> {
         const { store, catalog, moderator } = this.deps;
         const { idempotencyKey } = options;
         const request = generationRequestSchema.parse(input);
         if (idempotencyKey) {
             const earlier = await store.jobByIdempotencyKey(user.id, idempotencyKey);
-            if (earlier) return { job: sameRequest(earlier, request), existing: true };
+            if (earlier) {
+                const takeId = options.storyTake ? await store.storyTakeForJob(earlier.id) : undefined;
+                return { job: sameRequest(earlier, request), takeId, existing: true };
+            }
         }
         const model = catalog.get(request.modelId);
         if (!model?.enabled || model.kind !== request.kind) throw new ApiError("MODEL_UNAVAILABLE");
@@ -162,12 +165,15 @@ export class JobService {
      * Accepts a render: the clips must be the user's videos or images (stills), the voice lines and music their audio; the captions and title
      * are moderated like a prompt. Holds one credit per started 10 s of output (renderCredits).
      */
-    async createRender(user: UserRow, input: unknown, options: JobOptions = {}): Promise<{ job: JobRow; existing: boolean }> {
+    async createRender(user: UserRow, input: unknown, options: JobOptions = {}): Promise<{ job: JobRow; takeId?: string; existing: boolean }> {
         const { store, moderator, renderer } = this.deps;
         const request = renderRequestSchema.parse(input);
         if (options.idempotencyKey) {
             const earlier = await store.jobByIdempotencyKey(user.id, options.idempotencyKey);
-            if (earlier) return { job: sameRequest(earlier, request), existing: true };
+            if (earlier) {
+                const takeId = options.storyTake ? await store.storyTakeForJob(earlier.id) : undefined;
+                return { job: sameRequest(earlier, request), takeId, existing: true };
+            }
         }
         if (!renderer) throw new ApiError("MODEL_UNAVAILABLE");
 
@@ -239,7 +245,7 @@ export class JobService {
     }
 
     /** Holds the credits and saves the job and its tasks, then wakes the runner. */
-    private async queue(user: UserRow, job: Omit<NewJob, "userId" | "deadlineAt" | "maxActiveJobs" | "apiKeyId" | "idempotencyKey">, { apiKeyId, idempotencyKey }: JobOptions) {
+    private async queue(user: UserRow, job: Omit<NewJob, "userId" | "deadlineAt" | "maxActiveJobs" | "apiKeyId" | "idempotencyKey" | "storyTake">, { apiKeyId, idempotencyKey, storyTake }: JobOptions) {
         const { store, config, now } = this.deps;
         const result = await store.createJob({
             ...job,
@@ -248,12 +254,13 @@ export class JobService {
             maxActiveJobs: config.maxActiveJobsPerUser,
             apiKeyId,
             idempotencyKey,
+            storyTake,
         });
         if (!result.ok) throw new ApiError(result.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS" : result.reason === "key_limit" ? "API_KEY_LIMIT_REACHED" : "RATE_LIMITED");
-        if (result.existing) return { job: sameRequest(result.job, job.request), existing: true };
+        if (result.existing) return { job: sameRequest(result.job, job.request), takeId: result.takeId, existing: true };
         this.deps.events.publish(user.id, result.job.id);
         this.deps.wake();
-        return { job: result.job, existing: false };
+        return { job: result.job, takeId: result.takeId, existing: false };
     }
 
     /** Every referenced asset must be the user's own image. */
@@ -295,8 +302,9 @@ export class JobRunner {
     private readonly inFlight = new Map<string, Promise<void>>();
     /** Renders running on this server, by task id. */
     private readonly renders = new Map<string, { jobId: string; controller: AbortController; done: Promise<void> }>();
+    private batchHook?: () => Promise<void>;
 
-    constructor(private readonly deps: JobDeps & { fetch: FetchLike; log: Pick<Console, "info" | "error">; push?: Pick<PushService, "jobFinished"> }) {
+    constructor(private readonly deps: JobDeps & { fetch: FetchLike; log: Pick<Console, "info" | "error">; push?: Pick<PushService, "jobFinished" | "checkReceipts"> }) {
         // A canceled render stops at once rather than at its next heartbeat. (Other servers' cancels arrive by heartbeat.)
         deps.events.subscribeAll((jobId) => {
             for (const [taskId, render] of this.renders) {
@@ -321,6 +329,11 @@ export class JobRunner {
             });
         }, delayMs);
         this.timer.unref();
+    }
+
+    /** Registers a callback invoked on ticks and job completions to advance server-side story batches. */
+    setBatchAdvancer(hook: () => Promise<void>) {
+        this.batchHook = hook;
     }
 
     /** Stops polling and kills running renders; their tasks start over on the next server once their lease runs out. */
@@ -393,6 +406,8 @@ export class JobRunner {
     private async step(): Promise<number> {
         const { store, catalog, now } = this.deps;
         let dispatched = 0;
+        if (this.batchHook) await this.batchHook().catch((error) => this.deps.log.error("[jobs] story batch step failed", error));
+        if (this.deps.push?.checkReceipts) void this.deps.push.checkReceipts(now()).catch(() => undefined);
         for (const job of await store.overdueJobs(now())) {
             const finished = await store.expireJob(job.id);
             if (finished) this.finished(finished);
@@ -720,9 +735,10 @@ export class JobRunner {
         else this.notify(job);
     }
 
-    /** This server just finished the job: tell its listeners, and its owner's phones if it asked (not awaited). */
+    /** This server just finished the job: tell its listeners, advance dependent story batches, and notify phones if requested. */
     private finished(job: JobRow) {
         this.notify(job);
+        if (this.batchHook) void this.batchHook().catch((error) => this.deps.log.error("[jobs] story batch advance failed", error));
         void this.deps.push?.jobFinished(job);
     }
 

@@ -578,4 +578,26 @@ const MIGRATIONS = [
     CREATE INDEX credit_entries_created ON credit_entries(created_at);
     CREATE INDEX assets_user_kind ON assets(user_id, kind, created_at DESC, id DESC);
     `,
+    `
+    -- Server-side durable batches for Story keyframes, voice lines, and clips so clients can disconnect safely.
+    CREATE TABLE story_batches (
+        id TEXT PRIMARY KEY,
+        story_id TEXT NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        model_id TEXT,
+        shot_ids JSONB NOT NULL,
+        completed_shot_ids JSONB NOT NULL DEFAULT '[]',
+        failed_shot_ids JSONB NOT NULL DEFAULT '[]',
+        status TEXT NOT NULL DEFAULT 'running',
+        error_code TEXT,
+        notify BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL,
+        finished_at TIMESTAMPTZ
+    );
+    CREATE INDEX story_batches_running ON story_batches(status, updated_at) WHERE status = 'running';
+    CREATE INDEX story_batches_story ON story_batches(story_id, created_at DESC);
+    ALTER TABLE story_batches ENABLE ROW LEVEL SECURITY;
+    `,
 ];

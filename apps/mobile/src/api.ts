@@ -5,6 +5,7 @@ import {
     contentReportResponseSchema,
     creditsResponseSchema,
     deleteAccountResponseSchema,
+    generationJobListSchema,
     generationJobResponseSchema,
     meResponseSchema,
     modelListSchema,
@@ -14,6 +15,7 @@ import {
     referralResponseSchema,
     shortDraftResponseSchema,
     storeBillingResponseSchema,
+    storyBatchResponseSchema,
     storyDraftResponseSchema,
     storyListResponseSchema,
     storyResponseSchema,
@@ -25,6 +27,7 @@ import {
     type PushDevice,
     type RenderRequestInput,
     type ShortDraftRequest,
+    type StoryBatchRequestInput,
     type StoryCreateRequestInput,
     type StoryScriptRequestInput,
     type StorySheetRequestInput,
@@ -114,6 +117,8 @@ export const api = {
     me: () => request("/v1/me", meResponseSchema),
     createGeneration: (body: GenerationRequest) => request("/v1/generations", generationJobResponseSchema, { method: "POST", body }),
     generation: (id: string) => request(`/v1/generations/${encodeURIComponent(id)}`, generationJobResponseSchema),
+    /** Currently queued or running jobs across all screens and devices. */
+    activeGenerations: () => request("/v1/generations?status=active&limit=20", generationJobListSchema),
     /** Stop a job: finished outputs are kept and charged, the rest of the hold is returned. */
     cancelGeneration: (id: string) => request(`/v1/generations/${encodeURIComponent(id)}/cancel`, generationJobResponseSchema, { method: "POST" }),
     referral: () => request("/v1/referrals", referralResponseSchema),
@@ -173,6 +178,12 @@ export const api = {
     /** Starts a shot's clip from its keyframe (charged by the second). RATE_LIMITED while too many jobs run. */
     generateClip: (id: string, shotId: string, body: StoryClipRequestInput = {}) =>
         request(`/v1/stories/${encodeURIComponent(id)}/shots/${encodeURIComponent(shotId)}/clip`, storyTakeResponseSchema, { method: "POST", body }),
+    /** Starts a server-side background batch (keyframes, voice lines, or clips) that survives closing the app. */
+    startStoryBatch: (id: string, body: StoryBatchRequestInput) =>
+        request(`/v1/stories/${encodeURIComponent(id)}/batches`, storyBatchResponseSchema, { method: "POST", body }),
+    /** Cancels a running server-side story batch so no further shots are queued. */
+    cancelStoryBatch: (id: string, batchId: string) =>
+        request(`/v1/stories/${encodeURIComponent(id)}/batches/${encodeURIComponent(batchId)}/cancel`, storyBatchResponseSchema, { method: "POST" }),
     /** Starts the story's render: its clips (or held keyframes), voice lines and captions. */
     renderStory: (id: string, body: StoryRenderRequestInput = {}) =>
         request(`/v1/stories/${encodeURIComponent(id)}/render`, storyTakeResponseSchema, { method: "POST", body }),

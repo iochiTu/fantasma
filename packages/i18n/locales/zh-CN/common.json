@@ -123,6 +123,22 @@
       "render": "你的短故事未能完成",
       "audio": "配音生成失败"
     },
-    "tapToOpen": "点按即可查看。"
+    "tapToOpen": "点按即可查看。",
+    "batchReady": "你的故事批量任务已完成",
+    "batchFailed": "你的故事批量任务已停止",
+    "batchSummary": "已完成 {{done}} / {{total}}"
+  },
+  "jobs": {
+    "title": "进行中的任务",
+    "active_other": "{{count}} 个进行中",
+    "empty": "暂无进行中的任务。",
+    "stop": "停止",
+    "stopping": "正在停止…",
+    "kinds": {
+      "image": "图片",
+      "video": "视频",
+      "audio": "语音",
+      "render": "合成"
+    }
   }
 }

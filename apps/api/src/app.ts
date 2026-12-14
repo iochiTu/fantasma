@@ -536,39 +536,50 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         return c.json(await services.stories.draftSceneShots(c.get("user"), c.req.param("id"), c.req.param("sceneId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }));
     });
 
-    /** A reference sheet for a character or a location: starts an image job, recorded as one of its takes. */
+    /** A reference sheet for a character or a location: starts an image job, recorded atomically as one of its takes. */
     app.post("/v1/stories/:id/sheets", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.generateSheet(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+        return c.json(await services.stories.generateSheet(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) }), 202);
     });
 
-    /** A shot's keyframe: starts an image job, recorded as one of the shot's takes. */
+    /** A shot's keyframe: starts an image job, recorded atomically as one of the shot's takes. */
     app.post("/v1/stories/:id/shots/:shotId/keyframes", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.generateKeyframe(c.get("user"), c.req.param("id"), c.req.param("shotId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+        return c.json(await services.stories.generateKeyframe(c.get("user"), c.req.param("id"), c.req.param("shotId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) }), 202);
     });
 
-    /** A shot's voice line: starts a speech job, recorded as one of the shot's voice takes. */
+    /** A shot's voice line: starts a speech job, recorded atomically as one of the shot's voice takes. */
     app.post("/v1/stories/:id/shots/:shotId/voice", async (c) => {
-        return c.json(await services.stories.generateVoiceLine(c.get("user"), c.req.param("id"), c.req.param("shotId"), { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+        return c.json(await services.stories.generateVoiceLine(c.get("user"), c.req.param("id"), c.req.param("shotId"), { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) }), 202);
     });
 
-    /** A shot's clip: starts a video job from its keyframe, recorded as one of the shot's clip takes. */
+    /** A shot's clip: starts a video job from its keyframe, recorded atomically as one of the shot's clip takes. */
     app.post("/v1/stories/:id/shots/:shotId/clip", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.generateClip(c.get("user"), c.req.param("id"), c.req.param("shotId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+        return c.json(await services.stories.generateClip(c.get("user"), c.req.param("id"), c.req.param("shotId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) }), 202);
+    });
+
+    /** Server-orchestrated background batch for missing keyframes, voice lines, or clips (continues after disconnect). */
+    app.post("/v1/stories/:id/batches", bodyLimit({ maxSize: 32 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json(await services.stories.startBatch(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+    });
+
+    /** Stops a running server-side story batch so no further shots are queued. */
+    app.post("/v1/stories/:id/batches/:batchId/cancel", async (c) => {
+        return c.json(await services.stories.cancelBatch(c.get("user"), c.req.param("id"), c.req.param("batchId")));
     });
 
     /** The story's render: its clips (or held keyframes), voice lines and captions joined, recorded as its render take. */
     app.post("/v1/stories/:id/render", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.renderStory(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+        return c.json(await services.stories.renderStory(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) }), 202);
     });
 
     /** The story's animatic: starts a render of its keyframes and voice lines, recorded as its animatic take. */
     app.post("/v1/stories/:id/animatic", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.renderAnimatic(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+        return c.json(await services.stories.renderAnimatic(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) }), 202);
     });
 
     /** Picks a shot's keyframe or clip. */
@@ -578,7 +589,9 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     });
 
     app.get("/v1/generations", async (c) => {
-        const rows = await store.listJobs(c.get("user").id, clampLimit(c.req.query("limit"), 20, 100));
+        const status = c.req.query("status");
+        if (status !== undefined && status !== "active") throw new ApiError("VALIDATION_FAILED", { status: ["invalid"] });
+        const rows = await store.listJobs(c.get("user").id, clampLimit(c.req.query("limit"), 20, 100), { activeOnly: status === "active" });
         return c.json({ jobs: await jobsToContract(store, rows, signerFor(c)) });
     });
 

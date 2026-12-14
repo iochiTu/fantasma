@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { animaticPlan, apiErrorSchema, storyRenderPlan, assetSchema, generationJobResponseSchema, meResponseSchema, shotVoiceLine, storyDraftResponseSchema, storyListResponseSchema, storyHasRunningTakes, storyResponseSchema, storySheetResponseSchema, storyTakeResponseSchema, type StoryRecord } from "@fantasmai/contracts";
+import { animaticPlan, apiErrorSchema, storyRenderPlan, assetSchema, generationJobListSchema, generationJobResponseSchema, meResponseSchema, shotVoiceLine, storyBatchResponseSchema, storyDraftResponseSchema, storyListResponseSchema, storyHasRunningTakes, storyResponseSchema, storySheetResponseSchema, storyTakeResponseSchema, type StoryRecord } from "@fantasmai/contracts";
 import { createMockAdapter, createMockChatProvider, type ChatProvider, type ChatRequest } from "@fantasmai/model-gateway";
 import { clipPrompt, keyframePrompt, keyframeRefs, parseScript, parseShots, resolveScript, sceneCountFor, sheetPrompt, shotCountFor, styleLine } from "../src/stories.ts";
 import type { Renderer, RenderInput } from "../src/render.ts";
@@ -951,4 +951,44 @@ test("keyframe prompts and references", () => {
     const prompt = keyframePrompt(record, scene, shot, { withRefs: false });
     for (const part of ["Shot: They look up", "Scene: Night", "Place: Forest: Forest", "Characters: Rojo: Rojo; Azul: an owl", "Style: anime film"]) assert.ok(prompt.includes(part), part);
     assert.ok(!prompt.includes("Camera:") && !prompt.includes("reference images"));
+});
+
+test("server-side story batches pace jobs, survive disconnect, support Idempotency-Key and active job filtering", async () => {
+    const s = setup({
+        chat: mockChat(),
+        adapters: (now) => ({ bfl: createMockAdapter({ provider: "bfl", delayMs: 500, now }) }),
+    });
+    const me = meResponseSchema.parse(await (await s.call("/v1/me")).json());
+    await s.services.store.grantCredits(me.user.id, 1000, "adjustment");
+    const created = await story(await create(s, { targetSec: 60 }));
+    const outlined = (await draft(await s.post(`/v1/stories/${created.id}/script/draft`, { version: created.version }))).story;
+    const shotted = (await draft(await s.post(`/v1/stories/${created.id}/scenes/${outlined.scenes[0].id}/shots/draft`, { version: outlined.version }))).story;
+    const shots = shotted.scenes[0].shots;
+    assert.ok(shots.length >= 2);
+
+    // Idempotency-Key on a single keyframe returns the exact same take without double-charging.
+    const idemHeaders = { "Idempotency-Key": "kf-once-1", "Content-Type": "application/json" };
+    const firstTry = storyTakeResponseSchema.parse(await (await s.call(`/v1/stories/${created.id}/shots/${shots[0].id}/keyframes`, { method: "POST", body: "{}", headers: idemHeaders })).json());
+    const secondTry = storyTakeResponseSchema.parse(await (await s.call(`/v1/stories/${created.id}/shots/${shots[0].id}/keyframes`, { method: "POST", body: "{}", headers: idemHeaders })).json());
+    assert.equal(secondTry.takeId, firstTry.takeId);
+
+    // GET /v1/generations?status=active returns only queued/running jobs.
+    const activeBefore = generationJobListSchema.parse(await (await s.call("/v1/generations?status=active")).json());
+    assert.equal(activeBefore.jobs.length, 1);
+
+    await s.advance(500);
+    await s.advance(500);
+    const activeAfter = generationJobListSchema.parse(await (await s.call("/v1/generations?status=active")).json());
+    assert.equal(activeAfter.jobs.length, 0);
+
+    // Server-side batch finishes all remaining missing keyframes automatically across runner ticks.
+    const started = storyBatchResponseSchema.parse(await (await s.post(`/v1/stories/${created.id}/batches`, { kind: "keyframe", notify: false })).json());
+    assert.equal(started.batch.total, shots.length - 1);
+    for (let i = 0; i < 8; i++) {
+        await s.advance(500);
+        await s.services.stories.advanceBatches();
+    }
+    const doneStory = await story(await s.call(`/v1/stories/${created.id}`));
+    assert.ok(doneStory.scenes[0].shots.every((shot) => Boolean(shot.keyframeAssetId)), "all shots received keyframes via server batch");
+    assert.equal(doneStory.batches[0]?.status, "completed");
 });

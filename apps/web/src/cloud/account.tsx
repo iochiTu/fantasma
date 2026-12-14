@@ -12,6 +12,7 @@ import { t } from "@workbench/lib/i18n";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import { useConfigStore } from "@workbench/stores/use-config-store";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
+import { ActiveJobsIndicator } from "./active-jobs";
 import { AgentsDialog } from "./agents";
 import { legalUrl } from "./config";
 import { BuyCreditsDialog, openBuyCredits } from "./billing";
@@ -170,6 +171,7 @@ export function registerAccountMenu(email: string, onSignOut: (force?: boolean) 
                 const style = target.variant === "canvas" ? { color: canvasThemes[useThemeStore.getState().theme].node.text } : undefined;
                 return [
                     ...items,
+                    { id: "builtin:fantasmai-jobs", type: "content", title: t("common:jobs.title"), content: <ActiveJobsIndicator style={style} /> },
                     { id: "builtin:fantasmai-credits", type: "content", title: t("common:credits.label"), content: <CreditsPill style={style} /> },
                     { id: "builtin:fantasmai-account", type: "content", title: t("workbench:cloud.account.menu"), content: <AccountMenu email={email} onSignOut={onSignOut} onDeleted={onDeleted} style={style} /> },
                 ];

@@ -11,6 +11,8 @@ import { useState } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
+import { useAuth } from "../auth";
+import { registerForPush } from "../push";
 import { storyChanged, useAsset, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
 import { BuyCreditsLink } from "./credits";
@@ -18,7 +20,6 @@ import { ClipPlayer } from "./media";
 import { Failure, StepNav, useFieldStyle } from "./story";
 import { Keyframe, THUMB, byOrder } from "./storyBoard";
 import { TILE, TakeTile } from "./storyCast";
-import { useStartQueue } from "./storyQueue";
 import { StoryVideo } from "./storyVoice";
 import { Card, Chip, PrimaryButton, Row, TextButton } from "./ui";
 
@@ -47,6 +48,7 @@ function clipsCost(model: ModelCatalogEntry | undefined, shots: Shot[]): number 
 export function ClipsStep({ story, reload, onBack, onDone }: { story: StoryRecord; reload: () => void; onBack: () => void; onDone: () => void }) {
     const { t, i18n } = useTranslation(["mobile", "common", "errors"]);
     const theme = useTheme();
+    const auth = useAuth();
     const available = useMe().data?.credits.available;
     const model = storyVideoModel(useModels().data?.models ?? []);
     const scenes = byOrder(story.scenes);
@@ -60,19 +62,27 @@ export function ClipsStep({ story, reload, onBack, onDone }: { story: StoryRecor
     const [open, setOpen] = useState<string>();
     const [confirm, setConfirm] = useState(false);
     const [failure, setFailure] = useState<unknown>();
-    const { queue, active, waiting, enqueue, stop } = useStartQueue<"clip">({
-        story, shots, running: runningClips(shots), onFailure: setFailure,
-        needs: (_kind, shot) => needsClip(shot),
-        // A "continue" shot waits while the clip it picks up from is being made, queued or just started.
-        ready: (_kind, shot, pending) => {
-            const previous = continuesFrom(shots, shot);
-            return !previous || Boolean(previous.clipAssetId) || !(shotClipRunning(previous) || pending.some((item) => item.shotId === previous.id));
+
+    const clipBatch = story.batches.find((batch) => batch.kind === "clip" && batch.status === "running");
+    const startBatch = useMutation({
+        mutationFn: (shotIds: string[]) => api.startStoryBatch(story.id, { kind: "clip", shotIds, modelId: model?.id, notify: true }),
+        onMutate: () => {
+            setFailure(undefined);
+            if (auth.status === "signedIn") void registerForPush({ account: auth.userId, ask: true });
         },
-        start: (_kind, shot) => api.generateClip(story.id, shot.id, { modelId: model?.id }),
+        onSuccess: ({ story: next }) => storyChanged(next, { charged: true }),
+        onError: setFailure,
     });
+    const cancelBatch = useMutation({
+        mutationFn: (batchId: string) => api.cancelStoryBatch(story.id, batchId),
+        onSuccess: ({ story: next }) => storyChanged(next),
+        onError: setFailure,
+    });
+
     const number = (value: number) => formatNumber(i18n.language, value);
     const running = runningClips(shots);
-    const busy = running > 0 || waiting("clip") > 0;
+    const waitingClips = clipBatch ? Math.max(0, clipBatch.pending - running) : 0;
+    const busy = running > 0 || Boolean(clipBatch);
     const credits = clipsCost(model, missing);
     const short = credits !== undefined && available !== undefined && available < credits;
     const seconds = missing.reduce((sum, shot) => sum + shot.durationSec, 0);
@@ -84,9 +94,9 @@ export function ClipsStep({ story, reload, onBack, onDone }: { story: StoryRecor
             {busy ? <>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
                     <ActivityIndicator color={theme.text} />
-                    <Text style={{ flex: 1, color: theme.textMuted, fontSize: 14 }}>{t("story.clipsProgress", { running: number(running), waiting: number(waiting("clip")) })}</Text>
+                    <Text style={{ flex: 1, color: theme.textMuted, fontSize: 14 }}>{t("story.clipsProgress", { running: number(running), waiting: number(waitingClips) })}</Text>
                 </View>
-                {waiting("clip") ? <TextButton label={t("story.stopStarting")} onPress={() => stop("clip")} /> : null}
+                {clipBatch ? <TextButton label={t("story.stopStarting")} disabled={cancelBatch.isPending} onPress={() => cancelBatch.mutate(clipBatch.id)} /> : null}
             </> : missing.length ? confirm ? <>
                 <Text style={{ color: theme.text, fontSize: 15 }}>{t("story.makeClipsConfirm", { count: missing.length })}</Text>
                 <Text style={{ color: theme.text, fontSize: 15, fontWeight: "700" }}>
@@ -98,14 +108,14 @@ export function ClipsStep({ story, reload, onBack, onDone }: { story: StoryRecor
                     <Text style={{ color: theme.danger, fontSize: 13, textAlign: "center" }}>{t("errors:INSUFFICIENT_CREDITS")}</Text>
                     <BuyCreditsLink />
                 </> : null}
-                <PrimaryButton label={t("story.startClips")} disabled={short} onPress={() => { setConfirm(false); enqueue("clip", missing.map((shot) => shot.id)); }} />
+                <PrimaryButton label={t("story.startClips")} disabled={short || startBatch.isPending} onPress={() => { setConfirm(false); startBatch.mutate(missing.map((shot) => shot.id)); }} />
                 <TextButton label={t("common:actions.cancel")} onPress={() => setConfirm(false)} />
-            </> : <PrimaryButton label={t("story.makeClips", { count: missing.length })} disabled={!model} onPress={() => setConfirm(true)} />
+            </> : <PrimaryButton label={t("story.makeClips", { count: missing.length })} disabled={!model || startBatch.isPending} onPress={() => setConfirm(true)} />
                 : null}
             {shots.length > keyed.length ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.clipsNeedKeyframes", { count: shots.length - keyed.length })}</Text> : null}
             {!model ? <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("errors:MODEL_UNAVAILABLE")}</Text> : null}
         </Card>
-        <RenderCard story={story} busy={queue.length > 0 || active > 0} reload={reload} />
+        <RenderCard story={story} busy={busy} reload={reload} />
         {scenes.map((scene, index) => <SceneClips key={scene.id} story={story} scene={scene} index={index} open={open} shots={shots}
             onToggle={(id) => setOpen(open === id ? undefined : id)} model={model} onFailure={setFailure} />)}
         {failure ? <Failure error={failure} reload={reload} /> : null}

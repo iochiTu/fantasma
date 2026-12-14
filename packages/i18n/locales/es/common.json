@@ -127,6 +127,23 @@
       "render": "No se pudo terminar tu historia corta",
       "audio": "No se pudo crear tu locución"
     },
-    "tapToOpen": "Toca para abrirlo."
+    "tapToOpen": "Toca para abrirlo.",
+    "batchReady": "Tu lote de historia está listo",
+    "batchFailed": "Tu lote de historia se detuvo",
+    "batchSummary": "{{done}} de {{total}} terminados"
+  },
+  "jobs": {
+    "title": "Tareas activas",
+    "active_one": "{{count}} en curso",
+    "active_other": "{{count}} en curso",
+    "empty": "No hay tareas activas.",
+    "stop": "Detener",
+    "stopping": "Deteniendo…",
+    "kinds": {
+      "image": "Imagen",
+      "video": "Video",
+      "audio": "Voz",
+      "render": "Renderizado"
+    }
   }
 }
