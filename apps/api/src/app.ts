@@ -24,6 +24,7 @@ import { i18nFor, requestLocale } from "./i18n";
 import { renderLegalPage } from "./legal";
 import { createAgentMcpServer } from "./mcp";
 import { openApiDocument } from "./openapi";
+import { ConnectionLimiter, RateLimiter } from "./rate-limit";
 import { assetToContract, jobToContract, jobsToContract, type Signer } from "./serialize";
 import type { Services } from "./services";
 import type { UserRow } from "./store";
@@ -77,8 +78,10 @@ function decodeCursor(cursor: string | undefined) {
 }
 
 export function createApp(services: Services) {
-    const { config, store, catalog, jobs, events, auth, blobs, text, billing, storeBilling, assets, account, push, now } = services;
+    const { config, database, store, catalog, jobs, events, auth, blobs, text, billing, storeBilling, assets, account, push, now } = services;
     const app = new Hono<Env>();
+    const rateLimiter = new RateLimiter(now);
+    const sseLimiter = new ConnectionLimiter();
 
     // File links go straight to storage where it can presign them (R2/S3). Otherwise the API serves the file, through
     // a link signed for the origin the client used unless a public base URL is configured.
@@ -156,10 +159,36 @@ export function createApp(services: Services) {
         c.set("user", user);
         await next();
     };
-    app.use("/v1/*", authenticate);
-    app.use(MCP_PATH, authenticate);
+    const rateLimit = async (c: Context<Env>, next: () => Promise<void>) => {
+        if (!config.rateLimits.enabled || c.req.path === "/v1/billing/webhook" || c.req.path === "/v1/billing/store/webhook" || c.req.path.startsWith("/v1/files/")) return next();
+        const actor = c.get("apiKeyId") ? `key:${c.get("apiKeyId")}`
+            : c.get("user") ? `user:${c.get("user").id}`
+                : `ip:${c.req.header("Fly-Client-IP") ?? c.req.header("X-Forwarded-For")?.split(",")[0].trim() ?? "anon"}`;
+        const general = rateLimiter.check(`api:${actor}`, config.rateLimits.apiPerMin, 60_000);
+        if (!general.allowed) {
+            c.header("Retry-After", String(general.retryAfterSec));
+            throw new ApiError("RATE_LIMITED");
+        }
+        if (c.req.method === "POST" && (c.req.path === "/v1/generations" || c.req.path === "/v1/renders")) {
+            const gen = rateLimiter.check(`gen:${actor}`, config.rateLimits.generationPerMin, 60_000);
+            if (!gen.allowed) {
+                c.header("Retry-After", String(gen.retryAfterSec));
+                throw new ApiError("RATE_LIMITED");
+            }
+        }
+        await next();
+    };
+    app.use("/v1/*", authenticate, rateLimit);
+    app.use(MCP_PATH, authenticate, rateLimit);
 
-    app.get("/health", (c) => c.json({ ok: true }));
+    app.get("/health", async (c) => {
+        try {
+            await database.query("SELECT 1");
+            return c.json({ ok: true });
+        } catch {
+            return c.json({ ok: false }, 503);
+        }
+    });
 
     // Privacy policy and terms as public pages, for the store listings and the web (?locale= picks the language).
     app.get("/legal/:document", (c) => {
@@ -531,12 +560,11 @@ export function createApp(services: Services) {
         return c.json({ job: await jobToContract(store, job, signerFor(c)) });
     });
 
-    /** Stop a job: finished outputs are kept and charged; the rest of the hold is returned. */
+    /** Stop a job: finished outputs are kept and charged; the rest of the hold is returned (up to daily video cancel cap). */
     app.post("/v1/generations/:id/cancel", async (c) => {
         const user = c.get("user");
-        const job = await store.cancelJob(c.req.param("id"), user.id);
+        const job = await jobs.cancel(c.req.param("id"), user.id);
         if (!job) throw new ApiError("NOT_FOUND");
-        events.publish(user.id, job.id);
         return c.json({ job: await jobToContract(store, job, signerFor(c)) });
     });
 
@@ -546,6 +574,8 @@ export function createApp(services: Services) {
      */
     app.get("/v1/events", (c) => {
         const user = c.get("user");
+        const release = config.rateLimits.enabled ? sseLimiter.acquire(user.id, config.rateLimits.maxSsePerUser) : () => undefined;
+        if (!release) throw new ApiError("RATE_LIMITED");
         const sign = signerFor(c);
         return streamSSE(c, async (stream) => {
             const unsubscribe = events.subscribe(user.id, (jobId) => {
@@ -554,12 +584,16 @@ export function createApp(services: Services) {
                     if (job && !stream.aborted) await stream.writeSSE({ event: "job", data: JSON.stringify({ job: await jobToContract(store, job, sign) }) });
                 })().catch(() => undefined);
             });
-            stream.onAbort(unsubscribe);
-            while (!stream.aborted) {
-                await stream.writeSSE({ event: "ping", data: "" });
-                await stream.sleep(20_000);
+            const cleanup = () => { unsubscribe(); release(); };
+            stream.onAbort(cleanup);
+            try {
+                while (!stream.aborted) {
+                    await stream.writeSSE({ event: "ping", data: "" });
+                    await stream.sleep(20_000);
+                }
+            } finally {
+                cleanup();
             }
-            unsubscribe();
         });
     });
 

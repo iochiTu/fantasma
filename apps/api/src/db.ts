@@ -107,11 +107,12 @@ const loadPGlite = async () => (await import("@electric-sql/pglite")).PGlite;
  * URL (`sslmode=verify-full` for a server with a public certificate, e.g. Neon; none on a private network).
  */
 export function poolConfig(url: string, ca?: string): pg.PoolConfig {
-    if (!ca) return { connectionString: url, max: 10 };
+    const base: pg.PoolConfig = { max: 10, connectionTimeoutMillis: 10_000, idleTimeoutMillis: 30_000, statement_timeout: 15_000 };
+    if (!ca) return { ...base, connectionString: url };
     // node-postgres lets TLS settings in the URL replace `ssl`, so they make way for the CA.
     const parsed = new URL(url);
     for (const name of ["sslmode", "sslrootcert", "sslcert", "sslkey", "uselibpqcompat"]) parsed.searchParams.delete(name);
-    return { connectionString: parsed.toString(), max: 10, ssl: { ca, rejectUnauthorized: true } };
+    return { ...base, connectionString: parsed.toString(), ssl: { ca, rejectUnauthorized: true } };
 }
 
 /** Opens the database and brings its schema up to date. */
@@ -561,5 +562,20 @@ const MIGRATIONS = [
     -- Who closed a content report, and when.
     ALTER TABLE content_reports ADD COLUMN resolved_at TIMESTAMPTZ;
     ALTER TABLE content_reports ADD COLUMN resolved_by TEXT;
+    `,
+    `
+    -- Payment intent id on Stripe purchases (for charge.refunded and charge.dispute.created webhooks),
+    -- plus indexes for hot user, runner, billing and admin queries.
+    ALTER TABLE purchases ADD COLUMN payment_intent_id TEXT;
+    CREATE INDEX purchases_payment_intent ON purchases(payment_intent_id) WHERE payment_intent_id IS NOT NULL;
+    CREATE INDEX purchases_paid_at ON purchases(paid_at) WHERE paid_at IS NOT NULL;
+    CREATE INDEX purchases_refunded_at ON purchases(refunded_at) WHERE refunded_at IS NOT NULL;
+    CREATE INDEX jobs_user_open ON jobs(user_id) WHERE status IN ('queued', 'running');
+    CREATE INDEX jobs_seq_desc ON jobs(seq DESC);
+    CREATE INDEX jobs_user_canceled_video ON jobs(user_id, finished_at) WHERE kind = 'video' AND status = 'canceled';
+    CREATE INDEX job_tasks_submitted_provider ON job_tasks(provider) WHERE status = 'submitted';
+    CREATE INDEX text_requests_seq_desc ON text_requests(seq DESC);
+    CREATE INDEX credit_entries_created ON credit_entries(created_at);
+    CREATE INDEX assets_user_kind ON assets(user_id, kind, created_at DESC, id DESC);
     `,
 ];

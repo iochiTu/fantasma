@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { API_KEY_PREFIX, isFinishedStatus, type ApiKey, type AssetImport } from "@fantasmai/contracts";
+import type { ApiConfig } from "./config";
 import type { BlobStore } from "./blobs";
 import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
@@ -63,7 +64,7 @@ export function apiKeyMayUse(method: string, path: string): boolean {
 /** Largest upload: reference images and first/last frames (PNG, JPEG or WebP), or music for renders. */
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
-type AssetDeps = { store: Store; blobs: BlobStore; fetchRemote: RemoteFetcher; log?: Pick<Console, "info" | "error"> };
+type AssetDeps = { store: Store; blobs: BlobStore; fetchRemote: RemoteFetcher; config: Pick<ApiConfig, "assetQuotaBytes" | "paidAssetQuotaBytes">; log?: Pick<Console, "info" | "error"> };
 type UploadKind = "image" | "audio";
 
 /** Saves files a user (or their agent) sends: images for references or video frames, audio for music beds. */
@@ -81,6 +82,8 @@ export class AssetService {
         if (!type) throw new ApiError("VALIDATION_FAILED", { [field]: ["unsupported_type"] });
         // A raw upload that is too large reads as the whole body being too large, as before JSON imports existed.
         if (bytes.length > MAX_IMAGE_BYTES) throw new ApiError("VALIDATION_FAILED", { [field === "file" ? "_" : field]: ["too_large"] });
+        const quota = (await this.deps.store.hasPaidPurchase(userId)) ? this.deps.config.paidAssetQuotaBytes : this.deps.config.assetQuotaBytes;
+        if ((await this.deps.store.assetUsageBytes(userId)) + bytes.length > quota) throw new ApiError("STORAGE_QUOTA_EXCEEDED");
         const id = `a_${randomUUID()}`;
         const storageKey = `${userId}/${id}.${type.extension}`;
         await this.deps.blobs.put(storageKey, bytes, type.contentType);

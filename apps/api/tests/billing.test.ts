@@ -187,12 +187,22 @@ test("the Stripe provider opens Checkout in the user's language and verifies rea
 
     const payload = JSON.stringify({
         id: "evt_1", object: "event", type: "checkout.session.completed",
-        data: { object: { id: "cs_test_1", object: "checkout.session", client_reference_id: pending.id, status: "complete", payment_status: "paid" } },
+        data: { object: { id: "cs_test_1", object: "checkout.session", client_reference_id: pending.id, payment_intent: "pi_test_1", status: "complete", payment_status: "paid" } },
     });
-    const post = (signature: string) => s.app.request("/v1/billing/webhook", { method: "POST", body: payload, headers: { "Stripe-Signature": signature, "Content-Type": "application/json" } });
-    assert.equal((await post(await Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret: "whsec_wrong" }))).status, 400);
-    assert.equal((await post(await Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret }))).status, 200);
+    const post = (body: string, signature: string) => s.app.request("/v1/billing/webhook", { method: "POST", body, headers: { "Stripe-Signature": signature, "Content-Type": "application/json" } });
+    assert.equal((await post(payload, await Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret: "whsec_wrong" }))).status, 400);
+    assert.equal((await post(payload, await Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret }))).status, 200);
     assert.equal(await balance(s), 600);
+
+    // charge.refunded matches by payment_intent and takes back credits once; replaying checkout.completed does not un-refund.
+    const refundPayload = JSON.stringify({
+        id: "evt_2", object: "event", type: "charge.refunded",
+        data: { object: { id: "ch_test_1", object: "charge", payment_intent: "pi_test_1", refunded: true, amount_refunded: 500 } },
+    });
+    assert.equal((await post(refundPayload, await Stripe.webhooks.generateTestHeaderStringAsync({ payload: refundPayload, secret }))).status, 200);
+    assert.equal(await balance(s), 100);
+    assert.equal((await post(payload, await Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret }))).status, 200);
+    assert.equal(await balance(s), 100, "replaying completed checkout after refund does not re-credit");
 });
 
 test("packs are configured as credits:price in one currency", () => {

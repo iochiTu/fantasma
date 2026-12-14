@@ -613,6 +613,7 @@ export class StoryService {
     async draftScript(user: UserRow, storyId: string, input: unknown, { apiKeyId }: Options): Promise<{ story: StoryRecord; credits: number }> {
         const { version } = storyScriptDraftRequestSchema.parse(input);
         const story = await this.current(user.id, storyId, version);
+        await this.requireDraftCredits(user.id);
         await this.moderate([story.idea, story.logline]);
         const { value: draft, credits } = await this.ask(user, {
             system: scriptPrompt(story), userText: story.idea, maxTokens: 4000, apiKeyId,
@@ -658,6 +659,7 @@ export class StoryService {
         const video = videoModelId ? catalog.get(videoModelId) : undefined;
         if (videoModelId && (!video?.enabled || video.kind !== "video")) throw new ApiError("VALIDATION_FAILED", { videoModelId: ["not_found"] });
         const durations = video?.durationsSec?.length ? video.durationsSec : FALLBACK_CLIP_SECONDS;
+        await this.requireDraftCredits(user.id);
         await this.moderate([scene.title, scene.summary, note ?? ""]);
         const { value: shots, credits } = await this.ask(user, {
             system: shotsPrompt(story, scene, durations, note), userText: `${scene.title}\n${scene.summary}`, maxTokens: 6000, apiKeyId,
@@ -699,6 +701,15 @@ export class StoryService {
         if (!ids.length) return;
         const found = await this.deps.store.assetsByIds(userId, ids);
         if (ids.some((id) => !found.some((asset) => asset.id === id && asset.kind === kind))) throw new ApiError("VALIDATION_FAILED", { [field]: ["not_found"] });
+    }
+
+    private async requireDraftCredits(userId: string) {
+        const { catalog, store } = this.deps;
+        const model = catalog.get(DRAFT_MODEL);
+        const provider = model?.enabled ? catalog.chat(model.provider) : undefined;
+        if (!model || !provider) throw new ApiError("MODEL_UNAVAILABLE");
+        if (provider.mode === "mock") return;
+        if ((await store.balance(userId)).available <= 0) throw new ApiError("INSUFFICIENT_CREDITS");
     }
 
     private async moderate(texts: string[]) {

@@ -117,7 +117,7 @@ export function createOpenAICompatibleProvider(options: OpenAICompatibleOptions)
             response = await fetchImpl(url, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}`, ...headers },
-                body: JSON.stringify({ ...extraBody, ...request }),
+                body: JSON.stringify({ ...request, ...extraBody }),
                 signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
             });
         } catch (error) {
@@ -151,6 +151,7 @@ export function createOpenAICompatibleProvider(options: OpenAICompatibleOptions)
             for await (const chunk of sseObjects(response.body)) {
                 const error = streamError(chunk);
                 if (error) throw error;
+                if (blocked(chunk)) throw new GatewayError("MODERATION_BLOCKED", "content filter");
                 yield chunk;
             }
         },

@@ -136,12 +136,15 @@ export class JobService {
         if (Object.keys(issues).length) throw new ApiError("VALIDATION_FAILED", issues);
         await this.checkInputAssets(user, request);
 
+        const credits = estimateCredits(model, request);
+        if (credits === null) throw new ApiError("MODEL_UNAVAILABLE");
+        // Verify balance, concurrency, and API key cap before calling external prompt moderation.
+        await this.precheck(user, credits, options.apiKeyId);
+
         // A speech request's "prompt" is the words it reads.
         const prompt = request.kind === "audio" ? request.text : request.prompt;
         if (!(await moderator.checkPrompt(prompt)).allowed) throw new ApiError("MODERATION_BLOCKED");
 
-        const credits = estimateCredits(model, request);
-        if (credits === null) throw new ApiError("MODEL_UNAVAILABLE");
         const outputs = request.kind === "image" ? request.count : 1;
         return this.queue(user, {
             kind: request.kind,
@@ -198,10 +201,12 @@ export class JobService {
         if (durationSec !== null && durationSec > RENDER_LIMITS.maxDurationSec) add("clips", "too_long");
         if (Object.keys(fields).length || durationSec === null) throw new ApiError("VALIDATION_FAILED", fields);
 
+        const credits = renderCredits(durationSec);
+        await this.precheck(user, credits, options.apiKeyId);
+
         const text = [request.title, ...request.captions.map((cue) => cue.text)].filter(Boolean).join("\n");
         if (text && !(await moderator.checkPrompt(text)).allowed) throw new ApiError("MODERATION_BLOCKED");
 
-        const credits = renderCredits(durationSec);
         return this.queue(user, {
             kind: "render",
             modelId: RENDER_MODEL_ID,
@@ -212,6 +217,25 @@ export class JobService {
             heldCredits: credits,
             taskCredits: [credits],
         }, options);
+    }
+
+    /** Cancels a job, enforces the daily video cancel cap, and notifies remote providers best-effort. */
+    async cancel(jobId: string, userId: string): Promise<JobRow | undefined> {
+        const { store, catalog, config, events } = this.deps;
+        const result = await store.cancelJobWithTasks(jobId, userId, { maxVideoCancelsPerDay: config.maxVideoCancelsPerDay });
+        if (!result) return undefined;
+        events.publish(userId, result.job.id);
+        for (const task of result.canceledTasks) {
+            if (!task.handle) continue;
+            const adapter = catalog.adapter(task.provider);
+            if (adapter?.cancel) void adapter.cancel(task.handle).catch(() => undefined);
+        }
+        return result.job;
+    }
+
+    private async precheck(user: UserRow, credits: number, apiKeyId?: string) {
+        const check = await this.deps.store.canQueueJob(user.id, { credits, maxActiveJobs: this.deps.config.maxActiveJobsPerUser, apiKeyId });
+        if (!check.ok) throw new ApiError(check.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS" : check.reason === "key_limit" ? "API_KEY_LIMIT_REACHED" : "RATE_LIMITED");
     }
 
     /** Holds the credits and saves the job and its tasks, then wakes the runner. */

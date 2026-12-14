@@ -3,7 +3,7 @@ import path from "node:path";
 export type AuthConfig =
     | { mode: "dev" }
     /** secretKey (sb_secret_…): lets the API delete a user's sign-in when they delete their account. */
-    | { mode: "supabase"; url: string; publishableKey?: string; secretKey?: string };
+    | { mode: "supabase"; url: string; publishableKey?: string; secretKey?: string; allowLegacyHs256?: boolean };
 
 export type ApiConfig = {
     production: boolean;
@@ -35,6 +35,18 @@ export type ApiConfig = {
     corsOrigins: string[];
     /** Space each user's synced web workspace may use. */
     syncQuotaBytes: number;
+    /** Space each user's uploaded/generated assets may use (free accounts, and accounts with a paid purchase). */
+    assetQuotaBytes: number;
+    paidAssetQuotaBytes: number;
+    /** Max already-submitted video jobs one user may cancel for a refund per 24 hours. */
+    maxVideoCancelsPerDay: number;
+    /** Per-instance HTTP and SSE rate limits (disabled in tests unless enabled explicitly). */
+    rateLimits: {
+        enabled: boolean;
+        apiPerMin: number;
+        generationPerMin: number;
+        maxSsePerUser: number;
+    };
     /** EXPO_ACCESS_TOKEN: needed to send push notifications only if the EAS project turns on enhanced push security. */
     expoAccessToken?: string;
     /**
@@ -84,8 +96,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     // Without it, file links and OAuth metadata name whatever Host the request claimed.
     if (production && !/^https:\/\/[^/]+/.test(env.PUBLIC_BASE_URL ?? "")) throw new Error("[api] Set PUBLIC_BASE_URL in production to the API's https address: file links and OAuth metadata use it.");
     if (production && !env.DATABASE_URL) throw new Error("[api] Set DATABASE_URL in production: the embedded database is for development only.");
+    const corsOrigins = env.CORS_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean) ?? [];
+    if (production && !corsOrigins.length) throw new Error("[api] Set CORS_ORIGINS in production: an empty list allows localhost origins only.");
     const auth: AuthConfig = mode === "supabase"
-        ? { mode, url: supabaseUrl!, publishableKey: env.SUPABASE_PUBLISHABLE_KEY || undefined, ...(env.SUPABASE_SECRET_KEY ? { secretKey: env.SUPABASE_SECRET_KEY } : {}) }
+        ? {
+            mode,
+            url: supabaseUrl!,
+            publishableKey: env.SUPABASE_PUBLISHABLE_KEY || undefined,
+            ...(env.SUPABASE_SECRET_KEY ? { secretKey: env.SUPABASE_SECRET_KEY } : {}),
+            ...(env.SUPABASE_ALLOW_LEGACY_HS256 === "1" ? { allowLegacyHs256: true } : {}),
+        }
         : { mode };
     return {
         production,
@@ -106,8 +126,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         },
         maxActiveJobsPerUser: int(env.MAX_ACTIVE_JOBS_PER_USER, 4),
         maxActiveTextPerUser: int(env.MAX_ACTIVE_TEXT_PER_USER, 6),
-        corsOrigins: env.CORS_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean) ?? [],
+        corsOrigins,
         syncQuotaBytes: int(env.SYNC_QUOTA_MB, 2048) * 1024 * 1024,
+        assetQuotaBytes: int(env.ASSET_QUOTA_MB, 2048) * 1024 * 1024,
+        paidAssetQuotaBytes: int(env.ASSET_QUOTA_PAID_MB, 20_480) * 1024 * 1024,
+        maxVideoCancelsPerDay: int(env.MAX_VIDEO_CANCELS_PER_DAY, 5),
+        rateLimits: {
+            enabled: env.RATE_LIMITS !== "0",
+            apiPerMin: int(env.RATE_LIMIT_API_PER_MIN, 120),
+            generationPerMin: int(env.RATE_LIMIT_GENERATION_PER_MIN, 20),
+            maxSsePerUser: int(env.MAX_SSE_PER_USER, 5),
+        },
         ...(env.EXPO_ACCESS_TOKEN ? { expoAccessToken: env.EXPO_ACCESS_TOKEN } : {}),
         admins: parseAdmins(env.ADMINS),
     };
@@ -132,6 +161,10 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
         maxActiveTextPerUser: 4,
         corsOrigins: [],
         syncQuotaBytes: 10 * 1024 * 1024,
+        assetQuotaBytes: 50 * 1024 * 1024,
+        paidAssetQuotaBytes: 500 * 1024 * 1024,
+        maxVideoCancelsPerDay: 5,
+        rateLimits: { enabled: false, apiPerMin: 120, generationPerMin: 20, maxSsePerUser: 5 },
         admins: [],
         ...overrides,
     };

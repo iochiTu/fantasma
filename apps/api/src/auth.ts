@@ -20,13 +20,14 @@ type Claims = JWTPayload & { email?: unknown; role?: unknown; is_anonymous?: unk
 /**
  * Supabase Auth's OAuth 2.1 server issues ordinary user access tokens plus a `client_id` claim. The
  * authorization-code exchange is recorded in `amr` ("oauth_provider/authorization_code") with the time the
- * grant was made; refreshed tokens keep it. Older tokens without it fall back to their issue time.
+ * grant was made; refreshed tokens keep it. Tokens without an OAuth `amr` entry get 0 so a refreshed token
+ * can never bypass a prior revocation (revoked_at > 0).
  */
 export function oauthGrant(claims: Claims): OAuthGrantInfo | undefined {
     if (typeof claims.client_id !== "string" || !claims.client_id) return undefined;
     const amr = Array.isArray(claims.amr) ? claims.amr as { method?: unknown; timestamp?: unknown }[] : [];
     const grant = amr.find((entry) => typeof entry?.method === "string" && entry.method.startsWith("oauth_provider/") && typeof entry.timestamp === "number");
-    const seconds = grant ? grant.timestamp as number : typeof claims.iat === "number" ? claims.iat : 0;
+    const seconds = grant ? grant.timestamp as number : 0;
     return { clientId: claims.client_id, authorizedAt: seconds * 1000 };
 }
 
@@ -62,6 +63,8 @@ export type SupabaseAuthOptions = {
      * can't be checked locally, so they're checked with Supabase Auth's /user endpoint instead.
      */
     publishableKey?: string;
+    /** Opt-in for legacy HS256 /user lookups (defaults to true only when publishableKey is passed explicitly). */
+    allowLegacyHs256?: boolean;
     /** Signing keys; defaults to the project's JWKS endpoint. Tests pass a local key set. */
     keys?: JWTVerifyGetKey;
     fetch?: (input: string, init?: RequestInit) => Promise<Response>;
@@ -77,10 +80,13 @@ const LEGACY_CACHE_MS = 60_000;
  * project's asymmetric keys are verified locally against its JWKS (cached ~10 minutes, as Supabase
  * advises). Only real users count: anonymous sign-ins and other roles are rejected.
  */
-export function supabaseAuthenticator({ url, publishableKey, keys, fetch = globalThis.fetch, now = Date.now }: SupabaseAuthOptions): Authenticator {
+export function supabaseAuthenticator({ url, publishableKey, allowLegacyHs256 = Boolean(publishableKey), keys, fetch = globalThis.fetch, now = Date.now }: SupabaseAuthOptions): Authenticator {
     const issuer = `${url.replace(/\/$/, "")}/auth/v1`;
     const jwks = keys ?? createRemoteJWKSet(new URL(`${issuer}/.well-known/jwks.json`), { cacheMaxAge: 10 * 60_000, cooldownDuration: 30_000 });
     const legacyChecks = new Map<string, { identity: AuthIdentity | null; until: number }>();
+    let legacyWindowResetAt = 0;
+    let legacyWindowCalls = 0;
+    const MAX_LEGACY_CHECKS_PER_MIN = 20;
 
     function identity(claims: Claims): AuthIdentity | null {
         if (typeof claims.sub !== "string" || !claims.sub || claims.is_anonymous === true || claims.role !== "authenticated") return null;
@@ -89,10 +95,18 @@ export function supabaseAuthenticator({ url, publishableKey, keys, fetch = globa
     }
 
     async function checkLegacy(token: string): Promise<AuthIdentity | null> {
-        if (!publishableKey) return null;
+        if (!allowLegacyHs256 || !publishableKey) return null;
+        const ts = now();
         const cacheKey = createHash("sha256").update(token).digest("base64url");
         const cached = legacyChecks.get(cacheKey);
-        if (cached && cached.until > now()) return cached.identity;
+        if (cached && cached.until > ts) return cached.identity;
+        // Cap uncached outbound /user lookups so forged HS256 JWTs cannot amplify into an outbound DoS.
+        if (ts >= legacyWindowResetAt) {
+            legacyWindowResetAt = ts + 60_000;
+            legacyWindowCalls = 0;
+        }
+        if (legacyWindowCalls >= MAX_LEGACY_CHECKS_PER_MIN) return null;
+        legacyWindowCalls++;
         const response = await fetch(`${issuer}/user`, { headers: { apikey: publishableKey, Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5000) });
         // Anything other than a clear yes or no means Supabase is unreachable: fail the request, don't sign the user out.
         if (response.status !== 200 && response.status !== 401 && response.status !== 403) throw new Error(`Supabase Auth /user returned HTTP ${response.status}`);
@@ -101,7 +115,7 @@ export function supabaseAuthenticator({ url, publishableKey, keys, fetch = globa
         const oauth = user?.id ? oauthGrant(decodeJwt(token) as Claims) : undefined;
         const result = user?.id && !user.is_anonymous ? { externalId: `supabase:${user.id}`, email: user.email || undefined, ...(oauth ? { oauth } : {}) } : null;
         if (legacyChecks.size > 10_000) legacyChecks.clear();
-        legacyChecks.set(cacheKey, { identity: result, until: now() + LEGACY_CACHE_MS });
+        legacyChecks.set(cacheKey, { identity: result, until: ts + LEGACY_CACHE_MS });
         return result;
     }
 

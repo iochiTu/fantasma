@@ -36,12 +36,14 @@ export function createChatModerator({ provider, model, log = console, timeoutMs 
     return {
         async checkPrompt(prompt) {
             try {
+                // Strip tag delimiters so user prompts cannot close the <prompt> block to inject instructions.
+                const safePrompt = prompt.replace(/<\/?prompt>/gi, "");
                 const completion = await provider.complete({
                     model,
                     max_tokens: 400,
                     messages: [
                         { role: "system", content: POLICY },
-                        { role: "user", content: `<prompt>\n${prompt}\n</prompt>` },
+                        { role: "user", content: `<prompt>\n${safePrompt}\n</prompt>` },
                     ],
                 }, { signal: AbortSignal.timeout(timeoutMs) });
                 const verdict = /^\s*(ALLOW|BLOCK)\b/i.exec(chatText(completion))?.[1]?.toUpperCase();

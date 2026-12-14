@@ -12,15 +12,19 @@ import type { PurchaseRow, Store, UserRow } from "./store";
  * added once either way.
  */
 
-/** What we need to know about a checkout. */
+/** What we need to know about a checkout (or a refund/dispute on a completed payment). */
 export type CheckoutState = {
     id: string;
     /** Our purchase id, as given when the checkout was created. */
     purchaseId?: string;
+    /** Stripe PaymentIntent id, stored to match later charge.refunded / charge.dispute.created webhooks. */
+    paymentIntentId?: string;
     status: "open" | "complete" | "expired";
     paid: boolean;
     /** A delayed payment method (e.g. a bank debit) reported that the payment failed. */
     failed?: boolean;
+    /** A paid charge was refunded or disputed; take the purchase's credits back once. */
+    refunded?: boolean;
 };
 
 export type CheckoutInput = {
@@ -64,6 +68,8 @@ const CREDIT_PACK_TAX_CODE = "txcd_10105001";
 /** Checkout Session events that change a purchase. */
 const CHECKOUT_EVENTS = new Set(["checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed", "checkout.session.expired"]);
 
+const paymentIntentIdOf = (value: unknown): string | undefined => typeof value === "string" ? value : (value && typeof value === "object" && typeof (value as { id?: unknown }).id === "string" ? (value as { id: string }).id : undefined);
+
 export function stripePayments({ secretKey, webhookSecret, fetch }: { secretKey: string; webhookSecret?: string; fetch?: typeof globalThis.fetch }): PaymentProvider {
     const stripe = new Stripe(secretKey, {
         maxNetworkRetries: 2,
@@ -73,6 +79,7 @@ export function stripePayments({ secretKey, webhookSecret, fetch }: { secretKey:
     const state = (session: Stripe.Checkout.Session, failed = false): CheckoutState => ({
         id: session.id,
         purchaseId: session.client_reference_id ?? undefined,
+        paymentIntentId: paymentIntentIdOf(session.payment_intent),
         status: session.status === "complete" ? "complete" : session.status === "expired" ? "expired" : "open",
         paid: session.payment_status === "paid" || session.payment_status === "no_payment_required",
         failed,
@@ -108,8 +115,33 @@ export function stripePayments({ secretKey, webhookSecret, fetch }: { secretKey:
             } catch (error) {
                 throw new WebhookSignatureError(error instanceof Error ? error.message : String(error));
             }
-            if (!CHECKOUT_EVENTS.has(event.type)) return null;
-            return state(event.data.object as Stripe.Checkout.Session, event.type === "checkout.session.async_payment_failed");
+            if (CHECKOUT_EVENTS.has(event.type)) {
+                return state(event.data.object as Stripe.Checkout.Session, event.type === "checkout.session.async_payment_failed");
+            }
+            if (event.type === "charge.refunded") {
+                const charge = event.data.object as Stripe.Charge;
+                if (!charge.refunded && !(charge.amount_refunded > 0)) return null;
+                return {
+                    id: charge.id,
+                    purchaseId: charge.metadata?.purchase_id || undefined,
+                    paymentIntentId: paymentIntentIdOf(charge.payment_intent),
+                    status: "complete",
+                    paid: false,
+                    refunded: true,
+                };
+            }
+            if (event.type === "charge.dispute.created") {
+                const dispute = event.data.object as Stripe.Dispute;
+                return {
+                    id: dispute.id,
+                    purchaseId: dispute.metadata?.purchase_id || undefined,
+                    paymentIntentId: paymentIntentIdOf(dispute.payment_intent),
+                    status: "complete",
+                    paid: false,
+                    refunded: true,
+                };
+            }
+            return null;
         },
     };
 }
@@ -252,6 +284,20 @@ export class BillingService {
         if (!this.payments) throw new WebhookSignatureError("payments are off");
         const checkout = await this.payments.readWebhook(payload, signature);
         if (!checkout) return;
+        if (checkout.refunded) {
+            let row = checkout.paymentIntentId ? await this.store.purchaseByPaymentIntent(checkout.paymentIntentId) : undefined;
+            if (!row && checkout.purchaseId) {
+                const byId = await this.store.getPurchase(checkout.purchaseId);
+                if (byId && byId.provider === this.payments.name) row = byId;
+            }
+            if (!row) {
+                this.log.info("[api] refund/dispute webhook for a purchase we don't have", { eventId: checkout.id, paymentIntentId: checkout.paymentIntentId });
+                return;
+            }
+            const refunded = await this.store.refundPurchase(row.id);
+            if (refunded) this.log.info("[api] purchase refunded", { purchaseId: row.id, credits: row.credits });
+            return;
+        }
         let row = await this.store.purchaseByCheckout(checkout.id);
         // The webhook can only beat setPurchaseCheckout by a moment; fall back to our id if it does.
         if (!row && checkout.purchaseId) {
@@ -271,8 +317,8 @@ export class BillingService {
             return row;
         }
         if (checkout.paid) {
-            const paid = await this.store.completePurchase(row.id);
-            if (paid && row.status !== "paid") this.log.info("[api] purchase paid", { purchaseId: row.id, credits: row.credits });
+            const paid = await this.store.completePurchase(row.id, checkout.paymentIntentId);
+            if (paid && row.status !== "paid" && paid.status === "paid") this.log.info("[api] purchase paid", { purchaseId: row.id, credits: row.credits });
             return paid ?? row;
         }
         if (checkout.status === "expired") return await this.store.endPurchase(row.id, "expired") ?? row;

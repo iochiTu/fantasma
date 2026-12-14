@@ -272,9 +272,8 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         inputSchema: { id: z.string().min(1) },
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     }, ({ id }) => run(async () => {
-        const job = await store.cancelJob(id, user.id);
+        const job = await services.jobs.cancel(id, user.id);
         if (!job) throw new ApiError("NOT_FOUND");
-        services.events.publish(user.id, job.id);
         return { job: await jobToContract(store, job, sign) };
     }));
 

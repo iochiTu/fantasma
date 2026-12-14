@@ -81,7 +81,7 @@ export type ServiceOptions = {
 /** Wires the API's parts together. Tests pass fakes for adapters, fetch and the clock. */
 export function createServices({ config, database, adapters, chat, textModels, routes, models, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), storeBilling = null, blobs, log = console, fetchRemote = fetchPublicUrl, renderer = null, pushSender }: ServiceOptions): Services {
     auth ??= config.auth.mode === "supabase"
-        ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, fetch, now })
+        ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, allowLegacyHs256: Boolean(config.auth.allowLegacyHs256), fetch, now })
         : devAuthenticator;
     if (identities === undefined) {
         identities = config.auth.mode === "supabase" && config.auth.secretKey ? supabaseIdentityAdmin({ url: config.auth.url, secretKey: config.auth.secretKey, fetch }) : null;
@@ -102,7 +102,7 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const stories = new StoryService({ store, catalog, text, moderator, jobs });
     const billing = new BillingService({ store, payments, packs, config, now, log });
     const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
-    const assets = new AssetService({ store, blobs, fetchRemote, log });
+    const assets = new AssetService({ store, blobs, fetchRemote, config, log });
     const account = new AccountService({ store, blobs, events, identities, log });
     return { config, database, store, blobs, catalog, events, jobs, runner, text, shorts, stories, billing, storeBilling: iap, assets, account, push, auth, now };
 }

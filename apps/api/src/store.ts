@@ -22,8 +22,13 @@ export type TextRequestRecord = {
 
 export type ContentReportRow = { id: string; userId: string; assetId: string; reason: ReportReason; details: string; createdAt: string };
 
-/** How a deleted account's address is remembered (see the users table): not the address itself. */
-export const emailHash = (email: string) => createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+/** How a deleted account's address is remembered (see the users table): not the address itself. Strips +tag aliases. */
+export function emailHash(email: string): string {
+    const cleaned = email.trim().toLowerCase();
+    const at = cleaned.lastIndexOf("@");
+    const canonical = at > 0 ? `${cleaned.slice(0, at).replace(/\+.*$/, "")}${cleaned.slice(at)}` : cleaned;
+    return createHash("sha256").update(canonical).digest("hex");
+}
 
 export type JobRow = {
     id: string;
@@ -146,6 +151,8 @@ export type PurchaseRow = {
     currency: string;
     provider: string;
     checkoutId?: string;
+    /** Stripe PaymentIntent id (when paid on Stripe), used to match refund and dispute webhooks. */
+    paymentIntentId?: string;
     /** In-app purchases: the store's transaction id. */
     transactionId?: string;
     sandbox: boolean;
@@ -215,7 +222,7 @@ function toUser(row: Row): UserRow {
 function toPurchase(row: Row): PurchaseRow {
     return {
         id: String(row.id), userId: String(row.user_id), packId: String(row.pack_id), credits: Number(row.credits), amount: Number(row.amount),
-        currency: String(row.currency), provider: String(row.provider), checkoutId: opt(row.checkout_id), transactionId: opt(row.transaction_id),
+        currency: String(row.currency), provider: String(row.provider), checkoutId: opt(row.checkout_id), paymentIntentId: opt(row.payment_intent_id), transactionId: opt(row.transaction_id),
         sandbox: Boolean(row.sandbox), status: row.status as PurchaseStatus, createdAt: time(row.created_at), paidAt: optTime(row.paid_at), refundedAt: optTime(row.refunded_at),
     };
 }
@@ -641,18 +648,31 @@ export class Store {
         return row ? toPurchase(row) : undefined;
     }
 
+    async purchaseByPaymentIntent(paymentIntentId: string): Promise<PurchaseRow | undefined> {
+        const row = await this.one(this.db, "SELECT * FROM purchases WHERE payment_intent_id = $1", paymentIntentId);
+        return row ? toPurchase(row) : undefined;
+    }
+
     /**
      * Marks a purchase paid and adds its credits, exactly once however often the payment is reported (the
      * webhook and the user's return both report it). A payment counts even if the purchase was marked
-     * expired or failed first: the provider's word that it was paid wins.
+     * expired or failed first: the provider's word that it was paid wins. Never un-refunds a refunded purchase.
      */
-    async completePurchase(id: string): Promise<PurchaseRow | undefined> {
+    async completePurchase(id: string, paymentIntentId?: string): Promise<PurchaseRow | undefined> {
         return this.db.transaction(async (tx) => {
             const row = await this.one(tx, "SELECT * FROM purchases WHERE id = $1 FOR UPDATE", id);
             if (!row) return undefined;
-            if (row.status === "paid") return toPurchase(row);
-            const paid = await this.one(tx, "UPDATE purchases SET status = 'paid', paid_at = $1 WHERE id = $2 RETURNING *", iso(this.now()), id);
+            if (row.status === "paid" || row.status === "refunded") {
+                if (paymentIntentId && !row.payment_intent_id) {
+                    const updated = await this.one(tx, "UPDATE purchases SET payment_intent_id = $1 WHERE id = $2 RETURNING *", paymentIntentId, id);
+                    return toPurchase(updated!);
+                }
+                return toPurchase(row);
+            }
+            const paid = await this.one(tx, "UPDATE purchases SET status = 'paid', paid_at = $1, payment_intent_id = COALESCE($2, payment_intent_id) WHERE id = $3 RETURNING *",
+                iso(this.now()), paymentIntentId ?? null, id);
             await this.addEntry(tx, String(row.user_id), Number(row.credits), "purchase", undefined, id);
+            await this.rewardReferrer(tx, String(row.user_id));
             return toPurchase(paid!);
         });
     }
@@ -673,6 +693,7 @@ export class Store {
                 return { purchase: toPurchase(existing!), created: false };
             }
             await this.addEntry(tx, input.userId, input.credits, "purchase", undefined, String(row.id));
+            if (!input.sandbox) await this.rewardReferrer(tx, input.userId);
             return { purchase: toPurchase(row), created: true };
         });
     }
@@ -693,6 +714,26 @@ export class Store {
         });
     }
 
+    /** Restores credits once if a store reverses a refund (RevenueCat REFUND_REVERSED). */
+    async reverseRefundPurchase(id: string): Promise<PurchaseRow | undefined> {
+        return this.db.transaction(async (tx) => {
+            const row = await this.one(tx, "SELECT * FROM purchases WHERE id = $1 FOR UPDATE", id);
+            if (!row || row.status !== "refunded") return undefined;
+            const restored = await this.one(tx, "UPDATE purchases SET status = 'paid', refunded_at = NULL WHERE id = $1 RETURNING *", id);
+            await this.addEntry(tx, String(row.user_id), Number(row.credits), "adjustment", undefined, id);
+            return toPurchase(restored!);
+        });
+    }
+
+    async hasPaidPurchase(userId: string): Promise<boolean> {
+        return Boolean(await this.one(this.db, "SELECT 1 FROM purchases WHERE user_id = $1 AND status = 'paid' AND sandbox = false LIMIT 1", userId));
+    }
+
+    async assetUsageBytes(userId: string): Promise<number> {
+        const row = await this.one(this.db, "SELECT COALESCE(SUM(bytes), 0) AS total FROM assets WHERE user_id = $1", userId);
+        return Number(row?.total ?? 0);
+    }
+
     /** The user's purchases created since `since` (ms), newest first. */
     async purchasesSince(userId: string, since: number, limit = 20): Promise<PurchaseRow[]> {
         const rows = await this.all(this.db, "SELECT * FROM purchases WHERE user_id = $1 AND created_at >= $2 ORDER BY created_at DESC LIMIT $3", userId, iso(since), limit);
@@ -706,6 +747,15 @@ export class Store {
     }
 
     // ── Jobs ─────────────────────────────────────────────────────────────────
+
+    /** Non-locking pre-check before calling external moderation so 0-credit or rate-limited callers cannot burn LLM spend. */
+    async canQueueJob(userId: string, { credits, maxActiveJobs, apiKeyId }: { credits: number; maxActiveJobs: number; apiKeyId?: string }): Promise<{ ok: true } | { ok: false; reason: "insufficient_credits" | "too_many_jobs" | "key_limit" }> {
+        const active = Number((await this.one(this.db, "SELECT COUNT(*) AS n FROM jobs WHERE user_id = $1 AND status IN ('queued', 'running')", userId))!.n);
+        if (active >= maxActiveJobs) return { ok: false, reason: "too_many_jobs" };
+        if ((await this.balanceOf(this.db, userId)).available < credits) return { ok: false, reason: "insufficient_credits" };
+        if (!(await this.keyAllows(this.db, apiKeyId, credits))) return { ok: false, reason: "key_limit" };
+        return { ok: true };
+    }
 
     /** Creates a job, its tasks and its credit hold, or refuses if the user can't afford it or has too many running. */
     async createJob(input: NewJob): Promise<CreateJobResult> {
@@ -819,32 +869,46 @@ export class Store {
 
     /**
      * Stops a job for its owner: outputs that already succeeded are kept and charged, the rest are
-     * dropped (a late provider result is discarded) and their part of the hold is returned. A job that
-     * already finished is returned unchanged; undefined when the user has no such job.
+     * dropped (a late provider result is discarded) and their part of the hold is returned (unless the
+     * user exceeded their daily video cancel cap on already-submitted video tasks). Returns the finished
+     * job and any previously submitted tasks so the caller can issue best-effort remote cancellation.
      */
-    async cancelJob(jobId: string, userId: string): Promise<JobRow | undefined> {
+    async cancelJobWithTasks(jobId: string, userId: string, { maxVideoCancelsPerDay }: { maxVideoCancelsPerDay?: number } = {}): Promise<{ job: JobRow; canceledTasks: TaskRow[] } | undefined> {
         return this.db.transaction(async (tx) => {
             const job = await this.one(tx, "SELECT * FROM jobs WHERE id = $1 AND user_id = $2 FOR UPDATE", jobId, userId);
             if (!job) return undefined;
-            if (job.status !== "queued" && job.status !== "running") return toJob(job);
+            if (job.status !== "queued" && job.status !== "running") return { job: toJob(job), canceledTasks: [] };
+            const submittedTasks = (await this.all(tx, "SELECT * FROM job_tasks WHERE job_id = $1 AND status = 'submitted' ORDER BY idx", jobId)).map(toTask);
+            let forfeitCredits = 0;
+            if (job.kind === "video" && submittedTasks.length > 0 && maxVideoCancelsPerDay !== undefined) {
+                const since = iso(this.now() - 24 * 60 * 60 * 1000);
+                const canceledToday = Number((await this.one(tx, "SELECT COUNT(*) AS n FROM jobs WHERE user_id = $1 AND kind = 'video' AND status = 'canceled' AND finished_at >= $2", userId, since))!.n);
+                if (canceledToday >= maxVideoCancelsPerDay) {
+                    forfeitCredits = submittedTasks.reduce((sum, task) => sum + task.unitCredits, 0);
+                }
+            }
             await this.run(tx, "UPDATE job_tasks SET status = 'canceled', updated_at = $1 WHERE job_id = $2 AND status IN ('queued', 'submitted')", iso(this.now()), jobId);
-            return this.settle(tx, job, "canceled");
+            const settled = await this.settle(tx, job, "canceled", forfeitCredits);
+            return settled ? { job: settled, canceledTasks: submittedTasks } : undefined;
         });
     }
 
-    /** Charges for the outputs that succeeded, releases the hold and records the final status. The job row must be locked. */
-    private async settle(tx: Sql, job: Row, outcome?: "canceled"): Promise<JobRow | undefined> {
+    async cancelJob(jobId: string, userId: string): Promise<JobRow | undefined> {
+        return (await this.cancelJobWithTasks(jobId, userId))?.job;
+    }
+
+    /** Charges for the outputs that succeeded (plus any forfeited cancel credits), releases the hold and records the final status. The job row must be locked. */
+    private async settle(tx: Sql, job: Row, outcome?: "canceled", forfeitCredits = 0): Promise<JobRow | undefined> {
         const jobId = String(job.id), userId = String(job.user_id);
         const tasks = (await this.all(tx, "SELECT * FROM job_tasks WHERE job_id = $1 ORDER BY idx", jobId)).map(toTask);
         if (tasks.some((task) => task.status === "queued" || task.status === "submitted")) return undefined;
         const succeeded = tasks.filter((task) => task.status === "succeeded");
-        const charged = succeeded.reduce((sum, task) => sum + task.unitCredits, 0);
+        const charged = succeeded.reduce((sum, task) => sum + task.unitCredits, 0) + forfeitCredits;
         const status: GenerationStatus = outcome ?? (succeeded.length ? "succeeded" : "failed");
         const errorCode = outcome || succeeded.length ? null : tasks.find((task) => task.errorCode)?.errorCode ?? "PROVIDER_FAILED";
         const now = iso(this.now());
         if (charged > 0) {
             await this.addEntry(tx, userId, -charged, "generation", jobId, undefined, opt(job.api_key_id));
-            await this.rewardReferrer(tx, userId);
         }
         const finished = await this.one(tx, "UPDATE jobs SET status = $1, hold_active = false, charged_credits = $2, error_code = $3, updated_at = $4, finished_at = $4 WHERE id = $5 RETURNING *",
             status, charged, errorCode, now, jobId);

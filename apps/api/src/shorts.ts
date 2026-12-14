@@ -87,13 +87,14 @@ export class ShortService {
         const video = request.videoModelId ? catalog.get(request.videoModelId) : undefined;
         if (request.videoModelId && (!video?.enabled || video.kind !== "video")) throw new ApiError("VALIDATION_FAILED", { videoModelId: ["not_found"] });
         const durations = video?.durationsSec?.length ? video.durationsSec : FALLBACK_DURATIONS;
-        if (!(await moderator.checkPrompt(request.idea)).allowed) throw new ApiError("MODERATION_BLOCKED");
-
         const model = catalog.get(DRAFT_MODEL);
         const provider = model?.enabled ? catalog.chat(model.provider) : undefined;
         if (!model || !provider) throw new ApiError("MODEL_UNAVAILABLE");
-        if (provider.mode === "mock") return { draft: mockDraft(request, durations), credits: 0 };
-
+        if (provider.mode === "mock") {
+            if (!(await moderator.checkPrompt(request.idea)).allowed) throw new ApiError("MODERATION_BLOCKED");
+            return { draft: mockDraft(request, durations), credits: 0 };
+        }
+        // Check balance / API key room before running prompt moderation so 0-credit accounts cannot burn LLM spend.
         const chat = await text.prepare(user, {
             model: DRAFT_MODEL,
             messages: [
@@ -103,6 +104,10 @@ export class ShortService {
             response_format: { type: "json_object" },
             max_tokens: 2000,
         }, { apiKeyId });
+        if (!(await moderator.checkPrompt(request.idea)).allowed) {
+            await text.cancelHold(chat);
+            throw new ApiError("MODERATION_BLOCKED");
+        }
         const completion = await text.complete(chat);
         const usage = chatUsage(completion);
         const credits = usage ? textCredits(model, usage) ?? 0 : 0;

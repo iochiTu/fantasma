@@ -93,6 +93,10 @@ export interface ProviderAdapter {
     readonly pollIntervalMs: number;
     submit(task: GenerationTask): Promise<ProviderHandle>;
     poll(handle: ProviderHandle): Promise<PollResult>;
+    /** Synchronous adapters return their output right away, avoiding storing large inline bytes in task handles. */
+    run?(task: GenerationTask): Promise<ProviderOutput>;
+    /** Best-effort remote cancellation when a user stops a running job. */
+    cancel?(handle: ProviderHandle): Promise<void>;
 }
 
 export type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
