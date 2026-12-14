@@ -153,7 +153,11 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `text_requests` (written by `settleHold` with the charge); media usage comes from `jobs`/`job_tasks`. Dashboards bucket days in
   the browser's time zone (`?tz=`). A suspended account (`users.suspended_at`) gets `ACCOUNT_SUSPENDED` on every route, keys
   included. Staff changes (credit `adjustment` entries, suspensions, roles, stopped jobs, closed reports, removed files) go to
-  `admin_actions` in the same transaction. Without `VITE_SUPABASE_*` in `apps/admin/.env` the portal uses the dev sign-in; the
+  `admin_actions` in the same transaction. Admins can turn a configured model off (`disabled_models`, permission `models`,
+  action `model.toggle`); the catalog rereads it at most every 5 s (`catalog.refresh()`), so other instances follow within
+  seconds. Log routes filter by `from`/`to` (dates in `tz`) and export CSV with `?format=csv` (ids only, at most 5,000 rows).
+  Jobs and text requests keep `provider_cost_microusd`; `apps/api/src/spend.ts` logs an error when the last 24 h of it runs above
+  `SPEND_ALERT_RATIO` × the 7-day daily average and `SPEND_ALERT_MIN_USD`. Without `VITE_SUPABASE_*` in `apps/admin/.env` the portal uses the dev sign-in; the
   "api-dev-sign-in" + "admin-dev-sign-in" launch entries run both against a throwaway PGlite with `ADMINS=dev:admin01`.
   Production needs the portal's origin in the API's `CORS_ORIGINS` and `VITE_API_URL` at build time.
 - Local Supabase (Auth only; Docker + `brew install supabase/tap/supabase`): `supabase start` / `supabase stop` from the repo root.
