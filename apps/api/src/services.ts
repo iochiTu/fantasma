@@ -27,6 +27,7 @@ export type Services = {
     store: Store;
     blobs: BlobStore;
     catalog: Catalog;
+    mediaModeration: boolean;
     events: JobEvents;
     jobs: JobService;
     runner: JobRunner;
@@ -92,7 +93,11 @@ export function createServices({ config, database, adapters, chat, textModels, r
         : memoryDatabase();
     const store = new Store(database, now, config.referrals);
     blobs ??= config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore();
-    const catalog = createCatalog(adapters, { chat, textModels, routes, models });
+    const db = database;
+    const catalog = createCatalog(adapters, {
+        chat, textModels, routes, models,
+        disabled: async () => new Set((await db.query("SELECT id FROM disabled_models")).rows.map((r) => String(r.id))),
+    });
     const events = new JobEvents();
     if (pushSender === undefined) pushSender = expoPushSender({ fetch, accessToken: config.expoAccessToken });
     const push = new PushService({ store, sender: pushSender, log });
@@ -106,5 +111,5 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
     const assets = new AssetService({ moderator, store, blobs, fetchRemote, renderer, config, log });
     const account = new AccountService({ store, blobs, events, identities, log });
-    return { config, database, store, blobs, catalog, events, jobs, runner, text, shorts, stories, billing, storeBilling: iap, assets, account, push, auth, now };
+    return { config, database, store, blobs, catalog, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, text, shorts, stories, billing, storeBilling: iap, assets, account, push, auth, now };
 }

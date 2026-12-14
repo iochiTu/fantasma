@@ -233,7 +233,10 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         locales: SUPPORTED_LOCALES.map((tag) => ({ tag, name: LOCALE_NAMES[tag], dir: textDirection(tag) })),
     }));
 
-    app.get("/v1/models", (c) => c.json({ models: catalog.publicEntries() }));
+    app.get("/v1/models", async (c) => {
+        await catalog.refresh();
+        return c.json({ models: catalog.publicEntries() });
+    });
 
     /** The agent-facing REST API as OpenAPI 3.1, e.g. for a custom GPT's Actions. */
     app.get("/v1/openapi.json", (c) => c.json(openApiDocument(apiOrigin(c))));

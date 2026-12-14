@@ -422,7 +422,9 @@
       "note": "Nota: {{note}}",
       "reason": "Motivo: {{reason}}",
       "role": "{{from}} → {{to}}",
-      "model": "Modelo: {{model}}"
+      "model": "Modelo: {{model}}",
+      "enabled": "Activado",
+      "disabled": "Desactivado"
     }
   },
   "system": {
@@ -484,6 +486,39 @@
     "creditInfo": "¿Devolver los {{amount}} créditos de la tarea {{id}}? Solo se permite una devolución por tarea.",
     "refund": "Reembolsar pago",
     "refundInfo": "¿Reembolsar {{amount}} por {{id}} mediante Stripe? Al confirmarse se retirarán {{credits}} créditos y el saldo podría quedar negativo.",
-    "pending": "Stripe está procesando el reembolso de {{id}}."
+    "pending": "Stripe está procesando el reembolso de {{id}}.",
+    "vision": "Moderación de medios",
+    "db": "Lectura de base de datos (ms)",
+    "pool": "En espera de conexión",
+    "bucket": "Depósito accesible",
+    "worker": "Último ciclo del proceso",
+    "lag": "Mayor espera (s)",
+    "renders": "Fallos de renderizado · 24 h",
+    "health": "Estado de los proveedores",
+    "healthHint": "Solo solicitudes finalizadas. La latencia incluye la espera y el procesamiento.",
+    "rate": "Tasa de errores",
+    "latency": "P95 (ms)",
+    "enable": "Activar",
+    "disable": "Desactivar",
+    "workerStale": "Detenido",
+    "window": "Periodo",
+    "lastHours_one": "Última hora",
+    "lastHours_other": "Últimas {{count}} horas",
+    "capabilities": "Funciones",
+    "resolutions": "Resoluciones",
+    "durations": "Duraciones",
+    "aspects": "Relaciones de aspecto",
+    "references": "Imágenes de referencia",
+    "notConfigured": "Sin proveedor configurado",
+    "disableInfo": "¿Desactivar {{name}} para nuevas solicitudes? Las tareas en curso terminarán con normalidad.",
+    "enableInfo": "¿Volver a activar {{name}} para nuevas solicitudes?",
+    "price": {
+      "title": "Precio",
+      "image": "{{credits}} créditos por imagen",
+      "megapixel": "{{credits}} créditos por megapíxel",
+      "second": "Créditos por segundo: {{rates}}",
+      "character": "{{credits}} créditos por cada 1000 caracteres",
+      "token": "{{input}} de entrada / {{output}} de salida por millón de tokens"
+    }
   }
 }

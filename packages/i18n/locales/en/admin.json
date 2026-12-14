@@ -422,7 +422,9 @@
       "note": "Note: {{note}}",
       "reason": "Reason: {{reason}}",
       "role": "{{from}} → {{to}}",
-      "model": "Model: {{model}}"
+      "model": "Model: {{model}}",
+      "enabled": "Turned on",
+      "disabled": "Turned off"
     }
   },
   "system": {
@@ -484,6 +486,39 @@
     "creditInfo": "Return all {{amount}} credits for job {{id}}? Each job can be reimbursed once.",
     "refund": "Refund payment",
     "refundInfo": "Refund {{amount}} for {{id}} through Stripe? This removes {{credits}} credits once confirmed and may leave a negative balance.",
-    "pending": "Stripe is processing the refund for {{id}}."
+    "pending": "Stripe is processing the refund for {{id}}.",
+    "vision": "Media moderation",
+    "db": "Database read (ms)",
+    "pool": "Waiting for a connection",
+    "bucket": "Bucket reachable",
+    "worker": "Last worker pass",
+    "lag": "Oldest queued job (s)",
+    "renders": "Render failures · 24h",
+    "health": "Provider health",
+    "healthHint": "Completed requests only. Job latency includes queue and processing time.",
+    "rate": "Failure rate",
+    "latency": "P95 (ms)",
+    "enable": "Enable",
+    "disable": "Disable",
+    "workerStale": "Stalled",
+    "window": "Window",
+    "lastHours_one": "Last hour",
+    "lastHours_other": "Last {{count}} hours",
+    "capabilities": "Capabilities",
+    "resolutions": "Resolutions",
+    "durations": "Lengths",
+    "aspects": "Aspect ratios",
+    "references": "Reference images",
+    "notConfigured": "No provider configured",
+    "disableInfo": "Turn off {{name}} for new requests? Jobs already running finish normally.",
+    "enableInfo": "Turn {{name}} back on for new requests?",
+    "price": {
+      "title": "Price",
+      "image": "{{credits}} credits per image",
+      "megapixel": "{{credits}} credits per megapixel",
+      "second": "Credits per second: {{rates}}",
+      "character": "{{credits}} credits per 1,000 characters",
+      "token": "{{input}} in / {{output}} out credits per million tokens"
+    }
   }
 }

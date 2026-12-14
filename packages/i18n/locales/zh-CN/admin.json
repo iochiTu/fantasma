@@ -416,7 +416,9 @@
       "note": "备注：{{note}}",
       "reason": "原因：{{reason}}",
       "role": "{{from}} → {{to}}",
-      "model": "模型：{{model}}"
+      "model": "模型：{{model}}",
+      "enabled": "已启用",
+      "disabled": "已停用"
     }
   },
   "system": {
@@ -478,6 +480,38 @@
     "creditInfo": "退还任务 {{id}} 的全部 {{amount}} 积分？每个任务仅能退还一次。",
     "refund": "原路退款",
     "refundInfo": "通过 Stripe 为 {{id}} 退还 {{amount}}？确认后会扣回 {{credits}} 积分，余额可能为负。",
-    "pending": "Stripe 正在处理 {{id}} 的退款。"
+    "pending": "Stripe 正在处理 {{id}} 的退款。",
+    "vision": "媒体审核",
+    "db": "数据库读取（毫秒）",
+    "pool": "等待连接数",
+    "bucket": "存储桶可达",
+    "worker": "工作线程上次完成轮询",
+    "lag": "最长排队（秒）",
+    "renders": "近 24 小时合成失败",
+    "health": "服务商健康状况",
+    "healthHint": "仅统计已完成的成功和失败请求。任务延迟包含排队和处理时间。",
+    "rate": "失败率",
+    "latency": "P95（毫秒）",
+    "enable": "启用",
+    "disable": "停用",
+    "workerStale": "已停止",
+    "window": "时间段",
+    "lastHours_other": "最近 {{count}} 小时",
+    "capabilities": "能力",
+    "resolutions": "分辨率",
+    "durations": "时长",
+    "aspects": "画面比例",
+    "references": "参考图数量",
+    "notConfigured": "未配置服务商",
+    "disableInfo": "对新请求停用 {{name}}？正在运行的任务会正常完成。",
+    "enableInfo": "对新请求重新启用 {{name}}？",
+    "price": {
+      "title": "价格",
+      "image": "每张图片 {{credits}} 积分",
+      "megapixel": "每百万像素 {{credits}} 积分",
+      "second": "每秒积分：{{rates}}",
+      "character": "每 1000 字符 {{credits}} 积分",
+      "token": "每百万 token：输入 {{input}} / 输出 {{output}} 积分"
+    }
   }
 }

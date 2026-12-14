@@ -266,15 +266,15 @@ export function Dialog({ open, title, onClose, onSubmit, submitLabel, busy, dang
 }
 
 
-export function ConfirmAction({ label, detail, run, onDone }: {
-    label: string; detail: string; run: () => Promise<unknown>; onDone: () => void;
+export function ConfirmAction({ label, detail, run, onDone, danger = true }: {
+    label: string; detail: string; run: () => Promise<unknown>; onDone: () => void; danger?: boolean;
 }) {
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string>();
     return <>
-        <button type="button" className="small danger" disabled={busy} onClick={() => { setProblem(undefined); setOpen(true); }}>{label}</button>
-        {open && <Dialog open title={label} submitLabel={label} busy={busy} danger onClose={() => setOpen(false)}
+        <button type="button" className={danger ? "small danger" : "small"} disabled={busy} onClick={() => { setProblem(undefined); setOpen(true); }}>{label}</button>
+        {open && <Dialog open title={label} submitLabel={label} busy={busy} danger={danger} onClose={() => setOpen(false)}
             onSubmit={async () => {
                 if (busy) return;
                 setBusy(true);

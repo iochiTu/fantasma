@@ -121,6 +121,7 @@ export class TextService {
     async prepare(user: UserRow, input: unknown, { apiKeyId }: { apiKeyId?: string } = {}): Promise<PreparedChat> {
         const { store, catalog, config } = this.deps;
         const body = chatCompletionRequestSchema.parse(input);
+        await catalog.refresh();
         const model = catalog.get(body.model);
         if (!model?.enabled || model.kind !== "text") throw new ApiError("MODEL_UNAVAILABLE");
         const provider = catalog.chat(model.provider);

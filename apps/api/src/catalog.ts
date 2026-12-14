@@ -93,8 +93,18 @@ export const DEFAULT_TEXT_MODELS: Record<TextModelId, TextModelSetting> = Object
  */
 export type Route = { provider: string; providerModel: string; params?: Record<string, unknown> };
 
+/** How long a read of the models staff turned off stays current before the next request reads it again. */
+const DISABLED_MODELS_TTL_MS = 5_000;
+
 export type Catalog = {
     models: CatalogModel[];
+    /** Whether the settings make this model available: only those can be turned off and on again by staff. */
+    configured(id: string): boolean;
+    /**
+     * Applies the models staff turned off (disabled_models) to `enabled`. Reads the database at most every
+     * few seconds, so other API machines catch up quickly; `force` reads it now (after a change here).
+     */
+    refresh(options?: { force?: boolean }): Promise<void>;
     get(id: string): CatalogModel | undefined;
     /** The provider's model id for a catalog model on a given provider (a task keeps the provider it was given). */
     providerModel(modelId: string, provider: string): string | undefined;
@@ -112,7 +122,8 @@ export type Catalog = {
  */
 export function createCatalog(
     adapters: Partial<Record<string, ProviderAdapter>>,
-    { chat = {}, textModels = DEFAULT_TEXT_MODELS, routes = {}, models: defined = [] }: {
+    { disabled, chat = {}, textModels = DEFAULT_TEXT_MODELS, routes = {}, models: defined = [] }: {
+        disabled?: () => Promise<Set<string>>;
         chat?: Partial<Record<string, ChatProvider>>;
         textModels?: Record<TextModelId, TextModelSetting>;
         routes?: Partial<Record<string, Route[]>>;
@@ -139,8 +150,24 @@ export function createCatalog(
     });
     const models = [...media, ...text];
     for (const { providerModel: _providerModel, kind: _kind, maxOutputTokens: _max, ...entry } of models) modelCatalogEntrySchema.parse(entry);
+    const available = new Set(models.filter((model) => model.enabled).map((model) => model.id));
+    let readAt = -Infinity;
+    let reading: Promise<void> | undefined;
+    const read = async () => {
+        const off = await disabled!();
+        for (const model of models) model.enabled = available.has(model.id) && !off.has(model.id);
+        readAt = Date.now();
+    };
     return {
         models,
+        configured: (id) => available.has(id),
+        async refresh({ force = false } = {}) {
+            if (!disabled) return;
+            if (force) return read();
+            if (Date.now() - readAt < DISABLED_MODELS_TTL_MS) return;
+            reading ??= read().finally(() => { reading = undefined; });
+            return reading;
+        },
         get: (id) => models.find((model) => model.id === id),
         providerModel: (modelId, provider) => routesOf.get(modelId)?.find((route) => route.provider === provider)?.providerModel
             ?? models.find((model) => model.id === modelId && model.provider === provider)?.providerModel,

@@ -102,6 +102,11 @@ export class S3BlobStore implements BlobStore {
         this.base = `${settings.endpoint.replace(/\/+$/, "")}/${encodeURIComponent(settings.bucket)}`;
     }
 
+    async reachable() {
+        const response = await this.fetchImpl(await this.client.sign(this.base, { method: "HEAD" }));
+        return response.ok;
+    }
+
     private url(key: string): string {
         if (!validKey(key)) throw new Error(`invalid storage key ${key}`);
         return `${this.base}/${key}`;

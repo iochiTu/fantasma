@@ -20,6 +20,7 @@ export interface Sql {
 }
 
 export interface Database extends Sql {
+    readonly waitingClients?: number;
     /** Runs fn in one transaction on one connection: committed if it returns, rolled back if it throws. */
     transaction<T>(fn: (tx: Sql) => Promise<T>): Promise<T>;
     close(): Promise<void>;
@@ -45,6 +46,7 @@ export function postgresDatabase(pool: pg.Pool): Database {
     pool.on("error", (error) => logger.error("[db] idle connection lost", error));
     return {
         ...clientSql(pool),
+        get waitingClients() { return pool.waitingCount; },
         async transaction(fn) {
             for (let attempt = 1; ; attempt++) {
                 const client = await pool.connect();
@@ -616,5 +618,10 @@ const MIGRATIONS = [
     ALTER TABLE content_reports ADD COLUMN resolution_note TEXT;
     CREATE INDEX admin_actions_target ON admin_actions(target_id, action);
     CREATE INDEX content_reports_reason ON content_reports(status, reason, created_at);
+    `,
+    `
+    CREATE TABLE disabled_models (id TEXT PRIMARY KEY);
+    ALTER TABLE disabled_models ENABLE ROW LEVEL SECURITY;
+    CREATE INDEX jobs_finished ON jobs(finished_at) WHERE finished_at IS NOT NULL;
     `,
 ];

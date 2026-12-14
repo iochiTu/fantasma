@@ -42,6 +42,7 @@ export function AuditRows({ entries, hideTarget }: { entries: AdminAuditEntry[];
         if (entry.action === "user.role") lines.push(t("audit.detail.role", { from: role(d.previous), to: role(d.role) }));
         if (typeof d.reason === "string") lines.push(t("audit.detail.reason", { reason: d.reason }));
         if (typeof d.note === "string") lines.push(t("audit.detail.note", { note: d.note }));
+        if (typeof d.enabled === "boolean") lines.push(t(d.enabled ? "audit.detail.enabled" : "audit.detail.disabled"));
         if (typeof d.modelId === "string") lines.push(t("audit.detail.model", { model: d.modelId }));
         return lines;
     };

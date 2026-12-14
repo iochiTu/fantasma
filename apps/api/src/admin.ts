@@ -734,15 +734,51 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
 
     // ── System ───────────────────────────────────────────────────────────────
 
+    routes.put("/v1/admin/models/:id/:state", async (c) => {
+        need(c, "models");
+        const id = c.req.param("id");
+        const enabled = oneOf(["enable", "disable"] as const, c.req.param("state"), "state") === "enable";
+        if (!catalog.configured(id)) throw new ApiError("MODEL_UNAVAILABLE");
+        await database.transaction(async (tx) => {
+            await tx.query(enabled ? "DELETE FROM disabled_models WHERE id = $1" : "INSERT INTO disabled_models (id) VALUES ($1) ON CONFLICT DO NOTHING", [id]);
+            await admin.record(tx, c.get("user").id, "model.toggle", { id }, { modelId: id, enabled });
+        });
+        await catalog.refresh({ force: true });
+        return c.json({ enabled });
+    });
+
     routes.get("/v1/admin/system", async (c) => {
+        const started = performance.now();
+        await database.query("SELECT 1");
+        const databaseMs = Math.round(performance.now() - started);
+        await catalog.refresh({ force: true });
+        const [queue, health, metrics, bucketReachable] = await Promise.all([
+            admin.queue(),
+            database.query(`WITH calls AS (
+                SELECT provider, status, finished_at AS at_time, EXTRACT(EPOCH FROM (finished_at - created_at)) * 1000 AS duration
+                FROM jobs WHERE finished_at >= $1::timestamptz - interval '24 hours'
+                UNION ALL SELECT provider, status, created_at, duration_ms FROM text_requests WHERE created_at >= $1::timestamptz - interval '24 hours'
+            ) SELECT provider, hours, COUNT(*) AS requests, COUNT(*) FILTER (WHERE status = 'failed') AS failed,
+                percentile_cont(0.95) WITHIN GROUP (ORDER BY duration) AS p95
+                FROM calls CROSS JOIN (VALUES (1),(24)) windows(hours)
+                WHERE status IN ('failed','succeeded') AND at_time BETWEEN $1::timestamptz - hours * interval '1 hour' AND $1
+                GROUP BY provider, hours ORDER BY provider, hours`, [iso(now())]),
+            database.query(`SELECT (SELECT COUNT(*) FROM jobs WHERE error_code='RENDER_FAILED' AND finished_at >= $1::timestamptz - interval '24 hours') AS failures,
+                (SELECT MIN(created_at) FROM jobs WHERE status='queued') AS queued`, [iso(now())]),
+            blobs instanceof S3BlobStore ? blobs.reachable().catch(() => false) : undefined,
+        ]);
         const system: AdminSystem = {
             auth: config.auth.mode,
             production: config.production,
             storage: blobs instanceof S3BlobStore ? "bucket" : blobs instanceof LocalBlobStore ? "disk" : "memory",
             renders: services.jobs.rendersAvailable,
             payments: { web: billing.info().enabled, store: storeBilling.info().enabled },
-            models: catalog.models.map((model) => ({ id: model.id, kind: model.kind, displayName: model.displayName, enabled: model.enabled, provider: model.provider, tier: model.tier })),
-            queue: await admin.queue(),
+            models: catalog.models.map((model) => ({ ...model, configured: catalog.configured(model.id) })),
+            queue, databaseMs, bucketReachable, waitingClients: database.waitingClients ?? 0,
+            workerAt: services.runner.lastPassAt === undefined ? undefined : iso(services.runner.lastPassAt),
+            renderFailures: num(metrics.rows[0].failures), mediaModeration: services.mediaModeration,
+            queueLagMs: metrics.rows[0].queued ? Math.max(0, now() - Date.parse(time(metrics.rows[0].queued))) : 0,
+            providers: health.rows.map((r) => ({ provider: String(r.provider), hours: num(r.hours), requests: num(r.requests), failed: num(r.failed), p95Ms: Math.round(num(r.p95)) })),
             limits: { signupCredits: config.signupCredits, maxActiveJobsPerUser: config.maxActiveJobsPerUser, maxActiveTextPerUser: config.maxActiveTextPerUser },
         };
         return c.json(system);

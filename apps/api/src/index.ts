@@ -53,6 +53,7 @@ const services = createServices({
     blobs: s3 ? new S3BlobStore(s3) : undefined,
     renderer: ffmpeg?.renderer ?? null,
 });
+await services.catalog.refresh();
 services.runner.start();
 
 const shutdown = new AbortController();

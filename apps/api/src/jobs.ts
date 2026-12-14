@@ -135,6 +135,7 @@ export class JobService {
                 return { job: sameRequest(earlier, request), takeId, existing: true };
             }
         }
+        await catalog.refresh();
         const model = catalog.get(request.modelId);
         if (!model?.enabled || model.kind !== request.kind) throw new ApiError("MODEL_UNAVAILABLE");
 
@@ -295,6 +296,7 @@ export class JobService {
  * once the Story pipeline needs fan-out and approval steps (PLAN.md §3).
  */
 export class JobRunner {
+    lastPassAt?: number;
     private timer?: NodeJS.Timeout;
     private intervalMs = 500;
     private idleDelayMs = 500;
@@ -377,6 +379,7 @@ export class JobRunner {
                 do {
                     this.again = false;
                     const dispatched = await this.step();
+                    this.lastPassAt = this.deps.now();
                     this.idleDelayMs = dispatched > 0 || this.inFlight.size > 0 || this.renders.size > 0
                         ? this.intervalMs
                         : Math.min(2_000, this.idleDelayMs + this.intervalMs);

@@ -160,6 +160,45 @@ test("staff read the job log with task errors and cancel a running job", async (
     assert.ok(system.models.some((model) => model.id === "flux-2-pro" && model.enabled));
 });
 
+test("admins turn a configured model off and on, and new requests follow at once", async () => {
+    const s = staffSetup();
+    const bob = await userId(s, "bob00001");
+    assert.equal((await send(s, "PUT", `/v1/admin/users/${bob}/role`, { role: "operator" })).status, 200);
+    assert.equal((await send(s, "PUT", "/v1/admin/models/flux-2-pro/disable", {}, "bob00001")).status, 403, "operators can't");
+
+    assert.deepEqual(await (await send(s, "PUT", "/v1/admin/models/flux-2-pro/disable", {})).json(), { enabled: false });
+    const refused = await s.post("/v1/generations", { kind: "image", modelId: "flux-2-pro", prompt: "a fox" });
+    assert.equal((await code(refused)).code, "MODEL_UNAVAILABLE");
+    const listed = (await (await s.call("/v1/models")).json()) as { models: { id: string; enabled: boolean }[] };
+    assert.equal(listed.models.find((model) => model.id === "flux-2-pro")?.enabled, false);
+
+    // Only a model the settings make available can be turned on; an unknown state is refused.
+    const system = await get<AdminSystem>(s, "/v1/admin/system");
+    const flux = system.models.find((model) => model.id === "flux-2-pro")!;
+    assert.deepEqual([flux.enabled, flux.configured, flux.providerModel.length > 0, flux.pricing.unit, flux.capabilities.includes("text_to_image")], [false, true, true, "image", true]);
+    const unconfigured = system.models.find((model) => !model.configured)!;
+    assert.equal((await code(await send(s, "PUT", `/v1/admin/models/${unconfigured.id}/enable`, {}))).code, "MODEL_UNAVAILABLE");
+    assert.equal((await send(s, "PUT", "/v1/admin/models/flux-2-pro/maybe", {})).status, 422);
+
+    assert.deepEqual(await (await send(s, "PUT", "/v1/admin/models/flux-2-pro/enable", {})).json(), { enabled: true });
+    assert.equal((await s.post("/v1/generations", { kind: "image", modelId: "flux-2-pro", prompt: "a fox" })).status, 202);
+
+    const audit = await get<AdminPage<AdminAuditEntry>>(s, "/v1/admin/audit");
+    assert.deepEqual(audit.items.slice(0, 2).map((entry) => [entry.action, entry.details.enabled]), [["model.toggle", true], ["model.toggle", false]]);
+});
+
+test("the system page reports provider health over the last hour and day", async () => {
+    const s = staffSetup();
+    await makeImage(s);
+    await s.post("/v1/chat/completions", { model: "text-fast", messages: [{ role: "user", content: "hi" }] });
+    const system = await get<AdminSystem>(s, "/v1/admin/system");
+    const rows = system.providers.map((row) => [row.provider, row.hours, row.requests, row.failed]);
+    assert.deepEqual(rows, [["bfl", 1, 1, 0], ["bfl", 24, 1, 0], ["openrouter", 1, 1, 0], ["openrouter", 24, 1, 0]]);
+    assert.ok(system.providers.every((row) => row.p95Ms >= 0));
+    assert.deepEqual([system.renderFailures, system.queueLagMs, system.waitingClients], [0, 0, 0]);
+    assert.ok(system.databaseMs >= 0);
+});
+
 test("staff close a content report and can take the file down", async () => {
     const s = staffSetup();
     const job = await makeImage(s);

@@ -1,3 +1,4 @@
+import type { ModelCatalogEntry } from "./catalog";
 import { z } from "zod";
 import type { CreditBalance, CreditEntry } from "./credits";
 import type { ApiErrorCode } from "./errors";
@@ -218,7 +219,15 @@ export type AdminSystem = {
     storage: "bucket" | "disk" | "memory";
     renders: boolean;
     payments: { web: boolean; store: boolean };
-    models: { id: string; kind: string; displayName: string; enabled: boolean; provider?: string; tier?: string }[];
+    models: (ModelCatalogEntry & { kind: string; providerModel: string; configured: boolean })[];
+    workerAt?: string;
+    databaseMs: number;
+    waitingClients: number;
+    bucketReachable?: boolean;
+    renderFailures: number;
+    queueLagMs: number;
+    mediaModeration: boolean;
+    providers: { provider: string; hours: number; requests: number; failed: number; p95Ms: number }[];
     queue: { queuedJobs: number; runningJobs: number; dueTasks: number; submittedTasks: number; oldestOpenAt?: string };
     limits: { signupCredits: number; maxActiveJobsPerUser: number; maxActiveTextPerUser: number };
 };
