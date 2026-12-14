@@ -778,12 +778,12 @@ export class StoryService {
         const { version } = storyScriptDraftRequestSchema.parse(input);
         const story = await this.current(user.id, storyId, version);
         await this.requireDraftCredits(user.id);
-        await this.moderate([story.idea, story.logline]);
+        await this.moderate(user.id, apiKeyId, [story.idea, story.logline]);
         const { value: draft, credits } = await this.ask(user, {
             system: scriptPrompt(story), userText: story.idea, maxTokens: 4000, apiKeyId,
             parse: (reply) => parseScript(reply, story.targetSec), mock: () => mockScript(story),
         });
-        await this.moderate([
+        await this.moderate(user.id, apiKeyId, [
             draft.title, draft.logline, ...draft.cast.flatMap((character) => [character.name, character.description]),
             ...draft.locations.flatMap((location) => [location.name, location.description]), ...draft.scenes.flatMap((scene) => [scene.title, scene.summary]),
         ]);
@@ -824,12 +824,12 @@ export class StoryService {
         if (videoModelId && (!video?.enabled || video.kind !== "video")) throw new ApiError("VALIDATION_FAILED", { videoModelId: ["not_found"] });
         const durations = video?.durationsSec?.length ? video.durationsSec : FALLBACK_CLIP_SECONDS;
         await this.requireDraftCredits(user.id);
-        await this.moderate([scene.title, scene.summary, note ?? ""]);
+        await this.moderate(user.id, apiKeyId, [scene.title, scene.summary, note ?? ""]);
         const { value: shots, credits } = await this.ask(user, {
             system: shotsPrompt(story, scene, durations, note), userText: `${scene.title}\n${scene.summary}`, maxTokens: 6000, apiKeyId,
             parse: (reply) => parseShots(reply, durations, story.cast), mock: () => mockShots(story, scene, durations),
         });
-        await this.moderate(shots.flatMap((shot) => [shot.description, shot.camera, shot.dialogue ?? "", shot.voiceover ?? ""]));
+        await this.moderate(user.id, apiKeyId, shots.flatMap((shot) => [shot.description, shot.camera, shot.dialogue ?? "", shot.voiceover ?? ""]));
         const updated = await this.write({ userId: user.id, storyId, version, sceneShots: { sceneId, shots: shots.map((shot) => ({ ...shot, id: newId("sh") })) } });
         return { story: updated, credits };
     }
@@ -876,9 +876,9 @@ export class StoryService {
         if ((await store.balance(userId)).available <= 0) throw new ApiError("INSUFFICIENT_CREDITS");
     }
 
-    private async moderate(texts: string[]) {
+    private async moderate(userId: string, apiKeyId: string | undefined, texts: string[]) {
         const written = texts.filter(Boolean).join("\n");
-        if (written && !(await this.deps.moderator.checkPrompt(written)).allowed) throw new ApiError("MODERATION_BLOCKED");
+        if (written && !(await this.deps.moderator.checkPrompt(written, userId, apiKeyId)).allowed) throw new ApiError("MODERATION_BLOCKED");
     }
 
     /** One JSON request to the drafting model, charged by tokens; the mock provider answers for free. */

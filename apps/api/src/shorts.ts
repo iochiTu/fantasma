@@ -91,7 +91,7 @@ export class ShortService {
         const provider = model?.enabled ? catalog.chat(model.provider) : undefined;
         if (!model || !provider) throw new ApiError("MODEL_UNAVAILABLE");
         if (provider.mode === "mock") {
-            if (!(await moderator.checkPrompt(request.idea)).allowed) throw new ApiError("MODERATION_BLOCKED");
+            if (!(await moderator.checkPrompt(request.idea, user.id, apiKeyId)).allowed) throw new ApiError("MODERATION_BLOCKED");
             return { draft: mockDraft(request, durations), credits: 0 };
         }
         // Check balance / API key room before running prompt moderation so 0-credit accounts cannot burn LLM spend.
@@ -104,7 +104,7 @@ export class ShortService {
             response_format: { type: "json_object" },
             max_tokens: 2000,
         }, { apiKeyId });
-        if (!(await moderator.checkPrompt(request.idea)).allowed) {
+        if (!(await moderator.checkPrompt(request.idea, user.id, apiKeyId)).allowed) {
             await text.cancelHold(chat);
             throw new ApiError("MODERATION_BLOCKED");
         }
@@ -116,7 +116,7 @@ export class ShortService {
         if (!draft) throw new ApiError("PROVIDER_FAILED");
         // The model wrote the prompts and captions; they go through moderation like the user's own words.
         const written = [draft.title, ...draft.shots.flatMap((shot) => [shot.prompt, shot.caption])].filter(Boolean).join("\n");
-        if (!(await moderator.checkPrompt(written)).allowed) throw new ApiError("MODERATION_BLOCKED");
+        if (!(await moderator.checkPrompt(written, user.id, apiKeyId)).allowed) throw new ApiError("MODERATION_BLOCKED");
         return { draft, credits };
     }
 }

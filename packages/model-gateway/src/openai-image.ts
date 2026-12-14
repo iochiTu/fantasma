@@ -73,13 +73,17 @@ export function createOpenAIImageAdapter({
             files.forEach((file, index) => form.append(files.length === 1 ? "image" : "image[]", file, `reference-${index + 1}.${file.type.split("/")[1] ?? "png"}`));
             json = await call("images/edits", form, {});
         }
-        return parseImage(json);
+        const result = parseImage(json);
+        const usage = asObject(json.usage);
+        const cost = provider === "openrouter" && typeof usage.cost === "number" ? Math.round(usage.cost * 1e6) : Number(usage.cost_microusd ?? NaN);
+        if (Number.isSafeInteger(cost) && cost >= 0) result.providerCostMicrousd = String(cost);
+        return result;
     }
 
     const toOutput = (handle: Record<string, string>) => {
         const width = Number(handle.width) || undefined;
         const height = Number(handle.height) || undefined;
-        return { url: handle.image, ...(handle.contentType ? { contentType: handle.contentType } : {}), ...(width && height ? { width, height } : {}) };
+        return { url: handle.image, ...(handle.providerCostMicrousd ? { providerCostMicrousd: Number(handle.providerCostMicrousd) } : {}), ...(handle.contentType ? { contentType: handle.contentType } : {}), ...(width && height ? { width, height } : {}) };
     };
 
     return {

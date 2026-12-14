@@ -18,7 +18,7 @@ export type ChatRequest = {
     [field: string]: unknown;
 };
 
-export type ChatUsage = { promptTokens: number; completionTokens: number };
+export type ChatUsage = { cost?: number; promptTokens: number; completionTokens: number };
 
 export interface ChatProvider {
     readonly provider: string;
@@ -34,7 +34,7 @@ export interface ChatProvider {
 export function chatUsage(body: Json): ChatUsage | undefined {
     const usage = asObject(body.usage);
     const prompt = Number(usage.prompt_tokens), completion = Number(usage.completion_tokens);
-    return Number.isFinite(prompt) && Number.isFinite(completion) ? { promptTokens: prompt, completionTokens: completion } : undefined;
+    return Number.isFinite(prompt) && Number.isFinite(completion) ? { promptTokens: prompt, completionTokens: completion, ...(typeof usage.cost === "number" ? { cost: usage.cost } : {}) } : undefined;
 }
 
 /** The reply text of a whole completion, or the new text in a chunk. */

@@ -68,6 +68,7 @@ export type GenerationTask = ImageTask | VideoTask | SpeechTask;
 export type ProviderHandle = Record<string, string>;
 
 export type ProviderOutput = {
+    providerCostMicrousd?: number;
     /** Short-lived provider URL or a `data:` URI. Copy it to storage right away: provider URLs expire. */
     url: string;
     contentType?: string;

@@ -37,7 +37,7 @@ const services = createServices({
     models,
     chat,
     textModels,
-    moderator: moderatorFromEnv(process.env, chat, textModels["text-fast"]) ?? allowAllModerator,
+    moderator: moderatorFromEnv(process.env, chat, textModels["text-fast"], console.log, database) ?? allowAllModerator,
     payments: paymentsFromEnv(process.env),
     packs: packsFromEnv(process.env),
     storeBilling: storeBillingFromEnv(process.env),

@@ -197,6 +197,8 @@ export class TextService {
             apiKeyId: chat.apiKeyId,
             modelId: chat.model.id,
             provider: chat.model.provider,
+            providerCostMicrousd: chat.model.provider === "openrouter" && usage?.cost !== undefined && usage.cost >= 0 && Number.isSafeInteger(Math.round(usage.cost * 1e6))
+                ? Math.round(usage.cost * 1e6) : undefined,
             promptTokens: used?.promptTokens ?? 0,
             completionTokens: used?.completionTokens ?? 0,
             estimated: !usage && Boolean(used),

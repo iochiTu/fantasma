@@ -16,7 +16,8 @@ import type { AssetRow, JobRow, NewJob, Store, TakeTarget, TaskRow, UserRow } fr
 
 /** Checks prompts before any credits are held. */
 export interface Moderator {
-    checkPrompt(prompt: string): Promise<{ allowed: boolean }>;
+    checkMedia?(userId: string, bytes: Uint8Array, mime: string, apiKeyId?: string): Promise<void>;
+    checkPrompt(prompt: string, userId?: string, apiKeyId?: string): Promise<{ allowed: boolean }>;
 }
 
 /** Stand-in until prompt moderation lands (PLAN.md §9, Phase 1). Providers still moderate on their side. */
@@ -110,6 +111,7 @@ export class JobService {
         if (!frame) return null;
         const id = `a_${randomUUID()}`;
         const storageKey = `${userId}/${id}.jpg`;
+        await this.deps.moderator.checkMedia?.(userId, frame.bytes, "image/jpeg");
         await blobs.put(storageKey, frame.bytes, "image/jpeg");
         const thumbnailKey = await savePreview(this.deps, storageKey, frame.bytes, "image/jpeg", AbortSignal.timeout(20_000));
         return store.createAsset({
@@ -147,7 +149,7 @@ export class JobService {
 
         // A speech request's "prompt" is the words it reads.
         const prompt = request.kind === "audio" ? request.text : request.prompt;
-        if (!(await moderator.checkPrompt(prompt)).allowed) throw new ApiError("MODERATION_BLOCKED");
+        if (!(await moderator.checkPrompt(prompt, user.id, options.apiKeyId)).allowed) throw new ApiError("MODERATION_BLOCKED");
 
         const outputs = request.kind === "image" ? request.count : 1;
         return this.queue(user, {
@@ -212,7 +214,7 @@ export class JobService {
         await this.precheck(user, credits, options.apiKeyId);
 
         const text = [request.title, ...request.captions.map((cue) => cue.text)].filter(Boolean).join("\n");
-        if (text && !(await moderator.checkPrompt(text)).allowed) throw new ApiError("MODERATION_BLOCKED");
+        if (text && !(await moderator.checkPrompt(text, user.id, options.apiKeyId)).allowed) throw new ApiError("MODERATION_BLOCKED");
 
         return this.queue(user, {
             kind: "render",
@@ -305,7 +307,7 @@ export class JobRunner {
     private readonly renders = new Map<string, { jobId: string; controller: AbortController; done: Promise<void> }>();
     private batchHook?: () => Promise<void>;
 
-    constructor(private readonly deps: JobDeps & { fetch: FetchLike; log: Pick<Console, "info" | "error">; push?: Pick<PushService, "jobFinished" | "checkReceipts"> }) {
+    constructor(private readonly deps: JobDeps & { moderator?: Moderator; fetch: FetchLike; log: Pick<Console, "info" | "error">; push?: Pick<PushService, "jobFinished" | "checkReceipts"> }) {
         // A canceled render stops at once rather than at its next heartbeat. (Other servers' cancels arrive by heartbeat.)
         deps.events.subscribeAll((jobId) => {
             for (const [taskId, render] of this.renders) {
@@ -546,10 +548,12 @@ export class JobRunner {
         const { store, blobs } = this.deps;
         const job = await store.getJob(task.jobId);
         if (!job || job.kind === "render") return;
+        if (output.providerCostMicrousd !== undefined) await store.recordOutputCost(task, output.providerCostMicrousd);
         const { bytes, contentType } = await this.download(output, job.kind);
         const extension = CONTENT_TYPE_EXTENSIONS[contentType];
         const assetId = `a_${randomUUID()}`;
         const storageKey = `${job.userId}/${assetId}.${extension}`;
+        if (job.kind !== "audio") await this.deps.moderator?.checkMedia?.(job.userId, bytes, EXTENSION_CONTENT_TYPES[extension], job.apiKeyId);
         await blobs.put(storageKey, bytes, EXTENSION_CONTENT_TYPES[extension]);
         const size = job.kind === "image" ? imageDimensions(bytes) : undefined;
         // Videos are always measured (providers report the length asked for); audio when the provider gave no length.
@@ -689,6 +693,8 @@ export class JobRunner {
             if (signal.aborted) return;
             const assetId = `a_${randomUUID()}`;
             const storageKey = `${job.userId}/${assetId}.mp4`;
+            await this.deps.moderator?.checkMedia?.(job.userId, video.bytes, "video/mp4", job.apiKeyId);
+            if (signal.aborted) return;
             await blobs.put(storageKey, video.bytes, "video/mp4");
             const thumbnailKey = await savePreview(this.deps, storageKey, video.bytes, "video/mp4", AbortSignal.timeout(20_000));
             const stored = await store.completeTask(task, {
@@ -718,6 +724,7 @@ export class JobRunner {
             await this.finish(job);
         } catch (error) {
             if (signal.aborted) return;
+            if (error instanceof ApiError) return this.fail(task, error.code, error.code);
             const failure = error instanceof RenderError ? error : new RenderError((error as Error)?.message ?? String(error), { retryable: true });
             // Due again after a pause; then startRender counts the attempt and starts over.
             if (failure.retryable && task.attempts + 1 < MAX_ATTEMPTS) return store.reschedule(task, now() + backoffMs(task.attempts));
@@ -726,6 +733,7 @@ export class JobRunner {
     }
 
     private async handleError(task: TaskRow, error: unknown) {
+        if (error instanceof ApiError) return this.fail(task, error.code, error.code);
         const gateway = error instanceof GatewayError ? error : new GatewayError("PROVIDER_FAILED", (error as Error)?.message ?? String(error), { retryable: true });
         if (gateway.retryable && task.attempts + 1 < MAX_ATTEMPTS) {
             await this.deps.store.reschedule(task, this.deps.now() + backoffMs(task.attempts), { countAttempt: true });

@@ -16,9 +16,20 @@ export type UserRow = {
 
 /** How a text request ended, for the usage log (text_requests). */
 export type TextRequestRecord = {
+    purpose?: "chat" | "prompt" | "image" | "video"; providerCostMicrousd?: number;
     apiKeyId?: string; modelId: string; provider: string; promptTokens: number; completionTokens: number; estimated: boolean;
     status: "succeeded" | "failed" | "canceled"; errorCode?: string; durationMs: number;
 };
+
+export async function recordTextRequest(sql: Sql, userId: string, record: TextRequestRecord, charge = 0, now = Date.now()) {
+    await sql.query(`INSERT INTO text_requests (id, user_id, api_key_id, model_id, provider, prompt_tokens, completion_tokens, estimated,
+        credits, status, error_code, duration_ms, created_at, purpose, provider_cost_microusd)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`, [
+        `tr_${randomUUID()}`, userId, record.apiKeyId ?? null, record.modelId, record.provider, Math.round(record.promptTokens), Math.round(record.completionTokens),
+        record.estimated, Math.max(charge, 0), record.status, record.errorCode ?? null, Math.max(0, Math.round(record.durationMs)), iso(now),
+        record.purpose ?? "chat", record.providerCostMicrousd ?? null,
+    ]);
+}
 
 export type ContentReportRow = { id: string; userId: string; assetId: string; reason: ReportReason; details: string; createdAt: string };
 
@@ -688,12 +699,7 @@ export class Store {
             await this.lockUser(tx, userId);
             const removed = await this.one(tx, "DELETE FROM credit_holds WHERE id = $1 AND user_id = $2 RETURNING api_key_id", holdId, userId);
             if (removed && charge > 0) await this.addEntry(tx, userId, -charge, "generation", undefined, undefined, opt(removed.api_key_id));
-            if (removed && record) {
-                await this.run(tx, `INSERT INTO text_requests (id, user_id, api_key_id, model_id, provider, prompt_tokens, completion_tokens, estimated, credits, status, error_code, duration_ms, created_at)
-                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-                `tr_${randomUUID()}`, userId, opt(removed.api_key_id) ?? null, record.modelId, record.provider, Math.round(record.promptTokens), Math.round(record.completionTokens),
-                record.estimated, Math.max(charge, 0), record.status, record.errorCode ?? null, Math.max(0, Math.round(record.durationMs)), iso(this.now()));
-            }
+            if (removed && record) await recordTextRequest(tx, userId, { ...record, apiKeyId: opt(removed.api_key_id) }, charge, this.now());
         });
     }
 
@@ -950,6 +956,17 @@ export class Store {
     }
 
     /** Records a task's output. Returns false (and stores nothing) if the task already ended, e.g. its job expired or was canceled. */
+    // Count each provider result once, including an output later withheld by moderation.
+    async recordOutputCost(task: TaskRow, cost: number) {
+        if (!Number.isSafeInteger(cost) || cost < 0) return;
+        await this.db.transaction(async (tx) => {
+            await tx.query("SELECT id FROM jobs WHERE id = $1 FOR UPDATE", [task.jobId]);
+            await tx.query("UPDATE job_tasks SET provider_cost_microusd = $2 WHERE id = $1", [task.id, cost]);
+            await tx.query(`UPDATE jobs SET provider_cost_microusd = (SELECT CASE WHEN COUNT(*) = COUNT(provider_cost_microusd)
+                THEN SUM(provider_cost_microusd) END FROM job_tasks WHERE job_id = $1) WHERE id = $1`, [task.jobId]);
+        });
+    }
+
     async completeTask(task: TaskRow, asset: Omit<AssetRow, "createdAt">): Promise<boolean> {
         return this.db.transaction(async (tx) => {
             const current = await this.one(tx, "SELECT status FROM job_tasks WHERE id = $1 FOR UPDATE", task.id);

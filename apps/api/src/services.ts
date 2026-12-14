@@ -95,7 +95,7 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const events = new JobEvents();
     if (pushSender === undefined) pushSender = expoPushSender({ fetch, accessToken: config.expoAccessToken });
     const push = new PushService({ store, sender: pushSender, log });
-    const runner = new JobRunner({ store, catalog, blobs, events, config, now, renderer, fetch, log, push });
+    const runner = new JobRunner({ moderator, store, catalog, blobs, events, config, now, renderer, fetch, log, push });
     const jobs = new JobService({ store, catalog, blobs, events, config, now, renderer, moderator, wake: () => runner.wake() });
     const text = new TextService({ store, catalog, config, log, now });
     const shorts = new ShortService({ catalog, text, moderator });
@@ -103,7 +103,7 @@ export function createServices({ config, database, adapters, chat, textModels, r
     runner.setBatchAdvancer(() => stories.advanceBatches());
     const billing = new BillingService({ store, payments, packs, config, now, log });
     const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
-    const assets = new AssetService({ store, blobs, fetchRemote, renderer, config, log });
+    const assets = new AssetService({ moderator, store, blobs, fetchRemote, renderer, config, log });
     const account = new AccountService({ store, blobs, events, identities, log });
     return { config, database, store, blobs, catalog, events, jobs, runner, text, shorts, stories, billing, storeBilling: iap, assets, account, push, auth, now };
 }

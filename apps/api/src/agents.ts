@@ -65,7 +65,7 @@ export function apiKeyMayUse(method: string, path: string): boolean {
 /** Largest upload: reference images and first/last frames (PNG, JPEG or WebP), or music for renders. */
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
-type AssetDeps = { store: Store; blobs: BlobStore; fetchRemote: RemoteFetcher; renderer?: Renderer | null; config: Pick<ApiConfig, "assetQuotaBytes" | "paidAssetQuotaBytes">; log?: Pick<Console, "info" | "error"> };
+type AssetDeps = { moderator?: import("./jobs").Moderator; store: Store; blobs: BlobStore; fetchRemote: RemoteFetcher; renderer?: Renderer | null; config: Pick<ApiConfig, "assetQuotaBytes" | "paidAssetQuotaBytes">; log?: Pick<Console, "info" | "error"> };
 type UploadKind = "image" | "audio";
 
 /** Saves files a user (or their agent) sends: images for references or video frames, audio for music beds. */
@@ -87,6 +87,7 @@ export class AssetService {
         if ((await this.deps.store.assetUsageBytes(userId)) + bytes.length > quota) throw new ApiError("STORAGE_QUOTA_EXCEEDED");
         const id = `a_${randomUUID()}`;
         const storageKey = `${userId}/${id}.${type.extension}`;
+        if (image) await this.deps.moderator?.checkMedia?.(userId, bytes, type.contentType, apiKeyId);
         await this.deps.blobs.put(storageKey, bytes, type.contentType);
         const size = image ? imageDimensions(bytes) : undefined;
         const signal = AbortSignal.timeout(15_000);

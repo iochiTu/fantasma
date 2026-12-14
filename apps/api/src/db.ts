@@ -605,4 +605,10 @@ const MIGRATIONS = [
     ALTER TABLE assets ADD COLUMN thumbnail_key TEXT;
     CREATE INDEX story_takes_job ON story_takes(job_id);
     `,
+    `
+    ALTER TABLE text_requests ADD COLUMN purpose TEXT NOT NULL DEFAULT 'chat';
+    ALTER TABLE text_requests ADD COLUMN provider_cost_microusd BIGINT;
+    ALTER TABLE jobs ADD COLUMN provider_cost_microusd BIGINT;
+    ALTER TABLE job_tasks ADD COLUMN provider_cost_microusd BIGINT;
+    `,
 ];
