@@ -1,8 +1,9 @@
+import { resources } from "@fantasmai/i18n/api";
 import { SUPPORTED_LOCALES, createI18n, matchLocale, negotiateLocale, parseAcceptLanguage, type I18n, type Locale } from "@fantasmai/i18n";
 
 // One i18next instance per locale, created once: requests only read from them.
 const instances = new Map<Locale, I18n>(
-    SUPPORTED_LOCALES.map((locale) => [locale, createI18n({ locale, namespaces: ["common", "errors", "story", "legal"] })]),
+    SUPPORTED_LOCALES.map((locale) => [locale, createI18n({ locale, resources })]),
 );
 
 export function i18nFor(locale: Locale): I18n {

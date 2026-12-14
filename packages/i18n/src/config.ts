@@ -3,7 +3,7 @@
  * and every other locale must provide the same keys (enforced by tests/locales.test.ts).
  *
  * To add a locale: add its tag here, add its native name to LOCALE_NAMES, copy locales/en to
- * locales/<tag>, translate, and register the files in src/resources.ts. Then add its dayjs locale in
+ * locales/<tag>, translate, and register the files in the namespace bundles and src/resources.ts. Then add its dayjs locale in
  * packages/workbench/src/lib/i18n.ts, its native strings in apps/mobile (app.json "locales" and
  * expo-localization's supportedLocales), and a branch in supabase/templates/sign-in-code.html.
  */

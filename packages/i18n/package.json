@@ -6,6 +6,11 @@
   "description": "Shared locales, translation resources and formatting helpers for Fantasmai web, mobile and API",
   "exports": {
     ".": "./src/index.ts",
+    "./mobile": "./src/mobile.ts",
+    "./web": "./src/web.ts",
+    "./api": "./src/api.ts",
+    "./admin": "./src/admin.ts",
+    "./resources": "./src/resources.ts",
     "./config": "./src/config.ts",
     "./format": "./src/format.ts",
     "./locales/*": "./locales/*"

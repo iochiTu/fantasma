@@ -54,7 +54,6 @@ export default function AssetsPage() {
         downloads.current = controller;
         return () => { controller.abort(); if (downloads.current === controller) downloads.current = null; };
     }, []);
-    useEffect(() => { for (const asset of assets) if (asset.kind === "image") void loadImagePreview(asset.data.storageKey); }, [assets]);
     const [keyword, setKeyword] = useState("");
     const [kindFilter, setKindFilter] = useState<AssetKind | "all" | "folder">("all");
     const [sort, setSort] = useState<AssetSort>("newest");
@@ -110,6 +109,9 @@ export default function AssetsPage() {
 
     const visibleAssets = useMemo(() => filteredAssets.slice(0, visibleCount), [filteredAssets, visibleCount]);
     const hasMoreAssets = visibleCount < filteredAssets.length;
+    useEffect(() => {
+        for (const asset of visibleAssets) if (asset.kind === "image") void loadImagePreview(asset.data.storageKey);
+    }, [visibleAssets]);
 
     useEffect(() => {
         const target = loadMoreRef.current;

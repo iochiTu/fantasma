@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_LOCALE, NAMESPACES, SUPPORTED_LOCALES, resources } from "../src/index.ts";
+import { DEFAULT_LOCALE, NAMESPACES, SUPPORTED_LOCALES, resources } from "../src/resources.ts";
 
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
 
