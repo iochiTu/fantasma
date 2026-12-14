@@ -36,7 +36,29 @@
     "empty": "Your images will appear here.",
     "generateCost": "Generate · {{credits}}",
     "generating": "Generating…",
-    "noModel": "No image model is available right now."
+    "noModel": "No image model is available right now.",
+    "templatesLabel": "Prompt starters",
+    "templates": {
+      "cinematic": {
+        "label": "Film still",
+        "prompt": "A night train crossing a snowy valley, warm light in the windows, wide cinematic shot"
+      },
+      "product": {
+        "label": "Product",
+        "prompt": "A cobalt glass perfume bottle on wet stone, side lighting, crisp reflections"
+      },
+      "character": {
+        "label": "Character",
+        "prompt": "A traveling botanist with a notebook and a coat full of pressed flowers, full-length portrait"
+      },
+      "landscape": {
+        "label": "Landscape",
+        "prompt": "A cedar forest above a sea of mist, layered ridgelines, soft sunrise light"
+      }
+    },
+    "tapToInspect": "Open full screen",
+    "styleNone": "No preset",
+    "count": "Number of images"
   },
   "short": {
     "title": "Short video",
@@ -358,7 +380,13 @@
     "empty": "No projects yet",
     "emptyHint": "Projects you create on the web or on your phone show up here.",
     "newStory": "New story",
-    "edited": "Edited {{when}}"
+    "edited": "Edited {{when}}",
+    "searchPlaceholder": "Search projects",
+    "webCanvases": "Web canvases",
+    "webCanvasesHint": "Tap a synced canvas to view its outline. Edit it on the web.",
+    "untitledCanvas": "Untitled canvas",
+    "canvasNodes": "Nodes · {{count}}",
+    "canvasVideos": "Videos · {{count}}"
   },
   "library": {
     "title": "Library",
@@ -366,7 +394,21 @@
     "emptyHint": "Images and videos you generate are saved here.",
     "videoLabel": "Video: {{prompt}}",
     "imageLabel": "Image: {{prompt}}",
-    "audioLabel": "Audio file"
+    "audioLabel": "Audio file",
+    "searchPlaceholder": "Search prompts",
+    "filters": {
+      "all": "All",
+      "image": "Images",
+      "video": "Videos",
+      "audio": "Audio"
+    },
+    "hideIntermediates": "Hide story materials",
+    "select": "Select",
+    "deleteSelected": "Delete ({{count}})",
+    "bulkDeleteTitle": "Delete selection?",
+    "bulkDeleteBody": "Permanently delete the selected files ({{count}})? Stories that use them will lose access.",
+    "deletePartial": "Couldn’t delete {{count}}. They’re still selected.",
+    "noMatches": "No matches"
   },
   "profile": {
     "title": "Profile",
@@ -511,6 +553,18 @@
       "unavailable": "Sharing isn't available on this device.",
       "failed": "That didn't work. Check your connection and try again."
     },
-    "aiLabel": "AI-generated"
+    "aiLabel": "AI-generated",
+    "playAudio": "Play {{label}}",
+    "pauseAudio": "Pause {{label}}",
+    "playbackFailed": "Playback failed. Tap to retry."
+  },
+  "lineage": {
+    "animate": "Animate",
+    "useAsRef": "Use as reference",
+    "variations": "Edit / Variations",
+    "copyPrompt": "Copy prompt",
+    "copied": "Copied",
+    "copyFailed": "Copy failed. Retry",
+    "madeFrom": "Made from"
   }
 }

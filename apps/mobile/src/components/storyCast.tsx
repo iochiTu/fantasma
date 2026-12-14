@@ -1,9 +1,10 @@
+import { Image } from "expo-image";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { SPEECH_VOICES, STORY_LIMITS, storyImageModel, takeIsRunning, type AspectRatio, type Character, type Location, type SpeechVoice, type StoryRecord, type StoryUpdateRequestInput, type Take } from "@fantasmai/contracts";
 import { formatDuration, formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import { storyChanged, useAsset, useModels } from "../queries";
@@ -257,9 +258,10 @@ export function TakeTile({ take, size, disabled, onPress, kind = "sheet" }: {
             style={({ pressed }) => ({ ...size, borderRadius: radius.sm, overflow: "hidden", backgroundColor: theme.surfaceMuted, alignItems: "center", justifyContent: "center",
                 borderWidth: 3, borderColor: take.selected ? theme.accentStory : "transparent", opacity: pressed ? 0.7 : 1 })}>
             {asset?.kind === "video" ? <>
-                <Ionicons name="play-circle-outline" size={26} color={theme.textMuted} />
-                {asset.durationSec ? <Text style={{ position: "absolute", left: 4, bottom: 3, color: theme.textMuted, fontSize: 11, fontVariant: ["tabular-nums"] }}>{formatDuration(asset.durationSec)}</Text> : null}
-            </> : asset ? <Image source={{ uri: asset.url }} style={{ width: "100%", height: "100%" }} resizeMode="cover" accessibilityIgnoresInvertColors />
+                {asset.thumbnailUrl ? <Image source={{ uri: asset.thumbnailUrl }} style={{ width: "100%", height: "100%" }} contentFit="cover" /> : null}
+                <Ionicons name="play-circle" size={26} color={asset.thumbnailUrl ? "rgba(255,255,255,0.9)" : theme.textMuted} style={asset.thumbnailUrl ? { position: "absolute" } : undefined} />
+                {asset.durationSec ? <Text style={{ position: "absolute", left: 4, bottom: 3, color: asset.thumbnailUrl ? "#ffffff" : theme.textMuted, backgroundColor: asset.thumbnailUrl ? "rgba(0,0,0,0.55)" : undefined, paddingHorizontal: asset.thumbnailUrl ? 4 : 0, borderRadius: 4, fontSize: 11, fontVariant: ["tabular-nums"] }}>{formatDuration(asset.durationSec)}</Text> : null}
+            </> : asset ? <Image source={{ uri: asset.thumbnailUrl ?? asset.url }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
                 : running ? <ActivityIndicator color={theme.text} /> : failed ? <Ionicons name="alert-circle-outline" size={22} color={theme.textMuted} /> : null}
             {take.selected ? <View style={{ position: "absolute", top: 3, right: 3, width: 20, height: 20, borderRadius: 10, backgroundColor: theme.accentStory, alignItems: "center", justifyContent: "center" }}>
                 <Ionicons name="checkmark" size={14} color="#ffffff" />

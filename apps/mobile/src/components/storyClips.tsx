@@ -17,7 +17,7 @@ import { registerForPush } from "../push";
 import { storyChanged, useAsset, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
 import { BuyCreditsLink } from "./credits";
-import { ClipPlayer } from "./media";
+import { AssetAudioPlayer, ClipPlayer } from "./media";
 import { Failure, StepNav, useFieldStyle } from "./story";
 import { Keyframe, THUMB, byOrder } from "./storyBoard";
 import { TILE, TakeTile } from "./storyCast";
@@ -192,6 +192,7 @@ function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean
         </Row>
         <Text style={{ color: theme.textMuted, fontSize: 12, lineHeight: 17 }}>{t("story.musicHint")}</Text>
         {story.style.musicAssetId ? <>
+            <AssetAudioPlayer assetId={story.style.musicAssetId} label={t("story.music")} />
             <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600", paddingTop: space.xs }}>{t("story.musicVolume")}</Text>
             <Row>
                 {VOLUME_STEPS.map((pct) => <Chip key={pct} label={`${pct}%`} selected={Math.abs(currentVolume - pct) <= 5}

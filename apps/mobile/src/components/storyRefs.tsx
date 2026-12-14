@@ -1,14 +1,15 @@
+import { Image } from "expo-image";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { STORY_LIMITS } from "@fantasmai/contracts";
 import { useMutation } from "@tanstack/react-query";
 import { File as LocalFile } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
-import { ActivityIndicator, FlatList, Image, Modal, Platform, Pressable, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, FlatList, Modal, Platform, Pressable, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { api, errorCode } from "../api";
-import { queryClient, queryKeys, useAsset, useImageAssets } from "../queries";
+import { queryClient, queryKeys, useAsset, useAssets } from "../queries";
 import { radius, space, useTheme } from "../theme";
 import { useFieldStyle } from "./story";
 import { Chip, EmptyState, Row, TextButton } from "./ui";
@@ -23,8 +24,10 @@ export function RefThumb({ assetId, size, onRemove }: { assetId: string; size: n
     const theme = useTheme();
     const asset = useAsset(assetId).data?.asset;
     return <View style={{ width: size, height: size }}>
-        <View style={{ flex: 1, borderRadius: radius.sm, overflow: "hidden", backgroundColor: theme.surfaceMuted }}>
-            {asset ? <Image source={{ uri: asset.url }} style={{ width: "100%", height: "100%" }} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", borderRadius: radius.sm, overflow: "hidden", backgroundColor: theme.surfaceMuted }}>
+            {asset && (asset.thumbnailUrl || asset.kind === "image")
+                ? <Image source={asset.thumbnailUrl ?? asset.url} style={{ width: "100%", height: "100%" }} contentFit="cover" />
+                : <Ionicons name={asset?.kind === "audio" ? "musical-notes-outline" : asset?.kind === "video" ? "film-outline" : "image-outline"} size={22} color={theme.textMuted} />}
         </View>
         {onRemove ? <Pressable accessibilityRole="button" accessibilityLabel={t("story.removeImage")} onPress={onRemove} hitSlop={8}
             style={{ position: "absolute", top: -6, right: -6, backgroundColor: theme.background, borderRadius: 11 }}>
@@ -46,10 +49,10 @@ export function ImagePickerSheet({ selected, max = STORY_LIMITS.maxRefAssets, on
     const theme = useTheme();
     const insets = useSafeAreaInsets();
     const { width } = useWindowDimensions();
-    const images = useImageAssets();
+    const images = useAssets("image");
     const [picked, setPicked] = useState(selected);
     const assets = images.data?.pages.flatMap((page) => page.assets) ?? [];
-    const size = Math.floor((width - space.lg * 2 - space.xs * (COLUMNS - 1)) / COLUMNS);
+    const size = Math.floor((Math.min(width, 640) - space.lg * 2 - space.xs * (COLUMNS - 1)) / COLUMNS);
     const toggle = (id: string) => setPicked((current) => current.includes(id) ? current.filter((item) => item !== id) : current.length < max ? [...current, id] : current);
     const upload = useMutation({
         mutationFn: async () => {
@@ -88,7 +91,7 @@ export function ImagePickerSheet({ selected, max = STORY_LIMITS.maxRefAssets, on
                 data={assets}
                 keyExtractor={(asset) => asset.id}
                 numColumns={COLUMNS}
-                contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.xs, paddingBottom: space.xl }}
+                contentContainerStyle={{ width: "100%", maxWidth: 640, alignSelf: "center", paddingHorizontal: space.lg, gap: space.xs, paddingBottom: space.xl }}
                 columnWrapperStyle={{ gap: space.xs }}
                 onEndReached={() => images.hasNextPage && !images.isFetchingNextPage && void images.fetchNextPage()}
                 ListEmptyComponent={images.isPending ? <ActivityIndicator color={theme.text} style={{ marginTop: space.xl }} />
@@ -100,7 +103,7 @@ export function ImagePickerSheet({ selected, max = STORY_LIMITS.maxRefAssets, on
                         onPress={() => toggle(item.id)}
                         style={({ pressed }) => ({ width: size, height: size, borderRadius: radius.sm, overflow: "hidden", opacity: pressed ? 0.7 : 1,
                             borderWidth: 3, borderColor: index >= 0 ? theme.accentStory : "transparent", backgroundColor: theme.surfaceMuted })}>
-                        <Image source={{ uri: item.url }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+                        <Image source={{ uri: item.thumbnailUrl ?? item.url }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
                         {index >= 0 ? <View style={{ position: "absolute", top: space.xs, right: space.xs, minWidth: 22, height: 22, borderRadius: 11, backgroundColor: theme.accentStory, alignItems: "center", justifyContent: "center" }}>
                             <Text style={{ color: "#ffffff", fontSize: 12, fontWeight: "700" }}>{index + 1}</Text>
                         </View> : null}

@@ -1,4 +1,4 @@
-import { isFinishedStatus, storyHasRunningTakes, type Asset, type GenerationJob, type GenerationRequest, type StoryRecord } from "@fantasmai/contracts";
+import { isFinishedStatus, storyHasRunningTakes, type Asset, type AssetKind, type GenerationJob, type GenerationRequest, type StoryRecord } from "@fantasmai/contracts";
 import { QueryClient, useInfiniteQuery, useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ApiClientError, api, errorCode } from "./api";
@@ -33,11 +33,10 @@ export const queryKeys = {
     activeJobs: ["activeJobs"] as const,
     job: (id: string) => ["job", id] as const,
     assets: ["assets"] as const,
-    /** Under `assets`, so whatever refreshes the library refreshes this too. */
-    images: ["assets", "image"] as const,
     asset: (id: string) => ["asset", id] as const,
     stories: ["stories"] as const,
     story: (id: string) => ["story", id] as const,
+    canvasOutline: ["canvasOutline"] as const,
 };
 
 export function useModels() {
@@ -156,6 +155,10 @@ export function useAsset(id: string, placeholder?: Asset) {
         queryKey: queryKeys.asset(id),
         queryFn: () => api.asset(id),
         enabled: useSignedIn() && Boolean(id),
+        staleTime: (query) => {
+            const expiry = query.state.data?.asset.urlExpiresAt;
+            return expiry ? Math.max(0, Date.parse(expiry) - query.state.dataUpdatedAt) : 0;
+        },
         placeholderData: placeholder ? { asset: placeholder } : undefined,
     });
 }
@@ -167,44 +170,62 @@ export function useAsset(id: string, placeholder?: Asset) {
 export function useDeleteAsset(id: string) {
     return useMutation({
         mutationFn: () => api.deleteAsset(id),
-        onSuccess: () => {
-            forgetDeletedAsset(id);
-            queryClient.removeQueries({ queryKey: queryKeys.asset(id) });
-            void queryClient.invalidateQueries({ queryKey: queryKeys.assets });
-            void queryClient.invalidateQueries({ queryKey: ["job"] });
-        },
+        onSuccess: () => assetsDeleted([id]),
     });
 }
 
-export function useAssets() {
+export function assetsDeleted(ids: string[]) {
+    for (const id of ids) {
+        forgetDeletedAsset(id);
+        queryClient.removeQueries({ queryKey: queryKeys.asset(id) });
+    }
+    for (const key of ["assets", "job", "story", "stories"]) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+    }
+}
+
+export function useAssets(kind?: AssetKind, search = "", hideIntermediates = false) {
     return useInfiniteQuery({
-        queryKey: queryKeys.assets,
-        queryFn: ({ pageParam }) => api.assets(pageParam),
+        queryKey: [...queryKeys.assets, kind, search, hideIntermediates],
+        queryFn: ({ pageParam }) => api.assets(pageParam, kind, search, hideIntermediates),
         enabled: useSignedIn(),
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (page) => page.nextCursor ?? undefined,
     });
 }
 
-/** The library's images only, newest first: what can be a reference image. */
-export function useImageAssets() {
+export function useCanvasOutline() {
+    return useQuery({ queryKey: queryKeys.canvasOutline, queryFn: api.canvasOutline, enabled: useSignedIn(), staleTime: 30_000 });
+}
+
+export function useStories(search = "") {
     return useInfiniteQuery({
-        queryKey: queryKeys.images,
-        queryFn: ({ pageParam }) => api.images(pageParam),
+        queryKey: [...queryKeys.stories, search],
+        queryFn: ({ pageParam }) => api.stories(pageParam, search),
         enabled: useSignedIn(),
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (page) => page.nextCursor ?? undefined,
     });
 }
 
-export function useStories() {
-    return useQuery({ queryKey: queryKeys.stories, queryFn: api.stories, enabled: useSignedIn() });
+/** Seeds the individual asset query cache from a Story's embedded `assets` map, eliminating N+1 fetches. */
+function primeStoryAssets(story: StoryRecord) {
+    if (!story.assets) return;
+    for (const [id, asset] of Object.entries(story.assets)) {
+        queryClient.setQueryData(queryKeys.asset(id), { asset });
+    }
 }
 
 /** A story, polled while it has sheets being made; when the last one ends, the balance and the library refresh. */
 export function useStory(id: string) {
     const query = useQuery({
-        queryKey: queryKeys.story(id), queryFn: () => api.story(id), enabled: useSignedIn() && Boolean(id),
+        queryKey: queryKeys.story(id),
+        queryFn: async () => {
+            const result = await api.story(id);
+            primeStoryAssets(result.story);
+            return result;
+        },
+        enabled: useSignedIn() && Boolean(id),
         refetchInterval: (state) => (state.state.data && storyHasRunningTakes(state.state.data.story) ? 2500 : false),
     });
     const running = query.data ? storyHasRunningTakes(query.data.story) : false;
@@ -221,6 +242,7 @@ export function useStory(id: string) {
 
 /** A story the server just returned: shown at once, and the list (titles, sizes, order) is fetched again. */
 export function storyChanged(story: StoryRecord, { charged = false }: { charged?: boolean } = {}) {
+    primeStoryAssets(story);
     queryClient.setQueryData(queryKeys.story(story.id), { story });
     void queryClient.invalidateQueries({ queryKey: queryKeys.stories });
     if (charged) {

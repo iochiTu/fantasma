@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
-    SPEECH_VOICES, animaticPlan, shotNeedsVoice, shotVoiceLine, speechCredits, storyVoice, takeIsRunning, type ModelCatalogEntry, type Shot, type SpeechVoice, type StoryRecord,
+    SPEECH_VOICES, animaticPlan, shotNeedsVoice, shotVoiceLine, speechCredits, storyVoice, voiceSampleId, takeIsRunning, type ModelCatalogEntry, type Shot, type SpeechVoice, type StoryRecord,
 } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
@@ -11,7 +11,7 @@ import { api } from "../api";
 import { storyChanged, useAsset, useMe } from "../queries";
 import { space, useTheme } from "../theme";
 import { BuyCreditsLink } from "./credits";
-import { ClipPlayer, MediaActions } from "./media";
+import { AssetAudioPlayer, ClipPlayer, MediaActions } from "./media";
 import { Failure } from "./story";
 import { Card, Chip, PrimaryButton, Row, TextButton } from "./ui";
 
@@ -53,6 +53,7 @@ export function VoiceCard({ story, shots, model, running, waiting, onStart, onSt
     const [confirm, setConfirm] = useState(false);
     const number = (value: number) => formatNumber(i18n.language, value);
     const voice = storyVoice(story);
+    const sampleId = voiceSampleId(story, voice);
     const lined = shots.filter((shot) => shotVoiceLine(shot));
     const done = lined.filter((shot) => shot.voiceAssetId).length;
     const missing = shots.filter(needsVoice);
@@ -74,6 +75,7 @@ export function VoiceCard({ story, shots, model, running, waiting, onStart, onSt
             {SPEECH_VOICES.map((id) => <Chip key={id} label={t(VOICE_KEYS[id])} selected={id === voice}
                 onPress={() => { if (id !== voice && !pick.isPending && !busy) pick.mutate(id); }} />)}
         </Row>
+        {sampleId ? <AssetAudioPlayer assetId={sampleId} label={t(VOICE_KEYS[voice])} /> : null}
         {lined.length ? <Text style={{ color: theme.text, fontSize: 15, fontWeight: "600" }}>{t("story.voiceDone", { done: number(done), total: number(lined.length) })}</Text>
             : <Text style={{ color: theme.textMuted, fontSize: 14 }}>{t("story.voiceNone")}</Text>}
         {busy ? <>
@@ -126,6 +128,7 @@ export function ShotVoice({ story, shot, model, onFailure }: { story: StoryRecor
                 : <Ionicons name={shot.voiceAssetId ? "checkmark-circle" : "mic-outline"} size={16} color={theme.textMuted} />}
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>{status}</Text>
         </View>
+        {shot.voiceAssetId ? <AssetAudioPlayer assetId={shot.voiceAssetId} label={t("story.voiceLine")} /> : null}
         <TextButton
             label={read.isPending ? t("story.startingSheet") : amount ? t(again ? "story.readLineAgain" : "story.readLine", { credits: amount }) : t(again ? "story.readLineAgainPlain" : "story.readLinePlain")}
             disabled={read.isPending || running || !model} onPress={() => read.mutate()} />

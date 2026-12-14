@@ -13,7 +13,7 @@ import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from "r
 import { useTranslation } from "react-i18next";
 import { ApiClientError, api, errorCode } from "../api";
 import { AiConsentGate } from "../components/aiConsent";
-import { AssetPreview, MediaActions } from "../components/media";
+import { AssetAudioPlayer, AssetPreview, MediaActions } from "../components/media";
 import { BuyCreditsLink } from "../components/credits";
 import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
 import { registerForPush, useWatchedJobs } from "../push";
@@ -303,6 +303,7 @@ function ShortStoryEditor() {
                     : <Chip icon="musical-notes-outline" label={music.isPending ? t("shortStory.uploadingMusic") : t("shortStory.addMusic")}
                         onPress={music.isPending || picking ? undefined : () => void pickMusic()} />}
             </Row>
+            {story.music ? <AssetAudioPlayer assetId={story.music.assetId} label={story.music.name} /> : null}
             <Text style={{ color: theme.textMuted, fontSize: 12 }}>{t("shortStory.musicHint")}</Text>
             {video ? <View style={{ gap: space.sm }}>
                 <AssetPreview asset={video} fallbackAspect={9 / 16} />

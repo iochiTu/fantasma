@@ -1,9 +1,10 @@
+import { Image } from "expo-image";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { STORY_LIMITS, shotNeedsKeyframe, storyImageModel, storySpeechModel, takeIsRunning, type AspectRatio, type ModelCatalogEntry, type Scene, type Shot, type StoryRecord, type Take } from "@fantasmai/contracts";
 import { formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View, type DimensionValue } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View, type DimensionValue } from "react-native";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -203,7 +204,7 @@ export function Keyframe({ assetId, running, size }: { assetId?: string; running
     const theme = useTheme();
     const asset = useAsset(assetId ?? "").data?.asset;
     return <View style={{ ...size, borderRadius: radius.sm, overflow: "hidden", backgroundColor: theme.surfaceMuted, alignItems: "center", justifyContent: "center" }}>
-        {asset ? <Image source={{ uri: asset.url }} style={{ width: "100%", height: "100%" }} resizeMode="cover" accessibilityIgnoresInvertColors />
+        {asset ? <Image source={{ uri: asset.thumbnailUrl ?? asset.url }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
             : running ? <ActivityIndicator color={theme.text} /> : <Ionicons name="image-outline" size={20} color={theme.textMuted} />}
     </View>;
 }

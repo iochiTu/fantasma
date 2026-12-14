@@ -36,7 +36,29 @@
     "empty": "Tus imágenes aparecerán aquí.",
     "generateCost": "Generar · {{credits}}",
     "generating": "Generando…",
-    "noModel": "No hay ningún modelo de imagen disponible en este momento."
+    "noModel": "No hay ningún modelo de imagen disponible en este momento.",
+    "templatesLabel": "Ideas para empezar",
+    "templates": {
+      "cinematic": {
+        "label": "Fotograma",
+        "prompt": "Un tren nocturno cruza un valle nevado, luz cálida en las ventanas, plano general cinematográfico"
+      },
+      "product": {
+        "label": "Producto",
+        "prompt": "Un frasco de perfume de cristal azul cobalto sobre piedra mojada, luz lateral y reflejos nítidos"
+      },
+      "character": {
+        "label": "Personaje",
+        "prompt": "Retrato de cuerpo entero de una botánica viajera con un cuaderno y un abrigo lleno de flores prensadas"
+      },
+      "landscape": {
+        "label": "Paisaje",
+        "prompt": "Un bosque de cedros sobre un mar de niebla, montañas en capas y luz suave del amanecer"
+      }
+    },
+    "tapToInspect": "Ver en pantalla completa",
+    "styleNone": "Sin estilo",
+    "count": "Número de imágenes"
   },
   "short": {
     "title": "Video corto",
@@ -358,7 +380,13 @@
     "empty": "Aún no hay proyectos",
     "emptyHint": "Los proyectos que crees en la web o en tu teléfono aparecen aquí.",
     "newStory": "Nueva historia",
-    "edited": "Editada {{when}}"
+    "edited": "Editada {{when}}",
+    "searchPlaceholder": "Buscar proyectos",
+    "webCanvases": "Lienzos web",
+    "webCanvasesHint": "Toca un lienzo sincronizado para ver su estructura. Edítalo en la web.",
+    "untitledCanvas": "Lienzo sin título",
+    "canvasNodes": "Nodos · {{count}}",
+    "canvasVideos": "Videos · {{count}}"
   },
   "library": {
     "title": "Biblioteca",
@@ -366,7 +394,21 @@
     "emptyHint": "Las imágenes y los videos que generes se guardan aquí.",
     "videoLabel": "Video: {{prompt}}",
     "imageLabel": "Imagen: {{prompt}}",
-    "audioLabel": "Archivo de audio"
+    "audioLabel": "Archivo de audio",
+    "searchPlaceholder": "Buscar prompts",
+    "filters": {
+      "all": "Todo",
+      "image": "Imágenes",
+      "video": "Videos",
+      "audio": "Audio"
+    },
+    "hideIntermediates": "Ocultar material de historias",
+    "select": "Seleccionar",
+    "deleteSelected": "Eliminar ({{count}})",
+    "bulkDeleteTitle": "¿Eliminar la selección?",
+    "bulkDeleteBody": "¿Eliminar los archivos seleccionados ({{count}}) de forma permanente? Las historias que los usen perderán el acceso.",
+    "deletePartial": "No se pudieron eliminar {{count}}. Siguen seleccionados.",
+    "noMatches": "Sin resultados"
   },
   "profile": {
     "title": "Perfil",
@@ -511,6 +553,18 @@
       "unavailable": "No se puede compartir en este dispositivo.",
       "failed": "No funcionó. Revisa tu conexión y vuelve a intentarlo."
     },
-    "aiLabel": "Generado con IA"
+    "aiLabel": "Generado con IA",
+    "playAudio": "Reproducir {{label}}",
+    "pauseAudio": "Pausar {{label}}",
+    "playbackFailed": "No se pudo reproducir. Toca para reintentar."
+  },
+  "lineage": {
+    "animate": "Animar",
+    "useAsRef": "Usar como referencia",
+    "variations": "Editar / Variaciones",
+    "copyPrompt": "Copiar prompt",
+    "copied": "Copiado",
+    "copyFailed": "Error al copiar. Reintentar",
+    "madeFrom": "Creado a partir de"
   }
 }

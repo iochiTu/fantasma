@@ -22,6 +22,7 @@ import {
     storySheetResponseSchema,
     storyTakeResponseSchema,
     type ApiErrorCode,
+    type AssetKind,
     type ContentReportRequestInput,
     type GenerationRequest,
     type PushDevice,
@@ -107,6 +108,43 @@ const chatReplySchema = {
     },
 };
 
+export type CanvasOutline = {
+    id: string;
+    title: string;
+    updatedAt: string;
+    nodeCount: number;
+    imageCount: number;
+    videoCount: number;
+    nodes: { id: string; title: string; type: string; groupId?: string }[];
+};
+
+const canvasOutlineSchema = {
+    parse(input: unknown): CanvasOutline[] {
+        const projects = (input as { data?: { projects?: unknown[] } })?.data?.projects;
+        if (!Array.isArray(projects)) throw new ApiClientError("INTERNAL", 200);
+        return projects
+            .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === "object" && typeof (entry as { id?: unknown }).id === "string"))
+            .map((entry) => {
+                const nodes: CanvasOutline["nodes"] = [];
+                for (const node of Array.isArray(entry.nodes) ? entry.nodes : []) {
+                    if (typeof node?.id !== "string" || typeof node.type !== "string") continue;
+                    nodes.push({ id: node.id, title: typeof node.title === "string" ? node.title : "", type: node.type,
+                        groupId: typeof node.metadata?.groupId === "string" ? node.metadata.groupId : undefined });
+                }
+                return {
+                    id: String(entry.id),
+                    title: typeof entry.title === "string" ? entry.title : "",
+                    updatedAt: typeof entry.updatedAt === "string" ? entry.updatedAt : "",
+                    nodeCount: nodes.length,
+                    imageCount: nodes.filter((n) => n?.type === "image").length,
+                    videoCount: nodes.filter((n) => n?.type === "video").length,
+                    nodes,
+                };
+            })
+            .sort((a, b) => Date.parse(b.updatedAt || "0") - Date.parse(a.updatedAt || "0"));
+    },
+};
+
 /** The error code to translate for anything thrown by the API client. */
 export function errorCode(error: unknown): ApiErrorCode | "NETWORK" {
     return error instanceof ApiClientError ? error.code : "INTERNAL";
@@ -153,7 +191,10 @@ export const api = {
     /** Paginated purchase history, newest first. */
     purchases: (cursor?: string) => request(`/v1/billing/purchases?limit=25${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, purchasesResponseSchema),
     /** The user's long-form stories, the most recently changed first. */
-    stories: () => request("/v1/stories?limit=100", storyListResponseSchema),
+    stories: (cursor?: string, search?: string) => request(
+        `/v1/stories?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}${search ? `&q=${encodeURIComponent(search)}` : ""}`,
+        storyListResponseSchema,
+    ),
     story: (id: string) => request(`/v1/stories/${encodeURIComponent(id)}`, storyResponseSchema),
     createStory: (body: StoryCreateRequestInput) => request("/v1/stories", storyResponseSchema, { method: "POST", body }),
     /** Changes name the version they were made on; STORY_CHANGED when another device changed the story first. */
@@ -191,6 +232,17 @@ export const api = {
     updateShot: (id: string, shotId: string, body: ShotUpdateRequestInput) =>
         request(`/v1/stories/${encodeURIComponent(id)}/shots/${encodeURIComponent(shotId)}`, storyResponseSchema, { method: "PATCH", body }),
     deleteStory: (id: string) => request(`/v1/stories/${encodeURIComponent(id)}`, noContent, { method: "DELETE" }),
-    assets: (cursor?: string) => request(`/v1/assets?limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, assetListSchema),
-    images: (cursor?: string) => request(`/v1/assets?kind=image&limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, assetListSchema),
+    assets: (cursor?: string, kind?: AssetKind, search?: string, hideIntermediates?: boolean) => request(
+        `/v1/assets?limit=30${search ? `&q=${encodeURIComponent(search)}` : ""}${hideIntermediates ? "&hideIntermediates=true" : ""}${kind ? `&kind=${encodeURIComponent(kind)}` : ""}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+        assetListSchema,
+    ),
+    /** Read-only outline of synced Web Canvas projects (PLAN.md §6.4); empty when none synced yet. */
+    canvasOutline: async (): Promise<CanvasOutline[]> => {
+        try {
+            return await request("/v1/sync/canvas/manifest.json", canvasOutlineSchema);
+        } catch (error) {
+            if (error instanceof ApiClientError && error.status === 404) return [];
+            throw error;
+        }
+    },
 };
