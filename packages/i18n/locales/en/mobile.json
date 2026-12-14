@@ -18,7 +18,9 @@
     "story": {
       "title": "Story",
       "description": "A long-form video built shot by shot from your idea."
-    }
+    },
+    "resume": "Continue working",
+    "recent": "Recent creations"
   },
   "image": {
     "title": "Image Studio",
@@ -419,7 +421,13 @@
     "version": "Version {{version}}",
     "devAccount": "Developer account",
     "devAccountHint": "Signed in automatically for local development. Add the Supabase settings to apps/mobile/.env to use email sign-in.",
-    "credits": "Credits"
+    "credits": "Credits",
+    "appearance": "Appearance",
+    "theme": {
+      "system": "Use device theme",
+      "light": "Light",
+      "dark": "Dark"
+    }
   },
   "deleteAccount": {
     "title": "Delete account",

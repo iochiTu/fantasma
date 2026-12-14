@@ -17,6 +17,7 @@ export function ActiveJobsBar() {
     const cancel = useMutation({
         mutationFn: (id: string) => api.cancelGeneration(id),
         onMutate: (id) => setStoppingId(id),
+        onSuccess: ({ job }) => queryClient.setQueryData(queryKeys.job(job.id), { job }),
         onSettled: () => {
             setStoppingId(undefined);
             void queryClient.invalidateQueries({ queryKey: queryKeys.activeJobs });
@@ -54,11 +55,13 @@ export function ActiveJobsBar() {
                                 </View>
                                 <Pressable
                                     accessibilityRole="button"
-                                    disabled={stopping}
+                                    accessibilityState={{ disabled: cancel.isPending }}
+                                    disabled={cancel.isPending}
                                     onPress={() => cancel.mutate(job.id)}
                                     style={({ pressed }) => ({
                                         paddingHorizontal: space.sm,
-                                        paddingVertical: 6,
+                                        minHeight: 44,
+                                        justifyContent: "center",
                                         borderRadius: radius.sm,
                                         borderWidth: 1,
                                         borderColor: theme.border,

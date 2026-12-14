@@ -18,7 +18,9 @@
     "story": {
       "title": "故事",
       "description": "从你的创意出发，逐个镜头生成长视频。"
-    }
+    },
+    "resume": "继续创作",
+    "recent": "最近创作"
   },
   "image": {
     "title": "图片工作室",
@@ -401,7 +403,13 @@
     "version": "版本 {{version}}",
     "devAccount": "开发者账号",
     "devAccountHint": "本地开发时自动登录。在 apps/mobile/.env 中填写 Supabase 配置即可使用邮箱登录。",
-    "credits": "积分"
+    "credits": "积分",
+    "appearance": "外观",
+    "theme": {
+      "system": "跟随系统",
+      "light": "浅色",
+      "dark": "深色"
+    }
   },
   "deleteAccount": {
     "title": "删除账号",

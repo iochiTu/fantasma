@@ -18,7 +18,9 @@
     "story": {
       "title": "Historia",
       "description": "Un video largo construido toma a toma a partir de tu idea."
-    }
+    },
+    "resume": "Continuar trabajando",
+    "recent": "Creaciones recientes"
   },
   "image": {
     "title": "Estudio de imágenes",
@@ -419,7 +421,13 @@
     "version": "Versión {{version}}",
     "devAccount": "Cuenta de desarrollo",
     "devAccountHint": "Sesión iniciada automáticamente para el desarrollo local. Agrega la configuración de Supabase a apps/mobile/.env para iniciar sesión con correo.",
-    "credits": "Créditos"
+    "credits": "Créditos",
+    "appearance": "Apariencia",
+    "theme": {
+      "system": "Seguir el tema del dispositivo",
+      "light": "Claro",
+      "dark": "Oscuro"
+    }
   },
   "deleteAccount": {
     "title": "Eliminar cuenta",

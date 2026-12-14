@@ -50,7 +50,7 @@ export function Chip({ label, selected, icon, onPress }: { label: string; select
     return <Pressable accessibilityRole="button" accessibilityState={{ selected: Boolean(selected), disabled }} disabled={disabled} onPress={onPress}
         style={({ pressed }) => [styles.chip, { borderColor: selected ? theme.text : theme.border, backgroundColor: selected ? theme.surfaceMuted : "transparent", opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}>
         {icon ? <Ionicons name={icon} size={14} color={theme.text} /> : null}
-        <Text style={{ color: theme.text, fontSize: 13, fontWeight: selected ? "600" : "400" }}>{label}</Text>
+        <Text style={{ color: theme.text, flexShrink: 1, fontSize: 13, fontWeight: selected ? "600" : "400" }}>{label}</Text>
     </Pressable>;
 }
 
@@ -58,7 +58,7 @@ export function PrimaryButton({ label, onPress, disabled, tone }: { label: strin
     const theme = useTheme();
     return <Pressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(disabled) }} disabled={disabled} onPress={onPress}
         style={({ pressed }) => [styles.primary, { backgroundColor: tone === "danger" ? theme.danger : theme.primary, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 }]}>
-        <Text style={{ color: tone === "danger" ? "#ffffff" : theme.primaryText, fontSize: 16, fontWeight: "600" }}>{label}</Text>
+        <Text style={{ color: theme.primaryText, fontSize: 16, fontWeight: "600" }}>{label}</Text>
     </Pressable>;
 }
 
@@ -85,13 +85,13 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
 }
 
 const styles = StyleSheet.create({
-    screen: { padding: space.lg, gap: space.lg, paddingBottom: space.xxl },
+    screen: { maxWidth: 640, width: "100%", alignSelf: "center", padding: space.lg, gap: space.lg, paddingBottom: space.xxl },
     title: { fontSize: 28, fontWeight: "700", letterSpacing: -0.5 },
     sectionLabel: { fontSize: 13, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
     card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
-    chip: { flexDirection: "row", alignItems: "center", gap: space.xs, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 6 },
+    chip: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.xs, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 6 },
     primary: { borderRadius: radius.md, paddingVertical: 14, alignItems: "center" },
-    textButton: { paddingVertical: space.sm, alignItems: "center" },
+    textButton: { minHeight: 44, justifyContent: "center", paddingVertical: space.sm, alignItems: "center" },
     empty: { alignItems: "center", justifyContent: "center", gap: space.sm, paddingVertical: 64, paddingHorizontal: space.xl },
     row: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
 });

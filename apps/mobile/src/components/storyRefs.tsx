@@ -29,7 +29,7 @@ export function RefThumb({ assetId, size, onRemove }: { assetId: string; size: n
                 ? <Image source={asset.thumbnailUrl ?? asset.url} style={{ width: "100%", height: "100%" }} contentFit="cover" />
                 : <Ionicons name={asset?.kind === "audio" ? "musical-notes-outline" : asset?.kind === "video" ? "film-outline" : "image-outline"} size={22} color={theme.textMuted} />}
         </View>
-        {onRemove ? <Pressable accessibilityRole="button" accessibilityLabel={t("story.removeImage")} onPress={onRemove} hitSlop={8}
+        {onRemove ? <Pressable accessibilityRole="button" accessibilityLabel={t("story.removeImage")} onPress={onRemove} hitSlop={11}
             style={{ position: "absolute", top: -6, right: -6, backgroundColor: theme.background, borderRadius: 11 }}>
             <Ionicons name="close-circle" size={22} color={theme.text} />
         </Pressable> : null}

@@ -1,10 +1,11 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import NetInfo from "@react-native-community/netinfo";
+import { QueryClientProvider, focusManager, onlineManager } from "@tanstack/react-query";
 import { useLocales } from "expo-localization";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useRouter, type ErrorBoundaryProps } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { Pressable, Text } from "react-native";
+import { AppState, Platform, Pressable, Text, View } from "react-native";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useAuth } from "../auth";
@@ -12,9 +13,18 @@ import { i18n, restoreLocalePreference, syncDeviceLocale } from "../i18n";
 import { syncPurchaseIdentity } from "../purchases";
 import { usePushNotifications } from "../push";
 import { queryClient } from "../queries";
-import { useTheme } from "../theme";
+import { PrimaryButton } from "../components/ui";
+import { restoreTheme, space, useTheme } from "../theme";
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+    const theme = useTheme();
+    return <View style={{ flex: 1, justifyContent: "center", backgroundColor: theme.background, padding: space.xl, gap: space.lg }}>
+        <Text accessibilityRole="alert" style={{ color: theme.text, fontSize: 16 }}>{i18n.t("errors:INTERNAL")}</Text>
+        <PrimaryButton label={i18n.t("common:actions.retry")} onPress={() => void retry()} />
+    </View>;
+}
 
 function RootStack() {
     const { t } = useTranslation(["mobile", "common"]);
@@ -29,7 +39,7 @@ function RootStack() {
     }, [auth]);
     usePushNotifications();
     return <>
-        <StatusBar style="auto" />
+        <StatusBar style={theme.isDark ? "light" : "dark"} />
         <Stack screenOptions={{
             headerStyle: { backgroundColor: theme.background },
             headerTintColor: theme.text,
@@ -64,10 +74,16 @@ export default function RootLayout() {
     // Apply the saved language before the first screen renders, so it never flashes in another one.
     const [ready, setReady] = useState(false);
     useEffect(() => {
-        void restoreLocalePreference().finally(() => {
+        void Promise.all([restoreLocalePreference(), restoreTheme()]).finally(() => {
             setReady(true);
             void SplashScreen.hideAsync().catch(() => undefined);
         });
+    }, []);
+    useEffect(() => {
+        if (Platform.OS === "web") return;
+        const subscription = AppState.addEventListener("change", (state) => focusManager.setFocused(state === "active"));
+        const unsubscribe = NetInfo.addEventListener((state) => onlineManager.setOnline(state.isConnected !== false && state.isInternetReachable !== false));
+        return () => { subscription.remove(); unsubscribe(); };
     }, []);
     if (!ready) return null;
     return <QueryClientProvider client={queryClient}>

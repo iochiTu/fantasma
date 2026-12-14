@@ -13,12 +13,13 @@ import { setLocalePreference, useLocalePreference } from "../../i18n";
 import { restorePurchases, storeAvailable, storeName, syncPurchaseIdentity } from "../../purchases";
 import { unregisterPush } from "../../push";
 import { queryClient, queryKeys, useMe } from "../../queries";
-import { space, useTheme } from "../../theme";
+import { setThemePreference, space, useTheme, useThemePreference } from "../../theme";
 
 export default function ProfileScreen() {
     const { t } = useTranslation(["mobile", "common", "legal"]);
     const theme = useTheme();
     const preference = useLocalePreference();
+    const appearance = useThemePreference();
     const router = useRouter();
     const auth = useAuth();
     const credits = useMe().data?.credits;
@@ -69,11 +70,20 @@ export default function ProfileScreen() {
         </Card> : null}
 
         {auth.status === "signedIn" ? <>
-            <SectionLabel>{t("common:referral.title")}</SectionLabel>
             <ReferralCard />
             <NotificationsCard account={auth.userId} />
         </> : null}
 
+        <SectionLabel>{t("profile.appearance")}</SectionLabel>
+        <Card>
+            {(["system", "light", "dark"] as const).map((value) => <Pressable key={value}
+                accessibilityRole="radio" accessibilityState={{ checked: appearance === value }}
+                onPress={() => setThemePreference(value)}
+                style={{ flexDirection: "row", minHeight: 44, alignItems: "center", justifyContent: "space-between" }}>
+                <Text style={{ color: theme.text, fontSize: 16 }}>{t(`profile.theme.${value}`)}</Text>
+                {appearance === value ? <Ionicons name="checkmark" size={20} color={theme.primary} /> : null}
+            </Pressable>)}
+        </Card>
         <SectionLabel>{t("common:language.label")}</SectionLabel>
         <Card>
             {options.map(({ value, label }, index) => {
