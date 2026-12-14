@@ -54,6 +54,11 @@ export type ApiConfig = {
      * (`dev:<id>` with the development sign-in). Others become staff when an admin gives them a role.
      */
     admins: string[];
+    /**
+     * Spend-anomaly alerts (spend.ts): SPEND_ALERT_RATIO (default 3; 0 turns them off) times the usual daily
+     * provider spend, and at least SPEND_ALERT_MIN_USD (default 25) in the last 24 hours.
+     */
+    spendAlerts: { ratio: number; minimumMicrousd: number };
 };
 
 export type ReferralConfig = {
@@ -80,6 +85,11 @@ export function isAllowedOrigin(config: Pick<ApiConfig, "corsOrigins">, origin: 
 function int(value: string | undefined, fallback: number): number {
     const parsed = Number(value);
     return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+function decimal(value: string | undefined, fallback: number): number {
+    const parsed = Number(value);
+    return value?.trim() && Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
 /** Reads the API's settings from the environment, refusing combinations that would be unsafe. */
@@ -139,6 +149,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         },
         ...(env.EXPO_ACCESS_TOKEN ? { expoAccessToken: env.EXPO_ACCESS_TOKEN } : {}),
         admins: parseAdmins(env.ADMINS),
+        spendAlerts: { ratio: decimal(env.SPEND_ALERT_RATIO, 3), minimumMicrousd: Math.round(decimal(env.SPEND_ALERT_MIN_USD, 25) * 1_000_000) },
     };
 }
 
@@ -166,6 +177,7 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
         maxVideoCancelsPerDay: 5,
         rateLimits: { enabled: false, apiPerMin: 120, generationPerMin: 20, maxSsePerUser: 5 },
         admins: [],
+        spendAlerts: { ratio: 3, minimumMicrousd: 25_000_000 },
         ...overrides,
     };
 }

@@ -8,6 +8,7 @@ import { BillingService, DEFAULT_PACKS, parsePacks, type PaymentProvider } from 
 import { StoreBillingService, type StoreBillingConfig } from "./iap";
 import { devAuthenticator, supabaseAuthenticator, supabaseIdentityAdmin, type Authenticator, type IdentityAdmin } from "./auth";
 import { LocalBlobStore, MemoryBlobStore, type BlobStore } from "./blobs";
+import { SpendMonitor } from "./spend";
 import { createCatalog, type Catalog, type MediaModel, type Route, type TextModelId, type TextModelSetting } from "./catalog";
 import type { ApiConfig } from "./config";
 import { lazyDatabase, memoryDatabase, openDatabase, type Database } from "./db";
@@ -31,6 +32,7 @@ export type Services = {
     events: JobEvents;
     jobs: JobService;
     runner: JobRunner;
+    spend: SpendMonitor;
     text: TextService;
     shorts: ShortService;
     stories: StoryService;
@@ -111,5 +113,6 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
     const assets = new AssetService({ moderator, store, blobs, fetchRemote, renderer, config, log });
     const account = new AccountService({ store, blobs, events, identities, log });
-    return { config, database, store, blobs, catalog, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, text, shorts, stories, billing, storeBilling: iap, assets, account, push, auth, now };
+    const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
+    return { config, database, store, blobs, catalog, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, spend, text, shorts, stories, billing, storeBilling: iap, assets, account, push, auth, now };
 }

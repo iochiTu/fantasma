@@ -136,7 +136,9 @@
       "promptTokens": "输入 Token",
       "completionTokens": "输出 Token",
       "credits": "积分",
-      "share": "积分占比"
+      "share": "积分占比",
+      "cost": "服务商成本",
+      "costHint": "服务商报告的实际收费，仅统计有计价的请求。"
     },
     "totals": "合计",
     "kinds": {
@@ -512,6 +514,17 @@
       "second": "每秒积分：{{rates}}",
       "character": "每 1000 字符 {{credits}} 积分",
       "token": "每百万 token：输入 {{input}} / 输出 {{output}} 积分"
+    },
+    "spend": {
+      "title": "服务商支出",
+      "normal": "正常",
+      "high": "异常偏高",
+      "last24h": "最近 24 小时",
+      "usual": "日常水平（7 日平均）",
+      "rule": "告警",
+      "ruleOn": "超过日常水平的 {{ratio}} 倍且不低于 {{minimum}}",
+      "ruleOff": "已关闭",
+      "hint": "仅统计服务商报告的收费。告警会记录为错误日志，配置 Sentry 后同步上报。"
     }
   }
 }

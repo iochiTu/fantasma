@@ -66,6 +66,21 @@ export function SystemPage() {
                                 <dt>{t("ops.pool")}</dt><dd>{data.waitingClients ? <Badge tone="warning">{format.n(data.waitingClients)}</Badge> : format.n(0)}</dd>
                             </dl>
                         </section>
+                        <section className="card">
+                            <div className="card-head">
+                                <h2>{t("ops.spend.title")}</h2>
+                                {data.spend.anomalous ? <Badge tone="critical">{t("ops.spend.high")}</Badge> : <Badge tone="good">{t("ops.spend.normal")}</Badge>}
+                            </div>
+                            <dl className="facts">
+                                <dt>{t("ops.spend.last24h")}</dt><dd>{format.usd(data.spend.last24hMicrousd)}</dd>
+                                <dt>{t("ops.spend.usual")}</dt><dd>{format.usd(data.spend.dailyAverageMicrousd)}</dd>
+                                <dt>{t("ops.spend.rule")}</dt>
+                                <dd>{data.spend.ratio > 0
+                                    ? t("ops.spend.ruleOn", { ratio: format.n(data.spend.ratio), minimum: format.usd(data.spend.minimumMicrousd) })
+                                    : t("ops.spend.ruleOff")}</dd>
+                            </dl>
+                            <p className="muted" style={{ marginBottom: 0 }}>{t("ops.spend.hint")}</p>
+                        </section>
                     </div>
                     <section className="card">
                         <div className="card-head"><h2>{t("ops.health")}</h2></div>

@@ -20,6 +20,10 @@ export function useFormat() {
         dateTime: (value: string | number) => formatDate(locale, value, { dateStyle: "medium", timeStyle: "short" }),
         relative: (value: string | number) => formatRelativeTime(locale, value),
         money: (amount: number, currency: string) => formatMoney(locale, amount, currency),
+        /** Millionths of a US dollar (provider costs): cents once it's a dollar or more, finer below. */
+        usd: (microusd: number) => formatNumber(locale, microusd / 1_000_000, {
+            style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: Math.abs(microusd) >= 1_000_000 || microusd === 0 ? 2 : 4,
+        }),
         seconds: (ms: number) => formatNumber(locale, ms / 1000, { maximumFractionDigits: ms < 10_000 ? 1 : 0 }),
     }), [locale]);
 }

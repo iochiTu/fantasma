@@ -14,6 +14,7 @@ import type { Database, Row, Sql } from "./db";
 import { ApiError } from "./errors";
 import type { Signer } from "./serialize";
 import type { Services } from "./services";
+import { spendCheck } from "./spend";
 import type { UserRow } from "./store";
 
 /**
@@ -184,30 +185,31 @@ export class AdminStore {
         const textKey = { model: "model_id", provider: "provider", user: "user_id", kind: "'text'" }[groupBy];
         const jobs = await this.all(this.db, `SELECT ${jobKey} AS key, j.kind, COUNT(*) AS requests,
                 COUNT(*) FILTER (WHERE j.status = 'succeeded') AS succeeded, COUNT(*) FILTER (WHERE j.status = 'failed') AS failed,
-                COALESCE(SUM(t.n), 0) AS outputs, COALESCE(SUM(j.charged_credits), 0) AS credits
+                COALESCE(SUM(t.n), 0) AS outputs, COALESCE(SUM(j.charged_credits), 0) AS credits, COALESCE(SUM(j.provider_cost_microusd), 0) AS cost
             FROM jobs j LEFT JOIN (SELECT job_id, COUNT(*) AS n FROM job_tasks WHERE status = 'succeeded' GROUP BY job_id) t ON t.job_id = j.id
             WHERE j.created_at >= $1 AND j.created_at <= $2 GROUP BY 1, 2`, [from, to]);
         const text = await this.all(this.db, `SELECT ${textKey} AS key, COUNT(*) AS requests,
                 COUNT(*) FILTER (WHERE status = 'succeeded') AS succeeded, COUNT(*) FILTER (WHERE status = 'failed') AS failed,
-                COALESCE(SUM(prompt_tokens), 0) AS prompt, COALESCE(SUM(completion_tokens), 0) AS completion, COALESCE(SUM(credits), 0) AS credits
+                COALESCE(SUM(prompt_tokens), 0) AS prompt, COALESCE(SUM(completion_tokens), 0) AS completion, COALESCE(SUM(credits), 0) AS credits,
+                COALESCE(SUM(provider_cost_microusd), 0) AS cost
             FROM text_requests WHERE created_at >= $1 AND created_at <= $2 GROUP BY 1`, [from, to]);
         const rows = new Map<string, AdminUsageRow>();
         const row = (key: string) => {
             let entry = rows.get(key);
-            if (!entry) rows.set(key, entry = { key, kinds: [], requests: 0, succeeded: 0, failed: 0, outputs: 0, promptTokens: 0, completionTokens: 0, credits: 0 });
+            if (!entry) rows.set(key, entry = { key, kinds: [], requests: 0, succeeded: 0, failed: 0, outputs: 0, promptTokens: 0, completionTokens: 0, credits: 0, costMicrousd: 0 });
             return entry;
         };
         for (const r of jobs) {
             const entry = row(String(r.key));
             if (!entry.kinds.includes(String(r.kind))) entry.kinds.push(String(r.kind));
             entry.requests += num(r.requests); entry.succeeded += num(r.succeeded); entry.failed += num(r.failed);
-            entry.outputs += num(r.outputs); entry.credits += num(r.credits);
+            entry.outputs += num(r.outputs); entry.credits += num(r.credits); entry.costMicrousd += num(r.cost);
         }
         for (const r of text) {
             const entry = row(String(r.key));
             if (!entry.kinds.includes("text")) entry.kinds.push("text");
             entry.requests += num(r.requests); entry.succeeded += num(r.succeeded); entry.failed += num(r.failed);
-            entry.promptTokens += num(r.prompt); entry.completionTokens += num(r.completion); entry.credits += num(r.credits);
+            entry.promptTokens += num(r.prompt); entry.completionTokens += num(r.completion); entry.credits += num(r.credits); entry.costMicrousd += num(r.cost);
         }
         let sorted = [...rows.values()].sort((a, b) => b.credits - a.credits || b.requests - a.requests || a.key.localeCompare(b.key));
         if (groupBy === "user") {
@@ -752,7 +754,7 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
         await database.query("SELECT 1");
         const databaseMs = Math.round(performance.now() - started);
         await catalog.refresh({ force: true });
-        const [queue, health, metrics, bucketReachable] = await Promise.all([
+        const [queue, health, metrics, bucketReachable, spend] = await Promise.all([
             admin.queue(),
             database.query(`WITH calls AS (
                 SELECT provider, status, finished_at AS at_time, EXTRACT(EPOCH FROM (finished_at - created_at)) * 1000 AS duration
@@ -766,6 +768,7 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
             database.query(`SELECT (SELECT COUNT(*) FROM jobs WHERE error_code='RENDER_FAILED' AND finished_at >= $1::timestamptz - interval '24 hours') AS failures,
                 (SELECT MIN(created_at) FROM jobs WHERE status='queued') AS queued`, [iso(now())]),
             blobs instanceof S3BlobStore ? blobs.reachable().catch(() => false) : undefined,
+            spendCheck(database, now(), config.spendAlerts),
         ]);
         const system: AdminSystem = {
             auth: config.auth.mode,
@@ -779,6 +782,7 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
             renderFailures: num(metrics.rows[0].failures), mediaModeration: services.mediaModeration,
             queueLagMs: metrics.rows[0].queued ? Math.max(0, now() - Date.parse(time(metrics.rows[0].queued))) : 0,
             providers: health.rows.map((r) => ({ provider: String(r.provider), hours: num(r.hours), requests: num(r.requests), failed: num(r.failed), p95Ms: Math.round(num(r.p95)) })),
+            spend: { ...spend, ...config.spendAlerts },
             limits: { signupCredits: config.signupCredits, maxActiveJobsPerUser: config.maxActiveJobsPerUser, maxActiveTextPerUser: config.maxActiveTextPerUser },
         };
         return c.json(system);

@@ -6,10 +6,11 @@ import {
     type AdminUsage, type AdminUserDetail, type AdminUserSummary,
 } from "@fantasmai/contracts";
 import type { ChatProvider } from "@fantasmai/model-gateway";
+import { SpendMonitor } from "../src/spend.ts";
 import { setup } from "./helpers.ts";
 
 /** A text provider that always reports the same usage. */
-const fakeChat = (usage = { prompt_tokens: 1_000, completion_tokens: 200 }): ChatProvider => ({
+const fakeChat = (usage: { prompt_tokens: number; completion_tokens: number; cost?: number } = { prompt_tokens: 1_000, completion_tokens: 200 }): ChatProvider => ({
     provider: "openrouter",
     mode: "live",
     async complete(request) {
@@ -197,6 +198,35 @@ test("the system page reports provider health over the last hour and day", async
     assert.ok(system.providers.every((row) => row.p95Ms >= 0));
     assert.deepEqual([system.renderFailures, system.queueLagMs, system.waitingClients], [0, 0, 0]);
     assert.ok(system.databaseMs >= 0);
+});
+
+test("provider costs show in usage, and an unusual day of spend raises one alert", async () => {
+    // Each reply costs $30 at the provider: over the $25 floor, with no earlier days to compare.
+    const s = setup({ config: { admins: ["dev:boss0001"], signupCredits: 10_000 }, chat: { openrouter: fakeChat({ prompt_tokens: 1_000, completion_tokens: 200, cost: 30 }) } });
+    const alerts: unknown[] = [];
+    const monitor = new SpendMonitor({ database: s.services.database, now: s.now, settings: s.services.config.spendAlerts, log: { error: (_message, context) => alerts.push(context) } });
+    assert.deepEqual(await monitor.check(), { last24hMicrousd: 0, dailyAverageMicrousd: 0, anomalous: false });
+
+    assert.equal((await s.post("/v1/chat/completions", { model: "text-fast", messages: [{ role: "user", content: "hi" }] })).status, 200);
+    const usage = await get<AdminUsage>(s, "/v1/admin/usage?groupBy=provider");
+    assert.equal(usage.rows.find((row) => row.key === "openrouter")?.costMicrousd, 30_000_000);
+
+    assert.equal((await monitor.check()).anomalous, true);
+    await monitor.check();
+    assert.deepEqual(alerts, [{ costMicrousd: 30_000_000 }], "once, not on every check");
+    const system = await get<AdminSystem>(s, "/v1/admin/system");
+    assert.deepEqual(system.spend, { last24hMicrousd: 30_000_000, dailyAverageMicrousd: 0, anomalous: true, ratio: 3, minimumMicrousd: 25_000_000 });
+
+    // A day later the first $30 is history (about $4.29 a day over the week), so another $30 is still over 3× and the floor.
+    await s.advance(25 * 3_600_000);
+    assert.equal((await monitor.check()).anomalous, false);
+    assert.equal((await s.post("/v1/chat/completions", { model: "text-fast", messages: [{ role: "user", content: "hi" }] })).status, 200);
+    const later = await monitor.check();
+    assert.deepEqual([later.last24hMicrousd, later.dailyAverageMicrousd, later.anomalous], [30_000_000, Math.round(30_000_000 / 7), true]);
+    assert.equal(alerts.length, 2, "a new alert once the first one cleared");
+
+    const off = new SpendMonitor({ database: s.services.database, now: s.now, settings: { ratio: 0, minimumMicrousd: 0 }, log: { error: () => assert.fail("alerts are off") } });
+    assert.equal((await off.check()).anomalous, false);
 });
 
 test("staff close a content report and can take the file down", async () => {

@@ -77,6 +77,8 @@ export type AdminUsageRow = {
     promptTokens: number;
     completionTokens: number;
     credits: number;
+    /** What the providers reported charging, in millionths of a US dollar (requests they priced only). */
+    costMicrousd: number;
 };
 
 export type AdminUsage = { from: string; to: string; groupBy: AdminUsageGroup; rows: AdminUsageRow[] };
@@ -228,6 +230,8 @@ export type AdminSystem = {
     queueLagMs: number;
     mediaModeration: boolean;
     providers: { provider: string; hours: number; requests: number; failed: number; p95Ms: number }[];
+    /** Provider spend in the last 24 hours against the usual day, and the alert's settings (SPEND_ALERT_*). */
+    spend: { last24hMicrousd: number; dailyAverageMicrousd: number; anomalous: boolean; ratio: number; minimumMicrousd: number };
     queue: { queuedJobs: number; runningJobs: number; dueTasks: number; submittedTasks: number; oldestOpenAt?: string };
     limits: { signupCredits: number; maxActiveJobsPerUser: number; maxActiveTextPerUser: number };
 };

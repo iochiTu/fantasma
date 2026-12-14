@@ -55,6 +55,7 @@ const services = createServices({
 });
 await services.catalog.refresh();
 services.runner.start();
+services.spend.start();
 
 const shutdown = new AbortController();
 const server = serve({ fetch: createApp(services, { shutdownSignal: shutdown.signal }).fetch, port: config.port }, (info) => {
@@ -70,6 +71,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
         // Close long-lived SSE streams cleanly while letting active HTTP requests (checkouts, webhooks, uploads) drain.
         shutdown.abort();
         services.runner.stop();
+        services.spend.stop();
         const httpClosed = new Promise<void>((resolve) => {
             const force = setTimeout(() => {
                 if ("closeAllConnections" in server) server.closeAllConnections();

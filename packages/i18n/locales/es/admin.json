@@ -140,7 +140,9 @@
       "promptTokens": "Tokens de entrada",
       "completionTokens": "Tokens de salida",
       "credits": "Créditos",
-      "share": "Parte de los créditos"
+      "share": "Parte de los créditos",
+      "cost": "Costo del proveedor",
+      "costHint": "Lo que los proveedores informaron cobrar por las solicitudes que tienen precio."
     },
     "totals": "Total",
     "kinds": {
@@ -519,6 +521,17 @@
       "second": "Créditos por segundo: {{rates}}",
       "character": "{{credits}} créditos por cada 1000 caracteres",
       "token": "{{input}} de entrada / {{output}} de salida por millón de tokens"
+    },
+    "spend": {
+      "title": "Gasto en proveedores",
+      "normal": "Normal",
+      "high": "Inusualmente alto",
+      "last24h": "Últimas 24 horas",
+      "usual": "Día habitual (promedio de 7 días)",
+      "rule": "Alerta",
+      "ruleOn": "Por encima de {{ratio}}× el día habitual y de al menos {{minimum}}",
+      "ruleOff": "Desactivada",
+      "hint": "Solo cuenta lo que los proveedores informan cobrar. Cada alerta se registra como error y llega a Sentry si está configurado."
     }
   }
 }

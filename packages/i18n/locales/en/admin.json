@@ -140,7 +140,9 @@
       "promptTokens": "Input tokens",
       "completionTokens": "Output tokens",
       "credits": "Credits",
-      "share": "Share of credits"
+      "share": "Share of credits",
+      "cost": "Provider cost",
+      "costHint": "What the providers reported charging, for the requests they priced."
     },
     "totals": "All",
     "kinds": {
@@ -519,6 +521,17 @@
       "second": "Credits per second: {{rates}}",
       "character": "{{credits}} credits per 1,000 characters",
       "token": "{{input}} in / {{output}} out credits per million tokens"
+    },
+    "spend": {
+      "title": "Provider spend",
+      "normal": "Normal",
+      "high": "Unusually high",
+      "last24h": "Last 24 hours",
+      "usual": "Usual day (7-day average)",
+      "rule": "Alert",
+      "ruleOn": "Above {{ratio}}× the usual day and at least {{minimum}}",
+      "ruleOff": "Off",
+      "hint": "Counts only what providers report charging. An alert is logged as an error, which reaches Sentry when it is set up."
     }
   }
 }
