@@ -17,7 +17,7 @@ import { registerAdminRoutes } from "./admin";
 import { MAX_IMAGE_BYTES, apiKeyMayUse, apiKeyToContract, hashApiKeySecret, isApiKeyToken, newApiKeySecret, waitForJob } from "./agents";
 import { purchaseToContract, WebhookSignatureError } from "./billing";
 import { StoreWebhookError } from "./iap";
-import { EXTENSION_CONTENT_TYPES, STORAGE_KEY_PATTERN, signFileUrl, verifyFileSignature } from "./blobs";
+import { EXTENSION_CONTENT_TYPES, STORAGE_KEY_PATTERN, openBlob, signFileUrl, verifyFileSignature } from "./blobs";
 import { isAllowedOrigin } from "./config";
 import { ApiError, errorBody, validationError } from "./errors";
 import { i18nFor, requestLocale } from "./i18n";
@@ -757,13 +757,16 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         for (let attempt = 0; attempt < 2; attempt++) {
             const object = await store.syncObject(userId, path);
             if (!object) break;
-            const bytes = await blobs.read(object.storageKey);
-            if (bytes) return c.body(bytes.slice().buffer, 200, {
-                "Content-Type": object.contentType,
-                "Content-Length": String(bytes.length),
-                ETag: `"${object.revision}"`,
-                "Cache-Control": "private, no-store",
-            });
+            const etag = `"${object.revision}"`;
+            const headers = { ETag: etag, "Cache-Control": "private, no-store" };
+            const condition = c.req.header("If-None-Match");
+            if (condition?.split(",").some((tag) => tag.trim() === "*" || tag.trim().replace(/^W\//, "") === etag)) {
+                return c.body(null, 304, headers);
+            }
+            const metadata = { ...headers, "Content-Type": object.contentType, "Content-Length": String(object.bytes) };
+            if (c.req.method === "HEAD") return c.body(null, 200, metadata);
+            const body = blobs.stream ? await blobs.stream(object.storageKey) : await openBlob(blobs, object.storageKey);
+            if (body) return c.body(body, 200, metadata);
         }
         throw new ApiError("NOT_FOUND");
     });
@@ -793,9 +796,10 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         const key = c.req.path.slice("/v1/files/".length);
         if (!STORAGE_KEY_PATTERN.test(key)) throw new ApiError("NOT_FOUND");
         if (!verifyFileSignature({ key, exp: c.req.query("exp"), sig: c.req.query("sig"), secret: config.mediaSigningSecret, now: now() })) throw new ApiError("FORBIDDEN");
-        const bytes = await blobs.read(key);
-        if (!bytes) throw new ApiError("NOT_FOUND");
-        const total = bytes.length;
+        const file = await openBlob(blobs, key);
+        if (!file) throw new ApiError("NOT_FOUND");
+        const total = file.size;
+        const head = c.req.method === "HEAD";
         const maxAge = Math.max(0, Number(c.req.query("exp")) - Math.floor(now() / 1000));
         const headers: Record<string, string> = {
             "Content-Type": EXTENSION_CONTENT_TYPES[key.split(".").pop()!] ?? "application/octet-stream",
@@ -803,7 +807,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
             "Cache-Control": `private, max-age=${maxAge}, immutable`,
         };
         const range = c.req.header("Range");
-        if (!range) return c.body(bytes.slice().buffer, 200, { ...headers, "Content-Length": String(total) });
+        if (!range) return c.newResponse(head ? null : file.stream(), 200, { ...headers, "Content-Length": String(total) });
         const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
         let start = match?.[1] ? Number(match[1]) : NaN;
         let end = match?.[2] ? Number(match[2]) : total - 1;
@@ -815,7 +819,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
             return c.body(null, 416, { ...headers, "Content-Range": `bytes */${total}` });
         }
         end = Math.min(end, total - 1);
-        return c.body(bytes.slice(start, end + 1).buffer, 206, { ...headers, "Content-Range": `bytes ${start}-${end}/${total}`, "Content-Length": String(end - start + 1) });
+        return c.newResponse(head ? null : file.slice(start, end + 1).stream(), 206, { ...headers, "Content-Range": `bytes ${start}-${end}/${total}`, "Content-Length": String(end - start + 1) });
     });
 
     // The admin portal (apps/admin): staff only.

@@ -1,4 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { openAsBlob } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { AwsClient } from "aws4fetch";
@@ -16,6 +17,10 @@ export type FileLink = { url: string; expiresAt: string };
 export interface BlobStore {
     put(key: string, bytes: Uint8Array, contentType?: string): Promise<void>;
     read(key: string): Promise<Uint8Array | undefined>;
+    /** Disk-backed Blob for signed downloads with byte-range seeking. */
+    open?(key: string): Promise<Blob | undefined>;
+    /** Private sync downloads from remote storage. */
+    stream?(key: string): Promise<ReadableStream<Uint8Array> | undefined>;
     /** Removes the object; missing objects are fine. */
     delete(key: string): Promise<void>;
     /**
@@ -23,6 +28,12 @@ export interface BlobStore {
      * make one (S3/R2). Without it, files are served by the API through signFileUrl links.
      */
     presign?(key: string, options: { now: number; ttlSec: number }): Promise<FileLink>;
+}
+
+export async function openBlob(store: BlobStore, key: string) {
+    if (store.open) return store.open(key);
+    const bytes = await store.read(key);
+    return bytes && new Blob([bytes.slice()]);
 }
 
 export class LocalBlobStore implements BlobStore {
@@ -37,6 +48,15 @@ export class LocalBlobStore implements BlobStore {
         const file = this.file(key);
         await mkdir(path.dirname(file), { recursive: true });
         await writeFile(file, bytes);
+    }
+
+    async open(key: string) {
+        try {
+            return await openAsBlob(this.file(key));
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+            throw error;
+        }
     }
 
     async read(key: string) {
@@ -104,14 +124,19 @@ export class S3BlobStore implements BlobStore {
         await response.body?.cancel();
     }
 
-    async read(key: string) {
+    async stream(key: string) {
         const response = await this.send(key, { method: "GET" });
         if (response.status === 404) {
             await response.body?.cancel();
             return undefined;
         }
         if (!response.ok) await this.fail(response, "GET", key);
-        return new Uint8Array(await response.arrayBuffer());
+        return response.body ?? new ReadableStream<Uint8Array>({ start(controller) { controller.close(); } });
+    }
+
+    async read(key: string) {
+        const stream = await this.stream(key);
+        return stream && new Uint8Array(await new Response(stream).arrayBuffer());
     }
 
     async delete(key: string) {
