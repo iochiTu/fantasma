@@ -28,8 +28,8 @@ export function registerBuiltinCanvasLeadingActions() {
                 if (target.region !== "canvas-leading") return [...items];
                 const canvasScope = target.canvasScope!;
                 return [
-                    { id: "builtin:side-panel", type: "content", title: translate("workbench:canvasLeading.sidePanel"), content: <CanvasSidePanelAction ctx={ctx} canvasScope={canvasScope} /> },
                     { id: "builtin:project-menu", type: "content", title: translate("workbench:canvasLeading.menu"), content: <CanvasProjectMenu ctx={ctx} canvasScope={canvasScope} /> },
+                    { id: "builtin:side-panel", type: "content", title: translate("workbench:canvasLeading.sidePanel"), content: <CanvasSidePanelAction ctx={ctx} canvasScope={canvasScope} /> },
                     { id: "builtin:project-title", type: "content", title: translate("workbench:canvasLeading.titleAndStatus"), content: <CanvasProjectTitle ctx={ctx} canvasScope={canvasScope} /> },
                     ...items,
                 ];

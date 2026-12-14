@@ -28,7 +28,7 @@ const TARGETS = STORY_TARGETS_SEC.filter((sec) => sec <= RENDER_LIMITS.maxDurati
 export function StoriesRoute() {
     const { id } = useParams<{ id?: string }>();
     const navigate = useNavigate();
-    return <div className="h-full overflow-y-auto">
+    return <div className="studio-surface h-full overflow-y-auto">
         {id ? <Storyboard storyId={id} onBack={() => navigate("/stories")} />
             : <StoryList onOpen={(storyId, view) => navigate(view ? `/stories/${encodeURIComponent(storyId)}?view=${view}` : `/stories/${encodeURIComponent(storyId)}`)} />}
     </div>;
@@ -82,7 +82,7 @@ function StoryList({ onOpen }: { onOpen: (id: string, view?: string) => void }) 
     return <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-6">
         <header className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex flex-col gap-1">
-                <h1 className="text-2xl font-semibold">{translate("cloud.stories.title")}</h1>
+                <h1 className="studio-title">{translate("cloud.stories.title")}</h1>
                 <p className="text-sm text-muted-foreground">{translate("cloud.stories.listHint")}</p>
             </div>
             <Button type="button" onClick={() => setCreateOpen(true)}>

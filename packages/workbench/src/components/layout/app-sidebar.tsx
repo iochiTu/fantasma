@@ -14,8 +14,8 @@ import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import { useCanvasStore } from "@workbench/stores/canvas/use-canvas-store";
 import { useCreateSessionStore } from "@workbench/stores/use-create-session-store";
 import { useHostFeatures } from "@workbench/services/host-features";
+import { RECENT_LIMIT } from "@workbench/constant/navigation-tools";
 
-const RECENT_LIMIT = 5;
 const SIDEBAR_MOTION_MS = 260;
 const SIDEBAR_MOTION_SECONDS = SIDEBAR_MOTION_MS / 1000;
 const SIDEBAR_EASE = [0.22, 1, 0.36, 1] as const;

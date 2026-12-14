@@ -345,10 +345,10 @@ export default function AssetsPage() {
     return (
         <div className="flex h-full flex-col overflow-hidden bg-background text-stone-900 dark:text-stone-100">
             <AssetContextMenuView items={backgroundItems}>
-                <main className="min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] px-6 py-6 [background-size:16px_16px] dark:bg-[radial-gradient(rgba(245,245,244,.14)_1px,transparent_1px)]">
+                <main className="min-h-0 flex-1 overflow-y-auto studio-surface px-6 py-6">
                     <div className="mx-auto w-full max-w-[1600px]">
                         <header className="asset-toolbar" onContextMenu={(event) => event.stopPropagation()} onPointerDown={(event) => { if (event.pointerType !== "mouse") event.stopPropagation(); }}>
-                            <h1 className="asset-toolbar-title">{t("composer.myAssets")}</h1>
+                            <h1 className="asset-toolbar-title studio-title">{t("composer.myAssets")}</h1>
 
                             <label className="asset-toolbar-search">
                                 <Search aria-hidden className="size-4 shrink-0 text-(--asset-secondary)" />
@@ -470,7 +470,7 @@ function FolderCard({ folder, count, age, onOpen, menuItems }: {
 }) {
     return <AssetContextMenuView items={menuItems}>
         <article className="asset-folder-card">
-            <div className="flex items-center gap-2">
+            <div className="asset-folder-heading flex items-center gap-2">
                 <button type="button" className="asset-folder-title truncate" onClick={onOpen}>{folder.name}</button>
                 {menuItems.length > 0 && <ActionsMenu title={folder.name} items={menuItems} />}
             </div>

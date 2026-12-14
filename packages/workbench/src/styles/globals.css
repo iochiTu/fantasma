@@ -20,7 +20,7 @@
     --empty-stroke: light-dark(#d9d9d9, #3e3e3e);
     --empty-face: light-dark(#fafafa, #1d1d1d);
     color: light-dark(rgb(0 0 0 / 45%), rgb(255 255 255 / 45%));
-    font-family: -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family: var(--font-sans);
 }
 
 :root[data-workbench-palette] .workbench-list-empty {
@@ -30,7 +30,7 @@
 }
 
 .workbench-dialog {
-    font-family: -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.57143;
     box-shadow: 0 6px 16px rgb(0 0 0 / 8%), 0 3px 6px -4px rgb(0 0 0 / 12%), 0 9px 28px 8px rgb(0 0 0 / 5%);
@@ -55,7 +55,7 @@
     background: var(--workbench-elevated-panel);
     color: var(--workbench-elevated-text);
     box-shadow: 0 6px 16px rgb(0 0 0 / 8%), 0 3px 6px -4px rgb(0 0 0 / 12%), 0 9px 28px 8px rgb(0 0 0 / 5%);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    font-family: var(--font-sans);
     font-size: 14px;
     --toast-icon-margin-start: 0;
     --toast-icon-margin-end: 0;
@@ -121,7 +121,7 @@
     --radius-lg: var(--radius);
     --radius-xl: calc(var(--radius) + 4px);
     --font-heading: var(--font-sans);
-    --font-sans: var(--font-sans);
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -155,8 +155,8 @@
 }
 
 :root {
-    --workbench-button-hover: #242424;
-    --workbench-button-focus: #3d3d3d;
+    --workbench-button-hover: color-mix(in srgb, var(--primary) 90%, var(--foreground));
+    --workbench-button-focus: var(--ring);
     --workbench-button-disabled-border: #d9d9d9;
     --workbench-elevated-panel: #fff;
     --workbench-elevated-text: rgb(0 0 0 / 88%);
@@ -164,19 +164,19 @@
     --workbench-message-error: #ff4d4f;
     --radius: 0.625rem;
     --border: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
+    --ring: var(--primary);
+    --background: #fafaf9;
+    --foreground: #1c1917;
     --card: oklch(1 0 0);
     --card-foreground: oklch(0.145 0 0);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
+    --primary: #4f46e5;
     --primary-foreground: oklch(0.985 0 0);
     --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.205 0 0);
     --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
+    --muted-foreground: #68615c;
     --accent: oklch(0.97 0 0);
     --accent-foreground: oklch(0.205 0 0);
     --destructive: oklch(0.577 0.245 27.325);
@@ -188,32 +188,32 @@
     --chart-5: oklch(0.269 0 0);
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-accent: oklch(0.97 0 0);
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --sidebar-ring: var(--primary);
 }
 
 .dark {
-    --workbench-button-hover: #e8e8e8;
-    --workbench-button-focus: #595959;
+    --workbench-button-hover: color-mix(in srgb, var(--primary) 90%, var(--foreground));
+    --workbench-button-focus: var(--ring);
     --workbench-button-disabled-border: #424242;
     --workbench-elevated-panel: #1c1917;
     --workbench-elevated-text: rgb(255 255 255 / 85%);
     --workbench-message-success: #49aa19;
     --workbench-message-error: #dc4446;
-    --background: oklch(0.145 0 0);
+    --background: #100f13;
     --foreground: oklch(0.985 0 0);
     --border: oklch(1 0 0 / 10%);
-    --ring: oklch(0.556 0 0);
+    --ring: var(--primary);
     --card: oklch(0.205 0 0);
     --card-foreground: oklch(0.985 0 0);
     --popover: oklch(0.205 0 0);
     --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
+    --primary: #a5b4fc;
+    --primary-foreground: #100f13;
     --secondary: oklch(0.269 0 0);
     --secondary-foreground: oklch(0.985 0 0);
     --muted: oklch(0.269 0 0);
@@ -229,12 +229,12 @@
     --chart-5: oklch(0.269 0 0);
     --sidebar: oklch(0.205 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-accent: oklch(0.269 0 0);
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --sidebar-ring: var(--primary);
 }
 
 :root[data-workbench-palette] {
@@ -257,7 +257,7 @@
     }
     #root {
         color: var(--workbench-elevated-text);
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+        font-family: var(--font-sans);
         font-size: 14px;
         line-height: 1.57143;
     }
@@ -273,6 +273,20 @@
 }
 
 @layer utilities {
+    .studio-surface {
+        background-color: var(--background);
+        background-image: radial-gradient(color-mix(in srgb, var(--foreground) 8%, transparent) 0.85px, transparent 1px);
+        background-size: 18px 18px;
+    }
+
+    .studio-title {
+        font-family: var(--font-heading);
+        font-size: clamp(1.375rem, 1rem + 1vw, 1.75rem);
+        font-weight: 600;
+        line-height: 1.2;
+        letter-spacing: -.025em;
+    }
+
     .ai-title-aurora {
         background: linear-gradient(90deg, #111827 0%, #111827 36%, #6b7280 54%, #111827 72%, #111827 100%);
         background-size: 220% 100%;
@@ -301,6 +315,10 @@
         }
     }
 
+    @media (prefers-reduced-motion: reduce) {
+        .ai-title-aurora { animation: none; }
+    }
+
     .hide-scrollbar {
         -ms-overflow-style: none;
         scrollbar-width: none;
@@ -317,7 +335,7 @@
         padding: 0 7px;
         cursor: pointer;
         color: var(--workbench-elevated-text);
-        font-family: -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        font-family: var(--font-sans);
         font-size: 12px;
         line-height: 20px;
         transition:
