@@ -29,16 +29,10 @@ RUN set -eu; \
             || { echo "VITE_API_URL and VITE_SUPABASE_URL must be http(s) URLs, not: $value" >&2; exit 1; }; \
     done; \
     sentry="$(origin "$VITE_SENTRY_DSN")"; \
-    if [ -n "$sentry" ]; then sentry="$(printf '%s' "$sentry" | sed -E 's|^https://[^/@]+@|https://|')"; printf '%s' "$sentry" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]+)?"s|__API_ORIGIN__|$api|g" -e "s|__SUPABASE_ORIGIN__|$supabase|g" \
-        deploy/fly/admin-security-headers.conf > /tmp/security-headers.conf; \
-    ! grep -q '__[A-Z_]*_ORIGIN__' /tmp/security-headers.conf
-
-FROM nginx:1.27-alpine
-COPY --from=build /app/apps/admin/dist /usr/share/nginx/html
-COPY deploy/fly/admin-nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /tmp/security-headers.conf /etc/nginx/snippets/security-headers.conf
-EXPOSE 3000
- || exit 1; fi; \
+    if [ -n "$sentry" ]; then \
+        sentry="$(printf '%s' "$sentry" | sed -E 's|^https://[^/@]+@|https://|')"; \
+        printf '%s' "$sentry" | grep -Eqx 'https://[A-Za-z0-9.-]+(:[0-9]+)?' || exit 1; \
+    fi; \
     sed -e "s|__SENTRY_ORIGIN__|$sentry|g" -e "s|__API_ORIGIN__|$api|g" -e "s|__SUPABASE_ORIGIN__|$supabase|g" \
         deploy/fly/admin-security-headers.conf > /tmp/security-headers.conf; \
     ! grep -q '__[A-Z_]*_ORIGIN__' /tmp/security-headers.conf
