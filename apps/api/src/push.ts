@@ -29,6 +29,20 @@ export const MAX_PUSH_DEVICES = 10;
 /** How much of the prompt a notification shows. */
 const BODY_CHARS = 120;
 
+/** A finished batch's push: who gets it, what it says (done of total), and where a tap goes. */
+type BatchPush = {
+    userId: string;
+    batchId: string;
+    storyId?: string;
+    title: string;
+    done: number;
+    total: number;
+    failed: number;
+    path: string;
+    ready: "common:push.batchReady" | "common:push.shortClipsReady";
+    stopped: "common:push.batchFailed" | "common:push.shortClipsFailed";
+};
+
 /**
  * Expo's push service (https://docs.expo.dev/push-notifications/sending-notifications/). It forwards to APNs
  * and FCM with the credentials stored in the app's EAS project. accessToken is needed only when the project
@@ -107,6 +121,15 @@ export class PushService {
 
     /** Sends a completion push for a server-side Story batch, deep-linking straight to `/story/<storyId>`. */
     storyBatchFinished(input: { userId: string; storyId: string; batchId: string; title: string; done: number; total: number; failed: number }): Promise<void> {
+        return this.batchFinished({ ...input, path: `/story/${input.storyId}`, ready: "common:push.batchReady", stopped: "common:push.batchFailed" });
+    }
+
+    /** Sends a push when a Short Story's clips have all finished, opening the short so the user can make the video. */
+    shortBatchFinished(input: { userId: string; batchId: string; title: string; done: number; total: number; failed: number }): Promise<void> {
+        return this.batchFinished({ ...input, path: "/short-story", ready: "common:push.shortClipsReady", stopped: "common:push.shortClipsFailed" });
+    }
+
+    private batchFinished(input: BatchPush): Promise<void> {
         const { sender } = this.deps;
         if (!sender) return Promise.resolve();
         const sending = this.sendBatch(input, sender).finally(() => this.sending.delete(sending));
@@ -186,7 +209,7 @@ export class PushService {
         }
     }
 
-    private async sendBatch(input: { userId: string; storyId: string; batchId: string; title: string; done: number; total: number; failed: number }, sender: PushSender): Promise<void> {
+    private async sendBatch(input: BatchPush, sender: PushSender): Promise<void> {
         const { store, log } = this.deps;
         try {
             const devices = await store.pushDevices(input.userId);
@@ -198,13 +221,13 @@ export class PushService {
                 const body = input.title ? `${input.title} · ${summary}` : summary;
                 return {
                     to: device.token,
-                    title: t(failedAll ? "common:push.batchFailed" : "common:push.batchReady"),
+                    title: t(failedAll ? input.stopped : input.ready),
                     body: body.length > BODY_CHARS ? `${body.slice(0, BODY_CHARS - 1)}…` : body,
-                    data: { jobId: input.batchId, status: failedAll ? "failed" : "succeeded", path: `/story/${input.storyId}` },
+                    data: { jobId: input.batchId, status: failedAll ? "failed" : "succeeded", path: input.path },
                     sound: "default",
                 };
             });
-            await this.dispatch(messages, sender, { batchId: input.batchId, storyId: input.storyId });
+            await this.dispatch(messages, sender, { batchId: input.batchId, ...(input.storyId ? { storyId: input.storyId } : {}) });
         } catch (error) {
             log.error("[push] batch notification failed", { batchId: input.batchId, error });
         }

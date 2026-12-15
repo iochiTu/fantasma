@@ -1,4 +1,4 @@
-import { isFinishedStatus, storyHasRunningTakes, type Asset, type AssetKind, type GenerationJob, type GenerationRequest, type StoryRecord } from "@fantasmai/contracts";
+import { isFinishedStatus, storyHasRunningTakes, type Asset, type AssetKind, type GenerationJob, type GenerationRequest, type ShortBatch, type StoryRecord } from "@fantasmai/contracts";
 import { QueryClient, useInfiniteQuery, useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ApiClientError, api, errorCode } from "./api";
@@ -32,6 +32,7 @@ export const queryKeys = {
     referral: ["referral"] as const,
     activeJobs: ["activeJobs"] as const,
     job: (id: string) => ["job", id] as const,
+    shortBatch: (id: string) => ["shortBatch", id] as const,
     assets: ["assets"] as const,
     asset: (id: string) => ["asset", id] as const,
     stories: ["stories"] as const,
@@ -89,6 +90,30 @@ const jobQuery = (id: string) => ({
 /** A generation job, polled until it finishes. */
 export function useJob(id: string | undefined) {
     return useQuery({ ...jobQuery(id ?? ""), enabled: Boolean(id) });
+}
+
+/**
+ * A short's clip batches on the server, by id, each polled while it is still starting clips. A batch the server no
+ * longer has (NOT_FOUND) comes back as null, so its shots can be handed over again: their own keys keep any clip
+ * that did start from starting twice.
+ */
+export function useShortBatches(ids: string[]): Map<string, ShortBatch | null> {
+    const results = useQueries({
+        queries: ids.map((id) => ({
+            queryKey: queryKeys.shortBatch(id),
+            queryFn: (): Promise<ShortBatch | null> => api.shortBatch(id).then((result) => result.batch).catch((error: unknown) => {
+                if (error instanceof ApiClientError && error.code === "NOT_FOUND") return null;
+                throw error;
+            }),
+            refetchInterval: (query: { state: { data?: ShortBatch | null } }) => {
+                const batch = query.state.data;
+                return batch === null || (batch && batch.status !== "running") ? false : 3000;
+            },
+        })),
+    });
+    const batches = new Map<string, ShortBatch | null>();
+    results.forEach((result, index) => { if (result.data !== undefined) batches.set(ids[index]!, result.data); });
+    return batches;
 }
 
 /** Several jobs, each polled until it finishes; by id. The balance and library refresh as each one ends. */

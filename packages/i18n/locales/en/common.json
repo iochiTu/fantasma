@@ -130,7 +130,9 @@
     "tapToOpen": "Tap to open it.",
     "batchReady": "Your story batch is ready",
     "batchFailed": "Your story batch stopped",
-    "batchSummary": "{{done}} of {{total}} finished"
+    "batchSummary": "{{done}} of {{total}} finished",
+    "shortClipsReady": "Your short's clips are ready",
+    "shortClipsFailed": "Your short's clips couldn't be made"
   },
   "jobs": {
     "title": "Active jobs",

@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { API_KEY_PREFIX, isFinishedStatus, type ApiKey, type AssetImport } from "@fantasmai/contracts";
 import type { ApiConfig } from "./config";
 import type { BlobStore } from "./blobs";
+import type { BlobCleanup } from "./cleanup";
 import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
 import { decodeDataUri, imageDimensions, savePreview, sniffAudio, sniffImage } from "./media";
@@ -65,7 +66,7 @@ export function apiKeyMayUse(method: string, path: string): boolean {
 /** Largest upload: reference images and first/last frames (PNG, JPEG or WebP), or music for renders. */
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
-type AssetDeps = { moderator?: import("./jobs").Moderator; store: Store; blobs: BlobStore; fetchRemote: RemoteFetcher; renderer?: Renderer | null; config: Pick<ApiConfig, "assetQuotaBytes" | "paidAssetQuotaBytes">; log?: Pick<Console, "info" | "error"> };
+type AssetDeps = { moderator?: import("./jobs").Moderator; store: Store; blobs: BlobStore; cleanup: Pick<BlobCleanup, "removeNow">; fetchRemote: RemoteFetcher; renderer?: Renderer | null; config: Pick<ApiConfig, "assetQuotaBytes" | "paidAssetQuotaBytes">; log?: Pick<Console, "info" | "error"> };
 type UploadKind = "image" | "audio";
 
 /** Saves files a user (or their agent) sends: images for references or video frames, audio for music beds. */
@@ -112,7 +113,7 @@ export class AssetService {
     /**
      * Deletes one of the user's files (with `apiKeyId`, only one that key made): NOT_FOUND if there is no such
      * file, ASSET_IN_USE while an unfinished job uses it. The row goes first, so the file stops being served at
-     * once; failing to remove the bytes afterwards is logged, not reported (the user can't retry it).
+     * once; its bytes are recorded for removal in the same transaction, so a removal that fails now is retried.
      */
     async delete(userId: string, assetId: string, apiKeyId?: string): Promise<void> {
         const result = await this.deps.store.deleteAsset(userId, assetId, apiKeyId);
@@ -121,9 +122,11 @@ export class AssetService {
         await this.removeFiles(result, userId, assetId);
     }
 
+    /** Removes a deleted file's bytes and preview; what fails stays recorded and the cleanup sweep retries it. */
     async removeFiles(result: { storageKey: string; thumbnailKey?: string }, userId: string, assetId: string) {
-        await this.deps.blobs.delete(result.storageKey).catch((error: unknown) => this.deps.log?.error("[api] file deleted, but its bytes weren't", { userId, assetId, error }));
-        if (result.thumbnailKey) await this.deps.blobs.delete(result.thumbnailKey).catch(() => undefined);
+        const failed = await this.deps.cleanup.removeNow([result.storageKey, result.thumbnailKey])
+            .catch((error: unknown) => { this.deps.log?.error("[api] file deleted, its bytes are left for the cleanup sweep", { userId, assetId, error }); return 0; });
+        if (failed) this.deps.log?.info("[api] file deleted, its bytes are left for the cleanup sweep", { userId, assetId });
     }
 }
 

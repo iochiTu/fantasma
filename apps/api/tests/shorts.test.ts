@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { apiErrorSchema, meResponseSchema, shortDraftResponseSchema } from "@fantasmai/contracts";
-import { createMockAdapter, createMockChatProvider, type ChatProvider, type ChatRequest } from "@fantasmai/model-gateway";
+import { apiErrorSchema, generationJobListSchema, generationJobResponseSchema, meResponseSchema, shortBatchResponseSchema, shortDraftResponseSchema } from "@fantasmai/contracts";
+import { createMockAdapter, createMockChatProvider, type ChatProvider, type ChatRequest, type PollResult } from "@fantasmai/model-gateway";
+import type { PushMessage, PushSender } from "../src/push.ts";
 import { draftPrompt, mockDraft, parseDraft } from "../src/shorts.ts";
-import { fakeAdapter, setup } from "./helpers.ts";
+import { fakeAdapter, setup, type Setup } from "./helpers.ts";
 
 /** A text provider that answers every request with `reply`. */
 function fakeChat(reply: string, usage = { prompt_tokens: 900, completion_tokens: 400 }): ChatProvider & { requests: ChatRequest[] } {
@@ -83,4 +84,156 @@ test("draft replies are tidied: extra shots dropped, long captions cut, too few 
     assert.equal(parseDraft("no json here", [6]), null);
     assert.equal(mockDraft({ idea: "x", targetSec: 60, aspectRatio: "9:16" }, [4, 6, 8, 10, 15]).shots.length, 8);
     assert.match(draftPrompt({ idea: "x", targetSec: 45, aspectRatio: "9:16", contentLocale: "zh-CN" }, [5, 10]), /one of 5, 10\..*45/s);
+});
+
+// ── Clip batches ────────────────────────────────────────────────────────────
+
+/** A video provider whose clips finish once `state.done` is set, and a push sender that records what it sent. */
+function batchSetup(state: { done: boolean }, extra: Parameters<typeof setup>[0] = {}) {
+    const sent: PushMessage[] = [];
+    const pushSender: PushSender = { async send(messages) { sent.push(...messages); return messages.map(() => ({ ok: true })); } };
+    const s = setup({
+        config: { signupCredits: 1000 },
+        pushSender,
+        adapters: () => ({
+            minimax: fakeAdapter("minimax", ["video"], {
+                poll: (): PollResult => state.done ? { state: "succeeded", output: { url: "data:video/mp4;base64,AAAAGGZ0eXBpc29t", durationSec: 6 } } : { state: "pending" },
+            }),
+        }),
+        ...extra,
+    });
+    return { s, sent };
+}
+
+const clipRequest = (prompt: string, durationSec = 6) => ({ kind: "video", modelId: "minimax-h3", prompt, durationSec, resolution: "768p", aspectRatio: "9:16", referenceAssetIds: [], generateAudio: false });
+const clips = (count: number, prefix = "shot") => Array.from({ length: count }, (_, index) => ({ key: `${prefix}-${index + 1}`, request: clipRequest(`clip ${index + 1}: a paper boat in the rain`) }));
+const submit = (s: Setup, body: unknown, key?: string, user?: string) =>
+    s.call("/v1/shorts/batches", { method: "POST", body: JSON.stringify(body), user, headers: key ? { "Idempotency-Key": key } : {} });
+const batchOf = async (res: Response) => shortBatchResponseSchema.parse(await res.json()).batch;
+const jobCount = async (s: Setup) => generationJobListSchema.parse(await (await s.call("/v1/generations")).json()).jobs.length;
+const available = async (s: Setup) => meResponseSchema.parse(await (await s.call("/v1/me")).json()).credits.available;
+
+test("a short's clips start on the server as room allows, a resubmission starts nothing twice, and one push says they're ready", async () => {
+    const state = { done: false };
+    const { s, sent } = batchSetup(state);
+    assert.equal((await s.call("/v1/push/devices", { method: "PUT", body: JSON.stringify({ token: "ExponentPushToken[es]", platform: "ios", locale: "es" }) })).status, 204);
+
+    // An older app already started shot 1 itself, with the shot's key: the batch follows that job instead of paying again.
+    const early = await s.call("/v1/generations", { method: "POST", body: JSON.stringify(clipRequest("clip 1: a paper boat in the rain")), headers: { "Idempotency-Key": "shot-1" } });
+    assert.equal(early.status, 202, await early.clone().text());
+    const earlyJob = generationJobResponseSchema.parse(await early.json()).job;
+    const before = await available(s);
+
+    const body = { title: "Paper boat", clips: clips(6) };
+    const res = await submit(s, body, "batch-1");
+    assert.equal(res.status, 202, await res.clone().text());
+    const batch = await batchOf(res);
+    assert.equal(batch.status, "running");
+    assert.equal(batch.credits, 6 * 6 * 12, "the whole short's price, as accepted");
+    assert.equal(batch.clips[0]!.jobId, earlyJob.id);
+    assert.deepEqual(batch.clips.map((clip) => clip.status), ["started", "started", "started", "started", "waiting", "waiting"], "4 running jobs per account");
+    assert.equal(await jobCount(s), 4);
+    assert.equal(before - await available(s), 3 * 6 * 12, "only the clips it started are held");
+
+    // The answer was lost and the phone tries again: the same batch, nothing new.
+    const again = await submit(s, body, "batch-1");
+    assert.equal(again.status, 200);
+    assert.equal((await batchOf(again)).id, batch.id);
+    assert.equal(await jobCount(s), 4);
+    assert.equal((await batchOf(await s.call("/v1/shorts/batches?key=batch-1"))).id, batch.id, "found by its key");
+    assert.equal((await s.call("/v1/shorts/batches?key=batch-1", { user: "bob00001" })).status, 404);
+    const reused = apiErrorSchema.parse(await (await submit(s, { clips: clips(2, "other") }, "batch-1")).json());
+    assert.equal(reused.error.code, "IDEMPOTENCY_KEY_REUSED");
+
+    // The phone is closed. As clips finish, the server starts the rest, then pushes once.
+    state.done = true;
+    for (let i = 0; i < 5; i++) {
+        await s.advance(60_000);
+        await s.services.shortBatches.advanceBatches(); // the runner does this without waiting once a job finishes
+    }
+    await s.services.push.idle();
+    const done = await batchOf(await s.call(`/v1/shorts/batches/${batch.id}`));
+    assert.equal(done.status, "completed");
+    assert.ok(done.clips.every((clip) => clip.status === "started" && clip.jobId));
+    assert.equal(await jobCount(s), 6);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0]!.title, "Los clips de tu corto están listos");
+    assert.equal(sent[0]!.data.path, "/short-story");
+    assert.match(sent[0]!.body, /^Paper boat · 6 de 6/);
+    assert.equal(before - await available(s), 5 * 6 * 12, "each clip charged once");
+
+    // Someone else can't see or stop it.
+    assert.equal((await s.call(`/v1/shorts/batches/${batch.id}`, { user: "bob00001" })).status, 404);
+    assert.equal((await s.call(`/v1/shorts/batches/${batch.id}/cancel`, { method: "POST", user: "bob00001" })).status, 404);
+});
+
+test("a batch is checked and priced before anything starts; a blocked clip fails alone; Stop drops waiting clips and stops running ones", async () => {
+    const state = { done: false };
+    const moderator = { checkPrompt: async (text: string) => ({ allowed: !text.includes("forbidden") }) };
+    const { s, sent } = batchSetup(state, { moderator });
+
+    const invalid = apiErrorSchema.parse(await (await submit(s, { clips: [{ key: "bad-1", request: clipRequest("a boat", 5) }] })).json());
+    assert.equal(invalid.error.code, "VALIDATION_FAILED");
+    assert.ok(invalid.error.fields?.["clips.0.request.durationSec"]);
+    const duplicate = await submit(s, { clips: [{ key: "same", request: clipRequest("a") }, { key: "same", request: clipRequest("b") }] });
+    assert.equal(duplicate.status, 422);
+    const poor = setup({ adapters: () => ({ minimax: fakeAdapter("minimax", ["video"]) }) });
+    const tooMuch = apiErrorSchema.parse(await (await submit(poor, { clips: clips(3) })).json());
+    assert.equal(tooMuch.error.code, "INSUFFICIENT_CREDITS", "100 credits can't pay for three 72-credit clips");
+    assert.equal(await jobCount(poor), 0);
+
+    const before = await available(s);
+    const list = clips(6);
+    list[1]!.request.prompt = "something forbidden";
+    const batch = await batchOf(await submit(s, { clips: list, notify: false }));
+    assert.deepEqual(batch.clips.map((clip) => clip.status), ["started", "failed", "started", "started", "started", "waiting"]);
+    assert.equal(batch.clips[1]!.errorCode, "MODERATION_BLOCKED");
+
+    const stopped = await batchOf(await s.post(`/v1/shorts/batches/${batch.id}/cancel`, { stopStarted: true }));
+    assert.equal(stopped.status, "canceled");
+    assert.equal(stopped.clips[5]!.status, "canceled");
+    for (const clip of stopped.clips.filter((entry) => entry.jobId)) {
+        const job = generationJobResponseSchema.parse(await (await s.call(`/v1/generations/${clip.jobId}`)).json()).job;
+        assert.equal(job.status, "canceled");
+    }
+    assert.equal(await available(s), before, "nothing was charged");
+    state.done = true;
+    await s.advance(60_000);
+    assert.equal(await jobCount(s), 4, "a stopped batch starts nothing more");
+    assert.equal(sent.length, 0);
+});
+
+test("discarding a short drops its waiting clips and lets the started ones finish into the Library", async () => {
+    const state = { done: false };
+    const { s } = batchSetup(state);
+    const batch = await batchOf(await submit(s, { clips: clips(6), notify: false }));
+    const dropped = await batchOf(await s.call(`/v1/shorts/batches/${batch.id}/cancel`, { method: "POST" }));
+    assert.equal(dropped.status, "canceled");
+    assert.deepEqual(dropped.clips.map((clip) => clip.status), ["started", "started", "started", "started", "canceled", "canceled"]);
+    state.done = true;
+    for (let i = 0; i < 3; i++) await s.advance(60_000);
+    const jobs = generationJobListSchema.parse(await (await s.call("/v1/generations")).json()).jobs;
+    assert.deepEqual(jobs.map((job) => job.status), ["succeeded", "succeeded", "succeeded", "succeeded"]);
+    const again = await batchOf(await s.post(`/v1/shorts/batches/${batch.id}/cancel`, { stopStarted: true }));
+    assert.equal(again.status, "canceled", "stopping a stopped batch changes nothing");
+});
+
+test("when credits run out after a batch was accepted, its waiting clips fail with the reason and the started ones finish", async () => {
+    const state = { done: false };
+    const { s } = batchSetup(state);
+    const batch = await batchOf(await submit(s, { clips: clips(6), notify: false }));
+    assert.equal(batch.clips.filter((clip) => clip.status === "waiting").length, 2);
+    const me = meResponseSchema.parse(await (await s.call("/v1/me")).json());
+    await s.services.store.grantCredits(me.user.id, -(me.credits.available - 10), "adjustment");
+
+    state.done = true;
+    for (let i = 0; i < 4; i++) {
+        await s.advance(60_000);
+        await s.services.shortBatches.advanceBatches();
+    }
+    const done = await batchOf(await s.call(`/v1/shorts/batches/${batch.id}`));
+    assert.equal(done.status, "completed", "four clips were made");
+    assert.equal(done.errorCode, "INSUFFICIENT_CREDITS");
+    assert.deepEqual(done.clips.slice(4).map((clip) => [clip.status, clip.errorCode]), [["failed", "INSUFFICIENT_CREDITS"], ["failed", "INSUFFICIENT_CREDITS"]]);
+    assert.equal(await jobCount(s), 4);
 });

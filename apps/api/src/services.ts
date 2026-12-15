@@ -8,6 +8,7 @@ import { BillingService, DEFAULT_PACKS, parsePacks, type PaymentProvider } from 
 import { StoreBillingService, type StoreBillingConfig } from "./iap";
 import { devAuthenticator, supabaseAuthenticator, supabaseIdentityAdmin, type Authenticator, type IdentityAdmin } from "./auth";
 import { LocalBlobStore, MemoryBlobStore, type BlobStore } from "./blobs";
+import { BlobCleanup } from "./cleanup";
 import { SpendMonitor } from "./spend";
 import { createCatalog, type Catalog, type MediaModel, type Route, type TextModelId, type TextModelSetting } from "./catalog";
 import type { ApiConfig } from "./config";
@@ -17,7 +18,7 @@ import { JobRunner, JobService, allowAllModerator, type Moderator } from "./jobs
 import { PushService, expoPushSender, type PushSender } from "./push";
 import { fetchPublicUrl, type RemoteFetcher } from "./remote";
 import type { Renderer } from "./render";
-import { ShortService } from "./shorts";
+import { ShortBatchService, ShortService } from "./shorts";
 import { StoryService } from "./stories";
 import { Store } from "./store";
 import { TextService } from "./text";
@@ -26,7 +27,9 @@ export type Services = {
     config: ApiConfig;
     database: Database;
     store: Store;
+    /** The storage, noting each write in `blob_cleanup` first (cleanup.ts). */
     blobs: BlobStore;
+    cleanup: BlobCleanup;
     catalog: Catalog;
     mediaModeration: boolean;
     events: JobEvents;
@@ -35,6 +38,7 @@ export type Services = {
     spend: SpendMonitor;
     text: TextService;
     shorts: ShortService;
+    shortBatches: ShortBatchService;
     stories: StoryService;
     billing: BillingService;
     storeBilling: StoreBillingService;
@@ -94,7 +98,9 @@ export function createServices({ config, database, adapters, chat, textModels, r
         ? lazyDatabase(() => openDatabase({ url: config.databaseUrl, ca: config.databaseCaCert, dataDir: config.dataDir }))
         : memoryDatabase();
     const store = new Store(database, now, config.referrals);
-    blobs ??= config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore();
+    const storage = blobs ?? (config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore());
+    const cleanup = new BlobCleanup({ store, blobs: storage, now, log });
+    blobs = cleanup.track(storage);
     const db = database;
     const catalog = createCatalog(adapters, {
         chat, textModels, routes, models,
@@ -108,11 +114,14 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const text = new TextService({ store, catalog, config, log, now });
     const shorts = new ShortService({ catalog, text, moderator });
     const stories = new StoryService({ store, catalog, text, moderator, jobs, push, log });
-    runner.setBatchAdvancer(() => stories.advanceBatches());
+    const shortBatches = new ShortBatchService({ store, catalog, jobs, push, log });
+    runner.setBatchAdvancer(async () => {
+        await Promise.all([stories.advanceBatches(), shortBatches.advanceBatches()]);
+    });
     const billing = new BillingService({ store, payments, packs, config, now, log });
     const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
-    const assets = new AssetService({ moderator, store, blobs, fetchRemote, renderer, config, log });
-    const account = new AccountService({ store, blobs, events, identities, log });
+    const assets = new AssetService({ moderator, store, blobs, cleanup, fetchRemote, renderer, config, log });
+    const account = new AccountService({ store, cleanup, events, identities, log });
     const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
-    return { config, database, store, blobs, catalog, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, spend, text, shorts, stories, billing, storeBilling: iap, assets, account, push, auth, now };
+    return { config, database, store, blobs, cleanup, catalog, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, spend, text, shorts, shortBatches, stories, billing, storeBilling: iap, assets, account, push, auth, now };
 }

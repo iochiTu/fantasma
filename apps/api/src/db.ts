@@ -624,4 +624,42 @@ const MIGRATIONS = [
     ALTER TABLE disabled_models ENABLE ROW LEVEL SECURITY;
     CREATE INDEX jobs_finished ON jobs(finished_at) WHERE finished_at IS NOT NULL;
     `,
+    `
+    -- A Short Story's clips, started by the server so the phone can close (clips: [{key, request, status, jobId?, errorCode?, attempts}]).
+    CREATE TABLE short_batches (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        idempotency_key TEXT,
+        title TEXT NOT NULL DEFAULT '',
+        clips JSONB NOT NULL,
+        credits INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'running',
+        error_code TEXT,
+        notify BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL,
+        finished_at TIMESTAMPTZ
+    );
+    CREATE UNIQUE INDEX short_batches_idempotency ON short_batches(user_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
+    CREATE INDEX short_batches_running ON short_batches(created_at) WHERE status = 'running';
+    ALTER TABLE short_batches ENABLE ROW LEVEL SECURITY;
+    `,
+    `
+    -- Stored files waiting to be removed (cleanup.ts): reason 'delete' when the row they belonged to was deleted (recorded in
+    -- the same transaction), 'write' for every new file until a row names it. Retried with backoff until the bytes are gone.
+    CREATE TABLE blob_cleanup (
+        storage_key TEXT PRIMARY KEY,
+        reason TEXT NOT NULL,
+        due_at TIMESTAMPTZ NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT,
+        created_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE INDEX blob_cleanup_due ON blob_cleanup(due_at);
+    ALTER TABLE blob_cleanup ENABLE ROW LEVEL SECURITY;
+    -- Before removing a file the sweeper checks that no row names it.
+    CREATE INDEX assets_storage_key ON assets(storage_key);
+    CREATE INDEX assets_thumbnail_key ON assets(thumbnail_key) WHERE thumbnail_key IS NOT NULL;
+    CREATE INDEX sync_objects_storage_key ON sync_objects(storage_key);
+    `,
 ];

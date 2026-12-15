@@ -9,6 +9,7 @@ import {
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { LocalBlobStore, S3BlobStore } from "./blobs";
+import { baseBlobStore } from "./cleanup";
 import type { ApiConfig } from "./config";
 import type { Database, Row, Sql } from "./db";
 import { ApiError } from "./errors";
@@ -921,11 +922,12 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
     });
 
     routes.get("/v1/admin/system", async (c) => {
+        const storage = baseBlobStore(blobs);
         const started = performance.now();
         await database.query("SELECT 1");
         const databaseMs = Math.round(performance.now() - started);
         await catalog.refresh({ force: true });
-        const [queue, health, metrics, bucketReachable, spend] = await Promise.all([
+        const [queue, health, metrics, bucketReachable, spend, fileCleanup] = await Promise.all([
             admin.queue(),
             database.query(`WITH calls AS (
                 SELECT provider, status, finished_at AS at_time, EXTRACT(EPOCH FROM (finished_at - created_at)) * 1000 AS duration
@@ -938,19 +940,20 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
                 GROUP BY provider, hours ORDER BY provider, hours`, [iso(now())]),
             database.query(`SELECT (SELECT COUNT(*) FROM jobs WHERE error_code='RENDER_FAILED' AND finished_at >= $1::timestamptz - interval '24 hours') AS failures,
                 (SELECT MIN(created_at) FROM jobs WHERE status='queued') AS queued`, [iso(now())]),
-            blobs instanceof S3BlobStore ? blobs.reachable().catch(() => false) : undefined,
+            storage instanceof S3BlobStore ? storage.reachable().catch(() => false) : undefined,
             spendCheck(database, now(), config.spendAlerts),
+            store.blobCleanupBacklog(now()),
         ]);
         const system: AdminSystem = {
             auth: config.auth.mode,
             production: config.production,
-            storage: blobs instanceof S3BlobStore ? "bucket" : blobs instanceof LocalBlobStore ? "disk" : "memory",
+            storage: storage instanceof S3BlobStore ? "bucket" : storage instanceof LocalBlobStore ? "disk" : "memory",
             renders: services.jobs.rendersAvailable,
             payments: { web: billing.info().enabled, store: storeBilling.info().enabled },
             models: catalog.models.map((model) => ({ ...model, configured: catalog.configured(model.id) })),
             queue, databaseMs, bucketReachable, waitingClients: database.waitingClients ?? 0,
             workerAt: services.runner.lastPassAt === undefined ? undefined : iso(services.runner.lastPassAt),
-            renderFailures: num(metrics.rows[0].failures), mediaModeration: services.mediaModeration,
+            renderFailures: num(metrics.rows[0].failures), mediaModeration: services.mediaModeration, fileCleanup,
             queueLagMs: metrics.rows[0].queued ? Math.max(0, now() - Date.parse(time(metrics.rows[0].queued))) : 0,
             providers: health.rows.map((r) => ({ provider: String(r.provider), hours: num(r.hours), requests: num(r.requests), failed: num(r.failed), p95Ms: Math.round(num(r.p95)) })),
             spend: { ...spend, ...config.spendAlerts },

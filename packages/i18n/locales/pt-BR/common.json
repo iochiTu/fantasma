@@ -130,7 +130,9 @@
     "tapToOpen": "Toque para abrir.",
     "batchReady": "Seu lote de história está pronto",
     "batchFailed": "Seu lote de história parou",
-    "batchSummary": "{{done}} de {{total}} concluídos"
+    "batchSummary": "{{done}} de {{total}} concluídos",
+    "shortClipsReady": "Os clipes do seu curta estão prontos",
+    "shortClipsFailed": "Não foi possível criar os clipes do seu curta"
   },
   "jobs": {
     "title": "Tarefas ativas",

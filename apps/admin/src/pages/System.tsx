@@ -62,6 +62,9 @@ export function SystemPage() {
                                 <dt>{t("ops.lag")}</dt><dd>{format.seconds(data.queueLagMs)}</dd>
                                 <dt>{t("system.queueFields.oldest")}</dt><dd><When value={data.queue.oldestOpenAt} /></dd>
                                 <dt>{t("ops.renders")}</dt><dd>{data.renderFailures ? <Badge tone="warning">{format.n(data.renderFailures)}</Badge> : format.n(0)}</dd>
+                                <dt>{t("ops.cleanup")}</dt>
+                                <dd>{format.n(data.fileCleanup.pending)}{data.fileCleanup.failing ? <> <Badge tone="warning">{t("ops.cleanupFailing", { count: data.fileCleanup.failing })}</Badge></> : null}</dd>
+                                {data.fileCleanup.oldestAt && <><dt>{t("ops.cleanupOldest")}</dt><dd><When value={data.fileCleanup.oldestAt} /></dd></>}
                                 <dt>{t("ops.db")}</dt><dd>{format.n(data.databaseMs)}</dd>
                                 <dt>{t("ops.pool")}</dt><dd>{data.waitingClients ? <Badge tone="warning">{format.n(data.waitingClients)}</Badge> : format.n(0)}</dd>
                             </dl>

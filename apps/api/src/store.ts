@@ -1,7 +1,8 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, shotVoice, shotVoiceLine, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type ShotTransition, type StoryBatch, type StoryBatchKind, type StoryBatchStatus, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
+import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, shotVoice, shotVoiceLine, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type ShortBatch, type ShortBatchClipStatus, type ShortBatchStatus, type ShotTransition, type StoryBatch, type StoryBatchKind, type StoryBatchStatus, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
 import type { StaffRole } from "@fantasmai/contracts";
+import { DELETE_DELAY_MS } from "./cleanup";
 import type { Database, Row, Sql } from "./db";
 
 /**
@@ -374,6 +375,67 @@ export function storyBatchToContract(row: StoryBatchRow): StoryBatch {
     };
 }
 
+/** One clip of a Short Story batch as stored: the request it starts, and how far it got. */
+export type ShortBatchClipRow = {
+    key: string;
+    request: GenerationRequest;
+    status: ShortBatchClipStatus;
+    jobId?: string;
+    errorCode?: ApiErrorCode;
+    /** Starts that failed for an unexpected reason (the database was down, say); the clip gives up after a few. */
+    attempts?: number;
+};
+
+export type ShortBatchRow = {
+    id: string;
+    userId: string;
+    idempotencyKey?: string;
+    title: string;
+    clips: ShortBatchClipRow[];
+    credits: number;
+    status: ShortBatchStatus;
+    errorCode?: ApiErrorCode;
+    notify: boolean;
+    createdAt: string;
+    updatedAt: string;
+    finishedAt?: string;
+};
+
+function toShortBatchRow(row: Row): ShortBatchRow {
+    return {
+        id: String(row.id),
+        userId: String(row.user_id),
+        idempotencyKey: opt(row.idempotency_key),
+        title: String(row.title ?? ""),
+        clips: json<ShortBatchClipRow[]>(row.clips),
+        credits: Number(row.credits),
+        status: row.status as ShortBatchStatus,
+        errorCode: opt(row.error_code),
+        notify: Boolean(row.notify),
+        createdAt: time(row.created_at),
+        updatedAt: time(row.updated_at),
+        finishedAt: optTime(row.finished_at),
+    };
+}
+
+export function shortBatchToContract(row: ShortBatchRow): ShortBatch {
+    return {
+        id: row.id,
+        status: row.status,
+        ...(row.errorCode ? { errorCode: row.errorCode } : {}),
+        credits: row.credits,
+        clips: row.clips.map((clip) => ({
+            key: clip.key,
+            status: clip.status,
+            ...(clip.jobId ? { jobId: clip.jobId } : {}),
+            ...(clip.errorCode ? { errorCode: clip.errorCode } : {}),
+        })),
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        ...(row.finishedAt ? { finishedAt: row.finishedAt } : {}),
+    };
+}
+
 function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, takes = new Map<string, TakeList>(), spentCredits = 0, batches: StoryBatch[] = []): StoryRecord {
     const refs = (ids: string[] | undefined) => (ids ?? []).filter((id) => !live || live.has(id));
     const withTakes = <T extends { id: string; refAssetIds?: string[]; locked?: boolean }>(kind: TakeTarget, item: T) => {
@@ -589,13 +651,15 @@ export class Store {
                 UNION SELECT thumbnail_key AS storage_key FROM assets WHERE user_id = $1 AND thumbnail_key IS NOT NULL
                 UNION SELECT storage_key FROM sync_objects WHERE user_id = $1`, userId);
             await this.run(tx, "DELETE FROM job_tasks WHERE job_id IN (SELECT id FROM jobs WHERE user_id = $1)", userId);
-            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "story_batches", "stories", "text_requests"]) {
+            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "story_batches", "short_batches", "stories", "text_requests"]) {
                 await this.run(tx, `DELETE FROM ${table} WHERE user_id = $1`, userId);
             }
             await this.run(tx, "DELETE FROM purchases WHERE user_id = $1 AND status NOT IN ('paid', 'refunded')", userId);
             await this.run(tx, "UPDATE users SET email = NULL, display_name = '', role = NULL, email_hash = $1, deleted_at = $2 WHERE id = $3",
                 user.email ? emailHash(String(user.email)) : null, iso(this.now()), userId);
-            return { storageKeys: keys.map((row) => String(row.storage_key)) };
+            const storageKeys = keys.map((row) => String(row.storage_key));
+            await this.scheduleBlobDeletions(tx, storageKeys);
+            return { storageKeys };
         });
     }
 
@@ -1224,6 +1288,8 @@ export class Store {
     // ── Assets ───────────────────────────────────────────────────────────────
 
     private async insertAsset(sql: Sql, asset: Omit<AssetRow, "createdAt">): Promise<Row> {
+        // The file has its row now: it is no longer a write that might have failed halfway.
+        await this.run(sql, "DELETE FROM blob_cleanup WHERE reason = 'write' AND storage_key = ANY($1::text[])", [asset.storageKey, ...(asset.thumbnailKey ? [asset.thumbnailKey] : [])]);
         return (await this.one(sql, `INSERT INTO assets (id, user_id, kind, content_type, storage_key, thumbnail_key, bytes, width, height, duration_sec, source, prompt, model_id, job_id, parent_asset_ids, api_key_id, created_at)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING *`,
         asset.id, asset.userId, asset.kind, asset.contentType, asset.storageKey, asset.thumbnailKey ?? null, asset.bytes, asset.width ?? null, asset.height ?? null, asset.durationSec ?? null,
@@ -1265,7 +1331,9 @@ export class Store {
             userId, JSON.stringify([assetId]));
         if (busy) return "in_use";
         await this.run(tx, "DELETE FROM assets WHERE id = $1", assetId);
-        return { storageKey: String(asset.storage_key), thumbnailKey: opt<string>(asset.thumbnail_key) };
+        const files = { storageKey: String(asset.storage_key), thumbnailKey: opt<string>(asset.thumbnail_key) };
+        await this.scheduleBlobDeletions(tx, [files.storageKey, files.thumbnailKey]);
+        return files;
     }
 
     /** The user's assets among `ids` (others' assets are simply not returned). */
@@ -1344,6 +1412,66 @@ export class Store {
         if (row) return toStoryBatchRow(row);
         const existing = await this.one(this.db, "SELECT * FROM story_batches WHERE id = $1 AND story_id = $2 AND user_id = $3", batchId, storyId, userId);
         return existing ? toStoryBatchRow(existing) : undefined;
+    }
+
+    /**
+     * Saves a Short Story batch. With an idempotency key already used by this user, nothing is saved and the earlier
+     * batch comes back (`existing`), so a submission retried after a lost answer starts nothing twice.
+     */
+    async createShortBatch(input: { userId: string; idempotencyKey?: string; title: string; clips: ShortBatchClipRow[]; credits: number; notify: boolean }): Promise<{ batch: ShortBatchRow; existing: boolean }> {
+        const at = iso(this.now());
+        const row = await this.one(this.db, `INSERT INTO short_batches (id, user_id, idempotency_key, title, clips, credits, status, notify, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5::jsonb, $6, 'running', $7, $8, $8) ON CONFLICT DO NOTHING RETURNING *`,
+        `shb_${randomUUID()}`, input.userId, input.idempotencyKey ?? null, input.title, JSON.stringify(input.clips), input.credits, input.notify, at);
+        if (row) return { batch: toShortBatchRow(row), existing: false };
+        const earlier = await this.one(this.db, "SELECT * FROM short_batches WHERE user_id = $1 AND idempotency_key = $2", input.userId, input.idempotencyKey ?? null);
+        if (!earlier) throw new Error("short batch insert conflicted without an earlier batch");
+        return { batch: toShortBatchRow(earlier), existing: true };
+    }
+
+    async shortBatch(userId: string, batchId: string): Promise<ShortBatchRow | undefined> {
+        const row = await this.one(this.db, "SELECT * FROM short_batches WHERE id = $1 AND user_id = $2", batchId, userId);
+        return row ? toShortBatchRow(row) : undefined;
+    }
+
+    async shortBatchByIdempotencyKey(userId: string, key: string): Promise<ShortBatchRow | undefined> {
+        const row = await this.one(this.db, "SELECT * FROM short_batches WHERE user_id = $1 AND idempotency_key = $2", userId, key);
+        return row ? toShortBatchRow(row) : undefined;
+    }
+
+    async runningShortBatches(limit = 50): Promise<ShortBatchRow[]> {
+        return (await this.all(this.db, "SELECT * FROM short_batches WHERE status = 'running' ORDER BY created_at ASC LIMIT $1", limit)).map(toShortBatchRow);
+    }
+
+    /** Saves a running batch's progress; a batch that was canceled or finished meanwhile is left as it is (undefined). */
+    async updateShortBatch(id: string, patch: { clips: ShortBatchClipRow[]; status: ShortBatchStatus; errorCode?: ApiErrorCode }): Promise<ShortBatchRow | undefined> {
+        const at = iso(this.now());
+        const row = await this.one(this.db, `UPDATE short_batches SET clips = $2::jsonb, status = $3, error_code = $4, updated_at = $5,
+                finished_at = CASE WHEN $3 = 'running' THEN NULL ELSE COALESCE(finished_at, $5) END
+            WHERE id = $1 AND status = 'running' RETURNING *`,
+        id, JSON.stringify(patch.clips), patch.status, patch.errorCode ?? null, at);
+        return row ? toShortBatchRow(row) : undefined;
+    }
+
+    /** Stops a running batch: clips not started yet are canceled. Returns the batch as it is now (undefined: not this user's). */
+    async cancelShortBatch(userId: string, batchId: string): Promise<{ batch: ShortBatchRow; canceled: boolean } | undefined> {
+        return this.db.transaction(async (tx) => {
+            const row = await this.one(tx, "SELECT * FROM short_batches WHERE id = $1 AND user_id = $2 FOR UPDATE", batchId, userId);
+            if (!row) return undefined;
+            const batch = toShortBatchRow(row);
+            if (batch.status !== "running") return { batch, canceled: false };
+            const at = iso(this.now());
+            const clips = batch.clips.map((clip) => (clip.status === "waiting" ? { ...clip, status: "canceled" as const } : clip));
+            const updated = await this.one(tx, `UPDATE short_batches SET clips = $2::jsonb, status = 'canceled', updated_at = $3, finished_at = COALESCE(finished_at, $3)
+                WHERE id = $1 RETURNING *`, batchId, JSON.stringify(clips), at);
+            return { batch: toShortBatchRow(updated!), canceled: true };
+        });
+    }
+
+    /** The user's jobs among `ids` (others' and unknown ids are left out). */
+    async jobsByIds(userId: string, ids: string[]): Promise<JobRow[]> {
+        if (!ids.length) return [];
+        return (await this.all(this.db, "SELECT * FROM jobs WHERE user_id = $1 AND id = ANY($2::text[])", userId, ids)).map(toJob);
     }
 
     /** Records a job as a take of part of the story (it doesn't change the story's version). */
@@ -1545,7 +1673,71 @@ export class Store {
                  content_type = excluded.content_type, bytes = excluded.bytes, updated_at = excluded.updated_at`,
                 userId, path, revision, storageKey, contentType, bytes, iso(this.now()),
             );
+            await this.run(tx, "DELETE FROM blob_cleanup WHERE reason = 'write' AND storage_key = $1", storageKey);
+            if (existing) await this.scheduleBlobDeletions(tx, [existing.storageKey]);
             return { ok: true, revision, created: !existing, replacedKey: existing?.storageKey };
         });
+    }
+
+    // ── Stored file cleanup (cleanup.ts) ─────────────────────────────────────
+
+    /** Notes a file about to be written; unless a row names it by `dueAt`, the sweeper removes it. */
+    async noteBlobWrite(storageKey: string, dueAt: number): Promise<void> {
+        await this.run(this.db, `INSERT INTO blob_cleanup (storage_key, reason, due_at, created_at) VALUES ($1, 'write', $2, $3)
+            ON CONFLICT (storage_key) DO NOTHING`, storageKey, iso(dueAt), iso(this.now()));
+    }
+
+    /** Records the files of rows this transaction deletes, so their removal survives a crash or a storage error. */
+    async scheduleBlobDeletions(sql: Sql, keys: (string | undefined)[]): Promise<void> {
+        const list = [...new Set(keys.filter((key): key is string => Boolean(key)))];
+        if (!list.length) return;
+        const at = this.now();
+        await this.run(sql, `INSERT INTO blob_cleanup (storage_key, reason, due_at, created_at)
+            SELECT key, 'delete', $2, $3 FROM unnest($1::text[]) AS key
+            ON CONFLICT (storage_key) DO UPDATE SET reason = 'delete', due_at = LEAST(blob_cleanup.due_at, excluded.due_at)`,
+        list, iso(at + DELETE_DELAY_MS), iso(at));
+    }
+
+    async blobCleanupRows(keys: string[]): Promise<Map<string, { attempts: number }>> {
+        if (!keys.length) return new Map();
+        const rows = await this.all(this.db, "SELECT storage_key, attempts FROM blob_cleanup WHERE storage_key = ANY($1::text[])", keys);
+        return new Map(rows.map((row) => [String(row.storage_key), { attempts: Number(row.attempts) }]));
+    }
+
+    /** Takes up to `limit` due keys, pushing them `leaseMs` ahead so other servers leave them alone meanwhile. */
+    async claimBlobCleanups(now: number, limit: number, leaseMs: number): Promise<{ storageKey: string; reason: string; attempts: number }[]> {
+        return this.db.transaction(async (tx) => {
+            const rows = await this.all(tx, `SELECT storage_key, reason, attempts FROM blob_cleanup WHERE due_at <= $1 ORDER BY due_at
+                LIMIT $2 FOR UPDATE SKIP LOCKED`, iso(now), limit);
+            if (!rows.length) return [];
+            const keys = rows.map((row) => String(row.storage_key));
+            await this.run(tx, "UPDATE blob_cleanup SET due_at = $2 WHERE storage_key = ANY($1::text[])", keys, iso(now + leaseMs));
+            return rows.map((row) => ({ storageKey: String(row.storage_key), reason: String(row.reason), attempts: Number(row.attempts) }));
+        });
+    }
+
+    /** The keys among `keys` that an asset (file or preview) or a synced file names. */
+    async referencedBlobKeys(keys: string[]): Promise<Set<string>> {
+        if (!keys.length) return new Set();
+        const rows = await this.all(this.db, `SELECT storage_key AS key FROM assets WHERE storage_key = ANY($1::text[])
+            UNION SELECT thumbnail_key FROM assets WHERE thumbnail_key = ANY($1::text[])
+            UNION SELECT storage_key FROM sync_objects WHERE storage_key = ANY($1::text[])`, keys);
+        return new Set(rows.map((row) => String(row.key)));
+    }
+
+    async finishBlobCleanups(keys: string[]): Promise<void> {
+        if (keys.length) await this.run(this.db, "DELETE FROM blob_cleanup WHERE storage_key = ANY($1::text[])", keys);
+    }
+
+    async retryBlobCleanup(storageKey: string, attempts: number, dueAt: number, error: string): Promise<void> {
+        await this.run(this.db, "UPDATE blob_cleanup SET attempts = $2, due_at = $3, last_error = $4 WHERE storage_key = $1", storageKey, attempts, iso(dueAt), error);
+    }
+
+    /** What the System page shows: files waiting to be removed, those failing repeatedly, and the oldest. */
+    async blobCleanupBacklog(now: number): Promise<{ pending: number; failing: number; oldestAt?: string }> {
+        const row = (await this.one(this.db, `SELECT COUNT(*) FILTER (WHERE reason = 'delete' OR due_at <= $1) AS pending,
+            COUNT(*) FILTER (WHERE attempts >= 3) AS failing,
+            MIN(created_at) FILTER (WHERE reason = 'delete' OR due_at <= $1) AS oldest FROM blob_cleanup`, iso(now)))!;
+        return { pending: Number(row.pending), failing: Number(row.failing), ...(row.oldest ? { oldestAt: time(row.oldest) } : {}) };
     }
 }

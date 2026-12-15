@@ -71,7 +71,11 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   captions and render prices rely on it. Without FFmpeg, or when the file can't be read, the provider's number is kept.
   Short Story (mobile `short-story.tsx`): `POST /v1/shorts/draft` has `text-quality` draft 3–8 shots as JSON (`apps/api/src/shorts.ts`;
   with the mock text provider it returns a free draft made from the idea); the phone keeps the shot list (`src/shortStory.ts`,
-  AsyncStorage), starts the clips a few at a time and then calls `/v1/renders` (`shortRenderRequest` in contracts).
+  AsyncStorage) and hands its waiting clips to a server batch (`POST /v1/shorts/batches`, `ShortBatchService`, table
+  `short_batches`): the job runner starts them as the running-job limit allows and pushes when all have finished, so the phone
+  may close. Each clip's Idempotency-Key is the shot's `pendingKey` and the batch has its own (saved as `submission` first),
+  so resending never pays twice; `GET /v1/shorts/batches?key=` finds a batch whose answer was lost, and `…/cancel`
+  drops waiting clips (`stopStarted` also stops running ones). The render stays the user's tap (`/v1/renders`, `shortRenderRequest`).
   Stories (long-form, `apps/api/src/stories.ts`, types in contracts `story.ts`): the server keeps them in `stories` (style, cast and
   locations as JSONB), `story_scenes` and `story_shots` (`/v1/stories`, session only). Every change sends the story's `version`; a stale one gets
   `STORY_CHANGED` (409). `text-quality` drafts in two steps so each call stays small: `POST /v1/stories/:id/script/draft` writes the
@@ -138,6 +142,11 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `delete_asset`): the row first, then the bytes; `ASSET_IN_USE` while an unfinished job uses it. Files made from it keep its id in
   `parentAssetIds`. API keys and connected apps may delete only files they made (`assets.api_key_id`). Reports (`POST /v1/reports`, mobile Library item → Report this) land in `content_reports`;
   review them with `SELECT * FROM content_reports WHERE status = 'open'`.
+  Stored files are cleaned up through `blob_cleanup` (`apps/api/src/cleanup.ts`): `services.blobs` notes every key before
+  writing it (reason `write`, due after `WRITE_GRACE_MS`; saving an asset or sync row clears the note), and deleting an asset,
+  an account or a replaced sync file records its keys in the same transaction (reason `delete`). A sweep every minute removes
+  due keys that no `assets`/`sync_objects` row names, retrying failures with backoff; the System page shows the backlog. Any new
+  table that stores keys must be added to `referencedBlobKeys`, or the sweep would remove its files. `baseBlobStore()` unwraps the storage.
   Push notifications: a job asks for one with `notify: true` (the phone sets it for Quick Clip and the Short Story render); when the
   runner finishes it, `apps/api/src/push.ts` sends one per phone through Expo's push service, in that phone's language
   (`common:push.*`), opening `/asset/<id>` (canceled jobs send nothing). Phones register at `PUT /v1/push/devices` (`push_devices`

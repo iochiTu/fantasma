@@ -1,11 +1,14 @@
 import { z } from "zod";
+import { idempotencyKeySchema } from "./agents";
 import { aspectRatioSchema, type AspectRatio } from "./catalog";
+import { apiErrorCodeSchema } from "./errors";
+import { videoGenerationRequestSchema } from "./generation";
 import { RENDER_LIMITS, type CaptionCue, type RenderRequestInput } from "./render";
 
 /**
  * Short Story (PLAN.md §6.2): an idea becomes 3–8 shots drafted by a text model, each shot becomes one clip,
  * and a render joins the clips with each shot's caption and optional music. The phone keeps the shot list;
- * the server drafts it (POST /v1/shorts/draft), makes the clips (/v1/generations) and renders (/v1/renders).
+ * the server drafts it (POST /v1/shorts/draft), makes the clips (a clip batch, /v1/shorts/batches) and renders (/v1/renders).
  */
 
 export const SHORT_LIMITS = { minShots: 3, maxShots: 8, captionChars: 90, ideaChars: 1000 } as const;
@@ -44,6 +47,61 @@ export const shortDraftResponseSchema = z.object({
     /** Credits the draft cost (text model tokens). */
     credits: z.number().int().nonnegative(),
 });
+
+/**
+ * A short's clips, started by the server a few at a time (the account's running-job limit) so the phone can close.
+ * Each clip carries the shot's own request key: a clip already started with that key (or by an earlier batch) is
+ * never started again, so a resubmission after a lost connection can't pay twice. The final render stays the user's call.
+ */
+export const shortBatchClipRequestSchema = z.object({
+    /** The shot's request key; it becomes the clip job's Idempotency-Key. */
+    key: idempotencyKeySchema,
+    request: videoGenerationRequestSchema,
+});
+
+/** POST /v1/shorts/batches (with its own Idempotency-Key, so a retried submission returns the same batch). */
+export const shortBatchRequestSchema = z.object({
+    /** The short's title, for the notification. */
+    title: z.string().trim().max(200).default(""),
+    clips: z.array(shortBatchClipRequestSchema).min(1).max(SHORT_LIMITS.maxShots)
+        .refine((clips) => new Set(clips.map((clip) => clip.key)).size === clips.length, { message: "DUPLICATE_KEY" }),
+    /** Push to the user's phones when every clip has finished. */
+    notify: z.boolean().default(true),
+});
+export type ShortBatchRequestInput = z.input<typeof shortBatchRequestSchema>;
+
+/** POST /v1/shorts/batches/:id/cancel: waiting clips are always dropped; stopStarted also stops the clips still being made. */
+export const shortBatchCancelSchema = z.object({ stopStarted: z.boolean().default(false) });
+export type ShortBatchCancelInput = z.input<typeof shortBatchCancelSchema>;
+
+export const SHORT_BATCH_STATUSES = ["running", "completed", "canceled", "failed"] as const;
+export const shortBatchStatusSchema = z.enum(SHORT_BATCH_STATUSES);
+export type ShortBatchStatus = z.infer<typeof shortBatchStatusSchema>;
+/** waiting: not started yet; started: its job exists (follow it by jobId); failed / canceled: never started. */
+export const SHORT_BATCH_CLIP_STATUSES = ["waiting", "started", "failed", "canceled"] as const;
+export const shortBatchClipStatusSchema = z.enum(SHORT_BATCH_CLIP_STATUSES);
+export type ShortBatchClipStatus = z.infer<typeof shortBatchClipStatusSchema>;
+
+export const shortBatchSchema = z.object({
+    id: z.string(),
+    /** running until every clip has started and finished (or failed to start); then completed, or failed when none worked. */
+    status: shortBatchStatusSchema,
+    /** Why the batch stopped starting clips (INSUFFICIENT_CREDITS, MODEL_UNAVAILABLE…). Clips already started go on. */
+    errorCode: apiErrorCodeSchema.optional(),
+    /** What the clips cost in all when the batch was accepted (each clip is charged as its own job). */
+    credits: z.number().int().nonnegative(),
+    clips: z.array(z.object({
+        key: z.string(),
+        status: shortBatchClipStatusSchema,
+        jobId: z.string().optional(),
+        errorCode: apiErrorCodeSchema.optional(),
+    })),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+    finishedAt: z.string().optional(),
+});
+export type ShortBatch = z.infer<typeof shortBatchSchema>;
+export const shortBatchResponseSchema = z.object({ batch: shortBatchSchema });
 
 /** The allowed length closest to `seconds` (the longer one on a tie). */
 export function snapDuration(seconds: number, allowed: readonly number[]): number {

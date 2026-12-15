@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
     SHORT_LIMITS, estimateCredits, renderCredits, shortRenderRequest, snapDuration,
-    type GenerationJob, type ModelCatalogEntry, type VideoGenerationRequest,
+    type ApiErrorCode, type GenerationJob, type ModelCatalogEntry, type ShortBatch, type VideoGenerationRequest,
 } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
@@ -18,13 +18,13 @@ import { BuyCreditsLink } from "../components/credits";
 import { IconButton } from "../components/story";
 import { Card, Chip, confirmDestructive, EmptyState, ErrorBanner, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
 import { registerForPush, useWatchedJobs } from "../push";
-import { queryClient, queryKeys, useJobs, useMe, useModels } from "../queries";
+import { queryClient, queryKeys, useJobs, useMe, useModels, useShortBatches } from "../queries";
 import { discardShortStory, newShotId, updateShortStory, updateShot, useShortStory, type ShortStory, type StoryShot } from "../shortStory";
 import { radius, space, useTheme } from "../theme";
 import { durationsOf } from "../video";
 
-/** Clips started at once. The API allows a few running jobs per account; the rest wait their turn here. */
-const MAX_PARALLEL = 3;
+/** Wait before sending a clip batch again after the network or the server failed. */
+const RESEND_MS = 5000;
 
 type ShotState = "draft" | "waiting" | "running" | "done" | "failed" | "canceled";
 
@@ -37,7 +37,41 @@ function shotState(shot: StoryShot, jobs: Map<string, GenerationJob>): ShotState
         if (job.status === "canceled") return "canceled";
         return "running";
     }
-    return shot.pendingKey ? "waiting" : "draft";
+    if (shot.pendingKey) return "waiting";
+    return shot.startError ? "failed" : "draft";
+}
+
+const newBatchKey = () => `short_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+
+/** Shots waiting for the server to start their clip: handed over (batchId) or still to be. */
+const waitingShots = (story: ShortStory) => story.shots.filter((shot) => shot.pendingKey && !shot.jobId);
+
+/**
+ * What the server's batches say about the shots handed to them: a started clip gives the shot its job, one that
+ * couldn't start says why, and a batch the server no longer has gives its shots back to hand over again.
+ * Null when nothing changed.
+ */
+function followBatches(story: ShortStory, batches: Map<string, ShortBatch | null>): ShortStory | null {
+    let changed = false;
+    const shots = story.shots.map((shot) => {
+        if (!shot.batchId || shot.jobId || !batches.has(shot.batchId)) return shot;
+        const batch = batches.get(shot.batchId);
+        const clip = batch?.clips.find((entry) => entry.key === shot.pendingKey);
+        if (!clip) {
+            changed = true;
+            return { ...shot, batchId: undefined };
+        }
+        if (clip.jobId) {
+            changed = true;
+            return { ...shot, jobId: clip.jobId, take: { prompt: shot.prompt.trim(), durationSec: shot.durationSec }, pendingKey: undefined, batchId: undefined, startError: undefined };
+        }
+        if (clip.status === "failed" || clip.status === "canceled") {
+            changed = true;
+            return { ...shot, pendingKey: undefined, batchId: undefined, startError: clip.status === "failed" ? clip.errorCode ?? "INTERNAL" : undefined };
+        }
+        return shot;
+    });
+    return changed ? { ...story, shots } : null;
 }
 
 function clipRequest(story: ShortStory, shot: StoryShot): VideoGenerationRequest {
@@ -117,7 +151,7 @@ function ShotCard({ story, shot, index, state, job, durations, retakeCost }: {
             : state === "running" ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t(`story:status.${job?.status ?? "queued"}`)}</Text>
                 : state === "failed" ? <Text style={{ color: theme.text, fontSize: 13 }}>
                     {/* A job that succeeded but has no clip: the clip was deleted from the library. */}
-                    {job?.status === "succeeded" ? t("shortStory.clipDeleted") : t(`errors:${job?.errorCode ?? "PROVIDER_FAILED"}`)}
+                    {job?.status === "succeeded" ? t("shortStory.clipDeleted") : t(`errors:${job?.errorCode ?? shot.startError ?? "PROVIDER_FAILED"}`)}
                 </Text> : null}
         {state === "done" && isStale(shot) ? <Text style={{ color: theme.text, fontSize: 13 }}>{t("shortStory.stale")}</Text> : null}
         {state === "done" || state === "failed" || state === "canceled" ? <TextButton
@@ -125,7 +159,7 @@ function ShotCard({ story, shot, index, state, job, durations, retakeCost }: {
                 ? t(state === "done" ? "shortStory.retakeCost" : "shortStory.retryCost", { credits: t("common:credits.amount", { count: retakeCost }) })
                 : state === "done" ? t("shortStory.retake") : t("common:actions.retry")}
             disabled={!shot.prompt.trim()}
-            onPress={() => updateShot(shot.id, (current) => ({ ...current, jobId: undefined, take: undefined, pendingKey: newShotId() }))}
+            onPress={() => updateShot(shot.id, (current) => ({ ...current, jobId: undefined, take: undefined, startError: undefined, pendingKey: newShotId() }))}
         /> : null}
     </Card>;
 }
@@ -148,55 +182,86 @@ function ShortStoryEditor() {
     const states = new Map(story?.shots.map((shot) => [shot.id, shotState(shot, jobs)]) ?? []);
     useWatchedJobs([story?.renderJobId]);
     const [startError, setStartError] = useState<ReturnType<typeof errorCode>>();
+    const [confirming, setConfirming] = useState(false);
 
-    // Starts waiting shots a few at a time. Reopening the app picks up where it stopped: the jobs are on the server.
-    const starting = useRef(new Set<string>());
+    // Hands every waiting shot to the server in one batch, which starts the clips as room allows even after the app
+    // closes. The batch's key is saved first, so resending after a lost answer gets the same batch back; each clip's
+    // own key means a clip that did start is never started (or paid for) twice.
+    const sending = useRef<string | undefined>(undefined);
+    const resend = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const [tick, setTick] = useState(0);
-    const retries = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-    useEffect(() => {
-        const pending = retries.current;
-        const submitted = starting.current;
-        return () => {
-            for (const timer of pending.values()) clearTimeout(timer);
-            pending.clear();
-            submitted.clear();
-        };
+    useEffect(() => () => {
+        if (resend.current) clearTimeout(resend.current);
+        resend.current = undefined;
+        sending.current = undefined;
     }, []);
     useEffect(() => {
-        if (!story) return;
-        const active = story.shots.filter((shot) => states.get(shot.id) === "running").length + starting.current.size;
-        const next = story.shots.filter((shot) => shot.pendingKey && !shot.jobId && !starting.current.has(shot.pendingKey) && !retries.current.has(shot.pendingKey)).slice(0, Math.max(0, MAX_PARALLEL - active));
-        for (const shot of next) {
-            const key = shot.pendingKey!;
-            starting.current.add(key);
-            const request = clipRequest(story, shot);
-            api.createGeneration(request, key).then(({ job }) => {
-                if (!starting.current.has(key)) return;
-                queryClient.setQueryData(queryKeys.job(job.id), { job });
-                void queryClient.invalidateQueries({ queryKey: queryKeys.me });
-                void queryClient.invalidateQueries({ queryKey: queryKeys.activeJobs });
-                updateShot(shot.id, (current) => current.pendingKey === key
-                    ? { ...current, jobId: job.id, pendingKey: undefined, take: { prompt: request.prompt, durationSec: shot.durationSec } }
-                    : current);
-            }).catch((error: unknown) => {
-                if (!starting.current.has(key)) return;
-                const code = errorCode(error);
-                // Too many running, or offline: try again shortly. Anything else needs the user.
-                if (code === "RATE_LIMITED" || code === "NETWORK") {
-                    retries.current.set(key, setTimeout(() => {
-                        retries.current.delete(key);
-                        setTick((value) => value + 1);
-                    }, 5000));
-                    return;
-                }
-                updateShot(shot.id, (current) => current.pendingKey === key ? { ...current, pendingKey: undefined } : current);
-                setStartError(code);
-            }).finally(() => {
-                if (starting.current.delete(key) && !retries.current.has(key)) setTick((value) => value + 1);
-            });
-        }
+        if (!story || sending.current || resend.current) return;
+        const awaiting = story.shots.filter((shot) => shot.pendingKey && !shot.jobId && !shot.batchId);
+        if (!awaiting.length) return;
+        const keys = awaiting.map((shot) => shot.pendingKey!);
+        const submission = story.submission?.shotKeys.join() === keys.join() ? story.submission : { key: newBatchKey(), shotKeys: keys };
+        if (submission !== story.submission) updateShortStory((current) => ({ ...current, submission }), { keepRender: true });
+        sending.current = submission.key;
+        api.startShortBatch({
+            title: story.title || story.idea,
+            clips: awaiting.map((shot) => ({ key: shot.pendingKey!, request: clipRequest(story, shot) })),
+            notify: true,
+        }, submission.key).then(({ batch }) => {
+            if (sending.current !== submission.key) return;
+            queryClient.setQueryData(queryKeys.shortBatch(batch.id), batch);
+            void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.activeJobs });
+            let claimed = false;
+            updateShortStory((current) => ({
+                ...current,
+                submission: current.submission?.key === submission.key ? undefined : current.submission,
+                shots: current.shots.map((shot) => {
+                    if (!shot.pendingKey || shot.jobId || !keys.includes(shot.pendingKey)) return shot;
+                    claimed = true;
+                    return { ...shot, batchId: batch.id };
+                }),
+            }), { keepRender: true });
+            // Stopped while it was on its way: nothing here waits for it any more.
+            if (!claimed) void api.cancelShortBatch(batch.id, { stopStarted: true }).catch(() => undefined);
+        }).catch((error: unknown) => {
+            if (sending.current !== submission.key) return;
+            const code = errorCode(error);
+            // Offline, busy or a server hiccup: send the same batch again shortly. Anything else needs the user.
+            if (code === "NETWORK" || code === "RATE_LIMITED" || (error instanceof ApiClientError && error.status >= 500)) {
+                resend.current = setTimeout(() => {
+                    resend.current = undefined;
+                    setTick((value) => value + 1);
+                }, RESEND_MS);
+                return;
+            }
+            updateShortStory((current) => ({
+                ...current,
+                submission: current.submission?.key === submission.key ? undefined : current.submission,
+                shots: current.shots.map((shot) => (shot.pendingKey && !shot.jobId && keys.includes(shot.pendingKey) ? { ...shot, pendingKey: undefined } : shot)),
+            }), { keepRender: true });
+            setStartError(code);
+        }).finally(() => {
+            if (sending.current !== submission.key) return;
+            sending.current = undefined;
+            setTick((value) => value + 1);
+        });
+    }, [story, tick]);
+
+    // Follows the batches the server is working through, until each of their shots has a job (or a reason it has none).
+    const batchIds = story ? [...new Set(waitingShots(story).flatMap((shot) => (shot.batchId ? [shot.batchId] : [])))] : [];
+    const batches = useShortBatches(batchIds);
+    const batchState = [...batches].map(([id, batch]) => `${id}:${batch?.updatedAt ?? "gone"}`).join()
+        + (story ? waitingShots(story).map((shot) => `|${shot.pendingKey}@${shot.batchId ?? ""}`).join("") : "");
+    useEffect(() => {
+        if (!story || !batches.size) return;
+        const next = followBatches(story, batches);
+        if (next) updateShortStory(() => next, { keepRender: true });
+        // The batch stopped starting clips for a reason the user can act on (buying credits, say).
+        const stopped = [...batches.values()].find((batch) => batch?.errorCode)?.errorCode;
+        if (stopped) setStartError(stopped);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [story, jobs.size, [...states.values()].join(), tick]);
+    }, [batchState]);
 
     const music = useMutation({
         mutationFn: async (picked: DocumentPicker.DocumentPickerAsset) => {
@@ -224,8 +289,41 @@ function ShortStoryEditor() {
             updateShortStory((current) => ({ ...current, renderJobId: job.id }), { keepRender: true });
         },
     });
+    /**
+     * Stops the server from starting the short's waiting clips (stopStarted: and stops the running ones), including a
+     * batch whose answer never arrived. The shots let go of them only once the server has agreed, so a failed stop
+     * never leaves clips being made that this screen has forgotten.
+     */
+    const dropWaiting = async (current: ShortStory, stopStarted: boolean) => {
+        const ids = new Set(waitingShots(current).flatMap((shot) => (shot.batchId ? [shot.batchId] : [])));
+        if (current.submission) {
+            const sent = await api.shortBatchByKey(current.submission.key).catch((error: unknown) => {
+                if (error instanceof ApiClientError && error.code === "NOT_FOUND") return null;
+                throw error;
+            });
+            if (sent) ids.add(sent.batch.id);
+        }
+        await Promise.all([...ids].map((id) => api.cancelShortBatch(id, { stopStarted }).then(({ batch }) => queryClient.setQueryData(queryKeys.shortBatch(id), batch))));
+        const keys = new Set(waitingShots(current).map((shot) => shot.pendingKey));
+        updateShortStory((latest) => ({
+            ...latest,
+            submission: undefined,
+            shots: latest.shots.map((shot) => (shot.pendingKey && !shot.jobId && keys.has(shot.pendingKey) ? { ...shot, pendingKey: undefined, batchId: undefined } : shot)),
+        }), { keepRender: true });
+    };
     const stop = useMutation({
-        mutationFn: async (ids: string[]) => Promise.all(ids.map((id) => api.cancelGeneration(id).then((result) => queryClient.setQueryData(queryKeys.job(id), result)))),
+        mutationFn: async ({ current, jobIds }: { current: ShortStory; jobIds: string[] }) => {
+            await dropWaiting(current, true);
+            await Promise.all(jobIds.map((id) => api.cancelGeneration(id).then((result) => queryClient.setQueryData(queryKeys.job(id), result))));
+        },
+        onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.me }),
+    });
+    const discard = useMutation({
+        mutationFn: (current: ShortStory) => dropWaiting(current, false),
+        onSuccess: () => {
+            discardShortStory();
+            router.replace("/short");
+        },
     });
 
     if (!loaded) return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: theme.background }}><ActivityIndicator color={theme.text} /></View>;
@@ -250,7 +348,8 @@ function ShortStoryEditor() {
     const renderJob = story.renderJobId ? jobs.get(story.renderJobId) : undefined;
     const rendering = render.isPending || (Boolean(story.renderJobId) && (!renderJob || renderJob.status === "queued" || renderJob.status === "running"));
     const video = renderJob?.status === "succeeded" ? renderJob.results[0] : undefined;
-    const failure = startError ?? (render.error ? errorCode(render.error) : renderJob?.status === "failed" ? renderJob.errorCode ?? "RENDER_FAILED" : music.error ? errorCode(music.error) : undefined);
+    const failure: ApiErrorCode | "NETWORK" | undefined = startError ?? (stop.error ? errorCode(stop.error) : discard.error ? errorCode(discard.error)
+        : render.error ? errorCode(render.error) : renderJob?.status === "failed" ? renderJob.errorCode ?? "RENDER_FAILED" : music.error ? errorCode(music.error) : undefined);
     const missingPrompt = needClips.some((shot) => !shot.prompt.trim());
     // The server's FFmpeg can't burn in captions (no libass): say so, rather than "some fields are invalid".
     const captionsUnavailable = render.error instanceof ApiClientError && Boolean(render.error.fields?.captions?.includes("unsupported"));
@@ -291,18 +390,30 @@ function ShortStoryEditor() {
                 <Text style={{ color: theme.text, fontSize: 15 }}>{t("shortStory.progress", { done: story.shots.filter((shot) => states.get(shot.id) === "done").length, total: story.shots.length })}</Text>
                 <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("shortStory.generatingHint")}</Text>
                 <TextButton label={stop.isPending ? t("short.stopping") : t("short.stop")} disabled={stop.isPending} onPress={() => {
-                    updateShortStory((current) => ({ ...current, shots: current.shots.map((shot) => ({ ...shot, pendingKey: undefined })) }));
-                    stop.mutate(inFlight.flatMap((shot) => (shot.jobId && states.get(shot.id) === "running" ? [shot.jobId] : [])));
+                    stop.mutate({ current: story, jobIds: inFlight.flatMap((shot) => (shot.jobId && states.get(shot.id) === "running" ? [shot.jobId] : [])) });
                 }} />
             </View> : null}
-            {needClips.length ? <PrimaryButton
+            {needClips.length ? confirming ? <View style={{ gap: space.sm }}>
+                <Text style={{ color: theme.text, fontSize: 15, fontWeight: "700" }}>{t("shortStory.confirmClips", { count: needClips.length, credits: credits(clipCost) })}</Text>
+                <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>{t("shortStory.confirmClipsHint")}</Text>
+                <PrimaryButton
+                    label={t("shortStory.startClips")}
+                    disabled={missingPrompt || !model || (available !== undefined && available < clipCost)}
+                    onPress={() => {
+                        setConfirming(false);
+                        setStartError(undefined);
+                        stop.reset();
+                        // The clips are made whether or not the app stays open: offer a notification for when they're ready.
+                        void registerForPush({ account: story.owner, ask: true });
+                        const ids = new Set(needClips.map((shot) => shot.id));
+                        updateShortStory((current) => ({ ...current, shots: current.shots.map((shot) => (ids.has(shot.id) ? { ...shot, jobId: undefined, take: undefined, startError: undefined, batchId: undefined, pendingKey: newShotId() } : shot)) }));
+                    }}
+                />
+                <TextButton label={t("common:actions.cancel")} onPress={() => setConfirming(false)} />
+            </View> : <PrimaryButton
                 label={t("shortStory.generate", { count: needClips.length, credits: credits(clipCost) })}
                 disabled={missingPrompt || !model || (available !== undefined && available < clipCost)}
-                onPress={() => {
-                    setStartError(undefined);
-                    const ids = new Set(needClips.map((shot) => shot.id));
-                    updateShortStory((current) => ({ ...current, shots: current.shots.map((shot) => (ids.has(shot.id) ? { ...shot, jobId: undefined, take: undefined, pendingKey: newShotId() } : shot)) }));
-                }}
+                onPress={() => setConfirming(true)}
             /> : null}
             {missingPrompt ? <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("shortStory.missingPrompt")}</Text>
                 : available !== undefined && available < clipCost ? <>
@@ -345,10 +456,7 @@ function ShortStoryEditor() {
             </>}
         </Card>}
 
-        <TextButton label={t("shortStory.newShort")} onPress={() =>
-            confirmDestructive(t("shortStory.newShort"), t("shortStory.confirmDiscard"), t("shortStory.newShort"), () => {
-                discardShortStory();
-                router.replace("/short");
-            })} />
+        <TextButton label={discard.isPending ? t("short.stopping") : t("shortStory.newShort")} disabled={discard.isPending} onPress={() =>
+            confirmDestructive(t("shortStory.newShort"), t("shortStory.confirmDiscard"), t("shortStory.newShort"), () => discard.mutate(story))} />
     </Screen>;
 }
