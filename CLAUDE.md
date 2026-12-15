@@ -65,8 +65,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   then refused with `captions: unsupported`). It is followed and
   stopped with the `/v1/generations/:id` routes and costs 1 credit per started 10 s. It runs inside the job runner (`apps/api/src/render.ts`)
   and needs `ffmpeg`/`ffprobe` on PATH (`brew install ffmpeg`; the API image installs it); without them renders are refused
-  and the FFmpeg tests skip. API tests use a fake renderer (`setup({ renderer })`). Media moderation sends a finished render whole as
-  a data URI, so one over `MAX_DATA_URI_BYTES` (about 384 MiB, `media.ts`) fails as `RENDER_FAILED` without rendering again.
+  and the FFmpeg tests skip. API tests use a fake renderer (`setup({ renderer })`). Media moderation checks a finished render on up to 12
+  JPEG stills taken across it (`moderationFrameTimes`, `Renderer.sampleFrames`) in one request (`Moderator.checkFrames`), not
+  the whole file; a render no stills can be read from fails.
   `pnpm --filter @fantasmai/api render-bench`
   (in the API image `node /app/dist/render-bench.js`) measures renders' time, CPU, memory and temporary disk on made-up stories;
   results and what they mean for staging are in `IMPROVEMENT_PLAN.md` ("Render load measurements").
