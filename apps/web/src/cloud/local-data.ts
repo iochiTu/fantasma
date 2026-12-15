@@ -1,10 +1,11 @@
 /**
- * The workbench keeps a signed-in user's work in this browser's IndexedDB (upstream's local-first
- * storage) and syncs it to their cloud tree. One browser can see several accounts over time, so the
- * local workspace is tagged with its owner and wiped before another account opens it. Otherwise the
- * next sync would upload one person's work into someone else's account.
+ * The workbench keeps a signed-in user's work in this browser's IndexedDB (upstream's local-first storage), and that
+ * is the only copy: nothing is synced to the account. One browser can see several accounts over time, so the
+ * workspace is tagged with its owner. When someone else signs in, their work is never wiped silently: they choose to
+ * sign in as its owner instead, or to remove it (startCloud asks with showOtherAccount).
  */
 const OWNER_KEY = "fantasmai:dataOwner";
+const OWNER_EMAIL_KEY = "fantasmai:dataOwnerEmail";
 const CLEAR_KEY = "fantasmai:clearLocalData";
 /** Upstream's databases (packages/workbench/src/utils/indexed-db.ts); used when the browser can't list them. */
 const KNOWN_DATABASES = ["infinite-canvas-v1", "infinite-canvas-v1-plugins", "infinite-canvas-v1-plugin-files"];
@@ -43,23 +44,40 @@ async function clearDatabases() {
     for (const name of await databaseNames()) await deleteDatabase(name);
 }
 
-/** Runs first on startup, before anything opens the databases: finishes a sign-out's cleanup. */
+/** Runs first on startup, before anything opens the databases: finishes an account deletion's cleanup. */
 export async function clearLocalDataIfRequested() {
     if (!stored(CLEAR_KEY)) return;
     await clearDatabases();
     store(CLEAR_KEY, null);
     store(OWNER_KEY, null);
+    store(OWNER_EMAIL_KEY, null);
 }
 
-/** Makes sure the local workspace belongs to this user. Work from before any sign-in is adopted. */
-export async function prepareLocalData(userId: string) {
+/** Another account's work in this browser, which the signed-in user must not see or overwrite. */
+export type OtherAccountData = { email: string | null };
+
+/**
+ * Makes sure the local workspace belongs to this user; work from before any sign-in is adopted. Returns the other
+ * owner when the workspace is someone else's: nothing is changed then, and the caller asks the user what to do.
+ */
+export function claimLocalData(userId: string, email: string): OtherAccountData | null {
     const owner = stored(OWNER_KEY);
-    if (owner && owner !== userId) await clearDatabases();
+    if (owner && owner !== userId) return { email: stored(OWNER_EMAIL_KEY) };
     store(OWNER_KEY, userId);
+    store(OWNER_EMAIL_KEY, email || null);
+    return null;
 }
 
-/** On sign-out: the open page still holds the databases, so the next start wipes them. */
+/** Removes another account's work (the user chose to), then hands the workspace to this user. Runs before the workbench opens it. */
+export async function replaceLocalData(userId: string, email: string) {
+    await clearDatabases();
+    store(OWNER_KEY, userId);
+    store(OWNER_EMAIL_KEY, email || null);
+}
+
+/** After the account was deleted: the open page still holds the databases, so the next start wipes them. */
 export function clearLocalDataOnNextStart() {
     store(CLEAR_KEY, "1");
     store(OWNER_KEY, null);
+    store(OWNER_EMAIL_KEY, null);
 }

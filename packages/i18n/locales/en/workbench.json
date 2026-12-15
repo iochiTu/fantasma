@@ -1105,7 +1105,7 @@
       "changeEmail": "Use a different email",
       "orEmail": "or continue with email",
       "continueWith": "Continue with {{provider}}",
-      "syncNote": "Your canvases, assets and generations sync to every device you sign in on.",
+      "syncNote": "Your canvases and their files stay in this browser, not on our servers.",
       "problems": {
         "emailInvalid": "Enter a valid email address.",
         "codeInvalid": "That code is wrong or has expired.",
@@ -1117,45 +1117,32 @@
     "account": {
       "menu": "Account",
       "signedInAs": "Signed in as",
-      "syncNow": "Sync now",
-      "syncing": "Syncing…",
-      "synced": "Synced {{time}}",
-      "notSynced": "Not synced yet",
-      "problems": {
-        "offline": "You're offline. Changes will sync when you're back online.",
-        "auth": "Your session has expired. Sign in again to keep syncing without losing unsynced changes.",
-        "quota": "Your cloud storage is full. New changes stay in this browser.",
-        "failed": "Couldn't sync. Trying again shortly."
-      },
-      "reauth": "Sign in again",
       "signOut": "Sign out",
       "signingOut": "Signing out…",
-      "signOutUnsynced": "Some changes haven't synced yet. If you sign out now, they'll be removed from this browser. Sign out anyway?",
       "credits": "{{available}} credits",
       "creditsLoading": "Credits…",
       "creditsHeld": "({{held}} reserved for running jobs)",
       "privacy": "Privacy Policy",
       "terms": "Terms of Use",
       "manageStorage": "Manage storage",
-      "signOutTitle": "Unsynced changes",
-      "signOutAnyway": "Sign out anyway",
-      "retrySync": "Retry sync"
+      "storage": "Canvases are kept in this browser",
+      "storageUsed": "Canvases are kept in this browser ({{used}})",
+      "notPersisted": "The browser may clear them when space runs low.",
+      "backup": "Back up and restore…",
+      "deleteCloudCopy": "Delete cloud copy…"
     },
     "boot": {
       "loading": "Loading your workspace…"
     },
     "sync": {
-      "initialSyncing": "Syncing your workspace from the cloud…",
+      "initialSyncing": "Bringing your cloud copy into this browser…",
       "remoteUpdated": "This canvas was updated on another device.",
-      "reload": "Reload"
+      "reload": "Reload",
+      "pulled": "Your cloud copy is in this browser now. You can delete it from our servers in the account menu.",
+      "pullFailed": "Couldn't bring down your cloud copy. It will be tried again next time."
     },
     "welcome": {
       "title": "Welcome to Fantasmai! You have {{credits}} ready to create."
-    },
-    "reauth": {
-      "title": "Sign in again",
-      "intro": "Your local work stays untouched. We'll email a 6-digit code to {{email}} to resume syncing.",
-      "done": "Signed in again. Syncing your changes…"
     },
     "report": {
       "open": "Report this",
@@ -1182,7 +1169,7 @@
       "goneTitle": "This permanently removes:",
       "gone": {
         "files": "Everything you made or uploaded: images, videos and music",
-        "work": "Your canvases and projects, here and on your other devices",
+        "work": "Your canvases and files in this browser",
         "credits": "Your remaining credits",
         "keys": "Your API keys and connected apps"
       },
@@ -1600,6 +1587,44 @@
         "sheetNote": "Optional note for next reference sheet",
         "makeSheet": "Make sheet"
       }
+    },
+    "cloudCopy": {
+      "title": "Delete your cloud copy?",
+      "description": "Before your work stayed in the browser, it was also copied to our servers ({{size}}). This browser already has it. Deleting removes the copy from our servers for good.",
+      "delete": "Delete cloud copy",
+      "deleting": "Deleting…",
+      "failed": "Couldn't delete the cloud copy. Try again."
+    },
+    "backup": {
+      "title": "Back up and restore",
+      "intro": "Your canvases and their files are kept only in this browser. Clearing site data or losing this computer loses them, so export them now and then.",
+      "storageTitle": "This browser",
+      "usage": "{{used}} used, {{quota}} available",
+      "persisted": "The browser keeps your work even when space runs low.",
+      "notPersisted": "The browser may clear your work when space runs low.",
+      "exportTitle": "Export",
+      "exportCanvases": "Export canvases",
+      "exportLibrary": "Export assets",
+      "exportHint": "Each export downloads a .zip file. Keep it somewhere safe, such as another drive.",
+      "exportFailed": "Export failed. Try again.",
+      "restoreTitle": "Restore",
+      "restore": "Choose a backup file…",
+      "restoring": "Restoring…",
+      "restoreHint": "Opens a canvases or assets .zip exported here, or from the Canvases or Assets page.",
+      "restoredFiles_one": "Restored {{count}} file.",
+      "restoredFiles_other": "Restored {{count}} files.",
+      "restoredCanvases_one": "Restored {{count}} canvas.",
+      "restoredCanvases_other": "Restored {{count}} canvases.",
+      "restoreFailed": "That file isn't a backup this app can read."
+    },
+    "otherAccount": {
+      "title": "This browser has another account's work",
+      "description": "Work made while signed in as {{email}} is kept only in this browser. Sign in as that account to keep using it, or remove it to continue.",
+      "descriptionUnknown": "Work from another account is kept only in this browser. Sign in as that account to keep using it, or remove it to continue.",
+      "useThat": "Sign in as that account",
+      "remove": "Remove it and continue",
+      "confirmRemove": "This removes that account's canvases and files from this browser for good. To keep them, sign in as that account and back them up first.",
+      "removing": "Removing…"
     }
   },
   "agent": {

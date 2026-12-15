@@ -99,6 +99,11 @@ export type AssetRow = {
     parentAssetIds: string[];
     /** The API key or connected app that made it, if one did. */
     apiKeyId?: string;
+    /**
+     * Set for a file its client keeps itself (`keep: false`): it stays out of the Library and the cleanup sweep removes it
+     * at this time, unless the client deleted it first.
+     */
+    expiresAt?: string;
     createdAt: string;
 };
 
@@ -563,6 +568,7 @@ function toAsset(row: Row): AssetRow {
         jobId: opt(row.job_id),
         parentAssetIds: json(row.parent_asset_ids),
         apiKeyId: opt(row.api_key_id),
+        expiresAt: row.expires_at ? time(row.expires_at) : undefined,
         createdAt: time(row.created_at),
     };
 }
@@ -1300,10 +1306,10 @@ export class Store {
     private async insertAsset(sql: Sql, asset: Omit<AssetRow, "createdAt">): Promise<Row> {
         // The file has its row now: it is no longer a write that might have failed halfway.
         await this.run(sql, "DELETE FROM blob_cleanup WHERE reason = 'write' AND storage_key = ANY($1::text[])", [asset.storageKey, ...(asset.thumbnailKey ? [asset.thumbnailKey] : [])]);
-        return (await this.one(sql, `INSERT INTO assets (id, user_id, kind, content_type, storage_key, thumbnail_key, bytes, width, height, duration_sec, source, prompt, model_id, job_id, parent_asset_ids, api_key_id, created_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING *`,
+        return (await this.one(sql, `INSERT INTO assets (id, user_id, kind, content_type, storage_key, thumbnail_key, bytes, width, height, duration_sec, source, prompt, model_id, job_id, parent_asset_ids, api_key_id, expires_at, created_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING *`,
         asset.id, asset.userId, asset.kind, asset.contentType, asset.storageKey, asset.thumbnailKey ?? null, asset.bytes, asset.width ?? null, asset.height ?? null, asset.durationSec ?? null,
-        asset.source, asset.prompt ?? null, asset.modelId ?? null, asset.jobId ?? null, JSON.stringify(asset.parentAssetIds), asset.apiKeyId ?? null, iso(this.now())))!;
+        asset.source, asset.prompt ?? null, asset.modelId ?? null, asset.jobId ?? null, JSON.stringify(asset.parentAssetIds), asset.apiKeyId ?? null, asset.expiresAt ?? null, iso(this.now())))!;
     }
 
     /** Files (or replaces) the user's report of one of their assets; undefined if they have no such asset. */
@@ -1344,6 +1350,22 @@ export class Store {
         const files = { storageKey: String(asset.storage_key), thumbnailKey: opt<string>(asset.thumbnail_key) };
         await this.scheduleBlobDeletions(tx, [files.storageKey, files.thumbnailKey]);
         return files;
+    }
+
+    /**
+     * Deletes up to `limit` temporary files (`keep: false`) whose time is up, skipping any a job that hasn't finished still
+     * uses, and records their bytes for removal in the same transaction. Returns how many it deleted.
+     */
+    async deleteExpiredAssets(limit: number): Promise<number> {
+        return this.db.transaction(async (tx) => {
+            const rows = await this.all(tx, `SELECT id, storage_key, thumbnail_key FROM assets a WHERE expires_at <= $1
+                AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.user_id = a.user_id AND j.status IN ('queued', 'running') AND j.parent_asset_ids @> jsonb_build_array(a.id))
+                ORDER BY expires_at LIMIT $2 FOR UPDATE SKIP LOCKED`, iso(this.now()), limit);
+            if (!rows.length) return 0;
+            await this.run(tx, "DELETE FROM assets WHERE id = ANY($1::text[])", rows.map((row) => String(row.id)));
+            await this.scheduleBlobDeletions(tx, rows.flatMap((row) => [String(row.storage_key), opt<string>(row.thumbnail_key)]));
+            return rows.length;
+        });
     }
 
     /** The user's assets among `ids` (others' assets are simply not returned). */
@@ -1638,7 +1660,8 @@ export class Store {
     /** Newest first. The cursor is the last row's (createdAt, id). */
     async listAssets(userId: string, { kind, cursor, limit, search, hideIntermediates }: { kind?: AssetKind; search?: string; hideIntermediates?: boolean; cursor?: { createdAt: string; id: string }; limit: number }): Promise<AssetRow[]> {
         const params: unknown[] = [userId];
-        const where = ["user_id = $1"];
+        // Temporary files belong to a client that keeps them itself (the web app), not to the Library.
+        const where = ["user_id = $1", "expires_at IS NULL"];
         if (search) {
             params.push(search);
             where.push(`strpos(lower(prompt), lower($${params.length})) > 0`);
@@ -1694,6 +1717,19 @@ export class Store {
             await this.run(tx, "DELETE FROM blob_cleanup WHERE reason = 'write' AND storage_key = $1", storageKey);
             if (existing) await this.scheduleBlobDeletions(tx, [existing.storageKey]);
             return { ok: true, revision, created: !existing, replacedKey: existing?.storageKey };
+        });
+    }
+
+    /**
+     * Deletes the user's whole synced copy (the web app keeps its work in the browser now), recording the bytes for removal
+     * in the same transaction. Returns their storage keys for the caller to remove right away.
+     */
+    async deleteSyncObjects(userId: string): Promise<string[]> {
+        return this.db.transaction(async (tx) => {
+            await this.lockUser(tx, userId);
+            const keys = (await this.all(tx, "DELETE FROM sync_objects WHERE user_id = $1 RETURNING storage_key", userId)).map((row) => String(row.storage_key));
+            await this.scheduleBlobDeletions(tx, keys);
+            return keys;
         });
     }
 

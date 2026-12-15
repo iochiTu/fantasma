@@ -762,9 +762,11 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     app.post("/v1/assets", bodyLimit({ maxSize: MAX_MCP_BYTES }), async (c) => {
         const userId = c.get("user").id, apiKeyId = c.get("apiKeyId");
         const json = /^application\/json\b/i.test(c.req.header("Content-Type") ?? "");
+        // ?keep=false: the client keeps the file itself (the web app's references), so it is temporary and out of the Library.
+        const keep = c.req.query("keep") !== "false";
         const row = json
-            ? await assets.importFile(userId, assetImportSchema.parse(await c.req.json().catch(() => ({}))), { apiKeyId })
-            : await assets.save(userId, new Uint8Array(await c.req.arrayBuffer()), { apiKeyId });
+            ? await assets.importFile(userId, assetImportSchema.parse(await c.req.json().catch(() => ({}))), { apiKeyId, keep })
+            : await assets.save(userId, new Uint8Array(await c.req.arrayBuffer()), { apiKeyId, keep });
         return c.json({ asset: await assetToContract(row, signerFor(c)) }, 201);
     });
 
@@ -793,6 +795,9 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         if (!SYNC_PATH.test(path) || path.length > 512) throw new ApiError("VALIDATION_FAILED", { path: ["invalid"] });
         return path;
     };
+
+    /** How much of a synced copy the user has here (bytes; 0 without one), so the web app can offer to bring it down or delete it. Registered before /v1/sync/*, which would match it too. */
+    app.get("/v1/sync", async (c) => c.json({ bytes: await store.syncUsage(c.get("user").id) }));
 
     app.get("/v1/sync/*", async (c) => {
         const userId = c.get("user").id, path = syncPath(c);
@@ -847,6 +852,16 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         if (result.replacedKey) await services.cleanup.removeNow([result.replacedKey]).catch(() => undefined);
         c.header("ETag", `"${result.revision}"`);
         return c.json({ revision: result.revision }, result.created ? 201 : 200);
+    });
+
+    /**
+     * Deletes the user's whole synced copy: the web app keeps its work in the browser, so a copy left here from before
+     * is deleted when the user asks. The rows go first; the bytes are recorded for removal in the same transaction.
+     */
+    app.delete("/v1/sync", async (c) => {
+        const keys = await store.deleteSyncObjects(c.get("user").id);
+        await services.cleanup.removeNow(keys).catch(() => undefined);
+        return c.body(null, 204);
     });
 
     /** Signed file download, with byte ranges (video players need them). */

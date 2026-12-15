@@ -370,12 +370,7 @@
     "emptyHint": "ウェブやスマートフォンでつくったプロジェクトがここに表示されます。",
     "newStory": "新しいストーリー",
     "edited": "{{when}}に編集",
-    "searchPlaceholder": "プロジェクトを検索",
-    "webCanvases": "Web のキャンバス",
-    "webCanvasesHint": "同期されたキャンバスをタップすると概要を表示します。編集は Web で行ってください。",
-    "untitledCanvas": "無題のキャンバス",
-    "canvasNodes": "ノード · {{count}}",
-    "canvasVideos": "動画 · {{count}}"
+    "searchPlaceholder": "プロジェクトを検索"
   },
   "library": {
     "title": "ライブラリ",

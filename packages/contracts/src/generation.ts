@@ -24,6 +24,11 @@ export const imageGenerationRequestSchema = z.object({
     seed: z.number().int().optional(),
     /** Send a push notification to the user's phones when the job finishes (the phone sets this for jobs worth waiting for). */
     notify: z.boolean().optional(),
+    /**
+     * false: the client keeps the result itself (the web app keeps its files in the browser). The file stays out of the
+     * Library, the client deletes it once it has it, and the server removes it after a few days (temporaryFileTtlMs) if not.
+     */
+    keep: z.boolean().optional(),
 });
 export type ImageGenerationRequest = z.infer<typeof imageGenerationRequestSchema>;
 
@@ -40,6 +45,11 @@ export const videoGenerationRequestSchema = z.object({
     generateAudio: z.boolean().default(false),
     /** Send a push notification to the user's phones when the job finishes (the phone sets this for jobs worth waiting for). */
     notify: z.boolean().optional(),
+    /**
+     * false: the client keeps the result itself (the web app keeps its files in the browser). The file stays out of the
+     * Library, the client deletes it once it has it, and the server removes it after a few days (temporaryFileTtlMs) if not.
+     */
+    keep: z.boolean().optional(),
 }).refine((value) => !value.lastFrameAssetId || value.firstFrameAssetId, { message: "LAST_FRAME_NEEDS_FIRST_FRAME", path: ["lastFrameAssetId"] });
 export type VideoGenerationRequest = z.infer<typeof videoGenerationRequestSchema>;
 
@@ -55,6 +65,11 @@ export const speechGenerationRequestSchema = z.object({
     /** BCP-47 language of the text (e.g. "es", "pt-BR"); the provider reads it with that language's sounds. */
     language: z.string().min(2).max(20).optional(),
     notify: z.boolean().optional(),
+    /**
+     * false: the client keeps the result itself (the web app keeps its files in the browser). The file stays out of the
+     * Library, the client deletes it once it has it, and the server removes it after a few days (temporaryFileTtlMs) if not.
+     */
+    keep: z.boolean().optional(),
 });
 export type SpeechGenerationRequest = z.infer<typeof speechGenerationRequestSchema>;
 

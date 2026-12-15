@@ -581,6 +581,8 @@ export class JobRunner {
             jobId: job.id,
             parentAssetIds: job.parentAssetIds,
             apiKeyId: job.apiKeyId,
+            // The client keeps the result itself (the web app): temporary, out of the Library, removed if never fetched.
+            expiresAt: "keep" in job.request && job.request.keep === false ? new Date(this.deps.now() + this.deps.config.temporaryFileTtlMs).toISOString() : undefined,
         });
         // Not stored (the job ended meanwhile, or its account was deleted): don't leave the file behind.
         if (!stored) {

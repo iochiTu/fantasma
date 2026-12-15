@@ -666,4 +666,10 @@ export const MIGRATIONS = [
     -- A personal API key may stop working at a set time (NULL: never). Apps connected through OAuth have none.
     ALTER TABLE api_keys ADD COLUMN expires_at TIMESTAMPTZ;
     `,
+    `
+    -- A file its client keeps itself (the web app keeps its work in the browser): out of the Library, deleted by the client
+    -- once it has it, and by the cleanup sweep at expires_at otherwise. NULL: kept until the user deletes it.
+    ALTER TABLE assets ADD COLUMN expires_at TIMESTAMPTZ;
+    CREATE INDEX assets_expires ON assets(expires_at) WHERE expires_at IS NOT NULL;
+    `,
 ];

@@ -61,6 +61,11 @@ export type ApiConfig = {
     spendAlerts: { ratio: number; minimumMicrousd: number };
     /** Stored-file cleanup (cleanup.ts). */
     fileCleanup: FileCleanupConfig;
+    /**
+     * TEMPORARY_FILE_TTL_HOURS (default 168): how long a file made or uploaded with `keep: false` (the web app's, which
+     * keeps its files in the browser) waits for its client to fetch and delete it before the cleanup sweep removes it.
+     */
+    temporaryFileTtlMs: number;
     /** SHORT_CLIP_START_ATTEMPTS (default 5): unexpected failures a Short Story clip waits through before it gives up. */
     shortClipStartAttempts: number;
 };
@@ -174,6 +179,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
             batch: Math.max(1, int(env.CLEANUP_BATCH, 200)),
             concurrency: Math.max(1, int(env.CLEANUP_CONCURRENCY, 16)),
         },
+        temporaryFileTtlMs: Math.max(1, int(env.TEMPORARY_FILE_TTL_HOURS, 168)) * 60 * 60_000,
         shortClipStartAttempts: Math.max(1, int(env.SHORT_CLIP_START_ATTEMPTS, 5)),
     };
 }
@@ -204,6 +210,7 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
         admins: [],
         spendAlerts: { ratio: 3, minimumMicrousd: 25_000_000 },
         fileCleanup: { writeGraceMs: 6 * 60 * 60_000, deleteDelayMs: 60_000, sweepEveryMs: 60_000, batch: 200, concurrency: 16 },
+        temporaryFileTtlMs: 7 * 24 * 60 * 60_000,
         shortClipStartAttempts: 5,
         ...overrides,
     };

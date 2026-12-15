@@ -389,12 +389,7 @@
     "emptyHint": "Projects you create on the web or on your phone show up here.",
     "newStory": "New story",
     "edited": "Edited {{when}}",
-    "searchPlaceholder": "Search projects",
-    "webCanvases": "Web canvases",
-    "webCanvasesHint": "Tap a synced canvas to view its outline. Edit it on the web.",
-    "untitledCanvas": "Untitled canvas",
-    "canvasNodes": "Nodes · {{count}}",
-    "canvasVideos": "Videos · {{count}}"
+    "searchPlaceholder": "Search projects"
   },
   "library": {
     "title": "Library",

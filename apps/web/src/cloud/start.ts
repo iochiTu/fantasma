@@ -1,9 +1,9 @@
 import { OAUTH_CONSENT_PATH } from "@fantasmai/contracts";
 import { startBrowser } from "@infinite-canvas/workbench/startup/browser";
 import { t } from "@infinite-canvas/workbench/lib/i18n";
-import { currentSession } from "./auth";
+import { currentSession, supabase } from "./auth";
 import { captureInviteFromUrl } from "./invite-link";
-import { clearLocalDataIfRequested, prepareLocalData } from "./local-data";
+import { claimLocalData, clearLocalDataIfRequested, replaceLocalData } from "./local-data";
 import { capturePurchaseFromUrl } from "./purchase-link";
 import { showSignIn } from "./sign-in";
 
@@ -29,8 +29,9 @@ function showBootShell() {
 }
 
 /**
- * Fantasmai Cloud startup: sign in, make sure this browser's workspace belongs to the account, start
- * upstream's browser workbench (plus Fantasmai's models), then keep it in sync with the account's cloud copy.
+ * Fantasmai Cloud startup: sign in, make sure this browser's workspace belongs to the account, then start upstream's
+ * browser workbench (plus Fantasmai's models). The work stays in this browser; the account holds only the sign-in,
+ * credits and jobs still running.
  *
  * Only modules that don't touch workbench storage are imported up front. Workbench stores read storage
  * as soon as they're imported, so everything after startBrowser() lives in ./connect, loaded afterwards.
@@ -43,8 +44,19 @@ export async function startCloud() {
     const session = (await currentSession()) ?? await showSignIn({ invited });
     // An agent's app asking to connect (Supabase Auth's OAuth server sends the user here): only the consent screen.
     if (location.pathname === OAUTH_CONSENT_PATH) return (await import("./consent")).showConsent(session);
+    const email = session.user.email ?? "";
+    const other = claimLocalData(session.user.id, email);
+    if (other) {
+        const { showOtherAccount } = await import("./other-account");
+        await showOtherAccount(other, {
+            switchAccount: async () => {
+                await supabase.auth.signOut({ scope: "local" });
+                location.reload();
+            },
+            removeData: () => replaceLocalData(session.user.id, email),
+        });
+    }
     showBootShell();
-    await prepareLocalData(session.user.id);
     // Every model comes from the Fantasmai channel and runs on the API with credits; own channels and keys aren't used.
     // Plugins can't be installed, and installed third-party ones don't start on their own (they could reach the session).
     await startBrowser({

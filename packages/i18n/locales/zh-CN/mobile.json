@@ -370,12 +370,7 @@
     "emptyHint": "在网页或手机上创建的项目都会显示在这里。",
     "newStory": "新故事",
     "edited": "{{when}}编辑",
-    "searchPlaceholder": "搜索项目",
-    "webCanvases": "网页画布",
-    "webCanvasesHint": "点按已同步的画布查看大纲，请在网页端编辑。",
-    "untitledCanvas": "未命名画布",
-    "canvasNodes": "节点 {{count}}",
-    "canvasVideos": "视频 {{count}}"
+    "searchPlaceholder": "搜索项目"
   },
   "library": {
     "title": "素材库",
