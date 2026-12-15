@@ -10,8 +10,8 @@
 // shot has a 5 s voice line, music ducks under them, every third shot dissolves into the one before, and every shot has
 // a caption (English and Chinese in turn) when FFmpeg has libass. The pictures are a moving test pattern with grain, so
 // the encoder works roughly as hard as on real footage; compare the output bitrate with real renders before trusting sizes.
-// After each render it builds the media moderation request the job runner sends (the whole video as a base64 data URI,
-// moderation.ts) without sending it, since that is when Node holds the most; --no-moderation leaves it out.
+// After each render it takes the stills the job runner moderates it on and builds that request (jobs.ts moderateRender,
+// moderation.ts framesContent) without sending it; --no-moderation leaves it out.
 // CPU time is read from /proc, so it is only reported on Linux (the API image, Docker, Fly).
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -21,8 +21,8 @@ import path from "node:path";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { RENDER_LIMITS, renderRequestSchema, renderTimeline, type RenderRequestInput, type RenderResolution } from "@fantasmai/contracts";
-import { MAX_DATA_URI_BYTES, toDataUri } from "../src/media.ts";
-import { ffmpegRendererFromEnv, ffSeconds, type FfmpegRenderer } from "../src/render.ts";
+import { framesContent } from "../src/moderation.ts";
+import { ffmpegRendererFromEnv, ffSeconds, moderationFrameTimes, type FfmpegRenderer } from "../src/render.ts";
 import type { AssetRow } from "../src/store.ts";
 
 // Collect garbage between runs, so one run's memory doesn't count towards the next one's peak.
@@ -230,13 +230,13 @@ function descendants(): Map<number, number> {
     return found;
 }
 
-/** Bytes in the renderer's working folders (fantasmai-render-*, -thumb-*) under the temp folder. */
+/** Bytes in the renderer's working folders (fantasmai-render-*, -thumb-*, -frames-*) under the temp folder. */
 function tempBytes(): number {
     let total = 0;
     const root = os.tmpdir();
     let entries: string[] = [];
     try {
-        entries = readdirSync(root).filter((entry) => entry.startsWith("fantasmai-render-") || entry.startsWith("fantasmai-thumb-"));
+        entries = readdirSync(root).filter((entry) => ["fantasmai-render-", "fantasmai-thumb-", "fantasmai-frames-"].some((prefix) => entry.startsWith(prefix)));
     } catch {
         return 0;
     }
@@ -287,26 +287,23 @@ class Peaks {
     }
 }
 
-type RenderResult = { seconds: number; bytes: number; durationSec: number; poster: boolean; moderation?: string } | { error: string };
+type RenderResult = { seconds: number; bytes: number; durationSec: number; poster: boolean; moderation?: { bytes: number } | { error: string } } | { error: string };
 
 /**
- * Builds the media moderation request for a finished video as moderation.ts and the chat provider do (a base64 data
- * URI inside the JSON body, encoded once more for fetch), and samples memory while all of it is alive. Returns the
- * error that would stop it, if any.
+ * Media moderation as the job runner does it: the stills (moderationFrameTimes) in one request (framesContent), built
+ * and encoded for fetch as the chat provider does, with memory sampled while it is alive. Returns the request's size,
+ * or why it couldn't be built.
  */
-function moderationRequest(bytes: Uint8Array, peaks: Peaks): string | undefined {
-    // The job runner fails such a render before moderation (jobs.ts), without rendering it again.
-    if (bytes.length > MAX_DATA_URI_BYTES) return `the video is over ${Math.floor(MAX_DATA_URI_BYTES / 2 ** 20)} MiB, too large for media moderation`;
+async function moderationRequest(renderer: FfmpegRenderer, bytes: Uint8Array, durationSec: number, peaks: Peaks): Promise<{ bytes: number } | { error: string }> {
     try {
-        const body = JSON.stringify({
-            model: "moderation", max_tokens: 400, stream: false,
-            messages: [{ role: "user", content: [{ type: "text", text: "Classify this video" }, { type: "video_url", video_url: { url: toDataUri(bytes, "video/mp4") } }] }],
-        });
+        const frames = await renderer.sampleFrames(bytes, "video/mp4", moderationFrameTimes(durationSec), AbortSignal.timeout(120_000));
+        if (!frames.length) return { error: "no stills could be read" };
+        const body = JSON.stringify({ model: "moderation", max_tokens: 400, stream: false, messages: [{ role: "user", content: framesContent(frames) }] });
         const sent = new TextEncoder().encode(body);
         peaks.sample();
-        return sent.length ? undefined : "empty";
+        return { bytes: sent.length };
     } catch (error) {
-        return (error as Error).message;
+        return { error: (error as Error).message };
     }
 }
 
@@ -320,7 +317,7 @@ async function renderOnce(renderer: FfmpegRenderer, built: ReturnType<typeof sto
             read: async (asset) => Uint8Array.from(built.assets.get(asset.id)!.bytes),
         }, AbortSignal.timeout(DEADLINE_MS));
         peaks.sample();
-        const moderation = moderate ? moderationRequest(video.bytes, peaks) : undefined;
+        const moderation = moderate ? await moderationRequest(renderer, video.bytes, video.durationSec, peaks) : undefined;
         // The job runner then makes the library's poster frame from the same bytes (savePreview), and keeps the video if that fails.
         const poster = await renderer.posterFrame(video.bytes, "video/mp4", AbortSignal.timeout(20_000)).then(() => true, () => false);
         return { seconds: (performance.now() - started) / 1000, bytes: video.bytes.length, durationSec: video.durationSec, poster, moderation };
@@ -387,12 +384,15 @@ try {
         for (const error of errors) console.log(`  failed: ${error}`);
         if (done.some((outcome) => !outcome.poster)) console.log("  no poster frame (FFmpeg without a WebP encoder?); the API keeps the video without one");
         const moderation = done.find((outcome) => outcome.moderation)?.moderation;
-        if (moderation) console.log(`  the job would fail: ${moderation}`);
+        if (moderation && "error" in moderation) console.log(`  the job would fail: moderation ${moderation.error}`);
+        else if (moderation) console.log(`  moderation request ${(moderation.bytes / 1024).toFixed(0)} KB (${moderationFrameTimes(built.durationSec).length} stills)`);
         results.push({
             ...run, outputSec: built.durationSec, clips: built.request.clips.length, captions: built.request.captions.length > 0,
             wallSec: wall, renderSec: done.map((outcome) => outcome.seconds), cpuSec: cpu,
             nodeAtStartBytes: nodeAtStart, peakFfmpegBytes: peaks.ffmpeg, peakNodeBytes: peaks.node, peakTotalBytes: peaks.total, peakTempBytes: peaks.disk,
-            outputBytes: done[0]?.bytes ?? null, poster: done.every((outcome) => outcome.poster), moderated: moderate, moderationError: moderation ?? null, errors,
+            outputBytes: done[0]?.bytes ?? null, poster: done.every((outcome) => outcome.poster), moderated: moderate,
+            moderationRequestBytes: moderation && "bytes" in moderation ? moderation.bytes : null,
+            moderationError: moderation && "error" in moderation ? moderation.error : null, errors,
         });
     }
 } finally {
