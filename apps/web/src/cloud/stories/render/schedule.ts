@@ -1,0 +1,180 @@
+import {
+    RENDER_FPS, STILL_ZOOM, nearestAspectRatio, renderClipSeconds, renderSize, renderTimeline,
+    type RenderRequest, type StillMotion,
+} from "@fantasmai/contracts";
+
+/** Metadata resolved from a local Library asset before scheduling a browser render. */
+export type ResolvedClipAsset = {
+    kind: "image" | "video";
+    durationSec?: number;
+    width?: number;
+    height?: number;
+};
+
+export type ScheduledSegment = {
+    index: number;
+    assetId: string;
+    kind: "image" | "video";
+    startSec: number;
+    durationSec: number;
+    trimStartSec: number;
+    motion?: StillMotion;
+    voiceAssetId?: string;
+    overlapInSec: number;
+    overlapOutSec: number;
+    width: number;
+    height: number;
+};
+
+export type RenderSchedule = {
+    width: number;
+    height: number;
+    fps: number;
+    durationSec: number;
+    totalFrames: number;
+    segments: ScheduledSegment[];
+};
+
+export type FrameLayer = {
+    segment: ScheduledSegment;
+    /** Opacity when composited onto the frame canvas in layer order (outgoing at 1, incoming at 0..1). */
+    alpha: number;
+    localTimeSec: number;
+    zoomScale: number;
+};
+
+export type DrawRect = { x: number; y: number; width: number; height: number };
+
+const EPSILON = 1e-6;
+
+/**
+ * Resolves clip lengths, crossfade overlaps, aspect ratio, and output frame dimensions from a RenderRequest
+ * and the local assets it references.
+ */
+export function buildRenderSchedule(request: RenderRequest, assets: ReadonlyMap<string, ResolvedClipAsset>): RenderSchedule {
+    if (!request.clips.length) throw new Error("Render request has no clips");
+    const resolved = request.clips.map((clip, index) => {
+        const asset = assets.get(clip.assetId);
+        if (!asset) throw new Error(`Clip ${index} asset ${clip.assetId} is missing`);
+        const isStill = asset.kind === "image";
+        const durationSec = renderClipSeconds(clip, isStill ? undefined : asset.durationSec);
+        if (durationSec === null) throw new Error(`Clip ${index} has unknown duration`);
+        if (durationSec < 0.1) throw new Error(`Clip ${index} is empty after trimming`);
+        return {
+            assetId: clip.assetId,
+            kind: asset.kind,
+            durationSec,
+            trimStartSec: isStill ? 0 : clip.startSec ?? 0,
+            motion: isStill ? clip.motion ?? "zoom_in" : undefined,
+            voiceAssetId: clip.voiceAssetId,
+            width: asset.width ?? 0,
+            height: asset.height ?? 0,
+        };
+    });
+
+    const timeline = renderTimeline(request.clips, resolved.map((clip) => clip.durationSec));
+    const first = resolved[0]!;
+    const aspect = request.aspectRatio ?? nearestAspectRatio(first.width || 16, first.height || 9);
+    const { width, height } = renderSize(aspect, request.resolution);
+
+    const segments: ScheduledSegment[] = [];
+    let at = 0;
+    for (let index = 0; index < resolved.length; index++) {
+        const clip = resolved[index]!;
+        const overlapInSec = timeline.overlaps[index] ?? 0;
+        const overlapOutSec = index + 1 < resolved.length ? (timeline.overlaps[index + 1] ?? 0) : 0;
+        const startSec = Math.max(0, at - overlapInSec);
+        segments.push({
+            index,
+            ...clip,
+            startSec,
+            overlapInSec,
+            overlapOutSec,
+        });
+        at = startSec + clip.durationSec;
+    }
+
+    const durationSec = timeline.durationSec;
+    return {
+        width,
+        height,
+        fps: RENDER_FPS,
+        durationSec,
+        totalFrames: Math.max(1, Math.round(durationSec * RENDER_FPS)),
+        segments,
+    };
+}
+
+/**
+ * Which segments are visible at `timeSec`, in draw order: normally 1 layer, or 2 layers during a crossfade
+ * (`[outgoing (alpha 1), incoming (alpha 0..1)]` so compositing over black yields `(1 - p) * A + p * B`).
+ */
+export function layersAt(segments: readonly ScheduledSegment[], timeSec: number): FrameLayer[] {
+    if (!segments.length) return [];
+    const active: ScheduledSegment[] = [];
+    for (const seg of segments) {
+        if (timeSec + EPSILON >= seg.startSec && timeSec < seg.startSec + seg.durationSec - EPSILON) {
+            active.push(seg);
+        }
+    }
+    if (!active.length) {
+        const fallback = timeSec <= segments[0]!.startSec ? segments[0]! : segments[segments.length - 1]!;
+        active.push(fallback);
+    }
+
+    // At most two segments overlap; if numeric epsilon ever captures a boundary cut, prefer the later pair.
+    const visible = active.length > 2 ? active.slice(-2) : active;
+    if (visible.length === 1) {
+        const seg = visible[0]!;
+        return [toLayer(seg, 1, timeSec)];
+    }
+
+    const [outgoing, incoming] = visible as [ScheduledSegment, ScheduledSegment];
+    if (incoming.overlapInSec <= EPSILON || timeSec <= incoming.startSec + EPSILON) {
+        return timeSec >= outgoing.startSec + outgoing.durationSec - EPSILON
+            ? [toLayer(incoming, 1, timeSec)]
+            : [toLayer(outgoing, 1, timeSec)];
+    }
+    const progress = Math.max(0, Math.min(1, (timeSec - incoming.startSec) / incoming.overlapInSec));
+    if (progress <= 0) return [toLayer(outgoing, 1, timeSec)];
+    if (progress >= 1) return [toLayer(incoming, 1, timeSec)];
+    return [toLayer(outgoing, 1, timeSec), toLayer(incoming, progress, timeSec)];
+}
+
+function toLayer(segment: ScheduledSegment, alpha: number, timeSec: number): FrameLayer {
+    const localTimeSec = Math.max(0, Math.min(segment.durationSec, timeSec - segment.startSec));
+    const zoomScale = segment.kind === "image" && segment.motion === "zoom_in"
+        ? 1 + STILL_ZOOM * Math.min(1, localTimeSec / segment.durationSec)
+        : 1;
+    return { segment, alpha, localTimeSec, zoomScale };
+}
+
+/**
+ * Fits a source frame inside `dstWidth × dstHeight` without cropping (preserving aspect ratio, leaving black bars
+ * when shapes differ), scaled by `zoom` centered in the output frame.
+ */
+export function fitRect(srcWidth: number, srcHeight: number, dstWidth: number, dstHeight: number, zoom = 1): DrawRect {
+    if (srcWidth <= 0 || srcHeight <= 0) return { x: 0, y: 0, width: dstWidth, height: dstHeight };
+    const scale = Math.min(dstWidth / srcWidth, dstHeight / srcHeight) * zoom;
+    const width = srcWidth * scale;
+    const height = srcHeight * scale;
+    return {
+        x: (dstWidth - width) / 2,
+        y: (dstHeight - height) / 2,
+        width,
+        height,
+    };
+}
+
+/**
+ * Source video timestamps (in seconds of the input file) for every output frame where `segment` is visible,
+ * computed with the exact same `layersAt` schedule used by the worker loop so decoding stays monotonically synced.
+ */
+export function segmentSampleTimestamps(schedule: Pick<RenderSchedule, "segments" | "totalFrames" | "fps">, segmentIndex: number): number[] {
+    const timestamps: number[] = [];
+    for (let frame = 0; frame < schedule.totalFrames; frame++) {
+        const layer = layersAt(schedule.segments, frame / schedule.fps).find((entry) => entry.segment.index === segmentIndex);
+        if (layer) timestamps.push(layer.segment.trimStartSec + layer.localTimeSec);
+    }
+    return timestamps;
+}

@@ -1,0 +1,228 @@
+import { loudnessGainDb, type RenderRequest } from "@fantasmai/contracts";
+import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from "mediabunny";
+import { applyGain, duckingGainPoints, measureLoudness } from "./loudness";
+import type { RenderSchedule } from "./schedule";
+import { RENDER_AUDIO_SAMPLE_RATE } from "./support";
+
+export type MixedAudio = {
+    sampleRate: number;
+    channels: [Float32Array, Float32Array];
+};
+
+const DUCK_RMS_THRESHOLD = 0.015;
+const DUCK_WINDOW_SEC = 0.1;
+
+async function decodeWithMediabunny(decoderCtx: BaseAudioContext, blob: Blob, signal: AbortSignal): Promise<AudioBuffer | null> {
+    const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
+    try {
+        const track = await input.getPrimaryAudioTrack();
+        if (!track) return null;
+        const sink = new AudioBufferSink(track);
+        const buffers: { buffer: AudioBuffer; timestamp: number }[] = [];
+        let maxEnd = 0;
+        let sampleRate = RENDER_AUDIO_SAMPLE_RATE;
+        let numberOfChannels = 2;
+        for await (const wrapped of sink.buffers()) {
+            signal.throwIfAborted();
+            buffers.push({ buffer: wrapped.buffer, timestamp: wrapped.timestamp });
+            sampleRate = wrapped.buffer.sampleRate;
+            numberOfChannels = Math.max(numberOfChannels, wrapped.buffer.numberOfChannels);
+            maxEnd = Math.max(maxEnd, wrapped.timestamp + wrapped.duration);
+        }
+        if (!buffers.length || maxEnd <= 0) return null;
+        const out = decoderCtx.createBuffer(numberOfChannels, Math.max(1, Math.ceil(maxEnd * sampleRate)), sampleRate);
+        for (const item of buffers) {
+            const offset = Math.max(0, Math.round(item.timestamp * sampleRate));
+            for (let ch = 0; ch < item.buffer.numberOfChannels; ch++) {
+                const src = item.buffer.getChannelData(ch);
+                const dst = out.getChannelData(ch);
+                const count = Math.min(src.length, dst.length - offset);
+                if (count > 0) dst.set(src.subarray(0, count), offset);
+            }
+        }
+        return out;
+    } finally {
+        input.dispose();
+    }
+}
+
+async function decodeAudioBlob(
+    decoderCtx: BaseAudioContext,
+    blob: Blob,
+    { checkPrimaryAudioTrack }: { checkPrimaryAudioTrack: boolean },
+    signal: AbortSignal,
+): Promise<AudioBuffer | null> {
+    signal.throwIfAborted();
+    if (checkPrimaryAudioTrack) {
+        const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
+        try {
+            const track = await input.getPrimaryAudioTrack();
+            if (!track) return null;
+        } catch {
+            // Fall through to decodeAudioData if container inspection failed.
+        } finally {
+            input.dispose();
+        }
+    }
+    try {
+        return await decoderCtx.decodeAudioData(await blob.arrayBuffer());
+    } catch {
+        signal.throwIfAborted();
+        return decodeWithMediabunny(decoderCtx, blob, signal).catch(() => null);
+    }
+}
+
+/** Finds intervals inside [trimStartSec, trimStartSec + durationSec] where a clip's audio crosses the ducking threshold. */
+function activeClipAudioIntervals(
+    buffer: AudioBuffer,
+    timelineStartSec: number,
+    trimStartSec: number,
+    durationSec: number,
+): { startSec: number; endSec: number }[] {
+    const sr = buffer.sampleRate;
+    const chunkFrames = Math.max(1, Math.round(DUCK_WINDOW_SEC * sr));
+    const startFrame = Math.max(0, Math.round(trimStartSec * sr));
+    const endFrame = Math.min(buffer.length, Math.round((trimStartSec + durationSec) * sr));
+    if (endFrame <= startFrame) return [];
+
+    const channels = Array.from({ length: buffer.numberOfChannels }, (_, index) => buffer.getChannelData(index));
+    const intervals: { startSec: number; endSec: number }[] = [];
+    for (let pos = startFrame; pos < endFrame; pos += chunkFrames) {
+        const limit = Math.min(endFrame, pos + chunkFrames);
+        let sumSq = 0;
+        for (const data of channels) {
+            for (let i = pos; i < limit; i++) {
+                const sample = data[i]!;
+                sumSq += sample * sample;
+            }
+        }
+        const rms = Math.sqrt(sumSq / ((limit - pos) * channels.length));
+        if (rms > DUCK_RMS_THRESHOLD) {
+            const offsetStart = (pos - startFrame) / sr;
+            const offsetEnd = (limit - startFrame) / sr;
+            intervals.push({ startSec: timelineStartSec + offsetStart, endSec: timelineStartSec + offsetEnd });
+        }
+    }
+    return intervals;
+}
+
+/**
+ * Decodes and mixes clip audio, voice lines, and looped/ducked background music in an OfflineAudioContext, then
+ * levels the final stereo mix to -16 LUFS using our BS.1770 meter and `loudnessGainDb`.
+ */
+export async function mixAudio(
+    schedule: RenderSchedule,
+    blobs: ReadonlyMap<string, Blob>,
+    request: RenderRequest,
+    signal: AbortSignal,
+): Promise<MixedAudio> {
+    const sampleRate = RENDER_AUDIO_SAMPLE_RATE;
+    const totalFrames = Math.max(1, Math.round(schedule.durationSec * sampleRate));
+    const ctx = new OfflineAudioContext(2, totalFrames, sampleRate);
+
+    const decoded = new Map<string, AudioBuffer | null>();
+    const loadAudio = async (assetId: string, checkPrimaryAudioTrack: boolean): Promise<AudioBuffer | null> => {
+        if (decoded.has(assetId)) return decoded.get(assetId)!;
+        const blob = blobs.get(assetId);
+        const buf = blob ? await decodeAudioBlob(ctx, blob, { checkPrimaryAudioTrack }, signal) : null;
+        decoded.set(assetId, buf);
+        return buf;
+    };
+
+    const foregroundIntervals: { startSec: number; endSec: number }[] = [];
+
+    for (const segment of schedule.segments) {
+        signal.throwIfAborted();
+        const segGain = ctx.createGain();
+        segGain.connect(ctx.destination);
+
+        if (segment.overlapInSec > 0) {
+            segGain.gain.setValueAtTime(0, segment.startSec);
+            segGain.gain.linearRampToValueAtTime(1, segment.startSec + segment.overlapInSec);
+        } else {
+            segGain.gain.setValueAtTime(1, segment.startSec);
+        }
+        if (segment.overlapOutSec > 0) {
+            const fadeOutStart = Math.max(segment.startSec, segment.startSec + segment.durationSec - segment.overlapOutSec);
+            segGain.gain.setValueAtTime(1, fadeOutStart);
+            segGain.gain.linearRampToValueAtTime(0, segment.startSec + segment.durationSec);
+        }
+
+        if (request.clipAudio && segment.kind === "video") {
+            const clipBuf = await loadAudio(segment.assetId, true);
+            if (clipBuf && segment.trimStartSec < clipBuf.duration) {
+                const playDuration = Math.min(segment.durationSec, clipBuf.duration - segment.trimStartSec);
+                if (playDuration > 0.005) {
+                    const source = ctx.createBufferSource();
+                    source.buffer = clipBuf;
+                    source.connect(segGain);
+                    source.start(segment.startSec, segment.trimStartSec, playDuration);
+                    if (request.music?.duck) {
+                        foregroundIntervals.push(...activeClipAudioIntervals(clipBuf, segment.startSec, segment.trimStartSec, playDuration));
+                    }
+                }
+            }
+        }
+
+        if (segment.voiceAssetId) {
+            const voiceBuf = await loadAudio(segment.voiceAssetId, false);
+            if (voiceBuf && voiceBuf.duration > 0.005) {
+                const playDuration = Math.min(segment.durationSec, voiceBuf.duration);
+                const source = ctx.createBufferSource();
+                source.buffer = voiceBuf;
+                source.connect(segGain);
+                source.start(segment.startSec, 0, playDuration);
+                foregroundIntervals.push({ startSec: segment.startSec, endSec: segment.startSec + playDuration });
+            }
+        }
+    }
+
+    if (request.music) {
+        const musicBuf = await loadAudio(request.music.assetId, false);
+        if (musicBuf && musicBuf.duration > 0.01) {
+            const musicSrc = ctx.createBufferSource();
+            musicSrc.buffer = musicBuf;
+            musicSrc.loop = true;
+            musicSrc.loopStart = 0;
+            musicSrc.loopEnd = musicBuf.duration;
+
+            const volumeGain = ctx.createGain();
+            const fade = Math.min(2, schedule.durationSec / 4);
+            const fadeIn = Math.min(0.5, fade);
+            const vol = request.music.volume;
+            if (fadeIn > 0.005) {
+                volumeGain.gain.setValueAtTime(0, 0);
+                volumeGain.gain.linearRampToValueAtTime(vol, fadeIn);
+            } else {
+                volumeGain.gain.setValueAtTime(vol, 0);
+            }
+            const fadeOutStart = Math.max(fadeIn, schedule.durationSec - fade);
+            volumeGain.gain.setValueAtTime(vol, fadeOutStart);
+            volumeGain.gain.linearRampToValueAtTime(0, schedule.durationSec);
+
+            if (request.music.duck) {
+                const duckGain = ctx.createGain();
+                const points = duckingGainPoints(foregroundIntervals, schedule.durationSec);
+                duckGain.gain.setValueAtTime(points[0]!.gain, 0);
+                for (let i = 1; i < points.length; i++) {
+                    duckGain.gain.linearRampToValueAtTime(points[i]!.gain, points[i]!.timeSec);
+                }
+                musicSrc.connect(duckGain);
+                duckGain.connect(volumeGain);
+            } else {
+                musicSrc.connect(volumeGain);
+            }
+            volumeGain.connect(ctx.destination);
+            musicSrc.start(0, request.music.startSec % musicBuf.duration, schedule.durationSec);
+        }
+    }
+
+    const rendered = await ctx.startRendering();
+    signal.throwIfAborted();
+
+    const left = new Float32Array(rendered.getChannelData(0));
+    const right = new Float32Array(rendered.numberOfChannels > 1 ? rendered.getChannelData(1) : left);
+    const measured = measureLoudness([left, right], sampleRate);
+    applyGain([left, right], loudnessGainDb(measured));
+    return { sampleRate, channels: [left, right] };
+}

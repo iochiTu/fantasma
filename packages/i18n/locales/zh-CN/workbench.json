@@ -1381,7 +1381,15 @@
         "quality": "画质",
         "quality_720p": "720p",
         "quality_1080p": "1080p",
-        "stills_other": "{{count}} 个镜头还没有片段，将显示其关键帧。"
+        "stills_other": "{{count}} 个镜头还没有片段，将显示其关键帧。",
+        "keepTabOpen": "渲染完成前请保持当前标签页打开。",
+        "unsupportedBrowser": "当前浏览器无法渲染 MP4 视频（H.264 和 AAC）。请使用 Chrome、Safari 或 Edge 打开此页面进行渲染。",
+        "phasePreparing": "正在准备素材…",
+        "phaseAudio": "正在混音…",
+        "phaseRendering": "正在编码视频…",
+        "phaseFinalizing": "正在保存视频…",
+        "progress": "{{phase}} {{percent}}%",
+        "canceled": "已取消渲染，未扣除积分。"
       },
       "music": {
         "label": "音乐",

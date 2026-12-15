@@ -7,7 +7,11 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { apiErrorSchema, assetSchema, generationJobResponseSchema, meResponseSchema, renderRequestSchema, type AssetKind, type GenerationJob } from "@fantasmai/contracts";
+import {
+    BROWSER_RENDER_HOLD_TTL_MS, BROWSER_RENDER_PROVIDER, RENDER_MODEL_ID, apiErrorSchema, assetSchema, browserRenderSettleResponseSchema,
+    browserRenderStartResponseSchema, createdApiKeySchema, generationJobResponseSchema, meResponseSchema, renderRequestSchema,
+    type AdminJob, type AdminOverview, type AdminPage, type AdminUsage, type AssetKind, type GenerationJob,
+} from "@fantasmai/contracts";
 import { AI_GENERATED_TAG, FfmpegRenderer, RenderError, assText, captionsToAss, crossfadeArgs, ffmpegRendererFromEnv, finalArgs, localInputsOnly, loudnessGainDb, moderationFrameTimes, parseLoudness, parseProbe, sampleFrameArgs, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
 import { createMockAdapter } from "@fantasmai/model-gateway";
 import { ApiError } from "../src/errors.ts";
@@ -683,4 +687,95 @@ test("FFmpeg refuses an input it would have to fetch from the network", { skip: 
     } finally {
         server.close();
     }
+});
+
+test("browser renders hold credits, settle on finish, release on cancel/expiry, stay idempotent, and record usage", async () => {
+    // Runs without FFmpeg on the API server, and requires a user session (API keys are forbidden).
+    const s = setup({ config: { admins: ["dev:boss01"] } });
+    const start = async (body: Record<string, unknown>, { key, user = "alice01" }: { key?: string; user?: string } = {}) =>
+        s.call("/v1/renders/browser", {
+            method: "POST",
+            user,
+            body: JSON.stringify(body),
+            headers: key ? { "Idempotency-Key": key } : undefined,
+        });
+
+    // 1. Hold + finish charges renderCredits(durationSec) and records a browser render job for admin usage.
+    const startedRes = await start({ durationSec: 25, resolution: "1080p", title: "Fox Story", target: "render" }, { key: "br-key-1" });
+    assert.equal(startedRes.status, 201);
+    const started = browserRenderStartResponseSchema.parse(await startedRes.json()).render;
+    assert.equal(started.credits, 3, "25s -> 3 credits");
+    assert.deepEqual(await credits(s), { balance: 100, held: 3, available: 97 });
+
+    // Retrying with the same Idempotency-Key while open returns 200 and the same hold; mismatched payload gets 409.
+    const retryOpen = await start({ durationSec: 25, resolution: "1080p", title: "Fox Story", target: "render" }, { key: "br-key-1" });
+    assert.equal(retryOpen.status, 200);
+    assert.equal(browserRenderStartResponseSchema.parse(await retryOpen.json()).render.id, started.id);
+    assert.equal((await error(await start({ durationSec: 35, resolution: "1080p", title: "Fox Story", target: "render" }, { key: "br-key-1" }))).code, "IDEMPOTENCY_KEY_REUSED");
+
+    const finishRes = await s.post(`/v1/renders/browser/${started.id}/finish`, { durationSec: 25 });
+    assert.equal(finishRes.status, 200);
+    assert.deepEqual(browserRenderSettleResponseSchema.parse(await finishRes.json()).render, {
+        id: started.id, status: "succeeded", chargedCredits: 3,
+    });
+    assert.deepEqual(await credits(s), { balance: 97, held: 0, available: 97 });
+
+    // Retrying /finish or calling start again with the settled Idempotency-Key never double-charges.
+    const finishAgain = await s.post(`/v1/renders/browser/${started.id}/finish`, {});
+    assert.equal(finishAgain.status, 200);
+    assert.deepEqual(await credits(s), { balance: 97, held: 0, available: 97 });
+    const retrySettled = await start({ durationSec: 25, resolution: "1080p", title: "Fox Story", target: "render" }, { key: "br-key-1" });
+    assert.equal(retrySettled.status, 200);
+    assert.equal(browserRenderStartResponseSchema.parse(await retrySettled.json()).render.id, started.id);
+    assert.equal((await error(await start({ durationSec: 15, resolution: "720p", title: "Other" }, { key: "br-key-1" }))).code, "IDEMPOTENCY_KEY_REUSED");
+
+    // 2. Cancel releases the hold without charging.
+    const toCancelRes = await start({ durationSec: 12, resolution: "720p", title: "Animatic", target: "animatic" }, { key: "br-key-2" });
+    assert.equal(toCancelRes.status, 201);
+    const toCancel = browserRenderStartResponseSchema.parse(await toCancelRes.json()).render;
+    assert.equal(toCancel.credits, 2);
+    assert.deepEqual(await credits(s), { balance: 97, held: 2, available: 95 });
+    const cancelRes = await s.post(`/v1/renders/browser/${toCancel.id}/cancel`, {});
+    assert.equal(cancelRes.status, 200);
+    assert.deepEqual(browserRenderSettleResponseSchema.parse(await cancelRes.json()).render, {
+        id: toCancel.id, status: "canceled", chargedCredits: 0,
+    });
+    assert.deepEqual(await credits(s), { balance: 97, held: 0, available: 97 });
+
+    // 3. A hold left open past 2 hours drops out of held credits and cannot be finished/charged late.
+    const toExpireRes = await start({ durationSec: 40, resolution: "720p", title: "Abandoned" });
+    assert.equal(toExpireRes.status, 201);
+    const toExpire = browserRenderStartResponseSchema.parse(await toExpireRes.json()).render;
+    assert.deepEqual(await credits(s), { balance: 97, held: 4, available: 93 });
+    await s.advance(BROWSER_RENDER_HOLD_TTL_MS + 1);
+    assert.deepEqual(await credits(s), { balance: 97, held: 0, available: 97 });
+    assert.equal((await s.post(`/v1/renders/browser/${toExpire.id}/finish`, {})).status, 404);
+    assert.deepEqual(await credits(s), { balance: 97, held: 0, available: 97 });
+
+    // 4. Insufficient credits refuses with 402; API keys get 403 FORBIDDEN.
+    const poor = await s.call("/v1/me", { user: "charlie" });
+    assert.equal(poor.status, 200);
+    for (let i = 0; i < 3; i++) await start({ durationSec: 300 }, { user: "charlie" });
+    // Charlie now has 10 credits left (100 - 90). A 110s render needs 11 credits -> refused.
+    assert.equal((await error(await start({ durationSec: 110 }, { user: "charlie" }))).code, "INSUFFICIENT_CREDITS");
+
+    const { secret } = createdApiKeySchema.parse(await (await s.post("/v1/api-keys", { name: "Agent" })).json());
+    const keyRes = await s.app.request("/v1/renders/browser", {
+        method: "POST",
+        body: JSON.stringify({ durationSec: 10 }),
+        headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
+    });
+    assert.equal(keyRes.status, 403);
+
+    // 5. Admin usage, jobs list, and overview include browser renders under provider "browser" and keep creditsSpent aligned.
+    const usage = await (await s.call("/v1/admin/usage?groupBy=provider", { user: "boss01" })).json() as AdminUsage;
+    const browserUsage = usage.rows.find((row) => row.key === BROWSER_RENDER_PROVIDER);
+    assert.deepEqual(browserUsage && [browserUsage.requests, browserUsage.succeeded, browserUsage.outputs, browserUsage.credits, browserUsage.kinds],
+        [2, 1, 1, 3, ["render"]]);
+    const jobsPage = await (await s.call(`/v1/admin/jobs?provider=${BROWSER_RENDER_PROVIDER}`, { user: "boss01" })).json() as AdminPage<AdminJob>;
+    assert.equal(jobsPage.items.length, 2);
+    assert.equal(jobsPage.items[1]?.modelId, RENDER_MODEL_ID);
+    const overview = await (await s.call("/v1/admin/overview?days=7&tz=UTC", { user: "boss01" })).json() as AdminOverview;
+    assert.equal(overview.jobs.credits, 3);
+    assert.equal(overview.days.reduce((sum, day) => sum + day.creditsSpent, 0), overview.jobs.credits + overview.text.credits);
 });

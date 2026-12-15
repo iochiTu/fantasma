@@ -58,7 +58,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `PROVIDER_MODELVERSE="minimax-speech https://api.modelverse.cn"` with a ModelVerse key (console.compshare.cn → API keys, not the
   `sk-ml-` video key) and `MODEL_MINIMAX_SPEECH="modelverse:speech-2.8-turbo"`. 15 credits per 1,000 characters. Without the key
   development answers from a mock WAV of beeps (about 15 characters a second, after ~1.5 s).
-  Renders (`POST /v1/renders`, render worker v1): a job of kind `render` that joins the user's clips in order with FFmpeg,
+  Renders (`POST /v1/renders`, render worker v1; used for mobile and agent/MCP renders): a job of kind `render` that joins the user's clips in order with FFmpeg,
   burns in captions and mixes a music bed (an uploaded audio asset), saving a video whose lineage is its clips. A clip may also be
   a still image held for its `durationSec` (`motion` `zoom_in` or `none`), and any clip may lay a voice line (`voiceAssetId`, an
   audio asset) over its own sound. Captions need FFmpeg built with libass (Homebrew's `ffmpeg` has none; renders with captions are
@@ -219,7 +219,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `/v1/generations` jobs with `keep: false` built with the contracts builders; the tab that holds a take's Web Lock follows it, saves
   its file to the Library ("Stories" source) and deletes the server copy, and a take left running is finished on the next visit.
   A "continue" shot's first frame is read in the browser (`lastFrame`, a seeked video drawn on a canvas, saved once per clip).
-  The animatic and render still run on the server for now (their files go up as temporary uploads, `keep: false`).
+  The animatic and final render run directly in the browser (`apps/web/src/cloud/stories/render/`): `renderInBrowser` renders in a Web Worker on an `OffscreenCanvas` via Mediabunny/WebCodecs (`H.264` + `AAC`, 30 fps, `comment=AI-generated with Fantasmai`), mixing clip sound, voice lines and ducked music on the main thread in `OfflineAudioContext` and levelling to -16 LUFS (`loudnessGainDb` shared from contracts). Credits are held and settled via session-only `POST /v1/renders/browser` (`Idempotency-Key`, 2 h hold), `/finish` and `/cancel`, recorded in `jobs`/`job_tasks` with `provider = "browser"`; finished MP4s save locally to the Library without uploading clips or results (phone and agent/MCP renders stay on `/v1/renders`). Unavailable browsers (`checkBrowserRenderSupport`) show a notice naming Chrome, Safari and Edge; active tabs hold a `fantasmai-browser-render:<takeId>` Web Lock, screen wake lock, and `beforeunload` guard.
   "From your phone" (`phone.tsx`, `import.ts`) copies a server story with the files it uses, or single Library files, into the
   browser; copies remember their source (`importedFrom`, `metadata.serverAssetId`) so a file is copied once. Back up and restore
   exports stories with their files (`backup.ts`, `stories.json` in a .zip). "Lay out on canvas" builds a canvas from the story's

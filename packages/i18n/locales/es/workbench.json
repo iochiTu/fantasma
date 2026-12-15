@@ -1428,7 +1428,15 @@
         "quality_720p": "720p",
         "quality_1080p": "1080p",
         "stills_one": "{{count}} plano aún no tiene clip y muestra su fotograma clave.",
-        "stills_other": "{{count}} planos aún no tienen clip y muestran su fotograma clave."
+        "stills_other": "{{count}} planos aún no tienen clip y muestran su fotograma clave.",
+        "keepTabOpen": "Mantén esta pestaña abierta hasta que termine el renderizado.",
+        "unsupportedBrowser": "Este navegador no puede renderizar vídeo MP4 (H.264 y AAC). Abre esta página en Chrome, Safari o Edge para renderizar.",
+        "phasePreparing": "Preparando archivos…",
+        "phaseAudio": "Mezclando audio…",
+        "phaseRendering": "Codificando vídeo…",
+        "phaseFinalizing": "Guardando vídeo…",
+        "progress": "{{phase}} {{percent}} %",
+        "canceled": "Renderizado cancelado. No se cobraron créditos."
       },
       "music": {
         "label": "Música",

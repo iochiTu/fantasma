@@ -185,3 +185,21 @@ test("a notification opens only a screen of the app, never another site or app",
     }
     assert.ok(pushDataSchema.safeParse({ jobId: "j1", status: "failed" }).success, "no path just opens the app");
 });
+
+test("loudnessGainDb and browser render schemas", async () => {
+    const { browserRenderFinishRequestSchema, browserRenderSettleResponseSchema, browserRenderStartRequestSchema, browserRenderStartResponseSchema, loudnessGainDb } = await import("../src/render.ts");
+    assert.equal(loudnessGainDb({ integrated: -22, truePeak: -10 }), 6);
+    assert.equal(loudnessGainDb({ integrated: -26, truePeak: -5 }), 3.5, "clamped by truePeak <= -1.5 dBTP");
+    assert.equal(loudnessGainDb({ integrated: -50, truePeak: -45 }), 20, "clamped at +20 dB");
+    assert.equal(loudnessGainDb({ integrated: 0, truePeak: 0 }), -16);
+    assert.equal(loudnessGainDb({ integrated: -65, truePeak: -60 }), 0, "silence stays untouched");
+    assert.equal(loudnessGainDb({ integrated: -Infinity, truePeak: -Infinity }), 0);
+
+    const start = browserRenderStartRequestSchema.parse({ durationSec: 12.5 });
+    assert.deepEqual(start, { durationSec: 12.5, resolution: "720p", title: "", target: "render" });
+    assert.equal(browserRenderStartRequestSchema.safeParse({ durationSec: 0 }).success, false);
+    assert.equal(browserRenderStartRequestSchema.safeParse({ durationSec: 301 }).success, false);
+    assert.ok(browserRenderStartResponseSchema.safeParse({ render: { id: "br_1", credits: 2, expiresAt: "2026-12-15T12:00:00.000Z" } }).success);
+    assert.ok(browserRenderFinishRequestSchema.safeParse({}).success);
+    assert.ok(browserRenderSettleResponseSchema.safeParse({ render: { id: "br_1", status: "succeeded", chargedCredits: 2 } }).success);
+});

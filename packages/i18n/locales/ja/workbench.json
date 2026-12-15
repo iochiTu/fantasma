@@ -1381,7 +1381,15 @@
         "quality": "画質",
         "quality_720p": "720p",
         "quality_1080p": "1080p",
-        "stills_other": "{{count}} ショットにはまだクリップがないため、キーフレームが表示されます。"
+        "stills_other": "{{count}} ショットにはまだクリップがないため、キーフレームが表示されます。",
+        "keepTabOpen": "レンダリングが完了するまでこのタブを開いたままにしてください。",
+        "unsupportedBrowser": "このブラウザでは MP4 動画（H.264 と AAC）をレンダリングできません。Chrome、Safari、または Edge でこのページを開いてレンダリングしてください。",
+        "phasePreparing": "メディアを準備中…",
+        "phaseAudio": "音声をミキシング中…",
+        "phaseRendering": "動画をエンコード中…",
+        "phaseFinalizing": "動画を保存中…",
+        "progress": "{{phase}} {{percent}}%",
+        "canceled": "レンダリングをキャンセルしました。クレジットは消費されません。"
       },
       "music": {
         "label": "音楽",

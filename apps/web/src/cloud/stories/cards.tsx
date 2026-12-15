@@ -1,18 +1,20 @@
 import {
-    RENDER_RESOLUTIONS, SPEECH_VOICES, animaticPlan, storyMinuteCredits, storyRenderPlan, storyVoice, takeIsRunning, voiceSampleId,
+    RENDER_RESOLUTIONS, SPEECH_VOICES, animaticPlan, renderSize, storyMinuteCredits, storyRenderPlan, storyVoice, takeIsRunning, voiceSampleId,
     type RenderResolution, type SpeechVoice, type StoryRecord, type Take,
 } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Download, Loader2, Music, X } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { storiesApi, useAsset } from "./api";
 import { openBuyCredits } from "../billing";
 import { useCredits } from "../credits";
 import { ReportContentButton } from "../report";
 import { AssetAudio, AssetVideo } from "./media";
+import { checkBrowserRenderSupport, type BrowserRenderPhase } from "./render";
 import type { ShotActions } from "./shot";
+import { useActiveRender, type ActiveBrowserRender } from "./takes";
 
 const VOICE_KEYS = {
     "calm-woman": "cloud.stories.voices.calmWoman",
@@ -98,6 +100,31 @@ export function VoicePicker({ story, disabled, actions }: { story: StoryRecord; 
     </div>;
 }
 
+const PHASE_KEYS = {
+    preparing: "cloud.stories.render.phasePreparing",
+    audio: "cloud.stories.render.phaseAudio",
+    rendering: "cloud.stories.render.phaseRendering",
+    finalizing: "cloud.stories.render.phaseFinalizing",
+} as const satisfies Record<BrowserRenderPhase, string>;
+
+function useBrowserRenderSupport({ width, height }: { width: number; height: number }): boolean | undefined {
+    const [supported, setSupported] = useState<boolean | undefined>(undefined);
+    useEffect(() => {
+        let live = true;
+        setSupported(undefined);
+        void checkBrowserRenderSupport({ width, height }).then((ok) => {
+            if (live) setSupported(ok);
+        });
+        return () => { live = false; };
+    }, [width, height]);
+    return supported;
+}
+
+function downloadFilename(name: string): string {
+    const base = name.trim().replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").slice(0, 80).trim();
+    return `${base || "story"}.mp4`;
+}
+
 /** A finished render or animatic: the video, and a link to download it. */
 function Finished({ take, story, label }: { take: Take; story: StoryRecord; label: string }) {
     const { t } = useTranslation(["workbench", "common"]);
@@ -105,7 +132,7 @@ function Finished({ take, story, label }: { take: Take; story: StoryRecord; labe
     return <div className="flex flex-col gap-2">
         <AssetVideo assetId={take.assetId!} aspect={story.aspect} label={label} className="max-h-[28rem] w-auto max-w-full self-center" />
         {asset ? <div className="flex flex-wrap items-center gap-3">
-            <a href={asset.url} download className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
+            <a href={asset.url} download={downloadFilename(label)} className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
                 <Download className="size-4" aria-hidden />{t("common:actions.download")}
             </a>
             <ReportContentButton assetId={take.assetId!} />
@@ -113,10 +140,32 @@ function Finished({ take, story, label }: { take: Take; story: StoryRecord; labe
     </div>;
 }
 
-function TakeState({ take, story, label, runningText, failedText }: { take?: Take; story: StoryRecord; label: string; runningText: string; failedText: string }) {
+function TakeState({ take, active, story, label, runningText, failedText }: {
+    take?: Take; active?: ActiveBrowserRender; story: StoryRecord; label: string; runningText: string; failedText: string;
+}) {
+    const { t, i18n } = useTranslation(["workbench", "common"]);
+    if (active) {
+        const percent = Math.max(0, Math.min(100, Math.round(active.progress * 100)));
+        const phaseLabel = t(PHASE_KEYS[active.phase]);
+        return <div className="flex flex-col gap-2 rounded-md bg-muted/60 p-3">
+            <div className="flex items-center justify-between gap-2 text-sm">
+                <span className="flex items-center gap-2 font-medium" aria-live="polite">
+                    <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />
+                    {t("cloud.stories.render.progress", { phase: phaseLabel, percent: formatNumber(i18n.language, percent) })}
+                </span>
+                <Button type="button" size="sm" variant="ghost" onClick={active.cancel}>{t("common:actions.cancel")}</Button>
+            </div>
+            <div role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label={phaseLabel}
+                className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                <div className="h-full bg-primary transition-[width] duration-200" style={{ width: `${percent}%` }} />
+            </div>
+            <p className="text-xs text-muted-foreground">{t("cloud.stories.render.keepTabOpen")}</p>
+        </div>;
+    }
     if (!take) return null;
     if (takeIsRunning(take)) return <div className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite"><Loader2 className="size-4 animate-spin" aria-hidden />{runningText}</div>;
     if (take.status === "succeeded" && take.assetId) return <Finished take={take} story={story} label={label} />;
+    if (take.status === "canceled") return <p className="text-sm text-muted-foreground">{t("cloud.stories.render.canceled")}</p>;
     if (take.status === "failed") return <p className="text-sm text-destructive">{failedText}</p>;
     return null;
 }
@@ -126,6 +175,8 @@ export function AnimaticCard({ story, busy, actions }: { story: StoryRecord; bus
     const { t } = useTranslation(["workbench", "common", "errors"]);
     const balance = useCredits();
     const [starting, setStarting] = useState(false);
+    const active = useActiveRender(story.id, "animatic");
+    const supported = useBrowserRenderSupport(renderSize(story.aspect, "720p"));
     const plan = animaticPlan(story);
     const take = story.animatic;
     const running = take ? takeIsRunning(take) : false;
@@ -138,13 +189,14 @@ export function AnimaticCard({ story, busy, actions }: { story: StoryRecord; bus
         storiesApi.animatic(story.id).then((result) => actions.onStory(result.story, { charged: true }), actions.onFailure).finally(() => setStarting(false));
     };
     return <Card title={t("cloud.stories.animatic.title")} hint={t("cloud.stories.animatic.hint")}>
-        <TakeState take={take} story={story} label={t("cloud.stories.animatic.title")} runningText={t("cloud.stories.animatic.running")} failedText={t("cloud.stories.animatic.failed")} />
+        <TakeState take={take} active={active} story={story} label={t("cloud.stories.animatic.title")} runningText={t("cloud.stories.animatic.running")} failedText={t("cloud.stories.animatic.failed")} />
         {plan ? plan.skipped ? <p className="text-sm text-muted-foreground">{t("cloud.stories.skipped", { count: plan.skipped })}</p> : null
             : <p className="text-sm text-muted-foreground">{t("cloud.stories.noKeyframes")}</p>}
-        {busy && !running ? <p className="text-sm text-muted-foreground">{t("cloud.stories.render.wait")}</p> : null}
+        {supported === false ? <p role="alert" className="text-sm text-destructive">{t("cloud.stories.render.unsupportedBrowser")}</p> : null}
+        {busy && !running && !active ? <p className="text-sm text-muted-foreground">{t("cloud.stories.render.wait")}</p> : null}
         {short ? <p className="text-sm text-destructive">{t("errors:INSUFFICIENT_CREDITS")}</p> : null}
         <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="secondary" disabled={!plan || busy || running || starting || short} onClick={make}>
+            <Button type="button" variant="secondary" disabled={supported === false || !plan || busy || running || Boolean(active) || starting || short} onClick={make}>
                 {starting ? t("cloud.stories.starting") : price ? `${label} · ${price}` : label}
             </Button>
             {short ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>{t("common:credits.buyAction")}</Button> : null}
@@ -163,6 +215,8 @@ export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy:
     const [starting, setStarting] = useState(false);
     const [savingMusic, setSavingMusic] = useState(false);
     const file = useRef<HTMLInputElement>(null);
+    const active = useActiveRender(story.id, "render");
+    const supported = useBrowserRenderSupport(renderSize(story.aspect, resolution));
     const plan = storyRenderPlan(story, resolution);
     const take = story.render;
     const running = take ? takeIsRunning(take) : false;
@@ -193,7 +247,7 @@ export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy:
     };
 
     return <Card title={t("cloud.stories.render.title")} hint={t("cloud.stories.render.hint")}>
-        <TakeState take={take} story={story} label={story.title || story.idea} runningText={t("cloud.stories.render.running")} failedText={t("cloud.stories.render.failed")} />
+        <TakeState take={take} active={active} story={story} label={story.title || story.idea} runningText={t("cloud.stories.render.running")} failedText={t("cloud.stories.render.failed")} />
         <div className="flex flex-col gap-2">
             <span className="text-xs font-medium text-muted-foreground">{t("cloud.stories.music.label")}</span>
             <div>
@@ -216,18 +270,19 @@ export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy:
         <div className="flex flex-col gap-2">
             <span className="text-xs font-medium text-muted-foreground">{t("cloud.stories.render.quality")}</span>
             <div className="flex gap-2">
-                {RENDER_RESOLUTIONS.map((value) => <Chip key={value} selected={resolution === value} onClick={() => setResolution(value)}>{t(`cloud.stories.render.quality_${value}`)}</Chip>)}
+                {RENDER_RESOLUTIONS.map((value) => <Chip key={value} selected={resolution === value} disabled={Boolean(active) || running} onClick={() => setResolution(value)}>{t(`cloud.stories.render.quality_${value}`)}</Chip>)}
             </div>
         </div>
         {plan ? <>
             {stills ? <p className="text-sm text-muted-foreground">{t("cloud.stories.render.stills", { count: stills })}</p> : null}
             {plan.skipped ? <p className="text-sm text-muted-foreground">{t("cloud.stories.skipped", { count: plan.skipped })}</p> : null}
             {plan.hidden ? <p className="text-sm text-muted-foreground">{t("cloud.stories.timeline.hiddenCount", { count: plan.hidden })}</p> : null}
-            {busy && !running ? <p className="text-sm text-muted-foreground">{t("cloud.stories.render.wait")}</p> : null}
+            {busy && !running && !active ? <p className="text-sm text-muted-foreground">{t("cloud.stories.render.wait")}</p> : null}
         </> : <p className="text-sm text-muted-foreground">{t("cloud.stories.noKeyframes")}</p>}
+        {supported === false ? <p role="alert" className="text-sm text-destructive">{t("cloud.stories.render.unsupportedBrowser")}</p> : null}
         {short ? <p className="text-sm text-destructive">{t("errors:INSUFFICIENT_CREDITS")}</p> : null}
         <div className="flex flex-wrap gap-2">
-            <Button type="button" disabled={!plan || busy || running || starting || short} onClick={make}>
+            <Button type="button" disabled={supported === false || !plan || busy || running || Boolean(active) || starting || short} onClick={make}>
                 {starting ? t("cloud.stories.starting") : plan ? `${label} · ${amount(plan.credits)}` : label}
             </Button>
             {short ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>{t("common:credits.buyAction")}</Button> : null}

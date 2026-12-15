@@ -1428,7 +1428,15 @@
         "quality_720p": "720p",
         "quality_1080p": "1080p",
         "stills_one": "{{count}} shot has no clip yet and shows its keyframe.",
-        "stills_other": "{{count}} shots have no clip yet and show their keyframes."
+        "stills_other": "{{count}} shots have no clip yet and show their keyframes.",
+        "keepTabOpen": "Keep this tab open until rendering finishes.",
+        "unsupportedBrowser": "This browser can’t render MP4 video (H.264 and AAC). Open this page in Chrome, Safari, or Edge to render.",
+        "phasePreparing": "Preparing media…",
+        "phaseAudio": "Mixing audio…",
+        "phaseRendering": "Encoding video…",
+        "phaseFinalizing": "Saving video…",
+        "progress": "{{phase}} {{percent}}%",
+        "canceled": "Render canceled. No credits were charged."
       },
       "music": {
         "label": "Music",

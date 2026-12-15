@@ -1,5 +1,5 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, shotVoice, shotVoiceLine, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type ShortBatch, type ShortBatchClipStatus, type ShortBatchStatus, type ShotTransition, type StoryBatch, type StoryBatchKind, type StoryBatchStatus, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
+import { BROWSER_RENDER_PROVIDER, REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, RENDER_MODEL_ID, shotVoice, shotVoiceLine, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type ShortBatch, type ShortBatchClipStatus, type ShortBatchStatus, type ShotTransition, type StoryBatch, type StoryBatchKind, type StoryBatchStatus, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
 import type { StaffRole } from "@fantasmai/contracts";
 import type { Database, Row, Sql } from "./db";
@@ -116,7 +116,12 @@ export type NewJob = Omit<JobRow, "id" | "status" | "holdActive" | "chargedCredi
 
 /** existing: the Idempotency-Key was used before, and job is the job that request made (nothing new was created). */
 export type CreateJobResult = { ok: true; job: JobRow; takeId?: string; existing?: boolean } | { ok: false; reason: "insufficient_credits" | "too_many_jobs" | "key_limit" };
-export type HoldResult = { ok: true; holdId: string } | { ok: false; reason: "insufficient_credits" | "too_many_requests" | "key_limit" };
+export type HoldResult =
+    | { ok: true; holdId: string; credits: number; expiresAt: number; existing?: boolean }
+    | { ok: false; reason: "insufficient_credits" | "too_many_requests" | "key_limit" | "idempotency_conflict" };
+export type BrowserRenderSettleResult =
+    | { ok: true; id: string; status: "succeeded" | "canceled"; chargedCredits: number }
+    | { ok: false; reason: "not_found" | "expired" };
 
 /** A personal API key, or an app connected through OAuth (oauthClientId set, no secret). */
 export type ApiKeyRow = {
@@ -232,6 +237,16 @@ const time = (value: unknown) => (value instanceof Date ? value : new Date(Strin
 const optTime = (value: unknown) => (value === null || value === undefined ? undefined : time(value));
 /** JSONB arrives parsed; a string is tolerated in case a driver leaves it as text. */
 const json = <T>(value: unknown): T => (typeof value === "string" ? JSON.parse(value) : value) as T;
+
+/** JSON with object keys sorted, so two equal metadata objects compare equal regardless of key order. */
+function canonicalJson(value: unknown): string {
+    if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+    if (value && typeof value === "object") {
+        return `{${Object.keys(value).sort().filter((key) => (value as Record<string, unknown>)[key] !== undefined)
+            .map((key) => `${JSON.stringify(key)}:${canonicalJson((value as Record<string, unknown>)[key])}`).join(",")}}`;
+    }
+    return JSON.stringify(value);
+}
 
 function toUser(row: Row): UserRow {
     return {
@@ -747,20 +762,43 @@ export class Store {
     }
 
     /**
-     * Reserves credits for a request that runs while the client waits (text), or refuses if the user can't
-     * afford it or already has maxActive of them running. Settle it with settleHold.
+     * Reserves credits for a request that runs while the client waits (text or a browser render), or refuses if the user
+     * can't afford it or already has maxActive of them running. Settle it with settleHold or settleBrowserRenderHold.
      */
-    async holdCredits({ userId, credits, maxActive, ttlMs, apiKeyId }: { userId: string; credits: number; maxActive: number; ttlMs: number; apiKeyId?: string }): Promise<HoldResult> {
+    async holdCredits({
+        userId, credits, maxActive, ttlMs, apiKeyId, idempotencyKey, metadata, idPrefix,
+    }: {
+        userId: string; credits: number; maxActive: number; ttlMs: number; apiKeyId?: string;
+        idempotencyKey?: string; metadata?: Record<string, unknown>; idPrefix?: string;
+    }): Promise<HoldResult> {
         return this.db.transaction(async (tx): Promise<HoldResult> => {
             await this.lockUser(tx, userId);
             const now = this.now();
+            await this.run(tx, "DELETE FROM credit_holds WHERE user_id = $1 AND expires_at <= $2", userId, now);
+            if (idempotencyKey) {
+                const open = await this.one(tx, "SELECT * FROM credit_holds WHERE user_id = $1 AND idempotency_key = $2", userId, idempotencyKey);
+                if (open) {
+                    if (canonicalJson(open.metadata === null || open.metadata === undefined ? null : json(open.metadata)) !== canonicalJson(metadata ?? null)) {
+                        return { ok: false, reason: "idempotency_conflict" };
+                    }
+                    return { ok: true, holdId: String(open.id), credits: Number(open.credits), expiresAt: Number(open.expires_at), existing: true };
+                }
+                const settled = await this.one(tx, "SELECT * FROM jobs WHERE user_id = $1 AND idempotency_key = $2", userId, idempotencyKey);
+                if (settled) {
+                    if (canonicalJson(json(settled.request)) !== canonicalJson(metadata ?? null)) return { ok: false, reason: "idempotency_conflict" };
+                    return { ok: true, holdId: String(settled.id), credits: Number(settled.held_credits), expiresAt: Number(settled.deadline_at), existing: true };
+                }
+            }
             const active = Number((await this.one(tx, "SELECT COUNT(*) AS n FROM credit_holds WHERE user_id = $1 AND expires_at > $2", userId, now))!.n);
             if (active >= maxActive) return { ok: false, reason: "too_many_requests" };
             if ((await this.balanceOf(tx, userId)).available < credits) return { ok: false, reason: "insufficient_credits" };
             if (!(await this.keyAllows(tx, apiKeyId, credits))) return { ok: false, reason: "key_limit" };
-            const id = `hold_${randomUUID()}`;
-            await this.run(tx, "INSERT INTO credit_holds (id, user_id, credits, expires_at, created_at, api_key_id) VALUES ($1, $2, $3, $4, $5, $6)", id, userId, credits, now + ttlMs, iso(now), apiKeyId ?? null);
-            return { ok: true, holdId: id };
+            const id = `${idPrefix ?? "hold"}_${randomUUID()}`;
+            const expiresAt = now + ttlMs;
+            await this.run(tx, `INSERT INTO credit_holds (id, user_id, credits, expires_at, created_at, api_key_id, idempotency_key, metadata)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+            id, userId, credits, expiresAt, iso(now), apiKeyId ?? null, idempotencyKey ?? null, metadata ? JSON.stringify(metadata) : null);
+            return { ok: true, holdId: id, credits, expiresAt, existing: false };
         });
     }
 
@@ -774,6 +812,46 @@ export class Store {
             const removed = await this.one(tx, "DELETE FROM credit_holds WHERE id = $1 AND user_id = $2 RETURNING api_key_id", holdId, userId);
             if (removed && charge > 0) await this.addEntry(tx, userId, -charge, "generation", undefined, undefined, opt(removed.api_key_id));
             if (removed && record) await recordTextRequest(tx, userId, { ...record, apiKeyId: opt(removed.api_key_id) }, charge, this.now());
+        });
+    }
+
+    /**
+     * Ends a browser render hold: charges the held credits when `outcome` is "succeeded" (unless the hold expired)
+     * and records the render job + task under provider "browser" so admin usage counts it alongside media jobs.
+     * Settling or canceling an already-settled render returns its recorded outcome without double-charging.
+     */
+    async settleBrowserRenderHold(holdId: string, userId: string, outcome: "succeeded" | "canceled"): Promise<BrowserRenderSettleResult> {
+        return this.db.transaction(async (tx): Promise<BrowserRenderSettleResult> => {
+            await this.lockUser(tx, userId);
+            const hold = await this.one(tx, "SELECT * FROM credit_holds WHERE id = $1 AND user_id = $2 AND metadata IS NOT NULL", holdId, userId);
+            if (hold) {
+                const now = this.now();
+                await this.run(tx, "DELETE FROM credit_holds WHERE id = $1 AND user_id = $2", holdId, userId);
+                if (Number(hold.expires_at) <= now) {
+                    return outcome === "canceled"
+                        ? { ok: true, id: holdId, status: "canceled", chargedCredits: 0 }
+                        : { ok: false, reason: "expired" };
+                }
+                const heldCredits = Number(hold.credits);
+                const charge = outcome === "succeeded" ? heldCredits : 0;
+                const apiKeyId = opt<string>(hold.api_key_id);
+                if (charge > 0) await this.addEntry(tx, userId, -charge, "generation", holdId, undefined, apiKeyId);
+                const meta = json<Record<string, unknown>>(hold.metadata);
+                const finishedAt = iso(now);
+                await this.run(tx, `INSERT INTO jobs (id, user_id, kind, model_id, provider, status, prompt, request, parent_asset_ids,
+                        held_credits, hold_active, charged_credits, provider_cost_microusd, deadline_at, created_at, updated_at, finished_at, api_key_id, idempotency_key)
+                    VALUES ($1, $2, 'render', $3, $4, $5, $6, $7, '[]', $8, false, $9, 0, $10, $11, $12, $12, $13, $14)`,
+                holdId, userId, RENDER_MODEL_ID, BROWSER_RENDER_PROVIDER, outcome, String(meta.title ?? ""), JSON.stringify(meta),
+                heldCredits, charge, Number(hold.expires_at), time(hold.created_at), finishedAt, apiKeyId ?? null, opt(hold.idempotency_key) ?? null);
+                await this.run(tx, `INSERT INTO job_tasks (id, job_id, idx, provider, status, unit_credits, next_at, updated_at, provider_cost_microusd)
+                    VALUES ($1, $2, 0, $3, $4, $5, $6, $7, 0)`,
+                `task_${randomUUID()}`, holdId, BROWSER_RENDER_PROVIDER, outcome, heldCredits, now, finishedAt);
+                return { ok: true, id: holdId, status: outcome, chargedCredits: charge };
+            }
+            const job = await this.one(tx, "SELECT id, status, charged_credits FROM jobs WHERE id = $1 AND user_id = $2 AND provider = $3",
+                holdId, userId, BROWSER_RENDER_PROVIDER);
+            if (!job) return { ok: false, reason: "not_found" };
+            return { ok: true, id: String(job.id), status: job.status === "succeeded" ? "succeeded" : "canceled", chargedCredits: Number(job.charged_credits ?? 0) };
         });
     }
 

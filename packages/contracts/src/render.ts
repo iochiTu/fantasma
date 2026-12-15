@@ -12,6 +12,16 @@ import { aspectRatioSchema } from "./catalog";
 
 /** The model id and provider render jobs are recorded under. */
 export const RENDER_MODEL_ID = "render";
+/** The provider name recorded for renders completed in the user's browser. */
+export const BROWSER_RENDER_PROVIDER = "browser";
+/** How long a browser render credit hold stays open before releasing automatically. */
+export const BROWSER_RENDER_HOLD_TTL_MS = 2 * 60 * 60 * 1000;
+
+export const RENDER_FPS = 30;
+/** How far a still pushes in over its time on screen (zoom_in): 10%, slow enough to read as a camera move. */
+export const STILL_ZOOM = 0.1;
+/** Written to every render's metadata: the video is AI-generated. */
+export const AI_GENERATED_TAG = "AI-generated with Fantasmai";
 
 export const RENDER_LIMITS = {
     clips: 60,
@@ -26,6 +36,21 @@ export type RenderResolution = z.infer<typeof renderResolutionSchema>;
 
 /** The loudness every render's sound is levelled to (integrated LUFS, as streaming services and social apps play). */
 export const LOUDNESS_LUFS = -16;
+/** Highest true peak a levelled render may reach, in dBTP. */
+export const TRUE_PEAK_DB = -1.5;
+/** Most a render's sound is turned up or down to reach LOUDNESS_LUFS. */
+export const MAX_GAIN_DB = 20;
+
+/**
+ * The gain that brings a measured mix to LOUDNESS_LUFS without its true peak passing TRUE_PEAK_DB. A silent (or nearly
+ * silent) mix is left as it is: there is nothing to level, and turning silence up only finds noise.
+ */
+export function loudnessGainDb({ integrated, truePeak }: { integrated: number; truePeak: number }): number {
+    if (!Number.isFinite(integrated) || integrated < -60) return 0;
+    const gain = Math.min(LOUDNESS_LUFS - integrated, Number.isFinite(truePeak) ? TRUE_PEAK_DB - truePeak : 0);
+    return Math.round(Math.max(-MAX_GAIN_DB, Math.min(MAX_GAIN_DB, gain)) * 100) / 100;
+}
+
 /** How long a crossfade overlaps the two clips, at most (less when a clip is shorter than twice this). */
 export const CROSSFADE_SEC = 0.5;
 
@@ -167,3 +192,37 @@ export function nearestAspectRatio(width: number, height: number): z.infer<typeo
     if (ratio <= 0.75) return "9:16";
     return "1:1";
 }
+
+// ── Browser renders ──────────────────────────────────────────────────────────
+
+export const browserRenderStartRequestSchema = z.object({
+    durationSec: z.number().finite().positive().max(RENDER_LIMITS.maxDurationSec),
+    resolution: renderResolutionSchema.default("720p"),
+    title: z.string().trim().max(200).default(""),
+    target: z.enum(["animatic", "render"]).default("render"),
+});
+export type BrowserRenderStartRequest = z.infer<typeof browserRenderStartRequestSchema>;
+export type BrowserRenderStartRequestInput = z.input<typeof browserRenderStartRequestSchema>;
+
+export const browserRenderStartResponseSchema = z.object({
+    render: z.object({
+        id: z.string(),
+        credits: z.number().int().positive(),
+        expiresAt: z.string(),
+    }),
+});
+export type BrowserRenderStartResponse = z.infer<typeof browserRenderStartResponseSchema>;
+
+export const browserRenderFinishRequestSchema = z.object({
+    durationSec: z.number().finite().positive().max(RENDER_LIMITS.maxDurationSec).optional(),
+});
+export type BrowserRenderFinishRequest = z.infer<typeof browserRenderFinishRequestSchema>;
+
+export const browserRenderSettleResponseSchema = z.object({
+    render: z.object({
+        id: z.string(),
+        status: z.enum(["succeeded", "canceled"]),
+        chargedCredits: z.number().int().nonnegative(),
+    }),
+});
+export type BrowserRenderSettleResponse = z.infer<typeof browserRenderSettleResponseSchema>;

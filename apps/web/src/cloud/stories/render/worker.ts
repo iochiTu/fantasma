@@ -1,0 +1,273 @@
+import { AI_GENERATED_TAG, RENDER_FPS, type RenderRequest } from "@fantasmai/contracts";
+import {
+    ALL_FORMATS, AudioSample, AudioSampleSource, BlobSource, BufferTarget, CanvasSource, Input, Mp4OutputFormat, Output,
+    Quality, VideoSample, VideoSampleSink,
+} from "mediabunny";
+import { drawCaptions } from "./captions";
+import { fitRect, layersAt, segmentSampleTimestamps, type RenderSchedule, type ScheduledSegment } from "./schedule";
+import { RENDER_AUDIO_BITRATE } from "./support";
+
+export type RenderWorkerStartMessage = {
+    type: "start";
+    schedule: RenderSchedule;
+    request: RenderRequest;
+    blobs: [string, Blob][];
+    audio: {
+        sampleRate: number;
+        leftBuffer: ArrayBuffer;
+        rightBuffer: ArrayBuffer;
+        frameCount: number;
+    };
+};
+
+export type RenderWorkerIncomingMessage = RenderWorkerStartMessage | { type: "cancel" };
+
+export type RenderWorkerOutgoingMessage =
+    | { type: "progress"; done: number; total: number }
+    | { type: "done"; buffer: ArrayBuffer; width: number; height: number; durationSec: number }
+    | { type: "error"; name: string; message: string };
+
+type ActiveSegment =
+    | { kind: "image"; bitmap: ImageBitmap }
+    | {
+        kind: "video";
+        input: Input;
+        sink: VideoSampleSink;
+        iterator: AsyncGenerator<VideoSample | null, void, unknown>;
+        lastSample: VideoSample | null;
+        exhausted: boolean;
+        checkedFallback: boolean;
+    };
+
+type WorkerScope = {
+    onmessage: ((event: MessageEvent<RenderWorkerIncomingMessage>) => void) | null;
+    postMessage(message: RenderWorkerOutgoingMessage, transfer?: Transferable[]): void;
+};
+
+const workerSelf = globalThis as unknown as WorkerScope;
+
+let canceled = false;
+
+workerSelf.onmessage = (event) => {
+    const message = event.data;
+    if (message.type === "cancel") {
+        canceled = true;
+        return;
+    }
+    if (message.type === "start") {
+        canceled = false;
+        void runRender(message).catch((error: unknown) => {
+            const err = error instanceof Error ? error : new Error(String(error));
+            workerSelf.postMessage({ type: "error", name: err.name, message: err.message });
+        });
+    }
+};
+
+async function openSegment(segment: ScheduledSegment, blob: Blob, schedule: RenderSchedule): Promise<ActiveSegment> {
+    if (segment.kind === "image") {
+        return { kind: "image", bitmap: await createImageBitmap(blob) };
+    }
+    const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
+    const track = await input.getPrimaryVideoTrack();
+    if (!track) {
+        input.dispose();
+        throw new Error(`Clip ${segment.index} has no video track`);
+    }
+    const sink = new VideoSampleSink(track);
+    const iterator = sink.samplesAtTimestamps(segmentSampleTimestamps(schedule, segment.index));
+    return { kind: "video", input, sink, iterator, lastSample: null, exhausted: false, checkedFallback: false };
+}
+
+async function closeSegment(active: ActiveSegment): Promise<void> {
+    if (active.kind === "image") {
+        active.bitmap.close();
+        return;
+    }
+    active.lastSample?.close();
+    active.lastSample = null;
+    await active.iterator.return(undefined).catch(() => undefined);
+    active.input.dispose();
+}
+
+async function nextVideoSample(active: Extract<ActiveSegment, { kind: "video" }>): Promise<VideoSample | null> {
+    if (!active.exhausted) {
+        const next = await active.iterator.next();
+        if (next.done) {
+            active.exhausted = true;
+        } else if (next.value) {
+            active.lastSample?.close();
+            active.lastSample = next.value;
+        } else if (!active.lastSample && !active.checkedFallback) {
+            active.checkedFallback = true;
+            for await (const first of active.sink.samples()) {
+                active.lastSample = first;
+                break;
+            }
+        }
+    }
+    return active.lastSample;
+}
+
+function makePlanarAudioSample(left: Float32Array, right: Float32Array, start: number, end: number, sampleRate: number): AudioSample {
+    const frameCount = end - start;
+    const planar = new Float32Array(frameCount * 2);
+    planar.set(left.subarray(start, end), 0);
+    planar.set(right.subarray(start, end), frameCount);
+    return new AudioSample({
+        data: planar,
+        format: "f32-planar",
+        numberOfChannels: 2,
+        sampleRate,
+        timestamp: start / sampleRate,
+    });
+}
+
+async function runRender({ schedule, request, blobs: blobEntries, audio }: RenderWorkerStartMessage): Promise<void> {
+    const blobs = new Map(blobEntries);
+    const { width, height, fps, totalFrames, durationSec, segments } = schedule;
+
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) throw new Error("2D OffscreenCanvas context is unavailable");
+
+    const target = new BufferTarget();
+    const output = new Output({
+        format: new Mp4OutputFormat({ fastStart: "in-memory" }),
+        target,
+    });
+
+    output.setMetadataTags({
+        ...(request.title ? { title: request.title } : {}),
+        comment: AI_GENERATED_TAG,
+    });
+
+    const videoSource = new CanvasSource(canvas, {
+        codec: "avc",
+        quality: new Quality("high"),
+    });
+    const audioSource = new AudioSampleSource({
+        codec: "aac",
+        quality: new Quality({ bitrate: RENDER_AUDIO_BITRATE }),
+    });
+
+    output.addVideoTrack(videoSource, { frameRate: fps });
+    output.addAudioTrack(audioSource);
+
+    const activeSegments = new Map<number, ActiveSegment>();
+    const left = new Float32Array(audio.leftBuffer);
+    const right = new Float32Array(audio.rightBuffer);
+    const audioChunkFrames = audio.sampleRate;
+    let audioOffset = 0;
+
+    await output.start();
+    try {
+        const frameDuration = 1 / fps;
+        const progressStep = Math.max(1, Math.floor(fps / 2));
+
+        for (let frame = 0; frame < totalFrames; frame++) {
+            if (canceled) {
+                await output.cancel().catch(() => undefined);
+                const cancelError = new Error("Render canceled");
+                cancelError.name = "AbortError";
+                throw cancelError;
+            }
+
+            const timeSec = frame / fps;
+            const layers = layersAt(segments, timeSec);
+            const needed = new Set(layers.map((layer) => layer.segment.index));
+
+            // Keep at most the currently visible segments open (1 normally, 2 during a crossfade) to bound memory.
+            for (const [index, active] of activeSegments) {
+                if (!needed.has(index)) {
+                    activeSegments.delete(index);
+                    await closeSegment(active);
+                }
+            }
+            for (const layer of layers) {
+                const idx = layer.segment.index;
+                if (!activeSegments.has(idx)) {
+                    const blob = blobs.get(layer.segment.assetId);
+                    if (!blob) throw new Error(`Input asset ${layer.segment.assetId} is missing`);
+                    activeSegments.set(idx, await openSegment(layer.segment, blob, schedule));
+                }
+            }
+
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, width, height);
+
+            for (const layer of layers) {
+                const active = activeSegments.get(layer.segment.index)!;
+                ctx.globalAlpha = layer.alpha;
+                if (active.kind === "image") {
+                    const rect = fitRect(active.bitmap.width, active.bitmap.height, width, height, layer.zoomScale);
+                    ctx.drawImage(active.bitmap, rect.x, rect.y, rect.width, rect.height);
+                } else {
+                    const sample = await nextVideoSample(active);
+                    if (sample) {
+                        const rect = fitRect(sample.displayWidth, sample.displayHeight, width, height, layer.zoomScale);
+                        sample.draw(ctx, rect.x, rect.y, rect.width, rect.height);
+                    }
+                }
+            }
+            ctx.globalAlpha = 1;
+
+            if (request.captions.length) {
+                drawCaptions(ctx, request.captions, timeSec, { width, height, durationSec });
+            }
+
+            await videoSource.add(timeSec, frameDuration);
+
+            // Interleave 1 second of audio every second of video so the muxer doesn't buffer one full stream.
+            if (frame % RENDER_FPS === 0 && audioOffset < audio.frameCount) {
+                const end = Math.min(audio.frameCount, audioOffset + audioChunkFrames);
+                const sample = makePlanarAudioSample(left, right, audioOffset, end, audio.sampleRate);
+                try {
+                    await audioSource.add(sample);
+                } finally {
+                    sample.close();
+                }
+                audioOffset = end;
+            }
+
+            if (frame % progressStep === 0 || frame === totalFrames - 1) {
+                workerSelf.postMessage({ type: "progress", done: frame + 1, total: totalFrames });
+            }
+        }
+
+        while (audioOffset < audio.frameCount) {
+            if (canceled) {
+                await output.cancel().catch(() => undefined);
+                const cancelError = new Error("Render canceled");
+                cancelError.name = "AbortError";
+                throw cancelError;
+            }
+            const end = Math.min(audio.frameCount, audioOffset + audioChunkFrames);
+            const sample = makePlanarAudioSample(left, right, audioOffset, end, audio.sampleRate);
+            try {
+                await audioSource.add(sample);
+            } finally {
+                sample.close();
+            }
+            audioOffset = end;
+        }
+
+        videoSource.close();
+        audioSource.close();
+        await output.finalize();
+
+        const buffer = target.buffer;
+        if (!buffer) throw new Error("MP4 output buffer is empty");
+        workerSelf.postMessage({ type: "done", buffer, width, height, durationSec }, [buffer]);
+    } catch (error) {
+        if (output.state === "started" || output.state === "pending") {
+            await output.cancel().catch(() => undefined);
+        }
+        throw error;
+    } finally {
+        for (const active of activeSegments.values()) {
+            await closeSegment(active).catch(() => undefined);
+        }
+        activeSegments.clear();
+    }
+}
