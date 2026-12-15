@@ -55,7 +55,7 @@ Implemented locally on the branch after the cleanup work. Staging checks remain 
 
 ## Render load measurements
 
-Measured locally in the API image and on staging. The decision below remains open.
+Measured locally in the API image, on staging, and in the browser. **Decision implemented for Web:** web animatics and final renders now run directly in the user's browser (Mediabunny/WebCodecs in a Web Worker + `OfflineAudioContext` + BS.1770 `-16 LUFS` leveling, settled via `/v1/renders/browser*` with zero clip or MP4 uploads); phone and agent/MCP renders stay on the server.
 
 - **Method.** `pnpm --filter @fantasmai/api render-bench` (in the API image, `node /app/dist/render-bench.js`) runs the FFmpeg renderer on made-up 9:16 stories. It records wall time, CPU time, peak FFmpeg and Node memory, and temporary disk. Each shot is a 6 s 768p clip or a 1080×1920 keyframe with a 5 s voice line and a caption. Music ducks under the voice lines, and every third shot dissolves into the previous one. After each render, the script takes the moderation stills and builds the request the job sends, without sending it. The local runs used the API image (Debian FFmpeg 5.1 with libass) in Docker on an Apple M2 Pro, pinned to one CPU with 2 GB of memory and no swap.
 
@@ -72,6 +72,16 @@ Measured locally in the API image and on staging. The decision below remains ope
 
 Wall and CPU times come from one sequential run, before moderation used stills. Compared with an otherwise identical run, taking the stills adds about 8 to 25 s of CPU. "Node added" is the peak above the script's idle size (about 110 MB), measured with moderation on stills and with garbage collected between renders.
 
+- **Browser renders on Mac.** Using the same 9:16 synthetic clips, stills, 5 s voice lines, EN/CJK captions, crossfades every third shot, and ducked pink-noise music (`renderInBrowser` in headless Microsoft Edge on the same Apple M2 Pro with macOS VideoToolbox H.264/AAC WebCodecs; `safaridriver` lacked Remote Automation, so Safari Mac runs remain in the manual acceptance checklist):
+
+| Render | Output | Wall time | Audio mix | Added browser RSS | JS heap | File |
+| --- | --- | --- | --- | --- | --- | --- |
+| 60 s story, 720p | 58.5 s | 12.6 s (0.22×) | 16 ms | +398 MB | 146 MB | 30.6 MB |
+| 60 s animatic, 720p | 58.0 s | 11.3 s (0.20×) | 4 ms | +271 MB | 267 MB | 25.3 MB |
+| 300 s story, 1080p | 292.0 s | 57.0 s (0.20×) | 55 ms | +803 MB | 348 MB | 309.9 MB |
+
+All three browser outputs verified with `ffprobe` / `ffmpeg -af ebur128` as H.264/AAC 30 fps, tagged `AI-generated with Fantasmai`, at `-16.0 LUFS` integrated loudness (`-9.9` to `-10.3 dBFS` peak).
+
 - **On staging.** The staging API runs on one `shared-cpu-1x` machine (x64, 2 GB) with 7.4 GB free on its root filesystem. The idle API used 139 MB. The benchmark ran there beside the live API:
     - A 60 s 720p story took 204 s and 203 CPU s. The idle machine's burst balance covered it all. Its core is about 1.46 times slower than the M2's. FFmpeg peaked at 206 MB, Node added 56 MB, temporary files reached 359 MB, and the moderation request was 407 KB.
     - Straight after, a 60 s 1080p story didn't finish within 30 minutes. It ran at full speed for about 375 s. For the rest of the run, the hypervisor took 1,360 s (CPU steal in `/proc/stat`), leaving it about 6% of a core. It had used 436 CPU s when the deadline stopped it. The API kept passing its health checks, but the machine's burst balance was spent.
@@ -85,14 +95,14 @@ Wall and CPU times come from one sequential run, before moderation used stills. 
 - **FFmpeg memory is modest but grows with threads.** It stayed between 190 and 365 MB per render with one CPU, locally and on staging. x264 starts more threads when more CPUs are visible: on all 12 cores of the Mac, a 60 s 720p render peaked at 434 MB. Measure again on the chosen machine size.
 - **File sizes are likely high.** The grainy test pattern encodes at 4.2 Mbit/s at 720p and 11.7 Mbit/s at 1080p, probably more than real footage. The finished file is still held in memory once while it is stored. The 2 GB sizing in `deploy/fly/api.toml` assumes finished videos of up to 200 MB, which this 300 s 1080p render exceeded.
 
-Decision needed before long or 1080p renders run on staging or later. It changes infrastructure, so it needs approval:
+Decision still needed before long or 1080p **phone and agent/MCP** renders run on the server in staging or later (web renders now run in the user's browser above). It changes infrastructure, so it needs approval:
 
-1. **Where renders run.** Options:
+1. **Where server renders (phone and agents) run.** Options:
     - dedicated CPUs: one `performance` core covers 300 s at 720p, but 300 s at 1080p needs more cores or a shorter limit;
     - a separate render process group, so renders don't spend the API's CPU;
-    - a shorter render limit until then.
+    - a shorter server render limit until then.
 
-   Rerun `render-bench` on the chosen size.
+   Rerun `render-bench` on the chosen server size.
 
 ## Changes to the sequence
 
@@ -108,7 +118,7 @@ Decision needed before long or 1080p renders run on staging or later. It changes
 
 1. **Accept the creation loop on devices.** Use a development client with Expo Haptics and the other native modules and an API with FFmpeg and FFprobe. Verify both themes, screen readers, reduced motion, pinch and swipe, deleting mixed selections, background playback cleanup, expiring links and account switching. Check request counts with a large story. On staging, verify the thumbnail column and story take index before rollout.
 2. **Finish background continuity.** The Short Story batch is implemented (above). On a development build, check it with the app closed, offline resubmission, Stop and discard, and the push that opens the short. Check push receipts and any remaining timeline and export gaps on both clients.
-3. **Protect generated media and operating costs.** Durable deletion and orphan cleanup are implemented (above); on staging, check the sweep against the bucket and the System page backlog. Sync uploads now stream through the API (above); direct bucket uploads were set aside, which keeps bucket CORS and upload limits as they are. Render memory and latency were measured locally and on staging, and renders are now moderated on stills (above): decide where renders run, then check real renders on staging. Before opening a paid beta, compare recorded provider costs with invoices, tune the spend alert and confirm Sentry events on staging.
+3. **Protect generated media and operating costs.** Durable deletion and orphan cleanup are implemented (above); on staging, check the sweep against the bucket and the System page backlog. Sync uploads now stream through the API (above); direct bucket uploads were set aside, which keeps bucket CORS and upload limits as they are. Render memory and latency were measured locally and on staging, renders are moderated on stills, and web renders now run directly in the browser (above): decide where phone/agent server renders run, then check real renders on staging. Before opening a paid beta, compare recorded provider costs with invoices, tune the spend alert and confirm Sentry events on staging.
 4. **Verify remaining client behavior.** Exercise signed-in Stories, invitation and authorization recovery on staging. Check localized CLI startup errors, plugin themes, native focus order, keyboard placement on phones and tablets, and cached Fly rebuilds. Record any issues in the acceptance checklist.
 5. **Expand operations and integrations.** Key expiry, speech and story MCP tools, OpenAPI parity and the restore check are implemented (above). Run a restore drill on staging, agree how much data a restore may lose and how long it may take, and decide on bucket backups. Base worker isolation, failover and multi-instance deployment on measured need and approved infrastructure costs.
 6. **Keep refactors incremental.** Extract shared code when touching a feature, keep each change independently reviewable and run the existing suites. Keep the remaining workbench consolidation items in the backlog.

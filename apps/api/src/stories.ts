@@ -1,12 +1,13 @@
 import {
-    FALLBACK_CLIP_SECONDS, MIN_TRIM_SEC, SHOT_TRANSITIONS, STORY_LIMITS, animaticPlan, clippableShots, continuesFrom, sceneShotsDraftRequestSchema,
-    shotClipRunning, shotClipSeconds, shotNeedsKeyframe, shotNeedsVoice, shotUpdateRequestSchema, shotVoice, shotVoiceLine, snapDuration,
-    storyAnimaticRequestSchema, storyBatchRequestSchema, storyClipRequestSchema, storyClipResolution, storyCreateRequestSchema, storyKeyframeRequestSchema,
-    storyImageModel, storyRenderPlan, storyRenderRequestSchema, storySpeechModel, storyVideoModel, storyScriptDraftRequestSchema,
-    storyScriptRequestSchema, storySheetRequestSchema, storyUpdateRequestSchema, takeIsRunning, textCredits,
-    storyOutlineDraftRequestSchema, storyShotsDraftRequestSchema, type StoryDraftContext, type StoryOutlineDraft, type StoryShotsDraft,
-    clipPrompt, cutText, keyframePrompt, keyframeRefs, newStoryId, placeLine, resolveCast, resolveLocations, resolveScript, sheetPrompt, storyAspectFor as aspectFor,
-    type Character, type LocationFields, type LocationInput,
+    FALLBACK_CLIP_SECONDS, MIN_TRIM_SEC, STORY_LIMITS, animaticPlan, buildOutlineDraft, clippableShots, continuesFrom, parseScript, parseShots,
+    sceneCountFor, sceneShotsDraftRequestSchema, scriptPrompt, shotClipRunning, shotClipSeconds, shotCountFor, shotNeedsKeyframe, shotNeedsVoice,
+    shotUpdateRequestSchema, shotVoice, shotVoiceLine, shotsPrompt, snapDuration, storyAnimaticRequestSchema, storyBatchRequestSchema,
+    storyClipRequestSchema, storyClipResolution, storyCreateRequestSchema, storyKeyframeRequestSchema, storyImageModel,
+    storyRenderPlan, storyRenderRequestSchema, storySpeechModel, storyVideoModel, storyScriptDraftRequestSchema, storyScriptRequestSchema,
+    storySheetRequestSchema, storyUpdateRequestSchema, takeIsRunning, textCredits, storyOutlineDraftRequestSchema, storyShotsDraftRequestSchema,
+    type ScriptDraft, type ShotsDraft, type StoryDraftContext, type StoryOutlineDraft, type StoryShotsDraft,
+    clipPrompt, cutText, keyframePrompt, keyframeRefs, newStoryId, resolveCast, resolveLocations, resolveScript, sheetPrompt, storyAspectFor as aspectFor,
+    type LocationFields, type LocationInput,
     storyShots, type Scene, type Shot, type StoryBatch, type StoryRecord, type StoryRenderPlan, type StorySummary,
 } from "@fantasmai/contracts";
 import { chatUsage } from "@fantasmai/model-gateway";
@@ -14,171 +15,24 @@ import type { Catalog } from "./catalog";
 import { ApiError } from "./errors";
 import type { JobService, Moderator } from "./jobs";
 import type { PushService } from "./push";
-import { CAMERAS, languageName } from "./shorts";
+import { CAMERAS } from "./shorts";
 import { storyBatchToContract, type SceneWrite, type ShotWrite, type Store, type StoryBatchRow, type StoryWrite, type UserRow } from "./store";
 import type { TextService } from "./text";
 
 /** The text model that writes scripts: the better one, since a weak script wastes a whole story's worth of clips. */
 const DRAFT_MODEL = "text-quality";
-/** Characters the script draft may invent (the cast limit leaves room for ones the user adds). */
-const DRAFT_CAST = 6;
-/** Places the script draft may invent. */
-const DRAFT_LOCATIONS = 8;
+
+export { parseScript, parseShots, sceneCountFor, scriptPrompt, shotCountFor, shotsPrompt, type ScriptDraft, type ShotsDraft };
 
 type StoryDeps = { store: Store; catalog: Catalog; text: TextService; moderator: Moderator; jobs: JobService; push?: Pick<PushService, "storyBatchFinished">; log?: Pick<Console, "info" | "error"> };
 type Options = { locale: string; apiKeyId?: string; idempotencyKey?: string };
 
 const newId = newStoryId;
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const cut = cutText;
-
-/** How many scenes a story of `targetSec` gets: about one per 40 seconds. */
-export const sceneCountFor = (targetSec: number) => clamp(Math.round(targetSec / 40), 1, STORY_LIMITS.maxScenes);
-/** How many shots a scene of `seconds` gets: about one per 6 seconds. */
-export const shotCountFor = (seconds: number) => clamp(Math.round(seconds / 6), 1, STORY_LIMITS.maxShotsPerScene);
-
-export type ScriptDraft = {
-    title: string;
-    logline: string;
-    cast: { name: string; description: string }[];
-    locations: { name: string; description: string }[];
-    /** `location`: the name of one of the draft's locations, or empty. */
-    scenes: { title: string; summary: string; targetSec: number; location: string }[];
-};
-
-export type ShotsDraft = Omit<ShotWrite, "id">[];
-
-/** The JSON object in a model's reply (fenced or not), or null. */
-function replyJson(reply: string): Record<string, unknown> | null {
-    const start = reply.indexOf("{"), end = reply.lastIndexOf("}");
-    if (start < 0 || end <= start) return null;
-    try {
-        const value: unknown = JSON.parse(reply.slice(start, end + 1));
-        return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
-    } catch {
-        return null;
-    }
-}
 
 /** What drafting reads from a story: a stored one, or one a client keeps and sends (`storyDraftContextSchema`). */
 type DraftSource = StoryDraftContext;
 type DraftScene = DraftSource["scenes"][number];
-
-const records = (value: unknown): Record<string, unknown>[] =>
-    Array.isArray(value) ? value.filter((item): item is Record<string, unknown> => !!item && typeof item === "object") : [];
-
-function storyContext(story: DraftSource): string[] {
-    const style = [story.style.preset, story.style.palette, story.style.lighting, story.style.lens].filter(Boolean).join("; ");
-    return [
-        story.title ? `Title: ${story.title}` : "",
-        story.logline ? `Logline: ${story.logline}` : "",
-        style ? `Visual style: ${style}` : "",
-        story.cast.length ? `Cast:\n${story.cast.map((character) => `- ${character.name}: ${character.description}`).join("\n")}` : "",
-    ].filter(Boolean);
-}
-
-/** Instructions for the script outline: logline, cast and scenes, written in the story's content language. */
-export function scriptPrompt(story: DraftSource): string {
-    const language = languageName(story.contentLocale);
-    const scenes = sceneCountFor(story.targetSec);
-    return [
-        `You are a screenwriter planning a ${story.aspect} video story of about ${story.targetSec} seconds, made of AI-generated shots.`,
-        "Turn the user's idea into a script outline. Reply with JSON only, no prose:",
-        "{\"title\": string, \"logline\": string, \"cast\": [{\"name\": string, \"description\": string}], \"locations\": [{\"name\": string, \"description\": string}], \"scenes\": [{\"title\": string, \"summary\": string, \"targetSec\": number, \"location\": string}]}.",
-        "Rules:",
-        `- About ${scenes} scenes (at most ${STORY_LIMITS.maxScenes}) in story order; their targetSec add up to about ${story.targetSec}.`,
-        "- summary: what happens in the scene in two to four sentences, concrete enough to plan its shots: who, where, what changes.",
-        `- cast: the characters who appear on screen (at most ${DRAFT_CAST}). description: their look in one or two sentences (age, build, face, hair, clothes, colors), so every shot can draw them the same way.`,
-        `- locations: the distinct places the scenes happen in (at most ${DRAFT_LOCATIONS}). description: what the place looks like in one or two sentences (setting, era, time of day, key objects, colors), so every shot there is drawn the same way.`,
-        "- location: the name of the scene's place, exactly as written in locations. Scenes in the same place share one location; a new place gets a new one.",
-        "- logline: one sentence. title: at most 60 characters.",
-        `- Write the title, logline, names, descriptions and summaries in ${language}.`,
-        ...(story.cast.length ? ["The cast is already chosen: use exactly these characters and return them unchanged in \"cast\"."] : []),
-        ...(story.locations.length ? [
-            "These locations already exist: return them unchanged in \"locations\" and use them where they fit; add a new location only for a place none of them is.",
-            `Locations:\n${story.locations.map((location) => `- ${placeLine(location)}`).join("\n")}`,
-        ] : []),
-        ...(story.logline ? ["Keep to the logline given below."] : []),
-        "Never include real people's names or likenesses, or anything sexual, hateful or violent.",
-        ...storyContext(story),
-    ].join("\n");
-}
-
-/** A script reply, checked and tidied, or null when it has no usable scenes. */
-export function parseScript(reply: string, targetSec: number): ScriptDraft | null {
-    const json = replyJson(reply);
-    if (!json) return null;
-    const rawScenes = records(json.scenes).slice(0, STORY_LIMITS.maxScenes).filter((scene) => cut(scene.title, STORY_LIMITS.titleChars));
-    if (!rawScenes.length) return null;
-    const even = targetSec / rawScenes.length;
-    return {
-        title: cut(json.title, STORY_LIMITS.titleChars),
-        logline: cut(json.logline, STORY_LIMITS.loglineChars),
-        cast: records(json.cast).slice(0, DRAFT_CAST).map((character) => ({ name: cut(character.name, 60), description: cut(character.description, 1000) })).filter((character) => character.name),
-        locations: records(json.locations).slice(0, STORY_LIMITS.maxLocations).map((location) => ({ name: cut(location.name, 60), description: cut(location.description, 1000) })).filter((location) => location.name),
-        scenes: rawScenes.map((scene) => {
-            const seconds = Number(scene.targetSec);
-            return {
-                title: cut(scene.title, STORY_LIMITS.titleChars),
-                summary: cut(scene.summary, 2000),
-                targetSec: Math.round(clamp(Number.isFinite(seconds) && seconds > 0 ? seconds : even, 4, STORY_LIMITS.maxTargetSec)),
-                location: cut(scene.location, 60),
-            };
-        }),
-    };
-}
-
-/** Instructions for one scene's shots, with the rest of the story for context. */
-export function shotsPrompt(story: DraftSource, scene: DraftScene, durations: number[], note?: string): string {
-    const language = languageName(story.contentLocale);
-    const seconds = scene.targetSec ?? Math.round(story.targetSec / Math.max(1, story.scenes.length));
-    const places = new Map(story.locations.map((location) => [location.id, location]));
-    const place = scene.locationId ? places.get(scene.locationId) : undefined;
-    const outline = [...story.scenes].sort((a, b) => a.order - b.order).map((item, index) => {
-        const where = item.locationId ? places.get(item.locationId)?.name : undefined;
-        return `${index + 1}. ${item.title}${where ? ` [${where}]` : ""}: ${item.summary}`;
-    }).join("\n");
-    return [
-        "You are a film director breaking one scene of a video story into shots. Each shot becomes one AI-generated clip, drawn from a keyframe image.",
-        "Reply with JSON only, no prose:",
-        "{\"shots\": [{\"description\": string, \"camera\": string, \"durationSec\": number, \"characters\": [string], \"dialogue\": string, \"voiceover\": string, \"transition\": \"cut\" | \"continue\" | \"crossfade\"}]}.",
-        "Rules:",
-        `- About ${shotCountFor(seconds)} shots (at most ${STORY_LIMITS.maxShotsPerScene}); durationSec is one of ${durations.join(", ")}, and the total is close to ${seconds}.`,
-        "- description: what we see, in one or two sentences: who, doing what, where, the light. Each one stands alone: describe the place again, and name characters as in the cast.",
-        "- camera: framing and movement (\"close-up, slow push-in\").",
-        "- characters: the names of the cast members on screen, exactly as written in the cast.",
-        "- dialogue: a line spoken on screen as \"Name: line\", or empty. voiceover: narration over the shot, or empty. Keep either short enough to say in the shot's time.",
-        "- transition: \"continue\" when the shot picks up exactly where the previous one ended (same moment and place), \"crossfade\" for time passing, otherwise \"cut\".",
-        `- Write descriptions, camera, dialogue and voiceover in ${language}.`,
-        "Never include real people's names or likenesses, or anything sexual, hateful or violent.",
-        ...storyContext(story),
-        `Scenes:\n${outline}`,
-        `Plan the shots of scene ${scene.order + 1}, "${scene.title}", which lasts about ${seconds} seconds.`,
-        ...(place ? [`It takes place here, and every shot's description shows this place the same way: ${placeLine(place)}`] : []),
-        ...(note ? [`The user asks for this: ${note}`] : []),
-    ].join("\n");
-}
-
-/** A shots reply, checked and tidied (lengths snapped, names turned into cast ids), or null when it has no shots. */
-export function parseShots(reply: string, durations: number[], cast: Pick<Character, "id" | "name">[]): ShotsDraft | null {
-    const json = replyJson(reply);
-    if (!json) return null;
-    const ids = new Map(cast.map((character) => [character.name.trim().toLowerCase(), character.id]));
-    const shots = records(json.shots).slice(0, STORY_LIMITS.maxShotsPerScene).map((shot) => {
-        const names = Array.isArray(shot.characters) ? shot.characters.filter((name): name is string => typeof name === "string") : [];
-        const transition = SHOT_TRANSITIONS.find((value) => value === shot.transition) ?? "cut";
-        return {
-            description: cut(shot.description, 1000),
-            camera: cut(shot.camera, 200),
-            durationSec: snapDuration(Number(shot.durationSec) || 6, durations),
-            characterIds: [...new Set(names.map((name) => ids.get(name.trim().toLowerCase())).filter((id): id is string => !!id))],
-            dialogue: cut(shot.dialogue, 1000) || undefined,
-            voiceover: cut(shot.voiceover, 1000) || undefined,
-            transition,
-        };
-    }).filter((shot) => shot.description);
-    return shots.length ? shots : null;
-}
 
 /** Development without a text provider: an outline made from the idea itself, so the rest of the flow can be tried. */
 export function mockScript(story: DraftSource): ScriptDraft {
@@ -649,25 +503,7 @@ export class StoryService {
             draft.title, draft.logline, ...draft.cast.flatMap((character) => [character.name, character.description]),
             ...draft.locations.flatMap((location) => [location.name, location.description]), ...draft.scenes.flatMap((scene) => [scene.title, scene.summary]),
         ]);
-        const newCast = story.cast.length ? [] : draft.cast.map((character) => ({ id: newId("ch"), name: character.name, description: character.description }));
-        // The story's locations stay as they are (with their reference images); places the draft adds join them.
-        const key = (name: string) => name.trim().toLowerCase();
-        const places: { id: string; name: string; description: string }[] = [...story.locations];
-        const newLocations: typeof places = [];
-        for (const place of draft.locations) {
-            if (places.length >= STORY_LIMITS.maxLocations || places.some((location) => key(location.name) === key(place.name))) continue;
-            const added = { id: newId("lo"), name: place.name, description: place.description };
-            places.push(added);
-            newLocations.push(added);
-        }
-        const placeIds = new Map(places.map((location) => [key(location.name), location.id]));
-        return {
-            title: draft.title, logline: draft.logline, newCast, newLocations, credits,
-            scenes: draft.scenes.map((scene) => ({
-                id: newId("sc"), title: scene.title, summary: scene.summary, targetSec: scene.targetSec,
-                ...(placeIds.get(key(scene.location)) ? { locationId: placeIds.get(key(scene.location)) } : {}),
-            })),
-        };
+        return buildOutlineDraft(story, draft, credits);
     }
 
     /** One scene's drafted shots, with new ids, their lengths snapped to the video model's (or common ones). */

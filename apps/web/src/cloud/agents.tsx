@@ -13,7 +13,6 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { cloudFetch, cloudJson } from "./api";
-import { supabase } from "./auth";
 import { cloudConfig } from "./config";
 
 /**
@@ -124,7 +123,10 @@ function KeyRow({ apiKey, onRevoked, onChanged }: { apiKey: ApiKey; onRevoked: (
         try {
             // An app also loses its grant at Supabase Auth, so it can't refresh its tokens. The API refuses the
             // tokens it already holds either way, so a failure here doesn't stop the disconnect.
-            if (app && apiKey.clientId) await supabase.auth.oauth.revokeGrant({ clientId: apiKey.clientId }).catch(() => undefined);
+            if (app && apiKey.clientId) {
+                const { supabase } = await import("./auth");
+                await supabase.auth.oauth.revokeGrant({ clientId: apiKey.clientId }).catch(() => undefined);
+            }
             await cloudFetch(`/v1/api-keys/${encodeURIComponent(apiKey.id)}`, { method: "DELETE" });
             onRevoked();
         } catch (error) {

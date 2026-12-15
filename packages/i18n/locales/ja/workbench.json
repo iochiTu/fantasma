@@ -1060,6 +1060,21 @@
     "showLabels": "ボタンのラベルを表示"
   },
   "cloud": {
+    "ownKey": {
+      "useOwnKeys": "自分の API キーを使う",
+      "signInHint": "サインイン不要。自分のプロバイダーキーを設定し、ブラウザ内で無料レンダリングできます。",
+      "badge": "独自キー",
+      "title": "独自キーモード",
+      "description": "生成はこのブラウザから自分の API キーとチャネルを直接使います。レンダリングはローカルで無料実行されます。",
+      "configureKeys": "API キーを設定",
+      "switchToOwnKey": "自分の API キーに切り替え",
+      "switchToCloud": "Fantasmai クラウドに切り替え",
+      "signInToCloud": "Fantasmai にサインイン",
+      "signOutCloud": "Fantasmai からサインアウト",
+      "needModel": "このモデル種別の API キーとチャネルを先に設定してください。",
+      "needTextModel": "脚本の下書きを作成するには、テキストモデルと API キーを先に設定してください。",
+      "openChannels": "チャネル設定を開く"
+    },
     "signIn": {
       "title": "サインイン",
       "intro": "6 桁のコードをメールでお送りします。パスワードは不要です。",
@@ -1381,7 +1396,16 @@
         "quality": "画質",
         "quality_720p": "720p",
         "quality_1080p": "1080p",
-        "stills_other": "{{count}} ショットにはまだクリップがないため、キーフレームが表示されます。"
+        "stills_other": "{{count}} ショットにはまだクリップがないため、キーフレームが表示されます。",
+        "keepTabOpen": "レンダリングが完了するまでこのタブを開いたままにしてください。",
+        "unsupportedBrowser": "このブラウザでは MP4 動画（H.264 と AAC）をレンダリングできません。Chrome、Safari、または Edge でこのページを開いてレンダリングしてください。",
+        "phasePreparing": "メディアを準備中…",
+        "phaseAudio": "音声をミキシング中…",
+        "phaseRendering": "動画をエンコード中…",
+        "phaseFinalizing": "動画を保存中…",
+        "progress": "{{phase}} {{percent}}%",
+        "canceled": "レンダリングをキャンセルしました。クレジットは消費されません。",
+        "canceledFree": "レンダリングをキャンセルしました。"
       },
       "music": {
         "label": "音楽",

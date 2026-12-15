@@ -16,10 +16,12 @@ import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { CloudApiError } from "../api";
 import { openBuyCredits } from "../billing";
 import { catalogEntries } from "../channels";
+import { isOwnKeyMode } from "../mode";
 import { storiesApi } from "./api";
 import { layOutStoryOnCanvas, useStoryCanvasExists } from "./canvas";
-import { AnimaticCard, BatchCard, RenderCard, VoicePicker } from "./cards";
+import { AnimaticCard, BatchCard, ModelSelect, RenderCard, VoicePicker } from "./cards";
 import { CastAndLookEditor } from "./cast";
+import { useOwnKeyStoryModels, type StoryModelOption } from "./own-key";
 import { ScriptEditor } from "./script";
 import { ShotRow, type ShotActions, type StoryModels } from "./shot";
 import { TimelineView } from "./timeline";
@@ -74,19 +76,54 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
 }) {
     const { t, i18n } = useTranslation(["workbench", "common", "story"]);
     const navigate = useNavigate();
-    const catalog = catalogEntries() as ModelCatalogEntry[];
-    const imageModels = useMemo(() => catalog.filter((m) => m.enabled && m.capabilities.includes("image_edit_multi_ref")), [catalog]);
-    const videoModels = useMemo(() => catalog.filter((m) => m.enabled && m.capabilities.includes("image_to_video_first")), [catalog]);
-    const defaultImage = useMemo(() => storyImageModel(catalog), [catalog]);
-    const defaultVideo = useMemo(() => storyVideoModel(catalog), [catalog]);
+    const ownKey = isOwnKeyMode();
+    const catalog = useMemo(() => (ownKey ? [] : catalogEntries() as ModelCatalogEntry[]), [ownKey]);
+    const ownKeyModels = useOwnKeyStoryModels();
+    const toCatalogOption = useMemo(() => (m: ModelCatalogEntry): StoryModelOption => ({
+        id: m.id,
+        label: m.displayName,
+        badge: t(`cloud.modelsPage.tiers.${m.tier}`),
+        catalog: m,
+    }), [t]);
+    const imageModels = useMemo(() => (ownKey
+        ? ownKeyModels.imageModels
+        : catalog.filter((m) => m.enabled && m.capabilities.includes("image_edit_multi_ref")).map(toCatalogOption)),
+    [ownKey, ownKeyModels.imageModels, catalog, toCatalogOption]);
+    const videoModels = useMemo(() => (ownKey
+        ? ownKeyModels.videoModels
+        : catalog.filter((m) => m.enabled && m.capabilities.includes("image_to_video_first")).map(toCatalogOption)),
+    [ownKey, ownKeyModels.videoModels, catalog, toCatalogOption]);
+    const speechModels = useMemo(() => {
+        if (ownKey) return ownKeyModels.speechModels;
+        const entry = storySpeechModel(catalog);
+        return entry ? [toCatalogOption(entry)] : [];
+    }, [ownKey, ownKeyModels.speechModels, catalog, toCatalogOption]);
+    const textModels = useMemo(() => (ownKey ? ownKeyModels.textModels : []), [ownKey, ownKeyModels.textModels]);
+
+    const defaultImage = useMemo(() => {
+        if (ownKey) return ownKeyModels.defaultImage;
+        const entry = storyImageModel(catalog);
+        return entry ? toCatalogOption(entry) : undefined;
+    }, [ownKey, ownKeyModels.defaultImage, catalog, toCatalogOption]);
+    const defaultVideo = useMemo(() => {
+        if (ownKey) return ownKeyModels.defaultVideo;
+        const entry = storyVideoModel(catalog);
+        return entry ? toCatalogOption(entry) : undefined;
+    }, [ownKey, ownKeyModels.defaultVideo, catalog, toCatalogOption]);
+    const defaultSpeech = ownKey ? ownKeyModels.defaultSpeech : speechModels[0];
+    const defaultText = ownKey ? ownKeyModels.defaultText : undefined;
+
     const [imageModelId, setImageModelId] = useState<string | undefined>(() => defaultImage?.id);
     const [videoModelId, setVideoModelId] = useState<string | undefined>(() => defaultVideo?.id);
+    const [speechModelId, setSpeechModelId] = useState<string | undefined>(() => defaultSpeech?.id);
+    const [textModelId, setTextModelId] = useState<string | undefined>(() => defaultText?.id);
 
     const models: StoryModels = useMemo(() => ({
         image: imageModels.find((m) => m.id === imageModelId) ?? defaultImage,
-        speech: storySpeechModel(catalog),
+        speech: speechModels.find((m) => m.id === speechModelId) ?? defaultSpeech,
         video: videoModels.find((m) => m.id === videoModelId) ?? defaultVideo,
-    }), [catalog, imageModels, videoModels, imageModelId, videoModelId, defaultImage, defaultVideo]);
+        text: textModels.find((m) => m.id === textModelId) ?? defaultText,
+    }), [imageModels, speechModels, videoModels, textModels, imageModelId, speechModelId, videoModelId, textModelId, defaultImage, defaultSpeech, defaultVideo, defaultText]);
 
     const actions: ShotActions = { onStory: apply, onFailure: setFailure };
     const scenes = byOrder(story.scenes);
@@ -130,9 +167,9 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
             return !shotClipRunning(previous) && !pending.some((item) => item.kind === "clip" && item.shotId === previous.id);
         },
         start: (kind, shot) => kind === "keyframe" ? storiesApi.keyframe(story.id, shot.id, { modelId: models.image?.id })
-            : kind === "voice" ? storiesApi.voice(story.id, shot.id)
+            : kind === "voice" ? storiesApi.voice(story.id, shot.id, models.speech?.id)
             : storiesApi.clip(story.id, shot.id, { modelId: models.video?.id }),
-        onStarted: (next) => apply(next, { charged: true }),
+        onStarted: (next) => apply(next, { charged: !ownKey }),
         onFailure: setFailure,
     });
     const keyframeBatch = queue.waiting("keyframe") > 0;
@@ -144,7 +181,10 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
     const missingVoices = shots.filter(shotNeedsVoice);
     const missingClips = shots.filter((shot) => needs("clip", shot));
     const lined = shots.filter((shot) => shotVoiceLine(shot));
-    const imagePrice = models.image?.pricing.unit === "image" ? Math.ceil(models.image.pricing.credits) : undefined;
+    const imageCatalog = models.image?.catalog;
+    const speechCatalog = models.speech?.catalog;
+    const videoCatalog = models.video?.catalog;
+    const imagePrice = imageCatalog?.pricing.unit === "image" ? Math.ceil(imageCatalog.pricing.credits) : undefined;
     const canvasOpen = useStoryCanvasExists(story.projectId);
 
     const runLayOut = (mode: "new" | "update") => {
@@ -239,7 +279,7 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
         {failure ? <div ref={failureRef} role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
             <span>{problemText(failure, t("common:status.error"))}</span>
             <span className="flex flex-wrap gap-2">
-                {failure instanceof CloudApiError && failure.code === "INSUFFICIENT_CREDITS"
+                {!ownKey && failure instanceof CloudApiError && failure.code === "INSUFFICIENT_CREDITS"
                     ? <Button type="button" size="sm" onClick={() => openBuyCredits("buy")}>{t("common:credits.buyAction")}</Button>
                     : null}
                 <Button type="button" size="sm" variant="outline" onClick={() => { setFailure(undefined); void reload(); }}>{t("common:actions.retry")}</Button>
@@ -256,7 +296,7 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
             </TabsList>
         </Tabs>
 
-        {view === "script" ? <ScriptEditor story={story} videoModelId={models.video?.id} actions={actions} />
+        {view === "script" ? <ScriptEditor story={story} videoModelId={models.video?.id} textModels={textModels} textModel={models.text} onTextModelChange={setTextModelId} actions={actions} />
             : view === "cast" ? <CastAndLookEditor story={story} imageModel={models.image} actions={actions} />
             : view === "timeline" ? <TimelineView story={story} busy={batchBusy} actions={actions} />
             : <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -291,16 +331,17 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
                     <BatchCard title={t("cloud.stories.voice.title")} hint={t("cloud.stories.voice.hint")}
                         done={lined.length ? t("cloud.stories.voice.done", { done: number(lined.filter((shot) => shot.voiceAssetId).length), total: number(lined.length) }) : t("cloud.stories.voice.none")}
                         missing={missingVoices.length} running={voicesRunning} waiting={queue.waiting("voice")}
-                        cost={models.speech ? total(missingVoices, (shot) => speechCredits(models.speech!, shotVoiceLine(shot))) : undefined} unavailable={!models.speech}
+                        cost={speechCatalog ? total(missingVoices, (shot) => speechCredits(speechCatalog, shotVoiceLine(shot))) : undefined} unavailable={!models.speech}
                         labels={{ make: t("cloud.stories.voice.make", { count: missingVoices.length }), confirm: t("cloud.stories.voice.confirm", { count: missingVoices.length }) }}
                         onStart={() => queue.enqueue("voice", missingVoices.map((shot) => shot.id))} onStop={() => queue.stop("voice")}>
+                        {speechModels.length > 1 ? <ModelSelect label={t("cloud.stories.modelLabel")} models={speechModels} selected={models.speech?.id} disabled={voiceBatch} onChange={setSpeechModelId} /> : null}
                         <VoicePicker story={story} disabled={voicesRunning > 0 || voiceBatch} actions={actions} />
                     </BatchCard>
                     <AnimaticCard story={story} busy={batchBusy} actions={actions} />
                     <BatchCard title={t("cloud.stories.clips.title")} hint={t("cloud.stories.clips.hint")}
                         done={t("cloud.stories.clips.done", { done: number(shots.filter((shot) => shot.clipAssetId).length), total: number(shots.length) })}
                         missing={missingClips.length} running={clipsRunning} waiting={queue.waiting("clip")}
-                        cost={models.video ? total(missingClips, (shot) => shotClipCredits(models.video!, shot)) : undefined} unavailable={!models.video}
+                        cost={videoCatalog ? total(missingClips, (shot) => shotClipCredits(videoCatalog, shot)) : undefined} unavailable={!models.video}
                         labels={{ make: t("cloud.stories.clips.make", { count: missingClips.length }), confirm: t("cloud.stories.clips.confirm", { count: missingClips.length }) }}
                         onStart={() => queue.enqueue("clip", missingClips.map((shot) => shot.id))} onStop={() => queue.stop("clip")}>
                         {videoModels.length > 1 ? <ModelSelect label={t("cloud.stories.modelLabel")} models={videoModels} selected={models.video?.id} disabled={clipBatch} onChange={setVideoModelId} /> : null}
@@ -339,28 +380,5 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
                 </Dialog.Content>
             </Dialog.Portal>
         </Dialog.Root>
-    </div>;
-}
-
-function ModelSelect({ label, models, selected, disabled, onChange }: {
-    label: string;
-    models: ModelCatalogEntry[];
-    selected?: string;
-    disabled: boolean;
-    onChange: (id: string) => void;
-}) {
-    const { t } = useTranslation(["workbench"]);
-    return <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium text-muted-foreground">{label}</span>
-        <div className="flex flex-wrap gap-1.5">
-            {models.map((entry) => {
-                const active = entry.id === selected;
-                return <button key={entry.id} type="button" aria-pressed={active} disabled={disabled} onClick={() => onChange(entry.id)}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs transition-colors disabled:opacity-60 ${active ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-accent"}`}>
-                    <span>{entry.displayName}</span>
-                    <span className="opacity-75">· {t(`cloud.modelsPage.tiers.${entry.tier}`)}</span>
-                </button>;
-            })}
-        </div>
     </div>;
 }

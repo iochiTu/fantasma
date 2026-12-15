@@ -1,5 +1,8 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import { cloudConfig } from "./config";
+import { AUTH_STORAGE_KEY } from "./mode";
+
+export { AUTH_STORAGE_KEY, readStoredCloudSession } from "./mode";
 
 const { supabaseUrl, publishableKey } = cloudConfig();
 
@@ -13,7 +16,7 @@ export const oauthProviders: OAuthProvider[] = (import.meta.env?.VITE_OAUTH_PROV
 
 /** Supabase Auth for the web app. The session lives in localStorage and refreshes itself. */
 export const supabase = createClient(supabaseUrl, publishableKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: oauthProviders.length > 0, storageKey: "fantasmai:auth" },
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: oauthProviders.length > 0, storageKey: AUTH_STORAGE_KEY },
 });
 
 export async function signInWithOAuth(provider: OAuthProvider) {

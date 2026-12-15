@@ -1089,6 +1089,21 @@
     "showLabels": "Show button labels"
   },
   "cloud": {
+    "ownKey": {
+      "useOwnKeys": "Use your own API keys",
+      "signInHint": "No sign-in required. Configure your own provider keys and render locally in your browser for free.",
+      "badge": "Own keys",
+      "title": "Own-key mode",
+      "description": "Generations use your own API keys and channels directly from this browser. Renders run locally for free.",
+      "configureKeys": "Configure API keys",
+      "switchToOwnKey": "Use my own API keys",
+      "switchToCloud": "Switch to Fantasmai Cloud",
+      "signInToCloud": "Sign in to Fantasmai",
+      "signOutCloud": "Sign out of Fantasmai",
+      "needModel": "Configure an API key and channel for this model type first.",
+      "needTextModel": "Configure a text model and API key first to draft scripts.",
+      "openChannels": "Open channel settings"
+    },
     "signIn": {
       "title": "Sign in",
       "intro": "We'll email you a 6-digit code. No password needed.",
@@ -1428,7 +1443,16 @@
         "quality_720p": "720p",
         "quality_1080p": "1080p",
         "stills_one": "{{count}} shot has no clip yet and shows its keyframe.",
-        "stills_other": "{{count}} shots have no clip yet and show their keyframes."
+        "stills_other": "{{count}} shots have no clip yet and show their keyframes.",
+        "keepTabOpen": "Keep this tab open until rendering finishes.",
+        "unsupportedBrowser": "This browser can’t render MP4 video (H.264 and AAC). Open this page in Chrome, Safari, or Edge to render.",
+        "phasePreparing": "Preparing media…",
+        "phaseAudio": "Mixing audio…",
+        "phaseRendering": "Encoding video…",
+        "phaseFinalizing": "Saving video…",
+        "progress": "{{phase}} {{percent}}%",
+        "canceled": "Render canceled. No credits were charged.",
+        "canceledFree": "Render canceled."
       },
       "music": {
         "label": "Music",

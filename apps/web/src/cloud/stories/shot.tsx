@@ -1,6 +1,6 @@
 import {
     STORY_LIMITS, shotClipCredits, shotVoiceLine, speechCredits, takeIsRunning,
-    type ModelCatalogEntry, type Shot, type StoryRecord, type Take,
+    type Shot, type StoryRecord, type Take,
 } from "@fantasmai/contracts";
 import { formatList, formatNumber } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
@@ -11,8 +11,14 @@ import { useTranslation } from "react-i18next";
 import { storiesApi } from "./api";
 import { ReportContentButton } from "../report";
 import { AssetAudio, AssetImage, AssetVideo, TakeTile } from "./media";
+import type { StoryModelOption } from "./own-key";
 
-export type StoryModels = { image?: ModelCatalogEntry; speech?: ModelCatalogEntry; video?: ModelCatalogEntry };
+export type StoryModels = {
+    image?: StoryModelOption;
+    speech?: StoryModelOption;
+    video?: StoryModelOption;
+    text?: StoryModelOption;
+};
 export type ShotActions = {
     /** A change answered with the story; `charged` when it started a paid take. */
     onStory: (story: StoryRecord, options?: { charged?: boolean }) => void;
@@ -108,14 +114,14 @@ function MakeTake({ noteLabel, label, price, disabled, start }: { noteLabel: str
     </div>;
 }
 
-function KeyframeTakes({ story, shot, model, actions }: { story: StoryRecord; shot: Shot; model?: ModelCatalogEntry; actions: ShotActions }) {
+function KeyframeTakes({ story, shot, model, actions }: { story: StoryRecord; shot: Shot; model?: StoryModelOption; actions: ShotActions }) {
     const { t } = useTranslation(["workbench", "common"]);
     const amount = useAmount();
-    const price = model?.pricing.unit === "image" ? Math.ceil(model.pricing.credits) : undefined;
+    const price = model?.catalog?.pricing.unit === "image" ? Math.ceil(model.catalog.pricing.credits) : undefined;
     const pick = (take: Take) => storiesApi.updateShot(story.id, shot.id, { version: story.version, keyframeAssetId: take.assetId! }).then(({ story: next }) => actions.onStory(next), actions.onFailure);
     const start = (note?: string) => {
         actions.onFailure(undefined);
-        return storiesApi.keyframe(story.id, shot.id, { modelId: model?.id, note }).then((result) => actions.onStory(result.story, { charged: true }), (error: unknown) => { actions.onFailure(error); throw error; });
+        return storiesApi.keyframe(story.id, shot.id, { modelId: model?.id, note }).then((result) => actions.onStory(result.story, { charged: Boolean(model?.catalog) }), (error: unknown) => { actions.onFailure(error); throw error; });
     };
     return <Section title={t("cloud.stories.shot.keyframes")}>
         {shot.keyframeAssetId ? <div className="flex flex-col items-start gap-1">
@@ -132,13 +138,13 @@ function KeyframeTakes({ story, shot, model, actions }: { story: StoryRecord; sh
     </Section>;
 }
 
-function ClipTakes({ story, shot, label, startable, model, actions }: { story: StoryRecord; shot: Shot; label: string; startable: boolean; model?: ModelCatalogEntry; actions: ShotActions }) {
+function ClipTakes({ story, shot, label, startable, model, actions }: { story: StoryRecord; shot: Shot; label: string; startable: boolean; model?: StoryModelOption; actions: ShotActions }) {
     const { t } = useTranslation(["workbench", "common"]);
     const amount = useAmount();
     const pick = (take: Take) => storiesApi.updateShot(story.id, shot.id, { version: story.version, clipAssetId: take.assetId! }).then(({ story: next }) => actions.onStory(next), actions.onFailure);
     const start = (note?: string) => {
         actions.onFailure(undefined);
-        return storiesApi.clip(story.id, shot.id, { modelId: model?.id, note }).then((result) => actions.onStory(result.story, { charged: true }), (error: unknown) => { actions.onFailure(error); throw error; });
+        return storiesApi.clip(story.id, shot.id, { modelId: model?.id, note }).then((result) => actions.onStory(result.story, { charged: Boolean(model?.catalog) }), (error: unknown) => { actions.onFailure(error); throw error; });
     };
     return <Section title={t("cloud.stories.shot.clips")}>
         {shot.clipAssetId ? <div className="flex flex-col items-start gap-1">
@@ -151,20 +157,20 @@ function ClipTakes({ story, shot, label, startable, model, actions }: { story: S
             <p className="text-xs text-muted-foreground">{t("cloud.stories.shot.takesHint")}</p>
         </> : <p className="text-sm text-muted-foreground">{t("cloud.stories.shot.noClipYet")}</p>}
         {startable ? <MakeTake noteLabel={t("cloud.stories.shot.clipNote")} label={t(shot.clipTakes.length ? "cloud.stories.shot.anotherClip" : "cloud.stories.shot.makeClip")}
-            price={amount(model ? shotClipCredits(model, shot) : null)} disabled={!model || shot.clipTakes.some(takeIsRunning)} start={start} /> : null}
+            price={amount(model?.catalog ? shotClipCredits(model.catalog, shot) : null)} disabled={!model || shot.clipTakes.some(takeIsRunning)} start={start} /> : null}
     </Section>;
 }
 
-function VoiceLine({ story, shot, line, model, actions }: { story: StoryRecord; shot: Shot; line: string; model?: ModelCatalogEntry; actions: ShotActions }) {
+function VoiceLine({ story, shot, line, model, actions }: { story: StoryRecord; shot: Shot; line: string; model?: StoryModelOption; actions: ShotActions }) {
     const { t } = useTranslation(["workbench", "common"]);
     const [starting, setStarting] = useState(false);
     const running = shot.voiceTakes.some(takeIsRunning);
-    const price = useAmount()(model ? speechCredits(model, line) : null);
+    const price = useAmount()(model?.catalog ? speechCredits(model.catalog, line) : null);
     const label = t(shot.voiceAssetId ? "cloud.stories.shot.readAgain" : "cloud.stories.shot.readLine");
     const read = () => {
         actions.onFailure(undefined);
         setStarting(true);
-        storiesApi.voice(story.id, shot.id).then((result) => actions.onStory(result.story, { charged: true }), actions.onFailure).finally(() => setStarting(false));
+        storiesApi.voice(story.id, shot.id, model?.id).then((result) => actions.onStory(result.story, { charged: Boolean(model?.catalog) }), actions.onFailure).finally(() => setStarting(false));
     };
     return <Section title={t("cloud.stories.shot.line")}>
         <p className="text-sm">{line}</p>

@@ -1,8 +1,10 @@
 import { logger } from "./log";
 import { randomUUID } from "node:crypto";
 import {
-    IDEMPOTENCY_HEADER, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
-    connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema, isLegalDocument, pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, updateApiKeySchema, updateProfileSchema, type ReferralSummary, type StoryRecord,
+    BROWSER_RENDER_HOLD_TTL_MS, IDEMPOTENCY_HEADER, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
+    browserRenderFinishRequestSchema, browserRenderStartRequestSchema, connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema, isLegalDocument,
+    pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, renderCredits, updateApiKeySchema, updateProfileSchema, type ReferralSummary,
+    type StoryRecord,
 } from "@fantasmai/contracts";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, DEFAULT_LOCALE, textDirection, type I18n, type Locale } from "@fantasmai/i18n";
@@ -182,7 +184,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
             c.header("Retry-After", String(general.retryAfterSec));
             throw new ApiError("RATE_LIMITED");
         }
-        if (c.req.method === "POST" && (c.req.path === "/v1/generations" || c.req.path === "/v1/renders")) {
+        if (c.req.method === "POST" && (c.req.path === "/v1/generations" || c.req.path === "/v1/renders" || c.req.path === "/v1/renders/browser")) {
             const gen = rateLimiter.check(`gen:${actor}`, config.rateLimits.generationPerMin, 60_000);
             if (!gen.allowed) {
                 c.header("Retry-After", String(gen.retryAfterSec));
@@ -499,6 +501,46 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
         const { job, existing } = await jobs.createRender(c.get("user"), { kind: "render", ...body }, { apiKeyId: c.get("apiKeyId"), idempotencyKey });
         return c.json({ job: await jobToContract(store, job, signerFor(c)) }, existing ? 200 : 202);
+    });
+
+    /** Holds credits for a render running in the user's browser; settled on /finish or released on /cancel (or after 2 hours). */
+    app.post("/v1/renders/browser", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
+        const user = c.get("user");
+        const idempotencyKey = idempotencyKeyOf(c);
+        const body = browserRenderStartRequestSchema.parse(await c.req.json().catch(() => ({})));
+        const credits = renderCredits(body.durationSec);
+        const held = await store.holdCredits({
+            userId: user.id,
+            credits,
+            maxActive: config.maxActiveTextPerUser,
+            ttlMs: BROWSER_RENDER_HOLD_TTL_MS,
+            apiKeyId: c.get("apiKeyId"),
+            idempotencyKey,
+            idPrefix: "br",
+            metadata: { kind: "render", browser: true, ...body },
+        });
+        if (!held.ok) {
+            throw new ApiError(
+                held.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS"
+                    : held.reason === "key_limit" ? "API_KEY_LIMIT_REACHED"
+                        : held.reason === "idempotency_conflict" ? "IDEMPOTENCY_KEY_REUSED"
+                            : "RATE_LIMITED",
+            );
+        }
+        return c.json({ render: { id: held.holdId, credits: held.credits, expiresAt: new Date(held.expiresAt).toISOString() } }, held.existing ? 200 : 201);
+    });
+
+    app.post("/v1/renders/browser/:id/finish", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+        browserRenderFinishRequestSchema.parse(await c.req.json().catch(() => ({})));
+        const settled = await store.settleBrowserRenderHold(c.req.param("id"), c.get("user").id, "succeeded");
+        if (!settled.ok) throw new ApiError("NOT_FOUND");
+        return c.json({ render: { id: settled.id, status: settled.status, chargedCredits: settled.chargedCredits } });
+    });
+
+    app.post("/v1/renders/browser/:id/cancel", async (c) => {
+        const settled = await store.settleBrowserRenderHold(c.req.param("id"), c.get("user").id, "canceled");
+        if (!settled.ok) throw new ApiError("NOT_FOUND");
+        return c.json({ render: { id: settled.id, status: settled.status, chargedCredits: settled.chargedCredits } });
     });
 
     /** Drafts a short's shots from an idea with a text model (charged by tokens). The client keeps the shot list. */

@@ -185,3 +185,70 @@ test("a notification opens only a screen of the app, never another site or app",
     }
     assert.ok(pushDataSchema.safeParse({ jobId: "j1", status: "failed" }).success, "no path just opens the app");
 });
+
+test("loudnessGainDb and browser render schemas", async () => {
+    const { browserRenderFinishRequestSchema, browserRenderSettleResponseSchema, browserRenderStartRequestSchema, browserRenderStartResponseSchema, loudnessGainDb } = await import("../src/render.ts");
+    assert.equal(loudnessGainDb({ integrated: -22, truePeak: -10 }), 6);
+    assert.equal(loudnessGainDb({ integrated: -26, truePeak: -5 }), 3.5, "clamped by truePeak <= -1.5 dBTP");
+    assert.equal(loudnessGainDb({ integrated: -50, truePeak: -45 }), 20, "clamped at +20 dB");
+    assert.equal(loudnessGainDb({ integrated: 0, truePeak: 0 }), -16);
+    assert.equal(loudnessGainDb({ integrated: -65, truePeak: -60 }), 0, "silence stays untouched");
+    assert.equal(loudnessGainDb({ integrated: -Infinity, truePeak: -Infinity }), 0);
+
+    const start = browserRenderStartRequestSchema.parse({ durationSec: 12.5 });
+    assert.deepEqual(start, { durationSec: 12.5, resolution: "720p", title: "", target: "render" });
+    assert.equal(browserRenderStartRequestSchema.safeParse({ durationSec: 0 }).success, false);
+    assert.equal(browserRenderStartRequestSchema.safeParse({ durationSec: 301 }).success, false);
+    assert.ok(browserRenderStartResponseSchema.safeParse({ render: { id: "br_1", credits: 2, expiresAt: "2026-12-15T12:00:00.000Z" } }).success);
+    assert.ok(browserRenderFinishRequestSchema.safeParse({}).success);
+    assert.ok(browserRenderSettleResponseSchema.safeParse({ render: { id: "br_1", status: "succeeded", chargedCredits: 2 } }).success);
+});
+
+test("story drafting prompts, parsers and buildOutlineDraft", async () => {
+    const {
+        buildOutlineDraft, languageName, parseScript, parseShots, sceneCountFor, scriptPrompt, shotCountFor, shotsPrompt,
+    } = await import("../src/story-prompts.ts");
+
+    assert.equal(typeof languageName("en"), "string");
+    assert.deepEqual([sceneCountFor(30), sceneCountFor(600), shotCountFor(1), shotCountFor(1000)], [1, 15, 1, 24]);
+
+    const context = {
+        title: "", idea: "A fox visits the moon", logline: "", aspect: "16:9" as const, targetSec: 60, contentLocale: "en",
+        style: { preset: "cinematic", palette: "", lighting: "", lens: "", negative: "", refAssetIds: [] },
+        cast: [{ id: "ch_existing", name: "Fox", description: "Red fur" }],
+        locations: [{ id: "lo_hill", name: "Snowy Hill", description: "Quiet hill" }],
+        scenes: [{ id: "sc_1", order: 0, title: "Night", summary: "Fox looks up", targetSec: 30, locationId: "lo_hill" }],
+    };
+
+    const sysScript = scriptPrompt(context);
+    assert.match(sysScript, /Fox: Red fur/);
+    assert.match(sysScript, /Snowy Hill: Quiet hill/);
+    assert.equal(parseScript("not json", 60), null);
+    assert.equal(parseScript(JSON.stringify({ scenes: [] }), 60), null);
+
+    const parsedScript = parseScript("```json\n" + JSON.stringify({
+        title: "Moon Fox",
+        logline: "A fox journeys upward.",
+        cast: [{ name: "Ignored", description: "cast already present" }],
+        locations: [{ name: " snowy hill ", description: "dup" }, { name: "Crater", description: "Dusty crater" }],
+        scenes: [{ title: "Departure", summary: "Fox leaves hill", targetSec: 30, location: "SNOWY HILL" }, { title: "Arrival", summary: "Lands", targetSec: 30, location: "Crater" }],
+    }) + "\n```", 60);
+    assert.ok(parsedScript);
+    const outline = buildOutlineDraft(context, parsedScript, 0);
+    assert.equal(outline.newCast.length, 0);
+    assert.deepEqual(outline.newLocations.map((l) => l.name), ["Crater"]);
+    assert.equal(outline.scenes[0]!.locationId, "lo_hill");
+    assert.equal(outline.scenes[1]!.locationId, outline.newLocations[0]!.id);
+    assert.equal(outline.credits, 0);
+
+    const sysShots = shotsPrompt(context, context.scenes[0]!, [4, 6, 8], "slow pan");
+    assert.match(sysShots, /slow pan/);
+    assert.equal(parseShots(JSON.stringify({ shots: [{ description: "  " }] }), [6], context.cast), null);
+    const parsedShots = parseShots(JSON.stringify({
+        shots: [{ description: "Fox gazes", camera: "wide", durationSec: 5, characters: ["FOX", "Unknown"], dialogue: "Fox: Hello", transition: "crossfade" }],
+    }), [4, 6, 8], context.cast);
+    assert.ok(parsedShots);
+    assert.deepEqual(parsedShots[0]!.characterIds, ["ch_existing"]);
+    assert.equal(parsedShots[0]!.durationSec, 6);
+    assert.equal(parsedShots[0]!.transition, "crossfade");
+});

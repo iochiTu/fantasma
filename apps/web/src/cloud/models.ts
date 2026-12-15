@@ -13,7 +13,6 @@ import { i18n, t } from "@workbench/lib/i18n";
 import { CloudApiError, cloudFetch, cloudJson } from "./api";
 import { refreshActiveJobs } from "./active-jobs";
 import { buyCreditsAction } from "./billing";
-import { accessToken } from "./auth";
 import { CLOUD_GROUP_ID, catalogEntry } from "./channels";
 import { cloudConfig } from "./config";
 import { refreshCredits } from "./credits";
@@ -310,6 +309,7 @@ function refreshWhenRead(response: Response): Response {
  * the chat panels show a generic failure, so the API's own message (e.g. not enough credits) goes in a toast.
  */
 async function fetchCloudText(url: string, init: RequestInit = {}): Promise<Response> {
+    const { accessToken } = await import("./auth");
     const headers = new Headers({ "Content-Type": "application/json", Authorization: `Bearer ${await accessToken()}`, "Accept-Language": i18n.language });
     let response: Response;
     try { response = await fetch(url, { ...init, headers, cache: "no-store" }); }

@@ -1060,6 +1060,21 @@
     "showLabels": "显示按钮文字"
   },
   "cloud": {
+    "ownKey": {
+      "useOwnKeys": "使用自己的 API 密钥",
+      "signInHint": "无需登录，在浏览器中配置自己的服务商密钥即可创作并免费本地渲染。",
+      "badge": "自有密钥",
+      "title": "自有密钥模式",
+      "description": "生成请求直接使用你在本浏览器中配置的 API 密钥和渠道，渲染在本地免费运行。",
+      "configureKeys": "配置 API 密钥",
+      "switchToOwnKey": "使用我自己的 API 密钥",
+      "switchToCloud": "切换到 Fantasmai 云端模式",
+      "signInToCloud": "登录 Fantasmai",
+      "signOutCloud": "退出 Fantasmai 登录",
+      "needModel": "请先为该类型模型配置渠道和 API 密钥。",
+      "needTextModel": "请先配置文本模型和 API 密钥，再生成剧本草稿。",
+      "openChannels": "打开渠道设置"
+    },
     "signIn": {
       "title": "登录",
       "intro": "我们会向你的邮箱发送 6 位验证码，无需密码。",
@@ -1381,7 +1396,16 @@
         "quality": "画质",
         "quality_720p": "720p",
         "quality_1080p": "1080p",
-        "stills_other": "{{count}} 个镜头还没有片段，将显示其关键帧。"
+        "stills_other": "{{count}} 个镜头还没有片段，将显示其关键帧。",
+        "keepTabOpen": "渲染完成前请保持当前标签页打开。",
+        "unsupportedBrowser": "当前浏览器无法渲染 MP4 视频（H.264 和 AAC）。请使用 Chrome、Safari 或 Edge 打开此页面进行渲染。",
+        "phasePreparing": "正在准备素材…",
+        "phaseAudio": "正在混音…",
+        "phaseRendering": "正在编码视频…",
+        "phaseFinalizing": "正在保存视频…",
+        "progress": "{{phase}} {{percent}}%",
+        "canceled": "已取消渲染，未扣除积分。",
+        "canceledFree": "已取消渲染。"
       },
       "music": {
         "label": "音乐",

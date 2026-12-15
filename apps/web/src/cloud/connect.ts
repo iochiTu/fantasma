@@ -1,18 +1,21 @@
 import type { Session } from "@supabase/supabase-js";
 import { toast } from "sonner";
+import { provideGenerationCost } from "@workbench/components/generation-cost";
+import { provideChannelSettings } from "@workbench/components/layout/config-channels";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { t } from "@workbench/lib/i18n";
-import { registerAccountMenu } from "./account";
-import { registerCloudHostFeatures } from "./host-features";
+import { registerAccountMenu, registerOwnKeyMenu } from "./account";
+import { registerCloudHostFeatures, registerOwnKeyHostFeatures } from "./host-features";
 import { registerCloudScripts } from "./scripts";
 import { registerGenerationCost } from "./cost";
 import { registerModelSettings } from "./model-settings";
 import { registerStoriesPage } from "./stories/page";
-import { accessToken, supabase } from "./auth";
+import { clearStaleCloudModelSelections } from "./stories/own-key";
 import { confirmReturnedPurchase } from "./billing";
 import { refreshCredits } from "./credits";
 import { cloudConfig } from "./config";
 import { clearLocalDataOnNextStart } from "./local-data";
+import { AUTH_STORAGE_KEY } from "./mode";
 import { redeemPendingInvite } from "./referral";
 import { pullCloudCopyOnce } from "./sync";
 import { requestPersistentStorage } from "./storage";
@@ -21,8 +24,9 @@ import { createCloudTransport } from "./transport";
 const WELCOME_PREFIX = "fantasmai:welcomed:";
 
 /**
- * After the workbench has started: account menu, an invite code from a link, a purchase just paid for, keeping this
- * browser's work (it is the only copy), bringing down a cloud copy left from before, and following sign-outs in other tabs.
+ * After the workbench has started in Cloud mode: account menu, an invite code from a link, a purchase just paid for,
+ * keeping this browser's work (it is the only copy), bringing down a cloud copy left from before, and following
+ * sign-outs in other tabs.
  */
 export function connectCloud(session: Session) {
     const userId = session.user.id;
@@ -45,15 +49,45 @@ export function connectCloud(session: Session) {
     void redeemPendingInvite();
     void confirmReturnedPurchase();
     void requestPersistentStorage();
-    void pullCloudCopyOnce(userId, createCloudTransport(cloudConfig().apiUrl, accessToken));
+    void pullCloudCopyOnce(userId, createCloudTransport(cloudConfig().apiUrl, () => import("./auth").then((mod) => mod.accessToken())));
     // Signed out, or signed in as someone else, in another tab: start over so this tab follows.
-    supabase.auth.onAuthStateChange((_event, next) => {
-        if (next?.user.id !== userId) location.reload();
+    void import("./auth").then(({ supabase }) => {
+        supabase.auth.onAuthStateChange((_event, next) => {
+            if (next?.user.id !== userId) location.reload();
+        });
     });
+}
+
+/**
+ * After the workbench has started in Own-key mode: restores standard Channels/Proxy/Backup UI, registers Stories,
+ * and avoids any network calls to Fantasmai API or Supabase Auth.
+ */
+export function connectOwnKey(storedSession: { hasSession: boolean; email: string | null }) {
+    provideChannelSettings(null);
+    provideGenerationCost(null);
+    clearStaleCloudModelSelections();
+    registerOwnKeyHostFeatures(storedSession.hasSession);
+    registerStoriesPage();
+    registerOwnKeyMenu({
+        ...storedSession,
+        onSignOutCloud: signOutCloudLocally,
+    });
+    void requestPersistentStorage();
+}
+
+/** Clears the cached Cloud session in localStorage and reloads in Own-key mode without calling Supabase. */
+async function signOutCloudLocally() {
+    try {
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+    } catch {
+        // Ignore storage errors in private browsing; reload still re-reads mode state.
+    }
+    location.reload();
 }
 
 /** Signs out. The work stays in this browser for the next time this account signs in here. */
 async function signOut() {
+    const { supabase } = await import("./auth");
     await supabase.auth.signOut({ scope: "local" });
     location.reload();
 }
@@ -61,6 +95,7 @@ async function signOut() {
 /** The account was deleted on the server: forget it here too (its work in this browser included) and start over signed out. */
 async function afterAccountDeleted() {
     clearLocalDataOnNextStart();
+    const { supabase } = await import("./auth");
     await supabase.auth.signOut({ scope: "local" });
     location.reload();
 }

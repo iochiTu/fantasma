@@ -672,4 +672,11 @@ export const MIGRATIONS = [
     ALTER TABLE assets ADD COLUMN expires_at TIMESTAMPTZ;
     CREATE INDEX assets_expires ON assets(expires_at) WHERE expires_at IS NOT NULL;
     `,
+    `
+    -- Browser render credit holds (POST /v1/renders/browser): idempotent on retry and carrying the render request
+    -- metadata so settlement records the finished render job under provider "browser".
+    ALTER TABLE credit_holds ADD COLUMN idempotency_key TEXT;
+    ALTER TABLE credit_holds ADD COLUMN metadata JSONB;
+    CREATE UNIQUE INDEX credit_holds_idempotency ON credit_holds(user_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
+    `,
 ];

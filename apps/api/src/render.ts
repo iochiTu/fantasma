@@ -2,7 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { LOUDNESS_LUFS, nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize, renderTimeline, type CaptionCue, type RenderRequest, type StillMotion } from "@fantasmai/contracts";
+import { AI_GENERATED_TAG, LOUDNESS_LUFS, RENDER_FPS, STILL_ZOOM, TRUE_PEAK_DB, loudnessGainDb, nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize, renderTimeline, type CaptionCue, type RenderRequest, type StillMotion } from "@fantasmai/contracts";
 import { CONTENT_TYPE_EXTENSIONS } from "./blobs";
 import type { AssetRow } from "./store";
 
@@ -77,13 +77,11 @@ export class RenderError extends Error {
     }
 }
 
-export const RENDER_FPS = 30;
+export { AI_GENERATED_TAG, RENDER_FPS, loudnessGainDb };
 const SAMPLE_RATE = 48_000;
 /** Each step's audio, as one format, so the steps join without clicks. */
 const AUDIO_FORMAT = `aresample=${SAMPLE_RATE},aformat=sample_fmts=fltp:channel_layouts=stereo`;
 const QUIET = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y"];
-/** Written to every render's metadata: the video is AI-generated. */
-export const AI_GENERATED_TAG = "AI-generated with Fantasmai";
 
 /** Seconds for FFmpeg's command line: plain decimals, never exponent notation. */
 export function ffSeconds(value: number): string {
@@ -104,9 +102,6 @@ export type SegmentSpec = {
     /** An audio file (a voice line) played from the start over the segment's sound, cut off at its end. */
     voice?: string;
 };
-
-/** How far a still pushes in over its time on screen (zoom_in): 10%, slow enough to read as a camera move. */
-const STILL_ZOOM = 0.1;
 
 /** Fits a picture inside w×h: scaled down or up, black bars, never cropped. */
 const fit = (width: number, height: number) =>
@@ -204,21 +199,6 @@ export function sampleFrameArgs(input: string, seconds: number, output: string):
         ...QUIET, "-ss", ffSeconds(seconds), "-i", input, "-an", "-frames:v", "1",
         "-vf", `scale='min(${size},iw)':'min(${size},ih)':force_original_aspect_ratio=decrease`, "-update", "1", "-q:v", "4", output,
     ];
-}
-
-/** Highest true peak a levelled render may reach, in dBTP. */
-const TRUE_PEAK_DB = -1.5;
-/** Most a render's sound is turned up or down to reach LOUDNESS_LUFS. */
-const MAX_GAIN_DB = 20;
-
-/**
- * The gain that brings a measured mix to LOUDNESS_LUFS without its true peak passing TRUE_PEAK_DB. A silent (or nearly
- * silent) mix is left as it is: there is nothing to level, and turning silence up only finds noise.
- */
-export function loudnessGainDb({ integrated, truePeak }: { integrated: number; truePeak: number }): number {
-    if (!Number.isFinite(integrated) || integrated < -60) return 0;
-    const gain = Math.min(LOUDNESS_LUFS - integrated, Number.isFinite(truePeak) ? TRUE_PEAK_DB - truePeak : 0);
-    return Math.round(Math.max(-MAX_GAIN_DB, Math.min(MAX_GAIN_DB, gain)) * 100) / 100;
 }
 
 /** Reads loudnorm's measurement (print_format=json) from FFmpeg's error output. */

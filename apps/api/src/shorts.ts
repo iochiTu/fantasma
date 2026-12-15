@@ -1,5 +1,5 @@
 import {
-    SHORT_LIMITS, estimateCredits, isFinishedStatus, requestIssues, shortBatchCancelSchema, shortBatchRequestSchema, shortDraftRequestSchema, shortDraftSchema, snapDuration, textCredits,
+    SHORT_LIMITS, estimateCredits, isFinishedStatus, languageName, requestIssues, shortBatchCancelSchema, shortBatchRequestSchema, shortDraftRequestSchema, shortDraftSchema, snapDuration, textCredits,
     type ApiErrorCode, type ShortDraft, type ShortDraftRequest,
 } from "@fantasmai/contracts";
 import { chatUsage } from "@fantasmai/model-gateway";
@@ -16,13 +16,7 @@ const FALLBACK_DURATIONS = [4, 6, 8, 10];
 
 type ShortDeps = { catalog: Catalog; text: TextService; moderator: Moderator };
 
-export function languageName(tag: string): string {
-    try {
-        return new Intl.DisplayNames(["en"], { type: "language" }).of(tag) ?? tag;
-    } catch {
-        return tag;
-    }
-}
+export { languageName };
 
 /** The instructions for the text model. Prompts stay in English (video models follow it best); captions don't. */
 export function draftPrompt(request: ShortDraftRequest & { contentLocale: string }, durations: number[]): string {

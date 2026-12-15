@@ -1,11 +1,10 @@
 import { OAUTH_CONSENT_PATH } from "@fantasmai/contracts";
 import { startBrowser } from "@infinite-canvas/workbench/startup/browser";
 import { t } from "@infinite-canvas/workbench/lib/i18n";
-import { currentSession, supabase } from "./auth";
 import { captureInviteFromUrl } from "./invite-link";
 import { claimLocalData, clearLocalDataIfRequested, replaceLocalData } from "./local-data";
+import { getStoredMode, readStoredCloudSession, setActiveMode, setStoredMode } from "./mode";
 import { capturePurchaseFromUrl } from "./purchase-link";
-import { showSignIn } from "./sign-in";
 
 /** Lightweight branded boot shell while checking session, preparing storage, and loading the catalog. */
 function showBootShell() {
@@ -28,10 +27,29 @@ function showBootShell() {
     root.append(wrap);
 }
 
+async function startOwnKey() {
+    setActiveMode("own-key");
+    const storedSession = readStoredCloudSession();
+    showBootShell();
+    // Upstream channels and models run directly against user API keys. Keep third-party plugins disabled if a Cloud session exists.
+    await startBrowser({
+        plugins: storedSession.hasSession ? async (browser) => (await import("./plugins")).cloudPlugins(browser) : undefined,
+        features: {
+            hiddenSettingsTabs: storedSession.hasSession ? ["builtin:object-storage", "builtin:plugins"] : ["builtin:object-storage"],
+            hideConfigImportExport: false,
+            hideGenerationOptionEditor: false,
+            hiddenApplicationActions: import.meta.env?.VITE_DOC_URL ? [] : ["builtin:docs"],
+            disableUrlChannelImport: false,
+        },
+    });
+    const { connectOwnKey } = await import("./connect");
+    connectOwnKey(storedSession);
+}
+
 /**
- * Fantasmai Cloud startup: sign in, make sure this browser's workspace belongs to the account, then start upstream's
- * browser workbench (plus Fantasmai's models). The work stays in this browser; the account holds only the sign-in,
- * credits and jobs still running.
+ * Fantasmai Cloud / Own-key startup: boots directly into Own-key mode when selected (zero network calls to
+ * Fantasmai or Supabase), or signs into Fantasmai Cloud, ensures the local workspace belongs to that account, and
+ * starts the Cloud workbench.
  *
  * Only modules that don't touch workbench storage are imported up front. Workbench stores read storage
  * as soon as they're imported, so everything after startBrowser() lives in ./connect, loaded afterwards.
@@ -40,10 +58,35 @@ export async function startCloud() {
     showBootShell();
     await clearLocalDataIfRequested();
     const invited = captureInviteFromUrl();
+    if (location.pathname === OAUTH_CONSENT_PATH) {
+        const { currentSession } = await import("./auth");
+        const existing = await currentSession();
+        const session = existing ?? await (async () => {
+            const choice = await (await import("./sign-in")).showSignIn({ invited, allowOwnKey: false });
+            if (choice.kind !== "cloud") throw new Error("Sign in required for OAuth consent");
+            return choice.session;
+        })();
+        return (await import("./consent")).showConsent(session);
+    }
+
+    if (getStoredMode() === "own-key") {
+        await startOwnKey();
+        return;
+    }
+
     capturePurchaseFromUrl();
-    const session = (await currentSession()) ?? await showSignIn({ invited });
-    // An agent's app asking to connect (Supabase Auth's OAuth server sends the user here): only the consent screen.
-    if (location.pathname === OAUTH_CONSENT_PATH) return (await import("./consent")).showConsent(session);
+    const { currentSession, supabase } = await import("./auth");
+    let session = await currentSession();
+    if (!session) {
+        const choice = await (await import("./sign-in")).showSignIn({ invited, allowOwnKey: true });
+        if (choice.kind === "own-key") {
+            setStoredMode("own-key");
+            await startOwnKey();
+            return;
+        }
+        session = choice.session;
+    }
+
     const email = session.user.email ?? "";
     const other = claimLocalData(session.user.id, email);
     if (other) {
@@ -56,6 +99,7 @@ export async function startCloud() {
             removeData: () => replaceLocalData(session.user.id, email),
         });
     }
+    setActiveMode("cloud");
     showBootShell();
     // Every model comes from the Fantasmai channel and runs on the API with credits; own channels and keys aren't used.
     // Plugins can't be installed, and installed third-party ones don't start on their own (they could reach the session).

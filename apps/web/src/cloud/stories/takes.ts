@@ -1,18 +1,40 @@
+import { useSyncExternalStore } from "react";
 import {
-    STORY_LIMITS, clipPrompt, generationJobResponseSchema, isFinishedStatus, keyframePrompt, keyframeRefs, renderAssetIds, renderRequestSchema, sheetPrompt,
-    shotClipSeconds, shotVoice, shotVoiceLine, storyAnimaticRequestSchema, storyAspectFor, storyClipRequestSchema, storyClipResolution,
-    storyImageModel, storyKeyframeRequestSchema, storyRenderRequestSchema, storyShots, storySheetRequestSchema, storySpeechModel, storyVideoModel, animaticPlan,
-    storyRenderPlan, newStoryId, type GenerationJob, type GenerationRequestInput, type ModelCatalogEntry, type RenderRequest, type Shot, type StoryRecord,
+    FALLBACK_CLIP_SECONDS, RENDER_MODEL_ID, STORY_LIMITS, animaticPlan, browserRenderSettleResponseSchema, browserRenderStartResponseSchema,
+    clipPrompt, generationJobResponseSchema, isFinishedStatus, keyframePrompt, keyframeRefs, newStoryId, renderAssetIds,
+    renderRequestSchema, renderSize, sheetPrompt, shotClipSeconds, shotVoice, shotVoiceLine, snapDuration, storyAnimaticRequestSchema,
+    storyAspectFor, storyClipRequestSchema, storyClipResolution, storyImageModel, storyKeyframeRequestSchema,
+    storyRenderPlan, storyRenderRequestSchema, storySheetRequestSchema, storyShots, storySpeechModel, storyVideoModel,
+    type GenerationJob, type GenerationRequestInput, type ModelCatalogEntry, type RenderRequest, type Shot, type StoryRecord,
 } from "@fantasmai/contracts";
+import type { ModelMediaInput } from "@infinite-canvas/shared/model-http";
+import { toast } from "sonner";
+import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { t } from "@workbench/lib/i18n";
+import { imageSizePresets } from "@workbench/lib/media-size";
+import { requestAudioGeneration } from "@workbench/services/api/audio";
+import { models } from "@workbench/services/api/models/runtime";
+import type { VideoGenerationResult } from "@workbench/services/api/models/types";
+import { createVideoGenerationTask, resolveGeneratedVideo, waitForVideoGenerationTask } from "@workbench/services/api/video";
+import { readMediaBlob } from "@workbench/services/file-storage";
+import { readImageBlob } from "@workbench/services/image-storage";
+import { callScriptsReady } from "@workbench/stores/use-call-script-store";
+import { channelWrites, resolveModelRequestConfig, useConfigStore } from "@workbench/stores/use-config-store";
+import type { ReferenceImage } from "@workbench/types/image";
 import { CloudApiError, cloudJson } from "../api";
 import { refreshActiveJobs } from "../active-jobs";
 import { catalogEntries, catalogEntry } from "../channels";
 import { refreshCredits } from "../credits";
+import { isOwnKeyMode } from "../mode";
 import { discard, uploadTemporary, uploadableImage } from "../models";
 import { findFile, lastFrame, readFile, saveFile } from "./files";
 import { addTake, applyShotUpdate, deriveStory, updateTake, type LocalStory, type LocalTake, type TakeTarget } from "./local-model";
-import { changeStory, readStory, storyFiles, whenFilesLoaded } from "./local-store";
+import { changeStory, fileDurationSec, libraryAsset, readStory, storyFiles, whenFilesLoaded } from "./local-store";
+import { ownKeySpeechVoice, pickOwnKeyModel } from "./own-key";
+import {
+    BrowserRenderCanceledError, BrowserRenderUnsupportedError, acquireWakeLock, checkBrowserRenderSupport,
+    renderInBrowser, type BrowserRenderPhase,
+} from "./render";
 
 /**
  * Takes of a story kept in this browser: each is an ordinary generation (or render) on the server, built here the way
@@ -80,6 +102,111 @@ async function record(storyId: string, job: GenerationJob, take: Omit<LocalTake,
     return { story: deriveStory(doc, storyFiles()), takeId: local.id, jobId: job.id };
 }
 
+// ── Own-key takes (run directly via workbench channel scripts & browser adapters) ──
+
+const activeLocalTakes = new Set<string>();
+const localTakeLockName = (takeId: string) => `fantasmai-story-local-take:${takeId}`;
+
+function localMediaInput(assetId: string): ModelMediaInput {
+    const asset = libraryAsset(assetId);
+    if (!asset || asset.kind !== "image") throw refused("NOT_FOUND");
+    return { storageKey: asset.data.storageKey, url: asset.data.dataUrl };
+}
+
+function localReferenceImage(assetId: string): ReferenceImage {
+    const asset = libraryAsset(assetId);
+    if (!asset || asset.kind !== "image") throw refused("NOT_FOUND");
+    return {
+        id: assetId,
+        name: asset.title || assetId,
+        type: asset.data.mimeType || "image/png",
+        storageKey: asset.data.storageKey,
+        dataUrl: asset.data.dataUrl,
+    };
+}
+
+async function resultImageToBlob(source: string): Promise<Blob> {
+    return readImageBlob(undefined, source);
+}
+
+async function resultAudioToBlob(source: Blob | string): Promise<Blob> {
+    return source instanceof Blob ? source : readMediaBlob(undefined, source);
+}
+
+async function resultVideoToBlob(result: VideoGenerationResult): Promise<Blob> {
+    const resolved = await resolveGeneratedVideo(result);
+    if ("external" in resolved) return readMediaBlob(undefined, resolved.external.url);
+    return resolved.input instanceof Blob ? resolved.input : readMediaBlob(undefined, resolved.input);
+}
+
+async function runOwnKeyTake(
+    storyId: string,
+    take: Omit<LocalTake, "id" | "status" | "credits" | "jobId" | "createdAt">,
+    execute: () => Promise<Blob>,
+): Promise<TakeStart> {
+    const takeId = newStoryId("tk");
+    activeLocalTakes.add(takeId);
+
+    let lockReady!: () => void;
+    const lockAcquired = new Promise<void>((resolve) => { lockReady = resolve; });
+    let decideRun!: (proceed: boolean) => void;
+    const readyToRun = new Promise<boolean>((resolve) => { decideRun = resolve; });
+
+    const runWithLock = async (task: () => Promise<void>) => {
+        if (typeof navigator !== "undefined" && navigator.locks) {
+            await navigator.locks.request(localTakeLockName(takeId), task);
+        } else {
+            await task();
+        }
+    };
+
+    void runWithLock(async () => {
+        lockReady();
+        try {
+            if (!(await readyToRun)) return;
+            const blob = await execute();
+            const latest = await readStory(storyId);
+            const assetId = await saveFile(blob, {
+                kind: take.kind,
+                title: fileTitle(latest, take.target),
+                metadata: { story: storyId, target: take.target, modelId: take.modelId },
+            });
+            const durationSec = fileDurationSec(libraryAsset(assetId));
+            await settle(storyId, takeId, {
+                status: "succeeded",
+                assetId,
+                credits: 0,
+                ...(durationSec ? { durationSec } : {}),
+            });
+        } catch (error) {
+            console.warn("[stories] own-key take failed", takeId, error);
+            const message = error instanceof Error && error.message ? error.message : t("errors:PROVIDER_FAILED");
+            toast.error(message, workbenchMessageOptions.error);
+            await settle(storyId, takeId, { status: "failed", errorCode: "PROVIDER_FAILED", credits: 0 }).catch(() => undefined);
+        } finally {
+            activeLocalTakes.delete(takeId);
+        }
+    });
+
+    await lockAcquired;
+    const local: LocalTake = { ...take, id: takeId, status: "running", credits: 0, createdAt: new Date().toISOString() };
+    let doc: LocalStory | undefined;
+    try {
+        doc = await changeStory(storyId, (saved) => addTake(saved, local));
+    } catch (error) {
+        activeLocalTakes.delete(takeId);
+        decideRun(false);
+        throw error;
+    }
+    if (!doc) {
+        activeLocalTakes.delete(takeId);
+        decideRun(false);
+        throw refused("NOT_FOUND");
+    }
+    decideRun(true);
+    return { story: deriveStory(doc, storyFiles()), takeId, jobId: takeId };
+}
+
 // ── Starting takes (the server's StoryService.generate*, for a story kept here) ──
 
 export async function generateSheet(storyId: string, input: unknown): Promise<TakeStart> {
@@ -88,6 +215,28 @@ export async function generateSheet(storyId: string, input: unknown): Promise<Ta
     const item = (request.target === "character" ? story.cast : story.locations).find((entry) => entry.id === request.targetId);
     if (!item) throw refused("NOT_FOUND");
     if (item.locked) throw refused("VALIDATION_FAILED");
+    if (isOwnKeyMode()) {
+        await Promise.all([callScriptsReady, channelWrites.flush()]);
+        const config = useConfigStore.getState().config;
+        const modelValue = pickOwnKeyModel(config, "image", request.modelId);
+        if (!modelValue) throw refused("MODEL_UNAVAILABLE");
+        const call = resolveModelRequestConfig(config, modelValue);
+        const refs = [...new Set([...item.refAssetIds, ...story.style.refAssetIds])].slice(0, STORY_LIMITS.maxRefAssets);
+        const images = refs.map(localMediaInput);
+        const prompt = sheetPrompt(story, request.target, item, { note: request.note, withRefs: refs.length > 0 });
+        // A character's three views sit side by side; a place is framed like the story.
+        const aspect = request.target === "character" ? "16:9" : story.aspect;
+        const size = imageSizePresets["1k"][aspect] ?? "1024x1024";
+        return runOwnKeyTake(
+            storyId,
+            { target: request.target, targetId: item.id, kind: "image", modelId: modelValue, prompt },
+            async () => {
+                const results = await models.generateImages({ call, prompt, images, options: { size, ratio: aspect, resolution: "1K", count: 1 } });
+                if (!results[0]) throw new Error(t("errors:PROVIDER_FAILED"));
+                return resultImageToBlob(results[0]);
+            },
+        );
+    }
     const model = imageModel(request.modelId);
     const refs = [...new Set([...item.refAssetIds, ...story.style.refAssetIds])].slice(0, model.maxReferenceImages ?? STORY_LIMITS.maxRefAssets);
     const uploaded = await upload(refs);
@@ -104,6 +253,26 @@ export async function generateKeyframe(storyId: string, shotId: string, input: u
     const request = storyKeyframeRequestSchema.parse(input);
     const story = await current(storyId);
     const { scene, shot } = shotIn(story, shotId);
+    if (isOwnKeyMode()) {
+        await Promise.all([callScriptsReady, channelWrites.flush()]);
+        const config = useConfigStore.getState().config;
+        const modelValue = pickOwnKeyModel(config, "image", request.modelId);
+        if (!modelValue) throw refused("MODEL_UNAVAILABLE");
+        const call = resolveModelRequestConfig(config, modelValue);
+        const refs = keyframeRefs(story, scene, shot, STORY_LIMITS.maxRefAssets);
+        const images = refs.map(localMediaInput);
+        const prompt = keyframePrompt(story, scene, shot, { note: request.note, withRefs: refs.length > 0 });
+        const size = imageSizePresets["1k"][story.aspect] ?? "1024x1024";
+        return runOwnKeyTake(
+            storyId,
+            { target: "shot", targetId: shot.id, kind: "image", modelId: modelValue, prompt },
+            async () => {
+                const results = await models.generateImages({ call, prompt, images, options: { size, ratio: story.aspect, resolution: "1K", count: 1 } });
+                if (!results[0]) throw new Error(t("errors:PROVIDER_FAILED"));
+                return resultImageToBlob(results[0]);
+            },
+        );
+    }
     const model = imageModel(request.modelId);
     const refs = keyframeRefs(story, scene, shot, model.maxReferenceImages ?? STORY_LIMITS.maxRefAssets);
     const uploaded = await upload(refs);
@@ -114,14 +283,33 @@ export async function generateKeyframe(storyId: string, shotId: string, input: u
     return record(storyId, job, { target: "shot", targetId: shot.id, kind: "image", modelId: model.id, prompt });
 }
 
-export async function generateVoiceLine(storyId: string, shotId: string): Promise<TakeStart> {
+export async function generateVoiceLine(storyId: string, shotId: string, modelId?: string): Promise<TakeStart> {
     const story = await current(storyId);
     const { shot } = shotIn(story, shotId);
     const text = shotVoiceLine(shot);
     if (!text) throw refused("VALIDATION_FAILED");
+    const voice = shotVoice(story, shot);
+    if (isOwnKeyMode()) {
+        await Promise.all([callScriptsReady, channelWrites.flush()]);
+        const config = useConfigStore.getState().config;
+        const modelValue = pickOwnKeyModel(config, "audio", modelId);
+        if (!modelValue) throw refused("MODEL_UNAVAILABLE");
+        resolveModelRequestConfig(config, modelValue);
+        const audioConfig = {
+            ...config,
+            model: modelValue,
+            audioModel: modelValue,
+            audioVoice: ownKeySpeechVoice(voice),
+            audioFormat: config.audioFormat || "mp3",
+        };
+        return runOwnKeyTake(
+            storyId,
+            { target: "voice", targetId: shot.id, kind: "audio", modelId: modelValue, prompt: text, voice },
+            async () => resultAudioToBlob(await requestAudioGeneration(audioConfig, text)),
+        );
+    }
     const model = catalogEntry(storySpeechModel([...catalogEntries()])?.id ?? "");
     if (!model?.enabled || !model.capabilities.includes("text_to_speech")) throw refused("MODEL_UNAVAILABLE");
-    const voice = shotVoice(story, shot);
     const job = await submit({ kind: "audio", modelId: model.id, text, voice, language: story.contentLocale });
     return record(storyId, job, { target: "voice", targetId: shot.id, kind: "audio", modelId: model.id, prompt: text, voice });
 }
@@ -130,6 +318,39 @@ export async function generateClip(storyId: string, shotId: string, input: unkno
     const request = storyClipRequestSchema.parse(input);
     let story = await current(storyId);
     let { scene, shot } = shotIn(story, shotId);
+    if (isOwnKeyMode()) {
+        await Promise.all([callScriptsReady, channelWrites.flush()]);
+        const config = useConfigStore.getState().config;
+        const modelValue = pickOwnKeyModel(config, "video", request.modelId);
+        if (!modelValue) throw refused("MODEL_UNAVAILABLE");
+        resolveModelRequestConfig(config, modelValue);
+        const continued = await continueFrame(storyId, story, shot);
+        if (continued) ({ story, scene, shot } = continued);
+        const firstFrame = continued?.frame ?? shot.keyframeAssetId;
+        if (!firstFrame) throw refused("VALIDATION_FAILED");
+        const refImage = localReferenceImage(firstFrame);
+        const prompt = clipPrompt(story, scene, shot, { note: request.note });
+        const seconds = snapDuration(shot.durationSec, FALLBACK_CLIP_SECONDS);
+        const videoConfig = {
+            ...config,
+            model: modelValue,
+            videoModel: modelValue,
+            size: story.aspect,
+            videoSeconds: String(seconds),
+            vquality: "720p",
+            videoGenerateAudio: "false",
+            videoMode: "frames",
+        };
+        return runOwnKeyTake(
+            storyId,
+            { target: "clip", targetId: shot.id, kind: "video", modelId: modelValue, prompt, firstFrame },
+            async () => {
+                const task = await createVideoGenerationTask(videoConfig, prompt, [refImage]);
+                const result = await waitForVideoGenerationTask(videoConfig, task);
+                return resultVideoToBlob(result);
+            },
+        );
+    }
     const model = catalogEntry(request.modelId ?? storyVideoModel([...catalogEntries()])?.id ?? "");
     if (!model?.enabled || !model.capabilities.includes("image_to_video_first")) throw refused("MODEL_UNAVAILABLE");
     const continued = await continueFrame(storyId, story, shot);
@@ -173,41 +394,225 @@ async function continueFrame(storyId: string, story: StoryRecord, shot: Shot) {
     return { story: next, ...shotIn(next, shot.id), frame };
 }
 
-// ── The animatic and the render, on the server until the browser renders them ──
+// ── The animatic and the render, rendered directly in this browser ──────────
 
-async function startRender(storyId: string, target: "animatic" | "render", resolution: "720p" | "1080p"): Promise<TakeStart> {
+export type ActiveBrowserRender = {
+    takeId: string;
+    phase: BrowserRenderPhase;
+    progress: number;
+    cancel: () => void;
+};
+
+const activeRenders = new Map<string, ActiveBrowserRender>();
+const renderListeners = new Set<() => void>();
+let unloadGuarded = false;
+
+const preventUnload = (event: BeforeUnloadEvent) => {
+    event.preventDefault();
+    event.returnValue = "";
+};
+
+function syncUnloadGuard() {
+    if (typeof window === "undefined") return;
+    if (activeRenders.size > 0 && !unloadGuarded) {
+        window.addEventListener("beforeunload", preventUnload);
+        unloadGuarded = true;
+    } else if (activeRenders.size === 0 && unloadGuarded) {
+        window.removeEventListener("beforeunload", preventUnload);
+        unloadGuarded = false;
+    }
+}
+
+function setActiveRender(key: string, entry: ActiveBrowserRender | undefined) {
+    if (entry) activeRenders.set(key, entry);
+    else activeRenders.delete(key);
+    syncUnloadGuard();
+    for (const listener of renderListeners) listener();
+}
+
+function updateActiveRender(key: string, phase: BrowserRenderPhase, progress: number) {
+    const entry = activeRenders.get(key);
+    if (!entry) return;
+    if (entry.phase === phase && Math.abs(entry.progress - progress) < 0.005 && progress < 1) return;
+    setActiveRender(key, { ...entry, phase, progress });
+}
+
+/** Live phase, progress and cancel handle for an in-browser animatic or final render in this tab. */
+export function useActiveRender(storyId: string, target: "animatic" | "render"): ActiveBrowserRender | undefined {
+    const key = `${storyId}:${target}`;
+    return useSyncExternalStore(
+        (listener) => {
+            renderListeners.add(listener);
+            return () => { renderListeners.delete(listener); };
+        },
+        () => activeRenders.get(key),
+        () => undefined,
+    );
+}
+
+async function finishBrowserRender(holdId: string, durationSec: number) {
+    const path = `/v1/renders/browser/${encodeURIComponent(holdId)}/finish`;
+    for (let attempt = 0; ; attempt++) {
+        try {
+            const { render } = await cloudJson(path, browserRenderSettleResponseSchema, {
+                method: "POST",
+                body: JSON.stringify({ durationSec }),
+                headers: { "Content-Type": "application/json" },
+            });
+            return render;
+        } catch (error) {
+            const retryable = error instanceof CloudApiError
+                ? (error.code === "NETWORK" || (error.status !== undefined && error.status >= 500))
+                : true;
+            if (!retryable || attempt >= 2) throw error;
+            await pause(2_000);
+        }
+    }
+}
+
+async function cancelBrowserRenderHold(holdId: string): Promise<void> {
+    await cloudJson(`/v1/renders/browser/${encodeURIComponent(holdId)}/cancel`, browserRenderSettleResponseSchema, {
+        method: "POST",
+    }).catch(() => undefined);
+}
+
+const renderLockName = (takeId: string) => `fantasmai-browser-render:${takeId}`;
+
+async function startBrowserRender(storyId: string, target: "animatic" | "render", resolution: "720p" | "1080p"): Promise<TakeStart> {
+    const renderKey = `${storyId}:${target}`;
+    if (activeRenders.has(renderKey)) throw refused("VALIDATION_FAILED");
+
     const story = await current(storyId);
     const plan = target === "animatic" ? animaticPlan(story, resolution) : storyRenderPlan(story, resolution);
     if (!plan) throw refused("VALIDATION_FAILED");
-    const request = renderRequestSchema.parse(plan.request);
-    const ids = renderAssetIds(request);
-    const images = new Set(request.clips.filter((clip) => storyFiles().has(clip.assetId, "image")).map((clip) => clip.assetId));
-    const uploaded = new Map([
-        ...await upload(ids.filter((id) => images.has(id))),
-        ...await upload(ids.filter((id) => !images.has(id)), "media"),
-    ]);
-    const server: RenderRequest = {
-        ...request,
-        clips: request.clips.map((clip) => ({ ...clip, assetId: uploaded.get(clip.assetId)!, ...(clip.voiceAssetId ? { voiceAssetId: uploaded.get(clip.voiceAssetId)! } : {}) })),
-        ...(request.music ? { music: { ...request.music, assetId: uploaded.get(request.music.assetId)! } } : {}),
-        keep: false,
-    };
-    const send = (body: RenderRequest) => cloudJson("/v1/renders", generationJobResponseSchema, {
-        method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" },
-    });
-    let job: GenerationJob;
-    try {
-        ({ job } = await send(server));
-    } catch (error) {
-        // A server whose FFmpeg can't draw captions makes it without them, carried by its voice lines (as for stored stories).
-        if (!(error instanceof CloudApiError && error.code === "VALIDATION_FAILED" && server.captions.length)) throw error;
-        ({ job } = await send({ ...server, captions: [] }));
+    const request: RenderRequest = renderRequestSchema.parse(plan.request);
+
+    const size = renderSize(request.aspectRatio ?? story.aspect, request.resolution);
+    if (!(await checkBrowserRenderSupport(size))) {
+        throw new BrowserRenderUnsupportedError(t("workbench:cloud.stories.render.unsupportedBrowser"));
     }
-    return record(storyId, job, { target, targetId: storyId, kind: "video", modelId: job.modelId, prompt: request.title });
+    if (activeRenders.has(renderKey)) throw refused("VALIDATION_FAILED");
+
+    const ownKey = isOwnKeyMode();
+    const held = ownKey
+        ? undefined
+        : (await cloudJson("/v1/renders/browser", browserRenderStartResponseSchema, {
+            method: "POST",
+            body: JSON.stringify({ durationSec: plan.durationSec, resolution: request.resolution, title: request.title, target }),
+            headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+        })).render;
+    if (held) void refreshCredits();
+
+    const takeId = newStoryId("tk");
+    const controller = new AbortController();
+    setActiveRender(renderKey, { takeId, phase: "preparing", progress: 0, cancel: () => controller.abort() });
+
+    let lockReady!: () => void;
+    const lockAcquired = new Promise<void>((resolve) => { lockReady = resolve; });
+    let decideRun!: (proceed: boolean) => void;
+    const readyToRun = new Promise<boolean>((resolve) => { decideRun = resolve; });
+
+    const runWithLock = async (task: () => Promise<void>) => {
+        if (typeof navigator !== "undefined" && navigator.locks) {
+            await navigator.locks.request(renderLockName(takeId), task);
+        } else {
+            await task();
+        }
+    };
+
+    void runWithLock(async () => {
+        lockReady();
+        let releaseWakeLock = () => {};
+        try {
+            if (!(await readyToRun)) {
+                if (held) {
+                    await cancelBrowserRenderHold(held.id);
+                    void refreshCredits();
+                }
+                return;
+            }
+            releaseWakeLock = await acquireWakeLock(controller.signal);
+            const result = await renderInBrowser(request, {
+                signal: controller.signal,
+                onProgress: ({ phase, progress }) => updateActiveRender(renderKey, phase, progress),
+            });
+            const latest = await readStory(storyId);
+            const assetId = await saveFile(result.blob, {
+                kind: "video",
+                title: fileTitle(latest ?? story, target),
+                durationSec: result.durationSec,
+                metadata: { story: storyId, target, modelId: RENDER_MODEL_ID, parentAssetIds: renderAssetIds(request), renderedIn: "browser" },
+            });
+            if (!held) {
+                await settle(storyId, takeId, {
+                    status: "succeeded",
+                    assetId,
+                    credits: 0,
+                    durationSec: result.durationSec,
+                    holdId: undefined,
+                });
+                return;
+            }
+            const settled = await finishBrowserRender(held.id, result.durationSec);
+            if (settled.status !== "succeeded") {
+                await settle(storyId, takeId, { status: "canceled", credits: 0, holdId: undefined }).catch(() => undefined);
+                void refreshCredits();
+                return;
+            }
+            await settle(storyId, takeId, {
+                status: "succeeded",
+                assetId,
+                credits: settled.chargedCredits,
+                durationSec: result.durationSec,
+                holdId: undefined,
+            }, settled.chargedCredits);
+            void refreshCredits();
+        } catch (error) {
+            const canceled = controller.signal.aborted
+                || error instanceof BrowserRenderCanceledError
+                || (error instanceof DOMException && error.name === "AbortError");
+            if (!canceled) console.warn("[stories] browser render failed", takeId, error);
+            if (held) await cancelBrowserRenderHold(held.id);
+            await settle(storyId, takeId, { status: canceled ? "canceled" : "failed", credits: 0, holdId: undefined }).catch(() => undefined);
+            if (held) void refreshCredits();
+        } finally {
+            releaseWakeLock();
+            if (activeRenders.get(renderKey)?.takeId === takeId) setActiveRender(renderKey, undefined);
+        }
+    });
+
+    await lockAcquired;
+    const local: LocalTake = {
+        id: takeId,
+        target,
+        targetId: storyId,
+        kind: "video",
+        modelId: RENDER_MODEL_ID,
+        prompt: request.title,
+        status: "running",
+        credits: held?.credits ?? 0,
+        ...(held ? { holdId: held.id } : {}),
+        createdAt: new Date().toISOString(),
+    };
+    let doc: LocalStory | undefined;
+    try {
+        doc = await changeStory(storyId, (saved) => addTake(saved, local));
+    } catch (error) {
+        if (activeRenders.get(renderKey)?.takeId === takeId) setActiveRender(renderKey, undefined);
+        decideRun(false);
+        throw error;
+    }
+    if (!doc) {
+        if (activeRenders.get(renderKey)?.takeId === takeId) setActiveRender(renderKey, undefined);
+        decideRun(false);
+        throw refused("NOT_FOUND");
+    }
+    decideRun(true);
+    return { story: deriveStory(doc, storyFiles()), takeId, jobId: held?.id ?? takeId };
 }
 
-export const renderAnimatic = (storyId: string, input: unknown) => startRender(storyId, "animatic", storyAnimaticRequestSchema.parse(input).resolution);
-export const renderStory = (storyId: string, input: unknown) => startRender(storyId, "render", storyRenderRequestSchema.parse(input).resolution);
+export const renderAnimatic = (storyId: string, input: unknown) => startBrowserRender(storyId, "animatic", storyAnimaticRequestSchema.parse(input).resolution);
+export const renderStory = (storyId: string, input: unknown) => startBrowserRender(storyId, "render", storyRenderRequestSchema.parse(input).resolution);
 
 // ── Following takes until their files are here ──────────────────────────────
 
@@ -217,7 +622,64 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Follows every take of the story still being made that this page isn't following yet (started before it opened, say). */
 export function followTakes(story: LocalStory) {
-    for (const take of story.takes) if (running(take) && take.jobId && !following.has(take.id)) void follow(story.id, take.id);
+    const ownKey = isOwnKeyMode();
+    for (const take of story.takes) {
+        if (!running(take) || following.has(take.id)) continue;
+        if (take.jobId) {
+            if (!ownKey) void follow(story.id, take.id);
+        } else if (take.target === "animatic" || take.target === "render") {
+            if (take.holdId && ownKey) continue;
+            const active = activeRenders.get(`${story.id}:${take.target}`);
+            if (active?.takeId !== take.id) void cleanupOrphanedRender(story.id, take);
+        } else if (!activeLocalTakes.has(take.id)) {
+            void cleanupOrphanedLocalTake(story.id, take);
+        }
+    }
+}
+
+async function cleanupOrphanedLocalTake(storyId: string, take: LocalTake) {
+    if (following.has(take.id)) return;
+    following.add(take.id);
+    try {
+        const cleanup = async () => {
+            await settle(storyId, take.id, { status: "failed", errorCode: "PROVIDER_FAILED", credits: 0 }).catch(() => undefined);
+        };
+        if (typeof navigator !== "undefined" && navigator.locks) {
+            await navigator.locks.request(localTakeLockName(take.id), { ifAvailable: true }, async (lock) => {
+                if (lock) await cleanup();
+            });
+        } else {
+            await cleanup();
+        }
+    } catch (error) {
+        console.warn("[stories] cleanup of interrupted own-key take failed", take.id, error);
+    } finally {
+        following.delete(take.id);
+    }
+}
+
+async function cleanupOrphanedRender(storyId: string, take: LocalTake) {
+    if (following.has(take.id)) return;
+    following.add(take.id);
+    try {
+        const cleanup = async () => {
+            const hasCloudHold = Boolean(take.holdId && !isOwnKeyMode());
+            if (hasCloudHold && take.holdId) await cancelBrowserRenderHold(take.holdId);
+            await settle(storyId, take.id, { status: "canceled", credits: 0, holdId: undefined }).catch(() => undefined);
+            if (hasCloudHold) void refreshCredits();
+        };
+        if (typeof navigator !== "undefined" && navigator.locks) {
+            await navigator.locks.request(renderLockName(take.id), { ifAvailable: true }, async (lock) => {
+                if (lock) await cleanup();
+            });
+        } else {
+            await cleanup();
+        }
+    } catch (error) {
+        console.warn("[stories] cleanup of interrupted browser render failed", take.id, error);
+    } finally {
+        following.delete(take.id);
+    }
 }
 
 /** One tab follows a take (a Web Lock per take); another takes over if that tab closes. */

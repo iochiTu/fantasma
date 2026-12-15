@@ -32,6 +32,8 @@ export type LocalTake = {
     credits: number;
     /** The server job while it runs and until its file is saved here. */
     jobId?: string;
+    /** The server credit hold for a browser render while it runs; cleared on settle. */
+    holdId?: string;
     /** The file in this browser (an asset of the workbench's Library). */
     assetId?: string;
     /** A clip's first frame: the keyframe (a local file) it was made from. */
@@ -472,7 +474,7 @@ export function renameFiles(doc: LocalStory, files: ReadonlyMap<string, string>,
     const takes = doc.takes.flatMap((take): LocalTake[] => {
         const assetId = file(take.assetId);
         if (take.status !== "succeeded" || !assetId) return [];
-        const { jobId: _jobId, firstFrame, ...rest } = take;
+        const { jobId: _jobId, holdId: _holdId, firstFrame, ...rest } = take;
         const frame = file(firstFrame);
         const targetId = take.target === "animatic" || take.target === "render" ? id : take.targetId;
         return [{ ...rest, targetId, assetId, ...(frame ? { firstFrame: frame } : {}) }];

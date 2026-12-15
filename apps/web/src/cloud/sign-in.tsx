@@ -1,6 +1,6 @@
 import "@infinite-canvas/workbench/styles/app.css";
 import type { Session } from "@supabase/supabase-js";
-import { Moon, Sun } from "lucide-react";
+import { KeyRound, Moon, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Trans, useTranslation } from "react-i18next";
@@ -20,7 +20,7 @@ const iconButton = "inline-flex size-7 cursor-pointer items-center justify-cente
 const RESEND_AFTER_SEC = 60;
 
 /** Email sign-in with a one-time code, shown before the workbench starts. */
-function SignInScreen({ invited, onSignedIn }: { invited: boolean; onSignedIn: (session: Session) => void }) {
+function SignInScreen({ invited, onSignedIn, onOwnKey }: { invited: boolean; onSignedIn: (session: Session) => void; onOwnKey?: () => void }) {
     const { t, i18n } = useTranslation(["workbench", "common", "errors"]);
     const [step, setStep] = useState<"email" | "code">("email");
     const [email, setEmail] = useState("");
@@ -136,20 +136,33 @@ function SignInScreen({ invited, onSignedIn }: { invited: boolean; onSignedIn: (
                     privacy: <a className="underline underline-offset-2 hover:text-foreground" href={legalUrl("privacy", i18n.language)} target="_blank" rel="noreferrer" />,
                 }} />
             </p>
+            {onOwnKey ? <div className="mt-6 border-t border-border pt-5">
+                <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={onOwnKey}>
+                    <KeyRound className="size-4" aria-hidden />{t("cloud.ownKey.useOwnKeys")}
+                </Button>
+                <p className="mt-2 text-xs text-muted-foreground">{t("cloud.ownKey.signInHint")}</p>
+            </div> : null}
         </main>
     </div>;
 }
 
-/** Shows the sign-in screen in place of the app and resolves once the user has signed in. */
-export function showSignIn({ invited = false }: { invited?: boolean } = {}): Promise<Session> {
+export type SignInChoice = { kind: "cloud"; session: Session } | { kind: "own-key" };
+
+/** Shows the sign-in screen in place of the app and resolves once the user signs in or chooses Own-key mode. */
+export function showSignIn({ invited = false, allowOwnKey = true }: { invited?: boolean; allowOwnKey?: boolean } = {}): Promise<SignInChoice> {
     const initialTheme = useThemeStore.getState().baseTheme;
     document.documentElement.classList.toggle("dark", initialTheme === "dark");
     document.documentElement.style.colorScheme = initialTheme;
     const root = createRoot(document.getElementById("root")!);
     return new Promise((resolve) => {
-        root.render(<SignInScreen invited={invited} onSignedIn={(session) => {
+        const done = (choice: SignInChoice) => {
             root.unmount();
-            resolve(session);
-        }} />);
+            resolve(choice);
+        };
+        root.render(<SignInScreen
+            invited={invited}
+            onSignedIn={(session) => done({ kind: "cloud", session })}
+            onOwnKey={allowOwnKey ? () => done({ kind: "own-key" }) : undefined}
+        />);
     });
 }
