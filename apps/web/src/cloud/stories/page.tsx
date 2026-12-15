@@ -9,12 +9,13 @@ import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { t } from "@workbench/lib/i18n";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import { Dialog } from "radix-ui";
-import { Clapperboard, Loader2, Plus, Trash2 } from "lucide-react";
+import { Clapperboard, Loader2, Plus, Smartphone, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { storiesApi } from "./api";
+import { storiesApi, useAsset } from "./api";
+import { PhoneImportDialog } from "./phone";
 import { STYLE_PRESETS } from "./cast";
 import { useStories } from "./state";
 import { Storyboard, problemText } from "./storyboard";
@@ -50,6 +51,7 @@ function StoryList({ onOpen }: { onOpen: (id: string, view?: string) => void }) 
     const { stories, error, reload } = useStories();
     const [params, setParams] = useSearchParams();
     const [createOpen, setCreateOpen] = useState(() => params.get("new") === "1");
+    const [phoneOpen, setPhoneOpen] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<StorySummary | null>(null);
     const [deleting, setDeleting] = useState(false);
 
@@ -85,9 +87,14 @@ function StoryList({ onOpen }: { onOpen: (id: string, view?: string) => void }) 
                 <h1 className="studio-title">{translate("cloud.stories.title")}</h1>
                 <p className="text-sm text-muted-foreground">{translate("cloud.stories.listHint")}</p>
             </div>
-            <Button type="button" onClick={() => setCreateOpen(true)}>
-                <Plus className="size-4" aria-hidden />{translate("cloud.stories.newStory")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" variant="outline" onClick={() => setPhoneOpen(true)}>
+                    <Smartphone className="size-4" aria-hidden />{translate("cloud.stories.phone.button")}
+                </Button>
+                <Button type="button" onClick={() => setCreateOpen(true)}>
+                    <Plus className="size-4" aria-hidden />{translate("cloud.stories.newStory")}
+                </Button>
+            </div>
         </header>
 
         {error && !stories ? <div className="flex flex-col items-start gap-3">
@@ -104,6 +111,8 @@ function StoryList({ onOpen }: { onOpen: (id: string, view?: string) => void }) 
                     <Plus className="size-4" aria-hidden />{translate("cloud.stories.newStory")}
                 </Button>
             </div>}
+
+        <PhoneImportDialog open={phoneOpen} onOpenChange={setPhoneOpen} onOpenStory={(id) => onOpen(id)} />
 
         <NewStoryDialog open={createOpen} onOpenChange={setCreateOpen} locale={i18n.language}
             onCreated={(createdId) => { setCreateOpen(false); onOpen(createdId, "script"); }} />
@@ -223,6 +232,7 @@ function NewStoryDialog({ open, onOpenChange, locale, onCreated }: {
 
 function StoryItem({ story, onOpen, onDelete }: { story: StorySummary; onOpen: () => void; onDelete: () => void }) {
     const { t: translate, i18n } = useTranslation(["workbench", "common", "story"]);
+    const cover = useAsset(story.coverAssetId);
     const details = [
         translate(`story:steps.${story.step}`),
         translate("cloud.stories.shots", { count: story.shotCount }),
@@ -231,8 +241,8 @@ function StoryItem({ story, onOpen, onDelete }: { story: StorySummary; onOpen: (
     ].filter(Boolean);
     return <li className="group flex items-start gap-2 rounded-lg border border-border bg-card transition hover:bg-accent/40">
         <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-4 p-4 text-left">
-            {story.coverUrl
-                ? <img src={story.coverUrl} alt="" draggable={false} className="mt-0.5 size-14 shrink-0 rounded-md bg-muted object-cover" />
+            {cover
+                ? <img src={cover.thumbnailUrl ?? cover.url} alt="" draggable={false} className="mt-0.5 size-14 shrink-0 rounded-md bg-muted object-cover" />
                 : <Clapperboard className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />}
             <span className="flex min-w-0 flex-col gap-1">
                 <span className="font-medium">{story.title || story.idea}</span>

@@ -13,16 +13,17 @@ import { useAssetStore } from "@workbench/stores/use-asset-store";
 import { useCanvasStore } from "@workbench/stores/canvas/use-canvas-store";
 import { useConfigStore } from "@workbench/stores/use-config-store";
 import { useBrowserStorage } from "./storage";
+import { exportStories, restoreStories } from "./stories/backup";
 
-type Busy = "canvases" | "library" | "restore";
+type Busy = "canvases" | "library" | "stories" | "restore";
 
 /** Today's date for a backup's file name (the file system's order, not the user's locale). */
 const stamp = () => new Date().toISOString().slice(0, 10);
 
 /**
  * The web app's work lives only in this browser, so the account menu offers backups: canvases and the Library
- * export in upstream's own formats (the same files the Canvases and Assets pages export and import), and either kind
- * of file restores here.
+ * export in upstream's own formats (the same files the Canvases and Assets pages export and import), stories in their
+ * own (`stories/backup.ts`, with the files they use), and any of them restores here.
  */
 export function BackupDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
     const { t } = useTranslation(["workbench", "common"]);
@@ -50,10 +51,15 @@ export function BackupDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         const { assets, folders } = useAssetStore.getState();
         await exportAssets(assets, `fantasmai-library-${stamp()}.zip`, signal, folders);
     });
+    const exportStoryBackup = () => run("stories", async (signal) => {
+        await exportStories(`fantasmai-stories-${stamp()}.zip`, signal);
+    });
     const restore = (picked: File) => run("restore", async (signal) => {
-        // A Library package names its files in assets.json; anything else must be a canvas archive.
+        // A Library package names its files in assets.json, a stories backup in stories.json; anything else must be a canvas archive.
         const count = await importAssetPackage(picked, signal).catch(() => null);
         if (count !== null) return t("cloud.backup.restoredFiles", { count });
+        const stories = await restoreStories(picked, signal);
+        if (stories !== null) return t("cloud.backup.restoredStories", { count: stories });
         const ids = await importProjectArchive(picked, signal);
         return t("cloud.backup.restoredCanvases", { count: ids.length });
     });
@@ -86,6 +92,9 @@ export function BackupDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                     </Button>
                     <Button type="button" variant="outline" disabled={Boolean(busy)} onClick={() => void exportLibrary()}>
                         {spinner("library") ?? <Download className="size-4" aria-hidden />}{t("cloud.backup.exportLibrary")}
+                    </Button>
+                    <Button type="button" variant="outline" disabled={Boolean(busy)} onClick={() => void exportStoryBackup()}>
+                        {spinner("stories") ?? <Download className="size-4" aria-hidden />}{t("cloud.backup.exportStories")}
                     </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">{t("cloud.backup.exportHint")}</p>

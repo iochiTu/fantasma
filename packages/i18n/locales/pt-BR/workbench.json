@@ -1125,9 +1125,9 @@
       "privacy": "Política de Privacidade",
       "terms": "Termos de Uso",
       "manageStorage": "Gerenciar armazenamento",
-      "storage": "As telas ficam neste navegador",
-      "storageUsed": "As telas ficam neste navegador ({{used}})",
-      "notPersisted": "O navegador pode apagá-las quando faltar espaço.",
+      "storage": "Seu trabalho fica neste navegador",
+      "storageUsed": "Seu trabalho fica neste navegador ({{used}})",
+      "notPersisted": "O navegador pode apagá-lo quando faltar espaço.",
       "backup": "Backup e restauração…",
       "deleteCloudCopy": "Excluir a cópia na nuvem…"
     },
@@ -1327,7 +1327,7 @@
     },
     "stories": {
       "title": "Histórias",
-      "listHint": "Escreva roteiros, defina elenco e visual, gere quadros-chave, falas e clipes e monte seu vídeo final.",
+      "listHint": "Escreva roteiros, defina elenco e visual, gere quadros-chave, falas e clipes e monte seu vídeo final. Suas histórias ficam guardadas neste navegador.",
       "empty": "Você ainda não tem histórias. Crie uma nova para rascunhar o roteiro, definir o visual e renderizar o vídeo.",
       "sidebarEmpty": "Nenhuma história ainda",
       "newStory": "Nova história",
@@ -1369,7 +1369,7 @@
         "progress": "{{running}} em andamento, {{waiting}} aguardando",
         "stop": "Parar de iniciar",
         "cost": "Custa {{credits}}.",
-        "hint": "Executa em segundo plano no servidor — você pode fechar esta aba.",
+        "hint": "Começa por esta página, poucos de cada vez, então deixe-a aberta até que todos tenham começado. Os que já começaram terminam mesmo se você fechá-la.",
         "start": "Começar"
       },
       "keyframes": {
@@ -1586,6 +1586,39 @@
         "unlock": "Desbloquear visual",
         "sheetNote": "Nota opcional para a próxima ficha de referência",
         "makeSheet": "Criar ficha"
+      },
+      "fileSource": "Histórias",
+      "saveFailed": "Não foi possível salvar o arquivo neste navegador.",
+      "files": {
+        "character": "Ficha de personagem",
+        "location": "Ficha de lugar",
+        "shot": "Quadro-chave",
+        "voice": "Fala",
+        "clip": "Clipe",
+        "animatic": "Animatic",
+        "render": "Vídeo final"
+      },
+      "phone": {
+        "button": "Do seu celular",
+        "title": "Copiar do seu celular",
+        "intro": "Histórias e arquivos feitos no app do celular ficam na sua conta. Copie os que quiser para este navegador: a cópia fica aqui, separada da do celular.",
+        "stories": "Histórias",
+        "files": "Arquivos",
+        "copy": "Copiar",
+        "copyAgain": "Copiar de novo",
+        "copied": "Copiado",
+        "starting": "Iniciando…",
+        "copying": "Copiando {{done}} de {{total}}…",
+        "storyCopied": "“{{title}}” agora está neste navegador.",
+        "open": "Abrir",
+        "skipped_one": "Não foi possível copiar {{count}} arquivo.",
+        "skipped_other": "Não foi possível copiar {{count}} arquivos.",
+        "fileCopied": "Copiado para a biblioteca deste navegador.",
+        "copyFailed": "Não foi possível copiar. Tente de novo.",
+        "noStories": "Ainda não há histórias feitas no seu celular.",
+        "noFiles": "A biblioteca do seu celular está vazia.",
+        "more": "Mostrar mais",
+        "loadFailed": "Não foi possível carregar o que há na sua conta."
       }
     },
     "cloudCopy": {
@@ -1597,7 +1630,7 @@
     },
     "backup": {
       "title": "Backup e restauração",
-      "intro": "Suas telas e os arquivos delas ficam só neste navegador. Se você limpar os dados do site ou perder este computador, eles se perdem, então exporte de vez em quando.",
+      "intro": "Suas telas, histórias e os arquivos delas ficam só neste navegador. Se você limpar os dados do site ou perder este computador, eles se perdem, então exporte de vez em quando.",
       "storageTitle": "Este navegador",
       "usage": "{{used}} usados, {{quota}} disponíveis",
       "persisted": "O navegador mantém seu trabalho mesmo quando falta espaço.",
@@ -1605,16 +1638,19 @@
       "exportTitle": "Exportar",
       "exportCanvases": "Exportar telas",
       "exportLibrary": "Exportar recursos",
+      "exportStories": "Exportar histórias",
       "exportHint": "Cada exportação baixa um arquivo .zip. Guarde-o em um lugar seguro, como outro disco.",
       "exportFailed": "Não foi possível exportar. Tente de novo.",
       "restoreTitle": "Restaurar",
       "restore": "Escolher um arquivo de backup…",
       "restoring": "Restaurando…",
-      "restoreHint": "Abre um .zip de telas ou de recursos exportado aqui ou na página de telas ou de recursos.",
+      "restoreHint": "Abre um .zip de telas, recursos ou histórias exportado aqui ou na página de telas ou de recursos.",
       "restoredFiles_one": "{{count}} arquivo restaurado.",
       "restoredFiles_other": "{{count}} arquivos restaurados.",
       "restoredCanvases_one": "{{count}} tela restaurada.",
       "restoredCanvases_other": "{{count}} telas restauradas.",
+      "restoredStories_one": "{{count}} história restaurada.",
+      "restoredStories_other": "{{count}} histórias restauradas.",
       "restoreFailed": "Esse arquivo não é um backup que este app consiga ler."
     },
     "otherAccount": {

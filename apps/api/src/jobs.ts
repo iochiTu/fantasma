@@ -582,7 +582,7 @@ export class JobRunner {
             parentAssetIds: job.parentAssetIds,
             apiKeyId: job.apiKeyId,
             // The client keeps the result itself (the web app): temporary, out of the Library, removed if never fetched.
-            expiresAt: "keep" in job.request && job.request.keep === false ? new Date(this.deps.now() + this.deps.config.temporaryFileTtlMs).toISOString() : undefined,
+            expiresAt: this.expiresAt(job),
         });
         // Not stored (the job ended meanwhile, or its account was deleted): don't leave the file behind.
         if (!stored) {
@@ -736,6 +736,7 @@ export class JobRunner {
                 jobId: job.id,
                 parentAssetIds: job.parentAssetIds,
                 apiKeyId: job.apiKeyId,
+                expiresAt: this.expiresAt(job),
             });
             if (!stored) {
                 void blobs.delete(storageKey).catch(() => undefined);
@@ -752,6 +753,11 @@ export class JobRunner {
             if (failure.retryable && task.attempts + 1 < MAX_ATTEMPTS) return store.reschedule(task, now() + backoffMs(task.attempts));
             await this.fail(task, "RENDER_FAILED", failure.message);
         }
+    }
+
+    /** When a result the client keeps itself (`keep: false`) is deleted if the client never fetches it. */
+    private expiresAt(job: JobRow): string | undefined {
+        return "keep" in job.request && job.request.keep === false ? new Date(this.deps.now() + this.deps.config.temporaryFileTtlMs).toISOString() : undefined;
     }
 
     private async handleError(task: TaskRow, error: unknown) {

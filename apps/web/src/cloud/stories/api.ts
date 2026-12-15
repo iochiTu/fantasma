@@ -1,99 +1,147 @@
 import {
-    assetResponseSchema, storyBatchResponseSchema, storyDraftResponseSchema, storyListResponseSchema, storyResponseSchema, storyTakeResponseSchema,
-    type Asset, type ShotUpdateRequestInput, type StoryBatchRequestInput, type StoryClipRequestInput, type StoryCreateRequestInput,
-    type StoryKeyframeRequestInput, type StoryRenderRequestInput, type StoryScriptRequestInput, type StorySheetRequestInput, type StoryUpdateRequestInput,
+    shotUpdateRequestSchema, storyCreateRequestSchema, storyOutlineDraftResponseSchema, storyScriptRequestSchema, storyShotsDraftResponseSchema, storyUpdateRequestSchema,
+    type ShotUpdateRequestInput, type StoryClipRequestInput, type StoryCreateRequestInput, type StoryDraftContextInput, type StoryKeyframeRequestInput,
+    type StoryRecord, type StoryRenderRequestInput, type StoryScriptRequestInput, type StorySheetRequestInput, type StorySummary, type StoryUpdateRequestInput,
 } from "@fantasmai/contracts";
-import { useEffect, useState } from "react";
-import { cloudFetch, cloudJson } from "../api";
+import { ZodError } from "zod";
+import { i18n, t } from "@workbench/lib/i18n";
+import { CloudApiError, cloudJson } from "../api";
+import { refreshCredits } from "../credits";
+import { loadFile, saveFile, useFile, type StoryFile } from "./files";
+import {
+    LocalStoryError, applyOutline, applyScript, applyShotUpdate, applyShots, applyUpdate, createStory, deriveStory, summarize, type LocalStory, type StoryFiles,
+} from "./local-model";
+import { changeStory, deleteStory, putStory, readStories, readStory, storyFiles, whenFilesLoaded } from "./local-store";
+import { generateClip, generateKeyframe, generateSheet, generateVoiceLine, renderAnimatic, renderStory } from "./takes";
 
-/** The `/v1/stories` routes the web uses (the phone has the same ones in `apps/mobile/src/api.ts`). */
-const path = (id: string, rest = "") => `/v1/stories/${encodeURIComponent(id)}${rest}`;
-const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
+/**
+ * The web's stories, kept in this browser (local-store.ts) with the same shape and rules as the API's `/v1/stories`
+ * routes the phone uses, so the screens read and change them the same way. The server only drafts (the text model)
+ * and makes takes (generations and renders); nothing else about a story leaves the browser.
+ */
 
-export const storiesApi = {
-    list: () => cloudJson("/v1/stories?limit=100", storyListResponseSchema),
-    get: (id: string) => cloudJson(path(id), storyResponseSchema),
-    create: (body: StoryCreateRequestInput) => cloudJson("/v1/stories", storyResponseSchema, json("POST", body)),
-    delete: async (id: string) => { await cloudFetch(path(id), { method: "DELETE" }); },
-    /** Changes name the version they were made on; STORY_CHANGED when another device changed the story first. */
-    update: (id: string, body: StoryUpdateRequestInput) => cloudJson(path(id), storyResponseSchema, json("PATCH", body)),
-    /** Replaces the script (scenes and shots, optionally cast and locations) in one versioned write. */
-    saveScript: (id: string, body: StoryScriptRequestInput) => cloudJson(path(id, "/script"), storyResponseSchema, json("PUT", body)),
-    /** Asks the text model to draft the outline (logline, cast, locations, scenes). */
-    draftScript: (id: string, version: number) => cloudJson(path(id, "/script/draft"), storyDraftResponseSchema, json("POST", { version })),
-    /** Asks the text model to draft one scene's shots. */
-    draftSceneShots: (id: string, sceneId: string, body: { version: number; note?: string; videoModelId?: string }) =>
-        cloudJson(path(id, `/scenes/${encodeURIComponent(sceneId)}/shots/draft`), storyDraftResponseSchema, json("POST", body)),
-    /** Starts a reference sheet for a character or location. */
-    generateSheet: (id: string, body: StorySheetRequestInput) => cloudJson(path(id, "/sheets"), storyTakeResponseSchema, json("POST", body)),
-    /** Picks a shot's keyframe or clip, or updates transition/trim/hidden. */
-    updateShot: (id: string, shotId: string, body: ShotUpdateRequestInput) => cloudJson(path(id, `/shots/${encodeURIComponent(shotId)}`), storyResponseSchema, json("PATCH", body)),
-    /** Starts a shot's keyframe (charged); the story comes back with it running. */
-    keyframe: (id: string, shotId: string, body: StoryKeyframeRequestInput) => cloudJson(path(id, `/shots/${encodeURIComponent(shotId)}/keyframes`), storyTakeResponseSchema, json("POST", body)),
-    /** Starts a shot's voice line, read in the speaker's or story's voice. */
-    voice: (id: string, shotId: string) => cloudJson(path(id, `/shots/${encodeURIComponent(shotId)}/voice`), storyTakeResponseSchema, json("POST", {})),
-    /** Starts a shot's clip from its keyframe (or, for a "continue" shot, from the end of the clip before it). */
-    clip: (id: string, shotId: string, body: StoryClipRequestInput) => cloudJson(path(id, `/shots/${encodeURIComponent(shotId)}/clip`), storyTakeResponseSchema, json("POST", body)),
-    /** Starts a server-driven background batch (keyframes, voice lines, or clips) that survives closing the tab. */
-    startBatch: (id: string, body: StoryBatchRequestInput) => cloudJson(path(id, "/batches"), storyBatchResponseSchema, json("POST", body)),
-    /** Cancels a running server-side story batch so no further shots are queued. */
-    cancelBatch: (id: string, batchId: string) => cloudJson(path(id, `/batches/${encodeURIComponent(batchId)}/cancel`), storyBatchResponseSchema, { method: "POST" }),
-    animatic: (id: string) => cloudJson(path(id, "/animatic"), storyTakeResponseSchema, json("POST", {})),
-    render: (id: string, body: StoryRenderRequestInput) => cloudJson(path(id, "/render"), storyTakeResponseSchema, json("POST", body)),
-    /** Uploads a file (reference image or music) as the user's asset. */
-    upload: (file: Blob) => cloudJson("/v1/assets", assetResponseSchema, { method: "POST", body: file, headers: { "Content-Type": file.type || "application/octet-stream" } }),
+const STATUS: Record<LocalStoryError["code"], number> = { NOT_FOUND: 404, STORY_CHANGED: 409, VALIDATION_FAILED: 422 };
+
+/** Refusals read like the API's: a CloudApiError with its code and the translated message. */
+function apiError(error: unknown): unknown {
+    if (error instanceof LocalStoryError) return new CloudApiError(error.code, t(`errors:${error.code}`), STATUS[error.code]);
+    if (error instanceof ZodError) return new CloudApiError("VALIDATION_FAILED", t("errors:VALIDATION_FAILED"), 422);
+    return error;
+}
+
+const local = <A extends unknown[], R>(run: (...args: A) => Promise<R>) => async (...args: A): Promise<R> => {
+    try { return await run(...args); } catch (error) { throw apiError(error); }
 };
 
-// ── Assets: a story names files by id; their links are signed and expire, so they're fetched (and refetched) here ──
-
-const REFRESH_BEFORE_MS = 60_000;
-const assets = new Map<string, Promise<Asset>>();
-
-/** Populates the asset cache from embedded story asset maps so UI cards avoid N+1 fetches. */
-export function primeAssets(records: Record<string, Asset> | undefined) {
-    if (!records) return;
-    for (const [id, asset] of Object.entries(records)) {
-        assets.set(id, Promise.resolve(asset));
-    }
+async function stored(id: string): Promise<LocalStory> {
+    await whenFilesLoaded();
+    const doc = await readStory(id);
+    if (!doc) throw new LocalStoryError("NOT_FOUND");
+    return doc;
 }
 
-/** An asset with a link that is still good for at least a minute. */
-export function loadAsset(id: string): Promise<Asset> {
-    const cached = assets.get(id);
-    if (cached) return cached.then((asset) => Date.parse(asset.urlExpiresAt) - Date.now() > REFRESH_BEFORE_MS ? asset : refetch(id));
-    return refetch(id);
+/** One change to a story, refused with STORY_CHANGED when it isn't at `version` any more (another tab changed it). */
+async function edit(id: string, version: number, change: (doc: LocalStory, files: StoryFiles, now: string) => LocalStory): Promise<{ story: StoryRecord }> {
+    await whenFilesLoaded();
+    const files = storyFiles();
+    const doc = await changeStory(id, (current) => {
+        if (current.version !== version) throw new LocalStoryError("STORY_CHANGED");
+        return change(current, files, new Date().toISOString());
+    });
+    if (!doc) throw new LocalStoryError("NOT_FOUND");
+    return { story: deriveStory(doc, files) };
 }
 
-function refetch(id: string): Promise<Asset> {
-    const request = cloudJson(`/v1/assets/${encodeURIComponent(id)}`, assetResponseSchema).then(({ asset }) => asset);
-    request.catch(() => { if (assets.get(id) === request) assets.delete(id); });
-    assets.set(id, request);
-    return request;
+/** What the drafting routes read of a story: no file ids leave the browser. */
+function draftContext(doc: LocalStory): StoryDraftContextInput {
+    const story = deriveStory(doc, storyFiles());
+    const { refAssetIds: _refs, musicAssetId: _music, ...style } = story.style;
+    return {
+        title: story.title, idea: story.idea, logline: story.logline, aspect: story.aspect, targetSec: story.targetSec, contentLocale: story.contentLocale, style,
+        cast: story.cast.map(({ id, name, description }) => ({ id, name, description })),
+        locations: story.locations.map(({ id, name, description }) => ({ id, name, description })),
+        scenes: story.scenes.map(({ id, order, title, summary, targetSec, locationId }) => ({ id, order, title, summary, targetSec, locationId })),
+    };
 }
 
-/** The asset behind an id, refreshed automatically before its signed URL expires. */
-export function useAsset(id: string | undefined): Asset | undefined {
-    const [asset, setAsset] = useState<Asset>();
-    useEffect(() => {
-        setAsset(undefined);
-        if (!id) return;
-        let live = true;
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const load = () => {
-            void loadAsset(id).then((next) => {
-                if (!live) return;
-                setAsset(next);
-                const delay = Date.parse(next.urlExpiresAt) - Date.now() - REFRESH_BEFORE_MS;
-                if (Number.isFinite(delay)) {
-                    timer = setTimeout(load, Math.max(5_000, delay));
-                }
-            }, () => undefined);
-        };
-        load();
-        return () => {
-            live = false;
-            if (timer) clearTimeout(timer);
-        };
-    }, [id]);
-    return asset?.id === id ? asset : undefined;
-}
+const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
+
+export const storiesApi = {
+    list: local(async (): Promise<{ stories: StorySummary[] }> => {
+        await whenFilesLoaded();
+        const files = storyFiles();
+        const stories = (await readStories()).map((doc) => summarize(doc, files));
+        return { stories: stories.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0)) };
+    }),
+    get: local(async (id: string) => ({ story: deriveStory(await stored(id), storyFiles()) })),
+    create: local(async (body: StoryCreateRequestInput) => {
+        const request = storyCreateRequestSchema.parse(body);
+        await whenFilesLoaded();
+        const files = storyFiles();
+        if (request.style.refAssetIds.some((id) => !files.has(id, "image"))) throw new LocalStoryError("VALIDATION_FAILED", { "style.refAssetIds": ["not_found"] });
+        const doc = createStory(request, { now: new Date().toISOString(), locale: i18n.language });
+        await putStory(doc);
+        return { story: deriveStory(doc, files) };
+    }),
+    /** Deletes the story; its files stay in the Library. */
+    delete: local(async (id: string) => {
+        if (!(await deleteStory(id))) throw new LocalStoryError("NOT_FOUND");
+    }),
+    /** Changes name the version they were made on; STORY_CHANGED when another tab changed the story first. */
+    update: local((id: string, body: StoryUpdateRequestInput) => {
+        const request = storyUpdateRequestSchema.parse(body);
+        return edit(id, request.version, (doc, files, now) => applyUpdate(doc, request, files, now));
+    }),
+    /** Replaces the script (scenes and shots, optionally cast and locations) in one versioned change. */
+    saveScript: local((id: string, body: StoryScriptRequestInput) => {
+        const request = storyScriptRequestSchema.parse(body);
+        return edit(id, request.version, (doc, files, now) => applyScript(doc, request, files, now));
+    }),
+    /** Has the text model draft the outline (logline, cast, locations, scenes); charged by tokens. */
+    draftScript: local(async (id: string, version: number) => {
+        const doc = await stored(id);
+        if (doc.version !== version) throw new LocalStoryError("STORY_CHANGED");
+        const draft = await cloudJson("/v1/stories/drafts/script", storyOutlineDraftResponseSchema, post({ story: draftContext(doc) }));
+        if (draft.credits) void refreshCredits();
+        const { story } = await edit(id, version, (current, _files, now) => applyOutline(current, draft, now));
+        return { story, credits: draft.credits };
+    }),
+    /** Has the text model draft one scene's shots. */
+    draftSceneShots: local(async (id: string, sceneId: string, body: { version: number; note?: string; videoModelId?: string }) => {
+        const doc = await stored(id);
+        if (doc.version !== body.version) throw new LocalStoryError("STORY_CHANGED");
+        const draft = await cloudJson("/v1/stories/drafts/shots", storyShotsDraftResponseSchema, post({
+            story: draftContext(doc), sceneId, ...(body.note ? { note: body.note } : {}), ...(body.videoModelId ? { videoModelId: body.videoModelId } : {}),
+        }));
+        if (draft.credits) void refreshCredits();
+        const { story } = await edit(id, body.version, (current, _files, now) => applyShots(current, sceneId, draft.shots, now));
+        return { story, credits: draft.credits };
+    }),
+    /** Starts a reference sheet for a character or location. */
+    generateSheet: local((id: string, body: StorySheetRequestInput) => generateSheet(id, body)),
+    /** Picks a shot's keyframe or clip, or changes its transition, trim or whether it is left out. */
+    updateShot: local((id: string, shotId: string, body: ShotUpdateRequestInput) => {
+        const request = shotUpdateRequestSchema.parse(body);
+        return edit(id, request.version, (doc, files, now) => applyShotUpdate(doc, shotId, request, files, now));
+    }),
+    /** Starts a shot's keyframe (charged); the story comes back with it running. */
+    keyframe: local((id: string, shotId: string, body: StoryKeyframeRequestInput) => generateKeyframe(id, shotId, body)),
+    /** Starts a shot's voice line, read in the speaker's or story's voice. */
+    voice: local((id: string, shotId: string) => generateVoiceLine(id, shotId)),
+    /** Starts a shot's clip from its keyframe (or, for a "continue" shot, from the end of the clip before it). */
+    clip: local((id: string, shotId: string, body: StoryClipRequestInput) => generateClip(id, shotId, body)),
+    animatic: local((id: string) => renderAnimatic(id, {})),
+    render: local((id: string, body: StoryRenderRequestInput) => renderStory(id, body)),
+    /** Saves a file the user picked (a reference image, or music) to the Library, for the story to name. */
+    upload: local(async (file: File | Blob) => {
+        const kind = file.type.startsWith("audio/") ? "audio" : file.type.startsWith("image/") ? "image" : undefined;
+        if (!kind) throw new LocalStoryError("VALIDATION_FAILED", { file: ["unsupported_type"] });
+        const title = file instanceof File && file.name ? file.name : t(`workbench:assetSources.untitled.${kind}`);
+        return { asset: { id: await saveFile(file, { kind, title }) } };
+    }),
+};
+
+// The screens name files by id; these read them from the Library.
+export type { StoryFile };
+export const loadAsset = loadFile;
+export const useAsset = useFile;

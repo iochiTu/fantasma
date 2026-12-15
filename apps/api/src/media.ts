@@ -53,6 +53,19 @@ export function sniffAudio(bytes: Uint8Array): { contentType: string; extension:
     return undefined;
 }
 
+/**
+ * An uploaded video's type, read from its first bytes: MP4 or QuickTime (an ISO media file whose brand isn't an audio
+ * one) or WebM. Only temporary uploads take video: the web app's clips going into a render.
+ */
+export function sniffVideo(bytes: Uint8Array): { contentType: string; extension: "mp4" | "mov" | "webm" } | undefined {
+    const ascii = (start: number, end: number) => String.fromCharCode(...bytes.subarray(start, end));
+    if (bytes.length >= 12 && ascii(4, 8) === "ftyp" && !/^M4[AB] $/.test(ascii(8, 12))) {
+        return ascii(8, 12) === "qt  " ? { contentType: "video/quicktime", extension: "mov" } : { contentType: "video/mp4", extension: "mp4" };
+    }
+    if (bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return { contentType: "video/webm", extension: "webm" };
+    return undefined;
+}
+
 /** Decodes a data: URI. Returns undefined for anything that isn't base64 data. */
 export function decodeDataUri(uri: string): { bytes: Uint8Array; contentType: string } | undefined {
     const match = /^data:([\w/+.-]+);base64,(.*)$/s.exec(uri);

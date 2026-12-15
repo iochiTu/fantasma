@@ -776,3 +776,72 @@ export type StorySummary = z.infer<typeof storySummarySchema>;
 
 /** GET /v1/stories: newest change first. */
 export const storyListResponseSchema = z.object({ stories: z.array(storySummarySchema), nextCursor: z.string().nullable() });
+
+// ── Drafts for a story the client keeps (the web app keeps its stories in the browser) ──
+
+const draftItemSchema = z.object({ id: z.string().min(1).max(100), name: z.string().trim().min(1).max(60), description: text(1000).default("") });
+
+/**
+ * A story as the drafting routes read it: what the prompts use and nothing more. Nothing is saved on the server; the
+ * client applies the draft to its own copy.
+ */
+export const storyDraftContextSchema = z.object({
+    title: text(STORY_LIMITS.titleChars).default(""),
+    idea: z.string().trim().min(1).max(STORY_LIMITS.ideaChars),
+    logline: text(STORY_LIMITS.loglineChars).default(""),
+    aspect: aspectRatioSchema,
+    targetSec: z.number().int().min(STORY_LIMITS.minTargetSec).max(STORY_LIMITS.maxTargetSec),
+    contentLocale: z.string().min(2).max(35),
+    style: styleBibleSchema.default({}),
+    cast: z.array(draftItemSchema).max(STORY_LIMITS.maxCast).default([]),
+    locations: z.array(draftItemSchema).max(STORY_LIMITS.maxLocations).default([]),
+    scenes: z.array(z.object({
+        id: z.string().min(1).max(100),
+        order: z.number().int().nonnegative(),
+        title: z.string().trim().min(1).max(STORY_LIMITS.titleChars),
+        summary: text(2000).default(""),
+        targetSec: z.number().positive().max(STORY_LIMITS.maxTargetSec).optional(),
+        locationId: z.string().max(100).optional(),
+    })).max(STORY_LIMITS.maxScenes).default([]),
+});
+export type StoryDraftContext = z.infer<typeof storyDraftContextSchema>;
+export type StoryDraftContextInput = z.input<typeof storyDraftContextSchema>;
+
+/** POST /v1/stories/drafts/script: the logline, cast, places and scenes for the story sent (session only, charged by tokens). */
+export const storyOutlineDraftRequestSchema = z.object({ story: storyDraftContextSchema });
+
+/** POST /v1/stories/drafts/shots: one scene's shots for the story sent. */
+export const storyShotsDraftRequestSchema = z.object({
+    story: storyDraftContextSchema,
+    sceneId: z.string().min(1).max(100),
+    note: text(STORY_LIMITS.noteChars).optional(),
+    /** The video model the clips will use: shot lengths are snapped to the lengths it can make. */
+    videoModelId: z.string().min(1).optional(),
+});
+
+const draftedItemSchema = z.object({ id: z.string(), name: z.string(), description: z.string() });
+
+/**
+ * The outline drafted for a story the client keeps. Apply it like the server does for its own: the title and logline
+ * only where the story has none, `newCast` only when it has no cast yet, `newLocations` after its own places, and
+ * `scenes` (without shots) in place of its scenes.
+ */
+export const storyOutlineDraftResponseSchema = z.object({
+    title: z.string(),
+    logline: z.string(),
+    newCast: z.array(draftedItemSchema),
+    newLocations: z.array(draftedItemSchema),
+    scenes: z.array(z.object({ id: z.string(), title: z.string(), summary: z.string(), targetSec: z.number().positive(), locationId: z.string().optional() })),
+    credits: z.number().int().nonnegative(),
+});
+export type StoryOutlineDraft = z.infer<typeof storyOutlineDraftResponseSchema>;
+
+/** One scene's shots drafted for a story the client keeps, with new ids: they replace the scene's shots. */
+export const storyShotsDraftResponseSchema = z.object({
+    shots: z.array(z.object({
+        id: z.string(), description: z.string(), camera: z.string(), durationSec: z.number().positive(), characterIds: z.array(z.string()),
+        dialogue: z.string().optional(), voiceover: z.string().optional(), transition: shotTransitionSchema,
+    })),
+    credits: z.number().int().nonnegative(),
+});
+export type StoryShotsDraft = z.infer<typeof storyShotsDraftResponseSchema>;

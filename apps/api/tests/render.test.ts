@@ -101,6 +101,19 @@ test("a render holds credits, joins the clips and saves a video whose lineage is
     assert.ok(library.assets.map((item) => assetSchema.parse(item).id).includes(video.id));
 });
 
+test("a render made with keep: false stays out of the Library, like a temporary generation", async () => {
+    const s = setup({ renderer: fakeRenderer() });
+    const clip = await addAsset(s, "video", { durationSec: 5 });
+    const queued = await job(await s.post("/v1/renders", { clips: [{ assetId: clip.id }], keep: false }));
+    await runRenders(s);
+    const [video] = (await getJob(s, queued.id)).results;
+    assert.ok(video, "the job names its video, so the client can fetch it");
+    const library = (await (await s.call("/v1/assets?kind=video")).json()) as { assets: unknown[] };
+    assert.ok(!library.assets.map((item) => assetSchema.parse(item).id).includes(video.id));
+    const [row] = (await s.services.database.query("SELECT expires_at FROM assets WHERE id = $1", [video.id])).rows as { expires_at: unknown }[];
+    assert.ok(row.expires_at, "it expires");
+});
+
 test("a render checks its clips, music and length before holding anything", async () => {
     const s = setup({ renderer: fakeRenderer() });
     const clip = await addAsset(s, "video", { durationSec: 6 });

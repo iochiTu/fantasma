@@ -11,7 +11,6 @@ import { ASPECT_CLASS } from "./media";
 const DUCK = 0.4;
 /** How far a held keyframe zooms in over its length (the render's `zoom_in`, roughly). */
 const ZOOM = 0.08;
-const REFRESH_BEFORE_MS = 60_000;
 
 /** The entry playing at `time`: the last that has started (in a crossfade the next one takes over, as a cut). */
 export function entryAt(entries: TimelineEntry[], time: number): TimelineEntry | undefined {
@@ -20,37 +19,17 @@ export function entryAt(entries: TimelineEntry[], time: number): TimelineEntry |
     return found;
 }
 
-/** Links for the timeline's files, fetched and automatically refreshed before their signed URLs expire. */
+/** Links for the timeline's files (in this browser's storage, read once per page). */
 function useAssetUrls(ids: string[]): ReadonlyMap<string, string> {
     const [urls, setUrls] = useState<ReadonlyMap<string, string>>(new Map());
     const key = [...new Set(ids)].sort().join(",");
     useEffect(() => {
         let live = true;
-        let timer: ReturnType<typeof setTimeout> | undefined;
         const wanted = key ? key.split(",") : [];
-        const fetchAll = () => {
-            void Promise.all(wanted.map((id) => loadAsset(id).catch(() => undefined))).then((loaded) => {
-                if (!live) return;
-                const map = new Map<string, string>();
-                let earliest = Infinity;
-                for (const asset of loaded) {
-                    if (!asset) continue;
-                    map.set(asset.id, asset.url);
-                    const expires = Date.parse(asset.urlExpiresAt);
-                    if (Number.isFinite(expires) && expires < earliest) earliest = expires;
-                }
-                setUrls(map);
-                if (Number.isFinite(earliest)) {
-                    const delay = Math.max(10_000, earliest - Date.now() - REFRESH_BEFORE_MS);
-                    timer = setTimeout(fetchAll, delay);
-                }
-            });
-        };
-        fetchAll();
-        return () => {
-            live = false;
-            if (timer) clearTimeout(timer);
-        };
+        void Promise.all(wanted.map((id) => loadAsset(id).catch(() => undefined))).then((loaded) => {
+            if (live) setUrls(new Map(loaded.filter((file) => file !== undefined).map((file) => [file.id, file.url])));
+        });
+        return () => { live = false; };
     }, [key]);
     return urls;
 }

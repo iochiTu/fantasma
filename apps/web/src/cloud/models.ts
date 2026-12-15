@@ -61,7 +61,7 @@ async function referenceBlob(media: ModelMediaInput, signal?: AbortSignal): Prom
 }
 
 /** PNG, JPEG and WebP go as they are; other formats, and files over the size limit, are re-encoded. */
-async function uploadable(blob: Blob): Promise<Blob> {
+export async function uploadableImage(blob: Blob): Promise<Blob> {
     if (UPLOAD_TYPES.has(blob.type) && blob.size <= MAX_UPLOAD_BYTES) return blob;
     const bitmap = await createImageBitmap(blob);
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
@@ -81,11 +81,16 @@ const UPLOAD_REUSE_MS = 24 * 60 * 60_000;
 
 async function uploadReference(media: ModelMediaInput, signal?: AbortSignal): Promise<string> {
     let blob: Blob;
-    try { blob = await uploadable(await referenceBlob(media, signal)); }
+    try { blob = await uploadableImage(await referenceBlob(media, signal)); }
     catch (error) {
         signal?.throwIfAborted();
         throw error instanceof ModelExecutionError ? error : new ModelExecutionError("MODEL_REFERENCE_MISSING");
     }
+    return uploadTemporary(blob);
+}
+
+/** Uploads a file this browser keeps as a temporary server file (a job's input), once per content for a day. Answers its id. */
+export async function uploadTemporary(blob: Blob): Promise<string> {
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()));
     const hash = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
     const cached = uploads.get(hash);
@@ -188,7 +193,7 @@ async function download(url: string, signal?: AbortSignal): Promise<Blob> {
  * Deletes the server's copy of a result this browser now has (it was made with keep: false). A delete that fails is
  * harmless: the server removes temporary files on its own after a few days.
  */
-function discard(assetIds: string[]) {
+export function discard(assetIds: string[]) {
     for (const id of assetIds) {
         void cloudFetch(`/v1/assets/${encodeURIComponent(id)}`, { method: "DELETE" }).catch((error) => console.warn("[cloud] couldn't delete a result's server copy", error));
     }

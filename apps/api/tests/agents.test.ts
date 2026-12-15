@@ -363,7 +363,7 @@ test("an agent reads speech and stories over MCP: it reads stories and makes the
     for (const [method, path] of [
         ["POST", "/v1/stories"], ["PATCH", `/v1/stories/${created.id}`], ["DELETE", `/v1/stories/${created.id}`], ["PUT", `/v1/stories/${created.id}/script`],
         ["POST", `/v1/stories/${created.id}/script/draft`], ["POST", `/v1/stories/${created.id}/sheets`], ["PATCH", `/v1/stories/${created.id}/shots/${shotId}`],
-        ["POST", `/v1/stories/${created.id}/batches`],
+        ["POST", `/v1/stories/${created.id}/batches`], ["POST", "/v1/stories/drafts/script"], ["POST", "/v1/stories/drafts/shots"],
     ] as const) {
         assert.equal((await withKey(s, secret, path, { method, body: "{}" })).status, 403, `${method} ${path}`);
     }

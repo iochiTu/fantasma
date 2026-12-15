@@ -1125,9 +1125,9 @@
       "privacy": "Privacy Policy",
       "terms": "Terms of Use",
       "manageStorage": "Manage storage",
-      "storage": "Canvases are kept in this browser",
-      "storageUsed": "Canvases are kept in this browser ({{used}})",
-      "notPersisted": "The browser may clear them when space runs low.",
+      "storage": "Your work is kept in this browser",
+      "storageUsed": "Your work is kept in this browser ({{used}})",
+      "notPersisted": "The browser may clear it when space runs low.",
       "backup": "Back up and restore…",
       "deleteCloudCopy": "Delete cloud copy…"
     },
@@ -1327,7 +1327,7 @@
     },
     "stories": {
       "title": "Stories",
-      "listHint": "Write scripts, build cast and looks, generate keyframes, voices and clips, and assemble your final video.",
+      "listHint": "Write scripts, build cast and looks, generate keyframes, voices and clips, and assemble your final video. Your stories are kept in this browser.",
       "empty": "No stories yet. Start a new story to draft a script, design its look, and render the video.",
       "sidebarEmpty": "No stories yet",
       "newStory": "New story",
@@ -1369,7 +1369,7 @@
         "progress": "{{running}} running, {{waiting}} waiting to start",
         "stop": "Stop starting",
         "cost": "This costs {{credits}}.",
-        "hint": "Runs on the server in the background—safe to close this tab.",
+        "hint": "Starts from this page a few at a time, so keep it open until all have started. Takes already started finish even if you close it.",
         "start": "Start"
       },
       "keyframes": {
@@ -1586,6 +1586,39 @@
         "unlock": "Unlock look",
         "sheetNote": "Optional note for next reference sheet",
         "makeSheet": "Make sheet"
+      },
+      "fileSource": "Stories",
+      "saveFailed": "The file couldn't be saved in this browser.",
+      "files": {
+        "character": "Character sheet",
+        "location": "Location sheet",
+        "shot": "Keyframe",
+        "voice": "Voice line",
+        "clip": "Clip",
+        "animatic": "Animatic",
+        "render": "Final video"
+      },
+      "phone": {
+        "button": "From your phone",
+        "title": "Copy from your phone",
+        "intro": "Stories and files made in the phone app stay on your account. Copy the ones you want into this browser: the copy is kept here, apart from the phone's.",
+        "stories": "Stories",
+        "files": "Files",
+        "copy": "Copy",
+        "copyAgain": "Copy again",
+        "copied": "Copied",
+        "starting": "Starting…",
+        "copying": "Copying {{done}} of {{total}}…",
+        "storyCopied": "“{{title}}” is now in this browser.",
+        "open": "Open",
+        "skipped_one": "{{count}} file couldn't be copied.",
+        "skipped_other": "{{count}} files couldn't be copied.",
+        "fileCopied": "Copied to this browser's Library.",
+        "copyFailed": "It couldn't be copied. Try again.",
+        "noStories": "No stories made on your phone yet.",
+        "noFiles": "Your phone's Library is empty.",
+        "more": "Show more",
+        "loadFailed": "What's on your account couldn't be loaded."
       }
     },
     "cloudCopy": {
@@ -1597,7 +1630,7 @@
     },
     "backup": {
       "title": "Back up and restore",
-      "intro": "Your canvases and their files are kept only in this browser. Clearing site data or losing this computer loses them, so export them now and then.",
+      "intro": "Your canvases, stories and their files are kept only in this browser. Clearing site data or losing this computer loses them, so export them now and then.",
       "storageTitle": "This browser",
       "usage": "{{used}} used, {{quota}} available",
       "persisted": "The browser keeps your work even when space runs low.",
@@ -1605,16 +1638,19 @@
       "exportTitle": "Export",
       "exportCanvases": "Export canvases",
       "exportLibrary": "Export assets",
+      "exportStories": "Export stories",
       "exportHint": "Each export downloads a .zip file. Keep it somewhere safe, such as another drive.",
       "exportFailed": "Export failed. Try again.",
       "restoreTitle": "Restore",
       "restore": "Choose a backup file…",
       "restoring": "Restoring…",
-      "restoreHint": "Opens a canvases or assets .zip exported here, or from the Canvases or Assets page.",
+      "restoreHint": "Opens a canvases, assets or stories .zip exported here, or from the Canvases or Assets page.",
       "restoredFiles_one": "Restored {{count}} file.",
       "restoredFiles_other": "Restored {{count}} files.",
       "restoredCanvases_one": "Restored {{count}} canvas.",
       "restoredCanvases_other": "Restored {{count}} canvases.",
+      "restoredStories_one": "Restored {{count}} story.",
+      "restoredStories_other": "Restored {{count}} stories.",
       "restoreFailed": "That file isn't a backup this app can read."
     },
     "otherAccount": {

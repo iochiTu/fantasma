@@ -75,6 +75,7 @@ export type SpeechGenerationRequest = z.infer<typeof speechGenerationRequestSche
 
 export const generationRequestSchema = z.union([imageGenerationRequestSchema, videoGenerationRequestSchema, speechGenerationRequestSchema]);
 export type GenerationRequest = z.infer<typeof generationRequestSchema>;
+export type GenerationRequestInput = z.input<typeof generationRequestSchema>;
 
 /** Every asset a request reads (references and frames), in a stable order. Becomes the result's lineage. */
 export function requestAssetIds(request: GenerationRequest): string[] {
