@@ -10,13 +10,15 @@ import type { ApiConfig } from "./config";
 import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
 import type { PushService } from "./push";
-import { MAX_DATA_URI_BYTES, decodeDataUri, imageDimensions, savePreview, toDataUri } from "./media";
-import { RenderError, type Probe, type Renderer } from "./render";
+import { decodeDataUri, imageDimensions, savePreview, toDataUri } from "./media";
+import { RenderError, moderationFrameTimes, type Probe, type RenderedVideo, type Renderer } from "./render";
 import type { AssetRow, JobRow, NewJob, Store, TakeTarget, TaskRow, UserRow } from "./store";
 
 /** Checks prompts before any credits are held. */
 export interface Moderator {
     checkMedia?(userId: string, bytes: Uint8Array, mime: string, apiKeyId?: string): Promise<void>;
+    /** Classifies JPEG stills taken in order across one video (a finished render), in one request; blocked like checkMedia. */
+    checkFrames?(userId: string, frames: Uint8Array[], apiKeyId?: string): Promise<void>;
     checkPrompt(prompt: string, userId?: string, apiKeyId?: string): Promise<{ allowed: boolean }>;
 }
 
@@ -678,6 +680,21 @@ export class JobRunner {
         }
     }
 
+    /**
+     * Media moderation of a finished render, on stills taken across it (moderationFrameTimes) rather than the whole file:
+     * in one request when the moderator can (checkFrames), else each still as an image. Without stills to check, the
+     * render fails rather than going unchecked.
+     */
+    private async moderateRender(job: JobRow, video: RenderedVideo, renderer: Renderer, signal: AbortSignal) {
+        const { moderator } = this.deps;
+        if (!moderator || (!moderator.checkFrames && !moderator.checkMedia)) return;
+        const frames = await renderer.sampleFrames?.(video.bytes, "video/mp4", moderationFrameTimes(video.durationSec), signal) ?? [];
+        if (signal.aborted) return;
+        if (!frames.length) throw new RenderError("no stills could be read from the finished video to moderate it");
+        if (moderator.checkFrames) return moderator.checkFrames(job.userId, frames, job.apiKeyId);
+        for (const frame of frames) await moderator.checkMedia?.(job.userId, frame, "image/jpeg", job.apiKeyId);
+    }
+
     private async render(job: JobRow, task: TaskRow, renderer: Renderer, signal: AbortSignal) {
         const { store, blobs, now, log } = this.deps;
         try {
@@ -696,12 +713,7 @@ export class JobRunner {
             if (signal.aborted) return;
             const assetId = `a_${randomUUID()}`;
             const storageKey = `${job.userId}/${assetId}.mp4`;
-            // Media moderation sends the whole file as a data URI, which can't be built past MAX_DATA_URI_BYTES. Rendering
-            // again would make the same file, so the job fails now (not retryable) and its credits go back.
-            if (this.deps.moderator?.checkMedia && video.bytes.length > MAX_DATA_URI_BYTES) {
-                throw new RenderError(`the finished video (${video.bytes.length} bytes) is too large for media moderation`);
-            }
-            await this.deps.moderator?.checkMedia?.(job.userId, video.bytes, "video/mp4", job.apiKeyId);
+            await this.moderateRender(job, video, renderer, signal);
             if (signal.aborted) return;
             await blobs.put(storageKey, video.bytes, "video/mp4");
             const thumbnailKey = await savePreview(this.deps, storageKey, video.bytes, "video/mp4", AbortSignal.timeout(20_000));

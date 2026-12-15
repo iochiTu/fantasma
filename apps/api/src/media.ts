@@ -1,4 +1,3 @@
-import { constants } from "node:buffer";
 import { imageInfo } from "@fantasmai/model-gateway";
 import type { BlobStore } from "./blobs";
 import type { Renderer } from "./render";
@@ -60,12 +59,6 @@ export function decodeDataUri(uri: string): { bytes: Uint8Array; contentType: st
     if (!match) return undefined;
     return { contentType: match[1], bytes: new Uint8Array(Buffer.from(match[2], "base64")) };
 }
-
-/**
- * The largest file toDataUri can encode so that the data URI, and a JSON request of up to 64 KiB more around it (media
- * moderation's), still fit in one string (V8's limit): about 384 MiB. A bigger file throws ERR_STRING_TOO_LONG.
- */
-export const MAX_DATA_URI_BYTES = Math.floor((constants.MAX_STRING_LENGTH - 64 * 1024) / 4) * 3;
 
 export function toDataUri(bytes: Uint8Array, contentType: string): string {
     return `data:${contentType};base64,${Buffer.from(bytes).toString("base64")}`;
