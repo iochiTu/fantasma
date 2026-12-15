@@ -10,6 +10,7 @@ import path from "node:path";
 import { apiErrorSchema, assetSchema, generationJobResponseSchema, meResponseSchema, renderRequestSchema, type AssetKind, type GenerationJob } from "@fantasmai/contracts";
 import { AI_GENERATED_TAG, FfmpegRenderer, RenderError, assText, captionsToAss, crossfadeArgs, ffmpegRendererFromEnv, finalArgs, localInputsOnly, loudnessGainDb, parseLoudness, parseProbe, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
 import { createMockAdapter } from "@fantasmai/model-gateway";
+import { MAX_DATA_URI_BYTES } from "../src/media.ts";
 import type { AssetRow } from "../src/store.ts";
 import { setup, type Setup } from "./helpers.ts";
 
@@ -240,6 +241,33 @@ test("a render that fails returns its credits; one that was killed starts over",
     await runRenders(flaky, 2000);
     const done = await getJob(flaky, queued.id);
     assert.deepEqual([done.status, done.results.length, renderer.calls.length], ["succeeded", 1, 2]);
+});
+
+test("a render too large for media moderation fails at once and returns its credits; others are moderated", async () => {
+    const checked: number[] = [];
+    const renderer = fakeRenderer(async (_input, _signal, call) => {
+        const bytes = new Uint8Array([5, 5, 5]);
+        // The first render reports one byte past the limit, without the test allocating 384 MiB.
+        if (call === 0) Object.defineProperty(bytes, "length", { value: MAX_DATA_URI_BYTES + 1 });
+        return { bytes, width: 720, height: 1280, durationSec: 4 };
+    });
+    const s = setup({
+        renderer,
+        moderator: { checkPrompt: async () => ({ allowed: true }), checkMedia: async (_user, bytes) => { checked.push(bytes.length); } },
+    });
+    const clip = await addAsset(s, "video", { durationSec: 4 });
+    const big = await job(await s.post("/v1/renders", { clips: [{ assetId: clip.id }] }));
+    await runRenders(s);
+    await runRenders(s, 60_000);
+    const failed = await getJob(s, big.id);
+    assert.deepEqual([failed.status, failed.errorCode, failed.chargedCredits, renderer.calls.length], ["failed", "RENDER_FAILED", 0, 1], "not rendered again");
+    assert.deepEqual(checked, [], "never sent to moderation");
+    assert.deepEqual(await credits(s), { balance: 100, held: 0, available: 100 });
+
+    const small = await job(await s.post("/v1/renders", { clips: [{ assetId: clip.id }] }));
+    await runRenders(s);
+    assert.equal((await getJob(s, small.id)).status, "succeeded");
+    assert.deepEqual(checked, [3]);
 });
 
 test("music can be uploaded: the bytes decide that it is audio", async () => {

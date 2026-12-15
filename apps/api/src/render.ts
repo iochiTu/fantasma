@@ -498,7 +498,8 @@ export class FfmpegRenderer implements Renderer {
             };
             const measured = parseLoudness(await run(this.tools.ffmpeg, finalArgs({ ...final, level: "measure" }), { cwd: dir, signal, stderr: true }));
             await run(this.tools.ffmpeg, finalArgs({ ...final, level: measured ? loudnessGainDb(measured) : 0 }), { cwd: dir, signal });
-            const bytes = new Uint8Array(await readFile(path.join(dir, "out.mp4")));
+            // The Buffer as read (it is a Uint8Array): copying it would hold a long render in memory twice.
+            const bytes = await readFile(path.join(dir, "out.mp4"));
             const result = await this.probe("out.mp4", dir, signal);
             return { bytes, width, height, durationSec: Math.round((result.durationSec || durationSec) * 100) / 100 };
         } finally {
