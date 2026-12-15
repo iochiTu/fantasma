@@ -55,7 +55,7 @@ Implemented locally on the branch after the cleanup work. Staging checks remain 
 
 ## Render load measurements
 
-Measured locally in the API image, on staging, and in the browser. **Decision implemented for Web:** web animatics and final renders now run directly in the user's browser (Mediabunny/WebCodecs in a Web Worker + `OfflineAudioContext` + BS.1770 `-16 LUFS` leveling, settled via `/v1/renders/browser*` with zero clip or MP4 uploads); phone and agent/MCP renders stay on the server.
+Measured locally in the API image, on staging, and in the browser. **Decision implemented for Web:** web animatics and final renders now run directly in the user's browser (Mediabunny/WebCodecs in a Web Worker + `OfflineAudioContext` + BS.1770 `-16 LUFS` leveling, settled via `/v1/renders/browser*` with zero clip or MP4 uploads); phone and agent/MCP renders stay on the server. The plan behind it, the three pull requests that shipped it and what is still open are in [LOCAL_FIRST_PLAN.md](LOCAL_FIRST_PLAN.md).
 
 - **Method.** `pnpm --filter @fantasmai/api render-bench` (in the API image, `node /app/dist/render-bench.js`) runs the FFmpeg renderer on made-up 9:16 stories. It records wall time, CPU time, peak FFmpeg and Node memory, and temporary disk. Each shot is a 6 s 768p clip or a 1080×1920 keyframe with a 5 s voice line and a caption. Music ducks under the voice lines, and every third shot dissolves into the previous one. After each render, the script takes the moderation stills and builds the request the job sends, without sending it. The local runs used the API image (Debian FFmpeg 5.1 with libass) in Docker on an Apple M2 Pro, pinned to one CPU with 2 GB of memory and no swap.
 
