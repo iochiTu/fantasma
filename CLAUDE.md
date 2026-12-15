@@ -145,7 +145,8 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Stored files are cleaned up through `blob_cleanup` (`apps/api/src/cleanup.ts`): `services.blobs` notes every key before
   writing it (reason `write`, due after `WRITE_GRACE_MS`; saving an asset or sync row clears the note), and deleting an asset,
   an account or a replaced sync file records its keys in the same transaction (reason `delete`). A sweep every minute removes
-  due keys that no `assets`/`sync_objects` row names, retrying failures with backoff; the System page shows the backlog. Any new
+  due keys that no `assets`/`sync_objects` row names, retrying failures with backoff (timings are the `CLEANUP_*` settings in
+  `.env.example`); the System page shows the backlog. Any new
   table that stores keys must be added to `referencedBlobKeys`, or the sweep would remove its files. `baseBlobStore()` unwraps the storage.
   Push notifications: a job asks for one with `notify: true` (the phone sets it for Quick Clip and the Short Story render); when the
   runner finishes it, `apps/api/src/push.ts` sends one per phone through Expo's push service, in that phone's language

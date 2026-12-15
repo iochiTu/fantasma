@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assetSchema } from "@fantasmai/contracts";
 import { MemoryBlobStore } from "../src/blobs.ts";
-import { WRITE_GRACE_MS } from "../src/cleanup.ts";
+import { loadConfig } from "../src/config.ts";
 import { setup, type Setup } from "./helpers.ts";
 
 /** Storage whose deletions fail while `failing` is set (a bucket that's down, say). */
@@ -71,7 +71,7 @@ test("a file written without its row is removed after the grace period; files wi
     const [keptKey] = [...blobs.files.keys()].filter((key) => !key.includes("orphan"));
     await s.services.store.noteBlobWrite(keptKey!, s.now());
 
-    await s.advance(WRITE_GRACE_MS + 60_000);
+    await s.advance(s.services.config.fileCleanup.writeGraceMs + 60_000);
     assert.equal(await s.services.cleanup.sweep(), 2);
     assert.deepEqual([...blobs.files.keys()], [keptKey], "the orphan went, the uploaded file stayed");
     assert.equal((await s.call(`/v1/assets/${kept.id}`)).status, 200);
@@ -95,4 +95,25 @@ test("an account's files are recorded with its deletion, so the sweep removes th
     await s.services.cleanup.sweep();
     assert.equal(blobs.files.size, 1, "bob's file stays");
     assert.deepEqual(await pending(s), []);
+});
+
+test("cleanup timings come from the environment", async () => {
+    assert.deepEqual(loadConfig({}).fileCleanup, { writeGraceMs: 6 * 60 * 60_000, deleteDelayMs: 60_000, sweepEveryMs: 60_000, batch: 200, concurrency: 16 });
+    assert.equal(loadConfig({}).shortClipStartAttempts, 5);
+    const env = { CLEANUP_WRITE_GRACE_MIN: "30", CLEANUP_DELETE_DELAY_SEC: "5", CLEANUP_SWEEP_SEC: "0", CLEANUP_BATCH: "0", CLEANUP_CONCURRENCY: "4", SHORT_CLIP_START_ATTEMPTS: "0" };
+    assert.deepEqual(loadConfig(env).fileCleanup, { writeGraceMs: 30 * 60_000, deleteDelayMs: 5_000, sweepEveryMs: 0, batch: 1, concurrency: 4 });
+    assert.equal(loadConfig(env).shortClipStartAttempts, 1);
+
+    // A shorter grace and delay apply to new writes and deletions.
+    const blobs = new MemoryBlobStore();
+    const s = setup({ blobs, config: { fileCleanup: { writeGraceMs: 10 * 60_000, deleteDelayMs: 5_000, sweepEveryMs: 0, batch: 1, concurrency: 1 } } });
+    await s.services.blobs.put("someone/a_orphan.png", png(), "image/png");
+    await s.services.blobs.put("someone/b_orphan.png", png(), "image/png");
+    await s.advance(11 * 60_000);
+    assert.equal(await s.services.cleanup.sweep(), 1, "one key per batch");
+    assert.equal(await s.services.cleanup.sweep(), 1);
+    assert.equal(blobs.files.size, 0);
+    await s.services.store.scheduleBlobDeletions(s.services.database, ["someone/c_deleted.png"]);
+    const { rows: [row] } = await s.services.database.query("SELECT due_at FROM blob_cleanup WHERE reason = 'delete'");
+    assert.equal(new Date(row!.due_at as string).getTime() - s.now(), 5_000);
 });

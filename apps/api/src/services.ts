@@ -97,9 +97,9 @@ export function createServices({ config, database, adapters, chat, textModels, r
     database ??= config.databaseUrl || config.dataDir
         ? lazyDatabase(() => openDatabase({ url: config.databaseUrl, ca: config.databaseCaCert, dataDir: config.dataDir }))
         : memoryDatabase();
-    const store = new Store(database, now, config.referrals);
+    const store = new Store(database, now, config.referrals, config.fileCleanup.deleteDelayMs);
     const storage = blobs ?? (config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore());
-    const cleanup = new BlobCleanup({ store, blobs: storage, now, log });
+    const cleanup = new BlobCleanup({ store, blobs: storage, now, log, settings: config.fileCleanup });
     blobs = cleanup.track(storage);
     const db = database;
     const catalog = createCatalog(adapters, {
@@ -114,7 +114,7 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const text = new TextService({ store, catalog, config, log, now });
     const shorts = new ShortService({ catalog, text, moderator });
     const stories = new StoryService({ store, catalog, text, moderator, jobs, push, log });
-    const shortBatches = new ShortBatchService({ store, catalog, jobs, push, log });
+    const shortBatches = new ShortBatchService({ store, catalog, jobs, startAttempts: config.shortClipStartAttempts, push, log });
     runner.setBatchAdvancer(async () => {
         await Promise.all([stories.advanceBatches(), shortBatches.advanceBatches()]);
     });

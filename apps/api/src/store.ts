@@ -2,7 +2,6 @@ import { createHash, randomInt, randomUUID } from "node:crypto";
 import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, shotVoice, shotVoiceLine, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type ShortBatch, type ShortBatchClipStatus, type ShortBatchStatus, type ShotTransition, type StoryBatch, type StoryBatchKind, type StoryBatchStatus, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
 import type { StaffRole } from "@fantasmai/contracts";
-import { DELETE_DELAY_MS } from "./cleanup";
 import type { Database, Row, Sql } from "./db";
 
 /**
@@ -581,6 +580,8 @@ export class Store {
         private readonly db: Database,
         private readonly now: () => number = Date.now,
         private readonly rewards: ReferralRewards = { referrerCredits: 0, maxRewardsPerReferrer: 0 },
+        /** How long a deleted row's files wait in blob_cleanup (FileCleanupConfig.deleteDelayMs). */
+        private readonly blobDeleteDelayMs = 60_000,
     ) {}
 
     private async one(sql: Sql, text: string, ...params: unknown[]): Promise<Row | undefined> {
@@ -1695,7 +1696,7 @@ export class Store {
         await this.run(sql, `INSERT INTO blob_cleanup (storage_key, reason, due_at, created_at)
             SELECT key, 'delete', $2, $3 FROM unnest($1::text[]) AS key
             ON CONFLICT (storage_key) DO UPDATE SET reason = 'delete', due_at = LEAST(blob_cleanup.due_at, excluded.due_at)`,
-        list, iso(at + DELETE_DELAY_MS), iso(at));
+        list, iso(at + this.blobDeleteDelayMs), iso(at));
     }
 
     async blobCleanupRows(keys: string[]): Promise<Map<string, { attempts: number }>> {
