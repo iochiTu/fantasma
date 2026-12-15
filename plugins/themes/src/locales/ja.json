@@ -1,0 +1,88 @@
+{
+  "presets": {
+    "default-light": {
+      "name": "デフォルト（ライト）",
+      "description": "ワークベンチ本来の明るい外観"
+    },
+    "default-dark": {
+      "name": "デフォルト（ダーク）",
+      "description": "ワークベンチ本来の暗い外観"
+    },
+    "catppuccin-latte": {
+      "description": "やわらかなクリーム色と鮮やかな青"
+    },
+    "catppuccin-mocha": {
+      "description": "暗い地にやさしいパステルカラー"
+    },
+    "tokyo-night": {
+      "description": "澄んだ青い光が映える都会の夜"
+    },
+    "nord": {
+      "description": "冷たいブルーグレーと北国の光"
+    },
+    "gruvbox-dark": {
+      "description": "レトロで温かみのあるグレーと琥珀色"
+    },
+    "dracula": {
+      "description": "鮮やかな紫が映える定番のダーク"
+    },
+    "rose-pine": {
+      "description": "松林の夜と霞むローズ"
+    },
+    "rose-pine-dawn": {
+      "description": "温かな夜明けの白とやわらかな紫"
+    },
+    "solarized-light": {
+      "description": "陽の当たる紙と控えめなシアンブルー"
+    },
+    "github-light": {
+      "description": "すっきりした白とおなじみの青"
+    }
+  },
+  "sidebar": {
+    "name": "サイドバーナビゲーション",
+    "description": "ナビゲーションを左側に固定し、狭い画面では上部メニューに切り替えます",
+    "mainNavigation": "メインナビゲーション"
+  },
+  "colors": {
+    "title": "カスタムカラー",
+    "pickTheme": "まず「設定」→「外観」でこのプラグインのテーマを選んでから、色を調整してください。",
+    "saveFailed": "色を保存できませんでした。もう一度お試しください。"
+  },
+  "palette": {
+    "title": "ワークベンチの色",
+    "colors": {
+      "background": "ワークベンチの背景",
+      "panel": "パネルの背景",
+      "surface": "コントロールの背景",
+      "text": "本文テキスト",
+      "muted": "補助テキスト",
+      "border": "枠線",
+      "accent": "アクセント",
+      "accentText": "アクセント上のテキスト"
+    },
+    "canvasDetails": "キャンバスの詳細",
+    "canvas": {
+      "canvasBackground": "キャンバスの背景",
+      "gridDot": "グリッドの点",
+      "gridLine": "グリッド線",
+      "nodePanel": "ノードパネル",
+      "selectedStroke": "選択時の輪郭",
+      "toolbarBackground": "ツールバーの背景"
+    },
+    "preview": "カラープレビュー",
+    "previewText": "ノードのテキストと選択",
+    "selected": "選択中",
+    "apply": "色を適用",
+    "reset": "プリセットの色に戻す"
+  },
+  "navigation": {
+    "title": "ナビゲーション",
+    "visible": "表示するナビゲーション項目",
+    "hint": "サイドバーのレイアウトは「設定」→「外観」で選べます。非表示の項目も通常のアドレスから開けます。",
+    "moveUp": "{{title}} を上へ移動",
+    "moveDown": "{{title}} を下へ移動",
+    "reset": "ナビゲーションを既定に戻す",
+    "saveFailed": "ナビゲーションの設定を保存できませんでした。もう一度お試しください。"
+  }
+}

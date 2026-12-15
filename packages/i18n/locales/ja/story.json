@@ -1,0 +1,51 @@
+{
+  "format": {
+    "long": "ストーリー（長編動画）",
+    "short": "ショート動画"
+  },
+  "steps": {
+    "idea": "アイデア",
+    "script": "脚本",
+    "cast": "キャストとルック",
+    "storyboard": "絵コンテ",
+    "export": "クリップと書き出し"
+  },
+  "status": {
+    "draft": "下書き",
+    "queued": "待機中",
+    "running": "生成中",
+    "succeeded": "完了",
+    "failed": "失敗",
+    "canceled": "キャンセル済み"
+  },
+  "scene": {
+    "label": "シーン {{number}}"
+  },
+  "shot": {
+    "label": "ショット {{number}}"
+  },
+  "aspect": {
+    "landscape": "横長 16:9",
+    "portrait": "縦長 9:16",
+    "square": "正方形 1:1"
+  },
+  "transition": {
+    "cut": "カット",
+    "continue": "最後のフレームから続ける",
+    "crossfade": "クロスフェード"
+  },
+  "estimate": {
+    "title": "費用の見積もり",
+    "shots_other": "{{count}} ショット",
+    "summary": "{{shots}} · {{duration}} · 約 {{credits}}",
+    "confirm": "クリップを生成"
+  },
+  "stylePresets": {
+    "cinematic": "シネマティック",
+    "animation3d": "3D アニメーション",
+    "anime": "アニメ",
+    "watercolor": "水彩",
+    "documentary": "ドキュメンタリー",
+    "noir": "フィルム・ノワール"
+  }
+}

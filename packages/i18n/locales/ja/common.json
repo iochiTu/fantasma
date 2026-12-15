@@ -1,0 +1,146 @@
+{
+  "app": {
+    "name": "Fantasmai",
+    "tagline": "AI で画像、ショート動画、長編ストーリーをつくる",
+    "builtOn": "basketikun 氏の Infinite Canvas（MIT ライセンス）をもとに開発しています。"
+  },
+  "actions": {
+    "save": "保存",
+    "saving": "保存中…",
+    "cancel": "キャンセル",
+    "close": "閉じる",
+    "delete": "削除",
+    "deleting": "削除中…",
+    "confirmDelete": "削除",
+    "rename": "名前を変更",
+    "retry": "再試行",
+    "edit": "編集",
+    "add": "追加",
+    "import": "インポート",
+    "export": "エクスポート",
+    "copy": "コピー",
+    "share": "共有",
+    "download": "ダウンロード",
+    "back": "戻る",
+    "next": "次へ",
+    "done": "完了",
+    "viewAll": "すべて",
+    "create": "作成",
+    "restoreAll": "すべて復元"
+  },
+  "status": {
+    "loading": "読み込み中…",
+    "empty": "まだ何もありません",
+    "error": "問題が発生しました",
+    "loadMore": "下にスクロールしてさらに読み込む",
+    "end": "これ以上はありません",
+    "comingSoon": "近日公開"
+  },
+  "language": {
+    "label": "言語",
+    "description": "メニューやメッセージの言語を選びます。",
+    "switch": "言語を変更",
+    "system": "デバイスの言語",
+    "browser": "ブラウザの言語"
+  },
+  "theme": {
+    "toLight": "ライトテーマに切り替え",
+    "toDark": "ダークテーマに切り替え"
+  },
+  "credits": {
+    "label": "クレジット",
+    "amount_other": "{{count}} クレジット",
+    "available": "{{credits}} 利用可能",
+    "held": "{{credits}} を実行中のジョブ用に確保中",
+    "packName_other": "Fantasmai {{credits}} クレジット",
+    "openBilling": "クレジット残高 — 購入と利用状況を開く",
+    "buyAction": "クレジットを購入",
+    "tabs": {
+      "buy": "購入",
+      "usage": "利用状況",
+      "purchases": "購入履歴"
+    },
+    "reasons": {
+      "signup_grant": "ウェルカムクレジット",
+      "generation": "AI 生成",
+      "refund": "生成の返金",
+      "purchase": "クレジットパックの購入",
+      "purchase_refund": "購入の返金",
+      "adjustment": "アカウントの調整",
+      "referral_bonus": "招待特典",
+      "referral_reward": "紹介報酬"
+    },
+    "purchaseStatus": {
+      "pending": "処理中",
+      "paid": "支払い済み",
+      "expired": "期限切れ",
+      "failed": "失敗",
+      "refunded": "返金済み"
+    },
+    "emptyUsage": "クレジットの利用履歴はまだありません。",
+    "emptyPurchases": "購入履歴はまだありません。",
+    "loadMore": "さらに読み込む",
+    "guide": {
+      "title": "クレジットでできること",
+      "image": "画像：{{credits}} から",
+      "video": "6 秒の動画クリップ：{{credits}} から",
+      "audio": "音声（1,000 文字）：{{credits}} から",
+      "render": "1 分のストーリーのレンダリング：{{credits}}"
+    }
+  },
+  "referral": {
+    "title": "友だちを招待",
+    "pitch": "あなたのコードで登録した友だちは {{bonus}} を受け取れます。友だちが初めて購入すると、あなたに {{reward}} が付与されます。",
+    "yourCode": "あなたの招待コード",
+    "copyCode": "コードをコピー",
+    "copyLink": "招待リンクをコピー",
+    "copied": "コピーしました",
+    "share": "招待を共有",
+    "shareMessage": "Fantasmai で一緒に AI 画像や動画をつくりませんか？ 招待コード {{code}} を使うと {{bonus}} がもらえます。",
+    "invited_other": "{{count}} 人の友だちが参加しました",
+    "waiting_other": "{{count}} 人がまだ初めての購入をしていません",
+    "earned": "{{credits}} を獲得",
+    "capReached": "特典の対象となる招待の上限（{{max}} 人）に達しました。招待した友だちは引き続き特典を受け取れます。",
+    "haveCode": "招待コードをお持ちですか？",
+    "haveCodeHint": "{{date}} までに入力すると {{bonus}} がもらえます。",
+    "codeLabel": "招待コード",
+    "apply": "適用",
+    "applying": "適用中…",
+    "applied": "招待コードを適用しました：{{credits}} を追加しました。",
+    "joinedWith": "招待コード {{code}} で参加しました。",
+    "invitedNote": "招待されています！ サインインして特典クレジットを受け取りましょう。"
+  },
+  "push": {
+    "ready": {
+      "image": "画像ができあがりました",
+      "video": "動画ができあがりました",
+      "render": "ショートストーリーができあがりました",
+      "audio": "ボイスラインができあがりました"
+    },
+    "failed": {
+      "image": "画像を作成できませんでした",
+      "video": "動画を作成できませんでした",
+      "render": "ショートストーリーを完成できませんでした",
+      "audio": "ボイスラインを作成できませんでした"
+    },
+    "tapToOpen": "タップして開きます。",
+    "batchReady": "ストーリーの一括生成が完了しました",
+    "batchFailed": "ストーリーの一括生成が停止しました",
+    "batchSummary": "{{total}} 件中 {{done}} 件が完了",
+    "shortClipsReady": "ショートのクリップができあがりました",
+    "shortClipsFailed": "ショートのクリップを作成できませんでした"
+  },
+  "jobs": {
+    "title": "実行中のジョブ",
+    "active_other": "{{count}} 件を実行中",
+    "empty": "実行中のジョブはありません。",
+    "stop": "停止",
+    "stopping": "停止中…",
+    "kinds": {
+      "image": "画像",
+      "video": "動画",
+      "audio": "音声",
+      "render": "レンダリング"
+    }
+  }
+}

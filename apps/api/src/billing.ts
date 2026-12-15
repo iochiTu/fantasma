@@ -58,7 +58,7 @@ export interface PaymentProvider {
 export class WebhookSignatureError extends Error {}
 
 /** Stripe Checkout's name for each of our languages. */
-const STRIPE_LOCALES: Record<Locale, Stripe.Checkout.SessionCreateParams.Locale> = { en: "en", es: "es", "pt-BR": "pt-BR", "zh-CN": "zh" };
+const STRIPE_LOCALES: Record<Locale, Stripe.Checkout.SessionCreateParams.Locale> = { en: "en", es: "es", ja: "ja", "pt-BR": "pt-BR", "zh-CN": "zh" };
 
 /**
  * Credit packs' product tax code: "Artificial Intelligence as a Service - cloud based - personal use". Stripe

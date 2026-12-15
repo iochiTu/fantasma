@@ -7,6 +7,10 @@
       "name": "Sincronización WebDAV",
       "description": "Sincroniza lienzos, recursos e historial de generaciones mediante WebDAV."
     },
+    "ja": {
+      "name": "WebDAV 同期",
+      "description": "WebDAV でキャンバス、アセット、生成履歴を同期します。"
+    },
     "pt-BR": {
       "name": "Sincronização WebDAV",
       "description": "Sincronize telas, recursos e histórico de gerações via WebDAV."

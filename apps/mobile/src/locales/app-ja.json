@@ -1,0 +1,5 @@
+{
+  "CFBundleDisplayName": "Fantasmai",
+  "NSPhotoLibraryAddUsageDescription": "Fantasmai は、あなたが作成した画像や動画を写真ライブラリに保存します。",
+  "NSPhotoLibraryUsageDescription": "Fantasmai は、作品の参照画像を選べるように写真ライブラリにアクセスします。"
+}

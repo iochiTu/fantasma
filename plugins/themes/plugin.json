@@ -7,6 +7,10 @@
       "name": "Temas",
       "description": "Elige un tema predefinido y ajusta los colores, la navegación y el diseño del espacio de trabajo y del lienzo"
     },
+    "ja": {
+      "name": "テーマ",
+      "description": "プリセットのテーマを選び、ワークベンチとキャンバスの色、ナビゲーション、レイアウトを調整します"
+    },
     "pt-BR": {
       "name": "Temas",
       "description": "Escolha um tema predefinido e ajuste as cores, a navegação e o layout da área de trabalho e da tela"

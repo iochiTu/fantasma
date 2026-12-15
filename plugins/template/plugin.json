@@ -7,6 +7,10 @@
       "name": "Plantilla de plugin",
       "description": "Una plantilla mínima de plugin: un nodo de nota y una pestaña de ajustes."
     },
+    "ja": {
+      "name": "プラグインテンプレート",
+      "description": "最小限のプラグインテンプレート：メモノード 1 つと設定タブ 1 つ。"
+    },
     "pt-BR": {
       "name": "Modelo de plugin",
       "description": "Um modelo mínimo de plugin: um nó de nota e uma aba de configurações."

@@ -6,7 +6,7 @@
 + [Added] Gere imagens e vídeos com os modelos do Fantasmai usando créditos. Os botões de gerar mostram quanto cada geração vai custar, e parar uma geração devolve os créditos.
 + [Added] Compre pacotes de créditos pelo menu da conta.
 + [Added] Convide amigos com seu código de indicação; vocês dois ganham créditos quando eles entram.
-+ [Added] A interface está disponível em inglês, espanhol, português do Brasil e chinês simplificado. Ela segue o idioma do navegador até você escolher um em Configurações → Preferências ou no menu de idioma.
++ [Added] A interface está disponível em inglês, espanhol, japonês, português do Brasil e chinês simplificado. Ela segue o idioma do navegador até você escolher um em Configurações → Preferências ou no menu de idioma.
 + [Added] Um app móvel do Fantasmai para Android e iOS que usa a mesma conta e os mesmos créditos.
 + [Changed] O assistente da tela e o agente de Criar respondem no seu idioma.
 + [Changed] A biblioteca de prompts mostra os prompts no seu idioma, com títulos e tags traduzidos.

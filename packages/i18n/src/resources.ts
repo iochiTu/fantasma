@@ -9,6 +9,7 @@ export * from "./index";
 export const resources = {
     "en": { ...web["en"], ...mobile["en"], ...admin["en"] },
     "es": { ...web["es"], ...mobile["es"], ...admin["es"] },
+    "ja": { ...web["ja"], ...mobile["ja"], ...admin["ja"] },
     "pt-BR": { ...web["pt-BR"], ...mobile["pt-BR"], ...admin["pt-BR"] },
     "zh-CN": { ...web["zh-CN"], ...mobile["zh-CN"], ...admin["zh-CN"] },
 };

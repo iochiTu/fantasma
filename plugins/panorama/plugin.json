@@ -7,6 +7,10 @@
       "name": "Nodo de panorama 3D",
       "description": "Importa, genera y explora panoramas de 360° en el lienzo"
     },
+    "ja": {
+      "name": "3D パノラマノード",
+      "description": "キャンバス上で 360° パノラマを読み込み、生成し、見回します"
+    },
     "pt-BR": {
       "name": "Nó de panorama 3D",
       "description": "Importe, gere e explore panoramas 360° na tela"

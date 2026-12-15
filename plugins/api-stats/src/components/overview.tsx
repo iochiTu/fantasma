@@ -5,7 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@infinite-canvas/plugin
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@infinite-canvas/plugin-sdk/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@infinite-canvas/plugin-sdk/ui/alert-dialog";
-import { enUS, es, ptBR, zhCN } from "date-fns/locale";
+import { enUS, es, ja, ptBR, zhCN } from "date-fns/locale";
 import { FilterSelect } from "./filter-select";
 import { CallDetailDialog } from "./call-detail-dialog";
 import type { PluginContext } from "@infinite-canvas/plugin-sdk";
@@ -15,7 +15,7 @@ import { statistics } from "../setup";
 import { t, useT } from "../i18n";
 import { getLocale } from "@infinite-canvas/plugin-sdk/i18n";
 
-const calendarLocales = { en: enUS, es, "pt-BR": ptBR, "zh-CN": zhCN } as const;
+const calendarLocales = { en: enUS, es, ja, "pt-BR": ptBR, "zh-CN": zhCN } as const;
 const calendarLocale = (locale: string) => calendarLocales[locale as keyof typeof calendarLocales] ?? calendarLocales[(Object.keys(calendarLocales) as (keyof typeof calendarLocales)[]).find((name) => name.split("-")[0] === locale.split("-")[0]) ?? "en"];
 
 function exportRecords(records: CallRecord[]) {

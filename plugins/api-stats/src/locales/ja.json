@@ -1,0 +1,130 @@
+{
+  "title": "モデル呼び出し",
+  "clipped_one": "（省略されています。全 {{count}} 文字）",
+  "clipped_other": "（省略されています。全 {{count}} 文字）",
+  "seconds": "{{value}} 秒",
+  "kinds": {
+    "image": "画像生成",
+    "text": "テキスト生成",
+    "audio": "音声生成",
+    "video": "動画生成",
+    "video-query": "動画の状況確認",
+    "chat": "チャット",
+    "summary": "会話の要約"
+  },
+  "statuses": {
+    "running": "実行中",
+    "success": "成功",
+    "failed": "失敗",
+    "cancelled": "キャンセル済み",
+    "interrupted": "結果不明"
+  },
+  "periods": {
+    "today": "今日",
+    "week": "過去 7 日間",
+    "month": "過去 30 日間",
+    "all": "全期間",
+    "custom": "期間を指定"
+  },
+  "export": {
+    "button": "絞り込んだ呼び出しをエクスポート（{{count}}）",
+    "fileName": "model-calls"
+  },
+  "clear": {
+    "button": "呼び出しを消去",
+    "title": "すべての呼び出し記録を消去しますか？",
+    "description": "この操作は元に戻せません。プラグインの設定は保持されます。",
+    "cancel": "キャンセル",
+    "confirm": "消去"
+  },
+  "paused": "新しい呼び出しの記録は一時停止中です。プラグインの設定で再開できます。",
+  "filters": {
+    "period": "期間",
+    "range": "{{from}}〜{{until}}",
+    "kind": "呼び出しの種類",
+    "allKinds": "すべての種類",
+    "channel": "チャネル",
+    "allChannels": "すべてのチャネル",
+    "model": "モデル",
+    "allModels": "すべてのモデル",
+    "status": "ステータス",
+    "allStatuses": "すべてのステータス"
+  },
+  "summary": {
+    "calls": "呼び出し",
+    "runningFailed": "実行中 {{running}} · 失敗 {{failed}}",
+    "successRate": "成功率",
+    "successCancelled": "成功 {{success}} · キャンセル {{cancelled}}",
+    "averageDuration": "平均所要時間",
+    "p95": "P95 所要時間 {{value}}",
+    "p95Hint": "完了した呼び出しの 95% がこの時間以内に終わりました",
+    "tokens": "トークン使用量",
+    "inputOutput": "入力 {{input}} · 出力 {{output}}",
+    "noUsage": "まだ使用量は報告されていません",
+    "interrupted_one": "{{count}} 件の呼び出しは結果が不明なため、成功率に含まれていません。結果は生成履歴で確認してください。",
+    "interrupted_other": "{{count}} 件の呼び出しは結果が不明なため、成功率に含まれていません。結果は生成履歴で確認してください。"
+  },
+  "storageError": "呼び出し記録が保存されていません。ページを閉じると失われる可能性があります。",
+  "retrySave": "もう一度保存する",
+  "tabs": {
+    "records": "呼び出し",
+    "days": "日別",
+    "models": "モデル別"
+  },
+  "empty": {
+    "filtered": "この条件に一致する呼び出しはありません",
+    "none": "まだ呼び出しはありません。モデルを使うとここに表示されます。"
+  },
+  "columns": {
+    "modelChannel": "モデル / チャネル",
+    "kind": "種類",
+    "status": "ステータス",
+    "startedAt": "開始",
+    "duration": "所要時間",
+    "tokens": "トークン 入力 / 出力",
+    "details": "詳細",
+    "view": "表示",
+    "date": "日付",
+    "calls": "呼び出し",
+    "failed": "失敗",
+    "knownTokens": "判明しているトークン",
+    "p95": "P95 所要時間"
+  },
+  "pagination": {
+    "label": "ページ",
+    "previous": "前へ",
+    "next": "次へ"
+  },
+  "detail": {
+    "title": "呼び出しの詳細",
+    "channelGroup": "チャネル / グループ",
+    "tokens": "トークン",
+    "tokenUsage": "入力 {{input}} / 出力 {{output}}",
+    "error": "エラー",
+    "request": "リクエストパラメータ",
+    "upstream": "実際のリクエスト",
+    "response": "レスポンス",
+    "copy": "コピー",
+    "copied": "コピーしました",
+    "upstreamText": "テキストとチャットの呼び出しでは、実際のリクエストは記録されません。",
+    "upstreamNotSent": "送信前に呼び出しが失敗したため、モデルサービスにはリクエストが届いていません。上のエラーをご確認ください。",
+    "upstreamPending": "実際のリクエストは呼び出しの完了後に表示されます。",
+    "upstreamMissing": "この記録には実際のリクエストが保存されていません。この機能より前の記録か、プラグインの設定で内容の記録がオフになっている可能性があります。",
+    "requestMissing": "この記録にはリクエストパラメータが保存されていません。古い記録か、プラグインの設定で内容の記録がオフになっている可能性があります。",
+    "responseMissing": "この記録にはレスポンスが保存されていません。古い記録か、プラグインの設定で内容の記録がオフになっている可能性があります。"
+  },
+  "settings": {
+    "title": "統計の設定",
+    "defaultPeriod": "既定の期間",
+    "recording": "新しい呼び出しを記録",
+    "recordingDescription": "一時停止しても既存の記録は残り、実行中の呼び出しの結果も記録されます。",
+    "payloads": "リクエストとレスポンスを記録",
+    "payloadsDescription": "プロンプト、メッセージ本文、モデルの返答に加え、画像・音声・動画の呼び出しが実際にモデルサービスへ送ったリクエストとレスポンス（送信先アドレスを含む）を記録します。すべてこの端末のプラグインストレージに保存されます。キーは伏せられ、画像などのファイルは種類とサイズのみ保持します。プロンプトと返答は最大 8,000 文字、メッセージは最新の 12 件まで保持します。",
+    "sidebar": "サイドバーにモデル呼び出しを表示",
+    "sidebarDescription": "サイドバーに「モデル呼び出し」項目を追加します。ここの「モデル呼び出し」タブからもいつでも開けます。",
+    "save": "設定を保存",
+    "saving": "保存中…",
+    "saved": "設定を保存しました",
+    "saveFailed": "設定を保存できませんでした。もう一度お試しください。"
+  }
+}

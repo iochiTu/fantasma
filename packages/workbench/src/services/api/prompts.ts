@@ -85,6 +85,8 @@ const translationFiles: Record<string, () => Promise<{ default: PromptTranslatio
     en: () => import("./prompt-translations/en.json"),
     es: () => import("./prompt-translations/es.json"),
     "pt-BR": () => import("./prompt-translations/pt-BR.json"),
+    // No Japanese labels yet: show the English ones rather than dropping every prompt that has Chinese labels.
+    ja: () => import("./prompt-translations/en.json"),
 };
 const loadedTranslations = new Map<string, Promise<PromptTranslations | null>>();
 

@@ -7,6 +7,10 @@
       "name": "Mesa de dirección 3D",
       "description": "Coloca personajes y planifica las posiciones de cámara en el lienzo, y añade las tomas del storyboard al lienzo actual."
     },
+    "ja": {
+      "name": "3D 監督デスク",
+      "description": "キャンバス上でキャラクターを配置してカメラ位置を計画し、絵コンテのショットを現在のキャンバスに追加します。"
+    },
     "pt-BR": {
       "name": "Mesa de direção 3D",
       "description": "Posicione personagens e planeje as posições de câmera na tela, e adicione as tomadas do storyboard à tela atual."
