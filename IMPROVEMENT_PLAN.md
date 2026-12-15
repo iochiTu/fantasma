@@ -55,44 +55,39 @@ Implemented locally on the branch after the cleanup work. Staging checks remain 
 
 ## Render load measurements
 
-Measured locally in the API image and on staging. The decision below remains open.
+Measured locally in the API image. Staging measurements and the decisions below remain open.
 
-- **Method.** `pnpm --filter @fantasmai/api render-bench` (in the API image, `node /app/dist/render-bench.js`) runs the FFmpeg renderer on made-up 9:16 stories. It records wall time, CPU time, peak FFmpeg and Node memory, and temporary disk. Each shot is a 6 s 768p clip or a 1080×1920 keyframe with a 5 s voice line and a caption. Music ducks under the voice lines, and every third shot dissolves into the previous one. After each render, the script takes the moderation stills and builds the request the job sends, without sending it. The local runs used the API image (Debian FFmpeg 5.1 with libass) in Docker on an Apple M2 Pro, pinned to one CPU with 2 GB of memory and no swap.
+- **Method.** `pnpm --filter @fantasmai/api render-bench` (in the API image, `node dist/render-bench.js`) runs the FFmpeg renderer on made-up 9:16 stories and records wall time, CPU time, peak FFmpeg and Node memory, and temporary disk. Each shot is a 6 s 768p clip or a 1080×1920 keyframe with a 5 s voice line and a caption. Music ducks under the voice lines, and every third shot dissolves into the previous one. After each render, the script builds the media moderation request the job sends, without sending it. The runs used the API image (Debian FFmpeg 5.1 with libass) in Docker on an Apple M2 Pro, pinned to one CPU with 2 GB of memory and no swap. That is close to staging's `shared-cpu-1x` machine with 2 GB, but on arm64, with a faster core and no throttling.
 
 | Render | Output | Wall time on one core | CPU s | FFmpeg peak | Node added | Temp disk | File |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 60 s story, 720p | 58.5 s | 139 s (2.4× output) | 139 | 196 MB | 89 MB | 357 MB | 30 MB |
-| 60 s story, 1080p | 58.5 s | 294 s (5.0×) | 294 | 354 MB | 84 MB | 636 MB | 82 MB |
-| 300 s story, 720p | 292 s | 730 s (2.5×) | 729 | 194 MB | 159 MB | 1.8 GB | 146 MB |
-| 300 s story, 1080p | 292 s | 1,505 s (5.2×) | 1,505 | 355 MB | 428 MB | 3.2 GB | 407 MB |
-| 60 s animatic, 720p | 58 s | 101 s (1.7×) | 101 | 192 MB | 21 MB | 57 MB | 12 MB |
-| 60 s animatic, 1080p | 58 s | 189 s (3.3×) | 189 | 350 MB | 30 MB | 115 MB | 25 MB |
-| 300 s animatic, 720p | 290 s | 496 s (1.7×) | 496 | 194 MB | 73 MB | 278 MB | 60 MB |
-| 300 s animatic, 1080p | 290 s | 939 s (3.2×) | 938 | 352 MB | 140 MB | 568 MB | 123 MB |
+| 60 s story, 720p | 58.5 s | 139 s (2.4× output) | 139 | 196 MB | 194 MB | 357 MB | 30 MB |
+| 60 s story, 1080p | 58.5 s | 294 s (5.0×) | 294 | 354 MB | 411 MB | 636 MB | 82 MB |
+| 300 s story, 720p | 292 s | 730 s (2.5×) | 729 | 194 MB | 939 MB | 1.8 GB | 146 MB |
+| 300 s story, 1080p | 292 s | 1,505 s (5.2×) | 1,505 | 355 MB | 829 MB, then moderation fails | 3.2 GB | 407 MB |
+| 60 s animatic, 720p | 58 s | 101 s (1.7×) | 101 | 192 MB | 68 MB | 57 MB | 12 MB |
+| 60 s animatic, 1080p | 58 s | 189 s (3.3×) | 189 | 350 MB | 140 MB | 115 MB | 25 MB |
+| 300 s animatic, 720p | 290 s | 496 s (1.7×) | 496 | 194 MB | 393 MB | 278 MB | 60 MB |
+| 300 s animatic, 1080p | 290 s | 939 s (3.2×) | 938 | 352 MB | 797 MB | 568 MB | 123 MB |
 
-Wall and CPU times come from one sequential run, before moderation used stills. Compared with an otherwise identical run, taking the stills adds about 8 to 25 s of CPU. "Node added" is the peak above the script's idle size (about 110 MB), measured with moderation on stills and with garbage collected between renders.
+"Node added" is the peak above the process's idle size (about 110 MB in the script). Wall and CPU times come from one sequential run. Memory comes from a second run with garbage collected between renders, where times agreed within 5%.
 
-- **On staging.** The staging API runs on one `shared-cpu-1x` machine (x64, 2 GB) with 7.4 GB free on its root filesystem. The idle API used 139 MB. The benchmark ran there beside the live API:
-    - A 60 s 720p story took 204 s and 203 CPU s. The idle machine's burst balance covered it all. Its core is about 1.46 times slower than the M2's. FFmpeg peaked at 206 MB, Node added 56 MB, temporary files reached 359 MB, and the moderation request was 407 KB.
-    - Straight after, a 60 s 1080p story didn't finish within 30 minutes. It ran at full speed for about 375 s. For the rest of the run, the hypervisor took 1,360 s (CPU steal in `/proc/stat`), leaving it about 6% of a core. It had used 436 CPU s when the deadline stopped it. The API kept passing its health checks, but the machine's burst balance was spent.
-- **CPU sets latency.** A render needs 1.7 to 5.2 seconds of one M2 core per second of output, and FFmpeg keeps the core busy the whole time. Two 60 s 720p stories at once on one core took 283 s each, and three took 428 s each. So `RENDER_CONCURRENCY` above the machine's vCPU count adds memory (about 190 MB of FFmpeg per render) and delay, without throughput.
-- **Staging's shared CPU can't meet the render deadline.** A Fly `shared` vCPU runs at 6.25% of a core once its burst balance is spent ([docs.fly.io/machines/cpu-performance](https://docs.fly.io/machines/cpu-performance/)), which the 1080p run above confirms. The balance is at most 500 s and starts at 5 s on a new machine. The job deadline is 30 minutes from creation, queue time included. At staging's measured speed:
-    - With a full balance, a 300 s 720p story would take about 2.5 hours, and a 300 s 1080p story about 7.5 hours.
-    - On a freshly started machine, a 60 s 720p story would take about 53 minutes.
-    - On one dedicated (`performance`) core, a 300 s 720p story would take about 18 minutes, but a 300 s 1080p story at least 37.
-- **Renders are now moderated on stills.** Media moderation used to send the whole render as a base64 data URI. Node then peaked at six to seven times the file: 939 MB added for the 300 s 720p story. A 300 MiB render needed about 1.7 GB for the request alone, more than a 2 GB machine has beside the API. Above about 384 MiB, the request couldn't be built (V8's string limit), and the runner rendered the whole video again, up to five times, until the deadline. Now a finished render is moderated on up to 12 JPEG stills of at most 768 px, one per 5 s, spread across it. They go in one request (`checkFrames`) of about 400 to 490 KB, and one blocked still blocks the video. Every picture in a render was moderated when it was made or uploaded, and its captions and title as text, so the stills check what the render put together. Node now adds about the file's size: 428 MB for the 407 MB 300 s 1080p render. `render.ts` also no longer copies the finished file.
-- **Temporary disk.** Intermediate segments are encoded at CRF 17, so the 300 s 1080p render peaked at 3.2 GB of temporary files, and the 300 s 720p one at 1.8 GB. Staging's 7.4 GB free holds one such render at a time, and two at once would nearly fill it.
-- **FFmpeg memory is modest but grows with threads.** It stayed between 190 and 365 MB per render with one CPU, locally and on staging. x264 starts more threads when more CPUs are visible: on all 12 cores of the Mac, a 60 s 720p render peaked at 434 MB. Measure again on the chosen machine size.
-- **File sizes are likely high.** The grainy test pattern encodes at 4.2 Mbit/s at 720p and 11.7 Mbit/s at 1080p, probably more than real footage. The finished file is still held in memory once while it is stored. The 2 GB sizing in `deploy/fly/api.toml` assumes finished videos of up to 200 MB, which this 300 s 1080p render exceeded.
+- **CPU sets latency.** A render needs 1.7 to 5.2 seconds of one core per second of output, and FFmpeg keeps the core busy the whole time. Two 60 s 720p stories at once on one core took 283 s each, and three took 428 s each. So `RENDER_CONCURRENCY` above the machine's vCPU count adds memory (about 190 MB of FFmpeg per render) and delay, without throughput.
+- **Staging's shared CPU can't meet the render deadline.** A Fly `shared` vCPU runs at 6.25% of a core once its burst balance is spent ([docs.fly.io/machines/cpu-performance](https://docs.fly.io/machines/cpu-performance/)). The balance is at most 500 s and starts at 5 s on a new machine. The figures below assume a Fly core as fast as an M2 core, so they are the best case:
+    - With a full balance, the 300 s 720p story (729 CPU s) would take about an hour, and the 300 s 1080p story about 4.5 hours.
+    - On a freshly started machine, the 60 s 720p story would take about 36 minutes.
+    - The job deadline is 30 minutes from creation, queue time included.
+    - On one dedicated (`performance`) core, the longest 1080p story would take about 25 minutes. That leaves little room for queueing or a slower core.
+- **Moderation multiplies memory for long renders.** During a render job, Node peaked at six to seven times the finished file. `render.ts` copied the output once, and media moderation holds the video as a base64 data URI, the JSON body and its UTF-8 encoding at the same time. Measured on its own, the moderation request for a 300 MiB render takes about 1.7 GB, more than a 2 GB machine has beside the API. Above about 384 MiB, the data URI passes V8's string limit (`ERR_STRING_TOO_LONG`). That error wasn't an `ApiError`, so the runner rendered the whole video again, up to five attempts, until the deadline. The 300 s 1080p test story came out at 407 MiB and hit this. It is also unverified whether the moderation provider accepts bodies of this size within its 15 s timeout.
+- **Fixed after measuring.** A render over `MAX_DATA_URI_BYTES` (about 384 MiB, `media.ts`) now fails as `RENDER_FAILED` before moderation, returning its credits, and is not rendered again. `render.ts` also keeps the file it reads instead of copying it. Re-measured, that copy didn't change the peak: Node added 936 MiB for the 300 s 720p story (939 before) and 193 MiB for the 60 s 720p one (194). The copy was already collected by the time moderation ran, so moderation alone sets the peak. Dropping it only helps between the render and moderation, and where no media moderation is configured.
+- **Temporary disk.** Intermediate segments are encoded at CRF 17, so the 300 s 1080p render peaked at 3.2 GB of temporary files, and 1.8 GB at 720p. Two renders at once double that. Fly doesn't document a Machine's root filesystem size, so check `df -h /tmp` on staging.
+- **FFmpeg memory is modest but grows with threads.** It stayed between 190 and 355 MB per render with one CPU. x264 starts more threads when more CPUs are visible: on all 12 cores of the Mac, a 60 s 720p render peaked at 434 MB. Measure again on the chosen machine size.
+- **File sizes are likely high.** The grainy test pattern encodes at 4.2 Mbit/s at 720p and 11.7 Mbit/s at 1080p, probably more than real footage. Memory and the string limit depend on file size, not length. The 2 GB sizing in `deploy/fly/api.toml` assumes finished videos of up to 200 MB, which this 300 s 1080p render exceeded.
 
-Decision needed before long or 1080p renders run on staging or later. It changes infrastructure, so it needs approval:
+Decisions needed before long or 1080p renders run on staging or later (each changes infrastructure, limits or moderation, so each needs approval):
 
-1. **Where renders run.** Options:
-    - dedicated CPUs: one `performance` core covers 300 s at 720p, but 300 s at 1080p needs more cores or a shorter limit;
-    - a separate render process group, so renders don't spend the API's CPU;
-    - a shorter render limit until then.
-
-   Rerun `render-bench` on the chosen size.
+1. **Where renders run.** Options: dedicated CPUs for the API machine, a separate render process group, or a shorter limit until then. Rerun `render-bench` on the chosen size.
+2. **How renders are moderated.** A render's pictures (clips, keyframes, uploaded images) were each moderated when they were saved, and its captions and title are moderated as text. A render could be checked on sampled frames instead of the whole file, or not checked again. Until then, renders over about 384 MiB fail. Renders from roughly 250 to 300 MiB up risk running a 2 GB machine out of memory, since moderation holds about 6.5 times the file beside the API.
 
 ## Changes to the sequence
 
@@ -108,7 +103,7 @@ Decision needed before long or 1080p renders run on staging or later. It changes
 
 1. **Accept the creation loop on devices.** Use a development client with Expo Haptics and the other native modules and an API with FFmpeg and FFprobe. Verify both themes, screen readers, reduced motion, pinch and swipe, deleting mixed selections, background playback cleanup, expiring links and account switching. Check request counts with a large story. On staging, verify the thumbnail column and story take index before rollout.
 2. **Finish background continuity.** The Short Story batch is implemented (above). On a development build, check it with the app closed, offline resubmission, Stop and discard, and the push that opens the short. Check push receipts and any remaining timeline and export gaps on both clients.
-3. **Protect generated media and operating costs.** Durable deletion and orphan cleanup are implemented (above); on staging, check the sweep against the bucket and the System page backlog. Sync uploads now stream through the API (above); direct bucket uploads were set aside, which keeps bucket CORS and upload limits as they are. Render memory and latency were measured locally and on staging, and renders are now moderated on stills (above): decide where renders run, then check real renders on staging. Before opening a paid beta, compare recorded provider costs with invoices, tune the spend alert and confirm Sentry events on staging.
+3. **Protect generated media and operating costs.** Durable deletion and orphan cleanup are implemented (above); on staging, check the sweep against the bucket and the System page backlog. Sync uploads now stream through the API (above); direct bucket uploads were set aside, which keeps bucket CORS and upload limits as they are. Render memory and latency were measured locally (above): decide where renders run and how they are moderated, then run `render-bench` and real renders on staging. Before opening a paid beta, compare recorded provider costs with invoices, tune the spend alert and confirm Sentry events on staging.
 4. **Verify remaining client behavior.** Exercise signed-in Stories, invitation and authorization recovery on staging. Check localized CLI startup errors, plugin themes, native focus order, keyboard placement on phones and tablets, and cached Fly rebuilds. Record any issues in the acceptance checklist.
 5. **Expand operations and integrations.** Key expiry, speech and story MCP tools, OpenAPI parity and the restore check are implemented (above). Run a restore drill on staging, agree how much data a restore may lose and how long it may take, and decide on bucket backups. Base worker isolation, failover and multi-instance deployment on measured need and approved infrastructure costs.
 6. **Keep refactors incremental.** Extract shared code when touching a feature, keep each change independently reviewable and run the existing suites. Keep the remaining workbench consolidation items in the backlog.

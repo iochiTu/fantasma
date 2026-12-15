@@ -8,10 +8,9 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { apiErrorSchema, assetSchema, generationJobResponseSchema, meResponseSchema, renderRequestSchema, type AssetKind, type GenerationJob } from "@fantasmai/contracts";
-import { AI_GENERATED_TAG, FfmpegRenderer, RenderError, assText, captionsToAss, crossfadeArgs, ffmpegRendererFromEnv, finalArgs, localInputsOnly, loudnessGainDb, moderationFrameTimes, parseLoudness, parseProbe, sampleFrameArgs, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
+import { AI_GENERATED_TAG, FfmpegRenderer, RenderError, assText, captionsToAss, crossfadeArgs, ffmpegRendererFromEnv, finalArgs, localInputsOnly, loudnessGainDb, parseLoudness, parseProbe, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
 import { createMockAdapter } from "@fantasmai/model-gateway";
-import { ApiError } from "../src/errors.ts";
-import { imageDimensions } from "../src/media.ts";
+import { MAX_DATA_URI_BYTES } from "../src/media.ts";
 import type { AssetRow } from "../src/store.ts";
 import { setup, type Setup } from "./helpers.ts";
 
@@ -244,83 +243,31 @@ test("a render that fails returns its credits; one that was killed starts over",
     assert.deepEqual([done.status, done.results.length, renderer.calls.length], ["succeeded", 1, 2]);
 });
 
-/** A fake renderer that also samples stills: one byte each, recording the times it was asked for. */
-function samplingRenderer(durationSec: number) {
-    const sampled: number[][] = [];
-    const renderer = Object.assign(fakeRenderer(async () => ({ bytes: new Uint8Array([9, 9, 9]), width: 720, height: 1280, durationSec })), {
-        sampled,
-        async sampleFrames(_bytes: Uint8Array, _type: string, times: number[]) {
-            sampled.push(times);
-            return times.map((_, index) => new Uint8Array([index]));
-        },
+test("a render too large for media moderation fails at once and returns its credits; others are moderated", async () => {
+    const checked: number[] = [];
+    const renderer = fakeRenderer(async (_input, _signal, call) => {
+        const bytes = new Uint8Array([5, 5, 5]);
+        // The first render reports one byte past the limit, without the test allocating 384 MiB.
+        if (call === 0) Object.defineProperty(bytes, "length", { value: MAX_DATA_URI_BYTES + 1 });
+        return { bytes, width: 720, height: 1280, durationSec: 4 };
     });
-    return renderer;
-}
-
-test("a finished render is moderated on stills taken across it, in one request, never as a whole file", async () => {
-    const renderer = samplingRenderer(22);
-    const frames: number[] = [];
-    const media: string[] = [];
-    let block = false;
     const s = setup({
         renderer,
-        moderator: {
-            checkPrompt: async () => ({ allowed: true }),
-            checkMedia: async (_user, _bytes, mime) => { media.push(mime); },
-            checkFrames: async (_user, stills) => {
-                frames.push(stills.length);
-                if (block) throw new ApiError("MODERATION_BLOCKED");
-            },
-        },
+        moderator: { checkPrompt: async () => ({ allowed: true }), checkMedia: async (_user, bytes) => { checked.push(bytes.length); } },
     });
-    const clip = await addAsset(s, "video", { durationSec: 22 });
-    const allowed = await job(await s.post("/v1/renders", { clips: [{ assetId: clip.id }] }));
-    await runRenders(s);
-    assert.equal((await getJob(s, allowed.id)).status, "succeeded");
-    assert.deepEqual(renderer.sampled, [[2.2, 6.6, 11, 15.4, 19.8]], "one still per 5 s, each in the middle of its stretch");
-    assert.deepEqual([frames, media], [[5], []]);
-    const balance = (await credits(s)).balance;
-
-    block = true;
-    const blocked = await job(await s.post("/v1/renders", { clips: [{ assetId: clip.id }] }));
+    const clip = await addAsset(s, "video", { durationSec: 4 });
+    const big = await job(await s.post("/v1/renders", { clips: [{ assetId: clip.id }] }));
     await runRenders(s);
     await runRenders(s, 60_000);
-    const failed = await getJob(s, blocked.id);
-    assert.deepEqual([failed.status, failed.errorCode, failed.chargedCredits, failed.results.length, renderer.calls.length], ["failed", "MODERATION_BLOCKED", 0, 0, 2]);
-    assert.deepEqual(await credits(s), { balance, held: 0, available: balance });
-});
+    const failed = await getJob(s, big.id);
+    assert.deepEqual([failed.status, failed.errorCode, failed.chargedCredits, renderer.calls.length], ["failed", "RENDER_FAILED", 0, 1], "not rendered again");
+    assert.deepEqual(checked, [], "never sent to moderation");
+    assert.deepEqual(await credits(s), { balance: 100, held: 0, available: 100 });
 
-test("a moderator without checkFrames checks each still as an image; without stills the render fails", async () => {
-    const renderer = samplingRenderer(8);
-    const media: string[] = [];
-    const moderator = { checkPrompt: async () => ({ allowed: true }), checkMedia: async (_user: string, _bytes: Uint8Array, mime: string) => { media.push(mime); } };
-    const s = setup({ renderer, moderator });
-    const clip = await addAsset(s, "video", { durationSec: 8 });
-    const done = await job(await s.post("/v1/renders", { clips: [{ assetId: clip.id }] }));
+    const small = await job(await s.post("/v1/renders", { clips: [{ assetId: clip.id }] }));
     await runRenders(s);
-    assert.equal((await getJob(s, done.id)).status, "succeeded");
-    assert.deepEqual(media, ["image/jpeg", "image/jpeg"]);
-
-    const blind = setup({ renderer: fakeRenderer(), moderator });
-    const other = await addAsset(blind, "video", { durationSec: 4 });
-    const unchecked = await job(await blind.post("/v1/renders", { clips: [{ assetId: other.id }] }));
-    await runRenders(blind);
-    const failed = await getJob(blind, unchecked.id);
-    assert.deepEqual([failed.status, failed.errorCode, failed.chargedCredits], ["failed", "RENDER_FAILED", 0]);
-});
-
-test("moderation stills: one per 5 s, at most twelve, inside the video; each a short seek and a small JPEG", () => {
-    assert.deepEqual(moderationFrameTimes(4), [2]);
-    assert.deepEqual(moderationFrameTimes(10), [2.5, 7.5]);
-    const long = moderationFrameTimes(292);
-    assert.equal(long.length, 12);
-    assert.ok(long[0]! > 0 && long.at(-1)! < 292 && long.every((time, index) => index === 0 || time > long[index - 1]!));
-    assert.deepEqual(moderationFrameTimes(0), [0]);
-    const args = sampleFrameArgs("in.mp4", 12.3456, "frame-0.jpg");
-    assert.ok(args.indexOf("-ss") < args.indexOf("-i"), "seeks before opening the input");
-    assert.deepEqual(args.slice(args.indexOf("-ss"), args.indexOf("-ss") + 4), ["-ss", "12.346", "-i", "in.mp4"]);
-    assert.match(args[args.indexOf("-vf") + 1]!, /scale='min\(768,iw\)':'min\(768,ih\)':force_original_aspect_ratio=decrease/);
-    assert.equal(args.at(-1), "frame-0.jpg");
+    assert.equal((await getJob(s, small.id)).status, "succeeded");
+    assert.deepEqual(checked, [3]);
 });
 
 test("music can be uploaded: the bytes decide that it is audio", async () => {
@@ -570,7 +517,7 @@ test("FFmpeg holds stills with a zoom, lays voice lines over them and joins them
     }
 });
 
-test("FFmpeg dissolves clips into each other, ducks the music under a voice line, levels the mix, reads a clip's last frame and takes moderation stills", { skip: !ffmpeg && "FFmpeg is not installed" }, async () => {
+test("FFmpeg dissolves clips into each other, ducks the music under a voice line, levels the mix and reads a clip's last frame", { skip: !ffmpeg && "FFmpeg is not installed" }, async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "fantasmai-render-test-"));
     try {
         const make = (file: string, args: string[]) => {
@@ -620,18 +567,6 @@ test("FFmpeg dissolves clips into each other, ducks the music under a voice line
         // Isolate the 220 Hz music from the 440 Hz voice line with a low-pass filter.
         assert.equal(spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", out, "-vn", "-af", "lowpass=f=300,lowpass=f=300,lowpass=f=300", path.join(dir, "music-only.wav")]).status, 0);
         assert.ok(level(0.5, 1.4) < level(3, 4.5) - 3, `ducked under the line: ${level(0.5, 1.4)} dB vs ${level(3, 4.5)} dB`);
-
-        // The stills a render is moderated on: red at 0.5 s, blue at 2.5 s, none past the end; scaled to fit 768 px.
-        const stills = await ffmpeg!.renderer.sampleFrames(video.bytes, "video/mp4", [0.5, 2.5, 30], new AbortController().signal);
-        assert.equal(stills.length, 2);
-        assert.deepEqual(imageDimensions(stills[0]!), { width: 768, height: 432 });
-        const rgb = (still: Uint8Array) => {
-            writeFileSync(path.join(dir, "still.jpg"), still);
-            return spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", path.join(dir, "still.jpg"), "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]).stdout;
-        };
-        const [first, second] = [rgb(stills[0]!), rgb(stills[1]!)];
-        assert.ok(first[0]! > 200 && first[2]! < 60, `red first, got rgb(${[...first].join(", ")})`);
-        assert.ok(second[2]! > 200 && second[0]! < 60, `then blue, got rgb(${[...second].join(", ")})`);
 
         const frame = await ffmpeg!.renderer.lastFrame(files.blue, "video/mp4", new AbortController().signal);
         assert.deepEqual([frame?.width, frame?.height], [320, 180]);

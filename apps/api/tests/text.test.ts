@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { apiErrorSchema, creditsResponseSchema } from "@fantasmai/contracts";
 import { createMockChatProvider, type ChatProvider, type ChatRequest } from "@fantasmai/model-gateway";
 import { textModelsFromEnv } from "../src/catalog.ts";
-import { ApiError } from "../src/errors.ts";
 import { createChatModerator } from "../src/moderation.ts";
 import { GatewayError, quietLog, setup } from "./helpers.ts";
 
@@ -150,20 +149,6 @@ test("prompt moderation runs before credits are held and fails open", async () =
     assert.equal((await s.post("/v1/generations", { kind: "image", modelId: "flux-2-pro", prompt: "moderation is down" })).status, 202);
     assert.equal(verdicts.length, 3);
     assert.match(verdicts[1], /<prompt>\\na lighthouse at dawn\\n<\/prompt>/, "the prompt is wrapped as data, not instructions");
-});
-
-test("a render's stills go to media moderation in one request, and one blocked still blocks the video", async () => {
-    const judge = fakeChat({ text: "ALLOW" });
-    const moderator = createChatModerator({ provider: judge, model: "google/gemini-flash", log: quietLog });
-    await moderator.checkFrames!("u_1", [new Uint8Array([1]), new Uint8Array([2]), new Uint8Array([3])]);
-    assert.equal(judge.requests.length, 1);
-    const parts = judge.requests[0]!.messages.at(-1)!.content as { type: string; text?: string; image_url?: { url: string } }[];
-    assert.deepEqual(parts.map((part) => part.type), ["text", "image_url", "image_url", "image_url"]);
-    assert.match(parts[0]!.text!, /3 stills, taken in order across one video/);
-    assert.equal(parts[1]!.image_url!.url, "data:image/jpeg;base64,AQ==");
-
-    const strict = createChatModerator({ provider: fakeChat({ text: "BLOCK graphic gore" }), model: "google/gemini-flash", log: quietLog });
-    await assert.rejects(strict.checkFrames!("u_1", [new Uint8Array([1])]), (error: unknown) => error instanceof ApiError && error.code === "MODERATION_BLOCKED");
 });
 
 test("text tiers are configured as provider:model with a price", () => {

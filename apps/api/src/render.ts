@@ -41,29 +41,6 @@ export interface Renderer {
     lastFrame?(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<Frame | null>;
     /** A scaled WebP still from an image or the first frame of a video. */
     posterFrame?(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<Uint8Array | null>;
-    /**
-     * JPEG stills (at most MODERATION_FRAME_SIZE px on the long side) at these seconds of a video, in order: what a
-     * finished render is moderated on (moderationFrameTimes). Times past the end give no still.
-     */
-    sampleFrames?(bytes: Uint8Array, contentType: string, times: number[], signal: AbortSignal): Promise<Uint8Array[]>;
-}
-
-/** Most stills a finished render is moderated on, and how far apart they are at most until then. */
-export const MODERATION_FRAMES = 12;
-const MODERATION_FRAME_EVERY_SEC = 5;
-/** Long side of a moderation still: enough for a vision model to judge, small enough to send twelve in one request. */
-export const MODERATION_FRAME_SIZE = 768;
-
-/**
- * When to take the stills a finished render is moderated on: one per MODERATION_FRAME_EVERY_SEC, at most
- * MODERATION_FRAMES, each in the middle of its stretch so none lands on a cut or the black edges. Every picture in a
- * render was moderated when it was made or uploaded, and its captions and title as text, so the stills only check what
- * the render put together; sending the whole file would hold several times its size in memory (base64, JSON).
- */
-export function moderationFrameTimes(durationSec: number): number[] {
-    const length = Math.max(0, durationSec);
-    const count = Math.min(MODERATION_FRAMES, Math.max(1, Math.ceil(length / MODERATION_FRAME_EVERY_SEC)));
-    return Array.from({ length: count }, (_, index) => Math.round(((index + 0.5) * length * 1000) / count) / 1000);
 }
 
 export type Frame = { bytes: Uint8Array; width: number; height: number };
@@ -195,15 +172,6 @@ export function crossfadeArgs({ inputs, overlaps, output }: CrossfadeSpec): stri
 /** The last frame of a video as a JPEG: each decoded frame of the final half second overwrites the file, so the last one stays. */
 export function lastFrameArgs(input: string, output: string): string[] {
     return [...QUIET, "-sseof", "-0.5", "-i", input, "-an", "-update", "1", "-q:v", "2", output];
-}
-
-/** One still at `seconds` as a JPEG scaled to fit MODERATION_FRAME_SIZE; seeking before the input keeps it to a short decode. */
-export function sampleFrameArgs(input: string, seconds: number, output: string): string[] {
-    const size = MODERATION_FRAME_SIZE;
-    return [
-        ...QUIET, "-ss", ffSeconds(seconds), "-i", input, "-an", "-frames:v", "1",
-        "-vf", `scale='min(${size},iw)':'min(${size},ih)':force_original_aspect_ratio=decrease`, "-update", "1", "-q:v", "4", output,
-    ];
 }
 
 /** Highest true peak a levelled render may reach, in dBTP. */
@@ -455,27 +423,6 @@ export class FfmpegRenderer implements Renderer {
                 ...QUIET, "-i", file, "-frames:v", "1", "-vf", "scale='min(640,iw)':'min(640,ih)':force_original_aspect_ratio=decrease", "-c:v", "libwebp", "thumb.webp",
             ], { cwd: dir, signal });
             return await readFile(path.join(dir, "thumb.webp"));
-        } finally {
-            await rm(dir, { recursive: true, force: true });
-        }
-    }
-
-    async sampleFrames(bytes: Uint8Array, contentType: string, times: number[], signal: AbortSignal): Promise<Uint8Array[]> {
-        const dir = await mkdtemp(path.join(this.tmpDir, "fantasmai-frames-"));
-        try {
-            const file = `in.${CONTENT_TYPE_EXTENSIONS[contentType] ?? "bin"}`;
-            await writeFile(path.join(dir, file), bytes);
-            // Past the last frame FFmpeg writes nothing, and newer versions exit with an error, so those times are skipped.
-            const { durationSec } = await this.probe(file, dir, signal);
-            const frames: Uint8Array[] = [];
-            for (const [index, seconds] of times.entries()) {
-                if (durationSec && seconds >= durationSec) continue;
-                const output = `frame-${index}.jpg`;
-                await run(this.tools.ffmpeg, sampleFrameArgs(file, seconds, output), { cwd: dir, signal });
-                const still = await readFile(path.join(dir, output)).catch(() => null);
-                if (still?.length) frames.push(still);
-            }
-            return frames;
         } finally {
             await rm(dir, { recursive: true, force: true });
         }

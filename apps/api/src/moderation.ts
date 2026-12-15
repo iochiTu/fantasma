@@ -89,18 +89,7 @@ export function createChatModerator({ provider, model, log = logger, timeoutMs =
             const parts = [{ type: "text", text: "Classify this " + kind }, { type, [type]: { url: toDataUri(bytes, mime) } }];
             if (!await classify(parts, kind, userId, apiKeyId)) throw new ApiError("MODERATION_BLOCKED");
         },
-        async checkFrames(userId, frames, apiKeyId) {
-            if (!await classify(framesContent(frames), "video", userId, apiKeyId)) throw new ApiError("MODERATION_BLOCKED");
-        },
     };
-}
-
-/** What checkFrames sends: the JPEG stills of one video, in order, as images in one message. */
-export function framesContent(frames: Uint8Array[]) {
-    return [
-        { type: "text", text: `Classify these ${frames.length} stills, taken in order across one video. Block it if any still breaks a rule.` },
-        ...frames.map((frame) => ({ type: "image_url", image_url: { url: toDataUri(frame, "image/jpeg") } })),
-    ];
 }
 
 /** Development without a moderation model: blocks prompts that contain "mock:unsafe", allows the rest. */
@@ -126,15 +115,15 @@ export function moderatorFromEnv(
     const vision = media && chat[media[1]];
     if (env.MEDIA_MODERATION_MODEL && (!vision || vision.mode !== "live")) throw new Error("MEDIA_MODERATION_MODEL requires a configured live provider:model.");
     if (env.NODE_ENV === "production" && !vision) throw new Error("Configure MEDIA_MODERATION_MODEL before serving production media.");
-    const { checkMedia, checkFrames } = vision && media ? createChatModerator({ provider: vision, model: media[2], sql }) : {};
+    const checkMedia = vision && media ? createChatModerator({ provider: vision, model: media[2], sql }).checkMedia : undefined;
     if (provider?.mode === "live") {
         log(`[api] prompt moderation: ${name} ${model}`);
-        return { checkPrompt: createChatModerator({ provider, model, sql }).checkPrompt, checkMedia, checkFrames };
+        return { checkPrompt: createChatModerator({ provider, model, sql }).checkPrompt, checkMedia };
     }
     if (provider?.mode === "mock") {
         log('[api] prompt moderation: mock (prompts with "mock:unsafe" are blocked)');
-        return { ...mockModerator, checkMedia, checkFrames };
+        return { ...mockModerator, checkMedia };
     }
     log(`[api] prompt moderation: OFF (no ${name} key). Providers still filter on their side.`);
-    return checkMedia ? { checkPrompt: async () => ({ allowed: true }), checkMedia, checkFrames } : undefined;
+    return checkMedia ? { checkPrompt: async () => ({ allowed: true }), checkMedia } : undefined;
 }
