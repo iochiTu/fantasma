@@ -14,12 +14,16 @@ import { refreshCredits } from "./credits";
 import { cloudConfig } from "./config";
 import { clearLocalDataOnNextStart } from "./local-data";
 import { redeemPendingInvite } from "./referral";
-import { startCloudSync, stopCloudSync, syncNow } from "./sync";
+import { pullCloudCopyOnce } from "./sync";
+import { requestPersistentStorage } from "./storage";
 import { createCloudTransport } from "./transport";
 
 const WELCOME_PREFIX = "fantasmai:welcomed:";
 
-/** After the workbench has started: account menu, an invite code from a link, a purchase just paid for, automatic sync, and following sign-outs in other tabs. */
+/**
+ * After the workbench has started: account menu, an invite code from a link, a purchase just paid for, keeping this
+ * browser's work (it is the only copy), bringing down a cloud copy left from before, and following sign-outs in other tabs.
+ */
 export function connectCloud(session: Session) {
     const userId = session.user.id;
     registerAccountMenu(session.user.email ?? "", signOut, afterAccountDeleted);
@@ -40,37 +44,22 @@ export function connectCloud(session: Session) {
     });
     void redeemPendingInvite();
     void confirmReturnedPurchase();
-    const initial = startCloudSync(createCloudTransport(cloudConfig().apiUrl, accessToken));
-    // Show a gentle sync indicator only if the initial cloud pull takes noticeable time (e.g. fresh device).
-    let toastId: string | number | undefined;
-    const hintTimer = setTimeout(() => {
-        toastId = toast.loading(t("workbench:cloud.sync.initialSyncing"), { ...workbenchMessageOptions.info, duration: Infinity });
-    }, 600);
-    void initial.finally(() => {
-        clearTimeout(hintTimer);
-        if (toastId !== undefined) toast.dismiss(toastId);
-    });
+    void requestPersistentStorage();
+    void pullCloudCopyOnce(userId, createCloudTransport(cloudConfig().apiUrl, accessToken));
     // Signed out, or signed in as someone else, in another tab: start over so this tab follows.
     supabase.auth.onAuthStateChange((_event, next) => {
         if (next?.user.id !== userId) location.reload();
     });
 }
 
-/** Syncs one last time, then signs out and removes this account's work from the browser. Returns "unsynced" if sync failed and force was not set. */
-async function signOut(force = false): Promise<"unsynced" | void> {
-    if (!force) {
-        const synced = await syncNow();
-        if (!synced) return "unsynced";
-    }
-    stopCloudSync();
-    clearLocalDataOnNextStart();
+/** Signs out. The work stays in this browser for the next time this account signs in here. */
+async function signOut() {
     await supabase.auth.signOut({ scope: "local" });
     location.reload();
 }
 
-/** The account was deleted on the server: forget it here too (its workspace copy included) and start over signed out. */
+/** The account was deleted on the server: forget it here too (its work in this browser included) and start over signed out. */
 async function afterAccountDeleted() {
-    stopCloudSync();
     clearLocalDataOnNextStart();
     await supabase.auth.signOut({ scope: "local" });
     location.reload();

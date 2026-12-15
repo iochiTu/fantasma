@@ -4,6 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { apiErrorSchema, assetSchema, createdApiKeySchema, generationJobResponseSchema, type Asset } from "@fantasmai/contracts";
 import { MemoryBlobStore } from "../src/blobs.ts";
+import { baseBlobStore } from "../src/cleanup.ts";
 import { setup, type Setup } from "./helpers.ts";
 
 /** A PNG signature and IHDR header: enough to be stored as an image. */
@@ -125,4 +126,46 @@ test("an agent deletes a file it made over MCP", async () => {
     assert.equal(JSON.parse(refused.content[0].text).error.code, "NOT_FOUND");
     assert.equal((await getAsset(s, mine.id)).status, 200);
     await client.close();
+});
+
+const library = async (s: Setup) => (await (await s.call("/v1/assets")).json() as { assets: Asset[] }).assets.map((asset) => asset.id);
+const WEEK_MS = 7 * 24 * 60 * 60_000;
+
+test("a temporary upload (keep=false) stays out of the Library and is swept when its time is up, never while a job uses it", async () => {
+    const s = setup();
+    const kept = await upload(s);
+    const res = await s.call("/v1/assets?keep=false", { method: "POST", body: png(), headers: { "Content-Type": "application/octet-stream" } });
+    assert.equal(res.status, 201, await res.clone().text());
+    const temporary = assetSchema.parse((await res.json()).asset);
+    assert.deepEqual(await library(s), [kept.id], "only the kept file is in the Library");
+    assert.equal((await getAsset(s, temporary.id)).status, 200, "its client can still read it");
+
+    const job = await generate(s, { referenceAssetIds: [temporary.id] });
+    await s.services.database.query("UPDATE assets SET expires_at = $1 WHERE id = $2", [new Date(s.now() - 1).toISOString(), temporary.id]);
+    assert.equal(await s.services.store.deleteExpiredAssets(10), 0, "a queued job still uses it");
+    await finish(s, job.id);
+    assert.equal(await s.services.store.deleteExpiredAssets(10), 1);
+    assert.equal((await getAsset(s, temporary.id)).status, 404);
+    await s.advance(2 * 60_000);
+    await s.services.cleanup.sweep();
+    const blobs = baseBlobStore(s.services.blobs) as MemoryBlobStore;
+    assert.ok(![...blobs.files.keys()].some((key) => key.includes(temporary.id)), "its bytes are gone");
+    assert.equal((await getAsset(s, kept.id)).status, 200, "the kept file is untouched");
+});
+
+test("a result made with keep: false is in its job's results but not the Library, and goes when the client deletes it or its time is up", async () => {
+    const s = setup();
+    const [made] = (await finish(s, (await generate(s, { keep: false, count: 2 })).id)).results;
+    const kept = (await finish(s, (await generate(s)).id)).results.map((asset) => asset.id);
+    assert.deepEqual((await library(s)).sort(), kept.sort(), "temporary results stay out of the Library");
+    assert.equal((await remove(s, made.id)).status, 204, "the client deletes it once it has it");
+
+    const [left] = (await finish(s, (await generate(s, { keep: false })).id)).results;
+    await s.advance(WEEK_MS - 60_000);
+    await s.services.cleanup.sweep();
+    assert.equal((await getAsset(s, left.id)).status, 200, "not yet");
+    await s.advance(2 * 60_000);
+    await s.services.cleanup.sweep();
+    assert.equal((await getAsset(s, left.id)).status, 404, "a week later the sweep removed it");
+    for (const id of kept) assert.equal((await getAsset(s, id)).status, 200);
 });

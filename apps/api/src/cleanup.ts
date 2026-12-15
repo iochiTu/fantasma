@@ -107,6 +107,8 @@ export class BlobCleanup {
 
     private async sweepOnce(): Promise<number> {
         const { store, now } = this.deps;
+        // Temporary files (keep: false) their client never deleted: their rows go now, their bytes join the due keys below.
+        await store.deleteExpiredAssets(this.deps.settings.batch);
         const due = await store.claimBlobCleanups(now(), this.deps.settings.batch, LEASE_MS);
         if (!due.length) return 0;
         const named = await store.referencedBlobKeys(due.map((row) => row.storageKey));

@@ -1105,7 +1105,7 @@
       "changeEmail": "Usar otro correo",
       "orEmail": "o continúa con correo electrónico",
       "continueWith": "Continuar con {{provider}}",
-      "syncNote": "Tus lienzos, recursos y generaciones se sincronizan en todos los dispositivos donde inicies sesión.",
+      "syncNote": "Tus lienzos y sus archivos se quedan en este navegador, no en nuestros servidores.",
       "problems": {
         "emailInvalid": "Ingresa un correo electrónico válido.",
         "codeInvalid": "El código es incorrecto o ya expiró.",
@@ -1117,45 +1117,32 @@
     "account": {
       "menu": "Cuenta",
       "signedInAs": "Sesión iniciada como",
-      "syncNow": "Sincronizar ahora",
-      "syncing": "Sincronizando…",
-      "synced": "Sincronizado {{time}}",
-      "notSynced": "Aún sin sincronizar",
-      "problems": {
-        "offline": "Estás sin conexión. Los cambios se sincronizarán cuando vuelvas a conectarte.",
-        "auth": "Tu sesión expiró. Vuelve a iniciar sesión para seguir sincronizando sin perder cambios locales.",
-        "quota": "Tu almacenamiento en la nube está lleno. Los cambios nuevos se quedan en este navegador.",
-        "failed": "No se pudo sincronizar. Se volverá a intentar en breve."
-      },
-      "reauth": "Volver a iniciar sesión",
       "signOut": "Cerrar sesión",
       "signingOut": "Cerrando sesión…",
-      "signOutUnsynced": "Algunos cambios aún no se sincronizaron. Si cierras sesión ahora, se quitarán de este navegador. ¿Cerrar sesión de todos modos?",
       "credits": "{{available}} créditos",
       "creditsLoading": "Créditos…",
       "creditsHeld": "({{held}} reservados para tareas en curso)",
       "privacy": "Política de privacidad",
       "terms": "Términos de uso",
       "manageStorage": "Administrar almacenamiento",
-      "signOutTitle": "Cambios sin sincronizar",
-      "signOutAnyway": "Cerrar sesión de todos modos",
-      "retrySync": "Reintentar sincronización"
+      "storage": "Los lienzos se guardan en este navegador",
+      "storageUsed": "Los lienzos se guardan en este navegador ({{used}})",
+      "notPersisted": "El navegador puede borrarlos si se queda sin espacio.",
+      "backup": "Copia de seguridad y restauración…",
+      "deleteCloudCopy": "Eliminar la copia en la nube…"
     },
     "boot": {
       "loading": "Cargando tu espacio de trabajo…"
     },
     "sync": {
-      "initialSyncing": "Sincronizando tu espacio desde la nube…",
+      "initialSyncing": "Trayendo tu copia en la nube a este navegador…",
       "remoteUpdated": "Este lienzo se actualizó en otro dispositivo.",
-      "reload": "Recargar"
+      "reload": "Recargar",
+      "pulled": "Tu copia en la nube ya está en este navegador. Puedes eliminarla de nuestros servidores desde el menú de la cuenta.",
+      "pullFailed": "No se pudo traer tu copia en la nube. Se volverá a intentar la próxima vez."
     },
     "welcome": {
       "title": "¡Te damos la bienvenida a Fantasmai! Tienes {{credits}} listos para crear."
-    },
-    "reauth": {
-      "title": "Volver a iniciar sesión",
-      "intro": "Tu trabajo local permanece intacto. Enviaremos un código de 6 dígitos a {{email}} para reanudar la sincronización.",
-      "done": "Sesión iniciada de nuevo. Sincronizando tus cambios…"
     },
     "report": {
       "open": "Denunciar",
@@ -1182,7 +1169,7 @@
       "goneTitle": "Esto borra para siempre:",
       "gone": {
         "files": "Todo lo que creaste o subiste: imágenes, videos y música",
-        "work": "Tus lienzos y proyectos, aquí y en tus otros dispositivos",
+        "work": "Tus lienzos y archivos en este navegador",
         "credits": "Tus créditos restantes",
         "keys": "Tus claves de API y apps conectadas"
       },
@@ -1600,6 +1587,44 @@
         "sheetNote": "Nota opcional para la próxima ficha de referencia",
         "makeSheet": "Crear ficha"
       }
+    },
+    "cloudCopy": {
+      "title": "¿Eliminar tu copia en la nube?",
+      "description": "Antes de que tu trabajo se quedara en el navegador, también se copiaba a nuestros servidores ({{size}}). Este navegador ya la tiene. Al eliminarla, la copia desaparece de nuestros servidores para siempre.",
+      "delete": "Eliminar la copia en la nube",
+      "deleting": "Eliminando…",
+      "failed": "No se pudo eliminar la copia en la nube. Inténtalo de nuevo."
+    },
+    "backup": {
+      "title": "Copia de seguridad y restauración",
+      "intro": "Tus lienzos y sus archivos solo se guardan en este navegador. Si borras los datos del sitio o pierdes este equipo, se pierden, así que expórtalos de vez en cuando.",
+      "storageTitle": "Este navegador",
+      "usage": "{{used}} usados, {{quota}} disponibles",
+      "persisted": "El navegador conserva tu trabajo aunque se quede sin espacio.",
+      "notPersisted": "El navegador puede borrar tu trabajo si se queda sin espacio.",
+      "exportTitle": "Exportar",
+      "exportCanvases": "Exportar lienzos",
+      "exportLibrary": "Exportar recursos",
+      "exportHint": "Cada exportación descarga un archivo .zip. Guárdalo en un lugar seguro, como otro disco.",
+      "exportFailed": "No se pudo exportar. Inténtalo de nuevo.",
+      "restoreTitle": "Restaurar",
+      "restore": "Elegir un archivo de copia…",
+      "restoring": "Restaurando…",
+      "restoreHint": "Abre un .zip de lienzos o de recursos exportado aquí o desde la página de lienzos o de recursos.",
+      "restoredFiles_one": "Se restauró {{count}} archivo.",
+      "restoredFiles_other": "Se restauraron {{count}} archivos.",
+      "restoredCanvases_one": "Se restauró {{count}} lienzo.",
+      "restoredCanvases_other": "Se restauraron {{count}} lienzos.",
+      "restoreFailed": "Ese archivo no es una copia que esta app pueda leer."
+    },
+    "otherAccount": {
+      "title": "Este navegador tiene el trabajo de otra cuenta",
+      "description": "El trabajo creado con la sesión de {{email}} solo se guarda en este navegador. Inicia sesión con esa cuenta para seguir usándolo, o elimínalo para continuar.",
+      "descriptionUnknown": "El trabajo de otra cuenta solo se guarda en este navegador. Inicia sesión con esa cuenta para seguir usándolo, o elimínalo para continuar.",
+      "useThat": "Iniciar sesión con esa cuenta",
+      "remove": "Eliminarlo y continuar",
+      "confirmRemove": "Esto elimina para siempre de este navegador los lienzos y archivos de esa cuenta. Para conservarlos, inicia sesión con esa cuenta y haz una copia primero.",
+      "removing": "Eliminando…"
     }
   },
   "agent": {

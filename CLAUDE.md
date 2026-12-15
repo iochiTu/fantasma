@@ -153,6 +153,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   due keys that no `assets`/`sync_objects` row names, retrying failures with backoff (timings are the `CLEANUP_*` settings in
   `.env.example`); the System page shows the backlog. Any new
   table that stores keys must be added to `referencedBlobKeys`, or the sweep would remove its files. `baseBlobStore()` unwraps the storage.
+  Temporary files: a generation with `keep: false`, or an upload to `POST /v1/assets?keep=false`, gets `assets.expires_at`
+  (now + `TEMPORARY_FILE_TTL_HOURS`, default a week). It stays out of `GET /v1/assets` (the Library), its client deletes it once
+  it has it, and the sweep deletes any left (`deleteExpiredAssets`, skipping files an unfinished job uses). The web app sends both.
   `PUT /v1/sync/*` streams the body to storage (`putStream`: 1 MiB disk writes, or S3 multipart in `S3_PART_BYTES` parts), so it
   must stay off `bodyLimit`, which buffers bodies without a length; asset uploads are still read whole (moderation, previews).
   Backups and restore drills: `deploy/RESTORE.md`; `pnpm --filter @fantasmai/api restore-check <url> [--source <url>] [--files [N]]`
@@ -187,13 +190,20 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   (first time: `echo '[]' > supabase/signing_keys.json && (cd supabase && supabase gen signing-key)`).
   API `http://127.0.0.1:54321` (publishable key: `supabase status`), Studio :54323, sign-in emails land in Mailpit :54324.
 - Web cloud mode: with `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY` in `apps/web/.env` (see `.env.example`) the web
-  asks for sign-in, syncs the browser workspace to the API (`/v1/sync/*`) automatically, and adds a "Fantasmai" model
+  asks for sign-in and adds a "Fantasmai" model
   channel whose image/video models run on the API with credits (`/v1/generations`; references go up via `POST /v1/assets`;
   Stop calls `/cancel`) and whose text models go to `/v1/chat/completions` (chat and the Create agent through the cloud
   model adapter's `fetchText`). It is the only channel in that mode: own channels and keys aren't loaded, and Settings →
   Channels shows the Fantasmai models instead (`provideChannelSettings()`). Plugin installs are off too. Account menu →
   Buy credits opens Checkout, which returns with `?purchase=<id>` (confirmed at startup). Without those
   variables it is upstream's local-only workbench.
+  The workspace stays in the browser (upstream's IndexedDB), the only copy: nothing syncs to the account. Generations and
+  reference uploads are temporary on the server (`keep: false`), and `models.ts` deletes each result's server copy once
+  downloaded. Signing out keeps the work; another account signing in is asked to sign in as its owner or remove it
+  (`local-data.ts`, `other-account.tsx`). Startup asks for persistent storage (`storage.ts`); Account menu → Back up and
+  restore exports canvases and assets in upstream's archive formats (`backup.tsx`). A workspace copy synced before this
+  (`/v1/sync/*`) is brought down once per account and browser (`pullCloudCopyOnce`, `sync.ts`) and deleted on request
+  (`DELETE /v1/sync`; `GET /v1/sync` gives its size).
   Stories (cloud mode only, `apps/web/src/cloud/stories/`): a built-in page in the sidebar (`registerStoriesPage()`, route
   `/extensions/builtin%3Afantasmai-stories`, `?story=<id>` opens one) with the phone's Storyboard and Clips steps: takes to pick,
   "Make missing keyframes / lines / clips" (one start queue, 3 at a time, `useStartQueue` in `state.ts`), the animatic and the render.

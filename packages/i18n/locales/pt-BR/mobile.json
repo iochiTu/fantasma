@@ -389,12 +389,7 @@
     "emptyHint": "Os projetos que você cria na web ou no celular aparecem aqui.",
     "newStory": "Nova história",
     "edited": "Editada {{when}}",
-    "searchPlaceholder": "Buscar projetos",
-    "webCanvases": "Telas da web",
-    "webCanvasesHint": "Toque em uma tela sincronizada para ver sua estrutura. Edite na web.",
-    "untitledCanvas": "Tela sem título",
-    "canvasNodes": "Nós · {{count}}",
-    "canvasVideos": "Vídeos · {{count}}"
+    "searchPlaceholder": "Buscar projetos"
   },
   "library": {
     "title": "Biblioteca",

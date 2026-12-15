@@ -37,7 +37,6 @@ export const queryKeys = {
     asset: (id: string) => ["asset", id] as const,
     stories: ["stories"] as const,
     story: (id: string) => ["story", id] as const,
-    canvasOutline: ["canvasOutline"] as const,
 };
 
 export function useModels() {
@@ -218,10 +217,6 @@ export function useAssets(kind?: AssetKind, search = "", hideIntermediates = fal
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (page) => page.nextCursor ?? undefined,
     });
-}
-
-export function useCanvasOutline() {
-    return useQuery({ queryKey: queryKeys.canvasOutline, queryFn: api.canvasOutline, enabled: useSignedIn(), staleTime: 30_000 });
 }
 
 export function useStories(search = "") {

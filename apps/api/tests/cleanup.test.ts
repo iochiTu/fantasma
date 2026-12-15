@@ -103,6 +103,8 @@ test("cleanup timings come from the environment", async () => {
     const env = { CLEANUP_WRITE_GRACE_MIN: "30", CLEANUP_DELETE_DELAY_SEC: "5", CLEANUP_SWEEP_SEC: "0", CLEANUP_BATCH: "0", CLEANUP_CONCURRENCY: "4", SHORT_CLIP_START_ATTEMPTS: "0" };
     assert.deepEqual(loadConfig(env).fileCleanup, { writeGraceMs: 30 * 60_000, deleteDelayMs: 5_000, sweepEveryMs: 0, batch: 1, concurrency: 4 });
     assert.equal(loadConfig(env).shortClipStartAttempts, 1);
+    assert.equal(loadConfig({}).temporaryFileTtlMs, 7 * 24 * 60 * 60_000, "temporary files wait a week by default");
+    assert.equal(loadConfig({ TEMPORARY_FILE_TTL_HOURS: "2" }).temporaryFileTtlMs, 2 * 60 * 60_000);
 
     // A shorter grace and delay apply to new writes and deletions.
     const blobs = new MemoryBlobStore();

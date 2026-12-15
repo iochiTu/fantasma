@@ -120,7 +120,7 @@ export function createServices({ config, database, adapters, chat, textModels, r
     });
     const billing = new BillingService({ store, payments, packs, config, now, log });
     const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
-    const assets = new AssetService({ moderator, store, blobs, cleanup, fetchRemote, renderer, config, log });
+    const assets = new AssetService({ moderator, store, blobs, cleanup, fetchRemote, renderer, config, now, log });
     const account = new AccountService({ store, cleanup, events, identities, log });
     const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
     return { config, database, store, blobs, cleanup, catalog, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, spend, text, shorts, shortBatches, stories, billing, storeBilling: iap, assets, account, push, auth, now };

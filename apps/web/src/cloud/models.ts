@@ -71,8 +71,13 @@ async function uploadable(blob: Blob): Promise<Blob> {
     return png.size <= MAX_UPLOAD_BYTES ? png : canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 });
 }
 
-/** Uploads by content hash, so generating again from the same image doesn't upload it again. */
-const uploads = new Map<string, Promise<string>>();
+/**
+ * Uploads by content hash, so generating again from the same image doesn't upload it again. References go up as
+ * temporary files (`keep=false`): this browser keeps the original, and the server removes its copy after a few days, so
+ * a cached upload is reused for a day at most.
+ */
+const uploads = new Map<string, { id: Promise<string>; at: number }>();
+const UPLOAD_REUSE_MS = 24 * 60 * 60_000;
 
 async function uploadReference(media: ModelMediaInput, signal?: AbortSignal): Promise<string> {
     let blob: Blob;
@@ -83,13 +88,12 @@ async function uploadReference(media: ModelMediaInput, signal?: AbortSignal): Pr
     }
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()));
     const hash = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
-    let upload = uploads.get(hash);
-    if (!upload) {
-        upload = cloudJson("/v1/assets", uploadResponseSchema, { method: "POST", body: blob, headers: { "Content-Type": blob.type } }).then(({ asset }) => asset.id);
-        uploads.set(hash, upload);
-        upload.catch(() => uploads.delete(hash));
-    }
-    return upload;
+    const cached = uploads.get(hash);
+    if (cached && Date.now() - cached.at < UPLOAD_REUSE_MS) return cached.id;
+    const id = cloudJson("/v1/assets?keep=false", uploadResponseSchema, { method: "POST", body: blob, headers: { "Content-Type": blob.type } }).then(({ asset }) => asset.id);
+    uploads.set(hash, { id, at: Date.now() });
+    id.catch(() => uploads.delete(hash));
+    return id;
 }
 
 // ── Jobs ────────────────────────────────────────────────────────────────────
@@ -106,8 +110,9 @@ function cancel(id: string) {
  */
 async function submit(request: ImageGenerationRequest | VideoGenerationRequest | SpeechGenerationRequest, signal?: AbortSignal): Promise<GenerationJob> {
     signal?.throwIfAborted();
+    // keep: false: the result belongs in this browser, so the server keeps it only until it is downloaded (discard).
     const { job } = await cloudJson("/v1/generations", generationJobResponseSchema, {
-        method: "POST", body: JSON.stringify(request), headers: { "Content-Type": "application/json" },
+        method: "POST", body: JSON.stringify({ ...request, keep: false }), headers: { "Content-Type": "application/json" },
     });
     void refreshCredits();
     void refreshActiveJobs();
@@ -177,6 +182,16 @@ async function download(url: string, signal?: AbortSignal): Promise<Blob> {
     const response = await fetch(url, { signal });
     if (!response.ok) throw new ModelExecutionError("MODEL_RESULT_MISSING");
     return response.blob();
+}
+
+/**
+ * Deletes the server's copy of a result this browser now has (it was made with keep: false). A delete that fails is
+ * harmless: the server removes temporary files on its own after a few days.
+ */
+function discard(assetIds: string[]) {
+    for (const id of assetIds) {
+        void cloudFetch(`/v1/assets/${encodeURIComponent(id)}`, { method: "DELETE" }).catch((error) => console.warn("[cloud] couldn't delete a result's server copy", error));
+    }
 }
 
 // ── Text ────────────────────────────────────────────────────────────────────
@@ -338,7 +353,9 @@ export function cloudModels(browser: ModelAdapter): ModelAdapter {
                 const job = await finished(await submit(audioRequest(entry, request.prompt, request.options, i18n.language), signal), signal);
                 const audio = job.results.find((asset) => asset.kind === "audio");
                 if (!audio) throw new ModelExecutionError("MODEL_FAILED", failure(job));
-                return await download(audio.url, signal);
+                const blob = await download(audio.url, signal);
+                discard(job.results.map((asset) => asset.id));
+                return blob;
             } catch (error) { return modelError(error, signal); }
         },
         async generateImages(request, options) {
@@ -350,7 +367,9 @@ export function cloudModels(browser: ModelAdapter): ModelAdapter {
                 const job = await finished(await submit(imageRequest(entry, request.prompt, referenceAssetIds, request.options), signal), signal);
                 const images = job.results.filter((asset) => asset.kind === "image");
                 if (!images.length) throw new ModelExecutionError("MODEL_FAILED", failure(job));
-                return await Promise.all(images.map(async (asset) => URL.createObjectURL(await download(asset.url, signal))));
+                const blobs = await Promise.all(images.map((asset) => download(asset.url, signal)));
+                discard(job.results.map((asset) => asset.id));
+                return blobs.map((blob) => URL.createObjectURL(blob));
             } catch (error) { return modelError(error, signal); }
         },
         async createVideoTask(request, options) {
@@ -378,7 +397,9 @@ export function cloudModels(browser: ModelAdapter): ModelAdapter {
     void refreshActiveJobs();
                 const video = job.results.find((asset) => asset.kind === "video");
                 if (!video) return { status: "failed", error: failure(job) };
-                return { status: "completed", result: { blob: await download(video.url, signal), mimeType: video.contentType } };
+                const blob = await download(video.url, signal);
+                discard(job.results.map((asset) => asset.id));
+                return { status: "completed", result: { blob, mimeType: video.contentType } };
             } catch (error) { return modelError(error, signal); }
         },
     };

@@ -1076,7 +1076,7 @@
       "changeEmail": "使用其他邮箱",
       "orEmail": "或使用邮箱继续",
       "continueWith": "使用 {{provider}} 继续",
-      "syncNote": "你的画布、资产和生成记录会同步到你登录的每台设备。",
+      "syncNote": "你的画布及其文件保存在这个浏览器中，不在我们的服务器上。",
       "problems": {
         "emailInvalid": "请输入有效的邮箱地址。",
         "codeInvalid": "验证码错误或已过期。",
@@ -1088,45 +1088,32 @@
     "account": {
       "menu": "账号",
       "signedInAs": "当前登录",
-      "syncNow": "立即同步",
-      "syncing": "正在同步…",
-      "synced": "已同步（{{time}}）",
-      "notSynced": "尚未同步",
-      "problems": {
-        "offline": "当前处于离线状态，恢复联网后会自动同步。",
-        "auth": "登录已过期，请重新验证以继续同步，不会丢失本地未同步内容。",
-        "quota": "云端存储空间已满，新的修改只保存在此浏览器中。",
-        "failed": "同步失败，稍后会自动重试。"
-      },
-      "reauth": "重新登录",
       "signOut": "退出登录",
       "signingOut": "正在退出…",
-      "signOutUnsynced": "部分修改尚未同步。现在退出，这些修改会从此浏览器中删除。仍要退出吗？",
       "credits": "{{available}} 积分",
       "creditsLoading": "积分…",
       "creditsHeld": "（{{held}} 已预留给进行中的任务）",
       "privacy": "隐私政策",
       "terms": "使用条款",
       "manageStorage": "管理存储空间",
-      "signOutTitle": "存在未同步的更改",
-      "signOutAnyway": "仍然退出",
-      "retrySync": "重试同步"
+      "storage": "画布保存在这个浏览器中",
+      "storageUsed": "画布保存在这个浏览器中（{{used}}）",
+      "notPersisted": "空间不足时，浏览器可能会清除它们。",
+      "backup": "备份与恢复…",
+      "deleteCloudCopy": "删除云端副本…"
     },
     "boot": {
       "loading": "正在加载你的工作区…"
     },
     "sync": {
-      "initialSyncing": "正在从云端同步你的工作区…",
+      "initialSyncing": "正在把云端副本取回这个浏览器…",
       "remoteUpdated": "此画布已在另一台设备上更新。",
-      "reload": "重新加载"
+      "reload": "重新加载",
+      "pulled": "云端副本已取回这个浏览器。你可以在账户菜单中从我们的服务器删除它。",
+      "pullFailed": "无法取回云端副本，下次启动时会再试。"
     },
     "welcome": {
       "title": "欢迎来到 Fantasmai！你已有 {{credits}} 可立即开始创作。"
-    },
-    "reauth": {
-      "title": "重新登录",
-      "intro": "本地作品将保持不变。我们会向 {{email}} 发送 6 位验证码以恢复云同步。",
-      "done": "已重新登录，正在同步你的修改…"
     },
     "report": {
       "open": "举报",
@@ -1153,7 +1140,7 @@
       "goneTitle": "以下内容将被永久删除：",
       "gone": {
         "files": "你创作或上传的所有内容：图片、视频和音乐",
-        "work": "你的画布和项目（包括其他设备上的）",
+        "work": "这个浏览器中的画布和文件",
         "credits": "你剩余的积分",
         "keys": "你的 API 密钥和已连接的应用"
       },
@@ -1551,6 +1538,42 @@
         "sheetNote": "下一张参考表的可选说明",
         "makeSheet": "生成参考表"
       }
+    },
+    "cloudCopy": {
+      "title": "删除云端副本？",
+      "description": "在作品改为保存在浏览器之前，它们也会复制到我们的服务器（{{size}}）。这个浏览器已经有完整内容。删除后，服务器上的副本将被永久移除。",
+      "delete": "删除云端副本",
+      "deleting": "正在删除…",
+      "failed": "无法删除云端副本，请重试。"
+    },
+    "backup": {
+      "title": "备份与恢复",
+      "intro": "你的画布及其文件只保存在这个浏览器中。清除网站数据或丢失这台电脑都会导致它们丢失，请定期导出。",
+      "storageTitle": "这个浏览器",
+      "usage": "已用 {{used}}，可用 {{quota}}",
+      "persisted": "即使空间不足，浏览器也会保留你的作品。",
+      "notPersisted": "空间不足时，浏览器可能会清除你的作品。",
+      "exportTitle": "导出",
+      "exportCanvases": "导出画布",
+      "exportLibrary": "导出资产",
+      "exportHint": "每次导出都会下载一个 .zip 文件，请保存在安全的地方，例如另一块硬盘。",
+      "exportFailed": "导出失败，请重试。",
+      "restoreTitle": "恢复",
+      "restore": "选择备份文件…",
+      "restoring": "正在恢复…",
+      "restoreHint": "打开在这里或在画布、资产页面导出的 .zip 文件。",
+      "restoredFiles_other": "已恢复 {{count}} 个文件。",
+      "restoredCanvases_other": "已恢复 {{count}} 个画布。",
+      "restoreFailed": "这个文件不是本应用能读取的备份。"
+    },
+    "otherAccount": {
+      "title": "这个浏览器中有其他账户的作品",
+      "description": "以 {{email}} 登录时创建的作品只保存在这个浏览器中。要继续使用，请登录该账户；要继续当前登录，请先移除它们。",
+      "descriptionUnknown": "其他账户的作品只保存在这个浏览器中。要继续使用，请登录该账户；要继续当前登录，请先移除它们。",
+      "useThat": "登录该账户",
+      "remove": "移除并继续",
+      "confirmRemove": "这将从这个浏览器中永久移除该账户的画布和文件。如需保留，请先登录该账户并备份。",
+      "removing": "正在移除…"
     }
   },
   "agent": {

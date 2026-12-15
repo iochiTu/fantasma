@@ -73,7 +73,7 @@ export function apiKeyMayUse(method: string, path: string): boolean {
 /** Largest upload: reference images and first/last frames (PNG, JPEG or WebP), or music for renders. */
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
-type AssetDeps = { moderator?: import("./jobs").Moderator; store: Store; blobs: BlobStore; cleanup: Pick<BlobCleanup, "removeNow">; fetchRemote: RemoteFetcher; renderer?: Renderer | null; config: Pick<ApiConfig, "assetQuotaBytes" | "paidAssetQuotaBytes">; log?: Pick<Console, "info" | "error"> };
+type AssetDeps = { moderator?: import("./jobs").Moderator; store: Store; blobs: BlobStore; cleanup: Pick<BlobCleanup, "removeNow">; fetchRemote: RemoteFetcher; renderer?: Renderer | null; config: Pick<ApiConfig, "assetQuotaBytes" | "paidAssetQuotaBytes" | "temporaryFileTtlMs">; now?: () => number; log?: Pick<Console, "info" | "error"> };
 type UploadKind = "image" | "audio";
 
 /** Saves files a user (or their agent) sends: images for references or video frames, audio for music beds. */
@@ -82,9 +82,10 @@ export class AssetService {
 
     /**
      * Stores the bytes as the user's image or audio file, checking the type from the bytes themselves. `apiKeyId`:
-     * the key or connected app uploading it, which may then delete it.
+     * the key or connected app uploading it, which may then delete it. `keep: false`: the client keeps the file itself,
+     * so it stays out of the Library and is removed after `temporaryFileTtlMs` unless the client deletes it first.
      */
-    async save(userId: string, bytes: Uint8Array, { field = "file", kinds = ["image", "audio"], apiKeyId }: { field?: string; kinds?: UploadKind[]; apiKeyId?: string } = {}): Promise<AssetRow> {
+    async save(userId: string, bytes: Uint8Array, { field = "file", kinds = ["image", "audio"], apiKeyId, keep = true }: { field?: string; kinds?: UploadKind[]; apiKeyId?: string; keep?: boolean } = {}): Promise<AssetRow> {
         const image = kinds.includes("image") ? sniffImage(bytes) : undefined;
         const audio = !image && kinds.includes("audio") ? sniffAudio(bytes) : undefined;
         const type = image ?? audio;
@@ -105,16 +106,17 @@ export class AssetService {
         return this.deps.store.createAsset({
             id, userId, kind: image ? "image" : "audio", contentType: type.contentType, storageKey, thumbnailKey, bytes: bytes.length,
             width: size?.width, height: size?.height, durationSec, source: "upload", parentAssetIds: [], apiKeyId,
+            expiresAt: keep ? undefined : new Date((this.deps.now ?? Date.now)() + this.deps.config.temporaryFileTtlMs).toISOString(),
         });
     }
 
     /** A file from a public URL, or sent inline as base64 (with or without a data: prefix). */
-    async importFile(userId: string, input: AssetImport, { kinds, apiKeyId }: { kinds?: UploadKind[]; apiKeyId?: string } = {}): Promise<AssetRow> {
-        if ("url" in input) return this.save(userId, await this.deps.fetchRemote(input.url, { maxBytes: MAX_IMAGE_BYTES }), { field: "url", kinds, apiKeyId });
+    async importFile(userId: string, input: AssetImport, { kinds, apiKeyId, keep }: { kinds?: UploadKind[]; apiKeyId?: string; keep?: boolean } = {}): Promise<AssetRow> {
+        if ("url" in input) return this.save(userId, await this.deps.fetchRemote(input.url, { maxBytes: MAX_IMAGE_BYTES }), { field: "url", kinds, apiKeyId, keep });
         const inline = input.data.trim();
         const bytes = inline.startsWith("data:") ? decodeDataUri(inline)?.bytes : base64(inline);
         if (!bytes?.length) throw new ApiError("VALIDATION_FAILED", { data: ["invalid_base64"] });
-        return this.save(userId, bytes, { field: "data", kinds, apiKeyId });
+        return this.save(userId, bytes, { field: "data", kinds, apiKeyId, keep });
     }
 
     /**

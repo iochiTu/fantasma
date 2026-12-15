@@ -117,6 +117,7 @@ export function openApiDocument(baseUrl: string) {
                 post: {
                     operationId: "uploadImage",
                     summary: "Add a PNG, JPEG or WebP image (a reference or video frame) or an MP3, M4A, AAC, WAV or Ogg file (render music), ≤ 20 MB: a public url, base64 data, or the raw file.",
+                    parameters: [query("keep", { type: "boolean" }, "false: you keep the file yourself. It stays out of the account's files and is removed after a few days unless you delete it first.")],
                     requestBody: {
                         required: true,
                         content: {

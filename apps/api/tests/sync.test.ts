@@ -185,3 +185,22 @@ test("sync files stream to storage, with or without a Content-Length; one declar
         await rm(root, { recursive: true, force: true });
     }
 });
+
+test("a user's whole synced copy can be deleted with its bytes; other users' copies stay", async () => {
+    const s = setup();
+    const blobs = baseBlobStore(s.services.blobs) as MemoryBlobStore;
+    const alice = client(s, "alice01"), bob = client(s, "bob0001");
+    await alice.put("canvas/manifest.json", "alice", { "If-None-Match": "*" });
+    await alice.put("assets/a.png", "picture");
+    await bob.put("canvas/manifest.json", "bob", { "If-None-Match": "*" });
+    assert.deepEqual(await (await s.call("/v1/sync", { user: "alice01" })).json(), { bytes: "alice".length + "picture".length }, "the copy's size");
+
+    assert.equal((await s.call("/v1/sync", { method: "DELETE", user: "alice01" })).status, 204);
+    assert.deepEqual(await (await s.call("/v1/sync", { user: "alice01" })).json(), { bytes: 0 });
+    assert.equal((await alice.get("canvas/manifest.json")).status, 404);
+    assert.equal((await alice.get("assets/a.png")).status, 404);
+    assert.equal(await (await bob.get("canvas/manifest.json")).text(), "bob");
+    assert.equal([...blobs.files.keys()].filter((key) => key.startsWith("sync/")).length, 1, "only bob's bytes are left");
+    assert.equal((await s.call("/v1/sync", { method: "DELETE", user: "alice01" })).status, 204, "deleting an empty copy is fine");
+    assert.equal((await s.app.request("/v1/sync", { method: "DELETE" })).status, 401);
+});
