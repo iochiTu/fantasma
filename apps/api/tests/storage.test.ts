@@ -2,7 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { assetSchema, generationJobResponseSchema } from "@fantasmai/contracts";
-import { S3BlobStore, s3SettingsFromEnv, type S3Settings } from "../src/blobs.ts";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { BlobTooLargeError, LocalBlobStore, MemoryBlobStore, S3BlobStore, S3_PART_BYTES, putStream, s3SettingsFromEnv, type S3Settings } from "../src/blobs.ts";
 import { fakeAdapter, setup } from "./helpers.ts";
 
 const SETTINGS: S3Settings = { endpoint: "https://acct.r2.example", bucket: "fantasmai", accessKeyId: "AKIDTEST", secretAccessKey: "secret-test-key", region: "auto" };
@@ -11,21 +14,50 @@ const SETTINGS: S3Settings = { endpoint: "https://acct.r2.example", bucket: "fan
  * An in-memory S3 bucket behind fetch. It checks that every request is SigV4-signed for this bucket and
  * region and that uploads carry their payload's hash; it doesn't check the signature itself.
  */
-function fakeS3({ fail = false } = {}) {
+function fakeS3({ fail = false, failPart = 0 } = {}) {
     const objects = new Map<string, { bytes: Uint8Array<ArrayBuffer>; contentType: string }>();
+    const uploads = new Map<string, { key: string; contentType: string; parts: Map<number, Uint8Array> }>();
     const requests: string[] = [];
     const fetch: typeof globalThis.fetch = async (input, init) => {
         const request = new Request(input, init);
         const url = new URL(request.url);
-        requests.push(`${request.method} ${url.pathname}`);
+        requests.push(`${request.method} ${url.pathname}${url.search}`);
         assert.equal(url.origin, "https://acct.r2.example");
         assert.match(request.headers.get("authorization") ?? "", /^AWS4-HMAC-SHA256 Credential=AKIDTEST\/\d{8}\/auto\/s3\/aws4_request, SignedHeaders=[a-z0-9;-]+, Signature=[0-9a-f]{64}$/);
         const body = new Uint8Array(await request.arrayBuffer());
         const payloadHash = request.headers.get("x-amz-content-sha256");
-        if (request.method === "PUT") assert.equal(payloadHash, createHash("sha256").update(body).digest("hex"), "uploads sign their payload hash");
+        const uploadId = url.searchParams.get("uploadId");
+        if (request.method === "PUT" || (request.method === "POST" && uploadId)) assert.equal(payloadHash, createHash("sha256").update(body).digest("hex"), "uploads sign their payload hash");
         else assert.equal(payloadHash, "UNSIGNED-PAYLOAD");
         if (fail) return new Response("<Error><Code>InternalError</Code></Error>", { status: 500 });
         const key = url.pathname.replace(/^\/fantasmai\//, "");
+        // Multipart uploads, as S3 and R2 do them.
+        if (request.method === "POST" && url.searchParams.has("uploads")) {
+            const id = `up${uploads.size + 1}`;
+            uploads.set(id, { key, contentType: request.headers.get("content-type") ?? "", parts: new Map() });
+            return new Response(`<InitiateMultipartUploadResult><Key>${key}</Key><UploadId>${id}</UploadId></InitiateMultipartUploadResult>`);
+        }
+        if (uploadId) {
+            const upload = uploads.get(uploadId);
+            if (!upload || upload.key !== key) return new Response("<Error><Code>NoSuchUpload</Code></Error>", { status: 404 });
+            const part = Number(url.searchParams.get("partNumber"));
+            if (request.method === "PUT") {
+                if (part === failPart) return new Response("<Error><Code>InternalError</Code></Error>", { status: 500 });
+                upload.parts.set(part, body);
+                return new Response(null, { headers: { ETag: `"etag-${part}"` } });
+            }
+            if (request.method === "DELETE") {
+                uploads.delete(uploadId);
+                return new Response(null, { status: 204 });
+            }
+            const named = [...new TextDecoder().decode(body).matchAll(/<PartNumber>(\d+)<\/PartNumber><ETag>&quot;etag-(\d+)&quot;|<PartNumber>(\d+)<\/PartNumber><ETag>"etag-(\d+)"/g)].map((match) => Number(match[1] ?? match[3]));
+            assert.deepEqual(named, [...upload.parts.keys()].sort((a, b) => a - b), "every part is named, in order");
+            const sizes = named.map((number) => upload.parts.get(number)!.length);
+            assert.ok(sizes.slice(0, -1).every((size) => size === sizes[0]), "all parts but the last are the same size (R2)");
+            objects.set(key, { bytes: new Uint8Array(Buffer.concat(named.map((number) => upload.parts.get(number)!))), contentType: upload.contentType });
+            uploads.delete(uploadId);
+            return new Response("<CompleteMultipartUploadResult></CompleteMultipartUploadResult>");
+        }
         switch (request.method) {
             case "PUT":
                 objects.set(key, { bytes: body, contentType: request.headers.get("content-type") ?? "" });
@@ -40,8 +72,22 @@ function fakeS3({ fail = false } = {}) {
         }
         return new Response(null, { status: 405 });
     };
-    return { fetch, objects, requests };
+    return { fetch, objects, uploads, requests };
 }
+
+/** A stream of `total` bytes (byte i is i % 251) in chunks of `chunk`. */
+function bytesStream(total: number, chunk = 64 * 1024) {
+    let sent = 0;
+    return new ReadableStream<Uint8Array>({
+        pull(controller) {
+            if (sent >= total) return controller.close();
+            const size = Math.min(chunk, total - sent);
+            controller.enqueue(Uint8Array.from({ length: size }, (_, index) => (sent + index) % 251));
+            sent += size;
+        },
+    });
+}
+const pattern = (total: number) => Uint8Array.from({ length: total }, (_, index) => index % 251);
 
 /** Recomputes a presigned GET link's SigV4 signature from the spec, independently of the library that made it. */
 function presignedSignatureIsValid(link: string, { secretAccessKey, region }: S3Settings) {
@@ -73,6 +119,54 @@ test("the S3 store signs every request and round-trips files", async () => {
 
     const broken = new S3BlobStore(SETTINGS, fakeS3({ fail: true }).fetch);
     await assert.rejects(broken.put("u_1/a_2.png", new Uint8Array([1])), /storage PUT u_1\/a_2.png: HTTP 500/);
+});
+
+test("streamed uploads go to S3 in one PUT when small, else in equal parts; a failed or oversized one leaves nothing", async () => {
+    const s3 = fakeS3();
+    const store = new S3BlobStore(SETTINGS, s3.fetch);
+    const max = 3 * S3_PART_BYTES;
+    assert.equal(await store.putStream("sync/u_1/empty", bytesStream(0), { maxBytes: max }), 0);
+    assert.equal(await store.putStream("sync/u_1/small", bytesStream(1000), { contentType: "application/json", maxBytes: max }), 1000);
+    assert.deepEqual(s3.objects.get("sync/u_1/small"), { bytes: pattern(1000), contentType: "application/json" });
+    assert.deepEqual(s3.requests.splice(0), ["PUT /fantasmai/sync/u_1/empty", "PUT /fantasmai/sync/u_1/small"], "no multipart for what fits in a part");
+
+    const big = 2 * S3_PART_BYTES + 12_345;
+    assert.equal(await store.putStream("sync/u_1/big", bytesStream(big, 300_001), { contentType: "video/mp4", maxBytes: max }), big);
+    assert.deepEqual(s3.objects.get("sync/u_1/big"), { bytes: pattern(big), contentType: "video/mp4" });
+    assert.deepEqual(s3.requests.splice(0).map((line) => line.replace(/uploadId=\w+/, "uploadId=…")), [
+        "POST /fantasmai/sync/u_1/big?uploads",
+        "PUT /fantasmai/sync/u_1/big?partNumber=1&uploadId=…", "PUT /fantasmai/sync/u_1/big?partNumber=2&uploadId=…", "PUT /fantasmai/sync/u_1/big?partNumber=3&uploadId=…",
+        "POST /fantasmai/sync/u_1/big?uploadId=…",
+    ]);
+    assert.equal(await store.putStream("sync/u_1/exact", bytesStream(S3_PART_BYTES), { maxBytes: max }), S3_PART_BYTES);
+    assert.equal(s3.objects.get("sync/u_1/exact")!.bytes.length, S3_PART_BYTES);
+
+    await assert.rejects(store.putStream("sync/u_1/huge", bytesStream(max + 1), { maxBytes: max }), BlobTooLargeError);
+    assert.ok(!s3.objects.has("sync/u_1/huge"));
+    assert.equal(s3.uploads.size, 0, "an oversized upload is aborted");
+
+    const flaky = fakeS3({ failPart: 2 });
+    await assert.rejects(new S3BlobStore(SETTINGS, flaky.fetch).putStream("sync/u_1/f", bytesStream(big), { maxBytes: max }), /storage part 2 sync\/u_1\/f: HTTP 500/);
+    assert.equal(flaky.uploads.size, 0, "a failed upload is aborted");
+    assert.equal(flaky.objects.size, 0);
+});
+
+test("streamed uploads go straight to disk, and storage without streaming reads them first", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "fantasmai-blobs-"));
+    try {
+        const disk = new LocalBlobStore(root);
+        assert.equal(await disk.putStream("sync/u_1/a", bytesStream(3 * 1024 * 1024 + 7, 100_000), { maxBytes: 4 * 1024 * 1024 }), 3 * 1024 * 1024 + 7);
+        assert.deepEqual(new Uint8Array(await readFile(path.join(root, "sync/u_1/a"))), pattern(3 * 1024 * 1024 + 7));
+        await assert.rejects(disk.putStream("sync/u_1/b", bytesStream(5000), { maxBytes: 4096 }), BlobTooLargeError);
+        assert.deepEqual(await readdir(path.join(root, "sync/u_1")), ["a"], "an oversized file is removed");
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+    const memory = new MemoryBlobStore();
+    assert.equal(await putStream(memory, "sync/u_1/c", bytesStream(5000, 999), { maxBytes: 5000 }), 5000);
+    assert.deepEqual(memory.files.get("sync/u_1/c"), pattern(5000));
+    await assert.rejects(putStream(memory, "sync/u_1/d", bytesStream(5001), { maxBytes: 5000 }), BlobTooLargeError);
+    assert.equal(memory.files.has("sync/u_1/d"), false);
 });
 
 test("presigned links are valid SigV4 query links, identical within the hour", async () => {
@@ -167,4 +261,16 @@ test("a real bucket accepts our requests and presigned links (set S3_TEST_* to r
         await store.delete(key);
     }
     assert.equal(await store.read(key), undefined);
+
+    // A streamed upload in parts, and one that is too large (aborted, so it leaves nothing).
+    const streamed = `sync/u_storage-test/s_${Date.now().toString(36)}`;
+    const size = S3_PART_BYTES + 1234;
+    try {
+        assert.equal(await store.putStream(streamed, bytesStream(size), { contentType: "video/mp4", maxBytes: 2 * S3_PART_BYTES }), size);
+        assert.deepEqual(await store.read(streamed), pattern(size));
+    } finally {
+        await store.delete(streamed);
+    }
+    await assert.rejects(store.putStream(streamed, bytesStream(S3_PART_BYTES + 10), { maxBytes: S3_PART_BYTES + 1 }), BlobTooLargeError);
+    assert.equal(await store.read(streamed), undefined);
 });

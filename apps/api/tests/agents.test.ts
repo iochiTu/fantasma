@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
-    apiErrorSchema, apiKeyListSchema, apiKeyResponseSchema, assetSchema, createdApiKeySchema, generationJobResponseSchema, meResponseSchema,
-    type GenerationJob,
+    apiErrorSchema, apiKeyListSchema, apiKeyResponseSchema, assetSchema, createdApiKeySchema, generationJobResponseSchema, meResponseSchema, storyDraftResponseSchema,
+    storyListResponseSchema, storyResponseSchema, type GenerationJob, type StoryRecord,
 } from "@fantasmai/contracts";
-import { createMockAdapter } from "@fantasmai/model-gateway";
+import { createMockAdapter, createMockChatProvider } from "@fantasmai/model-gateway";
+import type { Renderer } from "../src/render.ts";
+import { KEY_ROUTES, apiKeyMayUse } from "../src/agents.ts";
 import { fetchPublicUrl, isBlockedAddress } from "../src/remote.ts";
 import { fakeAdapter, setup, type Setup } from "./helpers.ts";
 
@@ -35,6 +37,10 @@ async function makeKey(s: Setup, body: Record<string, unknown> = { name: "Claude
     const res = await s.post("/v1/api-keys", body, user);
     assert.equal(res.status, 201, await res.clone().text());
     return createdApiKeySchema.parse(await res.json());
+}
+
+async function makeKeyError(s: Setup, body: Record<string, unknown>) {
+    return error(await s.post("/v1/api-keys", body));
 }
 
 /** A request signed with an API key instead of the user's session. */
@@ -69,6 +75,34 @@ test("an API key signs in as its user, is listed without its secret, and stops w
     assert.equal(revoked.headers.get("www-authenticate"), 'Bearer realm="fantasmai"');
     assert.equal(apiKeyListSchema.parse(await (await s.call("/v1/api-keys")).json()).keys.length, 0);
     assert.equal((await withKey(s, "fm_not-a-real-key", "/v1/me")).status, 401);
+});
+
+test("a key can expire: it stops working with API_KEY_EXPIRED, stays listed, and renewing brings it back", async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const s = setup();
+    const forever = await makeKey(s, { name: "Script" });
+    assert.equal(forever.key.expiresAt, undefined, "no expiry unless asked");
+    const { key, secret } = await makeKey(s, { name: "Cursor", expiresInDays: 30 });
+    assert.equal(Date.parse(key.expiresAt!), s.now() + 30 * DAY);
+    assert.equal((await makeKeyError(s, { name: "Too long", expiresInDays: 400 })).status, 422);
+
+    await s.advance(30 * DAY - 1000);
+    assert.equal((await withKey(s, secret, "/v1/me")).status, 200);
+    await s.advance(1000);
+    const expired = await withKey(s, secret, "/v1/me");
+    assert.deepEqual([expired.status, (await error(expired)).code], [401, "API_KEY_EXPIRED"]);
+    assert.equal((await withKey(s, forever.secret, "/v1/me")).status, 200, "keys without expiry go on working");
+    const listed = apiKeyListSchema.parse(await (await s.call("/v1/api-keys")).json()).keys.find((entry) => entry.id === key.id)!;
+    assert.equal(listed.expiresAt, key.expiresAt, "an expired key stays listed, so it can be renewed or revoked");
+
+    // Renewing counts from now; null takes the expiry away.
+    const renew = (body: unknown) => s.call(`/v1/api-keys/${key.id}`, { method: "PATCH", body: JSON.stringify(body) });
+    const renewed = apiKeyResponseSchema.parse(await (await renew({ expiresInDays: 90 })).json()).key;
+    assert.equal(Date.parse(renewed.expiresAt!), s.now() + 90 * DAY);
+    assert.equal((await withKey(s, secret, "/v1/me")).status, 200);
+    const unlimited = apiKeyResponseSchema.parse(await (await renew({ expiresInDays: null })).json()).key;
+    assert.equal(unlimited.expiresAt, undefined);
+    assert.equal(apiKeyResponseSchema.parse(await (await renew({ name: "Cursor 2" })).json()).key.expiresAt, undefined, "other changes keep the expiry");
 });
 
 test("a key reaches only what agents need: not key management, billing, invites, profile or sync", async () => {
@@ -177,8 +211,30 @@ test("the OpenAPI document describes the agent routes and needs no sign-in", asy
     assert.equal(doc.openapi, "3.1.0");
     assert.deepEqual(doc.servers, [{ url: "https://api.example.com" }]);
     const operations = Object.values(doc.paths).flatMap((methods) => Object.values(methods).map((op) => op.operationId));
-    assert.deepEqual(operations.sort(), ["cancelGeneration", "deleteAsset", "getAccount", "getAsset", "getGeneration", "listGenerations", "listModels", "startGeneration", "startRender", "uploadImage"]);
+    assert.deepEqual(operations.sort(), [
+        "cancelGeneration", "createChatCompletion", "deleteAsset", "getAccount", "getAsset", "getGeneration", "getStory", "listAssets", "listCredits", "listGenerations",
+        "listModels", "listStories", "makeStoryClip", "makeStoryKeyframe", "makeStoryVoiceLine", "renderStory", "renderStoryAnimatic", "startGeneration", "startRender",
+        "streamEvents", "uploadImage",
+    ]);
     assert.ok(doc.components.schemas.GenerationRequest && doc.components.schemas.GenerationJob);
+    assert.ok(operations.length <= 30, "GPT Actions take at most 30 operations");
+
+    // Parity: every documented operation is open to keys, and every key route (but /mcp) is documented.
+    const documented = Object.entries(doc.paths).flatMap(([path, methods]) => Object.keys(methods).map((method) => [method.toUpperCase(), path.replace(/\{[^}]+\}/g, "x1")] as const));
+    for (const [method, path] of documented) assert.ok(apiKeyMayUse(method, path), `${method} ${path} is documented but refused to keys`);
+    for (const [method, pattern] of KEY_ROUTES) {
+        if (pattern.test("/mcp")) continue;
+        assert.ok(documented.some(([verb, path]) => verb === method && pattern.test(path)), `${method} ${pattern} is open to keys but not documented`);
+    }
+    // Every $ref resolves inside the document (repeated parts of a schema point into its own component).
+    const refs = new Set([...JSON.stringify(doc).matchAll(/"\$ref":"([^"]+)"/g)].map((match) => match[1]!));
+    for (const pointer of refs) {
+        assert.match(pointer, /^#\/components\/schemas\//);
+        const target = pointer.slice(2).split("/").reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part.replaceAll("~1", "/").replaceAll("~0", "~")], doc);
+        assert.ok(target, `unresolved ${pointer}`);
+    }
+    // Summaries fit GPT Actions' 300 characters.
+    for (const methods of Object.values(doc.paths)) for (const op of Object.values(methods) as { operationId: string; summary: string }[]) assert.ok(op.summary.length <= 300, op.operationId);
 });
 
 async function mcpClient(s: Setup, secret: string) {
@@ -203,7 +259,11 @@ test("an agent makes media over MCP with an API key", async () => {
     assert.match(client.getInstructions() ?? "", /generate_video/);
 
     const tools = (await client.listTools()).tools.map((tool) => tool.name).sort();
-    assert.deepEqual(tools, ["cancel_generation", "delete_asset", "estimate_cost", "generate_image", "generate_video", "get_account", "get_generation", "list_generations", "list_models", "render_video", "upload_audio", "upload_image"]);
+    assert.deepEqual(tools, [
+        "cancel_generation", "delete_asset", "estimate_cost", "generate_image", "generate_speech", "generate_video", "get_account", "get_generation", "get_story",
+        "list_generations", "list_models", "list_stories", "make_story_clip", "make_story_keyframe", "make_story_voice_line", "render_story", "render_story_animatic",
+        "render_video", "upload_audio", "upload_image",
+    ]);
 
     const models = (await client.callTool({ name: "list_models" }) as Structured<{ models: { id: string; kind: string }[] }>).structuredContent!.models;
     assert.deepEqual(models.map((model) => [model.id, model.kind]), [["flux-2-pro", "image"], ["minimax-h3", "video"]], "no text models");
@@ -263,4 +323,92 @@ test("the MCP endpoint needs a valid key or session", async () => {
     assert.equal(res.status, 401);
     assert.equal(res.headers.get("www-authenticate"), 'Bearer realm="fantasmai"');
     await assert.rejects(mcpClient(s, "fm_wrong"));
+});
+
+test("an agent reads speech and stories over MCP: it reads stories and makes their takes, but can't change them", async () => {
+    const renderer: Renderer = { maxConcurrent: 1, captions: true, render: async () => ({ bytes: new Uint8Array([7, 7]), width: 1280, height: 720, durationSec: 9 }) };
+    const s = setup({
+        chat: { openrouter: createMockChatProvider({ provider: "openrouter" }) }, renderer,
+        adapters: (now) => ({
+            bfl: createMockAdapter({ provider: "bfl", delayMs: 1000, now }),
+            minimax: createMockAdapter({ provider: "minimax", kinds: ["video"], delayMs: 1000, now }),
+            "minimax-speech": createMockAdapter({ provider: "minimax-speech", kinds: ["audio"], delayMs: 1000, now }),
+        }),
+    });
+    const me = meResponseSchema.parse(await (await s.call("/v1/me")).json());
+    await s.services.store.grantCredits(me.user.id, 1000, "adjustment");
+    const settle = async () => { await s.advance(1000); await s.advance(1000); };
+
+    // The user writes the story in the apps.
+    const created = storyResponseSchema.parse(await (await s.post("/v1/stories", { idea: "a fox who wants to touch the moon", targetSec: 60 })).json()).story;
+    const outlined = storyDraftResponseSchema.parse(await (await s.post(`/v1/stories/${created.id}/script/draft`, { version: created.version })).json()).story;
+    const sceneId = outlined.scenes[0].id;
+    const shotted = storyDraftResponseSchema.parse(await (await s.post(`/v1/stories/${created.id}/scenes/${sceneId}/shots/draft`, { version: outlined.version, videoModelId: "minimax-h3" })).json()).story;
+    const lined = storyResponseSchema.parse(await (await s.call(`/v1/stories/${created.id}/script`, { method: "PUT", body: JSON.stringify({
+        version: shotted.version,
+        scenes: shotted.scenes.map((scene) => ({ id: scene.id, title: scene.title, summary: scene.summary, locationId: scene.locationId, shots: scene.shots.map((shot, index) => ({
+            id: shot.id, description: shot.description, camera: shot.camera, durationSec: shot.durationSec, characterIds: shot.characterIds, transition: shot.transition,
+            ...(index === 0 ? { voiceover: "The night falls." } : {}),
+        })) })),
+    }) })).json()).story;
+    const shotId = lined.scenes[0].shots[0].id;
+
+    const { key, secret } = await makeKey(s, { name: "Claude" });
+    // REST: a key reads stories but can't write, draft or change them.
+    assert.equal(storyListResponseSchema.parse(await (await withKey(s, secret, "/v1/stories")).json()).stories.length, 1);
+    assert.equal((await withKey(s, secret, `/v1/stories/${created.id}`)).status, 200);
+    for (const [method, path] of [
+        ["POST", "/v1/stories"], ["PATCH", `/v1/stories/${created.id}`], ["DELETE", `/v1/stories/${created.id}`], ["PUT", `/v1/stories/${created.id}/script`],
+        ["POST", `/v1/stories/${created.id}/script/draft`], ["POST", `/v1/stories/${created.id}/sheets`], ["PATCH", `/v1/stories/${created.id}/shots/${shotId}`],
+        ["POST", `/v1/stories/${created.id}/batches`],
+    ] as const) {
+        assert.equal((await withKey(s, secret, path, { method, body: "{}" })).status, 403, `${method} ${path}`);
+    }
+
+    const client = await mcpClient(s, secret);
+    type Call<T> = Structured<T> & { content: { text: string }[] };
+    const call = async <T>(name: string, args: Record<string, unknown> = {}) => {
+        const result = await client.callTool({ name, arguments: args }) as Call<T>;
+        assert.ok(!result.isError, `${name}: ${result.content[0]?.text}`);
+        return result.structuredContent!;
+    };
+
+    // Speech on its own.
+    const speech = (await call<{ job: GenerationJob }>("generate_speech", { text: "Hello there", voice: "deep-man", language: "en" })).job;
+    assert.equal(speech.kind, "audio");
+    const estimate = await call<{ credits: number }>("estimate_cost", { kind: "audio", text: "Hello there" });
+    assert.equal(estimate.credits, speech.heldCredits);
+
+    const listed = await call<{ stories: { id: string; shotCount: number }[] }>("list_stories", { query: "fox" });
+    assert.deepEqual(listed.stories.map((entry) => entry.id), [created.id]);
+    assert.equal((await call<{ stories: unknown[] }>("list_stories", { query: "whale" })).stories.length, 0);
+    const read = async () => (await call<{ story: StoryRecord }>("get_story", { id: created.id })).story;
+    assert.equal((await read()).scenes[0].shots[0].id, shotId);
+
+    const keyframe = await call<{ takeId: string; job: GenerationJob }>("make_story_keyframe", { storyId: created.id, shotId, note: "warm light", idempotencyKey: "kf-1" });
+    assert.equal(keyframe.job.kind, "image");
+    const again = await call<{ takeId: string; job: GenerationJob }>("make_story_keyframe", { storyId: created.id, shotId, note: "warm light", idempotencyKey: "kf-1" });
+    assert.deepEqual([again.takeId, again.job.id], [keyframe.takeId, keyframe.job.id], "a retry returns the same take");
+    const line = await call<{ job: GenerationJob }>("make_story_voice_line", { storyId: created.id, shotId });
+    assert.equal(line.job.kind, "audio");
+    await settle();
+    const keyed = (await read()).scenes[0].shots[0];
+    assert.equal(keyed.takes[0]!.id, keyframe.takeId);
+    assert.ok(keyed.keyframeAssetId && keyed.voiceAssetId);
+
+    const clip = await call<{ job: GenerationJob }>("make_story_clip", { storyId: created.id, shotId });
+    assert.equal(clip.job.kind, "video");
+    await settle();
+    const animatic = await call<{ job: GenerationJob }>("render_story_animatic", { storyId: created.id });
+    const render = await call<{ job: GenerationJob }>("render_story", { storyId: created.id, resolution: "1080p" });
+    assert.deepEqual([animatic.job.kind, render.job.kind], ["render", "render"]);
+
+    // Every take was charged to the key, and the story wasn't changed.
+    const account = await call<{ apiKey: { creditsUsed: number } }>("get_account");
+    const keyUsage = apiKeyListSchema.parse(await (await s.call("/v1/api-keys")).json()).keys.find((entry) => entry.id === key.id)!;
+    assert.ok(account.apiKey.creditsUsed > 0);
+    assert.equal(keyUsage.creditsUsed, account.apiKey.creditsUsed);
+    assert.equal((await read()).version, lined.version);
+    const missing = await client.callTool({ name: "make_story_clip", arguments: { storyId: created.id, shotId: "sh_nope" } }) as Call<never>;
+    assert.equal(JSON.parse(missing.content[0].text).error.code, "NOT_FOUND");
 });

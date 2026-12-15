@@ -18,7 +18,7 @@ import { registerAdminRoutes } from "./admin";
 import { MAX_IMAGE_BYTES, apiKeyMayUse, apiKeyToContract, hashApiKeySecret, isApiKeyToken, newApiKeySecret, waitForJob } from "./agents";
 import { purchaseToContract, WebhookSignatureError } from "./billing";
 import { StoreWebhookError } from "./iap";
-import { EXTENSION_CONTENT_TYPES, STORAGE_KEY_PATTERN, openBlob, signFileUrl, verifyFileSignature } from "./blobs";
+import { BlobTooLargeError, EXTENSION_CONTENT_TYPES, STORAGE_KEY_PATTERN, openBlob, putStream, signFileUrl, verifyFileSignature } from "./blobs";
 import { isAllowedOrigin } from "./config";
 import { ApiError, errorBody, validationError } from "./errors";
 import { i18nFor, requestLocale } from "./i18n";
@@ -77,6 +77,8 @@ function decodeCursor(cursor: string | undefined) {
     if (!createdAt || !id) throw new ApiError("VALIDATION_FAILED", { cursor: ["invalid"] });
     return { createdAt, id };
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function createApp(services: Services, options: { shutdownSignal?: AbortSignal } = {}) {
     const { config, database, store, catalog, jobs, events, auth, blobs, text, billing, storeBilling, assets, account, push, now } = services;
@@ -144,6 +146,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         if (isApiKeyToken(token)) {
             const found = await store.authenticateApiKey(hashApiKeySecret(token));
             if (!found) throw new ApiError("UNAUTHENTICATED");
+            if (found.key.expiresAt && Date.parse(found.key.expiresAt) <= now()) throw new ApiError("API_KEY_EXPIRED");
             if (found.user.suspendedAt) throw new ApiError("ACCOUNT_SUSPENDED");
             if (!apiKeyMayUse(c.req.method, c.req.path)) throw new ApiError("FORBIDDEN");
             c.set("user", found.user);
@@ -251,14 +254,16 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         const userId = c.get("user").id;
         const input = createApiKeySchema.parse(await c.req.json().catch(() => ({})));
         const { secret, hint } = newApiKeySecret();
-        const row = await store.createApiKey({ userId, name: input.name, creditLimit: input.creditLimit, secretHash: hashApiKeySecret(secret), hint, max: MAX_API_KEYS });
+        const expiresAt = input.expiresInDays === null ? undefined : now() + input.expiresInDays * DAY_MS;
+        const row = await store.createApiKey({ userId, name: input.name, creditLimit: input.creditLimit, expiresAt, secretHash: hashApiKeySecret(secret), hint, max: MAX_API_KEYS });
         if (!row) throw new ApiError("VALIDATION_FAILED", { _: ["too_many_keys"] });
         return c.json({ key: apiKeyToContract({ ...row, creditsUsed: 0 }), secret }, 201);
     });
 
     app.patch("/v1/api-keys/:id", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
-        const patch = updateApiKeySchema.parse(await c.req.json().catch(() => ({})));
-        const row = await store.updateApiKey(c.req.param("id"), c.get("user").id, patch);
+        const { expiresInDays, ...patch } = updateApiKeySchema.parse(await c.req.json().catch(() => ({})));
+        const expiresAt = expiresInDays === undefined ? undefined : expiresInDays === null ? null : now() + expiresInDays * DAY_MS;
+        const row = await store.updateApiKey(c.req.param("id"), c.get("user").id, { ...patch, expiresAt });
         if (!row) throw new ApiError("NOT_FOUND");
         return c.json({ key: apiKeyToContract(row) });
     });
@@ -363,7 +368,6 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
 
     // ── Referrals ────────────────────────────────────────────────────────────
 
-    const DAY_MS = 24 * 60 * 60 * 1000;
     /** Accounts created at or before this can no longer redeem a code. */
     const redeemCutoff = () => now() - config.referrals.redeemWindowDays * DAY_MS;
 
@@ -810,17 +814,23 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         throw new ApiError("NOT_FOUND");
     });
 
-    app.put("/v1/sync/*", bodyLimit({ maxSize: MAX_SYNC_FILE_BYTES }), async (c) => {
+    /**
+     * Streamed to storage as it arrives (in parts on S3/R2, straight to disk locally), so a large file is never held
+     * whole in memory; its size is counted as it comes (no bodyLimit: it reads bodies without a Content-Length whole).
+     */
+    app.put("/v1/sync/*", async (c) => {
         const userId = c.get("user").id, path = syncPath(c);
         const condition = syncCondition(c.req.header("If-Match"), c.req.header("If-None-Match"));
         const type = (c.req.header("Content-Type") ?? "").split(";")[0].trim();
-        const bytes = new Uint8Array(await c.req.arrayBuffer());
+        const contentType = CONTENT_TYPE.test(type) ? type : "application/octet-stream";
+        if (Number(c.req.header("Content-Length")) > MAX_SYNC_FILE_BYTES) throw new ApiError("VALIDATION_FAILED", { _: ["too_large"] });
         const storageKey = `sync/${userId}/${randomUUID()}`;
-        await blobs.put(storageKey, bytes, CONTENT_TYPE.test(type) ? type : "application/octet-stream");
-        const result = await store.writeSyncObject({
-            userId, path, storageKey, bytes: bytes.length, condition, quotaBytes: config.syncQuotaBytes,
-            contentType: CONTENT_TYPE.test(type) ? type : "application/octet-stream",
+        const body = c.req.raw.body ?? new Blob([]).stream();
+        const bytes = await putStream(blobs, storageKey, body, { contentType, maxBytes: MAX_SYNC_FILE_BYTES }).catch(async (error: unknown) => {
+            await services.cleanup.removeNow([storageKey]).catch(() => undefined);
+            throw error instanceof BlobTooLargeError ? new ApiError("VALIDATION_FAILED", { _: ["too_large"] }) : error;
         });
+        const result = await store.writeSyncObject({ userId, path, storageKey, bytes, condition, quotaBytes: config.syncQuotaBytes, contentType });
         if (!result.ok) {
             // Never named by a row: remove it now, or the cleanup sweep does once its grace period is over.
             await services.cleanup.removeNow([storageKey]).catch(() => undefined);

@@ -127,10 +127,11 @@ export class ShortService {
 
 /** Errors that stop a whole batch: no other clip would start either. Clips already started go on. */
 const BATCH_STOPPERS: ApiErrorCode[] = ["INSUFFICIENT_CREDITS", "MODEL_UNAVAILABLE", "ACCOUNT_SUSPENDED", "API_KEY_LIMIT_REACHED"];
-/** Unexpected start failures (the database was unreachable, say) a clip waits through before it gives up. */
-export const SHORT_CLIP_START_ATTEMPTS = 5;
-
-type ShortBatchDeps = { store: Store; catalog: Catalog; jobs: JobService; push?: Pick<PushService, "shortBatchFinished">; log?: Pick<Console, "error"> };
+/**
+ * `startAttempts`: unexpected start failures (the database was unreachable, say) a clip waits through before it gives
+ * up (SHORT_CLIP_START_ATTEMPTS).
+ */
+type ShortBatchDeps = { store: Store; catalog: Catalog; jobs: JobService; startAttempts: number; push?: Pick<PushService, "shortBatchFinished">; log?: Pick<Console, "error"> };
 
 /**
  * A Short Story's clips, started on the server (PLAN.md §6.2): the phone submits every waiting shot once and may close;
@@ -255,7 +256,7 @@ export class ShortBatchService {
                     }
                     clip.attempts = (clip.attempts ?? 0) + 1;
                     log?.error("[shorts] couldn't start a clip", { batchId: batch.id, attempts: clip.attempts, error });
-                    if (clip.attempts >= SHORT_CLIP_START_ATTEMPTS) Object.assign(clip, { status: "failed", errorCode: "INTERNAL" });
+                    if (clip.attempts >= this.deps.startAttempts) Object.assign(clip, { status: "failed", errorCode: "INTERNAL" });
                     break; // try again on the next tick
                 }
             }

@@ -145,8 +145,13 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Stored files are cleaned up through `blob_cleanup` (`apps/api/src/cleanup.ts`): `services.blobs` notes every key before
   writing it (reason `write`, due after `WRITE_GRACE_MS`; saving an asset or sync row clears the note), and deleting an asset,
   an account or a replaced sync file records its keys in the same transaction (reason `delete`). A sweep every minute removes
-  due keys that no `assets`/`sync_objects` row names, retrying failures with backoff; the System page shows the backlog. Any new
+  due keys that no `assets`/`sync_objects` row names, retrying failures with backoff (timings are the `CLEANUP_*` settings in
+  `.env.example`); the System page shows the backlog. Any new
   table that stores keys must be added to `referencedBlobKeys`, or the sweep would remove its files. `baseBlobStore()` unwraps the storage.
+  `PUT /v1/sync/*` streams the body to storage (`putStream`: 1 MiB disk writes, or S3 multipart in `S3_PART_BYTES` parts), so it
+  must stay off `bodyLimit`, which buffers bodies without a length; asset uploads are still read whole (moderation, previews).
+  Backups and restore drills: `deploy/RESTORE.md`; `pnpm --filter @fantasmai/api restore-check <url> [--source <url>] [--files [N]]`
+  checks a restored database without changing it (`apps/api/src/restore.ts`). Never run a full API on a drill copy of live data.
   Push notifications: a job asks for one with `notify: true` (the phone sets it for Quick Clip and the Short Story render); when the
   runner finishes it, `apps/api/src/push.ts` sends one per phone through Expo's push service, in that phone's language
   (`common:push.*`), opening `/asset/<id>` (canceled jobs send nothing). Phones register at `PUT /v1/push/devices` (`push_devices`
@@ -196,9 +201,12 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `startBrowser()` takes adapter wrappers for this (`packages/workbench/src/startup/browser.ts`), and generate buttons show
   a cost the host provides (`provideGenerationCost()`); keep new cloud behavior in `apps/web/src/cloud/`. To try two devices in one browser, also open `http://device-b.localhost:3100` (separate storage).
 - Agents (Claude, ChatGPT, Cursor, scripts) use an account through personal API keys (`fm_…`, account menu → Agents & API;
-  `/v1/api-keys`, managed from a session only) with an optional credit cap per key. A key reaches only the agent routes
-  (`apiKeyMayUse` in `apps/api/src/agents.ts`). The MCP server is `POST /mcp` (stateless Streamable HTTP, tools in
-  `apps/api/src/mcp.ts`); `GET /v1/openapi.json` describes the REST side for GPT Actions. `POST /v1/generations` takes an
+  `/v1/api-keys`, managed from a session only) with an optional credit cap per key and an optional expiry (`expiresInDays`,
+  1–365; none when left out, while the web form preselects 90; `API_KEY_EXPIRED` after it, and a PATCH renews it). A key reaches
+  only the agent routes (`KEY_ROUTES`/`apiKeyMayUse` in `apps/api/src/agents.ts`): stories are read-only to keys apart from
+  starting takes (keyframes, voice lines, clips, the animatic and the render), so scripts are still written in the apps. The MCP
+  server is `POST /mcp` (stateless Streamable HTTP, tools in `apps/api/src/mcp.ts`, speech and the story takes included);
+  `GET /v1/openapi.json` describes the REST side for GPT Actions, and a test keeps its operations equal to `KEY_ROUTES`. `POST /v1/generations` takes an
   `Idempotency-Key`, `GET /v1/generations/:id?wait=50` long-polls, and `POST /v1/assets` also takes JSON `{url}` (public
   addresses only, `remote.ts`) or `{data}` (base64). The platform only makes media; agents post to social networks themselves.
   OAuth: MCP clients can instead sign in with Supabase Auth's OAuth 2.1 server (`auth.oauth_server` in `supabase/config.jsonc`:

@@ -128,6 +128,7 @@ export type AdminApiKey = {
     createdAt: string;
     lastUsedAt?: string;
     revokedAt?: string;
+    expiresAt?: string;
 };
 
 export type AdminPurchase = {

@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { openAsBlob } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, open as openFile, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { AwsClient } from "aws4fetch";
 
@@ -14,8 +14,22 @@ const validKey = (key: string) => STORAGE_KEY_PATTERN.test(key) || SYNC_KEY_PATT
 export type FileLink = { url: string; expiresAt: string };
 
 /** Object storage. Local disk for development; R2/S3 with presigned URLs in production (PLAN.md §4.6). */
+/** A streamed upload went past its maxBytes; what was written of it has been removed. */
+export class BlobTooLargeError extends Error {
+    constructor() {
+        super("file too large");
+    }
+}
+
+export type StreamOptions = { contentType?: string; maxBytes: number };
+
 export interface BlobStore {
     put(key: string, bytes: Uint8Array, contentType?: string): Promise<void>;
+    /**
+     * Writes a stream as it arrives, without holding all of it in memory, and returns its size. Past maxBytes it
+     * stops, removes what it wrote and throws BlobTooLargeError. Stores without it get the bytes through put.
+     */
+    putStream?(key: string, body: ReadableStream<Uint8Array>, options: StreamOptions): Promise<number>;
     read(key: string): Promise<Uint8Array | undefined>;
     /** Disk-backed Blob for signed downloads with byte-range seeking. */
     open?(key: string): Promise<Blob | undefined>;
@@ -23,11 +37,67 @@ export interface BlobStore {
     stream?(key: string): Promise<ReadableStream<Uint8Array> | undefined>;
     /** Removes the object; missing objects are fine. */
     delete(key: string): Promise<void>;
+    /** Whether the object is there, without downloading it (restore checks). */
+    exists?(key: string): Promise<boolean>;
     /**
      * A link that downloads the file straight from storage, valid for at least ttlSec, where the storage can
      * make one (S3/R2). Without it, files are served by the API through signFileUrl links.
      */
     presign?(key: string, options: { now: number; ttlSec: number }): Promise<FileLink>;
+}
+
+/** Writes a stream to storage, as it arrives where the storage can (putStream), else read whole first. Returns its size. */
+export async function putStream(store: BlobStore, key: string, body: ReadableStream<Uint8Array>, options: StreamOptions): Promise<number> {
+    if (store.putStream) return store.putStream(key, body, options);
+    const reader = new ChunkReader(body, options.maxBytes);
+    const { bytes } = await reader.take(options.maxBytes + 1);
+    await store.put(key, bytes, options.contentType);
+    return bytes.length;
+}
+
+/** Reads a stream in pieces of a set size, counting it against maxBytes (BlobTooLargeError past it). */
+export class ChunkReader {
+    private readonly reader: ReadableStreamDefaultReader<Uint8Array>;
+    private leftover: Uint8Array | undefined;
+    private ended = false;
+    total = 0;
+
+    constructor(body: ReadableStream<Uint8Array>, private readonly maxBytes: number) {
+        this.reader = body.getReader();
+    }
+
+    /** Up to `size` bytes; `done` once the stream has nothing more after them. */
+    async take(size: number): Promise<{ bytes: Uint8Array; done: boolean }> {
+        const parts: Uint8Array[] = [];
+        let length = 0;
+        if (this.leftover) {
+            parts.push(this.leftover);
+            length = this.leftover.length;
+            this.leftover = undefined;
+        }
+        while (length < size && !this.ended) {
+            const { done, value } = await this.reader.read();
+            if (done) {
+                this.ended = true;
+                break;
+            }
+            this.total += value.length;
+            if (this.total > this.maxBytes) {
+                await this.cancel();
+                throw new BlobTooLargeError();
+            }
+            parts.push(value);
+            length += value.length;
+        }
+        const joined = parts.length === 1 ? parts[0]! : Buffer.concat(parts);
+        const bytes = joined.length > size ? joined.subarray(0, size) : joined;
+        if (joined.length > size) this.leftover = joined.subarray(size);
+        return { bytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length), done: this.ended && !this.leftover };
+    }
+
+    async cancel() {
+        await this.reader.cancel().catch(() => undefined);
+    }
 }
 
 export async function openBlob(store: BlobStore, key: string) {
@@ -48,6 +118,27 @@ export class LocalBlobStore implements BlobStore {
         const file = this.file(key);
         await mkdir(path.dirname(file), { recursive: true });
         await writeFile(file, bytes);
+    }
+
+    async putStream(key: string, body: ReadableStream<Uint8Array>, { maxBytes }: StreamOptions) {
+        const file = this.file(key);
+        await mkdir(path.dirname(file), { recursive: true });
+        const reader = new ChunkReader(body, maxBytes);
+        const handle = await openFile(file, "w");
+        try {
+            for (;;) {
+                const { bytes, done } = await reader.take(1024 * 1024);
+                if (bytes.length) await handle.write(bytes);
+                if (done) break;
+            }
+            await handle.close();
+            return reader.total;
+        } catch (error) {
+            await reader.cancel();
+            await handle.close().catch(() => undefined);
+            await rm(file, { force: true });
+            throw error;
+        }
     }
 
     async open(key: string) {
@@ -71,6 +162,10 @@ export class LocalBlobStore implements BlobStore {
     async delete(key: string) {
         await rm(this.file(key), { force: true });
     }
+
+    async exists(key: string) {
+        return stat(this.file(key)).then((info) => info.isFile(), () => false);
+    }
 }
 
 export type S3Settings = {
@@ -84,6 +179,11 @@ export type S3Settings = {
 };
 
 const HOUR_MS = 3600_000;
+/**
+ * Streamed uploads go up in parts of this size (S3 needs at least 5 MiB, R2 the same size for all but the last), so an
+ * upload holds one part in memory at a time.
+ */
+export const S3_PART_BYTES = 8 * 1024 * 1024;
 /** SigV4 links can't last longer than a week. */
 const MAX_PRESIGN_SEC = 7 * 24 * 3600;
 /** 20261206T130000Z */
@@ -129,6 +229,67 @@ export class S3BlobStore implements BlobStore {
         await response.body?.cancel();
     }
 
+    /**
+     * A streamed upload: one PUT when it fits in a part, else a multipart upload of S3_PART_BYTES parts, each signed with
+     * its hash like put. A failed or oversized upload is aborted, so the bucket keeps none of its parts.
+     */
+    async putStream(key: string, body: ReadableStream<Uint8Array>, { contentType = "application/octet-stream", maxBytes }: StreamOptions) {
+        const reader = new ChunkReader(body, maxBytes);
+        let uploadId: string | undefined;
+        try {
+            const first = await reader.take(S3_PART_BYTES);
+            if (first.done) {
+                await this.put(key, first.bytes, contentType);
+                return reader.total;
+            }
+            uploadId = await this.startMultipart(key, contentType);
+            const etags = [await this.putPart(key, uploadId, 1, first.bytes)];
+            for (;;) {
+                const { bytes, done } = await reader.take(S3_PART_BYTES);
+                if (bytes.length) etags.push(await this.putPart(key, uploadId, etags.length + 1, bytes));
+                if (done) break;
+            }
+            await this.completeMultipart(key, uploadId, etags);
+            return reader.total;
+        } catch (error) {
+            await reader.cancel();
+            if (uploadId) await this.multipart(key, `uploadId=${encodeURIComponent(uploadId)}`, { method: "DELETE" }).then((response) => response.body?.cancel()).catch(() => undefined);
+            throw error;
+        }
+    }
+
+    private async multipart(key: string, query: string, init: RequestInit): Promise<Response> {
+        return this.fetchImpl(await this.client.sign(`${this.url(key)}?${query}`, init));
+    }
+
+    private async startMultipart(key: string, contentType: string): Promise<string> {
+        const response = await this.multipart(key, "uploads", { method: "POST", headers: { "Content-Type": contentType } });
+        if (!response.ok) await this.fail(response, "multipart start", key);
+        const uploadId = /<UploadId>([^<]+)<\/UploadId>/.exec(await response.text())?.[1];
+        if (!uploadId) throw new Error(`storage multipart start ${key}: no UploadId`);
+        return uploadId;
+    }
+
+    private async putPart(key: string, uploadId: string, part: number, bytes: Uint8Array): Promise<string> {
+        const headers = { "X-Amz-Content-Sha256": createHash("sha256").update(bytes).digest("hex") };
+        const response = await this.multipart(key, `partNumber=${part}&uploadId=${encodeURIComponent(uploadId)}`, { method: "PUT", body: bytes as Uint8Array<ArrayBuffer>, headers });
+        if (!response.ok) await this.fail(response, `part ${part}`, key);
+        await response.body?.cancel();
+        const etag = response.headers.get("ETag");
+        if (!etag) throw new Error(`storage part ${part} ${key}: no ETag`);
+        return etag;
+    }
+
+    private async completeMultipart(key: string, uploadId: string, etags: string[]) {
+        const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const xml = `<CompleteMultipartUpload>${etags.map((etag, index) => `<Part><PartNumber>${index + 1}</PartNumber><ETag>${escape(etag)}</ETag></Part>`).join("")}</CompleteMultipartUpload>`;
+        const headers = { "Content-Type": "application/xml", "X-Amz-Content-Sha256": createHash("sha256").update(xml).digest("hex") };
+        const response = await this.multipart(key, `uploadId=${encodeURIComponent(uploadId)}`, { method: "POST", body: xml, headers });
+        // S3 may answer 200 and still report an error in the body.
+        const text = await response.text();
+        if (!response.ok || /<Error>/.test(text)) throw new Error(`storage multipart complete ${key}: HTTP ${response.status} ${text.slice(0, 300)}`.trim());
+    }
+
     async stream(key: string) {
         const response = await this.send(key, { method: "GET" });
         if (response.status === 404) {
@@ -148,6 +309,14 @@ export class S3BlobStore implements BlobStore {
         const response = await this.send(key, { method: "DELETE" });
         if (!response.ok && response.status !== 404) await this.fail(response, "DELETE", key);
         await response.body?.cancel();
+    }
+
+    async exists(key: string) {
+        const response = await this.send(key, { method: "HEAD" });
+        await response.body?.cancel();
+        if (response.status === 404) return false;
+        if (!response.ok) await this.fail(response, "HEAD", key);
+        return true;
     }
 
     /** Signed as of the start of the hour, so links made within the same hour are identical and cacheable. */
@@ -193,6 +362,10 @@ export class MemoryBlobStore implements BlobStore {
 
     async delete(key: string) {
         this.files.delete(key);
+    }
+
+    async exists(key: string) {
+        return this.files.has(key);
     }
 }
 

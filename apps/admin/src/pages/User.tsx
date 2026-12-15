@@ -132,7 +132,9 @@ export function UserPage() {
                                             <td>{t(key.oauthClientId ? "user.keyKinds.app" : "user.keyKinds.key")}</td>
                                             <td className="num">{key.creditLimit === null ? <span className="faint">{t("user.noLimit")}</span> : format.n(key.creditLimit)}</td>
                                             <td><When value={key.lastUsedAt} /></td>
-                                            <td>{key.revokedAt ? <Badge>{t("user.keyRevoked")}</Badge> : <Badge tone="good">{t("user.keyLive")}</Badge>}
+                                            <td>{key.revokedAt ? <Badge>{t("user.keyRevoked")}</Badge>
+                                                : key.expiresAt && Date.parse(key.expiresAt) <= Date.now() ? <Badge title={format.date(key.expiresAt)}>{t("user.keyExpired")}</Badge>
+                                                    : <Badge tone="good" title={key.expiresAt ? t("user.keyExpires", { date: format.date(key.expiresAt) }) : undefined}>{t("user.keyLive")}</Badge>}
                                                 {!key.revokedAt && can("revoke") && <ConfirmAction label={t("ops.revoke")} detail={t("ops.revokeInfo", { name: key.name, id: key.hint })}
                                                     run={() => api(`/v1/admin/users/${encodeURIComponent(id)}/keys/${encodeURIComponent(key.id)}`, { method: "DELETE" })}
                                                     onDone={() => done(t("user.keyRevoked"))} />}</td>

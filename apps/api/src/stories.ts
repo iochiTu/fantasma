@@ -443,7 +443,7 @@ export class StoryService {
      * Starts a reference sheet for a character or a location: an image job (charged like any other) from its look, its
      * reference images and the story's style, recorded atomically as one of its takes. Reads the saved story; doesn't change it.
      */
-    async generateSheet(user: UserRow, storyId: string, input: unknown, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string }> {
+    async generateSheet(user: UserRow, storyId: string, input: unknown, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
         const { jobs } = this.deps;
         const request = storySheetRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
@@ -452,19 +452,19 @@ export class StoryService {
         if (item.locked) throw new ApiError("VALIDATION_FAILED", { targetId: ["locked"] });
         const model = this.imageModel(request.modelId);
         const refs = [...new Set([...item.refAssetIds, ...story.style.refAssetIds])].slice(0, model.maxReferenceImages ?? STORY_LIMITS.maxRefAssets);
-        const { takeId } = await jobs.create(user, {
+        const { job, takeId } = await jobs.create(user, {
             kind: "image", modelId: model.id, prompt: sheetPrompt(story, request.target, item, { note: request.note, withRefs: refs.length > 0 }),
             // A character's three views sit side by side; a place is framed like the story.
             referenceAssetIds: refs, aspectRatio: aspectFor(model, request.target === "character" ? "16:9" : story.aspect), count: 1,
         }, { apiKeyId, idempotencyKey, storyTake: { storyId, target: request.target, targetId: item.id } });
-        return { story: await this.get(user.id, storyId), takeId: takeId! };
+        return { story: await this.get(user.id, storyId), takeId: takeId!, jobId: job.id };
     }
 
     /**
      * Starts a shot's keyframe: an image job (charged like any other) from the shot, its scene's place, the reference
      * images of its characters and place, and the story's style, recorded atomically as one of the shot's takes.
      */
-    async generateKeyframe(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string }> {
+    async generateKeyframe(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
         const request = storyKeyframeRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
         const scene = story.scenes.find((entry) => entry.shots.some((shot) => shot.id === shotId));
@@ -472,18 +472,18 @@ export class StoryService {
         if (!scene || !shot) throw new ApiError("NOT_FOUND");
         const model = this.imageModel(request.modelId);
         const refs = keyframeRefs(story, scene, shot, model.maxReferenceImages ?? STORY_LIMITS.maxRefAssets);
-        const { takeId } = await this.deps.jobs.create(user, {
+        const { job, takeId } = await this.deps.jobs.create(user, {
             kind: "image", modelId: model.id, prompt: keyframePrompt(story, scene, shot, { note: request.note, withRefs: refs.length > 0 }),
             referenceAssetIds: refs, aspectRatio: aspectFor(model, story.aspect), count: 1,
         }, { apiKeyId, idempotencyKey, storyTake: { storyId, target: "shot", targetId: shot.id } });
-        return { story: await this.get(user.id, storyId), takeId: takeId! };
+        return { story: await this.get(user.id, storyId), takeId: takeId!, jobId: job.id };
     }
 
     /**
      * Starts a shot's voice line: its voiceover and dialogue (shotVoiceLine) read aloud in the story's voice and content
      * language, a speech job (charged per character) recorded atomically as one of the shot's voice takes.
      */
-    async generateVoiceLine(user: UserRow, storyId: string, shotId: string, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string }> {
+    async generateVoiceLine(user: UserRow, storyId: string, shotId: string, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
         const { catalog, jobs } = this.deps;
         const story = await this.get(user.id, storyId);
         const shot = story.scenes.flatMap((scene) => scene.shots).find((entry) => entry.id === shotId);
@@ -492,17 +492,17 @@ export class StoryService {
         if (!text) throw new ApiError("VALIDATION_FAILED", { shotId: ["no_line"] });
         const model = catalog.get(storySpeechModel(catalog.publicEntries())?.id ?? "");
         if (!model?.enabled || model.kind !== "audio") throw new ApiError("MODEL_UNAVAILABLE");
-        const { takeId } = await jobs.create(user, { kind: "audio", modelId: model.id, text, voice: shotVoice(story, shot), language: story.contentLocale }, {
+        const { job, takeId } = await jobs.create(user, { kind: "audio", modelId: model.id, text, voice: shotVoice(story, shot), language: story.contentLocale }, {
             apiKeyId, idempotencyKey, storyTake: { storyId, target: "voice", targetId: shot.id },
         });
-        return { story: await this.get(user.id, storyId), takeId: takeId! };
+        return { story: await this.get(user.id, storyId), takeId: takeId!, jobId: job.id };
     }
 
     /**
      * Starts a shot's clip: a video job (charged like any other) that animates the shot from its keyframe, following its
      * description and camera, at the shot's length snapped to the model's, recorded atomically as one of the shot's clip takes.
      */
-    async generateClip(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string }> {
+    async generateClip(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
         const { catalog, jobs } = this.deps;
         const request = storyClipRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
@@ -513,11 +513,11 @@ export class StoryService {
         if (!model?.enabled || model.kind !== "video" || !model.capabilities.includes("image_to_video_first")) throw new ApiError("MODEL_UNAVAILABLE");
         const firstFrame = await this.continueFrame(user, story, shot) ?? shot.keyframeAssetId;
         if (!firstFrame) throw new ApiError("VALIDATION_FAILED", { shotId: ["no_keyframe"] });
-        const { takeId } = await jobs.create(user, {
+        const { job, takeId } = await jobs.create(user, {
             kind: "video", modelId: model.id, prompt: clipPrompt(story, scene, shot, { note: request.note }), firstFrameAssetId: firstFrame,
             aspectRatio: aspectFor(model, story.aspect), durationSec: shotClipSeconds(model, shot), resolution: storyClipResolution(model), generateAudio: false,
         }, { apiKeyId, idempotencyKey, storyTake: { storyId, target: "clip", targetId: shot.id } });
-        return { story: await this.get(user.id, storyId), takeId: takeId! };
+        return { story: await this.get(user.id, storyId), takeId: takeId!, jobId: job.id };
     }
 
     /**
@@ -707,7 +707,7 @@ export class StoryService {
      * Starts the animatic: a render (animaticPlan) of every keyframe held for its shot with a slow zoom, its voice line
      * over it and captioned, priced like any render. Recorded as the story's animatic take; the video lands in the Library.
      */
-    async renderAnimatic(user: UserRow, storyId: string, input: unknown, options: Options): Promise<{ story: StoryRecord; takeId: string }> {
+    async renderAnimatic(user: UserRow, storyId: string, input: unknown, options: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
         const { resolution, notify } = storyAnimaticRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
         return this.startRender(user, story, animaticPlan(story, resolution), "animatic", notify ?? true, options);
@@ -717,7 +717,7 @@ export class StoryService {
      * Starts the story's render (storyRenderPlan): each shot's clip, or its held keyframe while it has none, with its
      * voice line and captions, priced like any render. Recorded as the story's render take; the video lands in the Library.
      */
-    async renderStory(user: UserRow, storyId: string, input: unknown, options: Options): Promise<{ story: StoryRecord; takeId: string }> {
+    async renderStory(user: UserRow, storyId: string, input: unknown, options: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
         const { resolution, notify } = storyRenderRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
         return this.startRender(user, story, storyRenderPlan(story, resolution), "render", notify ?? true, options);
@@ -727,10 +727,10 @@ export class StoryService {
         if (!plan) throw new ApiError("VALIDATION_FAILED", { scenes: ["no_keyframes"] });
         // Without caption support it is still made, carried by its voice lines.
         const base = this.deps.jobs.rendersCaptions ? plan.request : { ...plan.request, captions: [] };
-        const { takeId } = await this.deps.jobs.createRender(user, { ...base, notify }, {
+        const { job, takeId } = await this.deps.jobs.createRender(user, { ...base, notify }, {
             apiKeyId, idempotencyKey, storyTake: { storyId: story.id, target, targetId: story.id },
         });
-        return { story: await this.get(user.id, story.id), takeId: takeId! };
+        return { story: await this.get(user.id, story.id), takeId: takeId!, jobId: job.id };
     }
 
     /**

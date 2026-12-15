@@ -59,6 +59,23 @@ export type ApiConfig = {
      * provider spend, and at least SPEND_ALERT_MIN_USD (default 25) in the last 24 hours.
      */
     spendAlerts: { ratio: number; minimumMicrousd: number };
+    /** Stored-file cleanup (cleanup.ts). */
+    fileCleanup: FileCleanupConfig;
+    /** SHORT_CLIP_START_ATTEMPTS (default 5): unexpected failures a Short Story clip waits through before it gives up. */
+    shortClipStartAttempts: number;
+};
+
+export type FileCleanupConfig = {
+    /** CLEANUP_WRITE_GRACE_MIN (default 360): how long a new file may go without a row naming it before it is removed. */
+    writeGraceMs: number;
+    /** CLEANUP_DELETE_DELAY_SEC (default 60): how long a deleted row's files wait, so the attempt right after the commit normally removes them. */
+    deleteDelayMs: number;
+    /** CLEANUP_SWEEP_SEC (default 60): how often the sweep looks for due files; 0 turns it off on this instance. */
+    sweepEveryMs: number;
+    /** CLEANUP_BATCH (default 200): due files one sweep takes. */
+    batch: number;
+    /** CLEANUP_CONCURRENCY (default 16): files removed at the same time. */
+    concurrency: number;
 };
 
 export type ReferralConfig = {
@@ -150,6 +167,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         ...(env.EXPO_ACCESS_TOKEN ? { expoAccessToken: env.EXPO_ACCESS_TOKEN } : {}),
         admins: parseAdmins(env.ADMINS),
         spendAlerts: { ratio: decimal(env.SPEND_ALERT_RATIO, 3), minimumMicrousd: Math.round(decimal(env.SPEND_ALERT_MIN_USD, 25) * 1_000_000) },
+        fileCleanup: {
+            writeGraceMs: int(env.CLEANUP_WRITE_GRACE_MIN, 360) * 60_000,
+            deleteDelayMs: int(env.CLEANUP_DELETE_DELAY_SEC, 60) * 1000,
+            sweepEveryMs: int(env.CLEANUP_SWEEP_SEC, 60) * 1000,
+            batch: Math.max(1, int(env.CLEANUP_BATCH, 200)),
+            concurrency: Math.max(1, int(env.CLEANUP_CONCURRENCY, 16)),
+        },
+        shortClipStartAttempts: Math.max(1, int(env.SHORT_CLIP_START_ATTEMPTS, 5)),
     };
 }
 
@@ -178,6 +203,8 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
         rateLimits: { enabled: false, apiPerMin: 120, generationPerMin: 20, maxSsePerUser: 5 },
         admins: [],
         spendAlerts: { ratio: 3, minimumMicrousd: 25_000_000 },
+        fileCleanup: { writeGraceMs: 6 * 60 * 60_000, deleteDelayMs: 60_000, sweepEveryMs: 60_000, batch: 200, concurrency: 16 },
+        shortClipStartAttempts: 5,
         ...overrides,
     };
 }

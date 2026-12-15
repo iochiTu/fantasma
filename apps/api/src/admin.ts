@@ -378,6 +378,7 @@ export class AdminStore {
                 id: String(key.id), name: String(key.name), hint: String(key.hint), oauthClientId: opt(key.oauth_client_id),
                 creditLimit: key.credit_limit === null || key.credit_limit === undefined ? null : num(key.credit_limit),
                 createdAt: time(key.created_at), lastUsedAt: optTime(key.last_used_at), revokedAt: optTime(key.revoked_at),
+                expiresAt: optTime(key.expires_at),
             })),
             purchases: purchases.items,
         };

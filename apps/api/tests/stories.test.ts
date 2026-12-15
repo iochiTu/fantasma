@@ -57,13 +57,14 @@ test("stories are made, listed, read, renamed and deleted by their owner only", 
     const listed = storyListResponseSchema.parse(await (await s.call("/v1/stories")).json()).stories;
     assert.deepEqual(listed.map((item) => [item.id, item.title, item.targetSec, item.shotCount]), [[created.id, "El zorro", 300, 0]]);
 
-    // Someone else sees nothing and can't touch it; an API key can't reach stories at all.
+    // Someone else sees nothing and can't touch it; an API key reads stories but can't change them (agents.test.ts).
     assert.equal(storyListResponseSchema.parse(await (await s.call("/v1/stories", { user: "bob00001" })).json()).stories.length, 0);
     assert.equal((await s.call(`/v1/stories/${created.id}`, { user: "bob00001" })).status, 404);
     assert.equal((await s.call(`/v1/stories/${created.id}`, json({ method: "PATCH", user: "bob00001" }, { version: 2, title: "Mine" }))).status, 404);
     assert.equal((await s.call(`/v1/stories/${created.id}`, { method: "DELETE", user: "bob00001" })).status, 404);
     const key = await (await s.post("/v1/api-keys", { name: "agent" })).json() as { secret: string };
-    assert.equal((await s.app.request("/v1/stories", { headers: { Authorization: `Bearer ${key.secret}` } })).status, 403);
+    assert.equal((await s.app.request("/v1/stories", { headers: { Authorization: `Bearer ${key.secret}` } })).status, 200);
+    assert.equal((await s.app.request(`/v1/stories/${created.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${key.secret}` } })).status, 403);
 
     assert.equal((await s.call(`/v1/stories/${created.id}`, { method: "DELETE" })).status, 204);
     assert.equal((await s.call(`/v1/stories/${created.id}`)).status, 404);

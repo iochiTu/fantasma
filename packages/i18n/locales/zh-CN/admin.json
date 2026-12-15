@@ -253,6 +253,8 @@
     },
     "keyRevoked": "已撤销",
     "keyLive": "有效",
+    "keyExpired": "已过期",
+    "keyExpires": "{{date}} 过期",
     "noLimit": "无上限",
     "purchases": "购买记录",
     "activity": "针对此账户的员工操作",

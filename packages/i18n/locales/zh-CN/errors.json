@@ -6,6 +6,7 @@
   "VALIDATION_FAILED": "部分内容填写有误，请检查后重试。",
   "INSUFFICIENT_CREDITS": "积分不足，无法完成此操作。",
   "API_KEY_LIMIT_REACHED": "此 API 密钥已达到额度上限。请提高上限或改用其他密钥。",
+  "API_KEY_EXPIRED": "此 API 密钥已过期。请新建密钥，或在“智能体与 API”中延长此密钥的有效期。",
   "RATE_LIMITED": "请求过于频繁，请稍后再试。",
   "MODERATION_BLOCKED": "该请求不符合内容规范，已被拦截。",
   "MODEL_UNAVAILABLE": "该模型暂时不可用，请换一个模型试试。",

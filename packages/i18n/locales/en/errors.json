@@ -6,6 +6,7 @@
   "VALIDATION_FAILED": "Some fields are invalid. Check them and try again.",
   "INSUFFICIENT_CREDITS": "You don't have enough credits for this.",
   "API_KEY_LIMIT_REACHED": "This API key has reached its credit limit. Raise the limit or use another key.",
+  "API_KEY_EXPIRED": "This API key has expired. Make a new key, or extend this one in Agents & API.",
   "RATE_LIMITED": "Too many requests. Please wait a moment and try again.",
   "MODERATION_BLOCKED": "This request was blocked by our content policy.",
   "MODEL_UNAVAILABLE": "This model isn't available right now. Try another one.",
