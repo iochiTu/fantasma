@@ -10,7 +10,7 @@ import type { ApiConfig } from "./config";
 import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
 import type { PushService } from "./push";
-import { decodeDataUri, imageDimensions, savePreview, toDataUri } from "./media";
+import { MAX_DATA_URI_BYTES, decodeDataUri, imageDimensions, savePreview, toDataUri } from "./media";
 import { RenderError, type Probe, type Renderer } from "./render";
 import type { AssetRow, JobRow, NewJob, Store, TakeTarget, TaskRow, UserRow } from "./store";
 
@@ -696,6 +696,11 @@ export class JobRunner {
             if (signal.aborted) return;
             const assetId = `a_${randomUUID()}`;
             const storageKey = `${job.userId}/${assetId}.mp4`;
+            // Media moderation sends the whole file as a data URI, which can't be built past MAX_DATA_URI_BYTES. Rendering
+            // again would make the same file, so the job fails now (not retryable) and its credits go back.
+            if (this.deps.moderator?.checkMedia && video.bytes.length > MAX_DATA_URI_BYTES) {
+                throw new RenderError(`the finished video (${video.bytes.length} bytes) is too large for media moderation`);
+            }
             await this.deps.moderator?.checkMedia?.(job.userId, video.bytes, "video/mp4", job.apiKeyId);
             if (signal.aborted) return;
             await blobs.put(storageKey, video.bytes, "video/mp4");
