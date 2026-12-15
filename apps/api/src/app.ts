@@ -823,12 +823,19 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         const condition = syncCondition(c.req.header("If-Match"), c.req.header("If-None-Match"));
         const type = (c.req.header("Content-Type") ?? "").split(";")[0].trim();
         const contentType = CONTENT_TYPE.test(type) ? type : "application/octet-stream";
-        if (Number(c.req.header("Content-Length")) > MAX_SYNC_FILE_BYTES) throw new ApiError("VALIDATION_FAILED", { _: ["too_large"] });
+        const declared = Number(c.req.header("Content-Length"));
+        if (declared > MAX_SYNC_FILE_BYTES) throw new ApiError("VALIDATION_FAILED", { _: ["too_large"] });
+        // What the quota leaves, counting the file this one replaces: an upload past it stops as soon as it gets there,
+        // instead of being stored whole and refused afterwards. The write below checks the quota again, with the user locked.
+        const room = Math.max(0, config.syncQuotaBytes - (await store.syncUsage(userId)) + ((await store.syncObject(userId, path))?.bytes ?? 0));
+        if (declared > room) throw new ApiError("STORAGE_QUOTA_EXCEEDED");
+        const maxBytes = Math.min(MAX_SYNC_FILE_BYTES, room);
         const storageKey = `sync/${userId}/${randomUUID()}`;
         const body = c.req.raw.body ?? new Blob([]).stream();
-        const bytes = await putStream(blobs, storageKey, body, { contentType, maxBytes: MAX_SYNC_FILE_BYTES }).catch(async (error: unknown) => {
+        const bytes = await putStream(blobs, storageKey, body, { contentType, maxBytes }).catch(async (error: unknown) => {
             await services.cleanup.removeNow([storageKey]).catch(() => undefined);
-            throw error instanceof BlobTooLargeError ? new ApiError("VALIDATION_FAILED", { _: ["too_large"] }) : error;
+            if (!(error instanceof BlobTooLargeError)) throw error;
+            throw maxBytes < MAX_SYNC_FILE_BYTES ? new ApiError("STORAGE_QUOTA_EXCEEDED") : new ApiError("VALIDATION_FAILED", { _: ["too_large"] });
         });
         const result = await store.writeSyncObject({ userId, path, storageKey, bytes, condition, quotaBytes: config.syncQuotaBytes, contentType });
         if (!result.ok) {

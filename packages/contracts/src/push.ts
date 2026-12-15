@@ -22,7 +22,10 @@ export const pushDeviceRemovalSchema = z.object({ token: expoPushTokenSchema });
 export const pushDataSchema = z.object({
     jobId: z.string(),
     status: z.enum(["succeeded", "failed"]),
-    /** An app path such as /asset/a_123; unset to just open the app. */
-    path: z.string().optional(),
+    /**
+     * An app path such as /asset/a_123; unset to just open the app. Only plain in-app paths: anyone holding a
+     * phone's push token can send it a notification, so a tap must never open another site or app.
+     */
+    path: z.string().max(200).regex(/^(\/[A-Za-z0-9_-]+)+$/).optional(),
 });
 export type PushData = z.infer<typeof pushDataSchema>;

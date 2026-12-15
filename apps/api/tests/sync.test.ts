@@ -97,6 +97,41 @@ test("writes count against the user's quota; replacing a file only counts the di
     assert.equal((await put("b", "1")).status, 413);
 });
 
+test("an upload past the quota stops when it gets there, without a Content-Length too, and leaves nothing behind", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "fantasmai-sync-quota-"));
+    try {
+        const s = setup({ blobs: new LocalBlobStore(root), config: { syncQuotaBytes: 1024 * 1024 } });
+        const { put } = client(s);
+        assert.equal((await put("a", "x".repeat(1000))).status, 201);
+        const files = async () => (await readdir(path.join(root, "sync"), { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile()).length;
+
+        // Declared over what is left: refused before reading any of it.
+        const declared = await s.call("/v1/sync/b", { method: "PUT", body: "y", headers: { "Content-Type": "application/octet-stream", "Content-Length": String(1024 * 1024) } });
+        assert.equal(declared.status, 413);
+        assert.equal(await errorCode(declared), "STORAGE_QUOTA_EXCEEDED");
+
+        // Undeclared and endless: the server stops reading at the quota, not at the 200 MB a file may have.
+        let sent = 0;
+        const endless = new ReadableStream<Uint8Array>({
+            pull(controller) {
+                sent += 64 * 1024;
+                if (sent > 8 * 1024 * 1024) return controller.error(new Error("read far past the quota"));
+                controller.enqueue(new Uint8Array(64 * 1024));
+            },
+        });
+        const streamed = await s.call("/v1/sync/b", { method: "PUT", body: endless, duplex: "half", headers: { "Content-Type": "application/octet-stream" } } as RequestInit);
+        assert.equal(streamed.status, 413);
+        assert.equal(await errorCode(streamed), "STORAGE_QUOTA_EXCEEDED");
+        assert.ok(sent <= 2 * 1024 * 1024, `read ${sent} bytes`);
+        assert.equal(await files(), 1, "only the first file is stored");
+
+        // Replacing a file may use the space it frees.
+        assert.equal((await put("a", "z".repeat(1024 * 1024))).status, 200);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
 test("replaced and rejected bytes don't linger in storage", async () => {
     const s = setup();
     const blobs = baseBlobStore(s.services.blobs) as MemoryBlobStore;

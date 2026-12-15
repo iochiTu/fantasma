@@ -110,3 +110,27 @@ test("every table shuts out other database roles (row-level security)", async ()
     assert.ok(rows.length >= 11, "the schema was created");
     assert.deepEqual(rows.filter((row) => !row.relrowsecurity).map((row) => row.relname), [], "tables without row-level security");
 });
+
+test("a story write never takes over another story's scenes or shots, even when it names their ids", async () => {
+    const [store] = servers();
+    const alice = await newUser(store);
+    const bob = await newUser(store);
+    const fields = {
+        projectId: null, title: "Moon", idea: "Moon", format: "long" as const, aspect: "16:9" as const, targetSec: 60, contentLocale: "en", logline: "",
+        step: "storyboard" as const, style: { preset: "cinematic", palette: "", lighting: "", lens: "", negative: "", refAssetIds: [] }, cast: [], locations: [],
+    };
+    const shot = (id: string, description: string) => ({ id, description, camera: "", durationSec: 4, characterIds: [], transition: "cut" });
+    const mine = await store.createStory(alice.id, fields);
+    const scripted = await store.writeStory({ userId: alice.id, storyId: mine.id, version: mine.version, scenes: [{ id: "sc_1", title: "Alice's", summary: "", shots: [shot("sh_1", "Alice's shot")] }] });
+    assert.ok(scripted.ok);
+    const theirs = await store.createStory(bob.id, fields);
+    await assert.rejects(store.writeStory({ userId: bob.id, storyId: theirs.id, version: theirs.version, scenes: [{ id: "sc_1", title: "Bob's", summary: "", shots: [] }] }), /belongs to another story/);
+    await assert.rejects(store.writeStory({ userId: bob.id, storyId: theirs.id, version: theirs.version, scenes: [{ id: "sc_2", title: "Bob's", summary: "", shots: [shot("sh_1", "Bob's shot")] }] }), /belongs to another story/);
+    await assert.rejects(store.writeStory({ userId: bob.id, storyId: theirs.id, version: theirs.version, sceneShots: { sceneId: "sc_1", shots: [shot("sh_2", "Bob's shot")] } }), /belongs to another story/);
+    const read = await store.writeStory({ userId: alice.id, storyId: mine.id, version: scripted.story.version, fields: { title: "Moon" } });
+    assert.ok(read.ok);
+    assert.deepEqual(read.story.scenes.map((scene) => [scene.id, scene.title, scene.shots.map((item) => [item.id, item.description])]), [["sc_1", "Alice's", [["sh_1", "Alice's shot"]]]]);
+    const bobs = await store.writeStory({ userId: bob.id, storyId: theirs.id, version: theirs.version, fields: { title: "Moon" } });
+    assert.ok(bobs.ok);
+    assert.deepEqual(bobs.story.scenes, [], "the refused writes left nothing behind");
+});

@@ -190,11 +190,11 @@ test("images can be added from a URL or as base64 JSON", async () => {
 });
 
 test("URL imports refuse private and local addresses", async () => {
-    for (const address of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "not-an-ip"]) {
+    for (const address of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "::7f00:1", "::a00:1", "::ffff:0:7f00:1", "fec0::1", "not-an-ip"]) {
         assert.ok(isBlockedAddress(address), address);
     }
     for (const address of ["93.184.216.34", "1.1.1.1", "2606:4700:4700::1111"]) assert.ok(!isBlockedAddress(address), address);
-    for (const url of ["http://127.0.0.1:8787/v1/me", "http://[::1]/", "http://localhost/", "http://169.254.169.254/latest/meta-data", "file:///etc/passwd", "http://user:pw@example.com/a.png"]) {
+    for (const url of ["http://127.0.0.1:8787/v1/me", "http://[::1]/", "http://localhost/", "http://169.254.169.254/latest/meta-data", "http://[::127.0.0.1]/", "file:///etc/passwd", "http://user:pw@example.com/a.png"]) {
         await assert.rejects(fetchPublicUrl(url, { maxBytes: 1024 }), (err: { code?: string; fields?: Record<string, string[]> }) => {
             assert.equal(err.code, "VALIDATION_FAILED", url);
             assert.ok(["blocked_address", "unsupported_scheme", "credentials_not_allowed"].includes(err.fields?.url?.[0] ?? ""), `${url}: ${JSON.stringify(err.fields)}`);
@@ -279,6 +279,9 @@ test("an agent makes media over MCP with an API key", async () => {
     const retried = await client.callTool({ name: "generate_video", arguments: { prompt: "the fox runs", firstFrameAssetId: frame.id, aspectRatio: "9:16", idempotencyKey: "clip-1" } }) as Structured<{ job: GenerationJob; existing?: boolean }>;
     assert.equal(retried.structuredContent!.job.id, video.structuredContent!.job.id);
     assert.equal(retried.structuredContent!.existing, true);
+    // Keys follow the Idempotency-Key header's rules: printable ASCII only.
+    const badKey = await client.callTool({ name: "generate_image", arguments: { prompt: "a fox keyframe", idempotencyKey: "key 1\n" } }).catch((error: Error) => ({ isError: true, content: error.message }));
+    assert.equal((badKey as Structured<never>).isError, true, "refused before any job starts");
 
     // 72 held + 8 = 80 of the key's 90; a second clip would pass the cap.
     const picture = (await client.callTool({ name: "generate_image", arguments: { prompt: "a fox keyframe" } }) as Structured<{ job: GenerationJob }>).structuredContent!.job;

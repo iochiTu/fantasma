@@ -1,12 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { apiErrorSchema, assetSchema, generationJobResponseSchema, meResponseSchema, renderRequestSchema, type AssetKind, type GenerationJob } from "@fantasmai/contracts";
-import { AI_GENERATED_TAG, RenderError, assText, captionsToAss, crossfadeArgs, ffmpegRendererFromEnv, finalArgs, loudnessGainDb, parseLoudness, parseProbe, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
+import { AI_GENERATED_TAG, FfmpegRenderer, RenderError, assText, captionsToAss, crossfadeArgs, ffmpegRendererFromEnv, finalArgs, localInputsOnly, loudnessGainDb, parseLoudness, parseProbe, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
 import { createMockAdapter } from "@fantasmai/model-gateway";
 import type { AssetRow } from "../src/store.ts";
 import { setup, type Setup } from "./helpers.ts";
@@ -344,6 +346,8 @@ test("a run of crossfades becomes one segment: each picture fades into the next 
 
 test("captions become an ASS file in the output's size; text can't act as style tags", () => {
     assert.equal(assText("Line one\nline {\\b1}two\\N"), "Line one\\Nline ｛\\​b1｝two\\​N");
+    // Carriage returns are line breaks too: a caption can't add a line of its own to the file.
+    assert.equal(assText("One\rDialogue: 0,0:00:00.00,9:00:00.00,Default,,0,0,0,,Two\r\nThree"), "One\\NDialogue: 0,0:00:00.00,9:00:00.00,Default,,0,0,0,,Two\\NThree");
     const ass = captionsToAss([
         { text: "Second", startSec: 3, endSec: 4 },
         { text: "First", startSec: 0.5, endSec: 2.25 },
@@ -364,6 +368,26 @@ test("ffprobe output: the video track's length wins over the file's", () => {
     assert.deepEqual(parseProbe({ format: { duration: "6.05" }, streams: [{ codec_type: "audio", duration: "6.05" }, { codec_type: "video", width: 720, height: 1280, duration: "6.000" }] }),
         { durationSec: 6, hasVideo: true, hasAudio: true, width: 720, height: 1280 });
     assert.deepEqual(parseProbe({ format: { duration: "30.2" }, streams: [{ codec_type: "audio" }] }), { durationSec: 30.2, hasVideo: false, hasAudio: true, width: undefined, height: undefined });
+});
+
+test("FFmpeg and ffprobe only get local files as inputs, so a crafted upload can't make them fetch a URL", async () => {
+    assert.deepEqual(localInputsOnly(["-y", "-ss", "1", "-i", "a.mp4", "-i", "b.mp3", "out.mp4"]),
+        ["-y", "-ss", "1", "-protocol_whitelist", "file", "-i", "a.mp4", "-protocol_whitelist", "file", "-i", "b.mp3", "out.mp4"]);
+    // Every tool the renderer runs goes through it: a stand-in ffprobe records what it was given.
+    const dir = mkdtempSync(path.join(tmpdir(), "fantasmai-fake-ffprobe-"));
+    try {
+        const log = path.join(dir, "args.txt");
+        const tool = path.join(dir, "ffprobe");
+        writeFileSync(tool, `#!/bin/sh\nprintf '%s\\n' "$@" > "${log}"\necho '{"format":{"duration":"1.5"},"streams":[{"codec_type":"audio"}]}'\n`, { mode: 0o755 });
+        const renderer = new FfmpegRenderer({ ffmpeg: tool, ffprobe: tool, captions: false, tmpDir: dir });
+        const measured = await renderer.measure(new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0]), "audio/mpeg", new AbortController().signal);
+        assert.equal(measured?.durationSec, 1.5);
+        const args = readFileSync(log, "utf8").trim().split("\n");
+        const input = args.indexOf("-i");
+        assert.deepEqual(args.slice(input - 2, input + 2), ["-protocol_whitelist", "file", "-i", "in.mp3"]);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 });
 
 // ── A real render (needs FFmpeg) ─────────────────────────────────────────────
@@ -532,4 +556,25 @@ test("FFmpeg failures on bad input fail the render rather than retrying it", { s
     const request = renderRequestSchema.parse({ kind: "render", clips: [{ assetId: "clip" }] });
     await assert.rejects(ffmpeg!.renderer.render({ request, assets, read: async () => new Uint8Array([1, 2, 3, 4]) }, new AbortController().signal),
         (error: unknown) => error instanceof RenderError && !error.retryable);
+});
+
+test("FFmpeg refuses an input it would have to fetch from the network", { skip: !ffmpeg && "FFmpeg is not installed" }, async () => {
+    const hits: string[] = [];
+    const server = http.createServer((req, res) => { hits.push(req.url ?? ""); res.writeHead(404).end(); });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+        const { port } = server.address() as AddressInfo;
+        const args = localInputsOnly(["-hide_banner", "-nostdin", "-loglevel", "error", "-i", `http://127.0.0.1:${port}/clip.mp4`, "-f", "null", "-"]);
+        const result = await new Promise<{ code: number | null; stderr: string }>((resolve) => {
+            const child = spawn("ffmpeg", args, { stdio: ["ignore", "ignore", "pipe"] });
+            let stderr = "";
+            child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
+            child.on("close", (code) => resolve({ code, stderr }));
+        });
+        assert.notEqual(result.code, 0);
+        assert.match(result.stderr, /not on whitelist/);
+        assert.deepEqual(hits, [], "no request reached the server");
+    } finally {
+        server.close();
+    }
 });

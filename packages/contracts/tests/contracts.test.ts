@@ -15,6 +15,7 @@ import {
     storyTimeline,
     generationRequestSchema,
     modelCatalogEntrySchema,
+    pushDataSchema,
     storyDurationSec,
     storySchema,
     storyShots,
@@ -174,4 +175,13 @@ test("story timelines: start times, crossfade overlaps, trims and left-out shots
     assert.deepEqual(timeline.entries[0]!.trim, { startSec: 1, endSec: 6 }, "kept inside the clip");
     assert.deepEqual([timeline.durationSec, timeline.hidden, timeline.skipped], [8.5, 1, 1]);
     assert.equal(storyTimeline(story, { clips: false }).entries[0]!.kind, "still", "the animatic holds keyframes");
+});
+
+test("a notification opens only a screen of the app, never another site or app", () => {
+    const opens = (path: string) => pushDataSchema.safeParse({ jobId: "j1", status: "succeeded", path }).success;
+    for (const path of ["/asset/a_0f8e2a6c-1b2d-4c3e-9f00-123456789abc", "/story/st_1", "/short-story"]) assert.ok(opens(path), path);
+    for (const path of ["https://evil.example/", "//evil.example/x", "/\\evil.example", "fantasmai://asset/a_1", "/asset/../../x", "/asset/a_1?x=1", "/asset/a_1#x", "", "/", "/a//b", "javascript:alert(1)"]) {
+        assert.ok(!opens(path), path);
+    }
+    assert.ok(pushDataSchema.safeParse({ jobId: "j1", status: "failed" }).success, "no path just opens the app");
 });

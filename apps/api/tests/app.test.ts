@@ -51,6 +51,29 @@ test("everything else needs a signed-in user", async () => {
     }
 });
 
+test("every non-public route refuses a request without sign-in, however its path is encoded", async () => {
+    // Hono before 4.13.16 matched `/v1/*` middleware (the sign-in check) against some paths with an encoded line
+    // terminator but still routed them (GHSA-h7mg-cq63-vhpq): a route that answers anything but 401 here is reachable without sign-in.
+    const { app } = setup({ config: { admins: ["dev:admin01"] } });
+    const PUBLIC = new Set(["/v1/locales", "/v1/models", "/v1/openapi.json", "/v1/billing/webhook", "/v1/billing/store/webhook", "/v1/files/*"]);
+    const routes = app.routes.filter((route) => route.method !== "ALL" && (route.path.startsWith("/v1/") || route.path === "/mcp") && !PUBLIC.has(route.path));
+    assert.ok(routes.length > 60, `only ${routes.length} routes found`);
+    const fill = (path: string, value: string) => path.replace(/:[A-Za-z]+/g, value).replace(/\*/g, value);
+    let checked = 0;
+    for (const { method, path } of routes) {
+        const paths = [fill(path, "x1")];
+        if (path.startsWith("/v1/")) {
+            for (const terminator of ["%0A", "%0D", "%E2%80%A8", "%E2%80%A9"]) paths.push(fill(path, `x1${terminator}`), `${fill(path, "x1")}${terminator}`);
+        }
+        for (const target of new Set(paths)) {
+            const res = await app.request(target, { method, headers: { "Content-Type": "application/json" }, body: method === "GET" ? undefined : "{}" });
+            assert.equal(res.status, 401, `${method} ${target} answered ${res.status} without sign-in`);
+            checked++;
+        }
+    }
+    assert.ok(checked > 500);
+});
+
 test("a new account gets its signup credits once", async () => {
     const { call } = setup({ config: { signupCredits: 150 } });
     const first = meResponseSchema.parse(await (await call("/v1/me", { headers: { "Accept-Language": "zh-CN" } })).json());

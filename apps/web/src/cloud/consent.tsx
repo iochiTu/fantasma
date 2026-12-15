@@ -12,6 +12,7 @@ import { LanguageSwitcher } from "@workbench/components/layout/language-switcher
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import { CloudApiError, cloudJson } from "./api";
 import { supabase } from "./auth";
+import { isSafeRedirect } from "./redirect";
 
 /**
  * The OAuth consent screen (/oauth/consent?authorization_id=…). Supabase Auth's OAuth 2.1 server sends the user
@@ -63,9 +64,11 @@ function ConsentScreen({ session, authorizationId }: { session: Session; authori
             if (error || !data) return setProblem(problemOf(error));
             // Approved before for the same scopes: Supabase goes straight back to the app.
             if (!("authorization_id" in data)) {
+                if (!isSafeRedirect(data.redirect_url)) return setProblem("unknown");
                 setLeaving(true);
                 return location.replace(data.redirect_url);
             }
+            if (!isSafeRedirect(data.redirect_uri)) return setProblem("unknown");
             const clientId = data.client.id;
             setRequest({
                 authorizationId: data.authorization_id, clientId, appName: data.client.name.trim(),
@@ -99,6 +102,7 @@ function ConsentScreen({ session, authorizationId }: { session: Session; authori
                 ? await supabase.auth.oauth.approveAuthorization(request.authorizationId, { skipBrowserRedirect: true })
                 : await supabase.auth.oauth.denyAuthorization(request.authorizationId, { skipBrowserRedirect: true });
             if (error || !data) throw error ?? new Error("no redirect");
+            if (!isSafeRedirect(data.redirect_url)) throw new Error("unsafe redirect");
             setLeaving(true);
             location.assign(data.redirect_url);
         } catch (error) {

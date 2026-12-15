@@ -19,6 +19,11 @@ test("every inline script in index.html is allowed by its hash, and nothing else
     assert.ok(!scriptSrc.includes("'unsafe-inline'") && !scriptSrc.includes("'unsafe-eval'"));
 });
 
+test("scripts load only from the app's own origin: no third-party host, which could serve an attacker's code", () => {
+    const sources = directive("script-src").split(/\s+/).slice(1);
+    assert.deepEqual(sources.filter((source) => source !== "'self'" && !/^'sha256-[A-Za-z0-9+/]+=*'$/.test(source)), []);
+});
+
 test("the app can't be framed and plugins and base tags can't be injected", () => {
     assert.equal(directive("frame-ancestors"), "frame-ancestors 'none'");
     assert.equal(directive("object-src"), "object-src 'none'");

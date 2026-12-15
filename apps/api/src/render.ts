@@ -274,7 +274,8 @@ export function assText(text: string): string {
     return text.trim()
         .replace(/\\/g, "\\​")
         .replace(/\{/g, "｛").replace(/\}/g, "｝")
-        .replace(/\r?\n/g, "\\N");
+        // A lone carriage return ends an ASS line too, so it could start an event or section of its own.
+        .replace(/\r\n?|\n/g, "\\N");
 }
 
 /**
@@ -329,11 +330,22 @@ export function parseProbe(json: ProbeJson): Probe {
 
 type Tools = { ffmpeg: string; ffprobe: string };
 
-/** Runs a tool in `cwd`; rejects with the end of its error output. Aborting kills it. */
+/**
+ * Every input FFmpeg reads is a file in its working folder, written from the user's own uploads and results. Some formats
+ * name other resources (an HLS or DASH playlist its segments, an SDP file its RTP streams), and older FFmpeg builds read a
+ * file as such a format whatever its name (the API image's Debian bookworm ships FFmpeg 5.1), so a crafted "audio" upload
+ * could make the server request internal addresses. Each input may only use the file protocol, which the resources it
+ * opens inherit.
+ */
+export function localInputsOnly(args: readonly string[]): string[] {
+    return args.flatMap((arg) => arg === "-i" ? ["-protocol_whitelist", "file", "-i"] : [arg]);
+}
+
+/** Runs a tool in `cwd`, its inputs limited to local files (localInputsOnly); rejects with the end of its error output. Aborting kills it. */
 function run(command: string, args: string[], { cwd, signal, stdout = false, stderr = false }: { cwd: string; signal: AbortSignal; stdout?: boolean; stderr?: boolean }): Promise<string> {
     return new Promise((resolve, reject) => {
         if (signal.aborted) return reject(new RenderError("aborted"));
-        const child = spawn(command, args, { cwd, stdio: ["ignore", stdout ? "pipe" : "ignore", "pipe"] });
+        const child = spawn(command, localInputsOnly(args), { cwd, stdio: ["ignore", stdout ? "pipe" : "ignore", "pipe"] });
         let out = "", err = "";
         child.stdout?.on("data", (chunk: Buffer) => { out += chunk.toString(); });
         child.stderr!.on("data", (chunk: Buffer) => { err = (err + chunk.toString()).slice(-4000); });
@@ -369,7 +381,7 @@ export class FfmpegRenderer implements Renderer {
     }
 
     async probe(file: string, cwd: string, signal: AbortSignal): Promise<Probe> {
-        const out = await run(this.tools.ffprobe, ["-v", "error", "-print_format", "json", "-show_entries", "format=duration:stream=codec_type,width,height,duration", file], { cwd, signal, stdout: true });
+        const out = await run(this.tools.ffprobe, ["-v", "error", "-print_format", "json", "-show_entries", "format=duration:stream=codec_type,width,height,duration", "-i", file], { cwd, signal, stdout: true });
         return parseProbe(JSON.parse(out) as ProbeJson);
     }
 
