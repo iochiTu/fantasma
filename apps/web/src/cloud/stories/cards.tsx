@@ -10,8 +10,10 @@ import { useTranslation } from "react-i18next";
 import { storiesApi, useAsset } from "./api";
 import { openBuyCredits } from "../billing";
 import { useCredits } from "../credits";
+import { isOwnKeyMode } from "../mode";
 import { ReportContentButton } from "../report";
 import { AssetAudio, AssetVideo } from "./media";
+import { openChannelSettings, type StoryModelOption } from "./own-key";
 import { checkBrowserRenderSupport, type BrowserRenderPhase } from "./render";
 import type { ShotActions } from "./shot";
 import { useActiveRender, type ActiveBrowserRender } from "./takes";
@@ -41,20 +43,43 @@ function Chip({ selected, disabled, onClick, children }: { selected: boolean; di
     </button>;
 }
 
+export function ModelSelect({ label, models, selected, disabled, onChange }: {
+    label: string;
+    models: StoryModelOption[];
+    selected?: string;
+    disabled: boolean;
+    onChange: (id: string) => void;
+}) {
+    return <div className="flex flex-col gap-1.5">
+        <span className="text-xs font-medium text-muted-foreground">{label}</span>
+        <div className="flex flex-wrap gap-1.5">
+            {models.map((entry) => {
+                const active = entry.id === selected;
+                return <button key={entry.id} type="button" aria-pressed={active} disabled={disabled} onClick={() => onChange(entry.id)}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs transition-colors disabled:opacity-60 ${active ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-accent"}`}>
+                    <span>{entry.label}</span>
+                    {entry.badge ? <span className="opacity-75">· {entry.badge}</span> : null}
+                </button>;
+            })}
+        </div>
+    </div>;
+}
+
 /**
- * "Make N missing …": how many are done, then a confirm that names the price before anything starts; while the batch
- * runs, how many are running and waiting, and Stop starting (what already started keeps going).
+ * "Make N missing …": how many are done, then a confirm that names the price (in Cloud mode) before anything starts;
+ * while the batch runs, how many are running and waiting, and Stop starting (what already started keeps going).
  */
 export function BatchCard({ title, hint, done, missing, running, waiting, cost, unavailable, labels, onStart, onStop, children }: {
     title: string; hint?: string; done: string; missing: number; running: number; waiting: number; cost?: number; unavailable: boolean;
     labels: { make: string; confirm: string }; onStart: () => void; onStop: () => void; children?: ReactNode;
 }) {
     const { t, i18n } = useTranslation(["workbench", "common", "errors"]);
+    const ownKey = isOwnKeyMode();
     const balance = useCredits();
     const [confirm, setConfirm] = useState(false);
     const number = (value: number) => formatNumber(i18n.language, value);
     const busy = running > 0 || waiting > 0;
-    const short = cost !== undefined && balance !== undefined && balance.available < cost;
+    const short = !ownKey && cost !== undefined && balance !== undefined && balance.available < cost;
     return <Card title={title} hint={hint}>
         {children}
         <p className="text-sm font-medium">{done}</p>
@@ -65,7 +90,7 @@ export function BatchCard({ title, hint, done, missing, running, waiting, cost, 
         </div> : missing ? confirm ? <div className="flex flex-col gap-2 rounded-md bg-muted p-3">
             <p className="text-sm font-medium">{labels.confirm}</p>
             <p className="text-sm text-muted-foreground">
-                {[cost === undefined ? "" : t("cloud.stories.batch.cost", { credits: t("common:credits.amount", { count: cost }) }), t("cloud.stories.batch.hint")].filter(Boolean).join(" ")}
+                {[ownKey || cost === undefined ? "" : t("cloud.stories.batch.cost", { credits: t("common:credits.amount", { count: cost }) }), t("cloud.stories.batch.hint")].filter(Boolean).join(" ")}
             </p>
             {short ? <p className="text-sm text-destructive">{t("errors:INSUFFICIENT_CREDITS")}</p> : null}
             <div className="flex flex-wrap gap-2">
@@ -75,7 +100,10 @@ export function BatchCard({ title, hint, done, missing, running, waiting, cost, 
                 <Button type="button" size="sm" variant="ghost" onClick={() => setConfirm(false)}>{t("common:actions.cancel")}</Button>
             </div>
         </div> : <div><Button type="button" disabled={unavailable} onClick={() => setConfirm(true)}>{labels.make}</Button></div> : null}
-        {unavailable ? <p className="text-sm text-muted-foreground">{t("errors:MODEL_UNAVAILABLE")}</p> : null}
+        {unavailable ? ownKey ? <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>{t("cloud.ownKey.needModel")}</span>
+            <Button type="button" size="sm" variant="outline" onClick={openChannelSettings}>{t("cloud.ownKey.configureKeys")}</Button>
+        </div> : <p className="text-sm text-muted-foreground">{t("errors:MODEL_UNAVAILABLE")}</p> : null}
     </Card>;
 }
 
@@ -165,14 +193,15 @@ function TakeState({ take, active, story, label, runningText, failedText }: {
     if (!take) return null;
     if (takeIsRunning(take)) return <div className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite"><Loader2 className="size-4 animate-spin" aria-hidden />{runningText}</div>;
     if (take.status === "succeeded" && take.assetId) return <Finished take={take} story={story} label={label} />;
-    if (take.status === "canceled") return <p className="text-sm text-muted-foreground">{t("cloud.stories.render.canceled")}</p>;
+    if (take.status === "canceled") return <p className="text-sm text-muted-foreground">{t(isOwnKeyMode() ? "cloud.stories.render.canceledFree" : "cloud.stories.render.canceled")}</p>;
     if (take.status === "failed") return <p className="text-sm text-destructive">{failedText}</p>;
     return null;
 }
 
-/** The animatic: keyframes held for their shots, with their lines and captions, before any clip is paid for. */
+/** The animatic: keyframes held for their shots, with their lines and captions, before any clip is made. */
 export function AnimaticCard({ story, busy, actions }: { story: StoryRecord; busy: boolean; actions: ShotActions }) {
     const { t } = useTranslation(["workbench", "common", "errors"]);
+    const ownKey = isOwnKeyMode();
     const balance = useCredits();
     const [starting, setStarting] = useState(false);
     const active = useActiveRender(story.id, "animatic");
@@ -180,13 +209,13 @@ export function AnimaticCard({ story, busy, actions }: { story: StoryRecord; bus
     const plan = animaticPlan(story);
     const take = story.animatic;
     const running = take ? takeIsRunning(take) : false;
-    const short = plan !== null && balance !== undefined && balance.available < plan.credits;
-    const price = plan ? t("common:credits.amount", { count: plan.credits }) : undefined;
+    const short = !ownKey && plan !== null && balance !== undefined && balance.available < plan.credits;
+    const price = !ownKey && plan ? t("common:credits.amount", { count: plan.credits }) : undefined;
     const label = t(take ? "cloud.stories.animatic.again" : "cloud.stories.animatic.make");
     const make = () => {
         actions.onFailure(undefined);
         setStarting(true);
-        storiesApi.animatic(story.id).then((result) => actions.onStory(result.story, { charged: true }), actions.onFailure).finally(() => setStarting(false));
+        storiesApi.animatic(story.id).then((result) => actions.onStory(result.story, { charged: !ownKey }), actions.onFailure).finally(() => setStarting(false));
     };
     return <Card title={t("cloud.stories.animatic.title")} hint={t("cloud.stories.animatic.hint")}>
         <TakeState take={take} active={active} story={story} label={t("cloud.stories.animatic.title")} runningText={t("cloud.stories.animatic.running")} failedText={t("cloud.stories.animatic.failed")} />
@@ -210,6 +239,7 @@ export function AnimaticCard({ story, busy, actions }: { story: StoryRecord; bus
  */
 export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy: boolean; actions: ShotActions }) {
     const { t } = useTranslation(["workbench", "common", "errors"]);
+    const ownKey = isOwnKeyMode();
     const balance = useCredits();
     const [resolution, setResolution] = useState<RenderResolution>("720p");
     const [starting, setStarting] = useState(false);
@@ -220,7 +250,7 @@ export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy:
     const plan = storyRenderPlan(story, resolution);
     const take = story.render;
     const running = take ? takeIsRunning(take) : false;
-    const short = plan !== null && balance !== undefined && balance.available < plan.credits;
+    const short = !ownKey && plan !== null && balance !== undefined && balance.available < plan.credits;
     const stills = plan ? plan.request.clips.length - plan.clips : 0;
     const amount = (count: number) => t("common:credits.amount", { count });
     const perMinute = plan ? storyMinuteCredits(story.spentCredits, plan.durationSec) : null;
@@ -229,7 +259,7 @@ export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy:
     const make = () => {
         actions.onFailure(undefined);
         setStarting(true);
-        storiesApi.render(story.id, { resolution }).then((result) => actions.onStory(result.story, { charged: true }), actions.onFailure).finally(() => setStarting(false));
+        storiesApi.render(story.id, { resolution }).then((result) => actions.onStory(result.story, { charged: !ownKey }), actions.onFailure).finally(() => setStarting(false));
     };
     const setMusic = async (picked: File | null) => {
         actions.onFailure(undefined);
@@ -283,11 +313,11 @@ export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy:
         {short ? <p className="text-sm text-destructive">{t("errors:INSUFFICIENT_CREDITS")}</p> : null}
         <div className="flex flex-wrap gap-2">
             <Button type="button" disabled={supported === false || !plan || busy || running || Boolean(active) || starting || short} onClick={make}>
-                {starting ? t("cloud.stories.starting") : plan ? `${label} · ${amount(plan.credits)}` : label}
+                {starting ? t("cloud.stories.starting") : !ownKey && plan ? `${label} · ${amount(plan.credits)}` : label}
             </Button>
             {short ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>{t("common:credits.buyAction")}</Button> : null}
         </div>
-        {story.spentCredits > 0 ? <p className="text-sm text-muted-foreground">
+        {!ownKey && story.spentCredits > 0 ? <p className="text-sm text-muted-foreground">
             {perMinute === null ? t("cloud.stories.costSoFar", { credits: amount(story.spentCredits) })
                 : t("cloud.stories.costPerMinute", { credits: amount(story.spentCredits), perMinute: amount(perMinute) })}
         </p> : null}

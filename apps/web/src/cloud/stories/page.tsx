@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { storiesApi, useAsset } from "./api";
+import { isOwnKeyMode } from "../mode";
 import { PhoneImportDialog } from "./phone";
 import { STYLE_PRESETS } from "./cast";
 import { useStories } from "./state";
@@ -81,6 +82,7 @@ function StoryList({ onOpen }: { onOpen: (id: string, view?: string) => void }) 
         }
     };
 
+    const ownKey = isOwnKeyMode();
     return <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-6">
         <header className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex flex-col gap-1">
@@ -88,9 +90,9 @@ function StoryList({ onOpen }: { onOpen: (id: string, view?: string) => void }) 
                 <p className="text-sm text-muted-foreground">{translate("cloud.stories.listHint")}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" variant="outline" onClick={() => setPhoneOpen(true)}>
+                {!ownKey ? <Button type="button" variant="outline" onClick={() => setPhoneOpen(true)}>
                     <Smartphone className="size-4" aria-hidden />{translate("cloud.stories.phone.button")}
-                </Button>
+                </Button> : null}
                 <Button type="button" onClick={() => setCreateOpen(true)}>
                     <Plus className="size-4" aria-hidden />{translate("cloud.stories.newStory")}
                 </Button>
@@ -112,7 +114,7 @@ function StoryList({ onOpen }: { onOpen: (id: string, view?: string) => void }) 
                 </Button>
             </div>}
 
-        <PhoneImportDialog open={phoneOpen} onOpenChange={setPhoneOpen} onOpenStory={(id) => onOpen(id)} />
+        {!ownKey ? <PhoneImportDialog open={phoneOpen} onOpenChange={setPhoneOpen} onOpenStory={(id) => onOpen(id)} /> : null}
 
         <NewStoryDialog open={createOpen} onOpenChange={setCreateOpen} locale={i18n.language}
             onCreated={(createdId) => { setCreateOpen(false); onOpen(createdId, "script"); }} />

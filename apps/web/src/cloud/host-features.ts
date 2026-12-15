@@ -19,7 +19,7 @@ const VOICE_KEYS = {
 
 const HIDDEN_SETTINGS_TABS = ["builtin:local-proxy", "builtin:object-storage", "builtin:plugins"] as const;
 
-/** Safe early features passed to startBrowser() before workbench stores finish loading. */
+/** Safe early features passed to startBrowser() in Cloud mode before workbench stores finish loading. */
 export function initialCloudHostFeatures(): HostFeatures {
     return {
         hiddenSettingsTabs: HIDDEN_SETTINGS_TABS,
@@ -28,6 +28,20 @@ export function initialCloudHostFeatures(): HostFeatures {
         hiddenApplicationActions: import.meta.env?.VITE_DOC_URL ? [] : ["builtin:docs"],
         disableUrlChannelImport: true,
         maxImageCount: MAX_IMAGES_PER_JOB,
+    };
+}
+
+/**
+ * Early features for Own-key mode: restores upstream Channels, Local Proxy, and Config Import/Export.
+ * If a signed-in Cloud session still lives in localStorage, third-party plugins remain blocked to protect it.
+ */
+export function initialOwnKeyHostFeatures(hasCloudSession: boolean): HostFeatures {
+    return {
+        hiddenSettingsTabs: hasCloudSession ? ["builtin:object-storage", "builtin:plugins"] : ["builtin:object-storage"],
+        hideConfigImportExport: false,
+        hideGenerationOptionEditor: false,
+        hiddenApplicationActions: import.meta.env?.VITE_DOC_URL ? [] : ["builtin:docs"],
+        disableUrlChannelImport: false,
     };
 }
 
@@ -85,6 +99,15 @@ export function registerCloudHostFeatures() {
         hiddenCapabilities: hasAudio ? [] : ["audio"],
         describeModel: describeCloudModel,
         modelConstraints: cloudModelConstraints,
+        sidebarSection: SidebarStoriesSection,
+        homeMode: { id: "stories", label: () => t("workbench:cloud.stories.title"), Component: HomeStoriesTab },
+    });
+}
+
+/** Registers Own-key host features once the workbench stores are initialized (adds Stories to Home and Sidebar). */
+export function registerOwnKeyHostFeatures(hasCloudSession: boolean) {
+    setHostFeatures({
+        ...initialOwnKeyHostFeatures(hasCloudSession),
         sidebarSection: SidebarStoriesSection,
         homeMode: { id: "stories", label: () => t("workbench:cloud.stories.title"), Component: HomeStoriesTab },
     });

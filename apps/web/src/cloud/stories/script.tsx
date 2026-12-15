@@ -11,7 +11,9 @@ import { ArrowDown, ArrowUp, Loader2, Plus, Sparkles, Trash2 } from "lucide-reac
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { storiesApi } from "./api";
-import { Card } from "./cards";
+import { isOwnKeyMode } from "../mode";
+import { Card, ModelSelect } from "./cards";
+import { openChannelSettings, type StoryModelOption } from "./own-key";
 import type { ShotActions } from "./shot";
 
 type DraftShot = {
@@ -82,12 +84,17 @@ function moveItem<T>(items: T[], index: number, delta: -1 | 1): T[] {
  * Full Web Script & Shot Editor: edit story metadata, draft outline/scene shots with the text model,
  * and manually add, edit, reorder or remove scenes and shots.
  */
-export function ScriptEditor({ story, videoModelId, actions }: {
+export function ScriptEditor({ story, videoModelId, textModels = [], textModel, onTextModelChange, actions }: {
     story: StoryRecord;
     videoModelId?: string;
+    textModels?: StoryModelOption[];
+    textModel?: StoryModelOption;
+    onTextModelChange?: (id: string) => void;
     actions: ShotActions;
 }) {
     const { t } = useTranslation(["workbench", "common", "story"]);
+    const ownKey = isOwnKeyMode();
+    const missingTextModel = ownKey && !textModel;
     const [title, setTitle] = useState(story.title);
     const [logline, setLogline] = useState(story.logline);
     const [idea, setIdea] = useState(story.idea);
@@ -147,7 +154,7 @@ export function ScriptEditor({ story, videoModelId, actions }: {
         setConfirmRedraft(false);
         setDraftingOutline(true);
         try {
-            const result = await storiesApi.draftScript(story.id, story.version);
+            const result = await storiesApi.draftScript(story.id, story.version, textModel?.id);
             setScriptDirty(false);
             setMetaDirty(false);
             actions.onStory(result.story, { charged: result.credits > 0 });
@@ -167,6 +174,7 @@ export function ScriptEditor({ story, videoModelId, actions }: {
                 version: story.version,
                 ...(note ? { note } : {}),
                 ...(videoModelId ? { videoModelId } : {}),
+                ...(textModel ? { textModelId: textModel.id } : {}),
             });
             setScriptDirty(false);
             setSceneNotes((current) => ({ ...current, [sceneId]: "" }));
@@ -283,12 +291,21 @@ export function ScriptEditor({ story, videoModelId, actions }: {
                     </Button>
                     <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setMetaDirty(false)}>{t("common:actions.cancel")}</Button>
                 </> : null}
-                <Button type="button" size="sm" variant="secondary" disabled={busy || metaDirty}
+                <Button type="button" size="sm" variant="secondary" disabled={busy || metaDirty || missingTextModel}
                     onClick={() => scenes.length ? setConfirmRedraft(true) : void runDraftOutline()}>
                     {draftingOutline ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
                     {t(scenes.length ? "cloud.stories.author.redraftOutline" : "cloud.stories.author.draftOutline")}
                 </Button>
             </div>
+            {ownKey && textModels.length > 1 && onTextModelChange ? (
+                <ModelSelect label={t("cloud.stories.modelLabel")} models={textModels} selected={textModel?.id} disabled={busy} onChange={onTextModelChange} />
+            ) : null}
+            {missingTextModel ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/60 px-3 py-2 text-xs">
+                    <span className="text-muted-foreground">{t("cloud.ownKey.needTextModel")}</span>
+                    <Button type="button" size="xs" variant="outline" onClick={openChannelSettings}>{t("cloud.ownKey.configureKeys")}</Button>
+                </div>
+            ) : null}
         </Card>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -314,7 +331,7 @@ export function ScriptEditor({ story, videoModelId, actions }: {
         {!scenes.length ? <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground">
             <p>{t("cloud.stories.author.noScenes")}</p>
             <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" disabled={busy || metaDirty} onClick={() => void runDraftOutline()}>
+                <Button type="button" size="sm" disabled={busy || metaDirty || missingTextModel} onClick={() => void runDraftOutline()}>
                     {draftingOutline ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
                     {t("cloud.stories.author.draftOutline")}
                 </Button>
@@ -356,7 +373,7 @@ export function ScriptEditor({ story, videoModelId, actions }: {
                     <Input className="min-w-48 flex-1 bg-background" value={sceneNotes[scene.id] ?? ""} maxLength={STORY_LIMITS.noteChars}
                         placeholder={t("cloud.stories.author.draftShotsNote")}
                         onChange={(event) => setSceneNotes((cur) => ({ ...cur, [scene.id!]: event.target.value }))} />
-                    <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => void runDraftSceneShots(scene.id!)}>
+                    <Button type="button" size="sm" variant="secondary" disabled={busy || missingTextModel} onClick={() => void runDraftSceneShots(scene.id!)}>
                         {draftingSceneId === scene.id ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
                         {t(scene.shots.length ? "cloud.stories.author.redraftShots" : "cloud.stories.author.draftShots")}
                     </Button>

@@ -1,7 +1,6 @@
 import { apiErrorSchema, type ApiErrorCode } from "@fantasmai/contracts";
 import type { z } from "zod";
 import { i18n, t } from "@workbench/lib/i18n";
-import { accessToken } from "./auth";
 import { cloudConfig } from "./config";
 
 /** An API error, with its message already in the user's language. NETWORK: the API couldn't be reached. */
@@ -14,6 +13,7 @@ export class CloudApiError extends Error {
 
 /** A signed-in request to the Fantasmai API. Errors become CloudApiError; aborts stay aborts. */
 export async function cloudFetch(path: string, init: RequestInit = {}): Promise<Response> {
+    const { accessToken } = await import("./auth");
     const headers = new Headers(init.headers);
     headers.set("Authorization", `Bearer ${await accessToken()}`);
     headers.set("Accept-Language", i18n.language);

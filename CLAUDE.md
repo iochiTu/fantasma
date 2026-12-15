@@ -209,7 +209,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   restore exports canvases and assets in upstream's archive formats (`backup.tsx`). A workspace copy synced before this
   (`/v1/sync/*`) is brought down once per account and browser (`pullCloudCopyOnce`, `sync.ts`) and deleted on request
   (`DELETE /v1/sync`; `GET /v1/sync` gives its size).
-  Stories (cloud mode only, `apps/web/src/cloud/stories/`): a built-in page in the sidebar (`registerStoriesPage()`, route
+  The web's stories (available in both Cloud mode and Own-key mode, `apps/web/src/cloud/stories/`): a built-in page in the sidebar (`registerStoriesPage()`, route
   `/extensions/builtin%3Afantasmai-stories`, `?story=<id>` opens one) with the script, cast, Storyboard and Clips steps: takes to pick,
   "Make missing keyframes / lines / clips" (one start queue, 3 at a time, `useStartQueue` in `state.ts`), the animatic and the render.
   The web's stories live only in this browser, apart from the phone's: IndexedDB `fantasmai-stories` (`local-store.ts`; other tabs
@@ -230,6 +230,14 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   another clip plays whole) and `hidden` (left out of the animatic and render); `style.captions: false` and `style.musicVolume` (0–1) shape the render.
   `startBrowser()` takes adapter wrappers for this (`packages/workbench/src/startup/browser.ts`), and generate buttons show
   a cost the host provides (`provideGenerationCost()`); keep new cloud behavior in `apps/web/src/cloud/`. To try two devices in one browser, also open `http://device-b.localhost:3100` (separate storage).
+- Own-key mode (`apps/web/src/cloud/mode.ts`, `apps/web/src/cloud/stories/own-key.ts`): selectable from the Sign-in screen
+  ("Use your own API keys") or top-bar account/mode menus (`localStorage["fantasmai:mode"] === "own-key"`, reloads on switch).
+  Runs Canvas, Create, and full Stories creation/drafting/takes/free browser renders directly against the user's configured
+  workbench channels (`createBrowserChannels`, `createBrowserModels`) using shared prompt builders in `@fantasmai/contracts`
+  (`story-prompts.ts`), with zero credit charges and zero requests to the Fantasmai API or Supabase Auth (no eager top-level
+  import of `auth.ts`). Shares the browser IndexedDB workspace and local storage config with Cloud mode; if a cached Cloud
+  session exists in `localStorage["fantasmai:auth"]`, third-party plugins (`cloudPlugins`, `builtin:plugins`) stay locked until
+  the user explicitly signs out locally or via Cloud mode.
 - Agents (Claude, ChatGPT, Cursor, scripts) use an account through personal API keys (`fm_…`, account menu → Agents & API;
   `/v1/api-keys`, managed from a session only) with an optional credit cap per key and an optional expiry (`expiresInDays`,
   1–365; none when left out, while the web form preselects 90; `API_KEY_EXPIRED` after it, and a PATCH renews it). A key reaches

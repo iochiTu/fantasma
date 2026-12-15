@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { CloudApiError, cloudJson } from "./api";
+import { isOwnKeyMode } from "./mode";
 
 /** Report generated cloud media for safety review (`POST /v1/reports`). */
 export function ReportContentButton({ assetId }: { assetId: string }) {
@@ -25,6 +26,8 @@ export function ReportContentButton({ assetId }: { assetId: string }) {
             setProblem(undefined);
         }
     }, [open]);
+
+    if (isOwnKeyMode()) return null;
 
     const submit = async () => {
         if (!reason || busy) return;

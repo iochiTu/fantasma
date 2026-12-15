@@ -1,17 +1,24 @@
 import {
-    shotUpdateRequestSchema, storyCreateRequestSchema, storyOutlineDraftResponseSchema, storyScriptRequestSchema, storyShotsDraftResponseSchema, storyUpdateRequestSchema,
+    FALLBACK_CLIP_SECONDS, buildOutlineDraft, newStoryId, parseScript, parseShots, scriptPrompt, shotUpdateRequestSchema, shotsPrompt,
+    storyCreateRequestSchema, storyDraftContextSchema, storyOutlineDraftResponseSchema, storyScriptRequestSchema, storyShotsDraftResponseSchema,
+    storyUpdateRequestSchema,
     type ShotUpdateRequestInput, type StoryClipRequestInput, type StoryCreateRequestInput, type StoryDraftContextInput, type StoryKeyframeRequestInput,
     type StoryRecord, type StoryRenderRequestInput, type StoryScriptRequestInput, type StorySheetRequestInput, type StorySummary, type StoryUpdateRequestInput,
 } from "@fantasmai/contracts";
 import { ZodError } from "zod";
 import { i18n, t } from "@workbench/lib/i18n";
+import { models } from "@workbench/services/api/models/runtime";
+import { callScriptsReady } from "@workbench/stores/use-call-script-store";
+import { channelWrites, resolveModelRequestConfig, useConfigStore } from "@workbench/stores/use-config-store";
 import { CloudApiError, cloudJson } from "../api";
 import { refreshCredits } from "../credits";
+import { isOwnKeyMode } from "../mode";
 import { loadFile, saveFile, useFile, type StoryFile } from "./files";
 import {
     LocalStoryError, applyOutline, applyScript, applyShotUpdate, applyShots, applyUpdate, createStory, deriveStory, summarize, type LocalStory, type StoryFiles,
 } from "./local-model";
 import { changeStory, deleteStory, putStory, readStories, readStory, storyFiles, whenFilesLoaded } from "./local-store";
+import { pickOwnKeyModel } from "./own-key";
 import { generateClip, generateKeyframe, generateSheet, generateVoiceLine, renderAnimatic, renderStory } from "./takes";
 
 /**
@@ -66,6 +73,14 @@ function draftContext(doc: LocalStory): StoryDraftContextInput {
 
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
 
+async function resolveOwnKeyTextCall(requestedModelId?: string) {
+    await Promise.all([callScriptsReady, channelWrites.flush()]);
+    const config = useConfigStore.getState().config;
+    const modelValue = pickOwnKeyModel(config, "text", requestedModelId);
+    if (!modelValue) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
+    return resolveModelRequestConfig(config, modelValue);
+}
+
 export const storiesApi = {
     list: local(async (): Promise<{ stories: StorySummary[] }> => {
         await whenFilesLoaded();
@@ -97,19 +112,44 @@ export const storiesApi = {
         const request = storyScriptRequestSchema.parse(body);
         return edit(id, request.version, (doc, files, now) => applyScript(doc, request, files, now));
     }),
-    /** Has the text model draft the outline (logline, cast, locations, scenes); charged by tokens. */
-    draftScript: local(async (id: string, version: number) => {
+    /** Has the text model draft the outline (logline, cast, locations, scenes); charged by tokens in Cloud mode. */
+    draftScript: local(async (id: string, version: number, textModelId?: string) => {
         const doc = await stored(id);
         if (doc.version !== version) throw new LocalStoryError("STORY_CHANGED");
+        if (isOwnKeyMode()) {
+            const call = await resolveOwnKeyTextCall(textModelId);
+            const context = storyDraftContextSchema.parse(draftContext(doc));
+            const reply = await models.generateText({ call, messages: [{ role: "user", content: scriptPrompt(context) }] }, { onEvent: () => {} });
+            const parsed = parseScript(reply, context.targetSec);
+            if (!parsed) throw new CloudApiError("PROVIDER_FAILED", t("errors:PROVIDER_FAILED"), 502);
+            const draft = buildOutlineDraft(context, parsed, 0);
+            const { story } = await edit(id, version, (current, _files, now) => applyOutline(current, draft, now));
+            return { story, credits: 0 };
+        }
         const draft = await cloudJson("/v1/stories/drafts/script", storyOutlineDraftResponseSchema, post({ story: draftContext(doc) }));
         if (draft.credits) void refreshCredits();
         const { story } = await edit(id, version, (current, _files, now) => applyOutline(current, draft, now));
         return { story, credits: draft.credits };
     }),
     /** Has the text model draft one scene's shots. */
-    draftSceneShots: local(async (id: string, sceneId: string, body: { version: number; note?: string; videoModelId?: string }) => {
+    draftSceneShots: local(async (id: string, sceneId: string, body: { version: number; note?: string; videoModelId?: string; textModelId?: string }) => {
         const doc = await stored(id);
         if (doc.version !== body.version) throw new LocalStoryError("STORY_CHANGED");
+        if (isOwnKeyMode()) {
+            const context = storyDraftContextSchema.parse(draftContext(doc));
+            const scene = context.scenes.find((item) => item.id === sceneId);
+            if (!scene) throw new LocalStoryError("NOT_FOUND");
+            const call = await resolveOwnKeyTextCall(body.textModelId);
+            const reply = await models.generateText(
+                { call, messages: [{ role: "user", content: shotsPrompt(context, scene, FALLBACK_CLIP_SECONDS, body.note) }] },
+                { onEvent: () => {} },
+            );
+            const parsed = parseShots(reply, FALLBACK_CLIP_SECONDS, context.cast);
+            if (!parsed) throw new CloudApiError("PROVIDER_FAILED", t("errors:PROVIDER_FAILED"), 502);
+            const shots = parsed.map((shot) => ({ ...shot, id: newStoryId("sh") }));
+            const { story } = await edit(id, body.version, (current, _files, now) => applyShots(current, sceneId, shots, now));
+            return { story, credits: 0 };
+        }
         const draft = await cloudJson("/v1/stories/drafts/shots", storyShotsDraftResponseSchema, post({
             story: draftContext(doc), sceneId, ...(body.note ? { note: body.note } : {}), ...(body.videoModelId ? { videoModelId: body.videoModelId } : {}),
         }));
@@ -127,7 +167,7 @@ export const storiesApi = {
     /** Starts a shot's keyframe (charged); the story comes back with it running. */
     keyframe: local((id: string, shotId: string, body: StoryKeyframeRequestInput) => generateKeyframe(id, shotId, body)),
     /** Starts a shot's voice line, read in the speaker's or story's voice. */
-    voice: local((id: string, shotId: string) => generateVoiceLine(id, shotId)),
+    voice: local((id: string, shotId: string, modelId?: string) => generateVoiceLine(id, shotId, modelId)),
     /** Starts a shot's clip from its keyframe (or, for a "continue" shot, from the end of the clip before it). */
     clip: local((id: string, shotId: string, body: StoryClipRequestInput) => generateClip(id, shotId, body)),
     animatic: local((id: string) => renderAnimatic(id, {})),

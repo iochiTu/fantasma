@@ -1089,6 +1089,21 @@
     "showLabels": "Mostrar etiquetas de los botones"
   },
   "cloud": {
+    "ownKey": {
+      "useOwnKeys": "Usar tus propias claves API",
+      "signInHint": "No hace falta iniciar sesión. Configura tus propias claves de proveedor y renderiza gratis en tu navegador.",
+      "badge": "Claves propias",
+      "title": "Modo de claves propias",
+      "description": "Las generaciones usan tus propias claves API y canales directamente desde este navegador. Los renderizados se ejecutan localmente gratis.",
+      "configureKeys": "Configurar claves API",
+      "switchToOwnKey": "Usar mis propias claves API",
+      "switchToCloud": "Cambiar a Fantasmai Cloud",
+      "signInToCloud": "Iniciar sesión en Fantasmai",
+      "signOutCloud": "Cerrar sesión de Fantasmai",
+      "needModel": "Configura primero una clave API y un canal para este tipo de modelo.",
+      "needTextModel": "Configura primero un modelo de texto y una clave API para redactar guiones.",
+      "openChannels": "Abrir configuración de canales"
+    },
     "signIn": {
       "title": "Iniciar sesión",
       "intro": "Te enviaremos un código de 6 dígitos por correo. No necesitas contraseña.",
@@ -1436,7 +1451,8 @@
         "phaseRendering": "Codificando vídeo…",
         "phaseFinalizing": "Guardando vídeo…",
         "progress": "{{phase}} {{percent}} %",
-        "canceled": "Renderizado cancelado. No se cobraron créditos."
+        "canceled": "Renderizado cancelado. No se cobraron créditos.",
+        "canceledFree": "Renderizado cancelado."
       },
       "music": {
         "label": "Música",

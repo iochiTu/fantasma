@@ -1,6 +1,6 @@
 import {
     SPEECH_VOICES, STORY_LIMITS, takeIsRunning,
-    type Character, type Location, type ModelCatalogEntry, type SpeechVoice, type StoryRecord, type Take,
+    type Character, type Location, type SpeechVoice, type StoryRecord, type Take,
 } from "@fantasmai/contracts";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
@@ -8,9 +8,11 @@ import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { Check, Loader2, Lock, Plus, Sparkles, Trash2, Unlock, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { isOwnKeyMode } from "../mode";
 import { storiesApi } from "./api";
 import { Card } from "./cards";
 import { AssetImage } from "./media";
+import { openChannelSettings, type StoryModelOption } from "./own-key";
 import type { ShotActions } from "./shot";
 
 export const STYLE_PRESETS = [
@@ -58,7 +60,7 @@ const toDraftLocations = (items: Location[]): DraftMember[] => items.map((l) => 
  */
 export function CastAndLookEditor({ story, imageModel, actions }: {
     story: StoryRecord;
-    imageModel?: ModelCatalogEntry;
+    imageModel?: StoryModelOption;
     actions: ShotActions;
 }) {
     const { t } = useTranslation(["workbench", "common", "story"]);
@@ -200,7 +202,7 @@ export function CastAndLookEditor({ story, imageModel, actions }: {
                 ...(note ? { note } : {}),
             });
             setSheetNotes((cur) => ({ ...cur, [targetId]: "" }));
-            actions.onStory(updated, { charged: true });
+            actions.onStory(updated, { charged: Boolean(imageModel?.catalog) });
         } catch (error) {
             actions.onFailure(error);
         } finally {
@@ -231,10 +233,15 @@ export function CastAndLookEditor({ story, imageModel, actions }: {
         }
     };
 
-    const sheetPrice = imageModel?.pricing.unit === "image" ? Math.ceil(imageModel.pricing.credits) : undefined;
+    const ownKey = isOwnKeyMode();
+    const sheetPrice = imageModel?.catalog?.pricing.unit === "image" ? Math.ceil(imageModel.catalog.pricing.credits) : undefined;
     const busy = saving || uploading || Boolean(startingSheet);
 
     return <div className="flex flex-col gap-6">
+        {ownKey && !imageModel ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm">
+            <span className="text-muted-foreground">{t("cloud.ownKey.needModel")}</span>
+            <Button type="button" size="sm" variant="outline" onClick={openChannelSettings}>{t("cloud.ownKey.configureKeys")}</Button>
+        </div> : null}
         <Card title={t("cloud.stories.cast.styleTitle")} hint={t("cloud.stories.cast.styleHint")}>
             <div className="flex flex-wrap gap-1.5">
                 {STYLE_PRESETS.map((item) => <Button key={item.value} type="button" size="xs" variant={preset === item.value ? "default" : "outline"}
