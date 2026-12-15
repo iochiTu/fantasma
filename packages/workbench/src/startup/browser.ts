@@ -13,15 +13,18 @@ import { createBrowserStorageInspection } from "../services/storage-inspection/b
 import type { ModelAdapter } from "../services/api/models/types";
 import type { ChannelAdapter } from "../services/channels/runtime";
 import type { PluginAdapter } from "@infinite-canvas/shared/plugins";
+import { setHostFeatures, type HostFeatures } from "../services/host-features";
 
 /** Lets a host wrap the browser's adapters, e.g. to add models served by its own API or restrict plugins. */
 export type BrowserStartOptions = {
     channels?: (browser: ChannelAdapter) => ChannelAdapter | Promise<ChannelAdapter>;
     models?: (browser: ModelAdapter) => ModelAdapter | Promise<ModelAdapter>;
     plugins?: (browser: PluginAdapter) => PluginAdapter | Promise<PluginAdapter>;
+    features?: HostFeatures;
 };
 
 export async function startBrowser(options: BrowserStartOptions = {}) {
+    if (options.features) setHostFeatures(options.features);
     await prepareBrowserStorage();
     const storage = createBrowserStorage();
     initializeStorage(storage);

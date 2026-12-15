@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { createSettingsWriter } from "@workbench/utils/settings-writer";
 import { channels } from "@workbench/services/channels/runtime";
+import { getHostFeatures } from "@workbench/services/host-features";
 import { defaultCallScriptId } from "@workbench/lib/model-utils";
 import { defaultGenerationOptions, normalizeGenerationOptions, type GenerationOptions } from "@workbench/lib/generation-options";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
@@ -233,7 +234,7 @@ export function modelOptionLabel(config: AiConfig, value: string) {
     const decoded = decodeGroupModel(value);
     if (!decoded) return value;
     const target = findModelGroup(config.channels, decoded.groupId);
-    return target ? `${decoded.model}（${target.channel.name} / ${target.group.name}）` : decoded.model;
+    return target ? `${decoded.model} (${target.channel.name} / ${target.group.name})` : decoded.model;
 }
 
 export function modelOptionsFromChannels(channels: ModelChannel[]) {
@@ -287,7 +288,7 @@ export async function loadChannelConfig() {
     const saved = await channels.load();
     const initial = saved === null ? await channels.save(defaultConfig.channels) : saved;
     useConfigStore.setState((state) => ({ config: withChannels(state.config, initial.map(createModelChannel)) }));
-    void importChannelFromUrl();
+    if (!getHostFeatures().disableUrlChannelImport) void importChannelFromUrl();
 }
 
 /** 地址栏带 baseUrl 与 apiKey 时补齐渠道与分组，读取后立即从地址栏移除；模型由渠道设置面板自动拉取。 */
@@ -345,6 +346,11 @@ function withChannels(config: AiConfig, channels: ModelChannel[]): AiConfig {
 function pickDefaultModel(config: AiConfig, capability: ModelCapability, current: string) {
     const options = selectableModelsByCapability(config, capability);
     const normalized = normalizeModelOptionValue(current, config.channels);
-    return current ? normalized : options[0] || "";
+    if (!current) return options[0] || "";
+    // Preserve removed models in multi-channel BYOK setups, but recover automatically in managed Fantasmai Cloud mode.
+    if (config.channels.length === 1 && config.channels[0]?.id === "fantasmai" && !options.includes(normalized)) {
+        return options[0] || "";
+    }
+    return normalized;
 }
 

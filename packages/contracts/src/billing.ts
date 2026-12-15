@@ -53,8 +53,11 @@ export const purchaseSchema = z.object({
 });
 export type Purchase = z.infer<typeof purchaseSchema>;
 
-/** GET /v1/billing/purchases?since=<ISO time>: the user's purchases, newest first. */
-export const purchasesResponseSchema = z.object({ purchases: z.array(purchaseSchema) });
+/** GET /v1/billing/purchases (optional ?since=<ISO time> or ?cursor=&limit=): the user's purchases, newest first. */
+export const purchasesResponseSchema = z.object({
+    purchases: z.array(purchaseSchema),
+    nextCursor: z.string().optional(),
+});
 export type PurchasesResponse = z.infer<typeof purchasesResponseSchema>;
 
 /** A credit pack as an in-app product: productId is its id in App Store Connect, Google Play and RevenueCat. */

@@ -13,6 +13,7 @@
   "dependencies": {
     "@fantasmai/contracts": "workspace:*",
     "@fantasmai/i18n": "workspace:*",
+    "@sentry/browser": "^11.27.0",
     "@supabase/supabase-js": "^2.120.0",
     "react": "19.2.5",
     "react-dom": "19.2.5",

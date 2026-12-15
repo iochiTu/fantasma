@@ -9,8 +9,10 @@ import { Brush, Eraser, ImagePlus, LoaderCircle, Redo2, RotateCcw, Undo2, WandSp
 import { useTranslation } from "react-i18next";
 
 import { getPluginErrorMessage, PluginError } from "@infinite-canvas/shared/plugins";
+import { GenerationCost } from "@workbench/components/generation-cost";
 import { useImageEditorViewport } from "@workbench/components/canvas/use-image-editor-viewport";
 import { hostActions } from "@workbench/lib/canvas/host-actions";
+import { useEffectiveConfig } from "@workbench/stores/use-config-store";
 import type { ImageNodeEditorProps } from "@workbench/components/canvas/use-image-node-edits";
 
 type DrawMode = "paint" | "erase";
@@ -24,6 +26,7 @@ const maskOverlayAlpha = 0.4;
 
 export function CanvasNodeMaskEditDialog({ nodeId, scope, dataUrl, loadingPreview, open, onClose, onLoadPreview }: ImageNodeEditorProps) {
     const { t } = useTranslation(["workbench", "common"]);
+    const effectiveConfig = useEffectiveConfig();
     const maskCanvasRef = useRef<HTMLCanvasElement>(null);
     const previewCanvasRef = useRef<HTMLCanvasElement>(null);
     const imageRef = useRef<HTMLImageElement>(null);
@@ -334,6 +337,7 @@ export function CanvasNodeMaskEditDialog({ nodeId, scope, dataUrl, loadingPrevie
                             <Button type="button" size="sm" variant="outline" aria-busy={submitting === false} disabled={!image || submitting !== null} onClick={() => { void submit(false); }}>
                                 {submitting === false ? <LoaderCircle className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}{t("imageEdit.mask.export")}
                             </Button>
+                            <GenerationCost capability="image" model={effectiveConfig.imageModel || effectiveConfig.model} count={1} config={effectiveConfig} />
                             <Button type="button" size="sm" aria-busy={submitting === true} disabled={!image || submitting !== null} onClick={() => { void submit(true); }}>
                                 {submitting === true ? <LoaderCircle className="size-4 animate-spin" /> : <WandSparkles className="size-4" />}{t("imageEdit.mask.generate")}
                             </Button>

@@ -1,6 +1,7 @@
 {
   "startup": {
-    "failed": "Não foi possível abrir a tela. Verifique se o navegador permite que este site armazene dados e tente de novo."
+    "failed": "Não foi possível abrir a tela. Verifique se o navegador permite que este site armazene dados e tente de novo.",
+    "localFailed": "Não foi possível abrir a área de trabalho. Confira se o aplicativo local está em execução e abra de novo o endereço exibido pelo comando de inicialização."
   },
   "nav": {
     "main": "Navegação principal",
@@ -404,18 +405,6 @@
     "emptyHint": "Selecione um canal e um grupo para gerenciar modelos e métodos de chamada.",
     "sponsors": "Canais patrocinadores",
     "sponsorsHint": "Escolher um preenche o nome do canal e a URL base. Você também pode digitar a URL acima, depois adicionar uma chave de API e buscar a lista de modelos.",
-    "sponsorDescriptions": {
-      "kunrouai": "Plataforma de criação visual com IA e API aberta",
-      "apimart": "API de geração de imagens e vídeos de baixo custo",
-      "atlascloud": "Plataforma de inferência de IA multimodal",
-      "metaso": "API de geração de vídeo MiniMax H3",
-      "88api": "Fork do Infinite Canvas com otimizações profundas",
-      "infistar": "API multimodal completa",
-      "compshare": "API de geração de vídeo H3",
-      "packycode": "Serviço de retransmissão de API estável e eficiente",
-      "klong": "Serviço de retransmissão de API de IA",
-      "heyroute": "Provedor de API multimodal completo"
-    },
     "openWebsite": "Abrir o site de {{name}}",
     "website": "Site",
     "use": "Usar",
@@ -687,7 +676,7 @@
     "configCopied": "Configuração MCP copiada",
     "copyJson": "Copiar JSON",
     "localRequirements": "Requer Node.js 22 ou posterior neste computador. Ao desenvolver a partir do código-fonte, você também pode usar a configuração exibida no terminal de inicialização.",
-    "instructions": "Conecte-se ao servidor MCP do meu canvas local. Endereço do canvas: {{origin}}. O programa local já está em execução, então reutilize-o e não inicie outro. Use esta configuração de mcpServers e mantenha os servidores MCP que você já tem:\n{{config}}\nAo terminar, chame canvas_get_state para confirmar a página de destino e, a partir daí, sempre envie clientId e projectId."
+    "instructions": "Conecte-se ao servidor MCP da minha tela local. Endereço da tela: {{origin}}. O programa local já está em execução, então reutilize-o e não inicie outro. Use esta configuração de mcpServers e mantenha os servidores MCP que você já tem:\n{{config}}\nAo terminar, chame canvas_get_state para confirmar a página de destino e, a partir daí, sempre envie clientId e projectId."
   },
   "localProxy": {
     "testOk": "Proxy local conectado ({{result}})",
@@ -1022,7 +1011,7 @@
     "collapsePanel": "Recolher painel",
     "expandPanel": "Expandir painel",
     "openMenu": "Abrir menu da tela",
-    "renameHint": "Clique duas vezes para renomear a tela",
+    "renameHint": "Renomear tela",
     "saveStatus": {
       "saved": "Salvo",
       "pending": "Alterações não salvas",
@@ -1114,6 +1103,8 @@
       "resend": "Enviar um novo código",
       "resendIn": "Novo código em {{seconds}} s",
       "changeEmail": "Usar outro e-mail",
+      "orEmail": "ou continuar com e-mail",
+      "continueWith": "Continuar com {{provider}}",
       "syncNote": "Suas telas, recursos e gerações são sincronizados em todos os dispositivos em que você entrar.",
       "problems": {
         "emailInvalid": "Digite um endereço de e-mail válido.",
@@ -1132,10 +1123,11 @@
       "notSynced": "Ainda não sincronizado",
       "problems": {
         "offline": "Você está off-line. As alterações serão sincronizadas quando você voltar a ficar on-line.",
-        "auth": "Sua sessão expirou. Saia e entre de novo para continuar sincronizando.",
+        "auth": "Sua sessão expirou. Entre novamente para continuar sincronizando sem perder alterações locais.",
         "quota": "Seu armazenamento na nuvem está cheio. As novas alterações ficam neste navegador.",
         "failed": "Não foi possível sincronizar. Tentando de novo em instantes."
       },
+      "reauth": "Entrar novamente",
       "signOut": "Sair",
       "signingOut": "Saindo…",
       "signOutUnsynced": "Algumas alterações ainda não foram sincronizadas. Se você sair agora, elas serão removidas deste navegador. Sair mesmo assim?",
@@ -1143,7 +1135,46 @@
       "creditsLoading": "Créditos…",
       "creditsHeld": "({{held}} reservados para tarefas em andamento)",
       "privacy": "Política de Privacidade",
-      "terms": "Termos de Uso"
+      "terms": "Termos de Uso",
+      "manageStorage": "Gerenciar armazenamento",
+      "signOutTitle": "Alterações não sincronizadas",
+      "signOutAnyway": "Sair mesmo assim",
+      "retrySync": "Tentar sincronizar"
+    },
+    "boot": {
+      "loading": "Carregando seu espaço de trabalho…"
+    },
+    "sync": {
+      "initialSyncing": "Sincronizando seu espaço da nuvem…",
+      "remoteUpdated": "Esta tela foi atualizada em outro dispositivo.",
+      "reload": "Recarregar"
+    },
+    "welcome": {
+      "title": "Boas-vindas ao Fantasmai! Você tem {{credits}} prontos para criar."
+    },
+    "reauth": {
+      "title": "Entrar novamente",
+      "intro": "Seu trabalho local continua intacto. Enviaremos um código de 6 dígitos para {{email}} para retomar a sincronização.",
+      "done": "Sessão renovada. Sincronizando suas alterações…"
+    },
+    "report": {
+      "open": "Denunciar",
+      "title": "Denunciar um problema",
+      "hint": "Conte o que há de errado com este resultado. Analisamos todas as denúncias.",
+      "reasons": {
+        "sexual": "Conteúdo sexual",
+        "violence": "Violência ou gore",
+        "hate": "Ódio",
+        "harassment": "Assédio ou bullying",
+        "self_harm": "Automutilação",
+        "illegal": "Atividade ilegal",
+        "copyright": "Direitos autorais ou de imagem",
+        "other": "Outra coisa"
+      },
+      "detailsPlaceholder": "Adicione detalhes (opcional)",
+      "send": "Enviar denúncia",
+      "sending": "Enviando…",
+      "thanks": "Obrigado pela denúncia. Vamos analisá-la."
     },
     "deleteAccount": {
       "menu": "Excluir conta…",
@@ -1165,6 +1196,7 @@
       "scripts": {
         "image": "Imagens do Fantasmai",
         "video": "Vídeo do Fantasmai",
+        "audio": "Voz do Fantasmai",
         "text": "Texto do Fantasmai",
         "description": "Executado nos servidores do Fantasmai e usa seus créditos. Não precisa de chave de API."
       },
@@ -1178,11 +1210,13 @@
       "short": "Créditos insuficientes: são necessários {{credits}} e você tem {{available}}."
     },
     "modelsPage": {
+      "tab": "Modelos e preços",
       "title": "Modelos do Fantasmai",
       "intro": "Estes modelos rodam nos servidores do Fantasmai e usam seus créditos. Enquanto você estiver conectado, seus próprios canais e chaves de API não são usados.",
       "sections": {
         "image": "Imagens",
         "video": "Vídeo",
+        "audio": "Voz e áudio",
         "text": "Texto"
       },
       "tiers": {
@@ -1295,23 +1329,38 @@
     },
     "stories": {
       "title": "Histórias",
-      "listHint": "Suas histórias longas. Escreva o roteiro e o elenco no app do celular; aqui você cria quadros-chave, falas e clipes e renderiza o vídeo.",
-      "empty": "Você ainda não tem histórias. Comece uma no app Fantasmai para celular e ela aparece aqui.",
+      "listHint": "Escreva roteiros, defina elenco e visual, gere quadros-chave, falas e clipes e monte seu vídeo final.",
+      "empty": "Você ainda não tem histórias. Crie uma nova para rascunhar o roteiro, definir o visual e renderizar o vídeo.",
+      "sidebarEmpty": "Nenhuma história ainda",
+      "newStory": "Nova história",
+      "newStoryHint": "Descreva sua ideia e escolha um formato. Você poderá criar cenas e planos na próxima tela.",
+      "createStory": "Criar história",
+      "deleteStory": "Excluir história",
+      "deleteTitle": "Excluir história?",
+      "deleteBody": "Excluir \"{{title}}\"? O roteiro e as tomadas serão removidos. Os arquivos gerados continuam na sua biblioteca.",
+      "deleted": "História excluída.",
+      "openScript": "Ir para o Roteiro",
+      "modelLabel": "Modelo",
       "loadFailed": "Não foi possível carregar suas histórias.",
       "shots_one": "{{count}} plano",
       "shots_other": "{{count}} planos",
       "updated": "Atualizada {{time}}",
       "back": "Todas as histórias",
-      "noShots": "Esta história ainda não tem planos. Escreva o roteiro no app do celular primeiro.",
+      "noShots": "Esta história ainda não tem planos. Abra a aba Roteiro para gerar ou adicionar cenas e planos.",
       "sceneNoShots": "Esta cena ainda não tem planos.",
       "starting": "Iniciando…",
       "inUse": "Em uso",
       "useTake": "Usar esta tomada",
       "openCanvas": "Abrir tela",
       "layOut": "Montar em uma tela",
-      "layOutAgain": "Montar em uma nova tela",
+      "layOutAgain": "Criar nova tela",
+      "updateOrNewCanvas": "Atualizar tela",
+      "updateCanvas": "Atualizar tela existente",
+      "canvasChoiceTitle": "Atualizar a tela vinculada?",
+      "canvasChoiceBody": "Esta história já está vinculada a uma tela no seu espaço de trabalho. Deseja substituir o layout com a mídia atual ou criar uma nova tela?",
       "layingOut": "Montando…",
-      "layOutHint": "Coloca os quadros-chave, os clipes e as falas em uma nova tela, com um grupo por cena.",
+      "layingOutProgress": "Montando {{done}}/{{total}}…",
+      "layOutHint": "Coloca quadros-chave, clipes, áudio e falas em uma tela, agrupados por cena.",
       "layOutFailed": "Não foi possível montar a história em uma tela.",
       "skipped_one": "{{count}} plano sem quadro-chave fica de fora.",
       "skipped_other": "{{count}} planos sem quadro-chave ficam de fora.",
@@ -1322,7 +1371,7 @@
         "progress": "{{running}} em andamento, {{waiting}} aguardando",
         "stop": "Parar de iniciar",
         "cost": "Custa {{credits}}.",
-        "hint": "Eles começam poucos de cada vez enquanto esta página estiver aberta.",
+        "hint": "Executa em segundo plano no servidor — você pode fechar esta aba.",
         "start": "Começar"
       },
       "keyframes": {
@@ -1425,6 +1474,8 @@
         "play": "Reproduzir",
         "pause": "Pausar",
         "restart": "Voltar ao início",
+        "muteClips": "Silenciar áudio dos clipes",
+        "unmuteClips": "Ativar áudio dos clipes",
         "previewHint": "Uma prévia: a renderização faz as transições suaves e equilibra o som.",
         "tracks": "Faixas",
         "length_one": "{{length}} · {{count}} plano",
@@ -1466,20 +1517,91 @@
         "putBack": "Incluir de novo",
         "hiddenCount_one": "{{count}} plano ficou de fora na linha do tempo.",
         "hiddenCount_other": "{{count}} planos ficaram de fora na linha do tempo."
+      },
+      "author": {
+        "detailsTitle": "Detalhes da história",
+        "detailsHint": "Defina premissa, formato e duração alvo antes de rascunhar as cenas.",
+        "titleLabel": "Título (opcional)",
+        "titlePlaceholder": "Um título provisório curto",
+        "loglineLabel": "Sinopse curta",
+        "loglinePlaceholder": "Resumo da história em uma frase",
+        "ideaLabel": "Ideia da história",
+        "ideaPlaceholder": "Descreva premissa, clima, personagens e arco…",
+        "aspectLabel": "Proporção",
+        "lengthLabel": "Duração alvo",
+        "draftOutline": "Rascunhar estrutura com IA",
+        "redraftOutline": "Refazer estrutura",
+        "redraftConfirmTitle": "Substituir cenas existentes?",
+        "redraftConfirmBody": "Refazer a estrutura substitui todas as cenas e planos atuais. Seu elenco e locais são mantidos.",
+        "scenesHeading": "Cenas e planos",
+        "scenesHint": "Edite cenas e planos diretamente ou rascunhe os planos de uma cena com IA.",
+        "addScene": "Adicionar cena",
+        "saveScript": "Salvar roteiro",
+        "noScenes": "Ainda sem cenas. Rascunhe uma estrutura a partir da sua ideia ou adicione sua primeira cena manualmente.",
+        "locationLabel": "Local",
+        "locationNone": "Sem local específico",
+        "moveUp": "Mover para cima",
+        "moveDown": "Mover para baixo",
+        "sceneSummaryPlaceholder": "O que acontece nesta cena…",
+        "draftShotsNote": "Direção opcional para os planos desta cena (ex.: mais closes)",
+        "draftShots": "Gerar planos",
+        "redraftShots": "Regerar planos",
+        "shotDescriptionPlaceholder": "Descreva o que a câmera mostra neste plano…",
+        "cameraLabel": "Câmera",
+        "cameraPlaceholder": "ex.: Travelling lento, plano médio",
+        "durationLabel": "Duração",
+        "castInShot": "Personagens no plano",
+        "dialogueLabel": "Diálogo",
+        "dialoguePlaceholder": "Personagem: Fala",
+        "voiceoverLabel": "Narração",
+        "voiceoverPlaceholder": "Fala do narrador",
+        "addShot": "Adicionar plano"
+      },
+      "cast": {
+        "styleTitle": "Guia de estilo",
+        "styleHint": "Direção visual compartilhada aplicada a todas as fichas e quadros-chave.",
+        "paletteLabel": "Paleta de cores",
+        "palettePlaceholder": "ex.: Sombras âmbar quentes, luzes azul-petróleo",
+        "lightingLabel": "Iluminação",
+        "lightingPlaceholder": "ex.: Contraluz de hora dourada, névoa suave",
+        "lensLabel": "Lente e enquadramento",
+        "lensPlaceholder": "ex.: 35mm anamórfica, pouca profundidade de campo",
+        "negativeLabel": "Evitar (negativo)",
+        "negativePlaceholder": "ex.: Textos na imagem, neon forte, logotipos modernos",
+        "styleRefs": "Referências de estilo",
+        "uploadRef": "Enviar imagem",
+        "castTitle": "Elenco",
+        "castHint": "Mantenha o visual e a voz de cada personagem consistentes entre planos.",
+        "addCharacter": "Adicionar personagem",
+        "noCast": "Ainda sem personagens. Adicione manualmente ou rascunhe uma estrutura no Roteiro.",
+        "characterName": "Nome do personagem",
+        "characterDesc": "Descrição visual (idade, roupa, cabelo, traços marcantes)…",
+        "characterVoice": "Voz do personagem",
+        "storyVoiceDefault": "Padrão da história",
+        "locationsTitle": "Locais",
+        "locationsHint": "Cenários reutilizáveis para que cenas no mesmo local combinem.",
+        "addLocation": "Adicionar local",
+        "noLocations": "Ainda sem locais. Adicione manualmente ou rascunhe uma estrutura no Roteiro.",
+        "locationName": "Nome do local",
+        "locationDesc": "Ambiente, época, iluminação, objetos principais…",
+        "lock": "Bloquear visual",
+        "unlock": "Desbloquear visual",
+        "sheetNote": "Nota opcional para a próxima ficha de referência",
+        "makeSheet": "Criar ficha"
       }
     }
   },
   "agent": {
     "starters": {
-      "organize": "Organize os nós deste canvas",
-      "storyboard": "Escreva o texto de um storyboard a partir do canvas",
+      "organize": "Organize os nós desta tela",
+      "storyboard": "Escreva o texto de um storyboard a partir da tela",
       "series": "Crie um conjunto de imagens novas num estilo único a partir das minhas imagens"
     },
     "tools": {
-      "canvas_get_state": "Ler canvas",
+      "canvas_get_state": "Ler tela",
       "canvas_get_nodes": "Ler detalhes dos nós",
       "canvas_list_models": "Ver modelos",
-      "canvas_apply_ops": "Organizar canvas",
+      "canvas_apply_ops": "Organizar tela",
       "canvas_create_text_nodes": "Criar texto",
       "canvas_create_generation_flow": "Criar fluxo de geração",
       "generation_get_status": "Ver progresso da geração",
@@ -1489,7 +1611,7 @@
       "canvas_list_references": "Ver imagens de referência",
       "canvas_insert_media": "Inserir mídia",
       "canvas_view_image": "Ver imagem",
-      "fallback": "Ação no canvas"
+      "fallback": "Ação na tela"
     },
     "notice": {
       "previousSaved": "Sua última mensagem foi salva na conversa original e seu rascunho continua aqui. Confira antes de enviar.",
@@ -1497,7 +1619,7 @@
       "conflict": "A conversa mudou. Confira o chat e o rascunho e envie de novo.",
       "unconfirmed": "Não conseguimos confirmar que a mensagem foi salva. Seu rascunho foi mantido; tente enviar de novo."
     },
-    "emptyTitle": "Descreva o que você quer fazer no canvas",
+    "emptyTitle": "Descreva o que você quer fazer na tela",
     "copyCode": "Copiar código",
     "copied": "Copiado",
     "copyLink": "Copiar link",
@@ -1517,7 +1639,7 @@
       "reasoning": "Raciocínio: {{tokens}} tokens",
       "total": "{{label}}: {{tokens}} tokens",
       "speed": "Velocidade de saída",
-      "speedHint": "Tokens por segundo na última rodada, incluindo raciocínio. Não conta a espera até o primeiro token nem o tempo das ações no canvas.",
+      "speedHint": "Tokens por segundo na última rodada, incluindo raciocínio. Não conta a espera até o primeiro token nem o tempo das ações na tela.",
       "tps": "{{value}} TPS",
       "context": "Contexto",
       "contextOf": "Contexto na última rodada: {{tokens}} / {{limit}} tokens",
@@ -1553,7 +1675,7 @@
       "retryDelete": "Tentar excluir conversa de novo: {{title}}",
       "delete": "Excluir conversa: {{title}}",
       "confirmTitle": "Excluir esta conversa?",
-      "confirmBody": "O que está no canvas continua lá.",
+      "confirmBody": "O que está na tela continua lá.",
       "checkAndRetry": "Confira a conversa atual e exclua de novo.",
       "empty": "Nenhum chat ainda"
     },
@@ -1564,7 +1686,7 @@
       "history": "Histórico",
       "newChat": "Novo chat",
       "close": "Fechar painel",
-      "mcpIntro": "Deixe agentes como Codex e Claude Code se conectarem a este canvas e trabalharem nele"
+      "mcpIntro": "Deixe agentes como Codex e Claude Code se conectarem a esta tela e trabalharem nela"
     },
     "interrupted": "A última ação foi interrompida. Confira a tela e continue.",
     "addImageFailed": "Não foi possível adicionar a imagem. Verifique a imagem e o espaço de armazenamento e tente novamente."
@@ -1593,17 +1715,16 @@
     "toolResult": "Resultado"
   },
   "canvasSideTabs": {
-    "canvas": "Canvas",
+    "canvas": "Tela",
     "assets": "Recursos",
     "prompts": "Biblioteca de prompts",
     "resize": "Ajustar a largura do painel esquerdo"
   },
   "deleteCanvases": {
-    "title": "Excluir canvas?",
-    "partial": "Alguns canvas não foram excluídos. Tente de novo.",
-    "description_one": "{{count}} canvas será excluído, junto com seus nós, conexões e histórico de chat. Qualquer chat em andamento vai parar.",
-    "description_many": "{{count}} canvas serão excluídos, junto com seus nós, conexões e histórico de chat. Qualquer chat em andamento vai parar.",
-    "description_other": "{{count}} canvas serão excluídos, junto com seus nós, conexões e histórico de chat. Qualquer chat em andamento vai parar.",
+    "title": "Excluir tela?",
+    "partial": "Algumas telas não foram excluídas. Tente de novo.",
+    "description_one": "{{count}} tela será excluída, junto com seus nós, conexões e histórico de chat. Qualquer chat em andamento vai parar.",
+    "description_other": "{{count}} telas serão excluídas, junto com seus nós, conexões e histórico de chat. Qualquer chat em andamento vai parar.",
     "retry": "Tentar excluir de novo"
   },
   "hoverPreview": {
@@ -1657,7 +1778,7 @@
       "brushSize": "Tamanho do pincel",
       "prompt": "O que mudar",
       "placeholder": "Por exemplo: deixe a área selecionada metálica, mantendo a iluminação original",
-      "export": "Exportar para o canvas",
+      "export": "Exportar para a tela",
       "generate": "Gerar agora",
       "maskNodeTitle": "Marcação da máscara",
       "resultTitle": "Resultado da edição com máscara"
@@ -1755,7 +1876,7 @@
   },
   "nodeReferences": {
     "title": "Referências",
-    "pick": "Escolha nós de referência no canvas",
+    "pick": "Escolha nós de referência na tela",
     "disconnect": "Desconectar referência",
     "viewOriginal": "Ver original",
     "empty": "Sem conteúdo",
@@ -1770,8 +1891,8 @@
   },
   "projectCard": {
     "select": "Selecionar {{title}}",
-    "name": "Nome do canvas",
-    "deleting": "Excluindo canvas…",
+    "name": "Nome da tela",
+    "deleting": "Excluindo a tela…",
     "deleteFailed": "Não foi possível excluir. Tente de novo.",
     "nodes_one": "{{count}} nó",
     "nodes_other": "{{count}} nós",
@@ -1822,13 +1943,13 @@
     "exported_one": "{{count}} item exportado",
     "exported_other": "{{count}} itens exportados",
     "exportFailed": "Alguns itens não puderam ser exportados. Confira se eles e os arquivos originais ainda estão disponíveis e tente de novo.",
-    "title": "Itens do canvas",
+    "title": "Itens da tela",
     "typeFilter": "Tipo de nó",
     "listView": "Mudar para lista",
     "gridView": "Mudar para miniaturas",
     "search": "Buscar nós",
     "locate": "Ir para o nó",
-    "empty": "Este canvas ainda não tem nós",
+    "empty": "Esta tela ainda não tem nós",
     "preview": "Prévia",
     "deselectAll": "Desmarcar tudo",
     "selectAll": "Selecionar tudo",
@@ -1854,16 +1975,16 @@
     "noMatch": "Nenhum prompt corresponde",
     "sourceEmpty": "Esta fonte ainda não tem prompts",
     "details": "Ver detalhes",
-    "insert": "Inserir no canvas"
+    "insert": "Inserir na tela"
   },
   "assetSources": {
-    "canvas": "Canvas",
+    "canvas": "Tela",
     "upload": "Upload",
     "generated": "Gerado",
     "untitled": {
-      "image": "Imagem do canvas",
-      "video": "Vídeo do canvas",
-      "audio": "Áudio do canvas",
+      "image": "Imagem da tela",
+      "video": "Vídeo da tela",
+      "audio": "Áudio da tela",
       "text": "Texto da tela"
     },
     "reference": "Imagem de referência",
@@ -1886,7 +2007,6 @@
     "empty": "Nenhuma geração ainda",
     "deleteTitle": "Excluir registros de geração",
     "deleteQuestion_one": "Excluir {{count}} registro selecionado?",
-    "deleteQuestion_many": "Excluir {{count}} registros selecionados?",
     "deleteQuestion_other": "Excluir {{count}} registros selecionados?"
   },
   "mediaPlayer": {
@@ -1915,10 +2035,8 @@
     "previous": "Página anterior",
     "next": "Próxima página",
     "back_one": "Voltar {{count}} página",
-    "back_many": "Voltar {{count}} páginas",
     "back_other": "Voltar {{count}} páginas",
     "forward_one": "Avançar {{count}} página",
-    "forward_many": "Avançar {{count}} páginas",
     "forward_other": "Avançar {{count}} páginas",
     "pageSize": "Tamanho da página"
   },
@@ -1948,7 +2066,7 @@
     "opening": "Abrindo a página do plugin…",
     "unavailable": "Esta página não está disponível",
     "enableHint": "Ative nas Configurações o plugin que a fornece.",
-    "backToCanvas": "Voltar ao canvas",
+    "backToCanvas": "Voltar à tela",
     "version": "Versão",
     "author": "Autor",
     "readmeFailed": "Não foi possível carregar o guia do plugin. Tente de novo.",
@@ -1958,7 +2076,6 @@
     "readFailed": "Não foi possível ler as configurações de sincronização. Abra-as de novo.",
     "synced": "Sincronização concluída: {{details}}.",
     "domainCount_one": "{{title}}: {{count}} item",
-    "domainCount_many": "{{title}}: {{count}} itens",
     "domainCount_other": "{{title}}: {{count}} itens",
     "connectionOk": "A conexão funciona",
     "saved": "Salvo",
@@ -1984,7 +2101,6 @@
     "coverFailed": "O texto foi adicionado, mas não foi possível salvar a imagem de capa.",
     "centerTitle": "Central de prompts",
     "total_one": "{{count}} prompt",
-    "total_many": "{{count}} prompts",
     "total_other": "{{count}} prompts",
     "searchAll": "Pesquisar títulos, conteúdo ou tags"
   },
@@ -2007,7 +2123,7 @@
     },
     "88api": {
       "name": "88API",
-      "description": "Fork bastante otimizado do Infinite Canvas"
+      "description": "Fork do Infinite Canvas com otimizações profundas"
     },
     "infistar": {
       "name": "Infistar.ai",
@@ -2031,15 +2147,14 @@
     }
   },
   "canvasActions": {
-    "saveFailed": "Não foi possível salvar o canvas agora. Tente de novo.",
+    "saveFailed": "Não foi possível salvar a tela agora. Tente de novo.",
     "copyName": "{{title}} (cópia)",
-    "copyFailed": "A cópia do canvas não foi salva. Confira os arquivos originais e tente de novo.",
+    "copyFailed": "A cópia da tela não foi salva. Confira os arquivos originais e tente de novo.",
     "exportFailed": "A exportação falhou. Tente de novo.",
-    "clear": "Limpar canvas",
+    "clear": "Limpar tela",
     "exportItem": "item",
-    "exportItemsFile_one": "{{count}} item do canvas",
-    "exportItemsFile_many": "{{count}} itens do canvas",
-    "exportItemsFile_other": "{{count}} itens do canvas",
+    "exportItemsFile_one": "{{count}} item da tela",
+    "exportItemsFile_other": "{{count}} itens da tela",
     "partialSave": "{{done}} de {{total}} trabalhos foram salvos; o resto não. Importar de novo cria cópias dos trabalhos salvos, então talvez você queira excluir as cópias extras antes.",
     "exportCurrent": "Exportar a tela atual",
     "exportingCurrent": "Exportando a tela atual…",
@@ -2050,15 +2165,12 @@
     "limit": "Você atingiu o limite de imagens de referência. Remova uma primeiro.",
     "addFailed": "Não foi possível adicionar a imagem de referência. Confira a imagem original e tente de novo.",
     "addedToAssets_one": "{{count}} imagem de referência adicionada. Ela está em Meus recursos / Padrão.",
-    "addedToAssets_many": "{{count}} imagens de referência adicionadas. Elas estão em Meus recursos / Padrão.",
     "addedToAssets_other": "{{count}} imagens de referência adicionadas. Elas estão em Meus recursos / Padrão.",
     "saveFailed": "A imagem de referência não foi adicionada. Verifique se o arquivo pode ser lido e salvo.",
     "clipboardUnreadable": "Não é possível ler a imagem da área de transferência. Clique em + para adicionar uma imagem.",
     "pastedToAssets_one": "{{count}} imagem de referência colada. Ela está em Meus recursos / Padrão.",
-    "pastedToAssets_many": "{{count}} imagens de referência coladas. Elas estão em Meus recursos / Padrão.",
     "pastedToAssets_other": "{{count}} imagens de referência coladas. Elas estão em Meus recursos / Padrão.",
     "pasted_one": "{{count}} imagem de referência colada",
-    "pasted_many": "{{count}} imagens de referência coladas",
     "pasted_other": "{{count}} imagens de referência coladas",
     "clipboardFailed": "A imagem colada não foi adicionada. Verifique se o arquivo pode ser lido e salvo."
   },
@@ -2109,14 +2221,12 @@
   "canvasLibrary": {
     "numbered": "Tela {{number}}",
     "imported_one": "{{count}} tela importada",
-    "imported_many": "{{count}} telas importadas",
     "imported_other": "{{count}} telas importadas",
     "importFailed": "Falha na importação. Escolha um pacote de tela que inclua todos os arquivos.",
     "opening": "Abrindo a tela…",
     "eyebrow": "Biblioteca de telas",
     "title": "Telas",
     "exportName_one": "Telas-{{count}}",
-    "exportName_many": "Telas-{{count}}",
     "exportName_other": "Telas-{{count}}",
     "deleteSelected": "Excluir seleção",
     "deleteAll": "Excluir tudo",

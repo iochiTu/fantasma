@@ -1,8 +1,8 @@
 import { formatDate, formatMoney, formatNumber, formatRelativeTime } from "@fantasmai/i18n";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
-import { ApiError } from "./api";
+import { ApiError, download } from "./api";
 import { i18n } from "./i18n";
 
 // ── Formatting ───────────────────────────────────────────────────────────────
@@ -17,9 +17,15 @@ export function useFormat() {
         pct: (value: number) => formatNumber(locale, value, { style: "percent", maximumFractionDigits: 1 }),
         date: (value: string | number) => formatDate(locale, value),
         day: (value: string) => formatDate(locale, `${value}T12:00:00Z`, { month: "short", day: "numeric", timeZone: "UTC" }),
+        /** An hour bucket ("2026-12-14T09"), already in the dashboard's time zone. */
+        hour: (value: string) => formatDate(locale, `${value}:00:00Z`, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }),
         dateTime: (value: string | number) => formatDate(locale, value, { dateStyle: "medium", timeStyle: "short" }),
         relative: (value: string | number) => formatRelativeTime(locale, value),
         money: (amount: number, currency: string) => formatMoney(locale, amount, currency),
+        /** Millionths of a US dollar (provider costs): cents once it's a dollar or more, finer below. */
+        usd: (microusd: number) => formatNumber(locale, microusd / 1_000_000, {
+            style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: Math.abs(microusd) >= 1_000_000 || microusd === 0 ? 2 : 4,
+        }),
         seconds: (ms: number) => formatNumber(locale, ms / 1000, { maximumFractionDigits: ms < 10_000 ? 1 : 0 }),
     }), [locale]);
 }
@@ -53,6 +59,9 @@ export function usePaged<T>(load: (cursor?: string) => Promise<Page<T>>, deps: u
     const generation = useRef(0);
     useEffect(() => {
         const mine = ++generation.current;
+        setItems([]);
+        setCursor(null);
+        setError(undefined);
         setLoading(true);
         load().then((page) => {
             if (mine !== generation.current) return;
@@ -74,6 +83,7 @@ export function usePaged<T>(load: (cursor?: string) => Promise<Page<T>>, deps: u
         try {
             const page = await load(cursor);
             if (mine !== generation.current) return;
+            setError(undefined);
             setItems((previous) => [...previous, ...page.items]);
             setCursor(page.nextCursor);
         } catch (failure) {
@@ -104,12 +114,25 @@ export function useParam(name: string, fallback = ""): [string, (value: string) 
 
 export const RANGE_DAYS = [1, 7, 30, 90] as const;
 
+/** The browser's time zone: dashboards bucket days in it, and log date filters mean its days. */
+export function useTimeZone() {
+    return useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", []);
+}
+
 /** The dashboard range (?days=) and the browser's time zone, which the API buckets days in. */
 export function useRange() {
     const [raw, setRaw] = useParam("days", "30");
     const days = (RANGE_DAYS as readonly number[]).includes(Number(raw)) ? Number(raw) : 30;
-    const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", []);
+    const timeZone = useTimeZone();
     return { days, timeZone, setDays: (value: number) => setRaw(String(value)) };
+}
+
+/** A log's date filter (?from= and ?to=, whole days in the browser's time zone), as query parameters for the API. */
+export function usePeriod() {
+    const [from, setFrom] = useParam("from");
+    const [to, setTo] = useParam("to");
+    const timeZone = useTimeZone();
+    return { from, to, setFrom, setTo, params: from || to ? { from, to, tz: timeZone } : {} };
 }
 
 // ── Pieces ───────────────────────────────────────────────────────────────────
@@ -145,12 +168,69 @@ export function RangePicker({ days, onChange }: { days: number; onChange: (days:
     return <Segmented label={t("range.label")} value={days} options={RANGE_DAYS.map((value) => ({ value, label: labels[value] }))} onChange={onChange} />;
 }
 
-export function Stat({ label, value, hint, title }: { label: string; value: ReactNode; hint?: ReactNode; title?: string }) {
+/** From and to dates for a log; either may be left empty. */
+export function DateRange({ from, to, setFrom, setTo }: Pick<ReturnType<typeof usePeriod>, "from" | "to" | "setFrom" | "setTo">) {
+    const { t } = useTranslation("admin");
+    return (
+        <div className="toolbar" role="group" aria-label={t("filters.dates")}>
+            <label className="inline-field"><span>{t("filters.from")}</span>
+                <input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} />
+            </label>
+            <label className="inline-field"><span>{t("filters.to")}</span>
+                <input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} />
+            </label>
+        </div>
+    );
+}
+
+/** Downloads the current view's rows as CSV (the API's ?format=csv, up to its row limit). */
+export function ExportButton({ path, name }: { path: string; name: string }) {
+    const { t } = useTranslation("admin");
+    const [busy, setBusy] = useState(false);
+    const [problem, setProblem] = useState<string>();
+    const run = async () => {
+        setBusy(true);
+        setProblem(undefined);
+        try {
+            await download(`${path}${path.includes("?") ? "&" : "?"}format=csv`, `${name}-${new Date().toISOString().slice(0, 10)}.csv`);
+        } catch (error) {
+            setProblem(apiProblem(error));
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <>
+            <button type="button" onClick={() => void run()} disabled={busy} title={t("filters.exportHint")}>{busy ? t("filters.exporting") : t("filters.export")}</button>
+            {problem && <span role="alert" className="note error small">{problem}</span>}
+        </>
+    );
+}
+
+export function Stat({ label, value, hint, title, delta }: { label: string; value: ReactNode; hint?: ReactNode; title?: string; delta?: ReactNode }) {
     return (
         <div className="card" title={title}>
             <div className="stat-label">{label}</div>
             <div className="stat-value">{value}</div>
+            {delta}
             {hint && <div className="stat-hint">{hint}</div>}
+        </div>
+    );
+}
+
+/** The change from the period before, in words with an arrow beside them; nothing when both are zero. */
+export function Delta({ current, previous }: { current: number; previous: number }) {
+    const { t } = useTranslation("admin");
+    const format = useFormat();
+    if (!current && !previous) return null;
+    const change = previous ? (current - previous) / previous : undefined;
+    const text = change === undefined ? t("overview.delta.new")
+        : change === 0 ? t("overview.delta.same")
+            : t(change > 0 ? "overview.delta.up" : "overview.delta.down", { pct: format.pct(Math.abs(change)) });
+    return (
+        <div className="stat-delta">
+            {change ? <span aria-hidden="true">{change > 0 ? "▲" : "▼"} </span> : null}
+            {text} <span className="faint">{t("overview.delta.vs")}</span>
         </div>
     );
 }
@@ -233,6 +313,7 @@ export function Dialog({ open, title, onClose, onSubmit, submitLabel, busy, dang
     open: boolean; title: string; onClose: () => void; onSubmit: () => void | Promise<void>; submitLabel: string; busy?: boolean; danger?: boolean; children?: ReactNode;
 }) {
     const { t } = useTranslation("common");
+    const titleId = useId();
     const ref = useRef<HTMLDialogElement>(null);
     useEffect(() => {
         const dialog = ref.current;
@@ -245,10 +326,10 @@ export function Dialog({ open, title, onClose, onSubmit, submitLabel, busy, dang
         void onSubmit();
     };
     return (
-        <dialog ref={ref} onClose={onClose} aria-labelledby="dialog-title">
+        <dialog ref={ref} onClose={onClose} aria-labelledby={titleId}>
             {open && (
                 <form className="dialog-body" onSubmit={submit}>
-                    <h2 id="dialog-title">{title}</h2>
+                    <h2 id={titleId}>{title}</h2>
                     {children}
                     <div className="dialog-actions">
                         <button type="button" onClick={onClose}>{t("actions.cancel")}</button>
@@ -258,4 +339,27 @@ export function Dialog({ open, title, onClose, onSubmit, submitLabel, busy, dang
             )}
         </dialog>
     );
+}
+
+
+export function ConfirmAction({ label, detail, run, onDone, danger = true }: {
+    label: string; detail: string; run: () => Promise<unknown>; onDone: () => void; danger?: boolean;
+}) {
+    const [open, setOpen] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [problem, setProblem] = useState<string>();
+    return <>
+        <button type="button" className={danger ? "small danger" : "small"} disabled={busy} onClick={() => { setProblem(undefined); setOpen(true); }}>{label}</button>
+        {open && <Dialog open title={label} submitLabel={label} busy={busy} danger={danger} onClose={() => setOpen(false)}
+            onSubmit={async () => {
+                if (busy) return;
+                setBusy(true);
+                try { await run(); setOpen(false); onDone(); }
+                catch (error) { setProblem(apiProblem(error)); }
+                finally { setBusy(false); }
+            }}>
+            <p>{detail}</p>
+            {problem && <div role="alert" className="note error">{problem}</div>}
+        </Dialog>}
+    </>;
 }

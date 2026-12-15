@@ -1,3 +1,4 @@
+import { logger } from "./log";
 import {
     MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, aspectRatioSchema, estimateCredits, generationRequestSchema, requestIssues,
     type GenerationRequest,
@@ -82,7 +83,7 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
             return ok(await body());
         } catch (error) {
             const apiError = error instanceof ApiError ? error : error instanceof ZodError ? validationError(error) : null;
-            if (!apiError) console.error("[api] MCP tool failed", { requestId, error });
+            if (!apiError) logger.error("[api] MCP tool failed", { requestId, error });
             return { isError: true, content: [{ type: "text", text: JSON.stringify(errorBody(apiError ?? new ApiError("INTERNAL"), i18n, requestId)) }] };
         }
     };
@@ -272,9 +273,8 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         inputSchema: { id: z.string().min(1) },
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     }, ({ id }) => run(async () => {
-        const job = await store.cancelJob(id, user.id);
+        const job = await services.jobs.cancel(id, user.id);
         if (!job) throw new ApiError("NOT_FOUND");
-        services.events.publish(user.id, job.id);
         return { job: await jobToContract(store, job, sign) };
     }));
 

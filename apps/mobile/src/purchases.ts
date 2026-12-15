@@ -18,7 +18,7 @@ const sdkKey = Platform.OS === "ios" ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_KE
     : undefined;
 
 /** Real store purchases need a development or store build: Expo Go only simulates them, and the web has no store. */
-const storeAvailable = Boolean(sdkKey) && Platform.OS !== "web" && !isRunningInExpoGo();
+export const storeAvailable = Boolean(sdkKey) && Platform.OS !== "web" && !isRunningInExpoGo();
 
 /** Where the app's purchases are paid, for the note under the packs. */
 export const storeName = Platform.OS === "ios" ? "App Store" : "Google Play";
@@ -30,6 +30,29 @@ function revenueCat(): typeof Purchases {
         configured = true;
     }
     return Purchases;
+}
+
+/** Eagerly binds RevenueCat to the signed-in user and logs out cleanly when the user signs out. */
+export async function syncPurchaseIdentity(userId: string | null): Promise<void> {
+    if (!storeAvailable) return;
+    try {
+        const purchases = revenueCat();
+        if (userId) {
+            if (await purchases.getAppUserID() !== userId) await purchases.logIn(userId);
+        } else if (!(await purchases.isAnonymous())) {
+            await purchases.logOut();
+        }
+    } catch {
+        // Non-fatal: store billing re-checks identity before starting any purchase.
+    }
+}
+
+/** Triggers App Store / Google Play purchase restoration via RevenueCat. */
+export async function restorePurchases(account: string): Promise<void> {
+    if (!storeAvailable) return;
+    const purchases = revenueCat();
+    if (await purchases.getAppUserID() !== account) await purchases.logIn(account);
+    await purchases.restorePurchases();
 }
 
 export type CreditOffer = {

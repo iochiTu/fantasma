@@ -1,13 +1,14 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { referralLink, type ReferralSummary } from "@fantasmai/contracts";
 import { formatDate } from "@fantasmai/i18n";
+import { setStringAsync } from "expo-clipboard";
 import { useState } from "react";
 import { Pressable, Share, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { errorCode } from "../api";
 import { useRedeemReferral, useReferral } from "../queries";
 import { radius, space, useTheme } from "../theme";
-import { Card, PrimaryButton, TextButton } from "./ui";
+import { Card, ErrorBanner, PrimaryButton, SectionLabel, TextButton } from "./ui";
 
 /** Where invite links point. Unset: invites share just the code. */
 const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL?.replace(/\/$/, "");
@@ -16,9 +17,14 @@ const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL?.replace(/\/$/, "");
 export function ReferralCard() {
     const { t } = useTranslation(["common", "errors"]);
     const theme = useTheme();
-    const referral = useReferral().data?.referral;
+    const query = useReferral();
+    const referral = query.data?.referral;
+    const [copied, setCopied] = useState<string>();
     const [applied, setApplied] = useState<number>();
-    if (!referral) return null;
+    if (!referral) return query.error ? <Card>
+        <ErrorBanner>{t(`errors:${errorCode(query.error)}`)}</ErrorBanner>
+        <TextButton disabled={query.isFetching} label={t("common:actions.retry")} onPress={() => void query.refetch()} />
+    </Card> : null;
     const amount = (count: number) => t("common:credits.amount", { count });
     const waiting = referral.invited - referral.rewarded;
     const share = () => {
@@ -26,6 +32,7 @@ export function ReferralCard() {
         void Share.share({ message: WEB_URL ? `${message} ${referralLink(WEB_URL, referral.code)}` : message }).catch(() => undefined);
     };
     return <Card>
+        <SectionLabel>{t("common:referral.title")}</SectionLabel>
         <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>
             {t("common:referral.pitch", { bonus: amount(referral.inviteeCredits), reward: amount(referral.referrerCredits) })}
         </Text>
@@ -35,8 +42,10 @@ export function ReferralCard() {
                 <Text selectable accessibilityLabel={`${t("common:referral.yourCode")}: ${referral.code.split("").join(" ")}`}
                     style={{ color: theme.text, fontSize: 22, fontWeight: "700", letterSpacing: 3, fontVariant: ["tabular-nums"] }}>{referral.code}</Text>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel={t("common:referral.share")} onPress={share} hitSlop={8}>
-                <Ionicons name="share-outline" size={24} color={theme.primary} />
+            <Pressable accessibilityRole="button" accessibilityLabel={t(copied === referral.code ? "common:referral.copied" : "common:referral.copyCode")}
+                style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+                onPress={() => void setStringAsync(referral.code).then((ok) => setCopied(ok ? referral.code : undefined), () => setCopied(undefined))}>
+                <Ionicons name={copied === referral.code ? "checkmark" : "copy-outline"} size={24} color={theme.primary} />
             </Pressable>
         </View>
         <PrimaryButton label={t("common:referral.share")} onPress={share} />

@@ -30,10 +30,62 @@ function useShotLabels(story: StoryRecord): Labels {
     }, [story.scenes, t]);
 }
 
+function isEditableTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) return false;
+    if (target.isContentEditable) return true;
+    const tag = target.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON";
+}
+
+/** Moves `fromShotId` to the position of `toShotId` across scenes and builds the PUT /script payload. */
+function reorderStoryScenes(story: StoryRecord, fromShotId: string, toShotId: string) {
+    if (fromShotId === toShotId) return null;
+    const scenes = [...story.scenes].sort((a, b) => a.order - b.order).map((scene) => ({
+        ...scene,
+        shots: [...scene.shots].sort((a, b) => a.order - b.order),
+    }));
+    let picked: Shot | undefined;
+    for (const scene of scenes) {
+        const index = scene.shots.findIndex((shot) => shot.id === fromShotId);
+        if (index >= 0) {
+            [picked] = scene.shots.splice(index, 1);
+            break;
+        }
+    }
+    if (!picked) return null;
+    let inserted = false;
+    for (const scene of scenes) {
+        const targetIndex = scene.shots.findIndex((shot) => shot.id === toShotId);
+        if (targetIndex >= 0) {
+            scene.shots.splice(targetIndex, 0, picked);
+            inserted = true;
+            break;
+        }
+    }
+    if (!inserted) return null;
+    return scenes.map((scene) => ({
+        id: scene.id,
+        title: scene.title,
+        summary: scene.summary,
+        ...(scene.targetSec ? { targetSec: scene.targetSec } : {}),
+        ...(scene.locationId ? { locationId: scene.locationId } : {}),
+        shots: scene.shots.map((shot) => ({
+            id: shot.id,
+            description: shot.description,
+            camera: shot.camera,
+            durationSec: shot.durationSec,
+            characterIds: shot.characterIds,
+            ...(shot.dialogue ? { dialogue: shot.dialogue } : {}),
+            ...(shot.voiceover ? { voiceover: shot.voiceover } : {}),
+            transition: shot.transition,
+        })),
+    }));
+}
+
 /**
  * The Timeline (PLAN.md §5, Assembly): the story laid out as the render will play it, in tracks (video, voice lines,
- * captions, music) under a preview that plays it in the browser. A shot's clip can be trimmed, its transition changed and
- * the shot left out; captions turned off and the music made quieter. The render follows all of it.
+ * captions, music) under a preview that plays it in the browser. Supports 60fps isolated playhead, Spacebar playback,
+ * drag-scrubbing, direct on-track trim handles, drag-to-reorder shots, and live music volume preview.
  */
 export function TimelineView({ story, busy, actions }: { story: StoryRecord; busy: boolean; actions: ShotActions }) {
     const { t } = useTranslation(["workbench", "common"]);
@@ -41,32 +93,106 @@ export function TimelineView({ story, busy, actions }: { story: StoryRecord; bus
     const preview = usePreview(timeline);
     const labels = useShotLabels(story);
     const [selected, setSelected] = useState<string>();
-    const shots = storyShots(story);
+    const [liveMusicVolume, setLiveMusicVolume] = useState<number | null>(null);
+    const shots = useMemo(() => storyShots(story), [story]);
+    const keyframesByShot = useMemo(() => {
+        const map = new Map<string, string>();
+        for (const shot of shots) if (shot.keyframeAssetId) map.set(shot.id, shot.keyframeAssetId);
+        return map;
+    }, [shots]);
     const shot = shots.find((item) => item.id === selected);
     const select = (entry: TimelineEntry) => {
         setSelected(entry.shotId);
         preview.seek(entry.startSec);
     };
+
+    // Spacebar toggles play/pause while Timeline is open (ignoring focused form inputs).
+    useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.code !== "Space" || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+            if (isEditableTarget(event.target)) return;
+            if (!timeline.entries.length) return;
+            event.preventDefault();
+            preview.toggle();
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [preview, timeline.entries.length]);
+
+    const handleReorder = (fromShotId: string, toShotId: string) => {
+        const reordered = reorderStoryScenes(story, fromShotId, toShotId);
+        if (!reordered) return;
+        actions.onFailure(undefined);
+        void storiesApi.saveScript(story.id, { version: story.version, scenes: reordered })
+            .then(({ story: next }) => actions.onStory(next), actions.onFailure);
+    };
+
+    const handleInlineTrim = (shotId: string, trim: { startSec: number; endSec: number } | null) => {
+        actions.onFailure(undefined);
+        void storiesApi.updateShot(story.id, shotId, { version: story.version, clipTrim: trim })
+            .then(({ story: next }) => actions.onStory(next), actions.onFailure);
+    };
+
     return <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-4">
-            <Preview timeline={timeline} aspect={story.aspect} musicAssetId={story.style.musicAssetId} musicVolume={storyMusicVolume(story)} captions={storyCaptions(story)} controls={preview} />
-            <Tracks story={story} timeline={timeline} labels={labels} selected={selected} onSelect={select} controls={preview} />
+            <Preview timeline={timeline} aspect={story.aspect} keyframesByShot={keyframesByShot}
+                musicAssetId={story.style.musicAssetId} musicVolume={liveMusicVolume ?? storyMusicVolume(story)}
+                captions={storyCaptions(story)} controls={preview} />
+            <Tracks story={story} timeline={timeline} labels={labels} selected={selected} onSelect={select}
+                onInlineTrim={handleInlineTrim} onReorder={handleReorder} controls={preview} />
         </div>
         <aside className="flex flex-col gap-4">
             {shot ? <ShotInspector key={shot.id} story={story} shot={shot} entry={timeline.entries.find((entry) => entry.shotId === shot.id)} label={labels.get(shot.id) ?? ""}
                 actions={actions} onClose={() => setSelected(undefined)} />
                 : <Card title={t("cloud.stories.timeline.shotTitle")}><p className="text-sm text-muted-foreground">{t("cloud.stories.timeline.pickShot")}</p></Card>}
-            <AssemblyCard story={story} timeline={timeline} labels={labels} actions={actions} />
+            <AssemblyCard story={story} timeline={timeline} labels={labels} actions={actions} onPreviewVolume={setLiveMusicVolume} />
             <RenderCard story={story} busy={busy} actions={actions} />
         </aside>
     </div>;
 }
 
-function Tracks({ story, timeline, labels, selected, onSelect, controls }: {
-    story: StoryRecord; timeline: StoryTimeline; labels: Labels; selected?: string; onSelect: (entry: TimelineEntry) => void; controls: PreviewControls;
+/** Isolated 60fps playhead indicator that moves via DOM style ref without re-rendering Tracks. */
+function PlayheadLine({ controls, scale, scroller }: { controls: PreviewControls; scale: number; scroller: React.RefObject<HTMLDivElement | null> }) {
+    const lineRef = useRef<HTMLSpanElement>(null);
+    const playingRef = useRef(controls.playing);
+    playingRef.current = controls.playing;
+
+    useEffect(() => {
+        const position = (time: number) => {
+            const x = time * scale;
+            if (lineRef.current) lineRef.current.style.left = `${x}px`;
+            const container = scroller.current;
+            if (container && playingRef.current) {
+                if (x < container.scrollLeft || x > container.scrollLeft + container.clientWidth - 40) {
+                    container.scrollLeft = Math.max(0, x - 40);
+                }
+            }
+        };
+        position(controls.getTime());
+        return controls.subscribe(position);
+    }, [controls, scale, scroller]);
+
+    return <span ref={lineRef} className="pointer-events-none absolute top-0 bottom-2 z-20 w-px bg-destructive" style={{ left: controls.getTime() * scale }} aria-hidden />;
+}
+
+function Tracks({ story, timeline, labels, selected, onSelect, onInlineTrim, onReorder, controls }: {
+    story: StoryRecord;
+    timeline: StoryTimeline;
+    labels: Labels;
+    selected?: string;
+    onSelect: (entry: TimelineEntry) => void;
+    onInlineTrim: (shotId: string, trim: { startSec: number; endSec: number } | null) => void;
+    onReorder: (fromShotId: string, toShotId: string) => void;
+    controls: PreviewControls;
 }) {
     const { t, i18n } = useTranslation(["workbench"]);
     const [zoom, setZoom] = useState(3);
+    const [dragShotId, setDragShotId] = useState<string | null>(null);
+    const [dropShotId, setDropShotId] = useState<string | null>(null);
+    const [trimDraft, setTrimDraft] = useState<{ shotId: string; startSec: number; endSec: number; clipLen: number; edge: "left" | "right" } | null>(null);
+    const trimDraftRef = useRef(trimDraft);
+    trimDraftRef.current = trimDraft;
+
     const scale = ZOOMS[zoom]!;
     const length = Math.max(timeline.durationSec, 1);
     const width = Math.ceil(length * scale) + 24;
@@ -74,18 +200,72 @@ function Tracks({ story, timeline, labels, selected, onSelect, controls }: {
     const ticks = Array.from({ length: Math.floor(length / step) + 1 }, (_, index) => index * step);
     const captions = storyCaptions(story);
     const scroller = useRef<HTMLDivElement>(null);
+    const trackGridRef = useRef<HTMLDivElement>(null);
+    const scrubbingRef = useRef(false);
     const shots = useMemo(() => new Map(storyShots(story).map((shot) => [shot.id, shot])), [story]);
-    // Keep the playhead in view while it plays.
-    useEffect(() => {
-        const element = scroller.current;
-        if (!element || !controls.playing) return;
-        const x = controls.time * scale;
-        if (x < element.scrollLeft || x > element.scrollLeft + element.clientWidth - 40) element.scrollLeft = Math.max(0, x - 40);
-    }, [controls.time, controls.playing, scale]);
-    const seekAt = (event: React.MouseEvent<HTMLDivElement>) => {
-        const box = event.currentTarget.getBoundingClientRect();
-        controls.seek((event.clientX - box.left) / scale);
+
+    const seekClientX = (clientX: number) => {
+        const box = trackGridRef.current?.getBoundingClientRect();
+        if (!box) return;
+        controls.seek((clientX - box.left) / scale);
     };
+
+    const startScrub = (event: React.PointerEvent<HTMLDivElement>) => {
+        if (event.button !== 0) return;
+        scrubbingRef.current = true;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        seekClientX(event.clientX);
+    };
+    const moveScrub = (event: React.PointerEvent<HTMLDivElement>) => {
+        if (!scrubbingRef.current) return;
+        seekClientX(event.clientX);
+    };
+    const endScrub = (event: React.PointerEvent<HTMLDivElement>) => {
+        if (!scrubbingRef.current) return;
+        scrubbingRef.current = false;
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    };
+
+    const startTrimDrag = (event: React.PointerEvent<HTMLSpanElement>, entry: TimelineEntry, shot: Shot, edge: "left" | "right") => {
+        event.stopPropagation();
+        event.preventDefault();
+        const clipLen = shot.clipSec ?? entry.seconds;
+        const initStart = entry.trim?.startSec ?? 0;
+        const initEnd = entry.trim?.endSec ?? clipLen;
+        const originX = event.clientX;
+        const target = event.currentTarget;
+        target.setPointerCapture(event.pointerId);
+        setTrimDraft({ shotId: shot.id, startSec: initStart, endSec: initEnd, clipLen, edge });
+
+        const onMove = (moveEvent: PointerEvent) => {
+            const deltaSec = (moveEvent.clientX - originX) / scale;
+            if (edge === "left") {
+                const nextStart = Math.max(0, Math.min(initEnd - MIN_TRIM_SEC, initStart + deltaSec));
+                setTrimDraft({ shotId: shot.id, startSec: nextStart, endSec: initEnd, clipLen, edge });
+            } else {
+                const nextEnd = Math.min(clipLen, Math.max(initStart + MIN_TRIM_SEC, initEnd + deltaSec));
+                setTrimDraft({ shotId: shot.id, startSec: initStart, endSec: nextEnd, clipLen, edge });
+            }
+        };
+        const onUp = () => {
+            target.removeEventListener("pointermove", onMove);
+            target.removeEventListener("pointerup", onUp);
+            target.removeEventListener("pointercancel", onUp);
+            const final = trimDraftRef.current;
+            setTrimDraft(null);
+            if (!final) return;
+            const roundedStart = Math.round(final.startSec * 10) / 10;
+            const roundedEnd = Math.round(final.endSec * 10) / 10;
+            const unchanged = Math.abs(roundedStart - initStart) < 0.05 && Math.abs(roundedEnd - initEnd) < 0.05;
+            if (unchanged) return;
+            const full = roundedStart <= 0.05 && roundedEnd >= clipLen - 0.05;
+            onInlineTrim(shot.id, full ? null : { startSec: roundedStart, endSec: roundedEnd });
+        };
+        target.addEventListener("pointermove", onMove);
+        target.addEventListener("pointerup", onUp);
+        target.addEventListener("pointercancel", onUp);
+    };
+
     const place = (start: number, seconds: number) => ({ left: start * scale, width: Math.max(2, seconds * scale) });
 
     return <section className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3" aria-label={t("cloud.stories.timeline.tracks")}>
@@ -104,51 +284,90 @@ function Tracks({ story, timeline, labels, selected, onSelect, controls }: {
                     <span key={name} className="flex h-12 items-center">{name}</span>)}
             </div>
             <div ref={scroller} className="min-w-0 flex-1 overflow-x-auto pb-2">
-                <div className="relative" style={{ width }}>
-                    {/* Ruler: click to move the playhead. */}
-                    <div className="relative h-5 cursor-pointer border-b border-border" onClick={seekAt}>
-                        {ticks.map((tick) => <span key={tick} className="absolute top-0 h-full border-l border-border pl-1 text-[10px] leading-5 text-muted-foreground" style={{ left: tick * scale }}>{formatDuration(tick)}</span>)}
+                <div ref={trackGridRef} className="relative select-none" style={{ width }}>
+                    {/* Ruler: click or drag to scrub the playhead smoothly. */}
+                    <div className="relative h-5 cursor-ew-resize border-b border-border"
+                        onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
+                        {ticks.map((tick) => <span key={tick} className="pointer-events-none absolute top-0 h-full border-l border-border pl-1 text-[10px] leading-5 text-muted-foreground" style={{ left: tick * scale }}>{formatDuration(tick)}</span>)}
                     </div>
-                    <div className={LANE} onClick={seekAt}>
+                    <div className={LANE} onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
                         {timeline.entries.map((entry) => {
                             const shot = shots.get(entry.shotId);
-                            return <button key={entry.shotId} type="button" onClick={(event) => { event.stopPropagation(); onSelect(entry); }}
-                                aria-pressed={selected === entry.shotId} aria-label={`${labels.get(entry.shotId)}, ${t(entry.kind === "clip" ? "cloud.stories.timeline.clip" : "cloud.stories.timeline.still")}`}
+                            const activeTrim = trimDraft?.shotId === entry.shotId ? trimDraft : null;
+                            const initStart = entry.trim?.startSec ?? 0;
+                            const drawStart = activeTrim && activeTrim.edge === "left" ? entry.startSec + (activeTrim.startSec - initStart) : entry.startSec;
+                            const drawSeconds = activeTrim ? Math.max(MIN_TRIM_SEC, activeTrim.endSec - activeTrim.startSec) : entry.seconds;
+                            const isDropTarget = dropShotId === entry.shotId && dragShotId && dragShotId !== entry.shotId;
+                            return <div key={entry.shotId}
+                                draggable={!activeTrim}
+                                onDragStart={(event) => {
+                                    setDragShotId(entry.shotId);
+                                    event.dataTransfer.effectAllowed = "move";
+                                    event.dataTransfer.setData("text/plain", entry.shotId);
+                                }}
+                                onDragOver={(event) => {
+                                    if (!dragShotId || dragShotId === entry.shotId) return;
+                                    event.preventDefault();
+                                    event.dataTransfer.dropEffect = "move";
+                                    setDropShotId(entry.shotId);
+                                }}
+                                onDragLeave={() => { if (dropShotId === entry.shotId) setDropShotId(null); }}
+                                onDrop={(event) => {
+                                    event.preventDefault();
+                                    const source = dragShotId || event.dataTransfer.getData("text/plain");
+                                    setDragShotId(null);
+                                    setDropShotId(null);
+                                    if (source && source !== entry.shotId) onReorder(source, entry.shotId);
+                                }}
+                                onDragEnd={() => { setDragShotId(null); setDropShotId(null); }}
+                                onPointerDown={(event) => event.stopPropagation()}
+                                onClick={(event) => { event.stopPropagation(); onSelect(entry); }}
+                                role="button" tabIndex={0}
+                                onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); onSelect(entry); } }}
+                                aria-pressed={selected === entry.shotId}
+                                aria-label={`${labels.get(entry.shotId)}, ${t(entry.kind === "clip" ? "cloud.stories.timeline.clip" : "cloud.stories.timeline.still")}`}
                                 title={labels.get(entry.shotId)}
-                                className={`absolute top-1 bottom-1 overflow-hidden rounded-md border text-left ${selected === entry.shotId ? "z-10 border-primary ring-2 ring-primary" : "border-border"} ${entry.kind === "clip" ? "bg-primary/15" : "bg-muted"}`}
-                                style={place(entry.startSec, entry.seconds)}>
+                                className={`group absolute top-1 bottom-1 cursor-pointer overflow-hidden rounded-md border text-left ${selected === entry.shotId ? "z-10 border-primary ring-2 ring-primary" : "border-border"} ${entry.kind === "clip" ? "bg-primary/15" : "bg-muted"} ${isDropTarget ? "border-l-4 border-l-primary" : ""}`}
+                                style={place(drawStart, drawSeconds)}>
                                 {shot?.keyframeAssetId ? <Thumb assetId={shot.keyframeAssetId} /> : null}
-                                <span className="absolute inset-x-0 bottom-0 flex items-center gap-1 truncate bg-gradient-to-t from-black/70 to-transparent px-1.5 pt-3 text-[10px] text-white">
+                                <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1 truncate bg-gradient-to-t from-black/70 to-transparent px-1.5 pt-3 text-[10px] text-white">
                                     {entry.kind === "clip" ? <Clapperboard className="size-3 shrink-0" aria-hidden /> : <ImageIcon className="size-3 shrink-0" aria-hidden />}
                                     <span className="truncate">{labels.get(entry.shotId)}</span>
                                 </span>
-                                {entry.crossfade ? <span className="absolute inset-y-0 left-0 bg-gradient-to-r from-background/80 to-transparent" style={{ width: entry.overlapSec * scale }} /> : null}
-                            </button>;
+                                {entry.crossfade ? <span className="pointer-events-none absolute inset-y-0 left-0 bg-gradient-to-r from-background/80 to-transparent" style={{ width: entry.overlapSec * scale }} /> : null}
+                                {entry.kind === "clip" && shot ? <>
+                                    <span role="slider" aria-label={t("cloud.stories.timeline.trimStart")}
+                                        onPointerDown={(event) => startTrimDrag(event, entry, shot, "left")}
+                                        className="absolute inset-y-0 left-0 z-20 w-2 cursor-ew-resize bg-primary/0 transition hover:bg-primary/60 group-hover:bg-primary/35" />
+                                    <span role="slider" aria-label={t("cloud.stories.timeline.trimEnd")}
+                                        onPointerDown={(event) => startTrimDrag(event, entry, shot, "right")}
+                                        className="absolute inset-y-0 right-0 z-20 w-2 cursor-ew-resize bg-primary/0 transition hover:bg-primary/60 group-hover:bg-primary/35" />
+                                </> : null}
+                            </div>;
                         })}
                     </div>
-                    <div className={LANE} onClick={seekAt}>
+                    <div className={LANE} onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
                         {timeline.entries.filter((entry) => entry.voiceAssetId).map((entry) => {
                             const spoken = entry.voiceSec ?? entry.seconds;
                             const over = Math.max(0, spoken - entry.seconds);
-                            return <span key={entry.shotId} className="absolute top-2 bottom-2 flex overflow-hidden rounded bg-sky-500/25" style={place(entry.startSec, Math.min(spoken, entry.seconds))}
+                            return <span key={entry.shotId} className="pointer-events-none absolute top-2 bottom-2 flex overflow-hidden rounded bg-sky-500/25" style={place(entry.startSec, Math.min(spoken, entry.seconds))}
                                 title={over ? t("cloud.stories.timeline.lineCut", { seconds: formatNumber(i18n.language, over, { style: "unit", unit: "second", unitDisplay: "short", maximumFractionDigits: 1 }) }) : entry.line}>
                                 <span className="truncate px-1.5 text-[10px] leading-8">{entry.line}</span>
                                 {over ? <span className="absolute inset-y-0 right-0 w-1 bg-destructive" aria-hidden /> : null}
                             </span>;
                         })}
                     </div>
-                    <div className={LANE} onClick={seekAt}>
+                    <div className={LANE} onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
                         {captions ? timeline.entries.filter((entry) => entry.line).map((entry) =>
-                            <span key={entry.shotId} className="absolute top-2 bottom-2 truncate rounded bg-amber-500/20 px-1.5 text-[10px] leading-8" style={place(entry.startSec, entry.seconds)}>{entry.line}</span>)
-                            : <span className="absolute inset-y-2 left-0 flex items-center text-xs text-muted-foreground">{t("cloud.stories.timeline.captionsOff")}</span>}
+                            <span key={entry.shotId} className="pointer-events-none absolute top-2 bottom-2 truncate rounded bg-amber-500/20 px-1.5 text-[10px] leading-8" style={place(entry.startSec, entry.seconds)}>{entry.line}</span>)
+                            : <span className="pointer-events-none absolute inset-y-2 left-0 flex items-center text-xs text-muted-foreground">{t("cloud.stories.timeline.captionsOff")}</span>}
                     </div>
-                    <div className={LANE} onClick={seekAt}>
-                        {story.style.musicAssetId ? <span className="absolute top-2 bottom-2 left-0 rounded bg-emerald-500/20 px-1.5 text-[10px] leading-8" style={{ width: timeline.durationSec * scale }}>
+                    <div className={LANE} onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
+                        {story.style.musicAssetId ? <span className="pointer-events-none absolute top-2 bottom-2 left-0 rounded bg-emerald-500/20 px-1.5 text-[10px] leading-8" style={{ width: timeline.durationSec * scale }}>
                             {t("cloud.stories.timeline.musicAt", { volume: Math.round(storyMusicVolume(story) * 100) })}
-                        </span> : <span className="absolute inset-y-2 left-0 flex items-center text-xs text-muted-foreground">{t("cloud.stories.timeline.noMusic")}</span>}
+                        </span> : <span className="pointer-events-none absolute inset-y-2 left-0 flex items-center text-xs text-muted-foreground">{t("cloud.stories.timeline.noMusic")}</span>}
                     </div>
-                    {/* Playhead */}
-                    <span className="pointer-events-none absolute top-0 bottom-2 z-20 w-px bg-destructive" style={{ left: controls.time * scale }} aria-hidden />
+                    <PlayheadLine controls={controls} scale={scale} scroller={scroller} />
                 </div>
             </div>
         </div>
@@ -157,7 +376,7 @@ function Tracks({ story, timeline, labels, selected, onSelect, controls }: {
 
 function Thumb({ assetId }: { assetId: string }) {
     const asset = useAsset(assetId);
-    return asset ? <img src={asset.url} alt="" draggable={false} className="absolute inset-0 size-full object-cover opacity-80" /> : null;
+    return asset ? <img src={asset.thumbnailUrl ?? asset.url} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-cover opacity-80" /> : null;
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -210,7 +429,6 @@ function Trim({ story, shot, saving, onSave }: { story: StoryRecord; shot: Shot;
     const seconds = (value: number) => formatNumber(i18n.language, value, { style: "unit", unit: "second", unitDisplay: "short", minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const show = (time: number) => { if (video.current) video.current.currentTime = time; };
     const changed = Math.abs(start - (shot.clipTrim?.startSec ?? 0)) > 0.01 || Math.abs(end - (shot.clipTrim?.endSec ?? length)) > 0.01;
-    // Plays the kept part once.
     const playPart = () => {
         const element = video.current;
         if (!element) return;
@@ -218,7 +436,7 @@ function Trim({ story, shot, saving, onSave }: { story: StoryRecord; shot: Shot;
         void element.play().catch(() => undefined);
     };
     return <Row label={t("cloud.stories.timeline.trim")}>
-        {asset ? <video ref={video} src={asset.url} muted playsInline preload="auto" className="max-h-56 w-full rounded-md bg-black object-contain"
+        {asset ? <video ref={video} src={asset.url} playsInline preload="auto" className="max-h-56 w-full rounded-md bg-black object-contain"
             onLoadedMetadata={(event) => {
                 const duration = event.currentTarget.duration;
                 if (!Number.isFinite(duration)) return;
@@ -254,18 +472,27 @@ function Trim({ story, shot, saving, onSave }: { story: StoryRecord; shot: Shot;
     </Row>;
 }
 
-/** Captions on or off, how loud the music plays, and the shots left out (with Put back). */
-function AssemblyCard({ story, timeline, labels, actions }: { story: StoryRecord; timeline: StoryTimeline; labels: Labels; actions: ShotActions }) {
+/** Captions on or off, how loud the music plays (with live preview during drag), and the shots left out. */
+function AssemblyCard({ story, timeline, labels, actions, onPreviewVolume }: {
+    story: StoryRecord; timeline: StoryTimeline; labels: Labels; actions: ShotActions; onPreviewVolume: (volume: number | null) => void;
+}) {
     const { t } = useTranslation(["workbench", "common"]);
     const [saving, setSaving] = useState(false);
     const [volume, setVolume] = useState(Math.round(storyMusicVolume(story) * 100));
-    useEffect(() => setVolume(Math.round(storyMusicVolume(story) * 100)), [story]);
+    useEffect(() => {
+        setVolume(Math.round(storyMusicVolume(story) * 100));
+        onPreviewVolume(null);
+    }, [story, onPreviewVolume]);
     const run = (request: Promise<{ story: StoryRecord }>) => {
         actions.onFailure(undefined);
         setSaving(true);
         void request.then(({ story: next }) => actions.onStory(next), actions.onFailure).finally(() => setSaving(false));
     };
     const style = (change: Partial<StoryRecord["style"]>) => run(storiesApi.update(story.id, { version: story.version, style: { ...story.style, ...change } }));
+    const commitVolume = () => {
+        if (volume !== Math.round(storyMusicVolume(story) * 100)) style({ musicVolume: volume / 100 });
+        else onPreviewVolume(null);
+    };
     const hidden = storyShots(story).filter((shot) => shot.hidden);
     return <Card title={t("cloud.stories.timeline.assembly")}>
         <label className="flex items-center justify-between gap-3 text-sm">
@@ -275,9 +502,13 @@ function AssemblyCard({ story, timeline, labels, actions }: { story: StoryRecord
         <Row label={t("cloud.stories.timeline.musicVolume")}>
             {story.style.musicAssetId ? <div className="flex items-center gap-2">
                 <input type="range" min={0} max={100} step={5} value={volume} disabled={saving} aria-label={t("cloud.stories.timeline.musicVolume")} className="flex-1 accent-primary"
-                    onChange={(event) => setVolume(Number(event.target.value))}
-                    onPointerUp={() => { if (volume !== Math.round(storyMusicVolume(story) * 100)) style({ musicVolume: volume / 100 }); }}
-                    onKeyUp={() => { if (volume !== Math.round(storyMusicVolume(story) * 100)) style({ musicVolume: volume / 100 }); }} />
+                    onChange={(event) => {
+                        const next = Number(event.target.value);
+                        setVolume(next);
+                        onPreviewVolume(next / 100);
+                    }}
+                    onPointerUp={commitVolume}
+                    onKeyUp={commitVolume} />
                 <span className="w-10 text-right text-sm tabular-nums">{volume}%</span>
             </div> : <p className="text-sm text-muted-foreground">{t("cloud.stories.timeline.musicNone")}</p>}
         </Row>

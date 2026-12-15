@@ -34,12 +34,12 @@ export function SignIn({ refused }: { refused?: string }) {
                 </div>
                 {refused && (
                     <div className="note error" role="alert">
-                        {refused === "ACCOUNT_SUSPENDED" ? t("signIn.suspended") : t("signIn.notStaff")}{" "}
+                        {refused === "ACCOUNT_SUSPENDED" ? t("signIn.suspended") : refused === "UNAUTHENTICATED" ? t("signIn.sessionExpired") : t("signIn.notStaff")}{" "}
                         <button type="button" className="link" onClick={() => void signOut()}>{t("app.signOut")}</button>
                     </div>
                 )}
-                {!refused && authMode === "dev" && <DevSignIn />}
-                {!refused && authMode === "supabase" && !sent && (
+                {(!refused || refused === "UNAUTHENTICATED") && authMode === "dev" && <DevSignIn />}
+                {(!refused || refused === "UNAUTHENTICATED") && authMode === "supabase" && !sent && (
                     <form onSubmit={run(async () => { await sendCode(email.trim(), i18n.language); setSent(true); })}>
                         <label className="field"><span>{t("signIn.email")}</span>
                             <input type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
@@ -47,7 +47,7 @@ export function SignIn({ refused }: { refused?: string }) {
                         <button type="submit" className="primary" disabled={busy}>{busy ? t("signIn.sending") : t("signIn.sendCode")}</button>
                     </form>
                 )}
-                {!refused && authMode === "supabase" && sent && (
+                {(!refused || refused === "UNAUTHENTICATED") && authMode === "supabase" && sent && (
                     <form onSubmit={run(() => verifyCode(email.trim(), code.trim()))}>
                         <p className="muted" style={{ margin: 0 }}>{t("signIn.codeSent", { email })}</p>
                         <label className="field"><span>{t("signIn.code")}</span>

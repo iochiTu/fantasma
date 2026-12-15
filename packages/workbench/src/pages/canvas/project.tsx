@@ -101,6 +101,26 @@ export default function CanvasPage() {
     const navigate = useNavigate();
     const hydrated = useCanvasStore((state) => state.hydrated);
     const reloadVersion = useCanvasStore((state) => state.reloads[projectId] ?? 0);
+    const remoteUpdate = useCanvasStore((state) => state.remoteUpdates[projectId] ?? 0);
+    const seenRemoteRef = useRef({ projectId, version: remoteUpdate });
+    useEffect(() => {
+        if (seenRemoteRef.current.projectId !== projectId) {
+            seenRemoteRef.current = { projectId, version: remoteUpdate };
+            return;
+        }
+        if (remoteUpdate > seenRemoteRef.current.version) {
+            seenRemoteRef.current.version = remoteUpdate;
+            toast.info(t("workbench:cloud.sync.remoteUpdated"), {
+                ...workbenchMessageOptions.info,
+                id: `canvas-remote-update:${projectId}`,
+                duration: 15_000,
+                action: {
+                    label: t("workbench:cloud.sync.reload"),
+                    onClick: () => useCanvasStore.getState().applyRemoteUpdate(projectId),
+                },
+            });
+        }
+    }, [projectId, remoteUpdate]);
     const deletionStatus = useCanvasStore((state) => state.projectDeletions[projectId]);
     const exists = useCanvasStore((state) => state.projects.some((project) => project.id === projectId));
     const { deleteProjects } = useCanvasProjectActions(`canvas-deletion:${projectId}`);
@@ -454,14 +474,11 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
 
     const viewBounds = useMemo(() => {
         const padding = 280;
-        const rect = containerRef.current?.getBoundingClientRect();
-        const width = rect?.width || size.width;
-        const height = rect?.height || size.height;
+        const { width, height } = size;
         const left = -viewport.x / viewport.k - padding;
         const top = -viewport.y / viewport.k - padding;
         return { left, top, right: left + width / viewport.k + padding * 2, bottom: top + height / viewport.k + padding * 2 };
-        // `nodes` keeps the container rect re-read on node changes, matching the previous behaviour when the container resizes without a size update.
-    }, [nodes, size.height, size.width, viewport.k, viewport.x, viewport.y]);
+    }, [size, viewport.k, viewport.x, viewport.y]);
 
     const visibleNodes = useMemo(
         () => nodes.filter((node) => node.position.x + node.width > viewBounds.left && node.position.x < viewBounds.right && node.position.y + node.height > viewBounds.top && node.position.y < viewBounds.bottom),

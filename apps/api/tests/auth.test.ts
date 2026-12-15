@@ -116,7 +116,10 @@ test("config picks the sign-in mode and refuses unsafe production settings", () 
     assert.throws(() => loadConfig({ NODE_ENV: "production", SUPABASE_URL: PROJECT, MEDIA_SIGNING_SECRET: SECRET, PUBLIC_BASE_URL: "http://api.example" }), /PUBLIC_BASE_URL/);
     const safe = { NODE_ENV: "production", SUPABASE_URL: PROJECT, MEDIA_SIGNING_SECRET: SECRET, PUBLIC_BASE_URL: "https://api.example" };
     assert.throws(() => loadConfig(safe), /DATABASE_URL/);
-    const production = loadConfig({ ...safe, DATABASE_URL: "postgresql://db.example/fantasmai" });
+    assert.throws(() => loadConfig({ ...safe, DATABASE_URL: "postgresql://db.example/fantasmai" }), /CORS_ORIGINS/);
+    const production = loadConfig({ ...safe, DATABASE_URL: "postgresql://db.example/fantasmai", CORS_ORIGINS: "https://app.example" });
     assert.equal(production.production, true);
     assert.equal(production.databaseUrl, "postgresql://db.example/fantasmai");
+    assert.deepEqual(production.corsOrigins, ["https://app.example"]);
+    assert.equal(production.auth.mode === "supabase" && production.auth.allowLegacyHs256, undefined, "legacy HS256 off by default");
 });

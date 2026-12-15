@@ -3,33 +3,34 @@ import { formatNumber } from "@fantasmai/i18n";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { provideChannelSettings } from "@workbench/components/layout/config-channels";
+import { t as translate } from "@workbench/lib/i18n";
 import { catalogEntries, workbenchCapability } from "./channels";
 
-const SECTIONS = ["image", "video", "text"] as const;
+const SECTIONS = ["image", "video", "audio", "text"] as const;
 
-/** What a model costs, in the user's language: one line per price (video has one per resolution). */
-function usePrices(entry: ModelCatalogEntry): string[] {
-    const { t, i18n } = useTranslation(["workbench", "common"]);
-    const n = (value: number) => formatNumber(i18n.language, value);
+/** Formatted unit price lines for a model, usable inside or outside React. */
+export function formatModelPrices(entry: ModelCatalogEntry, language: string): string[] {
+    const n = (value: number) => formatNumber(language, value);
     const { pricing } = entry;
     switch (pricing.unit) {
-        case "image": return [t("cloud.modelsPage.price.image", { count: pricing.credits, credits: n(pricing.credits) })];
-        case "megapixel": return [t("cloud.modelsPage.price.megapixel", { count: pricing.credits, credits: n(pricing.credits) })];
-        case "character": return [t("cloud.modelsPage.price.character", { count: pricing.creditsPer1k, credits: n(pricing.creditsPer1k) })];
-        case "token": return [t("cloud.modelsPage.price.token", { input: n(pricing.inputPer1M), output: n(pricing.outputPer1M) })];
+        case "image": return [translate("workbench:cloud.modelsPage.price.image", { count: pricing.credits, credits: n(pricing.credits) })];
+        case "megapixel": return [translate("workbench:cloud.modelsPage.price.megapixel", { count: pricing.credits, credits: n(pricing.credits) })];
+        case "character": return [translate("workbench:cloud.modelsPage.price.character", { count: pricing.creditsPer1k, credits: n(pricing.creditsPer1k) })];
+        case "token": return [translate("workbench:cloud.modelsPage.price.token", { input: n(pricing.inputPer1M), output: n(pricing.outputPer1M) })];
         case "second": return Object.entries(pricing.creditsByResolution).map(([resolution, credits]) =>
-            t("cloud.modelsPage.price.second", { count: credits, credits: n(credits), resolution }));
+            translate("workbench:cloud.modelsPage.price.second", { count: credits, credits: n(credits), resolution }));
     }
 }
 
 function ModelRow({ entry }: { entry: ModelCatalogEntry }) {
-    const { t } = useTranslation(["workbench", "common"]);
-    const prices = usePrices(entry);
+    const { t, i18n } = useTranslation(["workbench", "common"]);
+    const prices = formatModelPrices(entry, i18n.language);
     return (
         <li className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-(--channel-line) py-3 last:border-b-0">
-            <span className="min-w-0">
-                <span className="text-sm font-medium">{entry.id}</span>
-                <span className="ml-2 text-xs text-(--channel-tertiary)">{t(`cloud.modelsPage.tiers.${entry.tier}`)}</span>
+            <span className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="text-sm font-medium">{entry.displayName}</span>
+                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-(--channel-secondary)">{t(`cloud.modelsPage.tiers.${entry.tier}`)}</span>
+                {entry.displayName !== entry.id ? <span className="font-mono text-xs text-(--channel-tertiary)">{entry.id}</span> : null}
             </span>
             <span className="text-right text-xs leading-5 text-(--channel-secondary) tabular-nums">
                 {entry.enabled ? prices.map((price) => <span key={price} className="block">{price}</span>) : t("cloud.modelsPage.unavailable")}

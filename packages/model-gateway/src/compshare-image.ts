@@ -127,5 +127,14 @@ export function createCompshareImageAdapter({
             }
             return { state: "pending" };
         },
+
+        async cancel(handle) {
+            if (!handle.taskId) return;
+            await fetch(endpoint(baseUrl, `image/v1/tasks/${encodeURIComponent(handle.taskId)}`), {
+                method: "DELETE",
+                headers,
+                signal: AbortSignal.timeout(10_000),
+            }).then((res) => res.body?.cancel()).catch(() => undefined);
+        },
     };
 }

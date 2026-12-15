@@ -1,8 +1,7 @@
-name: Docs Docker image
+name: Docs Docker image (upstream manual)
 
+# Kept as manual dispatch only so tags do not target upstream's registry.
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:

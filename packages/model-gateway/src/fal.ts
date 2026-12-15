@@ -63,8 +63,9 @@ export function createFalAdapter({ apiKey, baseUrl = "https://queue.fal.run", pr
             const requestId = asString(json.request_id);
             const statusUrl = asString(json.status_url);
             const responseUrl = asString(json.response_url);
+            const cancelUrl = asString(json.cancel_url);
             if (!requestId || !statusUrl || !responseUrl) throw new GatewayError("PROVIDER_FAILED", "queue answer has no request_id, status_url or response_url", { retryable: false });
-            return { requestId, statusUrl: checked(statusUrl), responseUrl: checked(responseUrl) };
+            return { requestId, statusUrl: checked(statusUrl), responseUrl: checked(responseUrl), ...(cancelUrl ? { cancelUrl: checked(cancelUrl) } : {}) };
         },
 
         async poll(handle): Promise<PollResult> {
@@ -95,6 +96,16 @@ export function createFalAdapter({ apiKey, baseUrl = "https://queue.fal.run", pr
             const output = result && parseOutput(result);
             if (!output) return { state: "failed", error: new GatewayError("PROVIDER_FAILED", "no image or video in the result", { retryable: false }) };
             return { state: "succeeded", output };
+        },
+
+        async cancel(handle) {
+            const target = handle.cancelUrl || (handle.statusUrl ? handle.statusUrl.replace(/\/status(?=\?|$)/, "/cancel") : "");
+            if (!target) return;
+            await fetch(checked(target), {
+                method: "PUT",
+                headers,
+                signal: AbortSignal.timeout(10_000),
+            }).then((res) => res.body?.cancel()).catch(() => undefined);
         },
     };
 

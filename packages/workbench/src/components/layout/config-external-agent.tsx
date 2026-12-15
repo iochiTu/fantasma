@@ -4,6 +4,7 @@ import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Copy } from "lucide-react";
 
 import { AgentBeam } from "@workbench/components/agent/agent-beam";
+import { useHostFeatures } from "@workbench/services/host-features";
 import { storage } from "@workbench/services/storage/runtime";
 import { useCopyText } from "@workbench/hooks/use-copy-text";
 import { useCanvasMcpStore } from "@workbench/stores/use-canvas-mcp-store";
@@ -13,6 +14,12 @@ const agentCommand = "npx -y @basketikun/infinite-canvas@latest serve";
 const npxMcp = { command: "npx", args: ["-y", "@basketikun/infinite-canvas@latest", "mcp"] };
 
 export function ConfigExternalAgent() {
+    const HostExternalAgent = useHostFeatures().externalAgentComponent;
+    if (HostExternalAgent) return <HostExternalAgent />;
+    return <LocalExternalAgent />;
+}
+
+function LocalExternalAgent() {
     const { t } = useTranslation(["workbench", "common"]);
     const copyText = useCopyText();
     const connected = useCanvasMcpStore((state) => state.connected);

@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.20
 # Fantasmai web app: upstream's static build served by nginx, in cloud mode. Build context: the repository
 # root (deploy/fly/deploy.sh web). The cloud settings are build args because Vite writes them into the
 # page; they are public values (the browser sees them anyway), set in deploy/fly/web.toml.
@@ -5,9 +6,13 @@
 FROM node:24-bookworm-slim AS build
 RUN npm install --global pnpm@12.6.0
 WORKDIR /app
-COPY . .
+# Keep source-only changes out of the dependency layer. Match pnpm-workspace.yaml.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents apps/*/package.json packages/*/package.json plugins/*/package.json ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store
+COPY . .
+ARG VITE_SENTRY_DSN
 ARG VITE_API_URL
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_PUBLISHABLE_KEY

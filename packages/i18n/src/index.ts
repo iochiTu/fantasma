@@ -1,16 +1,16 @@
 import i18next, { type i18n, type Module, type Newable, type ThirdPartyModule } from "i18next";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from "./config";
-import { NAMESPACES, resources, type Namespace } from "./resources";
+import type { Namespace } from "./resources";
 import "./types";
 
 export * from "./config";
 export * from "./format";
-export { NAMESPACES, resources, type Namespace, type SourceResources } from "./resources";
+export type { Namespace, SourceResources } from "./resources";
 export type { i18n as I18n } from "i18next";
 
 export type CreateI18nOptions = {
     locale: Locale;
-    /** Load only what this client needs, e.g. mobile skips "workbench". */
+    resources: Record<Locale, Record<string, Record<string, unknown>>>;
     namespaces?: readonly Namespace[];
     /** i18next plugins such as react-i18next's initReactI18next. */
     plugins?: readonly (Module | ThirdPartyModule | Newable<Module>)[];
@@ -21,7 +21,7 @@ export type CreateI18nOptions = {
  * Creates an isolated, synchronously initialized i18next instance with the bundled resources.
  * Every client (web, mobile, API) uses this so fallback, interpolation and plural rules match.
  */
-export function createI18n({ locale, namespaces = NAMESPACES, plugins = [], debug = false }: CreateI18nOptions): i18n {
+export function createI18n({ locale, resources, namespaces = Object.keys(resources.en) as Namespace[], plugins = [], debug = false }: CreateI18nOptions): i18n {
     const instance = i18next.createInstance();
     for (const plugin of plugins) instance.use(plugin);
     const picked = Object.fromEntries(SUPPORTED_LOCALES.map((tag) => [tag, Object.fromEntries(namespaces.map((ns) => [ns, resources[tag][ns]]))]));

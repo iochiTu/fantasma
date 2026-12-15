@@ -13,9 +13,10 @@ import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from "r
 import { useTranslation } from "react-i18next";
 import { ApiClientError, api, errorCode } from "../api";
 import { AiConsentGate } from "../components/aiConsent";
-import { AssetPreview, MediaActions } from "../components/media";
+import { AssetAudioPlayer, AssetPreview, MediaActions } from "../components/media";
 import { BuyCreditsLink } from "../components/credits";
-import { Card, Chip, EmptyState, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
+import { IconButton } from "../components/story";
+import { Card, Chip, confirmDestructive, EmptyState, ErrorBanner, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
 import { registerForPush, useWatchedJobs } from "../push";
 import { queryClient, queryKeys, useJobs, useMe, useModels } from "../queries";
 import { discardShortStory, newShotId, updateShortStory, updateShot, useShortStory, type ShortStory, type StoryShot } from "../shortStory";
@@ -36,7 +37,7 @@ function shotState(shot: StoryShot, jobs: Map<string, GenerationJob>): ShotState
         if (job.status === "canceled") return "canceled";
         return "running";
     }
-    return shot.waiting ? "waiting" : "draft";
+    return shot.pendingKey ? "waiting" : "draft";
 }
 
 function clipRequest(story: ShortStory, shot: StoryShot): VideoGenerationRequest {
@@ -48,8 +49,8 @@ function clipRequest(story: ShortStory, shot: StoryShot): VideoGenerationRequest
 
 const isStale = (shot: StoryShot) => Boolean(shot.take && (shot.take.prompt !== shot.prompt.trim() || shot.take.durationSec !== shot.durationSec));
 
-function ShotCard({ story, shot, index, state, job, durations }: {
-    story: ShortStory; shot: StoryShot; index: number; state: ShotState; job?: GenerationJob; durations: number[];
+function ShotCard({ story, shot, index, state, job, durations, retakeCost }: {
+    story: ShortStory; shot: StoryShot; index: number; state: ShotState; job?: GenerationJob; durations: number[]; retakeCost?: number;
 }) {
     const { t, i18n } = useTranslation(["mobile", "common", "story", "errors"]);
     const theme = useTheme();
@@ -120,19 +121,13 @@ function ShotCard({ story, shot, index, state, job, durations }: {
                 </Text> : null}
         {state === "done" && isStale(shot) ? <Text style={{ color: theme.text, fontSize: 13 }}>{t("shortStory.stale")}</Text> : null}
         {state === "done" || state === "failed" || state === "canceled" ? <TextButton
-            label={state === "done" ? t("shortStory.retake") : t("common:actions.retry")}
+            label={retakeCost !== undefined
+                ? t(state === "done" ? "shortStory.retakeCost" : "shortStory.retryCost", { credits: t("common:credits.amount", { count: retakeCost }) })
+                : state === "done" ? t("shortStory.retake") : t("common:actions.retry")}
             disabled={!shot.prompt.trim()}
-            onPress={() => updateShot(shot.id, (current) => ({ ...current, jobId: undefined, take: undefined, waiting: true }))}
+            onPress={() => updateShot(shot.id, (current) => ({ ...current, jobId: undefined, take: undefined, pendingKey: newShotId() }))}
         /> : null}
     </Card>;
-}
-
-function IconButton({ icon, label, onPress, disabled }: { icon: "chevron-up" | "chevron-down" | "trash-outline"; label: string; onPress: () => void; disabled?: boolean }) {
-    const theme = useTheme();
-    return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: Boolean(disabled) }} disabled={disabled} onPress={onPress} hitSlop={8}
-        style={({ pressed }) => ({ padding: 4, opacity: disabled ? 0.3 : pressed ? 0.6 : 1 })}>
-        <Ionicons name={icon} size={20} color={theme.text} />
-    </Pressable>;
 }
 
 /** Short story (PLAN.md §6.2): edit the drafted shots, make a clip for each, then join them into one video. */
@@ -153,31 +148,51 @@ function ShortStoryEditor() {
     const states = new Map(story?.shots.map((shot) => [shot.id, shotState(shot, jobs)]) ?? []);
     useWatchedJobs([story?.renderJobId]);
     const [startError, setStartError] = useState<ReturnType<typeof errorCode>>();
-    const [confirmDiscard, setConfirmDiscard] = useState(false);
 
     // Starts waiting shots a few at a time. Reopening the app picks up where it stopped: the jobs are on the server.
     const starting = useRef(new Set<string>());
     const [tick, setTick] = useState(0);
+    const retries = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+    useEffect(() => {
+        const pending = retries.current;
+        const submitted = starting.current;
+        return () => {
+            for (const timer of pending.values()) clearTimeout(timer);
+            pending.clear();
+            submitted.clear();
+        };
+    }, []);
     useEffect(() => {
         if (!story) return;
         const active = story.shots.filter((shot) => states.get(shot.id) === "running").length + starting.current.size;
-        const next = story.shots.filter((shot) => shot.waiting && !shot.jobId && !starting.current.has(shot.id)).slice(0, Math.max(0, MAX_PARALLEL - active));
+        const next = story.shots.filter((shot) => shot.pendingKey && !shot.jobId && !starting.current.has(shot.pendingKey) && !retries.current.has(shot.pendingKey)).slice(0, Math.max(0, MAX_PARALLEL - active));
         for (const shot of next) {
-            starting.current.add(shot.id);
+            const key = shot.pendingKey!;
+            starting.current.add(key);
             const request = clipRequest(story, shot);
-            api.createGeneration(request).then(({ job }) => {
+            api.createGeneration(request, key).then(({ job }) => {
+                if (!starting.current.has(key)) return;
                 queryClient.setQueryData(queryKeys.job(job.id), { job });
                 void queryClient.invalidateQueries({ queryKey: queryKeys.me });
-                updateShot(shot.id, (current) => ({ ...current, jobId: job.id, waiting: false, take: { prompt: request.prompt, durationSec: shot.durationSec } }));
+                void queryClient.invalidateQueries({ queryKey: queryKeys.activeJobs });
+                updateShot(shot.id, (current) => current.pendingKey === key
+                    ? { ...current, jobId: job.id, pendingKey: undefined, take: { prompt: request.prompt, durationSec: shot.durationSec } }
+                    : current);
             }).catch((error: unknown) => {
+                if (!starting.current.has(key)) return;
                 const code = errorCode(error);
                 // Too many running, or offline: try again shortly. Anything else needs the user.
-                if (code === "RATE_LIMITED" || code === "NETWORK") return void setTimeout(() => setTick((value) => value + 1), 5000);
-                updateShot(shot.id, (current) => ({ ...current, waiting: false }));
+                if (code === "RATE_LIMITED" || code === "NETWORK") {
+                    retries.current.set(key, setTimeout(() => {
+                        retries.current.delete(key);
+                        setTick((value) => value + 1);
+                    }, 5000));
+                    return;
+                }
+                updateShot(shot.id, (current) => current.pendingKey === key ? { ...current, pendingKey: undefined } : current);
                 setStartError(code);
             }).finally(() => {
-                starting.current.delete(shot.id);
-                setTick((value) => value + 1);
+                if (starting.current.delete(key) && !retries.current.has(key)) setTick((value) => value + 1);
             });
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -240,7 +255,10 @@ function ShortStoryEditor() {
     // The server's FFmpeg can't burn in captions (no libass): say so, rather than "some fields are invalid".
     const captionsUnavailable = render.error instanceof ApiClientError && Boolean(render.error.fields?.captions?.includes("unsupported"));
 
-    return <Screen>
+    return <Screen banner={failure ? <View>
+        <ErrorBanner>{captionsUnavailable ? t("shortStory.captionsUnavailable") : t(`errors:${failure}`)}</ErrorBanner>
+        {failure === "INSUFFICIENT_CREDITS" ? <BuyCreditsLink /> : null}
+    </View> : null}>
         <View style={{ gap: space.xs }}>
             <TextInput
                 value={story.title}
@@ -260,7 +278,8 @@ function ShortStoryEditor() {
         </View>
 
         {story.shots.map((shot, index) => <ShotCard key={shot.id} story={story} shot={shot} index={index} state={states.get(shot.id)!}
-            job={shot.jobId ? jobs.get(shot.jobId) : undefined} durations={durations} />)}
+            job={shot.jobId ? jobs.get(shot.jobId) : undefined} durations={durations}
+            retakeCost={model ? (estimateCredits(model, clipRequest(story, shot)) ?? undefined) : undefined} />)}
         {story.shots.length < SHORT_LIMITS.maxShots ? <Row style={{ justifyContent: "center" }}>
             <Chip icon="add" label={t("shortStory.addShot")} onPress={() => updateShortStory((current) => ({
                 ...current, shots: [...current.shots, { id: newShotId(), prompt: "", caption: "", durationSec: snapDuration(6, durations) }],
@@ -272,7 +291,7 @@ function ShortStoryEditor() {
                 <Text style={{ color: theme.text, fontSize: 15 }}>{t("shortStory.progress", { done: story.shots.filter((shot) => states.get(shot.id) === "done").length, total: story.shots.length })}</Text>
                 <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("shortStory.generatingHint")}</Text>
                 <TextButton label={stop.isPending ? t("short.stopping") : t("short.stop")} disabled={stop.isPending} onPress={() => {
-                    updateShortStory((current) => ({ ...current, shots: current.shots.map((shot) => ({ ...shot, waiting: false })) }));
+                    updateShortStory((current) => ({ ...current, shots: current.shots.map((shot) => ({ ...shot, pendingKey: undefined })) }));
                     stop.mutate(inFlight.flatMap((shot) => (shot.jobId && states.get(shot.id) === "running" ? [shot.jobId] : [])));
                 }} />
             </View> : null}
@@ -282,12 +301,12 @@ function ShortStoryEditor() {
                 onPress={() => {
                     setStartError(undefined);
                     const ids = new Set(needClips.map((shot) => shot.id));
-                    updateShortStory((current) => ({ ...current, shots: current.shots.map((shot) => (ids.has(shot.id) ? { ...shot, jobId: undefined, take: undefined, waiting: true } : shot)) }));
+                    updateShortStory((current) => ({ ...current, shots: current.shots.map((shot) => (ids.has(shot.id) ? { ...shot, jobId: undefined, take: undefined, pendingKey: newShotId() } : shot)) }));
                 }}
             /> : null}
             {missingPrompt ? <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("shortStory.missingPrompt")}</Text>
                 : available !== undefined && available < clipCost ? <>
-                    <Text style={{ color: theme.text, fontSize: 13, textAlign: "center" }}>{t("errors:INSUFFICIENT_CREDITS")}</Text>
+                    <Text style={{ color: theme.danger, fontSize: 13, textAlign: "center" }}>{t("errors:INSUFFICIENT_CREDITS")}</Text>
                     <BuyCreditsLink />
                 </> : null}
         </Card> : <Card>
@@ -300,6 +319,7 @@ function ShortStoryEditor() {
                     : <Chip icon="musical-notes-outline" label={music.isPending ? t("shortStory.uploadingMusic") : t("shortStory.addMusic")}
                         onPress={music.isPending || picking ? undefined : () => void pickMusic()} />}
             </Row>
+            {story.music ? <AssetAudioPlayer assetId={story.music.assetId} label={story.music.name} /> : null}
             <Text style={{ color: theme.textMuted, fontSize: 12 }}>{t("shortStory.musicHint")}</Text>
             {video ? <View style={{ gap: space.sm }}>
                 <AssetPreview asset={video} fallbackAspect={9 / 16} />
@@ -308,27 +328,27 @@ function ShortStoryEditor() {
                 <ActivityIndicator color={theme.text} />
                 <Text style={{ color: theme.text, fontSize: 15 }}>{t("shortStory.rendering")}</Text>
                 <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("shortStory.renderHint")}</Text>
-            </View> : <PrimaryButton
-                label={t("shortStory.render", { credits: credits(renderCost) })}
-                disabled={available !== undefined && available < renderCost}
-                onPress={() => {
-                    // The render runs on the server whether or not the app stays open: offer a notification for when it's done.
-                    void registerForPush({ account: story.owner, ask: true });
-                    render.mutate({ ...shortRenderRequest({ title: story.title || story.idea, aspectRatio: story.aspectRatio, clips, captions: story.captions, musicAssetId: story.music?.assetId }), notify: true });
-                }}
-            />}
+            </View> : <>
+                <PrimaryButton
+                    label={t("shortStory.render", { credits: credits(renderCost) })}
+                    disabled={available !== undefined && available < renderCost}
+                    onPress={() => {
+                        // The render runs on the server whether or not the app stays open: offer a notification for when it's done.
+                        void registerForPush({ account: story.owner, ask: true });
+                        render.mutate({ ...shortRenderRequest({ title: story.title || story.idea, aspectRatio: story.aspectRatio, clips, captions: story.captions, musicAssetId: story.music?.assetId }), notify: true });
+                    }}
+                />
+                {available !== undefined && available < renderCost ? <>
+                    <Text style={{ color: theme.danger, fontSize: 13, textAlign: "center" }}>{t("errors:INSUFFICIENT_CREDITS")}</Text>
+                    <BuyCreditsLink />
+                </> : null}
+            </>}
         </Card>}
 
-        {failure ? <Text accessibilityLiveRegion="polite" style={{ color: theme.text, fontSize: 14, textAlign: "center" }}>
-            {captionsUnavailable ? t("shortStory.captionsUnavailable") : t(`errors:${failure}`)}
-        </Text> : null}
-        <TextButton
-            label={confirmDiscard ? t("shortStory.confirmDiscard") : t("shortStory.newShort")}
-            onPress={() => {
-                if (!confirmDiscard) return setConfirmDiscard(true);
+        <TextButton label={t("shortStory.newShort")} onPress={() =>
+            confirmDestructive(t("shortStory.newShort"), t("shortStory.confirmDiscard"), t("shortStory.newShort"), () => {
                 discardShortStory();
                 router.replace("/short");
-            }}
-        />
+            })} />
     </Screen>;
 }

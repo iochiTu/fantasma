@@ -1,4 +1,5 @@
-import { FileText, Images, Maximize2, MessageSquare } from "lucide-react";
+import { Clapperboard, FileText, Images, Maximize2, MessageSquare } from "lucide-react";
+import { cloudEnabled } from "./cloud/config";
 
 export const navigationTools = [
     {
@@ -13,6 +14,12 @@ export const navigationTools = [
         labelKey: "nav.create",
         icon: MessageSquare,
     },
+    ...(cloudEnabled ? [{
+        slug: "stories",
+        label: "Stories",
+        labelKey: "cloud.stories.title",
+        icon: Clapperboard,
+    }] as const : []),
     {
         slug: "assets",
         label: "Assets",

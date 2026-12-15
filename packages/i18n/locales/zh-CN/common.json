@@ -52,11 +52,45 @@
     "amount_other": "{{count}} 积分",
     "available": "可用 {{credits}}",
     "held": "{{credits}} 正被进行中的任务占用",
-    "packName_other": "{{credits}} Fantasmai 积分"
+    "packName_other": "{{credits}} Fantasmai 积分",
+    "openBilling": "积分余额 — 查看充值与明细",
+    "buyAction": "购买积分",
+    "tabs": {
+      "buy": "充值",
+      "usage": "使用明细",
+      "purchases": "购买记录"
+    },
+    "reasons": {
+      "signup_grant": "注册赠送积分",
+      "generation": "AI 生成消费",
+      "refund": "生成退回积分",
+      "purchase": "充值积分包",
+      "purchase_refund": "充值退款扣回",
+      "adjustment": "账户积分调整",
+      "referral_bonus": "受邀奖励积分",
+      "referral_reward": "邀请好友奖励"
+    },
+    "purchaseStatus": {
+      "pending": "处理中",
+      "paid": "已支付",
+      "expired": "已过期",
+      "failed": "失败",
+      "refunded": "已退款"
+    },
+    "emptyUsage": "暂无积分变动记录。",
+    "emptyPurchases": "暂无购买记录。",
+    "loadMore": "加载更多",
+    "guide": {
+      "title": "积分参考消耗",
+      "image": "图片生成：{{credits}} 起",
+      "video": "6 秒视频片段：{{credits}} 起",
+      "audio": "语音配音（每千字）：{{credits}} 起",
+      "render": "1 分钟视频合成：{{credits}}"
+    }
   },
   "referral": {
     "title": "邀请好友",
-    "pitch": "好友使用你的邀请码注册可获得 {{bonus}}。好友完成首次创作后，你将获得 {{reward}}。",
+    "pitch": "好友使用你的邀请码注册可获得 {{bonus}}。好友完成首次充值后，你将获得 {{reward}}。",
     "yourCode": "你的邀请码",
     "copyCode": "复制邀请码",
     "copyLink": "复制邀请链接",
@@ -64,7 +98,7 @@
     "share": "分享邀请",
     "shareMessage": "和我一起用 Fantasmai，注册即得 {{bonus}}，用 AI 创作图片和视频。使用我的邀请码 {{code}}。",
     "invited_other": "已有 {{count}} 位好友加入",
-    "waiting_other": "{{count}} 位好友尚未完成首次创作",
+    "waiting_other": "{{count}} 位好友尚未完成首次充值",
     "earned": "已获得 {{credits}}",
     "capReached": "你已达到 {{max}} 次邀请奖励上限。你邀请的好友仍可获得注册奖励。",
     "haveCode": "有邀请码吗？",
@@ -89,6 +123,22 @@
       "render": "你的短故事未能完成",
       "audio": "配音生成失败"
     },
-    "tapToOpen": "点按即可查看。"
+    "tapToOpen": "点按即可查看。",
+    "batchReady": "你的故事批量任务已完成",
+    "batchFailed": "你的故事批量任务已停止",
+    "batchSummary": "已完成 {{done}} / {{total}}"
+  },
+  "jobs": {
+    "title": "进行中的任务",
+    "active_other": "{{count}} 个进行中",
+    "empty": "暂无进行中的任务。",
+    "stop": "停止",
+    "stopping": "正在停止…",
+    "kinds": {
+      "image": "图片",
+      "video": "视频",
+      "audio": "语音",
+      "render": "合成"
+    }
   }
 }

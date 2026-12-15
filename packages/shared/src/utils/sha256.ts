@@ -1,4 +1,5 @@
 export async function sha256(bytes: ArrayBuffer) {
+    // eslint-disable-next-line no-restricted-globals -- 浏览器和本地服务共用标准 Web Crypto 摘要算法。
     const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     return Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }

@@ -1,3 +1,4 @@
+import type { ModelCatalogEntry } from "./catalog";
 import { z } from "zod";
 import type { CreditBalance, CreditEntry } from "./credits";
 import type { ApiErrorCode } from "./errors";
@@ -13,7 +14,7 @@ export const STAFF_ROLES = ["admin", "operator"] as const;
 export const staffRoleSchema = z.enum(STAFF_ROLES);
 export type StaffRole = z.infer<typeof staffRoleSchema>;
 
-export const ADMIN_PERMISSIONS = ["read", "suspend", "cancel_jobs", "reports", "credits", "roles"] as const;
+export const ADMIN_PERMISSIONS = ["read", "suspend", "cancel_jobs", "reports", "credits", "roles", "revoke", "refund", "models"] as const;
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];
 
 export const ROLE_PERMISSIONS: Record<StaffRole, readonly AdminPermission[]> = {
@@ -32,7 +33,7 @@ export type AdminMe = {
     permissions: AdminPermission[];
 };
 
-/** One UTC-or-given-timezone day of the dashboard's chart. */
+/** One bucket of the dashboard's charts, in the given time zone: a day ("2026-12-14"), or an hour ("2026-12-14T09"). */
 export type AdminDay = {
     date: string;
     signups: number;
@@ -40,22 +41,42 @@ export type AdminDay = {
     jobs: number;
     failedJobs: number;
     textRequests: number;
+    failedTextRequests: number;
     promptTokens: number;
     completionTokens: number;
     creditsSpent: number;
+    providerCostMicrousd: number;
 };
 
 export type AdminOverview = {
     from: string;
     to: string;
     timeZone: string;
+    /** Hours for a one-day range, days otherwise. */
+    bucket: "day" | "hour";
     users: { total: number; new: number; active: number; suspended: number; staff: number };
     jobs: { total: number; succeeded: number; failed: number; canceled: number; open: number; credits: number };
     text: { requests: number; failed: number; promptTokens: number; completionTokens: number; credits: number };
     purchases: { paid: number; refunded: number; credits: number; revenue: { currency: string; amount: number }[] };
     /** Credits granted for free in the range: signup grants, referral bonuses, staff adjustments. */
+    /** What providers reported charging (millionths of a US dollar), and how many finished requests they priced. */
+    providerCost: { microusd: number; priced: number; unpriced: number };
     creditsGranted: number;
     openReports: number;
+    /** The same totals for the period before, as far into it as now is into this one. */
+    previous: {
+        from: string;
+        to: string;
+        newUsers: number;
+        activeUsers: number;
+        jobs: number;
+        failedJobs: number;
+        textRequests: number;
+        tokens: number;
+        creditsSpent: number;
+        providerCostMicrousd: number;
+    };
+    /** Every bucket of the range, empty ones included. */
     days: AdminDay[];
 };
 
@@ -76,6 +97,8 @@ export type AdminUsageRow = {
     promptTokens: number;
     completionTokens: number;
     credits: number;
+    /** What the providers reported charging, in millionths of a US dollar (requests they priced only). */
+    costMicrousd: number;
 };
 
 export type AdminUsage = { from: string; to: string; groupBy: AdminUsageGroup; rows: AdminUsageRow[] };
@@ -121,6 +144,8 @@ export type AdminPurchase = {
     createdAt: string;
     paidAt?: string;
     refundedAt?: string;
+    transactionId?: string;
+    refundable?: boolean;
 };
 
 export type AdminUserDetail = {
@@ -131,6 +156,9 @@ export type AdminUserDetail = {
     apiKeys: AdminApiKey[];
     purchases: AdminPurchase[];
 };
+
+export type AdminLedgerEntry = CreditEntry & { note?: string };
+export type AdminItem = { id: string; label: string; createdAt: string; jobId?: string };
 
 export type AdminJobTask = { idx: number; provider: string; status: string; attempts: number; errorCode?: string; errorDetail?: string };
 
@@ -150,8 +178,14 @@ export type AdminJob = {
     createdAt: string;
     finishedAt?: string;
     durationMs?: number;
+    /** What the provider reported charging, once every task has a price (millionths of a US dollar). */
+    providerCostMicrousd?: number;
     tasks: AdminJobTask[];
 };
+
+/** Why a text request ran: a chat completion, or moderation of a prompt, an image or a video. */
+export const TEXT_PURPOSES = ["chat", "prompt", "image", "video"] as const;
+export type TextPurpose = (typeof TEXT_PURPOSES)[number];
 
 export type AdminTextRequest = {
     id: string;
@@ -168,6 +202,8 @@ export type AdminTextRequest = {
     errorCode?: string;
     durationMs: number;
     createdAt: string;
+    purpose: TextPurpose;
+    providerCostMicrousd?: number;
 };
 
 export const ADMIN_REPORT_STATUSES = ["open", "resolved", "dismissed"] as const;
@@ -179,7 +215,7 @@ export type AdminReport = {
     userEmail?: string;
     assetId: string;
     /** A short-lived link to the reported file while it still exists. */
-    asset?: { kind: string; url: string; ownerId: string };
+    asset?: { kind: string; url: string; ownerId: string; ownerEmail?: string };
     jobId?: string;
     modelId?: string;
     prompt?: string;
@@ -189,9 +225,11 @@ export type AdminReport = {
     createdAt: string;
     resolvedAt?: string;
     resolvedBy?: string;
+    resolutionNote?: string;
+    refundableCredits?: number;
 };
 
-export const ADMIN_ACTIONS = ["credits.adjust", "user.suspend", "user.unsuspend", "user.role", "job.cancel", "report.resolve", "report.dismiss", "asset.remove"] as const;
+export const ADMIN_ACTIONS = ["credits.adjust", "user.suspend", "user.unsuspend", "user.role", "job.cancel", "report.resolve", "report.dismiss", "asset.remove", "key.revoke", "purchase.refund", "report.refund", "model.toggle"] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 
 export type AdminAuditEntry = {
@@ -211,7 +249,17 @@ export type AdminSystem = {
     storage: "bucket" | "disk" | "memory";
     renders: boolean;
     payments: { web: boolean; store: boolean };
-    models: { id: string; kind: string; displayName: string; enabled: boolean; provider?: string; tier?: string }[];
+    models: (ModelCatalogEntry & { kind: string; providerModel: string; configured: boolean })[];
+    workerAt?: string;
+    databaseMs: number;
+    waitingClients: number;
+    bucketReachable?: boolean;
+    renderFailures: number;
+    queueLagMs: number;
+    mediaModeration: boolean;
+    providers: { provider: string; hours: number; requests: number; failed: number; p95Ms: number }[];
+    /** Provider spend in the last 24 hours against the usual day, and the alert's settings (SPEND_ALERT_*). */
+    spend: { last24hMicrousd: number; dailyAverageMicrousd: number; anomalous: boolean; ratio: number; minimumMicrousd: number };
     queue: { queuedJobs: number; runningJobs: number; dueTasks: number; submittedTasks: number; oldestOpenAt?: string };
     limits: { signupCredits: number; maxActiveJobsPerUser: number; maxActiveTextPerUser: number };
 };

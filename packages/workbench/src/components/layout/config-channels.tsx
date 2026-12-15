@@ -155,7 +155,7 @@ function ChannelSponsorPicker({ onPick }: { onPick: (sponsor: ChannelSponsor) =>
                         <span className="flex h-10 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg px-2 dark:bg-stone-200"><img src={sponsor.logo} alt="" fetchPriority="high" className="h-7 max-w-full object-contain" /></span>
                         <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-semibold">{sponsor.name}</span>
-                            <span className="mt-0.5 block truncate text-xs text-(--channel-secondary)">{sponsorHost(sponsor.baseUrl)} · {t(`channels.sponsorDescriptions.${sponsor.id}` as never, { defaultValue: sponsor.description })}</span>
+                            <span className="mt-0.5 block truncate text-xs text-(--channel-secondary)">{sponsorHost(sponsor.baseUrl)} · {sponsor.description}</span>
                         </span>
                     </button>
                     <div className="mr-3 flex shrink-0 items-center gap-2">

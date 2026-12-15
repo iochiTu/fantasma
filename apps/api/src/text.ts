@@ -9,32 +9,66 @@ import type { Store, UserRow } from "./store";
 
 type Json = Record<string, unknown>;
 
+/** Allowed function tool definition: rejects provider-hosted billable tools such as web_search_preview. */
+const chatToolSchema = z.object({
+    type: z.literal("function"),
+    function: z.object({
+        name: z.string().min(1).max(128),
+        description: z.string().optional(),
+        parameters: z.record(z.string(), z.unknown()).optional(),
+        strict: z.boolean().optional(),
+    }),
+});
+
 /**
  * POST /v1/chat/completions takes the OpenAI Chat Completions format, so any OpenAI client or SDK can
- * use it with a Fantasmai model id. Fields not listed here (tools, response_format, reasoning_effort…)
- * pass through to the provider.
+ * use it with a Fantasmai model id. Only safe, allowlisted fields are forwarded to the provider (preventing
+ * OpenRouter/OpenAI side-channel plugins, modalities, model overrides, or usage suppression).
  */
 export const chatCompletionRequestSchema = z.object({
     model: z.string().min(1),
-    messages: z.array(z.object({ role: z.enum(["system", "developer", "user", "assistant", "tool"]) }).passthrough()).min(1).max(1_000),
+    messages: z.array(z.object({
+        role: z.enum(["system", "developer", "user", "assistant", "tool"]),
+        content: z.unknown().optional(),
+        name: z.string().optional(),
+        tool_call_id: z.string().optional(),
+        tool_calls: z.array(z.unknown()).optional(),
+    })).min(1).max(1_000),
     stream: z.boolean().optional(),
     max_tokens: z.number().int().positive().optional(),
     max_completion_tokens: z.number().int().positive().optional(),
     n: z.literal(1).optional(),
-}).passthrough();
+    temperature: z.number().min(0).max(2).optional(),
+    top_p: z.number().min(0).max(1).optional(),
+    stop: z.union([z.string(), z.array(z.string()).max(4)]).optional(),
+    presence_penalty: z.number().min(-2).max(2).optional(),
+    frequency_penalty: z.number().min(-2).max(2).optional(),
+    seed: z.number().int().optional(),
+    response_format: z.record(z.string(), z.unknown()).optional(),
+    tools: z.array(chatToolSchema).max(128).optional(),
+    tool_choice: z.union([z.enum(["none", "auto", "required"]), z.object({ type: z.literal("function"), function: z.object({ name: z.string() }) })]).optional(),
+    parallel_tool_calls: z.boolean().optional(),
+    reasoning_effort: z.enum(["low", "medium", "high"]).optional(),
+});
 
 /** Tokens an image in a message counts as, for the hold. Providers charge roughly this for a large image. */
 const IMAGE_TOKENS = 1_600;
 /** A request that outlives this stops holding credits, even if its charge never gets written. */
 const HOLD_TTL_MS = 15 * 60_000;
 
-/** A rough upper estimate of prompt tokens: text at three characters per token, images at a flat rate. */
+/** Upper estimate of prompt tokens: ASCII at 3 chars/token, non-ASCII (CJK/emoji) at 1 char/token, images flat. */
 export function estimatePromptTokens(body: Json): number {
-    let characters = 0, images = 0;
+    let ascii = 0, nonAscii = 0, images = 0;
+    const countString = (text: string) => {
+        for (let i = 0; i < text.length; i++) {
+            if (text.charCodeAt(i) > 0x7f) nonAscii++;
+            else ascii++;
+        }
+    };
     const visit = (value: unknown): void => {
         if (typeof value === "string") {
             if (value.startsWith("data:")) images++;
-            else characters += value.length;
+            else countString(value);
         } else if (Array.isArray(value)) value.forEach(visit);
         else if (value && typeof value === "object") {
             const object = value as Json;
@@ -44,7 +78,7 @@ export function estimatePromptTokens(body: Json): number {
     };
     visit(body.messages);
     visit(body.tools);
-    return Math.ceil(characters / 3) + images * IMAGE_TOKENS;
+    return Math.ceil(ascii / 3) + nonAscii + images * IMAGE_TOKENS;
 }
 
 /** Output written so far, for charging when the provider didn't report usage (or the request stopped early). */
@@ -87,6 +121,7 @@ export class TextService {
     async prepare(user: UserRow, input: unknown, { apiKeyId }: { apiKeyId?: string } = {}): Promise<PreparedChat> {
         const { store, catalog, config } = this.deps;
         const body = chatCompletionRequestSchema.parse(input);
+        await catalog.refresh();
         const model = catalog.get(body.model);
         if (!model?.enabled || model.kind !== "text") throw new ApiError("MODEL_UNAVAILABLE");
         const provider = catalog.chat(model.provider);
@@ -100,11 +135,16 @@ export class TextService {
         const held = await store.holdCredits({ userId: user.id, credits: hold, maxActive: config.maxActiveTextPerUser, ttlMs: HOLD_TTL_MS, apiKeyId });
         if (!held.ok) throw new ApiError(held.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS" : held.reason === "key_limit" ? "API_KEY_LIMIT_REACHED" : "RATE_LIMITED");
 
-        const { model: _id, max_tokens: _max, max_completion_tokens: _maxCompletion, stream_options: _options, user: _user, n: _n, ...rest } = body;
+        const { model: _id, max_tokens: _max, max_completion_tokens: _maxCompletion, n: _n, ...rest } = body;
         // OpenAI's reasoning models only take max_completion_tokens; everyone else knows max_tokens.
         const limitField = model.provider === "openai" || body.max_completion_tokens !== undefined ? "max_completion_tokens" : "max_tokens";
         const request: ChatRequest = { ...rest, model: model.providerModel, [limitField]: maxTokens, user: user.id };
         return { userId: user.id, model, provider, request, holdId: held.holdId, promptEstimate, startedAt: this.now(), apiKeyId };
+    }
+
+    /** Releases an unused credit hold (e.g. when prompt moderation rejects the request before calling the model). */
+    async cancelHold(chat: PreparedChat): Promise<void> {
+        await this.deps.store.settleHold(chat.holdId, chat.userId, 0);
     }
 
     /** A whole completion, with the model id the client asked for. */
@@ -158,6 +198,8 @@ export class TextService {
             apiKeyId: chat.apiKeyId,
             modelId: chat.model.id,
             provider: chat.model.provider,
+            providerCostMicrousd: chat.model.provider === "openrouter" && usage?.cost !== undefined && usage.cost >= 0 && Number.isSafeInteger(Math.round(usage.cost * 1e6))
+                ? Math.round(usage.cost * 1e6) : undefined,
             promptTokens: used?.promptTokens ?? 0,
             completionTokens: used?.completionTokens ?? 0,
             estimated: !usage && Boolean(used),

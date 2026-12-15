@@ -49,7 +49,8 @@
       "unknown": "No se pudo iniciar sesión. Inténtalo de nuevo."
     },
     "notStaff": "Esta cuenta no es del equipo. Pide a un administrador que le asigne un rol y vuelve a iniciar sesión.",
-    "suspended": "Esta cuenta está suspendida."
+    "suspended": "Esta cuenta está suspendida.",
+    "sessionExpired": "Tu sesión expiró. Vuelve a iniciar sesión para continuar."
   },
   "common": {
     "refresh": "Actualizar",
@@ -81,7 +82,9 @@
     "showChart": "Ver como gráfico",
     "date": "Fecha",
     "total": "Total",
-    "legend": "Leyenda"
+    "legend": "Leyenda",
+    "time": "Hora",
+    "empty": "Sin datos en este periodo"
   },
   "overview": {
     "title": "Resumen",
@@ -103,23 +106,44 @@
       "revenueNone": "Sin ventas",
       "purchases_one": "{{formatted}} pagada · {{refunded}} reembolsadas",
       "purchases_other": "{{formatted}} pagadas · {{refunded}} reembolsadas",
-      "openJobs": "En curso ahora",
+      "openJobs": "En cola y en curso",
       "openReports": "Denuncias abiertas",
       "suspended_one": "{{formatted}} suspendida",
-      "suspended_other": "{{formatted}} suspendidas"
+      "suspended_other": "{{formatted}} suspendidas",
+      "providerCost": "Costo de proveedores",
+      "margin": "{{margin}} tras costos de proveedores (ventas en USD)",
+      "marginNone": "Sin ventas en USD para comparar",
+      "priced": "{{priced}} de {{total}} solicitudes finalizadas con precio"
     },
     "charts": {
-      "tokens": "Tokens por día",
-      "credits": "Créditos gastados por día",
-      "activeUsers": "Usuarios activos por día",
-      "jobs": "Generaciones por día"
+      "tokens": "Tokens",
+      "credits": "Créditos gastados",
+      "activeUsers": "Usuarios activos",
+      "jobs": "Generaciones",
+      "perDay": "{{title}} por día",
+      "perHour": "{{title}} por hora",
+      "failureRate": "Tasa de errores",
+      "signups": "Registros",
+      "textRequests": "Solicitudes de texto",
+      "providerCost": "Costo de proveedores"
     },
     "series": {
       "prompt": "Tokens de entrada",
       "completion": "Tokens de salida",
       "credits": "Créditos gastados",
       "activeUsers": "Usuarios activos",
-      "jobs": "Generaciones"
+      "jobs": "Generaciones",
+      "failureRate": "Generaciones y solicitudes de texto fallidas",
+      "signups": "Registros",
+      "textRequests": "Solicitudes de texto",
+      "providerCost": "Costo de proveedores"
+    },
+    "delta": {
+      "up": "Sube {{pct}}",
+      "down": "Baja {{pct}}",
+      "same": "Sin cambios",
+      "new": "Nuevo",
+      "vs": "frente al periodo anterior"
     }
   },
   "usage": {
@@ -139,7 +163,9 @@
       "promptTokens": "Tokens de entrada",
       "completionTokens": "Tokens de salida",
       "credits": "Créditos",
-      "share": "Parte de los créditos"
+      "share": "Parte de los créditos",
+      "cost": "Costo del proveedor",
+      "costHint": "Lo que los proveedores informaron cobrar por las solicitudes que tienen precio."
     },
     "totals": "Total",
     "kinds": {
@@ -284,7 +310,10 @@
       "kind": "Tipo",
       "model": "Id del modelo",
       "user": "Id de la cuenta",
-      "id": "Id del trabajo"
+      "id": "Id del trabajo",
+      "provider": "Proveedor",
+      "errorCode": "Código de error",
+      "apiKey": "Id de la clave de API"
     },
     "columns": {
       "time": "Inicio",
@@ -309,7 +338,9 @@
     "held": "{{credits}} reservados",
     "viaKey": "Con una clave de API o una app",
     "tasks": "Llamadas al proveedor",
-    "taskLine": "#{{idx}} en {{provider}} · {{status}} · {{attempts}} intentos",
+    "details": "Detalles de la generación {{id}}",
+    "taskLine_one": "#{{idx}} en {{provider}} · {{status}} · {{count}} intento",
+    "taskLine_other": "#{{idx}} en {{provider}} · {{status}} · {{count}} intentos",
     "cancel": "Detener esta generación",
     "canceling": "Deteniendo…",
     "cancelConfirm": "¿Detenerla? Los resultados terminados se conservan y se cobran; el resto de lo reservado vuelve a la cuenta."
@@ -326,7 +357,8 @@
       "completionTokens": "Tokens de salida",
       "credits": "Créditos",
       "duration": "Duración",
-      "status": "Estado"
+      "status": "Estado",
+      "purpose": "Propósito"
     },
     "estimated": "Estimado",
     "estimatedHint": "El proveedor no envió el número de tokens, así que se estimó a partir del texto.",
@@ -334,6 +366,12 @@
       "succeeded": "Completada",
       "failed": "Fallida",
       "canceled": "Detenida"
+    },
+    "purpose": {
+      "chat": "Chat",
+      "prompt": "Revisión de prompt",
+      "image": "Revisión de imagen",
+      "video": "Revisión de video"
     }
   },
   "reports": {
@@ -360,6 +398,9 @@
     "details": "Lo que dijeron",
     "noDetails": "Sin detalles",
     "fileGone": "El archivo se ha eliminado.",
+    "sensitiveNotice": "Contenido denunciado oculto por defecto",
+    "revealMedia": "Mostrar contenido",
+    "hideMedia": "Ocultar contenido",
     "closedBy": "{{status}} por {{user}} el {{date}}",
     "note": "Nota (opcional)",
     "removeFile": "Eliminar también el archivo",
@@ -405,14 +446,24 @@
       "jobCancel": "Detuvo una generación",
       "reportResolve": "Resolvió una denuncia",
       "reportDismiss": "Descartó una denuncia",
-      "assetRemove": "Eliminó el archivo denunciado"
+      "assetRemove": "Eliminó el archivo denunciado",
+      "keyRevoke": "Acceso revocado",
+      "purchaseRefund": "Reembolso solicitado",
+      "reportRefund": "Créditos devueltos",
+      "modelToggle": "Disponibilidad del modelo modificada"
     },
     "detail": {
       "delta": "{{delta}} créditos",
       "note": "Nota: {{note}}",
       "reason": "Motivo: {{reason}}",
       "role": "{{from}} → {{to}}",
-      "model": "Modelo: {{model}}"
+      "model": "Modelo: {{model}}",
+      "enabled": "Activado",
+      "disabled": "Desactivado"
+    },
+    "filters": {
+      "actor": "Id de la cuenta del personal",
+      "target": "Id de la cuenta"
     }
   },
   "system": {
@@ -463,5 +514,69 @@
     "built_in_admin": "Este administrador viene de la configuración de la API y no se puede cambiar aquí.",
     "required": "Rellena este campo.",
     "invalid": "Este valor no es válido."
+  },
+  "ops": {
+    "revoke": "Revocar acceso",
+    "revokeInfo": "¿Revocar {{name}} ({{id}})? Las solicitudes con esta credencial dejarán de funcionar.",
+    "reporter": "Denunciante",
+    "owner": "Propietario",
+    "job": "Tarea",
+    "refundCredits": "Devolver créditos",
+    "creditInfo": "¿Devolver los {{amount}} créditos de la tarea {{id}}? Solo se permite una devolución por tarea.",
+    "refund": "Reembolsar pago",
+    "refundInfo": "¿Reembolsar {{amount}} por {{id}} mediante Stripe? Al confirmarse se retirarán {{credits}} créditos y el saldo podría quedar negativo.",
+    "pending": "Stripe está procesando el reembolso de {{id}}.",
+    "vision": "Moderación de medios",
+    "db": "Lectura de base de datos (ms)",
+    "pool": "En espera de conexión",
+    "bucket": "Depósito accesible",
+    "worker": "Último ciclo del proceso",
+    "lag": "Mayor espera (s)",
+    "renders": "Fallos de renderizado · 24 h",
+    "health": "Estado de los proveedores",
+    "healthHint": "Solo solicitudes finalizadas. La latencia incluye la espera y el procesamiento.",
+    "rate": "Tasa de errores",
+    "latency": "P95 (ms)",
+    "enable": "Activar",
+    "disable": "Desactivar",
+    "workerStale": "Detenido",
+    "window": "Periodo",
+    "lastHours_one": "Última hora",
+    "lastHours_other": "Últimas {{count}} horas",
+    "capabilities": "Funciones",
+    "resolutions": "Resoluciones",
+    "durations": "Duraciones",
+    "aspects": "Relaciones de aspecto",
+    "references": "Imágenes de referencia",
+    "notConfigured": "Sin proveedor configurado",
+    "disableInfo": "¿Desactivar {{name}} para nuevas solicitudes? Las tareas en curso terminarán con normalidad.",
+    "enableInfo": "¿Volver a activar {{name}} para nuevas solicitudes?",
+    "price": {
+      "title": "Precio",
+      "image": "{{credits}} créditos por imagen",
+      "megapixel": "{{credits}} créditos por megapíxel",
+      "second": "Créditos por segundo: {{rates}}",
+      "character": "{{credits}} créditos por cada 1000 caracteres",
+      "token": "{{input}} de entrada / {{output}} de salida por millón de tokens"
+    },
+    "spend": {
+      "title": "Gasto en proveedores",
+      "normal": "Normal",
+      "high": "Inusualmente alto",
+      "last24h": "Últimas 24 horas",
+      "usual": "Día habitual (promedio de 7 días)",
+      "rule": "Alerta",
+      "ruleOn": "Por encima de {{ratio}}× el día habitual y de al menos {{minimum}}",
+      "ruleOff": "Desactivada",
+      "hint": "Solo cuenta lo que los proveedores informan cobrar. Cada alerta se registra como error y llega a Sentry si está configurado."
+    }
+  },
+  "filters": {
+    "dates": "Fechas",
+    "from": "Desde",
+    "to": "Hasta",
+    "export": "Exportar CSV",
+    "exporting": "Exportando…",
+    "exportHint": "Las filas que coinciden con estos filtros, de la más reciente a la más antigua, hasta 5000. Con ids de cuenta, sin correos ni prompts."
   }
 }

@@ -29,6 +29,8 @@ export type CanvasStore = {
     projectDeletions: Record<string, "pending" | "error">;
     saveStatus: Record<string, SaveStatus>;
     reloads: Record<string, number>;
+    remoteUpdates: Record<string, number>;
+    applyRemoteUpdate: (id: string) => void;
     load: () => Promise<void>;
     flush: (id?: string) => Promise<void>;
     subscribeSaves: (listener: (receipt: CanvasSaveReceipt) => void) => () => void;
@@ -332,7 +334,10 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
         catch { store.setState({ loadError: t("workbench:canvasLibrary.otherTabUnreadable") }); }
     }
     const store = create<CanvasStore>((set, get) => ({
-        hydrated: false, loadError: "", projects: [], deletedProjects: [], projectDeletions: {}, saveStatus: {}, reloads: {},
+        hydrated: false, loadError: "", projects: [], deletedProjects: [], projectDeletions: {}, saveStatus: {}, reloads: {}, remoteUpdates: {},
+        applyRemoteUpdate(id) {
+            set((state) => ({ reloads: { ...state.reloads, [id]: (state.reloads[id] ?? 0) + 1 } }));
+        },
         load() {
             if (loading) return loading;
             const read = ++sequence;
@@ -483,10 +488,13 @@ export function createCanvasStore(projects: StorageAdapter["projects"], preferen
             const removing = current.filter((project) => !keeping.has(project.id));
             const prior = new Set(current);
             const markers = new Map(deletedProjects.map((item) => [item.id, item.deletedAt]));
-            // Reopen canvases that arrived from sync; an open page would otherwise keep (and later save) the old version.
-            const reloads = { ...get().reloads };
-            for (const { id } of next.filter((project) => !prior.has(project))) reloads[id] = (reloads[id] ?? 0) + 1;
-            set({ projects: next, deletedProjects, reloads });
+            const priorIds = new Set(current.map((project) => project.id));
+            // Notify open canvases about remote sync changes non-destructively instead of hard-remounting mid-edit.
+            const remoteUpdates = { ...get().remoteUpdates };
+            for (const project of next) {
+                if (!prior.has(project) && priorIds.has(project.id)) remoteUpdates[project.id] = (remoteUpdates[project.id] ?? 0) + 1;
+            }
+            set({ projects: next, deletedProjects, remoteUpdates });
             saveDeletedProjects(previous, deletedProjects);
             for (const { id } of removing) {
                 if (!projects.deleteProject || !markers.has(id)) schedule(id, null, undefined, markers.get(id));

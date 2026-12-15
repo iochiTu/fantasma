@@ -93,9 +93,9 @@ function buildComposerGenerationContext(inputs: NodeGenerationInput[], tokens: R
                     if (resource.type === "text") textBlocks.push(textBlock(label, resource.text || ""));
                     else selectedInputs.push(resource);
                 }
-                return resource.type === "text" ? `【${label}】` : label;
+                return resource.type === "text" ? `[${label}]` : label;
             });
-            nextPrompt += labels.join("、");
+            nextPrompt += labels.join(", ");
         }
     }
 
@@ -155,7 +155,7 @@ export function buildNodeResponseMessages(context: NodeGenerationContext): AiTex
 }
 
 function textBlock(label: string, text: string) {
-    return `【${label}】\n${text}`;
+    return `[${label}]\n${text}`;
 }
 
 function generationLabel(type: NodeGenerationResourceInput["type"], index: number) {

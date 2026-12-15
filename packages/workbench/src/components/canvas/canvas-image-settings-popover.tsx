@@ -6,6 +6,8 @@ import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 
 import { ImageSettingsPanel, imageQualityLabel, imageSizeLabel } from "@workbench/components/image-settings-panel";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
+import { inferMediaRatio } from "@workbench/lib/media-size";
+import { useHostFeatures } from "@workbench/services/host-features";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import type { AiConfig } from "@workbench/stores/use-config-store";
 
@@ -23,14 +25,22 @@ type CanvasImageSettingsPopoverProps = {
 
 export function CanvasImageSettingsPopover({ config, onConfigChange, onOpenChange, buttonClassName, fixedRatio, placement = "topLeft" }: CanvasImageSettingsPopoverProps) {
     const { t } = useTranslation(["workbench", "common"]);
+    const constraints = useHostFeatures().modelConstraints?.("image", config.model || config.imageModel);
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const buttonRef = useRef<HTMLSpanElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     const [open, setOpen] = useState(false);
     const [buttonRect, setButtonRect] = useState<DOMRect | null>(null);
     const quality = config.quality || "auto";
-    const count = Math.max(1, Math.min(15, Math.floor(Math.abs(Number(config.count)) || 1)));
+    const count = Math.max(1, Math.min(constraints?.maxImageCount ?? 15, Math.floor(Math.abs(Number(config.count)) || 1)));
     const activeSize = config.size || "auto";
+    const ratio = inferMediaRatio(activeSize);
+    const effectiveRatio = constraints?.aspectRatios?.length && !constraints.aspectRatios.includes(ratio)
+        ? (constraints.aspectRatios.includes("1:1") ? "1:1" : constraints.aspectRatios[0])
+        : ratio;
+    const summaryLabel = constraints?.hideImageExtras
+        ? `${effectiveRatio}${fixedRatio ? "" : ` · ${t("composer.imageCount", { count })}`}`
+        : `${imageQualityLabel(quality)} · ${imageSizeLabel(activeSize)}${fixedRatio ? "" : ` · ${t("composer.imageCount", { count })}`}`;
     const updateOpen = (nextOpen: boolean) => {
         setOpen(nextOpen);
         onOpenChange?.(nextOpen);
@@ -67,7 +77,7 @@ export function CanvasImageSettingsPopover({ config, onConfigChange, onOpenChang
                 <Button type="button" size="sm" variant="ghost" aria-expanded={open} className={buttonClassName || "h-8 max-w-[180px] justify-start rounded-full px-2.5"} style={{ background: theme.node.fill, color: theme.node.text }} onClick={() => updateOpen(!open)}>
                     <Settings2 className="size-3.5" />
                     <span className="truncate">
-                        {imageQualityLabel(quality)} · {imageSizeLabel(activeSize)}{fixedRatio ? "" : ` · ${t("composer.imageCount", { count })}`}
+                        {summaryLabel}
                     </span>
                 </Button>
             </span>

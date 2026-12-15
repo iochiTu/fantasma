@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createI18n, currencyDigits, formatDate, formatDuration, formatMoney, intlLocale, matchLocale, negotiateLocale, parseAcceptLanguage, textDirection } from "../src/index.ts";
+import { createI18n, currencyDigits, formatDate, formatDuration, formatMoney, intlLocale, matchLocale, negotiateLocale, parseAcceptLanguage, textDirection } from "../src/resources.ts";
 
 test("matchLocale maps tags to supported locales", () => {
     assert.equal(matchLocale("en"), "en");

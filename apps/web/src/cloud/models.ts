@@ -1,6 +1,6 @@
 import {
     assetSchema, generationJobResponseSchema, isFinishedStatus,
-    type GenerationJob, type ImageGenerationRequest, type ModelCatalogEntry, type VideoGenerationRequest,
+    type GenerationJob, type ImageGenerationRequest, type ModelCatalogEntry, type SpeechGenerationRequest, type VideoGenerationRequest,
 } from "@fantasmai/contracts";
 import type { AiTextMessage } from "@infinite-canvas/shared/model-execution";
 import { ModelExecutionError, type ModelMediaInput } from "@infinite-canvas/shared/model-http";
@@ -11,12 +11,13 @@ import { readImageBlob } from "@workbench/services/image-storage";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { i18n, t } from "@workbench/lib/i18n";
 import { CloudApiError, cloudFetch, cloudJson } from "./api";
+import { refreshActiveJobs } from "./active-jobs";
 import { buyCreditsAction } from "./billing";
 import { accessToken } from "./auth";
 import { CLOUD_GROUP_ID, catalogEntry } from "./channels";
 import { cloudConfig } from "./config";
 import { refreshCredits } from "./credits";
-import { imageRequest, videoRequest } from "./generation-options";
+import { audioRequest, imageRequest, videoRequest } from "./generation-options";
 
 const POLL_MS = 2_000;
 /** What the API accepts as a reference image; anything else is converted to PNG first. */
@@ -103,12 +104,13 @@ function cancel(id: string) {
  * Starts a job. The request itself isn't aborted: once the server has accepted it, the job exists and
  * has to be canceled, which needs its id. So a Stop that arrives meanwhile cancels the job afterwards.
  */
-async function submit(request: ImageGenerationRequest | VideoGenerationRequest, signal?: AbortSignal): Promise<GenerationJob> {
+async function submit(request: ImageGenerationRequest | VideoGenerationRequest | SpeechGenerationRequest, signal?: AbortSignal): Promise<GenerationJob> {
     signal?.throwIfAborted();
     const { job } = await cloudJson("/v1/generations", generationJobResponseSchema, {
         method: "POST", body: JSON.stringify(request), headers: { "Content-Type": "application/json" },
     });
     void refreshCredits();
+    void refreshActiveJobs();
     if (signal?.aborted) {
         cancel(job.id);
         signal.throwIfAborted();
@@ -161,6 +163,7 @@ async function finished(job: GenerationJob, signal?: AbortSignal): Promise<Gener
         throw error;
     }
     void refreshCredits();
+    void refreshActiveJobs();
     return job;
 }
 
@@ -274,6 +277,7 @@ async function streamText(model: string, messages: AiTextMessage[], signal: Abor
 function refreshWhenRead(response: Response): Response {
     if (!response.body) {
         void refreshCredits();
+    void refreshActiveJobs();
         return response;
     }
     const body = response.body.pipeThrough(new TransformStream({ flush: () => { void refreshCredits(); } }));
@@ -297,6 +301,7 @@ async function fetchCloudText(url: string, init: RequestInit = {}): Promise<Resp
         const body = await response.clone().json().catch(() => null) as { error?: { message?: string } } | null;
         toast.error(body?.error?.message ?? t("errors:INTERNAL"), { ...workbenchMessageOptions.error, ...(response.status === 402 ? buyCreditsAction() : {}) });
         void refreshCredits();
+    void refreshActiveJobs();
         return response;
     }
     return refreshWhenRead(response);
@@ -324,6 +329,17 @@ export function cloudModels(browser: ModelAdapter): ModelAdapter {
                 return await streamText(entry.id, request.messages, signal, (text) => onEvent({ type: "text", text }));
             } catch (error) { return modelError(error, signal); }
             finally { void refreshCredits(); }
+        },
+        async generateAudio(request, options) {
+            if (!isCloud(request.call)) return browser.generateAudio(request, options);
+            const signal = options?.signal;
+            try {
+                const entry = entryFor(request.call.model);
+                const job = await finished(await submit(audioRequest(entry, request.prompt, request.options, i18n.language), signal), signal);
+                const audio = job.results.find((asset) => asset.kind === "audio");
+                if (!audio) throw new ModelExecutionError("MODEL_FAILED", failure(job));
+                return await download(audio.url, signal);
+            } catch (error) { return modelError(error, signal); }
         },
         async generateImages(request, options) {
             if (!isCloud(request.call)) return browser.generateImages(request, options);
@@ -359,6 +375,7 @@ export function cloudModels(browser: ModelAdapter): ModelAdapter {
                 if (!isFinishedStatus(job.status)) return { status: "pending" };
                 stopWatching(job.id, signal);
                 void refreshCredits();
+    void refreshActiveJobs();
                 const video = job.results.find((asset) => asset.kind === "video");
                 if (!video) return { status: "failed", error: failure(job) };
                 return { status: "completed", result: { blob: await download(video.url, signal), mimeType: video.contentType } };

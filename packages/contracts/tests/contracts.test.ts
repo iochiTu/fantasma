@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SUPPORTED_LOCALES, createI18n } from "@fantasmai/i18n";
+import { SUPPORTED_LOCALES, createI18n } from "@fantasmai/i18n/resources";
 import {
     API_ERROR_CODES,
     ASPECT_RATIO_KEYS,

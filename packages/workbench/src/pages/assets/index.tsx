@@ -1,11 +1,11 @@
 import { assetKindLabels } from "@workbench/constant/labels";
 import { Check, Copy, Download, Folder, FolderPlus, ListChecks, LoaderCircle, MoreHorizontal, MoveRight, PencilLine, Search, Trash2, Upload, X } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { currentLocale, t as translate } from "@workbench/lib/i18n";
 import { saveAs } from "file-saver";
-import { Dialog, DropdownMenu } from "radix-ui";
+import { ContextMenu, Dialog, DropdownMenu } from "radix-ui";
 import { Button as AssetButton } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
@@ -30,11 +30,6 @@ import { allAssetsFolderId, assetFolderId, assetFolderTreeCounts, defaultAssetFo
 const sortOptions = ["newest", "oldest", "name"] as const;
 const assetPageSize = 10;
 type AssetSort = (typeof sortOptions)[number];
-type AssetMenuTarget =
-    | { kind: "blank" }
-    | { kind: "folder"; folder: AssetFolder }
-    | { kind: "asset"; asset: Asset };
-type AssetContextMenu = { x: number; y: number } & AssetMenuTarget;
 type ContextMenuItem = { label: string; run: () => void; danger?: boolean } | { separator: true };
 
 export default function AssetsPage() {
@@ -54,7 +49,6 @@ export default function AssetsPage() {
         downloads.current = controller;
         return () => { controller.abort(); if (downloads.current === controller) downloads.current = null; };
     }, []);
-    useEffect(() => { for (const asset of assets) if (asset.kind === "image") void loadImagePreview(asset.data.storageKey); }, [assets]);
     const [keyword, setKeyword] = useState("");
     const [kindFilter, setKindFilter] = useState<AssetKind | "all" | "folder">("all");
     const [sort, setSort] = useState<AssetSort>("newest");
@@ -72,7 +66,6 @@ export default function AssetsPage() {
     const [selecting, setSelecting] = useState(false);
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [uploading, setUploading] = useState(false);
-    const [contextMenu, setContextMenu] = useState<AssetContextMenu | null>(null);
     useLayoutEffect(() => {
         if (previewAsset && !assets.includes(previewAsset)) setPreviewAsset(assets.find((asset) => asset.id === previewAsset.id) ?? null);
     }, [assets, previewAsset]);
@@ -110,6 +103,9 @@ export default function AssetsPage() {
 
     const visibleAssets = useMemo(() => filteredAssets.slice(0, visibleCount), [filteredAssets, visibleCount]);
     const hasMoreAssets = visibleCount < filteredAssets.length;
+    useEffect(() => {
+        for (const asset of visibleAssets) if (asset.kind === "image") void loadImagePreview(asset.data.storageKey);
+    }, [visibleAssets]);
 
     useEffect(() => {
         const target = loadMoreRef.current;
@@ -122,17 +118,6 @@ export default function AssetsPage() {
     }, [hasMoreAssets, visibleCount]);
 
     const selectedAssets = useMemo(() => assets.filter((asset) => selected.has(asset.id)), [assets, selected]);
-
-    const openContextMenu = (event: ReactMouseEvent, target: AssetMenuTarget) => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (target.kind === "folder" && target.folder.id === defaultAssetFolderId) return;
-        setContextMenu({
-            ...target,
-            x: Math.max(8, Math.min(event.clientX, window.innerWidth - 200)),
-            y: Math.max(8, Math.min(event.clientY, window.innerHeight - 280)),
-        });
-    };
 
     const openForm = (asset: Asset) => setEditor({
         asset,
@@ -346,110 +331,102 @@ export default function AssetsPage() {
         { label: t("common:actions.delete"), run: () => setDeletion({ asset, accepted: false }), danger: true },
     ];
 
-    const contextMenuItems = (menu: AssetContextMenu): ContextMenuItem[] => {
-        if (menu.kind === "blank") return [
-            { label: t("assets.newFolder"), run: () => setFolderDialog({ mode: "create", parentId: currentFolder === allAssetsFolderId ? null : currentFolder }) },
-            { label: t("assets.import"), run: () => uploadInputRef.current?.click() },
-        ];
-        if (menu.kind === "folder") return [
-            { label: t("common:actions.rename"), run: () => setFolderDialog({ mode: "rename", folder: menu.folder }) },
-            { label: t("assets.moveTo"), run: () => setMoving({ kind: "folder", folder: menu.folder }) },
-            { separator: true },
-            { label: t("assets.deleteFolder"), run: () => setDeletingFolder(menu.folder), danger: true },
-        ];
-        return assetMenuItems(menu.asset);
-    };
+    const backgroundItems: ContextMenuItem[] = [
+        { label: t("assets.newFolder"), run: () => setFolderDialog({ mode: "create", parentId: currentFolder === allAssetsFolderId ? null : currentFolder }) },
+        { label: t("assets.import"), run: () => uploadInputRef.current?.click() },
+    ];
+    const folderMenuItems = (folder: AssetFolder): ContextMenuItem[] => folder.id === defaultAssetFolderId ? [] : [
+        { label: t("common:actions.rename"), run: () => setFolderDialog({ mode: "rename", folder }) },
+        { label: t("assets.moveTo"), run: () => setMoving({ kind: "folder", folder }) },
+        { separator: true },
+        { label: t("assets.deleteFolder"), run: () => setDeletingFolder(folder), danger: true },
+    ];
 
     return (
         <div className="flex h-full flex-col overflow-hidden bg-background text-stone-900 dark:text-stone-100">
-            <main className="min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] px-6 py-6 [background-size:16px_16px] dark:bg-[radial-gradient(rgba(245,245,244,.14)_1px,transparent_1px)]"
-                onContextMenu={(event) => {
-                    if (event.target instanceof Element && event.target.closest("header, [data-asset-card], [data-folder-card]")) return;
-                    openContextMenu(event, { kind: "blank" });
-                }}>
-                <div className="mx-auto w-full max-w-[1600px]">
-                    <header className="asset-toolbar">
-                        <h1 className="asset-toolbar-title">{t("composer.myAssets")}</h1>
+            <AssetContextMenuView items={backgroundItems}>
+                <main className="min-h-0 flex-1 overflow-y-auto studio-surface px-6 py-6">
+                    <div className="mx-auto w-full max-w-[1600px]">
+                        <header className="asset-toolbar" onContextMenu={(event) => event.stopPropagation()} onPointerDown={(event) => { if (event.pointerType !== "mouse") event.stopPropagation(); }}>
+                            <h1 className="asset-toolbar-title studio-title">{t("composer.myAssets")}</h1>
 
-                        <label className="asset-toolbar-search">
-                            <Search aria-hidden className="size-4 shrink-0 text-(--asset-secondary)" />
-                            <Input value={keyword} placeholder={t("assets.search")} aria-label={t("assets.search")} onChange={(event) => { setKeyword(event.target.value); setVisibleCount(assetPageSize); }} />
-                            {keyword && <button type="button" aria-label={t("channels.editor.clearSearch")} className="asset-clear" onClick={() => { setKeyword(""); setVisibleCount(assetPageSize); }}><X aria-hidden className="size-3.5" /></button>}
-                        </label>
+                            <label className="asset-toolbar-search">
+                                <Search aria-hidden className="size-4 shrink-0 text-(--asset-secondary)" />
+                                <Input value={keyword} placeholder={t("assets.search")} aria-label={t("assets.search")} onChange={(event) => { setKeyword(event.target.value); setVisibleCount(assetPageSize); }} />
+                                {keyword && <button type="button" aria-label={t("channels.editor.clearSearch")} className="asset-clear" onClick={() => { setKeyword(""); setVisibleCount(assetPageSize); }}><X aria-hidden className="size-3.5" /></button>}
+                            </label>
 
-                        <Select value={kindFilter} onValueChange={(value) => { setKindFilter(value as AssetKind | "all" | "folder"); setVisibleCount(assetPageSize); }}>
-                            <SelectTrigger className="asset-toolbar-select" aria-label={t("assets.kind")}><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                                {(["all", "folder", "text", "image", "video", "audio"] as const).map((option) => <SelectItem key={option} value={option}>{t(`assets.kindFilter.${option}`)}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
+                            <Select value={kindFilter} onValueChange={(value) => { setKindFilter(value as AssetKind | "all" | "folder"); setVisibleCount(assetPageSize); }}>
+                                <SelectTrigger className="asset-toolbar-select" aria-label={t("assets.kind")}><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    {(["all", "folder", "text", "image", "video", "audio"] as const).map((option) => <SelectItem key={option} value={option}>{t(`assets.kindFilter.${option}`)}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
 
-                        <Select value={sort} onValueChange={(value) => { setSort(value as AssetSort); setVisibleCount(assetPageSize); }}>
-                            <SelectTrigger className="asset-toolbar-select" aria-label={t("assets.sort")}><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                                {sortOptions.map((option) => <SelectItem key={option} value={option}>{t(`assets.sorts.${option}`)}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
+                            <Select value={sort} onValueChange={(value) => { setSort(value as AssetSort); setVisibleCount(assetPageSize); }}>
+                                <SelectTrigger className="asset-toolbar-select" aria-label={t("assets.sort")}><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    {sortOptions.map((option) => <SelectItem key={option} value={option}>{t(`assets.sorts.${option}`)}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
 
-                        <div className="asset-toolbar-actions">
-                            <AssetButton type="button" variant="outline" className="asset-toolbar-button" aria-pressed={selecting} onClick={() => selecting ? stopSelecting() : setSelecting(true)}>
-                                <ListChecks aria-hidden className="size-4" />{t("assets.select")}
-                            </AssetButton>
-                            <AssetButton type="button" variant="outline" className="asset-toolbar-button" onClick={() => setFolderDialog({ mode: "create", parentId: currentFolder === allAssetsFolderId ? null : currentFolder })}>
-                                <FolderPlus aria-hidden className="size-4" />{t("assets.newFolder")}
-                            </AssetButton>
-                            <AssetButton type="button" className="asset-toolbar-button asset-toolbar-primary" aria-busy={uploading} disabled={uploading} onClick={() => uploadInputRef.current?.click()}>
-                                {uploading ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <Upload aria-hidden className="size-4" />}{t("assets.import")}
-                            </AssetButton>
+                            <div className="asset-toolbar-actions">
+                                <AssetButton type="button" variant="outline" className="asset-toolbar-button" aria-pressed={selecting} onClick={() => selecting ? stopSelecting() : setSelecting(true)}>
+                                    <ListChecks aria-hidden className="size-4" />{t("assets.select")}
+                                </AssetButton>
+                                <AssetButton type="button" variant="outline" className="asset-toolbar-button" onClick={() => setFolderDialog({ mode: "create", parentId: currentFolder === allAssetsFolderId ? null : currentFolder })}>
+                                    <FolderPlus aria-hidden className="size-4" />{t("assets.newFolder")}
+                                </AssetButton>
+                                <AssetButton type="button" className="asset-toolbar-button asset-toolbar-primary" aria-busy={uploading} disabled={uploading} onClick={() => uploadInputRef.current?.click()}>
+                                    {uploading ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <Upload aria-hidden className="size-4" />}{t("assets.import")}
+                                </AssetButton>
+                            </div>
+                        </header>
+
+                        {breadcrumb.length ? <div className="asset-breadcrumb-bar">
+                            <button type="button" className="asset-breadcrumb" onClick={() => selectFolder(allAssetsFolderId)}>{t("composer.myAssets")}</button>
+                            {breadcrumb.map((folder) => <span key={folder.id} className="flex min-w-0 items-center gap-1.5">
+                                <span aria-hidden className="text-(--asset-secondary)">/</span>
+                                <button type="button" aria-current={folder.id === currentFolder ? "page" : undefined} className="asset-breadcrumb max-w-[220px] truncate" onClick={() => selectFolder(folder.id)}>{folder.name}</button>
+                            </span>)}
+                        </div> : null}
+
+                        {selecting ? <div className="asset-batch-bar">
+                            <span className="text-sm">{t("assets.selectedCount", { count: selected.size })}</span>
+                            <AssetButton type="button" variant="outline" size="sm" disabled={!selected.size} onClick={() => setMoving({ kind: "assets", assets: selectedAssets })}><MoveRight className="size-3.5" />{t("assets.moveTo")}</AssetButton>
+                            <AssetButton type="button" variant="outline" size="sm" className="asset-delete" disabled={!selected.size} onClick={() => setBatchDeletion(true)}><Trash2 className="size-3.5" />{t("common:actions.delete")}</AssetButton>
+                            <AssetButton type="button" variant="outline" size="sm" disabled={!filteredAssets.length} onClick={toggleSelectAll}>{allFilteredSelected ? t("assets.deselectAll") : t("assets.selectAll")}</AssetButton>
+                            <AssetButton type="button" variant="outline" size="sm" disabled={!selected.size} onClick={() => void exportSelectedAssets()}><Download className="size-3.5" />{t("assets.export")}</AssetButton>
+                            <button type="button" className="asset-breadcrumb ml-auto" onClick={stopSelecting}>{t("common:actions.cancel")}</button>
+                        </div> : null}
+
+                        <div className="mt-6 flex flex-col gap-5">
+                            {visibleFolders.length ? <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+                                {visibleFolders.map((folder) => <FolderCard key={folder.id} folder={folder} count={folderCounts.get(folder.id) ?? 0}
+                                    age={folderAge(validAssets, folders, folder)}
+                                    onOpen={() => selectFolder(folder.id)}
+                                    menuItems={folderMenuItems(folder)} />)}
+                            </div> : null}
+
+                            {visibleAssets.length ? <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+                                {visibleAssets.map((asset) => (
+                                    <AssetCard key={asset.id} asset={asset} selecting={selecting} selected={selected.has(asset.id)}
+                                        onSelect={() => toggleSelected(asset.id)}
+                                        onOpen={() => setPreviewAsset(asset)} menuItems={assetMenuItems(asset)} />
+                                ))}
+                            </div> : null}
+
+                            {!visibleFolders.length && !visibleAssets.length && <ListEmpty className="py-24" text={keyword.trim() ? t("assets.noAssetsFound") : kindFilter === "folder" ? t("assets.noFoldersFound") : currentFolder === allAssetsFolderId ? t("assets.empty") : t("assets.emptyFolder")} />}
+
+                            {(visibleFolders.length || filteredAssets.length) ? <p className="text-center text-[13px] text-stone-500 dark:text-stone-400">
+                                {hasMoreAssets ? t("assets.total", { count: filteredAssets.length + visibleFolders.length }) : t("assets.allShown", { count: filteredAssets.length + visibleFolders.length })}
+                            </p> : null}
+
+                            {hasMoreAssets ? <div ref={loadMoreRef} aria-hidden className="h-8" /> : null}
                         </div>
-                    </header>
-
-                    {breadcrumb.length ? <div className="asset-breadcrumb-bar">
-                        <button type="button" className="asset-breadcrumb" onClick={() => selectFolder(allAssetsFolderId)}>{t("composer.myAssets")}</button>
-                        {breadcrumb.map((folder) => <span key={folder.id} className="flex min-w-0 items-center gap-1.5">
-                            <span aria-hidden className="text-(--asset-secondary)">/</span>
-                            <button type="button" aria-current={folder.id === currentFolder ? "page" : undefined} className="asset-breadcrumb max-w-[220px] truncate" onClick={() => selectFolder(folder.id)}>{folder.name}</button>
-                        </span>)}
-                    </div> : null}
-
-                    {selecting ? <div className="asset-batch-bar">
-                        <span className="text-sm">{t("assets.selectedCount", { count: selected.size })}</span>
-                        <AssetButton type="button" variant="outline" size="sm" disabled={!selected.size} onClick={() => setMoving({ kind: "assets", assets: selectedAssets })}><MoveRight className="size-3.5" />{t("assets.moveTo")}</AssetButton>
-                        <AssetButton type="button" variant="outline" size="sm" className="asset-delete" disabled={!selected.size} onClick={() => setBatchDeletion(true)}><Trash2 className="size-3.5" />{t("common:actions.delete")}</AssetButton>
-                        <AssetButton type="button" variant="outline" size="sm" disabled={!filteredAssets.length} onClick={toggleSelectAll}>{allFilteredSelected ? t("assets.deselectAll") : t("assets.selectAll")}</AssetButton>
-                        <AssetButton type="button" variant="outline" size="sm" disabled={!selected.size} onClick={() => void exportSelectedAssets()}><Download className="size-3.5" />{t("assets.export")}</AssetButton>
-                        <button type="button" className="asset-breadcrumb ml-auto" onClick={stopSelecting}>{t("common:actions.cancel")}</button>
-                    </div> : null}
-
-                    <div className="mt-6 flex flex-col gap-5">
-                        {visibleFolders.length ? <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-                            {visibleFolders.map((folder) => <FolderCard key={folder.id} folder={folder} count={folderCounts.get(folder.id) ?? 0}
-                                age={folderAge(validAssets, folders, folder)}
-                                onOpen={() => selectFolder(folder.id)}
-                                onContextMenu={(event) => openContextMenu(event, { kind: "folder", folder })} />)}
-                        </div> : null}
-
-                        {visibleAssets.length ? <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-                            {visibleAssets.map((asset) => (
-                                <AssetCard key={asset.id} asset={asset} selecting={selecting} selected={selected.has(asset.id)}
-                                    onSelect={() => toggleSelected(asset.id)}
-                                    onOpen={() => setPreviewAsset(asset)} menuItems={assetMenuItems(asset)}
-                                    onContextMenu={(event) => openContextMenu(event, { kind: "asset", asset })} />
-                            ))}
-                        </div> : null}
-
-                        {!visibleFolders.length && !visibleAssets.length && <ListEmpty className="py-24" text={keyword.trim() ? t("assets.noAssetsFound") : kindFilter === "folder" ? t("assets.noFoldersFound") : currentFolder === allAssetsFolderId ? t("assets.empty") : t("assets.emptyFolder")} />}
-
-                        {(visibleFolders.length || filteredAssets.length) ? <p className="text-center text-[13px] text-stone-500 dark:text-stone-400">
-                            {hasMoreAssets ? t("assets.total", { count: filteredAssets.length + visibleFolders.length }) : t("assets.allShown", { count: filteredAssets.length + visibleFolders.length })}
-                        </p> : null}
-
-                        {hasMoreAssets ? <div ref={loadMoreRef} aria-hidden className="h-8" /> : null}
                     </div>
-                </div>
-            </main>
-
-            {contextMenu && <AssetContextMenuView menu={contextMenu} items={contextMenuItems(contextMenu)} onClose={() => setContextMenu(null)} />}
+                </main>
+            </AssetContextMenuView>
 
             {editor && <AssetEditor asset={editor.asset} trigger={editor.trigger} onClosed={() => setEditor((current) => current === editor ? null : current)} />}
 
@@ -484,31 +461,35 @@ export default function AssetsPage() {
     );
 }
 
-function FolderCard({ folder, count, age, onOpen, onContextMenu }: {
+function FolderCard({ folder, count, age, onOpen, menuItems }: {
     folder: AssetFolder;
     count: number;
     age?: string;
     onOpen: () => void;
-    onContextMenu: (event: ReactMouseEvent<HTMLElement>) => void;
+    menuItems: ContextMenuItem[];
 }) {
-    return <article className="asset-folder-card" data-folder-card onContextMenu={onContextMenu}>
-        <button type="button" className="asset-folder-title truncate" onClick={onOpen}>{folder.name}</button>
-        <button type="button" className="asset-folder-card-icon" aria-label={translate("workbench:assets.openFolder", { name: folder.name })} onClick={onOpen}><Folder aria-hidden strokeWidth={1.2} /></button>
-        <div className="flex flex-wrap gap-2">
-            <span className="asset-tag">{translate("workbench:assets.kindFilter.folder")}</span>
-            <span className="asset-tag">{translate("workbench:assets.items", { count })}{count && age ? ` · ${age}` : ""}</span>
-        </div>
-    </article>;
+    return <AssetContextMenuView items={menuItems}>
+        <article className="asset-folder-card">
+            <div className="asset-folder-heading flex items-center gap-2">
+                <button type="button" className="asset-folder-title truncate" onClick={onOpen}>{folder.name}</button>
+                {menuItems.length > 0 && <ActionsMenu title={folder.name} items={menuItems} />}
+            </div>
+            <button type="button" className="asset-folder-card-icon" aria-label={translate("workbench:assets.openFolder", { name: folder.name })} onClick={onOpen}><Folder aria-hidden strokeWidth={1.2} /></button>
+            <div className="flex flex-wrap gap-2">
+                <span className="asset-tag">{translate("workbench:assets.kindFilter.folder")}</span>
+                <span className="asset-tag">{translate("workbench:assets.items", { count })}{count && age ? ` · ${age}` : ""}</span>
+            </div>
+        </article>
+    </AssetContextMenuView>;
 }
 
-function AssetCard({ asset, selecting, selected, onSelect, onOpen, menuItems, onContextMenu }: {
+function AssetCard({ asset, selecting, selected, onSelect, onOpen, menuItems }: {
     asset: Asset;
     selecting: boolean;
     selected: boolean;
     onSelect: () => void;
     onOpen: () => void;
     menuItems: ContextMenuItem[];
-    onContextMenu: (event: ReactMouseEvent<HTMLElement>) => void;
 }) {
     useSyncExternalStore(subscribeImagePreviews, getImagePreviewRevision);
     const [failedCover, setFailedCover] = useState<string>();
@@ -516,41 +497,30 @@ function AssetCard({ asset, selecting, selected, onSelect, onOpen, menuItems, on
     const activate = selecting ? onSelect : onOpen;
     const badge = selecting ? <button type="button" className={`asset-select-badge${selected ? " is-selected" : ""}`} aria-label={selected ? translate("workbench:assets.deselect") : translate("workbench:assets.selectAsset")} aria-pressed={selected}
         onClick={(event) => { event.stopPropagation(); onSelect(); }}>{selected && <Check aria-hidden className="size-3.5" />}</button> : null;
-    const menu = selecting ? null : <div className="asset-card-more-wrap">
-        <DropdownMenu.Root>
-            <DropdownMenu.Trigger asChild>
-                <button type="button" className="asset-card-more" aria-label={translate("workbench:assets.actionsFor", { title: asset.title })}><MoreHorizontal aria-hidden className="size-4" /></button>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-                <DropdownMenu.Content align="end" sideOffset={4} className="asset-folder-menu">
-                    {menuItems.map((item, index) => "separator" in item
-                        ? <DropdownMenu.Separator key={`separator-${index}`} className="asset-folder-menu-separator" />
-                        : <DropdownMenu.Item key={item.label} className={`asset-folder-menu-item${item.danger ? " asset-folder-menu-danger" : ""}`} onSelect={() => item.run()}>{item.label}</DropdownMenu.Item>)}
-                </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-        </DropdownMenu.Root>
-    </div>;
     return (
-        <article className={`asset-card relative overflow-hidden${selected ? " is-selected" : ""}`} data-asset-card onContextMenu={onContextMenu}>
-            {badge}{menu}
-            <button type="button" aria-label={asset.title} aria-pressed={selecting ? selected : undefined} className="asset-card-cover block cursor-pointer text-left" onClick={activate}>
-                {asset.kind === "text" ? (
-                    <div className="flex aspect-[4/3] items-start overflow-hidden p-4 text-left text-sm leading-6 text-stone-700 dark:text-stone-300"><span className="line-clamp-6 whitespace-pre-wrap">{asset.data.content}</span></div>
-                ) : cover && cover !== failedCover ? (
-                    <img src={cover} alt={asset.title} onError={() => setFailedCover(cover)} className="aspect-[4/3] w-full object-cover" />
-                ) : (
-                    <div className="flex aspect-[4/3] items-center justify-center bg-stone-100 p-5 text-center text-sm leading-6 text-stone-600 dark:bg-stone-900 dark:text-stone-300">
-                        {asset.kind === "audio" ? translate("workbench:assets.audioFile") : translate("workbench:assets.noCover")}
+        <AssetContextMenuView items={menuItems}>
+            <article className={`asset-card relative overflow-hidden${selected ? " is-selected" : ""}`}>
+                {badge}
+                {!selecting && <div className="asset-card-more-wrap"><ActionsMenu title={asset.title} items={menuItems} /></div>}
+                <button type="button" aria-label={asset.title} aria-pressed={selecting ? selected : undefined} className="asset-card-cover block cursor-pointer text-left" onClick={activate}>
+                    {asset.kind === "text" ? (
+                        <div className="flex aspect-[4/3] items-start overflow-hidden p-4 text-left text-sm leading-6 text-stone-700 dark:text-stone-300"><span className="line-clamp-6 whitespace-pre-wrap">{asset.data.content}</span></div>
+                    ) : cover && cover !== failedCover ? (
+                        <img src={cover} alt={asset.title} onError={() => setFailedCover(cover)} className="aspect-[4/3] w-full object-cover" />
+                    ) : (
+                        <div className="flex aspect-[4/3] items-center justify-center bg-stone-100 p-5 text-center text-sm leading-6 text-stone-600 dark:bg-stone-900 dark:text-stone-300">
+                            {asset.kind === "audio" ? translate("workbench:assets.audioFile") : translate("workbench:assets.noCover")}
+                        </div>
+                    )}
+                </button>
+                <button type="button" className="block w-full text-left" onClick={activate}>
+                    <div className="flex items-center gap-2 px-3 py-2.5">
+                        <h2 className="line-clamp-1 min-w-0 flex-1 text-sm font-semibold text-stone-950 dark:text-stone-100">{asset.title}</h2>
+                        <span className="asset-tag shrink-0">{assetKindLabels[asset.kind]}</span>
                     </div>
-                )}
-            </button>
-            <button type="button" className="block w-full text-left" onClick={activate}>
-                <div className="flex items-center gap-2 px-3 py-2.5">
-                    <h2 className="line-clamp-1 min-w-0 flex-1 text-sm font-semibold text-stone-950 dark:text-stone-100">{asset.title}</h2>
-                    <span className="asset-tag shrink-0">{assetKindLabels[asset.kind]}</span>
-                </div>
-            </button>
-        </article>
+                </button>
+            </article>
+        </AssetContextMenuView>
     );
 }
 
@@ -642,26 +612,39 @@ function folderErrorMessage(error: unknown) {
     return translate("workbench:assets.folderErrors.failed");
 }
 
-function AssetContextMenuView({ menu, items, onClose }: { menu: AssetContextMenu; items: ContextMenuItem[]; onClose: () => void }) {
-    const menuRef = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        const close = () => onClose();
-        const keydown = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-        window.addEventListener("pointerdown", close);
-        window.addEventListener("blur", close);
-        window.addEventListener("keydown", keydown);
-        window.addEventListener("scroll", close, true);
-        menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
-        return () => {
-            window.removeEventListener("pointerdown", close);
-            window.removeEventListener("blur", close);
-            window.removeEventListener("keydown", keydown);
-            window.removeEventListener("scroll", close, true);
-        };
-    }, [onClose]);
-    return <div ref={menuRef} role="menu" className="asset-context-menu" style={{ left: menu.x, top: menu.y }} onPointerDown={(event) => event.stopPropagation()}>
-        {items.map((item, index) => "separator" in item
-            ? <div key={`separator-${index}`} role="separator" className="asset-context-menu-separator" />
-            : <button key={item.label} type="button" role="menuitem" className={item.danger ? "asset-context-menu-danger" : undefined} onClick={() => { onClose(); item.run(); }}>{item.label}</button>)}
-    </div>;
+function ActionsMenu({ title, items }: { title: string; items: ContextMenuItem[] }) {
+    return (
+        <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+                <button type="button" className="asset-card-more" aria-label={translate("workbench:assets.actionsFor", { title })}><MoreHorizontal aria-hidden className="size-4" /></button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+                <DropdownMenu.Content align="end" sideOffset={4} className="asset-folder-menu">
+                    <MenuItems items={items} />
+                </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+    );
+}
+
+function MenuItems({ items, context }: { items: ContextMenuItem[]; context?: boolean }) {
+    const Menu = context ? ContextMenu : DropdownMenu;
+    return items.map((item, index) => "separator" in item
+        ? <Menu.Separator key={index} className="asset-folder-menu-separator" />
+        : <Menu.Item key={item.label} className={`asset-folder-menu-item${item.danger ? " asset-folder-menu-danger" : ""}`} onSelect={item.run}>{item.label}</Menu.Item>);
+}
+
+function AssetContextMenuView({ items, children }: { items: ContextMenuItem[]; children: ReactElement }) {
+    return <ContextMenu.Root>
+        <ContextMenu.Trigger asChild disabled={!items.length}
+            onPointerDown={(event) => { if (event.pointerType !== "mouse") event.stopPropagation(); }}
+            onContextMenu={(event) => event.stopPropagation()}>
+            {children}
+        </ContextMenu.Trigger>
+        <ContextMenu.Portal>
+            <ContextMenu.Content className="asset-folder-menu" collisionPadding={8}>
+                <MenuItems items={items} context />
+            </ContextMenu.Content>
+        </ContextMenu.Portal>
+    </ContextMenu.Root>;
 }

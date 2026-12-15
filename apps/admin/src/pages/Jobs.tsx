@@ -3,7 +3,7 @@ import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMe } from "../App";
 import { api, query } from "../api";
-import { Badge, Empty, ErrorNote, PageHead, ShowMore, STATUS_TONE, UserLink, When, useFormat, useParam, usePaged } from "../ui";
+import { apiProblem, Badge, DateRange, Dialog, Empty, ErrorNote, ExportButton, PageHead, ShowMore, STATUS_TONE, UserLink, When, useFormat, useParam, usePaged, usePeriod } from "../ui";
 
 export function JobsPage() {
     const { t } = useTranslation(["admin", "errors"]);
@@ -14,32 +14,43 @@ export function JobsPage() {
     const [modelId, setModelId] = useParam("modelId");
     const [userId, setUserId] = useParam("userId");
     const [q, setQ] = useParam("q");
+    const [provider, setProvider] = useParam("provider");
+    const [errorCode, setErrorCode] = useParam("errorCode");
+    const [apiKeyId, setApiKeyId] = useParam("apiKeyId");
+    const period = usePeriod();
+    const filters = query({ status, kind, modelId, userId, q, provider, errorCode, apiKeyId, ...period.params });
     const [open, setOpen] = useState<string | null>(null);
-    const [canceling, setCanceling] = useState<string | null>(null);
+    const [target, setTarget] = useState<string | null>(null);
+    const [canceling, setCanceling] = useState(false);
+    const [problem, setProblem] = useState<string>();
     const { items, error, loading, hasMore, more, reload } = usePaged((cursor) =>
-        api<AdminPage<AdminJob>>(`/v1/admin/jobs${query({ status, kind, modelId, userId, q, cursor })}`), [status, kind, modelId, userId, q]);
+        api<AdminPage<AdminJob>>(`/v1/admin/jobs${filters}${cursor ? `${filters ? "&" : "?"}cursor=${encodeURIComponent(cursor)}` : ""}`), [filters]);
 
-    const cancel = async (job: AdminJob) => {
-        if (!confirm(t("jobs.cancelConfirm"))) return;
-        setCanceling(job.id);
+    const cancel = async () => {
+        if (!target || canceling) return;
+        setCanceling(true);
+        setProblem(undefined);
         try {
-            await api(`/v1/admin/jobs/${job.id}/cancel`, { method: "POST" });
+            await api(`/v1/admin/jobs/${target}/cancel`, { method: "POST" });
+            setTarget(null);
             reload();
         } catch (failure) {
-            alert(failure instanceof Error ? failure.message : String(failure));
+            setProblem(apiProblem(failure));
         } finally {
-            setCanceling(null);
+            setCanceling(false);
         }
     };
 
     return (
         <>
             <PageHead title={t("jobs.title")} subtitle={t("jobs.subtitle")}>
+                <ExportButton path={`/v1/admin/jobs${filters}`} name="jobs" />
                 <button type="button" onClick={reload} disabled={loading}>{t("common.refresh")}</button>
             </PageHead>
             <div className="toolbar">
                 <select aria-label={t("jobs.filters.status")} value={status} onChange={(event) => setStatus(event.target.value)}>
                     <option value="">{t("jobs.filters.status")}: {t("common.all")}</option>
+                    <option value="active">{t("overview.stats.openJobs")}</option>
                     {GENERATION_STATUSES.map((value) => <option key={value} value={value}>{t(`jobs.status.${value}`)}</option>)}
                 </select>
                 <select aria-label={t("jobs.filters.kind")} value={kind} onChange={(event) => setKind(event.target.value)}>
@@ -48,7 +59,11 @@ export function JobsPage() {
                 </select>
                 <FilterInput label={t("jobs.filters.model")} value={modelId} onChange={setModelId} />
                 <FilterInput label={t("jobs.filters.user")} value={userId} onChange={setUserId} />
+                <FilterInput label={t("jobs.filters.provider")} value={provider} onChange={setProvider} />
+                <FilterInput label={t("jobs.filters.errorCode")} value={errorCode} onChange={setErrorCode} />
+                <FilterInput label={t("jobs.filters.apiKey")} value={apiKeyId} onChange={setApiKeyId} />
                 <FilterInput label={t("jobs.filters.id")} value={q} onChange={setQ} />
+                <DateRange {...period} />
             </div>
             {error ? <ErrorNote error={error} onRetry={reload} /> : null}
             <div className="table-wrap">
@@ -69,8 +84,14 @@ export function JobsPage() {
                     <tbody>
                         {items.map((job) => (
                             <Fragment key={job.id}>
-                                <tr className={`clickable${open === job.id ? " expanded" : ""}`} onClick={() => setOpen(open === job.id ? null : job.id)} aria-expanded={open === job.id}>
-                                    <td><When value={job.createdAt} /></td>
+                                <tr className={`clickable${open === job.id ? " expanded" : ""}`} onClick={() => setOpen(open === job.id ? null : job.id)}>
+                                    <td>
+                                        <button type="button" className="link" aria-expanded={open === job.id}
+                                            aria-controls={open === job.id ? `details-${job.id}` : undefined}
+                                            aria-label={t("jobs.details", { id: job.id })}>
+                                            <When value={job.createdAt} />
+                                        </button>
+                                    </td>
                                     <td onClick={(event) => event.stopPropagation()}><UserLink id={job.userId} email={job.userEmail} /></td>
                                     <td>{t(`usage.kinds.${job.kind}`)}</td>
                                     <td><code>{job.modelId}</code></td>
@@ -81,12 +102,13 @@ export function JobsPage() {
                                     <td>{job.errorCode ? <code title={t(`errors:${job.errorCode}`)}>{job.errorCode}</code> : null}</td>
                                 </tr>
                                 {open === job.id && (
-                                    <tr>
+                                    <tr id={`details-${job.id}`}>
                                         <td colSpan={9} className="expand-cell">
                                             <div className="grid" style={{ gap: 12 }}>
                                                 <dl className="facts">
                                                     <dt>{t("jobs.filters.id")}</dt><dd><code>{job.id}</code></dd>
                                                     {job.apiKeyId && <><dt>{t("jobs.viaKey")}</dt><dd><code>{job.apiKeyId}</code></dd></>}
+                                                    {job.providerCostMicrousd !== undefined && <><dt>{t("usage.columns.cost")}</dt><dd>{format.usd(job.providerCostMicrousd)}</dd></>}
                                                 </dl>
                                                 <div><h3>{t("jobs.prompt")}</h3><pre className="block">{job.prompt}</pre></div>
                                                 <div>
@@ -94,7 +116,7 @@ export function JobsPage() {
                                                     <ul style={{ margin: "4px 0 0", paddingInlineStart: 18 }}>
                                                         {job.tasks.map((task) => (
                                                             <li key={task.idx}>
-                                                                {t("jobs.taskLine", { idx: task.idx + 1, provider: task.provider, status: t(`jobs.status.${task.status}` as "jobs.status.failed", { defaultValue: task.status }), attempts: task.attempts })}
+                                                                {t("jobs.taskLine", { idx: task.idx + 1, provider: task.provider, status: t(`jobs.status.${task.status}` as "jobs.status.failed", { defaultValue: task.status }), count: task.attempts })}
                                                                 {task.errorCode && <> · <code>{task.errorCode}</code></>}
                                                                 {task.errorDetail && <pre className="block" style={{ marginTop: 4 }}>{task.errorDetail}</pre>}
                                                             </li>
@@ -102,7 +124,7 @@ export function JobsPage() {
                                                     </ul>
                                                 </div>
                                                 {(job.status === "queued" || job.status === "running") && me.permissions.includes("cancel_jobs") && (
-                                                    <div><button type="button" className="danger" disabled={canceling === job.id} onClick={() => void cancel(job)}>{canceling === job.id ? t("jobs.canceling") : t("jobs.cancel")}</button></div>
+                                                    <div><button type="button" className="danger" disabled={canceling} onClick={() => { setProblem(undefined); setTarget(job.id); }}>{t("jobs.cancel")}</button></div>
                                                 )}
                                             </div>
                                         </td>
@@ -115,6 +137,12 @@ export function JobsPage() {
                 {!loading && !items.length && !error && <Empty>{t("common.noResults")}</Empty>}
                 <ShowMore hasMore={hasMore} loading={loading} onMore={() => void more()} />
             </div>
+            <Dialog open={target !== null} title={t("jobs.cancel")} danger busy={canceling}
+                submitLabel={t(canceling ? "jobs.canceling" : "jobs.cancel")} onSubmit={cancel} onClose={() => setTarget(null)}>
+                <code>{target}</code>
+                <p>{t("jobs.cancelConfirm")}</p>
+                {problem && <div role="alert" className="note error">{problem}</div>}
+            </Dialog>
         </>
     );
 }

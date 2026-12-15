@@ -3,6 +3,7 @@ import { BookOpen, Bot, Keyboard, Settings2 } from "lucide-react";
 import { applicationActions } from "@infinite-canvas/plugin-sdk/builtin";
 import { AnimatedThemeToggler } from "@workbench/components/ui/animated-theme-toggler";
 import { DOCS_URL } from "@workbench/constant/env";
+import { getHostFeatures } from "@workbench/services/host-features";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
 import { hostActions } from "@workbench/lib/canvas/host-actions";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
@@ -29,8 +30,10 @@ export function registerBuiltinApplicationActions() {
                 const style = target.variant === "canvas" ? { color: canvasThemes[theme].node.text } : undefined;
                 const themeTitle = theme === "dark" ? t("theme.toLight") : t("theme.toDark");
                 const canvasScope = target.canvasScope;
+                const features = getHostFeatures();
+                const hiddenActions = new Set(features.hiddenApplicationActions ?? []);
                 return [
-                    { id: "builtin:docs", type: "external", title: t("workbench:actions.docs"), icon: <BookOpen className="size-4" />, href: DOCS_URL },
+                    { id: "builtin:docs", type: "external", title: t("workbench:actions.docs"), icon: <BookOpen className="size-4" />, href: features.docsUrl || DOCS_URL },
                     { id: "builtin:config", type: "action", title: t("workbench:actions.settings"), icon: <Settings2 className="size-4" />, hidden: !target.showConfig, run: () => {
                         ctx.scope.signal.throwIfAborted();
                         useConfigStore.getState().openConfigDialog(false);
@@ -47,7 +50,7 @@ export function registerBuiltinApplicationActions() {
                         { id: "builtin:shortcuts", type: "action" as const, title: t("workbench:actions.shortcuts"), icon: <Keyboard className="size-4" />, run: () => hostActions.canvasOpenShortcuts(undefined, ctx.signal) },
                         { id: "builtin:agent", type: "content" as const, title: "Agent", content: <CanvasAgentAction /> },
                     ] : []),
-                ];
+                ].filter((item) => !hiddenActions.has(item.id));
             },
         },
     });

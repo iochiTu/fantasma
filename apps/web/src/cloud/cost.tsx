@@ -5,12 +5,13 @@ import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import { provideGenerationCost, type GenerationCostProps } from "@workbench/components/generation-cost";
 import { clampVideoSeconds, parseVideoResolution } from "@workbench/lib/media-size";
 import { decodeGroupModel } from "@workbench/stores/use-config-store";
+import { openBuyCredits } from "./billing";
 import { CLOUD_GROUP_ID, catalogEntry } from "./channels";
 import { useCredits } from "./credits";
 import { generationCredits } from "./generation-options";
 
-/** The credits a Fantasmai model would use, next to the generate button; red when the balance is short. */
-function CloudGenerationCost({ capability, model, count, config }: GenerationCostProps) {
+/** The credits a Fantasmai model would use, next to the generate button; clickable red CTA when the balance is short. */
+function CloudGenerationCost({ capability, model, count, prompt, config }: GenerationCostProps) {
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const balance = useCredits();
     const selected = decodeGroupModel(model);
@@ -18,15 +19,30 @@ function CloudGenerationCost({ capability, model, count, config }: GenerationCos
     if (!entry) return null;
     const credits = capability === "image" ? generationCredits(entry, { kind: "image", count })
         : capability === "video" ? generationCredits(entry, { kind: "video", seconds: clampVideoSeconds(config.videoSeconds), resolution: `${parseVideoResolution(config.vquality)}p` })
-            : null;
+            : capability === "audio" ? generationCredits(entry, { kind: "audio", text: prompt ?? "" })
+                : null;
     if (credits === null) return null;
     const amount = formatNumber(i18n.language, credits);
     const short = balance !== undefined && balance.available < credits;
     const description = short
         ? t("cloud.cost.short", { credits: amount, available: formatNumber(i18n.language, balance.available) })
         : t("cloud.cost.estimate", { count: credits, credits: amount });
+    if (short) {
+        return (
+            <button
+                type="button"
+                title={description}
+                aria-label={`${description} ${t("common:credits.buyAction")}`}
+                onClick={() => openBuyCredits("buy")}
+                className="flex shrink-0 cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-xs font-medium text-destructive tabular-nums underline-offset-2 hover:underline"
+            >
+                <Coins className="size-3.5" aria-hidden />
+                <span aria-hidden>{amount}</span>
+            </button>
+        );
+    }
     return (
-        <span title={description} className={cn("flex shrink-0 items-center gap-1 text-xs tabular-nums", short ? "text-destructive" : "text-muted-foreground")}>
+        <span title={description} className={cn("flex shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums")}>
             <Coins className="size-3.5" aria-hidden />
             <span aria-hidden>{amount}</span>
             <span className="sr-only">{description}</span>

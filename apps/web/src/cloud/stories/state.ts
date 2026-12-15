@@ -2,7 +2,7 @@ import { storyHasRunningTakes, type Shot, type StoryRecord, type StorySummary } 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CloudApiError } from "../api";
 import { refreshCredits } from "../credits";
-import { storiesApi } from "./api";
+import { primeAssets, storiesApi } from "./api";
 
 const POLL_MS = 3_000;
 
@@ -26,6 +26,7 @@ export function useStory(id: string) {
     const [story, setStory] = useState<StoryRecord>();
     const [error, setError] = useState<unknown>();
     const apply = useCallback((next: StoryRecord, options: { charged?: boolean } = {}) => {
+        primeAssets(next.assets);
         // Same version: takes moved on (they don't change the version). Lower: a read that left before a change landed.
         setStory((current) => !current || current.id !== next.id || next.version >= current.version ? next : current);
         if (options.charged) void refreshCredits();

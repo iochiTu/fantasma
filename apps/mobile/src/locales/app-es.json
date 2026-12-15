@@ -1,4 +1,5 @@
 {
   "CFBundleDisplayName": "Fantasmai",
-  "NSPhotoLibraryAddUsageDescription": "Fantasmai guarda en tu fototeca las imágenes y los videos que creas."
+  "NSPhotoLibraryAddUsageDescription": "Fantasmai guarda en tu fototeca las imágenes y los videos que creas.",
+  "NSPhotoLibraryUsageDescription": "Fantasmai accede a tu fototeca para que puedas elegir imágenes de referencia para tus creaciones."
 }

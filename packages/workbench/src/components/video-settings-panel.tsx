@@ -8,6 +8,7 @@ import { type CanvasTheme } from "@workbench/lib/canvas-theme";
 import { normalizeGenerationOptions, visibleOptions } from "@workbench/lib/generation-options";
 import { clampVideoSeconds, computeVideoSize, inferVideoRatio, parseAspectRatio, parseVideoResolution, readVideoDimensions, VIDEO_SECONDS_MAX, VIDEO_SECONDS_MIN, videoRatioOptions } from "@workbench/lib/media-size";
 import { ArrowLeftRight } from "lucide-react";
+import { useHostFeatures } from "@workbench/services/host-features";
 import { type AiConfig } from "@workbench/stores/use-config-store";
 
 const videoModeOptions = ["frames", "reference"] as const;
@@ -31,22 +32,36 @@ type VideoSettingsPanelProps = {
 
 export function VideoSettingsPanel({ config, onConfigChange, theme, showTitle = true, className = "w-[320px] space-y-4 rounded-2xl px-1 py-0.5" }: VideoSettingsPanelProps) {
     const { t } = useTranslation(["workbench", "common"]);
-    const seconds = Number(clampVideoSeconds(config.videoSeconds || "6"));
+    const constraints = useHostFeatures().modelConstraints?.("video", config.model || config.videoModel);
+    const rawSeconds = Number(clampVideoSeconds(config.videoSeconds || "6"));
+    const seconds = constraints?.durationsSec?.length
+        ? constraints.durationsSec.reduce((best, candidate) => Math.abs(candidate - rawSeconds) < Math.abs(best - rawSeconds) ? candidate : best, constraints.durationsSec[0])
+        : rawSeconds;
     const videoMode = normalizeVideoModeValue(config.videoMode);
-    const resolution = parseVideoResolution(config.vquality);
-    const selectedRatio = inferVideoRatio(config.videoSize || "auto");
+    const rawResolution = parseVideoResolution(config.vquality);
+    const resolutionList = constraints?.resolutions?.length
+        ? constraints.resolutions.map((label) => ({ value: parseVideoResolution(label), label }))
+        : visibleOptions(normalizeGenerationOptions(config.generationOptions).videoResolution.filter((option) => option.enabled), rawResolution);
+    const resolution = constraints?.resolutions?.length
+        ? resolutionList.reduce((best, item) => Math.abs(Number(item.value) - Number(rawResolution)) < Math.abs(Number(best.value) - Number(rawResolution)) ? item : best, resolutionList[0]).value
+        : rawResolution;
+    const rawRatio = inferVideoRatio(config.videoSize || "auto");
+    const selectedRatio = constraints?.aspectRatios?.length && !constraints.aspectRatios.includes(rawRatio)
+        ? (constraints.aspectRatios.includes("16:9") ? "16:9" : constraints.aspectRatios[0])
+        : rawRatio;
     const dimensions = readVideoDimensions(config.videoSize || "auto", resolution, selectedRatio);
     const options = normalizeGenerationOptions(config.generationOptions);
-    const resolutionList = visibleOptions(options.videoResolution.filter((option) => option.enabled), resolution);
-    const ratioEntries = options.videoRatio.map((option) => ({ ...option, ...(parseAspectRatio(option.value) ?? { width: 0, height: 0 }) }));
-    const ratioList = visibleOptions(ratioEntries.filter((option) => option.enabled), selectedRatio)
+    const ratioEntries = constraints?.aspectRatios?.length
+        ? constraints.aspectRatios.map((value) => ({ value, label: value, enabled: true, ...(parseAspectRatio(value) ?? { width: 0, height: 0 }) }))
+        : options.videoRatio.map((option) => ({ ...option, ...(parseAspectRatio(option.value) ?? { width: 0, height: 0 }) }));
+    const ratioList = (constraints?.aspectRatios?.length ? ratioEntries : visibleOptions(ratioEntries.filter((option) => option.enabled), selectedRatio))
         .map((option) => ({ ...option, ...(parseAspectRatio(option.value) ?? { width: 0, height: 0 }) }));
     const applySize = (nextResolution: string, ratio: string) => {
         onConfigChange("vquality", nextResolution);
-        onConfigChange("videoSize", computeVideoSize(nextResolution, ratio));
+        onConfigChange("videoSize", constraints?.hideVideoCustomDimensions ? ratio : computeVideoSize(nextResolution, ratio));
     };
     const selectResolution = (nextResolution: string) => {
-        if (selectedRatio === "auto") onConfigChange("vquality", nextResolution);
+        if (selectedRatio === "auto" || constraints?.hideVideoCustomDimensions) onConfigChange("vquality", nextResolution);
         else applySize(nextResolution, selectedRatio);
     };
 
@@ -54,24 +69,24 @@ export function VideoSettingsPanel({ config, onConfigChange, theme, showTitle = 
         <div className={className} style={{ color: theme.node.text }} onMouseDown={(event) => event.stopPropagation()}>
             {showTitle ? <div className="text-lg font-semibold">{t("genSettings.video.title")}</div> : null}
             <SettingGroup title={t("genSettings.video.resolution")} color={theme.node.muted}>
-                <div className="grid grid-cols-4 gap-2.5">
+                <div className={constraints?.resolutions?.length ? "grid grid-cols-3 gap-2.5" : "grid grid-cols-4 gap-2.5"}>
                     {resolutionList.map((item) => (
                         <OptionPill key={item.value} selected={resolution === item.value} theme={theme} onClick={() => selectResolution(item.value)}>
                             {item.label}
                         </OptionPill>
                     ))}
-                    <ResolutionInput value={resolution} theme={theme} onChange={selectResolution} />
+                    {constraints?.resolutions?.length ? null : <ResolutionInput value={resolution} theme={theme} onChange={selectResolution} />}
                 </div>
             </SettingGroup>
-            <SettingGroup title={t("genSettings.size")} color={theme.node.muted}>
+            {constraints?.hideVideoCustomDimensions ? null : <SettingGroup title={t("genSettings.size")} color={theme.node.muted}>
                 <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
                     <DimensionInput prefix="W" value={dimensions.width} disabled={selectedRatio === "auto"} theme={theme} onChange={(value) => updateDimension("width", value, dimensions, onConfigChange)} />
                     <ArrowLeftRight className="size-4 opacity-45" aria-hidden="true" />
                     <DimensionInput prefix="H" value={dimensions.height} disabled={selectedRatio === "auto"} theme={theme} onChange={(value) => updateDimension("height", value, dimensions, onConfigChange)} />
                 </div>
-            </SettingGroup>
+            </SettingGroup>}
             <SettingGroup title={t("genSettings.video.ratio")} color={theme.node.muted}>
-                <div className="grid grid-cols-4 gap-2.5">
+                <div className={constraints?.aspectRatios?.length ? "grid grid-cols-3 gap-2.5" : "grid grid-cols-4 gap-2.5"}>
                     {ratioList.map((item) => (
                         <button
                             key={item.value}
@@ -88,11 +103,21 @@ export function VideoSettingsPanel({ config, onConfigChange, theme, showTitle = 
                 </div>
             </SettingGroup>
             <SettingGroup title={t("genSettings.video.seconds")} color={theme.node.muted}>
-                <div className="flex items-center gap-3" onMouseDown={(event) => event.stopPropagation()}>
-                    <DurationSlider seconds={seconds} theme={theme} onChange={(value) => onConfigChange("videoSeconds", String(value))} />
-                    <SecondsInput value={seconds} theme={theme} onCommit={(value) => onConfigChange("videoSeconds", String(value))} />
-                    <span className="shrink-0 text-sm" style={{ color: theme.node.muted }}>s</span>
-                </div>
+                {constraints?.durationsSec?.length ? (
+                    <div className="grid grid-cols-3 gap-2.5">
+                        {constraints.durationsSec.map((value) => (
+                            <OptionPill key={value} selected={seconds === value} theme={theme} onClick={() => onConfigChange("videoSeconds", String(value))}>
+                                {value}s
+                            </OptionPill>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="flex items-center gap-3" onMouseDown={(event) => event.stopPropagation()}>
+                        <DurationSlider seconds={seconds} theme={theme} onChange={(value) => onConfigChange("videoSeconds", String(value))} />
+                        <SecondsInput value={seconds} theme={theme} onCommit={(value) => onConfigChange("videoSeconds", String(value))} />
+                        <span className="shrink-0 text-sm" style={{ color: theme.node.muted }}>s</span>
+                    </div>
+                )}
             </SettingGroup>
             <SettingGroup title={t("genSettings.video.mode")} color={theme.node.muted}>
                 <div className="grid grid-cols-2 gap-2.5">

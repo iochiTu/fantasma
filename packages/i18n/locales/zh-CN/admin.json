@@ -49,7 +49,8 @@
       "unknown": "登录失败，请重试。"
     },
     "notStaff": "这个账户不是员工账户。请让管理员为它分配角色，然后重新登录。",
-    "suspended": "这个账户已被停用。"
+    "suspended": "这个账户已被停用。",
+    "sessionExpired": "登录已过期，请重新登录以继续。"
   },
   "common": {
     "refresh": "刷新",
@@ -81,7 +82,9 @@
     "showChart": "以图表显示",
     "date": "日期",
     "total": "合计",
-    "legend": "图例"
+    "legend": "图例",
+    "time": "时间",
+    "empty": "此时间段内暂无数据"
   },
   "overview": {
     "title": "总览",
@@ -100,22 +103,43 @@
       "revenue": "收入",
       "revenueNone": "暂无销售",
       "purchases_other": "已付款 {{formatted}} · 已退款 {{refunded}}",
-      "openJobs": "正在运行",
+      "openJobs": "排队中和运行中",
       "openReports": "待处理举报",
-      "suspended_other": "已停用 {{formatted}} 个"
+      "suspended_other": "已停用 {{formatted}} 个",
+      "providerCost": "服务商成本",
+      "margin": "扣除服务商成本后 {{margin}}（美元收入）",
+      "marginNone": "暂无可对比的美元收入",
+      "priced": "已完成请求中 {{priced}} / {{total}} 有计价"
     },
     "charts": {
-      "tokens": "每日 Token",
-      "credits": "每日消耗积分",
-      "activeUsers": "每日活跃用户",
-      "jobs": "每日生成任务"
+      "tokens": "Token",
+      "credits": "积分消耗",
+      "activeUsers": "活跃用户",
+      "jobs": "生成任务",
+      "perDay": "每日{{title}}",
+      "perHour": "每小时{{title}}",
+      "failureRate": "失败率",
+      "signups": "注册",
+      "textRequests": "文本请求",
+      "providerCost": "服务商成本"
     },
     "series": {
       "prompt": "输入 Token",
       "completion": "输出 Token",
       "credits": "消耗积分",
       "activeUsers": "活跃用户",
-      "jobs": "生成任务"
+      "jobs": "生成任务",
+      "failureRate": "失败的生成任务和文本请求",
+      "signups": "注册",
+      "textRequests": "文本请求",
+      "providerCost": "服务商成本"
+    },
+    "delta": {
+      "up": "上升 {{pct}}",
+      "down": "下降 {{pct}}",
+      "same": "持平",
+      "new": "新增",
+      "vs": "较上一周期"
     }
   },
   "usage": {
@@ -135,7 +159,9 @@
       "promptTokens": "输入 Token",
       "completionTokens": "输出 Token",
       "credits": "积分",
-      "share": "积分占比"
+      "share": "积分占比",
+      "cost": "服务商成本",
+      "costHint": "服务商报告的实际收费，仅统计有计价的请求。"
     },
     "totals": "合计",
     "kinds": {
@@ -279,7 +305,10 @@
       "kind": "类型",
       "model": "模型 ID",
       "user": "账户 ID",
-      "id": "任务 ID"
+      "id": "任务 ID",
+      "provider": "服务商",
+      "errorCode": "错误码",
+      "apiKey": "API 密钥 ID"
     },
     "columns": {
       "time": "开始时间",
@@ -304,7 +333,8 @@
     "held": "预留 {{credits}}",
     "viaKey": "通过 API 密钥或应用",
     "tasks": "服务商调用",
-    "taskLine": "#{{idx}} · {{provider}} · {{status}} · 尝试 {{attempts}} 次",
+    "details": "生成任务 {{id}} 的详情",
+    "taskLine_other": "#{{idx}} · {{provider}} · {{status}} · 尝试 {{count}} 次",
     "cancel": "停止这个生成任务",
     "canceling": "正在停止…",
     "cancelConfirm": "确定停止？已完成的产出会保留并计费，其余预留积分将退还给账户。"
@@ -321,7 +351,8 @@
       "completionTokens": "输出 Token",
       "credits": "积分",
       "duration": "耗时",
-      "status": "状态"
+      "status": "状态",
+      "purpose": "用途"
     },
     "estimated": "估算",
     "estimatedHint": "服务商未返回 Token 数，因此根据文本长度估算。",
@@ -329,6 +360,12 @@
       "succeeded": "成功",
       "failed": "失败",
       "canceled": "已中止"
+    },
+    "purpose": {
+      "chat": "对话",
+      "prompt": "提示词审核",
+      "image": "图片审核",
+      "video": "视频审核"
     }
   },
   "reports": {
@@ -355,6 +392,9 @@
     "details": "举报说明",
     "noDetails": "未填写说明",
     "fileGone": "该文件已被删除。",
+    "sensitiveNotice": "被举报媒体默认已模糊隐藏",
+    "revealMedia": "查看内容",
+    "hideMedia": "隐藏内容",
     "closedBy": "{{user}} 于 {{date}} 标记为{{status}}",
     "note": "备注（可选）",
     "removeFile": "同时删除该文件",
@@ -400,14 +440,24 @@
       "jobCancel": "停止生成任务",
       "reportResolve": "处理举报",
       "reportDismiss": "驳回举报",
-      "assetRemove": "删除被举报文件"
+      "assetRemove": "删除被举报文件",
+      "keyRevoke": "撤销授权",
+      "purchaseRefund": "申请支付退款",
+      "reportRefund": "退还任务积分",
+      "modelToggle": "调整模型可用性"
     },
     "detail": {
       "delta": "{{delta}} 积分",
       "note": "备注：{{note}}",
       "reason": "原因：{{reason}}",
       "role": "{{from}} → {{to}}",
-      "model": "模型：{{model}}"
+      "model": "模型：{{model}}",
+      "enabled": "已启用",
+      "disabled": "已停用"
+    },
+    "filters": {
+      "actor": "员工账户 ID",
+      "target": "账户 ID"
     }
   },
   "system": {
@@ -458,5 +508,68 @@
     "built_in_admin": "该管理员来自 API 配置，无法在此更改。",
     "required": "请填写此项。",
     "invalid": "这个值无效。"
+  },
+  "ops": {
+    "revoke": "撤销授权",
+    "revokeInfo": "撤销 {{name}}（{{id}}）的权限？使用该凭据的请求将失效。",
+    "reporter": "举报人",
+    "owner": "素材所有者",
+    "job": "任务",
+    "refundCredits": "退还积分",
+    "creditInfo": "退还任务 {{id}} 的全部 {{amount}} 积分？每个任务仅能退还一次。",
+    "refund": "原路退款",
+    "refundInfo": "通过 Stripe 为 {{id}} 退还 {{amount}}？确认后会扣回 {{credits}} 积分，余额可能为负。",
+    "pending": "Stripe 正在处理 {{id}} 的退款。",
+    "vision": "媒体审核",
+    "db": "数据库读取（毫秒）",
+    "pool": "等待连接数",
+    "bucket": "存储桶可达",
+    "worker": "工作线程上次完成轮询",
+    "lag": "最长排队（秒）",
+    "renders": "近 24 小时合成失败",
+    "health": "服务商健康状况",
+    "healthHint": "仅统计已完成的成功和失败请求。任务延迟包含排队和处理时间。",
+    "rate": "失败率",
+    "latency": "P95（毫秒）",
+    "enable": "启用",
+    "disable": "停用",
+    "workerStale": "已停止",
+    "window": "时间段",
+    "lastHours_other": "最近 {{count}} 小时",
+    "capabilities": "能力",
+    "resolutions": "分辨率",
+    "durations": "时长",
+    "aspects": "画面比例",
+    "references": "参考图数量",
+    "notConfigured": "未配置服务商",
+    "disableInfo": "对新请求停用 {{name}}？正在运行的任务会正常完成。",
+    "enableInfo": "对新请求重新启用 {{name}}？",
+    "price": {
+      "title": "价格",
+      "image": "每张图片 {{credits}} 积分",
+      "megapixel": "每百万像素 {{credits}} 积分",
+      "second": "每秒积分：{{rates}}",
+      "character": "每 1000 字符 {{credits}} 积分",
+      "token": "每百万 token：输入 {{input}} / 输出 {{output}} 积分"
+    },
+    "spend": {
+      "title": "服务商支出",
+      "normal": "正常",
+      "high": "异常偏高",
+      "last24h": "最近 24 小时",
+      "usual": "日常水平（7 日平均）",
+      "rule": "告警",
+      "ruleOn": "超过日常水平的 {{ratio}} 倍且不低于 {{minimum}}",
+      "ruleOff": "已关闭",
+      "hint": "仅统计服务商报告的收费。告警会记录为错误日志，配置 Sentry 后同步上报。"
+    }
+  },
+  "filters": {
+    "dates": "日期",
+    "from": "开始",
+    "to": "结束",
+    "export": "导出 CSV",
+    "exporting": "正在导出…",
+    "exportHint": "导出符合当前筛选条件的记录，按时间倒序，最多 5000 行；只含账户 ID，不含邮箱和提示词。"
   }
 }

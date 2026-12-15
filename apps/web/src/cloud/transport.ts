@@ -26,7 +26,8 @@ export function createCloudTransport(apiUrl: string, token: () => Promise<string
      * The manifest last read at each path. Upstream publishes every domain on every sync (it was a
      * button); syncing automatically, re-uploading an unchanged manifest would only cost bandwidth.
      */
-    const lastRead = new Map<string, { revision: string; content: string }>();
+    const lastRead = new Map<string, { revision: string; blob: Blob }>();
+    const revisionPattern = /^"[A-Za-z0-9]+"$/;
 
     async function send(path: string, init: RequestInit & { timeoutMs: number }, failure: "READ" | "WRITE") {
         const caller = init.signal ?? undefined;
@@ -45,8 +46,10 @@ export function createCloudTransport(apiUrl: string, token: () => Promise<string
         return response;
     }
 
-    async function get(path: string, signal: AbortSignal | undefined) {
-        const response = await send(path, { method: "GET", signal, timeoutMs: MANIFEST_TIMEOUT_MS }, "READ");
+    async function get(path: string, signal: AbortSignal | undefined, revision?: string) {
+        const headers = revision ? { "If-None-Match": revision } : undefined;
+        const response = await send(path, { method: "GET", signal, headers, timeoutMs: MANIFEST_TIMEOUT_MS }, "READ");
+        if (response.status === 304 && revision) return response;
         if (response.status === 404) return null;
         if (!response.ok) throw new SyncTransportError("READ", `HTTP ${response.status}`);
         return response;
@@ -58,31 +61,38 @@ export function createCloudTransport(apiUrl: string, token: () => Promise<string
         const response = await send(path, { method: "PUT", headers, body: blob, signal, timeoutMs: fileTimeout(blob.size) }, "WRITE");
         if (response.status === 412) throw new SyncTransportError("REMOTE_CONFLICT");
         if (!response.ok) throw new SyncTransportError("WRITE", `HTTP ${response.status}`);
+        return response.headers.get("ETag");
     }
 
     return {
         async read(path, signal) {
             return (await get(path, signal))?.blob() ?? null;
         },
-        write(path, file, contentType, signal) {
-            return put(path, file, contentType, signal);
+        async write(path, file, contentType, signal) {
+            await put(path, file, contentType, signal);
         },
         async readManifest(path, signal) {
-            const response = await get(path, signal);
-            if (!response) return null;
+            const cached = lastRead.get(path);
+            const response = await get(path, signal, cached?.revision);
+            if (!response) {
+                lastRead.delete(path);
+                return null;
+            }
+            if (response.status === 304 && cached) return cached;
             const revision = response.headers.get("ETag");
-            if (!revision || !/^"[A-Za-z0-9]+"$/.test(revision)) throw new SyncTransportError("REVISION_UNAVAILABLE");
+            if (!revision || !revisionPattern.test(revision)) throw new SyncTransportError("REVISION_UNAVAILABLE");
             const blob = await response.blob();
-            lastRead.set(path, { revision, content: manifestContent(await blob.text()) });
+            lastRead.set(path, { revision, blob });
             return { blob, revision };
         },
         async publishManifest(path, blob, expected, signal) {
             const read = lastRead.get(path);
-            lastRead.delete(path);
             // Same content as the revision this sync started from: nothing to publish. A newer revision
             // from another device, if any, is pulled by the next sync.
-            if (expected !== null && read?.revision === expected && read.content === manifestContent(await blob.text())) return;
-            await put(path, blob, "application/json", signal, expected === null ? ["If-None-Match", "*"] : ["If-Match", expected]);
+            if (expected !== null && read?.revision === expected && manifestContent(await read.blob.text()) === manifestContent(await blob.text())) return;
+            const revision = await put(path, blob, "application/json", signal, expected === null ? ["If-None-Match", "*"] : ["If-Match", expected]);
+            if (revision && revisionPattern.test(revision)) lastRead.set(path, { revision, blob });
+            else lastRead.delete(path);
         },
     };
 }

@@ -1,5 +1,5 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, shotVoiceLine, storyVoice, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type ShotTransition, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
+import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, shotVoice, shotVoiceLine, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type ShotTransition, type StoryBatch, type StoryBatchKind, type StoryBatchStatus, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
 import type { StaffRole } from "@fantasmai/contracts";
 import type { Database, Row, Sql } from "./db";
@@ -16,14 +16,30 @@ export type UserRow = {
 
 /** How a text request ended, for the usage log (text_requests). */
 export type TextRequestRecord = {
+    purpose?: "chat" | "prompt" | "image" | "video"; providerCostMicrousd?: number;
     apiKeyId?: string; modelId: string; provider: string; promptTokens: number; completionTokens: number; estimated: boolean;
     status: "succeeded" | "failed" | "canceled"; errorCode?: string; durationMs: number;
 };
 
+export async function recordTextRequest(sql: Sql, userId: string, record: TextRequestRecord, charge = 0, now = Date.now()) {
+    await sql.query(`INSERT INTO text_requests (id, user_id, api_key_id, model_id, provider, prompt_tokens, completion_tokens, estimated,
+        credits, status, error_code, duration_ms, created_at, purpose, provider_cost_microusd)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`, [
+        `tr_${randomUUID()}`, userId, record.apiKeyId ?? null, record.modelId, record.provider, Math.round(record.promptTokens), Math.round(record.completionTokens),
+        record.estimated, Math.max(charge, 0), record.status, record.errorCode ?? null, Math.max(0, Math.round(record.durationMs)), iso(now),
+        record.purpose ?? "chat", record.providerCostMicrousd ?? null,
+    ]);
+}
+
 export type ContentReportRow = { id: string; userId: string; assetId: string; reason: ReportReason; details: string; createdAt: string };
 
-/** How a deleted account's address is remembered (see the users table): not the address itself. */
-export const emailHash = (email: string) => createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+/** How a deleted account's address is remembered (see the users table): not the address itself. Strips +tag aliases. */
+export function emailHash(email: string): string {
+    const cleaned = email.trim().toLowerCase();
+    const at = cleaned.lastIndexOf("@");
+    const canonical = at > 0 ? `${cleaned.slice(0, at).replace(/\+.*$/, "")}${cleaned.slice(at)}` : cleaned;
+    return createHash("sha256").update(canonical).digest("hex");
+}
 
 export type JobRow = {
     id: string;
@@ -71,6 +87,7 @@ export type AssetRow = {
     kind: AssetKind;
     contentType: string;
     storageKey: string;
+    thumbnailKey?: string;
     bytes: number;
     width?: number;
     height?: number;
@@ -88,10 +105,12 @@ export type AssetRow = {
 export type NewJob = Omit<JobRow, "id" | "status" | "holdActive" | "chargedCredits" | "errorCode" | "createdAt" | "updatedAt" | "finishedAt"> & {
     taskCredits: number[];
     maxActiveJobs: number;
+    /** When provided, creates the story_takes row atomically in the same DB transaction as the job. */
+    storyTake?: { storyId: string; target: TakeTarget; targetId: string };
 };
 
 /** existing: the Idempotency-Key was used before, and job is the job that request made (nothing new was created). */
-export type CreateJobResult = { ok: true; job: JobRow; existing?: boolean } | { ok: false; reason: "insufficient_credits" | "too_many_jobs" | "key_limit" };
+export type CreateJobResult = { ok: true; job: JobRow; takeId?: string; existing?: boolean } | { ok: false; reason: "insufficient_credits" | "too_many_jobs" | "key_limit" };
 export type HoldResult = { ok: true; holdId: string } | { ok: false; reason: "insufficient_credits" | "too_many_requests" | "key_limit" };
 
 /** A personal API key, or an app connected through OAuth (oauthClientId set, no secret). */
@@ -146,6 +165,8 @@ export type PurchaseRow = {
     currency: string;
     provider: string;
     checkoutId?: string;
+    /** Stripe PaymentIntent id (when paid on Stripe), used to match refund and dispute webhooks. */
+    paymentIntentId?: string;
     /** In-app purchases: the store's transaction id. */
     transactionId?: string;
     sandbox: boolean;
@@ -215,7 +236,7 @@ function toUser(row: Row): UserRow {
 function toPurchase(row: Row): PurchaseRow {
     return {
         id: String(row.id), userId: String(row.user_id), packId: String(row.pack_id), credits: Number(row.credits), amount: Number(row.amount),
-        currency: String(row.currency), provider: String(row.provider), checkoutId: opt(row.checkout_id), transactionId: opt(row.transaction_id),
+        currency: String(row.currency), provider: String(row.provider), checkoutId: opt(row.checkout_id), paymentIntentId: opt(row.payment_intent_id), transactionId: opt(row.transaction_id),
         sandbox: Boolean(row.sandbox), status: row.status as PurchaseStatus, createdAt: time(row.created_at), paidAt: optTime(row.paid_at), refundedAt: optTime(row.refunded_at),
     };
 }
@@ -260,10 +281,10 @@ function storyRefIds(row: Row): string[] {
 }
 
 type Take = StoryRecord["cast"][number]["takes"][number];
-/** A take as read, with what only the server looks at: a voice line's voice, a clip's first frame and its file's length. */
-type TakeRow = Take & { voice?: string; firstFrame?: string; durationSec?: number };
+/** A take as read, with what only the server looks at: a clip's first frame and its file's length. */
+type TakeRow = Take & { firstFrame?: string; durationSec?: number };
 type TakeList = TakeRow[];
-const publicTake = ({ voice: _voice, firstFrame: _firstFrame, durationSec: _durationSec, ...take }: TakeRow): Take => take;
+const publicTake = ({ firstFrame: _firstFrame, durationSec: _durationSec, ...take }: TakeRow): Take => take;
 
 /**
  * Take rows (joined with their jobs) by "kind:target id", newest first. A finished take whose file was deleted
@@ -298,7 +319,62 @@ const withoutTakes = <T extends { takes?: unknown }>(items: T[]) => items.map(({
  * `live`: the reference images that still exist; a deleted file drops out of the story instead of showing broken.
  * `takes`: from takesByTarget; a take is selected when its image is one of its target's reference images.
  */
-function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, takes = new Map<string, TakeList>(), spentCredits = 0): StoryRecord {
+export type StoryBatchRow = {
+    id: string;
+    storyId: string;
+    userId: string;
+    kind: StoryBatchKind;
+    modelId?: string;
+    shotIds: string[];
+    completedShotIds: string[];
+    failedShotIds: string[];
+    status: StoryBatchStatus;
+    errorCode?: ApiErrorCode;
+    notify: boolean;
+    createdAt: string;
+    updatedAt: string;
+    finishedAt?: string;
+};
+
+function toStoryBatchRow(row: Row): StoryBatchRow {
+    return {
+        id: String(row.id),
+        storyId: String(row.story_id),
+        userId: String(row.user_id),
+        kind: row.kind as StoryBatchKind,
+        modelId: opt(row.model_id),
+        shotIds: json<string[]>(row.shot_ids),
+        completedShotIds: json<string[]>(row.completed_shot_ids),
+        failedShotIds: json<string[]>(row.failed_shot_ids),
+        status: row.status as StoryBatchStatus,
+        errorCode: opt(row.error_code),
+        notify: Boolean(row.notify),
+        createdAt: time(row.created_at),
+        updatedAt: time(row.updated_at),
+        finishedAt: optTime(row.finished_at),
+    };
+}
+
+export function storyBatchToContract(row: StoryBatchRow): StoryBatch {
+    const done = row.completedShotIds.length;
+    const failed = row.failedShotIds.length;
+    const total = row.shotIds.length;
+    return {
+        id: row.id,
+        kind: row.kind,
+        ...(row.modelId ? { modelId: row.modelId } : {}),
+        total,
+        done,
+        failed,
+        pending: row.status === "running" ? Math.max(0, total - done - failed) : 0,
+        status: row.status,
+        ...(row.errorCode ? { errorCode: row.errorCode } : {}),
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+    };
+}
+
+function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, takes = new Map<string, TakeList>(), spentCredits = 0, batches: StoryBatch[] = []): StoryRecord {
     const refs = (ids: string[] | undefined) => (ids ?? []).filter((id) => !live || live.has(id));
     const withTakes = <T extends { id: string; refAssetIds?: string[]; locked?: boolean }>(kind: TakeTarget, item: T) => {
         const refAssetIds = refs(item.refAssetIds);
@@ -313,7 +389,6 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
     // A character taken out of the cast drops out of the shots that named it; a removed location, out of its scenes.
     const castIds = new Set(cast.map((character) => character.id));
     const locationIds = new Set(locations.map((location) => location.id));
-    const voice = storyVoice({ style });
     const { musicAssetId: music, ...withoutMusic } = style;
     const animatic = takes.get(`animatic:${String(row.id)}`)?.[0];
     const render = takes.get(`render:${String(row.id)}`)?.[0];
@@ -342,10 +417,12 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
                     ...(shot.dialogue === null || shot.dialogue === undefined ? {} : { dialogue: String(shot.dialogue) }),
                     ...(shot.voiceover === null || shot.voiceover === undefined ? {} : { voiceover: String(shot.voiceover) }),
                 };
-                // The voice line that reads the line as it is now, in the story's voice now: an edit or a new voice needs a new one.
+                const characterIds = json<string[]>(shot.character_ids).filter((id) => castIds.has(id));
+                // The voice line that reads the line as it is now, in the speaker's (or story's) voice now: an edit or voice change needs a new one.
                 const line = shotVoiceLine(lines);
+                const expectedVoice = shotVoice({ style, cast }, { ...lines, characterIds });
                 const voiceTakes = takes.get(`voice:${String(shot.id)}`) ?? [];
-                const spoken = line ? voiceTakes.find((take) => take.status === "succeeded" && take.assetId && take.prompt === line && take.voice === voice) : undefined;
+                const spoken = line ? voiceTakes.find((take) => take.status === "succeeded" && take.assetId && take.prompt === line && take.voice === expectedVoice) : undefined;
                 // The clip picked, while its file exists; else the newest one made from the keyframe as it is now.
                 const clipTakes = takes.get(`clip:${String(shot.id)}`) ?? [];
                 const pickedClip = typeof shot.clip_asset_id === "string" && (!live || live.has(shot.clip_asset_id)) ? shot.clip_asset_id : undefined;
@@ -354,7 +431,7 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
                     : keyframeAssetId ? clipTakes.find((take) => take.status === "succeeded" && take.assetId && take.firstFrame === keyframeAssetId) : undefined;
                 return {
                     id: String(shot.id), order: Number(shot.position), description: String(shot.description), camera: String(shot.camera),
-                    durationSec: Number(shot.duration_sec), characterIds: json<string[]>(shot.character_ids).filter((id) => castIds.has(id)),
+                    durationSec: Number(shot.duration_sec), characterIds,
                     ...lines,
                     transition: shot.transition as StoryRecord["scenes"][number]["shots"][number]["transition"],
                     ...(keyframeAssetId ? { keyframeAssetId } : {}),
@@ -371,6 +448,7 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
         })),
         ...(animatic ? { animatic: { ...publicTake(animatic), selected: true } } : {}),
         ...(render ? { render: { ...publicTake(render), selected: true } } : {}),
+        batches,
         spentCredits,
         version: Number(row.version), createdAt: time(row.created_at), updatedAt: time(row.updated_at),
     };
@@ -411,6 +489,7 @@ function toAsset(row: Row): AssetRow {
         kind: row.kind as AssetKind,
         contentType: String(row.content_type),
         storageKey: String(row.storage_key),
+        thumbnailKey: opt(row.thumbnail_key),
         bytes: Number(row.bytes),
         width: optNumber(row.width),
         height: optNumber(row.height),
@@ -506,9 +585,11 @@ export class Store {
         return this.db.transaction(async (tx) => {
             const user = await this.one(tx, "SELECT * FROM users WHERE id = $1 FOR UPDATE", userId);
             if (!user || user.deleted_at) return { storageKeys: [] };
-            const keys = await this.all(tx, "SELECT storage_key FROM assets WHERE user_id = $1 UNION SELECT storage_key FROM sync_objects WHERE user_id = $1", userId);
+            const keys = await this.all(tx, `SELECT storage_key FROM assets WHERE user_id = $1
+                UNION SELECT thumbnail_key AS storage_key FROM assets WHERE user_id = $1 AND thumbnail_key IS NOT NULL
+                UNION SELECT storage_key FROM sync_objects WHERE user_id = $1`, userId);
             await this.run(tx, "DELETE FROM job_tasks WHERE job_id IN (SELECT id FROM jobs WHERE user_id = $1)", userId);
-            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "stories", "text_requests"]) {
+            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "story_batches", "stories", "text_requests"]) {
                 await this.run(tx, `DELETE FROM ${table} WHERE user_id = $1`, userId);
             }
             await this.run(tx, "DELETE FROM purchases WHERE user_id = $1 AND status NOT IN ('paid', 'refunded')", userId);
@@ -565,10 +646,26 @@ export class Store {
     }
 
     async creditEntries(userId: string, limit = 50): Promise<CreditEntry[]> {
-        const rows = await this.all(this.db, "SELECT * FROM credit_entries WHERE user_id = $1 ORDER BY created_at DESC, seq DESC LIMIT $2", userId, limit);
-        return rows.map((row) => ({
-            id: String(row.id), delta: Number(row.delta), reason: row.reason as CreditReason, jobId: opt(row.job_id), purchaseId: opt(row.purchase_id), createdAt: time(row.created_at),
-        }));
+        return (await this.creditEntriesPage(userId, { limit })).entries.map(({ seq: _seq, ...entry }) => entry);
+    }
+
+    async creditEntriesPage(userId: string, { limit = 50, cursor }: { limit?: number; cursor?: { createdAt: string; seq: number } } = {}): Promise<{ entries: (CreditEntry & { seq: number })[]; hasMore: boolean }> {
+        const params: unknown[] = [userId];
+        const where = ["user_id = $1"];
+        if (cursor) {
+            params.push(cursor.createdAt, cursor.seq);
+            where.push(`(created_at, seq) < ($${params.length - 1}::timestamptz, $${params.length}::bigint)`);
+        }
+        params.push(limit + 1);
+        const rows = await this.all(this.db, `SELECT * FROM credit_entries WHERE ${where.join(" AND ")} ORDER BY created_at DESC, seq DESC LIMIT $${params.length}`, ...params);
+        const hasMore = rows.length > limit;
+        const page = hasMore ? rows.slice(0, limit) : rows;
+        return {
+            entries: page.map((row) => ({
+                id: String(row.id), seq: Number(row.seq), delta: Number(row.delta), reason: row.reason as CreditReason, jobId: opt(row.job_id), purchaseId: opt(row.purchase_id), createdAt: time(row.created_at),
+            })),
+            hasMore,
+        };
     }
 
     async grantCredits(userId: string, delta: number, reason: CreditReason): Promise<void> {
@@ -602,12 +699,7 @@ export class Store {
             await this.lockUser(tx, userId);
             const removed = await this.one(tx, "DELETE FROM credit_holds WHERE id = $1 AND user_id = $2 RETURNING api_key_id", holdId, userId);
             if (removed && charge > 0) await this.addEntry(tx, userId, -charge, "generation", undefined, undefined, opt(removed.api_key_id));
-            if (removed && record) {
-                await this.run(tx, `INSERT INTO text_requests (id, user_id, api_key_id, model_id, provider, prompt_tokens, completion_tokens, estimated, credits, status, error_code, duration_ms, created_at)
-                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-                `tr_${randomUUID()}`, userId, opt(removed.api_key_id) ?? null, record.modelId, record.provider, Math.round(record.promptTokens), Math.round(record.completionTokens),
-                record.estimated, Math.max(charge, 0), record.status, record.errorCode ?? null, Math.max(0, Math.round(record.durationMs)), iso(this.now()));
-            }
+            if (removed && record) await recordTextRequest(tx, userId, { ...record, apiKeyId: opt(removed.api_key_id) }, charge, this.now());
         });
     }
 
@@ -641,18 +733,31 @@ export class Store {
         return row ? toPurchase(row) : undefined;
     }
 
+    async purchaseByPaymentIntent(paymentIntentId: string): Promise<PurchaseRow | undefined> {
+        const row = await this.one(this.db, "SELECT * FROM purchases WHERE payment_intent_id = $1", paymentIntentId);
+        return row ? toPurchase(row) : undefined;
+    }
+
     /**
      * Marks a purchase paid and adds its credits, exactly once however often the payment is reported (the
      * webhook and the user's return both report it). A payment counts even if the purchase was marked
-     * expired or failed first: the provider's word that it was paid wins.
+     * expired or failed first: the provider's word that it was paid wins. Never un-refunds a refunded purchase.
      */
-    async completePurchase(id: string): Promise<PurchaseRow | undefined> {
+    async completePurchase(id: string, paymentIntentId?: string): Promise<PurchaseRow | undefined> {
         return this.db.transaction(async (tx) => {
             const row = await this.one(tx, "SELECT * FROM purchases WHERE id = $1 FOR UPDATE", id);
             if (!row) return undefined;
-            if (row.status === "paid") return toPurchase(row);
-            const paid = await this.one(tx, "UPDATE purchases SET status = 'paid', paid_at = $1 WHERE id = $2 RETURNING *", iso(this.now()), id);
+            if (row.status === "paid" || row.status === "refunded") {
+                if (paymentIntentId && !row.payment_intent_id) {
+                    const updated = await this.one(tx, "UPDATE purchases SET payment_intent_id = $1 WHERE id = $2 RETURNING *", paymentIntentId, id);
+                    return toPurchase(updated!);
+                }
+                return toPurchase(row);
+            }
+            const paid = await this.one(tx, "UPDATE purchases SET status = 'paid', paid_at = $1, payment_intent_id = COALESCE($2, payment_intent_id) WHERE id = $3 RETURNING *",
+                iso(this.now()), paymentIntentId ?? null, id);
             await this.addEntry(tx, String(row.user_id), Number(row.credits), "purchase", undefined, id);
+            await this.rewardReferrer(tx, String(row.user_id));
             return toPurchase(paid!);
         });
     }
@@ -673,6 +778,7 @@ export class Store {
                 return { purchase: toPurchase(existing!), created: false };
             }
             await this.addEntry(tx, input.userId, input.credits, "purchase", undefined, String(row.id));
+            if (!input.sandbox) await this.rewardReferrer(tx, input.userId);
             return { purchase: toPurchase(row), created: true };
         });
     }
@@ -693,10 +799,42 @@ export class Store {
         });
     }
 
+    /** Restores credits once if a store reverses a refund (RevenueCat REFUND_REVERSED). */
+    async reverseRefundPurchase(id: string): Promise<PurchaseRow | undefined> {
+        return this.db.transaction(async (tx) => {
+            const row = await this.one(tx, "SELECT * FROM purchases WHERE id = $1 FOR UPDATE", id);
+            if (!row || row.status !== "refunded") return undefined;
+            const restored = await this.one(tx, "UPDATE purchases SET status = 'paid', refunded_at = NULL WHERE id = $1 RETURNING *", id);
+            await this.addEntry(tx, String(row.user_id), Number(row.credits), "adjustment", undefined, id);
+            return toPurchase(restored!);
+        });
+    }
+
+    async hasPaidPurchase(userId: string): Promise<boolean> {
+        return Boolean(await this.one(this.db, "SELECT 1 FROM purchases WHERE user_id = $1 AND status = 'paid' AND sandbox = false LIMIT 1", userId));
+    }
+
+    async assetUsageBytes(userId: string): Promise<number> {
+        const row = await this.one(this.db, "SELECT COALESCE(SUM(bytes), 0) AS total FROM assets WHERE user_id = $1", userId);
+        return Number(row?.total ?? 0);
+    }
+
     /** The user's purchases created since `since` (ms), newest first. */
     async purchasesSince(userId: string, since: number, limit = 20): Promise<PurchaseRow[]> {
         const rows = await this.all(this.db, "SELECT * FROM purchases WHERE user_id = $1 AND created_at >= $2 ORDER BY created_at DESC LIMIT $3", userId, iso(since), limit);
         return rows.map(toPurchase);
+    }
+
+    /** The user's full purchase history, newest first, cursor-paginated by (createdAt, id). */
+    async listPurchases(userId: string, { cursor, limit }: { cursor?: { createdAt: string; id: string }; limit: number }): Promise<PurchaseRow[]> {
+        const params: unknown[] = [userId];
+        const where = ["user_id = $1"];
+        if (cursor) {
+            params.push(cursor.createdAt, cursor.id);
+            where.push(`(created_at, id) < ($${params.length - 1}::timestamptz, $${params.length})`);
+        }
+        params.push(limit);
+        return (await this.all(this.db, `SELECT * FROM purchases WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT $${params.length}`, ...params)).map(toPurchase);
     }
 
     /** A pending purchase that will never be paid: checkout expired, or the payment failed. */
@@ -707,6 +845,15 @@ export class Store {
 
     // ── Jobs ─────────────────────────────────────────────────────────────────
 
+    /** Non-locking pre-check before calling external moderation so 0-credit or rate-limited callers cannot burn LLM spend. */
+    async canQueueJob(userId: string, { credits, maxActiveJobs, apiKeyId }: { credits: number; maxActiveJobs: number; apiKeyId?: string }): Promise<{ ok: true } | { ok: false; reason: "insufficient_credits" | "too_many_jobs" | "key_limit" }> {
+        const active = Number((await this.one(this.db, "SELECT COUNT(*) AS n FROM jobs WHERE user_id = $1 AND status IN ('queued', 'running')", userId))!.n);
+        if (active >= maxActiveJobs) return { ok: false, reason: "too_many_jobs" };
+        if ((await this.balanceOf(this.db, userId)).available < credits) return { ok: false, reason: "insufficient_credits" };
+        if (!(await this.keyAllows(this.db, apiKeyId, credits))) return { ok: false, reason: "key_limit" };
+        return { ok: true };
+    }
+
     /** Creates a job, its tasks and its credit hold, or refuses if the user can't afford it or has too many running. */
     async createJob(input: NewJob): Promise<CreateJobResult> {
         return this.db.transaction(async (tx): Promise<CreateJobResult> => {
@@ -714,7 +861,10 @@ export class Store {
             // Locked, so two retries with one Idempotency-Key that arrive together make one job.
             if (input.idempotencyKey) {
                 const existing = await this.one(tx, "SELECT * FROM jobs WHERE user_id = $1 AND idempotency_key = $2", input.userId, input.idempotencyKey);
-                if (existing) return { ok: true, job: toJob(existing), existing: true };
+                if (existing) {
+                    const take = input.storyTake ? await this.one(tx, "SELECT id FROM story_takes WHERE job_id = $1 LIMIT 1", String(existing.id)) : undefined;
+                    return { ok: true, job: toJob(existing), takeId: take ? String(take.id) : undefined, existing: true };
+                }
             }
             const active = Number((await this.one(tx, "SELECT COUNT(*) AS n FROM jobs WHERE user_id = $1 AND status IN ('queued', 'running')", input.userId))!.n);
             if (active >= input.maxActiveJobs) return { ok: false, reason: "too_many_jobs" };
@@ -729,7 +879,13 @@ export class Store {
             await this.run(tx, `INSERT INTO job_tasks (id, job_id, idx, provider, status, unit_credits, next_at, updated_at)
                 SELECT t.id, $1, t.idx - 1, $2, 'queued', t.credits, $3, $4 FROM unnest($5::text[], $6::int[]) WITH ORDINALITY AS t(id, credits, idx)`,
             id, input.provider, now, iso(now), input.taskCredits.map(() => `task_${randomUUID()}`), input.taskCredits);
-            return { ok: true, job: toJob(job!) };
+            let takeId: string | undefined;
+            if (input.storyTake) {
+                takeId = `tk_${randomUUID()}`;
+                await this.run(tx, "INSERT INTO story_takes (id, story_id, target_kind, target_id, job_id, created_at) VALUES ($1, $2, $3, $4, $5, $6)",
+                    takeId, input.storyTake.storyId, input.storyTake.target, input.storyTake.targetId, id, iso(now));
+            }
+            return { ok: true, job: toJob(job!), takeId };
         });
     }
 
@@ -745,8 +901,19 @@ export class Store {
         return row ? toJob(row) : undefined;
     }
 
-    async listJobs(userId: string, limit: number): Promise<JobRow[]> {
-        return (await this.all(this.db, "SELECT * FROM jobs WHERE user_id = $1 ORDER BY created_at DESC, seq DESC LIMIT $2", userId, limit)).map(toJob);
+    async listJobs(userId: string, limit: number, { activeOnly = false }: { activeOnly?: boolean } = {}): Promise<JobRow[]> {
+        const filter = activeOnly ? " AND status IN ('queued', 'running')" : "";
+        return (await this.all(this.db, `SELECT * FROM jobs WHERE user_id = $1${filter} ORDER BY created_at DESC, seq DESC LIMIT $2`, userId, limit)).map(toJob);
+    }
+
+    async storyForJob(jobId: string): Promise<string | undefined> {
+        const row = await this.one(this.db, "SELECT story_id FROM story_takes WHERE job_id = $1 LIMIT 1", jobId);
+        return row ? String(row.story_id) : undefined;
+    }
+
+    async storyTakeForJob(jobId: string): Promise<string | undefined> {
+        const row = await this.one(this.db, "SELECT id FROM story_takes WHERE job_id = $1 LIMIT 1", jobId);
+        return row ? String(row.id) : undefined;
     }
 
     async tasksForJobs(jobIds: string[]): Promise<TaskRow[]> {
@@ -771,7 +938,7 @@ export class Store {
 
     async submittedCount(provider: string): Promise<number> {
         return Number((await this.one(this.db, `SELECT COUNT(*) AS n FROM job_tasks t JOIN jobs j ON j.id = t.job_id
-            WHERE t.provider = $1 AND t.status = 'submitted' AND j.status IN ('queued', 'running')`, provider))!.n);
+            WHERE t.provider = $1 AND (t.status = 'submitted' OR (t.status = 'queued' AND t.next_at > $2)) AND j.status IN ('queued', 'running')`, provider, this.now()))!.n);
     }
 
     async markSubmitted(task: TaskRow, handle: Record<string, string>, nextAt: number): Promise<void> {
@@ -788,11 +955,22 @@ export class Store {
         await this.run(this.db, "UPDATE job_tasks SET next_at = $1, attempts = attempts + $2, updated_at = $3 WHERE id = $4", nextAt, countAttempt ? 1 : 0, iso(this.now()), task.id);
     }
 
-    /** Records a task's output. Returns false (and stores nothing) if the task already ended, e.g. its job expired. */
+    /** Records a task's output. Returns false (and stores nothing) if the task already ended, e.g. its job expired or was canceled. */
+    // Count each provider result once, including an output later withheld by moderation.
+    async recordOutputCost(task: TaskRow, cost: number) {
+        if (!Number.isSafeInteger(cost) || cost < 0) return;
+        await this.db.transaction(async (tx) => {
+            await tx.query("SELECT id FROM jobs WHERE id = $1 FOR UPDATE", [task.jobId]);
+            await tx.query("UPDATE job_tasks SET provider_cost_microusd = $2 WHERE id = $1", [task.id, cost]);
+            await tx.query(`UPDATE jobs SET provider_cost_microusd = (SELECT CASE WHEN COUNT(*) = COUNT(provider_cost_microusd)
+                THEN SUM(provider_cost_microusd) END FROM job_tasks WHERE job_id = $1) WHERE id = $1`, [task.jobId]);
+        });
+    }
+
     async completeTask(task: TaskRow, asset: Omit<AssetRow, "createdAt">): Promise<boolean> {
         return this.db.transaction(async (tx) => {
             const current = await this.one(tx, "SELECT status FROM job_tasks WHERE id = $1 FOR UPDATE", task.id);
-            if (current?.status !== "submitted") return false;
+            if (current?.status !== "submitted" && current?.status !== "queued") return false;
             await this.insertAsset(tx, asset);
             await this.run(tx, "UPDATE job_tasks SET status = 'succeeded', asset_id = $1, updated_at = $2 WHERE id = $3", asset.id, iso(this.now()), task.id);
             return true;
@@ -819,32 +997,46 @@ export class Store {
 
     /**
      * Stops a job for its owner: outputs that already succeeded are kept and charged, the rest are
-     * dropped (a late provider result is discarded) and their part of the hold is returned. A job that
-     * already finished is returned unchanged; undefined when the user has no such job.
+     * dropped (a late provider result is discarded) and their part of the hold is returned (unless the
+     * user exceeded their daily video cancel cap on already-submitted video tasks). Returns the finished
+     * job and any previously submitted tasks so the caller can issue best-effort remote cancellation.
      */
-    async cancelJob(jobId: string, userId: string): Promise<JobRow | undefined> {
+    async cancelJobWithTasks(jobId: string, userId: string, { maxVideoCancelsPerDay }: { maxVideoCancelsPerDay?: number } = {}): Promise<{ job: JobRow; canceledTasks: TaskRow[] } | undefined> {
         return this.db.transaction(async (tx) => {
             const job = await this.one(tx, "SELECT * FROM jobs WHERE id = $1 AND user_id = $2 FOR UPDATE", jobId, userId);
             if (!job) return undefined;
-            if (job.status !== "queued" && job.status !== "running") return toJob(job);
+            if (job.status !== "queued" && job.status !== "running") return { job: toJob(job), canceledTasks: [] };
+            const submittedTasks = (await this.all(tx, "SELECT * FROM job_tasks WHERE job_id = $1 AND status = 'submitted' ORDER BY idx", jobId)).map(toTask);
+            let forfeitCredits = 0;
+            if (job.kind === "video" && submittedTasks.length > 0 && maxVideoCancelsPerDay !== undefined) {
+                const since = iso(this.now() - 24 * 60 * 60 * 1000);
+                const canceledToday = Number((await this.one(tx, "SELECT COUNT(*) AS n FROM jobs WHERE user_id = $1 AND kind = 'video' AND status = 'canceled' AND finished_at >= $2", userId, since))!.n);
+                if (canceledToday >= maxVideoCancelsPerDay) {
+                    forfeitCredits = submittedTasks.reduce((sum, task) => sum + task.unitCredits, 0);
+                }
+            }
             await this.run(tx, "UPDATE job_tasks SET status = 'canceled', updated_at = $1 WHERE job_id = $2 AND status IN ('queued', 'submitted')", iso(this.now()), jobId);
-            return this.settle(tx, job, "canceled");
+            const settled = await this.settle(tx, job, "canceled", forfeitCredits);
+            return settled ? { job: settled, canceledTasks: submittedTasks } : undefined;
         });
     }
 
-    /** Charges for the outputs that succeeded, releases the hold and records the final status. The job row must be locked. */
-    private async settle(tx: Sql, job: Row, outcome?: "canceled"): Promise<JobRow | undefined> {
+    async cancelJob(jobId: string, userId: string): Promise<JobRow | undefined> {
+        return (await this.cancelJobWithTasks(jobId, userId))?.job;
+    }
+
+    /** Charges for the outputs that succeeded (plus any forfeited cancel credits), releases the hold and records the final status. The job row must be locked. */
+    private async settle(tx: Sql, job: Row, outcome?: "canceled", forfeitCredits = 0): Promise<JobRow | undefined> {
         const jobId = String(job.id), userId = String(job.user_id);
         const tasks = (await this.all(tx, "SELECT * FROM job_tasks WHERE job_id = $1 ORDER BY idx", jobId)).map(toTask);
         if (tasks.some((task) => task.status === "queued" || task.status === "submitted")) return undefined;
         const succeeded = tasks.filter((task) => task.status === "succeeded");
-        const charged = succeeded.reduce((sum, task) => sum + task.unitCredits, 0);
+        const charged = succeeded.reduce((sum, task) => sum + task.unitCredits, 0) + forfeitCredits;
         const status: GenerationStatus = outcome ?? (succeeded.length ? "succeeded" : "failed");
         const errorCode = outcome || succeeded.length ? null : tasks.find((task) => task.errorCode)?.errorCode ?? "PROVIDER_FAILED";
         const now = iso(this.now());
         if (charged > 0) {
             await this.addEntry(tx, userId, -charged, "generation", jobId, undefined, opt(job.api_key_id));
-            await this.rewardReferrer(tx, userId);
         }
         const finished = await this.one(tx, "UPDATE jobs SET status = $1, hold_active = false, charged_credits = $2, error_code = $3, updated_at = $4, finished_at = $4 WHERE id = $5 RETURNING *",
             status, charged, errorCode, now, jobId);
@@ -1032,9 +1224,9 @@ export class Store {
     // ── Assets ───────────────────────────────────────────────────────────────
 
     private async insertAsset(sql: Sql, asset: Omit<AssetRow, "createdAt">): Promise<Row> {
-        return (await this.one(sql, `INSERT INTO assets (id, user_id, kind, content_type, storage_key, bytes, width, height, duration_sec, source, prompt, model_id, job_id, parent_asset_ids, api_key_id, created_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING *`,
-        asset.id, asset.userId, asset.kind, asset.contentType, asset.storageKey, asset.bytes, asset.width ?? null, asset.height ?? null, asset.durationSec ?? null,
+        return (await this.one(sql, `INSERT INTO assets (id, user_id, kind, content_type, storage_key, thumbnail_key, bytes, width, height, duration_sec, source, prompt, model_id, job_id, parent_asset_ids, api_key_id, created_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING *`,
+        asset.id, asset.userId, asset.kind, asset.contentType, asset.storageKey, asset.thumbnailKey ?? null, asset.bytes, asset.width ?? null, asset.height ?? null, asset.durationSec ?? null,
         asset.source, asset.prompt ?? null, asset.modelId ?? null, asset.jobId ?? null, JSON.stringify(asset.parentAssetIds), asset.apiKeyId ?? null, iso(this.now())))!;
     }
 
@@ -1044,7 +1236,7 @@ export class Store {
         if (!asset) return undefined;
         const row = await this.one(this.db,
             `INSERT INTO content_reports (id, user_id, asset_id, job_id, model_id, prompt, reason, details, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-             ON CONFLICT (user_id, asset_id) DO UPDATE SET reason = excluded.reason, details = excluded.details, status = 'open', created_at = excluded.created_at
+             ON CONFLICT (user_id, asset_id) DO UPDATE SET reason = excluded.reason, details = excluded.details, status = 'open', resolved_by = NULL, resolved_at = NULL, resolution_note = NULL, created_at = excluded.created_at
              RETURNING *`,
             `rep_${randomUUID()}`, userId, assetId, asset.job_id ?? null, asset.model_id ?? null, asset.prompt ?? null, reason, details, iso(this.now()));
         return { id: String(row!.id), userId, assetId, reason: row!.reason as ReportReason, details: String(row!.details), createdAt: time(row!.created_at) };
@@ -1060,18 +1252,20 @@ export class Store {
      * hasn't finished uses it (a reference, a frame, a render's clip or music). Files made from it keep their
      * `parentAssetIds`: lineage that now names a deleted file, as it would after any other deletion.
      */
-    async deleteAsset(userId: string, assetId: string, apiKeyId?: string): Promise<{ storageKey: string } | "in_use" | undefined> {
-        return this.db.transaction(async (tx) => {
-            await this.lockUser(tx, userId);
-            const asset = await this.one(tx, `SELECT storage_key FROM assets WHERE id = $1 AND user_id = $2${apiKeyId ? " AND api_key_id = $3" : ""}`,
-                ...(apiKeyId ? [assetId, userId, apiKeyId] : [assetId, userId]));
-            if (!asset) return undefined;
-            const busy = await this.one(tx, "SELECT 1 FROM jobs WHERE user_id = $1 AND status IN ('queued', 'running') AND parent_asset_ids @> $2::jsonb LIMIT 1",
-                userId, JSON.stringify([assetId]));
-            if (busy) return "in_use";
-            await this.run(tx, "DELETE FROM assets WHERE id = $1", assetId);
-            return { storageKey: String(asset.storage_key) };
-        });
+    async deleteAsset(userId: string, assetId: string, apiKeyId?: string): Promise<{ storageKey: string; thumbnailKey?: string } | "in_use" | undefined> {
+        return this.db.transaction((tx) => this.deleteAssetIn(tx, userId, assetId, apiKeyId));
+    }
+
+    async deleteAssetIn(tx: Sql, userId: string, assetId: string, apiKeyId?: string) {
+        await this.lockUser(tx, userId);
+        const asset = await this.one(tx, `SELECT storage_key, thumbnail_key FROM assets WHERE id = $1 AND user_id = $2${apiKeyId ? " AND api_key_id = $3" : ""}`,
+            ...(apiKeyId ? [assetId, userId, apiKeyId] : [assetId, userId]));
+        if (!asset) return undefined;
+        const busy = await this.one(tx, "SELECT 1 FROM jobs WHERE user_id = $1 AND status IN ('queued', 'running') AND parent_asset_ids @> $2::jsonb LIMIT 1",
+            userId, JSON.stringify([assetId]));
+        if (busy) return "in_use";
+        await this.run(tx, "DELETE FROM assets WHERE id = $1", assetId);
+        return { storageKey: String(asset.storage_key), thumbnailKey: opt<string>(asset.thumbnail_key) };
     }
 
     /** The user's assets among `ids` (others' assets are simply not returned). */
@@ -1116,7 +1310,40 @@ export class Store {
             WHERE t.story_id = $1 ORDER BY t.created_at DESC, t.id DESC`, storyId, userId);
         // Every take counts, not only the newest few each target lists; a running one counts once it is charged.
         const spent = takes.reduce((sum, take) => sum + Number(take.charged_credits ?? 0), 0);
-        return toStory(row, scenes, shots, live, takesByTarget(takes), spent);
+        const batchRows = await this.all(sql, "SELECT * FROM story_batches WHERE story_id = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT 6", storyId, userId);
+        return toStory(row, scenes, shots, live, takesByTarget(takes), spent, batchRows.map((batch) => storyBatchToContract(toStoryBatchRow(batch))));
+    }
+
+    async createStoryBatch(input: { storyId: string; userId: string; kind: StoryBatchKind; modelId?: string; shotIds: string[]; notify: boolean }): Promise<StoryBatchRow> {
+        const id = `sb_${randomUUID()}`;
+        const at = iso(this.now());
+        const row = await this.one(this.db, `INSERT INTO story_batches (id, story_id, user_id, kind, model_id, shot_ids, completed_shot_ids, failed_shot_ids, status, notify, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5, $6::jsonb, '[]'::jsonb, '[]'::jsonb, 'running', $7, $8, $8) RETURNING *`,
+        id, input.storyId, input.userId, input.kind, input.modelId ?? null, JSON.stringify(input.shotIds), input.notify, at);
+        return toStoryBatchRow(row!);
+    }
+
+    async runningStoryBatches(limit = 50): Promise<StoryBatchRow[]> {
+        return (await this.all(this.db, "SELECT * FROM story_batches WHERE status = 'running' ORDER BY created_at ASC LIMIT $1", limit)).map(toStoryBatchRow);
+    }
+
+    async updateStoryBatch(id: string, patch: { completedShotIds: string[]; failedShotIds: string[]; status: StoryBatchStatus; errorCode?: ApiErrorCode }): Promise<StoryBatchRow | undefined> {
+        const at = iso(this.now());
+        const finishedAt = patch.status === "running" ? null : at;
+        const row = await this.one(this.db, `UPDATE story_batches SET completed_shot_ids = $2::jsonb, failed_shot_ids = $3::jsonb, status = $4, error_code = $5, updated_at = $6, finished_at = COALESCE(finished_at, $7)
+            WHERE id = $1 AND status = 'running' RETURNING *`,
+        id, JSON.stringify(patch.completedShotIds), JSON.stringify(patch.failedShotIds), patch.status, patch.errorCode ?? null, at, finishedAt);
+        return row ? toStoryBatchRow(row) : undefined;
+    }
+
+    async cancelStoryBatch(userId: string, storyId: string, batchId: string): Promise<StoryBatchRow | undefined> {
+        const at = iso(this.now());
+        const row = await this.one(this.db, `UPDATE story_batches SET status = 'canceled', updated_at = $4, finished_at = COALESCE(finished_at, $4)
+            WHERE id = $1 AND story_id = $2 AND user_id = $3 AND status = 'running' RETURNING *`,
+        batchId, storyId, userId, at);
+        if (row) return toStoryBatchRow(row);
+        const existing = await this.one(this.db, "SELECT * FROM story_batches WHERE id = $1 AND story_id = $2 AND user_id = $3", batchId, storyId, userId);
+        return existing ? toStoryBatchRow(existing) : undefined;
     }
 
     /** Records a job as a take of part of the story (it doesn't change the story's version). */
@@ -1128,16 +1355,28 @@ export class Store {
     }
 
     /** The user's stories, the most recently changed first, with their size. */
-    async listStories(userId: string, limit: number): Promise<StorySummary[]> {
+    async listStories(userId: string, limit: number, cursor?: { createdAt: string; id: string }, search = ""): Promise<StorySummary[]> {
         const rows = await this.all(this.db, `SELECT s.id, s.title, s.idea, s.format, s.aspect, s.target_sec, s.step, s.updated_at,
                 (SELECT count(*) FROM story_scenes c WHERE c.story_id = s.id) AS scene_count,
                 (SELECT count(*) FROM story_shots h WHERE h.story_id = s.id) AS shot_count,
-                (SELECT coalesce(sum(h.duration_sec), 0) FROM story_shots h WHERE h.story_id = s.id) AS duration_sec
-            FROM stories s WHERE s.user_id = $1 ORDER BY s.updated_at DESC, s.id LIMIT $2`, userId, limit);
+                (SELECT coalesce(sum(h.duration_sec), 0) FROM story_shots h WHERE h.story_id = s.id) AS duration_sec,
+                COALESCE(
+                    (SELECT h.keyframe_asset_id FROM story_shots h JOIN story_scenes c ON c.id = h.scene_id
+                        JOIN assets a ON a.id = h.keyframe_asset_id AND a.user_id = s.user_id
+                        WHERE h.story_id = s.id ORDER BY c.position, h.position LIMIT 1),
+                    (SELECT a.id FROM story_takes st JOIN assets a ON a.job_id = st.job_id AND a.user_id = s.user_id
+                        WHERE st.story_id = s.id AND (a.kind = 'image' OR a.thumbnail_key IS NOT NULL)
+                        ORDER BY st.created_at DESC, a.id LIMIT 1)
+                ) AS cover_asset_id
+            FROM stories s WHERE s.user_id = $1
+                AND ($3::timestamptz IS NULL OR (s.updated_at, s.id) < ($3::timestamptz, $4))
+                AND ($5 = '' OR strpos(lower(s.title), lower($5)) > 0 OR strpos(lower(s.idea), lower($5)) > 0)
+            ORDER BY s.updated_at DESC, s.id DESC LIMIT $2`, userId, limit, cursor?.createdAt ?? null, cursor?.id ?? null, search);
         return rows.map((row) => ({
             id: String(row.id), title: String(row.title), idea: String(row.idea), format: row.format as StorySummary["format"],
             aspect: row.aspect as StorySummary["aspect"], targetSec: Number(row.target_sec), step: row.step as StorySummary["step"],
             sceneCount: Number(row.scene_count), shotCount: Number(row.shot_count), durationSec: Math.round(Number(row.duration_sec) * 100) / 100,
+            ...(typeof row.cover_asset_id === "string" && row.cover_asset_id ? { coverAssetId: row.cover_asset_id } : {}),
             updatedAt: time(row.updated_at),
         }));
     }
@@ -1251,9 +1490,17 @@ export class Store {
     }
 
     /** Newest first. The cursor is the last row's (createdAt, id). */
-    async listAssets(userId: string, { kind, cursor, limit }: { kind?: AssetKind; cursor?: { createdAt: string; id: string }; limit: number }): Promise<AssetRow[]> {
+    async listAssets(userId: string, { kind, cursor, limit, search, hideIntermediates }: { kind?: AssetKind; search?: string; hideIntermediates?: boolean; cursor?: { createdAt: string; id: string }; limit: number }): Promise<AssetRow[]> {
         const params: unknown[] = [userId];
         const where = ["user_id = $1"];
+        if (search) {
+            params.push(search);
+            where.push(`strpos(lower(prompt), lower(${params.length})) > 0`);
+        }
+        if (hideIntermediates) {
+            where.push("model_id IS DISTINCT FROM 'last-frame'");
+            where.push("NOT EXISTS (SELECT 1 FROM story_takes t WHERE t.job_id = assets.job_id AND t.target_kind IN ('voice', 'character', 'location'))");
+        }
         if (kind) {
             params.push(kind);
             where.push(`kind = $${params.length}`);

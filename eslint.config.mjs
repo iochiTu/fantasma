@@ -1,3 +1,6 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import hooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 // 注册入口只拼装从约定目录导入的贡献。业务实现放在贡献文件或 setup.ts 内。
@@ -64,11 +67,45 @@ const pluginEntry = {
     },
 };
 
+const sharedRoot = fileURLToPath(new URL("./packages/shared/src/", import.meta.url));
+const sharedDependencies = new Set(["zod", "semver", "fast-json-stable-stringify", "fflate"]);
+const sharedImports = {
+    meta: { schema: [] },
+    create(context) {
+        function check(node) {
+            const source = node.source?.value;
+            if (source === undefined || sharedDependencies.has(source)) return;
+            if (/^\.{1,2}\//.test(source)) {
+                const relative = path.relative(sharedRoot, path.resolve(path.dirname(context.filename), source));
+                if (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(".." + path.sep)) return;
+            }
+            context.report({ node, message: "shared 只能导入 src 内部模块和已批准的跨端依赖。" });
+        }
+        return { ImportDeclaration: check, ExportNamedDeclaration: check, ExportAllDeclaration: check };
+    },
+};
+
 export default [{
+    files: ["apps/{api,admin,mobile}/src/**/*.{ts,tsx}", "apps/web/src/cloud/**/*.{ts,tsx}"],
+    languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+    plugins: { "react-hooks": hooks },
+    rules: {
+        "react-hooks/rules-of-hooks": "error",
+        "react-hooks/exhaustive-deps": "warn",
+        "no-debugger": "error",
+        "no-dupe-keys": "error",
+        "no-duplicate-case": "error",
+        "no-unreachable": "error",
+        "no-unsafe-finally": "error",
+        "no-constant-binary-expression": "error",
+        "valid-typeof": "error",
+    },
+}, {
     files: ["packages/shared/src/**/*.ts"],
     languageOptions: { parser: tseslint.parser },
+    plugins: { canvas: { rules: { "shared-imports": sharedImports } } },
     rules: {
-        "no-restricted-imports": ["error", { patterns: [{ group: ["../..", "../../**"], message: "shared 相对导入不能跨出 src。" }, { regex: "^(?!\\.{1,2}/|zod$|semver$)", message: "shared 只能依赖内部纯数据模块、Zod 和 SemVer。" }] }],
+        "canvas/shared-imports": "error",
         "no-restricted-globals": ["error", "window", "document", "navigator", "localStorage", "indexedDB", "fetch", "process", "Buffer", "crypto", "globalThis", "global", "self"],
         "no-restricted-syntax": ["error", { selector: "ImportExpression", message: "shared 不使用动态运行环境导入。" }, { selector: "CallExpression[callee.name='require']", message: "shared 不加载 CommonJS 运行环境模块。" }],
     },
