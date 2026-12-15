@@ -1641,7 +1641,7 @@ export class Store {
         const where = ["user_id = $1"];
         if (search) {
             params.push(search);
-            where.push(`strpos(lower(prompt), lower(${params.length})) > 0`);
+            where.push(`strpos(lower(prompt), lower($${params.length})) > 0`);
         }
         if (hideIntermediates) {
             where.push("model_id IS DISTINCT FROM 'last-frame'");

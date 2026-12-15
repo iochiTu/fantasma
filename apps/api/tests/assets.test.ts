@@ -46,6 +46,21 @@ async function finish(s: Setup, jobId: string) {
     return job;
 }
 
+test("the library searches prompts by any part, ignoring case", async () => {
+    const s = setup();
+    const [fox] = (await finish(s, (await generate(s, { prompt: "a red fox in the snow" })).id)).results;
+    const [whale] = (await finish(s, (await generate(s, { prompt: "A Blue Whale at dusk" })).id)).results;
+    const search = async (query: string) => {
+        const res = await s.call(`/v1/assets?${query}`);
+        assert.equal(res.status, 200, await res.clone().text());
+        return ((await res.json()).assets as Asset[]).map((asset) => asset.id);
+    };
+
+    assert.deepEqual(await search("q=blue%20WHALE"), [whale.id]);
+    assert.deepEqual(await search("q=Fox&kind=image"), [fox.id], "with other filters after it");
+    assert.deepEqual(await search("q=octopus"), []);
+});
+
 test("deleting a file removes it from the library, its link and storage, for its owner only", async () => {
     const blobs = new MemoryBlobStore();
     const s = setup({ blobs });
