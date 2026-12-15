@@ -130,7 +130,9 @@
     "tapToOpen": "Toca para abrirlo.",
     "batchReady": "Tu lote de historia está listo",
     "batchFailed": "Tu lote de historia se detuvo",
-    "batchSummary": "{{done}} de {{total}} terminados"
+    "batchSummary": "{{done}} de {{total}} terminados",
+    "shortClipsReady": "Los clips de tu corto están listos",
+    "shortClipsFailed": "No se pudieron crear los clips de tu corto"
   },
   "jobs": {
     "title": "Tareas activas",

@@ -1,11 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { AspectRatio, ShortDraft } from "@fantasmai/contracts";
+import type { ApiErrorCode, AspectRatio, ShortDraft } from "@fantasmai/contracts";
 import { useEffect, useSyncExternalStore } from "react";
 import { useAuth } from "./auth";
 
 /**
- * The short story being made (PLAN.md §6.2), kept on the phone between visits: the clips and the render run
- * on the server, so closing the app loses nothing, and this remembers which jobs belong to which shot.
+ * The short story being made (PLAN.md §6.2), kept on the phone between visits: the clips (a server batch) and the
+ * render run on the server, so closing the app loses nothing, and this remembers which jobs belong to which shot.
  * Scoped per signed-in account in AsyncStorage with debounced writes for smooth typing.
  */
 
@@ -20,6 +20,10 @@ export type StoryShot = {
     take?: { prompt: string; durationSec: number };
     /** A unique request for this take, retained across disconnects until its job id is known. */
     pendingKey?: string;
+    /** The server batch the pending take was handed to, until its job id is known. */
+    batchId?: string;
+    /** Why the last take couldn't start (it never became a job), until the shot is retried. */
+    startError?: ApiErrorCode;
 };
 
 export type ShortStory = {
@@ -34,6 +38,11 @@ export type ShortStory = {
     captions: boolean;
     music?: { assetId: string; name: string };
     renderJobId?: string;
+    /**
+     * The clip batch being handed to the server: its Idempotency-Key and the shots' keys, saved before it is sent so a
+     * retry after a lost answer gets the same batch instead of a second one.
+     */
+    submission?: { key: string; shotKeys: string[] };
 };
 
 const KEY_PREFIX = "fantasmai.shortStory.v1.";
@@ -143,8 +152,8 @@ export function startShortStory(owner: string, idea: string, draft: ShortDraft, 
 export function updateShortStory(change: (story: ShortStory) => ShortStory, { keepRender = false } = {}) {
     if (!current) return;
     const next = change(current);
-    const jobChanged = next.renderJobId !== current.renderJobId || next.shots.some((shot, index) =>
-        shot.pendingKey !== current?.shots[index]?.pendingKey || shot.jobId !== current?.shots[index]?.jobId);
+    const jobChanged = next.renderJobId !== current.renderJobId || next.submission !== current.submission || next.shots.some((shot, index) =>
+        shot.pendingKey !== current?.shots[index]?.pendingKey || shot.jobId !== current?.shots[index]?.jobId || shot.batchId !== current?.shots[index]?.batchId);
     current = keepRender ? next : { ...next, renderJobId: undefined };
     notify();
     schedulePersist(current.owner, current, jobChanged);

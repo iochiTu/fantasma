@@ -28,7 +28,7 @@ import { openApiDocument } from "./openapi";
 import { ConnectionLimiter, RateLimiter } from "./rate-limit";
 import { assetToContract, attachStoryAssets, attachStoryCovers, jobToContract, jobsToContract, type Signer } from "./serialize";
 import type { Services } from "./services";
-import type { UserRow } from "./store";
+import { shortBatchToContract, type UserRow } from "./store";
 
 /**
  * apiKeyId: set when the request comes from an agent rather than the user's own session: signed with an API
@@ -503,6 +503,33 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         return c.json(await services.shorts.draft(c.get("user"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }));
     });
 
+    /**
+     * Starts a short's clips on the server (with an Idempotency-Key, a retried submission returns the same batch, 200).
+     * The phone may close: clips start as the account's running-job limit allows, and a push says when all have finished.
+     */
+    app.post("/v1/shorts/batches", bodyLimit({ maxSize: 64 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        const { batch, existing } = await services.shortBatches.start(c.get("user"), body, { idempotencyKey: idempotencyKeyOf(c) });
+        return c.json({ batch: shortBatchToContract(batch) }, existing ? 200 : 202);
+    });
+
+    /** ?key=<Idempotency-Key>: the batch a submission made, for a phone whose answer was lost. */
+    app.get("/v1/shorts/batches", async (c) => {
+        const key = idempotencyKeySchema.safeParse(c.req.query("key") ?? "");
+        if (!key.success) throw new ApiError("VALIDATION_FAILED", { key: ["invalid"] });
+        return c.json({ batch: shortBatchToContract(await services.shortBatches.byKey(c.get("user"), key.data)) });
+    });
+
+    app.get("/v1/shorts/batches/:id", async (c) => {
+        return c.json({ batch: shortBatchToContract(await services.shortBatches.get(c.get("user"), c.req.param("id"))) });
+    });
+
+    /** Stops a short's batch: waiting clips are dropped, and with {"stopStarted": true} the clips still being made are stopped too. */
+    app.post("/v1/shorts/batches/:id/cancel", bodyLimit({ maxSize: 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json({ batch: shortBatchToContract(await services.shortBatches.cancel(c.get("user"), c.req.param("id"), body)) });
+    });
+
     // ── Stories ──────────────────────────────────────────────────────────────
     // Long-form stories kept on the server (PLAN.md §5). Changes name the story's version and get STORY_CHANGED
     // when another device changed it first; the drafts are charged by text-model tokens.
@@ -795,10 +822,12 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
             contentType: CONTENT_TYPE.test(type) ? type : "application/octet-stream",
         });
         if (!result.ok) {
-            await blobs.delete(storageKey);
+            // Never named by a row: remove it now, or the cleanup sweep does once its grace period is over.
+            await services.cleanup.removeNow([storageKey]).catch(() => undefined);
             throw new ApiError(result.reason === "conflict" ? "SYNC_CONFLICT" : "STORAGE_QUOTA_EXCEEDED");
         }
-        if (result.replacedKey) await blobs.delete(result.replacedKey);
+        // Recorded for removal with the write; a failure here is retried by the cleanup sweep.
+        if (result.replacedKey) await services.cleanup.removeNow([result.replacedKey]).catch(() => undefined);
         c.header("ETag", `"${result.revision}"`);
         return c.json({ revision: result.revision }, result.created ? 201 : 200);
     });

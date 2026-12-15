@@ -256,6 +256,8 @@ export type AdminSystem = {
     bucketReachable?: boolean;
     renderFailures: number;
     queueLagMs: number;
+    /** Stored files waiting to be removed (deleted rows' files, and writes left without a row), those failing repeatedly, and the oldest. */
+    fileCleanup: { pending: number; failing: number; oldestAt?: string };
     mediaModeration: boolean;
     providers: { provider: string; hours: number; requests: number; failed: number; p95Ms: number }[];
     /** Provider spend in the last 24 hours against the usual day, and the alert's settings (SPEND_ALERT_*). */

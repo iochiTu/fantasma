@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { apiErrorSchema } from "@fantasmai/contracts";
 import { MemoryBlobStore } from "../src/blobs.ts";
+import { baseBlobStore } from "../src/cleanup.ts";
 import { setup } from "./helpers.ts";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -95,7 +96,7 @@ test("writes count against the user's quota; replacing a file only counts the di
 
 test("replaced and rejected bytes don't linger in storage", async () => {
     const s = setup();
-    const blobs = s.services.blobs as MemoryBlobStore;
+    const blobs = baseBlobStore(s.services.blobs) as MemoryBlobStore;
     const { put } = client(s);
     const syncFiles = () => [...blobs.files.keys()].filter((key) => key.startsWith("sync/"));
     const created = await put("canvas/manifest.json", "one", { "If-None-Match": "*" });

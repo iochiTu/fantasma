@@ -16,6 +16,7 @@ import {
     referralResponseSchema,
     shortDraftResponseSchema,
     storeBillingResponseSchema,
+    shortBatchResponseSchema,
     storyBatchResponseSchema,
     storyDraftResponseSchema,
     storyListResponseSchema,
@@ -29,6 +30,8 @@ import {
     type PushDevice,
     type RenderRequestInput,
     type ShortDraftRequest,
+    type ShortBatchCancelInput,
+    type ShortBatchRequestInput,
     type StoryBatchRequestInput,
     type StoryCreateRequestInput,
     type StoryScriptRequestInput,
@@ -221,6 +224,18 @@ export const api = {
     /** Starts a shot's clip from its keyframe (charged by the second). RATE_LIMITED while too many jobs run. */
     generateClip: (id: string, shotId: string, body: StoryClipRequestInput = {}) =>
         request(`/v1/stories/${encodeURIComponent(id)}/shots/${encodeURIComponent(shotId)}/clip`, storyTakeResponseSchema, { method: "POST", body }),
+    /**
+     * Hands a short's waiting clips to the server, which starts them as room allows even after the app closes. The key
+     * makes a retried submission return the same batch; each clip's own key keeps it from ever starting twice.
+     */
+    startShortBatch: (body: ShortBatchRequestInput, idempotencyKey: string) =>
+        request("/v1/shorts/batches", shortBatchResponseSchema, { method: "POST", body, idempotencyKey }),
+    shortBatch: (id: string) => request(`/v1/shorts/batches/${encodeURIComponent(id)}`, shortBatchResponseSchema),
+    /** The batch a submission made, found by its Idempotency-Key (when the answer to it was lost). NOT_FOUND: none. */
+    shortBatchByKey: (key: string) => request(`/v1/shorts/batches?key=${encodeURIComponent(key)}`, shortBatchResponseSchema),
+    /** Drops a short's waiting clips; with stopStarted, also stops the ones being made. */
+    cancelShortBatch: (id: string, body: ShortBatchCancelInput = {}) =>
+        request(`/v1/shorts/batches/${encodeURIComponent(id)}/cancel`, shortBatchResponseSchema, { method: "POST", body }),
     /** Starts a server-side background batch (keyframes, voice lines, or clips) that survives closing the app. */
     startStoryBatch: (id: string, body: StoryBatchRequestInput) =>
         request(`/v1/stories/${encodeURIComponent(id)}/batches`, storyBatchResponseSchema, { method: "POST", body }),

@@ -126,7 +126,9 @@
     "tapToOpen": "点按即可查看。",
     "batchReady": "你的故事批量任务已完成",
     "batchFailed": "你的故事批量任务已停止",
-    "batchSummary": "已完成 {{done}} / {{total}}"
+    "batchSummary": "已完成 {{done}} / {{total}}",
+    "shortClipsReady": "你的短故事片段已生成",
+    "shortClipsFailed": "你的短故事片段未能生成"
   },
   "jobs": {
     "title": "进行中的任务",
