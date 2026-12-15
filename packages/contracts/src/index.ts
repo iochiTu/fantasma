@@ -13,6 +13,7 @@ export * from "./render";
 export * from "./safety";
 export * from "./shorts";
 export * from "./story";
+export * from "./story-prompts";
 export * from "./user";
 
 export * from "./telemetry";

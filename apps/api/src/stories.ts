@@ -1,12 +1,13 @@
-import { randomUUID } from "node:crypto";
 import {
     FALLBACK_CLIP_SECONDS, MIN_TRIM_SEC, SHOT_TRANSITIONS, STORY_LIMITS, animaticPlan, clippableShots, continuesFrom, sceneShotsDraftRequestSchema,
     shotClipRunning, shotClipSeconds, shotNeedsKeyframe, shotNeedsVoice, shotUpdateRequestSchema, shotVoice, shotVoiceLine, snapDuration,
     storyAnimaticRequestSchema, storyBatchRequestSchema, storyClipRequestSchema, storyClipResolution, storyCreateRequestSchema, storyKeyframeRequestSchema,
     storyImageModel, storyRenderPlan, storyRenderRequestSchema, storySpeechModel, storyVideoModel, storyScriptDraftRequestSchema,
     storyScriptRequestSchema, storySheetRequestSchema, storyUpdateRequestSchema, takeIsRunning, textCredits,
-    type AspectRatio, type Character, type CharacterFields, type CharacterInput, type Location, type LocationFields, type LocationInput, type ModelCatalogEntry,
-    storyShots, type Scene, type SceneInput, type Shot, type StoryBatch, type StoryRecord, type StoryRenderPlan, type StorySummary, type StyleBible,
+    storyOutlineDraftRequestSchema, storyShotsDraftRequestSchema, type StoryDraftContext, type StoryOutlineDraft, type StoryShotsDraft,
+    clipPrompt, cutText, keyframePrompt, keyframeRefs, newStoryId, placeLine, resolveCast, resolveLocations, resolveScript, sheetPrompt, storyAspectFor as aspectFor,
+    type Character, type LocationFields, type LocationInput,
+    storyShots, type Scene, type Shot, type StoryBatch, type StoryRecord, type StoryRenderPlan, type StorySummary,
 } from "@fantasmai/contracts";
 import { chatUsage } from "@fantasmai/model-gateway";
 import type { Catalog } from "./catalog";
@@ -27,9 +28,9 @@ const DRAFT_LOCATIONS = 8;
 type StoryDeps = { store: Store; catalog: Catalog; text: TextService; moderator: Moderator; jobs: JobService; push?: Pick<PushService, "storyBatchFinished">; log?: Pick<Console, "info" | "error"> };
 type Options = { locale: string; apiKeyId?: string; idempotencyKey?: string };
 
-const newId = (prefix: string) => `${prefix}_${randomUUID()}`;
+const newId = newStoryId;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-const cut = (value: unknown, max: number) => (typeof value === "string" ? [...value.trim()].slice(0, max).join("") : "");
+const cut = cutText;
 
 /** How many scenes a story of `targetSec` gets: about one per 40 seconds. */
 export const sceneCountFor = (targetSec: number) => clamp(Math.round(targetSec / 40), 1, STORY_LIMITS.maxScenes);
@@ -59,10 +60,14 @@ function replyJson(reply: string): Record<string, unknown> | null {
     }
 }
 
+/** What drafting reads from a story: a stored one, or one a client keeps and sends (`storyDraftContextSchema`). */
+type DraftSource = StoryDraftContext;
+type DraftScene = DraftSource["scenes"][number];
+
 const records = (value: unknown): Record<string, unknown>[] =>
     Array.isArray(value) ? value.filter((item): item is Record<string, unknown> => !!item && typeof item === "object") : [];
 
-function storyContext(story: StoryRecord): string[] {
+function storyContext(story: DraftSource): string[] {
     const style = [story.style.preset, story.style.palette, story.style.lighting, story.style.lens].filter(Boolean).join("; ");
     return [
         story.title ? `Title: ${story.title}` : "",
@@ -72,10 +77,8 @@ function storyContext(story: StoryRecord): string[] {
     ].filter(Boolean);
 }
 
-const placeLine = (location: Location) => `${location.name}: ${location.description || location.name}`;
-
 /** Instructions for the script outline: logline, cast and scenes, written in the story's content language. */
-export function scriptPrompt(story: StoryRecord): string {
+export function scriptPrompt(story: DraftSource): string {
     const language = languageName(story.contentLocale);
     const scenes = sceneCountFor(story.targetSec);
     return [
@@ -126,7 +129,7 @@ export function parseScript(reply: string, targetSec: number): ScriptDraft | nul
 }
 
 /** Instructions for one scene's shots, with the rest of the story for context. */
-export function shotsPrompt(story: StoryRecord, scene: Scene, durations: number[], note?: string): string {
+export function shotsPrompt(story: DraftSource, scene: DraftScene, durations: number[], note?: string): string {
     const language = languageName(story.contentLocale);
     const seconds = scene.targetSec ?? Math.round(story.targetSec / Math.max(1, story.scenes.length));
     const places = new Map(story.locations.map((location) => [location.id, location]));
@@ -177,120 +180,8 @@ export function parseShots(reply: string, durations: number[], cast: Pick<Charac
     return shots.length ? shots : null;
 }
 
-/** What the stored style presets (plain English, from the apps) look like in an image prompt. Other values go in as written. */
-const PRESET_LOOKS: Record<string, string> = {
-    "cinematic": "cinematic film still, natural light, shallow depth of field",
-    "3d animation": "3D animated feature film, soft global illumination, appealing stylized shapes",
-    "anime": "anime film, clean line art, cel shading, painted backgrounds",
-    "watercolor": "watercolor illustration, soft washes, visible paper texture",
-    "documentary": "documentary photograph, realistic, natural available light",
-    "film noir": "black-and-white film noir, high contrast, hard shadows",
-};
-
-/** The style bible as one line of an image prompt. */
-export function styleLine(style: StyleBible): string {
-    return [
-        PRESET_LOOKS[style.preset.trim().toLowerCase()] ?? style.preset.trim(),
-        style.palette && `palette: ${style.palette}`, style.lighting && `lighting: ${style.lighting}`, style.lens && `lens: ${style.lens}`,
-    ].filter(Boolean).join("; ");
-}
-
-/**
- * The prompt for a reference sheet: a character drawn three ways on a plain background, or a place with nobody in it,
- * so later keyframes can take it as a reference. `withRefs`: reference images go with it.
- */
-export function sheetPrompt(story: StoryRecord, target: "character" | "location", item: Pick<Character, "name" | "description">, { note, withRefs }: { note?: string; withRefs: boolean }): string {
-    const look = `${item.name}: ${item.description || item.name}`;
-    const lines = target === "character" ? [
-        "Character reference sheet for a video story: the same character three times side by side on a plain light grey background, front view, three-quarter view and side view, full body, neutral standing pose, even light.",
-        "No text, no labels, no other people.",
-        `Character: ${look}`,
-        ...(withRefs ? ["Keep the character's face, hair, body and clothes exactly as in the reference images."] : []),
-    ] : [
-        "Establishing shot of a place in a video story: a wide view with no people in it, so it can be the background of many shots.",
-        "No text.",
-        `Place: ${look}`,
-        ...(withRefs ? ["Keep the place's layout, objects, materials and colors as in the reference images."] : []),
-    ];
-    return cut([
-        ...lines,
-        `Style: ${styleLine(story.style)}`,
-        ...(note ? [`Also: ${note}`] : []),
-        ...(story.style.negative ? [`Avoid: ${story.style.negative}`] : []),
-    ].join("\n"), 4000);
-}
-
-/** The characters a shot shows and the place its scene happens in. */
-function shotCast(story: StoryRecord, scene: Scene, shot: Shot) {
-    return {
-        people: story.cast.filter((character) => shot.characterIds.includes(character.id)),
-        place: story.locations.find((location) => location.id === scene.locationId),
-    };
-}
-
-/**
- * The reference images for a shot's keyframe, at most `max`: the first image of each character in it, of the place and
- * of the style, then the second of each, and so on, so every one of them is shown even when the model takes few.
- */
-export function keyframeRefs(story: StoryRecord, scene: Scene, shot: Shot, max: number): string[] {
-    const { people, place } = shotCast(story, scene, shot);
-    const groups = [...people.map((character) => character.refAssetIds), place?.refAssetIds ?? [], story.style.refAssetIds];
-    const longest = Math.max(0, ...groups.map((ids) => ids.length));
-    const refs: string[] = [];
-    for (let index = 0; index < longest; index++) {
-        for (const ids of groups) if (ids[index] && !refs.includes(ids[index]) && refs.length < max) refs.push(ids[index]);
-    }
-    return refs;
-}
-
-/**
- * The prompt for a shot's keyframe: the frame its clip starts from, showing what the shot describes, at the scene's
- * place, with the characters in it as their looks and reference images have them, in the story's style.
- */
-export function keyframePrompt(story: StoryRecord, scene: Scene, shot: Shot, { note, withRefs }: { note?: string; withRefs: boolean }): string {
-    const { people, place } = shotCast(story, scene, shot);
-    const scenePart = [scene.title, scene.summary].filter(Boolean).join(": ");
-    return cut([
-        "Keyframe for a shot in a video story: a single still frame, the first frame of the shot, framed as the camera sees it.",
-        `Shot: ${shot.description}`,
-        ...(shot.camera ? [`Camera: ${shot.camera}`] : []),
-        ...(scenePart ? [`Scene: ${cut(scenePart, 600)}`] : []),
-        ...(place ? [`Place: ${placeLine(place)}`] : []),
-        ...(people.length ? [`Characters: ${people.map((character) => `${character.name}: ${character.description || character.name}`).join("; ")}`] : []),
-        ...(withRefs ? ["Keep each character's face, hair, body and clothes, and the place's layout, objects and colors, exactly as in the reference images; use them for nothing else."] : []),
-        "No text, captions, subtitles or watermarks.",
-        `Style: ${styleLine(story.style)}`,
-        ...(note ? [`Also: ${note}`] : []),
-        ...(story.style.negative ? [`Avoid: ${story.style.negative}`] : []),
-    ].join("\n"), 4000);
-}
-
-/**
- * The prompt for a shot's clip, which starts from its keyframe: what happens during the shot and how the camera moves,
- * with who and where for context, in the story's style. Spoken lines are laid over later, so the clip has no speech.
- */
-export function clipPrompt(story: StoryRecord, scene: Scene, shot: Shot, { note }: { note?: string }): string {
-    const { people, place } = shotCast(story, scene, shot);
-    return cut([
-        "A shot of a video story, starting exactly from the given first frame and continuing it as one continuous take.",
-        `Action: ${shot.description}`,
-        ...(shot.camera ? [`Camera: ${shot.camera}`] : []),
-        ...(place ? [`Place: ${placeLine(place)}`] : []),
-        ...(people.length ? [`Characters: ${people.map((character) => `${character.name}: ${character.description || character.name}`).join("; ")}`] : []),
-        "Keep every character's look and the place exactly as in the first frame. Natural, believable motion; no cuts.",
-        "No text, captions, subtitles or watermarks. No one speaks on camera.",
-        `Style: ${styleLine(story.style)}`,
-        ...(note ? [`Also: ${note}`] : []),
-        ...(story.style.negative ? [`Avoid: ${story.style.negative}`] : []),
-    ].join("\n"), 4000);
-}
-
-/** The aspect a model makes closest to the one wanted: it, if the model can, else the model's first. */
-const aspectFor = (model: Pick<ModelCatalogEntry, "aspectRatios">, wanted: AspectRatio): AspectRatio =>
-    !model.aspectRatios || model.aspectRatios.includes(wanted) ? wanted : model.aspectRatios[0]!;
-
 /** Development without a text provider: an outline made from the idea itself, so the rest of the flow can be tried. */
-export function mockScript(story: StoryRecord): ScriptDraft {
+export function mockScript(story: DraftSource): ScriptDraft {
     const count = sceneCountFor(story.targetSec);
     const idea = story.idea.replace(/\s+/g, " ").trim();
     // Two places (one for a single scene), so moving between backgrounds can be tried too.
@@ -307,7 +198,7 @@ export function mockScript(story: StoryRecord): ScriptDraft {
     };
 }
 
-export function mockShots(story: StoryRecord, scene: Scene, durations: number[]): ShotsDraft {
+export function mockShots(story: DraftSource, scene: DraftScene, durations: number[]): ShotsDraft {
     const seconds = scene.targetSec ?? story.targetSec / Math.max(1, story.scenes.length);
     const count = shotCountFor(seconds);
     return Array.from({ length: count }, (_, index) => ({
@@ -317,76 +208,6 @@ export function mockShots(story: StoryRecord, scene: Scene, durations: number[])
         characterIds: story.cast.slice(0, 1).map((character) => character.id),
         voiceover: `Mock voiceover ${index + 1}`,
         transition: "cut" as const,
-    }));
-}
-
-/** Keeps the ids of characters the story already has (and their lock, unless the input sets it); anything else is new. */
-export function resolveCast(current: CharacterFields[], input: CharacterInput[]): CharacterFields[] {
-    const known = new Map(current.map((character) => [character.id, character]));
-    const used = new Set<string>();
-    return input.map((character) => {
-        const id = character.id && known.has(character.id) && !used.has(character.id) ? character.id : newId("ch");
-        used.add(id);
-        return {
-            id, name: character.name, description: character.description, refAssetIds: character.refAssetIds,
-            locked: character.locked ?? known.get(id)?.locked ?? false,
-            ...(character.voiceId ? { voiceId: character.voiceId } : {}),
-        };
-    });
-}
-
-/**
- * Keeps the ids of locations the story already has (each once); anything else becomes a new location. `ids` maps
- * every id the client sent to the one kept or given, so scenes in the same request can name a new location.
- */
-export function resolveLocations(current: LocationFields[], input: LocationInput[]): { locations: LocationFields[]; ids: Map<string, string> } {
-    const known = new Map(current.map((location) => [location.id, location]));
-    const used = new Set<string>();
-    const ids = new Map<string, string>();
-    const locations = input.map((location) => {
-        const id = location.id && known.has(location.id) && !used.has(location.id) ? location.id : newId("lo");
-        used.add(id);
-        if (location.id && !ids.has(location.id)) ids.set(location.id, id);
-        return { id, name: location.name, description: location.description, refAssetIds: location.refAssetIds, locked: location.locked ?? known.get(id)?.locked ?? false };
-    });
-    return { locations, ids };
-}
-
-/**
- * Keeps the ids of scenes and shots the story already has (each once); anything else gets a new id. A scene's
- * location must be one of `locations` (the story's, or the request's resolved through `locationIds`), or it has none.
- */
-export function resolveScript(story: StoryRecord, scenes: SceneInput[], locations: LocationFields[] = story.locations, locationIds?: Map<string, string>): SceneWrite[] {
-    const sceneIds = new Set(story.scenes.map((scene) => scene.id));
-    const placeIds = new Set(locations.map((location) => location.id));
-    const place = (id: string | undefined) => {
-        const resolved = id === undefined ? undefined : locationIds ? locationIds.get(id) : id;
-        return resolved && placeIds.has(resolved) ? resolved : undefined;
-    };
-    const shotIds = new Set(story.scenes.flatMap((scene) => scene.shots.map((shot) => shot.id)));
-    const castIds = new Set(story.cast.map((character) => character.id));
-    const used = new Set<string>();
-    const keep = (id: string | undefined, known: Set<string>, prefix: string) => {
-        const chosen = id && known.has(id) && !used.has(id) ? id : newId(prefix);
-        used.add(chosen);
-        return chosen;
-    };
-    return scenes.map((scene) => ({
-        id: keep(scene.id, sceneIds, "sc"),
-        title: scene.title,
-        summary: scene.summary,
-        ...(scene.targetSec ? { targetSec: scene.targetSec } : {}),
-        ...(place(scene.locationId) ? { locationId: place(scene.locationId) } : {}),
-        shots: scene.shots.map((shot) => ({
-            id: keep(shot.id, shotIds, "sh"),
-            description: shot.description,
-            camera: shot.camera,
-            durationSec: shot.durationSec,
-            characterIds: [...new Set(shot.characterIds.filter((id) => castIds.has(id)))],
-            dialogue: shot.dialogue || undefined,
-            voiceover: shot.voiceover || undefined,
-            transition: shot.transition,
-        })),
     }));
 }
 
@@ -777,6 +598,47 @@ export class StoryService {
     async draftScript(user: UserRow, storyId: string, input: unknown, { apiKeyId }: Options): Promise<{ story: StoryRecord; credits: number }> {
         const { version } = storyScriptDraftRequestSchema.parse(input);
         const story = await this.current(user.id, storyId, version);
+        const draft = await this.outline(user, story, apiKeyId);
+        const updated = await this.write({
+            userId: user.id, storyId, version,
+            fields: {
+                title: story.title || draft.title,
+                logline: story.logline || draft.logline,
+                cast: story.cast.length ? story.cast : draft.newCast.map((character) => ({ ...character, refAssetIds: [] })),
+                locations: [...story.locations, ...draft.newLocations.map((location) => ({ ...location, refAssetIds: [] }))],
+                step: story.step === "idea" ? "script" : story.step,
+            },
+            scenes: draft.scenes.map((scene) => ({ ...scene, shots: [] })),
+        });
+        return { story: updated, credits: draft.credits };
+    }
+
+    /** The outline for a story the client keeps (the web app's): nothing is saved here. */
+    async draftOutlineFor(user: UserRow, input: unknown, { apiKeyId }: Options): Promise<StoryOutlineDraft> {
+        const { story } = storyOutlineDraftRequestSchema.parse(input);
+        return this.outline(user, story, apiKeyId);
+    }
+
+    /** Has the text model write (or rewrite) one scene's shots, optionally following the user's note. */
+    async draftSceneShots(user: UserRow, storyId: string, sceneId: string, input: unknown, { apiKeyId }: Options): Promise<{ story: StoryRecord; credits: number }> {
+        const { version, note, videoModelId } = sceneShotsDraftRequestSchema.parse(input);
+        const story = await this.current(user.id, storyId, version);
+        const { shots, credits } = await this.sceneShots(user, story, sceneId, { note, videoModelId, apiKeyId });
+        const updated = await this.write({ userId: user.id, storyId, version, sceneShots: { sceneId, shots } });
+        return { story: updated, credits };
+    }
+
+    /** One scene's shots for a story the client keeps: nothing is saved here. */
+    async draftShotsFor(user: UserRow, input: unknown, { apiKeyId }: Options): Promise<StoryShotsDraft> {
+        const { story, sceneId, note, videoModelId } = storyShotsDraftRequestSchema.parse(input);
+        return this.sceneShots(user, story, sceneId, { note, videoModelId, apiKeyId });
+    }
+
+    /**
+     * The drafted outline, with new ids: the title and logline, a cast (when the story has none), the places it adds
+     * to the story's own (matched by name) and the scenes, which name their place by id.
+     */
+    private async outline(user: UserRow, story: DraftSource, apiKeyId: string | undefined): Promise<StoryOutlineDraft> {
         await this.requireDraftCredits(user.id);
         await this.moderate(user.id, apiKeyId, [story.idea, story.logline]);
         const { value: draft, credits } = await this.ask(user, {
@@ -787,37 +649,30 @@ export class StoryService {
             draft.title, draft.logline, ...draft.cast.flatMap((character) => [character.name, character.description]),
             ...draft.locations.flatMap((location) => [location.name, location.description]), ...draft.scenes.flatMap((scene) => [scene.title, scene.summary]),
         ]);
-        const cast = story.cast.length ? story.cast : draft.cast.map((character) => ({ id: newId("ch"), name: character.name, description: character.description, refAssetIds: [] }));
+        const newCast = story.cast.length ? [] : draft.cast.map((character) => ({ id: newId("ch"), name: character.name, description: character.description }));
         // The story's locations stay as they are (with their reference images); places the draft adds join them.
         const key = (name: string) => name.trim().toLowerCase();
-        const locations: LocationFields[] = [...story.locations];
+        const places: { id: string; name: string; description: string }[] = [...story.locations];
+        const newLocations: typeof places = [];
         for (const place of draft.locations) {
-            if (locations.length >= STORY_LIMITS.maxLocations || locations.some((location) => key(location.name) === key(place.name))) continue;
-            locations.push({ id: newId("lo"), name: place.name, description: place.description, refAssetIds: [] });
+            if (places.length >= STORY_LIMITS.maxLocations || places.some((location) => key(location.name) === key(place.name))) continue;
+            const added = { id: newId("lo"), name: place.name, description: place.description };
+            places.push(added);
+            newLocations.push(added);
         }
-        const placeIds = new Map(locations.map((location) => [key(location.name), location.id]));
-        const updated = await this.write({
-            userId: user.id, storyId, version,
-            fields: {
-                title: story.title || draft.title,
-                logline: story.logline || draft.logline,
-                cast,
-                locations,
-                step: story.step === "idea" ? "script" : story.step,
-            },
+        const placeIds = new Map(places.map((location) => [key(location.name), location.id]));
+        return {
+            title: draft.title, logline: draft.logline, newCast, newLocations, credits,
             scenes: draft.scenes.map((scene) => ({
                 id: newId("sc"), title: scene.title, summary: scene.summary, targetSec: scene.targetSec,
-                ...(placeIds.get(key(scene.location)) ? { locationId: placeIds.get(key(scene.location)) } : {}), shots: [],
+                ...(placeIds.get(key(scene.location)) ? { locationId: placeIds.get(key(scene.location)) } : {}),
             })),
-        });
-        return { story: updated, credits };
+        };
     }
 
-    /** Has the text model write (or rewrite) one scene's shots, optionally following the user's note. */
-    async draftSceneShots(user: UserRow, storyId: string, sceneId: string, input: unknown, { apiKeyId }: Options): Promise<{ story: StoryRecord; credits: number }> {
+    /** One scene's drafted shots, with new ids, their lengths snapped to the video model's (or common ones). */
+    private async sceneShots(user: UserRow, story: DraftSource, sceneId: string, { note, videoModelId, apiKeyId }: { note?: string; videoModelId?: string; apiKeyId?: string }): Promise<StoryShotsDraft> {
         const { catalog } = this.deps;
-        const { version, note, videoModelId } = sceneShotsDraftRequestSchema.parse(input);
-        const story = await this.current(user.id, storyId, version);
         const scene = story.scenes.find((item) => item.id === sceneId);
         if (!scene) throw new ApiError("NOT_FOUND");
         const video = videoModelId ? catalog.get(videoModelId) : undefined;
@@ -830,8 +685,7 @@ export class StoryService {
             parse: (reply) => parseShots(reply, durations, story.cast), mock: () => mockShots(story, scene, durations),
         });
         await this.moderate(user.id, apiKeyId, shots.flatMap((shot) => [shot.description, shot.camera, shot.dialogue ?? "", shot.voiceover ?? ""]));
-        const updated = await this.write({ userId: user.id, storyId, version, sceneShots: { sceneId, shots: shots.map((shot) => ({ ...shot, id: newId("sh") })) } });
-        return { story: updated, credits };
+        return { shots: shots.map((shot) => ({ ...shot, id: newId("sh") })), credits };
     }
 
     /** The story, if it is still at the version the client read (checked before spending anything on it). */

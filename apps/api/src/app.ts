@@ -555,6 +555,18 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         });
     });
 
+    // Drafts for a story the client keeps itself (the web app keeps its stories in the browser): the story comes in the
+    // body and the draft goes back unsaved, charged like the drafts of a stored story.
+    app.post("/v1/stories/drafts/script", bodyLimit({ maxSize: 256 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json(await services.stories.draftOutlineFor(c.get("user"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }));
+    });
+
+    app.post("/v1/stories/drafts/shots", bodyLimit({ maxSize: 256 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json(await services.stories.draftShotsFor(c.get("user"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }));
+    });
+
     app.post("/v1/stories", bodyLimit({ maxSize: 64 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
         const story = await services.stories.create(c.get("user"), body, { locale: c.get("locale") });

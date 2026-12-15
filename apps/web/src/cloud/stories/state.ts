@@ -1,50 +1,57 @@
-import { storyHasRunningTakes, type Shot, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type Shot, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { t } from "@workbench/lib/i18n";
+import { useAssetStore } from "@workbench/stores/use-asset-store";
 import { CloudApiError } from "../api";
 import { refreshCredits } from "../credits";
-import { primeAssets, storiesApi } from "./api";
+import { storiesApi } from "./api";
+import { deriveStory, type LocalStory } from "./local-model";
+import { onStoryChange, readStories, readStory, storyFiles } from "./local-store";
+import { followTakes } from "./takes";
 
-const POLL_MS = 3_000;
-
-/** The user's stories, newest change first. */
+/** The user's stories in this browser, newest change first; takes they left running are followed until their files are in. */
 export function useStories() {
     const [stories, setStories] = useState<StorySummary[]>();
     const [error, setError] = useState<unknown>();
     const load = useCallback(() => {
         setError(undefined);
         storiesApi.list().then(({ stories: next }) => setStories(next), setError);
+        void readStories().then((docs) => docs.forEach(followTakes), () => undefined);
     }, []);
     useEffect(load, [load]);
+    useEffect(() => onStoryChange(() => void storiesApi.list().then(({ stories: next }) => setStories(next), () => undefined)), []);
     return { stories, error, reload: load };
 }
 
 /**
- * One story, kept current: every answer that carries the story replaces it (an older version never does), and while a
- * take is being made it is read again every few seconds. `charged` refreshes the credits shown in the account menu.
+ * One story, kept current: it is read again whenever this tab or another one changes it, and shown with the Library as
+ * it is now (a deleted file drops out). Takes still being made are followed. `charged` refreshes the credits shown in
+ * the account menu.
  */
 export function useStory(id: string) {
-    const [story, setStory] = useState<StoryRecord>();
+    const [doc, setDoc] = useState<LocalStory>();
     const [error, setError] = useState<unknown>();
-    const apply = useCallback((next: StoryRecord, options: { charged?: boolean } = {}) => {
-        primeAssets(next.assets);
-        // Same version: takes moved on (they don't change the version). Lower: a read that left before a change landed.
-        setStory((current) => !current || current.id !== next.id || next.version >= current.version ? next : current);
-        if (options.charged) void refreshCredits();
-    }, []);
+    const assets = useAssetStore((state) => state.assets);
+    const hydrated = useAssetStore((state) => state.hydrated || Boolean(state.loadError));
+    const story = useMemo<StoryRecord | undefined>(() => (doc && hydrated ? deriveStory(doc, storyFiles(assets)) : undefined), [doc, assets, hydrated]);
     const reload = useCallback(() => {
         setError(undefined);
-        return storiesApi.get(id).then(({ story: next }) => apply(next), setError);
-    }, [id, apply]);
+        return readStory(id).then((next) => {
+            if (next) setDoc(next);
+            else setError(new CloudApiError("NOT_FOUND", t("errors:NOT_FOUND"), 404));
+        }, setError);
+    }, [id]);
     useEffect(() => {
-        setStory(undefined);
+        setDoc(undefined);
         void reload();
+        return onStoryChange((changed) => { if (changed === id) void reload(); });
+    }, [id, reload]);
+    useEffect(() => { if (doc) followTakes(doc); }, [doc]);
+    // Every change is saved before it answers, so the story the screens get back is read again from storage.
+    const apply = useCallback((_next: StoryRecord, options: { charged?: boolean } = {}) => {
+        void reload();
+        if (options.charged) void refreshCredits();
     }, [reload]);
-    const running = story ? storyHasRunningTakes(story) : false;
-    useEffect(() => {
-        if (!running) return;
-        const timer = setInterval(() => void storiesApi.get(id).then(({ story: next }) => apply(next), () => undefined), POLL_MS);
-        return () => clearInterval(timer);
-    }, [id, running, apply]);
     return { story, error, apply, reload };
 }
 

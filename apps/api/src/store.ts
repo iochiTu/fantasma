@@ -186,8 +186,9 @@ export type PurchaseRow = {
 export type StoryFields = Pick<StoryRecord, "projectId" | "title" | "idea" | "format" | "aspect" | "targetSec" | "contentLocale" | "logline" | "step" | "style">
     & { cast: CharacterFields[]; locations: LocationFields[] };
 /** A shot to store, with its id already chosen (an existing one of the story, or a new one). */
-export type ShotWrite = { id: string; description: string; camera: string; durationSec: number; characterIds: string[]; dialogue?: string; voiceover?: string; transition: string };
-export type SceneWrite = { id: string; title: string; summary: string; targetSec?: number; locationId?: string; shots: ShotWrite[] };
+/** A scene or shot as a script write names it (`resolveScript` keeps the ids the story already has). */
+import type { SceneWrite, ShotWrite } from "@fantasmai/contracts";
+export type { SceneWrite, ShotWrite };
 export type StoryWrite = {
     userId: string;
     storyId: string;

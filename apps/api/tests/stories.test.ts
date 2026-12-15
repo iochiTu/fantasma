@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { animaticPlan, apiErrorSchema, storyRenderPlan, assetSchema, generationJobListSchema, generationJobResponseSchema, meResponseSchema, shotVoiceLine, storyBatchResponseSchema, storyDraftResponseSchema, storyListResponseSchema, storyHasRunningTakes, storyResponseSchema, storySheetResponseSchema, storyTakeResponseSchema, type StoryRecord } from "@fantasmai/contracts";
+import { animaticPlan, apiErrorSchema, clipPrompt, keyframePrompt, keyframeRefs, resolveScript, sheetPrompt, styleLine, storyRenderPlan, assetSchema, generationJobListSchema, generationJobResponseSchema, meResponseSchema, shotVoiceLine, storyBatchResponseSchema, storyDraftResponseSchema, storyListResponseSchema, storyOutlineDraftResponseSchema, storyShotsDraftResponseSchema, storyHasRunningTakes, storyResponseSchema, storySheetResponseSchema, storyTakeResponseSchema, type StoryRecord } from "@fantasmai/contracts";
 import { createMockAdapter, createMockChatProvider, type ChatProvider, type ChatRequest } from "@fantasmai/model-gateway";
-import { clipPrompt, keyframePrompt, keyframeRefs, parseScript, parseShots, resolveScript, sceneCountFor, sheetPrompt, shotCountFor, styleLine } from "../src/stories.ts";
+import { parseScript, parseShots, sceneCountFor, shotCountFor } from "../src/stories.ts";
 import type { Renderer, RenderInput } from "../src/render.ts";
 import { fakeAdapter, setup, type Setup } from "./helpers.ts";
 
@@ -176,6 +176,41 @@ test("the text model writes the outline, then each scene's shots, charged by tok
     assert.match(String(chat.requests[2].messages[0].content), /locations already exist/);
     assert.ok(again.story.scenes.every((scene) => scene.shots.length === 0 && !script.scenes.some((old) => old.id === scene.id)));
     assert.match(String(chat.requests[2].messages[0].content), /cast is already chosen/);
+});
+
+test("a story the client keeps is drafted from the request and nothing is saved, charged like a stored one", async () => {
+    const chat = fakeChat(scriptJson, shotsJson);
+    const s = setup({ chat: { openrouter: chat }, adapters: withVideo });
+    const kept = { idea: "a fox who wants to touch the moon", aspect: "9:16", targetSec: 60, contentLocale: "es", cast: [], locations: [{ id: "lo_den", name: "la madriguera", description: "Bajo un roble" }] };
+    const res = await s.post("/v1/stories/drafts/script", { story: kept });
+    assert.equal(res.status, 200, await res.clone().text());
+    const outline = storyOutlineDraftResponseSchema.parse(await res.json());
+    assert.ok(outline.credits > 0);
+    assert.equal(outline.title, "El zorro y la luna");
+    assert.deepEqual(outline.newCast.map((character) => character.name), ["Rojo", "Búho"]);
+    assert.ok(outline.newCast.every((character) => character.id.startsWith("ch_")));
+    assert.deepEqual(outline.newLocations.map((location) => location.name), ["La colina"], "a place the story has is matched by name, not added");
+    assert.equal(outline.scenes[0].locationId, "lo_den");
+    assert.equal(outline.scenes[1].locationId, outline.newLocations[0].id);
+    assert.match(String(chat.requests[0].messages[0].content), /in Spanish/);
+    assert.match(String(chat.requests[0].messages[0].content), /a 9:16 video story/);
+    assert.equal(storyListResponseSchema.parse(await (await s.call("/v1/stories")).json()).stories.length, 0, "nothing is stored");
+
+    const scenes = outline.scenes.map((scene, order) => ({ ...scene, order }));
+    const cast = outline.newCast;
+    const shotsRes = await s.post("/v1/stories/drafts/shots", { story: { ...kept, cast, locations: [...kept.locations, ...outline.newLocations], scenes }, sceneId: scenes[1].id, note: "más primeros planos", videoModelId: "minimax-h3" });
+    assert.equal(shotsRes.status, 200, await shotsRes.clone().text());
+    const drafted = storyShotsDraftResponseSchema.parse(await shotsRes.json());
+    assert.ok(drafted.credits > 0);
+    assert.deepEqual(drafted.shots.map((shot) => shot.durationSec), [6, 15, 8]);
+    assert.deepEqual(drafted.shots.map((shot) => shot.characterIds), [[cast[0].id], [], [cast[1].id, cast[0].id]]);
+    assert.ok(drafted.shots.every((shot) => shot.id.startsWith("sh_")));
+    assert.match(String(chat.requests[1].messages[0].content), /scene 2, "La colina"/);
+    const me = meResponseSchema.parse(await (await s.call("/v1/me")).json());
+    assert.equal(me.credits.balance, 100 - outline.credits - drafted.credits);
+
+    assert.equal((await s.post("/v1/stories/drafts/shots", { story: { ...kept, scenes }, sceneId: "sc_nope" })).status, 404);
+    assert.equal((await errorOf(await s.post("/v1/stories/drafts/script", { story: { ...kept, idea: "" } }))).code, "VALIDATION_FAILED");
 });
 
 test("unusable replies fail, and ideas, notes and drafts go through moderation", async () => {

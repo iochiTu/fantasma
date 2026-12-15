@@ -86,6 +86,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `STORY_CHANGED` (409). `text-quality` drafts in two steps so each call stays small: `POST /v1/stories/:id/script/draft` writes the
   logline, cast and scenes (replacing the scenes, keeping an existing cast), and `POST /v1/stories/:id/scenes/:sceneId/shots/draft`
   writes one scene's shots; `PUT /v1/stories/:id/script` saves the edited script, keeping the scene and shot ids it names.
+  `POST /v1/stories/drafts/script` and `/drafts/shots` (session only) draft the same way from a story sent in the body
+  (`storyDraftContextSchema`) and save nothing: the web keeps its stories itself. The prompt builders (`sheetPrompt`,
+  `keyframePrompt`, `clipPrompt`, `keyframeRefs`, `resolveScript`…) live in contracts `story-prompts.ts` so both sides build the same takes.
   Locations are the apps' "backgrounds": each scene names one (`locationId`), and characters and locations carry reference
   images (`refAssetIds`, the user's own image assets; ids of deleted files drop out when a story is read). The script PUT also
   takes `cast` and `locations`, so new ones (a temporary id) can be named by scenes in the same request; drafts keep existing
@@ -156,6 +159,8 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Temporary files: a generation with `keep: false`, or an upload to `POST /v1/assets?keep=false`, gets `assets.expires_at`
   (now + `TEMPORARY_FILE_TTL_HOURS`, default a week). It stays out of `GET /v1/assets` (the Library), its client deletes it once
   it has it, and the sweep deletes any left (`deleteExpiredAssets`, skipping files an unfinished job uses). The web app sends both.
+  A temporary upload may also be a video (MP4, MOV, WebM; `sniffVideo`), so the web can send its own clips to a render, and
+  `POST /v1/renders` takes `keep: false` too.
   `PUT /v1/sync/*` streams the body to storage (`putStream`: 1 MiB disk writes, or S3 multipart in `S3_PART_BYTES` parts), so it
   must stay off `bodyLimit`, which buffers bodies without a length; asset uploads are still read whole (moderation, previews).
   Backups and restore drills: `deploy/RESTORE.md`; `pnpm --filter @fantasmai/api restore-check <url> [--source <url>] [--files [N]]`
@@ -205,10 +210,20 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   (`/v1/sync/*`) is brought down once per account and browser (`pullCloudCopyOnce`, `sync.ts`) and deleted on request
   (`DELETE /v1/sync`; `GET /v1/sync` gives its size).
   Stories (cloud mode only, `apps/web/src/cloud/stories/`): a built-in page in the sidebar (`registerStoriesPage()`, route
-  `/extensions/builtin%3Afantasmai-stories`, `?story=<id>` opens one) with the phone's Storyboard and Clips steps: takes to pick,
+  `/extensions/builtin%3Afantasmai-stories`, `?story=<id>` opens one) with the script, cast, Storyboard and Clips steps: takes to pick,
   "Make missing keyframes / lines / clips" (one start queue, 3 at a time, `useStartQueue` in `state.ts`), the animatic and the render.
-  Asset links expire, so `loadAsset` refetches them. "Lay out on canvas" copies the story's files into browser storage and builds a
-  canvas with a group per scene (`storyCanvasGraph`, pure, tested), then PATCHes the story's `projectId`. Scripts are written on the phone.
+  The web's stories live only in this browser, apart from the phone's: IndexedDB `fantasmai-stories` (`local-store.ts`; other tabs
+  hear changes on a BroadcastChannel), as `LocalStory` documents whose files are the workbench Library's assets (`files.ts`).
+  `local-model.ts` (pure, tested in `tests/story-local.test.ts`) applies changes and derives the `StoryRecord` the screens read the way
+  the server's `toStory` does; `storiesApi` (`api.ts`) keeps the server API's shape over it. Takes (`takes.ts`) are ordinary
+  `/v1/generations` jobs with `keep: false` built with the contracts builders; the tab that holds a take's Web Lock follows it, saves
+  its file to the Library ("Stories" source) and deletes the server copy, and a take left running is finished on the next visit.
+  A "continue" shot's first frame is read in the browser (`lastFrame`, a seeked video drawn on a canvas, saved once per clip).
+  The animatic and render still run on the server for now (their files go up as temporary uploads, `keep: false`).
+  "From your phone" (`phone.tsx`, `import.ts`) copies a server story with the files it uses, or single Library files, into the
+  browser; copies remember their source (`importedFrom`, `metadata.serverAssetId`) so a file is copied once. Back up and restore
+  exports stories with their files (`backup.ts`, `stories.json` in a .zip). "Lay out on canvas" builds a canvas from the story's
+  Library files with a group per scene (`storyCanvasGraph`, pure, tested) and keeps its `projectId`.
   Timeline (`?view=timeline`, `timeline.tsx`, `preview.tsx`): the story as `storyTimeline` (contracts) lays it out, the one function the
   animatic and render plans are built from, in tracks under an in-browser preview (cuts instead of crossfades). A shot PATCH also takes
   `transition`, `clipTrim` (`{startSec, endSec}` of the clip it has now, null to clear; `story_shots.clip_trim` keeps the clip's id, so

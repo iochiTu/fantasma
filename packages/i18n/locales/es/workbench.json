@@ -1125,9 +1125,9 @@
       "privacy": "Política de privacidad",
       "terms": "Términos de uso",
       "manageStorage": "Administrar almacenamiento",
-      "storage": "Los lienzos se guardan en este navegador",
-      "storageUsed": "Los lienzos se guardan en este navegador ({{used}})",
-      "notPersisted": "El navegador puede borrarlos si se queda sin espacio.",
+      "storage": "Tu trabajo se guarda en este navegador",
+      "storageUsed": "Tu trabajo se guarda en este navegador ({{used}})",
+      "notPersisted": "El navegador puede borrarlo si se queda sin espacio.",
       "backup": "Copia de seguridad y restauración…",
       "deleteCloudCopy": "Eliminar la copia en la nube…"
     },
@@ -1327,7 +1327,7 @@
     },
     "stories": {
       "title": "Historias",
-      "listHint": "Escribe guiones, define reparto y estilo, genera fotogramas clave, voces y clips, y monta tu vídeo final.",
+      "listHint": "Escribe guiones, define reparto y estilo, genera fotogramas clave, voces y clips, y monta tu vídeo final. Tus historias se guardan en este navegador.",
       "empty": "Aún no tienes historias. Crea una nueva para redactar el guion, definir el estilo y renderizar el vídeo.",
       "sidebarEmpty": "Aún no hay historias",
       "newStory": "Nueva historia",
@@ -1369,7 +1369,7 @@
         "progress": "{{running}} en curso, {{waiting}} en espera",
         "stop": "Dejar de iniciar",
         "cost": "Cuesta {{credits}}.",
-        "hint": "Se ejecuta en segundo plano en el servidor; puedes cerrar esta pestaña.",
+        "hint": "Se inician desde esta página de pocas en pocas, así que mantenla abierta hasta que todas hayan empezado. Las que ya empezaron terminan aunque la cierres.",
         "start": "Empezar"
       },
       "keyframes": {
@@ -1586,6 +1586,39 @@
         "unlock": "Desbloquear aspecto",
         "sheetNote": "Nota opcional para la próxima ficha de referencia",
         "makeSheet": "Crear ficha"
+      },
+      "fileSource": "Historias",
+      "saveFailed": "No se pudo guardar el archivo en este navegador.",
+      "files": {
+        "character": "Ficha de personaje",
+        "location": "Ficha de lugar",
+        "shot": "Fotograma clave",
+        "voice": "Línea de voz",
+        "clip": "Clip",
+        "animatic": "Animática",
+        "render": "Vídeo final"
+      },
+      "phone": {
+        "button": "Desde tu teléfono",
+        "title": "Copiar desde tu teléfono",
+        "intro": "Las historias y los archivos creados en la app del teléfono se quedan en tu cuenta. Copia los que quieras a este navegador: la copia se guarda aquí, separada de la del teléfono.",
+        "stories": "Historias",
+        "files": "Archivos",
+        "copy": "Copiar",
+        "copyAgain": "Copiar de nuevo",
+        "copied": "Copiado",
+        "starting": "Iniciando…",
+        "copying": "Copiando {{done}} de {{total}}…",
+        "storyCopied": "«{{title}}» ya está en este navegador.",
+        "open": "Abrir",
+        "skipped_one": "No se pudo copiar {{count}} archivo.",
+        "skipped_other": "No se pudieron copiar {{count}} archivos.",
+        "fileCopied": "Copiado a la biblioteca de este navegador.",
+        "copyFailed": "No se pudo copiar. Inténtalo de nuevo.",
+        "noStories": "Aún no hay historias creadas en tu teléfono.",
+        "noFiles": "La biblioteca de tu teléfono está vacía.",
+        "more": "Mostrar más",
+        "loadFailed": "No se pudo cargar lo que hay en tu cuenta."
       }
     },
     "cloudCopy": {
@@ -1597,7 +1630,7 @@
     },
     "backup": {
       "title": "Copia de seguridad y restauración",
-      "intro": "Tus lienzos y sus archivos solo se guardan en este navegador. Si borras los datos del sitio o pierdes este equipo, se pierden, así que expórtalos de vez en cuando.",
+      "intro": "Tus lienzos, historias y sus archivos solo se guardan en este navegador. Si borras los datos del sitio o pierdes este equipo, se pierden, así que expórtalos de vez en cuando.",
       "storageTitle": "Este navegador",
       "usage": "{{used}} usados, {{quota}} disponibles",
       "persisted": "El navegador conserva tu trabajo aunque se quede sin espacio.",
@@ -1605,16 +1638,19 @@
       "exportTitle": "Exportar",
       "exportCanvases": "Exportar lienzos",
       "exportLibrary": "Exportar recursos",
+      "exportStories": "Exportar historias",
       "exportHint": "Cada exportación descarga un archivo .zip. Guárdalo en un lugar seguro, como otro disco.",
       "exportFailed": "No se pudo exportar. Inténtalo de nuevo.",
       "restoreTitle": "Restaurar",
       "restore": "Elegir un archivo de copia…",
       "restoring": "Restaurando…",
-      "restoreHint": "Abre un .zip de lienzos o de recursos exportado aquí o desde la página de lienzos o de recursos.",
+      "restoreHint": "Abre un .zip de lienzos, recursos o historias exportado aquí o desde la página de lienzos o de recursos.",
       "restoredFiles_one": "Se restauró {{count}} archivo.",
       "restoredFiles_other": "Se restauraron {{count}} archivos.",
       "restoredCanvases_one": "Se restauró {{count}} lienzo.",
       "restoredCanvases_other": "Se restauraron {{count}} lienzos.",
+      "restoredStories_one": "Se restauró {{count}} historia.",
+      "restoredStories_other": "Se restauraron {{count}} historias.",
       "restoreFailed": "Ese archivo no es una copia que esta app pueda leer."
     },
     "otherAccount": {

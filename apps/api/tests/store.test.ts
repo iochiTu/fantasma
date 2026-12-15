@@ -119,7 +119,7 @@ test("a story write never takes over another story's scenes or shots, even when 
         projectId: null, title: "Moon", idea: "Moon", format: "long" as const, aspect: "16:9" as const, targetSec: 60, contentLocale: "en", logline: "",
         step: "storyboard" as const, style: { preset: "cinematic", palette: "", lighting: "", lens: "", negative: "", refAssetIds: [] }, cast: [], locations: [],
     };
-    const shot = (id: string, description: string) => ({ id, description, camera: "", durationSec: 4, characterIds: [], transition: "cut" });
+    const shot = (id: string, description: string) => ({ id, description, camera: "", durationSec: 4, characterIds: [], transition: "cut" as const });
     const mine = await store.createStory(alice.id, fields);
     const scripted = await store.writeStory({ userId: alice.id, storyId: mine.id, version: mine.version, scenes: [{ id: "sc_1", title: "Alice's", summary: "", shots: [shot("sh_1", "Alice's shot")] }] });
     assert.ok(scripted.ok);

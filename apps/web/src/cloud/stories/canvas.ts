@@ -1,12 +1,9 @@
 import type { StoryRecord } from "@fantasmai/contracts";
 import { PluginError } from "@infinite-canvas/shared/plugins";
-import { uploadMediaFile } from "@workbench/services/file-storage";
-import { uploadImage } from "@workbench/services/image-storage";
 import { useCanvasStore } from "@workbench/stores/canvas/use-canvas-store";
-import { loadAsset, storiesApi } from "./api";
+import { storiesApi } from "./api";
+import { fileDurationSec, libraryAsset, whenFilesLoaded } from "./local-store";
 import { storyCanvasGraph, type LayoutLabels, type LayoutMedia } from "./layout";
-
-const AT_ONCE = 4;
 
 /** The story's files the canvas shows: each shot's keyframe, clip and voice line, the music, and the finished render. */
 function storyAssetIds(story: StoryRecord): string[] {
@@ -16,51 +13,26 @@ function storyAssetIds(story: StoryRecord): string[] {
     return [...new Set(ids.filter((id): id is string => Boolean(id)))];
 }
 
-/**
- * API file links expire, so the bytes are copied into the browser's workspace storage (like generated results are); the
- * canvas then syncs them with the rest of the workspace. A file that can't be read is left out, not fatal.
- */
-async function saveMedia(ids: string[], signal: AbortSignal, onProgress?: (done: number, total: number) => void): Promise<Map<string, LayoutMedia>> {
+/** The story's files as the canvas names them: by where the Library keeps them. A file that is gone is left out. */
+async function savedMedia(ids: string[], signal: AbortSignal, onProgress?: (done: number, total: number) => void): Promise<Map<string, LayoutMedia>> {
+    await whenFilesLoaded();
     const saved = new Map<string, LayoutMedia>();
-    const total = ids.length;
-    let done = 0;
-    onProgress?.(0, total);
-    const queue = [...ids];
-    const worker = async () => {
-        for (let id = queue.shift(); id; id = queue.shift()) {
-            signal.throwIfAborted();
-            try {
-                const asset = await loadAsset(id);
-                const response = await fetch(asset.url, { signal });
-                if (!response.ok) continue;
-                const blob = await response.blob();
-                if (asset.kind === "image") {
-                    const image = await uploadImage(blob, { signal });
-                    if (!image.storageKey) continue;
-                    saved.set(id, { kind: "image", storageKey: image.storageKey, width: image.width, height: image.height, bytes: image.bytes, mimeType: image.mimeType || asset.contentType });
-                } else if (asset.kind === "video") {
-                    const video = await uploadMediaFile(blob, "video", signal);
-                    saved.set(id, {
-                        kind: "video", storageKey: video.storageKey, width: asset.width, height: asset.height, bytes: video.bytes, mimeType: video.mimeType || asset.contentType,
-                        ...(asset.durationSec ? { durationMs: Math.round(asset.durationSec * 1000) } : {}),
-                    });
-                } else if (asset.kind === "audio") {
-                    const audio = await uploadMediaFile(blob, "audio", signal);
-                    saved.set(id, {
-                        kind: "audio", storageKey: audio.storageKey, bytes: audio.bytes, mimeType: audio.mimeType || asset.contentType,
-                        ...(asset.durationSec ? { durationMs: Math.round(asset.durationSec * 1000) } : {}),
-                    });
-                }
-            } catch (error) {
-                signal.throwIfAborted();
-                console.warn("[stories] a file was left off the canvas", id, error);
-            } finally {
-                done += 1;
-                onProgress?.(done, total);
-            }
+    onProgress?.(0, ids.length);
+    for (const [index, id] of ids.entries()) {
+        signal.throwIfAborted();
+        const asset = libraryAsset(id);
+        const media = asset && asset.kind !== "text" ? asset : undefined;
+        const storageKey = media?.data.storageKey;
+        if (media && storageKey) {
+            const { width, height, bytes, mimeType } = media.data;
+            const durationSec = fileDurationSec(media);
+            const duration = durationSec ? { durationMs: Math.round(durationSec * 1000) } : {};
+            if (media.kind === "image") saved.set(id, { kind: "image", storageKey, width, height, bytes, mimeType });
+            else if (media.kind === "video") saved.set(id, { kind: "video", storageKey, width, height, bytes, mimeType, ...duration });
+            else saved.set(id, { kind: "audio", storageKey, bytes, mimeType, ...duration });
         }
-    };
-    await Promise.all(Array.from({ length: Math.min(AT_ONCE, ids.length) }, worker));
+        onProgress?.(index + 1, ids.length);
+    }
     return saved;
 }
 
@@ -81,7 +53,7 @@ export async function layOutStoryOnCanvas(
 ): Promise<{ projectId: string; story: StoryRecord }> {
     const canvas = useCanvasStore.getState();
     if (!canvas.hydrated) throw new PluginError("PLUGIN_OPERATION_FAILED");
-    const media = await saveMedia(storyAssetIds(story), signal, options.onProgress);
+    const media = await savedMedia(storyAssetIds(story), signal, options.onProgress);
     signal.throwIfAborted();
     const graph = storyCanvasGraph(story, media, labels, () => crypto.randomUUID());
     if (options.mode === "update" && story.projectId && canvas.openProject(story.projectId)) {
