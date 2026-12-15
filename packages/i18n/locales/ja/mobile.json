@@ -18,14 +18,19 @@
     "story": {
       "title": "ストーリー",
       "description": "アイデアからショットを積み重ねてつくる長編動画。"
-    }
+    },
+    "resume": "作業を続ける",
+    "recent": "最近の作品"
   },
   "image": {
     "title": "イメージスタジオ",
     "placeholder": "つくりたい画像を説明してください…",
     "enhance": "補強",
+    "enhancing": "補強中…",
     "addReference": "参照を追加",
+    "references": "参照画像",
     "fromImage": "画像からプロンプト",
+    "readingImage": "画像を読み込み中…",
     "generate": "生成",
     "fast": "高速",
     "quality": "高品質",
@@ -33,7 +38,29 @@
     "empty": "ここに画像が表示されます。",
     "generateCost": "生成 · {{credits}}",
     "generating": "生成中…",
-    "noModel": "現在利用できる画像モデルがありません。"
+    "noModel": "現在利用できる画像モデルがありません。",
+    "templatesLabel": "プロンプトの例",
+    "templates": {
+      "cinematic": {
+        "label": "映画のワンシーン",
+        "prompt": "雪の谷を渡る夜行列車、窓からもれる暖かな光、映画のようなワイドショット"
+      },
+      "product": {
+        "label": "プロダクト",
+        "prompt": "濡れた石の上に置かれたコバルトガラスの香水瓶、サイドライト、くっきりとした反射"
+      },
+      "character": {
+        "label": "キャラクター",
+        "prompt": "ノートを持ち、押し花でいっぱいのコートを着た旅する植物学者、全身のポートレート"
+      },
+      "landscape": {
+        "label": "風景",
+        "prompt": "霧の海の上に広がる杉の森、重なり合う稜線、やわらかな朝日の光"
+      }
+    },
+    "tapToInspect": "全画面で開く",
+    "styleNone": "プリセットなし",
+    "count": "画像の枚数"
   },
   "short": {
     "title": "ショート動画",
@@ -51,11 +78,14 @@
     "stopping": "停止中…",
     "stopped": "停止しました",
     "stoppedHint": "このクリップのクレジットは返却されました。",
-    "noModel": "現在利用できる動画モデルがありません。"
+    "noModel": "現在利用できる動画モデルがありません。",
+    "frames": "開始・終了フレーム（任意）",
+    "firstFrame": "最初のフレーム",
+    "lastFrame": "最後のフレーム"
   },
   "shortStory": {
     "targetLength": "目標の長さ",
-    "draftHint": "AI が字幕付きの 3〜8 ショットを書き、あなたが編集できます。クリップはあなたが指示したときだけ生成されます。",
+    "draftHint": "AI が字幕付きの 3〜8 ショットを書き、あなたが編集できます（テキスト用のクレジットを少し使います）。クリップは指示したときだけつくられます。",
     "draft": "ショットを下書き",
     "drafting": "ショットを作成中…",
     "continue": "ショートの続きをつくる",
@@ -77,9 +107,14 @@
     "stale": "このクリップの生成後に編集されています。新しいプロンプトや長さを使うには撮り直してください。",
     "clipDeleted": "このクリップは削除されました。撮り直して新しいクリップをつくってください。",
     "retake": "撮り直す",
+    "retakeCost": "撮り直す · {{credits}}",
+    "retryCost": "再試行 · {{credits}}",
     "progress": "{{total}} 本中 {{done}} 本のクリップが完成",
-    "generatingHint": "クリップは数本ずつ生成されます。アプリを閉じても生成は続きます。",
+    "generatingHint": "アプリを閉じても、クリップはサーバー上でつくられ続けます。できあがったらお知らせします。",
     "generate_other": "{{count}} 本のクリップを生成 · {{credits}}",
+    "confirmClips_other": "{{credits}} で {{count}} 本のクリップをつくりますか？",
+    "confirmClipsHint": "各クリップは開始時に課金されます。クリップはサーバー上でつくられるので、アプリを閉じてもかまいません。できあがったらお知らせします。動画は「動画をつくる」をタップしたときにだけ組み立てられます。",
+    "startClips": "クリップをつくる",
     "missingPrompt": "すべてのショットにプロンプトが必要です。",
     "finish": "仕上げ",
     "captions": "字幕",
@@ -91,7 +126,10 @@
     "rendering": "動画を組み立て中…",
     "renderHint": "1 分ほどかかります。この画面を離れても大丈夫です。",
     "newShort": "新しいショート",
-    "confirmDiscard": "もう一度タップするとこのショートを破棄します"
+    "confirmDiscard": "このショートを破棄して最初からやり直しますか？ 生成済みのクリップはライブラリに残ります。",
+    "overwriteTitle": "現在のショートを置き換えますか？",
+    "overwriteBody": "作成中のショートストーリーがあります。新しく下書きすると置き換えられます（生成済みのクリップはライブラリに残ります）。",
+    "overwriteConfirm": "置き換える"
   },
   "story": {
     "title": "ストーリー",
@@ -103,7 +141,7 @@
     "signInHint": "ストーリーを表示・編集するにはサインインしてください。",
     "notFound": "このストーリーはもう存在しません。",
     "delete": "ストーリーを削除",
-    "confirmDelete": "このストーリーを完全に削除しますか？ もう一度タップして確定します。",
+    "confirmDelete": "このストーリーを完全に削除しますか？ この操作は取り消せません。",
     "reload": "再読み込み",
     "storyTitle": "タイトル",
     "titlePlaceholder": "無題：脚本の下書きでタイトルを付けられます",
@@ -116,7 +154,7 @@
     "draftScript": "脚本を下書き",
     "draftingScript": "脚本を作成中…",
     "redraftScript": "脚本を書き直す",
-    "confirmRedraft": "すべてのシーンとショットを置き換えますか？ もう一度タップして確定します。",
+    "confirmRedraft": "現在の脚本、シーン、ショットを新しい下書きで置き換えますか？",
     "cast": "登場人物",
     "scenes": "シーン",
     "scenesSummary": "{{scenes}} · {{length}}",
@@ -196,7 +234,7 @@
     "makeKeyframes_other": "足りないキーフレーム {{count}} 枚をつくる",
     "makeKeyframesConfirm_other": "{{count}} ショットのキーフレームをつくりますか？",
     "makeKeyframesCost": "合計で約 {{credits}} です。",
-    "makeKeyframesHint": "数枚ずつ開始します。すべて開始されるまでこの画面を開いたままにしてください。",
+    "makeKeyframesHint": "サーバーが一括生成を受け付けたら、アプリを閉じてもかまいません。完了を知るには通知をオンにしてください。",
     "startKeyframes": "開始",
     "keyframesProgress": "キーフレームを作成中：実行中 {{running}}、開始待ち {{waiting}}。",
     "stopStarting": "残りを開始しない",
@@ -256,7 +294,7 @@
     "makeClipsConfirm_other": "{{count}} ショットのクリップをつくりますか？",
     "makeClipsCost": "合計で約 {{credits}} かかります。",
     "makeClipsSeconds": "動画の長さは合計 {{length}} です。",
-    "makeClipsHint": "クリップはストーリーの中で最も費用がかかる部分です。数本ずつ開始し、それぞれ数分かかります。すべて開始されるまでこの画面を開いたままにしてください。",
+    "makeClipsHint": "クリップはストーリーの中で最もクレジットを使います。サーバーが一括生成を受け付けたら、この画面を離れてもかまいません。",
     "startClips": "クリップをつくる",
     "clipsNeedKeyframes_other": "{{count}} ショットにまだキーフレームがありません。先に絵コンテステップでつくってください。",
     "renderTitle": "ストーリーをレンダリング",
@@ -296,14 +334,48 @@
     "quality_720p": "720p",
     "quality_1080p": "1080p · より鮮明",
     "costSoFar": "このストーリーにはこれまでに {{credits}} かかっています。",
-    "costPerMinute": "このストーリーにはこれまでに {{credits}} かかっています：完成した 1 分あたり約 {{perMinute}}。"
+    "costPerMinute": "このストーリーにはこれまでに {{credits}} かかっています：完成した 1 分あたり約 {{perMinute}}。",
+    "missingShot": "すべてのショットに説明が必要です。",
+    "editShot": "ショットを編集",
+    "removeShot": "ショットを削除",
+    "addShot": "ショットを追加",
+    "shotDescription": "カメラに映るもの…",
+    "shotCamera": "カメラ（任意）：例）ゆっくりドリーイン",
+    "shotDuration": "ショットの長さ",
+    "shotDialogue": "セリフ（任意）：話者：セリフ",
+    "shotVoiceover": "ナレーション（任意）",
+    "lens": "レンズと構図（任意）：例）35mm アナモルフィック",
+    "negative": "避けるもの（任意）：例）文字の重ね表示、現代のロゴ",
+    "characterVoice": "キャラクターの声",
+    "storyVoiceDefault": "ストーリーの既定",
+    "musicVolume": "音楽の音量",
+    "captions": "字幕",
+    "hiddenCount_other": "{{count}} ショットがレンダリングから外されています。",
+    "leftOutBadge": "除外",
+    "lineCut": "ボイスラインがクリップより {{seconds}} 長いため、途中で切れます。",
+    "trimTitle": "クリップをトリミング",
+    "trimStart": "開始",
+    "trimEnd": "終了",
+    "trimKept": "{{length}} のうち {{kept}} を再生します。",
+    "saveTrim": "トリミングを保存",
+    "untrim": "トリミングをリセット",
+    "leaveOut": "動画から外す",
+    "putBack": "動画に戻す",
+    "confirmRedraftShots": "このシーンの既存のショットを置き換えますか？",
+    "confirmDiscard": "このステップを離れ、保存していない変更を破棄しますか？"
   },
   "projects": {
     "title": "プロジェクト",
     "empty": "プロジェクトはまだありません",
     "emptyHint": "ウェブやスマートフォンでつくったプロジェクトがここに表示されます。",
     "newStory": "新しいストーリー",
-    "edited": "{{when}}に編集"
+    "edited": "{{when}}に編集",
+    "searchPlaceholder": "プロジェクトを検索",
+    "webCanvases": "Web のキャンバス",
+    "webCanvasesHint": "同期されたキャンバスをタップすると概要を表示します。編集は Web で行ってください。",
+    "untitledCanvas": "無題のキャンバス",
+    "canvasNodes": "ノード · {{count}}",
+    "canvasVideos": "動画 · {{count}}"
   },
   "library": {
     "title": "ライブラリ",
@@ -311,7 +383,21 @@
     "emptyHint": "生成した画像や動画はここに保存されます。",
     "videoLabel": "動画：{{prompt}}",
     "imageLabel": "画像：{{prompt}}",
-    "audioLabel": "音声ファイル"
+    "audioLabel": "音声ファイル",
+    "searchPlaceholder": "プロンプトを検索",
+    "filters": {
+      "all": "すべて",
+      "image": "画像",
+      "video": "動画",
+      "audio": "音声"
+    },
+    "hideIntermediates": "ストーリーの素材を隠す",
+    "select": "選択",
+    "deleteSelected": "削除（{{count}}）",
+    "bulkDeleteTitle": "選択した項目を削除しますか？",
+    "bulkDeleteBody": "選択したファイル（{{count}} 件）を完全に削除しますか？ それらを使っているストーリーからは利用できなくなります。",
+    "deletePartial": "{{count}} 件を削除できませんでした。選択されたままです。",
+    "noMatches": "一致する項目はありません"
   },
   "profile": {
     "title": "プロフィール",
@@ -322,7 +408,13 @@
     "version": "バージョン {{version}}",
     "devAccount": "開発者アカウント",
     "devAccountHint": "ローカル開発のため自動でサインインしています。メールでサインインするには、apps/mobile/.env に Supabase の設定を追加してください。",
-    "credits": "クレジット"
+    "credits": "クレジット",
+    "appearance": "外観",
+    "theme": {
+      "system": "デバイスのテーマを使用",
+      "light": "ライト",
+      "dark": "ダーク"
+    }
   },
   "deleteAccount": {
     "title": "アカウントを削除",
@@ -336,7 +428,7 @@
     "kept": "過去の購入記録は、メールアドレスを除いて会計のために保管されます。",
     "saveFirst": "この操作は元に戻せません。残しておきたいものは先に写真に保存してください。",
     "delete": "アカウントを削除",
-    "confirm": "もう一度タップすると完全に削除します",
+    "confirm": "アカウントと作品を完全に削除しますか？ この操作は取り消せません。",
     "deleting": "削除中…",
     "done": "アカウントを削除しました",
     "doneHint": "このデバイスからサインアウトしました。",
@@ -394,6 +486,10 @@
     "failed": "購入が完了しなかったため、請求は発生していません。",
     "testMode": "テストモード：実際の支払いは発生しません。",
     "storeNote": "お支払いは {{store}} で処理されます。",
+    "restore": "購入を復元",
+    "restoring": "復元中…",
+    "restored": "購入を {{store}} と同期しました。",
+    "restoreFailed": "現在、購入を復元できません。しばらくしてからもう一度お試しください。",
     "needsStoreApp": "このバージョンのアプリではクレジットを購入できません。App Store または Google Play のアプリをお使いください。"
   },
   "aiConsent": {
@@ -452,6 +548,18 @@
       "unavailable": "このデバイスでは共有できません。",
       "failed": "うまくいきませんでした。接続を確認してもう一度お試しください。"
     },
-    "aiLabel": "AI 生成"
+    "aiLabel": "AI 生成",
+    "playAudio": "{{label}} を再生",
+    "pauseAudio": "{{label}} を一時停止",
+    "playbackFailed": "再生できませんでした。タップして再試行してください。"
+  },
+  "lineage": {
+    "animate": "動かす",
+    "useAsRef": "参照として使う",
+    "variations": "編集 / バリエーション",
+    "copyPrompt": "プロンプトをコピー",
+    "copied": "コピーしました",
+    "copyFailed": "コピーできませんでした。再試行",
+    "madeFrom": "作成元"
   }
 }

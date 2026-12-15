@@ -49,7 +49,8 @@
       "unknown": "サインインに失敗しました。もう一度お試しください。"
     },
     "notStaff": "このアカウントはスタッフではありません。管理者にロールを付与してもらってから、もう一度サインインしてください。",
-    "suspended": "このアカウントは停止されています。"
+    "suspended": "このアカウントは停止されています。",
+    "sessionExpired": "セッションの有効期限が切れました。続けるにはもう一度サインインしてください。"
   },
   "common": {
     "refresh": "更新",
@@ -81,7 +82,9 @@
     "showChart": "グラフで表示",
     "date": "日付",
     "total": "合計",
-    "legend": "凡例"
+    "legend": "凡例",
+    "time": "時刻",
+    "empty": "この期間のデータはありません"
   },
   "overview": {
     "title": "概要",
@@ -100,22 +103,43 @@
       "revenue": "売上",
       "revenueNone": "売上なし",
       "purchases_other": "支払い済み {{formatted}} · 返金 {{refunded}}",
-      "openJobs": "実行中",
+      "openJobs": "待機中と実行中",
       "openReports": "未対応の報告",
-      "suspended_other": "停止中 {{formatted}}"
+      "suspended_other": "停止中 {{formatted}}",
+      "providerCost": "プロバイダー費用",
+      "margin": "プロバイダー費用差し引き後 {{margin}}（USD 売上）",
+      "marginNone": "比較できる USD 売上がありません",
+      "priced": "完了したリクエスト {{total}} 件中 {{priced}} 件に費用あり"
     },
     "charts": {
-      "tokens": "日別トークン",
-      "credits": "日別消費クレジット",
-      "activeUsers": "日別アクティブユーザー",
-      "jobs": "日別生成数"
+      "tokens": "トークン",
+      "credits": "消費クレジット",
+      "activeUsers": "アクティブユーザー",
+      "jobs": "生成数",
+      "perDay": "日別{{title}}",
+      "perHour": "時間別{{title}}",
+      "failureRate": "失敗率",
+      "signups": "新規登録",
+      "textRequests": "テキストリクエスト",
+      "providerCost": "プロバイダー費用"
     },
     "series": {
       "prompt": "入力トークン",
       "completion": "出力トークン",
       "credits": "消費クレジット",
       "activeUsers": "アクティブユーザー",
-      "jobs": "生成"
+      "jobs": "生成",
+      "failureRate": "失敗した生成とテキストリクエスト",
+      "signups": "新規登録",
+      "textRequests": "テキストリクエスト",
+      "providerCost": "プロバイダー費用"
+    },
+    "delta": {
+      "up": "{{pct}} 増",
+      "down": "{{pct}} 減",
+      "same": "変化なし",
+      "new": "新規",
+      "vs": "前の期間との比較"
     }
   },
   "usage": {
@@ -135,7 +159,9 @@
       "promptTokens": "入力トークン",
       "completionTokens": "出力トークン",
       "credits": "クレジット",
-      "share": "クレジットの割合"
+      "share": "クレジットの割合",
+      "cost": "プロバイダー費用",
+      "costHint": "プロバイダーが費用を報告したリクエストについて、プロバイダーが請求したと報告した金額です。"
     },
     "totals": "合計",
     "kinds": {
@@ -227,6 +253,8 @@
     },
     "keyRevoked": "無効化済み",
     "keyLive": "有効",
+    "keyExpired": "期限切れ",
+    "keyExpires": "{{date}} に期限切れ",
     "noLimit": "上限なし",
     "purchases": "購入",
     "activity": "このアカウントに対するスタッフの操作",
@@ -279,7 +307,10 @@
       "kind": "種類",
       "model": "モデル ID",
       "user": "アカウント ID",
-      "id": "ジョブ ID"
+      "id": "ジョブ ID",
+      "provider": "プロバイダー",
+      "errorCode": "エラーコード",
+      "apiKey": "API キー ID"
     },
     "columns": {
       "time": "開始",
@@ -304,7 +335,8 @@
     "held": "確保 {{credits}}",
     "viaKey": "API キーまたはアプリ経由",
     "tasks": "プロバイダー呼び出し",
-    "taskLine": "#{{idx}} {{provider}} · {{status}} · {{attempts}} 回試行",
+    "details": "生成 {{id}} の詳細",
+    "taskLine_other": "#{{idx}} {{provider}} · {{status}} · {{count}} 回試行",
     "cancel": "この生成を停止",
     "canceling": "停止中…",
     "cancelConfirm": "停止しますか？ 完成した出力は保持され請求されます。残りの確保分はアカウントに返却されます。"
@@ -321,7 +353,8 @@
       "completionTokens": "出力トークン",
       "credits": "クレジット",
       "duration": "所要時間",
-      "status": "ステータス"
+      "status": "ステータス",
+      "purpose": "用途"
     },
     "estimated": "推定",
     "estimatedHint": "プロバイダーからトークン数が返されなかったため、テキストから推定しました。",
@@ -329,6 +362,12 @@
       "succeeded": "成功",
       "failed": "失敗",
       "canceled": "停止"
+    },
+    "purpose": {
+      "chat": "チャット",
+      "prompt": "プロンプトの審査",
+      "image": "画像の審査",
+      "video": "動画の審査"
     }
   },
   "reports": {
@@ -355,6 +394,9 @@
     "details": "報告内容",
     "noDetails": "詳細なし",
     "fileGone": "ファイルは削除されています。",
+    "sensitiveNotice": "報告されたメディアは既定で非表示です",
+    "revealMedia": "メディアを表示",
+    "hideMedia": "メディアを隠す",
     "closedBy": "{{status}}（{{user}}、{{date}}）",
     "note": "メモ（任意）",
     "removeFile": "ファイルも削除する",
@@ -400,14 +442,24 @@
       "jobCancel": "生成を停止",
       "reportResolve": "報告を対応済みに",
       "reportDismiss": "報告を却下",
-      "assetRemove": "報告されたファイルを削除"
+      "assetRemove": "報告されたファイルを削除",
+      "keyRevoke": "アクセスを取り消し",
+      "purchaseRefund": "支払いの返金を依頼",
+      "reportRefund": "ジョブのクレジットを返還",
+      "modelToggle": "モデルの利用可否を変更"
     },
     "detail": {
       "delta": "{{delta}} クレジット",
       "note": "メモ：{{note}}",
       "reason": "理由：{{reason}}",
       "role": "{{from}} → {{to}}",
-      "model": "モデル：{{model}}"
+      "model": "モデル：{{model}}",
+      "enabled": "オンにした",
+      "disabled": "オフにした"
+    },
+    "filters": {
+      "actor": "スタッフのアカウント ID",
+      "target": "アカウント ID"
     }
   },
   "system": {
@@ -458,5 +510,71 @@
     "built_in_admin": "この管理者は API の設定によるもので、ここでは変更できません。",
     "required": "入力してください。",
     "invalid": "この値は無効です。"
+  },
+  "ops": {
+    "revoke": "アクセスを取り消す",
+    "revokeInfo": "{{name}}（{{id}}）を取り消しますか？ この認証情報を使うリクエストは動作しなくなります。",
+    "reporter": "報告者",
+    "owner": "ファイルの所有者",
+    "job": "ジョブ",
+    "refundCredits": "クレジットを返還",
+    "creditInfo": "ジョブ {{id}} の {{amount}} クレジットをすべて返還しますか？ 各ジョブの返還は 1 回だけです。",
+    "refund": "支払いを返金",
+    "refundInfo": "{{id}} の {{amount}} を Stripe で返金しますか？ 確定すると {{credits}} クレジットが差し引かれ、残高がマイナスになる場合があります。",
+    "pending": "Stripe が {{id}} の返金を処理しています。",
+    "vision": "メディアの審査",
+    "db": "データベースの読み取り（ms）",
+    "pool": "接続待ち",
+    "bucket": "バケットへの接続",
+    "worker": "ワーカーの最終実行",
+    "lag": "最も古い待機中ジョブ（秒）",
+    "renders": "レンダリングの失敗 · 24 時間",
+    "cleanup": "削除待ちのファイル",
+    "cleanupFailing_other": "{{count}} 件が失敗中",
+    "cleanupOldest": "最も古い待機の開始",
+    "health": "プロバイダーの状態",
+    "healthHint": "完了したリクエストのみ。ジョブのレイテンシには待機時間と処理時間が含まれます。",
+    "rate": "失敗率",
+    "latency": "P95（ms）",
+    "enable": "有効にする",
+    "disable": "無効にする",
+    "workerStale": "停止状態",
+    "window": "期間",
+    "lastHours_other": "過去 {{count}} 時間",
+    "capabilities": "機能",
+    "resolutions": "解像度",
+    "durations": "長さ",
+    "aspects": "アスペクト比",
+    "references": "参照画像",
+    "notConfigured": "プロバイダーが設定されていません",
+    "disableInfo": "新しいリクエストで {{name}} をオフにしますか？ 実行中のジョブは通常どおり完了します。",
+    "enableInfo": "新しいリクエストで {{name}} を再びオンにしますか？",
+    "price": {
+      "title": "価格",
+      "image": "画像 1 枚あたり {{credits}} クレジット",
+      "megapixel": "1 メガピクセルあたり {{credits}} クレジット",
+      "second": "1 秒あたりのクレジット：{{rates}}",
+      "character": "1,000 文字あたり {{credits}} クレジット",
+      "token": "100 万トークンあたり 入力 {{input}} / 出力 {{output}} クレジット"
+    },
+    "spend": {
+      "title": "プロバイダーへの支出",
+      "normal": "通常",
+      "high": "通常より高い",
+      "last24h": "過去 24 時間",
+      "usual": "通常の 1 日（7 日間の平均）",
+      "rule": "アラート",
+      "ruleOn": "通常の 1 日の {{ratio}} 倍を超え、かつ {{minimum}} 以上",
+      "ruleOff": "オフ",
+      "hint": "プロバイダーが請求したと報告した金額のみを集計します。アラートはエラーとして記録され、Sentry を設定していればそこにも届きます。"
+    }
+  },
+  "filters": {
+    "dates": "日付",
+    "from": "開始",
+    "to": "終了",
+    "export": "CSV をエクスポート",
+    "exporting": "エクスポート中…",
+    "exportHint": "これらの条件に一致する行を新しい順に最大 5,000 行。アカウント ID のみで、メールアドレスやプロンプトは含みません。"
   }
 }

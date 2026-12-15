@@ -52,11 +52,45 @@
     "amount_other": "{{count}} クレジット",
     "available": "{{credits}} 利用可能",
     "held": "{{credits}} を実行中のジョブ用に確保中",
-    "packName_other": "Fantasmai {{credits}} クレジット"
+    "packName_other": "Fantasmai {{credits}} クレジット",
+    "openBilling": "クレジット残高 — 購入と利用状況を開く",
+    "buyAction": "クレジットを購入",
+    "tabs": {
+      "buy": "購入",
+      "usage": "利用状況",
+      "purchases": "購入履歴"
+    },
+    "reasons": {
+      "signup_grant": "ウェルカムクレジット",
+      "generation": "AI 生成",
+      "refund": "生成の返金",
+      "purchase": "クレジットパックの購入",
+      "purchase_refund": "購入の返金",
+      "adjustment": "アカウントの調整",
+      "referral_bonus": "招待特典",
+      "referral_reward": "紹介報酬"
+    },
+    "purchaseStatus": {
+      "pending": "処理中",
+      "paid": "支払い済み",
+      "expired": "期限切れ",
+      "failed": "失敗",
+      "refunded": "返金済み"
+    },
+    "emptyUsage": "クレジットの利用履歴はまだありません。",
+    "emptyPurchases": "購入履歴はまだありません。",
+    "loadMore": "さらに読み込む",
+    "guide": {
+      "title": "クレジットでできること",
+      "image": "画像：{{credits}} から",
+      "video": "6 秒の動画クリップ：{{credits}} から",
+      "audio": "音声（1,000 文字）：{{credits}} から",
+      "render": "1 分のストーリーのレンダリング：{{credits}}"
+    }
   },
   "referral": {
     "title": "友だちを招待",
-    "pitch": "あなたのコードで登録した友だちは {{bonus}} を受け取れます。友だちが最初の作品をつくると、あなたに {{reward}} が付与されます。",
+    "pitch": "あなたのコードで登録した友だちは {{bonus}} を受け取れます。友だちが初めて購入すると、あなたに {{reward}} が付与されます。",
     "yourCode": "あなたの招待コード",
     "copyCode": "コードをコピー",
     "copyLink": "招待リンクをコピー",
@@ -64,7 +98,7 @@
     "share": "招待を共有",
     "shareMessage": "Fantasmai で一緒に AI 画像や動画をつくりませんか？ 招待コード {{code}} を使うと {{bonus}} がもらえます。",
     "invited_other": "{{count}} 人の友だちが参加しました",
-    "waiting_other": "{{count}} 人がまだ最初の作品をつくっていません",
+    "waiting_other": "{{count}} 人がまだ初めての購入をしていません",
     "earned": "{{credits}} を獲得",
     "capReached": "特典の対象となる招待の上限（{{max}} 人）に達しました。招待した友だちは引き続き特典を受け取れます。",
     "haveCode": "招待コードをお持ちですか？",
@@ -89,6 +123,24 @@
       "render": "ショートストーリーを完成できませんでした",
       "audio": "ボイスラインを作成できませんでした"
     },
-    "tapToOpen": "タップして開きます。"
+    "tapToOpen": "タップして開きます。",
+    "batchReady": "ストーリーの一括生成が完了しました",
+    "batchFailed": "ストーリーの一括生成が停止しました",
+    "batchSummary": "{{total}} 件中 {{done}} 件が完了",
+    "shortClipsReady": "ショートのクリップができあがりました",
+    "shortClipsFailed": "ショートのクリップを作成できませんでした"
+  },
+  "jobs": {
+    "title": "実行中のジョブ",
+    "active_other": "{{count}} 件を実行中",
+    "empty": "実行中のジョブはありません。",
+    "stop": "停止",
+    "stopping": "停止中…",
+    "kinds": {
+      "image": "画像",
+      "video": "動画",
+      "audio": "音声",
+      "render": "レンダリング"
+    }
   }
 }

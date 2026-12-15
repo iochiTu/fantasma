@@ -1,6 +1,7 @@
 {
   "startup": {
-    "failed": "キャンバスを開けませんでした。ブラウザでこのサイトのデータ保存が許可されていることを確認して、もう一度お試しください。"
+    "failed": "キャンバスを開けませんでした。ブラウザでこのサイトのデータ保存が許可されていることを確認して、もう一度お試しください。",
+    "localFailed": "ワークベンチを開けませんでした。ローカルアプリが起動していることを確認し、起動コマンドが表示したアドレスを開き直してください。"
   },
   "nav": {
     "main": "メインナビゲーション",
@@ -397,18 +398,6 @@
     "emptyHint": "チャネルとグループを選択すると、モデルと呼び出し方式を管理できます。",
     "sponsors": "スポンサーチャネル",
     "sponsorsHint": "選ぶとチャネル名とベース URL が入力されます。上に URL を直接入力することもできます。その後 API キーを追加してモデル一覧を取得してください。",
-    "sponsorDescriptions": {
-      "kunrouai": "AI ビジュアル制作とオープン API のプラットフォーム",
-      "apimart": "低価格の画像・動画生成 API",
-      "atlascloud": "マルチモーダル AI 推論プラットフォーム",
-      "metaso": "MiniMax H3 動画生成 API",
-      "88api": "徹底的に最適化した Infinite Canvas のフォーク",
-      "infistar": "オールインワンのマルチモーダル API",
-      "compshare": "H3 動画生成 API",
-      "packycode": "安定して効率的な API 中継サービス",
-      "klong": "AI API 中継サービス",
-      "heyroute": "オールインワンのマルチモーダル API プロバイダー"
-    },
     "openWebsite": "{{name}} のウェブサイトを開く",
     "website": "ウェブサイト",
     "use": "使う",
@@ -993,7 +982,7 @@
     "collapsePanel": "パネルを折りたたむ",
     "expandPanel": "パネルを展開",
     "openMenu": "キャンバスメニューを開く",
-    "renameHint": "ダブルクリックでキャンバスの名前を変更",
+    "renameHint": "キャンバス名を変更",
     "saveStatus": {
       "saved": "保存済み",
       "pending": "未保存の変更",
@@ -1085,6 +1074,8 @@
       "resend": "新しいコードを送信",
       "resendIn": "{{seconds}} 秒後に新しいコードを送信できます",
       "changeEmail": "別のメールアドレスを使う",
+      "orEmail": "またはメールで続ける",
+      "continueWith": "{{provider}} で続ける",
       "syncNote": "キャンバス、アセット、生成結果は、サインインしたすべてのデバイスに同期されます。",
       "problems": {
         "emailInvalid": "有効なメールアドレスを入力してください。",
@@ -1103,10 +1094,11 @@
       "notSynced": "まだ同期されていません",
       "problems": {
         "offline": "オフラインです。オンラインに戻ると変更が同期されます。",
-        "auth": "セッションの有効期限が切れました。同期を続けるには、サインアウトしてもう一度サインインしてください。",
+        "auth": "セッションの有効期限が切れました。もう一度サインインすると、未同期の変更を失わずに同期を続けられます。",
         "quota": "クラウドストレージがいっぱいです。新しい変更はこのブラウザに保存されたままになります。",
         "failed": "同期できませんでした。まもなく再試行します。"
       },
+      "reauth": "もう一度サインイン",
       "signOut": "サインアウト",
       "signingOut": "サインアウト中…",
       "signOutUnsynced": "まだ同期されていない変更があります。今サインアウトすると、それらはこのブラウザから削除されます。サインアウトしますか？",
@@ -1114,7 +1106,46 @@
       "creditsLoading": "クレジット…",
       "creditsHeld": "（{{held}} を実行中のジョブ用に確保中）",
       "privacy": "プライバシーポリシー",
-      "terms": "利用規約"
+      "terms": "利用規約",
+      "manageStorage": "ストレージを管理",
+      "signOutTitle": "未同期の変更があります",
+      "signOutAnyway": "それでもサインアウト",
+      "retrySync": "同期を再試行"
+    },
+    "boot": {
+      "loading": "ワークスペースを読み込み中…"
+    },
+    "sync": {
+      "initialSyncing": "クラウドからワークスペースを同期中…",
+      "remoteUpdated": "このキャンバスは別のデバイスで更新されました。",
+      "reload": "再読み込み"
+    },
+    "welcome": {
+      "title": "Fantasmai へようこそ！ {{credits}} ですぐに制作を始められます。"
+    },
+    "reauth": {
+      "title": "もう一度サインイン",
+      "intro": "ローカルの作業はそのまま残ります。同期を再開するため、{{email}} に 6 桁のコードをメールでお送りします。",
+      "done": "再度サインインしました。変更を同期しています…"
+    },
+    "report": {
+      "open": "報告する",
+      "title": "問題を報告",
+      "hint": "この結果のどこに問題があるか教えてください。すべての報告を確認します。",
+      "reasons": {
+        "sexual": "性的なコンテンツ",
+        "violence": "暴力または残虐な表現",
+        "hate": "ヘイト",
+        "harassment": "嫌がらせまたはいじめ",
+        "self_harm": "自傷行為",
+        "illegal": "違法行為",
+        "copyright": "著作権または肖像",
+        "other": "その他"
+      },
+      "detailsPlaceholder": "詳細を追加（任意）",
+      "send": "報告を送信",
+      "sending": "送信中…",
+      "thanks": "ご報告ありがとうございます。内容を確認します。"
     },
     "deleteAccount": {
       "menu": "アカウントを削除…",
@@ -1136,6 +1167,7 @@
       "scripts": {
         "image": "Fantasmai 画像",
         "video": "Fantasmai 動画",
+        "audio": "Fantasmai 音声",
         "text": "Fantasmai テキスト",
         "description": "Fantasmai のサーバーで実行され、クレジットを使います。API キーは不要です。"
       },
@@ -1148,11 +1180,13 @@
       "short": "クレジットが足りません：{{credits}} が必要で、残りは {{available}} です。"
     },
     "modelsPage": {
+      "tab": "モデルと料金",
       "title": "Fantasmai のモデル",
       "intro": "これらのモデルは Fantasmai のサーバーで実行され、クレジットを使います。サインイン中は、ご自身のチャネルや API キーは使われません。",
       "sections": {
         "image": "画像",
         "video": "動画",
+        "audio": "音声とオーディオ",
         "text": "テキスト"
       },
       "tiers": {
@@ -1194,6 +1228,10 @@
       "cap": "クレジット上限",
       "capPlaceholder": "上限なし",
       "capHint": "このキーが使えるクレジットの合計の上限です。空欄にすると、残高以外の制限はありません。",
+      "expiry": "有効期限",
+      "expiryDays_other": "{{count}} 日後",
+      "expiryYear": "1 年後",
+      "expiryNever": "無期限",
       "create": "キーを作成",
       "creating": "作成中…",
       "createdTitle": "キー「{{name}}」を作成しました",
@@ -1205,6 +1243,10 @@
       "usedOfCap": "使用したクレジット：{{used}} / {{cap}}",
       "lastUsed": "最終使用 {{time}}",
       "neverUsed": "未使用",
+      "expiresOn": "{{date}} に期限切れ",
+      "expiredOn": "{{date}} に期限切れ済み",
+      "renew_other": "{{count}} 日間延長",
+      "renewNamed_other": "{{name}} を {{count}} 日間延長",
       "revoke": "無効化",
       "revokeNamed": "{{name}} を無効化",
       "confirmRevoke": "キーを無効化",
@@ -1260,22 +1302,37 @@
     },
     "stories": {
       "title": "ストーリー",
-      "listHint": "あなたの長編ストーリーです。脚本とキャストはスマートフォンアプリで書き、キーフレーム、ボイスライン、クリップの作成と動画のレンダリングはここで行います。",
-      "empty": "ストーリーはまだありません。Fantasmai のスマートフォンアプリで始めると、ここに表示されます。",
+      "listHint": "脚本を書き、キャストとルックを決め、キーフレーム、音声、クリップをつくって、最終的な動画に仕上げます。",
+      "empty": "ストーリーはまだありません。新しいストーリーを始めて、脚本の下書き、ルックのデザイン、動画のレンダリングに進みましょう。",
+      "sidebarEmpty": "ストーリーはまだありません",
+      "newStory": "新しいストーリー",
+      "newStoryHint": "アイデアを説明し、フォーマットを選んでください。シーンとショットは次の画面で下書きできます。",
+      "createStory": "ストーリーを作成",
+      "deleteStory": "ストーリーを削除",
+      "deleteTitle": "ストーリーを削除しますか？",
+      "deleteBody": "「{{title}}」を削除しますか？ 脚本とテイクは削除されます。生成済みのファイルはライブラリに残ります。",
+      "deleted": "ストーリーを削除しました。",
+      "openScript": "脚本へ移動",
+      "modelLabel": "モデル",
       "loadFailed": "ストーリーを読み込めませんでした。",
       "shots_other": "{{count}} ショット",
       "updated": "{{time}} に更新",
       "back": "すべてのストーリー",
-      "noShots": "このストーリーにはまだショットがありません。先にスマートフォンアプリで脚本を書いてください。",
+      "noShots": "このストーリーにはまだショットがありません。「脚本」タブを開いて、シーンとショットを下書きするか追加してください。",
       "sceneNoShots": "このシーンにはまだショットがありません。",
       "starting": "開始中…",
       "inUse": "使用中",
       "useTake": "このテイクを使う",
       "openCanvas": "キャンバスを開く",
       "layOut": "キャンバスに配置",
-      "layOutAgain": "新しいキャンバスに配置",
+      "layOutAgain": "新しいキャンバスを作成",
+      "updateOrNewCanvas": "キャンバスを更新",
+      "updateCanvas": "既存のキャンバスを更新",
+      "canvasChoiceTitle": "リンクされたキャンバスを更新しますか？",
+      "canvasChoiceBody": "このストーリーはワークスペースのキャンバスにすでにリンクされています。そのレイアウトを最新のストーリー素材で置き換えますか？ それとも別の新しいキャンバスを作成しますか？",
       "layingOut": "配置中…",
-      "layOutHint": "キーフレーム、クリップ、セリフを新しいキャンバスに、シーンごとのグループにして配置します。",
+      "layingOutProgress": "配置中 {{done}}/{{total}}…",
+      "layOutHint": "キーフレーム、クリップ、音声、セリフをキャンバスに、シーンごとのグループにして配置します。",
       "layOutFailed": "ストーリーをキャンバスに配置できませんでした。",
       "skipped_other": "キーフレームのない {{count}} ショットは含まれていません。",
       "noKeyframes": "先に少なくとも 1 つのショットのキーフレームをつくってください。",
@@ -1285,7 +1342,7 @@
         "progress": "実行中 {{running}}、開始待ち {{waiting}}",
         "stop": "開始を止める",
         "cost": "{{credits}} かかります。",
-        "hint": "このページを開いている間、数件ずつ開始します。",
+        "hint": "サーバーのバックグラウンドで実行されます。このタブを閉じてもかまいません。",
         "start": "開始"
       },
       "keyframes": {
@@ -1381,6 +1438,8 @@
         "play": "再生",
         "pause": "一時停止",
         "restart": "最初に戻る",
+        "muteClips": "クリップの音声をミュート",
+        "unmuteClips": "クリップの音声のミュートを解除",
         "previewHint": "プレビューです：レンダリングではクロスフェードが溶け合い、音量も調整されます。",
         "tracks": "トラック",
         "length_other": "{{length}} · {{count}} ショット",
@@ -1420,6 +1479,77 @@
         "leftOut": "除外中",
         "putBack": "元に戻す",
         "hiddenCount_other": "タイムラインで {{count}} ショットが除外されています。"
+      },
+      "author": {
+        "detailsTitle": "ストーリーの詳細",
+        "detailsHint": "シーンを下書きする前に、前提、フォーマット、目標の長さを設定してください。",
+        "titleLabel": "タイトル（任意）",
+        "titlePlaceholder": "短い仮タイトル",
+        "loglineLabel": "ログライン",
+        "loglinePlaceholder": "ストーリーを 1 文で要約",
+        "ideaLabel": "ストーリーのアイデア",
+        "ideaPlaceholder": "前提、雰囲気、登場人物、展開を説明してください…",
+        "aspectLabel": "アスペクト比",
+        "lengthLabel": "目標の長さ",
+        "draftOutline": "AI でアウトラインを下書き",
+        "redraftOutline": "アウトラインを書き直す",
+        "redraftConfirmTitle": "既存のシーンを置き換えますか？",
+        "redraftConfirmBody": "アウトラインを書き直すと、現在のシーンとショットはすべて置き換えられます。キャストと場所はそのまま残ります。",
+        "scenesHeading": "シーンとショット",
+        "scenesHint": "シーンとショットを直接編集するか、シーンのショットを AI で下書きしてください。",
+        "addScene": "シーンを追加",
+        "saveScript": "脚本を保存",
+        "noScenes": "シーンはまだありません。アイデアからアウトラインを下書きするか、最初のシーンを手動で追加してください。",
+        "locationLabel": "場所",
+        "locationNone": "特定の場所なし",
+        "moveUp": "上へ移動",
+        "moveDown": "下へ移動",
+        "sceneSummaryPlaceholder": "このシーンで起きること…",
+        "draftShotsNote": "このシーンのショットへの指示（任意、例：クローズアップを増やす）",
+        "draftShots": "ショットを下書き",
+        "redraftShots": "ショットを書き直す",
+        "shotDescriptionPlaceholder": "このショットでカメラに映るものを説明してください…",
+        "cameraLabel": "カメラ",
+        "cameraPlaceholder": "例：ゆっくりドリーイン、ミディアムクローズアップ",
+        "durationLabel": "長さ",
+        "castInShot": "ショットに登場する人物",
+        "dialogueLabel": "セリフ",
+        "dialoguePlaceholder": "話者：セリフ",
+        "voiceoverLabel": "ナレーション",
+        "voiceoverPlaceholder": "ナレーターのセリフ",
+        "addShot": "ショットを追加"
+      },
+      "cast": {
+        "styleTitle": "スタイルバイブル",
+        "styleHint": "すべての設定画とキーフレームに共通して適用されるビジュアルの方向性です。",
+        "paletteLabel": "カラーパレット",
+        "palettePlaceholder": "例：暖かな琥珀色の影、ティールのハイライト",
+        "lightingLabel": "ライティング",
+        "lightingPlaceholder": "例：ゴールデンアワーのリムライト、やわらかな霞",
+        "lensLabel": "レンズと構図",
+        "lensPlaceholder": "例：35mm アナモルフィック、浅い被写界深度",
+        "negativeLabel": "避けるもの（ネガティブ）",
+        "negativePlaceholder": "例：文字の重ね表示、強いネオン、現代のロゴ",
+        "styleRefs": "スタイルの参照画像",
+        "uploadRef": "画像をアップロード",
+        "castTitle": "キャスト",
+        "castHint": "各キャラクターの見た目と声を、ショット間で一貫させます。",
+        "addCharacter": "キャラクターを追加",
+        "noCast": "キャラクターはまだいません。手動で追加するか、「脚本」でアウトラインを下書きしてください。",
+        "characterName": "キャラクター名",
+        "characterDesc": "見た目の説明（年齢、服装、髪型、特徴）…",
+        "characterVoice": "キャラクターの声",
+        "storyVoiceDefault": "ストーリーの既定",
+        "locationsTitle": "場所",
+        "locationsHint": "再利用できる場所です。同じ場所のシーンがすべてそろいます。",
+        "addLocation": "場所を追加",
+        "noLocations": "場所はまだありません。手動で追加するか、「脚本」でアウトラインを下書きしてください。",
+        "locationName": "場所の名前",
+        "locationDesc": "舞台、時代、ライティング、主な小物…",
+        "lock": "ルックをロック",
+        "unlock": "ルックのロックを解除",
+        "sheetNote": "次の設定画へのメモ（任意）",
+        "makeSheet": "設定画をつくる"
       }
     }
   },
@@ -1933,7 +2063,7 @@
     },
     "atlascloud": {
       "name": "Atlas Cloud",
-      "description": "全モダリティ対応の AI 推論プラットフォーム"
+      "description": "マルチモーダル AI 推論プラットフォーム"
     },
     "metaso": {
       "name": "Metaso",
