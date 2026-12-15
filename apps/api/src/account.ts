@@ -1,20 +1,17 @@
 import type { ContentReportRequest } from "@fantasmai/contracts";
 import type { IdentityAdmin } from "./auth";
-import type { BlobStore } from "./blobs";
+import type { BlobCleanup } from "./cleanup";
 import type { JobEvents } from "./events";
 import type { ContentReportRow, Store, UserRow } from "./store";
 
 type AccountDeps = {
     store: Store;
-    blobs: BlobStore;
+    cleanup: Pick<BlobCleanup, "removeNow">;
     events: JobEvents;
     /** Deletes the sign-in at the identity provider; null with the dev sign-in or without SUPABASE_SECRET_KEY. */
     identities: IdentityAdmin | null;
     log: Pick<Console, "info" | "error">;
 };
-
-/** How many files are removed at once when an account goes. */
-const DELETE_CONCURRENCY = 16;
 
 /** Account deletion and content reports: what the app stores need besides generating (PLAN.md §11). */
 export class AccountService {
@@ -23,10 +20,11 @@ export class AccountService {
     /**
      * Deletes the account: stops its running jobs (renders stop at once), removes its data in one transaction,
      * then its sign-in and its files. Once the transaction has committed the account is gone for the API, so a
-     * later step that fails is logged rather than reported to the user, who can't retry it anyway.
+     * later step that fails is logged rather than reported to the user, who can't retry it anyway. Its files were
+     * recorded for removal in that transaction: any that can't be removed now are retried by the cleanup sweep.
      */
     async delete(user: UserRow): Promise<void> {
-        const { store, blobs, events, identities, log } = this.deps;
+        const { store, cleanup, events, identities, log } = this.deps;
         for (const jobId of await store.openJobIds(user.id)) {
             const job = await store.cancelJob(jobId, user.id);
             if (job) events.publish(user.id, job.id);
@@ -37,12 +35,11 @@ export class AccountService {
         } else if (user.externalId.startsWith("supabase:")) {
             log.error("[api] account deleted, but its Supabase sign-in stays: set SUPABASE_SECRET_KEY", { userId: user.id });
         }
-        let failed = 0;
-        for (let start = 0; start < storageKeys.length; start += DELETE_CONCURRENCY) {
-            const results = await Promise.allSettled(storageKeys.slice(start, start + DELETE_CONCURRENCY).map((key) => blobs.delete(key)));
-            failed += results.filter((result) => result.status === "rejected").length;
-        }
-        if (failed) log.error("[api] account deleted, but some of its files weren't", { userId: user.id, failed, files: storageKeys.length });
+        const failed = await cleanup.removeNow(storageKeys).catch((error: unknown) => {
+            log.error("[api] account deleted, its files are left for the cleanup sweep", { userId: user.id, error });
+            return storageKeys.length;
+        });
+        if (failed) log.info("[api] account deleted, some of its files are left for the cleanup sweep", { userId: user.id, failed, files: storageKeys.length });
         log.info("[api] account deleted", { userId: user.id, files: storageKeys.length });
     }
 

@@ -39,6 +39,8 @@ export interface Renderer {
      * no method) when it can't be read.
      */
     lastFrame?(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<Frame | null>;
+    /** A scaled WebP still from an image or the first frame of a video. */
+    posterFrame?(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<Uint8Array | null>;
 }
 
 export type Frame = { bytes: Uint8Array; width: number; height: number };
@@ -395,6 +397,20 @@ export class FfmpegRenderer implements Renderer {
         } catch (error) {
             if (signal.aborted) throw error;
             return null;
+        } finally {
+            await rm(dir, { recursive: true, force: true });
+        }
+    }
+
+    async posterFrame(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<Uint8Array> {
+        const dir = await mkdtemp(path.join(this.tmpDir, "fantasmai-thumb-"));
+        try {
+            const file = `in.${CONTENT_TYPE_EXTENSIONS[contentType] ?? "bin"}`;
+            await writeFile(path.join(dir, file), bytes);
+            await run(this.tools.ffmpeg, [
+                ...QUIET, "-i", file, "-frames:v", "1", "-vf", "scale='min(640,iw)':'min(640,ih)':force_original_aspect_ratio=decrease", "-c:v", "libwebp", "thumb.webp",
+            ], { cwd: dir, signal });
+            return await readFile(path.join(dir, "thumb.webp"));
         } finally {
             await rm(dir, { recursive: true, force: true });
         }

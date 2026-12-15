@@ -54,11 +54,45 @@
     "available": "{{credits}} disponíveis",
     "held": "{{credits}} reservados para tarefas em andamento",
     "packName_one": "{{credits}} crédito do Fantasmai",
-    "packName_other": "{{credits}} créditos do Fantasmai"
+    "packName_other": "{{credits}} créditos do Fantasmai",
+    "openBilling": "Saldo de créditos — abrir cobrança e uso",
+    "buyAction": "Comprar créditos",
+    "tabs": {
+      "buy": "Comprar",
+      "usage": "Uso",
+      "purchases": "Compras"
+    },
+    "reasons": {
+      "signup_grant": "Créditos de boas-vindas",
+      "generation": "Geração por IA",
+      "refund": "Estorno de geração",
+      "purchase": "Compra de pacote",
+      "purchase_refund": "Estorno de compra",
+      "adjustment": "Ajuste na conta",
+      "referral_bonus": "Bônus de convite",
+      "referral_reward": "Recompensa por indicação"
+    },
+    "purchaseStatus": {
+      "pending": "Pendente",
+      "paid": "Pago",
+      "expired": "Expirado",
+      "failed": "Falhou",
+      "refunded": "Estornado"
+    },
+    "emptyUsage": "Nenhuma atividade de créditos ainda.",
+    "emptyPurchases": "Nenhuma compra ainda.",
+    "loadMore": "Carregar mais",
+    "guide": {
+      "title": "O que os créditos compram",
+      "image": "Imagem: a partir de {{credits}}",
+      "video": "Clipe de vídeo de 6 s: a partir de {{credits}}",
+      "audio": "Voz (1.000 caracteres): a partir de {{credits}}",
+      "render": "Renderização de 1 min: {{credits}}"
+    }
   },
   "referral": {
     "title": "Convide amigos",
-    "pitch": "Amigos que se cadastrarem com seu código ganham {{bonus}}. Você ganha {{reward}} quando eles terminarem a primeira criação.",
+    "pitch": "Amigos que se cadastrarem com seu código ganham {{bonus}}. Você ganha {{reward}} quando eles fizerem a primeira compra.",
     "yourCode": "Seu código de convite",
     "copyCode": "Copiar código",
     "copyLink": "Copiar link de convite",
@@ -67,8 +101,8 @@
     "shareMessage": "Entre no Fantasmai e ganhe {{bonus}} para criar imagens e vídeos com IA. Use meu código de convite {{code}}.",
     "invited_one": "{{count}} amigo entrou",
     "invited_other": "{{count}} amigos entraram",
-    "waiting_one": "{{count}} ainda não fez a primeira criação",
-    "waiting_other": "{{count}} ainda não fizeram a primeira criação",
+    "waiting_one": "{{count}} ainda não fez a primeira compra",
+    "waiting_other": "{{count}} ainda não fizeram a primeira compra",
     "earned": "{{credits}} ganhos",
     "capReached": "Você atingiu o limite de {{max}} convites com recompensa. Os amigos que você convidar continuam ganhando o bônus.",
     "haveCode": "Tem um código de convite?",
@@ -93,6 +127,25 @@
       "render": "Não foi possível concluir sua história curta",
       "audio": "Não foi possível criar sua locução"
     },
-    "tapToOpen": "Toque para abrir."
+    "tapToOpen": "Toque para abrir.",
+    "batchReady": "Seu lote de história está pronto",
+    "batchFailed": "Seu lote de história parou",
+    "batchSummary": "{{done}} de {{total}} concluídos",
+    "shortClipsReady": "Os clipes do seu curta estão prontos",
+    "shortClipsFailed": "Não foi possível criar os clipes do seu curta"
+  },
+  "jobs": {
+    "title": "Tarefas ativas",
+    "active_one": "{{count}} em andamento",
+    "active_other": "{{count}} em andamento",
+    "empty": "Nenhuma tarefa ativa.",
+    "stop": "Parar",
+    "stopping": "Parando…",
+    "kinds": {
+      "image": "Imagem",
+      "video": "Vídeo",
+      "audio": "Voz",
+      "render": "Renderização"
+    }
   }
 }

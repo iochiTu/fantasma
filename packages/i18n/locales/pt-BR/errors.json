@@ -6,6 +6,7 @@
   "VALIDATION_FAILED": "Alguns campos são inválidos. Confira e tente de novo.",
   "INSUFFICIENT_CREDITS": "Você não tem créditos suficientes para isto.",
   "API_KEY_LIMIT_REACHED": "Esta chave de API atingiu o limite de créditos. Aumente o limite ou use outra chave.",
+  "API_KEY_EXPIRED": "Esta chave de API expirou. Crie uma nova chave ou prorrogue esta em Agentes e API.",
   "RATE_LIMITED": "Muitas solicitações. Aguarde um momento e tente de novo.",
   "MODERATION_BLOCKED": "Esta solicitação foi bloqueada pela nossa política de conteúdo.",
   "MODEL_UNAVAILABLE": "Este modelo não está disponível agora. Tente outro.",

@@ -150,3 +150,21 @@ test("deleting the account keeps store purchases for the books, paid or refunded
     await deliver(s, event({ app_user_id: id, transaction_id: "late" }));
     assert.equal(await s.services.store.purchaseByTransaction("app_store", "late"), undefined);
 });
+
+test("sandbox allowlist permits designated review accounts while refusing general sandbox purchases, and REFUND_REVERSED restores credits", async () => {
+    const s = setup({ storeBilling: { ...live, allowSandbox: false, sandboxAllowlist: ["review@fantasmai.com"] } });
+    const aliceId = await userId(s, "alice01");
+    const reviewer = await s.services.store.ensureUser({ externalId: "supabase:rev-1", email: "review@fantasmai.com", locale: "en", signupCredits: 0 });
+    await deliver(s, event({ app_user_id: aliceId, environment: "SANDBOX", transaction_id: "sb-blocked" }));
+    assert.equal(await s.services.store.purchaseByTransaction("app_store", "sb-blocked"), undefined);
+    await deliver(s, event({ app_user_id: reviewer.id, environment: "SANDBOX", transaction_id: "sb-allowed" }));
+    assert.equal((await s.services.store.balance(reviewer.id)).balance, 500);
+
+    // REFUND_REVERSED restores a refunded purchase once.
+    await deliver(s, event({ app_user_id: reviewer.id, transaction_id: "sb-allowed", type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT" }));
+    assert.equal((await s.services.store.balance(reviewer.id)).balance, 0);
+    await deliver(s, event({ app_user_id: reviewer.id, transaction_id: "sb-allowed", type: "REFUND_REVERSED" }));
+    assert.equal((await s.services.store.balance(reviewer.id)).balance, 500);
+    await deliver(s, event({ app_user_id: reviewer.id, transaction_id: "sb-allowed", type: "REFUND_REVERSED" }));
+    assert.equal((await s.services.store.balance(reviewer.id)).balance, 500, "idempotent reversal");
+});

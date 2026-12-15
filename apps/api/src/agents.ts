@@ -1,10 +1,13 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { API_KEY_PREFIX, isFinishedStatus, type ApiKey, type AssetImport } from "@fantasmai/contracts";
+import type { ApiConfig } from "./config";
 import type { BlobStore } from "./blobs";
+import type { BlobCleanup } from "./cleanup";
 import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
-import { decodeDataUri, imageDimensions, sniffAudio, sniffImage } from "./media";
+import { decodeDataUri, imageDimensions, savePreview, sniffAudio, sniffImage } from "./media";
 import type { RemoteFetcher } from "./remote";
+import type { Renderer } from "./render";
 import type { ApiKeyUsageRow, AssetRow, JobRow, Store } from "./store";
 
 // ── API keys ─────────────────────────────────────────────────────────────────
@@ -28,15 +31,17 @@ export function apiKeyToContract(row: ApiKeyUsageRow): ApiKey {
     return {
         id: row.id, kind: row.oauthClientId ? "app" : "key", name: row.name, hint: row.hint, ...(row.oauthClientId ? { clientId: row.oauthClientId } : {}),
         creditLimit: row.creditLimit, creditsUsed: row.creditsUsed, createdAt: row.createdAt, lastUsedAt: row.lastUsedAt,
+        ...(row.expiresAt ? { expiresAt: row.expiresAt } : {}),
     };
 }
 
 /**
  * What a request signed with an API key, or with an OAuth access token issued to a connected app, may do: make and follow generations and renders, upload references and music, read the
- * account and its credits, use text models, delete files the key itself made, and the MCP endpoint. Not: manage keys (a leaked key could
- * otherwise make more), buy credits, redeem invites, change the profile or touch the synced workspace.
+ * account and its credits, use text models, delete files the key itself made, read stories and make their keyframes, voice lines, clips, animatic
+ * and render, and the MCP endpoint. Not: manage keys (a leaked key could otherwise make more), buy credits, redeem invites, change the profile,
+ * write or change stories, or touch the synced workspace.
  */
-const KEY_ROUTES: [method: string, path: RegExp][] = [
+export const KEY_ROUTES: readonly (readonly [method: string, path: RegExp])[] = [
     ["GET", /^\/v1\/me$/],
     ["GET", /^\/v1\/credits$/],
     ["GET", /^\/v1\/models$/],
@@ -50,6 +55,11 @@ const KEY_ROUTES: [method: string, path: RegExp][] = [
     ["GET", /^\/v1\/assets\/[^/]+$/],
     ["DELETE", /^\/v1\/assets\/[^/]+$/],
     ["GET", /^\/v1\/events$/],
+    // Stories: read them and make takes. Writing, drafting and changing them stays with the user's own session.
+    ["GET", /^\/v1\/stories$/],
+    ["GET", /^\/v1\/stories\/[^/]+$/],
+    ["POST", /^\/v1\/stories\/[^/]+\/shots\/[^/]+\/(keyframes|voice|clip)$/],
+    ["POST", /^\/v1\/stories\/[^/]+\/(animatic|render)$/],
     ["POST", /^\/v1\/chat\/completions$/],
     ["*", /^\/mcp$/],
 ];
@@ -63,7 +73,7 @@ export function apiKeyMayUse(method: string, path: string): boolean {
 /** Largest upload: reference images and first/last frames (PNG, JPEG or WebP), or music for renders. */
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
-type AssetDeps = { store: Store; blobs: BlobStore; fetchRemote: RemoteFetcher; log?: Pick<Console, "info" | "error"> };
+type AssetDeps = { moderator?: import("./jobs").Moderator; store: Store; blobs: BlobStore; cleanup: Pick<BlobCleanup, "removeNow">; fetchRemote: RemoteFetcher; renderer?: Renderer | null; config: Pick<ApiConfig, "assetQuotaBytes" | "paidAssetQuotaBytes">; log?: Pick<Console, "info" | "error"> };
 type UploadKind = "image" | "audio";
 
 /** Saves files a user (or their agent) sends: images for references or video frames, audio for music beds. */
@@ -81,13 +91,20 @@ export class AssetService {
         if (!type) throw new ApiError("VALIDATION_FAILED", { [field]: ["unsupported_type"] });
         // A raw upload that is too large reads as the whole body being too large, as before JSON imports existed.
         if (bytes.length > MAX_IMAGE_BYTES) throw new ApiError("VALIDATION_FAILED", { [field === "file" ? "_" : field]: ["too_large"] });
+        const quota = (await this.deps.store.hasPaidPurchase(userId)) ? this.deps.config.paidAssetQuotaBytes : this.deps.config.assetQuotaBytes;
+        if ((await this.deps.store.assetUsageBytes(userId)) + bytes.length > quota) throw new ApiError("STORAGE_QUOTA_EXCEEDED");
         const id = `a_${randomUUID()}`;
         const storageKey = `${userId}/${id}.${type.extension}`;
+        if (image) await this.deps.moderator?.checkMedia?.(userId, bytes, type.contentType, apiKeyId);
         await this.deps.blobs.put(storageKey, bytes, type.contentType);
         const size = image ? imageDimensions(bytes) : undefined;
+        const signal = AbortSignal.timeout(15_000);
+        const measured = audio ? await this.deps.renderer?.measure?.(bytes, type.contentType, signal).catch(() => null) : null;
+        const durationSec = measured?.durationSec || undefined;
+        const thumbnailKey = image ? await savePreview(this.deps, storageKey, bytes, type.contentType, signal) : undefined;
         return this.deps.store.createAsset({
-            id, userId, kind: image ? "image" : "audio", contentType: type.contentType, storageKey, bytes: bytes.length,
-            width: size?.width, height: size?.height, source: "upload", parentAssetIds: [], apiKeyId,
+            id, userId, kind: image ? "image" : "audio", contentType: type.contentType, storageKey, thumbnailKey, bytes: bytes.length,
+            width: size?.width, height: size?.height, durationSec, source: "upload", parentAssetIds: [], apiKeyId,
         });
     }
 
@@ -103,13 +120,20 @@ export class AssetService {
     /**
      * Deletes one of the user's files (with `apiKeyId`, only one that key made): NOT_FOUND if there is no such
      * file, ASSET_IN_USE while an unfinished job uses it. The row goes first, so the file stops being served at
-     * once; failing to remove the bytes afterwards is logged, not reported (the user can't retry it).
+     * once; its bytes are recorded for removal in the same transaction, so a removal that fails now is retried.
      */
     async delete(userId: string, assetId: string, apiKeyId?: string): Promise<void> {
         const result = await this.deps.store.deleteAsset(userId, assetId, apiKeyId);
         if (!result) throw new ApiError("NOT_FOUND");
         if (result === "in_use") throw new ApiError("ASSET_IN_USE");
-        await this.deps.blobs.delete(result.storageKey).catch((error: unknown) => this.deps.log?.error("[api] file deleted, but its bytes weren't", { userId, assetId, error }));
+        await this.removeFiles(result, userId, assetId);
+    }
+
+    /** Removes a deleted file's bytes and preview; what fails stays recorded and the cleanup sweep retries it. */
+    async removeFiles(result: { storageKey: string; thumbnailKey?: string }, userId: string, assetId: string) {
+        const failed = await this.deps.cleanup.removeNow([result.storageKey, result.thumbnailKey])
+            .catch((error: unknown) => { this.deps.log?.error("[api] file deleted, its bytes are left for the cleanup sweep", { userId, assetId, error }); return 0; });
+        if (failed) this.deps.log?.info("[api] file deleted, its bytes are left for the cleanup sweep", { userId, assetId });
     }
 }
 

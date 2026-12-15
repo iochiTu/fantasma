@@ -1,6 +1,7 @@
 {
   "startup": {
-    "failed": "We couldn't open the canvas. Make sure your browser allows this site to store data, then try again."
+    "failed": "We couldn't open the canvas. Make sure your browser allows this site to store data, then try again.",
+    "localFailed": "We couldn't open the workbench. Make sure the local app is running and reopen the address shown by the start command."
   },
   "nav": {
     "main": "Main navigation",
@@ -404,18 +405,6 @@
     "emptyHint": "Select a channel and group to manage models and call methods.",
     "sponsors": "Sponsor channels",
     "sponsorsHint": "Picking one fills in the channel name and base URL. You can also enter the URL above, then add an API key and fetch the model list.",
-    "sponsorDescriptions": {
-      "kunrouai": "AI visual creation and open API platform",
-      "apimart": "Low-cost image and video generation API",
-      "atlascloud": "Multimodal AI inference platform",
-      "metaso": "MiniMax H3 video generation API",
-      "88api": "Infinite Canvas fork with deep optimizations",
-      "infistar": "All-in-one multimodal API",
-      "compshare": "H3 video generation API",
-      "packycode": "Stable, efficient API relay service",
-      "klong": "AI API relay service",
-      "heyroute": "All-in-one multimodal API provider"
-    },
     "openWebsite": "Open the {{name}} website",
     "website": "Website",
     "use": "Use",
@@ -1022,7 +1011,7 @@
     "collapsePanel": "Collapse panel",
     "expandPanel": "Expand panel",
     "openMenu": "Open canvas menu",
-    "renameHint": "Double-click to rename the canvas",
+    "renameHint": "Rename canvas",
     "saveStatus": {
       "saved": "Saved",
       "pending": "Unsaved changes",
@@ -1114,6 +1103,8 @@
       "resend": "Send a new code",
       "resendIn": "New code in {{seconds}} s",
       "changeEmail": "Use a different email",
+      "orEmail": "or continue with email",
+      "continueWith": "Continue with {{provider}}",
       "syncNote": "Your canvases, assets and generations sync to every device you sign in on.",
       "problems": {
         "emailInvalid": "Enter a valid email address.",
@@ -1132,10 +1123,11 @@
       "notSynced": "Not synced yet",
       "problems": {
         "offline": "You're offline. Changes will sync when you're back online.",
-        "auth": "Your session has expired. Sign out and sign in again to keep syncing.",
+        "auth": "Your session has expired. Sign in again to keep syncing without losing unsynced changes.",
         "quota": "Your cloud storage is full. New changes stay in this browser.",
         "failed": "Couldn't sync. Trying again shortly."
       },
+      "reauth": "Sign in again",
       "signOut": "Sign out",
       "signingOut": "Signing out…",
       "signOutUnsynced": "Some changes haven't synced yet. If you sign out now, they'll be removed from this browser. Sign out anyway?",
@@ -1143,7 +1135,46 @@
       "creditsLoading": "Credits…",
       "creditsHeld": "({{held}} reserved for running jobs)",
       "privacy": "Privacy Policy",
-      "terms": "Terms of Use"
+      "terms": "Terms of Use",
+      "manageStorage": "Manage storage",
+      "signOutTitle": "Unsynced changes",
+      "signOutAnyway": "Sign out anyway",
+      "retrySync": "Retry sync"
+    },
+    "boot": {
+      "loading": "Loading your workspace…"
+    },
+    "sync": {
+      "initialSyncing": "Syncing your workspace from the cloud…",
+      "remoteUpdated": "This canvas was updated on another device.",
+      "reload": "Reload"
+    },
+    "welcome": {
+      "title": "Welcome to Fantasmai! You have {{credits}} ready to create."
+    },
+    "reauth": {
+      "title": "Sign in again",
+      "intro": "Your local work stays untouched. We'll email a 6-digit code to {{email}} to resume syncing.",
+      "done": "Signed in again. Syncing your changes…"
+    },
+    "report": {
+      "open": "Report this",
+      "title": "Report a problem",
+      "hint": "Tell us what's wrong with this result. We review every report.",
+      "reasons": {
+        "sexual": "Sexual content",
+        "violence": "Violence or gore",
+        "hate": "Hate",
+        "harassment": "Harassment or bullying",
+        "self_harm": "Self-harm",
+        "illegal": "Illegal activity",
+        "copyright": "Copyright or likeness",
+        "other": "Something else"
+      },
+      "detailsPlaceholder": "Add details (optional)",
+      "send": "Send report",
+      "sending": "Sending…",
+      "thanks": "Thanks for the report. We'll review it."
     },
     "deleteAccount": {
       "menu": "Delete account…",
@@ -1165,6 +1196,7 @@
       "scripts": {
         "image": "Fantasmai images",
         "video": "Fantasmai video",
+        "audio": "Fantasmai voice",
         "text": "Fantasmai text",
         "description": "Runs on Fantasmai's servers and uses your credits. No API key needed."
       },
@@ -1178,11 +1210,13 @@
       "short": "Not enough credits: this needs {{credits}} and you have {{available}}."
     },
     "modelsPage": {
+      "tab": "Models & Pricing",
       "title": "Fantasmai models",
       "intro": "These models run on Fantasmai's servers and use your credits. While you're signed in, channels and API keys of your own aren't used.",
       "sections": {
         "image": "Images",
         "video": "Video",
+        "audio": "Voice & Audio",
         "text": "Text"
       },
       "tiers": {
@@ -1229,6 +1263,11 @@
       "cap": "Credit cap",
       "capPlaceholder": "No cap",
       "capHint": "The most credits this key may spend in total. Leave it empty for no limit beyond your balance.",
+      "expiry": "Expires",
+      "expiryDays_one": "In {{count}} day",
+      "expiryDays_other": "In {{count}} days",
+      "expiryYear": "In 1 year",
+      "expiryNever": "Never",
       "create": "Create key",
       "creating": "Creating…",
       "createdTitle": "Key “{{name}}” created",
@@ -1240,6 +1279,12 @@
       "usedOfCap": "Credits used: {{used}} of {{cap}}",
       "lastUsed": "last used {{time}}",
       "neverUsed": "never used",
+      "expiresOn": "expires {{date}}",
+      "expiredOn": "expired {{date}}",
+      "renew_one": "Renew for {{count}} day",
+      "renew_other": "Renew for {{count}} days",
+      "renewNamed_one": "Renew {{name}} for {{count}} day",
+      "renewNamed_other": "Renew {{name}} for {{count}} days",
       "revoke": "Revoke",
       "revokeNamed": "Revoke {{name}}",
       "confirmRevoke": "Revoke key",
@@ -1295,23 +1340,38 @@
     },
     "stories": {
       "title": "Stories",
-      "listHint": "Your long-form stories. Write the script and cast in the phone app; make keyframes, voice lines and clips and render the video here.",
-      "empty": "No stories yet. Start one in the Fantasmai phone app, and it shows up here.",
+      "listHint": "Write scripts, build cast and looks, generate keyframes, voices and clips, and assemble your final video.",
+      "empty": "No stories yet. Start a new story to draft a script, design its look, and render the video.",
+      "sidebarEmpty": "No stories yet",
+      "newStory": "New story",
+      "newStoryHint": "Describe your idea and pick a format. You can draft scenes and shots on the next screen.",
+      "createStory": "Create story",
+      "deleteStory": "Delete story",
+      "deleteTitle": "Delete story?",
+      "deleteBody": "Delete \"{{title}}\"? Its script and takes will be removed. Generated files remain in your library.",
+      "deleted": "Story deleted.",
+      "openScript": "Go to Script",
+      "modelLabel": "Model",
       "loadFailed": "Couldn't load your stories.",
       "shots_one": "{{count}} shot",
       "shots_other": "{{count}} shots",
       "updated": "Updated {{time}}",
       "back": "All stories",
-      "noShots": "This story has no shots yet. Write its script in the phone app first.",
+      "noShots": "This story has no shots yet. Open the Script tab to draft or add scenes and shots.",
       "sceneNoShots": "This scene has no shots yet.",
       "starting": "Starting…",
       "inUse": "In use",
       "useTake": "Use this take",
       "openCanvas": "Open canvas",
       "layOut": "Lay out on canvas",
-      "layOutAgain": "Lay out on a new canvas",
+      "layOutAgain": "Create new canvas",
+      "updateOrNewCanvas": "Update canvas",
+      "updateCanvas": "Update existing canvas",
+      "canvasChoiceTitle": "Update linked canvas?",
+      "canvasChoiceBody": "This story is already linked to a canvas in your workspace. Replace its layout with the latest story media, or create a separate new canvas?",
       "layingOut": "Laying out…",
-      "layOutHint": "Puts the keyframes, clips and lines on a new canvas, a group per scene.",
+      "layingOutProgress": "Laying out {{done}}/{{total}}…",
+      "layOutHint": "Puts keyframes, clips, audio and lines on a canvas, grouped by scene.",
       "layOutFailed": "Couldn't lay the story out on a canvas.",
       "skipped_one": "{{count}} shot without a keyframe is left out.",
       "skipped_other": "{{count}} shots without a keyframe are left out.",
@@ -1322,7 +1382,7 @@
         "progress": "{{running}} running, {{waiting}} waiting to start",
         "stop": "Stop starting",
         "cost": "This costs {{credits}}.",
-        "hint": "They start a few at a time while this page is open.",
+        "hint": "Runs on the server in the background—safe to close this tab.",
         "start": "Start"
       },
       "keyframes": {
@@ -1425,6 +1485,8 @@
         "play": "Play",
         "pause": "Pause",
         "restart": "Back to the start",
+        "muteClips": "Mute clip audio",
+        "unmuteClips": "Unmute clip audio",
         "previewHint": "A preview: the render dissolves crossfades and balances the sound.",
         "tracks": "Tracks",
         "length_one": "{{length}} · {{count}} shot",
@@ -1466,6 +1528,77 @@
         "putBack": "Put back",
         "hiddenCount_one": "{{count}} shot is left out on the Timeline.",
         "hiddenCount_other": "{{count}} shots are left out on the Timeline."
+      },
+      "author": {
+        "detailsTitle": "Story details",
+        "detailsHint": "Set the premise, format and target length before drafting scenes.",
+        "titleLabel": "Title (optional)",
+        "titlePlaceholder": "A short working title",
+        "loglineLabel": "Logline",
+        "loglinePlaceholder": "One-sentence summary of the story",
+        "ideaLabel": "Story idea",
+        "ideaPlaceholder": "Describe the premise, mood, characters and arc…",
+        "aspectLabel": "Aspect ratio",
+        "lengthLabel": "Target length",
+        "draftOutline": "Draft outline with AI",
+        "redraftOutline": "Redraft outline",
+        "redraftConfirmTitle": "Replace existing scenes?",
+        "redraftConfirmBody": "Redrafting the outline replaces all current scenes and shots. Your cast and locations are kept.",
+        "scenesHeading": "Scenes & shots",
+        "scenesHint": "Edit scenes and shots directly, or draft a scene's shots with AI.",
+        "addScene": "Add scene",
+        "saveScript": "Save script",
+        "noScenes": "No scenes yet. Draft an outline from your idea or add your first scene manually.",
+        "locationLabel": "Location",
+        "locationNone": "No specific location",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "sceneSummaryPlaceholder": "What happens in this scene…",
+        "draftShotsNote": "Optional direction for this scene's shots (e.g. more close-ups)",
+        "draftShots": "Draft shots",
+        "redraftShots": "Redraft shots",
+        "shotDescriptionPlaceholder": "Describe what the camera sees in this shot…",
+        "cameraLabel": "Camera",
+        "cameraPlaceholder": "e.g. Slow dolly in, medium close-up",
+        "durationLabel": "Duration",
+        "castInShot": "Characters in shot",
+        "dialogueLabel": "Dialogue",
+        "dialoguePlaceholder": "Speaker: Spoken line",
+        "voiceoverLabel": "Voiceover",
+        "voiceoverPlaceholder": "Narrator line",
+        "addShot": "Add shot"
+      },
+      "cast": {
+        "styleTitle": "Style bible",
+        "styleHint": "Shared visual direction applied to every reference sheet and keyframe.",
+        "paletteLabel": "Color palette",
+        "palettePlaceholder": "e.g. Warm amber shadows, teal highlights",
+        "lightingLabel": "Lighting",
+        "lightingPlaceholder": "e.g. Golden hour rim light, soft haze",
+        "lensLabel": "Lens & framing",
+        "lensPlaceholder": "e.g. 35mm anamorphic, shallow depth of field",
+        "negativeLabel": "Avoid (negative)",
+        "negativePlaceholder": "e.g. Text overlays, harsh neon, modern logos",
+        "styleRefs": "Style references",
+        "uploadRef": "Upload image",
+        "castTitle": "Cast",
+        "castHint": "Keep each character's look and voice consistent across shots.",
+        "addCharacter": "Add character",
+        "noCast": "No characters yet. Add characters manually or draft an outline in Script.",
+        "characterName": "Character name",
+        "characterDesc": "Visual description (age, outfit, hair, key features)…",
+        "characterVoice": "Character voice",
+        "storyVoiceDefault": "Story default",
+        "locationsTitle": "Locations",
+        "locationsHint": "Reusable places so every scene at the same location matches.",
+        "addLocation": "Add location",
+        "noLocations": "No locations yet. Add locations manually or draft an outline in Script.",
+        "locationName": "Location name",
+        "locationDesc": "Setting, era, lighting, key objects…",
+        "lock": "Lock look",
+        "unlock": "Unlock look",
+        "sheetNote": "Optional note for next reference sheet",
+        "makeSheet": "Make sheet"
       }
     }
   },
@@ -1993,7 +2126,7 @@
     },
     "atlascloud": {
       "name": "Atlas Cloud",
-      "description": "All-modality AI inference platform"
+      "description": "Multimodal AI inference platform"
     },
     "metaso": {
       "name": "Metaso",
@@ -2001,7 +2134,7 @@
     },
     "88api": {
       "name": "88API",
-      "description": "Deeply optimized Infinite Canvas fork"
+      "description": "Infinite Canvas fork with deep optimizations"
     },
     "infistar": {
       "name": "Infistar.ai",

@@ -3,6 +3,8 @@ import { createContext } from "react";
 import type { LucideIcon } from "lucide-react";
 import type { ParseKeys } from "i18next";
 
+export const RECENT_LIMIT = 5;
+
 type NavigationTool = {
     /**
      * 导航对应的一级路由。

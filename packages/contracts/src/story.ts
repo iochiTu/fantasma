@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { DEFAULT_SPEECH_VOICE, aspectRatioSchema, speechVoiceSchema, videoClipCredits, type ModelCatalogEntry, type SpeechVoice } from "./catalog";
+import { assetSchema } from "./assets";
+import { DEFAULT_SPEECH_VOICE, SPEECH_VOICES, aspectRatioSchema, speechVoiceSchema, videoClipCredits, type ModelCatalogEntry, type SpeechVoice } from "./catalog";
+import { apiErrorCodeSchema } from "./errors";
 import { generationStatusSchema } from "./generation";
 import { RENDER_LIMITS, crossfadeSec, renderCredits, type RenderRequestInput } from "./render";
 import { snapDuration } from "./shorts";
@@ -52,6 +54,7 @@ export const takeSchema = z.object({
     modelId: z.string(),
     prompt: z.string(),
     seed: z.number().int().optional(),
+    voice: z.string().optional(),
     status: generationStatusSchema,
     credits: z.number().int().nonnegative(),
     /**
@@ -179,6 +182,35 @@ export const styleBibleSchema = z.object({
 });
 export type StyleBible = z.infer<typeof styleBibleSchema>;
 
+export const STORY_BATCH_KINDS = ["keyframe", "voice", "clip"] as const;
+export const storyBatchKindSchema = z.enum(STORY_BATCH_KINDS);
+export type StoryBatchKind = z.infer<typeof storyBatchKindSchema>;
+export const storyBatchStatusSchema = z.enum(["running", "completed", "canceled", "failed"]);
+export type StoryBatchStatus = z.infer<typeof storyBatchStatusSchema>;
+
+export const storyBatchSchema = z.object({
+    id: z.string(),
+    kind: storyBatchKindSchema,
+    modelId: z.string().optional(),
+    total: z.number().int().nonnegative(),
+    done: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+    pending: z.number().int().nonnegative(),
+    status: storyBatchStatusSchema,
+    errorCode: apiErrorCodeSchema.optional(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+});
+export type StoryBatch = z.infer<typeof storyBatchSchema>;
+
+export const storyBatchRequestSchema = z.object({
+    kind: storyBatchKindSchema,
+    shotIds: z.array(z.string().min(1).max(100)).max(STORY_LIMITS.maxShots).optional(),
+    modelId: z.string().min(1).optional(),
+    notify: z.boolean().default(true),
+});
+export type StoryBatchRequestInput = z.input<typeof storyBatchRequestSchema>;
+
 export const storySchema = z.object({
     id: z.string(),
     /** The web canvas project the story belongs to, if any. */
@@ -202,16 +234,20 @@ export const storySchema = z.object({
     animatic: takeSchema.optional(),
     /** The newest render of the whole story from its clips (read only: POST /v1/stories/:id/render makes one). */
     render: takeSchema.optional(),
+    /** Server-orchestrated background batches (active and recently finished) so clients can disconnect safely. */
+    batches: z.array(storyBatchSchema).default([]),
     /** Credits every finished take of the story has cost so far: sheets, keyframes, voice lines, clips and renders (read only). */
     spentCredits: z.number().int().nonnegative().default(0),
 });
 export type Story = z.infer<typeof storySchema>;
 
-/** A story as the API returns it: with the version the next change must name. */
+/** A story as the API returns it: with the version the next change must name and optional embedded signed assets. */
 export const storyRecordSchema = storySchema.extend({
     version: z.number().int().positive(),
     createdAt: z.string(),
     updatedAt: z.string(),
+    /** Embedded asset metadata (signed URLs & thumbnails) for assets referenced by this story, eliminating N+1 fetches. */
+    assets: z.record(assetSchema).optional(),
 });
 export type StoryRecord = z.infer<typeof storyRecordSchema>;
 
@@ -398,10 +434,11 @@ export function storyImageModel<T extends Pick<ModelCatalogEntry, "enabled" | "c
 export const takeIsRunning = (take: Pick<Take, "status">) => take.status === "queued" || take.status === "running";
 
 /** Sheets, keyframes, voice lines, clips, an animatic or a render still being made: clients poll the story while there are any. */
-export function storyHasRunningTakes(story: Pick<Story, "cast" | "locations" | "scenes"> & { animatic?: Take; render?: Take }): boolean {
+export function storyHasRunningTakes(story: Pick<Story, "cast" | "locations" | "scenes"> & { animatic?: Take; render?: Take; batches?: StoryBatch[] }): boolean {
     return [...story.cast, ...story.locations, ...storyShots(story)].some((item) => item.takes.some(takeIsRunning))
         || storyShots(story).some((shot) => shot.voiceTakes.some(takeIsRunning) || shot.clipTakes.some(takeIsRunning))
-        || [story.animatic, story.render].some((take) => !!take && takeIsRunning(take));
+        || [story.animatic, story.render].some((take) => !!take && takeIsRunning(take))
+        || Boolean(story.batches?.some((batch) => batch.status === "running"));
 }
 
 // ── Batches: what "Make missing …" still has to start ───────────────────────
@@ -440,9 +477,42 @@ export function clippableShots(shots: Pick<Shot, "id" | "transition" | "keyframe
 
 // ── Voice lines and the animatic ────────────────────────────────────────────
 
+export function voiceSampleId(story: StoryRecord, voice: SpeechVoice): string | undefined {
+    for (const shot of storyShots(story)) {
+        const sample = shot.voiceTakes.find((take) => take.voice === voice && take.assetId);
+        if (sample) return sample.assetId;
+    }
+}
+
 /** The voice a story's lines are read in. */
 export function storyVoice(story: { style: Pick<StyleBible, "voice"> }): SpeechVoice {
     return story.style.voice ?? DEFAULT_SPEECH_VOICE;
+}
+
+/**
+ * The voice a shot's line is read in: if dialogue names a cast speaker ("Mia: Run!") who has a valid voiceId,
+ * or the shot has a single character with a valid voiceId (without narrator voiceover), use that character's
+ * voice; otherwise fall back to the story's voice.
+ */
+export function shotVoice(
+    story: { style: Pick<StyleBible, "voice">; cast?: ReadonlyArray<Pick<Character, "id" | "name" | "voiceId">> },
+    shot: Pick<Shot, "dialogue" | "voiceover" | "characterIds">,
+): SpeechVoice {
+    const cast = story.cast ?? [];
+    const valid = (value: string | undefined): value is SpeechVoice => Boolean(value && (SPEECH_VOICES as readonly string[]).includes(value));
+    if (shot.dialogue) {
+        const match = shot.dialogue.match(/^\s*([^:：\n]{1,40})[:：]/);
+        if (match) {
+            const speaker = match[1]!.trim().toLowerCase();
+            const found = cast.find((member) => member.name.trim().toLowerCase() === speaker);
+            if (found && valid(found.voiceId)) return found.voiceId;
+        }
+    }
+    if (!shot.voiceover?.trim() && shot.characterIds.length === 1) {
+        const sole = cast.find((member) => member.id === shot.characterIds[0]);
+        if (sole && valid(sole.voiceId)) return sole.voiceId;
+    }
+    return storyVoice(story);
 }
 
 /**
@@ -461,7 +531,7 @@ export function storySpeechModel<T extends Pick<ModelCatalogEntry, "enabled" | "
 }
 
 /** POST /v1/stories/:id/animatic. Like a sheet it reads the saved story and needs no version. */
-export const storyAnimaticRequestSchema = z.object({ resolution: z.enum(["720p", "1080p"]).default("720p") });
+export const storyAnimaticRequestSchema = z.object({ resolution: z.enum(["720p", "1080p"]).default("720p"), notify: z.boolean().optional() });
 export type StoryAnimaticRequestInput = z.input<typeof storyAnimaticRequestSchema>;
 
 /** A still is held this much longer than its voice line, so the line isn't cut off. */
@@ -630,7 +700,7 @@ export function storyMinuteCredits(spentCredits: number, durationSec: number): n
 }
 
 /** POST /v1/stories/:id/render. Like the animatic it reads the saved story and needs no version. */
-export const storyRenderRequestSchema = z.object({ resolution: z.enum(["720p", "1080p"]).default("720p") });
+export const storyRenderRequestSchema = z.object({ resolution: z.enum(["720p", "1080p"]).default("720p"), notify: z.boolean().optional() });
 export type StoryRenderRequestInput = z.input<typeof storyRenderRequestSchema>;
 
 // ── Clips ───────────────────────────────────────────────────────────────────
@@ -676,8 +746,10 @@ export type StoryClipRequestInput = z.input<typeof storyClipRequestSchema>;
 export const storyResponseSchema = z.object({ story: storyRecordSchema });
 
 /** POST /v1/stories/:id/sheets, /shots/:shotId/keyframes, /voice and /clip, /animatic and /render (202): the story with the new take in it. */
-export const storyTakeResponseSchema = z.object({ story: storyRecordSchema, takeId: z.string() });
+/** A take just started: the story, the take and the job that makes it (follow it with GET /v1/generations/:id). */
+export const storyTakeResponseSchema = z.object({ story: storyRecordSchema, takeId: z.string(), jobId: z.string() });
 export const storySheetResponseSchema = storyTakeResponseSchema;
+export const storyBatchResponseSchema = z.object({ story: storyRecordSchema, batch: storyBatchSchema });
 
 export const storyDraftResponseSchema = z.object({
     story: storyRecordSchema,
@@ -696,9 +768,11 @@ export const storySummarySchema = z.object({
     sceneCount: z.number().int().nonnegative(),
     shotCount: z.number().int().nonnegative(),
     durationSec: z.number().nonnegative(),
+    coverAssetId: z.string().optional(),
+    coverUrl: z.string().optional(),
     updatedAt: z.string(),
 });
 export type StorySummary = z.infer<typeof storySummarySchema>;
 
 /** GET /v1/stories: newest change first. */
-export const storyListResponseSchema = z.object({ stories: z.array(storySummarySchema) });
+export const storyListResponseSchema = z.object({ stories: z.array(storySummarySchema), nextCursor: z.string().nullable() });

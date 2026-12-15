@@ -18,6 +18,7 @@
     "@infinite-canvas/plugin-sdk": "workspace:*",
     "@infinite-canvas/shared": "workspace:*",
     "@infinite-canvas/workbench": "workspace:*",
+    "@sentry/browser": "^11.27.0",
     "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.16.0",
     "radix-ui": "^1.7.0",

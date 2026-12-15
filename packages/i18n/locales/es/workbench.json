@@ -1,6 +1,7 @@
 {
   "startup": {
-    "failed": "No pudimos abrir el lienzo. Asegúrate de que tu navegador permita a este sitio guardar datos e inténtalo de nuevo."
+    "failed": "No pudimos abrir el lienzo. Asegúrate de que tu navegador permita a este sitio guardar datos e inténtalo de nuevo.",
+    "localFailed": "No se pudo abrir el espacio de trabajo. Comprueba que la aplicación local esté en ejecución y vuelve a abrir la dirección que muestra el comando de inicio."
   },
   "nav": {
     "main": "Navegación principal",
@@ -404,18 +405,6 @@
     "emptyHint": "Selecciona un canal y un grupo para administrar los modelos y los métodos de llamada.",
     "sponsors": "Canales patrocinadores",
     "sponsorsHint": "Al elegir uno se completan el nombre del canal y la URL base. También puedes escribir la URL arriba y luego agregar una clave de API y obtener la lista de modelos.",
-    "sponsorDescriptions": {
-      "kunrouai": "Plataforma de creación visual con IA y API abierta",
-      "apimart": "API de generación de imágenes y video a bajo costo",
-      "atlascloud": "Plataforma de inferencia de IA multimodal",
-      "metaso": "API de generación de video MiniMax H3",
-      "88api": "Fork de Infinite Canvas con optimizaciones profundas",
-      "infistar": "API multimodal todo en uno",
-      "compshare": "API de generación de video H3",
-      "packycode": "Servicio de retransmisión de API estable y eficiente",
-      "klong": "Servicio de retransmisión de API de IA",
-      "heyroute": "Proveedor de API multimodal todo en uno"
-    },
     "openWebsite": "Abrir el sitio web de {{name}}",
     "website": "Sitio web",
     "use": "Usar",
@@ -1022,7 +1011,7 @@
     "collapsePanel": "Contraer panel",
     "expandPanel": "Expandir panel",
     "openMenu": "Abrir menú del lienzo",
-    "renameHint": "Haz doble clic para cambiar el nombre del lienzo",
+    "renameHint": "Cambiar el nombre del lienzo",
     "saveStatus": {
       "saved": "Guardado",
       "pending": "Cambios sin guardar",
@@ -1114,6 +1103,8 @@
       "resend": "Enviar un código nuevo",
       "resendIn": "Nuevo código en {{seconds}} s",
       "changeEmail": "Usar otro correo",
+      "orEmail": "o continúa con correo electrónico",
+      "continueWith": "Continuar con {{provider}}",
       "syncNote": "Tus lienzos, recursos y generaciones se sincronizan en todos los dispositivos donde inicies sesión.",
       "problems": {
         "emailInvalid": "Ingresa un correo electrónico válido.",
@@ -1132,10 +1123,11 @@
       "notSynced": "Aún sin sincronizar",
       "problems": {
         "offline": "Estás sin conexión. Los cambios se sincronizarán cuando vuelvas a conectarte.",
-        "auth": "Tu sesión expiró. Cierra sesión y vuelve a iniciarla para seguir sincronizando.",
+        "auth": "Tu sesión expiró. Vuelve a iniciar sesión para seguir sincronizando sin perder cambios locales.",
         "quota": "Tu almacenamiento en la nube está lleno. Los cambios nuevos se quedan en este navegador.",
         "failed": "No se pudo sincronizar. Se volverá a intentar en breve."
       },
+      "reauth": "Volver a iniciar sesión",
       "signOut": "Cerrar sesión",
       "signingOut": "Cerrando sesión…",
       "signOutUnsynced": "Algunos cambios aún no se sincronizaron. Si cierras sesión ahora, se quitarán de este navegador. ¿Cerrar sesión de todos modos?",
@@ -1143,7 +1135,46 @@
       "creditsLoading": "Créditos…",
       "creditsHeld": "({{held}} reservados para tareas en curso)",
       "privacy": "Política de privacidad",
-      "terms": "Términos de uso"
+      "terms": "Términos de uso",
+      "manageStorage": "Administrar almacenamiento",
+      "signOutTitle": "Cambios sin sincronizar",
+      "signOutAnyway": "Cerrar sesión de todos modos",
+      "retrySync": "Reintentar sincronización"
+    },
+    "boot": {
+      "loading": "Cargando tu espacio de trabajo…"
+    },
+    "sync": {
+      "initialSyncing": "Sincronizando tu espacio desde la nube…",
+      "remoteUpdated": "Este lienzo se actualizó en otro dispositivo.",
+      "reload": "Recargar"
+    },
+    "welcome": {
+      "title": "¡Te damos la bienvenida a Fantasmai! Tienes {{credits}} listos para crear."
+    },
+    "reauth": {
+      "title": "Volver a iniciar sesión",
+      "intro": "Tu trabajo local permanece intacto. Enviaremos un código de 6 dígitos a {{email}} para reanudar la sincronización.",
+      "done": "Sesión iniciada de nuevo. Sincronizando tus cambios…"
+    },
+    "report": {
+      "open": "Denunciar",
+      "title": "Denunciar un problema",
+      "hint": "Cuéntanos qué está mal en este resultado. Revisamos todas las denuncias.",
+      "reasons": {
+        "sexual": "Contenido sexual",
+        "violence": "Violencia o gore",
+        "hate": "Odio",
+        "harassment": "Acoso o intimidación",
+        "self_harm": "Autolesiones",
+        "illegal": "Actividad ilegal",
+        "copyright": "Derechos de autor o imagen",
+        "other": "Otra cosa"
+      },
+      "detailsPlaceholder": "Agrega detalles (opcional)",
+      "send": "Enviar denuncia",
+      "sending": "Enviando…",
+      "thanks": "Gracias por avisarnos. Lo revisaremos."
     },
     "deleteAccount": {
       "menu": "Eliminar cuenta…",
@@ -1165,6 +1196,7 @@
       "scripts": {
         "image": "Imágenes de Fantasmai",
         "video": "Video de Fantasmai",
+        "audio": "Voz de Fantasmai",
         "text": "Texto de Fantasmai",
         "description": "Se ejecuta en los servidores de Fantasmai y usa tus créditos. No necesitas clave de API."
       },
@@ -1178,11 +1210,13 @@
       "short": "No tienes créditos suficientes: se necesitan {{credits}} y tienes {{available}}."
     },
     "modelsPage": {
+      "tab": "Modelos y precios",
       "title": "Modelos de Fantasmai",
       "intro": "Estos modelos se ejecutan en los servidores de Fantasmai y usan tus créditos. Mientras tengas la sesión iniciada, no se usan tus propios canales ni claves de API.",
       "sections": {
         "image": "Imágenes",
         "video": "Video",
+        "audio": "Voz y audio",
         "text": "Texto"
       },
       "tiers": {
@@ -1229,6 +1263,11 @@
       "cap": "Límite de créditos",
       "capPlaceholder": "Sin límite",
       "capHint": "Lo máximo que esta clave puede gastar en total. Déjalo vacío para no limitarla más allá de tu saldo.",
+      "expiry": "Caduca",
+      "expiryDays_one": "En {{count}} día",
+      "expiryDays_other": "En {{count}} días",
+      "expiryYear": "En 1 año",
+      "expiryNever": "Nunca",
       "create": "Crear clave",
       "creating": "Creando…",
       "createdTitle": "Clave «{{name}}» creada",
@@ -1240,6 +1279,12 @@
       "usedOfCap": "Créditos usados: {{used}} de {{cap}}",
       "lastUsed": "último uso {{time}}",
       "neverUsed": "sin usar",
+      "expiresOn": "caduca el {{date}}",
+      "expiredOn": "caducó el {{date}}",
+      "renew_one": "Renovar {{count}} día",
+      "renew_other": "Renovar {{count}} días",
+      "renewNamed_one": "Renovar {{name}} {{count}} día",
+      "renewNamed_other": "Renovar {{name}} {{count}} días",
       "revoke": "Revocar",
       "revokeNamed": "Revocar {{name}}",
       "confirmRevoke": "Revocar clave",
@@ -1295,23 +1340,38 @@
     },
     "stories": {
       "title": "Historias",
-      "listHint": "Tus historias largas. Escribe el guion y el reparto en la app del móvil; aquí creas fotogramas clave, voces y clips y renderizas el vídeo.",
-      "empty": "Aún no tienes historias. Empieza una en la app de Fantasmai para el móvil y aparecerá aquí.",
+      "listHint": "Escribe guiones, define reparto y estilo, genera fotogramas clave, voces y clips, y monta tu vídeo final.",
+      "empty": "Aún no tienes historias. Crea una nueva para redactar el guion, definir el estilo y renderizar el vídeo.",
+      "sidebarEmpty": "Aún no hay historias",
+      "newStory": "Nueva historia",
+      "newStoryHint": "Describe tu idea y elige el formato. Podrás redactar escenas y planos en la siguiente pantalla.",
+      "createStory": "Crear historia",
+      "deleteStory": "Eliminar historia",
+      "deleteTitle": "¿Eliminar historia?",
+      "deleteBody": "¿Eliminar «{{title}}»? Se borrarán el guion y las tomas. Los archivos generados permanecen en tu biblioteca.",
+      "deleted": "Historia eliminada.",
+      "openScript": "Ir al guion",
+      "modelLabel": "Modelo",
       "loadFailed": "No se pudieron cargar tus historias.",
       "shots_one": "{{count}} plano",
       "shots_other": "{{count}} planos",
       "updated": "Actualizada {{time}}",
       "back": "Todas las historias",
-      "noShots": "Esta historia aún no tiene planos. Escribe primero su guion en la app del móvil.",
+      "noShots": "Esta historia aún no tiene planos. Abre la pestaña Guion para generar o añadir escenas y planos.",
       "sceneNoShots": "Esta escena aún no tiene planos.",
       "starting": "Iniciando…",
       "inUse": "En uso",
       "useTake": "Usar esta toma",
       "openCanvas": "Abrir lienzo",
       "layOut": "Colocar en un lienzo",
-      "layOutAgain": "Colocar en un lienzo nuevo",
+      "layOutAgain": "Crear un lienzo nuevo",
+      "updateOrNewCanvas": "Actualizar lienzo",
+      "updateCanvas": "Actualizar lienzo existente",
+      "canvasChoiceTitle": "¿Actualizar el lienzo vinculado?",
+      "canvasChoiceBody": "Esta historia ya está vinculada a un lienzo en tu espacio de trabajo. ¿Quieres reemplazar su diseño con los archivos actuales o crear un lienzo nuevo?",
       "layingOut": "Colocando…",
-      "layOutHint": "Coloca los fotogramas clave, los clips y las líneas en un lienzo nuevo, con un grupo por escena.",
+      "layingOutProgress": "Colocando {{done}}/{{total}}…",
+      "layOutHint": "Coloca fotogramas clave, clips, audio y líneas en un lienzo, agrupados por escena.",
       "layOutFailed": "No se pudo colocar la historia en un lienzo.",
       "skipped_one": "Se omite {{count}} plano sin fotograma clave.",
       "skipped_other": "Se omiten {{count}} planos sin fotograma clave.",
@@ -1322,7 +1382,7 @@
         "progress": "{{running}} en curso, {{waiting}} en espera",
         "stop": "Dejar de iniciar",
         "cost": "Cuesta {{credits}}.",
-        "hint": "Se inician unos pocos a la vez mientras esta página esté abierta.",
+        "hint": "Se ejecuta en segundo plano en el servidor; puedes cerrar esta pestaña.",
         "start": "Empezar"
       },
       "keyframes": {
@@ -1425,6 +1485,8 @@
         "play": "Reproducir",
         "pause": "Pausa",
         "restart": "Volver al inicio",
+        "muteClips": "Silenciar audio de los clips",
+        "unmuteClips": "Activar audio de los clips",
         "previewHint": "Una vista previa: el render funde las transiciones y equilibra el sonido.",
         "tracks": "Pistas",
         "length_one": "{{length}} · {{count}} plano",
@@ -1466,6 +1528,77 @@
         "putBack": "Volver a incluir",
         "hiddenCount_one": "Se omite {{count}} plano en la línea de tiempo.",
         "hiddenCount_other": "Se omiten {{count}} planos en la línea de tiempo."
+      },
+      "author": {
+        "detailsTitle": "Detalles de la historia",
+        "detailsHint": "Define la premisa, el formato y la duración objetivo antes de redactar las escenas.",
+        "titleLabel": "Título (opcional)",
+        "titlePlaceholder": "Un título provisional breve",
+        "loglineLabel": "Sinopsis breve",
+        "loglinePlaceholder": "Resumen de la historia en una frase",
+        "ideaLabel": "Idea de la historia",
+        "ideaPlaceholder": "Describe la premisa, el tono, los personajes y el arco…",
+        "aspectLabel": "Relación de aspecto",
+        "lengthLabel": "Duración objetivo",
+        "draftOutline": "Redactar esquema con IA",
+        "redraftOutline": "Volver a redactar esquema",
+        "redraftConfirmTitle": "¿Reemplazar las escenas actuales?",
+        "redraftConfirmBody": "Volver a redactar el esquema reemplaza todas las escenas y planos actuales. Tu reparto y ubicaciones se conservan.",
+        "scenesHeading": "Escenas y planos",
+        "scenesHint": "Edita escenas y planos directamente o genera los planos de una escena con IA.",
+        "addScene": "Añadir escena",
+        "saveScript": "Guardar guion",
+        "noScenes": "Aún no hay escenas. Genera un esquema a partir de tu idea o añade tu primera escena manualmente.",
+        "locationLabel": "Ubicación",
+        "locationNone": "Sin ubicación específica",
+        "moveUp": "Subir",
+        "moveDown": "Bajar",
+        "sceneSummaryPlaceholder": "Qué ocurre en esta escena…",
+        "draftShotsNote": "Indicación opcional para los planos de esta escena (p. ej., más primeros planos)",
+        "draftShots": "Generar planos",
+        "redraftShots": "Regenerar planos",
+        "shotDescriptionPlaceholder": "Describe lo que muestra la cámara en este plano…",
+        "cameraLabel": "Cámara",
+        "cameraPlaceholder": "p. ej., Travelling lento, plano medio corto",
+        "durationLabel": "Duración",
+        "castInShot": "Personajes en el plano",
+        "dialogueLabel": "Diálogo",
+        "dialoguePlaceholder": "Personaje: Frase hablada",
+        "voiceoverLabel": "Voz en off",
+        "voiceoverPlaceholder": "Línea del narrador",
+        "addShot": "Añadir plano"
+      },
+      "cast": {
+        "styleTitle": "Guía de estilo",
+        "styleHint": "Dirección visual compartida aplicada a todas las fichas y fotogramas clave.",
+        "paletteLabel": "Paleta de color",
+        "palettePlaceholder": "p. ej., Sombras ámbar cálidas, luces azul verdoso",
+        "lightingLabel": "Iluminación",
+        "lightingPlaceholder": "p. ej., Contraluz de hora dorada, bruma suave",
+        "lensLabel": "Óptica y encuadre",
+        "lensPlaceholder": "p. ej., 35 mm anamórfico, poca profundidad de campo",
+        "negativeLabel": "Evitar (negativo)",
+        "negativePlaceholder": "p. ej., Textos superpuestos, neón estridente, logotipos modernos",
+        "styleRefs": "Referencias de estilo",
+        "uploadRef": "Subir imagen",
+        "castTitle": "Reparto",
+        "castHint": "Mantén coherentes el aspecto y la voz de cada personaje en todos los planos.",
+        "addCharacter": "Añadir personaje",
+        "noCast": "Aún no hay personajes. Añádelos manualmente o genera un esquema en Guion.",
+        "characterName": "Nombre del personaje",
+        "characterDesc": "Descripción visual (edad, vestuario, cabello, rasgos clave)…",
+        "characterVoice": "Voz del personaje",
+        "storyVoiceDefault": "Predeterminada de la historia",
+        "locationsTitle": "Ubicaciones",
+        "locationsHint": "Lugares reutilizables para que las escenas en el mismo sitio coincidan.",
+        "addLocation": "Añadir ubicación",
+        "noLocations": "Aún no hay ubicaciones. Añádelas manualmente o genera un esquema en Guion.",
+        "locationName": "Nombre de la ubicación",
+        "locationDesc": "Entorno, época, luz, objetos clave…",
+        "lock": "Bloquear aspecto",
+        "unlock": "Desbloquear aspecto",
+        "sheetNote": "Nota opcional para la próxima ficha de referencia",
+        "makeSheet": "Crear ficha"
       }
     }
   },
@@ -1602,7 +1735,6 @@
     "title": "¿Eliminar lienzos?",
     "partial": "Algunos lienzos no se eliminaron. Inténtalo de nuevo.",
     "description_one": "Se eliminará {{count}} lienzo junto con sus nodos, conexiones e historial de chat. Cualquier chat en curso se detendrá.",
-    "description_many": "Se eliminarán {{count}} lienzos junto con sus nodos, conexiones e historial de chat. Cualquier chat en curso se detendrá.",
     "description_other": "Se eliminarán {{count}} lienzos junto con sus nodos, conexiones e historial de chat. Cualquier chat en curso se detendrá.",
     "retry": "Reintentar eliminación"
   },
@@ -1886,7 +2018,6 @@
     "empty": "Aún no hay generaciones",
     "deleteTitle": "Eliminar registros de generación",
     "deleteQuestion_one": "¿Eliminar {{count}} registro seleccionado?",
-    "deleteQuestion_many": "¿Eliminar {{count}} registros seleccionados?",
     "deleteQuestion_other": "¿Eliminar {{count}} registros seleccionados?"
   },
   "mediaPlayer": {
@@ -1915,10 +2046,8 @@
     "previous": "Página anterior",
     "next": "Página siguiente",
     "back_one": "Retroceder {{count}} página",
-    "back_many": "Retroceder {{count}} páginas",
     "back_other": "Retroceder {{count}} páginas",
     "forward_one": "Avanzar {{count}} página",
-    "forward_many": "Avanzar {{count}} páginas",
     "forward_other": "Avanzar {{count}} páginas",
     "pageSize": "Tamaño de página"
   },
@@ -1958,7 +2087,6 @@
     "readFailed": "No se pudieron leer los ajustes de sincronización. Vuelve a abrirlos.",
     "synced": "Sincronización completada: {{details}}.",
     "domainCount_one": "{{title}}: {{count}} elemento",
-    "domainCount_many": "{{title}}: {{count}} elementos",
     "domainCount_other": "{{title}}: {{count}} elementos",
     "connectionOk": "La conexión funciona",
     "saved": "Guardado",
@@ -1984,7 +2112,6 @@
     "coverFailed": "Se añadió el texto, pero no se pudo guardar la imagen de portada.",
     "centerTitle": "Centro de prompts",
     "total_one": "{{count}} prompt",
-    "total_many": "{{count}} prompts",
     "total_other": "{{count}} prompts",
     "searchAll": "Buscar títulos, contenido o etiquetas"
   },
@@ -2007,7 +2134,7 @@
     },
     "88api": {
       "name": "88API",
-      "description": "Bifurcación muy optimizada de Infinite Canvas"
+      "description": "Fork de Infinite Canvas con optimizaciones profundas"
     },
     "infistar": {
       "name": "Infistar.ai",
@@ -2038,7 +2165,6 @@
     "clear": "Vaciar lienzo",
     "exportItem": "elemento",
     "exportItemsFile_one": "{{count}} elemento del lienzo",
-    "exportItemsFile_many": "{{count}} elementos del lienzo",
     "exportItemsFile_other": "{{count}} elementos del lienzo",
     "partialSave": "Se guardaron {{done}} de {{total}} obras; el resto no se guardó. Importar de nuevo crea copias de las obras guardadas, así que quizá quieras eliminar antes las copias sobrantes.",
     "exportCurrent": "Exportar el lienzo actual",
@@ -2050,15 +2176,12 @@
     "limit": "Alcanzaste el límite de imágenes de referencia. Quita una primero.",
     "addFailed": "No se pudo añadir la imagen de referencia. Revisa la imagen original e inténtalo de nuevo.",
     "addedToAssets_one": "Se añadió {{count}} imagen de referencia. Está en Mis recursos / Predeterminado.",
-    "addedToAssets_many": "Se añadieron {{count}} imágenes de referencia. Están en Mis recursos / Predeterminado.",
     "addedToAssets_other": "Se añadieron {{count}} imágenes de referencia. Están en Mis recursos / Predeterminado.",
     "saveFailed": "No se añadió la imagen de referencia. Asegúrate de que el archivo se pueda leer y guardar.",
     "clipboardUnreadable": "No se puede leer la imagen del portapapeles. Haz clic en + para añadir una imagen.",
     "pastedToAssets_one": "Se pegó {{count}} imagen de referencia. Está en Mis recursos / Predeterminado.",
-    "pastedToAssets_many": "Se pegaron {{count}} imágenes de referencia. Están en Mis recursos / Predeterminado.",
     "pastedToAssets_other": "Se pegaron {{count}} imágenes de referencia. Están en Mis recursos / Predeterminado.",
     "pasted_one": "Se pegó {{count}} imagen de referencia",
-    "pasted_many": "Se pegaron {{count}} imágenes de referencia",
     "pasted_other": "Se pegaron {{count}} imágenes de referencia",
     "clipboardFailed": "No se añadió la imagen pegada. Asegúrate de que el archivo se pueda leer y guardar."
   },
@@ -2109,14 +2232,12 @@
   "canvasLibrary": {
     "numbered": "Lienzo {{number}}",
     "imported_one": "Se importó {{count}} lienzo",
-    "imported_many": "Se importaron {{count}} lienzos",
     "imported_other": "Se importaron {{count}} lienzos",
     "importFailed": "No se pudo importar. Elige un paquete de lienzo que incluya todos sus archivos.",
     "opening": "Abriendo el lienzo…",
     "eyebrow": "Biblioteca de lienzos",
     "title": "Lienzos",
     "exportName_one": "Lienzos-{{count}}",
-    "exportName_many": "Lienzos-{{count}}",
     "exportName_other": "Lienzos-{{count}}",
     "deleteSelected": "Eliminar selección",
     "deleteAll": "Eliminar todo",

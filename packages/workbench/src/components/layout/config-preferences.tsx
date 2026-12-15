@@ -9,6 +9,7 @@ import type { ParseKeys } from "i18next";
 import { LanguageSetting } from "./language-switcher";
 import type { ModelCapability } from "@infinite-canvas/shared/models";
 import { ModelPicker } from "@workbench/components/model-picker";
+import { useHostFeatures } from "@workbench/services/host-features";
 import { generationOptionCatalog, normalizeGenerationOptions, type GenerationOptionCategory } from "@workbench/lib/generation-options";
 import { useConfigStore } from "@workbench/stores/use-config-store";
 import styles from "./app-config-modal.module.css";
@@ -24,6 +25,9 @@ const modelGroups: { capability: ModelCapability; modelKey: "imageModel" | "vide
 export function ConfigPreferences() {
     const { t } = useTranslation(["workbench", "common"]);
     const sectionId = useId();
+    const features = useHostFeatures();
+    const maxImageCount = features.maxImageCount ?? 15;
+    const visibleModelGroups = modelGroups.filter(({ capability }) => !features.hiddenCapabilities?.includes(capability));
     const config = useConfigStore((state) => state.config);
     const updateConfig = useConfigStore((state) => state.updateConfig);
     const options = normalizeGenerationOptions(config.generationOptions);
@@ -58,13 +62,13 @@ export function ConfigPreferences() {
         <section aria-labelledby={sectionId} className="mb-4">
             <h3 id={sectionId} className="mb-2 text-sm font-semibold">{t("preferences.defaultModels")}</h3>
             <div className="grid gap-4 md:grid-cols-2">
-                {modelGroups.map(({ capability, modelKey, label }) => <div key={modelKey} className="mb-6 min-w-0">
+                {visibleModelGroups.map(({ capability, modelKey, label }) => <div key={modelKey} className="mb-6 min-w-0">
                     <label htmlFor={`${sectionId}-${modelKey}`} className="mb-2 block w-fit text-sm leading-[22px]">{t(label)}</label>
                     <ModelPicker id={`${sectionId}-${modelKey}`} config={config} value={config[modelKey]} onChange={(model) => updateConfig(modelKey, model)} capability={capability} fullWidth />
                 </div>)}
             </div>
         </section>
-        <section aria-labelledby={`${sectionId}-options`} className="mb-8">
+        {features.hideGenerationOptionEditor ? null : <section aria-labelledby={`${sectionId}-options`} className="mb-8">
             <h3 id={`${sectionId}-options`} className="mb-1 text-sm font-semibold">{t("preferences.generationOptions")}</h3>
             <p className="mb-4 text-sm leading-[22px] text-(--channel-tertiary)">{t("preferences.generationOptionsHelp")}</p>
             <div className={`${styles.channels} grid gap-x-8 gap-y-6 md:grid-cols-2`}>
@@ -79,13 +83,13 @@ export function ConfigPreferences() {
                     onRestore={() => updateOptions(category, options[category].map((option) => ({ ...option, enabled: true })))}
                 />)}
             </div>
-        </section>
+        </section>}
         <section aria-labelledby={`${sectionId}-generation`} className={`${styles.channels} generation-preferences settings-network generation-workspace-controls`}>
             <h3 id={`${sectionId}-generation`} className="mb-2 text-sm font-semibold">{t("preferences.canvasInteraction")}</h3>
             <div className="mb-6 min-w-0 max-w-[420px]">
                 <label htmlFor={`${sectionId}-count`} className="mb-2 block w-fit text-sm leading-[22px]">{t("preferences.canvasImageCount")}</label>
-                <Input id={`${sectionId}-count`} className="settings-network-field" type="number" min={1} max={15} aria-describedby={`${sectionId}-count-help`} value={config.canvasImageCount}
-                    onChange={(event) => updateConfig("canvasImageCount", event.target.value)} onBlur={(event) => updateConfig("canvasImageCount", normalizeImageCount(event.target.value))} />
+                <Input id={`${sectionId}-count`} className="settings-network-field" type="number" min={1} max={maxImageCount} aria-describedby={`${sectionId}-count-help`} value={config.canvasImageCount}
+                    onChange={(event) => updateConfig("canvasImageCount", event.target.value)} onBlur={(event) => updateConfig("canvasImageCount", normalizeImageCount(event.target.value, maxImageCount))} />
                 <p id={`${sectionId}-count-help`} className="min-h-6 text-sm leading-[22px] text-(--channel-tertiary)">{t("preferences.canvasImageCountHelp")}</p>
             </div>
         </section>
@@ -159,6 +163,6 @@ function OptionCategoryEditor({ label, options, namePlaceholder, valuePlaceholde
     </div>;
 }
 
-function normalizeImageCount(value: string) {
-    return String(Math.max(1, Math.min(15, Math.floor(Math.abs(Number(value)) || 3))));
+function normalizeImageCount(value: string, max = 15) {
+    return String(Math.max(1, Math.min(max, Math.floor(Math.abs(Number(value)) || 3))));
 }

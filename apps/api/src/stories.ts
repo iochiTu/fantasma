@@ -1,18 +1,20 @@
 import { randomUUID } from "node:crypto";
 import {
-    FALLBACK_CLIP_SECONDS, MIN_TRIM_SEC, SHOT_TRANSITIONS, STORY_LIMITS, animaticPlan, sceneShotsDraftRequestSchema, shotClipSeconds, shotUpdateRequestSchema, shotVoiceLine, snapDuration,
-    storyAnimaticRequestSchema, storyClipRequestSchema, storyClipResolution, storyCreateRequestSchema, storyKeyframeRequestSchema, storyImageModel, storyRenderPlan,
-    storyRenderRequestSchema, storySpeechModel, storyVideoModel, storyVoice, storyScriptDraftRequestSchema, storyScriptRequestSchema, storySheetRequestSchema,
-    storyUpdateRequestSchema, textCredits, type StoryRenderPlan,
+    FALLBACK_CLIP_SECONDS, MIN_TRIM_SEC, SHOT_TRANSITIONS, STORY_LIMITS, animaticPlan, clippableShots, continuesFrom, sceneShotsDraftRequestSchema,
+    shotClipRunning, shotClipSeconds, shotNeedsKeyframe, shotNeedsVoice, shotUpdateRequestSchema, shotVoice, shotVoiceLine, snapDuration,
+    storyAnimaticRequestSchema, storyBatchRequestSchema, storyClipRequestSchema, storyClipResolution, storyCreateRequestSchema, storyKeyframeRequestSchema,
+    storyImageModel, storyRenderPlan, storyRenderRequestSchema, storySpeechModel, storyVideoModel, storyScriptDraftRequestSchema,
+    storyScriptRequestSchema, storySheetRequestSchema, storyUpdateRequestSchema, takeIsRunning, textCredits,
     type AspectRatio, type Character, type CharacterFields, type CharacterInput, type Location, type LocationFields, type LocationInput, type ModelCatalogEntry,
-    storyShots, type Scene, type SceneInput, type Shot, type StoryRecord, type StorySummary, type StyleBible,
+    storyShots, type Scene, type SceneInput, type Shot, type StoryBatch, type StoryRecord, type StoryRenderPlan, type StorySummary, type StyleBible,
 } from "@fantasmai/contracts";
 import { chatUsage } from "@fantasmai/model-gateway";
 import type { Catalog } from "./catalog";
 import { ApiError } from "./errors";
 import type { JobService, Moderator } from "./jobs";
+import type { PushService } from "./push";
 import { CAMERAS, languageName } from "./shorts";
-import type { SceneWrite, ShotWrite, Store, StoryWrite, UserRow } from "./store";
+import { storyBatchToContract, type SceneWrite, type ShotWrite, type Store, type StoryBatchRow, type StoryWrite, type UserRow } from "./store";
 import type { TextService } from "./text";
 
 /** The text model that writes scripts: the better one, since a weak script wastes a whole story's worth of clips. */
@@ -22,8 +24,8 @@ const DRAFT_CAST = 6;
 /** Places the script draft may invent. */
 const DRAFT_LOCATIONS = 8;
 
-type StoryDeps = { store: Store; catalog: Catalog; text: TextService; moderator: Moderator; jobs: JobService };
-type Options = { locale: string; apiKeyId?: string };
+type StoryDeps = { store: Store; catalog: Catalog; text: TextService; moderator: Moderator; jobs: JobService; push?: Pick<PushService, "storyBatchFinished">; log?: Pick<Console, "info" | "error"> };
+type Options = { locale: string; apiKeyId?: string; idempotencyKey?: string };
 
 const newId = (prefix: string) => `${prefix}_${randomUUID()}`;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -392,8 +394,8 @@ export function resolveScript(story: StoryRecord, scenes: SceneInput[], location
 export class StoryService {
     constructor(private readonly deps: StoryDeps) {}
 
-    async list(userId: string, limit: number): Promise<StorySummary[]> {
-        return this.deps.store.listStories(userId, limit);
+    async list(userId: string, limit: number, cursor?: { createdAt: string; id: string }, search?: string): Promise<StorySummary[]> {
+        return this.deps.store.listStories(userId, limit, cursor, search);
     }
 
     async get(userId: string, storyId: string): Promise<StoryRecord> {
@@ -439,10 +441,10 @@ export class StoryService {
 
     /**
      * Starts a reference sheet for a character or a location: an image job (charged like any other) from its look, its
-     * reference images and the story's style, recorded as one of its takes. Reads the saved story; doesn't change it.
+     * reference images and the story's style, recorded atomically as one of its takes. Reads the saved story; doesn't change it.
      */
-    async generateSheet(user: UserRow, storyId: string, input: unknown, { apiKeyId }: Options): Promise<{ story: StoryRecord; takeId: string }> {
-        const { jobs, store } = this.deps;
+    async generateSheet(user: UserRow, storyId: string, input: unknown, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
+        const { jobs } = this.deps;
         const request = storySheetRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
         const item = (request.target === "character" ? story.cast : story.locations).find((entry) => entry.id === request.targetId);
@@ -450,21 +452,19 @@ export class StoryService {
         if (item.locked) throw new ApiError("VALIDATION_FAILED", { targetId: ["locked"] });
         const model = this.imageModel(request.modelId);
         const refs = [...new Set([...item.refAssetIds, ...story.style.refAssetIds])].slice(0, model.maxReferenceImages ?? STORY_LIMITS.maxRefAssets);
-        const { job } = await jobs.create(user, {
+        const { job, takeId } = await jobs.create(user, {
             kind: "image", modelId: model.id, prompt: sheetPrompt(story, request.target, item, { note: request.note, withRefs: refs.length > 0 }),
             // A character's three views sit side by side; a place is framed like the story.
             referenceAssetIds: refs, aspectRatio: aspectFor(model, request.target === "character" ? "16:9" : story.aspect), count: 1,
-        }, { apiKeyId });
-        const takeId = await store.addStoryTake({ storyId, target: request.target, targetId: item.id, jobId: job.id });
-        return { story: await this.get(user.id, storyId), takeId };
+        }, { apiKeyId, idempotencyKey, storyTake: { storyId, target: request.target, targetId: item.id } });
+        return { story: await this.get(user.id, storyId), takeId: takeId!, jobId: job.id };
     }
 
     /**
      * Starts a shot's keyframe: an image job (charged like any other) from the shot, its scene's place, the reference
-     * images of its characters and place, and the story's style, recorded as one of the shot's takes. Reads the saved
-     * story; doesn't change it.
+     * images of its characters and place, and the story's style, recorded atomically as one of the shot's takes.
      */
-    async generateKeyframe(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId }: Options): Promise<{ story: StoryRecord; takeId: string }> {
+    async generateKeyframe(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
         const request = storyKeyframeRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
         const scene = story.scenes.find((entry) => entry.shots.some((shot) => shot.id === shotId));
@@ -472,20 +472,19 @@ export class StoryService {
         if (!scene || !shot) throw new ApiError("NOT_FOUND");
         const model = this.imageModel(request.modelId);
         const refs = keyframeRefs(story, scene, shot, model.maxReferenceImages ?? STORY_LIMITS.maxRefAssets);
-        const { job } = await this.deps.jobs.create(user, {
+        const { job, takeId } = await this.deps.jobs.create(user, {
             kind: "image", modelId: model.id, prompt: keyframePrompt(story, scene, shot, { note: request.note, withRefs: refs.length > 0 }),
             referenceAssetIds: refs, aspectRatio: aspectFor(model, story.aspect), count: 1,
-        }, { apiKeyId });
-        const takeId = await this.deps.store.addStoryTake({ storyId, target: "shot", targetId: shot.id, jobId: job.id });
-        return { story: await this.get(user.id, storyId), takeId };
+        }, { apiKeyId, idempotencyKey, storyTake: { storyId, target: "shot", targetId: shot.id } });
+        return { story: await this.get(user.id, storyId), takeId: takeId!, jobId: job.id };
     }
 
     /**
      * Starts a shot's voice line: its voiceover and dialogue (shotVoiceLine) read aloud in the story's voice and content
-     * language, a speech job (charged per character) recorded as one of the shot's voice takes. Reads the saved story.
+     * language, a speech job (charged per character) recorded atomically as one of the shot's voice takes.
      */
-    async generateVoiceLine(user: UserRow, storyId: string, shotId: string, { apiKeyId }: Options): Promise<{ story: StoryRecord; takeId: string }> {
-        const { catalog, jobs, store } = this.deps;
+    async generateVoiceLine(user: UserRow, storyId: string, shotId: string, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
+        const { catalog, jobs } = this.deps;
         const story = await this.get(user.id, storyId);
         const shot = story.scenes.flatMap((scene) => scene.shots).find((entry) => entry.id === shotId);
         if (!shot) throw new ApiError("NOT_FOUND");
@@ -493,18 +492,18 @@ export class StoryService {
         if (!text) throw new ApiError("VALIDATION_FAILED", { shotId: ["no_line"] });
         const model = catalog.get(storySpeechModel(catalog.publicEntries())?.id ?? "");
         if (!model?.enabled || model.kind !== "audio") throw new ApiError("MODEL_UNAVAILABLE");
-        const { job } = await jobs.create(user, { kind: "audio", modelId: model.id, text, voice: storyVoice(story), language: story.contentLocale }, { apiKeyId });
-        const takeId = await store.addStoryTake({ storyId, target: "voice", targetId: shot.id, jobId: job.id });
-        return { story: await this.get(user.id, storyId), takeId };
+        const { job, takeId } = await jobs.create(user, { kind: "audio", modelId: model.id, text, voice: shotVoice(story, shot), language: story.contentLocale }, {
+            apiKeyId, idempotencyKey, storyTake: { storyId, target: "voice", targetId: shot.id },
+        });
+        return { story: await this.get(user.id, storyId), takeId: takeId!, jobId: job.id };
     }
 
     /**
      * Starts a shot's clip: a video job (charged like any other) that animates the shot from its keyframe, following its
-     * description and camera, at the shot's length snapped to the model's, recorded as one of the shot's clip takes.
-     * Reads the saved story; doesn't change it.
+     * description and camera, at the shot's length snapped to the model's, recorded atomically as one of the shot's clip takes.
      */
-    async generateClip(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId }: Options): Promise<{ story: StoryRecord; takeId: string }> {
-        const { catalog, jobs, store } = this.deps;
+    async generateClip(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
+        const { catalog, jobs } = this.deps;
         const request = storyClipRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
         const scene = story.scenes.find((entry) => entry.shots.some((shot) => shot.id === shotId));
@@ -514,12 +513,176 @@ export class StoryService {
         if (!model?.enabled || model.kind !== "video" || !model.capabilities.includes("image_to_video_first")) throw new ApiError("MODEL_UNAVAILABLE");
         const firstFrame = await this.continueFrame(user, story, shot) ?? shot.keyframeAssetId;
         if (!firstFrame) throw new ApiError("VALIDATION_FAILED", { shotId: ["no_keyframe"] });
-        const { job } = await jobs.create(user, {
+        const { job, takeId } = await jobs.create(user, {
             kind: "video", modelId: model.id, prompt: clipPrompt(story, scene, shot, { note: request.note }), firstFrameAssetId: firstFrame,
             aspectRatio: aspectFor(model, story.aspect), durationSec: shotClipSeconds(model, shot), resolution: storyClipResolution(model), generateAudio: false,
-        }, { apiKeyId });
-        const takeId = await store.addStoryTake({ storyId, target: "clip", targetId: shot.id, jobId: job.id });
-        return { story: await this.get(user.id, storyId), takeId };
+        }, { apiKeyId, idempotencyKey, storyTake: { storyId, target: "clip", targetId: shot.id } });
+        return { story: await this.get(user.id, storyId), takeId: takeId!, jobId: job.id };
+    }
+
+    /**
+     * Starts a server-driven background batch (missing keyframes, voice lines, or clips — including `continue` chaining).
+     * Clients submit once and can safely close or lock their screen while the server paces jobs and sends a push on finish.
+     */
+    async startBatch(user: UserRow, storyId: string, input: unknown, _options: Options): Promise<{ story: StoryRecord; batch: StoryBatch }> {
+        const request = storyBatchRequestSchema.parse(input);
+        const story = await this.get(user.id, storyId);
+        const shots = storyShots(story);
+        const byId = new Map(shots.map((shot) => [shot.id, shot]));
+        const clippable = clippableShots(shots);
+        const eligible = (shot: Shot) => request.kind === "keyframe" ? shotNeedsKeyframe(shot)
+            : request.kind === "voice" ? shotNeedsVoice(shot)
+                : clippable.has(shot.id) && !shot.clipAssetId && !shotClipRunning(shot);
+        const shotIds = request.shotIds?.length
+            ? [...new Set(request.shotIds)].filter((id) => { const shot = byId.get(id); return Boolean(shot && eligible(shot)); })
+            : shots.filter(eligible).map((shot) => shot.id);
+        if (!shotIds.length) throw new ApiError("VALIDATION_FAILED", { shotIds: ["empty"] });
+        // Verify model availability up front so callers fail fast instead of queueing an impossible batch.
+        if (request.kind === "keyframe") this.imageModel(request.modelId);
+        else if (request.kind === "voice") {
+            const speech = this.deps.catalog.get(storySpeechModel(this.deps.catalog.publicEntries())?.id ?? "");
+            if (!speech?.enabled || speech.kind !== "audio") throw new ApiError("MODEL_UNAVAILABLE");
+        } else {
+            const video = this.deps.catalog.get(request.modelId ?? storyVideoModel(this.deps.catalog.publicEntries())?.id ?? "");
+            if (!video?.enabled || video.kind !== "video" || !video.capabilities.includes("image_to_video_first")) throw new ApiError("MODEL_UNAVAILABLE");
+        }
+        const batch = await this.deps.store.createStoryBatch({
+            storyId, userId: user.id, kind: request.kind, modelId: request.modelId, shotIds, notify: request.notify,
+        });
+        await this.advanceBatches();
+        const refreshed = await this.get(user.id, storyId);
+        const current = refreshed.batches.find((item) => item.id === batch.id) ?? storyBatchToContract(batch);
+        return { story: refreshed, batch: current };
+    }
+
+    async cancelBatch(user: UserRow, storyId: string, batchId: string): Promise<{ story: StoryRecord; batch: StoryBatch }> {
+        const canceled = await this.deps.store.cancelStoryBatch(user.id, storyId, batchId);
+        if (!canceled) throw new ApiError("NOT_FOUND");
+        return { story: await this.get(user.id, storyId), batch: storyBatchToContract(canceled) };
+    }
+
+    private advancing: Promise<void> | null = null;
+    private advanceAgain = false;
+
+    /** Advances every running server-side story batch, serialized so concurrent completions never double-queue shots. */
+    advanceBatches(): Promise<void> {
+        if (this.advancing) {
+            this.advanceAgain = true;
+            return this.advancing;
+        }
+        this.advancing = (async () => {
+            do {
+                this.advanceAgain = false;
+                const batches = await this.deps.store.runningStoryBatches();
+                for (const batch of batches) {
+                    await this.advanceBatch(batch).catch((error) => this.deps.log?.error("[stories] batch advance failed", { batchId: batch.id, error }));
+                }
+            } while (this.advanceAgain);
+        })().finally(() => {
+            this.advancing = null;
+        });
+        return this.advancing;
+    }
+
+    private async advanceBatch(batch: StoryBatchRow): Promise<void> {
+        const { store, push } = this.deps;
+        const user = await store.getUser(batch.userId);
+        if (!user || user.deletedAt || user.suspendedAt) {
+            await store.updateStoryBatch(batch.id, { completedShotIds: batch.completedShotIds, failedShotIds: batch.failedShotIds, status: "canceled" });
+            return;
+        }
+        const story = await store.getStory(batch.userId, batch.storyId);
+        if (!story) {
+            await store.updateStoryBatch(batch.id, { completedShotIds: batch.completedShotIds, failedShotIds: batch.failedShotIds, status: "canceled" });
+            return;
+        }
+        const shots = storyShots(story);
+        const byId = new Map(shots.map((shot) => [shot.id, shot]));
+        const done = new Set(batch.completedShotIds);
+        const failed = new Set(batch.failedShotIds);
+        const batchStartMs = Date.parse(batch.createdAt);
+        const takesOf = (shot: Shot) => batch.kind === "keyframe" ? shot.takes : batch.kind === "voice" ? shot.voiceTakes : shot.clipTakes;
+        const isDone = (shot: Shot) => batch.kind === "keyframe" ? Boolean(shot.keyframeAssetId) : batch.kind === "voice" ? Boolean(shot.voiceAssetId) : Boolean(shot.clipAssetId);
+
+        let runningCount = 0;
+        const pending: Shot[] = [];
+        for (const shotId of batch.shotIds) {
+            if (done.has(shotId) || failed.has(shotId)) continue;
+            const shot = byId.get(shotId);
+            if (!shot || isDone(shot)) {
+                done.add(shotId);
+                continue;
+            }
+            const takes = takesOf(shot);
+            if (takes.some(takeIsRunning)) {
+                runningCount++;
+                continue;
+            }
+            const recentFailure = takes.find((take) => (take.status === "failed" || take.status === "canceled") && Boolean(take.createdAt) && Date.parse(take.createdAt!) >= batchStartMs - 1000);
+            if (recentFailure) {
+                failed.add(shotId);
+                continue;
+            }
+            pending.push(shot);
+        }
+
+        let fatalError: StoryBatchRow["errorCode"];
+        for (const shot of pending) {
+            if (batch.kind === "clip" && shot.transition === "continue") {
+                const prev = continuesFrom(shots, shot);
+                if (prev && !prev.clipAssetId) {
+                    if (failed.has(prev.id) && !shot.keyframeAssetId) {
+                        failed.add(shot.id);
+                        continue;
+                    }
+                    // Previous clip is still running or pending ahead of this shot; wait until it finishes.
+                    if (batch.shotIds.includes(prev.id) || shotClipRunning(prev)) continue;
+                }
+            }
+            try {
+                if (batch.kind === "keyframe") {
+                    await this.generateKeyframe(user, story.id, shot.id, { modelId: batch.modelId }, { locale: user.locale });
+                } else if (batch.kind === "voice") {
+                    await this.generateVoiceLine(user, story.id, shot.id, { locale: user.locale });
+                } else {
+                    await this.generateClip(user, story.id, shot.id, { modelId: batch.modelId }, { locale: user.locale });
+                }
+                runningCount++;
+            } catch (error) {
+                if (error instanceof ApiError) {
+                    if (error.code === "RATE_LIMITED") break; // user concurrency slots full; wait for a running job to finish
+                    if (error.code === "INSUFFICIENT_CREDITS" || error.code === "MODEL_UNAVAILABLE" || error.code === "ACCOUNT_SUSPENDED") {
+                        fatalError = error.code;
+                        break;
+                    }
+                    // Isolated per-shot failure (e.g. MODERATION_BLOCKED, VALIDATION_FAILED): skip this shot and keep going.
+                    failed.add(shot.id);
+                    continue;
+                }
+                failed.add(shot.id);
+            }
+        }
+
+        const remaining = batch.shotIds.filter((id) => !done.has(id) && !failed.has(id)).length;
+        const finished = fatalError !== undefined || (remaining === 0 && runningCount === 0);
+        const status: StoryBatchRow["status"] = fatalError ? "failed" : finished ? (done.size === 0 && failed.size > 0 ? "failed" : "completed") : "running";
+        const updated = await store.updateStoryBatch(batch.id, {
+            completedShotIds: [...done],
+            failedShotIds: [...failed],
+            status,
+            errorCode: fatalError,
+        });
+        if (updated && finished && batch.notify && push) {
+            void push.storyBatchFinished({
+                userId: batch.userId,
+                storyId: story.id,
+                batchId: batch.id,
+                title: story.title || story.idea,
+                done: done.size,
+                total: batch.shotIds.length,
+                failed: failed.size,
+            });
+        }
     }
 
     /**
@@ -544,29 +707,30 @@ export class StoryService {
      * Starts the animatic: a render (animaticPlan) of every keyframe held for its shot with a slow zoom, its voice line
      * over it and captioned, priced like any render. Recorded as the story's animatic take; the video lands in the Library.
      */
-    async renderAnimatic(user: UserRow, storyId: string, input: unknown, options: Options): Promise<{ story: StoryRecord; takeId: string }> {
-        const { resolution } = storyAnimaticRequestSchema.parse(input);
+    async renderAnimatic(user: UserRow, storyId: string, input: unknown, options: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
+        const { resolution, notify } = storyAnimaticRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
-        return this.startRender(user, story, animaticPlan(story, resolution), "animatic", options);
+        return this.startRender(user, story, animaticPlan(story, resolution), "animatic", notify ?? true, options);
     }
 
     /**
      * Starts the story's render (storyRenderPlan): each shot's clip, or its held keyframe while it has none, with its
      * voice line and captions, priced like any render. Recorded as the story's render take; the video lands in the Library.
      */
-    async renderStory(user: UserRow, storyId: string, input: unknown, options: Options): Promise<{ story: StoryRecord; takeId: string }> {
-        const { resolution } = storyRenderRequestSchema.parse(input);
+    async renderStory(user: UserRow, storyId: string, input: unknown, options: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
+        const { resolution, notify } = storyRenderRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
-        return this.startRender(user, story, storyRenderPlan(story, resolution), "render", options);
+        return this.startRender(user, story, storyRenderPlan(story, resolution), "render", notify ?? true, options);
     }
 
-    private async startRender(user: UserRow, story: StoryRecord, plan: StoryRenderPlan | null, target: "animatic" | "render", { apiKeyId }: Options) {
+    private async startRender(user: UserRow, story: StoryRecord, plan: StoryRenderPlan | null, target: "animatic" | "render", notify: boolean, { apiKeyId, idempotencyKey }: Options) {
         if (!plan) throw new ApiError("VALIDATION_FAILED", { scenes: ["no_keyframes"] });
         // Without caption support it is still made, carried by its voice lines.
-        const request = this.deps.jobs.rendersCaptions ? plan.request : { ...plan.request, captions: [] };
-        const { job } = await this.deps.jobs.createRender(user, request, { apiKeyId });
-        const takeId = await this.deps.store.addStoryTake({ storyId: story.id, target, targetId: story.id, jobId: job.id });
-        return { story: await this.get(user.id, story.id), takeId };
+        const base = this.deps.jobs.rendersCaptions ? plan.request : { ...plan.request, captions: [] };
+        const { job, takeId } = await this.deps.jobs.createRender(user, { ...base, notify }, {
+            apiKeyId, idempotencyKey, storyTake: { storyId: story.id, target, targetId: story.id },
+        });
+        return { story: await this.get(user.id, story.id), takeId: takeId!, jobId: job.id };
     }
 
     /**
@@ -613,12 +777,13 @@ export class StoryService {
     async draftScript(user: UserRow, storyId: string, input: unknown, { apiKeyId }: Options): Promise<{ story: StoryRecord; credits: number }> {
         const { version } = storyScriptDraftRequestSchema.parse(input);
         const story = await this.current(user.id, storyId, version);
-        await this.moderate([story.idea, story.logline]);
+        await this.requireDraftCredits(user.id);
+        await this.moderate(user.id, apiKeyId, [story.idea, story.logline]);
         const { value: draft, credits } = await this.ask(user, {
             system: scriptPrompt(story), userText: story.idea, maxTokens: 4000, apiKeyId,
             parse: (reply) => parseScript(reply, story.targetSec), mock: () => mockScript(story),
         });
-        await this.moderate([
+        await this.moderate(user.id, apiKeyId, [
             draft.title, draft.logline, ...draft.cast.flatMap((character) => [character.name, character.description]),
             ...draft.locations.flatMap((location) => [location.name, location.description]), ...draft.scenes.flatMap((scene) => [scene.title, scene.summary]),
         ]);
@@ -658,12 +823,13 @@ export class StoryService {
         const video = videoModelId ? catalog.get(videoModelId) : undefined;
         if (videoModelId && (!video?.enabled || video.kind !== "video")) throw new ApiError("VALIDATION_FAILED", { videoModelId: ["not_found"] });
         const durations = video?.durationsSec?.length ? video.durationsSec : FALLBACK_CLIP_SECONDS;
-        await this.moderate([scene.title, scene.summary, note ?? ""]);
+        await this.requireDraftCredits(user.id);
+        await this.moderate(user.id, apiKeyId, [scene.title, scene.summary, note ?? ""]);
         const { value: shots, credits } = await this.ask(user, {
             system: shotsPrompt(story, scene, durations, note), userText: `${scene.title}\n${scene.summary}`, maxTokens: 6000, apiKeyId,
             parse: (reply) => parseShots(reply, durations, story.cast), mock: () => mockShots(story, scene, durations),
         });
-        await this.moderate(shots.flatMap((shot) => [shot.description, shot.camera, shot.dialogue ?? "", shot.voiceover ?? ""]));
+        await this.moderate(user.id, apiKeyId, shots.flatMap((shot) => [shot.description, shot.camera, shot.dialogue ?? "", shot.voiceover ?? ""]));
         const updated = await this.write({ userId: user.id, storyId, version, sceneShots: { sceneId, shots: shots.map((shot) => ({ ...shot, id: newId("sh") })) } });
         return { story: updated, credits };
     }
@@ -701,9 +867,18 @@ export class StoryService {
         if (ids.some((id) => !found.some((asset) => asset.id === id && asset.kind === kind))) throw new ApiError("VALIDATION_FAILED", { [field]: ["not_found"] });
     }
 
-    private async moderate(texts: string[]) {
+    private async requireDraftCredits(userId: string) {
+        const { catalog, store } = this.deps;
+        const model = catalog.get(DRAFT_MODEL);
+        const provider = model?.enabled ? catalog.chat(model.provider) : undefined;
+        if (!model || !provider) throw new ApiError("MODEL_UNAVAILABLE");
+        if (provider.mode === "mock") return;
+        if ((await store.balance(userId)).available <= 0) throw new ApiError("INSUFFICIENT_CREDITS");
+    }
+
+    private async moderate(userId: string, apiKeyId: string | undefined, texts: string[]) {
         const written = texts.filter(Boolean).join("\n");
-        if (written && !(await this.deps.moderator.checkPrompt(written)).allowed) throw new ApiError("MODERATION_BLOCKED");
+        if (written && !(await this.deps.moderator.checkPrompt(written, userId, apiKeyId)).allowed) throw new ApiError("MODERATION_BLOCKED");
     }
 
     /** One JSON request to the drafting model, charged by tokens; the mock provider answers for free. */

@@ -17,6 +17,11 @@ export const MAX_API_KEYS = 20;
 /** Credits a key may spend in all; null means no cap beyond the account's balance. */
 export const apiKeyCreditLimitSchema = z.number().int().positive().max(10_000_000).nullable();
 
+/** Lifetimes the apps offer for a new key, in days; the API takes any whole number of days up to the longest. */
+export const API_KEY_EXPIRY_DAYS = [30, 90, 365] as const;
+/** Days from now until the key stops working (API_KEY_EXPIRED); null: it never expires. */
+export const apiKeyExpiresInDaysSchema = z.number().int().min(1).max(365).nullable();
+
 export const apiKeySchema = z.object({
     id: z.string(),
     /** "key": a personal API key. "app": an app connected through OAuth. */
@@ -32,6 +37,8 @@ export const apiKeySchema = z.object({
     creditsUsed: z.number().int().nonnegative(),
     createdAt: z.string(),
     lastUsedAt: z.string().optional(),
+    /** When a personal key stops working; absent: never. Apps have none (their tokens expire on their own). */
+    expiresAt: z.string().optional(),
 });
 export type ApiKey = z.infer<typeof apiKeySchema>;
 
@@ -41,6 +48,7 @@ const apiKeyNameSchema = z.string().trim().min(1).max(64);
 export const createApiKeySchema = z.object({
     name: apiKeyNameSchema,
     creditLimit: apiKeyCreditLimitSchema.default(null),
+    expiresInDays: apiKeyExpiresInDaysSchema.default(null),
 });
 export type CreateApiKey = z.infer<typeof createApiKeySchema>;
 
@@ -48,6 +56,8 @@ export type CreateApiKey = z.infer<typeof createApiKeySchema>;
 export const updateApiKeySchema = z.object({
     name: apiKeyNameSchema.optional(),
     creditLimit: apiKeyCreditLimitSchema.optional(),
+    /** Sets a new expiry counted from now (an expired key works again), or null for none. Keys only, not apps. */
+    expiresInDays: apiKeyExpiresInDaysSchema.optional(),
 });
 export type UpdateApiKey = z.infer<typeof updateApiKeySchema>;
 

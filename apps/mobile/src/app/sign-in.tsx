@@ -14,7 +14,7 @@ const RESEND_AFTER_SEC = 60;
  * exception is the store reviewers' account (REVIEW_EMAIL), which signs in with a password.
  */
 export default function SignInScreen() {
-    const { t, i18n } = useTranslation(["mobile", "errors"]);
+    const { t, i18n } = useTranslation(["mobile", "common", "errors"]);
     const theme = useTheme();
     const router = useRouter();
     const auth = useAuth();
@@ -27,6 +27,7 @@ export default function SignInScreen() {
     const [problem, setProblem] = useState<AuthProblem>();
     const [resendAt, setResendAt] = useState(0);
     const [now, setNow] = useState(Date.now());
+    const lastAutoSubmitted = useRef("");
 
     // Signed in (here or elsewhere): close the sheet and go back to what the user was doing.
     useEffect(() => {
@@ -58,12 +59,21 @@ export default function SignInScreen() {
     const requestCode = () => run(async () => {
         if (!EMAIL.test(trimmed)) throw { code: "email_address_invalid" };
         await sendCode(trimmed, i18n.language);
+        lastAutoSubmitted.current = "";
         setStep("code");
         setCode("");
         setResendAt(Date.now() + RESEND_AFTER_SEC * 1000);
         setNow(Date.now());
     });
-    const submitCode = () => run(() => verifyCode(trimmed, code.trim()));
+    const submitCode = (token = code) => run(() => verifyCode(trimmed, token.trim()));
+    const handleCodeChange = (raw: string) => {
+        const digits = raw.replace(/\D/g, "");
+        setCode(digits);
+        if (digits.length === 6 && !busy && lastAutoSubmitted.current !== digits) {
+            lastAutoSubmitted.current = digits;
+            void submitCode(digits);
+        }
+    };
     // The store reviewers' account signs in with a password instead of an emailed code.
     const withPassword = !!REVIEW_EMAIL && trimmed === REVIEW_EMAIL;
     const submitPassword = () => run(() => signInWithPassword(trimmed, password));
@@ -71,6 +81,7 @@ export default function SignInScreen() {
     const inputStyle = { color: theme.text, fontSize: 17, backgroundColor: theme.surfaceMuted, borderRadius: radius.md, padding: space.md } as const;
 
     return <Screen>
+        <Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{t("common:app.tagline")}</Text>
         <Card>
             {step === "email" ? <>
                 <Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{withPassword ? t("auth.passwordIntro") : t("auth.intro")}</Text>
@@ -118,7 +129,7 @@ export default function SignInScreen() {
                 <Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{t("auth.codeSent", { email: trimmed })}</Text>
                 <TextInput
                     value={code}
-                    onChangeText={(value) => setCode(value.replace(/\D/g, ""))}
+                    onChangeText={handleCodeChange}
                     placeholder="000000"
                     placeholderTextColor={theme.textMuted}
                     accessibilityLabel={t("auth.codeLabel")}
@@ -135,7 +146,7 @@ export default function SignInScreen() {
                 <TextButton label={waitSec ? t("auth.resendIn", { seconds: waitSec }) : t("auth.resend")} disabled={busy || waitSec > 0} onPress={() => void requestCode()} />
                 <TextButton label={t("auth.changeEmail")} disabled={busy} onPress={() => { setStep("email"); setProblem(undefined); }} />
             </>}
-            {problem ? <Text accessibilityLiveRegion="polite" style={{ color: theme.text, fontSize: 14, textAlign: "center" }}>
+            {problem ? <Text accessibilityLiveRegion="polite" style={{ color: theme.danger, fontSize: 14, textAlign: "center" }}>
                 {problem === "network" ? t("errors:NETWORK") : t(`auth.problems.${problem === "codeInvalid" && withPassword && step === "email" ? "passwordInvalid" : problem}`)}
             </Text> : null}
         </Card>

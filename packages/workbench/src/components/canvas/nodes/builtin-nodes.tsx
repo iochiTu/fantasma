@@ -20,14 +20,15 @@ import { t } from "@workbench/lib/i18n";
 const iconClass = "size-4";
 
 const BUILTIN_DEFINITIONS: CanvasNodeDefinition[] = ([
-    { type: CanvasNodeType.Text, title: "Text", description: "Scripts, ad copy, brand copy", icon: <FileText className={iconClass} />, Content: TextContent, contentOverflow: "visible", useBuiltinPanel: { mode: "text" }, autoOpenPanel: true },
-    { type: CanvasNodeType.Image, title: "Image", description: "Posters, illustrations, product shots", icon: <ImageIcon className={iconClass} />, Content: ImageContent, contentOverflow: "visible", appearance: (node: ReadonlyCanvasNode) => node.metadata?.storageKey || node.metadata?.content ? { background: "transparent", border: "none", bottomGradient: false } : { background: "fill", border: "normal", bottomGradient: true }, minimapColor: "#10b981", keepAspectRatio: (node: ReadonlyCanvasNode) => !node.metadata?.freeResize, useBuiltinPanel: { mode: "image" } },
-    { type: CanvasNodeType.Video, title: "Video", description: "Short films, motion ads, animation", icon: <Video className={iconClass} />, Content: MediaContent, appearance: (node: ReadonlyCanvasNode) => ({ background: hasNodeMedia(node) ? "transparent" : "fill", border: "normal", bottomGradient: !hasNodeMedia(node) }), minimapColor: "#f97316", keepAspectRatio: () => true, useBuiltinPanel: { mode: "video" } },
-    { type: CanvasNodeType.Audio, title: "Audio", description: "Voice-over, music, sound effects", icon: <Music2 className={iconClass} />, Content: MediaContent, appearance: (node: ReadonlyCanvasNode) => ({ background: "fill", border: "normal", bottomGradient: !hasNodeMedia(node) }), minimapColor: "#a855f7", useBuiltinPanel: { mode: "audio" } },
-    { type: CanvasNodeType.Group, title: "Group", description: "Group several nodes together", icon: <Group className={iconClass} />, Content: GroupContent, minimapColor: "#94a3b8" },
-] satisfies Omit<CanvasNodeDefinition, "defaultSize">[]).map((def) => {
+    { type: CanvasNodeType.Text, icon: <FileText className={iconClass} />, Content: TextContent, contentOverflow: "visible", useBuiltinPanel: { mode: "text" }, autoOpenPanel: true },
+    { type: CanvasNodeType.Image, icon: <ImageIcon className={iconClass} />, Content: ImageContent, contentOverflow: "visible", appearance: (node: ReadonlyCanvasNode) => node.metadata?.storageKey || node.metadata?.content ? { background: "transparent", border: "none", bottomGradient: false } : { background: "fill", border: "normal", bottomGradient: true }, minimapColor: "#10b981", keepAspectRatio: (node: ReadonlyCanvasNode) => !node.metadata?.freeResize, useBuiltinPanel: { mode: "image" } },
+    { type: CanvasNodeType.Video, icon: <Video className={iconClass} />, Content: MediaContent, appearance: (node: ReadonlyCanvasNode) => ({ background: hasNodeMedia(node) ? "transparent" : "fill", border: "normal", bottomGradient: !hasNodeMedia(node) }), minimapColor: "#f97316", keepAspectRatio: () => true, useBuiltinPanel: { mode: "video" } },
+    { type: CanvasNodeType.Audio, icon: <Music2 className={iconClass} />, Content: MediaContent, appearance: (node: ReadonlyCanvasNode) => ({ background: "fill", border: "normal", bottomGradient: !hasNodeMedia(node) }), minimapColor: "#a855f7", useBuiltinPanel: { mode: "audio" } },
+    { type: CanvasNodeType.Group, icon: <Group className={iconClass} />, Content: GroupContent, minimapColor: "#94a3b8" },
+] satisfies Omit<CanvasNodeDefinition, "defaultSize" | "title">[]).map((def) => {
     const spec = NODE_SPECS[def.type];
-    return { ...def, title: spec.title, defaultSize: { width: spec.width, height: spec.height }, defaultMetadata: spec.metadata };
+    // The registry resolves localized descriptions when the creation menu is displayed.
+    return { ...def, get title() { return spec.title; }, defaultSize: { width: spec.width, height: spec.height }, defaultMetadata: spec.metadata };
 });
 
 let registered = false;

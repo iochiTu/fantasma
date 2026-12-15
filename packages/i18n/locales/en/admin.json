@@ -49,7 +49,8 @@
       "unknown": "Sign-in failed. Try again."
     },
     "notStaff": "This account isn't staff. Ask an admin to give it a role, then sign in again.",
-    "suspended": "This account is suspended."
+    "suspended": "This account is suspended.",
+    "sessionExpired": "Your session expired. Sign in again to continue."
   },
   "common": {
     "refresh": "Refresh",
@@ -81,7 +82,9 @@
     "showChart": "Show as chart",
     "date": "Date",
     "total": "Total",
-    "legend": "Legend"
+    "legend": "Legend",
+    "time": "Time",
+    "empty": "No data in this range"
   },
   "overview": {
     "title": "Overview",
@@ -103,23 +106,44 @@
       "revenueNone": "No sales",
       "purchases_one": "{{formatted}} paid · {{refunded}} refunded",
       "purchases_other": "{{formatted}} paid · {{refunded}} refunded",
-      "openJobs": "Running now",
+      "openJobs": "Queued and running",
       "openReports": "Open reports",
       "suspended_one": "{{formatted}} suspended",
-      "suspended_other": "{{formatted}} suspended"
+      "suspended_other": "{{formatted}} suspended",
+      "providerCost": "Provider cost",
+      "margin": "{{margin}} after provider costs (USD sales)",
+      "marginNone": "No USD sales to compare",
+      "priced": "{{priced}} of {{total}} finished requests priced"
     },
     "charts": {
-      "tokens": "Tokens per day",
-      "credits": "Credits spent per day",
-      "activeUsers": "Active users per day",
-      "jobs": "Generations per day"
+      "tokens": "Tokens",
+      "credits": "Credits spent",
+      "activeUsers": "Active users",
+      "jobs": "Generations",
+      "perDay": "{{title}} per day",
+      "perHour": "{{title}} per hour",
+      "failureRate": "Failure rate",
+      "signups": "Sign-ups",
+      "textRequests": "Text requests",
+      "providerCost": "Provider cost"
     },
     "series": {
       "prompt": "Input tokens",
       "completion": "Output tokens",
       "credits": "Credits spent",
       "activeUsers": "Active users",
-      "jobs": "Generations"
+      "jobs": "Generations",
+      "failureRate": "Failed generations and text requests",
+      "signups": "Sign-ups",
+      "textRequests": "Text requests",
+      "providerCost": "Provider cost"
+    },
+    "delta": {
+      "up": "Up {{pct}}",
+      "down": "Down {{pct}}",
+      "same": "No change",
+      "new": "New",
+      "vs": "vs. the period before"
     }
   },
   "usage": {
@@ -139,7 +163,9 @@
       "promptTokens": "Input tokens",
       "completionTokens": "Output tokens",
       "credits": "Credits",
-      "share": "Share of credits"
+      "share": "Share of credits",
+      "cost": "Provider cost",
+      "costHint": "What the providers reported charging, for the requests they priced."
     },
     "totals": "All",
     "kinds": {
@@ -231,6 +257,8 @@
     },
     "keyRevoked": "Revoked",
     "keyLive": "Live",
+    "keyExpired": "Expired",
+    "keyExpires": "Expires {{date}}",
     "noLimit": "No cap",
     "purchases": "Purchases",
     "activity": "Staff actions on this account",
@@ -284,7 +312,10 @@
       "kind": "Kind",
       "model": "Model id",
       "user": "Account id",
-      "id": "Job id"
+      "id": "Job id",
+      "provider": "Provider",
+      "errorCode": "Error code",
+      "apiKey": "API key id"
     },
     "columns": {
       "time": "Started",
@@ -309,7 +340,9 @@
     "held": "Held {{credits}}",
     "viaKey": "Through an API key or app",
     "tasks": "Provider calls",
-    "taskLine": "#{{idx}} on {{provider}} · {{status}} · {{attempts}} tries",
+    "details": "Details for generation {{id}}",
+    "taskLine_one": "#{{idx}} on {{provider}} · {{status}} · {{count}} try",
+    "taskLine_other": "#{{idx}} on {{provider}} · {{status}} · {{count}} tries",
     "cancel": "Stop this generation",
     "canceling": "Stopping…",
     "cancelConfirm": "Stop it? Finished outputs are kept and charged; the rest of the hold goes back to the account."
@@ -326,7 +359,8 @@
       "completionTokens": "Output tokens",
       "credits": "Credits",
       "duration": "Took",
-      "status": "Status"
+      "status": "Status",
+      "purpose": "Purpose"
     },
     "estimated": "Estimated",
     "estimatedHint": "The provider sent no token count, so it was estimated from the text.",
@@ -334,6 +368,12 @@
       "succeeded": "Succeeded",
       "failed": "Failed",
       "canceled": "Stopped"
+    },
+    "purpose": {
+      "chat": "Chat",
+      "prompt": "Prompt check",
+      "image": "Image check",
+      "video": "Video check"
     }
   },
   "reports": {
@@ -360,6 +400,9 @@
     "details": "What they said",
     "noDetails": "No details given",
     "fileGone": "The file has been deleted.",
+    "sensitiveNotice": "Reported media hidden by default",
+    "revealMedia": "Reveal media",
+    "hideMedia": "Hide media",
     "closedBy": "{{status}} by {{user}} on {{date}}",
     "note": "Note (optional)",
     "removeFile": "Delete the file too",
@@ -405,14 +448,24 @@
       "jobCancel": "Stopped generation",
       "reportResolve": "Resolved report",
       "reportDismiss": "Dismissed report",
-      "assetRemove": "Deleted reported file"
+      "assetRemove": "Deleted reported file",
+      "keyRevoke": "Revoked access",
+      "purchaseRefund": "Requested payment refund",
+      "reportRefund": "Returned job credits",
+      "modelToggle": "Changed model availability"
     },
     "detail": {
       "delta": "{{delta}} credits",
       "note": "Note: {{note}}",
       "reason": "Reason: {{reason}}",
       "role": "{{from}} → {{to}}",
-      "model": "Model: {{model}}"
+      "model": "Model: {{model}}",
+      "enabled": "Turned on",
+      "disabled": "Turned off"
+    },
+    "filters": {
+      "actor": "Staff account id",
+      "target": "Account id"
     }
   },
   "system": {
@@ -463,5 +516,73 @@
     "built_in_admin": "This admin comes from the API's settings and can't be changed here.",
     "required": "Fill this in.",
     "invalid": "This value isn't valid."
+  },
+  "ops": {
+    "revoke": "Revoke access",
+    "revokeInfo": "Revoke {{name}} ({{id}})? Requests using this credential will stop working.",
+    "reporter": "Reporter",
+    "owner": "File owner",
+    "job": "Job",
+    "refundCredits": "Return credits",
+    "creditInfo": "Return all {{amount}} credits for job {{id}}? Each job can be reimbursed once.",
+    "refund": "Refund payment",
+    "refundInfo": "Refund {{amount}} for {{id}} through Stripe? This removes {{credits}} credits once confirmed and may leave a negative balance.",
+    "pending": "Stripe is processing the refund for {{id}}.",
+    "vision": "Media moderation",
+    "db": "Database read (ms)",
+    "pool": "Waiting for a connection",
+    "bucket": "Bucket reachable",
+    "worker": "Last worker pass",
+    "lag": "Oldest queued job (s)",
+    "renders": "Render failures · 24h",
+    "cleanup": "Files waiting to be removed",
+    "cleanupFailing_one": "{{count}} failing",
+    "cleanupFailing_other": "{{count}} failing",
+    "cleanupOldest": "Oldest waiting since",
+    "health": "Provider health",
+    "healthHint": "Completed requests only. Job latency includes queue and processing time.",
+    "rate": "Failure rate",
+    "latency": "P95 (ms)",
+    "enable": "Enable",
+    "disable": "Disable",
+    "workerStale": "Stalled",
+    "window": "Window",
+    "lastHours_one": "Last hour",
+    "lastHours_other": "Last {{count}} hours",
+    "capabilities": "Capabilities",
+    "resolutions": "Resolutions",
+    "durations": "Lengths",
+    "aspects": "Aspect ratios",
+    "references": "Reference images",
+    "notConfigured": "No provider configured",
+    "disableInfo": "Turn off {{name}} for new requests? Jobs already running finish normally.",
+    "enableInfo": "Turn {{name}} back on for new requests?",
+    "price": {
+      "title": "Price",
+      "image": "{{credits}} credits per image",
+      "megapixel": "{{credits}} credits per megapixel",
+      "second": "Credits per second: {{rates}}",
+      "character": "{{credits}} credits per 1,000 characters",
+      "token": "{{input}} in / {{output}} out credits per million tokens"
+    },
+    "spend": {
+      "title": "Provider spend",
+      "normal": "Normal",
+      "high": "Unusually high",
+      "last24h": "Last 24 hours",
+      "usual": "Usual day (7-day average)",
+      "rule": "Alert",
+      "ruleOn": "Above {{ratio}}× the usual day and at least {{minimum}}",
+      "ruleOff": "Off",
+      "hint": "Counts only what providers report charging. An alert is logged as an error, which reaches Sentry when it is set up."
+    }
+  },
+  "filters": {
+    "dates": "Dates",
+    "from": "From",
+    "to": "To",
+    "export": "Export CSV",
+    "exporting": "Exporting…",
+    "exportHint": "The rows these filters match, newest first, up to 5,000. Account ids, without emails or prompts."
   }
 }

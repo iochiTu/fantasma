@@ -1,3 +1,4 @@
+import { resources } from "@fantasmai/i18n/admin";
 import { createI18n, isLocale, negotiateLocale, type Locale } from "@fantasmai/i18n";
 import { initReactI18next } from "react-i18next";
 
@@ -11,7 +12,7 @@ export function chosenLocale(): Locale | null {
 
 const browserLocale = () => negotiateLocale(navigator.languages ?? [navigator.language]);
 
-export const i18n = createI18n({ locale: chosenLocale() ?? browserLocale(), namespaces: ["common", "errors", "admin"], plugins: [initReactI18next] });
+export const i18n = createI18n({ locale: chosenLocale() ?? browserLocale(), resources, plugins: [initReactI18next] });
 
 export function setLocale(locale: Locale | null) {
     if (locale) localStorage.setItem(KEY, locale);

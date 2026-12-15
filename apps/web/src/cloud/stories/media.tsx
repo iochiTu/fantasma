@@ -11,10 +11,10 @@ export function Frame({ aspect, className = "", children }: { aspect: AspectRati
     return <div className={`relative flex items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground ${ASPECT_CLASS[aspect]} ${className}`}>{children}</div>;
 }
 
-export function AssetImage({ assetId, aspect, running = false, alt, className }: { assetId?: string; aspect: AspectRatio; running?: boolean; alt: string; className?: string }) {
+export function AssetImage({ assetId, aspect, running = false, alt, className, thumb = false }: { assetId?: string; aspect: AspectRatio; running?: boolean; alt: string; className?: string; thumb?: boolean }) {
     const asset = useAsset(assetId);
     return <Frame aspect={aspect} className={className}>
-        {asset ? <img src={asset.url} alt={alt} className="size-full object-cover" draggable={false} />
+        {asset ? <img src={thumb ? (asset.thumbnailUrl ?? asset.url) : asset.url} alt={alt} className="size-full object-cover" draggable={false} />
             : running || assetId ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <ImageIcon className="size-5" aria-hidden />}
     </Frame>;
 }
@@ -38,18 +38,20 @@ export function TakeTile({ take, kind, aspect, disabled, onPick }: { take: Take;
     const label = ready ? t(take.selected ? "cloud.stories.inUse" : "cloud.stories.useTake") : t(`story:status.${take.status}`);
     return <button type="button" title={label} aria-label={label} aria-pressed={take.selected} disabled={disabled || !ready || take.selected} onClick={onPick}
         className={`relative w-28 shrink-0 rounded-md outline-offset-2 disabled:cursor-default ${take.selected ? "outline-2 outline-primary" : "hover:opacity-85"}`}>
-        {ready ? <AssetImage assetId={kind === "keyframe" ? take.assetId : undefined} aspect={aspect} alt="" />
+        {ready ? <AssetImage assetId={kind === "keyframe" ? take.assetId : undefined} aspect={aspect} alt="" thumb />
             : <Frame aspect={aspect}>{running ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <TriangleAlert className="size-4" aria-hidden />}</Frame>}
         {kind === "clip" && ready ? <ClipThumb assetId={take.assetId!} /> : null}
         {take.selected ? <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="size-3" aria-hidden /></span> : null}
     </button>;
 }
 
-/** A clip take shows its first frame: the video itself, paused at the start. */
+/** A clip take shows its server-generated poster frame (falling back to the video's first frame). */
 function ClipThumb({ assetId }: { assetId: string }) {
     const asset = useAsset(assetId);
     return <span className="absolute inset-0 overflow-hidden rounded-md">
-        {asset ? <video src={`${asset.url}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover" /> : null}
+        {asset?.thumbnailUrl
+            ? <img src={asset.thumbnailUrl} alt="" draggable={false} className="size-full object-cover" />
+            : asset ? <video src={`${asset.url}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover" /> : null}
         <span className="absolute bottom-1 left-1 flex size-5 items-center justify-center rounded-full bg-black/60 text-white"><Play className="size-3" aria-hidden /></span>
     </span>;
 }

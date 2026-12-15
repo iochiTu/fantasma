@@ -6,7 +6,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { AppState, Linking, Platform } from "react-native";
 import { api } from "./api";
-import { useAuth } from "./auth";
+import { onAccountChange, useAuth } from "./auth";
 import { i18n } from "./i18n";
 
 /**
@@ -77,6 +77,7 @@ export function usePushPermission(): PushPermission {
 
 /** What the API last heard from this phone, so the same registration isn't sent twice. */
 let sent: { token: string; account: string; locale: string } | null = null;
+onAccountChange(() => { sent = null; });
 
 /**
  * Registers this phone for the signed-in account. With `ask`, shows the system prompt if the user hasn't

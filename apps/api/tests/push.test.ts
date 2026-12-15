@@ -181,3 +181,38 @@ test("Expo's push service gets the messages in batches, with the access token, a
     const down = expoPushSender({ fetch: async () => new Response("nope", { status: 503 }) });
     await assert.rejects(down.send([message(token("a"))]), /HTTP 503/);
 });
+
+test("failed Story renders deep-link to /story/:id instead of /short-story", async () => {
+    const sender = fakeSender();
+    const s = setup({
+        pushSender: sender,
+        renderer: { maxConcurrent: 1, captions: false, async render() { throw new Error("boom"); } },
+    });
+    const me = await s.services.store.ensureUser({ externalId: "dev:alice01", locale: "en", signupCredits: 100 });
+    await saveDevice(s, { token: token("story"), platform: "ios", locale: "en" });
+    const img = await s.services.store.createAsset({
+        id: "a_kf1", userId: me.id, kind: "image", contentType: "image/png", storageKey: "k", bytes: 4, width: 100, height: 100, source: "generated", parentAssetIds: [],
+    });
+    const created = await s.services.store.createStory(me.id, {
+        projectId: null, title: "Moon", idea: "Moon", format: "long", aspect: "16:9", targetSec: 60, contentLocale: "en", logline: "", step: "storyboard", style: { preset: "cinematic", palette: "", lighting: "", lens: "", negative: "", refAssetIds: [] }, cast: [], locations: [],
+    });
+    const scripted = await s.services.store.writeStory({
+        userId: me.id, storyId: created.id, version: created.version,
+        scenes: [{ id: "sc_1", title: "S1", summary: "", shots: [{ id: "sh_1", description: "Shot", camera: "", durationSec: 4, characterIds: [], transition: "cut" }] }],
+    });
+    assert.ok(scripted.ok);
+    const picked = await s.services.store.writeStory({
+        userId: me.id, storyId: created.id, version: scripted.story.version,
+        shotPick: { shotId: "sh_1", keyframeAssetId: img.id },
+    });
+    assert.ok(picked.ok);
+    const rendered = await s.post(`/v1/stories/${created.id}/render`, {});
+    assert.equal(rendered.status, 202);
+    for (let i = 0; i < 6; i++) {
+        await s.advance(60_000);
+        await s.services.runner.rendersDone();
+    }
+    await s.services.push.idle();
+    assert.equal(sender.sent.length, 1);
+    assert.equal(sender.sent[0]!.data.path, `/story/${created.id}`);
+});

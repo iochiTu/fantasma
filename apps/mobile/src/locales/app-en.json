@@ -1,4 +1,5 @@
 {
   "CFBundleDisplayName": "Fantasmai",
-  "NSPhotoLibraryAddUsageDescription": "Fantasmai saves the images and videos you create to your photo library."
+  "NSPhotoLibraryAddUsageDescription": "Fantasmai saves the images and videos you create to your photo library.",
+  "NSPhotoLibraryUsageDescription": "Fantasmai accesses your photo library so you can pick reference images for your creations."
 }

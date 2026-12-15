@@ -141,7 +141,9 @@
       ],
       "./plugins/android-launch-mode.js",
       "expo-font",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-image",
+      ["expo-audio", { "microphonePermission": false, "recordAudioAndroid": false, "enableBackgroundPlayback": false }]
     ]
   }
 }

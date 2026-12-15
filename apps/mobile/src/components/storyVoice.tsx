@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
-    SPEECH_VOICES, animaticPlan, shotNeedsVoice, shotVoiceLine, speechCredits, storyVoice, takeIsRunning, type ModelCatalogEntry, type Shot, type SpeechVoice, type StoryRecord,
+    SPEECH_VOICES, animaticPlan, shotNeedsVoice, shotVoiceLine, speechCredits, storyVoice, voiceSampleId, takeIsRunning, type ModelCatalogEntry, type Shot, type SpeechVoice, type StoryRecord,
 } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
@@ -8,9 +8,10 @@ import { useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
-import { storyChanged, useAsset } from "../queries";
+import { storyChanged, useAsset, useMe } from "../queries";
 import { space, useTheme } from "../theme";
-import { ClipPlayer } from "./media";
+import { BuyCreditsLink } from "./credits";
+import { AssetAudioPlayer, ClipPlayer, MediaActions } from "./media";
 import { Failure } from "./story";
 import { Card, Chip, PrimaryButton, Row, TextButton } from "./ui";
 
@@ -48,14 +49,17 @@ export function VoiceCard({ story, shots, model, running, waiting, onStart, onSt
 }) {
     const { t, i18n } = useTranslation(["mobile", "common", "errors"]);
     const theme = useTheme();
+    const available = useMe().data?.credits.available;
     const [confirm, setConfirm] = useState(false);
     const number = (value: number) => formatNumber(i18n.language, value);
     const voice = storyVoice(story);
+    const sampleId = voiceSampleId(story, voice);
     const lined = shots.filter((shot) => shotVoiceLine(shot));
     const done = lined.filter((shot) => shot.voiceAssetId).length;
     const missing = shots.filter(needsVoice);
     const busy = running > 0 || waiting > 0;
     const credits = voiceCost(model, missing);
+    const short = credits !== undefined && available !== undefined && available < credits;
     const pick = useMutation({
         mutationFn: (next: SpeechVoice) => api.updateStory(story.id, { version: story.version, style: { ...story.style, voice: next } }),
         onMutate: () => onFailure(undefined),
@@ -71,6 +75,7 @@ export function VoiceCard({ story, shots, model, running, waiting, onStart, onSt
             {SPEECH_VOICES.map((id) => <Chip key={id} label={t(VOICE_KEYS[id])} selected={id === voice}
                 onPress={() => { if (id !== voice && !pick.isPending && !busy) pick.mutate(id); }} />)}
         </Row>
+        {sampleId ? <AssetAudioPlayer assetId={sampleId} label={t(VOICE_KEYS[voice])} /> : null}
         {lined.length ? <Text style={{ color: theme.text, fontSize: 15, fontWeight: "600" }}>{t("story.voiceDone", { done: number(done), total: number(lined.length) })}</Text>
             : <Text style={{ color: theme.textMuted, fontSize: 14 }}>{t("story.voiceNone")}</Text>}
         {busy ? <>
@@ -84,7 +89,11 @@ export function VoiceCard({ story, shots, model, running, waiting, onStart, onSt
             <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>
                 {[credits === undefined ? "" : t("story.makeKeyframesCost", { credits: t("common:credits.amount", { count: credits }) }), t("story.makeKeyframesHint")].filter(Boolean).join(" ")}
             </Text>
-            <PrimaryButton label={t("story.startKeyframes")} onPress={() => { setConfirm(false); onStart(missing.map((shot) => shot.id)); }} />
+            {short ? <>
+                <Text style={{ color: theme.danger, fontSize: 13, textAlign: "center" }}>{t("errors:INSUFFICIENT_CREDITS")}</Text>
+                <BuyCreditsLink />
+            </> : null}
+            <PrimaryButton label={t("story.startKeyframes")} disabled={short} onPress={() => { setConfirm(false); onStart(missing.map((shot) => shot.id)); }} />
             <TextButton label={t("common:actions.cancel")} onPress={() => setConfirm(false)} />
         </> : <PrimaryButton label={t("story.makeVoiceLines", { count: missing.length })} disabled={!model} onPress={() => setConfirm(true)} />
             : null}
@@ -119,6 +128,7 @@ export function ShotVoice({ story, shot, model, onFailure }: { story: StoryRecor
                 : <Ionicons name={shot.voiceAssetId ? "checkmark-circle" : "mic-outline"} size={16} color={theme.textMuted} />}
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>{status}</Text>
         </View>
+        {shot.voiceAssetId ? <AssetAudioPlayer assetId={shot.voiceAssetId} label={t("story.voiceLine")} /> : null}
         <TextButton
             label={read.isPending ? t("story.startingSheet") : amount ? t(again ? "story.readLineAgain" : "story.readLine", { credits: amount }) : t(again ? "story.readLineAgainPlain" : "story.readLinePlain")}
             disabled={read.isPending || running || !model} onPress={() => read.mutate()} />
@@ -165,11 +175,14 @@ export function AnimaticCard({ story, busy, reload }: { story: StoryRecord; busy
     </Card>;
 }
 
-/** A story video (the animatic or the render), with sound, once the user starts it. */
+/** A story video (the animatic or the render), with sound and inline Save/Share/Report actions. */
 export function StoryVideo({ assetId, aspectRatio, label }: { assetId: string; aspectRatio: number; label: string }) {
     const asset = useAsset(assetId).data?.asset;
     if (!asset) return <ActivityIndicator />;
-    return <View style={{ width: aspectRatio < 1 ? "60%" : "100%", alignSelf: "center" }}>
-        <ClipPlayer key={asset.id} url={asset.url} aspectRatio={asset.width && asset.height ? asset.width / asset.height : aspectRatio} label={label} sound />
+    return <View style={{ gap: space.sm }}>
+        <View style={{ width: aspectRatio < 1 ? "60%" : "100%", alignSelf: "center" }}>
+            <ClipPlayer key={asset.id} url={asset.url} aspectRatio={asset.width && asset.height ? asset.width / asset.height : aspectRatio} label={label} sound />
+        </View>
+        <MediaActions asset={asset} />
     </View>;
 }

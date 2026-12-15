@@ -54,11 +54,45 @@
     "available": "{{credits}} available",
     "held": "{{credits}} reserved for running jobs",
     "packName_one": "{{credits}} Fantasmai credit",
-    "packName_other": "{{credits}} Fantasmai credits"
+    "packName_other": "{{credits}} Fantasmai credits",
+    "openBilling": "Credits balance — open billing & usage",
+    "buyAction": "Buy credits",
+    "tabs": {
+      "buy": "Buy",
+      "usage": "Usage",
+      "purchases": "Purchases"
+    },
+    "reasons": {
+      "signup_grant": "Welcome credits",
+      "generation": "AI generation",
+      "refund": "Generation refund",
+      "purchase": "Credit pack purchase",
+      "purchase_refund": "Purchase refund",
+      "adjustment": "Account adjustment",
+      "referral_bonus": "Invite bonus",
+      "referral_reward": "Referral reward"
+    },
+    "purchaseStatus": {
+      "pending": "Pending",
+      "paid": "Paid",
+      "expired": "Expired",
+      "failed": "Failed",
+      "refunded": "Refunded"
+    },
+    "emptyUsage": "No credit activity yet.",
+    "emptyPurchases": "No purchases yet.",
+    "loadMore": "Load more",
+    "guide": {
+      "title": "What credits buy",
+      "image": "Image: from {{credits}}",
+      "video": "6s video clip: from {{credits}}",
+      "audio": "Voice (1,000 chars): from {{credits}}",
+      "render": "1 min story render: {{credits}}"
+    }
   },
   "referral": {
     "title": "Invite friends",
-    "pitch": "Friends who sign up with your code get {{bonus}}. You get {{reward}} when they finish their first creation.",
+    "pitch": "Friends who sign up with your code get {{bonus}}. You get {{reward}} when they make their first purchase.",
     "yourCode": "Your invite code",
     "copyCode": "Copy code",
     "copyLink": "Copy invite link",
@@ -67,8 +101,8 @@
     "shareMessage": "Join me on Fantasmai and get {{bonus}} to create images and videos with AI. Use my invite code {{code}}.",
     "invited_one": "{{count}} friend joined",
     "invited_other": "{{count}} friends joined",
-    "waiting_one": "{{count}} hasn't made a first creation yet",
-    "waiting_other": "{{count}} haven't made a first creation yet",
+    "waiting_one": "{{count}} hasn't made a first purchase yet",
+    "waiting_other": "{{count}} haven't made a first purchase yet",
     "earned": "{{credits}} earned",
     "capReached": "You've reached the limit of {{max}} rewarded invites. Friends you invite still get their bonus.",
     "haveCode": "Got an invite code?",
@@ -93,6 +127,25 @@
       "render": "Your short story couldn't be finished",
       "audio": "Your voice line couldn't be made"
     },
-    "tapToOpen": "Tap to open it."
+    "tapToOpen": "Tap to open it.",
+    "batchReady": "Your story batch is ready",
+    "batchFailed": "Your story batch stopped",
+    "batchSummary": "{{done}} of {{total}} finished",
+    "shortClipsReady": "Your short's clips are ready",
+    "shortClipsFailed": "Your short's clips couldn't be made"
+  },
+  "jobs": {
+    "title": "Active jobs",
+    "active_one": "{{count}} running",
+    "active_other": "{{count}} running",
+    "empty": "No active jobs.",
+    "stop": "Stop",
+    "stopping": "Stopping…",
+    "kinds": {
+      "image": "Image",
+      "video": "Video",
+      "audio": "Voice",
+      "render": "Render"
+    }
   }
 }

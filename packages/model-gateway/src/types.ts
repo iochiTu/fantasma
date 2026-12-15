@@ -68,6 +68,7 @@ export type GenerationTask = ImageTask | VideoTask | SpeechTask;
 export type ProviderHandle = Record<string, string>;
 
 export type ProviderOutput = {
+    providerCostMicrousd?: number;
     /** Short-lived provider URL or a `data:` URI. Copy it to storage right away: provider URLs expire. */
     url: string;
     contentType?: string;
@@ -93,6 +94,10 @@ export interface ProviderAdapter {
     readonly pollIntervalMs: number;
     submit(task: GenerationTask): Promise<ProviderHandle>;
     poll(handle: ProviderHandle): Promise<PollResult>;
+    /** Synchronous adapters return their output right away, avoiding storing large inline bytes in task handles. */
+    run?(task: GenerationTask): Promise<ProviderOutput>;
+    /** Best-effort remote cancellation when a user stops a running job. */
+    cancel?(handle: ProviderHandle): Promise<void>;
 }
 
 export type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;

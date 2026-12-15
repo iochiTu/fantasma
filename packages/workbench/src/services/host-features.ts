@@ -1,0 +1,62 @@
+import { useSyncExternalStore, type ComponentType } from "react";
+import type { ModelCapability } from "@infinite-canvas/shared/models";
+
+export type HostModelOptionMeta = {
+    label?: string;
+    subtitle?: string;
+    badge?: string;
+};
+
+export type HostModelConstraints = {
+    aspectRatios?: readonly string[];
+    maxImageCount?: number;
+    hideImageExtras?: boolean;
+    durationsSec?: readonly number[];
+    resolutions?: readonly string[];
+    hideVideoCustomDimensions?: boolean;
+    audioVoices?: readonly { value: string; label: string }[];
+    hideAudioExtras?: boolean;
+};
+
+/**
+ * Declarative UI and feature overrides a host (such as Fantasmai Cloud) can inject without
+ * branching on host internals throughout upstream workbench components.
+ */
+export type HostFeatures = {
+    hiddenSettingsTabs?: readonly string[];
+    hideConfigImportExport?: boolean;
+    hideGenerationOptionEditor?: boolean;
+    settingsTabTitleOverrides?: Partial<Record<string, () => string>>;
+    externalAgentComponent?: ComponentType;
+    hiddenApplicationActions?: readonly string[];
+    docsUrl?: string;
+    disableUrlChannelImport?: boolean;
+    hiddenCapabilities?: readonly ModelCapability[];
+    maxImageCount?: number;
+    describeModel?: (model: string) => HostModelOptionMeta | undefined;
+    modelConstraints?: (capability: ModelCapability, model: string) => HostModelConstraints | undefined;
+    sidebarSection?: ComponentType;
+    homeMode?: { id: string; label: () => string; Component: ComponentType };
+};
+
+let current: HostFeatures = {};
+const listeners = new Set<() => void>();
+
+export function getHostFeatures(): HostFeatures {
+    return current;
+}
+
+export function setHostFeatures(features: HostFeatures) {
+    current = features;
+    listeners.forEach((listener) => listener());
+}
+
+export function useHostFeatures(): HostFeatures {
+    return useSyncExternalStore(
+        (listener) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        },
+        () => current,
+    );
+}

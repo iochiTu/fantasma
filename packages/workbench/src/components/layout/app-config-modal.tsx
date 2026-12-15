@@ -11,6 +11,7 @@ import { applicationBinding, pluginRegistry } from "@workbench/lib/plugins/regis
 import { usePluginStore } from "@workbench/stores/use-plugin-store";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { network } from "@workbench/services/network/runtime";
+import { useHostFeatures } from "@workbench/services/host-features";
 import { exportAppConfig, importAppConfig } from "@workbench/services/config-file";
 import { workspaceConfigWrites } from "@workbench/stores/use-workspace-config-store";
 import { getModelConfigIssue, modelOptionLabel, useConfigStore, channelWrites } from "@workbench/stores/use-config-store";
@@ -47,9 +48,11 @@ function AppConfigPanel() {
     const selection = useConfigStore((state) => state.configSelection);
     const config = useConfigStore((state) => state.config);
     const configModel = useConfigStore((state) => state.configModel);
+    const features = useHostFeatures();
     usePluginStore((state) => state.revision);
     const appearanceEmpty = !pluginRegistry.query(themes, applicationBinding).length && !pluginRegistry.query(layouts, applicationBinding).length;
-    const appTabs = allTabs.filter((tab) => tab.id !== "builtin:appearance" || !appearanceEmpty);
+    const appTabs = allTabs.filter((tab) => (tab.id !== "builtin:appearance" || !appearanceEmpty) && !features.hiddenSettingsTabs?.includes(tab.id));
+    const tabTitle = (tab: SettingsTab) => features.settingsTabTitleOverrides?.[tab.id]?.() ?? t(tab.title);
     const current = appTabs.find((tab) => tab.id === selection.tab) ?? appTabs[0];
     const activeId = current.id;
     useLayoutEffect(() => {
@@ -101,11 +104,11 @@ function AppConfigPanel() {
     return <Tabs.Root orientation="vertical" className="flex h-[min(740px,calc(100dvh_-_128px))] min-h-0" value={activeId} onValueChange={(tab) => useConfigStore.setState({ configSelection: { tab } })}>
         <div className="flex w-16 min-h-0 shrink-0 flex-col border-r border-(--channel-line) px-2 py-4 sm:w-42 sm:px-3 sm:py-5 lg:w-44">
             <Tabs.List aria-label={t("settings.tabList")} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
-                {appTabs.map((tab) => <Tabs.Trigger key={tab.id} value={tab.id} title={t(tab.title)} className={styles.settingsTab}>
-                    {tab.icon}<span className="sr-only sm:not-sr-only">{t(tab.title)}</span>
+                {appTabs.map((tab) => <Tabs.Trigger key={tab.id} value={tab.id} title={tabTitle(tab)} className={styles.settingsTab}>
+                    {tab.icon}<span className="sr-only sm:not-sr-only">{tabTitle(tab)}</span>
                 </Tabs.Trigger>)}
             </Tabs.List>
-            <div className="mt-4 shrink-0 border-t border-(--channel-line) pt-3">
+            {features.hideConfigImportExport ? null : <div className="mt-4 shrink-0 border-t border-(--channel-line) pt-3">
                 <div className="grid grid-cols-2 sm:gap-1">
                     <Button type="button" variant="ghost" className="h-9 min-w-0 px-1 sm:px-2" title={t("settings.importConfig")} aria-label={t("settings.importConfig")} onClick={() => configInputRef.current?.click()}><Upload aria-hidden className="size-4" /><span className="hidden sm:inline">{t("common:actions.import")}</span></Button>
                     <Button type="button" variant="ghost" className="h-9 min-w-0 px-1 sm:px-2" title={t("settings.exportConfig")} aria-label={t("settings.exportConfig")} onClick={() => {
@@ -113,14 +116,14 @@ function AppConfigPanel() {
                     }}><Download aria-hidden className="size-4" /><span className="hidden sm:inline">{t("common:actions.export")}</span></Button>
                 </div>
                 <p className="m-0 hidden pt-2 text-center text-xs leading-5 whitespace-nowrap text-(--channel-tertiary) sm:block">{t("settings.containsKeys")}</p>
-            </div>
+            </div>}
         </div>
         <Tabs.Content key={activeId} value={activeId} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
             {current.page ? <>
                 {configNotice ? <div className="shrink-0 px-4 pt-4">{configNotice}</div> : null}
                 {content}
             </> : <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 lg:px-8">
-                <h2 className="m-0 mb-6 text-base font-semibold">{t(current.title)}</h2>
+                <h2 className="m-0 mb-6 text-base font-semibold">{tabTitle(current)}</h2>
                 {configNotice}
                 {content}
             </div>}

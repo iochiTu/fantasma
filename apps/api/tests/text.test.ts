@@ -166,3 +166,25 @@ test("the development mock answers in the OpenAI format", async () => {
     const body = await (await chat(s, { model: "text-fast", messages: [{ role: "user", content: [{ type: "text", text: "a red fox" }, { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } }] }] })).json();
     assert.equal(body.choices[0].message.content, "Mock reply: a red fox");
 });
+
+test("chat allowlist strips side-channel provider fields and rejects hosted tools", async () => {
+    const provider = fakeChat();
+    const s = setup({ chat: { openrouter: provider } });
+    const res = await chat(s, { plugins: [{ id: "web" }], modalities: ["image", "text"], usage: { include: false }, temperature: 0.5 });
+    assert.equal(res.status, 200);
+    const sent = provider.requests[0];
+    assert.equal(sent.plugins, undefined);
+    assert.equal(sent.modalities, undefined);
+    assert.equal(sent.usage, undefined);
+    assert.equal(sent.temperature, 0.5);
+    const hostedTool = await chat(s, { tools: [{ type: "web_search_preview" }] });
+    assert.equal(hostedTool.status, 422);
+});
+
+test("zero-credit accounts are rejected before prompt moderation runs", async () => {
+    let checks = 0;
+    const s = setup({ config: { signupCredits: 0 }, moderator: { checkPrompt: async () => { checks++; return { allowed: true }; } } });
+    const res = await s.post("/v1/generations", { kind: "image", modelId: "flux-2-pro", prompt: "spam moderation" });
+    assert.equal(res.status, 402);
+    assert.equal(checks, 0, "moderation LLM must not run when the account cannot afford the job");
+});

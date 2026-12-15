@@ -1,3 +1,4 @@
+import { resources } from "@fantasmai/i18n/mobile";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createI18n, isLocale, negotiateLocale, type Locale } from "@fantasmai/i18n";
 import { getLocales } from "expo-localization";
@@ -13,7 +14,7 @@ export function deviceLocale(): Locale {
 
 export const i18n = createI18n({
     locale: deviceLocale(),
-    namespaces: ["common", "errors", "story", "mobile", "legal"],
+    resources,
     plugins: [initReactI18next],
 });
 

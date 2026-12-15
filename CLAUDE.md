@@ -71,7 +71,11 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   captions and render prices rely on it. Without FFmpeg, or when the file can't be read, the provider's number is kept.
   Short Story (mobile `short-story.tsx`): `POST /v1/shorts/draft` has `text-quality` draft 3–8 shots as JSON (`apps/api/src/shorts.ts`;
   with the mock text provider it returns a free draft made from the idea); the phone keeps the shot list (`src/shortStory.ts`,
-  AsyncStorage), starts the clips a few at a time and then calls `/v1/renders` (`shortRenderRequest` in contracts).
+  AsyncStorage) and hands its waiting clips to a server batch (`POST /v1/shorts/batches`, `ShortBatchService`, table
+  `short_batches`): the job runner starts them as the running-job limit allows and pushes when all have finished, so the phone
+  may close. Each clip's Idempotency-Key is the shot's `pendingKey` and the batch has its own (saved as `submission` first),
+  so resending never pays twice; `GET /v1/shorts/batches?key=` finds a batch whose answer was lost, and `…/cancel`
+  drops waiting clips (`stopStarted` also stops running ones). The render stays the user's tap (`/v1/renders`, `shortRenderRequest`).
   Stories (long-form, `apps/api/src/stories.ts`, types in contracts `story.ts`): the server keeps them in `stories` (style, cast and
   locations as JSONB), `story_scenes` and `story_shots` (`/v1/stories`, session only). Every change sends the story's `version`; a stale one gets
   `STORY_CHANGED` (409). `text-quality` drafts in two steps so each call stays small: `POST /v1/stories/:id/script/draft` writes the
@@ -112,7 +116,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   picked clip (`story_shots.clip_asset_id`, `PATCH …/shots/:shotId` `{version, clipAssetId}`) while it exists, else the newest finished
   clip made from the current keyframe; picking another keyframe lets go of a picked clip. `POST /v1/stories/:id/render` renders
   `storyRenderPlan`: like the animatic, but shots with a clip play it at its own length (take target `render`, `story.render`).
-  "Make missing clips" names the total price before starting, then shares the start queue (`src/components/storyQueue.ts`).
+  "Make missing clips" names the total price before starting a server-managed Story batch.
   Finishing: a shot whose `transition` is `continue` starts from the last frame of the clip before it: once that clip exists,
   the clip route reads its last frame with FFmpeg (`JobService.lastFrame`, saved once per clip as the user's image, `model_id`
   `last-frame`) and picks it as the shot's keyframe, so the phone queues it after that clip (`ready` in the start queue). A
@@ -138,6 +142,16 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `delete_asset`): the row first, then the bytes; `ASSET_IN_USE` while an unfinished job uses it. Files made from it keep its id in
   `parentAssetIds`. API keys and connected apps may delete only files they made (`assets.api_key_id`). Reports (`POST /v1/reports`, mobile Library item → Report this) land in `content_reports`;
   review them with `SELECT * FROM content_reports WHERE status = 'open'`.
+  Stored files are cleaned up through `blob_cleanup` (`apps/api/src/cleanup.ts`): `services.blobs` notes every key before
+  writing it (reason `write`, due after `WRITE_GRACE_MS`; saving an asset or sync row clears the note), and deleting an asset,
+  an account or a replaced sync file records its keys in the same transaction (reason `delete`). A sweep every minute removes
+  due keys that no `assets`/`sync_objects` row names, retrying failures with backoff (timings are the `CLEANUP_*` settings in
+  `.env.example`); the System page shows the backlog. Any new
+  table that stores keys must be added to `referencedBlobKeys`, or the sweep would remove its files. `baseBlobStore()` unwraps the storage.
+  `PUT /v1/sync/*` streams the body to storage (`putStream`: 1 MiB disk writes, or S3 multipart in `S3_PART_BYTES` parts), so it
+  must stay off `bodyLimit`, which buffers bodies without a length; asset uploads are still read whole (moderation, previews).
+  Backups and restore drills: `deploy/RESTORE.md`; `pnpm --filter @fantasmai/api restore-check <url> [--source <url>] [--files [N]]`
+  checks a restored database without changing it (`apps/api/src/restore.ts`). Never run a full API on a drill copy of live data.
   Push notifications: a job asks for one with `notify: true` (the phone sets it for Quick Clip and the Short Story render); when the
   runner finishes it, `apps/api/src/push.ts` sends one per phone through Expo's push service, in that phone's language
   (`common:push.*`), opening `/asset/<id>` (canceled jobs send nothing). Phones register at `PUT /v1/push/devices` (`push_devices`
@@ -153,7 +167,11 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `text_requests` (written by `settleHold` with the charge); media usage comes from `jobs`/`job_tasks`. Dashboards bucket days in
   the browser's time zone (`?tz=`). A suspended account (`users.suspended_at`) gets `ACCOUNT_SUSPENDED` on every route, keys
   included. Staff changes (credit `adjustment` entries, suspensions, roles, stopped jobs, closed reports, removed files) go to
-  `admin_actions` in the same transaction. Without `VITE_SUPABASE_*` in `apps/admin/.env` the portal uses the dev sign-in; the
+  `admin_actions` in the same transaction. Admins can turn a configured model off (`disabled_models`, permission `models`,
+  action `model.toggle`); the catalog rereads it at most every 5 s (`catalog.refresh()`), so other instances follow within
+  seconds. Log routes filter by `from`/`to` (dates in `tz`) and export CSV with `?format=csv` (ids only, at most 5,000 rows).
+  Jobs and text requests keep `provider_cost_microusd`; `apps/api/src/spend.ts` logs an error when the last 24 h of it runs above
+  `SPEND_ALERT_RATIO` × the 7-day daily average and `SPEND_ALERT_MIN_USD`. Without `VITE_SUPABASE_*` in `apps/admin/.env` the portal uses the dev sign-in; the
   "api-dev-sign-in" + "admin-dev-sign-in" launch entries run both against a throwaway PGlite with `ADMINS=dev:admin01`.
   Production needs the portal's origin in the API's `CORS_ORIGINS` and `VITE_API_URL` at build time.
 - Local Supabase (Auth only; Docker + `brew install supabase/tap/supabase`): `supabase start` / `supabase stop` from the repo root.
@@ -183,9 +201,12 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `startBrowser()` takes adapter wrappers for this (`packages/workbench/src/startup/browser.ts`), and generate buttons show
   a cost the host provides (`provideGenerationCost()`); keep new cloud behavior in `apps/web/src/cloud/`. To try two devices in one browser, also open `http://device-b.localhost:3100` (separate storage).
 - Agents (Claude, ChatGPT, Cursor, scripts) use an account through personal API keys (`fm_…`, account menu → Agents & API;
-  `/v1/api-keys`, managed from a session only) with an optional credit cap per key. A key reaches only the agent routes
-  (`apiKeyMayUse` in `apps/api/src/agents.ts`). The MCP server is `POST /mcp` (stateless Streamable HTTP, tools in
-  `apps/api/src/mcp.ts`); `GET /v1/openapi.json` describes the REST side for GPT Actions. `POST /v1/generations` takes an
+  `/v1/api-keys`, managed from a session only) with an optional credit cap per key and an optional expiry (`expiresInDays`,
+  1–365; none when left out, while the web form preselects 90; `API_KEY_EXPIRED` after it, and a PATCH renews it). A key reaches
+  only the agent routes (`KEY_ROUTES`/`apiKeyMayUse` in `apps/api/src/agents.ts`): stories are read-only to keys apart from
+  starting takes (keyframes, voice lines, clips, the animatic and the render), so scripts are still written in the apps. The MCP
+  server is `POST /mcp` (stateless Streamable HTTP, tools in `apps/api/src/mcp.ts`, speech and the story takes included);
+  `GET /v1/openapi.json` describes the REST side for GPT Actions, and a test keeps its operations equal to `KEY_ROUTES`. `POST /v1/generations` takes an
   `Idempotency-Key`, `GET /v1/generations/:id?wait=50` long-polls, and `POST /v1/assets` also takes JSON `{url}` (public
   addresses only, `remote.ts`) or `{data}` (base64). The platform only makes media; agents post to social networks themselves.
   OAuth: MCP clients can instead sign in with Supabase Auth's OAuth 2.1 server (`auth.oauth_server` in `supabase/config.jsonc`:

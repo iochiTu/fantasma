@@ -1,3 +1,4 @@
+import { logger } from "./log";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { storeMockPurchaseRequestSchema, type CreditPack, type StoreBillingResponse, type StoreProduct } from "@fantasmai/contracts";
 import { currencyDigits } from "@fantasmai/i18n";
@@ -25,10 +26,12 @@ export type StoreBillingConfig = {
     mode: "live" | "mock";
     webhookSecret?: string;
     /**
-     * Whether sandbox purchases (TestFlight, Play test tracks, RevenueCat's Test Store) add credits. App Review buys
-     * in the sandbox against the production API, so they're allowed unless this is false.
+     * Whether sandbox purchases (TestFlight, Play test tracks, RevenueCat's Test Store) add credits for any account.
+     * In production this defaults to false; use sandboxEmails / sandboxUserIds to allow store review accounts only.
      */
     allowSandbox?: boolean;
+    /** Lowercased emails or user ids explicitly permitted to redeem sandbox store purchases (e.g. App Review). */
+    sandboxAllowlist?: string[];
 };
 
 /** A webhook that wasn't signed by RevenueCat with our secret, or is too old to trust. */
@@ -84,16 +87,22 @@ export function signStoreWebhook(payload: string, secret: string, now: number): 
 
 /**
  * RevenueCat's webhook secret turns on store purchases. Without it, development adds credits without paying (the
- * mock; MOCK_PROVIDERS=0 turns it off) and production can't sell in the apps. STORE_SANDBOX=refuse ignores sandbox
- * purchases.
+ * mock; MOCK_PROVIDERS=0 turns it off) and production can't sell in the apps. In production sandbox purchases are
+ * refused by default unless STORE_SANDBOX=allow or the account is in STORE_SANDBOX_ALLOWLIST (emails or user ids).
  */
-export function storeBillingFromEnv(env: NodeJS.ProcessEnv, { log = console.log }: { log?: (message: string) => void } = {}): StoreBillingConfig | null {
-    const allowSandbox = env.STORE_SANDBOX !== "refuse";
+export function storeBillingFromEnv(env: NodeJS.ProcessEnv, { log = logger.info }: { log?: (message: string) => void } = {}): StoreBillingConfig | null {
+    const production = env.NODE_ENV === "production";
+    const allowSandbox = env.STORE_SANDBOX === "allow" ? true : env.STORE_SANDBOX === "refuse" ? false : !production;
+    const sandboxAllowlist = (env.STORE_SANDBOX_ALLOWLIST ?? "")
+        .split(",")
+        .map((item) => item.trim().toLowerCase())
+        .filter(Boolean);
     if (env.REVENUECAT_WEBHOOK_SECRET) {
-        log(`[api] in-app purchases: RevenueCat${allowSandbox ? "" : " (sandbox purchases refused)"}`);
-        return { mode: "live", webhookSecret: env.REVENUECAT_WEBHOOK_SECRET, allowSandbox };
+        const note = allowSandbox ? "" : sandboxAllowlist.length ? ` (sandbox limited to ${sandboxAllowlist.length} allowlisted account(s))` : " (sandbox purchases refused)";
+        log(`[api] in-app purchases: RevenueCat${note}`);
+        return { mode: "live", webhookSecret: env.REVENUECAT_WEBHOOK_SECRET, allowSandbox, ...(sandboxAllowlist.length ? { sandboxAllowlist } : {}) };
     }
-    if (env.NODE_ENV !== "production" && env.MOCK_PROVIDERS !== "0") {
+    if (!production && env.MOCK_PROVIDERS !== "0") {
         log("[api] in-app purchases: mock (credits are added without paying)");
         return { mode: "mock" };
     }
@@ -163,7 +172,7 @@ export class StoreBillingService {
         if (event.type === "NON_RENEWING_PURCHASE") return this.purchased(event);
         // A refund of a one-time purchase is a CANCELLATION by customer support (the store or RevenueCat).
         if (event.type === "CANCELLATION" && event.cancel_reason === "CUSTOMER_SUPPORT") return this.refunded(event);
-        if (event.type === "REFUND_REVERSED") this.log.info("[api] store webhook: a refund was reversed; add the credits back by hand if needed", { eventId: event.id, transactionId: event.transaction_id });
+        if (event.type === "REFUND_REVERSED") return this.refundReversed(event);
         else if (event.type === "TEST") this.log.info("[api] store webhook: test event received", { eventId: event.id });
     }
 
@@ -184,15 +193,22 @@ export class StoreBillingService {
         return undefined;
     }
 
+    private sandboxAllowed(user: UserRow): boolean {
+        if (this.config?.allowSandbox !== false) return true;
+        const allowlist = this.config?.sandboxAllowlist;
+        if (!allowlist?.length) return false;
+        return allowlist.includes(user.id.toLowerCase()) || Boolean(user.email && allowlist.includes(user.email.toLowerCase()));
+    }
+
     private async purchased(event: WebhookEvent): Promise<void> {
         const context = { eventId: event.id, productId: event.product_id, transactionId: event.transaction_id, store: event.store };
         const pack = this.pack(event.product_id);
         if (!pack) return void this.log.info("[api] store webhook: not a credit pack", context);
         if (!event.transaction_id || !event.store) return void this.log.error("[api] store webhook: purchase without a store or transaction", context);
         const sandbox = event.environment !== "PRODUCTION";
-        if (sandbox && this.config?.allowSandbox === false) return void this.log.info("[api] store webhook: sandbox purchase ignored (STORE_SANDBOX=refuse)", context);
         const user = await this.owner(event);
         if (!user) return void this.log.error("[api] store webhook: purchase by an unknown or deleted account", { ...context, appUserId: event.app_user_id });
+        if (sandbox && !this.sandboxAllowed(user)) return void this.log.info("[api] store webhook: sandbox purchase ignored", { ...context, userId: user.id });
         const { purchase, created } = await this.store.recordStorePurchase({
             userId: user.id, packId: pack.id, credits: pack.credits, ...storePrice(event, pack),
             provider: providerOf(event.store), transactionId: event.transaction_id, sandbox,
@@ -206,5 +222,13 @@ export class StoreBillingService {
         if (!purchase) return void this.log.error("[api] store webhook: refund of a purchase we don't have", { eventId: event.id, transactionId: event.transaction_id });
         const refunded = await this.store.refundPurchase(purchase.id);
         if (refunded) this.log.info("[api] store purchase refunded", { purchaseId: purchase.id, credits: purchase.credits });
+    }
+
+    private async refundReversed(event: WebhookEvent): Promise<void> {
+        if (!event.transaction_id || !event.store) return;
+        const purchase = await this.store.purchaseByTransaction(providerOf(event.store), event.transaction_id);
+        if (!purchase) return void this.log.error("[api] store webhook: refund reversal for a purchase we don't have", { eventId: event.id, transactionId: event.transaction_id });
+        const restored = await this.store.reverseRefundPurchase(purchase.id);
+        if (restored) this.log.info("[api] store purchase refund reversed", { purchaseId: purchase.id, credits: purchase.credits });
     }
 }

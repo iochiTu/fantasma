@@ -17,6 +17,8 @@ export const assetSchema = z.object({
     /** Signed, time-limited URL. Fetch the asset again for a fresh one after `urlExpiresAt`. */
     url: z.string(),
     urlExpiresAt: z.string(),
+    /** Optional compact thumbnail / video poster signed URL (expires with `urlExpiresAt`). */
+    thumbnailUrl: z.string().optional(),
     bytes: z.number().int().nonnegative(),
     width: z.number().int().positive().optional(),
     height: z.number().int().positive().optional(),

@@ -3,10 +3,23 @@ import { cloudConfig } from "./config";
 
 const { supabaseUrl, publishableKey } = cloudConfig();
 
+export type OAuthProvider = "google" | "apple";
+const ALLOWED_OAUTH = new Set<OAuthProvider>(["google", "apple"]);
+/** Optional social sign-in providers configured via VITE_OAUTH_PROVIDERS (e.g. "google,apple"). */
+export const oauthProviders: OAuthProvider[] = (import.meta.env?.VITE_OAUTH_PROVIDERS ?? "")
+    .split(",")
+    .map((value: string) => value.trim().toLowerCase())
+    .filter((value: string): value is OAuthProvider => ALLOWED_OAUTH.has(value as OAuthProvider));
+
 /** Supabase Auth for the web app. The session lives in localStorage and refreshes itself. */
 export const supabase = createClient(supabaseUrl, publishableKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "fantasmai:auth" },
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: oauthProviders.length > 0, storageKey: "fantasmai:auth" },
 });
+
+export async function signInWithOAuth(provider: OAuthProvider) {
+    const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: location.href } });
+    if (error) throw error;
+}
 
 export async function currentSession(): Promise<Session | null> {
     return (await supabase.auth.getSession()).data.session;

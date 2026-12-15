@@ -1,3 +1,4 @@
+import { logger } from "./log";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
@@ -19,6 +20,7 @@ export interface Sql {
 }
 
 export interface Database extends Sql {
+    readonly waitingClients?: number;
     /** Runs fn in one transaction on one connection: committed if it returns, rolled back if it throws. */
     transaction<T>(fn: (tx: Sql) => Promise<T>): Promise<T>;
     close(): Promise<void>;
@@ -41,9 +43,10 @@ function clientSql(client: pg.Pool | pg.PoolClient): Sql {
 
 export function postgresDatabase(pool: pg.Pool): Database {
     // An idle connection the server dropped (restart, failover) is replaced on next use; unhandled, it would crash the process.
-    pool.on("error", (error) => console.error("[db] idle connection lost:", error.message));
+    pool.on("error", (error) => logger.error("[db] idle connection lost", error));
     return {
         ...clientSql(pool),
+        get waitingClients() { return pool.waitingCount; },
         async transaction(fn) {
             for (let attempt = 1; ; attempt++) {
                 const client = await pool.connect();
@@ -107,11 +110,12 @@ const loadPGlite = async () => (await import("@electric-sql/pglite")).PGlite;
  * URL (`sslmode=verify-full` for a server with a public certificate, e.g. Neon; none on a private network).
  */
 export function poolConfig(url: string, ca?: string): pg.PoolConfig {
-    if (!ca) return { connectionString: url, max: 10 };
+    const base: pg.PoolConfig = { max: 10, connectionTimeoutMillis: 10_000, idleTimeoutMillis: 30_000, statement_timeout: 15_000 };
+    if (!ca) return { ...base, connectionString: url };
     // node-postgres lets TLS settings in the URL replace `ssl`, so they make way for the CA.
     const parsed = new URL(url);
     for (const name of ["sslmode", "sslrootcert", "sslcert", "sslkey", "uselibpqcompat"]) parsed.searchParams.delete(name);
-    return { connectionString: parsed.toString(), max: 10, ssl: { ca, rejectUnauthorized: true } };
+    return { ...base, connectionString: parsed.toString(), ssl: { ca, rejectUnauthorized: true } };
 }
 
 /** Opens the database and brings its schema up to date. */
@@ -159,7 +163,7 @@ export async function migrate(db: Database): Promise<void> {
  * Append new migrations; never edit one that has shipped. Times are TIMESTAMPTZ, except the ones the job
  * runner and credit holds compare with the clock, which are epoch milliseconds (BIGINT, *_at).
  */
-const MIGRATIONS = [
+export const MIGRATIONS = [
     `
     CREATE TABLE users (
         id TEXT PRIMARY KEY,
@@ -561,5 +565,105 @@ const MIGRATIONS = [
     -- Who closed a content report, and when.
     ALTER TABLE content_reports ADD COLUMN resolved_at TIMESTAMPTZ;
     ALTER TABLE content_reports ADD COLUMN resolved_by TEXT;
+    `,
+    `
+    -- Payment intent id on Stripe purchases (for charge.refunded and charge.dispute.created webhooks),
+    -- plus indexes for hot user, runner, billing and admin queries.
+    ALTER TABLE purchases ADD COLUMN payment_intent_id TEXT;
+    CREATE INDEX purchases_payment_intent ON purchases(payment_intent_id) WHERE payment_intent_id IS NOT NULL;
+    CREATE INDEX purchases_paid_at ON purchases(paid_at) WHERE paid_at IS NOT NULL;
+    CREATE INDEX purchases_refunded_at ON purchases(refunded_at) WHERE refunded_at IS NOT NULL;
+    CREATE INDEX jobs_user_open ON jobs(user_id) WHERE status IN ('queued', 'running');
+    CREATE INDEX jobs_seq_desc ON jobs(seq DESC);
+    CREATE INDEX jobs_user_canceled_video ON jobs(user_id, finished_at) WHERE kind = 'video' AND status = 'canceled';
+    CREATE INDEX job_tasks_submitted_provider ON job_tasks(provider) WHERE status = 'submitted';
+    CREATE INDEX text_requests_seq_desc ON text_requests(seq DESC);
+    CREATE INDEX credit_entries_created ON credit_entries(created_at);
+    CREATE INDEX assets_user_kind ON assets(user_id, kind, created_at DESC, id DESC);
+    `,
+    `
+    -- Server-side durable batches for Story keyframes, voice lines, and clips so clients can disconnect safely.
+    CREATE TABLE story_batches (
+        id TEXT PRIMARY KEY,
+        story_id TEXT NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        model_id TEXT,
+        shot_ids JSONB NOT NULL,
+        completed_shot_ids JSONB NOT NULL DEFAULT '[]',
+        failed_shot_ids JSONB NOT NULL DEFAULT '[]',
+        status TEXT NOT NULL DEFAULT 'running',
+        error_code TEXT,
+        notify BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL,
+        finished_at TIMESTAMPTZ
+    );
+    CREATE INDEX story_batches_running ON story_batches(status, updated_at) WHERE status = 'running';
+    CREATE INDEX story_batches_story ON story_batches(story_id, created_at DESC);
+    ALTER TABLE story_batches ENABLE ROW LEVEL SECURITY;
+    `,
+    `
+    -- Compact thumbnail / video poster frame stored alongside generated or uploaded media.
+    ALTER TABLE assets ADD COLUMN thumbnail_key TEXT;
+    CREATE INDEX story_takes_job ON story_takes(job_id);
+    `,
+    `
+    ALTER TABLE text_requests ADD COLUMN purpose TEXT NOT NULL DEFAULT 'chat';
+    ALTER TABLE text_requests ADD COLUMN provider_cost_microusd BIGINT;
+    ALTER TABLE jobs ADD COLUMN provider_cost_microusd BIGINT;
+    ALTER TABLE job_tasks ADD COLUMN provider_cost_microusd BIGINT;
+    `,
+    `
+    ALTER TABLE content_reports ADD COLUMN resolution_note TEXT;
+    CREATE INDEX admin_actions_target ON admin_actions(target_id, action);
+    CREATE INDEX content_reports_reason ON content_reports(status, reason, created_at);
+    `,
+    `
+    CREATE TABLE disabled_models (id TEXT PRIMARY KEY);
+    ALTER TABLE disabled_models ENABLE ROW LEVEL SECURITY;
+    CREATE INDEX jobs_finished ON jobs(finished_at) WHERE finished_at IS NOT NULL;
+    `,
+    `
+    -- A Short Story's clips, started by the server so the phone can close (clips: [{key, request, status, jobId?, errorCode?, attempts}]).
+    CREATE TABLE short_batches (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        idempotency_key TEXT,
+        title TEXT NOT NULL DEFAULT '',
+        clips JSONB NOT NULL,
+        credits INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'running',
+        error_code TEXT,
+        notify BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL,
+        finished_at TIMESTAMPTZ
+    );
+    CREATE UNIQUE INDEX short_batches_idempotency ON short_batches(user_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
+    CREATE INDEX short_batches_running ON short_batches(created_at) WHERE status = 'running';
+    ALTER TABLE short_batches ENABLE ROW LEVEL SECURITY;
+    `,
+    `
+    -- Stored files waiting to be removed (cleanup.ts): reason 'delete' when the row they belonged to was deleted (recorded in
+    -- the same transaction), 'write' for every new file until a row names it. Retried with backoff until the bytes are gone.
+    CREATE TABLE blob_cleanup (
+        storage_key TEXT PRIMARY KEY,
+        reason TEXT NOT NULL,
+        due_at TIMESTAMPTZ NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT,
+        created_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE INDEX blob_cleanup_due ON blob_cleanup(due_at);
+    ALTER TABLE blob_cleanup ENABLE ROW LEVEL SECURITY;
+    -- Before removing a file the sweeper checks that no row names it.
+    CREATE INDEX assets_storage_key ON assets(storage_key);
+    CREATE INDEX assets_thumbnail_key ON assets(thumbnail_key) WHERE thumbnail_key IS NOT NULL;
+    CREATE INDEX sync_objects_storage_key ON sync_objects(storage_key);
+    `,
+    `
+    -- A personal API key may stop working at a set time (NULL: never). Apps connected through OAuth have none.
+    ALTER TABLE api_keys ADD COLUMN expires_at TIMESTAMPTZ;
     `,
 ];

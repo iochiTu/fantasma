@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-    ADMIN_REPORT_STATUSES, ADMIN_USAGE_GROUPS, GENERATION_STATUSES, JOB_KINDS, MAX_ADMIN_RANGE_DAYS, ROLE_PERMISSIONS, adminCreditAdjustmentSchema,
+    ADMIN_ACTIONS, ADMIN_REPORT_STATUSES, TEXT_PURPOSES, REPORT_REASONS, ADMIN_USAGE_GROUPS, GENERATION_STATUSES, JOB_KINDS, MAX_ADMIN_RANGE_DAYS, ROLE_PERMISSIONS, adminCreditAdjustmentSchema,
     adminReportDecisionSchema, adminRoleSchema, adminSuspendSchema,
     type AdminAction, type AdminApiKey, type AdminAuditEntry, type AdminDay, type AdminJob, type AdminMe, type AdminOverview, type AdminPage, type AdminPermission,
     type AdminPurchase, type AdminReport, type AdminSystem, type AdminTextRequest, type AdminUsage, type AdminUsageGroup, type AdminUsageRow, type AdminUserDetail,
@@ -9,11 +9,13 @@ import {
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { LocalBlobStore, S3BlobStore } from "./blobs";
+import { baseBlobStore } from "./cleanup";
 import type { ApiConfig } from "./config";
 import type { Database, Row, Sql } from "./db";
 import { ApiError } from "./errors";
 import type { Signer } from "./serialize";
 import type { Services } from "./services";
+import { spendCheck } from "./spend";
 import type { UserRow } from "./store";
 
 /**
@@ -65,6 +67,12 @@ function decodePair(cursor: string | undefined): { createdAt: string; id: string
     return { createdAt, id };
 }
 
+/** A log's date filter: whole days ("2026-12-14") in the staff member's time zone, either end optional. */
+export type Period = { from?: string; to?: string; timeZone: string };
+
+type JobFilter = { userId?: string; status?: string; kind?: string; modelId?: string; provider?: string; errorCode?: string; apiKeyId?: string; q?: string; period?: Period };
+type TextFilter = { userId?: string; status?: string; modelId?: string; provider?: string; errorCode?: string; apiKeyId?: string; purpose?: string; period?: Period };
+
 /** Builds a WHERE clause from optional conditions, numbering parameters as it goes. */
 class Where {
     readonly params: unknown[] = [];
@@ -86,6 +94,12 @@ class Where {
     param(value: unknown): string {
         this.params.push(value);
         return `$${this.params.length}`;
+    }
+    /** Rows of `column` from the start of `from` to the end of `to` (dates in the time zone), when given. */
+    period(column: string, range: Period | undefined): this {
+        if (range?.from) this.raw(`${column} >= (${this.param(range.from)}::date::timestamp AT TIME ZONE ${this.param(range.timeZone)})`);
+        if (range?.to) this.raw(`${column} < ((${this.param(range.to)}::date + 1)::timestamp AT TIME ZONE ${this.param(range.timeZone)})`);
+        return this;
     }
     toString() {
         return this.parts.length ? `WHERE ${this.parts.join(" AND ")}` : "";
@@ -111,71 +125,120 @@ export class AdminStore {
         return { from: time(row.from_at), to: iso(this.now()) };
     }
 
+    /**
+     * The dashboard: totals for the range, the same totals for the period just before it (as far into it as
+     * now is into this one, so a partial day compares with the same hours), and one bucket per day, or per
+     * hour for a one-day range. Buckets and totals come from the same grouped queries, run side by side.
+     */
     async overview(days: number, timeZone: string): Promise<AdminOverview> {
         const { from, to } = await this.range(days, timeZone);
-        const p = [from, to];
-        const [users] = await this.all(this.db, `SELECT
-            COUNT(*) FILTER (WHERE deleted_at IS NULL) AS total,
-            COUNT(*) FILTER (WHERE deleted_at IS NULL AND created_at >= $1 AND created_at <= $2) AS new,
-            COUNT(*) FILTER (WHERE deleted_at IS NULL AND suspended_at IS NOT NULL) AS suspended,
-            COUNT(*) FILTER (WHERE ${this.staffSql("$3", "$4")}) AS staff
-            FROM users u`, [...p, ...this.builtIns()]);
-        const [active] = await this.all(this.db, `SELECT COUNT(DISTINCT user_id) AS n FROM (
-            SELECT user_id FROM jobs WHERE created_at >= $1 AND created_at <= $2
-            UNION SELECT user_id FROM text_requests WHERE created_at >= $1 AND created_at <= $2) used`, p);
-        const [jobs] = await this.all(this.db, `SELECT COUNT(*) AS total,
-            COUNT(*) FILTER (WHERE status = 'succeeded') AS succeeded, COUNT(*) FILTER (WHERE status = 'failed') AS failed,
-            COUNT(*) FILTER (WHERE status = 'canceled') AS canceled, COALESCE(SUM(charged_credits), 0) AS credits
-            FROM jobs WHERE created_at >= $1 AND created_at <= $2`, p);
-        const [open] = await this.all(this.db, "SELECT COUNT(*) AS n FROM jobs WHERE status IN ('queued', 'running')");
-        const [text] = await this.all(this.db, `SELECT COUNT(*) AS requests, COUNT(*) FILTER (WHERE status = 'failed') AS failed,
-            COALESCE(SUM(prompt_tokens), 0) AS prompt, COALESCE(SUM(completion_tokens), 0) AS completion, COALESCE(SUM(credits), 0) AS credits
-            FROM text_requests WHERE created_at >= $1 AND created_at <= $2`, p);
-        const [paid] = await this.all(this.db, `SELECT COUNT(*) AS n, COALESCE(SUM(credits), 0) AS credits FROM purchases
-            WHERE paid_at >= $1 AND paid_at <= $2 AND status IN ('paid', 'refunded') AND NOT sandbox`, p);
-        const [refunded] = await this.all(this.db, "SELECT COUNT(*) AS n FROM purchases WHERE refunded_at >= $1 AND refunded_at <= $2 AND NOT sandbox", p);
-        const revenue = await this.all(this.db, `SELECT currency, SUM(amount) AS amount FROM purchases
-            WHERE paid_at >= $1 AND paid_at <= $2 AND status = 'paid' AND NOT sandbox GROUP BY currency ORDER BY currency`, p);
-        const [granted] = await this.all(this.db, `SELECT COALESCE(SUM(delta), 0) AS n FROM credit_entries
-            WHERE created_at >= $1 AND created_at <= $2 AND delta > 0 AND reason IN ('signup_grant', 'referral_bonus', 'referral_reward', 'adjustment')`, p);
-        const [reports] = await this.all(this.db, "SELECT COUNT(*) AS n FROM content_reports WHERE status = 'open'");
-
-        const day = (column: string) => `to_char(${column} AT TIME ZONE $3, 'YYYY-MM-DD')`;
+        const previous = { from: (await this.range(days * 2, timeZone)).from, to: iso(Date.parse(to) - days * 86_400_000) };
+        const bucket: AdminOverview["bucket"] = days === 1 ? "hour" : "day";
+        const label = (column: string) => `to_char(${column} AT TIME ZONE $3, '${bucket === "hour" ? 'YYYY-MM-DD"T"HH24' : "YYYY-MM-DD"}')`;
         const q = [from, to, timeZone];
-        const byDay = new Map<string, AdminDay>();
-        const at = (date: string) => {
-            let entry = byDay.get(date);
-            if (!entry) byDay.set(date, entry = { date, signups: 0, activeUsers: 0, jobs: 0, failedJobs: 0, textRequests: 0, promptTokens: 0, completionTokens: 0, creditsSpent: 0 });
+        const inRange = "created_at >= $1 AND created_at <= $2";
+        const [emails, ids] = this.builtIns();
+        const [[totals], revenue, jobRows, textRows, signupRows, activeRows, spentRows] = await Promise.all([
+            this.all(this.db, `SELECT
+                (SELECT COUNT(*) FROM users WHERE deleted_at IS NULL) AS users,
+                (SELECT COUNT(*) FROM users WHERE deleted_at IS NULL AND suspended_at IS NOT NULL) AS suspended,
+                (SELECT COUNT(*) FROM users u WHERE ${this.staffSql("$5", "$6")}) AS staff,
+                (SELECT COUNT(*) FROM jobs WHERE status IN ('queued', 'running')) AS open_jobs,
+                (SELECT COUNT(*) FROM content_reports WHERE status = 'open') AS open_reports,
+                (SELECT COUNT(*) FROM purchases WHERE paid_at >= $1 AND paid_at <= $2 AND status IN ('paid', 'refunded') AND NOT sandbox) AS paid,
+                (SELECT COALESCE(SUM(credits), 0) FROM purchases WHERE paid_at >= $1 AND paid_at <= $2 AND status IN ('paid', 'refunded') AND NOT sandbox) AS paid_credits,
+                (SELECT COUNT(*) FROM purchases WHERE refunded_at >= $1 AND refunded_at <= $2 AND NOT sandbox) AS refunded,
+                (SELECT COALESCE(SUM(delta), 0) FROM credit_entries WHERE created_at >= $1 AND created_at <= $2 AND delta > 0
+                    AND reason IN ('signup_grant', 'referral_bonus', 'referral_reward', 'adjustment')) AS granted,
+                (SELECT COUNT(*) FROM users WHERE deleted_at IS NULL AND created_at >= $3 AND created_at <= $4) AS p_signups,
+                (SELECT COUNT(DISTINCT user_id) FROM (SELECT user_id FROM jobs WHERE created_at >= $3 AND created_at <= $4
+                    UNION SELECT user_id FROM text_requests WHERE created_at >= $3 AND created_at <= $4) used) AS p_active,
+                (SELECT COUNT(*) FROM jobs WHERE created_at >= $3 AND created_at <= $4) AS p_jobs,
+                (SELECT COUNT(*) FROM jobs WHERE created_at >= $3 AND created_at <= $4 AND status = 'failed') AS p_failed,
+                (SELECT COUNT(*) FROM text_requests WHERE created_at >= $3 AND created_at <= $4) AS p_text,
+                (SELECT COALESCE(SUM(prompt_tokens + completion_tokens), 0) FROM text_requests WHERE created_at >= $3 AND created_at <= $4) AS p_tokens,
+                (SELECT COALESCE(SUM(charged_credits), 0) FROM jobs WHERE created_at >= $3 AND created_at <= $4)
+                    + (SELECT COALESCE(SUM(credits), 0) FROM text_requests WHERE created_at >= $3 AND created_at <= $4) AS p_credits,
+                (SELECT COALESCE(SUM(provider_cost_microusd), 0) FROM jobs WHERE created_at >= $3 AND created_at <= $4)
+                    + (SELECT COALESCE(SUM(provider_cost_microusd), 0) FROM text_requests WHERE created_at >= $3 AND created_at <= $4) AS p_cost`,
+                [from, to, previous.from, previous.to, emails, ids]),
+            this.all(this.db, `SELECT currency, SUM(amount) AS amount FROM purchases
+                WHERE paid_at >= $1 AND paid_at <= $2 AND status = 'paid' AND NOT sandbox GROUP BY currency ORDER BY currency`, [from, to]),
+            this.all(this.db, `SELECT ${label("created_at")} AS b, COUNT(*) AS n, COUNT(*) FILTER (WHERE status = 'failed') AS failed,
+                    COUNT(*) FILTER (WHERE status = 'succeeded') AS succeeded, COUNT(*) FILTER (WHERE status = 'canceled') AS canceled,
+                    COALESCE(SUM(charged_credits), 0) AS credits, COALESCE(SUM(provider_cost_microusd), 0) AS cost,
+                    COUNT(*) FILTER (WHERE status = 'succeeded' AND provider_cost_microusd IS NOT NULL) AS priced,
+                    COUNT(*) FILTER (WHERE status = 'succeeded' AND provider_cost_microusd IS NULL) AS unpriced
+                FROM jobs WHERE ${inRange} GROUP BY b`, q),
+            this.all(this.db, `SELECT ${label("created_at")} AS b, COUNT(*) AS n, COUNT(*) FILTER (WHERE status = 'failed') AS failed,
+                    COALESCE(SUM(prompt_tokens), 0) AS prompt, COALESCE(SUM(completion_tokens), 0) AS completion, COALESCE(SUM(credits), 0) AS credits,
+                    COALESCE(SUM(provider_cost_microusd), 0) AS cost,
+                    COUNT(*) FILTER (WHERE status = 'succeeded' AND provider_cost_microusd IS NOT NULL) AS priced,
+                    COUNT(*) FILTER (WHERE status = 'succeeded' AND provider_cost_microusd IS NULL) AS unpriced
+                FROM text_requests WHERE ${inRange} GROUP BY b`, q),
+            this.all(this.db, `SELECT ${label("created_at")} AS b, COUNT(*) AS n FROM users WHERE ${inRange} AND deleted_at IS NULL GROUP BY b`, q),
+            // Distinct accounts per bucket, and (the row without a bucket) over the whole range.
+            this.all(this.db, `SELECT b, COUNT(DISTINCT user_id) AS n FROM (
+                    SELECT ${label("created_at")} AS b, user_id FROM jobs WHERE ${inRange}
+                    UNION ALL SELECT ${label("created_at")} AS b, user_id FROM text_requests WHERE ${inRange}) used
+                GROUP BY GROUPING SETS ((b), ())`, q),
+            this.all(this.db, `SELECT ${label("created_at")} AS b, -SUM(delta) AS n FROM credit_entries WHERE ${inRange} AND reason = 'generation' GROUP BY b`, q),
+        ]);
+
+        const byKey = new Map<string, AdminDay>();
+        const at = (key: unknown) => {
+            let entry = byKey.get(String(key));
+            if (!entry) byKey.set(String(key), entry = {
+                date: String(key), signups: 0, activeUsers: 0, jobs: 0, failedJobs: 0, textRequests: 0, failedTextRequests: 0,
+                promptTokens: 0, completionTokens: 0, creditsSpent: 0, providerCostMicrousd: 0,
+            });
             return entry;
         };
-        for (const row of await this.all(this.db, `SELECT ${day("created_at")} AS d, COUNT(*) AS n FROM users WHERE created_at >= $1 AND created_at <= $2 AND deleted_at IS NULL GROUP BY d`, q)) at(String(row.d)).signups = num(row.n);
-        for (const row of await this.all(this.db, `SELECT d, COUNT(DISTINCT user_id) AS n FROM (
-                SELECT ${day("created_at")} AS d, user_id FROM jobs WHERE created_at >= $1 AND created_at <= $2
-                UNION SELECT ${day("created_at")} AS d, user_id FROM text_requests WHERE created_at >= $1 AND created_at <= $2) used GROUP BY d`, q)) at(String(row.d)).activeUsers = num(row.n);
-        for (const row of await this.all(this.db, `SELECT ${day("created_at")} AS d, COUNT(*) AS n, COUNT(*) FILTER (WHERE status = 'failed') AS failed
-                FROM jobs WHERE created_at >= $1 AND created_at <= $2 GROUP BY d`, q)) Object.assign(at(String(row.d)), { jobs: num(row.n), failedJobs: num(row.failed) });
-        for (const row of await this.all(this.db, `SELECT ${day("created_at")} AS d, COUNT(*) AS n, SUM(prompt_tokens) AS prompt, SUM(completion_tokens) AS completion
-                FROM text_requests WHERE created_at >= $1 AND created_at <= $2 GROUP BY d`, q)) Object.assign(at(String(row.d)), { textRequests: num(row.n), promptTokens: num(row.prompt), completionTokens: num(row.completion) });
-        for (const row of await this.all(this.db, `SELECT ${day("created_at")} AS d, -SUM(delta) AS n FROM credit_entries
-                WHERE created_at >= $1 AND created_at <= $2 AND reason = 'generation' GROUP BY d`, q)) at(String(row.d)).creditsSpent = num(row.n);
+        const sum = (rows: Row[], column: string) => rows.reduce((total, row) => total + num(row[column]), 0);
+        for (const row of jobRows) Object.assign(at(row.b), { jobs: num(row.n), failedJobs: num(row.failed), providerCostMicrousd: at(row.b).providerCostMicrousd + num(row.cost) });
+        for (const row of textRows) Object.assign(at(row.b), {
+            textRequests: num(row.n), failedTextRequests: num(row.failed), promptTokens: num(row.prompt), completionTokens: num(row.completion),
+            providerCostMicrousd: at(row.b).providerCostMicrousd + num(row.cost),
+        });
+        for (const row of signupRows) at(row.b).signups = num(row.n);
+        for (const row of activeRows) if (row.b !== null) at(row.b).activeUsers = num(row.n);
+        for (const row of spentRows) at(row.b).creditsSpent = num(row.n);
 
-        // Every day of the range, empty ones included.
-        const dates: string[] = [];
-        const format = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
-        for (let ms = Date.parse(from) + 12 * 3600_000; dates.length < days; ms += 86_400_000) {
-            const date = format.format(new Date(ms));
-            if (dates.at(-1) !== date) dates.push(date);
-        }
         return {
-            from, to, timeZone,
-            users: { total: num(users.total), new: num(users.new), active: num(active.n), suspended: num(users.suspended), staff: num(users.staff) },
-            jobs: { total: num(jobs.total), succeeded: num(jobs.succeeded), failed: num(jobs.failed), canceled: num(jobs.canceled), open: num(open.n), credits: num(jobs.credits) },
-            text: { requests: num(text.requests), failed: num(text.failed), promptTokens: num(text.prompt), completionTokens: num(text.completion), credits: num(text.credits) },
-            purchases: { paid: num(paid.n), refunded: num(refunded.n), credits: num(paid.credits), revenue: revenue.map((row) => ({ currency: String(row.currency), amount: num(row.amount) })) },
-            creditsGranted: num(granted.n),
-            openReports: num(reports.n),
-            days: dates.map(at),
+            from, to, timeZone, bucket,
+            users: { total: num(totals.users), new: sum(signupRows, "n"), active: num(activeRows.find((row) => row.b === null)?.n), suspended: num(totals.suspended), staff: num(totals.staff) },
+            jobs: { total: sum(jobRows, "n"), succeeded: sum(jobRows, "succeeded"), failed: sum(jobRows, "failed"), canceled: sum(jobRows, "canceled"), open: num(totals.open_jobs), credits: sum(jobRows, "credits") },
+            text: { requests: sum(textRows, "n"), failed: sum(textRows, "failed"), promptTokens: sum(textRows, "prompt"), completionTokens: sum(textRows, "completion"), credits: sum(textRows, "credits") },
+            purchases: { paid: num(totals.paid), refunded: num(totals.refunded), credits: num(totals.paid_credits), revenue: revenue.map((row) => ({ currency: String(row.currency), amount: num(row.amount) })) },
+            providerCost: { microusd: sum(jobRows, "cost") + sum(textRows, "cost"), priced: sum(jobRows, "priced") + sum(textRows, "priced"), unpriced: sum(jobRows, "unpriced") + sum(textRows, "unpriced") },
+            creditsGranted: num(totals.granted),
+            openReports: num(totals.open_reports),
+            previous: {
+                ...previous, newUsers: num(totals.p_signups), activeUsers: num(totals.p_active), jobs: num(totals.p_jobs), failedJobs: num(totals.p_failed),
+                textRequests: num(totals.p_text), tokens: num(totals.p_tokens), creditsSpent: num(totals.p_credits), providerCostMicrousd: num(totals.p_cost),
+            },
+            days: this.buckets(from, to, timeZone, bucket, days).map(at),
         };
+    }
+
+    /** Every bucket of the range, empty ones included: each day, or each hour up to now. */
+    private buckets(from: string, to: string, timeZone: string, bucket: AdminOverview["bucket"], days: number): string[] {
+        const keys: string[] = [];
+        if (bucket === "hour") {
+            const format = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
+            for (let ms = Date.parse(from); ms <= Date.parse(to); ms += 3_600_000) {
+                const part = Object.fromEntries(format.formatToParts(new Date(ms)).map(({ type, value }) => [type, value]));
+                const key = `${part.year}-${part.month}-${part.day}T${part.hour}`;
+                if (keys.at(-1) !== key) keys.push(key);
+            }
+            return keys;
+        }
+        const format = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+        for (let ms = Date.parse(from) + 12 * 3600_000; keys.length < days; ms += 86_400_000) {
+            const key = format.format(new Date(ms));
+            if (keys.at(-1) !== key) keys.push(key);
+        }
+        return keys;
     }
 
     async usage(days: number, timeZone: string, groupBy: AdminUsageGroup): Promise<AdminUsage> {
@@ -184,30 +247,31 @@ export class AdminStore {
         const textKey = { model: "model_id", provider: "provider", user: "user_id", kind: "'text'" }[groupBy];
         const jobs = await this.all(this.db, `SELECT ${jobKey} AS key, j.kind, COUNT(*) AS requests,
                 COUNT(*) FILTER (WHERE j.status = 'succeeded') AS succeeded, COUNT(*) FILTER (WHERE j.status = 'failed') AS failed,
-                COALESCE(SUM(t.n), 0) AS outputs, COALESCE(SUM(j.charged_credits), 0) AS credits
+                COALESCE(SUM(t.n), 0) AS outputs, COALESCE(SUM(j.charged_credits), 0) AS credits, COALESCE(SUM(j.provider_cost_microusd), 0) AS cost
             FROM jobs j LEFT JOIN (SELECT job_id, COUNT(*) AS n FROM job_tasks WHERE status = 'succeeded' GROUP BY job_id) t ON t.job_id = j.id
             WHERE j.created_at >= $1 AND j.created_at <= $2 GROUP BY 1, 2`, [from, to]);
         const text = await this.all(this.db, `SELECT ${textKey} AS key, COUNT(*) AS requests,
                 COUNT(*) FILTER (WHERE status = 'succeeded') AS succeeded, COUNT(*) FILTER (WHERE status = 'failed') AS failed,
-                COALESCE(SUM(prompt_tokens), 0) AS prompt, COALESCE(SUM(completion_tokens), 0) AS completion, COALESCE(SUM(credits), 0) AS credits
+                COALESCE(SUM(prompt_tokens), 0) AS prompt, COALESCE(SUM(completion_tokens), 0) AS completion, COALESCE(SUM(credits), 0) AS credits,
+                COALESCE(SUM(provider_cost_microusd), 0) AS cost
             FROM text_requests WHERE created_at >= $1 AND created_at <= $2 GROUP BY 1`, [from, to]);
         const rows = new Map<string, AdminUsageRow>();
         const row = (key: string) => {
             let entry = rows.get(key);
-            if (!entry) rows.set(key, entry = { key, kinds: [], requests: 0, succeeded: 0, failed: 0, outputs: 0, promptTokens: 0, completionTokens: 0, credits: 0 });
+            if (!entry) rows.set(key, entry = { key, kinds: [], requests: 0, succeeded: 0, failed: 0, outputs: 0, promptTokens: 0, completionTokens: 0, credits: 0, costMicrousd: 0 });
             return entry;
         };
         for (const r of jobs) {
             const entry = row(String(r.key));
             if (!entry.kinds.includes(String(r.kind))) entry.kinds.push(String(r.kind));
             entry.requests += num(r.requests); entry.succeeded += num(r.succeeded); entry.failed += num(r.failed);
-            entry.outputs += num(r.outputs); entry.credits += num(r.credits);
+            entry.outputs += num(r.outputs); entry.credits += num(r.credits); entry.costMicrousd += num(r.cost);
         }
         for (const r of text) {
             const entry = row(String(r.key));
             if (!entry.kinds.includes("text")) entry.kinds.push("text");
             entry.requests += num(r.requests); entry.succeeded += num(r.succeeded); entry.failed += num(r.failed);
-            entry.promptTokens += num(r.prompt); entry.completionTokens += num(r.completion); entry.credits += num(r.credits);
+            entry.promptTokens += num(r.prompt); entry.completionTokens += num(r.completion); entry.credits += num(r.credits); entry.costMicrousd += num(r.cost);
         }
         let sorted = [...rows.values()].sort((a, b) => b.credits - a.credits || b.requests - a.requests || a.key.localeCompare(b.key));
         if (groupBy === "user") {
@@ -245,10 +309,19 @@ export class AdminStore {
         };
     }
 
-    private static readonly USER_COLUMNS = `u.*,
-        (SELECT COALESCE(SUM(delta), 0) FROM credit_entries WHERE user_id = u.id) AS balance,
-        (SELECT COALESCE(-SUM(delta), 0) FROM credit_entries WHERE user_id = u.id AND reason = 'generation') AS credits_spent,
-        GREATEST((SELECT MAX(created_at) FROM jobs WHERE user_id = u.id), (SELECT MAX(created_at) FROM text_requests WHERE user_id = u.id)) AS last_active_at`;
+    /** Balance, credits spent and last activity for a page of accounts: one grouped pass per table, not three subqueries per row. */
+    private async withStats(rows: Row[]): Promise<Row[]> {
+        if (!rows.length) return rows;
+        const stats = await this.all(this.db, `SELECT u.id, COALESCE(c.balance, 0) AS balance, COALESCE(c.spent, 0) AS credits_spent, GREATEST(j.last, t.last) AS last_active_at
+            FROM unnest($1::text[]) AS u(id)
+            LEFT JOIN (SELECT user_id, SUM(delta) AS balance, -SUM(delta) FILTER (WHERE reason = 'generation') AS spent
+                FROM credit_entries WHERE user_id = ANY($1::text[]) GROUP BY user_id) c ON c.user_id = u.id
+            LEFT JOIN (SELECT user_id, MAX(created_at) AS last FROM jobs WHERE user_id = ANY($1::text[]) GROUP BY user_id) j ON j.user_id = u.id
+            LEFT JOIN (SELECT user_id, MAX(created_at) AS last FROM text_requests WHERE user_id = ANY($1::text[]) GROUP BY user_id) t ON t.user_id = u.id`,
+            [rows.map((row) => String(row.id))]);
+        const byId = new Map(stats.map((row) => [String(row.id), row]));
+        return rows.map((row) => ({ ...row, ...byId.get(String(row.id)), id: row.id }));
+    }
 
     async users({ q, status, cursor, limit }: { q?: string; status?: string; cursor?: string; limit: number }): Promise<AdminPage<AdminUserSummary>> {
         const where = new Where();
@@ -267,14 +340,15 @@ export class AdminStore {
         } else if (status !== undefined) throw new ApiError("VALIDATION_FAILED", { status: ["invalid"] });
         const after = decodePair(cursor);
         if (after) where.raw(`(u.created_at, u.id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
-        const rows = await this.all(this.db, `SELECT ${AdminStore.USER_COLUMNS} FROM users u ${where} ORDER BY u.created_at DESC, u.id DESC LIMIT ${where.param(limit + 1)}`, where.params);
-        const page = rows.slice(0, limit);
+        const rows = await this.all(this.db, `SELECT u.* FROM users u ${where} ORDER BY u.created_at DESC, u.id DESC LIMIT ${where.param(limit + 1)}`, where.params);
+        const page = await this.withStats(rows.slice(0, limit));
         const last = page.at(-1);
         return { items: page.map((row) => this.summary(row)), nextCursor: rows.length > limit && last ? pairCursor(last.created_at, last.id) : null };
     }
 
     async userRow(id: string): Promise<Row | undefined> {
-        return (await this.all(this.db, `SELECT ${AdminStore.USER_COLUMNS} FROM users u WHERE u.id = $1`, [id]))[0];
+        const [row] = await this.withStats(await this.all(this.db, "SELECT u.* FROM users u WHERE u.id = $1", [id]));
+        return row;
     }
 
     async userDetail(id: string, extra: Pick<AdminUserDetail, "credits" | "entries">): Promise<AdminUserDetail | undefined> {
@@ -304,15 +378,19 @@ export class AdminStore {
                 id: String(key.id), name: String(key.name), hint: String(key.hint), oauthClientId: opt(key.oauth_client_id),
                 creditLimit: key.credit_limit === null || key.credit_limit === undefined ? null : num(key.credit_limit),
                 createdAt: time(key.created_at), lastUsedAt: optTime(key.last_used_at), revokedAt: optTime(key.revoked_at),
+                expiresAt: optTime(key.expires_at),
             })),
             purchases: purchases.items,
         };
     }
 
-    async jobs(filter: { userId?: string; status?: string; kind?: string; modelId?: string; q?: string; cursor?: string; limit: number }): Promise<AdminPage<AdminJob>> {
+    async jobs(filter: JobFilter & { cursor?: string; limit: number }): Promise<AdminPage<AdminJob>> {
         const where = new Where()
-            .add("j.user_id = ?", filter.userId).add("j.status = ?", filter.status).add("j.kind = ?", filter.kind).add("j.model_id = ?", filter.modelId)
-            .add("j.id = ?", filter.q?.trim() || undefined).add("j.seq < ?", decodeSeq(filter.cursor));
+            .add("j.user_id = ?", filter.userId).add("j.kind = ?", filter.kind).add("j.model_id = ?", filter.modelId)
+            .add("j.provider = ?", filter.provider).add("j.error_code = ?", filter.errorCode).add("j.api_key_id = ?", filter.apiKeyId)
+            .add("j.id = ?", filter.q?.trim() || undefined).add("j.seq < ?", decodeSeq(filter.cursor)).period("j.created_at", filter.period);
+        if (filter.status === "active") where.raw("j.status IN ('queued', 'running')");
+        else where.add("j.status = ?", filter.status);
         const rows = await this.all(this.db, `SELECT j.*, u.email AS user_email FROM jobs j JOIN users u ON u.id = j.user_id ${where}
             ORDER BY j.seq DESC LIMIT ${where.param(filter.limit + 1)}`, where.params);
         const page = rows.slice(0, filter.limit);
@@ -325,6 +403,7 @@ export class AdminStore {
                 provider: String(row.provider), status: row.status as AdminJob["status"], prompt: String(row.prompt), heldCredits: num(row.held_credits),
                 chargedCredits: opt<number>(row.charged_credits) === undefined ? undefined : num(row.charged_credits), errorCode: opt(row.error_code),
                 apiKeyId: opt(row.api_key_id), createdAt: time(row.created_at), finishedAt,
+                providerCostMicrousd: row.provider_cost_microusd === null || row.provider_cost_microusd === undefined ? undefined : num(row.provider_cost_microusd),
                 durationMs: finishedAt ? Date.parse(finishedAt) - Date.parse(time(row.created_at)) : undefined,
                 tasks: tasks.filter((task) => task.job_id === row.id).map((task) => ({
                     idx: num(task.idx), provider: String(task.provider), status: String(task.status), attempts: num(task.attempts),
@@ -335,9 +414,11 @@ export class AdminStore {
         return { items, nextCursor: rows.length > filter.limit && page.length ? seqCursor(page.at(-1)!.seq) : null };
     }
 
-    async textRequests(filter: { userId?: string; status?: string; modelId?: string; cursor?: string; limit: number }): Promise<AdminPage<AdminTextRequest>> {
+    async textRequests(filter: TextFilter & { cursor?: string; limit: number }): Promise<AdminPage<AdminTextRequest>> {
         const where = new Where()
-            .add("t.user_id = ?", filter.userId).add("t.status = ?", filter.status).add("t.model_id = ?", filter.modelId).add("t.seq < ?", decodeSeq(filter.cursor));
+            .add("t.user_id = ?", filter.userId).add("t.status = ?", filter.status).add("t.model_id = ?", filter.modelId)
+            .add("t.provider = ?", filter.provider).add("t.error_code = ?", filter.errorCode).add("t.api_key_id = ?", filter.apiKeyId).add("t.purpose = ?", filter.purpose)
+            .add("t.seq < ?", decodeSeq(filter.cursor)).period("t.created_at", filter.period);
         const rows = await this.all(this.db, `SELECT t.*, u.email AS user_email FROM text_requests t JOIN users u ON u.id = t.user_id ${where}
             ORDER BY t.seq DESC LIMIT ${where.param(filter.limit + 1)}`, where.params);
         const page = rows.slice(0, filter.limit);
@@ -346,13 +427,15 @@ export class AdminStore {
                 id: String(row.id), userId: String(row.user_id), userEmail: opt(row.user_email), apiKeyId: opt(row.api_key_id), modelId: String(row.model_id),
                 provider: String(row.provider), promptTokens: num(row.prompt_tokens), completionTokens: num(row.completion_tokens), estimated: Boolean(row.estimated),
                 credits: num(row.credits), status: row.status as AdminTextRequest["status"], errorCode: opt(row.error_code), durationMs: num(row.duration_ms), createdAt: time(row.created_at),
+                purpose: String(row.purpose ?? "chat") as AdminTextRequest["purpose"],
+                providerCostMicrousd: row.provider_cost_microusd === null || row.provider_cost_microusd === undefined ? undefined : num(row.provider_cost_microusd),
             })),
             nextCursor: rows.length > filter.limit && page.length ? seqCursor(page.at(-1)!.seq) : null,
         };
     }
 
-    async purchases(filter: { userId?: string; status?: string; cursor?: string; limit: number }): Promise<AdminPage<AdminPurchase>> {
-        const where = new Where().add("p.user_id = ?", filter.userId).add("p.status = ?", filter.status);
+    async purchases(filter: { sandbox?: boolean; userId?: string; status?: string; period?: Period; cursor?: string; limit: number }): Promise<AdminPage<AdminPurchase>> {
+        const where = new Where().add("p.sandbox = ?", filter.sandbox).add("p.user_id = ?", filter.userId).add("p.status = ?", filter.status).period("p.created_at", filter.period);
         const after = decodePair(filter.cursor);
         if (after) where.raw(`(p.created_at, p.id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
         const rows = await this.all(this.db, `SELECT p.*, u.email AS user_email FROM purchases p JOIN users u ON u.id = p.user_id ${where}
@@ -363,36 +446,36 @@ export class AdminStore {
             items: page.map((row): AdminPurchase => ({
                 id: String(row.id), userId: String(row.user_id), userEmail: opt(row.user_email), packId: String(row.pack_id), credits: num(row.credits),
                 amount: num(row.amount), currency: String(row.currency), provider: String(row.provider), status: String(row.status), sandbox: Boolean(row.sandbox),
-                createdAt: time(row.created_at), paidAt: optTime(row.paid_at), refundedAt: optTime(row.refunded_at),
+                createdAt: time(row.created_at), paidAt: optTime(row.paid_at), refundedAt: optTime(row.refunded_at), transactionId: opt(row.transaction_id ?? row.payment_intent_id ?? row.checkout_id), refundable: Boolean(row.payment_intent_id && row.status === "paid"),
             })),
             nextCursor: rows.length > filter.limit && last ? pairCursor(last.created_at, last.id) : null,
         };
     }
 
-    async reports(filter: { status?: string; cursor?: string; limit: number }, sign: Signer): Promise<AdminPage<AdminReport>> {
-        const where = new Where().add("r.status = ?", filter.status);
+    async reports(filter: { userId?: string; reason?: string; status?: string; period?: Period; cursor?: string; limit: number }, sign: Signer): Promise<AdminPage<AdminReport>> {
+        const where = new Where().add("r.status = ?", filter.status).add("r.reason = ?", filter.reason).add("r.user_id = ?", filter.userId).period("r.created_at", filter.period);
         const after = decodePair(filter.cursor);
         if (after) where.raw(`(r.created_at, r.id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
-        const rows = await this.all(this.db, `SELECT r.*, u.email AS user_email, a.kind AS asset_kind, a.storage_key AS asset_key, a.user_id AS asset_owner
-            FROM content_reports r JOIN users u ON u.id = r.user_id LEFT JOIN assets a ON a.id = r.asset_id ${where}
+        const rows = await this.all(this.db, `SELECT r.*, u.email AS user_email, a.kind AS asset_kind, a.storage_key AS asset_key, a.user_id AS asset_owner, owner.email AS owner_email, j.charged_credits
+            FROM content_reports r JOIN users u ON u.id = r.user_id LEFT JOIN assets a ON a.id = r.asset_id
+            LEFT JOIN users owner ON owner.id = a.user_id
+            LEFT JOIN jobs j ON j.id = r.job_id AND j.user_id = r.user_id AND j.charged_credits > 0
+                AND NOT EXISTS (SELECT 1 FROM credit_entries ce WHERE ce.job_id = j.id AND ce.reason = 'adjustment') ${where}
             ORDER BY r.created_at DESC, r.id DESC LIMIT ${where.param(filter.limit + 1)}`, where.params);
         const page = rows.slice(0, filter.limit);
         const last = page.at(-1);
         const items = await Promise.all(page.map(async (row): Promise<AdminReport> => ({
             id: String(row.id), userId: String(row.user_id), userEmail: opt(row.user_email), assetId: String(row.asset_id),
-            asset: row.asset_key ? { kind: String(row.asset_kind), url: (await sign(String(row.asset_key))).url, ownerId: String(row.asset_owner) } : undefined,
+            asset: row.asset_key ? { kind: String(row.asset_kind), url: (await sign(String(row.asset_key))).url, ownerId: String(row.asset_owner), ownerEmail: opt(row.owner_email) } : undefined,
             jobId: opt(row.job_id), modelId: opt(row.model_id), prompt: opt(row.prompt), reason: row.reason as AdminReport["reason"], details: String(row.details),
-            status: row.status as AdminReport["status"], createdAt: time(row.created_at), resolvedAt: optTime(row.resolved_at), resolvedBy: opt(row.resolved_by),
+            status: row.status as AdminReport["status"], createdAt: time(row.created_at), resolvedAt: optTime(row.resolved_at), resolvedBy: opt(row.resolved_by), resolutionNote: opt(row.resolution_note), refundableCredits: row.charged_credits ? num(row.charged_credits) : undefined,
         })));
         return { items, nextCursor: rows.length > filter.limit && last ? pairCursor(last.created_at, last.id) : null };
     }
 
-    async report(id: string): Promise<Row | undefined> {
-        return (await this.all(this.db, "SELECT r.*, a.user_id AS asset_owner FROM content_reports r LEFT JOIN assets a ON a.id = r.asset_id WHERE r.id = $1", [id]))[0];
-    }
-
-    async audit(filter: { targetUserId?: string; cursor?: string; limit: number }): Promise<AdminPage<AdminAuditEntry>> {
-        const where = new Where().add("x.target_user_id = ?", filter.targetUserId).add("x.seq < ?", decodeSeq(filter.cursor));
+    async audit(filter: { targetUserId?: string; actorId?: string; action?: AdminAction; period?: Period; cursor?: string; limit: number }): Promise<AdminPage<AdminAuditEntry>> {
+        const where = new Where().add("x.target_user_id = ?", filter.targetUserId).add("x.actor_id = ?", filter.actorId).add("x.action = ?", filter.action)
+            .add("x.seq < ?", decodeSeq(filter.cursor)).period("x.created_at", filter.period);
         const rows = await this.all(this.db, `SELECT x.*, u.email AS actor_email FROM admin_actions x JOIN users u ON u.id = x.actor_id ${where}
             ORDER BY x.seq DESC LIMIT ${where.param(filter.limit + 1)}`, where.params);
         const page = rows.slice(0, filter.limit);
@@ -452,14 +535,6 @@ export class AdminStore {
         });
     }
 
-    async closeReport(actorId: string, reportId: string, ownerId: string | undefined, decision: { status: "resolved" | "dismissed"; note?: string; removedAsset: boolean }) {
-        await this.db.transaction(async (tx) => {
-            await tx.query("UPDATE content_reports SET status = $1, resolved_at = $2, resolved_by = $3 WHERE id = $4", [decision.status, iso(this.now()), actorId, reportId]);
-            await this.record(tx, actorId, decision.status === "resolved" ? "report.resolve" : "report.dismiss", { userId: ownerId, id: reportId },
-                { ...(decision.note ? { note: decision.note } : {}), removedAsset: decision.removedAsset });
-        });
-    }
-
     async recordAction(actorId: string, action: AdminAction, target: { userId?: string; id?: string }, details: Record<string, unknown> = {}) {
         await this.record(this.db, actorId, action, target, details);
     }
@@ -469,17 +544,69 @@ export class AdminStore {
 
 type AdminEnv = { Variables: { user: UserRow; apiKeyId?: string; staff: StaffAccess } };
 
-/** ?days=1…366 (default 30) and ?tz=<IANA zone> (default UTC) for dashboards. */
-function rangeQuery(c: Context<AdminEnv>): { days: number; timeZone: string } {
-    const days = c.req.query("days") === undefined ? 30 : Number(c.req.query("days"));
-    if (!Number.isInteger(days) || days < 1 || days > MAX_ADMIN_RANGE_DAYS) throw new ApiError("VALIDATION_FAILED", { days: ["invalid"] });
+/** ?tz=<IANA zone> (default UTC). */
+function zoneQuery(c: Context<AdminEnv>): string {
     const timeZone = c.req.query("tz") || "UTC";
     try {
         new Intl.DateTimeFormat("en", { timeZone });
     } catch {
         throw new ApiError("VALIDATION_FAILED", { tz: ["invalid"] });
     }
-    return { days, timeZone };
+    return timeZone;
+}
+
+/** ?days=1…366 (default 30) and ?tz=<IANA zone> (default UTC) for dashboards. */
+function rangeQuery(c: Context<AdminEnv>): { days: number; timeZone: string } {
+    const days = c.req.query("days") === undefined ? 30 : Number(c.req.query("days"));
+    if (!Number.isInteger(days) || days < 1 || days > MAX_ADMIN_RANGE_DAYS) throw new ApiError("VALIDATION_FAILED", { days: ["invalid"] });
+    return { days, timeZone: zoneQuery(c) };
+}
+
+/** ?from= and ?to= (whole days, YYYY-MM-DD, either optional) in ?tz= for a log. */
+function periodQuery(c: Context<AdminEnv>): Period | undefined {
+    const day = (field: "from" | "to") => {
+        const value = c.req.query(field) || undefined;
+        if (value !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`)))) throw new ApiError("VALIDATION_FAILED", { [field]: ["invalid"] });
+        return value;
+    };
+    const from = day("from"), to = day("to");
+    if (from && to && from > to) throw new ApiError("VALIDATION_FAILED", { to: ["before_from"] });
+    return from || to ? { from, to, timeZone: zoneQuery(c) } : undefined;
+}
+
+/** The most rows one CSV download carries, newest first. */
+export const EXPORT_ROWS = 5_000;
+const EXPORT_PAGE = 500;
+
+const wantsCsv = (c: Context<AdminEnv>) => oneOf(["json", "csv"], c.req.query("format"), "format") === "csv";
+
+/** Reads a log page after page for a download, up to EXPORT_ROWS. */
+async function allPages<T>(load: (cursor: string | undefined, limit: number) => Promise<AdminPage<T>>): Promise<T[]> {
+    const items: T[] = [];
+    let cursor: string | undefined;
+    do {
+        const page = await load(cursor, Math.min(EXPORT_PAGE, EXPORT_ROWS - items.length));
+        items.push(...page.items);
+        cursor = page.nextCursor ?? undefined;
+    } while (cursor && items.length < EXPORT_ROWS);
+    return items;
+}
+
+/** One CSV cell. Text a spreadsheet would run as a formula (=, +, -, @) is kept as text. */
+export function csvCell(value: unknown): string {
+    if (value === undefined || value === null) return "";
+    if (typeof value === "number" || typeof value === "boolean") return String(value);
+    let text = typeof value === "string" ? value : JSON.stringify(value);
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+/** A CSV download (UTF-8 with a byte-order mark, so spreadsheets read accents and CJK). Ids, not emails or prompts. */
+function csvResponse(c: Context<AdminEnv>, name: string, columns: readonly string[], rows: readonly object[]): Response {
+    const lines = [columns.join(","), ...rows.map((row) => columns.map((column) => csvCell((row as Record<string, unknown>)[column])).join(","))];
+    c.header("Content-Type", "text/csv; charset=utf-8");
+    c.header("Content-Disposition", `attachment; filename="${name}.csv"`);
+    return c.body(`\uFEFF${lines.join("\r\n")}\r\n`);
 }
 
 function pageLimit(c: Context<AdminEnv>): number {
@@ -533,7 +660,12 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
     routes.get("/v1/admin/usage", async (c) => {
         const { days, timeZone } = rangeQuery(c);
         const groupBy = oneOf(ADMIN_USAGE_GROUPS, c.req.query("groupBy"), "groupBy") ?? "model";
-        return c.json(await admin.usage(days, timeZone, groupBy));
+        const usage = await admin.usage(days, timeZone, groupBy);
+        if (wantsCsv(c)) {
+            return csvResponse(c, `usage-${groupBy}`, ["key", "kinds", "requests", "succeeded", "failed", "outputs", "promptTokens", "completionTokens", "credits", "costMicrousd"],
+                usage.rows.map((row) => ({ ...row, kinds: row.kinds.join(" ") })));
+        }
+        return c.json(usage);
     });
 
     // ── Accounts ─────────────────────────────────────────────────────────────
@@ -545,6 +677,41 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
         const detail = await admin.userDetail(id, { credits: await store.balance(id), entries: await store.creditEntries(id, 50) });
         if (!detail) throw new ApiError("NOT_FOUND");
         return c.json(detail);
+    });
+
+    routes.get("/v1/admin/users/:id/ledger", async (c) => {
+        const after = decodePair(c.req.query("cursor"));
+        const { entries, hasMore } = await store.creditEntriesPage(c.req.param("id"), {
+            limit: pageLimit(c), cursor: after && { createdAt: after.createdAt, seq: Number(after.id) },
+        });
+        const { rows } = await database.query("SELECT target_id, details->>'note' AS note FROM admin_actions WHERE action IN ('credits.adjust','report.refund') AND target_id = ANY($1::text[])", [entries.map((e) => e.id)]);
+        const notes = new Map(rows.map((r) => [r.target_id, r.note]));
+        const last = entries.at(-1);
+        return c.json({ items: entries.map(({ seq, ...entry }) => ({ ...entry, note: notes.get(entry.id) })), nextCursor: hasMore && last ? pairCursor(last.createdAt, last.seq) : null });
+    });
+
+    routes.get("/v1/admin/users/:id/items", async (c) => {
+        const stories = oneOf(["assets", "stories"], c.req.query("kind"), "kind") === "stories";
+        const where = new Where().add("user_id = ?", c.req.param("id"));
+        const after = decodePair(c.req.query("cursor"));
+        if (after) where.raw(`(created_at, id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
+        const limit = pageLimit(c);
+        const { rows } = await database.query(`SELECT id, created_at, ${stories ? "title AS label FROM stories" : "kind AS label, job_id FROM assets"}
+            ${where} ORDER BY created_at DESC, id DESC LIMIT ${where.param(limit + 1)}`, where.params);
+        const page = rows.slice(0, limit), last = page.at(-1);
+        return c.json({ items: page.map((r) => ({ id: r.id, label: r.label, jobId: r.job_id, createdAt: time(r.created_at) })), nextCursor: rows.length > limit && last ? pairCursor(last.created_at, last.id) : null });
+    });
+
+    routes.delete("/v1/admin/users/:id/keys/:key", async (c) => {
+        need(c, "revoke");
+        const user = await target(c.req.param("id"));
+        const id = c.req.param("key");
+        await database.transaction(async (tx) => {
+            const result = await tx.query("UPDATE api_keys SET revoked_at = $1 WHERE id = $2 AND user_id = $3 AND revoked_at IS NULL", [iso(now()), id, user.id]);
+            if (!result.rowCount) throw new ApiError("NOT_FOUND");
+            await admin.record(tx, c.get("user").id, "key.revoke", { id, userId: user.id });
+        });
+        return c.json({ ok: true });
     });
 
     routes.post("/v1/admin/users/:id/credits", bodyLimit({ maxSize: 8 * 1024 }), async (c) => {
@@ -596,15 +763,27 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
 
     // ── Logs ─────────────────────────────────────────────────────────────────
 
-    routes.get("/v1/admin/jobs", async (c) => c.json(await admin.jobs({
-        userId: c.req.query("userId") || undefined,
-        status: oneOf(GENERATION_STATUSES, c.req.query("status"), "status"),
-        kind: oneOf(JOB_KINDS, c.req.query("kind"), "kind"),
-        modelId: c.req.query("modelId") || undefined,
-        q: c.req.query("q"),
-        cursor: c.req.query("cursor"),
-        limit: pageLimit(c),
-    })));
+    const text = (c: Context<AdminEnv>, name: string) => c.req.query(name)?.trim() || undefined;
+
+    routes.get("/v1/admin/jobs", async (c) => {
+        const filter: JobFilter = {
+            userId: text(c, "userId"),
+            status: oneOf(["active", ...GENERATION_STATUSES], c.req.query("status"), "status"),
+            kind: oneOf(JOB_KINDS, c.req.query("kind"), "kind"),
+            modelId: text(c, "modelId"),
+            provider: text(c, "provider"),
+            errorCode: text(c, "errorCode"),
+            apiKeyId: text(c, "apiKeyId"),
+            q: c.req.query("q"),
+            period: periodQuery(c),
+        };
+        if (wantsCsv(c)) {
+            const items = await allPages((cursor, limit) => admin.jobs({ ...filter, cursor, limit }));
+            return csvResponse(c, "jobs", ["id", "createdAt", "finishedAt", "userId", "apiKeyId", "kind", "modelId", "provider", "status", "heldCredits",
+                "chargedCredits", "providerCostMicrousd", "errorCode", "durationMs", "attempts"], items.map((job) => ({ ...job, attempts: job.tasks.reduce((sum, task) => sum + task.attempts, 0) })));
+        }
+        return c.json(await admin.jobs({ ...filter, cursor: c.req.query("cursor"), limit: pageLimit(c) }));
+    });
 
     routes.post("/v1/admin/jobs/:id/cancel", async (c) => {
         need(c, "cancel_jobs");
@@ -619,27 +798,68 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
         return c.json({ status: job.status });
     });
 
-    routes.get("/v1/admin/text-requests", async (c) => c.json(await admin.textRequests({
-        userId: c.req.query("userId") || undefined,
-        status: oneOf(["succeeded", "failed", "canceled"] as const, c.req.query("status"), "status"),
-        modelId: c.req.query("modelId") || undefined,
-        cursor: c.req.query("cursor"),
-        limit: pageLimit(c),
-    })));
+    routes.get("/v1/admin/text-requests", async (c) => {
+        const filter: TextFilter = {
+            userId: text(c, "userId"),
+            status: oneOf(["succeeded", "failed", "canceled"] as const, c.req.query("status"), "status"),
+            modelId: text(c, "modelId"),
+            provider: text(c, "provider"),
+            errorCode: text(c, "errorCode"),
+            apiKeyId: text(c, "apiKeyId"),
+            purpose: oneOf(TEXT_PURPOSES, c.req.query("purpose"), "purpose"),
+            period: periodQuery(c),
+        };
+        if (wantsCsv(c)) {
+            const items = await allPages((cursor, limit) => admin.textRequests({ ...filter, cursor, limit }));
+            return csvResponse(c, "text-requests", ["id", "createdAt", "userId", "apiKeyId", "purpose", "modelId", "provider", "status", "promptTokens", "completionTokens",
+                "estimated", "credits", "providerCostMicrousd", "errorCode", "durationMs"], items);
+        }
+        return c.json(await admin.textRequests({ ...filter, cursor: c.req.query("cursor"), limit: pageLimit(c) }));
+    });
 
-    routes.get("/v1/admin/purchases", async (c) => c.json(await admin.purchases({
-        userId: c.req.query("userId") || undefined,
-        status: oneOf(["pending", "paid", "expired", "failed", "refunded"] as const, c.req.query("status"), "status"),
-        cursor: c.req.query("cursor"),
-        limit: pageLimit(c),
-    })));
+    routes.get("/v1/admin/purchases", async (c) => {
+        const sandbox = oneOf(["true", "false"], c.req.query("sandbox"), "sandbox");
+        const filter = {
+            sandbox: sandbox ? sandbox === "true" : undefined,
+            userId: text(c, "userId"),
+            status: oneOf(["pending", "paid", "expired", "failed", "refunded"] as const, c.req.query("status"), "status"),
+            period: periodQuery(c),
+        };
+        if (wantsCsv(c)) {
+            const items = await allPages((cursor, limit) => admin.purchases({ ...filter, cursor, limit }));
+            return csvResponse(c, "purchases", ["id", "createdAt", "paidAt", "refundedAt", "userId", "packId", "credits", "amount", "currency", "provider",
+                "status", "sandbox", "transactionId"], items);
+        }
+        const page = await admin.purchases({ ...filter, cursor: c.req.query("cursor"), limit: pageLimit(c) });
+        for (const item of page.items) item.refundable &&= billing.canRefund(item.provider);
+        return c.json(page);
+    });
 
-    routes.get("/v1/admin/audit", async (c) => c.json(await admin.audit({ targetUserId: c.req.query("userId") || undefined, cursor: c.req.query("cursor"), limit: pageLimit(c) })));
+    routes.post("/v1/admin/purchases/:id/refund", async (c) => {
+        need(c, "refund");
+        const purchase = await store.getPurchase(c.req.param("id"));
+        if (!purchase) throw new ApiError("NOT_FOUND");
+        if (purchase.status !== "paid" || !purchase.paymentIntentId || !billing.canRefund(purchase.provider)) throw new ApiError("VALIDATION_FAILED");
+        await admin.recordAction(c.get("user").id, "purchase.refund", { id: purchase.id, userId: purchase.userId }, { amount: purchase.amount, currency: purchase.currency });
+        return c.json(await billing.refund(purchase));
+    });
+
+    routes.get("/v1/admin/audit", async (c) => {
+        const filter = { targetUserId: text(c, "userId"), actorId: text(c, "actorId"), action: oneOf(ADMIN_ACTIONS, c.req.query("action"), "action"), period: periodQuery(c) };
+        if (wantsCsv(c)) {
+            const items = await allPages((cursor, limit) => admin.audit({ ...filter, cursor, limit }));
+            return csvResponse(c, "audit", ["id", "createdAt", "actorId", "action", "targetUserId", "targetId", "details"], items);
+        }
+        return c.json(await admin.audit({ ...filter, cursor: c.req.query("cursor"), limit: pageLimit(c) }));
+    });
 
     // ── Content reports ──────────────────────────────────────────────────────
 
     routes.get("/v1/admin/reports", async (c) => c.json(await admin.reports({
+        userId: text(c, "userId"),
+        reason: oneOf(REPORT_REASONS, c.req.query("reason"), "reason"),
         status: oneOf(ADMIN_REPORT_STATUSES, c.req.query("status"), "status"),
+        period: periodQuery(c),
         cursor: c.req.query("cursor"),
         limit: pageLimit(c),
     }, signerFor(c))));
@@ -647,30 +867,97 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
     routes.post("/v1/admin/reports/:id", bodyLimit({ maxSize: 8 * 1024 }), async (c) => {
         need(c, "reports");
         const decision = adminReportDecisionSchema.parse(await body(c));
-        const report = await admin.report(c.req.param("id"));
-        if (!report) throw new ApiError("NOT_FOUND");
-        const ownerId = report.asset_owner ? String(report.asset_owner) : String(report.user_id);
-        let removedAsset = false;
-        if (decision.removeAsset && report.asset_owner) {
-            await assets.delete(ownerId, String(report.asset_id));
-            await admin.recordAction(c.get("user").id, "asset.remove", { userId: ownerId, id: String(report.asset_id) }, { reportId: String(report.id) });
-            removedAsset = true;
-        }
-        await admin.closeReport(c.get("user").id, String(report.id), ownerId, { status: decision.status, note: decision.note, removedAsset });
-        return c.json({ ok: true, status: decision.status, removedAsset });
+        const actorId = c.get("user").id, id = c.req.param("id");
+        const removed = await database.transaction(async (tx) => {
+            const [report] = (await tx.query("SELECT * FROM content_reports WHERE id = $1 FOR UPDATE", [id])).rows;
+            if (!report) throw new ApiError("NOT_FOUND");
+            if (report.status !== "open" || (decision.removeAsset && decision.status !== "resolved")) throw new ApiError("VALIDATION_FAILED");
+            const assetId = String(report.asset_id);
+            const [owner] = (await tx.query("SELECT user_id FROM assets WHERE id = $1", [assetId])).rows;
+            const userId = String(owner?.user_id ?? report.user_id);
+            const files = decision.removeAsset ? await store.deleteAssetIn(tx, userId, assetId) : undefined;
+            if (files === "in_use") throw new ApiError("ASSET_IN_USE");
+            if (decision.removeAsset && !files) throw new ApiError("NOT_FOUND");
+            if (files) await admin.record(tx, actorId, "asset.remove", { userId, id: assetId }, { reportId: id });
+            await tx.query("UPDATE content_reports SET status=$1, resolved_at=$2, resolved_by=$3, resolution_note=$4 WHERE id=$5",
+                [decision.status, iso(now()), actorId, decision.note || null, id]);
+            await admin.record(tx, actorId, decision.status === "resolved" ? "report.resolve" : "report.dismiss", { userId, id },
+                { note: decision.note, removedAsset: Boolean(files) });
+            return files && { files, userId, assetId };
+        });
+        if (removed) await assets.removeFiles(removed.files, removed.userId, removed.assetId);
+        return c.json({ ok: true, status: decision.status, removedAsset: Boolean(removed) });
+    });
+
+    routes.post("/v1/admin/reports/:id/refund", async (c) => {
+        need(c, "credits");
+        const id = c.req.param("id");
+        await database.transaction(async (tx) => {
+            const [report] = (await tx.query(`SELECT j.id, j.user_id, j.charged_credits FROM content_reports r
+                JOIN jobs j ON j.id = r.job_id AND j.user_id = r.user_id
+                WHERE r.id = $1 AND r.status = 'open' AND j.charged_credits > 0 FOR UPDATE`, [id])).rows;
+            if (!report) throw new ApiError("VALIDATION_FAILED");
+            const entryId = "ce_" + randomUUID();
+            const result = await tx.query(`INSERT INTO credit_entries (id, user_id, delta, reason, job_id, created_at)
+                VALUES ($1,$2,$3,'adjustment',$4,$5) ON CONFLICT DO NOTHING`, [entryId, report.user_id, report.charged_credits, report.id, iso(now())]);
+            if (!result.rowCount) throw new ApiError("VALIDATION_FAILED");
+            await admin.record(tx, c.get("user").id, "report.refund", { userId: String(report.user_id), id: entryId },
+                { reportId: id, jobId: report.id, delta: report.charged_credits });
+        });
+        return c.json({ ok: true });
     });
 
     // ── System ───────────────────────────────────────────────────────────────
 
+    routes.put("/v1/admin/models/:id/:state", async (c) => {
+        need(c, "models");
+        const id = c.req.param("id");
+        const enabled = oneOf(["enable", "disable"] as const, c.req.param("state"), "state") === "enable";
+        if (!catalog.configured(id)) throw new ApiError("MODEL_UNAVAILABLE");
+        await database.transaction(async (tx) => {
+            await tx.query(enabled ? "DELETE FROM disabled_models WHERE id = $1" : "INSERT INTO disabled_models (id) VALUES ($1) ON CONFLICT DO NOTHING", [id]);
+            await admin.record(tx, c.get("user").id, "model.toggle", { id }, { modelId: id, enabled });
+        });
+        await catalog.refresh({ force: true });
+        return c.json({ enabled });
+    });
+
     routes.get("/v1/admin/system", async (c) => {
+        const storage = baseBlobStore(blobs);
+        const started = performance.now();
+        await database.query("SELECT 1");
+        const databaseMs = Math.round(performance.now() - started);
+        await catalog.refresh({ force: true });
+        const [queue, health, metrics, bucketReachable, spend, fileCleanup] = await Promise.all([
+            admin.queue(),
+            database.query(`WITH calls AS (
+                SELECT provider, status, finished_at AS at_time, EXTRACT(EPOCH FROM (finished_at - created_at)) * 1000 AS duration
+                FROM jobs WHERE finished_at >= $1::timestamptz - interval '24 hours'
+                UNION ALL SELECT provider, status, created_at, duration_ms FROM text_requests WHERE created_at >= $1::timestamptz - interval '24 hours'
+            ) SELECT provider, hours, COUNT(*) AS requests, COUNT(*) FILTER (WHERE status = 'failed') AS failed,
+                percentile_cont(0.95) WITHIN GROUP (ORDER BY duration) AS p95
+                FROM calls CROSS JOIN (VALUES (1),(24)) windows(hours)
+                WHERE status IN ('failed','succeeded') AND at_time BETWEEN $1::timestamptz - hours * interval '1 hour' AND $1
+                GROUP BY provider, hours ORDER BY provider, hours`, [iso(now())]),
+            database.query(`SELECT (SELECT COUNT(*) FROM jobs WHERE error_code='RENDER_FAILED' AND finished_at >= $1::timestamptz - interval '24 hours') AS failures,
+                (SELECT MIN(created_at) FROM jobs WHERE status='queued') AS queued`, [iso(now())]),
+            storage instanceof S3BlobStore ? storage.reachable().catch(() => false) : undefined,
+            spendCheck(database, now(), config.spendAlerts),
+            store.blobCleanupBacklog(now()),
+        ]);
         const system: AdminSystem = {
             auth: config.auth.mode,
             production: config.production,
-            storage: blobs instanceof S3BlobStore ? "bucket" : blobs instanceof LocalBlobStore ? "disk" : "memory",
+            storage: storage instanceof S3BlobStore ? "bucket" : storage instanceof LocalBlobStore ? "disk" : "memory",
             renders: services.jobs.rendersAvailable,
             payments: { web: billing.info().enabled, store: storeBilling.info().enabled },
-            models: catalog.models.map((model) => ({ id: model.id, kind: model.kind, displayName: model.displayName, enabled: model.enabled, provider: model.provider, tier: model.tier })),
-            queue: await admin.queue(),
+            models: catalog.models.map((model) => ({ ...model, configured: catalog.configured(model.id) })),
+            queue, databaseMs, bucketReachable, waitingClients: database.waitingClients ?? 0,
+            workerAt: services.runner.lastPassAt === undefined ? undefined : iso(services.runner.lastPassAt),
+            renderFailures: num(metrics.rows[0].failures), mediaModeration: services.mediaModeration, fileCleanup,
+            queueLagMs: metrics.rows[0].queued ? Math.max(0, now() - Date.parse(time(metrics.rows[0].queued))) : 0,
+            providers: health.rows.map((r) => ({ provider: String(r.provider), hours: num(r.hours), requests: num(r.requests), failed: num(r.failed), p95Ms: Math.round(num(r.p95)) })),
+            spend: { ...spend, ...config.spendAlerts },
             limits: { signupCredits: config.signupCredits, maxActiveJobsPerUser: config.maxActiveJobsPerUser, maxActiveTextPerUser: config.maxActiveTextPerUser },
         };
         return c.json(system);

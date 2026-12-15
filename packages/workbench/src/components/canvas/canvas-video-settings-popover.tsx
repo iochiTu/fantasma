@@ -5,6 +5,8 @@ import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 
 import { VideoSettingsPanel, videoModeLabel, videoResolutionLabel, videoSecondsLabel, videoSizeLabel } from "@workbench/components/video-settings-panel";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
+import { clampVideoSeconds, inferVideoRatio, parseVideoResolution } from "@workbench/lib/media-size";
+import { useHostFeatures } from "@workbench/services/host-features";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import type { AiConfig } from "@workbench/stores/use-config-store";
 
@@ -16,7 +18,20 @@ type CanvasVideoSettingsPopoverProps = {
 };
 
 export function CanvasVideoSettingsPopover({ config, onConfigChange, buttonClassName, placement = "topLeft" }: CanvasVideoSettingsPopoverProps) {
+    const constraints = useHostFeatures().modelConstraints?.("video", config.model || config.videoModel);
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
+    const rawRes = Number(parseVideoResolution(config.vquality));
+    const effectiveResolution = constraints?.resolutions?.length
+        ? constraints.resolutions.reduce((best, r) => Math.abs(Number(parseVideoResolution(r)) - rawRes) < Math.abs(Number(parseVideoResolution(best)) - rawRes) ? r : best, constraints.resolutions[0])
+        : videoResolutionLabel(config.vquality);
+    const rawRatio = inferVideoRatio(config.videoSize || "auto");
+    const effectiveRatio = constraints?.aspectRatios?.length && !constraints.aspectRatios.includes(rawRatio)
+        ? (constraints.aspectRatios.includes("16:9") ? "16:9" : constraints.aspectRatios[0])
+        : videoSizeLabel(config.videoSize);
+    const rawSec = Number(clampVideoSeconds(config.videoSeconds || "6"));
+    const effectiveSeconds = constraints?.durationsSec?.length
+        ? `${constraints.durationsSec.reduce((best, d) => Math.abs(d - rawSec) < Math.abs(best - rawSec) ? d : best, constraints.durationsSec[0])}s`
+        : videoSecondsLabel(config.videoSeconds);
     const buttonRef = useRef<HTMLSpanElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     const [open, setOpen] = useState(false);
@@ -51,7 +66,7 @@ export function CanvasVideoSettingsPopover({ config, onConfigChange, buttonClass
                 <Button type="button" size="sm" variant="ghost" aria-expanded={open} className={buttonClassName || "h-8 max-w-[220px] justify-start rounded-full px-2.5"} style={{ background: theme.node.fill, color: theme.node.text }} onClick={() => setOpen((current) => !current)}>
                     <Settings2 className="size-3.5" />
                     <span className="truncate">
-                        {videoResolutionLabel(config.vquality)} · {videoSizeLabel(config.videoSize)} · {videoSecondsLabel(config.videoSeconds)} · {videoModeLabel(config.videoMode)}
+                        {effectiveResolution} · {effectiveRatio} · {effectiveSeconds} · {videoModeLabel(config.videoMode)}
                     </span>
                 </Button>
             </span>

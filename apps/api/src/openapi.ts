@@ -1,20 +1,55 @@
 import {
-    IDEMPOTENCY_HEADER, MAX_WAIT_SEC, apiErrorSchema, assetImportSchema, assetSchema, creditBalanceSchema, generationJobSchema,
-    generationRequestSchema, meResponseSchema, modelCatalogEntrySchema, RENDER_SECONDS_PER_CREDIT, renderRequestSchema,
+    ASSET_KINDS, IDEMPOTENCY_HEADER, MAX_WAIT_SEC, apiErrorSchema, assetImportSchema, assetListSchema, assetSchema, creditBalanceSchema, creditsResponseSchema,
+    generationJobSchema, generationRequestSchema, meResponseSchema, modelCatalogEntrySchema, RENDER_SECONDS_PER_CREDIT, renderRequestSchema,
+    storyAnimaticRequestSchema, storyClipRequestSchema, storyKeyframeRequestSchema, storyListResponseSchema, storyRecordSchema, storyRenderRequestSchema,
 } from "@fantasmai/contracts";
 import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
 import type { ZodTypeAny } from "zod";
+import { chatCompletionRequestSchema } from "./text";
 
 /**
  * The agent-facing part of the REST API as OpenAPI 3.1, built from the shared zod contracts so it can't
  * drift from what the API accepts. Import it in a custom GPT's Actions (auth: API key, Bearer) or any
- * OpenAPI tool. Summaries stay short: GPT Actions cut descriptions at 300 characters.
+ * OpenAPI tool. Summaries stay short: GPT Actions cut descriptions at 300 characters. It names every route an API
+ * key may use (apiKeyMayUse) except /mcp; tests/agents.test.ts keeps the two in step.
  */
 
-function schema(zod: ZodTypeAny): Record<string, unknown> {
+/** A component's JSON Schema. The converter points repeated parts at the schema's own root ("#/properties/…"), which here is the component. */
+function schema(zod: ZodTypeAny, name: string): Record<string, unknown> {
     const { $schema: _schema, ...rest } = toJsonSchemaCompat(zod as never) as Record<string, unknown>;
-    return rest;
+    return rebase(rest, `#/components/schemas/${name}`) as Record<string, unknown>;
 }
+
+function rebase(value: unknown, root: string): unknown {
+    if (Array.isArray(value)) return value.map((item) => rebase(item, root));
+    if (!value || typeof value !== "object") return value;
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [
+        key,
+        key === "$ref" && typeof item === "string" && item.startsWith("#") && !item.startsWith("#/components/") ? root + item.slice(1) : rebase(item, root),
+    ]));
+}
+
+/** The components built from the shared contracts. */
+const ZOD_COMPONENTS: Record<string, ZodTypeAny> = {
+    Me: meResponseSchema,
+    Credits: creditBalanceSchema,
+    CreditHistory: creditsResponseSchema,
+    Model: modelCatalogEntrySchema,
+    AssetImport: assetImportSchema,
+    Asset: assetSchema,
+    AssetList: assetListSchema,
+    GenerationRequest: generationRequestSchema,
+    GenerationJob: generationJobSchema,
+    RenderRequest: renderRequestSchema.omit({ kind: true }),
+    ChatCompletionRequest: chatCompletionRequestSchema,
+    Story: storyRecordSchema,
+    StoryList: storyListResponseSchema,
+    StoryKeyframeRequest: storyKeyframeRequestSchema,
+    StoryClipRequest: storyClipRequestSchema,
+    StoryAnimaticRequest: storyAnimaticRequestSchema.omit({ notify: true }),
+    StoryRenderRequest: storyRenderRequestSchema.omit({ notify: true }),
+    Error: apiErrorSchema,
+};
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 const json = (body: Record<string, unknown>) => ({ content: { "application/json": { schema: body } } });
@@ -22,6 +57,23 @@ const error = { description: "Error: a code and a message in the request's langu
 const errors = { 401: error, 402: error, 404: error, 422: error, 429: error };
 const idParam = { name: "id", in: "path", required: true, schema: { type: "string" } };
 const jobResponse = (description: string) => ({ description, ...json({ type: "object", properties: { job: ref("GenerationJob") }, required: ["job"] }) });
+const idempotency = {
+    name: IDEMPOTENCY_HEADER, in: "header", required: false, schema: { type: "string", maxLength: 255 },
+    description: "Unique per request; a retry with the same key returns the first job instead of paying again.",
+};
+const query = (name: string, schema: Record<string, unknown>, description?: string) => ({ name, in: "query", required: false, schema, ...(description ? { description } : {}) });
+const cursor = query("cursor", { type: "string" }, "nextCursor from the previous page.");
+const storyIdParam = { ...idParam, description: "The story id." };
+const shotIdParam = { name: "shotId", in: "path", required: true, schema: { type: "string" }, description: "A shot id from the story's scenes[].shots[]." };
+const takeResponse = { description: "Take started; follow jobId with getGeneration", ...json(ref("StoryTake")) };
+/** A story take: its request body (if any) and summary. Writing a story stays in the apps. */
+const storyTake = (operationId: string, summary: string, parameters: unknown[], body?: string) => ({
+    post: {
+        operationId, summary, parameters: [...parameters, idempotency],
+        ...(body ? { requestBody: { required: false, ...json(ref(body)) } } : {}),
+        responses: { 202: takeResponse, 409: error, ...errors },
+    },
+});
 
 export function openApiDocument(baseUrl: string) {
     return {
@@ -29,14 +81,22 @@ export function openApiDocument(baseUrl: string) {
         info: {
             title: "Fantasmai API",
             version: "1.0.0",
-            description: "Generate images and short video clips with a Fantasmai account. Upload reference images or frames, start a job, "
-                + `wait for it (GET /v1/generations/{id}?wait=${MAX_WAIT_SEC}), then download each result's url. Credits are held when a job starts; only finished outputs are charged.`,
+            description: "Generate images, short video clips and speech with a Fantasmai account, join clips into videos, and make the takes of the user's stories. "
+                + `Upload reference images or frames, start a job, wait for it (GET /v1/generations/{id}?wait=${MAX_WAIT_SEC}), then download each result's url. `
+                + "Credits are held when a job starts; only finished outputs are charged.",
         },
         servers: [{ url: baseUrl }],
         security: [{ apiKey: [] }],
         paths: {
             "/v1/me": {
                 get: { operationId: "getAccount", summary: "The signed-in account and its credit balance.", responses: { 200: { description: "Account", ...json(ref("Me")) }, 401: error } },
+            },
+            "/v1/credits": {
+                get: {
+                    operationId: "listCredits", summary: "The credit balance and the ledger of grants, purchases, holds and charges, newest first.",
+                    parameters: [query("limit", { type: "integer", minimum: 1, maximum: 200 }), cursor],
+                    responses: { 200: { description: "Balance and entries", ...json(ref("CreditHistory")) }, 401: error, 422: error },
+                },
             },
             "/v1/models": {
                 get: {
@@ -45,6 +105,15 @@ export function openApiDocument(baseUrl: string) {
                 },
             },
             "/v1/assets": {
+                get: {
+                    operationId: "listAssets", summary: "The account's files (uploads and results), newest first, each with a download url.",
+                    parameters: [
+                        query("kind", { type: "string", enum: [...ASSET_KINDS] }), query("q", { type: "string" }, "Only files whose prompt or name contains this."),
+                        query("limit", { type: "integer", minimum: 1, maximum: 100 }), cursor,
+                        query("hideIntermediates", { type: "boolean" }, "Leave out files made along the way, such as a story's keyframes."),
+                    ],
+                    responses: { 200: { description: "Files", ...json(ref("AssetList")) }, 401: error, 422: error },
+                },
                 post: {
                     operationId: "uploadImage",
                     summary: "Add a PNG, JPEG or WebP image (a reference or video frame) or an MP3, M4A, AAC, WAV or Ogg file (render music), ≤ 20 MB: a public url, base64 data, or the raw file.",
@@ -74,11 +143,8 @@ export function openApiDocument(baseUrl: string) {
             "/v1/generations": {
                 post: {
                     operationId: "startGeneration",
-                    summary: "Start an image job (kind \"image\") or a video clip (kind \"video\"). Returns at once; follow it with getGeneration.",
-                    parameters: [{
-                        name: IDEMPOTENCY_HEADER, in: "header", required: false, schema: { type: "string", maxLength: 255 },
-                        description: "Unique per request; a retry with the same key returns the first job instead of paying again.",
-                    }],
+                    summary: "Start an image job (kind \"image\"), a video clip (kind \"video\") or speech (kind \"audio\": text read aloud in a voice). Returns at once; follow it with getGeneration.",
+                    parameters: [idempotency],
                     requestBody: { required: true, ...json(ref("GenerationRequest")) },
                     responses: { 200: jobResponse("The job this Idempotency-Key already started"), 202: jobResponse("Job started"), 409: error, ...errors },
                 },
@@ -92,10 +158,7 @@ export function openApiDocument(baseUrl: string) {
                 post: {
                     operationId: "startRender",
                     summary: `Join video clips in order into one MP4 with captions and a music bed. 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s. Returns a job; follow it with getGeneration.`,
-                    parameters: [{
-                        name: IDEMPOTENCY_HEADER, in: "header", required: false, schema: { type: "string", maxLength: 255 },
-                        description: "Unique per request; a retry with the same key returns the first job instead of paying again.",
-                    }],
+                    parameters: [idempotency],
                     requestBody: { required: true, ...json(ref("RenderRequest")) },
                     responses: { 200: jobResponse("The job this Idempotency-Key already started"), 202: jobResponse("Render started"), 409: error, 503: error, ...errors },
                 },
@@ -114,19 +177,60 @@ export function openApiDocument(baseUrl: string) {
                     responses: { 200: jobResponse("Job"), ...errors },
                 },
             },
+            "/v1/events": {
+                get: {
+                    operationId: "streamEvents", summary: "Server-sent events: a \"job\" event (data: {\"job\": …}) each time one of the account's jobs changes. Not for GPT Actions; poll getGeneration there.",
+                    responses: { 200: { description: "Event stream", content: { "text/event-stream": { schema: { type: "string" } } } }, 401: error, 429: error },
+                },
+            },
+            "/v1/chat/completions": {
+                post: {
+                    operationId: "createChatCompletion",
+                    summary: "OpenAI Chat Completions with a Fantasmai text model id (e.g. \"text-fast\"), so OpenAI clients work unchanged. Charged per token. With stream: true, server-sent chunks.",
+                    requestBody: { required: true, ...json(ref("ChatCompletionRequest")) },
+                    responses: {
+                        200: {
+                            description: "An OpenAI chat.completion object, or chat.completion.chunk events when streaming",
+                            content: { "application/json": { schema: { type: "object" } }, "text/event-stream": { schema: { type: "string" } } },
+                        },
+                        ...errors,
+                    },
+                },
+            },
+            "/v1/stories": {
+                get: {
+                    operationId: "listStories", summary: "The user's long-form stories (written in the Fantasmai apps), most recently changed first.",
+                    parameters: [query("q", { type: "string" }, "Only stories whose title or idea contains this."), query("limit", { type: "integer", minimum: 1, maximum: 200 }), cursor],
+                    responses: { 200: { description: "Stories", ...json(ref("StoryList")) }, 401: error },
+                },
+            },
+            "/v1/stories/{id}": {
+                get: {
+                    operationId: "getStory", summary: "One story: style, cast, locations, scenes and shots, each shot's keyframe, voice line and clip with urls, its takes, the animatic and the render.",
+                    parameters: [storyIdParam],
+                    responses: { 200: { description: "Story", ...json({ type: "object", properties: { story: ref("Story") }, required: ["story"] }) }, ...errors },
+                },
+            },
+            "/v1/stories/{id}/shots/{shotId}/keyframes": storyTake("makeStoryKeyframe",
+                "Draw a shot's keyframe from its description, location, cast references and the story's style. Charged like an image job.", [storyIdParam, shotIdParam], "StoryKeyframeRequest"),
+            "/v1/stories/{id}/shots/{shotId}/voice": storyTake("makeStoryVoiceLine",
+                "Read a shot's voiceover and dialogue aloud in the story's voice. Charged like speech. Refused for a shot without a line.", [storyIdParam, shotIdParam]),
+            "/v1/stories/{id}/shots/{shotId}/clip": storyTake("makeStoryClip",
+                "Animate a shot from its keyframe at the shot's length, without sound. Charged like a video clip. Needs a keyframe first.", [storyIdParam, shotIdParam], "StoryClipRequest"),
+            "/v1/stories/{id}/animatic": storyTake("renderStoryAnimatic",
+                `Render a preview: each keyframe held for its shot with a slow zoom, voice lines and captions. 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s.`, [storyIdParam], "StoryAnimaticRequest"),
+            "/v1/stories/{id}/render": storyTake("renderStory",
+                `Render the story: each shot's clip (or held keyframe) with voice lines, captions, transitions and music. 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s.`, [storyIdParam], "StoryRenderRequest"),
         },
         components: {
             securitySchemes: { apiKey: { type: "http", scheme: "bearer", description: "A Fantasmai API key (fm_…), made in the web app: account menu → Agents & API." } },
             schemas: {
-                Me: schema(meResponseSchema),
-                Credits: schema(creditBalanceSchema),
-                Model: schema(modelCatalogEntrySchema),
-                AssetImport: schema(assetImportSchema),
-                Asset: schema(assetSchema),
-                GenerationRequest: schema(generationRequestSchema),
-                GenerationJob: schema(generationJobSchema),
-                RenderRequest: schema(renderRequestSchema.omit({ kind: true })),
-                Error: schema(apiErrorSchema),
+                ...Object.fromEntries(Object.entries(ZOD_COMPONENTS).map(([name, zod]) => [name, schema(zod, name)])),
+                StoryTake: {
+                    type: "object",
+                    properties: { story: ref("Story"), takeId: { type: "string" }, jobId: { type: "string", description: "Follow it with getGeneration." } },
+                    required: ["story", "takeId", "jobId"],
+                },
             },
         },
     };

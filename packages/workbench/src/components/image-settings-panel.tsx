@@ -8,6 +8,7 @@ import { type CanvasTheme } from "@workbench/lib/canvas-theme";
 import { normalizeGenerationOptions, visibleOptions } from "@workbench/lib/generation-options";
 import { computeMediaSize, inferMediaRatio, inferMediaScale, mediaRatioOptions, mediaScaleOptions, parseAspectRatio, readMediaDimensions } from "@workbench/lib/media-size";
 import { ArrowLeftRight } from "lucide-react";
+import { useHostFeatures } from "@workbench/services/host-features";
 import type { AiConfig } from "@workbench/stores/use-config-store";
 
 export const imageQualityOptions = ["auto", "low", "medium", "high", "xhigh", "max"].map((value) => ({ value, get label() { return generationLevelLabels[value]; } }));
@@ -28,24 +29,34 @@ type ImageSettingsPanelProps = {
 
 export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = true, fixedRatio, className = "w-[320px] space-y-4 rounded-2xl px-1 py-0.5" }: ImageSettingsPanelProps) {
     const { t } = useTranslation(["workbench", "common"]);
+    const constraints = useHostFeatures().modelConstraints?.("image", config.model || config.imageModel);
     const [snapDimensionToStep, setSnapDimensionToStep] = useState(true);
     const quality = config.quality || "auto";
-    const count = Math.max(1, Math.floor(Math.abs(Number(config.count)) || 1));
+    const maxCount = constraints?.maxImageCount ?? 15;
+    const count = Math.max(1, Math.min(maxCount, Math.floor(Math.abs(Number(config.count)) || 1)));
     const activeSize = config.size || "auto";
     const transparentBackground = config.background === "transparent";
     const selectedScale = inferMediaScale(activeSize);
-    const selectedRatio = inferMediaRatio(activeSize);
+    const rawRatio = inferMediaRatio(activeSize);
+    const selectedRatio = constraints?.aspectRatios?.length && !constraints.aspectRatios.includes(rawRatio)
+        ? (constraints.aspectRatios.includes("1:1") ? "1:1" : constraints.aspectRatios[0])
+        : rawRatio;
     const dimensions = readMediaDimensions(activeSize, selectedScale, selectedRatio);
     const options = normalizeGenerationOptions(config.generationOptions);
     const qualityList = visibleOptions(options.quality.filter((option) => option.enabled), quality);
     const scaleList = visibleOptions(options.imageScale.filter((option) => option.enabled), selectedScale);
-    const ratioEntries = options.imageRatio.map((option) => ({ ...option, ...(parseAspectRatio(option.value) ?? { width: 0, height: 0 }) }));
-    const ratioList = visibleOptions(ratioEntries.filter((option) => option.enabled), selectedRatio)
+    const ratioEntries = constraints?.aspectRatios?.length
+        ? constraints.aspectRatios.map((value) => ({ value, label: value, enabled: true, ...(parseAspectRatio(value) ?? { width: 0, height: 0 }) }))
+        : options.imageRatio.map((option) => ({ ...option, ...(parseAspectRatio(option.value) ?? { width: 0, height: 0 }) }));
+    const ratioList = (constraints?.aspectRatios?.length ? ratioEntries : visibleOptions(ratioEntries.filter((option) => option.enabled), selectedRatio))
         .map((option) => ({ ...option, ...(parseAspectRatio(option.value) ?? { width: 0, height: 0 }) }));
-    const countList = visibleOptions(options.imageCount.filter((option) => option.enabled), String(count))
-        .map((option) => option.label === option.value ? { ...option, label: t("composer.imageCount", { count: Number(option.value) }) } : option)
-        .sort((a, b) => Number(a.value) - Number(b.value));
-    const applySize = (scale: string, ratio: string) => onConfigChange("size", computeMediaSize(scale, ratio));
+    const enabledCounts = constraints?.maxImageCount
+        ? Array.from({ length: constraints.maxImageCount }, (_, i) => ({ value: String(i + 1), label: t("composer.imageCount", { count: i + 1 }), enabled: true }))
+        : visibleOptions(options.imageCount.filter((option) => option.enabled), String(count))
+            .map((option) => option.label === option.value ? { ...option, label: t("composer.imageCount", { count: Number(option.value) }) } : option)
+            .sort((a, b) => Number(a.value) - Number(b.value));
+    const countList = enabledCounts;
+    const applySize = (scale: string, ratio: string) => onConfigChange("size", constraints?.hideImageExtras ? ratio : computeMediaSize(scale, ratio));
     const selectScale = (scale: string) => applySize(scale, fixedRatio ?? (selectedRatio === "auto" ? "1:1" : selectedRatio));
     const selectRatio = (ratio: string) => applySize(selectedScale, ratio);
     const updateDimension = (key: "width" | "height", value: number | null) => {
@@ -66,7 +77,7 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
             }}
         >
             {showTitle ? <div className="text-lg font-semibold">{t("genSettings.image.title")}</div> : null}
-            <div className="space-y-2.5">
+            {constraints?.hideImageExtras ? null : <div className="space-y-2.5">
                 <SettingTitle color={theme.node.muted}>{t("genSettings.image.quality")}</SettingTitle>
                 <div className="grid grid-cols-3 gap-2.5 @min-[22rem]:grid-cols-6">
                     {qualityList.map((item) => (
@@ -75,8 +86,8 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
                         </OptionPill>
                     ))}
                 </div>
-            </div>
-            {fixedRatio ? null : <div className="space-y-2.5">
+            </div>}
+            {fixedRatio || constraints?.hideImageExtras ? null : <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-3">
                         <SettingTitle color={theme.node.muted}>{t("genSettings.size")}</SettingTitle>
                         <div className="flex items-center gap-2">
@@ -94,7 +105,7 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
                         <DimensionInput prefix="H" value={dimensions.height} disabled={selectedRatio === "auto"} theme={theme} alignToStep={snapDimensionToStep} onChange={(value) => updateDimension("height", value)} />
                     </div>
                 </div>}
-            <div className="space-y-2.5">
+            {constraints?.hideImageExtras ? null : <div className="space-y-2.5">
                 <SettingTitle color={theme.node.muted}>{t("genSettings.image.scale")}</SettingTitle>
                 <div className="grid grid-cols-4 gap-2.5">
                     {scaleList.map((item) => (
@@ -103,10 +114,10 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
                         </OptionPill>
                     ))}
                 </div>
-            </div>
+            </div>}
             {fixedRatio ? null : <div className="space-y-2.5">
                     <SettingTitle color={theme.node.muted}>{t("genSettings.image.ratio")}</SettingTitle>
-                    <div className="grid grid-cols-4 gap-2.5 @min-[22rem]:grid-cols-5">
+                    <div className="grid grid-cols-3 gap-2.5 @min-[22rem]:grid-cols-5">
                         {ratioList.map((item) => (
                             <button
                                 key={item.value}
@@ -122,7 +133,7 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
                         ))}
                     </div>
                 </div>}
-            <div className="flex items-center gap-3">
+            {constraints?.hideImageExtras ? null : <div className="flex items-center gap-3">
                 <div className="shrink-0"><SettingTitle color={theme.node.muted}>{t("genSettings.image.transparent")}</SettingTitle></div>
                 <span className="min-w-0 flex-1 text-xs @min-[22rem]:truncate" style={{ color: theme.node.muted, opacity: 0.75 }}>
                     {t("genSettings.image.transparentHint")}
@@ -130,7 +141,7 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
                 <span className="shrink-0" onMouseDown={(event) => event.stopPropagation()}>
                     <ParameterSwitch label={t("genSettings.image.transparent")} checked={transparentBackground} onChange={(checked) => onConfigChange("background", checked ? "transparent" : "")} />
                 </span>
-            </div>
+            </div>}
             {fixedRatio ? null : <div className="space-y-2.5">
                     <SettingTitle color={theme.node.muted}>{t("genSettings.image.count")}</SettingTitle>
                     <div className="grid grid-cols-4 gap-2.5 @min-[22rem]:grid-cols-6">

@@ -1,11 +1,11 @@
-import type { AdminAuditEntry, AdminPage, AdminUserDetail, StaffRole } from "@fantasmai/contracts";
+import type { AdminLedgerEntry, AdminItem, AdminAuditEntry, AdminPage, AdminUserDetail, StaffRole } from "@fantasmai/contracts";
 import { LOCALE_NAMES, isLocale } from "@fantasmai/i18n";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { useMe } from "../App";
 import { api, query } from "../api";
-import { apiProblem, Badge, CopyId, Dialog, Empty, ErrorNote, PageHead, STATUS_TONE, When, useAsync, useFormat } from "../ui";
+import { apiProblem, Badge, ConfirmAction, ShowMore, usePaged, useParam, CopyId, Dialog, Empty, ErrorNote, PageHead, STATUS_TONE, When, useAsync, useFormat } from "../ui";
 import { AuditRows } from "./Audit";
 
 type Open = "credits" | "suspend" | "unsuspend" | "role" | null;
@@ -15,6 +15,8 @@ export function UserPage() {
     const format = useFormat();
     const me = useMe();
     const id = useParams().id!;
+    const ledger = usePaged((cursor) => api<AdminPage<AdminLedgerEntry>>(`/v1/admin/users/${encodeURIComponent(id)}/ledger${query({ cursor })}`), [id]);
+    const [items, setItems] = useParam("items");
     const detail = useAsync(() => api<AdminUserDetail>(`/v1/admin/users/${encodeURIComponent(id)}`), [id]);
     const audit = useAsync(() => api<AdminPage<AdminAuditEntry>>(`/v1/admin/audit${query({ userId: id, limit: 20 })}`), [id]);
     const [open, setOpen] = useState<Open>(null);
@@ -23,13 +25,14 @@ export function UserPage() {
     const done = (message: string) => {
         setOpen(null);
         setFlash(message);
+        ledger.reload();
         detail.reload();
         audit.reload();
     };
 
     if (detail.error && !detail.data) return <><Link to="/users">← {t("user.back")}</Link><ErrorNote error={detail.error} onRetry={detail.reload} /></>;
     const data = detail.data;
-    if (!data) return null;
+    if (!data || data.user.id !== id) return null;
     const { user } = data;
     const self = user.id === me.user.id;
     const live = user.status !== "deleted";
@@ -41,6 +44,8 @@ export function UserPage() {
         <>
             <Link to="/users">← {t("user.back")}</Link>
             <PageHead title={user.email || user.displayName || user.externalId}>
+                <button type="button" onClick={() => done("")}>{t("common.refresh")}</button>
+                <Link to={`/reports?userId=${encodeURIComponent(id)}`}>{t("reports.title")}</Link>
                 {live && can("credits") && <button type="button" onClick={() => setOpen("credits")}>{t("user.actions.adjustCredits")}</button>}
                 {live && can("roles") && !self && !user.builtInAdmin && <button type="button" onClick={() => setOpen("role")}>{t("user.actions.role")}</button>}
                 {maySuspend && user.status === "active" && <button type="button" className="danger" onClick={() => setOpen("suspend")}>{t("user.actions.suspend")}</button>}
@@ -78,13 +83,14 @@ export function UserPage() {
                         <dt>{t("user.usageFields.textRequests")}</dt><dd>{format.n(data.usage.textRequests)}</dd>
                         <dt>{t("user.usageFields.tokens")}</dt><dd>{format.n(data.usage.promptTokens)} / {format.n(data.usage.completionTokens)}</dd>
                         <dt>{t("user.usageFields.spent")}</dt><dd>{format.n(data.usage.creditsSpent)}</dd>
-                        <dt>{t("user.usageFields.assets")}</dt><dd>{format.n(data.usage.assets)}</dd>
-                        <dt>{t("user.usageFields.stories")}</dt><dd>{format.n(data.usage.stories)}</dd>
+                        <dt>{t("user.usageFields.assets")}</dt><dd><button type="button" className="link" aria-expanded={items === "assets"} onClick={() => setItems(items === "assets" ? "" : "assets")}>{format.n(data.usage.assets)}</button></dd>
+                        <dt>{t("user.usageFields.stories")}</dt><dd><button type="button" className="link" aria-expanded={items === "stories"} onClick={() => setItems(items === "stories" ? "" : "stories")}>{format.n(data.usage.stories)}</button></dd>
                     </dl>
                 </section>
             </div>
 
             <section className="card">
+                {(items === "assets" || items === "stories") && <AccountItems key={id + items} id={id} kind={items} />}
                 <div className="card-head"><h2>{t("user.credits")}</h2></div>
                 <div className="grid stats" style={{ marginBottom: 12 }}>
                     <div><div className="stat-label">{t("user.balance")}</div><div className="stat-value">{format.n(data.credits.balance)}</div></div>
@@ -92,14 +98,14 @@ export function UserPage() {
                     <div><div className="stat-label">{t("user.available")}</div><div className="stat-value">{format.n(data.credits.available)}</div></div>
                 </div>
                 <h3 style={{ marginBottom: 6 }}>{t("user.ledger")}</h3>
-                {data.entries.length ? (
+                {ledger.items.length ? (
                     <div className="table-wrap" style={{ maxHeight: 320, overflowY: "auto" }}>
                         <table>
                             <tbody>
-                                {data.entries.map((entry) => (
+                                {ledger.items.map((entry) => (
                                     <tr key={entry.id}>
                                         <td><When value={entry.createdAt} /></td>
-                                        <td>{t(`user.reasons.${entry.reason}`)}</td>
+                                        <td>{t(`user.reasons.${entry.reason}`)}{entry.note && <div className="muted">{entry.note}</div>}</td>
                                         <td className="muted">{entry.jobId && <Link to={`/logs/jobs?q=${entry.jobId}`}><code>{entry.jobId.slice(0, 12)}…</code></Link>}</td>
                                         <td className="num" style={{ color: entry.delta < 0 ? "var(--text-secondary)" : "var(--good-text)" }}>{entry.delta > 0 ? "+" : ""}{format.n(entry.delta)}</td>
                                     </tr>
@@ -107,7 +113,9 @@ export function UserPage() {
                             </tbody>
                         </table>
                     </div>
-                ) : <Empty />}
+                ) : !ledger.loading && <Empty />}
+                {ledger.error ? <ErrorNote error={ledger.error} onRetry={ledger.reload} /> : null}
+                <ShowMore hasMore={ledger.hasMore} loading={ledger.loading} onMore={() => void ledger.more()} />
             </section>
 
             <div className="grid two">
@@ -124,7 +132,12 @@ export function UserPage() {
                                             <td>{t(key.oauthClientId ? "user.keyKinds.app" : "user.keyKinds.key")}</td>
                                             <td className="num">{key.creditLimit === null ? <span className="faint">{t("user.noLimit")}</span> : format.n(key.creditLimit)}</td>
                                             <td><When value={key.lastUsedAt} /></td>
-                                            <td>{key.revokedAt ? <Badge>{t("user.keyRevoked")}</Badge> : <Badge tone="good">{t("user.keyLive")}</Badge>}</td>
+                                            <td>{key.revokedAt ? <Badge>{t("user.keyRevoked")}</Badge>
+                                                : key.expiresAt && Date.parse(key.expiresAt) <= Date.now() ? <Badge title={format.date(key.expiresAt)}>{t("user.keyExpired")}</Badge>
+                                                    : <Badge tone="good" title={key.expiresAt ? t("user.keyExpires", { date: format.date(key.expiresAt) }) : undefined}>{t("user.keyLive")}</Badge>}
+                                                {!key.revokedAt && can("revoke") && <ConfirmAction label={t("ops.revoke")} detail={t("ops.revokeInfo", { name: key.name, id: key.hint })}
+                                                    run={() => api(`/v1/admin/users/${encodeURIComponent(id)}/keys/${encodeURIComponent(key.id)}`, { method: "DELETE" })}
+                                                    onDone={() => done(t("user.keyRevoked"))} />}</td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -180,7 +193,8 @@ function useSubmit() {
             setBusy(false);
         }
     };
-    return { busy, problem, submit, reset: () => setProblem(undefined) };
+    const reset = useCallback(() => setProblem(undefined), []);
+    return { busy, problem, submit, reset };
 }
 
 type DialogProps = { open: boolean; userId: string; onClose: () => void };
@@ -189,7 +203,10 @@ function CreditsDialog({ open, userId, onClose, onDone }: DialogProps & { onDone
     const { t } = useTranslation("admin");
     const [delta, setDelta] = useState("");
     const [note, setNote] = useState("");
-    const { busy, problem, submit } = useSubmit();
+    const { busy, problem, submit, reset } = useSubmit();
+    useEffect(() => {
+        if (open) { setDelta(""); setNote(""); reset(); }
+    }, [reset, open, userId]);
     const value = Number(delta);
     const valid = Number.isInteger(value) && value !== 0 && note.trim().length > 0;
     return (
@@ -211,11 +228,14 @@ function CreditsDialog({ open, userId, onClose, onDone }: DialogProps & { onDone
     );
 }
 
-function SuspendDialog({ open, userId, onClose, onDone }: DialogProps & { onDone: (canceled: number) => void }) {
+export function SuspendDialog({ open, userId, onClose, onDone }: DialogProps & { onDone: (canceled: number) => void }) {
     const { t } = useTranslation("admin");
     const [reason, setReason] = useState("");
     const [cancelJobs, setCancelJobs] = useState(true);
-    const { busy, problem, submit } = useSubmit();
+    const { busy, problem, submit, reset } = useSubmit();
+    useEffect(() => {
+        if (open) { setReason(""); setCancelJobs(true); reset(); }
+    }, [reset, open, userId]);
     return (
         <Dialog open={open} title={t("user.suspend.title")} onClose={onClose} submitLabel={t("user.suspend.submit")} danger busy={busy || !reason.trim()}
             onSubmit={() => submit(async () => {
@@ -235,7 +255,10 @@ function SuspendDialog({ open, userId, onClose, onDone }: DialogProps & { onDone
 
 function UnsuspendDialog({ open, userId, onClose, onDone }: DialogProps & { onDone: () => void }) {
     const { t } = useTranslation("admin");
-    const { busy, problem, submit } = useSubmit();
+    const { busy, problem, submit, reset } = useSubmit();
+    useEffect(() => {
+        if (open) reset();
+    }, [reset, open, userId]);
     return (
         <Dialog open={open} title={t("user.unsuspend.title")} onClose={onClose} submitLabel={t("user.unsuspend.submit")} busy={busy}
             onSubmit={() => submit(async () => {
@@ -251,7 +274,10 @@ function UnsuspendDialog({ open, userId, onClose, onDone }: DialogProps & { onDo
 function RoleDialog({ open, userId, current, onClose, onDone }: DialogProps & { current: StaffRole | null; onDone: () => void }) {
     const { t } = useTranslation("admin");
     const [role, setRole] = useState<StaffRole | "">(current ?? "");
-    const { busy, problem, submit } = useSubmit();
+    const { busy, problem, submit, reset } = useSubmit();
+    useEffect(() => {
+        if (open) { setRole(current ?? ""); reset(); }
+    }, [reset, open, userId, current]);
     return (
         <Dialog open={open} title={t("user.role.title")} onClose={onClose} submitLabel={t("user.role.submit")} busy={busy}
             onSubmit={() => submit(async () => {
@@ -273,4 +299,22 @@ function RoleDialog({ open, userId, current, onClose, onDone }: DialogProps & { 
             {problem && <div className="note error" role="alert">{problem}</div>}
         </Dialog>
     );
+}
+
+
+function AccountItems({ id, kind }: { id: string; kind: "stories" | "assets" }) {
+    const { t } = useTranslation("admin");
+    const list = usePaged((cursor) => api<AdminPage<AdminItem>>(`/v1/admin/users/${encodeURIComponent(id)}/items${query({ kind, cursor })}`), [id, kind]);
+    return <section>
+        <h2>{t(`user.usageFields.${kind}`)}</h2>
+        {list.error ? <ErrorNote error={list.error} onRetry={list.reload} /> : null}
+        {list.items.map((row) => <div className="toolbar" key={row.id}>
+            <When value={row.createdAt} />
+            <CopyId value={row.id} />
+            {kind === "stories" ? row.label : t(`usage.kinds.${row.label}` as "usage.kinds.image")}
+            {row.jobId && <Link to={`/logs/jobs?q=${row.jobId}`}>{row.jobId}</Link>}
+        </div>)}
+        {!list.items.length && !list.loading && <Empty />}
+        <ShowMore hasMore={list.hasMore} loading={list.loading} onMore={() => void list.more()} />
+    </section>;
 }

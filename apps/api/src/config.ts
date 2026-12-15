@@ -3,7 +3,7 @@ import path from "node:path";
 export type AuthConfig =
     | { mode: "dev" }
     /** secretKey (sb_secret_…): lets the API delete a user's sign-in when they delete their account. */
-    | { mode: "supabase"; url: string; publishableKey?: string; secretKey?: string };
+    | { mode: "supabase"; url: string; publishableKey?: string; secretKey?: string; allowLegacyHs256?: boolean };
 
 export type ApiConfig = {
     production: boolean;
@@ -35,6 +35,18 @@ export type ApiConfig = {
     corsOrigins: string[];
     /** Space each user's synced web workspace may use. */
     syncQuotaBytes: number;
+    /** Space each user's uploaded/generated assets may use (free accounts, and accounts with a paid purchase). */
+    assetQuotaBytes: number;
+    paidAssetQuotaBytes: number;
+    /** Max already-submitted video jobs one user may cancel for a refund per 24 hours. */
+    maxVideoCancelsPerDay: number;
+    /** Per-instance HTTP and SSE rate limits (disabled in tests unless enabled explicitly). */
+    rateLimits: {
+        enabled: boolean;
+        apiPerMin: number;
+        generationPerMin: number;
+        maxSsePerUser: number;
+    };
     /** EXPO_ACCESS_TOKEN: needed to send push notifications only if the EAS project turns on enhanced push security. */
     expoAccessToken?: string;
     /**
@@ -42,6 +54,28 @@ export type ApiConfig = {
      * (`dev:<id>` with the development sign-in). Others become staff when an admin gives them a role.
      */
     admins: string[];
+    /**
+     * Spend-anomaly alerts (spend.ts): SPEND_ALERT_RATIO (default 3; 0 turns them off) times the usual daily
+     * provider spend, and at least SPEND_ALERT_MIN_USD (default 25) in the last 24 hours.
+     */
+    spendAlerts: { ratio: number; minimumMicrousd: number };
+    /** Stored-file cleanup (cleanup.ts). */
+    fileCleanup: FileCleanupConfig;
+    /** SHORT_CLIP_START_ATTEMPTS (default 5): unexpected failures a Short Story clip waits through before it gives up. */
+    shortClipStartAttempts: number;
+};
+
+export type FileCleanupConfig = {
+    /** CLEANUP_WRITE_GRACE_MIN (default 360): how long a new file may go without a row naming it before it is removed. */
+    writeGraceMs: number;
+    /** CLEANUP_DELETE_DELAY_SEC (default 60): how long a deleted row's files wait, so the attempt right after the commit normally removes them. */
+    deleteDelayMs: number;
+    /** CLEANUP_SWEEP_SEC (default 60): how often the sweep looks for due files; 0 turns it off on this instance. */
+    sweepEveryMs: number;
+    /** CLEANUP_BATCH (default 200): due files one sweep takes. */
+    batch: number;
+    /** CLEANUP_CONCURRENCY (default 16): files removed at the same time. */
+    concurrency: number;
 };
 
 export type ReferralConfig = {
@@ -70,6 +104,11 @@ function int(value: string | undefined, fallback: number): number {
     return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
+function decimal(value: string | undefined, fallback: number): number {
+    const parsed = Number(value);
+    return value?.trim() && Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
 /** Reads the API's settings from the environment, refusing combinations that would be unsafe. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     const production = env.NODE_ENV === "production";
@@ -84,8 +123,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     // Without it, file links and OAuth metadata name whatever Host the request claimed.
     if (production && !/^https:\/\/[^/]+/.test(env.PUBLIC_BASE_URL ?? "")) throw new Error("[api] Set PUBLIC_BASE_URL in production to the API's https address: file links and OAuth metadata use it.");
     if (production && !env.DATABASE_URL) throw new Error("[api] Set DATABASE_URL in production: the embedded database is for development only.");
+    const corsOrigins = env.CORS_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean) ?? [];
+    if (production && !corsOrigins.length) throw new Error("[api] Set CORS_ORIGINS in production: an empty list allows localhost origins only.");
     const auth: AuthConfig = mode === "supabase"
-        ? { mode, url: supabaseUrl!, publishableKey: env.SUPABASE_PUBLISHABLE_KEY || undefined, ...(env.SUPABASE_SECRET_KEY ? { secretKey: env.SUPABASE_SECRET_KEY } : {}) }
+        ? {
+            mode,
+            url: supabaseUrl!,
+            publishableKey: env.SUPABASE_PUBLISHABLE_KEY || undefined,
+            ...(env.SUPABASE_SECRET_KEY ? { secretKey: env.SUPABASE_SECRET_KEY } : {}),
+            ...(env.SUPABASE_ALLOW_LEGACY_HS256 === "1" ? { allowLegacyHs256: true } : {}),
+        }
         : { mode };
     return {
         production,
@@ -106,10 +153,28 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         },
         maxActiveJobsPerUser: int(env.MAX_ACTIVE_JOBS_PER_USER, 4),
         maxActiveTextPerUser: int(env.MAX_ACTIVE_TEXT_PER_USER, 6),
-        corsOrigins: env.CORS_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean) ?? [],
+        corsOrigins,
         syncQuotaBytes: int(env.SYNC_QUOTA_MB, 2048) * 1024 * 1024,
+        assetQuotaBytes: int(env.ASSET_QUOTA_MB, 2048) * 1024 * 1024,
+        paidAssetQuotaBytes: int(env.ASSET_QUOTA_PAID_MB, 20_480) * 1024 * 1024,
+        maxVideoCancelsPerDay: int(env.MAX_VIDEO_CANCELS_PER_DAY, 5),
+        rateLimits: {
+            enabled: env.RATE_LIMITS !== "0",
+            apiPerMin: int(env.RATE_LIMIT_API_PER_MIN, 120),
+            generationPerMin: int(env.RATE_LIMIT_GENERATION_PER_MIN, 20),
+            maxSsePerUser: int(env.MAX_SSE_PER_USER, 5),
+        },
         ...(env.EXPO_ACCESS_TOKEN ? { expoAccessToken: env.EXPO_ACCESS_TOKEN } : {}),
         admins: parseAdmins(env.ADMINS),
+        spendAlerts: { ratio: decimal(env.SPEND_ALERT_RATIO, 3), minimumMicrousd: Math.round(decimal(env.SPEND_ALERT_MIN_USD, 25) * 1_000_000) },
+        fileCleanup: {
+            writeGraceMs: int(env.CLEANUP_WRITE_GRACE_MIN, 360) * 60_000,
+            deleteDelayMs: int(env.CLEANUP_DELETE_DELAY_SEC, 60) * 1000,
+            sweepEveryMs: int(env.CLEANUP_SWEEP_SEC, 60) * 1000,
+            batch: Math.max(1, int(env.CLEANUP_BATCH, 200)),
+            concurrency: Math.max(1, int(env.CLEANUP_CONCURRENCY, 16)),
+        },
+        shortClipStartAttempts: Math.max(1, int(env.SHORT_CLIP_START_ATTEMPTS, 5)),
     };
 }
 
@@ -132,7 +197,14 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
         maxActiveTextPerUser: 4,
         corsOrigins: [],
         syncQuotaBytes: 10 * 1024 * 1024,
+        assetQuotaBytes: 50 * 1024 * 1024,
+        paidAssetQuotaBytes: 500 * 1024 * 1024,
+        maxVideoCancelsPerDay: 5,
+        rateLimits: { enabled: false, apiPerMin: 120, generationPerMin: 20, maxSsePerUser: 5 },
         admins: [],
+        spendAlerts: { ratio: 3, minimumMicrousd: 25_000_000 },
+        fileCleanup: { writeGraceMs: 6 * 60 * 60_000, deleteDelayMs: 60_000, sweepEveryMs: 60_000, batch: 200, concurrency: 16 },
+        shortClipStartAttempts: 5,
         ...overrides,
     };
 }

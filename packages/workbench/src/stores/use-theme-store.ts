@@ -19,8 +19,16 @@ export const useThemeStore = create<ThemeStore>()(
             theme: "dark",
             appearance: null,
             selection: null,
-            setTheme: (baseTheme) => set({ baseTheme, selection: null }),
+            setTheme: (baseTheme) => set({ baseTheme, theme: baseTheme, selection: null }),
         }),
-        { name: "infinite-canvas-v1:theme_store", version: 1, partialize: ({ baseTheme, selection }) => ({ baseTheme, selection }) },
+        {
+            name: "infinite-canvas-v1:theme_store",
+            version: 1,
+            partialize: ({ baseTheme, selection }) => ({ baseTheme, selection }),
+            merge: (persisted, current) => {
+                const next = { ...current, ...(persisted as Partial<ThemeStore>) };
+                return { ...next, theme: next.baseTheme };
+            },
+        },
     ),
 );

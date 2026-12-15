@@ -1,16 +1,20 @@
+import { Image } from "expo-image";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { STORY_LIMITS, shotNeedsKeyframe, storyImageModel, storySpeechModel, takeIsRunning, type AspectRatio, type ModelCatalogEntry, type Scene, type Shot, type StoryRecord, type Take } from "@fantasmai/contracts";
 import { formatList, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, TextInput, View, type DimensionValue } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View, type DimensionValue } from "react-native";
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
-import { storyChanged, useAsset, useModels } from "../queries";
+import { useAuth } from "../auth";
+import { registerForPush } from "../push";
+import { storyChanged, useAsset, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
-import { Failure, StepNav, useFieldStyle } from "./story";
+import { BuyCreditsLink } from "./credits";
+import { StoryStep, useFieldStyle } from "./story";
 import { TILE, TakeTile } from "./storyCast";
-import { useStartQueue } from "./storyQueue";
 import { AnimaticCard, ShotVoice, VoiceCard, needsVoice, runningVoices } from "./storyVoice";
 import { Card, PrimaryButton, TextButton } from "./ui";
 
@@ -33,7 +37,9 @@ const runningTakes = (shots: Shot[]) => shots.reduce((sum, shot) => sum + shot.t
 export function StoryboardStep({ story, reload, onBack, onNext }: { story: StoryRecord; reload: () => void; onBack: () => void; onNext: () => void }) {
     const { t, i18n } = useTranslation(["mobile", "common", "errors"]);
     const theme = useTheme();
+    const auth = useAuth();
     const models = useModels().data?.models ?? [];
+    const available = useMe().data?.credits.available;
     const model = storyImageModel(models);
     const speechModel = storySpeechModel(models);
     const price = model?.pricing.unit === "image" ? Math.ceil(model.pricing.credits) : undefined;
@@ -44,21 +50,36 @@ export function StoryboardStep({ story, reload, onBack, onNext }: { story: Story
     const [open, setOpen] = useState<string>();
     const [confirm, setConfirm] = useState(false);
     const [failure, setFailure] = useState<unknown>();
-    // Keyframes and lines waiting to be started, first in line first; the rest of the batch is dropped if the screen closes.
-    const { queue, active: running, waiting, enqueue, stop } = useStartQueue<"keyframe" | "voice">({
-        story, shots, running: runningTakes(shots) + runningVoices(shots), onFailure: setFailure,
-        needs: (kind, shot) => (kind === "keyframe" ? shotNeedsKeyframe : needsVoice)(shot),
-        start: (kind, shot) => (kind === "keyframe" ? api.generateKeyframe(story.id, shot.id, { modelId: model?.id }) : api.generateVoiceLine(story.id, shot.id)),
+
+    const keyframeBatch = story.batches.find((batch) => batch.kind === "keyframe" && batch.status === "running");
+    const voiceBatch = story.batches.find((batch) => batch.kind === "voice" && batch.status === "running");
+    const startBatch = useMutation({
+        mutationFn: ({ kind, shotIds, modelId }: { kind: "keyframe" | "voice"; shotIds: string[]; modelId?: string }) =>
+            api.startStoryBatch(story.id, { kind, shotIds, modelId, notify: true }),
+        onMutate: () => {
+            setFailure(undefined);
+            if (auth.status === "signedIn") void registerForPush({ account: auth.userId, ask: true });
+        },
+        onSuccess: ({ story: next }) => storyChanged(next, { charged: true }),
+        onError: setFailure,
     });
+    const cancelBatch = useMutation({
+        mutationFn: (batchId: string) => api.cancelStoryBatch(story.id, batchId),
+        onSuccess: ({ story: next }) => storyChanged(next),
+        onError: setFailure,
+    });
+
     const number = (value: number) => formatNumber(i18n.language, value);
-
-    const cost = price === undefined ? undefined : t("common:credits.amount", { count: price * missing.length });
-    const waitingKeyframes = waiting("keyframe");
-    const waitingVoices = waiting("voice");
+    const totalCost = price === undefined ? undefined : price * missing.length;
+    const cost = totalCost === undefined ? undefined : t("common:credits.amount", { count: totalCost });
+    const short = totalCost !== undefined && available !== undefined && available < totalCost;
     const keyframesRunning = runningTakes(shots);
-    const busy = waitingKeyframes > 0 || keyframesRunning > 0;
+    const waitingKeyframes = keyframeBatch ? Math.max(0, keyframeBatch.pending - keyframesRunning) : 0;
+    const waitingVoices = voiceBatch ? Math.max(0, voiceBatch.pending - runningVoices(shots)) : 0;
+    const busy = Boolean(keyframeBatch) || keyframesRunning > 0;
+    const anyBusy = busy || Boolean(voiceBatch) || runningVoices(shots) > 0;
 
-    return <>
+    return <StoryStep error={failure} reload={reload} onBack={onBack} nextLabel={t("common:actions.next")} nextDisabled={!done} onNext={onNext}>
         <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("story.storyboardHint")}</Text>
         <Card>
             <Text style={{ color: theme.text, fontSize: 15, fontWeight: "600" }}>{t("story.keyframesDone", { done: number(done), total: number(shots.length) })}</Text>
@@ -67,30 +88,31 @@ export function StoryboardStep({ story, reload, onBack, onNext }: { story: Story
                     <ActivityIndicator color={theme.text} />
                     <Text style={{ flex: 1, color: theme.textMuted, fontSize: 14 }}>{t("story.keyframesProgress", { running: number(keyframesRunning), waiting: number(waitingKeyframes) })}</Text>
                 </View>
-                {waitingKeyframes ? <TextButton label={t("story.stopStarting")} onPress={() => stop("keyframe")} /> : null}
+                {keyframeBatch ? <TextButton label={t("story.stopStarting")} disabled={cancelBatch.isPending} onPress={() => cancelBatch.mutate(keyframeBatch.id)} /> : null}
             </> : missing.length ? confirm ? <>
                 <Text style={{ color: theme.text, fontSize: 15 }}>{t("story.makeKeyframesConfirm", { count: missing.length })}</Text>
                 <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>
                     {[cost ? t("story.makeKeyframesCost", { credits: cost }) : "", t("story.makeKeyframesHint")].filter(Boolean).join(" ")}
                 </Text>
-                <PrimaryButton label={t("story.startKeyframes")} onPress={() => { setConfirm(false); enqueue("keyframe", missing.map((shot) => shot.id)); }} />
+                {short ? <>
+                    <Text style={{ color: theme.danger, fontSize: 13, textAlign: "center" }}>{t("errors:INSUFFICIENT_CREDITS")}</Text>
+                    <BuyCreditsLink />
+                </> : null}
+                <PrimaryButton label={t("story.startKeyframes")} disabled={short || startBatch.isPending} onPress={() => { setConfirm(false); startBatch.mutate({ kind: "keyframe", shotIds: missing.map((shot) => shot.id), modelId: model?.id }); }} />
                 <TextButton label={t("common:actions.cancel")} onPress={() => setConfirm(false)} />
-            </> : <PrimaryButton label={t("story.makeKeyframes", { count: missing.length })} disabled={!model} onPress={() => setConfirm(true)} />
+            </> : <PrimaryButton label={t("story.makeKeyframes", { count: missing.length })} disabled={!model || startBatch.isPending} onPress={() => setConfirm(true)} />
                 : null}
             {!model ? <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("errors:MODEL_UNAVAILABLE")}</Text> : null}
         </Card>
         <VoiceCard story={story} shots={shots} model={speechModel} running={runningVoices(shots)} waiting={waitingVoices}
-            onStart={(ids) => enqueue("voice", ids)} onStop={() => stop("voice")} onFailure={setFailure} />
-        <AnimaticCard story={story} busy={queue.length > 0 || running > 0} reload={reload} />
+            onStart={(ids) => startBatch.mutate({ kind: "voice", shotIds: ids })} onStop={() => { if (voiceBatch) cancelBatch.mutate(voiceBatch.id); }} onFailure={setFailure} />
+        <AnimaticCard story={story} busy={anyBusy} reload={reload} />
         {scenes.map((scene, index) => <SceneShots key={scene.id} story={story} scene={scene} index={index} open={open} onToggle={(id) => setOpen(open === id ? undefined : id)}
             modelId={model?.id} price={price} speechModel={speechModel} onFailure={setFailure} />)}
-        {failure ? <Failure error={failure} reload={reload} /> : null}
         {shots.length > done ? <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>
             {t("story.keyframesMissing", { count: shots.length - done })}
         </Text> : null}
-        {/* Clips start from keyframes: the next step needs at least one (a shot without is left out of the render). */}
-        <StepNav onBack={onBack} nextLabel={t("common:actions.next")} nextDisabled={!done} onNext={onNext} />
-    </>;
+    </StoryStep>;
 }
 
 function SceneShots({ story, scene, index, open, onToggle, modelId, price, speechModel, onFailure }: {
@@ -143,7 +165,7 @@ function ShotCard({ story, shot, number, open, onToggle, modelId, price, speechM
     const again = shot.takes.length > 0;
 
     return <Card>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={label} onPress={onToggle}
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onToggle}
             style={({ pressed }) => ({ flexDirection: "row", gap: space.md, alignItems: "center", opacity: pressed ? 0.7 : 1 })}>
             <Keyframe assetId={shot.keyframeAssetId} running={running} size={THUMB[story.aspect]} />
             <View style={{ flex: 1, gap: 2 }}>
@@ -153,7 +175,7 @@ function ShotCard({ story, shot, number, open, onToggle, modelId, price, speechM
             </View>
             <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={theme.textMuted} />
         </Pressable>
-        {open ? <>
+        {open ? <Animated.View entering={FadeIn.reduceMotion(ReduceMotion.System)} style={{ gap: space.sm }}>
             {shot.keyframeAssetId ? <View style={{ width: PREVIEW_WIDTH[story.aspect], alignSelf: "center", aspectRatio: RATIO[story.aspect] }}>
                 <Keyframe assetId={shot.keyframeAssetId} running={false} size={{ width: "100%", height: "100%" }} />
             </View> : null}
@@ -171,7 +193,7 @@ function ShotCard({ story, shot, number, open, onToggle, modelId, price, speechM
                 label={generate.isPending ? t("story.startingSheet") : credits ? t(again ? "story.makeAnotherKeyframe" : "story.makeKeyframe", { credits }) : t(again ? "story.makeAnotherKeyframePlain" : "story.makeKeyframePlain")}
                 disabled={generate.isPending || !modelId} onPress={() => generate.mutate()} />
             <ShotVoice story={story} shot={shot} model={speechModel} onFailure={onFailure} />
-        </> : null}
+        </Animated.View> : null}
     </Card>;
 }
 
@@ -180,7 +202,7 @@ export function Keyframe({ assetId, running, size }: { assetId?: string; running
     const theme = useTheme();
     const asset = useAsset(assetId ?? "").data?.asset;
     return <View style={{ ...size, borderRadius: radius.sm, overflow: "hidden", backgroundColor: theme.surfaceMuted, alignItems: "center", justifyContent: "center" }}>
-        {asset ? <Image source={{ uri: asset.url }} style={{ width: "100%", height: "100%" }} resizeMode="cover" accessibilityIgnoresInvertColors />
+        {asset ? <Image source={{ uri: asset.thumbnailUrl ?? asset.url }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
             : running ? <ActivityIndicator color={theme.text} /> : <Ionicons name="image-outline" size={20} color={theme.textMuted} />}
     </View>;
 }

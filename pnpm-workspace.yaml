@@ -6,6 +6,7 @@ overrides:
   # Fumadocs 16.9.3 包装 Markdown 处理器时会丢失 2.2 的强调标记，导致文档页递归报错。
   'fumadocs-core@16.9.3>mdast-util-to-markdown': 2.1.2
 allowBuilds:
+  '@sentry/cli': false
   pnpm: false
   esbuild: true
   sharp: true

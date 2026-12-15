@@ -244,8 +244,8 @@ test("the authenticator reports which OAuth client holds a token and when it was
     assert.equal(oauthGrant({ sub: "u" }), undefined, "the user's own session");
     assert.deepEqual(oauthGrant({ client_id: "c1", iat: 1_800_000_100, amr: [{ method: "oauth_provider/authorization_code", timestamp: 1_800_000_000 }] }),
         { clientId: "c1", authorizedAt: 1_800_000_000_000 });
-    assert.deepEqual(oauthGrant({ client_id: "c1", iat: 1_800_000_100, amr: [{ method: "otp", timestamp: 1 }] }), { clientId: "c1", authorizedAt: 1_800_000_100_000 },
-        "without an OAuth amr entry, the issue time");
+    assert.deepEqual(oauthGrant({ client_id: "c1", iat: 1_800_000_100, amr: [{ method: "otp", timestamp: 1 }] }), { clientId: "c1", authorizedAt: 0 },
+        "without an OAuth amr entry, authorizedAt is 0 so refreshed tokens cannot bypass revocation");
 
     // Legacy HS256 projects: Supabase checks the token, and its claims say which client holds it.
     const legacy = await new SignJWT({ sub: "u-legacy", role: "authenticated", client_id: "c9", amr: [{ method: "oauth_provider/authorization_code", timestamp: 1_800_000_000 }] })

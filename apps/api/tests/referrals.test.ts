@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { apiErrorSchema, creditsResponseSchema, generationJobResponseSchema, meResponseSchema, redeemReferralResponseSchema, referralResponseSchema } from "@fantasmai/contracts";
+import { apiErrorSchema, checkoutResponseSchema, creditsResponseSchema, generationJobResponseSchema, meResponseSchema, purchaseResponseSchema, redeemReferralResponseSchema, referralResponseSchema } from "@fantasmai/contracts";
+import { mockPayments } from "../src/billing.ts";
 import { setup, type Setup } from "./helpers.ts";
 
 // testConfig: 100 signup credits; invitee bonus 50, inviter reward 80, at most 3 rewards, 7 days to redeem.
@@ -33,6 +34,16 @@ async function generate(s: Setup, user: string, prompt = "a lighthouse at dusk")
     return generationJobResponseSchema.parse(await (await s.call(`/v1/generations/${job.id}`, { user })).json()).job;
 }
 
+/** Completes one paid credit-pack purchase for `user` through the mock payment provider. */
+async function buyPack(s: Setup, user: string) {
+    const started = await s.post("/v1/billing/checkout", { packId: "pack_500", returnUrl: "http://localhost:3100/" }, user);
+    assert.equal(started.status, 201, await started.clone().text());
+    const { purchase } = checkoutResponseSchema.parse(await started.json());
+    const done = purchaseResponseSchema.parse(await (await s.call(`/v1/billing/purchases/${purchase.id}`, { user })).json());
+    assert.equal(done.purchase.status, "paid");
+    return done.purchase;
+}
+
 test("every user gets one stable invite code and sees what inviting earns", async () => {
     const s = setup();
     const first = await referral(s);
@@ -44,8 +55,8 @@ test("every user gets one stable invite code and sees what inviting earns", asyn
     assert.equal(first.redeemBy, "2026-12-11T10:00:00.000Z", "7 days after the account was created");
 });
 
-test("a new account gets its bonus at once; the inviter after its first generation", async () => {
-    const s = setup();
+test("a new account gets its bonus at once; the inviter after its first paid purchase", async () => {
+    const s = setup({ payments: mockPayments() });
     const { code } = await referral(s, "alice01");
     await credits(s, "bob0001");
 
@@ -59,24 +70,22 @@ test("a new account gets its bonus at once; the inviter after its first generati
 
     let alice = await referral(s, "alice01");
     assert.deepEqual([alice.invited, alice.rewarded, alice.creditsEarned], [1, 0, 0]);
-    assert.equal((await credits(s, "alice01")).balance, 100, "nothing until bob creates something");
+    assert.equal((await credits(s, "alice01")).balance, 100, "nothing until bob makes a paid purchase");
 
-    // A failed generation charges nothing, so it doesn't count.
-    assert.equal((await generate(s, "bob0001", "mock:fail")).status, "failed");
+    // Generations paid from free signup credits do not farm referral rewards.
+    assert.equal((await generate(s, "bob0001")).status, "succeeded");
     assert.equal((await credits(s, "alice01")).balance, 100);
 
-    assert.equal((await generate(s, "bob0001")).status, "succeeded");
+    await buyPack(s, "bob0001");
     alice = await referral(s, "alice01");
     assert.deepEqual([alice.invited, alice.rewarded, alice.creditsEarned], [1, 1, 80]);
     assert.equal((await credits(s, "alice01")).balance, 180);
     const ledger = creditsResponseSchema.parse(await (await s.call("/v1/credits", { user: "alice01" })).json());
     assert.deepEqual(ledger.entries.map((entry) => [entry.reason, entry.delta]), [["referral_reward", 80], ["signup_grant", 100]]);
 
-    // Only the first generation rewards the inviter.
-    await generate(s, "bob0001");
+    // Only the first paid purchase rewards the inviter.
+    await buyPack(s, "bob0001");
     assert.equal((await credits(s, "alice01")).balance, 180);
-    const bobLedger = creditsResponseSchema.parse(await (await s.call("/v1/credits", { user: "bob0001" })).json());
-    assert.deepEqual(bobLedger.entries.map((entry) => entry.reason), ["generation", "generation", "referral_bonus", "signup_grant"]);
 });
 
 test("codes that can't be redeemed", async () => {
@@ -116,17 +125,17 @@ test("only new accounts can redeem, and only an older account's code", async () 
 });
 
 test("an inviter is rewarded for at most maxRewards accounts; later ones still get their bonus", async () => {
-    const s = setup();
+    const s = setup({ payments: mockPayments() });
     const { code } = await referral(s, "alice01");
     const invitees = ["bob0001", "carol01", "dave001", "erin001"];
     for (const user of invitees) {
         assert.equal((await redeem(s, code, user)).status, 200);
-        await generate(s, user);
+        await buyPack(s, user);
     }
     const alice = await referral(s, "alice01");
     assert.deepEqual([alice.invited, alice.rewarded, alice.creditsEarned], [4, 3, 240]);
     assert.equal((await credits(s, "alice01")).balance, 340);
-    assert.equal((await credits(s, "erin001")).balance, 150 - 8);
+    assert.equal((await credits(s, "erin001")).balance, 650);
 });
 
 test("referral errors are localized", async () => {

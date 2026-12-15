@@ -10,7 +10,8 @@
     "build": "node scripts/build.mjs",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "review-account": "tsx --env-file-if-exists=.env scripts/review-account.ts"
+    "review-account": "tsx --env-file-if-exists=.env scripts/review-account.ts",
+    "restore-check": "tsx --env-file-if-exists=.env scripts/restore-check.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
@@ -19,6 +20,7 @@
     "@fantasmai/model-gateway": "workspace:*",
     "@hono/node-server": "^2.1.11",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@sentry/node": "^11.27.0",
     "aws4fetch": "^1.0.20",
     "hono": "^4.13.13",
     "jose": "^6.2.12",

@@ -1,4 +1,5 @@
 {
   "CFBundleDisplayName": "Fantasmai",
-  "NSPhotoLibraryAddUsageDescription": "O Fantasmai salva na sua galeria as imagens e os vídeos que você cria."
+  "NSPhotoLibraryAddUsageDescription": "O Fantasmai salva na sua galeria as imagens e os vídeos que você cria.",
+  "NSPhotoLibraryUsageDescription": "O Fantasmai acessa sua galeria para que você possa escolher imagens de referência para suas criações."
 }

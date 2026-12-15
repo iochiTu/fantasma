@@ -9,6 +9,7 @@ import { ChevronDown, ChevronUp, Clapperboard, ImageIcon, Loader2, Mic } from "l
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { storiesApi } from "./api";
+import { ReportContentButton } from "../report";
 import { AssetAudio, AssetImage, AssetVideo, TakeTile } from "./media";
 
 export type StoryModels = { image?: ModelCatalogEntry; speech?: ModelCatalogEntry; video?: ModelCatalogEntry };
@@ -117,8 +118,11 @@ function KeyframeTakes({ story, shot, model, actions }: { story: StoryRecord; sh
         return storiesApi.keyframe(story.id, shot.id, { modelId: model?.id, note }).then((result) => actions.onStory(result.story, { charged: true }), (error: unknown) => { actions.onFailure(error); throw error; });
     };
     return <Section title={t("cloud.stories.shot.keyframes")}>
-        {shot.keyframeAssetId ? <AssetImage assetId={shot.keyframeAssetId} aspect={story.aspect} alt={shot.description}
-            className={story.aspect === "9:16" ? "w-1/2 max-w-56 self-center" : "w-full max-w-md"} /> : null}
+        {shot.keyframeAssetId ? <div className="flex flex-col items-start gap-1">
+            <AssetImage assetId={shot.keyframeAssetId} aspect={story.aspect} alt={shot.description}
+                className={story.aspect === "9:16" ? "w-1/2 max-w-56 self-center" : "w-full max-w-md"} />
+            <ReportContentButton assetId={shot.keyframeAssetId} />
+        </div> : null}
         {shot.takes.length ? <>
             <Takes story={story} takes={shot.takes} kind="keyframe" onPick={pick} />
             <p className="text-xs text-muted-foreground">{t("cloud.stories.shot.takesHint")}</p>
@@ -137,8 +141,11 @@ function ClipTakes({ story, shot, label, startable, model, actions }: { story: S
         return storiesApi.clip(story.id, shot.id, { modelId: model?.id, note }).then((result) => actions.onStory(result.story, { charged: true }), (error: unknown) => { actions.onFailure(error); throw error; });
     };
     return <Section title={t("cloud.stories.shot.clips")}>
-        {shot.clipAssetId ? <AssetVideo assetId={shot.clipAssetId} aspect={story.aspect} label={t("cloud.stories.shot.clipLabel", { shot: label })}
-            className="max-h-80 w-auto max-w-full self-center" /> : null}
+        {shot.clipAssetId ? <div className="flex flex-col items-start gap-1">
+            <AssetVideo assetId={shot.clipAssetId} aspect={story.aspect} label={t("cloud.stories.shot.clipLabel", { shot: label })}
+                className="max-h-80 w-auto max-w-full self-center" />
+            <ReportContentButton assetId={shot.clipAssetId} />
+        </div> : null}
         {shot.clipTakes.length ? <>
             <Takes story={story} takes={shot.clipTakes} kind="clip" onPick={pick} />
             <p className="text-xs text-muted-foreground">{t("cloud.stories.shot.takesHint")}</p>

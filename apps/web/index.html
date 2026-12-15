@@ -6,14 +6,7 @@
         <meta name="description" content="Create images, short videos and long-form stories with AI" />
         <link rel="icon" href="/logo.svg" />
         <title>Fantasmai</title>
-        <script>
-            try {
-                var s = JSON.parse(localStorage.getItem("infinite-canvas:theme_store") || "{}");
-                var t = s.state && s.state.theme === "light" ? "light" : "dark";
-                document.documentElement.classList.toggle("dark", t === "dark");
-                document.documentElement.style.colorScheme = t;
-            } catch (e) {}
-        </script>
+        <script>try{var s=JSON.parse(localStorage.getItem("infinite-canvas-v1:theme_store")||"{}");var t=s.state&&s.state.baseTheme==="light"?"light":"dark";document.documentElement.classList.toggle("dark",t==="dark");document.documentElement.style.colorScheme=t;}catch(e){}</script>
     </head>
     <body class="bg-background text-foreground antialiased">
         <div id="root"></div>

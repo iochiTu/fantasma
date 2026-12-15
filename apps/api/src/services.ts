@@ -1,3 +1,4 @@
+import { logger } from "./log";
 import path from "node:path";
 import type { CreditPack } from "@fantasmai/contracts";
 import type { ChatProvider, FetchLike, ProviderAdapter } from "@fantasmai/model-gateway";
@@ -7,6 +8,8 @@ import { BillingService, DEFAULT_PACKS, parsePacks, type PaymentProvider } from 
 import { StoreBillingService, type StoreBillingConfig } from "./iap";
 import { devAuthenticator, supabaseAuthenticator, supabaseIdentityAdmin, type Authenticator, type IdentityAdmin } from "./auth";
 import { LocalBlobStore, MemoryBlobStore, type BlobStore } from "./blobs";
+import { BlobCleanup } from "./cleanup";
+import { SpendMonitor } from "./spend";
 import { createCatalog, type Catalog, type MediaModel, type Route, type TextModelId, type TextModelSetting } from "./catalog";
 import type { ApiConfig } from "./config";
 import { lazyDatabase, memoryDatabase, openDatabase, type Database } from "./db";
@@ -15,7 +18,7 @@ import { JobRunner, JobService, allowAllModerator, type Moderator } from "./jobs
 import { PushService, expoPushSender, type PushSender } from "./push";
 import { fetchPublicUrl, type RemoteFetcher } from "./remote";
 import type { Renderer } from "./render";
-import { ShortService } from "./shorts";
+import { ShortBatchService, ShortService } from "./shorts";
 import { StoryService } from "./stories";
 import { Store } from "./store";
 import { TextService } from "./text";
@@ -24,13 +27,18 @@ export type Services = {
     config: ApiConfig;
     database: Database;
     store: Store;
+    /** The storage, noting each write in `blob_cleanup` first (cleanup.ts). */
     blobs: BlobStore;
+    cleanup: BlobCleanup;
     catalog: Catalog;
+    mediaModeration: boolean;
     events: JobEvents;
     jobs: JobService;
     runner: JobRunner;
+    spend: SpendMonitor;
     text: TextService;
     shorts: ShortService;
+    shortBatches: ShortBatchService;
     stories: StoryService;
     billing: BillingService;
     storeBilling: StoreBillingService;
@@ -79,9 +87,9 @@ export type ServiceOptions = {
 };
 
 /** Wires the API's parts together. Tests pass fakes for adapters, fetch and the clock. */
-export function createServices({ config, database, adapters, chat, textModels, routes, models, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), storeBilling = null, blobs, log = console, fetchRemote = fetchPublicUrl, renderer = null, pushSender }: ServiceOptions): Services {
+export function createServices({ config, database, adapters, chat, textModels, routes, models, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), storeBilling = null, blobs, log = logger, fetchRemote = fetchPublicUrl, renderer = null, pushSender }: ServiceOptions): Services {
     auth ??= config.auth.mode === "supabase"
-        ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, fetch, now })
+        ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, allowLegacyHs256: Boolean(config.auth.allowLegacyHs256), fetch, now })
         : devAuthenticator;
     if (identities === undefined) {
         identities = config.auth.mode === "supabase" && config.auth.secretKey ? supabaseIdentityAdmin({ url: config.auth.url, secretKey: config.auth.secretKey, fetch }) : null;
@@ -89,20 +97,31 @@ export function createServices({ config, database, adapters, chat, textModels, r
     database ??= config.databaseUrl || config.dataDir
         ? lazyDatabase(() => openDatabase({ url: config.databaseUrl, ca: config.databaseCaCert, dataDir: config.dataDir }))
         : memoryDatabase();
-    const store = new Store(database, now, config.referrals);
-    blobs ??= config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore();
-    const catalog = createCatalog(adapters, { chat, textModels, routes, models });
+    const store = new Store(database, now, config.referrals, config.fileCleanup.deleteDelayMs);
+    const storage = blobs ?? (config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore());
+    const cleanup = new BlobCleanup({ store, blobs: storage, now, log, settings: config.fileCleanup });
+    blobs = cleanup.track(storage);
+    const db = database;
+    const catalog = createCatalog(adapters, {
+        chat, textModels, routes, models,
+        disabled: async () => new Set((await db.query("SELECT id FROM disabled_models")).rows.map((r) => String(r.id))),
+    });
     const events = new JobEvents();
     if (pushSender === undefined) pushSender = expoPushSender({ fetch, accessToken: config.expoAccessToken });
     const push = new PushService({ store, sender: pushSender, log });
-    const runner = new JobRunner({ store, catalog, blobs, events, config, now, renderer, fetch, log, push });
+    const runner = new JobRunner({ moderator, store, catalog, blobs, events, config, now, renderer, fetch, log, push });
     const jobs = new JobService({ store, catalog, blobs, events, config, now, renderer, moderator, wake: () => runner.wake() });
     const text = new TextService({ store, catalog, config, log, now });
     const shorts = new ShortService({ catalog, text, moderator });
-    const stories = new StoryService({ store, catalog, text, moderator, jobs });
+    const stories = new StoryService({ store, catalog, text, moderator, jobs, push, log });
+    const shortBatches = new ShortBatchService({ store, catalog, jobs, startAttempts: config.shortClipStartAttempts, push, log });
+    runner.setBatchAdvancer(async () => {
+        await Promise.all([stories.advanceBatches(), shortBatches.advanceBatches()]);
+    });
     const billing = new BillingService({ store, payments, packs, config, now, log });
     const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
-    const assets = new AssetService({ store, blobs, fetchRemote, log });
-    const account = new AccountService({ store, blobs, events, identities, log });
-    return { config, database, store, blobs, catalog, events, jobs, runner, text, shorts, stories, billing, storeBilling: iap, assets, account, push, auth, now };
+    const assets = new AssetService({ moderator, store, blobs, cleanup, fetchRemote, renderer, config, log });
+    const account = new AccountService({ store, cleanup, events, identities, log });
+    const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
+    return { config, database, store, blobs, cleanup, catalog, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, spend, text, shorts, shortBatches, stories, billing, storeBilling: iap, assets, account, push, auth, now };
 }

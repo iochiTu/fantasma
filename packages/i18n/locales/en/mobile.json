@@ -18,14 +18,19 @@
     "story": {
       "title": "Story",
       "description": "A long-form video built shot by shot from your idea."
-    }
+    },
+    "resume": "Continue working",
+    "recent": "Recent creations"
   },
   "image": {
     "title": "Image Studio",
     "placeholder": "Describe the image you want…",
     "enhance": "Enhance",
+    "enhancing": "Enhancing…",
     "addReference": "Add reference",
+    "references": "References",
     "fromImage": "Prompt from image",
+    "readingImage": "Reading image…",
     "generate": "Generate",
     "fast": "Fast",
     "quality": "Quality",
@@ -33,7 +38,29 @@
     "empty": "Your images will appear here.",
     "generateCost": "Generate · {{credits}}",
     "generating": "Generating…",
-    "noModel": "No image model is available right now."
+    "noModel": "No image model is available right now.",
+    "templatesLabel": "Prompt starters",
+    "templates": {
+      "cinematic": {
+        "label": "Film still",
+        "prompt": "A night train crossing a snowy valley, warm light in the windows, wide cinematic shot"
+      },
+      "product": {
+        "label": "Product",
+        "prompt": "A cobalt glass perfume bottle on wet stone, side lighting, crisp reflections"
+      },
+      "character": {
+        "label": "Character",
+        "prompt": "A traveling botanist with a notebook and a coat full of pressed flowers, full-length portrait"
+      },
+      "landscape": {
+        "label": "Landscape",
+        "prompt": "A cedar forest above a sea of mist, layered ridgelines, soft sunrise light"
+      }
+    },
+    "tapToInspect": "Open full screen",
+    "styleNone": "No preset",
+    "count": "Number of images"
   },
   "short": {
     "title": "Short video",
@@ -51,11 +78,14 @@
     "stopping": "Stopping…",
     "stopped": "Stopped",
     "stoppedHint": "Credits for this clip were returned.",
-    "noModel": "No video model is available right now."
+    "noModel": "No video model is available right now.",
+    "frames": "Start & end frames (optional)",
+    "firstFrame": "First frame",
+    "lastFrame": "Last frame"
   },
   "shortStory": {
     "targetLength": "Target length",
-    "draftHint": "AI writes 3–8 shots with captions for you to edit. Clips are only made when you say so.",
+    "draftHint": "AI writes 3–8 shots with captions for you to edit (uses a few text credits). Clips are only made when you say so.",
     "draft": "Draft shots",
     "drafting": "Writing shots…",
     "continue": "Continue your short",
@@ -78,10 +108,16 @@
     "stale": "Edited since this clip was made. Retake to use the new prompt or length.",
     "clipDeleted": "This clip was deleted. Retake to make a new one.",
     "retake": "Retake",
+    "retakeCost": "Retake · {{credits}}",
+    "retryCost": "Retry · {{credits}}",
     "progress": "{{done}} of {{total}} clips ready",
-    "generatingHint": "Clips are made a few at a time. You can close the app; they keep going.",
+    "generatingHint": "Clips keep being made on our servers even if you close the app. We'll notify you when they're ready.",
     "generate_one": "Generate 1 clip · {{credits}}",
     "generate_other": "Generate {{count}} clips · {{credits}}",
+    "confirmClips_one": "Make 1 clip for {{credits}}?",
+    "confirmClips_other": "Make {{count}} clips for {{credits}}?",
+    "confirmClipsHint": "Each clip is charged when it starts. They're made on our servers, so you can close the app; we'll notify you when they're ready. The video is only put together when you tap Make video.",
+    "startClips": "Make the clips",
     "missingPrompt": "Every shot needs a prompt.",
     "finish": "Finish",
     "captions": "Captions",
@@ -93,7 +129,10 @@
     "rendering": "Putting your video together…",
     "renderHint": "This takes about a minute. You can leave this screen.",
     "newShort": "New short",
-    "confirmDiscard": "Tap again to discard this short"
+    "confirmDiscard": "Discard this short and start over? Generated clips will stay in your Library.",
+    "overwriteTitle": "Replace your current short?",
+    "overwriteBody": "You already have a short story in progress. Drafting a new one replaces it (generated clips stay in your library).",
+    "overwriteConfirm": "Replace"
   },
   "story": {
     "title": "Story",
@@ -106,7 +145,7 @@
     "signInHint": "Sign in to see and edit your stories.",
     "notFound": "This story doesn't exist anymore.",
     "delete": "Delete story",
-    "confirmDelete": "Delete this story for good? Tap again to confirm.",
+    "confirmDelete": "Permanently delete this story? This cannot be undone.",
     "reload": "Reload",
     "storyTitle": "Title",
     "titlePlaceholder": "Untitled: the script draft can name it",
@@ -119,7 +158,7 @@
     "draftScript": "Draft the script",
     "draftingScript": "Writing the script…",
     "redraftScript": "Write the script again",
-    "confirmRedraft": "Replace all scenes and shots? Tap again to confirm.",
+    "confirmRedraft": "Replace the current script, scenes and shots with a new draft?",
     "cast": "Characters",
     "scenes": "Scenes",
     "scenesSummary": "{{scenes}} · {{length}}",
@@ -204,7 +243,7 @@
     "makeKeyframesConfirm_one": "Make a keyframe for {{count}} shot?",
     "makeKeyframesConfirm_other": "Make keyframes for {{count}} shots?",
     "makeKeyframesCost": "About {{credits}} in all.",
-    "makeKeyframesHint": "They start a few at a time; keep this screen open until they have all started.",
+    "makeKeyframesHint": "Once the server accepts the batch, you can close the app. Enable notifications to hear when it finishes.",
     "startKeyframes": "Start",
     "keyframesProgress": "Making keyframes: {{running}} running, {{waiting}} waiting to start.",
     "stopStarting": "Don't start the rest",
@@ -271,7 +310,7 @@
     "makeClipsConfirm_other": "Make clips for {{count}} shots?",
     "makeClipsCost": "This costs about {{credits}} in all.",
     "makeClipsSeconds": "That's {{length}} of video in all.",
-    "makeClipsHint": "Clips are the costliest part of a story. They start a few at a time and take a few minutes each; keep this screen open until they have all started.",
+    "makeClipsHint": "Clips use the most credits in a story. Once the server accepts the batch, you can leave this screen.",
     "startClips": "Make the clips",
     "clipsNeedKeyframes_one": "{{count}} shot has no keyframe yet: make it in the Storyboard step first.",
     "clipsNeedKeyframes_other": "{{count}} shots have no keyframe yet: make them in the Storyboard step first.",
@@ -313,14 +352,49 @@
     "quality_720p": "720p",
     "quality_1080p": "1080p · sharper",
     "costSoFar": "This story has cost {{credits}} so far.",
-    "costPerMinute": "This story has cost {{credits}} so far: about {{perMinute}} a finished minute."
+    "costPerMinute": "This story has cost {{credits}} so far: about {{perMinute}} a finished minute.",
+    "missingShot": "Every shot needs a description.",
+    "editShot": "Edit shot",
+    "removeShot": "Remove shot",
+    "addShot": "Add shot",
+    "shotDescription": "What the camera shows…",
+    "shotCamera": "Camera (optional): e.g. slow dolly in",
+    "shotDuration": "Shot length",
+    "shotDialogue": "Dialogue (optional): Speaker: Line",
+    "shotVoiceover": "Voiceover (optional)",
+    "lens": "Lens & framing (optional): e.g. 35mm anamorphic",
+    "negative": "Avoid (optional): e.g. text overlays, modern logos",
+    "characterVoice": "Character voice",
+    "storyVoiceDefault": "Story default",
+    "musicVolume": "Music volume",
+    "captions": "Captions",
+    "hiddenCount_one": "{{count}} shot is left out of the render.",
+    "hiddenCount_other": "{{count}} shots are left out of the render.",
+    "leftOutBadge": "Left out",
+    "lineCut": "Voice line runs {{seconds}} past the clip and will be cut off.",
+    "trimTitle": "Trim clip",
+    "trimStart": "Start",
+    "trimEnd": "End",
+    "trimKept": "Plays {{kept}} of {{length}}.",
+    "saveTrim": "Save trim",
+    "untrim": "Reset trim",
+    "leaveOut": "Leave out of video",
+    "putBack": "Put back in video",
+    "confirmRedraftShots": "Replace the existing shots in this scene?",
+    "confirmDiscard": "Leave this step and discard your unsaved changes?"
   },
   "projects": {
     "title": "Projects",
     "empty": "No projects yet",
     "emptyHint": "Projects you create on the web or on your phone show up here.",
     "newStory": "New story",
-    "edited": "Edited {{when}}"
+    "edited": "Edited {{when}}",
+    "searchPlaceholder": "Search projects",
+    "webCanvases": "Web canvases",
+    "webCanvasesHint": "Tap a synced canvas to view its outline. Edit it on the web.",
+    "untitledCanvas": "Untitled canvas",
+    "canvasNodes": "Nodes · {{count}}",
+    "canvasVideos": "Videos · {{count}}"
   },
   "library": {
     "title": "Library",
@@ -328,7 +402,21 @@
     "emptyHint": "Images and videos you generate are saved here.",
     "videoLabel": "Video: {{prompt}}",
     "imageLabel": "Image: {{prompt}}",
-    "audioLabel": "Audio file"
+    "audioLabel": "Audio file",
+    "searchPlaceholder": "Search prompts",
+    "filters": {
+      "all": "All",
+      "image": "Images",
+      "video": "Videos",
+      "audio": "Audio"
+    },
+    "hideIntermediates": "Hide story materials",
+    "select": "Select",
+    "deleteSelected": "Delete ({{count}})",
+    "bulkDeleteTitle": "Delete selection?",
+    "bulkDeleteBody": "Permanently delete the selected files ({{count}})? Stories that use them will lose access.",
+    "deletePartial": "Couldn’t delete {{count}}. They’re still selected.",
+    "noMatches": "No matches"
   },
   "profile": {
     "title": "Profile",
@@ -339,7 +427,13 @@
     "version": "Version {{version}}",
     "devAccount": "Developer account",
     "devAccountHint": "Signed in automatically for local development. Add the Supabase settings to apps/mobile/.env to use email sign-in.",
-    "credits": "Credits"
+    "credits": "Credits",
+    "appearance": "Appearance",
+    "theme": {
+      "system": "Use device theme",
+      "light": "Light",
+      "dark": "Dark"
+    }
   },
   "deleteAccount": {
     "title": "Delete account",
@@ -353,7 +447,7 @@
     "kept": "Records of past purchases are kept for accounting, without your email.",
     "saveFirst": "This can't be undone. Save anything you want to keep to Photos first.",
     "delete": "Delete account",
-    "confirm": "Tap again to delete for good",
+    "confirm": "Permanently delete your account and creations? This cannot be undone.",
     "deleting": "Deleting…",
     "done": "Your account has been deleted",
     "doneHint": "You've been signed out on this device.",
@@ -411,6 +505,10 @@
     "failed": "The purchase didn't go through, so you weren't charged.",
     "testMode": "Test mode: no real payment is taken.",
     "storeNote": "Payment is handled by {{store}}.",
+    "restore": "Restore purchases",
+    "restoring": "Restoring…",
+    "restored": "Purchases synced with {{store}}.",
+    "restoreFailed": "Couldn't restore purchases right now. Try again in a moment.",
     "needsStoreApp": "Buying credits isn't available in this version of the app. Use the app from the App Store or Google Play."
   },
   "aiConsent": {
@@ -469,6 +567,18 @@
       "unavailable": "Sharing isn't available on this device.",
       "failed": "That didn't work. Check your connection and try again."
     },
-    "aiLabel": "AI-generated"
+    "aiLabel": "AI-generated",
+    "playAudio": "Play {{label}}",
+    "pauseAudio": "Pause {{label}}",
+    "playbackFailed": "Playback failed. Tap to retry."
+  },
+  "lineage": {
+    "animate": "Animate",
+    "useAsRef": "Use as reference",
+    "variations": "Edit / Variations",
+    "copyPrompt": "Copy prompt",
+    "copied": "Copied",
+    "copyFailed": "Copy failed. Retry",
+    "madeFrom": "Made from"
   }
 }

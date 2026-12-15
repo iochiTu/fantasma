@@ -15,7 +15,9 @@ import { ModelPicker } from "@workbench/components/model-picker";
 import { GenerationCost } from "@workbench/components/generation-cost";
 import { VideoSettingsPanel, videoResolutionLabel, videoSecondsLabel, videoSizeLabel } from "@workbench/components/video-settings-panel";
 import { audioFormatLabel, audioSpeedLabel, audioVoiceLabel } from "@workbench/lib/audio-generation";
+import { inferMediaRatio } from "@workbench/lib/media-size";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
+import { useHostFeatures } from "@workbench/services/host-features";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import type { AiConfig } from "@workbench/stores/use-config-store";
 import type { ReferenceImage } from "@workbench/types/image";
@@ -46,17 +48,32 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
     inline?: boolean;
 }) {
     const { t } = useTranslation(["workbench", "common"]);
+    const features = useHostFeatures();
+    const visibleCreateTypes = createTypes.filter(([value]) => value === "agent" || !features.hiddenCapabilities?.includes(value));
     const fileInput = useRef<HTMLInputElement>(null);
     // 输入框会在空白页和底部之间换位，按实例区分滑动指示条，避免跨位置飞入。
     const typeIndicatorId = useId();
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const disabled = !prompt || running;
+    const modelKey = type === "agent" ? "textModel" : type === "image" ? "imageModel" : type === "video" ? "videoModel" : "audioModel";
+    const activeModel = type === "agent" ? config.textModel : config[modelKey] || config.model;
+    const constraints = type === "agent" ? undefined : features.modelConstraints?.(type, activeModel);
+    const effectiveImageCount = Math.max(1, Math.min(constraints?.maxImageCount ?? 10, Number(config.count) || 1));
+    const effectiveImageRatio = (() => {
+        const raw = inferMediaRatio(config.size || "auto");
+        if (constraints?.aspectRatios?.length && !constraints.aspectRatios.includes(raw)) return constraints.aspectRatios.includes("1:1") ? "1:1" : constraints.aspectRatios[0];
+        return imageSizeLabel(config.size).replace(/^(\d+)k/i, "$1K");
+    })();
+    const audioVoiceSummary = constraints?.audioVoices?.length
+        ? (constraints.audioVoices.find((item) => item.value === config.audioVoice) ?? constraints.audioVoices[0]).label
+        : audioVoiceLabel(config.audioVoice);
     const summary = type === "agent" ? "" : type === "image"
-        ? `${imageSizeLabel(config.size).replace(/^(\d+)k/i, "$1K")} · ${t("composer.imageCount", { count: Math.max(1, Math.min(10, Number(config.count) || 1)) })}`
+        ? `${effectiveImageRatio} · ${t("composer.imageCount", { count: effectiveImageCount })}`
         : type === "video"
             ? `${videoResolutionLabel(config.vquality)} · ${videoSizeLabel(config.videoSize)} · ${videoSecondsLabel(config.videoSeconds)}`
-            : `${audioVoiceLabel(config.audioVoice)} · ${audioFormatLabel(config.audioFormat)} · ${audioSpeedLabel(config.audioSpeed)}`;
-    const modelKey = type === "agent" ? "textModel" : type === "image" ? "imageModel" : type === "video" ? "videoModel" : "audioModel";
+            : constraints?.hideAudioExtras
+                ? audioVoiceSummary
+                : `${audioVoiceSummary} · ${audioFormatLabel(config.audioFormat)} · ${audioSpeedLabel(config.audioSpeed)}`;
     return (
         <div className={inline ? "relative w-full" : "pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-background via-background to-transparent px-3 pb-3 pt-12 sm:px-6 sm:pb-5"}>
             <div className="pointer-events-auto mx-auto max-w-[1000px] rounded-[24px] border bg-card px-3 pb-3 pt-3 sm:px-4 shadow-[0_16px_50px_rgba(0,0,0,0.09)]">
@@ -114,10 +131,10 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
                 <div className="mt-1.5 flex items-center gap-1.5 sm:flex-wrap sm:gap-2">
                     <Select value={type} onValueChange={(value) => onTypeChange(value as CreateMode)}>
                         <SelectTrigger size="sm" aria-label={t("composer.typeLabel")} className="shrink-0 rounded-full sm:hidden"><SelectValue /></SelectTrigger>
-                        <SelectContent>{createTypes.map(([value, , short]) => <SelectItem key={value} value={value}>{t(short)}</SelectItem>)}</SelectContent>
+                        <SelectContent>{visibleCreateTypes.map(([value, , short]) => <SelectItem key={value} value={value}>{t(short)}</SelectItem>)}</SelectContent>
                     </Select>
                     <div className="relative hidden shrink-0 sm:flex items-center rounded-full border bg-muted/60 p-0.5" role="tablist" aria-label={t("composer.typeLabel")}>
-                        {createTypes.map(([value, label]) => (
+                        {visibleCreateTypes.map(([value, label]) => (
                             <button
                                 key={value}
                                 type="button"
@@ -163,7 +180,7 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
                         <ComposerTool label={t("composer.myAssets")} icon={<FolderPlus className="size-4" />} onClick={onOpenAssets} />
                     </TooltipProvider>
                     <div className="ml-auto flex shrink-0 items-center gap-2">
-                    {type === "agent" || running ? null : <GenerationCost capability={type} model={config[modelKey] || config.model} count={type === "image" ? Math.max(1, Math.min(10, Number(config.count) || 1)) : 1} config={config} />}
+                    {type === "agent" || running ? null : <GenerationCost capability={type} model={activeModel} count={type === "image" ? effectiveImageCount : 1} prompt={prompt} config={config} />}
                     <Button type="button" size="icon" className="shrink-0 rounded-full" disabled={running ? !onStop : disabled} aria-busy={running} onClick={running && onStop ? onStop : onGenerate}>
                         {running && onStop ? <Square className="size-4 fill-current" /> : running ? <LoaderCircle className="animate-spin" /> : <Send />}
                         <span className="sr-only">{running && onStop ? t("composer.stop") : t("composer.generate")}</span>

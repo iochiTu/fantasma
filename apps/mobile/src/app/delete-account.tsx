@@ -1,27 +1,21 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useState } from "react";
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { api, errorCode } from "../api";
 import { forgetDeletedAccount, useAuth } from "../auth";
-import { Card, PrimaryButton, Screen, TextButton } from "../components/ui";
+import { Card, confirmDestructive, ErrorBanner, PrimaryButton, Screen } from "../components/ui";
 import { discardShortStory } from "../shortStory";
 import { space, useTheme } from "../theme";
 
 const GONE = ["files", "work", "credits", "keys"] as const;
 
-/**
- * Deletes the account for good (App Store guideline 5.1.1(v)): what goes and what stays, then a second tap
- * to confirm. Afterwards this device signs out.
- */
 export default function DeleteAccountScreen() {
     const { t } = useTranslation(["mobile", "common", "errors"]);
     const theme = useTheme();
     const router = useRouter();
     const auth = useAuth();
-    const [confirming, setConfirming] = useState(false);
     const remove = useMutation({
         mutationFn: api.deleteAccount,
         onSuccess: async () => {
@@ -50,10 +44,9 @@ export default function DeleteAccountScreen() {
             <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("deleteAccount.kept")}</Text>
         </Card>
         <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("deleteAccount.saveFirst")}</Text>
-        {remove.isError ? <Text style={{ color: theme.danger, fontSize: 14 }}>{t(`errors:${errorCode(remove.error)}`)}</Text> : null}
-        <PrimaryButton tone="danger" disabled={remove.isPending}
-            label={remove.isPending ? t("deleteAccount.deleting") : confirming ? t("deleteAccount.confirm") : t("deleteAccount.delete")}
-            onPress={() => confirming ? remove.mutate() : setConfirming(true)} />
-        {confirming && !remove.isPending ? <TextButton label={t("common:actions.cancel")} onPress={() => setConfirming(false)} /> : null}
+        {remove.isError ? <ErrorBanner>{t(`errors:${errorCode(remove.error)}`)}</ErrorBanner> : null}
+        <PrimaryButton tone="danger" loading={remove.isPending}
+            label={remove.isPending ? t("deleteAccount.deleting") : t("deleteAccount.delete")}
+            onPress={() => confirmDestructive(t("deleteAccount.delete"), t("deleteAccount.confirm"), t("deleteAccount.delete"), () => remove.mutate())} />
     </Screen>;
 }

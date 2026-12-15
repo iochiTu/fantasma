@@ -19,7 +19,9 @@ export function UsersPage() {
 
     return (
         <>
-            <PageHead title={t("users.title")} />
+            <PageHead title={t("users.title")}>
+                <button type="button" onClick={reload} disabled={loading}>{t("common.refresh")}</button>
+            </PageHead>
             <div className="toolbar">
                 <form role="search" onSubmit={(event) => { event.preventDefault(); setQ(draft.trim()); }} className="toolbar">
                     <input className="search" type="search" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={t("users.searchPlaceholder")} aria-label={t("common.search")} />

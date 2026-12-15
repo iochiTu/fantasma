@@ -18,14 +18,19 @@
     "story": {
       "title": "Historia",
       "description": "Un video largo construido toma a toma a partir de tu idea."
-    }
+    },
+    "resume": "Continuar trabajando",
+    "recent": "Creaciones recientes"
   },
   "image": {
     "title": "Estudio de imágenes",
     "placeholder": "Describe la imagen que quieres…",
     "enhance": "Mejorar",
+    "enhancing": "Mejorando…",
     "addReference": "Agregar referencia",
+    "references": "Referencias",
     "fromImage": "Prompt desde imagen",
+    "readingImage": "Leyendo imagen…",
     "generate": "Generar",
     "fast": "Rápido",
     "quality": "Calidad",
@@ -33,7 +38,29 @@
     "empty": "Tus imágenes aparecerán aquí.",
     "generateCost": "Generar · {{credits}}",
     "generating": "Generando…",
-    "noModel": "No hay ningún modelo de imagen disponible en este momento."
+    "noModel": "No hay ningún modelo de imagen disponible en este momento.",
+    "templatesLabel": "Ideas para empezar",
+    "templates": {
+      "cinematic": {
+        "label": "Fotograma",
+        "prompt": "Un tren nocturno cruza un valle nevado, luz cálida en las ventanas, plano general cinematográfico"
+      },
+      "product": {
+        "label": "Producto",
+        "prompt": "Un frasco de perfume de cristal azul cobalto sobre piedra mojada, luz lateral y reflejos nítidos"
+      },
+      "character": {
+        "label": "Personaje",
+        "prompt": "Retrato de cuerpo entero de una botánica viajera con un cuaderno y un abrigo lleno de flores prensadas"
+      },
+      "landscape": {
+        "label": "Paisaje",
+        "prompt": "Un bosque de cedros sobre un mar de niebla, montañas en capas y luz suave del amanecer"
+      }
+    },
+    "tapToInspect": "Ver en pantalla completa",
+    "styleNone": "Sin estilo",
+    "count": "Número de imágenes"
   },
   "short": {
     "title": "Video corto",
@@ -51,11 +78,14 @@
     "stopping": "Deteniendo…",
     "stopped": "Detenido",
     "stoppedHint": "Se te devolvieron los créditos de este clip.",
-    "noModel": "No hay ningún modelo de video disponible en este momento."
+    "noModel": "No hay ningún modelo de video disponible en este momento.",
+    "frames": "Fotogramas inicial y final (opcional)",
+    "firstFrame": "Primer fotograma",
+    "lastFrame": "Último fotograma"
   },
   "shortStory": {
     "targetLength": "Duración objetivo",
-    "draftHint": "La IA escribe de 3 a 8 tomas con subtítulos para que las edites. Los clips solo se crean cuando tú lo decides.",
+    "draftHint": "La IA escribe de 3 a 8 tomas con subtítulos para que las edites (usa algunos créditos de texto). Los clips solo se crean cuando tú lo decides.",
     "draft": "Escribir tomas",
     "drafting": "Escribiendo tomas…",
     "continue": "Sigue con tu short",
@@ -78,10 +108,16 @@
     "stale": "Editada después de crear este clip. Repítela para usar el nuevo prompt o la nueva duración.",
     "clipDeleted": "Este clip se eliminó. Toca Repetir para crear uno nuevo.",
     "retake": "Repetir",
+    "retakeCost": "Repetir · {{credits}}",
+    "retryCost": "Reintentar · {{credits}}",
     "progress": "{{done}} de {{total}} clips listos",
-    "generatingHint": "Los clips se crean de pocos en pocos. Puedes cerrar la app; siguen en marcha.",
+    "generatingHint": "Los clips se siguen creando en nuestros servidores aunque cierres la app. Te avisaremos cuando estén listos.",
     "generate_one": "Generar 1 clip · {{credits}}",
     "generate_other": "Generar {{count}} clips · {{credits}}",
+    "confirmClips_one": "¿Crear 1 clip por {{credits}}?",
+    "confirmClips_other": "¿Crear {{count}} clips por {{credits}}?",
+    "confirmClipsHint": "Cada clip se cobra al empezar. Se crean en nuestros servidores, así que puedes cerrar la app; te avisaremos cuando estén listos. El video solo se monta cuando tocas Crear video.",
+    "startClips": "Crear los clips",
     "missingPrompt": "Cada toma necesita un prompt.",
     "finish": "Terminar",
     "captions": "Subtítulos",
@@ -93,7 +129,10 @@
     "rendering": "Montando tu video…",
     "renderHint": "Tarda alrededor de un minuto. Puedes salir de esta pantalla.",
     "newShort": "Nuevo short",
-    "confirmDiscard": "Toca de nuevo para descartar este short"
+    "confirmDiscard": "¿Descartar este corto y empezar de nuevo? Los clips generados se conservarán en tu biblioteca.",
+    "overwriteTitle": "¿Reemplazar tu short actual?",
+    "overwriteBody": "Ya tienes una historia corta en curso. Escribir una nueva la reemplazará (los clips generados permanecen en tu biblioteca).",
+    "overwriteConfirm": "Reemplazar"
   },
   "story": {
     "title": "Historia",
@@ -106,7 +145,7 @@
     "signInHint": "Inicia sesión para ver y editar tus historias.",
     "notFound": "Esta historia ya no existe.",
     "delete": "Eliminar historia",
-    "confirmDelete": "¿Eliminar esta historia para siempre? Toca de nuevo para confirmar.",
+    "confirmDelete": "¿Eliminar esta historia de forma permanente? Esta acción no se puede deshacer.",
     "reload": "Volver a cargar",
     "storyTitle": "Título",
     "titlePlaceholder": "Sin título: el borrador del guion puede ponerle uno",
@@ -119,7 +158,7 @@
     "draftScript": "Escribir el guion",
     "draftingScript": "Escribiendo el guion…",
     "redraftScript": "Escribir el guion de nuevo",
-    "confirmRedraft": "¿Reemplazar todas las escenas y tomas? Toca de nuevo para confirmar.",
+    "confirmRedraft": "¿Reemplazar el guion, las escenas y los planos actuales con un nuevo borrador?",
     "cast": "Personajes",
     "scenes": "Escenas",
     "scenesSummary": "{{scenes}} · {{length}}",
@@ -204,7 +243,7 @@
     "makeKeyframesConfirm_one": "¿Crear un fotograma clave para {{count}} plano?",
     "makeKeyframesConfirm_other": "¿Crear fotogramas clave para {{count}} planos?",
     "makeKeyframesCost": "Unos {{credits}} en total.",
-    "makeKeyframesHint": "Se empiezan unos pocos a la vez; deja esta pantalla abierta hasta que hayan empezado todos.",
+    "makeKeyframesHint": "Cuando el servidor acepte el lote, podrás cerrar la aplicación. Activa las notificaciones para recibir un aviso cuando termine.",
     "startKeyframes": "Empezar",
     "keyframesProgress": "Creando fotogramas clave: {{running}} en curso, {{waiting}} por empezar.",
     "stopStarting": "No empezar el resto",
@@ -271,7 +310,7 @@
     "makeClipsConfirm_other": "¿Crear clips para {{count}} planos?",
     "makeClipsCost": "Cuesta unos {{credits}} en total.",
     "makeClipsSeconds": "Son {{length}} de video en total.",
-    "makeClipsHint": "Los clips son la parte más cara de una historia. Se empiezan unos pocos a la vez y cada uno tarda unos minutos; deja esta pantalla abierta hasta que hayan empezado todos.",
+    "makeClipsHint": "Los clips son la parte que más créditos consume de una historia. Cuando el servidor acepte el lote, podrás salir de esta pantalla.",
     "startClips": "Crear los clips",
     "clipsNeedKeyframes_one": "A {{count}} plano aún le falta el fotograma clave: créalo antes en el paso Guion gráfico.",
     "clipsNeedKeyframes_other": "A {{count}} planos aún les falta el fotograma clave: créalos antes en el paso Guion gráfico.",
@@ -313,14 +352,49 @@
     "quality_720p": "720p",
     "quality_1080p": "1080p · más nítido",
     "costSoFar": "Esta historia lleva {{credits}} hasta ahora.",
-    "costPerMinute": "Esta historia lleva {{credits}} hasta ahora: unos {{perMinute}} por minuto terminado."
+    "costPerMinute": "Esta historia lleva {{credits}} hasta ahora: unos {{perMinute}} por minuto terminado.",
+    "missingShot": "Cada toma necesita una descripción.",
+    "editShot": "Editar toma",
+    "removeShot": "Quitar toma",
+    "addShot": "Añadir toma",
+    "shotDescription": "Qué muestra la cámara…",
+    "shotCamera": "Cámara (opcional): p. ej. travelling lento",
+    "shotDuration": "Duración de la toma",
+    "shotDialogue": "Diálogo (opcional): Personaje: Frase",
+    "shotVoiceover": "Voz en off (opcional)",
+    "lens": "Óptica y encuadre (opcional): p. ej. 35 mm anamórfico",
+    "negative": "Evitar (opcional): p. ej. textos superpuestos, logotipos",
+    "characterVoice": "Voz del personaje",
+    "storyVoiceDefault": "Predeterminada de la historia",
+    "musicVolume": "Volumen de la música",
+    "captions": "Subtítulos",
+    "hiddenCount_one": "{{count}} toma se omite del render.",
+    "hiddenCount_other": "{{count}} tomas se omiten del render.",
+    "leftOutBadge": "Omitida",
+    "lineCut": "La voz dura {{seconds}} más que el clip y se cortará.",
+    "trimTitle": "Recortar clip",
+    "trimStart": "Inicio",
+    "trimEnd": "Fin",
+    "trimKept": "Reproduce {{kept}} de {{length}}.",
+    "saveTrim": "Guardar recorte",
+    "untrim": "Restablecer recorte",
+    "leaveOut": "Omitir del video",
+    "putBack": "Volver a incluir",
+    "confirmRedraftShots": "¿Reemplazar los planos de esta escena?",
+    "confirmDiscard": "¿Salir de este paso y descartar los cambios sin guardar?"
   },
   "projects": {
     "title": "Proyectos",
     "empty": "Aún no hay proyectos",
     "emptyHint": "Los proyectos que crees en la web o en tu teléfono aparecen aquí.",
     "newStory": "Nueva historia",
-    "edited": "Editada {{when}}"
+    "edited": "Editada {{when}}",
+    "searchPlaceholder": "Buscar proyectos",
+    "webCanvases": "Lienzos web",
+    "webCanvasesHint": "Toca un lienzo sincronizado para ver su estructura. Edítalo en la web.",
+    "untitledCanvas": "Lienzo sin título",
+    "canvasNodes": "Nodos · {{count}}",
+    "canvasVideos": "Videos · {{count}}"
   },
   "library": {
     "title": "Biblioteca",
@@ -328,7 +402,21 @@
     "emptyHint": "Las imágenes y los videos que generes se guardan aquí.",
     "videoLabel": "Video: {{prompt}}",
     "imageLabel": "Imagen: {{prompt}}",
-    "audioLabel": "Archivo de audio"
+    "audioLabel": "Archivo de audio",
+    "searchPlaceholder": "Buscar prompts",
+    "filters": {
+      "all": "Todo",
+      "image": "Imágenes",
+      "video": "Videos",
+      "audio": "Audio"
+    },
+    "hideIntermediates": "Ocultar material de historias",
+    "select": "Seleccionar",
+    "deleteSelected": "Eliminar ({{count}})",
+    "bulkDeleteTitle": "¿Eliminar la selección?",
+    "bulkDeleteBody": "¿Eliminar los archivos seleccionados ({{count}}) de forma permanente? Las historias que los usen perderán el acceso.",
+    "deletePartial": "No se pudieron eliminar {{count}}. Siguen seleccionados.",
+    "noMatches": "Sin resultados"
   },
   "profile": {
     "title": "Perfil",
@@ -339,7 +427,13 @@
     "version": "Versión {{version}}",
     "devAccount": "Cuenta de desarrollo",
     "devAccountHint": "Sesión iniciada automáticamente para el desarrollo local. Agrega la configuración de Supabase a apps/mobile/.env para iniciar sesión con correo.",
-    "credits": "Créditos"
+    "credits": "Créditos",
+    "appearance": "Apariencia",
+    "theme": {
+      "system": "Seguir el tema del dispositivo",
+      "light": "Claro",
+      "dark": "Oscuro"
+    }
   },
   "deleteAccount": {
     "title": "Eliminar cuenta",
@@ -353,7 +447,7 @@
     "kept": "Los registros de compras anteriores se conservan para la contabilidad, sin tu correo.",
     "saveFirst": "Esto no se puede deshacer. Guarda primero en Fotos lo que quieras conservar.",
     "delete": "Eliminar cuenta",
-    "confirm": "Toca de nuevo para eliminarla definitivamente",
+    "confirm": "¿Eliminar tu cuenta y tus creaciones de forma permanente? Esta acción no se puede deshacer.",
     "deleting": "Eliminando…",
     "done": "Tu cuenta se eliminó",
     "doneHint": "Se cerró la sesión en este dispositivo.",
@@ -411,6 +505,10 @@
     "failed": "La compra no se completó, así que no se te cobró nada.",
     "testMode": "Modo de prueba: no se cobra dinero real.",
     "storeNote": "El pago lo gestiona {{store}}.",
+    "restore": "Restaurar compras",
+    "restoring": "Restaurando…",
+    "restored": "Compras sincronizadas con {{store}}.",
+    "restoreFailed": "No se pudieron restaurar las compras ahora. Inténtalo de nuevo en un momento.",
     "needsStoreApp": "No puedes comprar créditos en esta versión de la app. Usa la app de App Store o Google Play."
   },
   "aiConsent": {
@@ -469,6 +567,18 @@
       "unavailable": "No se puede compartir en este dispositivo.",
       "failed": "No funcionó. Revisa tu conexión y vuelve a intentarlo."
     },
-    "aiLabel": "Generado con IA"
+    "aiLabel": "Generado con IA",
+    "playAudio": "Reproducir {{label}}",
+    "pauseAudio": "Pausar {{label}}",
+    "playbackFailed": "No se pudo reproducir. Toca para reintentar."
+  },
+  "lineage": {
+    "animate": "Animar",
+    "useAsRef": "Usar como referencia",
+    "variations": "Editar / Variaciones",
+    "copyPrompt": "Copiar prompt",
+    "copied": "Copiado",
+    "copyFailed": "Error al copiar. Reintentar",
+    "madeFrom": "Creado a partir de"
   }
 }

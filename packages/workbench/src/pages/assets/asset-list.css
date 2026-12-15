@@ -1,25 +1,18 @@
-:is(.asset-toolbar, .asset-card, .asset-detail, .asset-dialog-body, .asset-folder-card, .asset-breadcrumb, .asset-batch-bar, .asset-folder-menu, .asset-context-menu) {
-    --asset-control: light-dark(#fff, #1a1a1a);
-    --asset-border: light-dark(#d9d9d9, #3a3a3a);
-    --asset-card-border: light-dark(#f0f0f0, #2e2e2e);
-    --asset-secondary: light-dark(rgb(0 0 0 / 45%), rgb(255 255 255 / 45%));
-    --asset-accent: light-dark(#171717, #d8d8d8);
-    --asset-accent-text: light-dark(#fff, #171717);
-    color: var(--workbench-elevated-text);
-    font-family: -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    font-size: 14px;
-    line-height: 22px;
-}
-:root[data-workbench-palette] :is(.asset-toolbar, .asset-card, .asset-detail, .asset-dialog-body, .asset-folder-card, .asset-breadcrumb, .asset-batch-bar, .asset-folder-menu, .asset-context-menu) {
+:is(.asset-toolbar, .asset-card, .asset-detail, .asset-dialog-body, .asset-folder-card, .asset-breadcrumb, .asset-batch-bar, .asset-folder-menu) {
     --asset-control: var(--card);
     --asset-border: var(--border);
     --asset-card-border: var(--border);
+    --asset-secondary: var(--muted-foreground);
     --asset-accent: var(--primary);
     --asset-accent-text: var(--primary-foreground);
+    color: var(--workbench-elevated-text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 22px;
 }
 
 .asset-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--asset-card-border); }
-.asset-toolbar-title { flex: none; margin: 0; font-size: 22px; line-height: 1.2; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; }
+.asset-toolbar-title { flex: none; margin: 0; white-space: nowrap; }
 .asset-toolbar-search { display: flex; align-items: center; gap: 7px; flex: 1 1 220px; min-width: 180px; max-width: 360px; height: 34px; padding: 0 10px; border: 1px solid var(--asset-border); border-radius: 7px; background: var(--asset-control); }
 .asset-toolbar-search:focus-within { border-color: var(--asset-accent); }
 .asset-toolbar-search input { height: 22px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 13px; }
@@ -65,7 +58,12 @@
 
 .asset-folder-card { display: flex; flex-direction: column; min-height: 168px; padding: 12px; border: 1px solid var(--asset-card-border); border-radius: 9px; background: var(--asset-control); color: inherit; text-align: left; }
 .asset-folder-card:hover { border-color: var(--asset-border); box-shadow: 0 4px 12px rgb(0 0 0 / 10%); }
+.asset-folder-heading { min-height: 26px; }
 .asset-folder-title { flex: 1; min-width: 0; padding: 0; cursor: pointer; border: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 600; line-height: 20px; text-align: left; }
+.asset-folder-card .asset-card-more { background: transparent; color: var(--asset-secondary); border: 0; opacity: 1; }
+.asset-folder-card .asset-card-more:hover, .asset-folder-card .asset-card-more[data-state="open"] { background: var(--accent); color: var(--accent-foreground); }
+.asset-card-more:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (pointer: coarse) { .asset-folder-heading, .asset-card-more, .asset-folder-menu-item { min-height: 44px; min-width: 44px; } }
 .asset-folder-card-icon { flex: 1; display: grid; place-items: center; padding: 8px 0; cursor: pointer; border: 0; background: transparent; color: var(--asset-secondary); }
 .asset-folder-card-icon svg { width: 40px; height: 40px; }
 .asset-folder-browser { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); align-content: start; gap: 8px; min-height: 300px; max-height: 440px; overflow-y: auto; padding: 10px; border: 1px solid var(--asset-card-border); border-radius: 8px; background: color-mix(in srgb, var(--asset-control) 55%, transparent); }
@@ -80,9 +78,3 @@
 .asset-folder-menu-danger { color: light-dark(#d4380d, #ff7875); }
 
 .asset-folder-card .asset-tag { font-size: 11px; line-height: 18px; padding: 0 6px; }
-
-.asset-context-menu { position: fixed; z-index: 1200; min-width: 172px; padding: 4px; border: 1px solid var(--asset-border); border-radius: 8px; background: var(--workbench-elevated-panel); color: var(--workbench-elevated-text); box-shadow: 0 8px 24px rgb(0 0 0 / 18%); }
-.asset-context-menu button { display: flex; align-items: center; width: 100%; padding: 6px 10px; border: 0; border-radius: 5px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; outline: none; }
-.asset-context-menu button:hover, .asset-context-menu button:focus-visible { background: color-mix(in srgb, currentColor 10%, transparent); }
-.asset-context-menu .asset-context-menu-danger { color: light-dark(#d4380d, #ff7875); }
-.asset-context-menu-separator { height: 1px; margin: 4px 0; background: var(--asset-border); }

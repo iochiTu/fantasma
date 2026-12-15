@@ -100,25 +100,28 @@ function RedeemForm({ referral, onRedeemed }: { referral: ReferralSummary; onRed
 export function ReferralDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
     const { t } = useTranslation(["common", "errors"]);
     const [referral, setReferral] = useState<ReferralSummary>();
+    const [attempt, setAttempt] = useState(0);
     const [problem, setProblem] = useState<string>();
     useEffect(() => {
         if (!open) return;
         let current = true;
+        setReferral(undefined);
         setProblem(undefined);
         cloudJson("/v1/referrals", referralResponseSchema)
             .then((result) => { if (current) setReferral(result.referral); })
             .catch((error: unknown) => { if (current) setProblem(error instanceof Error ? error.message : t("errors:INTERNAL")); });
         return () => { current = false; };
-    }, [open, t]);
+    }, [open, attempt, t]);
     const waiting = referral ? referral.invited - referral.rewarded : 0;
     return <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="workbench-dialog sm:max-w-md">
             <DialogHeader>
                 <DialogTitle>{t("common:referral.title")}</DialogTitle>
-                <DialogDescription>
+                <DialogDescription role={problem ? "alert" : undefined}>
                     {referral ? t("common:referral.pitch", { bonus: credits(referral.inviteeCredits), reward: credits(referral.referrerCredits) }) : problem ?? t("common:status.loading")}
                 </DialogDescription>
             </DialogHeader>
+            {problem && <Button type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>{t("common:actions.retry")}</Button>}
             {referral ? <>
                 <div className="rounded-md bg-muted px-4 py-3">
                     <p className="text-xs text-muted-foreground">{t("common:referral.yourCode")}</p>

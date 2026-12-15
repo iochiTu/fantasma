@@ -18,14 +18,19 @@
     "story": {
       "title": "故事",
       "description": "从你的创意出发，逐个镜头生成长视频。"
-    }
+    },
+    "resume": "继续创作",
+    "recent": "最近创作"
   },
   "image": {
     "title": "图片工作室",
     "placeholder": "描述你想要的画面…",
     "enhance": "优化",
+    "enhancing": "优化中…",
     "addReference": "添加参考图",
+    "references": "参考图",
     "fromImage": "从图片生成提示词",
+    "readingImage": "正在识别图片…",
     "generate": "生成",
     "fast": "快速",
     "quality": "高质量",
@@ -33,7 +38,29 @@
     "empty": "生成的图片会显示在这里。",
     "generateCost": "生成 · {{credits}}",
     "generating": "生成中…",
-    "noModel": "暂时没有可用的图片模型。"
+    "noModel": "暂时没有可用的图片模型。",
+    "templatesLabel": "提示词模板",
+    "templates": {
+      "cinematic": {
+        "label": "电影剧照",
+        "prompt": "夜班列车穿过积雪的山谷，车窗透出暖光，电影感远景"
+      },
+      "product": {
+        "label": "产品摄影",
+        "prompt": "钴蓝色玻璃香水瓶置于湿润的石面上，侧光，清晰倒影"
+      },
+      "character": {
+        "label": "角色设计",
+        "prompt": "旅行中的植物学家，手持笔记本，外套上缀满压花，全身肖像"
+      },
+      "landscape": {
+        "label": "自然风光",
+        "prompt": "云海之上的雪松林，层叠的山脊，柔和的晨光"
+      }
+    },
+    "tapToInspect": "全屏查看",
+    "styleNone": "无预设",
+    "count": "生成张数"
   },
   "short": {
     "title": "短视频",
@@ -51,11 +78,14 @@
     "stopping": "正在停止…",
     "stopped": "已停止",
     "stoppedHint": "此短片的积分已退回。",
-    "noModel": "目前没有可用的视频模型。"
+    "noModel": "目前没有可用的视频模型。",
+    "frames": "首尾帧图片（可选）",
+    "firstFrame": "首帧",
+    "lastFrame": "尾帧"
   },
   "shortStory": {
     "targetLength": "目标时长",
-    "draftHint": "AI 会写好 3–8 个镜头和字幕，供你修改。只有你确认后才会生成片段。",
+    "draftHint": "AI 会写好 3–8 个镜头和字幕供你修改（消耗少量文本积分）。只有你确认后才会生成片段。",
     "draft": "生成分镜",
     "drafting": "正在写分镜…",
     "continue": "继续你的短片",
@@ -77,9 +107,14 @@
     "stale": "生成片段后又修改过。重拍才会使用新的提示词或时长。",
     "clipDeleted": "此片段已被删除。请重拍以生成新的片段。",
     "retake": "重拍",
+    "retakeCost": "重拍 · {{credits}}",
+    "retryCost": "重试 · {{credits}}",
     "progress": "已完成 {{done}}/{{total}} 个片段",
-    "generatingHint": "片段会分批生成。你可以关闭应用，生成会继续进行。",
+    "generatingHint": "即使关闭应用，片段也会在我们的服务器上继续生成。完成后我们会通知你。",
     "generate_other": "生成 {{count}} 个片段 · {{credits}}",
+    "confirmClips_other": "花费 {{credits}} 生成 {{count}} 个片段？",
+    "confirmClipsHint": "每个片段在开始生成时扣除积分。片段在我们的服务器上生成，你可以关闭应用，完成后我们会通知你。只有点按“合成视频”后才会合成视频。",
+    "startClips": "生成片段",
     "missingPrompt": "每个镜头都需要提示词。",
     "finish": "完成",
     "captions": "字幕",
@@ -91,7 +126,10 @@
     "rendering": "正在合成你的视频…",
     "renderHint": "大约需要一分钟。你可以离开此页面。",
     "newShort": "新建短片",
-    "confirmDiscard": "再点一次以放弃这个短片"
+    "confirmDiscard": "要放弃当前短片并重新开始吗？已生成的片段会保留在素材库中。",
+    "overwriteTitle": "替换当前进行中的短片？",
+    "overwriteBody": "你已有一个进行中的短故事。重新生成分镜将替换当前草稿（已生成的片段仍保存在素材库中）。",
+    "overwriteConfirm": "替换"
   },
   "story": {
     "title": "故事",
@@ -103,7 +141,7 @@
     "signInHint": "登录后即可查看和编辑你的故事。",
     "notFound": "这个故事已不存在。",
     "delete": "删除故事",
-    "confirmDelete": "要永久删除这个故事吗？再点一次以确认。",
+    "confirmDelete": "要永久删除此故事吗？此操作无法撤销。",
     "reload": "重新加载",
     "storyTitle": "标题",
     "titlePlaceholder": "未命名：生成剧本时可以自动起名",
@@ -116,7 +154,7 @@
     "draftScript": "生成剧本",
     "draftingScript": "正在写剧本…",
     "redraftScript": "重新生成剧本",
-    "confirmRedraft": "要替换所有场景和镜头吗？再点一次以确认。",
+    "confirmRedraft": "要用新草稿替换现有剧本、场景和分镜吗？",
     "cast": "角色",
     "scenes": "场景",
     "scenesSummary": "{{scenes}} · {{length}}",
@@ -196,7 +234,7 @@
     "makeKeyframes_other": "生成缺少的 {{count}} 张关键帧",
     "makeKeyframesConfirm_other": "为 {{count}} 个镜头生成关键帧？",
     "makeKeyframesCost": "共约 {{credits}}。",
-    "makeKeyframesHint": "每次只开始几张；请保持此页面打开，直到全部开始。",
+    "makeKeyframesHint": "服务器接收批量任务后，即可关闭应用。开启通知可在任务完成时收到提醒。",
     "startKeyframes": "开始",
     "keyframesProgress": "正在生成关键帧：{{running}} 张进行中，{{waiting}} 张等待开始。",
     "stopStarting": "不再开始其余的",
@@ -256,7 +294,7 @@
     "makeClipsConfirm_other": "为 {{count}} 个镜头生成片段？",
     "makeClipsCost": "共约 {{credits}}。",
     "makeClipsSeconds": "共 {{length}} 视频。",
-    "makeClipsHint": "片段是故事中最花费积分的部分。每次只开始几段，每段需要几分钟；请保持此页面打开，直到全部开始。",
+    "makeClipsHint": "片段是故事中最花费积分的部分。服务器接收批量任务后，即可离开此页面。",
     "startClips": "生成片段",
     "clipsNeedKeyframes_other": "还有 {{count}} 个镜头没有关键帧：请先在分镜步骤中生成。",
     "renderTitle": "渲染故事",
@@ -296,14 +334,48 @@
     "quality_720p": "720p",
     "quality_1080p": "1080p · 更清晰",
     "costSoFar": "这个故事目前已花费 {{credits}}。",
-    "costPerMinute": "这个故事目前已花费 {{credits}}：成片每分钟约 {{perMinute}}。"
+    "costPerMinute": "这个故事目前已花费 {{credits}}：成片每分钟约 {{perMinute}}。",
+    "missingShot": "每个镜头都需要画面描述。",
+    "editShot": "编辑镜头",
+    "removeShot": "删除镜头",
+    "addShot": "添加镜头",
+    "shotDescription": "描述画面中呈现的内容…",
+    "shotCamera": "运镜（可选）：例如缓慢推进",
+    "shotDuration": "镜头时长",
+    "shotDialogue": "对白（可选）：角色名：台词",
+    "shotVoiceover": "旁白（可选）",
+    "lens": "镜头与构图（可选）：例如 35mm 变形宽银幕",
+    "negative": "避免元素（可选）：例如画面文字、现代标志",
+    "characterVoice": "角色声音",
+    "storyVoiceDefault": "跟随故事默认",
+    "musicVolume": "音乐音量",
+    "captions": "字幕",
+    "hiddenCount_other": "{{count}} 个镜头已从成片中略去。",
+    "leftOutBadge": "已略去",
+    "lineCut": "配音比片段长 {{seconds}}，超出部分会被截断。",
+    "trimTitle": "裁剪片段",
+    "trimStart": "开始",
+    "trimEnd": "结束",
+    "trimKept": "播放 {{length}} 中的 {{kept}}。",
+    "saveTrim": "保存裁剪",
+    "untrim": "重置裁剪",
+    "leaveOut": "从视频中略去",
+    "putBack": "放回视频中",
+    "confirmRedraftShots": "要替换此场景中的现有分镜吗？",
+    "confirmDiscard": "要离开此步骤并放弃未保存的更改吗？"
   },
   "projects": {
     "title": "项目",
     "empty": "还没有项目",
     "emptyHint": "在网页或手机上创建的项目都会显示在这里。",
     "newStory": "新故事",
-    "edited": "{{when}}编辑"
+    "edited": "{{when}}编辑",
+    "searchPlaceholder": "搜索项目",
+    "webCanvases": "网页画布",
+    "webCanvasesHint": "点按已同步的画布查看大纲，请在网页端编辑。",
+    "untitledCanvas": "未命名画布",
+    "canvasNodes": "节点 {{count}}",
+    "canvasVideos": "视频 {{count}}"
   },
   "library": {
     "title": "素材库",
@@ -311,7 +383,21 @@
     "emptyHint": "你生成的图片和视频会保存在这里。",
     "videoLabel": "视频：{{prompt}}",
     "imageLabel": "图片：{{prompt}}",
-    "audioLabel": "音频文件"
+    "audioLabel": "音频文件",
+    "searchPlaceholder": "搜索提示词",
+    "filters": {
+      "all": "全部",
+      "image": "图片",
+      "video": "视频",
+      "audio": "音频"
+    },
+    "hideIntermediates": "隐藏故事过程素材",
+    "select": "选择",
+    "deleteSelected": "删除（{{count}}）",
+    "bulkDeleteTitle": "删除选中的素材？",
+    "bulkDeleteBody": "永久删除选中的 {{count}} 个文件？引用它们的故事将无法再使用这些素材。",
+    "deletePartial": "有 {{count}} 个文件未能删除，已保留选中状态。",
+    "noMatches": "没有匹配结果"
   },
   "profile": {
     "title": "我的",
@@ -322,7 +408,13 @@
     "version": "版本 {{version}}",
     "devAccount": "开发者账号",
     "devAccountHint": "本地开发时自动登录。在 apps/mobile/.env 中填写 Supabase 配置即可使用邮箱登录。",
-    "credits": "积分"
+    "credits": "积分",
+    "appearance": "外观",
+    "theme": {
+      "system": "跟随系统",
+      "light": "浅色",
+      "dark": "深色"
+    }
   },
   "deleteAccount": {
     "title": "删除账号",
@@ -336,7 +428,7 @@
     "kept": "过往购买记录会出于记账需要保留，但不含你的邮箱。",
     "saveFirst": "此操作无法撤销。请先把想保留的内容保存到相册。",
     "delete": "删除账号",
-    "confirm": "再点一次以永久删除",
+    "confirm": "要永久删除账号和所有作品吗？此操作无法撤销。",
     "deleting": "正在删除…",
     "done": "你的账号已删除",
     "doneHint": "你已在此设备上退出登录。",
@@ -394,6 +486,10 @@
     "failed": "购买未完成，因此没有扣款。",
     "testMode": "测试模式：不会产生真实扣款。",
     "storeNote": "付款由 {{store}} 处理。",
+    "restore": "恢复购买",
+    "restoring": "正在恢复…",
+    "restored": "已与 {{store}} 同步购买记录。",
+    "restoreFailed": "暂时无法恢复购买，请稍后重试。",
     "needsStoreApp": "此版本的应用无法购买积分。请使用 App Store 或 Google Play 上的应用。"
   },
   "aiConsent": {
@@ -452,6 +548,18 @@
       "unavailable": "此设备不支持分享。",
       "failed": "操作失败。请检查网络后重试。"
     },
-    "aiLabel": "AI 生成"
+    "aiLabel": "AI 生成",
+    "playAudio": "播放{{label}}",
+    "pauseAudio": "暂停{{label}}",
+    "playbackFailed": "播放失败，点按重试。"
+  },
+  "lineage": {
+    "animate": "生成视频",
+    "useAsRef": "用作参考图",
+    "variations": "编辑或生成变体",
+    "copyPrompt": "复制提示词",
+    "copied": "已复制",
+    "copyFailed": "复制失败，重试",
+    "madeFrom": "来源素材"
   }
 }

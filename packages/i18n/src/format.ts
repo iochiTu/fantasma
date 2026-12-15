@@ -74,7 +74,7 @@ export function formatRelativeTime(locale: string, value: Date | number | string
     const time = new Date(value).getTime();
     if (typeof Intl.RelativeTimeFormat !== "function") return formatDate(locale, time);
     const diffSeconds = (time - now) / 1000;
-    const formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    const formatter = new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: "auto" });
     for (const [unit, size] of RELATIVE_UNITS) {
         if (Math.abs(diffSeconds) >= size || unit === "second") return formatter.format(Math.round(diffSeconds / size), unit);
     }

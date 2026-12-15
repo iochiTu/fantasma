@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { apiErrorSchema, billingResponseSchema, checkoutResponseSchema, creditsResponseSchema, purchaseResponseSchema } from "@fantasmai/contracts";
+import { apiErrorSchema, billingResponseSchema, checkoutResponseSchema, creditsResponseSchema, purchaseResponseSchema, purchasesResponseSchema } from "@fantasmai/contracts";
 import Stripe from "stripe";
 import { mockPayments, parsePacks, stripePayments, WebhookSignatureError, type CheckoutInput, type CheckoutState, type PaymentProvider } from "../src/billing.ts";
 import { setup, type Setup } from "./helpers.ts";
@@ -187,12 +187,22 @@ test("the Stripe provider opens Checkout in the user's language and verifies rea
 
     const payload = JSON.stringify({
         id: "evt_1", object: "event", type: "checkout.session.completed",
-        data: { object: { id: "cs_test_1", object: "checkout.session", client_reference_id: pending.id, status: "complete", payment_status: "paid" } },
+        data: { object: { id: "cs_test_1", object: "checkout.session", client_reference_id: pending.id, payment_intent: "pi_test_1", status: "complete", payment_status: "paid" } },
     });
-    const post = (signature: string) => s.app.request("/v1/billing/webhook", { method: "POST", body: payload, headers: { "Stripe-Signature": signature, "Content-Type": "application/json" } });
-    assert.equal((await post(await Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret: "whsec_wrong" }))).status, 400);
-    assert.equal((await post(await Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret }))).status, 200);
+    const post = (body: string, signature: string) => s.app.request("/v1/billing/webhook", { method: "POST", body, headers: { "Stripe-Signature": signature, "Content-Type": "application/json" } });
+    assert.equal((await post(payload, await Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret: "whsec_wrong" }))).status, 400);
+    assert.equal((await post(payload, await Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret }))).status, 200);
     assert.equal(await balance(s), 600);
+
+    // charge.refunded matches by payment_intent and takes back credits once; replaying checkout.completed does not un-refund.
+    const refundPayload = JSON.stringify({
+        id: "evt_2", object: "event", type: "charge.refunded",
+        data: { object: { id: "ch_test_1", object: "charge", payment_intent: "pi_test_1", refunded: true, amount_refunded: 500 } },
+    });
+    assert.equal((await post(refundPayload, await Stripe.webhooks.generateTestHeaderStringAsync({ payload: refundPayload, secret }))).status, 200);
+    assert.equal(await balance(s), 100);
+    assert.equal((await post(payload, await Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret }))).status, 200);
+    assert.equal(await balance(s), 100, "replaying completed checkout after refund does not re-credit");
 });
 
 test("packs are configured as credits:price in one currency", () => {
@@ -201,4 +211,30 @@ test("packs are configured as credits:price in one currency", () => {
     assert.throws(() => parsePacks("500", "usd"), /credits:price/);
     assert.throws(() => parsePacks("500:5,500:6", "usd"), /same number/);
     assert.throws(() => parsePacks("500:5", "dollars"), /three-letter/);
+});
+
+test("credits ledger and purchase history paginate cleanly without since", async () => {
+    const s = setup({ payments: mockPayments() });
+    for (let i = 0; i < 3; i++) {
+        const res = await checkout(s);
+        assert.equal(res.status, 201);
+        const { purchase: created } = checkoutResponseSchema.parse(await res.json());
+        await purchase(s, created.id);
+    }
+
+    const p1 = purchasesResponseSchema.parse(await (await s.call("/v1/billing/purchases?limit=2")).json());
+    assert.equal(p1.purchases.length, 2);
+    assert.ok(p1.nextCursor);
+    const p2 = purchasesResponseSchema.parse(await (await s.call(`/v1/billing/purchases?limit=2&cursor=${encodeURIComponent(p1.nextCursor!)}`)).json());
+    assert.equal(p2.purchases.length, 1);
+    assert.equal(p2.nextCursor, undefined);
+    assert.equal(new Set([...p1.purchases, ...p2.purchases].map((p) => p.id)).size, 3);
+
+    const c1 = creditsResponseSchema.parse(await (await s.call("/v1/credits?limit=2")).json());
+    assert.equal(c1.entries.length, 2);
+    assert.ok(c1.nextCursor);
+    const c2 = creditsResponseSchema.parse(await (await s.call(`/v1/credits?limit=2&cursor=${encodeURIComponent(c1.nextCursor!)}`)).json());
+    assert.equal(c2.entries.length, 2);
+    assert.equal(c2.nextCursor, undefined);
+    assert.equal(new Set([...c1.entries, ...c2.entries].map((e) => e.id)).size, 4, "1 signup grant + 3 pack purchases");
 });

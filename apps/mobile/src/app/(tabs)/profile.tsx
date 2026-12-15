@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, type Locale } from "@fantasmai/i18n";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { signOut, useAuth } from "../../auth";
@@ -9,17 +10,35 @@ import { NotificationsCard } from "../../components/notifications";
 import { ReferralCard } from "../../components/referral";
 import { Card, PrimaryButton, Screen, SectionLabel, TextButton } from "../../components/ui";
 import { setLocalePreference, useLocalePreference } from "../../i18n";
+import { restorePurchases, storeAvailable, storeName, syncPurchaseIdentity } from "../../purchases";
 import { unregisterPush } from "../../push";
-import { useMe } from "../../queries";
-import { space, useTheme } from "../../theme";
+import { queryClient, queryKeys, useMe } from "../../queries";
+import { setThemePreference, space, useTheme, useThemePreference } from "../../theme";
 
 export default function ProfileScreen() {
     const { t } = useTranslation(["mobile", "common", "legal"]);
     const theme = useTheme();
     const preference = useLocalePreference();
+    const appearance = useThemePreference();
     const router = useRouter();
     const auth = useAuth();
     const credits = useMe().data?.credits;
+    const [restoring, setRestoring] = useState(false);
+    const [restoreMessage, setRestoreMessage] = useState<{ text: string; error?: boolean }>();
+    const onRestore = async () => {
+        if (auth.status !== "signedIn" || restoring) return;
+        setRestoring(true);
+        setRestoreMessage(undefined);
+        try {
+            await restorePurchases(auth.userId);
+            await queryClient.invalidateQueries({ queryKey: queryKeys.me });
+            setRestoreMessage({ text: t("buyCredits.restored", { store: storeName }) });
+        } catch {
+            setRestoreMessage({ text: t("buyCredits.restoreFailed"), error: true });
+        } finally {
+            setRestoring(false);
+        }
+    };
     const options: { value: Locale | null; label: string }[] = [
         { value: null, label: t("common:language.system") },
         ...SUPPORTED_LOCALES.map((locale) => ({ value: locale, label: LOCALE_NAMES[locale] })),
@@ -42,16 +61,29 @@ export default function ProfileScreen() {
                 </View>
             </View> : null}
             {credits ? <PrimaryButton label={t("buyCredits.title")} onPress={() => router.push("/buy-credits")} /> : null}
-            {auth.dev ? null : <TextButton label={t("auth.signOut")} onPress={() => void unregisterPush().finally(signOut)} />}
+            {storeAvailable ? <>
+                <TextButton label={restoring ? t("buyCredits.restoring") : t("buyCredits.restore")} disabled={restoring} onPress={() => void onRestore()} />
+                {restoreMessage ? <Text style={{ color: restoreMessage.error ? theme.danger : theme.textMuted, fontSize: 13, textAlign: "center" }}>{restoreMessage.text}</Text> : null}
+            </> : null}
+            {auth.dev ? null : <TextButton label={t("auth.signOut")} onPress={() => void unregisterPush().finally(() => syncPurchaseIdentity(null)).finally(signOut)} />}
             <TextButton tone="danger" label={t("deleteAccount.title")} onPress={() => router.push("/delete-account")} />
         </Card> : null}
 
         {auth.status === "signedIn" ? <>
-            <SectionLabel>{t("common:referral.title")}</SectionLabel>
             <ReferralCard />
             <NotificationsCard account={auth.userId} />
         </> : null}
 
+        <SectionLabel>{t("profile.appearance")}</SectionLabel>
+        <Card>
+            {(["system", "light", "dark"] as const).map((value) => <Pressable key={value}
+                accessibilityRole="radio" accessibilityState={{ checked: appearance === value }}
+                onPress={() => setThemePreference(value)}
+                style={{ flexDirection: "row", minHeight: 44, alignItems: "center", justifyContent: "space-between" }}>
+                <Text style={{ color: theme.text, fontSize: 16 }}>{t(`profile.theme.${value}`)}</Text>
+                {appearance === value ? <Ionicons name="checkmark" size={20} color={theme.primary} /> : null}
+            </Pressable>)}
+        </Card>
         <SectionLabel>{t("common:language.label")}</SectionLabel>
         <Card>
             {options.map(({ value, label }, index) => {

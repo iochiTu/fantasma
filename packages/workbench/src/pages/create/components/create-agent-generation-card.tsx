@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@infinite-canvas/plugin
 import type { ModelCapability } from "@infinite-canvas/shared/models";
 import { AudioSettingsPanel } from "@workbench/components/audio-settings-panel";
 import { ImageThumbnail } from "@workbench/components/image-thumbnail";
+import { GenerationCost } from "@workbench/components/generation-cost";
 import { ImageSettingsPanel, imageQualityLabel, imageSizeLabel } from "@workbench/components/image-settings-panel";
 import { ModelPicker } from "@workbench/components/model-picker";
 import { VideoSettingsPanel, videoResolutionLabel, videoSecondsLabel, videoSizeLabel } from "@workbench/components/video-settings-panel";
@@ -152,6 +153,7 @@ export function CreateAgentGenerationCard({ item, config, log, actions, onConfir
                         </PopoverContent>
                     </Popover>
                     <div className="ml-auto flex items-center gap-2">
+                        <GenerationCost capability={kind} model={panelConfig[meta.modelKey]} count={kind === "image" ? Math.max(1, Number(panelConfig.count) || 1) : 1} prompt={prompt} config={panelConfig} />
                         <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => { if (!busy) onReject(); }}>{t("create.card.reject")}</Button>
                         <Button type="button" size="sm" disabled={disabled || !prompt} aria-busy={disabled} onClick={async () => {
                             if (busy) return;

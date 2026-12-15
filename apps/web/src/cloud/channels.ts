@@ -8,7 +8,7 @@ import { cloudConfig } from "./config";
 export const CLOUD_CHANNEL_ID = "fantasmai";
 export const CLOUD_GROUP_ID = "fantasmai";
 /** Call scripts the cloud models select. They only mark the model as ready: the cloud adapter runs these calls. */
-export const CLOUD_SCRIPT_IDS = { image: "builtin:fantasmai-image", video: "builtin:fantasmai-video", text: "builtin:fantasmai-text" } as const;
+export const CLOUD_SCRIPT_IDS = { image: "builtin:fantasmai-image", video: "builtin:fantasmai-video", audio: "builtin:fantasmai-audio", text: "builtin:fantasmai-text" } as const;
 
 const CATALOG_CACHE_KEY = "fantasmai:catalog";
 let catalog: ModelCatalogEntry[] = [];
@@ -25,6 +25,7 @@ export function catalogEntries(): readonly ModelCatalogEntry[] {
 /** Which workbench model list a catalog model belongs in. */
 export function workbenchCapability(entry: ModelCatalogEntry): keyof typeof CLOUD_SCRIPT_IDS | undefined {
     if (entry.capabilities.includes("llm")) return "text";
+    if (entry.capabilities.includes("text_to_speech")) return "audio";
     if (entry.capabilities.some((capability) => capability === "text_to_image" || capability === "image_edit_multi_ref")) return "image";
     if (entry.capabilities.some((capability) => capability.includes("video"))) return "video";
     return undefined;

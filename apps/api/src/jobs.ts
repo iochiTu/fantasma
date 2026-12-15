@@ -10,13 +10,14 @@ import type { ApiConfig } from "./config";
 import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
 import type { PushService } from "./push";
-import { decodeDataUri, imageDimensions, toDataUri } from "./media";
+import { decodeDataUri, imageDimensions, savePreview, toDataUri } from "./media";
 import { RenderError, type Probe, type Renderer } from "./render";
-import type { AssetRow, JobRow, NewJob, Store, TaskRow, UserRow } from "./store";
+import type { AssetRow, JobRow, NewJob, Store, TakeTarget, TaskRow, UserRow } from "./store";
 
 /** Checks prompts before any credits are held. */
 export interface Moderator {
-    checkPrompt(prompt: string): Promise<{ allowed: boolean }>;
+    checkMedia?(userId: string, bytes: Uint8Array, mime: string, apiKeyId?: string): Promise<void>;
+    checkPrompt(prompt: string, userId?: string, apiKeyId?: string): Promise<{ allowed: boolean }>;
 }
 
 /** Stand-in until prompt moderation lands (PLAN.md §9, Phase 1). Providers still moderate on their side. */
@@ -74,7 +75,7 @@ type JobDeps = {
     renderer: Renderer | null;
 };
 
-type JobOptions = { apiKeyId?: string; idempotencyKey?: string };
+type JobOptions = { apiKeyId?: string; idempotencyKey?: string; storyTake?: { storyId: string; target: TakeTarget; targetId: string } };
 
 /** The model id a video's last frame (JobService.lastFrame) is recorded under. */
 export const LAST_FRAME_MODEL_ID = "last-frame";
@@ -110,9 +111,11 @@ export class JobService {
         if (!frame) return null;
         const id = `a_${randomUUID()}`;
         const storageKey = `${userId}/${id}.jpg`;
+        await this.deps.moderator.checkMedia?.(userId, frame.bytes, "image/jpeg");
         await blobs.put(storageKey, frame.bytes, "image/jpeg");
+        const thumbnailKey = await savePreview(this.deps, storageKey, frame.bytes, "image/jpeg", AbortSignal.timeout(20_000));
         return store.createAsset({
-            id, userId, kind: "image", contentType: "image/jpeg", storageKey, bytes: frame.bytes.length, width: frame.width, height: frame.height,
+            id, userId, kind: "image", contentType: "image/jpeg", storageKey, thumbnailKey, bytes: frame.bytes.length, width: frame.width, height: frame.height,
             source: "generated", prompt: video.prompt, modelId: LAST_FRAME_MODEL_ID, parentAssetIds: [video.id],
         });
     }
@@ -121,14 +124,18 @@ export class JobService {
      * apiKeyId: the key the request came with, which is charged and capped. idempotencyKey: a retry with the
      * same key and the same request returns the job the first call made; with a different request it fails.
      */
-    async create(user: UserRow, input: unknown, options: JobOptions = {}): Promise<{ job: JobRow; existing: boolean }> {
+    async create(user: UserRow, input: unknown, options: JobOptions = {}): Promise<{ job: JobRow; takeId?: string; existing: boolean }> {
         const { store, catalog, moderator } = this.deps;
         const { idempotencyKey } = options;
         const request = generationRequestSchema.parse(input);
         if (idempotencyKey) {
             const earlier = await store.jobByIdempotencyKey(user.id, idempotencyKey);
-            if (earlier) return { job: sameRequest(earlier, request), existing: true };
+            if (earlier) {
+                const takeId = options.storyTake ? await store.storyTakeForJob(earlier.id) : undefined;
+                return { job: sameRequest(earlier, request), takeId, existing: true };
+            }
         }
+        await catalog.refresh();
         const model = catalog.get(request.modelId);
         if (!model?.enabled || model.kind !== request.kind) throw new ApiError("MODEL_UNAVAILABLE");
 
@@ -136,12 +143,15 @@ export class JobService {
         if (Object.keys(issues).length) throw new ApiError("VALIDATION_FAILED", issues);
         await this.checkInputAssets(user, request);
 
-        // A speech request's "prompt" is the words it reads.
-        const prompt = request.kind === "audio" ? request.text : request.prompt;
-        if (!(await moderator.checkPrompt(prompt)).allowed) throw new ApiError("MODERATION_BLOCKED");
-
         const credits = estimateCredits(model, request);
         if (credits === null) throw new ApiError("MODEL_UNAVAILABLE");
+        // Verify balance, concurrency, and API key cap before calling external prompt moderation.
+        await this.precheck(user, credits, options.apiKeyId);
+
+        // A speech request's "prompt" is the words it reads.
+        const prompt = request.kind === "audio" ? request.text : request.prompt;
+        if (!(await moderator.checkPrompt(prompt, user.id, options.apiKeyId)).allowed) throw new ApiError("MODERATION_BLOCKED");
+
         const outputs = request.kind === "image" ? request.count : 1;
         return this.queue(user, {
             kind: request.kind,
@@ -159,12 +169,15 @@ export class JobService {
      * Accepts a render: the clips must be the user's videos or images (stills), the voice lines and music their audio; the captions and title
      * are moderated like a prompt. Holds one credit per started 10 s of output (renderCredits).
      */
-    async createRender(user: UserRow, input: unknown, options: JobOptions = {}): Promise<{ job: JobRow; existing: boolean }> {
+    async createRender(user: UserRow, input: unknown, options: JobOptions = {}): Promise<{ job: JobRow; takeId?: string; existing: boolean }> {
         const { store, moderator, renderer } = this.deps;
         const request = renderRequestSchema.parse(input);
         if (options.idempotencyKey) {
             const earlier = await store.jobByIdempotencyKey(user.id, options.idempotencyKey);
-            if (earlier) return { job: sameRequest(earlier, request), existing: true };
+            if (earlier) {
+                const takeId = options.storyTake ? await store.storyTakeForJob(earlier.id) : undefined;
+                return { job: sameRequest(earlier, request), takeId, existing: true };
+            }
         }
         if (!renderer) throw new ApiError("MODEL_UNAVAILABLE");
 
@@ -198,10 +211,12 @@ export class JobService {
         if (durationSec !== null && durationSec > RENDER_LIMITS.maxDurationSec) add("clips", "too_long");
         if (Object.keys(fields).length || durationSec === null) throw new ApiError("VALIDATION_FAILED", fields);
 
-        const text = [request.title, ...request.captions.map((cue) => cue.text)].filter(Boolean).join("\n");
-        if (text && !(await moderator.checkPrompt(text)).allowed) throw new ApiError("MODERATION_BLOCKED");
-
         const credits = renderCredits(durationSec);
+        await this.precheck(user, credits, options.apiKeyId);
+
+        const text = [request.title, ...request.captions.map((cue) => cue.text)].filter(Boolean).join("\n");
+        if (text && !(await moderator.checkPrompt(text, user.id, options.apiKeyId)).allowed) throw new ApiError("MODERATION_BLOCKED");
+
         return this.queue(user, {
             kind: "render",
             modelId: RENDER_MODEL_ID,
@@ -214,8 +229,27 @@ export class JobService {
         }, options);
     }
 
+    /** Cancels a job, enforces the daily video cancel cap, and notifies remote providers best-effort. */
+    async cancel(jobId: string, userId: string): Promise<JobRow | undefined> {
+        const { store, catalog, config, events } = this.deps;
+        const result = await store.cancelJobWithTasks(jobId, userId, { maxVideoCancelsPerDay: config.maxVideoCancelsPerDay });
+        if (!result) return undefined;
+        events.publish(userId, result.job.id);
+        for (const task of result.canceledTasks) {
+            if (!task.handle) continue;
+            const adapter = catalog.adapter(task.provider);
+            if (adapter?.cancel) void adapter.cancel(task.handle).catch(() => undefined);
+        }
+        return result.job;
+    }
+
+    private async precheck(user: UserRow, credits: number, apiKeyId?: string) {
+        const check = await this.deps.store.canQueueJob(user.id, { credits, maxActiveJobs: this.deps.config.maxActiveJobsPerUser, apiKeyId });
+        if (!check.ok) throw new ApiError(check.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS" : check.reason === "key_limit" ? "API_KEY_LIMIT_REACHED" : "RATE_LIMITED");
+    }
+
     /** Holds the credits and saves the job and its tasks, then wakes the runner. */
-    private async queue(user: UserRow, job: Omit<NewJob, "userId" | "deadlineAt" | "maxActiveJobs" | "apiKeyId" | "idempotencyKey">, { apiKeyId, idempotencyKey }: JobOptions) {
+    private async queue(user: UserRow, job: Omit<NewJob, "userId" | "deadlineAt" | "maxActiveJobs" | "apiKeyId" | "idempotencyKey" | "storyTake">, { apiKeyId, idempotencyKey, storyTake }: JobOptions) {
         const { store, config, now } = this.deps;
         const result = await store.createJob({
             ...job,
@@ -224,12 +258,13 @@ export class JobService {
             maxActiveJobs: config.maxActiveJobsPerUser,
             apiKeyId,
             idempotencyKey,
+            storyTake,
         });
         if (!result.ok) throw new ApiError(result.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS" : result.reason === "key_limit" ? "API_KEY_LIMIT_REACHED" : "RATE_LIMITED");
-        if (result.existing) return { job: sameRequest(result.job, job.request), existing: true };
+        if (result.existing) return { job: sameRequest(result.job, job.request), takeId: result.takeId, existing: true };
         this.deps.events.publish(user.id, result.job.id);
         this.deps.wake();
-        return { job: result.job, existing: false };
+        return { job: result.job, takeId: result.takeId, existing: false };
     }
 
     /** Every referenced asset must be the user's own image. */
@@ -261,13 +296,20 @@ export class JobService {
  * once the Story pipeline needs fan-out and approval steps (PLAN.md §3).
  */
 export class JobRunner {
+    lastPassAt?: number;
     private timer?: NodeJS.Timeout;
+    private intervalMs = 500;
+    private idleDelayMs = 500;
+    private stopped = false;
     private current: Promise<void> | null = null;
     private again = false;
+    /** Non-render provider tasks currently executing in the background (submit / sync run / poll / download). */
+    private readonly inFlight = new Map<string, Promise<void>>();
     /** Renders running on this server, by task id. */
     private readonly renders = new Map<string, { jobId: string; controller: AbortController; done: Promise<void> }>();
+    private batchHook?: () => Promise<void>;
 
-    constructor(private readonly deps: JobDeps & { fetch: FetchLike; log: Pick<Console, "info" | "error">; push?: Pick<PushService, "jobFinished"> }) {
+    constructor(private readonly deps: JobDeps & { moderator?: Moderator; fetch: FetchLike; log: Pick<Console, "info" | "error">; push?: Pick<PushService, "jobFinished" | "checkReceipts"> }) {
         // A canceled render stops at once rather than at its next heartbeat. (Other servers' cancels arrive by heartbeat.)
         deps.events.subscribeAll((jobId) => {
             for (const [taskId, render] of this.renders) {
@@ -277,14 +319,32 @@ export class JobRunner {
     }
 
     start(intervalMs = 500) {
-        this.timer = setInterval(() => void this.tick(), intervalMs);
+        this.stopped = false;
+        this.intervalMs = intervalMs;
+        this.idleDelayMs = intervalMs;
+        this.schedule(0);
+    }
+
+    private schedule(delayMs: number) {
+        if (this.stopped) return;
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => {
+            void this.pump().finally(() => {
+                if (!this.stopped) this.schedule(this.idleDelayMs);
+            });
+        }, delayMs);
         this.timer.unref();
-        void this.tick();
+    }
+
+    /** Registers a callback invoked on ticks and job completions to advance server-side story batches. */
+    setBatchAdvancer(hook: () => Promise<void>) {
+        this.batchHook = hook;
     }
 
     /** Stops polling and kills running renders; their tasks start over on the next server once their lease runs out. */
     stop() {
-        clearInterval(this.timer);
+        this.stopped = true;
+        clearTimeout(this.timer);
         for (const { controller } of this.renders.values()) controller.abort();
     }
 
@@ -293,12 +353,23 @@ export class JobRunner {
         while (this.renders.size) await Promise.all([...this.renders.values()].map((render) => render.done));
     }
 
-    wake() {
-        void this.tick();
+    /** Resolves once the active pass, all in-flight provider tasks, and all renders have finished. */
+    async idle(): Promise<void> {
+        while (this.current || this.inFlight.size || this.renders.size) {
+            if (this.current) await this.current;
+            if (this.inFlight.size) await Promise.all([...this.inFlight.values()]);
+            if (this.renders.size) await this.rendersDone();
+        }
     }
 
-    /** Runs one pass; if a pass is already running, it runs again afterwards and this resolves then. */
-    tick(): Promise<void> {
+    wake() {
+        this.idleDelayMs = this.intervalMs;
+        if (!this.stopped) this.schedule(0);
+        else void this.pump();
+    }
+
+    /** Background non-blocking pass: claims due tasks and dispatches them into inFlight without head-of-line blocking. */
+    private pump(): Promise<void> {
         if (this.current) {
             this.again = true;
             return this.current;
@@ -307,8 +378,12 @@ export class JobRunner {
             try {
                 do {
                     this.again = false;
-                    await this.step();
-                } while (this.again);
+                    const dispatched = await this.step();
+                    this.lastPassAt = this.deps.now();
+                    this.idleDelayMs = dispatched > 0 || this.inFlight.size > 0 || this.renders.size > 0
+                        ? this.intervalMs
+                        : Math.min(2_000, this.idleDelayMs + this.intervalMs);
+                } while (this.again && !this.stopped);
             } catch (error) {
                 this.deps.log.error("[jobs] pass failed", error);
             } finally {
@@ -318,15 +393,44 @@ export class JobRunner {
         return this.current;
     }
 
-    private async step() {
+    /** Runs one pass and awaits all tasks launched in that pass (deterministic for tests). */
+    async tick(): Promise<void> {
+        await this.pump();
+        while (this.inFlight.size) await Promise.all([...this.inFlight.values()]);
+    }
+
+    private launch(taskId: string, run: () => Promise<void>) {
+        if (this.inFlight.has(taskId)) return;
+        const done = run().catch((error) => {
+            this.deps.log.error(`[jobs] task ${taskId} crashed`, error);
+        }).finally(() => {
+            this.inFlight.delete(taskId);
+        });
+        this.inFlight.set(taskId, done);
+    }
+
+    private async step(): Promise<number> {
         const { store, catalog, now } = this.deps;
+        let dispatched = 0;
+        if (this.batchHook) await this.batchHook().catch((error) => this.deps.log.error("[jobs] story batch step failed", error));
+        if (this.deps.push?.checkReceipts) void this.deps.push.checkReceipts(now()).catch(() => undefined);
         for (const job of await store.overdueJobs(now())) {
             const finished = await store.expireJob(job.id);
             if (finished) this.finished(finished);
+            dispatched++;
         }
+        const capacity = Math.max(0, 64 - this.inFlight.size);
+        if (capacity === 0) return dispatched;
         const free = new Map<string, number>();
-        const work: Promise<void>[] = [];
-        for (const task of await store.dueTasks(now(), 64)) {
+        const due = await store.dueTasks(now(), capacity);
+        const claimedQueuedByProvider = new Map<string, number>();
+        for (const task of due) {
+            if (task.status === "queued" && task.provider !== RENDER_MODEL_ID) {
+                claimedQueuedByProvider.set(task.provider, (claimedQueuedByProvider.get(task.provider) ?? 0) + 1);
+            }
+        }
+        for (const task of due) {
+            dispatched++;
             if (task.provider === RENDER_MODEL_ID) {
                 await this.startRender(task);
                 continue;
@@ -337,19 +441,23 @@ export class JobRunner {
                 continue;
             }
             if (task.status === "submitted") {
-                work.push(this.poll(task, adapter));
+                this.launch(task.id, () => this.poll(task, adapter));
                 continue;
             }
-            if (!free.has(task.provider)) free.set(task.provider, adapter.maxConcurrent - await store.submittedCount(task.provider));
+            if (!free.has(task.provider)) {
+                // submittedCount includes leased queued tasks (including the batch we just claimed), so subtract our own batch before handing slots out.
+                const inFlightOther = Math.max(0, (await store.submittedCount(task.provider)) - (claimedQueuedByProvider.get(task.provider) ?? 0));
+                free.set(task.provider, adapter.maxConcurrent - inFlightOther);
+            }
             const slots = free.get(task.provider)!;
             if (slots <= 0) {
                 await store.reschedule(task, now() + 1000);
                 continue;
             }
             free.set(task.provider, slots - 1);
-            work.push(this.submit(task, adapter));
+            this.launch(task.id, () => this.submit(task, adapter));
         }
-        await Promise.all(work);
+        return dispatched;
     }
 
     private async submit(task: TaskRow, adapter: ProviderAdapter) {
@@ -358,7 +466,13 @@ export class JobRunner {
         const model = job && catalog.get(job.modelId);
         if (!job || !model) return this.fail(task, "MODEL_UNAVAILABLE", "model removed from catalog");
         try {
-            const handle = await adapter.submit(await this.providerTask(job, task, model));
+            const providerTask = await this.providerTask(job, task, model);
+            if (adapter.run) {
+                const output = await adapter.run(providerTask);
+                await this.storeOutput(task, output);
+                return;
+            }
+            const handle = await adapter.submit(providerTask);
             await store.markSubmitted(task, handle, now() + adapter.pollIntervalMs);
             this.notify(job);
         } catch (error) {
@@ -437,20 +551,24 @@ export class JobRunner {
         const { store, blobs } = this.deps;
         const job = await store.getJob(task.jobId);
         if (!job || job.kind === "render") return;
+        if (output.providerCostMicrousd !== undefined) await store.recordOutputCost(task, output.providerCostMicrousd);
         const { bytes, contentType } = await this.download(output, job.kind);
         const extension = CONTENT_TYPE_EXTENSIONS[contentType];
         const assetId = `a_${randomUUID()}`;
         const storageKey = `${job.userId}/${assetId}.${extension}`;
+        if (job.kind !== "audio") await this.deps.moderator?.checkMedia?.(job.userId, bytes, EXTENSION_CONTENT_TYPES[extension], job.apiKeyId);
         await blobs.put(storageKey, bytes, EXTENSION_CONTENT_TYPES[extension]);
         const size = job.kind === "image" ? imageDimensions(bytes) : undefined;
         // Videos are always measured (providers report the length asked for); audio when the provider gave no length.
         const measured = job.kind === "video" || (job.kind === "audio" && !output.durationSec) ? await this.measure(job, bytes, contentType, output.durationSec) : null;
+        const thumbnailKey = await savePreview(this.deps, storageKey, bytes, contentType, AbortSignal.timeout(20_000));
         const stored = await store.completeTask(task, {
             id: assetId,
             userId: job.userId,
             kind: job.kind,
             contentType: EXTENSION_CONTENT_TYPES[extension],
             storageKey,
+            thumbnailKey,
             bytes: bytes.length,
             width: size?.width ?? output.width ?? measured?.width,
             height: size?.height ?? output.height ?? measured?.height,
@@ -463,7 +581,11 @@ export class JobRunner {
             apiKeyId: job.apiKeyId,
         });
         // Not stored (the job ended meanwhile, or its account was deleted): don't leave the file behind.
-        if (!stored) return void blobs.delete(storageKey).catch(() => undefined);
+        if (!stored) {
+            void blobs.delete(storageKey).catch(() => undefined);
+            if (thumbnailKey) void blobs.delete(thumbnailKey).catch(() => undefined);
+            return;
+        }
         await this.finish(job);
     }
 
@@ -574,13 +696,17 @@ export class JobRunner {
             if (signal.aborted) return;
             const assetId = `a_${randomUUID()}`;
             const storageKey = `${job.userId}/${assetId}.mp4`;
+            await this.deps.moderator?.checkMedia?.(job.userId, video.bytes, "video/mp4", job.apiKeyId);
+            if (signal.aborted) return;
             await blobs.put(storageKey, video.bytes, "video/mp4");
+            const thumbnailKey = await savePreview(this.deps, storageKey, video.bytes, "video/mp4", AbortSignal.timeout(20_000));
             const stored = await store.completeTask(task, {
                 id: assetId,
                 userId: job.userId,
                 kind: "video",
                 contentType: "video/mp4",
                 storageKey,
+                thumbnailKey,
                 bytes: video.bytes.length,
                 width: video.width,
                 height: video.height,
@@ -592,11 +718,16 @@ export class JobRunner {
                 parentAssetIds: job.parentAssetIds,
                 apiKeyId: job.apiKeyId,
             });
-            if (!stored) return void blobs.delete(storageKey).catch(() => undefined);
+            if (!stored) {
+                void blobs.delete(storageKey).catch(() => undefined);
+                if (thumbnailKey) void blobs.delete(thumbnailKey).catch(() => undefined);
+                return;
+            }
             log.info(`[jobs] render ${job.id}: ${request.clips.length} clips, ${video.durationSec}s in ${((Date.now() - started) / 1000).toFixed(1)}s`);
             await this.finish(job);
         } catch (error) {
             if (signal.aborted) return;
+            if (error instanceof ApiError) return this.fail(task, error.code, error.code);
             const failure = error instanceof RenderError ? error : new RenderError((error as Error)?.message ?? String(error), { retryable: true });
             // Due again after a pause; then startRender counts the attempt and starts over.
             if (failure.retryable && task.attempts + 1 < MAX_ATTEMPTS) return store.reschedule(task, now() + backoffMs(task.attempts));
@@ -605,6 +736,7 @@ export class JobRunner {
     }
 
     private async handleError(task: TaskRow, error: unknown) {
+        if (error instanceof ApiError) return this.fail(task, error.code, error.code);
         const gateway = error instanceof GatewayError ? error : new GatewayError("PROVIDER_FAILED", (error as Error)?.message ?? String(error), { retryable: true });
         if (gateway.retryable && task.attempts + 1 < MAX_ATTEMPTS) {
             await this.deps.store.reschedule(task, this.deps.now() + backoffMs(task.attempts), { countAttempt: true });
@@ -615,7 +747,7 @@ export class JobRunner {
 
     private async fail(task: TaskRow, code: ApiErrorCode, detail: string) {
         const log = code === "MODEL_UNAVAILABLE" || code === "RENDER_FAILED" ? this.deps.log.error : this.deps.log.info;
-        log(`[jobs] task ${task.id} of ${task.jobId} failed: ${code} (${detail})`);
+        log("[jobs] task failed", { taskId: task.id, jobId: task.jobId, code, provider: task.provider });
         await this.deps.store.failTask(task, code, detail);
         const job = await this.deps.store.getJob(task.jobId);
         if (job) await this.finish(job);
@@ -627,9 +759,10 @@ export class JobRunner {
         else this.notify(job);
     }
 
-    /** This server just finished the job: tell its listeners, and its owner's phones if it asked (not awaited). */
+    /** This server just finished the job: tell its listeners, advance dependent story batches, and notify phones if requested. */
     private finished(job: JobRow) {
         this.notify(job);
+        if (this.batchHook) void this.batchHook().catch((error) => this.deps.log.error("[jobs] story batch advance failed", error));
         void this.deps.push?.jobFinished(job);
     }
 

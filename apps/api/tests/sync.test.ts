@@ -1,7 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { apiErrorSchema } from "@fantasmai/contracts";
-import { MemoryBlobStore } from "../src/blobs.ts";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { LocalBlobStore, MemoryBlobStore } from "../src/blobs.ts";
+import { baseBlobStore } from "../src/cleanup.ts";
 import { setup } from "./helpers.ts";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -95,7 +99,7 @@ test("writes count against the user's quota; replacing a file only counts the di
 
 test("replaced and rejected bytes don't linger in storage", async () => {
     const s = setup();
-    const blobs = s.services.blobs as MemoryBlobStore;
+    const blobs = baseBlobStore(s.services.blobs) as MemoryBlobStore;
     const { put } = client(s);
     const syncFiles = () => [...blobs.files.keys()].filter((key) => key.startsWith("sync/"));
     const created = await put("canvas/manifest.json", "one", { "If-None-Match": "*" });
@@ -115,4 +119,34 @@ test("the browser may send conditions and read the revision", async () => {
     assert.equal(preflight.headers.get("Access-Control-Max-Age"), "3600", "browsers cache the preflight");
     const read = await s.call("/v1/sync/canvas/manifest.json", { headers: { Origin: "http://localhost:3100" } });
     assert.match(read.headers.get("Access-Control-Expose-Headers") ?? "", /ETag/);
+});
+
+test("sync files stream to storage, with or without a Content-Length; one declared too large is refused at once", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "fantasmai-sync-"));
+    try {
+        const s = setup({ blobs: new LocalBlobStore(root) });
+        const size = 3 * 1024 * 1024 + 5;
+        const content = Uint8Array.from({ length: size }, (_, index) => index % 253);
+        let offset = 0;
+        // No Content-Length: the body arrives in chunks, as from a browser's streaming upload.
+        const body = new ReadableStream<Uint8Array>({
+            pull(controller) {
+                if (offset >= size) return controller.close();
+                controller.enqueue(content.subarray(offset, offset + 100_000));
+                offset += 100_000;
+            },
+        });
+        const res = await s.call("/v1/sync/media/clip.mp4", { method: "PUT", body, duplex: "half", headers: { "Content-Type": "video/mp4" } } as RequestInit);
+        assert.equal(res.status, 201, await res.clone().text());
+        const back = await s.call("/v1/sync/media/clip.mp4");
+        assert.equal(back.status, 200);
+        assert.deepEqual(new Uint8Array(await back.arrayBuffer()), content);
+
+        const declared = await s.call("/v1/sync/media/huge.mp4", { method: "PUT", body: "x", headers: { "Content-Type": "video/mp4", "Content-Length": String(200 * 1024 * 1024 + 1) } });
+        assert.equal(declared.status, 422);
+        assert.deepEqual(apiErrorSchema.parse(await declared.json()).error.fields, { _: ["too_large"] });
+        assert.deepEqual(await readdir(path.join(root, "sync")).then((users) => users.length), 1, "nothing was written for it");
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
 });

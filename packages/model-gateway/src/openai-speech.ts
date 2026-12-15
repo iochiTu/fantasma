@@ -39,6 +39,36 @@ export function createOpenAISpeechAdapter({
     apiKey, baseUrl = "https://api.openai.com/v1", provider = "openai-speech", fetch = globalThis.fetch, maxConcurrent = 5, voices = "minimax",
 }: OpenAISpeechOptions): ProviderAdapter {
     const names = voices === "openai" ? OPENAI_VOICES : MINIMAX_VOICES;
+    async function synthesize(task: Parameters<ProviderAdapter["submit"]>[0]) {
+        if (task.kind !== "audio") throw new GatewayError("INVALID_INPUT", "speech only makes audio", { retryable: false });
+        const voice = names[task.voice];
+        if (!voice) throw new GatewayError("INVALID_INPUT", `unknown voice ${task.voice}`, { retryable: false });
+        let response: Response;
+        try {
+            response = await fetch(endpoint(baseUrl, "audio/speech"), {
+                method: "POST",
+                headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", accept: "audio/mpeg, application/json" },
+                body: JSON.stringify({ model: task.model, input: task.text, voice, response_format: "mp3" }),
+                // Speech for a long line can take a while; it is still one request.
+                signal: AbortSignal.timeout(120_000),
+            });
+        } catch (error) {
+            throw new GatewayError("PROVIDER_FAILED", `network: ${(error as Error).message}`, { retryable: true });
+        }
+        const contentType = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (!response.ok || !(AUDIO_TYPES.has(contentType) || (contentType === "application/octet-stream" && bytes.length))) {
+            const text = new TextDecoder().decode(bytes.slice(0, 2000));
+            let detail = text.slice(0, 200);
+            try { detail = asString(asObject(asObject(JSON.parse(text)).error).message) || detail; } catch { /* not JSON */ }
+            if (!response.ok) throw errorFromStatus(response.status, detail);
+            throw new GatewayError("PROVIDER_FAILED", `no audio in the answer (${contentType || "no content type"}): ${detail}`, { retryable: true });
+        }
+        if (!bytes.length) throw new GatewayError("PROVIDER_FAILED", "empty audio", { retryable: true });
+        const type = contentType === "audio/mp3" || contentType === "application/octet-stream" ? "audio/mpeg" : contentType === "audio/x-wav" ? "audio/wav" : contentType;
+        return { audio: `data:${type};base64,${Buffer.from(bytes).toString("base64")}`, contentType: type };
+    }
+
     return {
         provider,
         mode: "live",
@@ -46,34 +76,13 @@ export function createOpenAISpeechAdapter({
         maxConcurrent,
         pollIntervalMs: 200,
 
+        async run(task) {
+            const result = await synthesize(task);
+            return { url: result.audio, contentType: result.contentType };
+        },
+
         async submit(task) {
-            if (task.kind !== "audio") throw new GatewayError("INVALID_INPUT", "speech only makes audio", { retryable: false });
-            const voice = names[task.voice];
-            if (!voice) throw new GatewayError("INVALID_INPUT", `unknown voice ${task.voice}`, { retryable: false });
-            let response: Response;
-            try {
-                response = await fetch(endpoint(baseUrl, "audio/speech"), {
-                    method: "POST",
-                    headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", accept: "audio/mpeg, application/json" },
-                    body: JSON.stringify({ model: task.model, input: task.text, voice, response_format: "mp3" }),
-                    // Speech for a long line can take a while; it is still one request.
-                    signal: AbortSignal.timeout(120_000),
-                });
-            } catch (error) {
-                throw new GatewayError("PROVIDER_FAILED", `network: ${(error as Error).message}`, { retryable: true });
-            }
-            const contentType = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-            const bytes = new Uint8Array(await response.arrayBuffer());
-            if (!response.ok || !(AUDIO_TYPES.has(contentType) || (contentType === "application/octet-stream" && bytes.length))) {
-                const text = new TextDecoder().decode(bytes.slice(0, 2000));
-                let detail = text.slice(0, 200);
-                try { detail = asString(asObject(asObject(JSON.parse(text)).error).message) || detail; } catch { /* not JSON */ }
-                if (!response.ok) throw errorFromStatus(response.status, detail);
-                throw new GatewayError("PROVIDER_FAILED", `no audio in the answer (${contentType || "no content type"}): ${detail}`, { retryable: true });
-            }
-            if (!bytes.length) throw new GatewayError("PROVIDER_FAILED", "empty audio", { retryable: true });
-            const type = contentType === "audio/mp3" || contentType === "application/octet-stream" ? "audio/mpeg" : contentType === "audio/x-wav" ? "audio/wav" : contentType;
-            return { audio: `data:${type};base64,${Buffer.from(bytes).toString("base64")}`, contentType: type };
+            return synthesize(task);
         },
 
         async poll(handle) {

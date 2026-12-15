@@ -108,5 +108,14 @@ export function createMinimaxAdapter({
             }
             return { state: "pending" };
         },
+
+        async cancel(handle) {
+            if (!handle.taskId) return;
+            await fetch(endpoint(baseUrl, `v2/video_generation/${encodeURIComponent(handle.taskId)}`), {
+                method: "DELETE",
+                headers,
+                signal: AbortSignal.timeout(10_000),
+            }).then((res) => res.body?.cancel()).catch(() => undefined);
+        },
     };
 }

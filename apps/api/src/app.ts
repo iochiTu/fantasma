@@ -1,7 +1,8 @@
+import { logger } from "./log";
 import { randomUUID } from "node:crypto";
 import {
     IDEMPOTENCY_HEADER, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
-    connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema, isLegalDocument, pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, updateApiKeySchema, updateProfileSchema, type ReferralSummary,
+    connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema, isLegalDocument, pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, updateApiKeySchema, updateProfileSchema, type ReferralSummary, type StoryRecord,
 } from "@fantasmai/contracts";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, DEFAULT_LOCALE, textDirection, type I18n, type Locale } from "@fantasmai/i18n";
@@ -17,16 +18,17 @@ import { registerAdminRoutes } from "./admin";
 import { MAX_IMAGE_BYTES, apiKeyMayUse, apiKeyToContract, hashApiKeySecret, isApiKeyToken, newApiKeySecret, waitForJob } from "./agents";
 import { purchaseToContract, WebhookSignatureError } from "./billing";
 import { StoreWebhookError } from "./iap";
-import { EXTENSION_CONTENT_TYPES, STORAGE_KEY_PATTERN, signFileUrl, verifyFileSignature } from "./blobs";
+import { BlobTooLargeError, EXTENSION_CONTENT_TYPES, STORAGE_KEY_PATTERN, openBlob, putStream, signFileUrl, verifyFileSignature } from "./blobs";
 import { isAllowedOrigin } from "./config";
 import { ApiError, errorBody, validationError } from "./errors";
 import { i18nFor, requestLocale } from "./i18n";
 import { renderLegalPage } from "./legal";
 import { createAgentMcpServer } from "./mcp";
 import { openApiDocument } from "./openapi";
-import { assetToContract, jobToContract, jobsToContract, type Signer } from "./serialize";
+import { ConnectionLimiter, RateLimiter } from "./rate-limit";
+import { assetToContract, attachStoryAssets, attachStoryCovers, jobToContract, jobsToContract, type Signer } from "./serialize";
 import type { Services } from "./services";
-import type { UserRow } from "./store";
+import { shortBatchToContract, type UserRow } from "./store";
 
 /**
  * apiKeyId: set when the request comes from an agent rather than the user's own session: signed with an API
@@ -76,9 +78,14 @@ function decodeCursor(cursor: string | undefined) {
     return { createdAt, id };
 }
 
-export function createApp(services: Services) {
-    const { config, store, catalog, jobs, events, auth, blobs, text, billing, storeBilling, assets, account, push, now } = services;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function createApp(services: Services, options: { shutdownSignal?: AbortSignal } = {}) {
+    const { config, database, store, catalog, jobs, events, auth, blobs, text, billing, storeBilling, assets, account, push, now } = services;
+    const shutdownSignal = options.shutdownSignal;
     const app = new Hono<Env>();
+    const rateLimiter = new RateLimiter(now);
+    const sseLimiter = new ConnectionLimiter();
 
     // File links go straight to storage where it can presign them (R2/S3). Otherwise the API serves the file, through
     // a link signed for the origin the client used unless a public base URL is configured.
@@ -104,6 +111,14 @@ export function createApp(services: Services) {
     const resourceMetadataUrl = (c: Context<Env>) => `${apiOrigin(c)}${PROTECTED_RESOURCE_METADATA_PATH}${c.req.path === MCP_PATH ? MCP_PATH : ""}`;
 
     app.use("*", requestId());
+    app.use("*", async (c, next) => {
+        const start = performance.now();
+        await next();
+        if (config.production || process.env.HTTP_LOGS === "1") logger.info("http", {
+            requestId: c.get("requestId"), route: c.req.routePath, method: c.req.method,
+            status: c.res.status, durationMs: Math.round(performance.now() - start),
+        });
+    });
     // The API answers with JSON, files and the two legal pages: nothing it serves runs scripts or may be framed,
     // so a file someone managed to store as HTML or SVG can't run on this origin. Files stay loadable from the
     // web app's origin (<img>/<video> without CORS), hence a cross-origin resource policy.
@@ -131,6 +146,7 @@ export function createApp(services: Services) {
         if (isApiKeyToken(token)) {
             const found = await store.authenticateApiKey(hashApiKeySecret(token));
             if (!found) throw new ApiError("UNAUTHENTICATED");
+            if (found.key.expiresAt && Date.parse(found.key.expiresAt) <= now()) throw new ApiError("API_KEY_EXPIRED");
             if (found.user.suspendedAt) throw new ApiError("ACCOUNT_SUSPENDED");
             if (!apiKeyMayUse(c.req.method, c.req.path)) throw new ApiError("FORBIDDEN");
             c.set("user", found.user);
@@ -156,10 +172,36 @@ export function createApp(services: Services) {
         c.set("user", user);
         await next();
     };
-    app.use("/v1/*", authenticate);
-    app.use(MCP_PATH, authenticate);
+    const rateLimit = async (c: Context<Env>, next: () => Promise<void>) => {
+        if (!config.rateLimits.enabled || c.req.path === "/v1/billing/webhook" || c.req.path === "/v1/billing/store/webhook" || c.req.path.startsWith("/v1/files/")) return next();
+        const actor = c.get("apiKeyId") ? `key:${c.get("apiKeyId")}`
+            : c.get("user") ? `user:${c.get("user").id}`
+                : `ip:${c.req.header("Fly-Client-IP") ?? c.req.header("X-Forwarded-For")?.split(",")[0].trim() ?? "anon"}`;
+        const general = rateLimiter.check(`api:${actor}`, config.rateLimits.apiPerMin, 60_000);
+        if (!general.allowed) {
+            c.header("Retry-After", String(general.retryAfterSec));
+            throw new ApiError("RATE_LIMITED");
+        }
+        if (c.req.method === "POST" && (c.req.path === "/v1/generations" || c.req.path === "/v1/renders")) {
+            const gen = rateLimiter.check(`gen:${actor}`, config.rateLimits.generationPerMin, 60_000);
+            if (!gen.allowed) {
+                c.header("Retry-After", String(gen.retryAfterSec));
+                throw new ApiError("RATE_LIMITED");
+            }
+        }
+        await next();
+    };
+    app.use("/v1/*", authenticate, rateLimit);
+    app.use(MCP_PATH, authenticate, rateLimit);
 
-    app.get("/health", (c) => c.json({ ok: true }));
+    app.get("/health", async (c) => {
+        try {
+            await database.query("SELECT 1");
+            return c.json({ ok: true });
+        } catch {
+            return c.json({ ok: false }, 503);
+        }
+    });
 
     // Privacy policy and terms as public pages, for the store listings and the web (?locale= picks the language).
     app.get("/legal/:document", (c) => {
@@ -194,7 +236,10 @@ export function createApp(services: Services) {
         locales: SUPPORTED_LOCALES.map((tag) => ({ tag, name: LOCALE_NAMES[tag], dir: textDirection(tag) })),
     }));
 
-    app.get("/v1/models", (c) => c.json({ models: catalog.publicEntries() }));
+    app.get("/v1/models", async (c) => {
+        await catalog.refresh();
+        return c.json({ models: catalog.publicEntries() });
+    });
 
     /** The agent-facing REST API as OpenAPI 3.1, e.g. for a custom GPT's Actions. */
     app.get("/v1/openapi.json", (c) => c.json(openApiDocument(apiOrigin(c))));
@@ -209,14 +254,16 @@ export function createApp(services: Services) {
         const userId = c.get("user").id;
         const input = createApiKeySchema.parse(await c.req.json().catch(() => ({})));
         const { secret, hint } = newApiKeySecret();
-        const row = await store.createApiKey({ userId, name: input.name, creditLimit: input.creditLimit, secretHash: hashApiKeySecret(secret), hint, max: MAX_API_KEYS });
+        const expiresAt = input.expiresInDays === null ? undefined : now() + input.expiresInDays * DAY_MS;
+        const row = await store.createApiKey({ userId, name: input.name, creditLimit: input.creditLimit, expiresAt, secretHash: hashApiKeySecret(secret), hint, max: MAX_API_KEYS });
         if (!row) throw new ApiError("VALIDATION_FAILED", { _: ["too_many_keys"] });
         return c.json({ key: apiKeyToContract({ ...row, creditsUsed: 0 }), secret }, 201);
     });
 
     app.patch("/v1/api-keys/:id", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
-        const patch = updateApiKeySchema.parse(await c.req.json().catch(() => ({})));
-        const row = await store.updateApiKey(c.req.param("id"), c.get("user").id, patch);
+        const { expiresInDays, ...patch } = updateApiKeySchema.parse(await c.req.json().catch(() => ({})));
+        const expiresAt = expiresInDays === undefined ? undefined : expiresInDays === null ? null : now() + expiresInDays * DAY_MS;
+        const row = await store.updateApiKey(c.req.param("id"), c.get("user").id, { ...patch, expiresAt });
         if (!row) throw new ApiError("NOT_FOUND");
         return c.json({ key: apiKeyToContract(row) });
     });
@@ -301,12 +348,26 @@ export function createApp(services: Services) {
 
     app.get("/v1/credits", async (c) => {
         const user = c.get("user");
-        return c.json({ credits: await store.balance(user.id), entries: await store.creditEntries(user.id, clampLimit(c.req.query("limit"), 50, 200)) });
+        const limit = clampLimit(c.req.query("limit"), 50, 200);
+        const rawCursor = c.req.query("cursor");
+        let cursor: { createdAt: string; seq: number } | undefined;
+        if (rawCursor) {
+            const decoded = decodeCursor(rawCursor);
+            const seq = decoded ? Number(decoded.id) : NaN;
+            if (!decoded || !Number.isInteger(seq) || seq < 0) throw new ApiError("VALIDATION_FAILED", { cursor: ["invalid"] });
+            cursor = { createdAt: decoded.createdAt, seq };
+        }
+        const { entries, hasMore } = await store.creditEntriesPage(user.id, { limit, cursor });
+        const last = hasMore ? entries[entries.length - 1] : undefined;
+        return c.json({
+            credits: await store.balance(user.id),
+            entries: entries.map(({ seq: _seq, ...entry }) => entry),
+            ...(last ? { nextCursor: encodeCursor(last.createdAt, String(last.seq)) } : {}),
+        });
     });
 
     // ── Referrals ────────────────────────────────────────────────────────────
 
-    const DAY_MS = 24 * 60 * 60 * 1000;
     /** Accounts created at or before this can no longer redeem a code. */
     const redeemCutoff = () => now() - config.referrals.redeemWindowDays * DAY_MS;
 
@@ -367,11 +428,27 @@ export function createApp(services: Services) {
         return c.json({ received: true });
     });
 
-    /** The user's purchases since a moment (the app waits for an in-app purchase's credits to arrive). */
+    /** The user's purchases: either since a moment (mobile IAP arrival polling) or cursor-paginated full history. */
     app.get("/v1/billing/purchases", async (c) => {
-        const since = Date.parse(c.req.query("since") ?? "");
-        if (Number.isNaN(since)) throw new ApiError("VALIDATION_FAILED", { since: ["invalid"] });
-        return c.json({ purchases: (await store.purchasesSince(c.get("user").id, since)).map(purchaseToContract) });
+        const user = c.get("user");
+        const rawSince = c.req.query("since");
+        if (rawSince !== undefined) {
+            const since = Date.parse(rawSince);
+            if (Number.isNaN(since)) throw new ApiError("VALIDATION_FAILED", { since: ["invalid"] });
+            return c.json({ purchases: (await store.purchasesSince(user.id, since)).map(purchaseToContract) });
+        }
+        const limit = clampLimit(c.req.query("limit"), 20, 50);
+        const rawCursor = c.req.query("cursor");
+        const cursor = decodeCursor(rawCursor);
+        if (rawCursor && !cursor) throw new ApiError("VALIDATION_FAILED", { cursor: ["invalid"] });
+        const rows = await store.listPurchases(user.id, { cursor, limit: limit + 1 });
+        const hasMore = rows.length > limit;
+        const page = hasMore ? rows.slice(0, limit) : rows;
+        const last = hasMore ? page[page.length - 1] : undefined;
+        return c.json({
+            purchases: page.map(purchaseToContract),
+            ...(last ? { nextCursor: encodeCursor(last.createdAt, last.id) } : {}),
+        });
     });
 
     // ── Buying credits in the phone apps (App Store, Google Play) ───────────
@@ -430,26 +507,69 @@ export function createApp(services: Services) {
         return c.json(await services.shorts.draft(c.get("user"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }));
     });
 
+    /**
+     * Starts a short's clips on the server (with an Idempotency-Key, a retried submission returns the same batch, 200).
+     * The phone may close: clips start as the account's running-job limit allows, and a push says when all have finished.
+     */
+    app.post("/v1/shorts/batches", bodyLimit({ maxSize: 64 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        const { batch, existing } = await services.shortBatches.start(c.get("user"), body, { idempotencyKey: idempotencyKeyOf(c) });
+        return c.json({ batch: shortBatchToContract(batch) }, existing ? 200 : 202);
+    });
+
+    /** ?key=<Idempotency-Key>: the batch a submission made, for a phone whose answer was lost. */
+    app.get("/v1/shorts/batches", async (c) => {
+        const key = idempotencyKeySchema.safeParse(c.req.query("key") ?? "");
+        if (!key.success) throw new ApiError("VALIDATION_FAILED", { key: ["invalid"] });
+        return c.json({ batch: shortBatchToContract(await services.shortBatches.byKey(c.get("user"), key.data)) });
+    });
+
+    app.get("/v1/shorts/batches/:id", async (c) => {
+        return c.json({ batch: shortBatchToContract(await services.shortBatches.get(c.get("user"), c.req.param("id"))) });
+    });
+
+    /** Stops a short's batch: waiting clips are dropped, and with {"stopStarted": true} the clips still being made are stopped too. */
+    app.post("/v1/shorts/batches/:id/cancel", bodyLimit({ maxSize: 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json({ batch: shortBatchToContract(await services.shortBatches.cancel(c.get("user"), c.req.param("id"), body)) });
+    });
+
     // ── Stories ──────────────────────────────────────────────────────────────
     // Long-form stories kept on the server (PLAN.md §5). Changes name the story's version and get STORY_CHANGED
     // when another device changed it first; the drafts are charged by text-model tokens.
 
+    const withAssets = async <T extends { story: StoryRecord }>(c: Context<Env>, response: Promise<T> | T) => {
+        const result = await response;
+        return { ...result, story: await attachStoryAssets(store, c.get("user").id, result.story, signerFor(c)) };
+    };
+
     app.get("/v1/stories", async (c) => {
-        return c.json({ stories: await services.stories.list(c.get("user").id, clampLimit(c.req.query("limit"), 50, 200)) });
+        const userId = c.get("user").id;
+        const limit = clampLimit(c.req.query("limit"), 50, 200);
+        const rows = await services.stories.list(userId, limit + 1, decodeCursor(c.req.query("cursor")), c.req.query("q")?.trim());
+        const page = rows.slice(0, limit);
+        const last = page.at(-1);
+        return c.json({
+            stories: await attachStoryCovers(store, userId, page, signerFor(c)),
+            nextCursor: rows.length > limit && last ? encodeCursor(last.updatedAt, last.id) : null,
+        });
     });
 
     app.post("/v1/stories", bodyLimit({ maxSize: 64 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json({ story: await services.stories.create(c.get("user"), body, { locale: c.get("locale") }) }, 201);
+        const story = await services.stories.create(c.get("user"), body, { locale: c.get("locale") });
+        return c.json(await withAssets(c, { story }), 201);
     });
 
     app.get("/v1/stories/:id", async (c) => {
-        return c.json({ story: await services.stories.get(c.get("user").id, c.req.param("id")) });
+        const story = await services.stories.get(c.get("user").id, c.req.param("id"));
+        return c.json(await withAssets(c, { story }));
     });
 
     app.patch("/v1/stories/:id", bodyLimit({ maxSize: 128 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json({ story: await services.stories.update(c.get("user"), c.req.param("id"), body) });
+        const story = await services.stories.update(c.get("user"), c.req.param("id"), body);
+        return c.json(await withAssets(c, { story }));
     });
 
     app.delete("/v1/stories/:id", async (c) => {
@@ -460,64 +580,77 @@ export function createApp(services: Services) {
     /** The whole edited script: scenes and shots in order; ones left out are deleted. */
     app.put("/v1/stories/:id/script", bodyLimit({ maxSize: 1024 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json({ story: await services.stories.putScript(c.get("user"), c.req.param("id"), body) });
+        return c.json(await withAssets(c, { story: await services.stories.putScript(c.get("user"), c.req.param("id"), body) }));
     });
 
     /** The text model writes the outline (logline, cast, scenes), replacing the scenes. */
     app.post("/v1/stories/:id/script/draft", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.draftScript(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }));
+        return c.json(await withAssets(c, services.stories.draftScript(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") })));
     });
 
     /** The text model writes one scene's shots, replacing them. */
     app.post("/v1/stories/:id/scenes/:sceneId/shots/draft", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.draftSceneShots(c.get("user"), c.req.param("id"), c.req.param("sceneId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }));
+        return c.json(await withAssets(c, services.stories.draftSceneShots(c.get("user"), c.req.param("id"), c.req.param("sceneId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") })));
     });
 
-    /** A reference sheet for a character or a location: starts an image job, recorded as one of its takes. */
+    /** A reference sheet for a character or a location: starts an image job, recorded atomically as one of its takes. */
     app.post("/v1/stories/:id/sheets", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.generateSheet(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+        return c.json(await withAssets(c, services.stories.generateSheet(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) })), 202);
     });
 
-    /** A shot's keyframe: starts an image job, recorded as one of the shot's takes. */
+    /** A shot's keyframe: starts an image job, recorded atomically as one of the shot's takes. */
     app.post("/v1/stories/:id/shots/:shotId/keyframes", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.generateKeyframe(c.get("user"), c.req.param("id"), c.req.param("shotId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+        return c.json(await withAssets(c, services.stories.generateKeyframe(c.get("user"), c.req.param("id"), c.req.param("shotId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) })), 202);
     });
 
-    /** A shot's voice line: starts a speech job, recorded as one of the shot's voice takes. */
+    /** A shot's voice line: starts a speech job, recorded atomically as one of the shot's voice takes. */
     app.post("/v1/stories/:id/shots/:shotId/voice", async (c) => {
-        return c.json(await services.stories.generateVoiceLine(c.get("user"), c.req.param("id"), c.req.param("shotId"), { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+        return c.json(await withAssets(c, services.stories.generateVoiceLine(c.get("user"), c.req.param("id"), c.req.param("shotId"), { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) })), 202);
     });
 
-    /** A shot's clip: starts a video job from its keyframe, recorded as one of the shot's clip takes. */
+    /** A shot's clip: starts a video job from its keyframe, recorded atomically as one of the shot's clip takes. */
     app.post("/v1/stories/:id/shots/:shotId/clip", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.generateClip(c.get("user"), c.req.param("id"), c.req.param("shotId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+        return c.json(await withAssets(c, services.stories.generateClip(c.get("user"), c.req.param("id"), c.req.param("shotId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) })), 202);
+    });
+
+    /** Server-orchestrated background batch for missing keyframes, voice lines, or clips (continues after disconnect). */
+    app.post("/v1/stories/:id/batches", bodyLimit({ maxSize: 32 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json(await withAssets(c, services.stories.startBatch(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") })), 202);
+    });
+
+    /** Stops a running server-side story batch so no further shots are queued. */
+    app.post("/v1/stories/:id/batches/:batchId/cancel", async (c) => {
+        return c.json(await withAssets(c, services.stories.cancelBatch(c.get("user"), c.req.param("id"), c.req.param("batchId"))));
     });
 
     /** The story's render: its clips (or held keyframes), voice lines and captions joined, recorded as its render take. */
     app.post("/v1/stories/:id/render", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.renderStory(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+        return c.json(await withAssets(c, services.stories.renderStory(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) })), 202);
     });
 
     /** The story's animatic: starts a render of its keyframes and voice lines, recorded as its animatic take. */
     app.post("/v1/stories/:id/animatic", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json(await services.stories.renderAnimatic(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId") }), 202);
+        return c.json(await withAssets(c, services.stories.renderAnimatic(c.get("user"), c.req.param("id"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) })), 202);
     });
 
     /** Picks a shot's keyframe or clip. */
     app.patch("/v1/stories/:id/shots/:shotId", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
-        return c.json({ story: await services.stories.updateShot(c.get("user"), c.req.param("id"), c.req.param("shotId"), body) });
+        return c.json(await withAssets(c, { story: await services.stories.updateShot(c.get("user"), c.req.param("id"), c.req.param("shotId"), body) }));
     });
 
     app.get("/v1/generations", async (c) => {
-        const rows = await store.listJobs(c.get("user").id, clampLimit(c.req.query("limit"), 20, 100));
+        const status = c.req.query("status");
+        if (status !== undefined && status !== "active") throw new ApiError("VALIDATION_FAILED", { status: ["invalid"] });
+        const rows = await store.listJobs(c.get("user").id, clampLimit(c.req.query("limit"), 20, 100), { activeOnly: status === "active" });
         return c.json({ jobs: await jobsToContract(store, rows, signerFor(c)) });
     });
 
@@ -531,12 +664,11 @@ export function createApp(services: Services) {
         return c.json({ job: await jobToContract(store, job, signerFor(c)) });
     });
 
-    /** Stop a job: finished outputs are kept and charged; the rest of the hold is returned. */
+    /** Stop a job: finished outputs are kept and charged; the rest of the hold is returned (up to daily video cancel cap). */
     app.post("/v1/generations/:id/cancel", async (c) => {
         const user = c.get("user");
-        const job = await store.cancelJob(c.req.param("id"), user.id);
+        const job = await jobs.cancel(c.req.param("id"), user.id);
         if (!job) throw new ApiError("NOT_FOUND");
-        events.publish(user.id, job.id);
         return c.json({ job: await jobToContract(store, job, signerFor(c)) });
     });
 
@@ -546,6 +678,8 @@ export function createApp(services: Services) {
      */
     app.get("/v1/events", (c) => {
         const user = c.get("user");
+        const release = config.rateLimits.enabled ? sseLimiter.acquire(user.id, config.rateLimits.maxSsePerUser) : () => undefined;
+        if (!release) throw new ApiError("RATE_LIMITED");
         const sign = signerFor(c);
         return streamSSE(c, async (stream) => {
             const unsubscribe = events.subscribe(user.id, (jobId) => {
@@ -554,12 +688,19 @@ export function createApp(services: Services) {
                     if (job && !stream.aborted) await stream.writeSSE({ event: "job", data: JSON.stringify({ job: await jobToContract(store, job, sign) }) });
                 })().catch(() => undefined);
             });
-            stream.onAbort(unsubscribe);
-            while (!stream.aborted) {
-                await stream.writeSSE({ event: "ping", data: "" });
-                await stream.sleep(20_000);
+            const cleanup = () => { unsubscribe(); release(); };
+            stream.onAbort(cleanup);
+            const onShutdown = () => { void stream.close(); };
+            shutdownSignal?.addEventListener("abort", onShutdown, { once: true });
+            try {
+                while (!stream.aborted && !shutdownSignal?.aborted) {
+                    await stream.writeSSE({ event: "ping", data: "" });
+                    await stream.sleep(20_000);
+                }
+            } finally {
+                shutdownSignal?.removeEventListener("abort", onShutdown);
+                cleanup();
             }
-            unsubscribe();
         });
     });
 
@@ -590,7 +731,7 @@ export function createApp(services: Services) {
             } catch (error) {
                 if (stream.aborted) return;
                 const apiError = error instanceof ApiError ? error : new ApiError("PROVIDER_FAILED");
-                if (!(error instanceof ApiError)) console.error("[api] chat stream failed", { requestId: c.get("requestId"), error });
+                if (!(error instanceof ApiError)) logger.error("[api] chat stream failed", { requestId: c.get("requestId"), error });
                 await stream.writeSSE({ data: JSON.stringify(errorBody(apiError, c.get("i18n"), c.get("requestId"))) });
             } finally {
                 await chunks.return(undefined);
@@ -603,7 +744,10 @@ export function createApp(services: Services) {
     app.get("/v1/assets", async (c) => {
         const kind = c.req.query("kind") ? assetKindSchema.parse(c.req.query("kind")) : undefined;
         const limit = clampLimit(c.req.query("limit"), 30, 100);
-        const rows = await store.listAssets(c.get("user").id, { kind, cursor: decodeCursor(c.req.query("cursor")), limit: limit + 1 });
+        const rows = await store.listAssets(c.get("user").id, {
+            kind, cursor: decodeCursor(c.req.query("cursor")), limit: limit + 1,
+            search: c.req.query("q")?.trim(), hideIntermediates: c.req.query("hideIntermediates") === "true",
+        });
         const page = rows.slice(0, limit);
         const last = page.at(-1);
         const sign = signerFor(c);
@@ -656,33 +800,44 @@ export function createApp(services: Services) {
         for (let attempt = 0; attempt < 2; attempt++) {
             const object = await store.syncObject(userId, path);
             if (!object) break;
-            const bytes = await blobs.read(object.storageKey);
-            if (bytes) return c.body(bytes.slice().buffer, 200, {
-                "Content-Type": object.contentType,
-                "Content-Length": String(bytes.length),
-                ETag: `"${object.revision}"`,
-                "Cache-Control": "private, no-store",
-            });
+            const etag = `"${object.revision}"`;
+            const headers = { ETag: etag, "Cache-Control": "private, no-store" };
+            const condition = c.req.header("If-None-Match");
+            if (condition?.split(",").some((tag) => tag.trim() === "*" || tag.trim().replace(/^W\//, "") === etag)) {
+                return c.body(null, 304, headers);
+            }
+            const metadata = { ...headers, "Content-Type": object.contentType, "Content-Length": String(object.bytes) };
+            if (c.req.method === "HEAD") return c.body(null, 200, metadata);
+            const body = blobs.stream ? await blobs.stream(object.storageKey) : await openBlob(blobs, object.storageKey);
+            if (body) return c.body(body, 200, metadata);
         }
         throw new ApiError("NOT_FOUND");
     });
 
-    app.put("/v1/sync/*", bodyLimit({ maxSize: MAX_SYNC_FILE_BYTES }), async (c) => {
+    /**
+     * Streamed to storage as it arrives (in parts on S3/R2, straight to disk locally), so a large file is never held
+     * whole in memory; its size is counted as it comes (no bodyLimit: it reads bodies without a Content-Length whole).
+     */
+    app.put("/v1/sync/*", async (c) => {
         const userId = c.get("user").id, path = syncPath(c);
         const condition = syncCondition(c.req.header("If-Match"), c.req.header("If-None-Match"));
         const type = (c.req.header("Content-Type") ?? "").split(";")[0].trim();
-        const bytes = new Uint8Array(await c.req.arrayBuffer());
+        const contentType = CONTENT_TYPE.test(type) ? type : "application/octet-stream";
+        if (Number(c.req.header("Content-Length")) > MAX_SYNC_FILE_BYTES) throw new ApiError("VALIDATION_FAILED", { _: ["too_large"] });
         const storageKey = `sync/${userId}/${randomUUID()}`;
-        await blobs.put(storageKey, bytes, CONTENT_TYPE.test(type) ? type : "application/octet-stream");
-        const result = await store.writeSyncObject({
-            userId, path, storageKey, bytes: bytes.length, condition, quotaBytes: config.syncQuotaBytes,
-            contentType: CONTENT_TYPE.test(type) ? type : "application/octet-stream",
+        const body = c.req.raw.body ?? new Blob([]).stream();
+        const bytes = await putStream(blobs, storageKey, body, { contentType, maxBytes: MAX_SYNC_FILE_BYTES }).catch(async (error: unknown) => {
+            await services.cleanup.removeNow([storageKey]).catch(() => undefined);
+            throw error instanceof BlobTooLargeError ? new ApiError("VALIDATION_FAILED", { _: ["too_large"] }) : error;
         });
+        const result = await store.writeSyncObject({ userId, path, storageKey, bytes, condition, quotaBytes: config.syncQuotaBytes, contentType });
         if (!result.ok) {
-            await blobs.delete(storageKey);
+            // Never named by a row: remove it now, or the cleanup sweep does once its grace period is over.
+            await services.cleanup.removeNow([storageKey]).catch(() => undefined);
             throw new ApiError(result.reason === "conflict" ? "SYNC_CONFLICT" : "STORAGE_QUOTA_EXCEEDED");
         }
-        if (result.replacedKey) await blobs.delete(result.replacedKey);
+        // Recorded for removal with the write; a failure here is retried by the cleanup sweep.
+        if (result.replacedKey) await services.cleanup.removeNow([result.replacedKey]).catch(() => undefined);
         c.header("ETag", `"${result.revision}"`);
         return c.json({ revision: result.revision }, result.created ? 201 : 200);
     });
@@ -692,9 +847,10 @@ export function createApp(services: Services) {
         const key = c.req.path.slice("/v1/files/".length);
         if (!STORAGE_KEY_PATTERN.test(key)) throw new ApiError("NOT_FOUND");
         if (!verifyFileSignature({ key, exp: c.req.query("exp"), sig: c.req.query("sig"), secret: config.mediaSigningSecret, now: now() })) throw new ApiError("FORBIDDEN");
-        const bytes = await blobs.read(key);
-        if (!bytes) throw new ApiError("NOT_FOUND");
-        const total = bytes.length;
+        const file = await openBlob(blobs, key);
+        if (!file) throw new ApiError("NOT_FOUND");
+        const total = file.size;
+        const head = c.req.method === "HEAD";
         const maxAge = Math.max(0, Number(c.req.query("exp")) - Math.floor(now() / 1000));
         const headers: Record<string, string> = {
             "Content-Type": EXTENSION_CONTENT_TYPES[key.split(".").pop()!] ?? "application/octet-stream",
@@ -702,7 +858,7 @@ export function createApp(services: Services) {
             "Cache-Control": `private, max-age=${maxAge}, immutable`,
         };
         const range = c.req.header("Range");
-        if (!range) return c.body(bytes.slice().buffer, 200, { ...headers, "Content-Length": String(total) });
+        if (!range) return c.newResponse(head ? null : file.stream(), 200, { ...headers, "Content-Length": String(total) });
         const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
         let start = match?.[1] ? Number(match[1]) : NaN;
         let end = match?.[2] ? Number(match[2]) : total - 1;
@@ -714,7 +870,7 @@ export function createApp(services: Services) {
             return c.body(null, 416, { ...headers, "Content-Range": `bytes */${total}` });
         }
         end = Math.min(end, total - 1);
-        return c.body(bytes.slice(start, end + 1).buffer, 206, { ...headers, "Content-Range": `bytes ${start}-${end}/${total}`, "Content-Length": String(end - start + 1) });
+        return c.newResponse(head ? null : file.slice(start, end + 1).stream(), 206, { ...headers, "Content-Range": `bytes ${start}-${end}/${total}`, "Content-Length": String(end - start + 1) });
     });
 
     // The admin portal (apps/admin): staff only.
@@ -728,7 +884,7 @@ export function createApp(services: Services) {
                 : error instanceof HTTPException && error.status === 404 ? new ApiError("NOT_FOUND")
                     : error instanceof HTTPException && error.status === 413 ? new ApiError("VALIDATION_FAILED", { _: ["too_large"] })
                         : null;
-        if (!apiError) console.error("[api] unhandled error", { requestId: c.get("requestId"), error });
+        if (!apiError) logger.error("[api] unhandled error", { requestId: c.get("requestId"), error });
         const resolved = apiError ?? new ApiError("INTERNAL");
         // resource_metadata tells OAuth-capable clients where to sign in (RFC 9728 §5.1, MCP authorization).
         if (resolved.code === "UNAUTHENTICATED") {

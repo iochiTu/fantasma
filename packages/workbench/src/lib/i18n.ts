@@ -1,3 +1,4 @@
+import { resources } from "@fantasmai/i18n/web";
 import { createI18n, isLocale, matchLocale, negotiateLocale, textDirection, type Locale } from "@fantasmai/i18n";
 import dayjs from "dayjs";
 import "dayjs/locale/es";
@@ -36,7 +37,7 @@ const listeners = new Set<() => void>();
  */
 export const i18n = createI18n({
     locale: preference ?? browserLocale(),
-    namespaces: ["common", "errors", "story", "workbench"],
+    resources,
     plugins: [initReactI18next],
 });
 

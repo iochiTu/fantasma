@@ -1,23 +1,29 @@
-/** Pixel size from a PNG or JPEG header, without decoding the image. */
+import { imageInfo } from "@fantasmai/model-gateway";
+import type { BlobStore } from "./blobs";
+import type { Renderer } from "./render";
+
+/** A missing codec or failed preview write must never discard a usable original. */
+export async function savePreview(
+    { blobs, renderer }: { blobs: BlobStore; renderer?: Renderer | null },
+    storageKey: string, bytes: Uint8Array, contentType: string, signal: AbortSignal,
+): Promise<string | undefined> {
+    if (!renderer?.posterFrame || contentType.startsWith("audio/")) return;
+    if (contentType.startsWith("image/") && bytes.length < 128 * 1024) return;
+    const key = storageKey.replace(/\.[^.]+$/, "-thumb.webp");
+    try {
+        const preview = await renderer.posterFrame(bytes, contentType, signal);
+        if (!preview) return;
+        await blobs.put(key, preview, "image/webp");
+        return key;
+    } catch {
+        return undefined;
+    }
+}
+
+/** Pixel size from a PNG, JPEG or WebP header, without decoding the image. */
 export function imageDimensions(bytes: Uint8Array): { width: number; height: number } | undefined {
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    // PNG: signature, then the IHDR chunk with width and height.
-    if (bytes.length >= 24 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
-        return { width: view.getUint32(16), height: view.getUint32(20) };
-    }
-    // JPEG: walk the segments to the first start-of-frame marker.
-    if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
-        let offset = 2;
-        while (offset + 9 < bytes.length) {
-            if (bytes[offset] !== 0xff) return undefined;
-            const marker = bytes[offset + 1];
-            const length = view.getUint16(offset + 2);
-            const isFrame = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
-            if (isFrame) return { height: view.getUint16(offset + 5), width: view.getUint16(offset + 7) };
-            offset += 2 + length;
-        }
-    }
-    return undefined;
+    const info = imageInfo(bytes);
+    return info?.width && info.height ? { width: info.width, height: info.height } : undefined;
 }
 
 /** An uploaded image's type, read from its first bytes (never from what the client claims). */
