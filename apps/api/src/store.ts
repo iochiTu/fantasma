@@ -1540,10 +1540,13 @@ export class Store {
             }
             if (scenes) {
                 for (const [position, scene] of scenes.entries()) {
-                    await this.run(tx, `INSERT INTO story_scenes (id, story_id, position, title, summary, target_sec, location_id) VALUES ($1, $2, $3, $4, $5, $6, $7)
+                    const saved = await this.one(tx, `INSERT INTO story_scenes (id, story_id, position, title, summary, target_sec, location_id) VALUES ($1, $2, $3, $4, $5, $6, $7)
                         ON CONFLICT (id) DO UPDATE SET position = EXCLUDED.position, title = EXCLUDED.title, summary = EXCLUDED.summary, target_sec = EXCLUDED.target_sec,
-                            location_id = EXCLUDED.location_id`,
+                            location_id = EXCLUDED.location_id
+                        WHERE story_scenes.story_id = EXCLUDED.story_id RETURNING id`,
                     scene.id, storyId, position, scene.title, scene.summary, scene.targetSec ?? null, scene.locationId ?? null);
+                    // Callers only name this story's own ids (resolveScript); another story's scene is never taken over.
+                    if (!saved) throw new Error(`story ${storyId}: scene ${scene.id} belongs to another story`);
                     await this.upsertShots(tx, storyId, scene.id, scene.shots);
                 }
                 // Shots have moved to their new scenes by now, so deleting the old scenes takes only the shots left out.
@@ -1577,14 +1580,19 @@ export class Store {
     }
 
     private async upsertShots(tx: Sql, storyId: string, sceneId: string, shots: ShotWrite[]) {
+        if (!(await this.one(tx, "SELECT 1 FROM story_scenes WHERE id = $1 AND story_id = $2", sceneId, storyId))) {
+            throw new Error(`story ${storyId}: scene ${sceneId} belongs to another story`);
+        }
         for (const [position, shot] of shots.entries()) {
-            await this.run(tx, `INSERT INTO story_shots (id, story_id, scene_id, position, description, camera, duration_sec, character_ids, dialogue, voiceover, transition)
+            const saved = await this.one(tx, `INSERT INTO story_shots (id, story_id, scene_id, position, description, camera, duration_sec, character_ids, dialogue, voiceover, transition)
                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11)
                 ON CONFLICT (id) DO UPDATE SET scene_id = EXCLUDED.scene_id, position = EXCLUDED.position, description = EXCLUDED.description, camera = EXCLUDED.camera,
                     duration_sec = EXCLUDED.duration_sec, character_ids = EXCLUDED.character_ids, dialogue = EXCLUDED.dialogue, voiceover = EXCLUDED.voiceover,
-                    transition = EXCLUDED.transition`,
+                    transition = EXCLUDED.transition
+                WHERE story_shots.story_id = EXCLUDED.story_id RETURNING id`,
             shot.id, storyId, sceneId, position, shot.description, shot.camera, shot.durationSec, JSON.stringify(shot.characterIds),
             shot.dialogue ?? null, shot.voiceover ?? null, shot.transition);
+            if (!saved) throw new Error(`story ${storyId}: shot ${shot.id} belongs to another story`);
         }
     }
 

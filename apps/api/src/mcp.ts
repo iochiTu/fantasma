@@ -1,7 +1,7 @@
 import { logger } from "./log";
 import {
     DEFAULT_SPEECH_VOICE, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, SPEECH_MAX_CHARS, SPEECH_VOICES, STORY_LIMITS,
-    aspectRatioSchema, estimateCredits, generationRequestSchema, requestIssues, speechVoiceSchema, type GenerationRequest,
+    aspectRatioSchema, estimateCredits, generationRequestSchema, idempotencyKeySchema, requestIssues, speechVoiceSchema, type GenerationRequest,
 } from "@fantasmai/contracts";
 import type { I18n } from "@fantasmai/i18n";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -38,7 +38,8 @@ Credits are held when a job starts and only outputs that succeed are charged; fa
 
 const aspectRatio = aspectRatioSchema.describe("16:9 landscape, 9:16 portrait (TikTok, Reels, Shorts) or 1:1 square.");
 const assetId = z.string().min(1);
-const idempotencyKey = z.string().min(1).max(255).optional()
+// The same key rules as the REST API's Idempotency-Key header (printable ASCII, up to 255 characters).
+const idempotencyKey = idempotencyKeySchema.optional()
     .describe("Any unique string for this request (e.g. a UUID). Repeating the call with the same key returns the same job instead of starting and paying for another.");
 
 const videoInput = {

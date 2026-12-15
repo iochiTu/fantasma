@@ -21,10 +21,10 @@ for (const [network, prefix] of [
     ["224.0.0.0", 4], ["240.0.0.0", 4],
 ] as const) BLOCKED_V4.addSubnet(network, prefix, "ipv4");
 for (const [network, prefix] of [
-    // Unspecified, loopback, IPv4-mapped and translated (could point anywhere in IPv4), discard, documentation,
-    // 6to4, unique local, link local, multicast.
-    ["::", 128], ["::1", 128], ["::ffff:0:0", 96], ["64:ff9b::", 96], ["64:ff9b:1::", 48], ["100::", 64], ["2001:db8::", 32],
-    ["2002::", 16], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8],
+    // Unspecified, loopback and IPv4-compatible (::a.b.c.d), IPv4-mapped and translated (could point anywhere in IPv4),
+    // discard, documentation, 6to4, unique local, link local, the old site local, multicast.
+    ["::", 96], ["::ffff:0:0", 96], ["::ffff:0:0:0", 96], ["64:ff9b::", 96], ["64:ff9b:1::", 48], ["100::", 64], ["2001:db8::", 32],
+    ["2002::", 16], ["fc00::", 7], ["fe80::", 10], ["fec0::", 10], ["ff00::", 8],
 ] as const) BLOCKED_V6.addSubnet(network, prefix, "ipv6");
 
 /** Whether an address is private, local or otherwise not on the public internet. */

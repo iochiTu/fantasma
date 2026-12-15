@@ -20,8 +20,10 @@ apps/web/out
 **/.env*
 !**/.env.example
 **/.data
-supabase/signing_keys.json
+**/supabase/signing_keys.json
 /keys
-supabase/.temp
-supabase/.branches
+**/supabase/.temp
+**/supabase/.branches
 **/.expo
+# Claude Code's local settings and its worktrees (whole copies of the repo, other sessions' work in progress).
+.claude
