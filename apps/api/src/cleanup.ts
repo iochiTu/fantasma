@@ -1,4 +1,4 @@
-import type { BlobStore, FileLink } from "./blobs";
+import type { BlobStore, FileLink, StreamOptions } from "./blobs";
 import type { FileCleanupConfig } from "./config";
 import type { Store } from "./store";
 
@@ -23,8 +23,15 @@ export class TrackedBlobStore implements BlobStore {
     readonly open?: (key: string) => Promise<Blob | undefined>;
     readonly stream?: (key: string) => Promise<ReadableStream<Uint8Array> | undefined>;
     readonly presign?: (key: string, options: { now: number; ttlSec: number }) => Promise<FileLink>;
+    readonly putStream?: (key: string, body: ReadableStream<Uint8Array>, options: StreamOptions) => Promise<number>;
 
     constructor(readonly inner: BlobStore, private readonly cleanup: BlobCleanup) {
+        if (inner.putStream) {
+            this.putStream = async (key, body, options) => {
+                await this.cleanup.noteWrite(key);
+                return inner.putStream!(key, body, options);
+            };
+        }
         if (inner.open) this.open = (key) => inner.open!(key);
         if (inner.stream) this.stream = (key) => inner.stream!(key);
         if (inner.presign) this.presign = (key, options) => inner.presign!(key, options);

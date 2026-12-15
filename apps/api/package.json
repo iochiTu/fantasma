@@ -10,7 +10,8 @@
     "build": "node scripts/build.mjs",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "review-account": "tsx --env-file-if-exists=.env scripts/review-account.ts"
+    "review-account": "tsx --env-file-if-exists=.env scripts/review-account.ts",
+    "restore-check": "tsx --env-file-if-exists=.env scripts/restore-check.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",

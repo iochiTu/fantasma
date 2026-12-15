@@ -163,7 +163,7 @@ export async function migrate(db: Database): Promise<void> {
  * Append new migrations; never edit one that has shipped. Times are TIMESTAMPTZ, except the ones the job
  * runner and credit holds compare with the clock, which are epoch milliseconds (BIGINT, *_at).
  */
-const MIGRATIONS = [
+export const MIGRATIONS = [
     `
     CREATE TABLE users (
         id TEXT PRIMARY KEY,
@@ -661,5 +661,9 @@ const MIGRATIONS = [
     CREATE INDEX assets_storage_key ON assets(storage_key);
     CREATE INDEX assets_thumbnail_key ON assets(thumbnail_key) WHERE thumbnail_key IS NOT NULL;
     CREATE INDEX sync_objects_storage_key ON sync_objects(storage_key);
+    `,
+    `
+    -- A personal API key may stop working at a set time (NULL: never). Apps connected through OAuth have none.
+    ALTER TABLE api_keys ADD COLUMN expires_at TIMESTAMPTZ;
     `,
 ];

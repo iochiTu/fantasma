@@ -257,6 +257,8 @@
     },
     "keyRevoked": "Revocada",
     "keyLive": "Activa",
+    "keyExpired": "Caducada",
+    "keyExpires": "Caduca el {{date}}",
     "noLimit": "Sin límite",
     "purchases": "Compras",
     "activity": "Acciones del equipo sobre esta cuenta",

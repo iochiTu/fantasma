@@ -746,7 +746,8 @@ export type StoryClipRequestInput = z.input<typeof storyClipRequestSchema>;
 export const storyResponseSchema = z.object({ story: storyRecordSchema });
 
 /** POST /v1/stories/:id/sheets, /shots/:shotId/keyframes, /voice and /clip, /animatic and /render (202): the story with the new take in it. */
-export const storyTakeResponseSchema = z.object({ story: storyRecordSchema, takeId: z.string() });
+/** A take just started: the story, the take and the job that makes it (follow it with GET /v1/generations/:id). */
+export const storyTakeResponseSchema = z.object({ story: storyRecordSchema, takeId: z.string(), jobId: z.string() });
 export const storySheetResponseSchema = storyTakeResponseSchema;
 export const storyBatchResponseSchema = z.object({ story: storyRecordSchema, batch: storyBatchSchema });
 

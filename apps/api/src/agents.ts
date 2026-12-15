@@ -31,15 +31,17 @@ export function apiKeyToContract(row: ApiKeyUsageRow): ApiKey {
     return {
         id: row.id, kind: row.oauthClientId ? "app" : "key", name: row.name, hint: row.hint, ...(row.oauthClientId ? { clientId: row.oauthClientId } : {}),
         creditLimit: row.creditLimit, creditsUsed: row.creditsUsed, createdAt: row.createdAt, lastUsedAt: row.lastUsedAt,
+        ...(row.expiresAt ? { expiresAt: row.expiresAt } : {}),
     };
 }
 
 /**
  * What a request signed with an API key, or with an OAuth access token issued to a connected app, may do: make and follow generations and renders, upload references and music, read the
- * account and its credits, use text models, delete files the key itself made, and the MCP endpoint. Not: manage keys (a leaked key could
- * otherwise make more), buy credits, redeem invites, change the profile or touch the synced workspace.
+ * account and its credits, use text models, delete files the key itself made, read stories and make their keyframes, voice lines, clips, animatic
+ * and render, and the MCP endpoint. Not: manage keys (a leaked key could otherwise make more), buy credits, redeem invites, change the profile,
+ * write or change stories, or touch the synced workspace.
  */
-const KEY_ROUTES: [method: string, path: RegExp][] = [
+export const KEY_ROUTES: readonly (readonly [method: string, path: RegExp])[] = [
     ["GET", /^\/v1\/me$/],
     ["GET", /^\/v1\/credits$/],
     ["GET", /^\/v1\/models$/],
@@ -53,6 +55,11 @@ const KEY_ROUTES: [method: string, path: RegExp][] = [
     ["GET", /^\/v1\/assets\/[^/]+$/],
     ["DELETE", /^\/v1\/assets\/[^/]+$/],
     ["GET", /^\/v1\/events$/],
+    // Stories: read them and make takes. Writing, drafting and changing them stays with the user's own session.
+    ["GET", /^\/v1\/stories$/],
+    ["GET", /^\/v1\/stories\/[^/]+$/],
+    ["POST", /^\/v1\/stories\/[^/]+\/shots\/[^/]+\/(keyframes|voice|clip)$/],
+    ["POST", /^\/v1\/stories\/[^/]+\/(animatic|render)$/],
     ["POST", /^\/v1\/chat\/completions$/],
     ["*", /^\/mcp$/],
 ];

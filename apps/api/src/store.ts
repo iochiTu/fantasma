@@ -124,6 +124,7 @@ export type ApiKeyRow = {
     createdAt: string;
     lastUsedAt?: string;
     revokedAt?: string;
+    expiresAt?: string;
 };
 /** A key and what it has spent (charged, plus held by work still running). */
 export type ApiKeyUsageRow = ApiKeyRow & { creditsUsed: number };
@@ -520,6 +521,7 @@ function toApiKey(row: Row): ApiKeyRow {
         id: String(row.id), userId: String(row.user_id), name: String(row.name), hint: String(row.hint), oauthClientId: opt(row.oauth_client_id),
         creditLimit: row.credit_limit === null || row.credit_limit === undefined ? null : Number(row.credit_limit),
         createdAt: time(row.created_at), lastUsedAt: optTime(row.last_used_at), revokedAt: optTime(row.revoked_at),
+        expiresAt: optTime(row.expires_at),
     };
 }
 
@@ -1123,13 +1125,13 @@ export class Store {
     // ── API keys ─────────────────────────────────────────────────────────────
 
     /** Saves a new key, or refuses when the user already has `max` keys. The secret's hash is made by the caller. */
-    async createApiKey({ userId, name, creditLimit, secretHash, hint, max }: { userId: string; name: string; creditLimit: number | null; secretHash: string; hint: string; max: number }): Promise<ApiKeyRow | undefined> {
+    async createApiKey({ userId, name, creditLimit, expiresAt, secretHash, hint, max }: { userId: string; name: string; creditLimit: number | null; expiresAt?: number; secretHash: string; hint: string; max: number }): Promise<ApiKeyRow | undefined> {
         return this.db.transaction(async (tx) => {
             await this.lockUser(tx, userId);
             const count = Number((await this.one(tx, "SELECT COUNT(*) AS n FROM api_keys WHERE user_id = $1 AND revoked_at IS NULL AND oauth_client_id IS NULL", userId))!.n);
             if (count >= max) return undefined;
-            const row = await this.one(tx, `INSERT INTO api_keys (id, user_id, name, secret_hash, hint, credit_limit, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-                `key_${randomUUID()}`, userId, name, secretHash, hint, creditLimit, iso(this.now()));
+            const row = await this.one(tx, `INSERT INTO api_keys (id, user_id, name, secret_hash, hint, credit_limit, created_at, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+                `key_${randomUUID()}`, userId, name, secretHash, hint, creditLimit, iso(this.now()), expiresAt === undefined ? null : iso(expiresAt));
             return toApiKey(row!);
         });
     }
@@ -1145,10 +1147,13 @@ export class Store {
         return row ? { ...toApiKey(row), creditsUsed: await this.keyUsage(this.db, id) } : undefined;
     }
 
-    async updateApiKey(id: string, userId: string, patch: { name?: string; creditLimit?: number | null }): Promise<ApiKeyUsageRow | undefined> {
-        const row = await this.one(this.db, `UPDATE api_keys SET name = COALESCE($1, name), credit_limit = CASE WHEN $2::boolean THEN $3::integer ELSE credit_limit END
+    /** `expiresAt`: ms, null for never, undefined to keep it. Only personal keys expire: an app's row keeps none. */
+    async updateApiKey(id: string, userId: string, patch: { name?: string; creditLimit?: number | null; expiresAt?: number | null }): Promise<ApiKeyUsageRow | undefined> {
+        const row = await this.one(this.db, `UPDATE api_keys SET name = COALESCE($1, name), credit_limit = CASE WHEN $2::boolean THEN $3::integer ELSE credit_limit END,
+                expires_at = CASE WHEN $6::boolean AND oauth_client_id IS NULL THEN $7::timestamptz ELSE expires_at END
             WHERE id = $4 AND user_id = $5 AND revoked_at IS NULL RETURNING *`,
-        patch.name ?? null, patch.creditLimit !== undefined, patch.creditLimit ?? null, id, userId);
+        patch.name ?? null, patch.creditLimit !== undefined, patch.creditLimit ?? null, id, userId,
+        patch.expiresAt !== undefined, patch.expiresAt === undefined || patch.expiresAt === null ? null : iso(patch.expiresAt));
         return row ? { ...toApiKey(row), creditsUsed: await this.keyUsage(this.db, id) } : undefined;
     }
 
@@ -1157,7 +1162,10 @@ export class Store {
         return (await this.run(this.db, "UPDATE api_keys SET revoked_at = $1 WHERE id = $2 AND user_id = $3 AND revoked_at IS NULL", iso(this.now()), id, userId)) > 0;
     }
 
-    /** The live key with this secret hash and its owner. Notes the use, at most once a minute per key. */
+    /**
+     * The key with this secret hash that isn't revoked, and its owner. Notes the use, at most once a minute per key, unless
+     * the key has expired (the caller refuses it).
+     */
     async authenticateApiKey(secretHash: string): Promise<{ user: UserRow; key: ApiKeyRow } | undefined> {
         const row = await this.one(this.db, `SELECT k.*, u.id AS u_id, u.external_id AS u_external_id, u.email AS u_email, u.display_name AS u_display_name,
                 u.locale AS u_locale, u.created_at AS u_created_at, u.role AS u_role, u.suspended_at AS u_suspended_at
@@ -1165,7 +1173,8 @@ export class Store {
         if (!row) return undefined;
         const key = toApiKey(row);
         const now = this.now();
-        if (!key.lastUsedAt || Date.parse(key.lastUsedAt) < now - KEY_TOUCH_MS) {
+        const expired = key.expiresAt !== undefined && Date.parse(key.expiresAt) <= now;
+        if (!expired && (!key.lastUsedAt || Date.parse(key.lastUsedAt) < now - KEY_TOUCH_MS)) {
             await this.run(this.db, "UPDATE api_keys SET last_used_at = $1 WHERE id = $2", iso(now), key.id);
             key.lastUsedAt = iso(now);
         }

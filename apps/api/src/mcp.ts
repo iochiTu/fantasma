@@ -1,14 +1,14 @@
 import { logger } from "./log";
 import {
-    MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, aspectRatioSchema, estimateCredits, generationRequestSchema, requestIssues,
-    type GenerationRequest,
+    DEFAULT_SPEECH_VOICE, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, SPEECH_MAX_CHARS, SPEECH_VOICES, STORY_LIMITS,
+    aspectRatioSchema, estimateCredits, generationRequestSchema, requestIssues, speechVoiceSchema, type GenerationRequest,
 } from "@fantasmai/contracts";
 import type { I18n } from "@fantasmai/i18n";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ZodError, z } from "zod";
 import { waitForJob } from "./agents";
 import { ApiError, errorBody, validationError } from "./errors";
-import { assetToContract, jobToContract, jobsToContract, type Signer } from "./serialize";
+import { assetToContract, attachStoryAssets, attachStoryCovers, jobToContract, jobsToContract, type Signer } from "./serialize";
 import type { Services } from "./services";
 import type { UserRow } from "./store";
 
@@ -20,7 +20,7 @@ import type { UserRow } from "./store";
  * same moderation, credit holds and key or app cap as the REST API.
  */
 
-const INSTRUCTIONS = `Fantasmai generates images and short video clips for the signed-in account, joins clips into finished videos, and charges its credits.
+const INSTRUCTIONS = `Fantasmai generates images, short video clips and speech for the signed-in account, joins clips into finished videos, and charges its credits.
 
 Typical flow for a video:
 1. list_models to see models, durations, resolutions and prices; get_account for the credit balance.
@@ -29,6 +29,10 @@ Typical flow for a video:
 4. get_generation with waitSeconds (up to ${MAX_WAIT_SEC}) until status is "succeeded", "failed" or "canceled". Video usually takes a few minutes, so call it again while it is still running.
 5. Download each result's url (an MP4, valid for at least 6 hours) and use it with your own tools.
 6. For a longer video, make several clips (use a clip's ending image as the next clip's firstFrameAssetId for continuity), then render_video joins them in order with burned-in captions and an optional music bed (upload_audio first). Follow it with get_generation like any job.
+
+generate_speech reads text aloud (a voiceover) as an audio file, for example to lay over a clip in render_video's music.
+
+Stories are the user's long-form videos, written in the Fantasmai apps: list_stories and get_story read them (scenes, shots, their takes and files). For a shot, make_story_keyframe draws its keyframe, make_story_voice_line reads its line and make_story_clip animates its keyframe; render_story_animatic and render_story put the story together. Each returns a job to follow with get_generation; the story then uses the newest finished take unless the user picked another in the apps.
 
 Credits are held when a job starts and only outputs that succeed are charged; failures and cancellations are refunded.`;
 
@@ -57,6 +61,18 @@ const imageInput = {
     referenceAssetIds: z.array(assetId).max(10).optional().describe("Reference images to edit or combine."),
     seed: z.number().int().optional(),
 };
+
+const speechInput = {
+    text: z.string().min(1).max(SPEECH_MAX_CHARS).describe("What to read aloud."),
+    voice: speechVoiceSchema.optional().describe(`One of ${SPEECH_VOICES.join(", ")}. Default ${DEFAULT_SPEECH_VOICE}.`),
+    language: z.string().min(2).max(20).optional().describe("BCP-47 language of the text, e.g. \"en\", \"es\" or \"pt-BR\", so it is read with that language's sounds."),
+    modelId: z.string().optional().describe("A speech model id from list_models (kind \"audio\"). Default: the first speech model."),
+};
+
+const storyId = z.string().min(1).describe("The story id from list_stories.");
+const shotId = z.string().min(1).describe("A shot id from get_story (scenes[].shots[].id).");
+const takeNote = z.string().max(STORY_LIMITS.noteChars).optional().describe("Extra direction for this take only, e.g. \"closer, warmer light\".");
+const storyResolution = z.enum(["720p", "1080p"]).optional().describe("Default 720p.");
 
 type Context = {
     services: Services;
@@ -90,7 +106,7 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
 
     const mediaModels = () => catalog.publicEntries().filter((entry) => entry.enabled && catalog.get(entry.id)?.kind !== "text");
     /** The model a request names, else the first enabled one of its kind. None at all: the agent is told no model is available. */
-    const modelFor = (kind: "image" | "video", id?: string) => {
+    const modelFor = (kind: "image" | "video" | "audio", id?: string) => {
         const resolved = id ?? mediaModels().find((entry) => catalog.get(entry.id)?.kind === kind)?.id;
         if (!resolved) throw new ApiError("MODEL_UNAVAILABLE");
         return { id: resolved, model: catalog.get(resolved) };
@@ -123,6 +139,14 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         seed: input.seed,
     });
 
+    const speechRequest = (input: z.infer<z.ZodObject<typeof speechInput>>): GenerationRequest => generationRequestSchema.parse({
+        kind: "audio",
+        modelId: modelFor("audio", input.modelId).id,
+        text: input.text,
+        voice: input.voice ?? DEFAULT_SPEECH_VOICE,
+        language: input.language,
+    });
+
     const start = async (request: GenerationRequest, key?: string) => {
         const { job, existing } = await jobs.create(user, request, { apiKeyId, idempotencyKey: key });
         return { job: await jobToContract(store, job, sign), ...(existing ? { existing: true } : {}) };
@@ -145,17 +169,22 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
 
     server.registerTool("list_models", {
         title: "List models",
-        description: "Image and video models available to this account, with capabilities, allowed durations, resolutions, aspect ratios, reference image limits and credit prices.",
+        description: "Image, video and speech models available to this account, with capabilities, allowed durations, resolutions, aspect ratios, reference image limits and credit prices.",
         annotations: readOnly,
     }, () => run(async () => ({ models: mediaModels().map(({ enabled: _enabled, ...entry }) => ({ ...entry, kind: catalog.get(entry.id)?.kind })) })));
 
     server.registerTool("estimate_cost", {
         title: "Estimate cost",
-        description: "Checks a video (kind \"video\") or image (kind \"image\") request against its model and returns the credits it would hold, without starting anything.",
-        inputSchema: { kind: z.enum(["video", "image"]), ...videoInput, count: imageInput.count, seed: imageInput.seed },
+        description: "Checks a video (kind \"video\"), image (kind \"image\") or speech (kind \"audio\", with text) request against its model and returns the credits it would hold, without starting anything.",
+        inputSchema: {
+            kind: z.enum(["video", "image", "audio"]), ...videoInput, prompt: videoInput.prompt.optional().describe("For video and image: what to make."),
+            count: imageInput.count, seed: imageInput.seed,
+            text: speechInput.text.optional().describe("For speech: what to read aloud."), voice: speechInput.voice, language: speechInput.language,
+        },
         annotations: readOnly,
     }, (input) => run(async () => {
-        const request = input.kind === "video" ? videoRequest(input) : imageRequest(input);
+        const request = input.kind === "audio" ? speechRequest({ ...input, text: input.text ?? "" })
+            : input.kind === "video" ? videoRequest({ ...input, prompt: input.prompt ?? "" }) : imageRequest({ ...input, prompt: input.prompt ?? "" });
         const model = catalog.get(request.modelId);
         if (!model?.enabled || model.kind !== request.kind) throw new ApiError("MODEL_UNAVAILABLE");
         const issues = requestIssues(model, request);
@@ -236,11 +265,84 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     }, ({ idempotencyKey: key, ...input }) => run(() => start(imageRequest(input), key)));
 
+    server.registerTool("generate_speech", {
+        title: "Generate speech",
+        description: `Reads up to ${SPEECH_MAX_CHARS} characters aloud in one of the voices, as an audio file (a voiceover). Charged per character (estimate_cost with kind "audio"). Returns the job right away; follow it with get_generation.`,
+        inputSchema: { ...speechInput, idempotencyKey },
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, ({ idempotencyKey: key, ...input }) => run(() => start(speechRequest(input), key)));
+
+    // ── Stories: read them and make takes; scripts are written in the apps ──
+
+    const options = (key?: string) => ({ locale: i18n.language, apiKeyId, idempotencyKey: key });
+    const take = async (result: Promise<{ takeId: string; jobId: string }>) => {
+        const { takeId, jobId } = await result;
+        const job = await store.getJob(jobId, user.id);
+        if (!job) throw new ApiError("NOT_FOUND");
+        return { takeId, job: await jobToContract(store, job, sign) };
+    };
+    const starts = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
+    server.registerTool("list_stories", {
+        title: "List stories",
+        description: "The user's long-form stories, most recently changed first: title, idea, format, aspect ratio, which step it is at, how many scenes and shots, its length and a cover image.",
+        inputSchema: {
+            query: z.string().max(200).optional().describe("Only stories whose title or idea contains this."),
+            limit: z.number().int().min(1).max(50).optional(),
+        },
+        annotations: readOnly,
+    }, ({ query, limit }) => run(async () => {
+        const rows = await services.stories.list(user.id, limit ?? 20, undefined, query?.trim() || undefined);
+        return { stories: await attachStoryCovers(store, user.id, rows, sign) };
+    }));
+
+    server.registerTool("get_story", {
+        title: "Get story",
+        description: "One story in full: its style, cast and locations, scenes with their shots (description, camera, length, dialogue, voiceover), each shot's keyframe, voice line and clip with download urls, the takes made so far, the animatic and the render.",
+        inputSchema: { id: storyId },
+        annotations: readOnly,
+    }, ({ id }) => run(async () => ({ story: await attachStoryAssets(store, user.id, await services.stories.get(user.id, id), sign) })));
+
+    server.registerTool("make_story_keyframe", {
+        title: "Make a shot's keyframe",
+        description: "Draws a keyframe for one shot of a story from its description, its scene's location, its characters' reference images and the story's style, charged like generate_image. Returns the take id and its job; follow it with get_generation.",
+        inputSchema: { storyId, shotId, modelId: z.string().optional().describe("An image model id from list_models. Default: the story's model."), note: takeNote, idempotencyKey },
+        annotations: starts,
+    }, ({ storyId: id, shotId: shot, idempotencyKey: key, ...input }) => run(() => take(services.stories.generateKeyframe(user, id, shot, input, options(key)))));
+
+    server.registerTool("make_story_voice_line", {
+        title: "Make a shot's voice line",
+        description: "Reads one shot's voiceover and dialogue aloud in the story's voice and language, charged like generate_speech. Refused for a shot with no line. Returns the take id and its job; follow it with get_generation.",
+        inputSchema: { storyId, shotId, idempotencyKey },
+        annotations: starts,
+    }, ({ storyId: id, shotId: shot, idempotencyKey: key }) => run(() => take(services.stories.generateVoiceLine(user, id, shot, options(key)))));
+
+    server.registerTool("make_story_clip", {
+        title: "Make a shot's clip",
+        description: "Animates one shot from its keyframe at the shot's length, without sound, charged like generate_video. Needs a keyframe first (make_story_keyframe); a shot that continues the one before starts from that clip's last frame. Returns the take id and its job.",
+        inputSchema: { storyId, shotId, modelId: z.string().optional().describe("A video model id from list_models that starts from a first frame. Default: the story's model."), note: takeNote, idempotencyKey },
+        annotations: starts,
+    }, ({ storyId: id, shotId: shot, idempotencyKey: key, ...input }) => run(() => take(services.stories.generateClip(user, id, shot, input, options(key)))));
+
+    server.registerTool("render_story_animatic", {
+        title: "Render a story's animatic",
+        description: `A preview of the story: each shot's keyframe held for its length with a slow zoom, its voice line and captions. Shots without a keyframe are left out. Costs 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s and lands in the Library. Returns the take id and its job.`,
+        inputSchema: { storyId, resolution: storyResolution, idempotencyKey },
+        annotations: starts,
+    }, ({ storyId: id, idempotencyKey: key, ...input }) => run(() => take(services.stories.renderAnimatic(user, id, input, options(key)))));
+
+    server.registerTool("render_story", {
+        title: "Render a story",
+        description: `The finished story: each shot's clip (or its held keyframe while it has none) with its voice line, captions, transitions and the story's music. Costs 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s and lands in the Library. Returns the take id and its job.`,
+        inputSchema: { storyId, resolution: storyResolution, idempotencyKey },
+        annotations: starts,
+    }, ({ storyId: id, idempotencyKey: key, ...input }) => run(() => take(services.stories.renderStory(user, id, input, options(key)))));
+
     server.registerTool("get_generation", {
         title: "Get generation",
         description: `A job's status, progress and results (each with a download url). With waitSeconds (up to ${MAX_WAIT_SEC}) it waits for the job to finish first, returning early when it does.`,
         inputSchema: {
-            id: z.string().min(1).describe("The job id from generate_video, generate_image or render_video."),
+            id: z.string().min(1).describe("The job id from generate_video, generate_image, generate_speech, render_video or a story tool."),
             waitSeconds: z.number().int().min(0).max(MAX_WAIT_SEC).optional(),
         },
         annotations: readOnly,

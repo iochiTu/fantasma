@@ -257,6 +257,8 @@
     },
     "keyRevoked": "Revoked",
     "keyLive": "Live",
+    "keyExpired": "Expired",
+    "keyExpires": "Expires {{date}}",
     "noLimit": "No cap",
     "purchases": "Purchases",
     "activity": "Staff actions on this account",
