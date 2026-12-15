@@ -146,22 +146,14 @@ test("an agent deletes a file it made over MCP", async () => {
 const library = async (s: Setup) => (await (await s.call("/v1/assets")).json() as { assets: Asset[] }).assets.map((asset) => asset.id);
 const WEEK_MS = 7 * 24 * 60 * 60_000;
 
-test("a temporary upload may be a video clip (the web app's render input); a kept one may not", async () => {
+test("an upload is an image or audio, never a video, kept or temporary", async () => {
     const s = setup();
     const mp4 = new Uint8Array([0, 0, 0, 0x18, ...new TextEncoder().encode("ftypisom"), 0, 0, 2, 0, ...new Array(16).fill(0)]);
-    const post = (query: string) => s.call(`/v1/assets${query}`, { method: "POST", body: mp4, headers: { "Content-Type": "application/octet-stream" } });
-    const kept = await post("");
-    assert.equal(kept.status, 422);
-    const temporary = await post("?keep=false");
-    assert.equal(temporary.status, 201, await temporary.clone().text());
-    const asset = assetSchema.parse((await temporary.json()).asset);
-    assert.deepEqual([asset.kind, asset.contentType], ["video", "video/mp4"]);
+    for (const query of ["", "?keep=false"]) {
+        const sent = await s.call(`/v1/assets${query}`, { method: "POST", body: mp4, headers: { "Content-Type": "application/octet-stream" } });
+        assert.equal(sent.status, 422, `a video upload${query} is refused`);
+    }
     assert.deepEqual(await library(s), []);
-    const m4a = new Uint8Array([0, 0, 0, 0x18, ...new TextEncoder().encode("ftypM4A "), 0, 0, 2, 0, ...new Array(16).fill(0)]);
-    const sent = await s.call("/v1/assets?keep=false", { method: "POST", body: m4a, headers: { "Content-Type": "application/octet-stream" } });
-    assert.equal(sent.status, 201, await sent.clone().text());
-    const audio = assetSchema.parse((await sent.json()).asset);
-    assert.equal(audio.kind, "audio", "an audio brand is still audio");
 });
 
 test("a temporary upload (keep=false) stays out of the Library and is swept when its time is up, never while a job uses it", async () => {

@@ -159,8 +159,6 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Temporary files: a generation with `keep: false`, or an upload to `POST /v1/assets?keep=false`, gets `assets.expires_at`
   (now + `TEMPORARY_FILE_TTL_HOURS`, default a week). It stays out of `GET /v1/assets` (the Library), its client deletes it once
   it has it, and the sweep deletes any left (`deleteExpiredAssets`, skipping files an unfinished job uses). The web app sends both.
-  A temporary upload may also be a video (MP4, MOV, WebM; `sniffVideo`), so the web can send its own clips to a render, and
-  `POST /v1/renders` takes `keep: false` too.
   `PUT /v1/sync/*` streams the body to storage (`putStream`: 1 MiB disk writes, or S3 multipart in `S3_PART_BYTES` parts), so it
   must stay off `bodyLimit`, which buffers bodies without a length; asset uploads are still read whole (moderation, previews).
   Backups and restore drills: `deploy/RESTORE.md`; `pnpm --filter @fantasmai/api restore-check <url> [--source <url>] [--files [N]]`

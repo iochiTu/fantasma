@@ -66,13 +66,13 @@ function shotIn(story: StoryRecord, shotId: string) {
     return { scene, shot };
 }
 
-/** Local files going into a job, as temporary server files (each content once a day). Images are converted if need be. */
-async function upload(ids: string[], kind: "image" | "media" = "image"): Promise<Map<string, string>> {
+/** Local images going into a job, as temporary server files (each content once a day), converted if need be. */
+async function upload(ids: string[]): Promise<Map<string, string>> {
     const uploaded = new Map<string, string>();
     for (const id of ids) {
         if (uploaded.has(id)) continue;
         const blob = await readFile(id);
-        uploaded.set(id, await uploadTemporary(kind === "image" ? await uploadableImage(blob) : blob));
+        uploaded.set(id, await uploadTemporary(await uploadableImage(blob)));
     }
     return uploaded;
 }

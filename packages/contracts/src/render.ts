@@ -120,11 +120,6 @@ export const renderRequestSchema = z.object({
     music: musicBedSchema.optional(),
     /** Send a push notification to the user's phones when the job finishes (the phone sets this for jobs worth waiting for). */
     notify: z.boolean().optional(),
-    /**
-     * false: the client keeps the video itself (the web app keeps its files in the browser). It stays out of the Library and
-     * is deleted once the client has it, or after TEMPORARY_FILE_TTL_HOURS.
-     */
-    keep: z.boolean().optional(),
 });
 export type RenderRequest = z.infer<typeof renderRequestSchema>;
 export type RenderRequestInput = z.input<typeof renderRequestSchema>;

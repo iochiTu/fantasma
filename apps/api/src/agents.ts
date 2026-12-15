@@ -5,7 +5,7 @@ import type { BlobStore } from "./blobs";
 import type { BlobCleanup } from "./cleanup";
 import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
-import { decodeDataUri, imageDimensions, savePreview, sniffAudio, sniffImage, sniffVideo } from "./media";
+import { decodeDataUri, imageDimensions, savePreview, sniffAudio, sniffImage } from "./media";
 import type { RemoteFetcher } from "./remote";
 import type { Renderer } from "./render";
 import type { ApiKeyUsageRow, AssetRow, JobRow, Store } from "./store";
@@ -74,7 +74,7 @@ export function apiKeyMayUse(method: string, path: string): boolean {
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 type AssetDeps = { moderator?: import("./jobs").Moderator; store: Store; blobs: BlobStore; cleanup: Pick<BlobCleanup, "removeNow">; fetchRemote: RemoteFetcher; renderer?: Renderer | null; config: Pick<ApiConfig, "assetQuotaBytes" | "paidAssetQuotaBytes" | "temporaryFileTtlMs">; now?: () => number; log?: Pick<Console, "info" | "error"> };
-type UploadKind = "image" | "audio" | "video";
+type UploadKind = "image" | "audio";
 
 /** Saves files a user (or their agent) sends: images for references or video frames, audio for music beds. */
 export class AssetService {
@@ -83,14 +83,12 @@ export class AssetService {
     /**
      * Stores the bytes as the user's image or audio file, checking the type from the bytes themselves. `apiKeyId`:
      * the key or connected app uploading it, which may then delete it. `keep: false`: the client keeps the file itself,
-     * so it stays out of the Library and is removed after `temporaryFileTtlMs` unless the client deletes it first; such a
-     * file may also be a video (the web app's clips, going into a render).
+     * so it stays out of the Library and is removed after `temporaryFileTtlMs` unless the client deletes it first.
      */
-    async save(userId: string, bytes: Uint8Array, { field = "file", keep = true, kinds = keep ? ["image", "audio"] : ["image", "audio", "video"], apiKeyId }: { field?: string; kinds?: UploadKind[]; apiKeyId?: string; keep?: boolean } = {}): Promise<AssetRow> {
+    async save(userId: string, bytes: Uint8Array, { field = "file", kinds = ["image", "audio"], apiKeyId, keep = true }: { field?: string; kinds?: UploadKind[]; apiKeyId?: string; keep?: boolean } = {}): Promise<AssetRow> {
         const image = kinds.includes("image") ? sniffImage(bytes) : undefined;
         const audio = !image && kinds.includes("audio") ? sniffAudio(bytes) : undefined;
-        const video = !image && !audio && !keep && kinds.includes("video") ? sniffVideo(bytes) : undefined;
-        const type = image ?? audio ?? video;
+        const type = image ?? audio;
         if (!type) throw new ApiError("VALIDATION_FAILED", { [field]: ["unsupported_type"] });
         // A raw upload that is too large reads as the whole body being too large, as before JSON imports existed.
         if (bytes.length > MAX_IMAGE_BYTES) throw new ApiError("VALIDATION_FAILED", { [field === "file" ? "_" : field]: ["too_large"] });
@@ -101,12 +99,12 @@ export class AssetService {
         if (image) await this.deps.moderator?.checkMedia?.(userId, bytes, type.contentType, apiKeyId);
         await this.deps.blobs.put(storageKey, bytes, type.contentType);
         const signal = AbortSignal.timeout(15_000);
-        const measured = image ? null : await this.deps.renderer?.measure?.(bytes, type.contentType, signal).catch(() => null);
-        const size = image ? imageDimensions(bytes) : video && measured?.width && measured.height ? { width: measured.width, height: measured.height } : undefined;
+        const size = image ? imageDimensions(bytes) : undefined;
+        const measured = audio ? await this.deps.renderer?.measure?.(bytes, type.contentType, signal).catch(() => null) : null;
         const durationSec = measured?.durationSec || undefined;
         const thumbnailKey = image ? await savePreview(this.deps, storageKey, bytes, type.contentType, signal) : undefined;
         return this.deps.store.createAsset({
-            id, userId, kind: image ? "image" : video ? "video" : "audio", contentType: type.contentType, storageKey, thumbnailKey, bytes: bytes.length,
+            id, userId, kind: image ? "image" : "audio", contentType: type.contentType, storageKey, thumbnailKey, bytes: bytes.length,
             width: size?.width, height: size?.height, durationSec, source: "upload", parentAssetIds: [], apiKeyId,
             expiresAt: keep ? undefined : new Date((this.deps.now ?? Date.now)() + this.deps.config.temporaryFileTtlMs).toISOString(),
         });

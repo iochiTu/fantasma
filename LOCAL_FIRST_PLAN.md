@@ -58,7 +58,7 @@ only if it allows CORS, or through upstream's local proxy, which cloud mode hide
   exports and restores stories.
 
 Added along the way: until part 3, the animatic and render ran on the server. For that, temporary uploads accepted video
-and `POST /v1/renders` took `keep: false`.
+and `POST /v1/renders` took `keep: false`. Once part 3 shipped nothing used them, and they were removed.
 
 ## 3 · Renders in the browser (#10)
 
@@ -88,8 +88,6 @@ and `POST /v1/renders` took `keep: false`.
 - **Where phone and agent renders run** on the server is still to decide ([IMPROVEMENT_PLAN.md](IMPROVEMENT_PLAN.md),
   "Render load measurements"). It changes infrastructure, so it needs approval.
 - **Backups to the user's own storage** (WebDAV) weren't built.
-- **The stopgap from part 2 has no web caller now.** Temporary video uploads (`sniffVideo`), `keep` on render requests
-  and the `"media"` upload in `takes.ts` were only for server renders of web stories. Remove them, or keep them for agents.
 
 ## Risks accepted
 

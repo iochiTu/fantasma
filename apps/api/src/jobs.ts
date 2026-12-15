@@ -736,7 +736,6 @@ export class JobRunner {
                 jobId: job.id,
                 parentAssetIds: job.parentAssetIds,
                 apiKeyId: job.apiKeyId,
-                expiresAt: this.expiresAt(job),
             });
             if (!stored) {
                 void blobs.delete(storageKey).catch(() => undefined);
