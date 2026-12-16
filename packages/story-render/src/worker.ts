@@ -269,7 +269,7 @@ async function runRender({ schedule, request, videoCodec, output: outputMode, au
             ctx.globalAlpha = 1;
 
             if (request.captions.length) {
-                drawCaptions(ctx, request.captions, timeSec, { width, height, durationSec });
+                drawCaptions(ctx, request.captions, timeSec, { width, height, durationSec, style: request.captionStyle });
             }
 
             await videoSource.add(timeSec, frameDuration);

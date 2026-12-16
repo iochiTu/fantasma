@@ -2,7 +2,10 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { AI_GENERATED_TAG, LOUDNESS_LUFS, RENDER_FPS, STILL_ZOOM, TRUE_PEAK_DB, loudnessGainDb, nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize, renderTimeline, type CaptionCue, type RenderRequest, type StillMotion } from "@fantasmai/contracts";
+import {
+    AI_GENERATED_TAG, LOUDNESS_LUFS, RENDER_FPS, STILL_ZOOM, TRUE_PEAK_DB, loudnessGainDb, nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize,
+    renderTimeline, type CaptionCue, type CaptionPosition, type CaptionSize, type CaptionStyle, type RenderRequest, type StillMotion,
+} from "@fantasmai/contracts";
 import { CONTENT_TYPE_EXTENSIONS } from "./blobs";
 import type { AssetRow } from "./store";
 
@@ -303,15 +306,28 @@ export function assText(text: string): string {
         .replace(/\r\n?|\n/g, "\\N");
 }
 
+const CAPTION_SIZE_FACTORS: Record<CaptionSize, number> = { small: 0.045, medium: 0.06, large: 0.075 };
+const ASS_ALIGNMENTS: Record<CaptionPosition, number> = { bottom: 2, center: 5, top: 8 };
+
+/** Converts `#RRGGBB` to ASS `&H00BBGGRR` color notation. */
+export function hexToAssColor(hex: string): string {
+    const clean = hex.replace("#", "").toUpperCase();
+    return `&H00${clean.slice(4, 6)}${clean.slice(2, 4)}${clean.slice(0, 2)}`;
+}
+
 /**
  * Captions as an ASS subtitle file sized to the output: bold white text with a dark outline, centred near the
  * bottom, higher up on portrait video so it clears the app buttons that TikTok, Reels and Shorts draw there.
  */
-export function captionsToAss(cues: CaptionCue[], { width, height, font, durationSec }: { width: number; height: number; font: string; durationSec: number }): string {
-    const size = Math.round(Math.min(width, height) * 0.06);
+export function captionsToAss(cues: CaptionCue[], { width, height, font, durationSec, style }: { width: number; height: number; font: string; durationSec: number; style?: CaptionStyle }): string {
+    const factor = CAPTION_SIZE_FACTORS[style?.size ?? "medium"];
+    const size = Math.round(Math.min(width, height) * factor);
     const outline = Math.max(2, Math.round(size * 0.08));
     const marginV = Math.round(height * (height > width ? 0.16 : 0.08));
     const marginH = Math.round(width * 0.07);
+    const primaryColor = hexToAssColor(style?.color ?? "#FFFFFF");
+    const outlineColor = hexToAssColor(style?.outlineColor ?? "#101010");
+    const alignment = ASS_ALIGNMENTS[style?.position ?? "bottom"];
     const lines = [...cues]
         .filter((cue) => cue.startSec < durationSec)
         .sort((a, b) => a.startSec - b.startSec)
@@ -326,7 +342,7 @@ export function captionsToAss(cues: CaptionCue[], { width, height, font, duratio
         "",
         "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        `Style: Default,${font.replace(/,/g, " ")},${size},&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,-1,0,0,0,100,100,0,0,1,${outline},1,2,${marginH},${marginH},${marginV},1`,
+        `Style: Default,${font.replace(/,/g, " ")},${size},${primaryColor},&H00FFFFFF,${outlineColor},&H80000000,-1,0,0,0,100,100,0,0,1,${outline},1,${alignment},${marginH},${marginH},${marginV},1`,
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
@@ -563,7 +579,7 @@ export class FfmpegRenderer implements Renderer {
             await writeFile(path.join(dir, "segments.txt"), parts.map((file) => `file '${file}'\n`).join(""));
 
             const captions = request.captions.length ? "captions.ass" : undefined;
-            if (captions) await writeFile(path.join(dir, captions), captionsToAss(request.captions, { width, height, font: this.font, durationSec }));
+            if (captions) await writeFile(path.join(dir, captions), captionsToAss(request.captions, { width, height, font: this.font, durationSec, style: request.captionStyle }));
             const music = request.music && files.get(request.music.assetId);
             if (music && !music.probe.hasAudio) throw new RenderError("the music file has no sound");
 

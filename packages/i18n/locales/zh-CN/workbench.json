@@ -8,6 +8,7 @@
     "main": "主导航",
     "canvas": "画布",
     "create": "创作",
+    "shorts": "短视频",
     "assets": "资产",
     "prompts": "素材",
     "openMenu": "打开导航菜单",
@@ -1647,6 +1648,171 @@
       "remove": "移除并继续",
       "confirmRemove": "这将从这个浏览器中永久移除该账户的画布和文件。如需保留，请先登录该账户并备份。",
       "removing": "正在移除…"
+    },
+    "shorts": {
+      "title": "短视频工作室",
+      "subtitle": "输入主题或关键词，自动完成脚本分镜、AI 画面、旁白配音、背景音乐与样式化字幕成片。",
+      "source": "短视频",
+      "defaultTitle": "未命名短视频",
+      "voiceLabel": "配音",
+      "modeCloudMcp": "云端 · MCP 工作流",
+      "modeOwnKey": "自有密钥 · 本地渠道",
+      "newShort": "新建短视频",
+      "generateButton": "一键生成短视频",
+      "stopPipeline": "停止",
+      "estimatedCost": "预计 {{credits}}",
+      "notFound": "未找到该短视频项目。",
+      "renderingOnServer": "正在通过 MCP 服务端渲染...",
+      "tabs": {
+        "script": "脚本与分镜",
+        "settings": "画面与样式",
+        "preview": "运行与预览"
+      },
+      "languages": {
+        "en": "English",
+        "zh-CN": "简体中文",
+        "es": "Español",
+        "ja": "日本語",
+        "pt-BR": "Português (Brasil)"
+      },
+      "styles": {
+        "cinematic": "电影质感",
+        "energetic": "活力快节奏",
+        "documentary": "纪实风格",
+        "minimal": "极简清新",
+        "anime": "二次元动画",
+        "custom": "自定义"
+      },
+      "sources": {
+        "ai-video": "AI 视频片段",
+        "ai-image": "AI 图片 + 缓动缩放",
+        "library": "资产库 / 本地上传"
+      },
+      "steps": {
+        "script": "脚本分镜",
+        "visuals": "生成画面",
+        "voiceover": "旁白配音",
+        "voiceoverSkipped": "配音（已关闭）",
+        "render": "合成 MP4",
+        "done": "已完成"
+      },
+      "script": {
+        "cardTitle": "主题与脚本",
+        "cardHint": "输入主题或关键词，AI 自动编写开场钩子、分镜画面提示词和字幕文案。",
+        "topicLabel": "主题或关键词",
+        "topicPlaceholder": "例如：为什么晨光能提升专注力，或 3 个东京雨夜街角咖啡馆",
+        "starters": {
+          "morningCoffee": "清晨手冲咖啡仪式感",
+          "nightCity": "雨夜霓虹东京街头漫步",
+          "productivity": "3 个极简深度专注习惯",
+          "cosmos": "靠近黑洞时会发生什么"
+        },
+        "durationLabel": "目标时长",
+        "languageLabel": "脚本与配音语言",
+        "styleLabel": "画面风格",
+        "customStylePlaceholder": "描述画面风格、光影或情绪基调...",
+        "draftButton": "生成脚本",
+        "redraftButton": "重新生成脚本"
+      },
+      "shots": {
+        "title": "分镜列表",
+        "hint": "可编辑画面提示词、字幕、时长，或从资产库替换和上传本地素材。",
+        "videoTitleLabel": "视频标题",
+        "videoTitlePlaceholder": "保存至资产库与导出的标题",
+        "empty": "暂无分镜。点击「生成脚本」或手动添加分镜。",
+        "shotNumber": "分镜 {{number}}",
+        "kind_video": "视频",
+        "kind_image": "图片",
+        "motionZoom": "慢推缩放",
+        "motionNone": "静止",
+        "moveUp": "上移分镜",
+        "moveDown": "下移分镜",
+        "remove": "删除分镜",
+        "promptLabel": "画面提示词",
+        "promptPlaceholder": "用于 AI 生成画面的场景描述...",
+        "captionLabel": "字幕与旁白文案",
+        "captionPlaceholder": "配音朗读及烧录字幕文本...",
+        "makeVisual": "生成画面",
+        "regenVisual": "重新生成",
+        "pickLibrary": "资产库",
+        "upload": "上传",
+        "makeVoice": "生成配音",
+        "regenVoice": "重配音",
+        "add": "添加分镜"
+      },
+      "settings": {
+        "visualsTitle": "视频与素材",
+        "visualsHint": "设置画幅比例、清晰度、画面来源及转场方式。",
+        "aspectLabel": "画幅比例",
+        "resolutionLabel": "分辨率",
+        "sourceLabel": "画面素材来源",
+        "videoModelLabel": "视频模型",
+        "imageModelLabel": "图像模型",
+        "textModelLabel": "脚本文本模型",
+        "speechModelLabel": "配音模型",
+        "crossfadeLabel": "启用平滑叠化转场"
+      },
+      "voiceover": {
+        "title": "AI 旁白配音",
+        "hint": "根据每条分镜的字幕文案生成对应语音。",
+        "enableLabel": "启用 AI 配音"
+      },
+      "bgm": {
+        "title": "背景音乐",
+        "hint": "可选添加背景音乐，并与旁白和片段原声混音。",
+        "pickLibrary": "从资产库选择",
+        "upload": "上传音频",
+        "remove": "移除背景音乐",
+        "volumeLabel": "音乐音量",
+        "duckLabel": "说话时自动压低音乐"
+      },
+      "subtitles": {
+        "title": "字幕样式",
+        "hint": "自定义适合抖音、Reels、Shorts 的烧录字幕位置、大小与颜色。",
+        "enableLabel": "烧录字幕",
+        "positionLabel": "字幕位置",
+        "pos_bottom": "底部",
+        "pos_center": "居中",
+        "pos_top": "顶部",
+        "sizeLabel": "字号大小",
+        "size_small": "小",
+        "size_medium": "中",
+        "size_large": "大",
+        "colorLabel": "文字颜色",
+        "outlineLabel": "描边颜色",
+        "sample": "开场金句预览"
+      },
+      "preview": {
+        "pipelineTitle": "自动化流程",
+        "pipelineHint": "按步骤顺序执行；中断或失败时会保留已生成的分镜与配音。",
+        "canceled": "已停止运行，已完成的分镜素材已保留。",
+        "outputTitle": "成片预览",
+        "empty": "合成后的短视频将在此处展示。",
+        "renderNow": "合成当前分镜",
+        "rerender": "重新合成",
+        "openAssets": "查看资产库",
+        "via_browser": "浏览器合成",
+        "via_mcp-server": "服务端合成",
+        "finishedToast": "短视频已合成并保存至资产库"
+      },
+      "history": {
+        "title": "最近短视频",
+        "empty": "当前浏览器暂无保存的短视频项目。",
+        "delete": "删除短视频",
+        "deleteTitle": "确认删除该短视频？",
+        "deleteBody": "确定要从列表中删除「{{title}}」吗？资产库中已生成的素材不会受影响。"
+      },
+      "errors": {
+        "topicRequired": "请先输入主题或关键词。",
+        "promptRequired": "请先填写该分镜的画面提示词。",
+        "noVisuals": "请至少为 1 个分镜生成或关联画面后再合成。",
+        "pickVisualOnly": "请为分镜选择图片或视频素材。",
+        "pickAudioOnly": "请为背景音乐选择音频素材。",
+        "assetUnavailable": "在资产库中未找到该素材。",
+        "unsupportedFileType": "暂不支持该文件格式。",
+        "bgmTooLarge": "服务端合成时背景音乐文件不能超过 20 MB。",
+        "tooLong": "成片总时长不能超过 {{max}} 秒。"
+      }
     }
   },
   "agent": {

@@ -106,6 +106,21 @@ test("caption metrics, CJK/Latin wrapping, active windows and bottom-up layout m
         { text: "Line one", x: 640, y: 720 - landscape.marginV - landscape.lineHeight },
         { text: "Line two", x: 640, y: 720 - landscape.marginV },
     ]);
+
+    const smallTop = captionMetrics(1280, 720, { size: "small" });
+    assert.equal(smallTop.fontSize, Math.round(720 * 0.045));
+    assert.deepEqual(layoutCaptions(cues, 2, { width: 1280, height: 720, durationSec: 10, style: { position: "top", size: "small" } }, monoMeasure), [
+        { text: "Line one", x: 640, y: smallTop.marginV + smallTop.lineHeight },
+        { text: "Line two", x: 640, y: smallTop.marginV + smallTop.lineHeight * 2 },
+    ]);
+
+    const largeCenter = captionMetrics(1280, 720, { size: "large" });
+    assert.equal(largeCenter.fontSize, Math.round(720 * 0.075));
+    const centerStartY = (720 - 2 * largeCenter.lineHeight) / 2 + largeCenter.lineHeight;
+    assert.deepEqual(layoutCaptions(cues, 2, { width: 1280, height: 720, durationSec: 10, style: { position: "center", size: "large" } }, monoMeasure), [
+        { text: "Line one", x: 640, y: centerStartY },
+        { text: "Line two", x: 640, y: centerStartY + largeCenter.lineHeight },
+    ]);
 });
 
 test("BS.1770 loudness meter, true peak, ducking envelope and gain leveling", () => {

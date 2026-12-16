@@ -1,5 +1,6 @@
 import type { AspectRatio, ModelCatalogEntry } from "./catalog";
-import { snapDuration } from "./shorts";
+import { languageName, snapDuration } from "./shorts";
+export { languageName };
 import {
     SHOT_TRANSITIONS, STORY_LIMITS,
     type Character, type CharacterFields, type CharacterInput, type Location, type LocationFields, type LocationInput,
@@ -215,14 +216,6 @@ const DRAFT_CAST = 6;
 const DRAFT_LOCATIONS = 8;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-
-export function languageName(tag: string): string {
-    try {
-        return new Intl.DisplayNames(["en"], { type: "language" }).of(tag) ?? tag;
-    } catch {
-        return tag;
-    }
-}
 
 /** How many scenes a story of `targetSec` gets: about one per 40 seconds. */
 export const sceneCountFor = (targetSec: number) => clamp(Math.round(targetSec / 40), 1, STORY_LIMITS.maxScenes);

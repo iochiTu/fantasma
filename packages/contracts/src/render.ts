@@ -96,6 +96,26 @@ export const captionCueSchema = z.object({
 }).refine((cue) => cue.endSec > cue.startSec, { message: "END_BEFORE_START", path: ["endSec"] });
 export type CaptionCue = z.infer<typeof captionCueSchema>;
 
+export const CAPTION_POSITIONS = ["bottom", "center", "top"] as const;
+export const captionPositionSchema = z.enum(CAPTION_POSITIONS);
+export type CaptionPosition = z.infer<typeof captionPositionSchema>;
+
+export const CAPTION_SIZES = ["small", "medium", "large"] as const;
+export const captionSizeSchema = z.enum(CAPTION_SIZES);
+export type CaptionSize = z.infer<typeof captionSizeSchema>;
+
+const hexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+
+/** Visual styling for burned-in subtitles. Defaults match the classic centered white text with dark outline. */
+export const captionStyleSchema = z.object({
+    position: captionPositionSchema.default("bottom"),
+    size: captionSizeSchema.default("medium"),
+    color: hexColorSchema.default("#FFFFFF"),
+    outlineColor: hexColorSchema.default("#101010"),
+});
+export type CaptionStyle = z.infer<typeof captionStyleSchema>;
+export type CaptionStyleInput = z.input<typeof captionStyleSchema>;
+
 export const musicBedSchema = z.object({
     /** An audio asset (uploaded MP3, M4A, WAV, AAC or Ogg). It loops if it is shorter than the video. */
     assetId: assetIdSchema,
@@ -127,6 +147,7 @@ export const renderRequestSchema = z.object({
     /** Keep each clip's own sound (silence for clips without any). */
     clipAudio: z.boolean().default(true),
     captions: z.array(captionCueSchema).max(RENDER_LIMITS.captions).default([]),
+    captionStyle: captionStyleSchema.optional(),
     music: musicBedSchema.optional(),
     /** Send a push notification to the user's phones when the job finishes (the phone sets this for jobs worth waiting for). */
     notify: z.boolean().optional(),

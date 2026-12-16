@@ -448,6 +448,17 @@ test("captions become an ASS file in the output's size; text can't act as style 
         "Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,Second",
         "Dialogue: 0,0:00:05.00,0:00:06.00,Default,,0,0,0,,Runs over",
     ]);
+
+    const styledTop = captionsToAss([{ text: "Hook", startSec: 0, endSec: 2 }], {
+        width: 720, height: 1280, font: "Noto Sans CJK SC", durationSec: 5,
+        style: { position: "top", size: "large", color: "#FFE600", outlineColor: "#001122" },
+    });
+    assert.match(styledTop, /Style: Default,Noto Sans CJK SC,54,&H0000E6FF,&H00FFFFFF,&H00221100,&H80000000,-1,0,0,0,100,100,0,0,1,4,1,8,/);
+    const styledCenter = captionsToAss([{ text: "Mid", startSec: 0, endSec: 2 }], {
+        width: 720, height: 1280, font: "Noto Sans CJK SC", durationSec: 5,
+        style: { position: "center", size: "small", color: "#FFFFFF", outlineColor: "#101010" },
+    });
+    assert.match(styledCenter, /Style: Default,Noto Sans CJK SC,32,&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,-1,0,0,0,100,100,0,0,1,3,1,5,/);
 });
 
 test("ffprobe output: the video track's length wins over the file's", () => {

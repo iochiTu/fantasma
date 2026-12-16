@@ -8,6 +8,7 @@
     "main": "Main navigation",
     "canvas": "Canvas",
     "create": "Create",
+    "shorts": "Shorts",
     "assets": "Assets",
     "prompts": "Inspiration",
     "openMenu": "Open navigation menu",
@@ -1700,6 +1701,171 @@
       "remove": "Remove it and continue",
       "confirmRemove": "This removes that account's canvases and files from this browser for good. To keep them, sign in as that account and back them up first.",
       "removing": "Removing…"
+    },
+    "shorts": {
+      "title": "Shorts Studio",
+      "subtitle": "Turn a topic or keyword into a vertical social short with scripted shots, AI visuals, voiceover, music, and styled subtitles.",
+      "source": "Shorts",
+      "defaultTitle": "Untitled short",
+      "voiceLabel": "Voiceover",
+      "modeCloudMcp": "Cloud · MCP workflow",
+      "modeOwnKey": "Own-key · Local channels",
+      "newShort": "New short",
+      "generateButton": "Generate short video",
+      "stopPipeline": "Stop",
+      "estimatedCost": "Est. {{credits}}",
+      "notFound": "This short project was not found.",
+      "renderingOnServer": "Rendering via MCP server...",
+      "tabs": {
+        "script": "Script & Shots",
+        "settings": "Video & Style",
+        "preview": "Run & Preview"
+      },
+      "languages": {
+        "en": "English",
+        "zh-CN": "Simplified Chinese",
+        "es": "Spanish",
+        "ja": "Japanese",
+        "pt-BR": "Portuguese (Brazil)"
+      },
+      "styles": {
+        "cinematic": "Cinematic",
+        "energetic": "Energetic",
+        "documentary": "Documentary",
+        "minimal": "Minimal",
+        "anime": "Anime",
+        "custom": "Custom"
+      },
+      "sources": {
+        "ai-video": "AI Video Clips",
+        "ai-image": "AI Images + Ken Burns",
+        "library": "Library / Uploads"
+      },
+      "steps": {
+        "script": "Script",
+        "visuals": "Visuals",
+        "voiceover": "Voiceover",
+        "voiceoverSkipped": "Voiceover (off)",
+        "render": "Render MP4",
+        "done": "Ready"
+      },
+      "script": {
+        "cardTitle": "Topic & Script",
+        "cardHint": "Enter a topic or keyword. AI writes the hook, shots, visual prompts, and captions.",
+        "topicLabel": "Topic or keyword",
+        "topicPlaceholder": "e.g. Why morning sunlight boosts focus, or 3 cozy Tokyo alley coffee shops",
+        "starters": {
+          "morningCoffee": "Morning pour-over coffee ritual",
+          "nightCity": "Rainy neon cyberpunk Tokyo walk",
+          "productivity": "3 minimalist habits for deep focus",
+          "cosmos": "What happens near a black hole"
+        },
+        "durationLabel": "Target length",
+        "languageLabel": "Script & voice language",
+        "styleLabel": "Visual style",
+        "customStylePlaceholder": "Describe visual style, lighting, or mood...",
+        "draftButton": "Draft script",
+        "redraftButton": "Regenerate script"
+      },
+      "shots": {
+        "title": "Shots & Scenes",
+        "hint": "Edit visual prompts, captions, durations, or swap in files from your Library.",
+        "videoTitleLabel": "Video title",
+        "videoTitlePlaceholder": "Title shown in Assets and exports",
+        "empty": "No shots yet. Click Draft script or add shots manually below.",
+        "shotNumber": "Shot {{number}}",
+        "kind_video": "Video",
+        "kind_image": "Image",
+        "motionZoom": "Slow zoom",
+        "motionNone": "Static",
+        "moveUp": "Move shot up",
+        "moveDown": "Move shot down",
+        "remove": "Remove shot",
+        "promptLabel": "Visual prompt",
+        "promptPlaceholder": "Visual scene description for AI generation...",
+        "captionLabel": "Caption & narration",
+        "captionPlaceholder": "Spoken line & burned-in subtitle text...",
+        "makeVisual": "Make visual",
+        "regenVisual": "Regenerate",
+        "pickLibrary": "Library",
+        "upload": "Upload",
+        "makeVoice": "Make voice",
+        "regenVoice": "Redo voice",
+        "add": "Add shot"
+      },
+      "settings": {
+        "visualsTitle": "Video & Visuals",
+        "visualsHint": "Choose frame ratio, quality, visual generator source, and transitions.",
+        "aspectLabel": "Aspect ratio",
+        "resolutionLabel": "Resolution",
+        "sourceLabel": "Visual material source",
+        "videoModelLabel": "Video model",
+        "imageModelLabel": "Image model",
+        "textModelLabel": "Script text model",
+        "speechModelLabel": "Voiceover model",
+        "crossfadeLabel": "Smooth crossfade transitions"
+      },
+      "voiceover": {
+        "title": "AI Voiceover",
+        "hint": "Generate narration audio per shot from each caption line.",
+        "enableLabel": "Enable AI voiceover"
+      },
+      "bgm": {
+        "title": "Background Music",
+        "hint": "Optional music bed mixed beneath voiceover and clip sound.",
+        "pickLibrary": "Pick from Library",
+        "upload": "Upload audio",
+        "remove": "Remove background music",
+        "volumeLabel": "Music volume",
+        "duckLabel": "Duck music under voiceover"
+      },
+      "subtitles": {
+        "title": "Subtitles",
+        "hint": "Customize burned-in captions for TikTok, Reels, and YouTube Shorts.",
+        "enableLabel": "Burn in subtitles",
+        "positionLabel": "Position",
+        "pos_bottom": "Bottom",
+        "pos_center": "Center",
+        "pos_top": "Top",
+        "sizeLabel": "Size",
+        "size_small": "Small",
+        "size_medium": "Medium",
+        "size_large": "Large",
+        "colorLabel": "Text color",
+        "outlineLabel": "Outline color",
+        "sample": "Hook line here"
+      },
+      "preview": {
+        "pipelineTitle": "Automated Workflow",
+        "pipelineHint": "Steps run sequentially and keep completed shots on pause or error.",
+        "canceled": "Generation stopped. Completed shots were kept.",
+        "outputTitle": "Video Preview",
+        "empty": "Your rendered short video will appear here.",
+        "renderNow": "Render current shots",
+        "rerender": "Re-render",
+        "openAssets": "Open Assets",
+        "via_browser": "Browser render",
+        "via_mcp-server": "Server render",
+        "finishedToast": "Short video rendered and saved to Assets"
+      },
+      "history": {
+        "title": "Recent Shorts",
+        "empty": "No shorts saved in this browser yet.",
+        "delete": "Delete short",
+        "deleteTitle": "Delete this short?",
+        "deleteBody": "Delete “{{title}}” from your shorts list? Generated clips in Assets are kept."
+      },
+      "errors": {
+        "topicRequired": "Enter a topic or keyword first.",
+        "promptRequired": "Enter a visual prompt for this shot first.",
+        "noVisuals": "Generate or attach at least one visual clip or image before rendering.",
+        "pickVisualOnly": "Please choose an image or video asset for this shot.",
+        "pickAudioOnly": "Please choose an audio asset for background music.",
+        "assetUnavailable": "Could not locate that asset in your Library.",
+        "unsupportedFileType": "That file type is not supported here.",
+        "bgmTooLarge": "Background music file must be 20 MB or smaller for server rendering.",
+        "tooLong": "Total video length cannot exceed {{max}} seconds."
+      }
     }
   },
   "agent": {

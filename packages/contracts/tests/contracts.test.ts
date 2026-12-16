@@ -124,6 +124,12 @@ test("renders: length from trimmed clips, one credit per started 10 s, output si
     assert.deepEqual(renderSize("1:1", "720p"), { width: 720, height: 720 });
     assert.deepEqual([nearestAspectRatio(1920, 1080), nearestAspectRatio(720, 1280), nearestAspectRatio(1000, 1100)], ["16:9", "9:16", "1:1"]);
     assert.equal(renderRequestSchema.safeParse({ kind: "render", clips: [{ assetId: "a", startSec: 4, endSec: 3 }] }).success, false);
+    const styled = renderRequestSchema.parse({
+        kind: "render",
+        clips: [{ assetId: "a" }],
+        captionStyle: { position: "top", size: "large", color: "#FFE600" },
+    });
+    assert.deepEqual(styled.captionStyle, { position: "top", size: "large", color: "#FFE600", outlineColor: "#101010" });
 });
 
 test("shorts: lengths snap to what the model makes; captions follow the clips; the render joins them", async () => {

@@ -8,6 +8,7 @@
     "main": "Navegación principal",
     "canvas": "Lienzo",
     "create": "Crear",
+    "shorts": "Cortos",
     "assets": "Recursos",
     "prompts": "Inspiración",
     "openMenu": "Abrir menú de navegación",
@@ -1700,6 +1701,171 @@
       "remove": "Eliminarlo y continuar",
       "confirmRemove": "Esto elimina para siempre de este navegador los lienzos y archivos de esa cuenta. Para conservarlos, inicia sesión con esa cuenta y haz una copia primero.",
       "removing": "Eliminando…"
+    },
+    "shorts": {
+      "title": "Estudio de Cortos",
+      "subtitle": "Convierte un tema o palabra clave en un video vertical con guion, visuales con IA, locución, música y subtítulos personalizados.",
+      "source": "Cortos",
+      "defaultTitle": "Corto sin título",
+      "voiceLabel": "Locución",
+      "modeCloudMcp": "Nube · flujo MCP",
+      "modeOwnKey": "Clave propia · canales locales",
+      "newShort": "Nuevo corto",
+      "generateButton": "Generar video corto",
+      "stopPipeline": "Detener",
+      "estimatedCost": "Est. {{credits}}",
+      "notFound": "No se encontró este proyecto de corto.",
+      "renderingOnServer": "Renderizando mediante el servidor MCP...",
+      "tabs": {
+        "script": "Guion y tomas",
+        "settings": "Video y estilo",
+        "preview": "Ejecutar y ver"
+      },
+      "languages": {
+        "en": "Inglés",
+        "zh-CN": "Chino simplificado",
+        "es": "Español",
+        "ja": "Japonés",
+        "pt-BR": "Portugués (Brasil)"
+      },
+      "styles": {
+        "cinematic": "Cinematográfico",
+        "energetic": "Dinámico",
+        "documentary": "Documental",
+        "minimal": "Minimalista",
+        "anime": "Anime",
+        "custom": "Personalizado"
+      },
+      "sources": {
+        "ai-video": "Clips de video IA",
+        "ai-image": "Imágenes IA + Ken Burns",
+        "library": "Biblioteca / Archivos"
+      },
+      "steps": {
+        "script": "Guion",
+        "visuals": "Visuales",
+        "voiceover": "Locución",
+        "voiceoverSkipped": "Locución (desactivada)",
+        "render": "Renderizar MP4",
+        "done": "Listo"
+      },
+      "script": {
+        "cardTitle": "Tema y guion",
+        "cardHint": "Escribe un tema o palabra clave. La IA redacta el gancho, las tomas, los prompts visuales y los subtítulos.",
+        "topicLabel": "Tema o palabra clave",
+        "topicPlaceholder": "ej. Por qué la luz de la mañana mejora el enfoque, o 3 cafeterías acogedoras en Tokio",
+        "starters": {
+          "morningCoffee": "Ritual matutino de café de filtro",
+          "nightCity": "Paseo nocturno bajo la lluvia neón en Tokio",
+          "productivity": "3 hábitos minimalistas para concentración profunda",
+          "cosmos": "Qué ocurre cerca de un agujero negro"
+        },
+        "durationLabel": "Duración objetivo",
+        "languageLabel": "Idioma del guion y voz",
+        "styleLabel": "Estilo visual",
+        "customStylePlaceholder": "Describe el estilo visual, iluminación o atmósfera...",
+        "draftButton": "Redactar guion",
+        "redraftButton": "Regenerar guion"
+      },
+      "shots": {
+        "title": "Tomas y escenas",
+        "hint": "Edita prompts, subtítulos, duraciones o sustituye por archivos de tu Biblioteca.",
+        "videoTitleLabel": "Título del video",
+        "videoTitlePlaceholder": "Título mostrado en Recursos y exportaciones",
+        "empty": "Aún no hay tomas. Pulsa Redactar guion o agrega tomas manualmente.",
+        "shotNumber": "Toma {{number}}",
+        "kind_video": "Video",
+        "kind_image": "Imagen",
+        "motionZoom": "Zoom lento",
+        "motionNone": "Estática",
+        "moveUp": "Subir toma",
+        "moveDown": "Bajar toma",
+        "remove": "Eliminar toma",
+        "promptLabel": "Prompt visual",
+        "promptPlaceholder": "Descripción visual de la escena para la IA...",
+        "captionLabel": "Subtítulo y narración",
+        "captionPlaceholder": "Texto hablado y subtítulo incrustado...",
+        "makeVisual": "Crear visual",
+        "regenVisual": "Regenerar",
+        "pickLibrary": "Biblioteca",
+        "upload": "Subir",
+        "makeVoice": "Crear voz",
+        "regenVoice": "Rehacer voz",
+        "add": "Agregar toma"
+      },
+      "settings": {
+        "visualsTitle": "Video y visuales",
+        "visualsHint": "Elige formato, calidad, origen visual y transiciones.",
+        "aspectLabel": "Relación de aspecto",
+        "resolutionLabel": "Resolución",
+        "sourceLabel": "Origen del material visual",
+        "videoModelLabel": "Modelo de video",
+        "imageModelLabel": "Modelo de imagen",
+        "textModelLabel": "Modelo de guion",
+        "speechModelLabel": "Modelo de voz",
+        "crossfadeLabel": "Transiciones suaves con fundido cruzado"
+      },
+      "voiceover": {
+        "title": "Locución con IA",
+        "hint": "Genera audio narrado por toma a partir de cada línea de subtítulo.",
+        "enableLabel": "Activar locución con IA"
+      },
+      "bgm": {
+        "title": "Música de fondo",
+        "hint": "Pista musical opcional mezclada bajo la locución y el sonido de los clips.",
+        "pickLibrary": "Elegir de la Biblioteca",
+        "upload": "Subir audio",
+        "remove": "Quitar música de fondo",
+        "volumeLabel": "Volumen de la música",
+        "duckLabel": "Atenuar música al hablar"
+      },
+      "subtitles": {
+        "title": "Subtítulos",
+        "hint": "Personaliza los subtítulos incrustados para TikTok, Reels y Shorts.",
+        "enableLabel": "Incrustar subtítulos",
+        "positionLabel": "Posición",
+        "pos_bottom": "Abajo",
+        "pos_center": "Centro",
+        "pos_top": "Arriba",
+        "sizeLabel": "Tamaño",
+        "size_small": "Pequeño",
+        "size_medium": "Mediano",
+        "size_large": "Grande",
+        "colorLabel": "Color del texto",
+        "outlineLabel": "Color del contorno",
+        "sample": "Gancho de ejemplo"
+      },
+      "preview": {
+        "pipelineTitle": "Flujo automatizado",
+        "pipelineHint": "Los pasos se ejecutan en orden y conservan las tomas listas si se detiene o falla.",
+        "canceled": "Generación detenida. Las tomas completadas se conservaron.",
+        "outputTitle": "Vista previa del video",
+        "empty": "Tu video corto renderizado aparecerá aquí.",
+        "renderNow": "Renderizar tomas actuales",
+        "rerender": "Volver a renderizar",
+        "openAssets": "Abrir Recursos",
+        "via_browser": "Render en navegador",
+        "via_mcp-server": "Render en servidor",
+        "finishedToast": "Corto renderizado y guardado en Recursos"
+      },
+      "history": {
+        "title": "Cortos recientes",
+        "empty": "Aún no hay cortos guardados en este navegador.",
+        "delete": "Eliminar corto",
+        "deleteTitle": "¿Eliminar este corto?",
+        "deleteBody": "¿Eliminar “{{title}}” de la lista de cortos? Los clips en Recursos se conservan."
+      },
+      "errors": {
+        "topicRequired": "Escribe primero un tema o palabra clave.",
+        "promptRequired": "Escribe primero un prompt visual para esta toma.",
+        "noVisuals": "Genera o adjunta al menos un clip o imagen antes de renderizar.",
+        "pickVisualOnly": "Elige una imagen o video para esta toma.",
+        "pickAudioOnly": "Elige un archivo de audio para la música de fondo.",
+        "assetUnavailable": "No se pudo encontrar ese recurso en tu Biblioteca.",
+        "unsupportedFileType": "Ese tipo de archivo no es compatible aquí.",
+        "bgmTooLarge": "La música de fondo debe pesar 20 MB o menos para renderizar en servidor.",
+        "tooLong": "La duración total no puede superar los {{max}} segundos."
+      }
     }
   },
   "agent": {

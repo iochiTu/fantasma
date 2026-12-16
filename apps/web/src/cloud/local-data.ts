@@ -12,7 +12,8 @@ const CLEAR_KEY = "fantasmai:clearLocalData";
  * stories/local-store.ts, not imported so startup stays light); used when the browser can't list them.
  */
 const STORIES_DATABASE = "fantasmai-stories";
-const KNOWN_DATABASES = ["infinite-canvas-v1", "infinite-canvas-v1-plugins", "infinite-canvas-v1-plugin-files", STORIES_DATABASE];
+const SHORTS_DATABASE = "fantasmai-shorts";
+const KNOWN_DATABASES = ["infinite-canvas-v1", "infinite-canvas-v1-plugins", "infinite-canvas-v1-plugin-files", STORIES_DATABASE, SHORTS_DATABASE];
 
 function stored(key: string) {
     try { return localStorage.getItem(key); } catch { return null; }
@@ -27,7 +28,7 @@ function store(key: string, value: string | null) {
 
 async function databaseNames(): Promise<string[]> {
     try {
-        const names = (await indexedDB.databases()).map(({ name }) => name).filter((name): name is string => Boolean(name?.startsWith("infinite-canvas") || name === STORIES_DATABASE));
+        const names = (await indexedDB.databases()).map(({ name }) => name).filter((name): name is string => Boolean(name?.startsWith("infinite-canvas") || name === STORIES_DATABASE || name === SHORTS_DATABASE));
         return [...new Set([...names, ...KNOWN_DATABASES])];
     } catch {
         return KNOWN_DATABASES;

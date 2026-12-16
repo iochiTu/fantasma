@@ -260,7 +260,7 @@ test("an agent makes media over MCP with an API key", async () => {
 
     const tools = (await client.listTools()).tools.map((tool) => tool.name).sort();
     assert.deepEqual(tools, [
-        "cancel_generation", "delete_asset", "estimate_cost", "generate_image", "generate_speech", "generate_video", "get_account", "get_generation", "get_story",
+        "cancel_generation", "delete_asset", "draft_short", "estimate_cost", "generate_image", "generate_speech", "generate_video", "get_account", "get_generation", "get_story",
         "list_generations", "list_models", "list_stories", "make_story_clip", "make_story_keyframe", "make_story_voice_line", "render_story", "render_story_animatic",
         "render_video", "upload_audio", "upload_image",
     ]);
@@ -428,4 +428,34 @@ test("an agent reads speech and stories over MCP: it reads stories and makes the
     assert.equal((await read()).version, lined.version);
     const missing = await client.callTool({ name: "make_story_clip", arguments: { storyId: created.id, shotId: "sh_nope" } }) as Call<never>;
     assert.equal(JSON.parse(missing.content[0].text).error.code, "NOT_FOUND");
+
+    // draft_short + upgraded render_video (still image, voiceover, crossfade, captionStyle, music.duck).
+    const drafted = await call<{ draft: { title: string; shots: { prompt: string; caption: string; durationSec: number }[] } }>("draft_short", {
+        idea: "city cat at night", targetSec: 20, aspectRatio: "9:16", style: "neon noir",
+    });
+    assert.ok(drafted.draft.shots.length >= 3);
+    const renderedShort = await call<{ job: GenerationJob }>("render_video", {
+        title: "Short with still & voice",
+        aspectRatio: "9:16",
+        clips: [
+            { assetId: keyed.keyframeAssetId!, durationSec: 4, motion: "zoom_in", voiceAssetId: keyed.voiceAssetId! },
+            { assetId: keyed.keyframeAssetId!, durationSec: 3, motion: "none", crossfade: true },
+        ],
+        captions: [{ text: "Night walk", startSec: 0, endSec: 2 }],
+        captionStyle: { position: "top", size: "large", color: "#FFE600", outlineColor: "#101010" },
+        music: { assetId: keyed.voiceAssetId!, volume: 0.2, duck: true },
+        renderOn: "server",
+    });
+    assert.equal(renderedShort.job.kind, "render");
+    assert.equal(renderedShort.job.heldCredits, 1);
+
+    // Direct stateless POST /mcp tools/call without prior initialize (as used by the web Shorts studio).
+    const directRes = await s.call("/mcp", {
+        method: "POST",
+        headers: { Accept: "application/json, text/event-stream" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "draft_short", arguments: { idea: "morning coffee", targetSec: 15 } } }),
+    });
+    assert.equal(directRes.status, 200, await directRes.clone().text());
+    const directJson = await directRes.json() as { result?: { structuredContent?: { draft?: { shots?: unknown[] } } } };
+    assert.ok((directJson.result?.structuredContent?.draft?.shots?.length ?? 0) >= 3);
 });

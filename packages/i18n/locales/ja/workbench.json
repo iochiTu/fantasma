@@ -8,6 +8,7 @@
     "main": "メインナビゲーション",
     "canvas": "キャンバス",
     "create": "つくる",
+    "shorts": "ショート動画",
     "assets": "アセット",
     "prompts": "インスピレーション",
     "openMenu": "ナビゲーションメニューを開く",
@@ -1647,6 +1648,171 @@
       "remove": "削除して続行",
       "confirmRemove": "そのアカウントのキャンバスとファイルをこのブラウザから完全に削除します。残したい場合は、先にそのアカウントでサインインしてバックアップしてください。",
       "removing": "削除しています…"
+    },
+    "shorts": {
+      "title": "ショート動画スタジオ",
+      "subtitle": "トピックやキーワードから、台本・AI映像・ナレーション・BGM・スタイル付き字幕まで自動でショート動画を生成します。",
+      "source": "ショート動画",
+      "defaultTitle": "無題のショート動画",
+      "voiceLabel": "ナレーション",
+      "modeCloudMcp": "クラウド · MCP ワークフロー",
+      "modeOwnKey": "独自キー · ローカルチャネル",
+      "newShort": "新規ショート",
+      "generateButton": "ショート動画を生成",
+      "stopPipeline": "停止",
+      "estimatedCost": "推定 {{credits}}",
+      "notFound": "このショート動画プロジェクトが見つかりません。",
+      "renderingOnServer": "MCP サーバーでレンダリング中...",
+      "tabs": {
+        "script": "台本とカット",
+        "settings": "映像とスタイル",
+        "preview": "実行とプレビュー"
+      },
+      "languages": {
+        "en": "英語",
+        "zh-CN": "簡体字中国語",
+        "es": "スペイン語",
+        "ja": "日本語",
+        "pt-BR": "ポルトガル語（ブラジル）"
+      },
+      "styles": {
+        "cinematic": "シネマティック",
+        "energetic": "エネルギッシュ",
+        "documentary": "ドキュメンタリー",
+        "minimal": "ミニマル",
+        "anime": "アニメ",
+        "custom": "カスタム"
+      },
+      "sources": {
+        "ai-video": "AI 動画クリップ",
+        "ai-image": "AI 画像 + ケンバーンズ",
+        "library": "アセット / アップロード"
+      },
+      "steps": {
+        "script": "台本",
+        "visuals": "映像生成",
+        "voiceover": "音声生成",
+        "voiceoverSkipped": "音声（オフ）",
+        "render": "MP4 書き出し",
+        "done": "完了"
+      },
+      "script": {
+        "cardTitle": "トピックと台本",
+        "cardHint": "トピックやキーワードを入力すると、AIが冒頭フック、カット構成、映像プロンプト、字幕を作成します。",
+        "topicLabel": "トピックまたはキーワード",
+        "topicPlaceholder": "例：朝の太陽が集中力を高める理由、雨の東京路地裏カフェ3選",
+        "starters": {
+          "morningCoffee": "朝のハンドドリップコーヒー習慣",
+          "nightCity": "雨とネオンの夜の東京散歩",
+          "productivity": "深い集中を生む3つのミニマル習慣",
+          "cosmos": "ブラックホールに近づくと何が起きるか"
+        },
+        "durationLabel": "目標の長さ",
+        "languageLabel": "台本と音声の言語",
+        "styleLabel": "映像スタイル",
+        "customStylePlaceholder": "映像スタイルや照明、雰囲気を入力...",
+        "draftButton": "台本を作成",
+        "redraftButton": "台本を再生成"
+      },
+      "shots": {
+        "title": "カット一覧",
+        "hint": "映像プロンプト・字幕・長さを編集したり、アセットから素材を差し替えたりできます。",
+        "videoTitleLabel": "動画タイトル",
+        "videoTitlePlaceholder": "アセットや書き出し時に表示されるタイトル",
+        "empty": "まだカットがありません。「台本を作成」を押すか手動で追加してください。",
+        "shotNumber": "カット {{number}}",
+        "kind_video": "動画",
+        "kind_image": "画像",
+        "motionZoom": "ゆっくりズーム",
+        "motionNone": "静止",
+        "moveUp": "上へ移動",
+        "moveDown": "下へ移動",
+        "remove": "カットを削除",
+        "promptLabel": "映像プロンプト",
+        "promptPlaceholder": "AI生成用のシーン描写...",
+        "captionLabel": "字幕・ナレーション",
+        "captionPlaceholder": "読み上げと焼き込み字幕のテキスト...",
+        "makeVisual": "映像を生成",
+        "regenVisual": "再生成",
+        "pickLibrary": "アセット",
+        "upload": "アップロード",
+        "makeVoice": "音声を作成",
+        "regenVoice": "音声を再生成",
+        "add": "カットを追加"
+      },
+      "settings": {
+        "visualsTitle": "映像と素材",
+        "visualsHint": "アスペクト比、解像度、素材の生成方法、トランジションを設定します。",
+        "aspectLabel": "アスペクト比",
+        "resolutionLabel": "解像度",
+        "sourceLabel": "映像ソース",
+        "videoModelLabel": "動画モデル",
+        "imageModelLabel": "画像モデル",
+        "textModelLabel": "台本テキストモデル",
+        "speechModelLabel": "音声モデル",
+        "crossfadeLabel": "滑らかなクロスフェード切り替え"
+      },
+      "voiceover": {
+        "title": "AI ナレーション",
+        "hint": "各カットの字幕テキストから音声を生成します。",
+        "enableLabel": "AI ナレーションを有効にする"
+      },
+      "bgm": {
+        "title": "BGM",
+        "hint": "ナレーションやクリップ音声の後ろに流す背景音楽を設定できます。",
+        "pickLibrary": "アセットから選択",
+        "upload": "音声をアップロード",
+        "remove": "BGM を削除",
+        "volumeLabel": "BGM 音量",
+        "duckLabel": "話し声に合わせて BGM を下げる"
+      },
+      "subtitles": {
+        "title": "字幕スタイル",
+        "hint": "TikTok、Reels、YouTube Shorts 向けに焼き込み字幕の位置・サイズ・色を調整します。",
+        "enableLabel": "字幕を焼き込む",
+        "positionLabel": "位置",
+        "pos_bottom": "下",
+        "pos_center": "中央",
+        "pos_top": "上",
+        "sizeLabel": "サイズ",
+        "size_small": "小",
+        "size_medium": "中",
+        "size_large": "大",
+        "colorLabel": "文字色",
+        "outlineLabel": "縁取り色",
+        "sample": "冒頭フックの表示例"
+      },
+      "preview": {
+        "pipelineTitle": "自動ワークフロー",
+        "pipelineHint": "各ステップを順番に実行し、停止やエラー時も生成済みカットを保持します。",
+        "canceled": "生成を停止しました。完了済みのカットは保持されています。",
+        "outputTitle": "動画プレビュー",
+        "empty": "書き出されたショート動画がここに表示されます。",
+        "renderNow": "現在のカットで書き出し",
+        "rerender": "再書き出し",
+        "openAssets": "アセットを開く",
+        "via_browser": "ブラウザ書き出し",
+        "via_mcp-server": "サーバー書き出し",
+        "finishedToast": "ショート動画を書き出してアセットに保存しました"
+      },
+      "history": {
+        "title": "最近のショート",
+        "empty": "このブラウザに保存されたショート動画はまだありません。",
+        "delete": "ショートを削除",
+        "deleteTitle": "このショートを削除しますか？",
+        "deleteBody": "リストから「{{title}}」を削除しますか？アセット内のクリップは残ります。"
+      },
+      "errors": {
+        "topicRequired": "先にトピックまたはキーワードを入力してください。",
+        "promptRequired": "先にこのカットの映像プロンプトを入力してください。",
+        "noVisuals": "書き出し前に少なくとも1つの動画または画像を生成・設定してください。",
+        "pickVisualOnly": "このカットには画像または動画アセットを選択してください。",
+        "pickAudioOnly": "BGM には音声アセットを選択してください。",
+        "assetUnavailable": "ライブラリからそのアセットを見つけられませんでした。",
+        "unsupportedFileType": "このファイル形式には対応していません。",
+        "bgmTooLarge": "サーバー書き出し用の BGM ファイルは 20 MB 以下にしてください。",
+        "tooLong": "動画の合計時間は {{max}} 秒以内にしてください。"
+      }
     }
   },
   "agent": {

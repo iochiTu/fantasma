@@ -3,7 +3,7 @@ import { idempotencyKeySchema } from "./agents";
 import { aspectRatioSchema, type AspectRatio } from "./catalog";
 import { apiErrorCodeSchema } from "./errors";
 import { videoGenerationRequestSchema } from "./generation";
-import { RENDER_LIMITS, type CaptionCue, type RenderRequestInput } from "./render";
+import { RENDER_LIMITS, renderTimeline, type CaptionCue, type RenderRequestInput } from "./render";
 
 /**
  * Short Story (PLAN.md §6.2): an idea becomes 3–8 shots drafted by a text model, each shot becomes one clip,
@@ -32,6 +32,8 @@ export const shortDraftRequestSchema = z.object({
     contentLocale: z.string().min(2).max(35).optional(),
     /** The video model the clips will use: shot lengths are snapped to the lengths it can make. */
     videoModelId: z.string().min(1).optional(),
+    /** Optional visual and narrative style direction for the short script. */
+    style: z.string().trim().max(200).optional(),
 });
 export type ShortDraftRequest = z.infer<typeof shortDraftRequestSchema>;
 
@@ -126,6 +128,104 @@ export function shortCaptions(clips: readonly Pick<ShortClip, "durationSec" | "c
 }
 
 const round = (value: number) => Math.round(value * 100) / 100;
+
+export function languageName(tag: string): string {
+    try {
+        return new Intl.DisplayNames(["en"], { type: "language" }).of(tag) ?? tag;
+    } catch {
+        return tag;
+    }
+}
+
+export const SHORT_CAMERAS = [
+    "wide establishing shot",
+    "medium shot",
+    "close-up",
+    "tracking shot",
+    "low-angle shot",
+    "over-the-shoulder shot",
+    "aerial shot",
+    "slow push-in",
+] as const;
+
+/** The instructions for the text model. Prompts stay in English (video models follow it best); captions don't. */
+export function shortDraftPrompt(request: ShortDraftRequest & { contentLocale: string }, durations: readonly number[]): string {
+    const language = languageName(request.contentLocale);
+    const shots = Math.min(SHORT_LIMITS.maxShots, Math.max(SHORT_LIMITS.minShots, Math.round(request.targetSec / 6)));
+    return [
+        "You are a director of short social videos (TikTok, Reels, Shorts).",
+        `Turn the user's idea into a ${request.aspectRatio} video of about ${request.targetSec} seconds, made of ${SHORT_LIMITS.minShots}-${SHORT_LIMITS.maxShots} shots (around ${shots}).`,
+        "Reply with JSON only, no prose: {\"title\": string, \"shots\": [{\"prompt\": string, \"caption\": string, \"durationSec\": number}]}.",
+        "Rules:",
+        "- The first shot is a hook that makes people stop scrolling; the last one lands the point or the punchline.",
+        "- prompt: in English, one or two sentences for an AI video model: subject, action, setting, lighting and camera movement.",
+        "  Each prompt stands alone: describe recurring characters and places again in full, never \"same as before\". No on-screen text in prompts.",
+        `- caption: in ${language}, at most ${SHORT_LIMITS.captionChars} characters, the on-screen line for that shot (story, dialogue or punchline). May be empty.`,
+        `- durationSec: one of ${durations.join(", ")}. The total should be close to ${request.targetSec}.`,
+        `- title: in ${language}, at most 60 characters.`,
+        ...(request.style?.trim() ? [`- Visual & narrative style: ${request.style.trim()}.`] : []),
+        "Never include real people's names or likenesses, or anything sexual, hateful or violent.",
+    ].join("\n");
+}
+
+/** The JSON object in a model's reply (fenced or not), checked and tidied: overlong captions cut, extra shots dropped. */
+export function parseShortDraft(reply: string, durations: readonly number[]): ShortDraft | null {
+    const start = reply.indexOf("{"), end = reply.lastIndexOf("}");
+    if (start < 0 || end <= start) return null;
+    let json: unknown;
+    try {
+        json = JSON.parse(reply.slice(start, end + 1));
+    } catch {
+        return null;
+    }
+    if (!json || typeof json !== "object") return null;
+    const raw = json as { title?: unknown; shots?: unknown };
+    const shots = Array.isArray(raw.shots) ? raw.shots.slice(0, SHORT_LIMITS.maxShots).map((shot: Record<string, unknown>) => ({
+        prompt: typeof shot?.prompt === "string" ? shot.prompt : "",
+        caption: typeof shot?.caption === "string" ? [...shot.caption.trim()].slice(0, SHORT_LIMITS.captionChars).join("") : "",
+        durationSec: snapDuration(Number(shot?.durationSec) || 6, durations),
+    })) : [];
+    const parsed = shortDraftSchema.safeParse({ title: typeof raw.title === "string" ? raw.title.slice(0, 120) : "", shots });
+    return parsed.success ? parsed.data : null;
+}
+
+/** Development without a text provider: a draft made from the idea itself, so the rest of the flow can be tried. */
+export function mockShortDraft(request: ShortDraftRequest, durations: readonly number[]): ShortDraft {
+    const count = Math.min(SHORT_LIMITS.maxShots, Math.max(SHORT_LIMITS.minShots, Math.round(request.targetSec / 6)));
+    const durationSec = snapDuration(request.targetSec / count, durations);
+    const idea = request.idea.replace(/\s+/g, " ").trim();
+    return {
+        title: [...idea].slice(0, 60).join(""),
+        shots: Array.from({ length: count }, (_, index) => ({
+            prompt: `${SHORT_CAMERAS[index % SHORT_CAMERAS.length]}: ${idea}`.slice(0, 1000),
+            caption: `Mock caption ${index + 1}`,
+            durationSec,
+        })),
+    };
+}
+
+/** Captions positioned on the finished render timeline, accounting for crossfade overlaps between clips. */
+export function shortTimelineCaptions(clips: readonly { durationSec: number; caption: string; crossfade?: boolean }[]): CaptionCue[] {
+    if (!clips.length) return [];
+    const timeline = renderTimeline(
+        clips.map((clip) => ({ crossfade: clip.crossfade })),
+        clips.map((clip) => clip.durationSec),
+    );
+    const cues: CaptionCue[] = [];
+    let start = 0;
+    for (let index = 0; index < clips.length; index++) {
+        const duration = clips[index]!.durationSec;
+        const overlapIn = timeline.overlaps[index] ?? 0;
+        const clipStart = Math.max(0, start - overlapIn);
+        const clipEnd = clipStart + duration;
+        const text = clips[index]!.caption.trim();
+        if (text && duration > 0.4) {
+            cues.push({ text, startSec: round(clipStart + 0.1), endSec: round(clipEnd - 0.15) });
+        }
+        start = clipEnd;
+    }
+    return cues;
+}
 
 /**
  * The render that turns a short's clips into the finished video. The clips are made without sound,

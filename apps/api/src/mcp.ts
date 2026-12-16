@@ -1,7 +1,7 @@
 import { logger } from "./log";
 import {
-    DEFAULT_SPEECH_VOICE, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, SPEECH_MAX_CHARS, SPEECH_VOICES, STORY_LIMITS,
-    aspectRatioSchema, estimateCredits, generationRequestSchema, idempotencyKeySchema, renderPlaceSchema, requestIssues, speechVoiceSchema, type GenerationRequest,
+    DEFAULT_SPEECH_VOICE, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, SHORT_LIMITS, SPEECH_MAX_CHARS, SPEECH_VOICES, STILL_MOTIONS, STORY_LIMITS,
+    aspectRatioSchema, captionStyleSchema, estimateCredits, generationRequestSchema, idempotencyKeySchema, renderPlaceSchema, requestIssues, speechVoiceSchema, type GenerationRequest,
 } from "@fantasmai/contracts";
 import type { I18n } from "@fantasmai/i18n";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -24,13 +24,14 @@ const INSTRUCTIONS = `Fantasmai generates images, short video clips and speech f
 
 Typical flow for a video:
 1. list_models to see models, durations, resolutions and prices; get_account for the credit balance.
-2. Optional: upload_image for reference images or a first/last frame (a public URL or base64), or generate_image to make a keyframe.
-3. estimate_cost, then generate_video (one clip of a few seconds; use aspectRatio "9:16" for TikTok, Reels and Shorts). Pass an idempotencyKey so a retry never pays twice.
-4. get_generation with waitSeconds (up to ${MAX_WAIT_SEC}) until status is "succeeded", "failed" or "canceled". Video usually takes a few minutes, so call it again while it is still running.
-5. Download each result's url (an MP4, valid for at least 6 hours) and use it with your own tools.
-6. For a longer video, make several clips (use a clip's ending image as the next clip's firstFrameAssetId for continuity), then render_video joins them in order with burned-in captions and an optional music bed (upload_audio first). Follow it with get_generation like any job. If the user lets their open Fantasmai web app render for agents, it may make the video there (render.on is "device"): the finished video is then on that computer (Assets in the web app) and has no url. Pass renderOn "server" whenever you need to download the video yourself.
+2. Optional: draft_short turns a topic or keyword into a 3-8 shot social short video script (title + shots with visual prompts, captions and durations).
+3. Optional: upload_image for reference images or a first/last frame (a public URL or base64), or generate_image to make a keyframe or still visual.
+4. estimate_cost, then generate_video (one clip of a few seconds; use aspectRatio "9:16" for TikTok, Reels and Shorts). Pass an idempotencyKey so a retry never pays twice.
+5. get_generation with waitSeconds (up to ${MAX_WAIT_SEC}) until status is "succeeded", "failed" or "canceled". Video usually takes a few minutes, so call it again while it is still running.
+6. Download each result's url (an MP4, valid for at least 6 hours) and use it with your own tools.
+7. For a longer video, make several clips or still images (use a clip's ending image as the next clip's firstFrameAssetId for continuity) and optional per-shot voiceovers (generate_speech), then render_video joins them in order with optional Ken Burns zoom on stills, crossfades, per-clip voiceAssetId, styled burned-in captions (captionStyle), and a music bed with optional ducking (upload_audio first). Follow it with get_generation like any job. If the user lets their open Fantasmai web app render for agents, it may make the video there (render.on is "device"): the finished video is then on that computer (Assets in the web app) and has no url. Pass renderOn "server" whenever you need to download the video yourself.
 
-generate_speech reads text aloud (a voiceover) as an audio file, for example to lay over a clip in render_video's music.
+generate_speech reads text aloud (a voiceover) as an audio file, for example as a clip's voiceAssetId or in render_video's music.
 
 Stories are the user's long-form videos, written in the Fantasmai apps: list_stories and get_story read them (scenes, shots, their takes and files). For a shot, make_story_keyframe draws its keyframe, make_story_voice_line reads its line and make_story_clip animates its keyframe; render_story_animatic and render_story put the story together, where render_video would (render.on). Each returns a job to follow with get_generation; the story then uses the newest finished take unless the user picked another in the apps.
 
@@ -224,17 +225,35 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         return { asset: await assetToContract(row, sign) };
     }));
 
+    server.registerTool("draft_short", {
+        title: "Draft short video script",
+        description: "Turns a topic or keyword into a 3–8 shot social short video script (title and shots with English visual prompts, localized captions/narration, and clip durations). Charged like a text request.",
+        inputSchema: {
+            idea: z.string().min(1).max(SHORT_LIMITS.ideaChars).describe("Topic, keyword or brief for the short video."),
+            targetSec: z.number().int().min(10).max(RENDER_LIMITS.maxDurationSec).optional().describe("Target length in seconds (default 30)."),
+            aspectRatio: aspectRatio.optional(),
+            contentLocale: z.string().min(2).max(35).optional().describe("BCP-47 language for the title and captions/narration."),
+            videoModelId: z.string().min(1).optional().describe("Video model id whose supported durations guide shot lengths."),
+            style: z.string().max(200).optional().describe("Optional visual or narrative style direction."),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    }, (input) => run(() => services.shorts.draft(user, input, { locale: i18n.language, apiKeyId })));
+
     server.registerTool("render_video", {
         title: "Render video",
-        description: `Joins the account's video clips, in order, into one MP4 (up to ${RENDER_LIMITS.maxDurationSec} s), with optional trims, burned-in captions and a music bed. `
-            + `Costs 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s of output. Returns the job right away; follow it with get_generation. The result's parentAssetIds are the clips and music it used. `
+        description: `Joins the account's video clips or still images, in order, into one MP4 (up to ${RENDER_LIMITS.maxDurationSec} s), with optional trims, still motion, crossfades, per-clip voiceovers, styled burned-in captions and a ducked music bed. `
+            + `Costs 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s of output. Returns the job right away; follow it with get_generation. The result's parentAssetIds are the clips, voiceovers and music it used. `
             + DEVICE_NOTE,
         inputSchema: {
             clips: z.array(z.object({
                 assetId,
-                startSec: z.number().nonnegative().optional().describe("Trim: where in the clip to start."),
-                endSec: z.number().positive().optional().describe("Trim: where in the clip to stop."),
-            })).min(1).max(RENDER_LIMITS.clips).describe("Video assets (e.g. generate_video results) in playing order."),
+                startSec: z.number().nonnegative().optional().describe("Trim: where in the clip to start (videos only)."),
+                endSec: z.number().positive().optional().describe("Trim: where in the clip to stop (videos only)."),
+                durationSec: z.number().finite().positive().max(60).optional().describe("How long a still image is shown (required for images, omit for videos)."),
+                motion: z.enum(STILL_MOTIONS).optional().describe("How a still image moves: \"zoom_in\" (slow push-in, default) or \"none\"."),
+                voiceAssetId: assetId.optional().describe("Audio asset (from generate_speech or upload_audio) played over this clip."),
+                crossfade: z.boolean().optional().describe("Dissolve from the previous clip into this one."),
+            })).min(1).max(RENDER_LIMITS.clips).describe("Video or image assets (e.g. generate_video or generate_image results) in playing order."),
             title: z.string().max(200).optional().describe("Name shown in the library."),
             aspectRatio: aspectRatio.optional().describe("Output frame; clips of another shape get black bars. Default: the first clip's shape."),
             resolution: z.enum(RENDER_RESOLUTIONS).optional().describe("Default 720p."),
@@ -243,10 +262,12 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
                 startSec: z.number().nonnegative(),
                 endSec: z.number().positive(),
             })).max(RENDER_LIMITS.captions).optional().describe("Captions on the finished video's timeline (seconds from its start). \\n breaks a line."),
+            captionStyle: captionStyleSchema.optional().describe("Subtitle styling: position (bottom, center, top), size (small, medium, large), text color and outlineColor (#RRGGBB)."),
             music: z.object({
                 assetId: assetId.describe("An audio asset from upload_audio."),
                 volume: z.number().min(0).max(1).optional().describe("Music level under the clips' sound, 0-1. Default 0.25."),
                 startSec: z.number().nonnegative().optional().describe("Where in the track to start."),
+                duck: z.boolean().optional().describe("Lower the music automatically while clips' voiceovers or sound play."),
             }).optional(),
             clipAudio: z.boolean().optional().describe("Keep each clip's own sound. Default true."),
             renderOn,
