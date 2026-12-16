@@ -1,0 +1,24 @@
+{
+  "name": "@fantasmai/story-render",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Renders a story's animatic or final video in a browser engine (WebCodecs, Mediabunny, OfflineAudioContext): the web app and the phone app's render page",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "node --import tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fantasmai/contracts": "workspace:*",
+    "mediabunny": "1.66.5"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "tsx": "^4.19.0",
+    "typescript": "^5"
+  }
+}

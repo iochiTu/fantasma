@@ -1,7 +1,7 @@
 import { AI_GENERATED_TAG, RENDER_FPS, type RenderRequest } from "@fantasmai/contracts";
 import {
     ALL_FORMATS, AudioSample, AudioSampleSource, BlobSource, BufferTarget, CanvasSource, Input, Mp4OutputFormat, Output,
-    Quality, VideoSample, VideoSampleSink,
+    Quality, StreamTarget, VideoSample, VideoSampleSink, type StreamTargetChunk, type Target,
 } from "mediabunny";
 import { drawCaptions } from "./captions";
 import { fitRect, layersAt, segmentSampleTimestamps, type RenderSchedule, type ScheduledSegment } from "./schedule";
@@ -11,7 +11,14 @@ export type RenderWorkerStartMessage = {
     type: "start";
     schedule: RenderSchedule;
     request: RenderRequest;
-    blobs: [string, Blob][];
+    /** The H.264 codec string to encode with (`pickAvcCodec`); Mediabunny's default when left out. */
+    videoCodec?: string;
+    /**
+     * `"buffer"`: the whole MP4 comes back in `done`, with its index at the front. `"stream"`: the file goes out as
+     * `chunk` messages written at their offsets (index at the end), each waiting for `written`, so neither side
+     * holds the whole file.
+     */
+    output: "buffer" | { kind: "stream"; chunkSize: number };
     audio: {
         sampleRate: number;
         leftBuffer: ArrayBuffer;
@@ -20,11 +27,19 @@ export type RenderWorkerStartMessage = {
     };
 };
 
-export type RenderWorkerIncomingMessage = RenderWorkerStartMessage | { type: "cancel" };
+export type RenderWorkerIncomingMessage =
+    | RenderWorkerStartMessage
+    /** The file asked for with `need`; inputs are asked for when their segment starts and let go when it ends. */
+    | { type: "input"; requestId: number; blob: Blob | null; error?: string }
+    /** The last `chunk` was written. */
+    | { type: "written" }
+    | { type: "cancel" };
 
 export type RenderWorkerOutgoingMessage =
+    | { type: "need"; requestId: number; assetId: string }
+    | { type: "chunk"; position: number; data: Uint8Array<ArrayBuffer> }
     | { type: "progress"; done: number; total: number }
-    | { type: "done"; buffer: ArrayBuffer; width: number; height: number; durationSec: number }
+    | { type: "done"; buffer?: ArrayBuffer; width: number; height: number; durationSec: number }
     | { type: "error"; name: string; message: string };
 
 type ActiveSegment =
@@ -47,11 +62,37 @@ type WorkerScope = {
 const workerSelf = globalThis as unknown as WorkerScope;
 
 let canceled = false;
+let nextRequestId = 1;
+const pendingInputs = new Map<number, { resolve: (blob: Blob) => void; reject: (error: Error) => void }>();
+let pendingWrite: (() => void) | null = null;
+
+function requestInput(assetId: string): Promise<Blob> {
+    const requestId = nextRequestId++;
+    return new Promise<Blob>((resolve, reject) => {
+        pendingInputs.set(requestId, { resolve, reject });
+        workerSelf.postMessage({ type: "need", requestId, assetId });
+    });
+}
 
 workerSelf.onmessage = (event) => {
     const message = event.data;
     if (message.type === "cancel") {
         canceled = true;
+        pendingWrite?.();
+        pendingWrite = null;
+        return;
+    }
+    if (message.type === "input") {
+        const pending = pendingInputs.get(message.requestId);
+        pendingInputs.delete(message.requestId);
+        if (message.blob) pending?.resolve(message.blob);
+        else pending?.reject(new Error(message.error || "Input file is missing"));
+        return;
+    }
+    if (message.type === "written") {
+        const done = pendingWrite;
+        pendingWrite = null;
+        done?.();
         return;
     }
     if (message.type === "start") {
@@ -122,17 +163,32 @@ function makePlanarAudioSample(left: Float32Array, right: Float32Array, start: n
     });
 }
 
-async function runRender({ schedule, request, blobs: blobEntries, audio }: RenderWorkerStartMessage): Promise<void> {
-    const blobs = new Map(blobEntries);
+/** Sends each piece of the file to the host and waits until it is written before taking the next. */
+function streamTarget(chunkSize: number): StreamTarget {
+    const writable = new WritableStream<StreamTargetChunk>({
+        write(chunk) {
+            return new Promise<void>((resolve) => {
+                pendingWrite = resolve;
+                // A copy, since Mediabunny may reuse the chunk's buffer; the copy's buffer moves to the host.
+                const data = chunk.data.slice();
+                workerSelf.postMessage({ type: "chunk", position: chunk.position, data }, [data.buffer]);
+            });
+        },
+    });
+    return new StreamTarget(writable, { chunked: true, chunkSize });
+}
+
+async function runRender({ schedule, request, videoCodec, output: outputMode, audio }: RenderWorkerStartMessage): Promise<void> {
     const { width, height, fps, totalFrames, durationSec, segments } = schedule;
 
     const canvas = new OffscreenCanvas(width, height);
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) throw new Error("2D OffscreenCanvas context is unavailable");
 
-    const target = new BufferTarget();
+    const buffered = outputMode === "buffer";
+    const target: Target = buffered ? new BufferTarget() : streamTarget(outputMode.chunkSize);
     const output = new Output({
-        format: new Mp4OutputFormat({ fastStart: "in-memory" }),
+        format: new Mp4OutputFormat({ fastStart: buffered ? "in-memory" : false }),
         target,
     });
 
@@ -144,6 +200,7 @@ async function runRender({ schedule, request, blobs: blobEntries, audio }: Rende
     const videoSource = new CanvasSource(canvas, {
         codec: "avc",
         quality: new Quality("high"),
+        ...(videoCodec ? { fullCodecString: videoCodec } : {}),
     });
     const audioSource = new AudioSampleSource({
         codec: "aac",
@@ -186,8 +243,7 @@ async function runRender({ schedule, request, blobs: blobEntries, audio }: Rende
             for (const layer of layers) {
                 const idx = layer.segment.index;
                 if (!activeSegments.has(idx)) {
-                    const blob = blobs.get(layer.segment.assetId);
-                    if (!blob) throw new Error(`Input asset ${layer.segment.assetId} is missing`);
+                    const blob = await requestInput(layer.segment.assetId);
                     activeSegments.set(idx, await openSegment(layer.segment, blob, schedule));
                 }
             }
@@ -256,9 +312,13 @@ async function runRender({ schedule, request, blobs: blobEntries, audio }: Rende
         audioSource.close();
         await output.finalize();
 
-        const buffer = target.buffer;
-        if (!buffer) throw new Error("MP4 output buffer is empty");
-        workerSelf.postMessage({ type: "done", buffer, width, height, durationSec }, [buffer]);
+        if (target instanceof BufferTarget) {
+            const buffer = target.buffer;
+            if (!buffer) throw new Error("MP4 output buffer is empty");
+            workerSelf.postMessage({ type: "done", buffer, width, height, durationSec }, [buffer]);
+        } else {
+            workerSelf.postMessage({ type: "done", width, height, durationSec });
+        }
     } catch (error) {
         if (output.state === "started" || output.state === "pending") {
             await output.cancel().catch(() => undefined);

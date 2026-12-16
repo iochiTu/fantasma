@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loudnessGainDb, renderRequestSchema } from "@fantasmai/contracts";
-import { activeCaptions, captionMetrics, layoutCaptions, wrapCaptionLines } from "../src/cloud/stories/render/captions.ts";
-import { applyGain, duckingGainPoints, measureLoudness, measureTruePeakDb } from "../src/cloud/stories/render/loudness.ts";
-import { buildRenderSchedule, fitRect, layersAt, segmentSampleTimestamps } from "../src/cloud/stories/render/schedule.ts";
+import { activeCaptions, captionMetrics, layoutCaptions, wrapCaptionLines } from "../src/captions.ts";
+import { applyGain, duckingGainPoints, measureLoudness, measureTruePeakDb } from "../src/loudness.ts";
+import { buildRenderSchedule, fitRect, layersAt, segmentSampleTimestamps } from "../src/schedule.ts";
 
 function sineStereo(freq: number, amplitude: number, seconds: number, sampleRate = 48_000): [Float32Array, Float32Array] {
     const length = Math.round(seconds * sampleRate);

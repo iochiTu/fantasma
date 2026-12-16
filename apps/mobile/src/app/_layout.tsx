@@ -16,6 +16,7 @@ import { syncPurchaseIdentity } from "../purchases";
 import { usePushNotifications } from "../push";
 import { queryClient } from "../queries";
 import { PrimaryButton } from "../components/ui";
+import { RenderHost } from "../deviceRender/host";
 import { restoreTheme, space, useTheme } from "../theme";
 
 if (process.env.EXPO_PUBLIC_SENTRY_DSN) Sentry.init({
@@ -74,6 +75,8 @@ function RootStack() {
             {/* A modal too, so it opens on top of the sign-in sheet. */}
             <Stack.Screen name="legal/[document]" options={{ title: "", presentation: "modal" }} />
         </Stack>
+        {/* The on-device render engine: a hidden WebView, loaded only once a render asks for it. */}
+        <RenderHost />
     </>;
 }
 

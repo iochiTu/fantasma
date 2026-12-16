@@ -11,7 +11,7 @@
     "test": "pnpm -r --if-present test",
     "lint:plugins": "eslint \"plugins/*/src/**/*.{ts,tsx}\"",
     "lint:boundaries": "eslint packages/shared/src",
-    "lint:apps": "eslint apps/api/src apps/admin/src apps/mobile/src apps/web/src/cloud",
+    "lint:apps": "eslint apps/api/src apps/admin/src apps/mobile/src apps/mobile/render-host apps/web/src/cloud packages/story-render/src",
     "typecheck": "pnpm --filter @fantasmai/* --filter @infinite-canvas/web run typecheck",
     "dev:api": "pnpm --filter @fantasmai/api dev",
     "dev:admin": "pnpm --filter @fantasmai/admin dev",

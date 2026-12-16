@@ -7,7 +7,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 ## Layout
 - Upstream (keep diffs small so `git merge upstream/main` stays easy): `apps/web`, `apps/cli`, `apps/desktop`,
   `packages/workbench`, `packages/shared`, `packages/model-runtime`, `packages/server`, `plugins/*`.
-- Fantasmai: `packages/i18n`, `packages/contracts`, `packages/model-gateway`, `apps/api`, `apps/mobile`, `apps/admin`,
+- Fantasmai: `packages/i18n`, `packages/contracts`, `packages/model-gateway`, `packages/story-render`, `apps/api`, `apps/mobile`, `apps/admin`,
   `apps/web/src/cloud` (web sign-in and sync), and `deploy/` (hosting). Prefer adding new
   folders, plugins and adapters over editing upstream files.
 
@@ -217,7 +217,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `/v1/generations` jobs with `keep: false` built with the contracts builders; the tab that holds a take's Web Lock follows it, saves
   its file to the Library ("Stories" source) and deletes the server copy, and a take left running is finished on the next visit.
   A "continue" shot's first frame is read in the browser (`lastFrame`, a seeked video drawn on a canvas, saved once per clip).
-  The animatic and final render run directly in the browser (`apps/web/src/cloud/stories/render/`): `renderInBrowser` renders in a Web Worker on an `OffscreenCanvas` via Mediabunny/WebCodecs (`H.264` + `AAC`, 30 fps, `comment=AI-generated with Fantasmai`), mixing clip sound, voice lines and ducked music on the main thread in `OfflineAudioContext` and levelling to -16 LUFS (`loudnessGainDb` shared from contracts). Credits are held and settled via session-only `POST /v1/renders/browser` (`Idempotency-Key`, 2 h hold), `/finish` and `/cancel`, recorded in `jobs`/`job_tasks` with `provider = "browser"`; finished MP4s save locally to the Library without uploading clips or results (phone and agent/MCP renders stay on `/v1/renders`). Unavailable browsers (`checkBrowserRenderSupport`) show a notice naming Chrome, Safari and Edge; active tabs hold a `fantasmai-browser-render:<takeId>` Web Lock, screen wake lock, and `beforeunload` guard.
+  The animatic and final render run directly in the browser (`apps/web/src/cloud/stories/render/`, a wrapper around `renderMedia` in `packages/story-render`, which the phone's render page shares): `renderInBrowser` renders in a Web Worker on an `OffscreenCanvas` via Mediabunny/WebCodecs (`H.264` High, else Main, else Baseline, whichever `pickAvcCodec` sees encoding frames; `AAC`; 30 fps; `comment=AI-generated with Fantasmai`), mixing clip sound, voice lines and ducked music on the main thread in `OfflineAudioContext` and levelling to -16 LUFS (`loudnessGainDb` shared from contracts). Credits are held and settled via session-only `POST /v1/renders/browser` (`Idempotency-Key`, 2 h hold), `/finish` and `/cancel`, recorded in `jobs`/`job_tasks` with `provider = "browser"`; finished MP4s save locally to the Library without uploading clips or results (phone and agent/MCP renders stay on `/v1/renders`). Unavailable browsers (`checkBrowserRenderSupport`) show a notice naming Chrome, Safari and Edge; active tabs hold a `fantasmai-browser-render:<takeId>` Web Lock, screen wake lock, and `beforeunload` guard.
   "From your phone" (`phone.tsx`, `import.ts`) copies a server story with the files it uses, or single Library files, into the
   browser; copies remember their source (`importedFrom`, `metadata.serverAssetId`) so a file is copied once. Back up and restore
   exports stories with their files (`backup.ts`, `stories.json` in a .zip). "Lay out on canvas" builds a canvas from the story's
@@ -263,6 +263,11 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 - Mobile: `pnpm --filter @fantasmai/mobile start`. It finds the API on the dev machine at port 8787, or `EXPO_PUBLIC_API_URL`
   (release builds call only an https one). The Supabase session lives in the Keychain / Android Keystore (expo-secure-store,
   in pieces: `src/sessionStorage.ts`, tested with `pnpm --filter @fantasmai/mobile test`), not AsyncStorage.
+  On-device renders (in progress; no screen uses them yet): `src/deviceRender/` runs `@fantasmai/story-render` in a hidden WebView
+  (`RenderHost`, mounted in `_layout.tsx`) that loads `assets/render-host.html`, one file built from `render-host/` by
+  `pnpm --filter @fantasmai/mobile build:render-host` (run by `start`/`ios`/`android` and on EAS; git-ignored). Inputs are local
+  `file://` copies; the MP4 comes back in 2 MiB chunks written to `Paths.document/renders/`. The development screen
+  `/dev/render-check` renders made-up stories on the phone and times them.
   Build screens on `Screen` (`src/components/ui.tsx`): it keeps the focused field above the keyboard (react-native-keyboard-controller;
   Android draws edge to edge, so the window doesn't shrink for the keyboard). Android checks run in Expo Go on an emulator (no push there).
   Store builds: `apps/mobile/RELEASE.md` (EAS profiles in `eas.json`, all on staging; what needs Apple/Google/Expo accounts).

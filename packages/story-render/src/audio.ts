@@ -108,11 +108,12 @@ function activeClipAudioIntervals(
 
 /**
  * Decodes and mixes clip audio, voice lines, and looped/ducked background music in an OfflineAudioContext, then
- * levels the final stereo mix to -16 LUFS using our BS.1770 meter and `loudnessGainDb`.
+ * levels the final stereo mix to -16 LUFS using our BS.1770 meter and `loudnessGainDb`. Files are opened one at a
+ * time and let go once decoded; only their decoded sound is kept until the mix is rendered.
  */
 export async function mixAudio(
     schedule: RenderSchedule,
-    blobs: ReadonlyMap<string, Blob>,
+    open: (assetId: string) => Promise<Blob | null>,
     request: RenderRequest,
     signal: AbortSignal,
 ): Promise<MixedAudio> {
@@ -123,7 +124,7 @@ export async function mixAudio(
     const decoded = new Map<string, AudioBuffer | null>();
     const loadAudio = async (assetId: string, checkPrimaryAudioTrack: boolean): Promise<AudioBuffer | null> => {
         if (decoded.has(assetId)) return decoded.get(assetId)!;
-        const blob = blobs.get(assetId);
+        const blob = await open(assetId);
         const buf = blob ? await decodeAudioBlob(ctx, blob, { checkPrimaryAudioTrack }, signal) : null;
         decoded.set(assetId, buf);
         return buf;

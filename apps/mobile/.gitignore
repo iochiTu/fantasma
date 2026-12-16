@@ -40,3 +40,6 @@ yarn-error.*
 /ios
 /android
 .env
+
+# The render page, built from render-host/ (pnpm build:render-host)
+assets/render-host.html

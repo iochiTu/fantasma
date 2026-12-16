@@ -22,7 +22,7 @@ function fileName(asset: Asset): string {
 }
 
 /** Native: the asset as a file in the cache. Assets never change, so a copy from earlier is reused. */
-async function localCopy(asset: Asset): Promise<LocalFile> {
+export async function localCopy(asset: Asset): Promise<LocalFile> {
     const file = new LocalFile(Paths.cache, fileName(asset));
     if (file.exists) return file;
     try {

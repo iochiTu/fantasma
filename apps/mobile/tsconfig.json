@@ -9,6 +9,7 @@
   ],
   "exclude": [
     "node_modules",
-    "tests"
+    "tests",
+    "render-host"
   ]
 }
