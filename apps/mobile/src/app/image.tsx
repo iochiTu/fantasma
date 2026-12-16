@@ -11,9 +11,11 @@ import { AiConsentGate } from "../components/aiConsent";
 import { CopyPrompt, ImageLightbox, LineageActions } from "../components/imageActions";
 import { AssetPreview, MediaActions } from "../components/media";
 import { BuyCreditsLink } from "../components/credits";
+import { useStudioDraft, type StudioDraft } from "../studioDraft";
+import { StudioScenes } from "../components/studio";
 import { STYLE_PRESETS } from "../components/story";
 import { ImagePickerSheet, RefThumb } from "../components/storyRefs";
-import { Card, Chip, EmptyState, ErrorBanner, PrimaryButton, Row, Screen, SectionLabel, type ScreenScroll } from "../components/ui";
+import { Card, Chip, ErrorBanner, PrimaryButton, Row, Screen, SectionLabel, type ScreenScroll } from "../components/ui";
 import { queryClient, queryKeys, useGeneration, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
 
@@ -27,21 +29,22 @@ type Turn = { id: string; prompt: string; aspect: AspectRatio; results: Asset[] 
 
 /** Image Studio (PLAN.md §6.1): scrollable chat-style result stream, multi-image count (1–4), style presets, prompt templates, references, and swipeable lightbox. */
 export default function ImageStudioScreen() {
-    return <AiConsentGate><ImageStudio /></AiConsentGate>;
+    const initial = useStudioDraft("image");
+    return <AiConsentGate><ImageStudio initial={initial} /></AiConsentGate>;
 }
 
-function ImageStudio() {
+function ImageStudio({ initial }: { initial?: StudioDraft }) {
     const { t } = useTranslation(["mobile", "common", "story", "errors"]);
     const theme = useTheme();
     const router = useRouter();
     const params = useLocalSearchParams<{ refAssetId?: string; prompt?: string }>();
-    const [prompt, setPrompt] = useState(() => (typeof params.prompt === "string" ? params.prompt : ""));
+    const [prompt, setPrompt] = useState(() => initial?.text ?? (typeof params.prompt === "string" ? params.prompt : ""));
     const [tier, setTier] = useState<ModelTier>("fast");
     const [aspect, setAspect] = useState<AspectRatio>("1:1");
     const [count, setCount] = useState<number>(1);
     const [stylePreset, setStylePreset] = useState<string>("");
-    const [referenceIds, setReferenceIds] = useState<string[]>(() =>
-        typeof params.refAssetId === "string" && params.refAssetId ? [params.refAssetId] : []);
+    const [referenceIds, setReferenceIds] = useState<string[]>(() => initial?.references ?? (
+        typeof params.refAssetId === "string" && params.refAssetId ? [params.refAssetId] : []));
     const [pickerMode, setPickerMode] = useState<"references" | "fromImage" | null>(null);
     const [turns, setTurns] = useState<Turn[]>([]);
     const [lightbox, setLightbox] = useState<{ items: Asset[]; index: number } | null>(null);
@@ -194,7 +197,7 @@ function ImageStudio() {
                         <CopyPrompt prompt={turn.prompt} />
                     </Row>
                 </View>}
-            </Card>) : !running ? <EmptyState icon="image-outline" title={t("image.title")} hint={t("image.empty")} /> : null}
+            </Card>) : !running && !prompt.trim() && !promptToolBusy ? <StudioScenes filter="image" onSelect={(_, text) => setPrompt(text)} /> : null}
 
             <View onLayout={(event) => { composerTop.current = event.nativeEvent.layout.y; }}><Card>
                 {!prompt.trim() ? <View style={{ gap: space.xs }}>

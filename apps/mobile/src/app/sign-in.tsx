@@ -1,8 +1,9 @@
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { Text, TextInput } from "react-native";
+import { Text, TextInput, View } from "react-native";
 import { Trans, useTranslation } from "react-i18next";
 import { authProblem, REVIEW_EMAIL, sendCode, signInWithPassword, supabase, useAuth, verifyCode, type AuthProblem } from "../auth";
+import { StudioBanner } from "../components/studio";
 import { Card, EmptyState, PrimaryButton, Screen, TextButton } from "../components/ui";
 import { radius, space, useTheme } from "../theme";
 
@@ -80,9 +81,10 @@ export default function SignInScreen() {
     const waitSec = Math.max(0, Math.ceil((resendAt - now) / 1000));
     const inputStyle = { color: theme.text, fontSize: 17, backgroundColor: theme.surfaceMuted, borderRadius: radius.md, padding: space.md } as const;
 
-    return <Screen>
-        <Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{t("common:app.tagline")}</Text>
+    return <Screen contentStyle={{ paddingTop: 0 }}>
+        <View style={{ marginHorizontal: -space.lg, marginBottom: -48 }}><StudioBanner signIn /></View>
         <Card>
+            <Text style={{ color: theme.text, fontSize: 18, lineHeight: 24, fontWeight: "600" }}>{t("common:app.tagline")}</Text>
             {step === "email" ? <>
                 <Text style={{ color: theme.textMuted, fontSize: 15, lineHeight: 21 }}>{withPassword ? t("auth.passwordIntro") : t("auth.intro")}</Text>
                 <TextInput

@@ -6,6 +6,10 @@
     "profile": "我的"
   },
   "create": {
+    "editPrompt": "编辑提示词",
+    "video": "视频",
+    "openEditor": "打开编辑器",
+    "replaceHint": "要将已编辑的提示词替换为这个场景吗？",
     "title": "今天想创作什么？",
     "image": {
       "title": "图片",

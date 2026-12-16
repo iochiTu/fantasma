@@ -13,6 +13,8 @@ import { startShortStory, useShortStory } from "../shortStory";
 import { durationsOf, resolutionLabel, resolutionsOf } from "../video";
 import { AiConsentGate } from "../components/aiConsent";
 import { AssetPreview, MediaActions } from "../components/media";
+import { useStudioDraft, type StudioDraft } from "../studioDraft";
+import { StudioScenes } from "../components/studio";
 import { BuyCreditsLink } from "../components/credits";
 import { ImagePickerSheet, RefThumb } from "../components/storyRefs";
 import { Card, Chip, confirmDestructive, EmptyState, ErrorBanner, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
@@ -27,28 +29,29 @@ const PREFERRED_ASPECT: AspectRatio = "9:16";
 const PREFERRED_SECONDS = 6;
 /** Short video (PLAN.md §6.2): one quick clip (text or photo-to-video), or a 3–8 shot short assembled on the server. */
 export default function ShortVideoScreen() {
-    return <AiConsentGate><ShortVideo /></AiConsentGate>;
+    const initial = useStudioDraft("short");
+    return <AiConsentGate><ShortVideo initial={initial} /></AiConsentGate>;
 }
 
-function ShortVideo() {
+function ShortVideo({ initial }: { initial?: StudioDraft }) {
     const { t, i18n } = useTranslation(["mobile", "common", "story", "errors"]);
     const theme = useTheme();
     const router = useRouter();
     const params = useLocalSearchParams<{ firstFrameAssetId?: string; prompt?: string }>();
     const auth = useAuth();
     const signedOut = auth.status === "signedOut";
-    const [prompt, setPrompt] = useState(() => (typeof params.prompt === "string" ? params.prompt : ""));
+    const [prompt, setPrompt] = useState(() => initial?.text ?? (typeof params.prompt === "string" ? params.prompt : ""));
     const [targetSec, setTargetSec] = useState<number>(30);
     const { story } = useShortStory();
-    // Opens on Quick Clip when arriving via "Animate" from a card; otherwise Short Story while one is in progress.
-    const [pickedMode, setMode] = useState<Mode>(() => (params.firstFrameAssetId ? "quickClip" : undefined) as Mode);
+    // A scene or first frame opens Quick Clip even when a short story is in progress.
+    const [pickedMode, setMode] = useState<Mode | undefined>(() => initial !== undefined || params.firstFrameAssetId ? "quickClip" : undefined);
     const mode: Mode = pickedMode ?? (story ? "shortStory" : "quickClip");
     const [tier, setTier] = useState<ModelTier>("fast");
     const [aspect, setAspect] = useState<AspectRatio>(PREFERRED_ASPECT);
     const [seconds, setSeconds] = useState(PREFERRED_SECONDS);
     const [resolution, setResolution] = useState<string>();
-    const [firstFrameAssetId, setFirstFrameAssetId] = useState<string | undefined>(() =>
-        typeof params.firstFrameAssetId === "string" && params.firstFrameAssetId ? params.firstFrameAssetId : undefined);
+    const [firstFrameAssetId, setFirstFrameAssetId] = useState<string | undefined>(() => initial?.references[0] ?? (
+        typeof params.firstFrameAssetId === "string" && params.firstFrameAssetId ? params.firstFrameAssetId : undefined));
     const [lastFrameAssetId, setLastFrameAssetId] = useState<string | undefined>();
     const [pickingFrame, setPickingFrame] = useState<"first" | "last" | null>(null);
 
@@ -160,19 +163,12 @@ function ShortVideo() {
                         }}
                     />}
         </>}>
-        {options.map(({ value, icon, description }) => {
-            const selected = mode === value;
-            return <Card key={value} onPress={() => setMode(value)} selected={selected}>
-                <View style={{ flexDirection: "row", gap: space.md, alignItems: "center" }}>
-                    <Ionicons name={icon} size={22} color={selected ? theme.accentShort : theme.textMuted} />
-                    <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={{ color: theme.text, fontSize: 16, fontWeight: "600" }}>{t(`short.${value}`)}</Text>
-                        <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 19 }}>{description}</Text>
-                    </View>
-                    <Ionicons name={selected ? "radio-button-on" : "radio-button-off"} size={20} color={selected ? theme.accentShort : theme.textMuted} />
-                </View>
-            </Card>;
-        })}
+        <View style={{ gap: space.sm }}>
+            <Row>
+                {options.map(({ value, icon }) => <Chip key={value} label={t(`short.${value}`)} icon={icon} selected={mode === value} onPress={() => setMode(value)} />)}
+            </Row>
+            <Text style={{ fontSize: 14, lineHeight: 20, color: theme.textMuted }}>{options.find((item) => item.value === mode)?.description}</Text>
+        </View>
 
         {quickClip ? result ? <View style={{ gap: space.sm }}>
             <AssetPreview asset={result} fallbackAspect={ASPECT_VALUES[activeAspect]} />
@@ -183,7 +179,7 @@ function ShortVideo() {
             <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("short.waitHint")}</Text>
             {job ? <TextButton label={generation.stopping ? t("short.stopping") : t("short.stop")} disabled={generation.stopping} onPress={generation.stop} /> : null}
         </View> : job?.status === "canceled" ? <EmptyState icon="stop-circle-outline" title={t("short.stopped")} hint={t("short.stoppedHint")} />
-            : <EmptyState icon="film-outline" title={t("short.quickClip")} hint={t("short.empty")} />
+            : !prompt.trim() ? <StudioScenes filter="short" onSelect={(_, text) => setPrompt(text)} /> : null
             : story ? <Card onPress={() => router.push("/short-story")}>
                 <View style={{ flexDirection: "row", gap: space.md, alignItems: "center" }}>
                     <Ionicons name="albums-outline" size={22} color={theme.accentShort} />

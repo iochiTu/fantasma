@@ -1,23 +1,28 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
-import { router, type Href } from "expo-router";
-import { FlatList, Pressable, Text, View } from "react-native";
+import { STORY_LIMITS } from "@fantasmai/contracts";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { router } from "expo-router";
+import { FlatList, Keyboard, Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Card, Screen, SectionLabel, Title, type IconName } from "../../components/ui";
-import { CreditsPill } from "../../components/credits";
+import { Card, Chip, confirmDestructive, PrimaryButton, Screen, SectionLabel, TextButton, type ScreenScroll } from "../../components/ui";
+import { StudioBanner, StudioScenes } from "../../components/studio";
+import { openStudio, type StudioMode } from "../../studioDraft";
+import { useAuth } from "../../auth";
+import { ImagePickerSheet, RefThumb } from "../../components/storyRefs";
 import { assetLabel } from "../../components/media";
-import { useAssets, useStories } from "../../queries";
+import { useAssets, useModels, useStories } from "../../queries";
 import { useShortStory } from "../../shortStory";
 import { radius, space, useTheme } from "../../theme";
 
-const MODES: { key: "image" | "short" | "story"; href: Href; icon: IconName; accent: "accentImage" | "accentShort" | "accentStory" }[] = [
-    { key: "image", href: "/image", icon: "image-outline", accent: "accentImage" },
-    { key: "short", href: "/short", icon: "phone-portrait-outline", accent: "accentShort" },
-    { key: "story", href: "/story", icon: "film-outline", accent: "accentStory" },
-];
+const MODES = [
+    ["image", "image-outline", "create.image.title"],
+    ["short", "videocam-outline", "create.video"],
+    ["story", "film-outline", "create.story.title"],
+] as const;
 
 export default function CreateScreen() {
-    const { t } = useTranslation("mobile");
+    const { t } = useTranslation(["mobile", "common"]);
     const theme = useTheme();
     const { story: short } = useShortStory();
     const latest = useStories().data?.pages[0]?.stories[0];
@@ -25,11 +30,75 @@ export default function CreateScreen() {
     const resume = short ? { href: "/short-story" as const, name: short.title || short.idea, cover: undefined }
         : latest ? { href: { pathname: "/story/[id]" as const, params: { id: latest.id } }, name: latest.title || latest.idea, cover: latest.coverUrl } : null;
 
-    return <Screen>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm }}>
-            <View style={{ flex: 1 }}><Title>{t("create.title")}</Title></View>
-            <CreditsPill />
+    const auth = useAuth();
+    const account = auth.status === "signedIn" ? auth.userId : undefined;
+    const models = useModels(!!account).data?.models.filter((model) => model.enabled) ?? [];
+    const [mode, setMode] = useState<StudioMode>("image");
+    const [prompt, setPrompt] = useState("");
+    const [edited, setEdited] = useState(false);
+    const input = useRef<ComponentRef<typeof TextInput>>(null);
+    const scroll = useRef<ScreenScroll>(null);
+    const [images, setImages] = useState<string[]>([]);
+    const [frames, setFrames] = useState<string[]>([]);
+    const [picking, setPicking] = useState(false);
+    const references = mode === "image" ? images : mode === "short" ? frames : [];
+    const setReferences = mode === "image" ? setImages : setFrames;
+    const maxReferences = mode === "image"
+        ? Math.max(0, ...models.filter((model) => model.capabilities.includes("image_edit_multi_ref")).map((model) => model.maxReferenceImages ?? 4))
+        : mode === "short" && models.some((model) => model.capabilities.includes("image_to_video_first")) ? 1 : 0;
+    // Leave anonymous drafts intact at sign-in, but discard the old account’s private inputs at sign-out.
+    useEffect(() => {
+        if (!account) return;
+        return () => {
+            setImages([]);
+            setFrames([]);
+            setPicking(false);
+            setPrompt("");
+            setEdited(false);
+        };
+    }, [account]);
+    const placeholder = t(mode === "image" ? "image.placeholder" : mode === "short" ? "short.placeholder" : "story.ideaPlaceholder");
+    const tooLong = mode === "story" && prompt.length > STORY_LIMITS.ideaChars;
+    const chooseScene = (nextMode: StudioMode, text: string) => {
+        const apply = () => {
+            setMode(nextMode);
+            setPrompt(text);
+            setEdited(false);
+            scroll.current?.scrollTo({ y: 0, animated: false });
+            input.current?.focus();
+        };
+        if (edited && prompt.trim() && prompt !== text) {
+            confirmDestructive(t("common:studio.replace"), t("create.replaceHint"), t("common:studio.confirm"), apply);
+        } else apply();
+    };
+
+    return <Screen scrollRef={scroll} contentStyle={{ paddingTop: 0, gap: space.xl }}>
+        <View>
+            <View style={{ marginHorizontal: -space.lg }}><StudioBanner /></View>
+            <View style={{ marginTop: -36 }}>
+                <Card>
+                    <View style={{ flexDirection: "row", gap: space.xs, flexWrap: "wrap", justifyContent: "space-between", borderBottomWidth: 1, borderColor: theme.border, paddingBottom: space.sm }}>
+                        {MODES.map(([key, icon, label]) => <Chip key={key} icon={icon} label={t(label)} selected={mode === key} onPress={() => setMode(key)} />)}
+                    </View>
+                    {references.length ? <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+                        {references.map((id) => <RefThumb key={id} assetId={id} size={56} onRemove={() => setReferences(references.filter((item) => item !== id))} />)}
+                    </View> : null}
+                    <TextInput ref={input} multiline value={prompt} onChangeText={(text) => { setPrompt(text); setEdited(true); }}
+                        accessibilityLabel={placeholder} placeholder={placeholder} placeholderTextColor={theme.textMuted}
+                        style={{ color: theme.text, borderRadius: radius.sm, minHeight: 104, maxHeight: 156, fontSize: 16, lineHeight: 23, paddingVertical: space.sm, textAlignVertical: "top" }} />
+                    {tooLong ? <Text accessibilityRole="alert" style={{ color: theme.danger }}>{prompt.length} / {STORY_LIMITS.ideaChars}</Text> : null}
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: space.sm }}>
+                        {account && maxReferences > 0 ? <Chip icon="image-outline" label={mode === "short" ? t("short.firstFrame") : t("image.addReference")}
+                            onPress={() => { Keyboard.dismiss(); setPicking(true); }} />
+                            : <Chip icon="images-outline" label={t("tabs.library")} onPress={() => { Keyboard.dismiss(); router.navigate("/library"); }} />}
+                        <PrimaryButton label={mode === "story" ? t("story.newTitle") : t("create.openEditor")} disabled={tooLong}
+                            onPress={() => { Keyboard.dismiss(); openStudio(mode, prompt, references); }} />
+                    </View>
+                </Card>
+            </View>
         </View>
+        {picking && account && maxReferences > 0 ? <ImagePickerSheet selected={references} max={maxReferences} onClose={() => setPicking(false)}
+            onDone={(ids) => { setReferences(ids); setPicking(false); }} /> : null}
         {resume ? <Card onPress={() => router.push(resume.href)}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
                 {resume.cover ? <Image source={resume.cover} style={{ width: 64, height: 64, borderRadius: radius.sm }} />
@@ -41,20 +110,12 @@ export default function CreateScreen() {
                 <Ionicons name="arrow-forward" size={18} color={theme.primary} />
             </View>
         </Card> : null}
-        {MODES.map(({ key, href, icon, accent }) => <Card key={key} onPress={() => router.push(href)}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-                <View style={{ width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: theme[accent] }}>
-                    <Ionicons name={icon} size={22} color={theme.primaryText} />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={{ color: theme.text, fontSize: 17, fontWeight: "600" }}>{t(`create.${key}.title`)}</Text>
-                    <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 19 }}>{t(`create.${key}.description`)}</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
-            </View>
-        </Card>)}
+        <StudioScenes onSelect={chooseScene} />
         {recent?.length ? <>
-            <SectionLabel>{t("create.recent")}</SectionLabel>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <SectionLabel>{t("create.recent")}</SectionLabel>
+                <TextButton label={t("common:actions.viewAll")} onPress={() => router.navigate("/library")} />
+            </View>
             <FlatList horizontal data={recent} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}
                 keyExtractor={(asset) => asset.id}
                 renderItem={({ item }) => {

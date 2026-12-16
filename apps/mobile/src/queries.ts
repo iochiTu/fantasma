@@ -39,8 +39,8 @@ export const queryKeys = {
     story: (id: string) => ["story", id] as const,
 };
 
-export function useModels() {
-    return useQuery({ queryKey: queryKeys.models, queryFn: api.models, staleTime: 5 * 60_000 });
+export function useModels(enabled = true) {
+    return useQuery({ enabled, queryKey: queryKeys.models, queryFn: api.models, staleTime: 5 * 60_000 });
 }
 
 /** True once the user is signed in, so account queries don't fire (and fail) before that. */

@@ -6,6 +6,10 @@
     "profile": "Perfil"
   },
   "create": {
+    "editPrompt": "Editar prompt",
+    "video": "Vídeo",
+    "openEditor": "Abrir editor",
+    "replaceHint": "Usar esta cena no lugar do prompt que você editou?",
     "title": "O que você quer criar?",
     "image": {
       "title": "Imagem",

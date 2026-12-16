@@ -1,7 +1,7 @@
 import type { Asset } from "@fantasmai/contracts";
 import { setStringAsync } from "expo-clipboard";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { openStudio } from "../studioDraft";
 import { useState } from "react";
 import { FlatList, Modal, Text, View, useWindowDimensions } from "react-native";
 import { GestureDetector, GestureHandlerRootView, usePinchGesture } from "react-native-gesture-handler";
@@ -24,22 +24,26 @@ export function CopyPrompt({ prompt }: { prompt: string }) {
 
 export function LineageActions({ asset, onReuse, onClose }: { asset: Asset; onReuse?: Reuse; onClose?: () => void }) {
     const { t } = useTranslation("mobile");
-    const router = useRouter();
+    const prompt = asset.prompt;
     const reuse = (withPrompt: boolean) => {
         onClose?.();
         if (onReuse) onReuse(asset, withPrompt);
-        else router.push({ pathname: "/image", params: { refAssetId: asset.id, ...(withPrompt ? { prompt: asset.prompt ?? "" } : {}) } });
+        else openStudio("image", withPrompt ? prompt ?? "" : "", [asset.id]);
     };
     return <Row style={{ justifyContent: "center" }}>
         {asset.kind === "image" ? <>
             <Chip icon="film-outline" label={t("lineage.animate")} onPress={() => {
                 onClose?.();
-                router.push({ pathname: "/short", params: { firstFrameAssetId: asset.id, prompt: asset.prompt ?? "" } });
+                openStudio("short", prompt ?? "", [asset.id]);
             }} />
             <Chip icon="images-outline" label={t("lineage.useAsRef")} onPress={() => reuse(false)} />
             <Chip icon="sparkles-outline" label={t("lineage.variations")} onPress={() => reuse(true)} />
         </> : null}
-        {asset.prompt ? <CopyPrompt key={asset.id} prompt={asset.prompt} /> : null}
+        {prompt && (asset.kind === "image" || asset.kind === "video") ? <Chip icon="create-outline" label={t("create.editPrompt")} onPress={() => {
+            onClose?.();
+            openStudio(asset.kind === "image" ? "image" : "short", prompt);
+        }} /> : null}
+        {prompt ? <CopyPrompt key={asset.id} prompt={prompt} /> : null}
     </Row>;
 }
 

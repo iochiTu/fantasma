@@ -6,6 +6,10 @@
     "profile": "プロフィール"
   },
   "create": {
+    "editPrompt": "プロンプトを編集",
+    "video": "動画",
+    "openEditor": "編集画面へ",
+    "replaceHint": "編集中のプロンプトをこのシーンに置き換えますか？",
     "title": "何をつくりますか？",
     "image": {
       "title": "画像",

@@ -90,7 +90,7 @@ export function SectionLabel({ children }: { children: ReactNode }) {
 
 export function Card({ children, onPress, selected }: { children: ReactNode; selected?: boolean; onPress?: () => void }) {
     const theme = useTheme();
-    const style = [styles.card, { backgroundColor: theme.surface, borderColor: theme.border }];
+    const style = [styles.card, { backgroundColor: selected ? theme.selected : theme.surface, borderColor: selected ? theme.primary : theme.border }];
     if (!onPress) return <View style={style}>{children}</View>;
     return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [style, pressed && { opacity: 0.7 }]}>
         {children}
@@ -99,13 +99,14 @@ export function Card({ children, onPress, selected }: { children: ReactNode; sel
 
 export function Chip({ label, selected, icon, onPress, disabled = !onPress }: { label: string; disabled?: boolean; selected?: boolean; icon?: IconName; onPress?: () => void }) {
     const theme = useTheme();
-    return <Pressable accessibilityRole="button" accessibilityState={{ selected: Boolean(selected), disabled }} disabled={disabled} onPress={() => {
+    const color = selected ? theme.primary : theme.text;
+    return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: Boolean(selected), disabled }} disabled={disabled} onPress={() => {
             if (selected === false) void Haptics.selectionAsync().catch(() => undefined);
             onPress?.();
         }}
-        style={({ pressed }) => [styles.chip, { borderColor: selected ? theme.text : theme.border, backgroundColor: selected ? theme.surfaceMuted : "transparent", opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}>
-        {icon ? <Ionicons name={icon} size={14} color={theme.text} /> : null}
-        <Text style={{ color: theme.text, flexShrink: 1, fontSize: 13, fontWeight: selected ? "600" : "400" }}>{label}</Text>
+        style={({ pressed }) => [styles.chip, { borderColor: selected ? theme.selected : theme.border, backgroundColor: selected ? theme.selected : "transparent", opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}>
+        {icon ? <Ionicons name={icon} size={16} color={color} /> : null}
+        <Text style={{ color, flexShrink: 1, fontSize: 13, fontWeight: selected ? "600" : "400" }}>{label}</Text>
     </Pressable>;
 }
 
@@ -151,7 +152,7 @@ const styles = StyleSheet.create({
     title: { fontSize: 28, fontWeight: "700", letterSpacing: -0.5 },
     sectionLabel: { fontSize: 13, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
     card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
-    chip: { minHeight: 44, minWidth: 44, flexDirection: "row", alignItems: "center", gap: space.xs, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 6 },
+    chip: { minHeight: 44, minWidth: 44, flexDirection: "row", alignItems: "center", gap: space.xs, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.sm, paddingVertical: 6 },
     primary: { minHeight: 48, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: space.sm, padding: space.md, borderRadius: radius.md },
     textButton: { minHeight: 44, minWidth: 44, justifyContent: "center", paddingVertical: space.sm, alignItems: "center" },
     empty: { alignItems: "center", justifyContent: "center", gap: space.sm, paddingVertical: 64, paddingHorizontal: space.xl },
