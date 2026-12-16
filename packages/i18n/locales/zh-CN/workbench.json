@@ -147,6 +147,8 @@
     "home": "返回首页"
   },
   "composer": {
+    "reference": "添加参考图",
+    "ask": "询问智能体",
     "types": {
       "agent": "Agent 模式",
       "agentShort": "Agent",

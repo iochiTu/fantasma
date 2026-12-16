@@ -147,6 +147,8 @@
     "home": "Voltar ao início"
   },
   "composer": {
+    "reference": "Referência",
+    "ask": "Perguntar ao agente",
     "types": {
       "agent": "Modo agente",
       "agentShort": "Agente",

@@ -38,7 +38,12 @@ import { CreateComposer } from "./components/create-composer";
 import { CreateEntry, type CreateEntryActions } from "./components/create-entry";
 import { CreateHistory } from "./components/create-history";
 
-const PRESET_PROMPTS = ["cyberpunk", "festival", "productVideo", "voiceover", "brand", "storyOutline"] as const;
+const PRESET_PROMPTS = {
+    agent: ["brand", "storyOutline"],
+    image: ["cyberpunk", "festival"],
+    video: ["productVideo"],
+    audio: ["voiceover"],
+} as const;
 
 export default function CreatePage() {
     const { t } = useTranslation(["workbench", "common"]);
@@ -474,23 +479,23 @@ export default function CreatePage() {
     return (
         <main className="flex h-full min-w-0 overflow-hidden bg-background text-foreground">
             <section className="relative flex min-h-0 min-w-0 flex-1 flex-col studio-surface">
-                {blank ? <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-6 pb-10">
-                    <Button type="button" variant="ghost" size="sm" className="absolute right-4 top-4 lg:hidden" onClick={() => setHistoryOpen(true)}><History data-icon="inline-start" />{t("create.history")}</Button>
-                    <h2 className="text-balance text-center text-3xl font-semibold tracking-tight sm:text-[38px]"><Trans t={t} i18nKey="home.headline" values={{ greeting: t(greetingKey()) }} components={{ highlight: <span /> }} /></h2>
-                    <div className="mt-6 flex w-full max-w-[900px] flex-wrap items-center justify-center gap-2">
-                        {PRESET_PROMPTS.map((preset) => (
+                {blank ? <div className="relative flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-3 py-10 sm:px-6">
+                    <Button type="button" variant="ghost" size="sm" className="absolute right-4 top-2" onClick={() => setHistoryOpen(true)}><History data-icon="inline-start" />{t("create.history")}</Button>
+                    <h2 className="mt-auto pt-6 text-balance text-center text-2xl font-semibold tracking-tight sm:text-4xl"><Trans t={t} i18nKey="home.headline" values={{ greeting: t(greetingKey()) }} components={{ highlight: <span /> }} /></h2>
+                    <div className="mt-6 w-full max-w-[1000px]"><CreateComposer {...composerProps} inline /></div>
+                    <div className="mb-auto mt-5 flex w-full max-w-[1000px] flex-wrap items-center justify-center gap-2">
+                        {PRESET_PROMPTS[type].map((preset) => (
                             <button key={preset} type="button" title={t("create.presetTitle")} aria-label={t("create.presetAria", { prompt: t(`create.presets.${preset}`) })} onClick={() => setPrompt(t(`create.presets.${preset}`))}
-                                className="rounded-full border border-border/70 bg-card px-4 py-2 text-sm text-muted-foreground shadow-sm transition-colors hover:border-foreground/20 hover:text-foreground">
+                                className="rounded-xl border border-border/70 bg-card px-4 py-2 text-left text-sm text-muted-foreground shadow-sm transition-colors hover:border-foreground/20 hover:text-foreground">
                                 {t(`create.presets.${preset}`)}
                             </button>
                         ))}
                     </div>
-                    <div className="mt-8 w-full max-w-[1000px]"><CreateComposer {...composerProps} inline /></div>
                 </div> : <>
-                    <div ref={feed} className="thin-scrollbar min-h-0 flex-1 overflow-y-auto px-6 pb-72 pt-8 lg:px-10 lg:pt-10">
+                    <div ref={feed} className="thin-scrollbar min-h-0 flex-1 overflow-y-auto px-3 py-5 sm:px-6 lg:px-10 lg:pt-10">
                         <div className="mx-auto w-full max-w-[1000px]">
-                            <div className="mb-10 flex items-center justify-between gap-4">
-                                <h2 className="min-w-0 truncate text-[26px] font-semibold tracking-[-0.03em]">{session?.title || t("create.untitledSession")}</h2>
+                            <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+                                <h2 className="min-w-0 truncate text-xl sm:text-[26px] font-semibold tracking-[-0.03em]">{session?.title || t("create.untitledSession")}</h2>
                                 <div className="flex shrink-0 items-center gap-2">
                                     <Button variant="outline" size="sm" onClick={createSession}><Plus data-icon="inline-start" />{t("create.newSession")}</Button>
                                     <Button variant="outline" size="sm" onClick={() => setHistoryOpen(true)}><History data-icon="inline-start" />{t("create.history")}</Button>
