@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import type { PluginLayoutProps } from "@infinite-canvas/plugin-sdk";
 import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import { RECENT_LIMIT } from "@workbench/constant/navigation-tools";
+import { UserStatusActions } from "./user-status-actions";
 import { useCanvasStore } from "@workbench/stores/canvas/use-canvas-store";
 import { useCreateSessionStore } from "@workbench/stores/use-create-session-store";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@workbench/components/ui/sheet";
@@ -67,6 +68,9 @@ export function MobileNavDrawer({ items }: { items: PluginLayoutProps["items"] }
                     </SheetClose>)}
                 </> : null}
             </nav>
+            <div className="flex justify-center border-t border-border px-4 py-3">
+                <UserStatusActions mobileDrawer />
+            </div>
         </SheetContent>
     </Sheet>;
 }

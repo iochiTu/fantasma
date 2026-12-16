@@ -21,6 +21,17 @@ Implemented locally. Native device, signed-in cloud and deployment checks remain
 - **Delivery.** The Web, Admin and API Fly Dockerfiles install dependencies from workspace manifests before copying the source tree. Check warm rebuilds with a Dockerfile 1.20 builder. All 23 workspace manifests match the lockfile.
 - **Verified locally.** In a separate browser session, folder menu navigation, right-click, Escape, canvas rename, focus return and narrow-screen recent work were checked. The selected suites covered 219 workbench cases, 37 localization cases, nine Web cases and five mobile cases. The temporary plugin bundling case was excluded.
 
+## Creator workspace · Web and shared workbench
+
+Implemented locally. The native phone app has a separate interface and is unchanged.
+
+- Home opens on the composer. Six original illustrated scenes fill in an editable image or video prompt. Choosing another idea asks before replacing edited text and keeps attached references.
+- The prompt library can open a draft in Create. The workbench passes the text in memory. Only an explicit submission on Home requests generation during that handoff.
+- Home, Canvas, available Stories, and History are reachable from the workspace. The composer keeps model controls, cost estimates where available, and the current mode together. Conversations scroll independently above it.
+- Web sign-in and the workspace share the same artwork. On phones the navigation drawer holds secondary actions so the account and model settings stay accessible.
+
+Checked desktop and narrow browser layouts in both themes, the local own-key path, switching modes, draft replacement and cancellation, and opening a library prompt. Web and CLI UI type checks, application lint, the translation baseline, and the Web and locale suites passed. Live sign-in, generation with a configured provider, device checks, and deployment remain open.
+
 ## Phase 4.3 · Trust and safety, observability and the admin portal
 
 Implemented locally. Staging, Sentry and provider billing checks remain open.

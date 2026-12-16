@@ -7,8 +7,8 @@ import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 export function AppTopNav({ items, brand, actions }: Pick<PluginLayoutProps, "items" | "brand" | "actions">) {
     const { t } = useTranslation(["workbench", "common"]);
     return <header className="sticky top-0 z-20 h-14 shrink-0 border-b border-border bg-background/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-1 px-2 sm:gap-5 sm:px-6">
-            {items.length > 0 && <MobileNavDrawer items={items} />}
+        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-1 px-2 sm:gap-5 sm:px-6 max-[380px]:[&>a]:gap-0 max-[380px]:[&>a]:text-[0px]">
+            <MobileNavDrawer items={items} />
             {brand}
             <nav aria-label={t("nav.main")} className="hide-scrollbar hidden h-full min-w-0 flex-1 items-stretch gap-6 overflow-x-auto md:flex">
                 {items.map((item) => <Link key={item.id} to={item.to} aria-current={item.active ? "page" : undefined}
@@ -16,7 +16,7 @@ export function AppTopNav({ items, brand, actions }: Pick<PluginLayoutProps, "it
                     {item.label}
                 </Link>)}
             </nav>
-            <div className="hide-scrollbar ml-auto flex min-w-0 items-center overflow-x-auto">{actions}</div>
+            <div className="hide-scrollbar ml-auto flex min-w-0 flex-row-reverse items-center overflow-x-auto max-md:[&_[data-drawer-action]]:hidden">{actions}</div>
         </div>
     </header>;
 }

@@ -16,7 +16,7 @@ const OAUTH_LABELS: Record<OAuthProvider, string> = { google: "Google", apple: "
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Same look as the top bar's buttons (builtin-application-actions imports stores, which can't load before startup). */
-const iconButton = "inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-stone-600 transition-colors hover:bg-black/5 hover:text-stone-950 dark:text-stone-300 dark:hover:bg-white/10 dark:hover:text-white [&_svg]:size-4";
+const iconButton = "inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-4";
 const RESEND_AFTER_SEC = 60;
 
 /** Email sign-in with a one-time code, shown before the workbench starts. */
@@ -78,22 +78,24 @@ function SignInScreen({ invited, onSignedIn, onOwnKey }: { invited: boolean; onS
         document.documentElement.style.colorScheme = next;
     };
 
-    return <div className="relative flex min-h-dvh items-center justify-center bg-background px-4 text-foreground">
-        <div className="absolute top-3 right-3 flex items-center gap-1">
+    return <div className="relative grid h-dvh overflow-y-auto bg-background text-foreground lg:grid-cols-2">
+        <div className="relative isolate flex min-h-36 flex-col justify-end overflow-hidden bg-[#09152d] p-6 text-white lg:sticky lg:top-3 lg:my-3 lg:ml-3 lg:h-[calc(100dvh-1.5rem)] lg:rounded-2xl lg:p-12">
+            <img src="/studio/sky.webp" alt="" className="absolute inset-0 -z-10 size-full object-cover object-[83%_center] lg:object-[76%_center]" />
+            <div className="absolute inset-0 -z-10 bg-linear-to-t from-[#09152d] via-[#09152d]/20 to-transparent" />
+            <div className="flex items-center gap-2 text-2xl font-semibold tracking-tight lg:gap-4 lg:text-5xl">
+                <span className="size-7 shrink-0 bg-current lg:size-12" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("common:app.name")}
+            </div>
+            <p className="mt-5 hidden max-w-md text-balance font-serif text-3xl leading-tight text-white/90 lg:block">{t("common:app.tagline")}</p>
+        </div>
+        <div className="absolute top-3 left-3 flex items-center gap-1 rounded-xl bg-background/95 p-0.5 lg:right-3 lg:left-auto">
             <button type="button" className={iconButton} onClick={toggleTheme} aria-label={t(baseTheme === "dark" ? "common:theme.toLight" : "common:theme.toDark")} title={t(baseTheme === "dark" ? "common:theme.toLight" : "common:theme.toDark")}>
                 {baseTheme === "dark" ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
             </button>
             <LanguageSwitcher className={iconButton} />
         </div>
-        <main className="w-full max-w-sm">
-            <div className="mb-8 flex flex-col gap-1">
-                <div className="flex items-center gap-2 text-base font-medium tracking-tight">
-                    <span className="size-5 bg-current" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("common:app.name")}
-                </div>
-                <p className="text-xs text-muted-foreground">{t("common:app.tagline")}</p>
-            </div>
+        <main className="mx-auto my-auto w-full max-w-md px-6 py-8 sm:px-8 lg:pt-16">
             {invited ? <p className="mb-4 rounded-md bg-muted px-3 py-2 text-sm">{t("common:referral.invitedNote")}</p> : null}
-            <h1 className="text-2xl font-semibold tracking-tight">{t("cloud.signIn.title")}</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">{t("cloud.signIn.title")}</h1>
             <p className="mt-2 text-sm text-muted-foreground">{step === "email" ? t("cloud.signIn.intro") : t("cloud.signIn.codeSent", { email: trimmed })}</p>
             {step === "email" && oauthProviders.length ? <div className="mt-5 flex flex-col gap-2">
                 {oauthProviders.map((provider) => (
@@ -129,15 +131,15 @@ function SignInScreen({ invited, onSignedIn, onOwnKey }: { invited: boolean; onS
                 </>}
                 {problem ? <p role="alert" className="text-sm text-destructive">{problem === "network" ? t("errors:NETWORK") : t(`cloud.signIn.problems.${problem}`)}</p> : null}
             </form>
-            <p className="mt-8 text-xs text-muted-foreground">{t("cloud.signIn.syncNote")}</p>
-            <p className="mt-3 text-xs text-muted-foreground">
+            <p className="mt-5 text-xs leading-relaxed text-muted-foreground">{t("cloud.signIn.syncNote")}</p>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                 <Trans t={t} i18nKey="cloud.signIn.agreement" components={{
                     terms: <a className="underline underline-offset-2 hover:text-foreground" href={legalUrl("terms", i18n.language)} target="_blank" rel="noreferrer" />,
                     privacy: <a className="underline underline-offset-2 hover:text-foreground" href={legalUrl("privacy", i18n.language)} target="_blank" rel="noreferrer" />,
                 }} />
             </p>
             {onOwnKey ? <div className="mt-6 border-t border-border pt-5">
-                <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={onOwnKey}>
+                <Button type="button" variant="outline" className="h-auto min-h-10 w-full whitespace-normal" disabled={busy} onClick={onOwnKey}>
                     <KeyRound className="size-4" aria-hidden />{t("cloud.ownKey.useOwnKeys")}
                 </Button>
                 <p className="mt-2 text-xs text-muted-foreground">{t("cloud.ownKey.signInHint")}</p>
