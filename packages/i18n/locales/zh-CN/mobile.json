@@ -286,6 +286,7 @@
     "animaticRunning": "正在生成动态分镜…",
     "animaticFailed": "上一次动态分镜生成失败。",
     "animaticSaved": "它也已保存到你的素材库。",
+    "madeOnComputer": "智能体最新的视频是在你的电脑上制作的。可在那台电脑上的 Fantasmai“资产”中找到。",
     "animaticSkipped_other": "{{count}} 个镜头还没有关键帧，未包含在内。",
     "animaticUnvoiced_other": "{{count}} 句台词尚未朗读，仅以字幕显示。",
     "animaticNoKeyframes": "请先生成关键帧：动态分镜由它们组成。",

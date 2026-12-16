@@ -4,6 +4,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@infinite-canvas/plugin
 import { LoaderCircle, Square } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import { useActiveAgentRender } from "./agent-renders/state";
 import { cloudFetch, cloudJson } from "./api";
 import { refreshCredits } from "./credits";
 
@@ -61,8 +62,9 @@ function useActiveJobs(): GenerationJob[] {
 
 /** Compact top-bar indicator visible only while cloud jobs are queued/running, with one-click Stop/Cancel. */
 export function ActiveJobsIndicator({ style }: { style?: CSSProperties }) {
-    const { t } = useTranslation(["common", "story"]);
+    const { t } = useTranslation(["common", "story", "workbench"]);
     const jobs = useActiveJobs();
+    const here = useActiveAgentRender();
     const [stopping, setStopping] = useState<string>();
     if (!jobs.length) return null;
 
@@ -100,7 +102,9 @@ export function ActiveJobsIndicator({ style }: { style?: CSSProperties }) {
                         <li key={job.id} className="flex items-center justify-between gap-2 py-2 text-xs">
                             <div className="min-w-0 flex-1">
                                 <p className="font-medium text-foreground">
-                                    {t(`jobs.kinds.${job.kind}`)} · {t(`story:status.${job.status}`)}
+                                    {t(`jobs.kinds.${job.kind}`)} · {here?.jobId === job.id
+                                        ? t("workbench:cloud.agents.render.progress", { percent: Math.round(here.progress * 100) })
+                                        : t(`story:status.${job.status}`)}
                                 </p>
                                 {job.prompt ? <p className="truncate text-muted-foreground">{job.prompt}</p> : null}
                             </div>

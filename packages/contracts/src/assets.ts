@@ -29,6 +29,8 @@ export const assetSchema = z.object({
     jobId: z.string().optional(),
     /** Lineage: the assets this one was made from. */
     parentAssetIds: z.array(z.string()).default([]),
+    /** Set when an agent (an API key or connected app) had it generated; left out for an agent's uploads. */
+    agentMade: z.literal(true).optional(),
     createdAt: z.string(),
 });
 export type Asset = z.infer<typeof assetSchema>;

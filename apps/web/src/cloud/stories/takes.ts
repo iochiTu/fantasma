@@ -537,10 +537,9 @@ async function startBrowserRender(storyId: string, target: "animatic" | "render"
                 onProgress: ({ phase, progress }) => updateActiveRender(renderKey, phase, progress),
             });
             const latest = await readStory(storyId);
-            const assetId = await saveFile(result.blob, {
-                kind: "video",
-                title: fileTitle(latest ?? story, target),
-                durationSec: result.durationSec,
+            const { blob, width, height, durationSec } = result;
+            const assetId = await saveFile(blob, {
+                kind: "video", width, height, durationSec, title: fileTitle(latest ?? story, target),
                 metadata: { story: storyId, target, modelId: RENDER_MODEL_ID, parentAssetIds: renderAssetIds(request), renderedIn: "browser" },
             });
             if (!held) {

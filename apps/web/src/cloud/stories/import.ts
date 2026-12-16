@@ -11,19 +11,25 @@ import { putStory } from "./local-store";
  * images, music, and each shot's keyframe, line and clip in use, and the newest animatic and render), not every take.
  */
 
-/** A file from the phone's Library, saved to this browser's once (a second copy answers the first). */
-export async function copyFile(asset: Asset, signal?: AbortSignal): Promise<string> {
-    const earlier = await findFile((metadata) => metadata.serverAssetId === asset.id);
-    if (earlier) return earlier;
+/** A server file's bytes. */
+export async function downloadAsset(asset: Asset, signal?: AbortSignal): Promise<Blob> {
     // Links expire: a listing read a while ago gets a fresh one.
     const fresh = Date.parse(asset.urlExpiresAt) - Date.now() > 60_000 ? asset
         : (await cloudJson(`/v1/assets/${encodeURIComponent(asset.id)}`, assetResponseSchema, { signal })).asset;
     const response = await fetch(fresh.url, { signal });
-    if (!response.ok) throw new Error(`[stories] copying ${asset.id} failed: ${response.status}`);
+    if (!response.ok) throw new Error(`[cloud] downloading ${asset.id} failed: ${response.status}`);
+    return response.blob();
+}
+
+/** A file from the account's Library, saved to this browser's once (a second copy answers the first). `source`: where the Library says it is from. */
+export async function copyFile(asset: Asset, signal?: AbortSignal, source?: string): Promise<string> {
+    const earlier = await findFile((metadata) => metadata.serverAssetId === asset.id);
+    if (earlier) return earlier;
     const kind = asset.kind;
-    return saveFile(await response.blob(), {
+    const blob = await downloadAsset(asset, signal);
+    return saveFile(blob.type ? blob : new Blob([blob], { type: asset.contentType }), {
         kind, title: [...(asset.prompt?.trim() || t(`workbench:assetSources.untitled.${kind}`))].slice(0, 80).join(""),
-        durationSec: asset.durationSec, metadata: { serverAssetId: asset.id },
+        durationSec: asset.durationSec, width: asset.width, height: asset.height, metadata: { serverAssetId: asset.id }, source,
     });
 }
 

@@ -636,8 +636,10 @@ test("voice lines and the animatic: each shot's line read aloud, then keyframes 
     captions = false;
     const again = await animatic();
     assert.equal(again.status, 202, await again.clone().text());
-    const [uncaptioned] = await s.services.store.listJobs(me.user.id, 1);
-    assert.deepEqual(uncaptioned.request.kind === "render" && uncaptioned.request.captions, []);
+    await s.advance();
+    await s.services.runner.rendersDone();
+    assert.equal(renders.length, 2);
+    assert.deepEqual(renders[1].request.captions, []);
 });
 
 test("clips: animated from the keyframe, picked, let go with the keyframe, and rendered into the story", async () => {

@@ -145,6 +145,11 @@ export const generationJobSchema = z.object({
     results: z.array(assetSchema).default([]),
     /** Lineage: assets this job was made from (references, first/last frames; a render's clips and music). */
     parentAssetIds: z.array(z.string()).default([]),
+    /**
+     * Renders only: where it runs. On `device` the user's own web app makes it and keeps the video in its Library, so a
+     * finished job has no `results`.
+     */
+    render: z.object({ on: z.enum(["device", "server"]) }).optional(),
     errorCode: apiErrorCodeSchema.optional(),
     createdAt: z.string(),
     updatedAt: z.string(),

@@ -1,7 +1,7 @@
 import { logger } from "./log";
 import {
     DEFAULT_SPEECH_VOICE, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, SPEECH_MAX_CHARS, SPEECH_VOICES, STORY_LIMITS,
-    aspectRatioSchema, estimateCredits, generationRequestSchema, idempotencyKeySchema, requestIssues, speechVoiceSchema, type GenerationRequest,
+    aspectRatioSchema, estimateCredits, generationRequestSchema, idempotencyKeySchema, renderPlaceSchema, requestIssues, speechVoiceSchema, type GenerationRequest,
 } from "@fantasmai/contracts";
 import type { I18n } from "@fantasmai/i18n";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -28,11 +28,11 @@ Typical flow for a video:
 3. estimate_cost, then generate_video (one clip of a few seconds; use aspectRatio "9:16" for TikTok, Reels and Shorts). Pass an idempotencyKey so a retry never pays twice.
 4. get_generation with waitSeconds (up to ${MAX_WAIT_SEC}) until status is "succeeded", "failed" or "canceled". Video usually takes a few minutes, so call it again while it is still running.
 5. Download each result's url (an MP4, valid for at least 6 hours) and use it with your own tools.
-6. For a longer video, make several clips (use a clip's ending image as the next clip's firstFrameAssetId for continuity), then render_video joins them in order with burned-in captions and an optional music bed (upload_audio first). Follow it with get_generation like any job.
+6. For a longer video, make several clips (use a clip's ending image as the next clip's firstFrameAssetId for continuity), then render_video joins them in order with burned-in captions and an optional music bed (upload_audio first). Follow it with get_generation like any job. If the user lets their open Fantasmai web app render for agents, it may make the video there (render.on is "device"): the finished video is then on that computer (Assets in the web app) and has no url. Pass renderOn "server" whenever you need to download the video yourself.
 
 generate_speech reads text aloud (a voiceover) as an audio file, for example to lay over a clip in render_video's music.
 
-Stories are the user's long-form videos, written in the Fantasmai apps: list_stories and get_story read them (scenes, shots, their takes and files). For a shot, make_story_keyframe draws its keyframe, make_story_voice_line reads its line and make_story_clip animates its keyframe; render_story_animatic and render_story put the story together. Each returns a job to follow with get_generation; the story then uses the newest finished take unless the user picked another in the apps.
+Stories are the user's long-form videos, written in the Fantasmai apps: list_stories and get_story read them (scenes, shots, their takes and files). For a shot, make_story_keyframe draws its keyframe, make_story_voice_line reads its line and make_story_clip animates its keyframe; render_story_animatic and render_story put the story together, where render_video would (render.on). Each returns a job to follow with get_generation; the story then uses the newest finished take unless the user picked another in the apps.
 
 Credits are held when a job starts and only outputs that succeed are charged; failures and cancellations are refunded.`;
 
@@ -69,6 +69,10 @@ const speechInput = {
     language: z.string().min(2).max(20).optional().describe("BCP-47 language of the text, e.g. \"en\", \"es\" or \"pt-BR\", so it is read with that language's sounds."),
     modelId: z.string().optional().describe("A speech model id from list_models (kind \"audio\"). Default: the first speech model."),
 };
+
+const renderOn = renderPlaceSchema.optional().describe("Where to render. \"auto\" (default): the user's open web app if they turned that on, else the server. "
+    + "\"server\": always the server; use it when you need a download url. \"device\": only the user's web app, waiting up to 2 hours for them to open it.");
+const DEVICE_NOTE = "A job whose render.on is \"device\" is made by the user's own open web app: once it succeeds, the video is on that computer (Assets in the web app) and results is empty.";
 
 const storyId = z.string().min(1).describe("The story id from list_stories.");
 const shotId = z.string().min(1).describe("A shot id from get_story (scenes[].shots[].id).");
@@ -223,7 +227,8 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
     server.registerTool("render_video", {
         title: "Render video",
         description: `Joins the account's video clips, in order, into one MP4 (up to ${RENDER_LIMITS.maxDurationSec} s), with optional trims, burned-in captions and a music bed. `
-            + `Costs 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s of output. Returns the job right away; follow it with get_generation. The result's parentAssetIds are the clips and music it used.`,
+            + `Costs 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s of output. Returns the job right away; follow it with get_generation. The result's parentAssetIds are the clips and music it used. `
+            + DEVICE_NOTE,
         inputSchema: {
             clips: z.array(z.object({
                 assetId,
@@ -244,6 +249,7 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
                 startSec: z.number().nonnegative().optional().describe("Where in the track to start."),
             }).optional(),
             clipAudio: z.boolean().optional().describe("Keep each clip's own sound. Default true."),
+            renderOn,
             idempotencyKey,
         },
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -299,7 +305,7 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
 
     server.registerTool("get_story", {
         title: "Get story",
-        description: "One story in full: its style, cast and locations, scenes with their shots (description, camera, length, dialogue, voiceover), each shot's keyframe, voice line and clip with download urls, the takes made so far, the animatic and the render.",
+        description: "One story in full: its style, cast and locations, scenes with their shots (description, camera, length, dialogue, voiceover), each shot's keyframe, voice line and clip with download urls, the takes made so far, the animatic and the render (renderedOn \"device\": that video is on the user's computer, without a url).",
         inputSchema: { id: storyId },
         annotations: readOnly,
     }, ({ id }) => run(async () => ({ story: await attachStoryAssets(store, user.id, await services.stories.get(user.id, id), sign) })));
@@ -327,15 +333,15 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
 
     server.registerTool("render_story_animatic", {
         title: "Render a story's animatic",
-        description: `A preview of the story: each shot's keyframe held for its length with a slow zoom, its voice line and captions. Shots without a keyframe are left out. Costs 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s and lands in the Library. Returns the take id and its job.`,
-        inputSchema: { storyId, resolution: storyResolution, idempotencyKey },
+        description: `A preview of the story: each shot's keyframe held for its length with a slow zoom, its voice line and captions. Shots without a keyframe are left out. Costs 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s. Returns the take id and its job. ${DEVICE_NOTE}`,
+        inputSchema: { storyId, resolution: storyResolution, renderOn, idempotencyKey },
         annotations: starts,
     }, ({ storyId: id, idempotencyKey: key, ...input }) => run(() => take(services.stories.renderAnimatic(user, id, input, options(key)))));
 
     server.registerTool("render_story", {
         title: "Render a story",
-        description: `The finished story: each shot's clip (or its held keyframe while it has none) with its voice line, captions, transitions and the story's music. Costs 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s and lands in the Library. Returns the take id and its job.`,
-        inputSchema: { storyId, resolution: storyResolution, idempotencyKey },
+        description: `The finished story: each shot's clip (or its held keyframe while it has none) with its voice line, captions, transitions and the story's music. Costs 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s. Returns the take id and its job. ${DEVICE_NOTE}`,
+        inputSchema: { storyId, resolution: storyResolution, renderOn, idempotencyKey },
         annotations: starts,
     }, ({ storyId: id, idempotencyKey: key, ...input }) => run(() => take(services.stories.renderStory(user, id, input, options(key)))));
 

@@ -298,6 +298,7 @@
     "animaticRunning": "Making the animatic…",
     "animaticFailed": "The last animatic couldn't be made.",
     "animaticSaved": "It's also in your Library.",
+    "madeOnComputer": "Your agent's latest video was made on your computer. You'll find it there, in Fantasmai under Assets.",
     "animaticSkipped_one": "{{count}} shot has no keyframe yet and is left out.",
     "animaticSkipped_other": "{{count}} shots have no keyframe yet and are left out.",
     "animaticUnvoiced_one": "{{count}} line isn't read yet: it shows as a caption only.",

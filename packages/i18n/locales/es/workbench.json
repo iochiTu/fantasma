@@ -1314,7 +1314,17 @@
       "noApps": "No hay apps conectadas. Añade Fantasmai como conector en claude.ai o ChatGPT (más abajo): lo aprobarás aquí, sin necesidad de clave.",
       "disconnect": "Desconectar",
       "disconnectNamed": "Desconectar {{name}}",
-      "confirmDisconnect": "Desconectar app"
+      "confirmDisconnect": "Desconectar app",
+      "render": {
+        "title": "Renderizar los videos de los agentes en este navegador",
+        "hint": "Mientras Fantasmai esté abierto aquí, incluso en segundo plano, este navegador crea los videos que tus agentes montan a partir de clips e historias. Se guardan en Recursos de este navegador y no se suben, así que los agentes no reciben un enlace. Los clips, las imágenes y las voces que tus agentes creen a partir de ahora también se copian en Recursos. Los renders cuestan los mismos créditos. Si este navegador no puede crear uno, o ha suspendido esta pestaña para ahorrar memoria, normalmente lo hace el servidor.",
+        "full": "Este navegador no tiene más espacio, así que los archivos nuevos de tus agentes no se están copiando aquí. Siguen en tu cuenta. Libera espacio y vuelve a cargar la página.",
+        "source": "Agentes",
+        "untitled": "Video del agente",
+        "done": "“{{title}}” está listo. Este navegador lo creó para tu agente.",
+        "open": "Abrir Recursos",
+        "progress": "Renderizando aquí: {{percent}} %"
+      }
     },
     "consent": {
       "title": "Conectar {{app}}",

@@ -111,6 +111,7 @@ export function openApiDocument(baseUrl: string) {
                         query("kind", { type: "string", enum: [...ASSET_KINDS] }), query("q", { type: "string" }, "Only files whose prompt or name contains this."),
                         query("limit", { type: "integer", minimum: 1, maximum: 100 }), cursor,
                         query("hideIntermediates", { type: "boolean" }, "Leave out files made along the way, such as a story's keyframes."),
+                        query("agentMade", { type: "boolean" }, "Only files generated through an API key or connected app."),
                     ],
                     responses: { 200: { description: "Files", ...json(ref("AssetList")) }, 401: error, 422: error },
                 },
@@ -158,7 +159,7 @@ export function openApiDocument(baseUrl: string) {
             "/v1/renders": {
                 post: {
                     operationId: "startRender",
-                    summary: `Join video clips in order into one MP4 with captions and a music bed. 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s. Returns a job; follow it with getGeneration.`,
+                    summary: `Join video clips in order into one MP4 with captions and a music bed. 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s. Returns a job; follow it with getGeneration. renderOn "server" always gives a download url; else the user's web app may make and keep the video (render.on "device").`,
                     parameters: [idempotency],
                     requestBody: { required: true, ...json(ref("RenderRequest")) },
                     responses: { 200: jobResponse("The job this Idempotency-Key already started"), 202: jobResponse("Render started"), 409: error, 503: error, ...errors },
@@ -219,9 +220,9 @@ export function openApiDocument(baseUrl: string) {
             "/v1/stories/{id}/shots/{shotId}/clip": storyTake("makeStoryClip",
                 "Animate a shot from its keyframe at the shot's length, without sound. Charged like a video clip. Needs a keyframe first.", [storyIdParam, shotIdParam], "StoryClipRequest"),
             "/v1/stories/{id}/animatic": storyTake("renderStoryAnimatic",
-                `Render a preview: each keyframe held for its shot with a slow zoom, voice lines and captions. 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s.`, [storyIdParam], "StoryAnimaticRequest"),
+                `Render a preview: each keyframe held for its shot with a slow zoom, voice lines and captions. 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s. renderOn works as in startRender.`, [storyIdParam], "StoryAnimaticRequest"),
             "/v1/stories/{id}/render": storyTake("renderStory",
-                `Render the story: each shot's clip (or held keyframe) with voice lines, captions, transitions and music. 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s.`, [storyIdParam], "StoryRenderRequest"),
+                `Render the story: each shot's clip (or held keyframe) with voice lines, captions, transitions and music. 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s. renderOn works as in startRender.`, [storyIdParam], "StoryRenderRequest"),
         },
         components: {
             securitySchemes: { apiKey: { type: "http", scheme: "bearer", description: "A Fantasmai API key (fm_…), made in the web app: account menu → Agents & API." } },

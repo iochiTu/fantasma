@@ -3,7 +3,7 @@ import { assetSchema } from "./assets";
 import { DEFAULT_SPEECH_VOICE, SPEECH_VOICES, aspectRatioSchema, speechVoiceSchema, videoClipCredits, type ModelCatalogEntry, type SpeechVoice } from "./catalog";
 import { apiErrorCodeSchema } from "./errors";
 import { generationStatusSchema } from "./generation";
-import { RENDER_LIMITS, crossfadeSec, renderCredits, type RenderRequestInput } from "./render";
+import { RENDER_LIMITS, crossfadeSec, renderCredits, renderPlaceSchema, type RenderRequestInput } from "./render";
 import { snapDuration } from "./shorts";
 
 /**
@@ -57,6 +57,11 @@ export const takeSchema = z.object({
     voice: z.string().optional(),
     status: generationStatusSchema,
     credits: z.number().int().nonnegative(),
+    /**
+     * Set on a finished animatic or render that the user's own web app made for an agent: the video is in that browser's
+     * Library only, so there is no `assetId`.
+     */
+    renderedOn: z.literal("device").optional(),
     /**
      * For a sheet: its image is one of the character's or location's reference images. For a keyframe, voice line or
      * clip: it is the shot's keyframe, voice line or clip.
@@ -531,7 +536,11 @@ export function storySpeechModel<T extends Pick<ModelCatalogEntry, "enabled" | "
 }
 
 /** POST /v1/stories/:id/animatic. Like a sheet it reads the saved story and needs no version. */
-export const storyAnimaticRequestSchema = z.object({ resolution: z.enum(["720p", "1080p"]).default("720p"), notify: z.boolean().optional() });
+export const storyAnimaticRequestSchema = z.object({
+    resolution: z.enum(["720p", "1080p"]).default("720p"), notify: z.boolean().optional(),
+    /** Where to render it, as on a render (renderRequestSchema). */
+    renderOn: renderPlaceSchema.optional(),
+});
 export type StoryAnimaticRequestInput = z.input<typeof storyAnimaticRequestSchema>;
 
 /** A still is held this much longer than its voice line, so the line isn't cut off. */
@@ -700,7 +709,11 @@ export function storyMinuteCredits(spentCredits: number, durationSec: number): n
 }
 
 /** POST /v1/stories/:id/render. Like the animatic it reads the saved story and needs no version. */
-export const storyRenderRequestSchema = z.object({ resolution: z.enum(["720p", "1080p"]).default("720p"), notify: z.boolean().optional() });
+export const storyRenderRequestSchema = z.object({
+    resolution: z.enum(["720p", "1080p"]).default("720p"), notify: z.boolean().optional(),
+    /** Where to render it, as on a render (renderRequestSchema). */
+    renderOn: renderPlaceSchema.optional(),
+});
 export type StoryRenderRequestInput = z.input<typeof storyRenderRequestSchema>;
 
 // ── Clips ───────────────────────────────────────────────────────────────────

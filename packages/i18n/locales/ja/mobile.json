@@ -286,6 +286,7 @@
     "animaticRunning": "アニマティックを作成中…",
     "animaticFailed": "前回のアニマティックはつくれませんでした。",
     "animaticSaved": "ライブラリにも保存されています。",
+    "madeOnComputer": "エージェントの最新の動画はコンピュータでつくられました。そのコンピュータの Fantasmai の「アセット」にあります。",
     "animaticSkipped_other": "{{count}} ショットにはまだキーフレームがないため、含まれていません。",
     "animaticUnvoiced_other": "{{count}} 本のセリフはまだ読み上げられていないため、字幕のみ表示されます。",
     "animaticNoKeyframes": "先にキーフレームをつくってください。アニマティックはキーフレームからつくられます。",

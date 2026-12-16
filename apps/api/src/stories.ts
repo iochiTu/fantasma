@@ -8,7 +8,7 @@ import {
     type ScriptDraft, type ShotsDraft, type StoryDraftContext, type StoryOutlineDraft, type StoryShotsDraft,
     clipPrompt, cutText, keyframePrompt, keyframeRefs, newStoryId, resolveCast, resolveLocations, resolveScript, sheetPrompt, storyAspectFor as aspectFor,
     type LocationFields, type LocationInput,
-    storyShots, type Scene, type Shot, type StoryBatch, type StoryRecord, type StoryRenderPlan, type StorySummary,
+    storyShots, type RenderPlace, type Scene, type Shot, type StoryBatch, type StoryRecord, type StoryRenderPlan, type StorySummary,
 } from "@fantasmai/contracts";
 import { chatUsage } from "@fantasmai/model-gateway";
 import type { Catalog } from "./catalog";
@@ -380,29 +380,29 @@ export class StoryService {
 
     /**
      * Starts the animatic: a render (animaticPlan) of every keyframe held for its shot with a slow zoom, its voice line
-     * over it and captioned, priced like any render. Recorded as the story's animatic take; the video lands in the Library.
+     * over it and captioned, priced like any render. Recorded as the story's animatic take; the video lands in the Library,
+     * or stays with the user's web app when that makes it (`renderOn`, see JobService.createRender).
      */
     async renderAnimatic(user: UserRow, storyId: string, input: unknown, options: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
-        const { resolution, notify } = storyAnimaticRequestSchema.parse(input);
+        const { resolution, ...how } = storyAnimaticRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
-        return this.startRender(user, story, animaticPlan(story, resolution), "animatic", notify ?? true, options);
+        return this.startRender(user, story, animaticPlan(story, resolution), "animatic", how, options);
     }
 
     /**
      * Starts the story's render (storyRenderPlan): each shot's clip, or its held keyframe while it has none, with its
-     * voice line and captions, priced like any render. Recorded as the story's render take; the video lands in the Library.
+     * voice line and captions, priced like any render. Recorded as the story's render take; the video lands where the animatic's does.
      */
     async renderStory(user: UserRow, storyId: string, input: unknown, options: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
-        const { resolution, notify } = storyRenderRequestSchema.parse(input);
+        const { resolution, ...how } = storyRenderRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
-        return this.startRender(user, story, storyRenderPlan(story, resolution), "render", notify ?? true, options);
+        return this.startRender(user, story, storyRenderPlan(story, resolution), "render", how, options);
     }
 
-    private async startRender(user: UserRow, story: StoryRecord, plan: StoryRenderPlan | null, target: "animatic" | "render", notify: boolean, { apiKeyId, idempotencyKey }: Options) {
+    private async startRender(user: UserRow, story: StoryRecord, plan: StoryRenderPlan | null, target: "animatic" | "render",
+        { notify = true, renderOn }: { notify?: boolean; renderOn?: RenderPlace }, { apiKeyId, idempotencyKey }: Options) {
         if (!plan) throw new ApiError("VALIDATION_FAILED", { scenes: ["no_keyframes"] });
-        // Without caption support it is still made, carried by its voice lines.
-        const base = this.deps.jobs.rendersCaptions ? plan.request : { ...plan.request, captions: [] };
-        const { job, takeId } = await this.deps.jobs.createRender(user, { ...base, notify }, {
+        const { job, takeId } = await this.deps.jobs.createRender(user, { ...plan.request, notify, ...(renderOn ? { renderOn } : {}) }, {
             apiKeyId, idempotencyKey, storyTake: { storyId: story.id, target, targetId: story.id },
         });
         return { story: await this.get(user.id, story.id), takeId: takeId!, jobId: job.id };

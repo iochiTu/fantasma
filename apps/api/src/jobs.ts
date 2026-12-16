@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import {
-    RENDER_LIMITS, RENDER_MODEL_ID, estimateCredits, generationRequestSchema, isFinishedStatus, renderAssetIds, renderCredits, renderDurationSec,
+    BROWSER_RENDER_PROVIDER, RENDER_LIMITS, RENDER_MODEL_ID, estimateCredits, generationRequestSchema, isFinishedStatus, renderAssetIds, renderCredits, renderDurationSec,
     renderRequestSchema, requestAssetIds, requestIssues, type ApiErrorCode, type GenerationRequest, type JobKind, type RenderRequest,
 } from "@fantasmai/contracts";
 import { FLUX_SIZES, GatewayError, type FetchLike, type GenerationTask, type MediaInput, type ProviderAdapter, type ProviderOutput } from "@fantasmai/model-gateway";
 import { CONTENT_TYPE_EXTENSIONS, EXTENSION_CONTENT_TYPES, signFileUrl, type BlobStore } from "./blobs";
 import type { Catalog, CatalogModel } from "./catalog";
 import type { ApiConfig } from "./config";
+import { DEVICE_WAIT_MS, type DeviceRenderJobs } from "./device-jobs";
 import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
 import type { PushService } from "./push";
@@ -84,16 +85,11 @@ export const LAST_FRAME_MODEL_ID = "last-frame";
 
 /** Accepts generation requests: validate, moderate, price, hold credits, queue. */
 export class JobService {
-    constructor(private readonly deps: JobDeps & { moderator: Moderator; wake: () => void }) {}
+    constructor(private readonly deps: JobDeps & { moderator: Moderator; wake: () => void; devices: Pick<DeviceRenderJobs, "available"> }) {}
 
     /** Whether renders run at all (FFmpeg is installed). */
     get rendersAvailable(): boolean {
         return Boolean(this.deps.renderer);
-    }
-
-    /** Whether renders can burn in captions (FFmpeg built with libass); without, a render with captions is refused. */
-    get rendersCaptions(): boolean {
-        return Boolean(this.deps.renderer?.captions);
     }
 
     /**
@@ -170,6 +166,9 @@ export class JobService {
     /**
      * Accepts a render: the clips must be the user's videos or images (stills), the voice lines and music their audio; the captions and title
      * are moderated like a prompt. Holds one credit per started 10 s of output (renderCredits).
+     *
+     * `renderOn` decides who makes it: FFmpeg here, or the user's own open web app (device-jobs.ts), which needs no FFmpeg.
+     * An agent's render, a story's included, goes to a connected web app by itself; the user's own session's only when asked.
      */
     async createRender(user: UserRow, input: unknown, options: JobOptions = {}): Promise<{ job: JobRow; takeId?: string; existing: boolean }> {
         const { store, moderator, renderer } = this.deps;
@@ -181,7 +180,9 @@ export class JobService {
                 return { job: sameRequest(earlier, request), takeId, existing: true };
             }
         }
-        if (!renderer) throw new ApiError("MODEL_UNAVAILABLE");
+        const place = request.renderOn ?? (options.apiKeyId ? "auto" : "server");
+        const onDevice = place === "device" || (place === "auto" && await this.deps.devices.available(user.id, request.resolution));
+        if (!onDevice && !renderer) throw new ApiError("MODEL_UNAVAILABLE");
 
         const found = new Map((await store.assetsByIds(user.id, renderAssetIds(request))).map((asset) => [asset.id, asset]));
         const fields: Record<string, string[]> = {};
@@ -208,7 +209,8 @@ export class JobService {
             if (!asset) add("music.assetId", "not_found");
             else if (asset.kind !== "audio") add("music.assetId", "not_audio");
         }
-        if (request.captions.length && !renderer.captions) add("captions", "unsupported");
+        // A story is made without them instead (JobRunner.render), carried by its voice lines.
+        if (request.captions.length && !onDevice && !renderer?.captions && !options.storyTake) add("captions", "unsupported");
         const durationSec = renderDurationSec(request, new Map([...found].map(([id, asset]) => [id, asset.durationSec])));
         if (durationSec !== null && durationSec > RENDER_LIMITS.maxDurationSec) add("clips", "too_long");
         if (Object.keys(fields).length || durationSec === null) throw new ApiError("VALIDATION_FAILED", fields);
@@ -222,13 +224,13 @@ export class JobService {
         return this.queue(user, {
             kind: "render",
             modelId: RENDER_MODEL_ID,
-            provider: RENDER_MODEL_ID,
+            provider: onDevice ? BROWSER_RENDER_PROVIDER : RENDER_MODEL_ID,
             prompt: request.title,
             request,
             parentAssetIds: renderAssetIds(request),
             heldCredits: credits,
             taskCredits: [credits],
-        }, options);
+        }, options, place === "device" ? DEVICE_WAIT_MS : undefined);
     }
 
     /** Cancels a job, enforces the daily video cancel cap, and notifies remote providers best-effort. */
@@ -251,12 +253,12 @@ export class JobService {
     }
 
     /** Holds the credits and saves the job and its tasks, then wakes the runner. */
-    private async queue(user: UserRow, job: Omit<NewJob, "userId" | "deadlineAt" | "maxActiveJobs" | "apiKeyId" | "idempotencyKey" | "storyTake">, { apiKeyId, idempotencyKey, storyTake }: JobOptions) {
+    private async queue(user: UserRow, job: Omit<NewJob, "userId" | "deadlineAt" | "maxActiveJobs" | "apiKeyId" | "idempotencyKey" | "storyTake">, { apiKeyId, idempotencyKey, storyTake }: JobOptions, deadlineMs = DEADLINE_MS[job.kind]) {
         const { store, config, now } = this.deps;
         const result = await store.createJob({
             ...job,
             userId: user.id,
-            deadlineAt: now() + DEADLINE_MS[job.kind],
+            deadlineAt: now() + deadlineMs,
             maxActiveJobs: config.maxActiveJobsPerUser,
             apiKeyId,
             idempotencyKey,
@@ -311,7 +313,7 @@ export class JobRunner {
     private readonly renders = new Map<string, { jobId: string; controller: AbortController; done: Promise<void> }>();
     private batchHook?: () => Promise<void>;
 
-    constructor(private readonly deps: JobDeps & { moderator?: Moderator; fetch: FetchLike; log: Pick<Console, "info" | "error">; push?: Pick<PushService, "jobFinished" | "checkReceipts"> }) {
+    constructor(private readonly deps: JobDeps & { moderator?: Moderator; fetch: FetchLike; log: Pick<Console, "info" | "error">; push?: Pick<PushService, "jobFinished" | "checkReceipts">; devices: Pick<DeviceRenderJobs, "watch"> }) {
         // A canceled render stops at once rather than at its next heartbeat. (Other servers' cancels arrive by heartbeat.)
         deps.events.subscribeAll((jobId) => {
             for (const [taskId, render] of this.renders) {
@@ -435,6 +437,10 @@ export class JobRunner {
             dispatched++;
             if (task.provider === RENDER_MODEL_ID) {
                 await this.startRender(task);
+                continue;
+            }
+            if (task.provider === BROWSER_RENDER_PROVIDER) {
+                await this.deps.devices.watch(task);
                 continue;
             }
             const adapter = catalog.adapter(task.provider);
@@ -700,7 +706,9 @@ export class JobRunner {
     private async render(job: JobRow, task: TaskRow, renderer: Renderer, signal: AbortSignal) {
         const { store, blobs, now, log } = this.deps;
         try {
-            const request = renderRequestSchema.parse(job.request);
+            const asked = renderRequestSchema.parse(job.request);
+            // Without caption support (FFmpeg without libass) a story is still made, carried by its voice lines.
+            const request = asked.captions.length && !renderer.captions && await store.storyTakeForJob(job.id) ? { ...asked, captions: [] } : asked;
             const assets = new Map((await store.assetsByIds(job.userId, renderAssetIds(request))).map((asset) => [asset.id, asset]));
             const started = Date.now();
             const video = await renderer.render({
@@ -787,7 +795,8 @@ export class JobRunner {
     private finished(job: JobRow) {
         this.notify(job);
         if (this.batchHook) void this.batchHook().catch((error) => this.deps.log.error("[jobs] story batch advance failed", error));
-        void this.deps.push?.jobFinished(job);
+        // A render meant for the user's web app was the agent's to follow, and a tap would find no video.
+        if (job.provider !== BROWSER_RENDER_PROVIDER) void this.deps.push?.jobFinished(job);
     }
 
     private notify(job: JobRow) {

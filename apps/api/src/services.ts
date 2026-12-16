@@ -9,6 +9,7 @@ import { StoreBillingService, type StoreBillingConfig } from "./iap";
 import { devAuthenticator, supabaseAuthenticator, supabaseIdentityAdmin, type Authenticator, type IdentityAdmin } from "./auth";
 import { LocalBlobStore, MemoryBlobStore, type BlobStore } from "./blobs";
 import { BlobCleanup } from "./cleanup";
+import { DeviceRenderJobs } from "./device-jobs";
 import { DeviceRenderUploads } from "./device-renders";
 import { SpendMonitor } from "./spend";
 import { createCatalog, type Catalog, type MediaModel, type Route, type TextModelId, type TextModelSetting } from "./catalog";
@@ -36,6 +37,8 @@ export type Services = {
     events: JobEvents;
     jobs: JobService;
     runner: JobRunner;
+    /** Agents' renders made by the user's open web app. */
+    deviceJobs: DeviceRenderJobs;
     spend: SpendMonitor;
     text: TextService;
     shorts: ShortService;
@@ -112,8 +115,9 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const events = new JobEvents();
     if (pushSender === undefined) pushSender = expoPushSender({ fetch, accessToken: config.expoAccessToken });
     const push = new PushService({ store, sender: pushSender, log });
-    const runner = new JobRunner({ moderator, store, catalog, blobs, events, config, now, renderer, fetch, log, push });
-    const jobs = new JobService({ store, catalog, blobs, events, config, now, renderer, moderator, wake: () => runner.wake() });
+    const deviceJobs = new DeviceRenderJobs({ store, events, now, log, wake: () => runner.wake() });
+    const runner: JobRunner = new JobRunner({ moderator, store, catalog, blobs, events, config, now, renderer, fetch, log, push, devices: deviceJobs });
+    const jobs = new JobService({ store, catalog, blobs, events, config, now, renderer, moderator, wake: () => runner.wake(), devices: deviceJobs });
     const text = new TextService({ store, catalog, config, log, now });
     const shorts = new ShortService({ catalog, text, moderator });
     const stories = new StoryService({ store, catalog, text, moderator, jobs, push, log });
@@ -127,5 +131,5 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const deviceRenders = new DeviceRenderUploads({ store, blobs, cleanup, renderer, moderator, config });
     const account = new AccountService({ store, cleanup, events, identities, log });
     const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
-    return { config, database, store, blobs, cleanup, catalog, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, spend, text, shorts, shortBatches, stories, billing, storeBilling: iap, assets, deviceRenders, account, push, auth, now };
+    return { config, database, store, blobs, cleanup, catalog, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, billing, storeBilling: iap, assets, deviceRenders, account, push, auth, now };
 }

@@ -1,5 +1,5 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import { BROWSER_RENDER_PROVIDER, REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, RENDER_MODEL_ID, shotVoice, shotVoiceLine, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type PurchaseStatus, type ReportReason, type ShortBatch, type ShortBatchClipStatus, type ShortBatchStatus, type ShotTransition, type StoryBatch, type StoryBatchKind, type StoryBatchStatus, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
+import { BROWSER_RENDER_PROVIDER, REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, RENDER_MODEL_ID, shotVoice, shotVoiceLine, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type RenderResolution, type PurchaseStatus, type ReportReason, type ShortBatch, type ShortBatchClipStatus, type ShortBatchStatus, type ShotTransition, type StoryBatch, type StoryBatchKind, type StoryBatchStatus, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
 import type { StaffRole } from "@fantasmai/contracts";
 import type { Database, Row, Sql } from "./db";
@@ -310,13 +310,14 @@ const publicTake = ({ firstFrame: _firstFrame, durationSec: _durationSec, ...tak
 
 /**
  * Take rows (joined with their jobs) by "kind:target id", newest first. A finished take whose file was deleted
- * drops out, like a deleted reference image.
+ * drops out, like a deleted reference image; one the user's web app made never had a file here and says so.
  */
 function takesByTarget(rows: Row[]): Map<string, TakeList> {
     const byTarget = new Map<string, TakeList>();
     for (const row of rows) {
         const status = row.status as GenerationStatus;
-        if (status === "succeeded" && !row.asset_id) continue;
+        const elsewhere = status === "succeeded" && !row.asset_id && row.on_device === true;
+        if (status === "succeeded" && !row.asset_id && !elsewhere) continue;
         const key = `${row.target_kind}:${row.target_id}`;
         const list = byTarget.get(key) ?? [];
         if (list.length >= TAKES_PER_TARGET) continue;
@@ -325,6 +326,7 @@ function takesByTarget(rows: Row[]): Map<string, TakeList> {
             id: String(row.id), kind, modelId: String(row.model_id), prompt: String(row.prompt), status,
             credits: Number(row.charged_credits ?? row.held_credits), selected: false, createdAt: time(row.created_at),
             ...(row.asset_id ? { assetId: String(row.asset_id) } : {}),
+            ...(elsewhere ? { renderedOn: "device" as const } : {}),
             ...(typeof row.voice === "string" ? { voice: row.voice } : {}),
             ...(typeof row.first_frame === "string" ? { firstFrame: row.first_frame } : {}),
             ...(row.asset_duration_sec === null || row.asset_duration_sec === undefined ? {} : { durationSec: Number(row.asset_duration_sec) }),
@@ -676,7 +678,7 @@ export class Store {
                 UNION SELECT thumbnail_key AS storage_key FROM assets WHERE user_id = $1 AND thumbnail_key IS NOT NULL
                 UNION SELECT storage_key FROM sync_objects WHERE user_id = $1`, userId);
             await this.run(tx, "DELETE FROM job_tasks WHERE job_id IN (SELECT id FROM jobs WHERE user_id = $1)", userId);
-            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "story_batches", "short_batches", "stories", "text_requests"]) {
+            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "render_devices", "story_batches", "short_batches", "stories", "text_requests"]) {
                 await this.run(tx, `DELETE FROM ${table} WHERE user_id = $1`, userId);
             }
             await this.run(tx, "DELETE FROM purchases WHERE user_id = $1 AND status NOT IN ('paid', 'refunded')", userId);
@@ -1195,15 +1197,114 @@ export class Store {
         return toJob(finished!);
     }
 
+    // ── Renders made by the user's web app (device-jobs.ts) ──────────────────
+
+    /** Notes that a tab which renders for the user's agents is connected, and forgets tabs long gone. */
+    async touchRenderDevice(userId: string, id: string, maxResolution: RenderResolution, keepMs: number): Promise<void> {
+        const now = this.now();
+        await this.run(this.db, `INSERT INTO render_devices (user_id, id, max_resolution, seen_at) VALUES ($1, $2, $3, $4)
+            ON CONFLICT (user_id, id) DO UPDATE SET max_resolution = excluded.max_resolution, seen_at = excluded.seen_at`, userId, id, maxResolution, iso(now));
+        await this.run(this.db, "DELETE FROM render_devices WHERE user_id = $1 AND seen_at < $2", userId, iso(now - keepMs));
+    }
+
+    /** Whether a tab that can render at one of `resolutions` was connected at or after `since` (ms). */
+    async hasRenderDevice(userId: string, resolutions: RenderResolution[], since: number): Promise<boolean> {
+        return Boolean(await this.one(this.db, "SELECT 1 FROM render_devices WHERE user_id = $1 AND max_resolution = ANY($2::text[]) AND seen_at >= $3 LIMIT 1",
+            userId, resolutions, iso(since)));
+    }
+
+    /** Renders waiting for one of the user's tabs, oldest first. */
+    async waitingDeviceJobs(userId: string): Promise<JobRow[]> {
+        return (await this.all(this.db, "SELECT * FROM jobs WHERE user_id = $1 AND provider = $2 AND status = 'queued' ORDER BY created_at, seq", userId, BROWSER_RENDER_PROVIDER)).map(toJob);
+    }
+
+    /** Whether one of the user's tabs is making another agent's render right now. */
+    async deviceJobRunning(userId: string): Promise<boolean> {
+        return Boolean(await this.one(this.db, "SELECT 1 FROM jobs WHERE user_id = $1 AND provider = $2 AND status = 'running' LIMIT 1", userId, BROWSER_RENDER_PROVIDER));
+    }
+
+    /** The unfinished device render and its task, both locked (the job first, as everywhere). */
+    private async lockDeviceJob(tx: Sql, jobId: string, userId?: string): Promise<{ job: Row; task: TaskRow } | undefined> {
+        const job = await this.one(tx, "SELECT * FROM jobs WHERE id = $1 AND provider = $2 AND ($3::text IS NULL OR user_id = $3) FOR UPDATE", jobId, BROWSER_RENDER_PROVIDER, userId ?? null);
+        const task = job && await this.one(tx, "SELECT * FROM job_tasks WHERE job_id = $1 ORDER BY idx LIMIT 1 FOR UPDATE", jobId);
+        return job && task ? { job, task: toTask(task) } : undefined;
+    }
+
+    /**
+     * Gives a waiting render to a tab until `leaseUntil`. One tab wins; the winner may ask again (its answer was lost).
+     * The job's deadline moves to at least `deadlineAt`, so a render claimed late still has time.
+     */
+    async claimDeviceTask(jobId: string, userId: string, deviceId: string, { leaseUntil, deadlineAt }: { leaseUntil: number; deadlineAt: number }): Promise<JobRow | undefined> {
+        return this.db.transaction(async (tx) => {
+            const found = await this.lockDeviceJob(tx, jobId, userId);
+            if (!found) return undefined;
+            const mine = found.task.status === "submitted" && found.task.handle?.device === deviceId;
+            if (found.task.status !== "queued" && !mine) return undefined;
+            const now = iso(this.now());
+            await this.run(tx, "UPDATE job_tasks SET status = 'submitted', handle = $1, next_at = $2, updated_at = $3 WHERE id = $4",
+                JSON.stringify({ device: deviceId, leaseUntil: String(leaseUntil) }), leaseUntil, now, found.task.id);
+            const job = await this.one(tx, "UPDATE jobs SET status = 'running', deadline_at = GREATEST(deadline_at, $1), updated_at = $2 WHERE id = $3 RETURNING *", deadlineAt, now, jobId);
+            return toJob(job!);
+        });
+    }
+
+    /** Extends the tab's claim. False once the render is no longer its own: canceled, finished, expired or given to another. */
+    async renewDeviceTask(jobId: string, userId: string, deviceId: string, leaseUntil: number): Promise<boolean> {
+        return (await this.run(this.db, `UPDATE job_tasks t SET handle = $1, next_at = $2, updated_at = $3 FROM jobs j
+            WHERE t.job_id = $4 AND j.id = t.job_id AND j.user_id = $5 AND j.provider = $6 AND t.status = 'submitted' AND t.handle->>'device' = $7`,
+        JSON.stringify({ device: deviceId, leaseUntil: String(leaseUntil) }), leaseUntil, iso(this.now()), jobId, userId, BROWSER_RENDER_PROVIDER, deviceId)) > 0;
+    }
+
+    /** Ends the tab's render as done and charges it; the video stays with the tab, so there is no asset. Reporting it twice charges once. */
+    async completeDeviceTask(jobId: string, userId: string, deviceId: string): Promise<JobRow | undefined> {
+        return this.db.transaction(async (tx) => {
+            const found = await this.lockDeviceJob(tx, jobId, userId);
+            if (!found || found.task.handle?.device !== deviceId) return undefined;
+            if (found.task.status === "succeeded") return toJob(found.job);
+            if (found.task.status !== "submitted") return undefined;
+            await this.run(tx, "UPDATE job_tasks SET status = 'succeeded', updated_at = $1 WHERE id = $2", iso(this.now()), found.task.id);
+            return this.settle(tx, found.job);
+        });
+    }
+
+    /**
+     * Takes a render back from the tabs, if it still is as the caller saw it: `unclaimed`, with a claim that ran out by
+     * `expiredBy`, or claimed by `device`. `to: "server"` hands it to FFmpeg with a new deadline; `to: "device"` lets it wait
+     * again and counts the attempt.
+     */
+    async requeueDeviceTask(jobId: string, when: { unclaimed: true } | { expiredBy: number } | { device: string; userId: string }, to: { place: "device" } | { place: "server"; deadlineAt: number }): Promise<JobRow | undefined> {
+        return this.db.transaction(async (tx) => {
+            const found = await this.lockDeviceJob(tx, jobId, "userId" in when ? when.userId : undefined);
+            if (!found) return undefined;
+            const { task } = found;
+            const matches = "unclaimed" in when ? task.status === "queued"
+                : task.status === "submitted" && ("device" in when ? task.handle?.device === when.device : Number(task.handle?.leaseUntil ?? 0) <= when.expiredBy);
+            if (!matches) return undefined;
+            const now = this.now();
+            const server = to.place === "server";
+            await this.run(tx, "UPDATE job_tasks SET status = 'queued', provider = $1, handle = NULL, attempts = $2, next_at = $3, updated_at = $4 WHERE id = $5",
+                server ? RENDER_MODEL_ID : BROWSER_RENDER_PROVIDER, server ? 0 : task.attempts + 1, now, iso(now), task.id);
+            const job = await this.one(tx, "UPDATE jobs SET status = 'queued', provider = $1, deadline_at = $2, updated_at = $3 WHERE id = $4 RETURNING *",
+                server ? RENDER_MODEL_ID : BROWSER_RENDER_PROVIDER, server ? to.deadlineAt : Number(found.job.deadline_at), iso(now), jobId);
+            return toJob(job!);
+        });
+    }
+
+    /** Looks at a waiting render again at `nextAt`, unless a tab claimed it meanwhile (its claim sets the time then). */
+    async waitForDevice(taskId: string, nextAt: number): Promise<void> {
+        await this.run(this.db, "UPDATE job_tasks SET next_at = $1 WHERE id = $2 AND status = 'queued'", nextAt, taskId);
+    }
+
     /** Unfinished jobs whose deadline has passed. */
     async overdueJobs(now: number): Promise<JobRow[]> {
         return (await this.all(this.db, "SELECT * FROM jobs WHERE status IN ('queued', 'running') AND deadline_at <= $1", now)).map(toJob);
     }
 
-    /** Fails every unfinished task of a job (deadline passed), then finishes it. */
+    /** Fails every unfinished task of a job (deadline passed), then finishes it. A render no web app made has no provider to blame. */
     async expireJob(jobId: string): Promise<JobRow | undefined> {
-        await this.run(this.db, "UPDATE job_tasks SET status = 'failed', error_code = 'PROVIDER_FAILED', error_detail = 'deadline passed', updated_at = $1 WHERE job_id = $2 AND status IN ('queued', 'submitted')",
-            iso(this.now()), jobId);
+        await this.run(this.db, `UPDATE job_tasks SET status = 'failed', error_code = CASE WHEN provider = $3 THEN 'RENDER_FAILED' ELSE 'PROVIDER_FAILED' END,
+            error_detail = 'deadline passed', updated_at = $1 WHERE job_id = $2 AND status IN ('queued', 'submitted')`,
+        iso(this.now()), jobId, BROWSER_RENDER_PROVIDER);
         return this.finishIfDone(jobId);
     }
 
@@ -1510,11 +1611,13 @@ export class Store {
         const shots = await this.all(sql, "SELECT * FROM story_shots WHERE story_id = $1 ORDER BY position, id", storyId);
         const refs = [...storyRefIds(row), ...shots.flatMap((shot) => [shot.keyframe_asset_id, shot.clip_asset_id].filter((id): id is string => typeof id === "string"))];
         const live = refs.length ? new Set((await this.all(sql, "SELECT id FROM assets WHERE user_id = $1 AND id = ANY($2::text[])", userId, refs)).map((asset) => String(asset.id))) : undefined;
+        // on_device: a web app claimed it (device-jobs.ts). A phone's render has the same provider, but a take only once its file is uploaded.
         const takes = await this.all(sql, `SELECT t.id, t.target_kind, t.target_id, t.created_at, j.kind, j.status, j.model_id, j.prompt, j.held_credits, j.charged_credits,
-                j.request->>'voice' AS voice, j.request->>'firstFrameAssetId' AS first_frame, a.id AS asset_id, a.duration_sec AS asset_duration_sec
+                j.request->>'voice' AS voice, j.request->>'firstFrameAssetId' AS first_frame, a.id AS asset_id, a.duration_sec AS asset_duration_sec,
+                j.provider = $3 AND EXISTS (SELECT 1 FROM job_tasks k WHERE k.job_id = j.id AND k.handle->>'device' IS NOT NULL) AS on_device
             FROM story_takes t JOIN jobs j ON j.id = t.job_id AND j.user_id = $2
             LEFT JOIN LATERAL (SELECT a.id, a.duration_sec FROM assets a WHERE a.job_id = j.id AND a.user_id = $2 ORDER BY a.created_at, a.id LIMIT 1) a ON true
-            WHERE t.story_id = $1 ORDER BY t.created_at DESC, t.id DESC`, storyId, userId);
+            WHERE t.story_id = $1 ORDER BY t.created_at DESC, t.id DESC`, storyId, userId, BROWSER_RENDER_PROVIDER);
         // Every take counts, not only the newest few each target lists; a running one counts once it is charged.
         const spent = takes.reduce((sum, take) => sum + Number(take.charged_credits ?? 0), 0);
         const batchRows = await this.all(sql, "SELECT * FROM story_batches WHERE story_id = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT 6", storyId, userId);
@@ -1765,7 +1868,7 @@ export class Store {
     }
 
     /** Newest first. The cursor is the last row's (createdAt, id). */
-    async listAssets(userId: string, { kind, cursor, limit, search, hideIntermediates }: { kind?: AssetKind; search?: string; hideIntermediates?: boolean; cursor?: { createdAt: string; id: string }; limit: number }): Promise<AssetRow[]> {
+    async listAssets(userId: string, { kind, cursor, limit, search, hideIntermediates, agentMade }: { kind?: AssetKind; search?: string; hideIntermediates?: boolean; agentMade?: boolean; cursor?: { createdAt: string; id: string }; limit: number }): Promise<AssetRow[]> {
         const params: unknown[] = [userId];
         // Temporary files belong to a client that keeps them itself (the web app), not to the Library.
         const where = ["user_id = $1", "expires_at IS NULL"];
@@ -1777,6 +1880,7 @@ export class Store {
             where.push("model_id IS DISTINCT FROM 'last-frame'");
             where.push("NOT EXISTS (SELECT 1 FROM story_takes t WHERE t.job_id = assets.job_id AND t.target_kind IN ('voice', 'character', 'location'))");
         }
+        if (agentMade) where.push("api_key_id IS NOT NULL AND source = 'generated'");
         if (kind) {
             params.push(kind);
             where.push(`kind = $${params.length}`);

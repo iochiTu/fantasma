@@ -2,7 +2,8 @@ import { logger } from "./log";
 import { randomUUID } from "node:crypto";
 import {
     BROWSER_RENDER_HOLD_TTL_MS, IDEMPOTENCY_HEADER, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
-    browserRenderFinishRequestSchema, browserRenderStartRequestSchema, connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema, isLegalDocument,
+    browserRenderFinishRequestSchema, browserRenderStartRequestSchema, connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema,
+    deviceRenderReleaseSchema, deviceRenderRequestSchema, isLegalDocument, renderDeviceQuerySchema,
     pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, renderCredits, updateApiKeySchema, updateProfileSchema, type ReferralSummary,
     type StoryRecord,
 } from "@fantasmai/contracts";
@@ -555,6 +556,35 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         return c.json({ asset: await assetToContract(asset, signerFor(c)) }, existing ? 200 : 201);
     });
 
+    /**
+     * An agent's render made by the user's open web app (device-jobs.ts), which hears of it on GET /v1/events?renderDevice=.
+     * The first tab to claim it gets the request and fresh links to its files, reports while it renders, and finishes it
+     * once the video is in its Library (charged then), or releases it. Session only: an agent can't claim its own render.
+     */
+    app.post("/v1/renders/device/:id/claim", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+        const { deviceId } = deviceRenderRequestSchema.parse(await c.req.json().catch(() => ({})));
+        const { job, request, assets: files, leaseSec } = await services.deviceJobs.claim(c.get("user").id, c.req.param("id"), deviceId);
+        const sign = signerFor(c);
+        return c.json({ job: await jobToContract(store, job, sign), request, assets: await Promise.all(files.map((file) => assetToContract(file, sign))), leaseSec });
+    });
+
+    app.post("/v1/renders/device/:id/progress", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+        const { deviceId } = deviceRenderRequestSchema.parse(await c.req.json().catch(() => ({})));
+        await services.deviceJobs.progress(c.get("user").id, c.req.param("id"), deviceId);
+        return c.body(null, 204);
+    });
+
+    app.post("/v1/renders/device/:id/finish", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+        const { deviceId } = deviceRenderRequestSchema.parse(await c.req.json().catch(() => ({})));
+        return c.json({ job: await jobToContract(store, await services.deviceJobs.finish(c.get("user").id, c.req.param("id"), deviceId), signerFor(c)) });
+    });
+
+    app.post("/v1/renders/device/:id/release", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+        const { deviceId, reason } = deviceRenderReleaseSchema.parse(await c.req.json().catch(() => ({})));
+        await services.deviceJobs.release(c.get("user").id, c.req.param("id"), deviceId, reason);
+        return c.body(null, 204);
+    });
+
     /** Drafts a short's shots from an idea with a text model (charged by tokens). The client keeps the shot list. */
     app.post("/v1/shorts/draft", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
@@ -741,9 +771,15 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     /**
      * Server-sent events: `job` events carry the changed job. Browsers' EventSource can't send an
      * Authorization header, so web clients read this with fetch; mobile polls GET /v1/generations/:id.
+     *
+     * ?renderDevice=<id>&renderMax=: the web app renders for the user's agents while this stream is open. It also hears of
+     * every render still waiting, at once and at each ping (one made through another API server sends no event here).
      */
     app.get("/v1/events", (c) => {
         const user = c.get("user");
+        const device = c.req.query("renderDevice") === undefined ? undefined : renderDeviceQuerySchema.parse(c.req.query());
+        // Agents may read events, but only the user's own web app renders for them.
+        if (device && c.get("apiKeyId")) throw new ApiError("FORBIDDEN");
         const release = config.rateLimits.enabled ? sseLimiter.acquire(user.id, config.rateLimits.maxSsePerUser) : () => undefined;
         if (!release) throw new ApiError("RATE_LIMITED");
         const sign = signerFor(c);
@@ -754,6 +790,13 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
                     if (job && !stream.aborted) await stream.writeSSE({ event: "job", data: JSON.stringify({ job: await jobToContract(store, job, sign) }) });
                 })().catch(() => undefined);
             });
+            const offerRenders = async () => {
+                if (!device) return;
+                await services.deviceJobs.connected(user.id, device.renderDevice, device.renderMax);
+                for (const job of await services.deviceJobs.waiting(user.id)) {
+                    await stream.writeSSE({ event: "job", data: JSON.stringify({ job: await jobToContract(store, job, sign) }) });
+                }
+            };
             const cleanup = () => { unsubscribe(); release(); };
             stream.onAbort(cleanup);
             const onShutdown = () => { void stream.close(); };
@@ -761,6 +804,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
             try {
                 while (!stream.aborted && !shutdownSignal?.aborted) {
                     await stream.writeSSE({ event: "ping", data: "" });
+                    await offerRenders().catch((error) => logger.error("[api] offering renders failed", { requestId: c.get("requestId"), error }));
                     await stream.sleep(20_000);
                 }
             } finally {
@@ -813,6 +857,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         const rows = await store.listAssets(c.get("user").id, {
             kind, cursor: decodeCursor(c.req.query("cursor")), limit: limit + 1,
             search: c.req.query("q")?.trim(), hideIntermediates: c.req.query("hideIntermediates") === "true",
+            agentMade: c.req.query("agentMade") === "true",
         });
         const page = rows.slice(0, limit);
         const last = page.at(-1);

@@ -5,6 +5,7 @@ import { provideChannelSettings } from "@workbench/components/layout/config-chan
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { t } from "@workbench/lib/i18n";
 import { registerAccountMenu, registerOwnKeyMenu } from "./account";
+import { startAgentRenders } from "./agent-renders";
 import { registerCloudHostFeatures, registerOwnKeyHostFeatures } from "./host-features";
 import { registerCloudScripts } from "./scripts";
 import { registerGenerationCost } from "./cost";
@@ -25,7 +26,7 @@ const WELCOME_PREFIX = "fantasmai:welcomed:";
 
 /**
  * After the workbench has started in Cloud mode: account menu, an invite code from a link, a purchase just paid for,
- * keeping this browser's work (it is the only copy), bringing down a cloud copy left from before, and following
+ * keeping this browser's work (it is the only copy), rendering for the user's agents if they turned it on, bringing down a cloud copy left from before, and following
  * sign-outs in other tabs.
  */
 export function connectCloud(session: Session) {
@@ -49,6 +50,7 @@ export function connectCloud(session: Session) {
     void redeemPendingInvite();
     void confirmReturnedPurchase();
     void requestPersistentStorage();
+    startAgentRenders(userId);
     void pullCloudCopyOnce(userId, createCloudTransport(cloudConfig().apiUrl, () => import("./auth").then((mod) => mod.accessToken())));
     // Signed out, or signed in as someone else, in another tab: start over so this tab follows.
     void import("./auth").then(({ supabase }) => {
