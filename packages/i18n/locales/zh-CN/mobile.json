@@ -377,6 +377,7 @@
     "searchPlaceholder": "搜索项目"
   },
   "library": {
+    "clearSearch": "清空搜索",
     "title": "素材库",
     "empty": "素材库是空的",
     "emptyHint": "你生成的图片和视频会保存在这里。",
@@ -522,6 +523,7 @@
     "signOut": "退出登录",
     "signedInAs": "已登录：{{email}}",
     "signInToGenerate": "登录后即可生成",
+    "signInForProjects": "登录后即可查看并继续创作已保存的故事。",
     "signInForLibrary": "登录后即可查看你生成的图片和视频。",
     "notConfigured": "此版本暂不支持登录。",
     "problems": {

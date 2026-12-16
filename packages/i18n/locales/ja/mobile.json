@@ -377,6 +377,7 @@
     "searchPlaceholder": "プロジェクトを検索"
   },
   "library": {
+    "clearSearch": "検索をクリア",
     "title": "ライブラリ",
     "empty": "ライブラリは空です",
     "emptyHint": "生成した画像や動画はここに保存されます。",
@@ -522,6 +523,7 @@
     "signOut": "サインアウト",
     "signedInAs": "{{email}} でサインイン中",
     "signInToGenerate": "サインインして生成",
+    "signInForProjects": "ログインすると、保存したストーリーの続きを作れます。",
     "signInForLibrary": "サインインすると、つくった画像や動画を表示できます。",
     "notConfigured": "このビルドではサインインを利用できません。",
     "problems": {

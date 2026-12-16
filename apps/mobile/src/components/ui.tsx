@@ -3,7 +3,7 @@ import * as Haptics from "expo-haptics";
 import { useEffect, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import Animated, { cancelAnimation, useReducedMotion, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
 import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { i18n } from "../i18n";
@@ -133,12 +133,34 @@ export function TextButton({ label, onPress, disabled, tone }: { label: string; 
     </Pressable>;
 }
 
+export function SearchField({ value, onChange, label, disabled = false }: {
+    value: string; onChange: (text: string) => void; label: string; disabled?: boolean;
+}) {
+    const { t } = useTranslation("mobile");
+    const theme = useTheme();
+    const [focused, setFocused] = useState(false);
+    return <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingLeft: space.md, backgroundColor: theme.surface,
+        borderWidth: 1, borderColor: focused ? theme.primary : theme.border, borderRadius: radius.md }}>
+        <Ionicons name="search-outline" size={18} color={theme.textMuted} />
+        <TextInput value={value} editable={!disabled} onChangeText={onChange} accessibilityLabel={label}
+            placeholder={label} placeholderTextColor={theme.textMuted} returnKeyType="search" autoCorrect={false}
+            onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+            style={{ minHeight: 46, flex: 1, fontSize: 16, color: theme.text, paddingVertical: space.sm }} />
+        {value ? <Pressable accessibilityRole="button" accessibilityLabel={t("library.clearSearch")} disabled={disabled} onPress={() => onChange("")}
+            style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name="close-circle" size={19} color={theme.textMuted} />
+        </Pressable> : null}
+    </View>;
+}
+
 export function EmptyState({ icon, title, hint }: { icon: IconName; title: string; hint: string }) {
     const theme = useTheme();
     return <View style={styles.empty}>
-        <Ionicons name={icon} size={40} color={theme.textMuted} />
-        <Text style={{ color: theme.text, fontSize: 17, fontWeight: "600", textAlign: "center" }}>{title}</Text>
-        <Text style={{ color: theme.textMuted, fontSize: 14, textAlign: "center", lineHeight: 20 }}>{hint}</Text>
+        <View style={{ backgroundColor: theme.selected, padding: space.lg, borderRadius: radius.lg, marginBottom: space.sm }}>
+            <Ionicons name={icon} size={30} color={theme.primary} />
+        </View>
+        <Text style={{ color: theme.text, fontSize: 20, fontWeight: "600", letterSpacing: -0.4, textAlign: "center" }}>{title}</Text>
+        {hint ? <Text style={{ color: theme.textMuted, fontSize: 14, textAlign: "center", lineHeight: 20 }}>{hint}</Text> : null}
     </View>;
 }
 

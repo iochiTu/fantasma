@@ -396,6 +396,7 @@
     "searchPlaceholder": "Buscar projetos"
   },
   "library": {
+    "clearSearch": "Limpar pesquisa",
     "title": "Biblioteca",
     "empty": "Sua biblioteca está vazia",
     "emptyHint": "As imagens e os vídeos que você gera ficam salvos aqui.",
@@ -541,6 +542,7 @@
     "signOut": "Sair",
     "signedInAs": "Conectado como {{email}}",
     "signInToGenerate": "Entre para gerar",
+    "signInForProjects": "Entre para continuar suas histórias de onde parou.",
     "signInForLibrary": "Entre para ver as imagens e os vídeos que você criou.",
     "notConfigured": "O login não está disponível nesta versão.",
     "problems": {

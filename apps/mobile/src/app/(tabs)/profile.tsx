@@ -13,7 +13,7 @@ import { setLocalePreference, useLocalePreference } from "../../i18n";
 import { restorePurchases, storeAvailable, storeName, syncPurchaseIdentity } from "../../purchases";
 import { unregisterPush } from "../../push";
 import { queryClient, queryKeys, useMe } from "../../queries";
-import { setThemePreference, space, useTheme, useThemePreference } from "../../theme";
+import { radius, setThemePreference, space, useTheme, useThemePreference } from "../../theme";
 
 export default function ProfileScreen() {
     const { t } = useTranslation(["mobile", "common", "legal"]);
@@ -75,22 +75,27 @@ export default function ProfileScreen() {
         </> : null}
 
         <SectionLabel>{t("profile.appearance")}</SectionLabel>
-        <Card>
-            {(["system", "light", "dark"] as const).map((value) => <Pressable key={value}
-                accessibilityRole="radio" accessibilityState={{ checked: appearance === value }}
-                onPress={() => setThemePreference(value)}
-                style={{ flexDirection: "row", minHeight: 44, alignItems: "center", justifyContent: "space-between" }}>
-                <Text style={{ color: theme.text, fontSize: 16 }}>{t(`profile.theme.${value}`)}</Text>
-                {appearance === value ? <Ionicons name="checkmark" size={20} color={theme.primary} /> : null}
-            </Pressable>)}
-        </Card>
+        <View style={{ flexDirection: "row", gap: space.sm }}>
+            {(["system", "light", "dark"] as const).map((value) => {
+                const selected = appearance === value;
+                const color = selected ? theme.primary : theme.text;
+                return <Pressable key={value} accessibilityRole="radio" accessibilityLabel={t(`profile.theme.${value}`)}
+                    accessibilityState={{ checked: selected }} onPress={() => setThemePreference(value)}
+                    style={({ pressed }) => ({ flex: 1, alignItems: "center", justifyContent: "center", gap: space.sm,
+                        backgroundColor: selected ? theme.selected : theme.surface, borderWidth: 1, borderRadius: radius.md,
+                        borderColor: selected ? theme.primary : theme.border, paddingVertical: space.md, paddingHorizontal: space.xs, opacity: pressed ? 0.7 : 1 })}>
+                    <Ionicons name={value === "system" ? "phone-portrait-outline" : value === "light" ? "sunny-outline" : "moon-outline"} size={22} color={color} />
+                    <Text style={{ color, fontWeight: selected ? "600" : "400", fontSize: 14, textAlign: "center" }}>{t(`profile.theme.${value}`)}</Text>
+                </Pressable>;
+            })}
+        </View>
         <SectionLabel>{t("common:language.label")}</SectionLabel>
         <Card>
             {options.map(({ value, label }, index) => {
                 const selected = preference === value;
                 return <Pressable key={value ?? "system"} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => void setLocalePreference(value)}
-                    style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: space.sm, borderTopWidth: index ? 1 : 0, borderTopColor: theme.border }}>
-                    <Text style={{ color: theme.text, fontSize: 16 }}>{label}</Text>
+                    style={{ flexDirection: "row", minHeight: 44, alignItems: "center", justifyContent: "space-between", paddingVertical: space.sm, borderTopWidth: index ? 1 : 0, borderTopColor: theme.border }}>
+                    <Text style={{ color: selected ? theme.primary : theme.text, flexShrink: 1, fontSize: 16 }}>{label}</Text>
                     {selected ? <Ionicons name="checkmark" size={20} color={theme.primary} /> : null}
                 </Pressable>;
             })}
@@ -103,7 +108,7 @@ export default function ProfileScreen() {
                 <Text style={{ color: theme.textMuted, fontSize: 14 }}>{t("profile.version", { version: Constants.expoConfig?.version ?? "dev" })}</Text>
                 <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>{t("common:app.builtOn")}</Text>
             </View>
-            <View style={{ flexDirection: "row", justifyContent: "center", gap: space.lg, borderTopWidth: 1, borderTopColor: theme.border, paddingTop: space.xs }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space.lg, borderTopWidth: 1, borderTopColor: theme.border, paddingTop: space.xs }}>
                 <TextButton label={t("legal:privacy.title")} onPress={() => router.push("/legal/privacy")} />
                 <TextButton label={t("legal:terms.title")} onPress={() => router.push("/legal/terms")} />
             </View>

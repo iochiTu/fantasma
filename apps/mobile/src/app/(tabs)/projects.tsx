@@ -4,11 +4,11 @@ import type { StorySummary } from "@fantasmai/contracts";
 import { formatDuration, formatRelativeTime } from "@fantasmai/i18n";
 import { useRouter } from "expo-router";
 import { useDeferredValue, useState } from "react";
-import { FlatList, RefreshControl, Text, TextInput, View } from "react-native";
+import { FlatList, RefreshControl, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { errorCode } from "../../api";
 import { useAuth } from "../../auth";
-import { Card, Chip, EmptyState, LoadingCards, PrimaryButton } from "../../components/ui";
+import { Card, Chip, EmptyState, LoadingCards, PrimaryButton, Screen, SearchField } from "../../components/ui";
 import { usePullToRefresh, useStories } from "../../queries";
 import { useShortStory } from "../../shortStory";
 import { radius, space, useTheme } from "../../theme";
@@ -24,15 +24,14 @@ function StoryRow({ story }: { story: StorySummary }) {
         story.durationSec ? formatDuration(story.durationSec) : t("story.minutes", { count: Math.round(story.targetSec / 60) }),
     ].filter(Boolean).join(" · ");
     return <Card onPress={() => router.push({ pathname: "/story/[id]", params: { id: story.id } })}>
+        {story.coverUrl ? <Image source={story.coverUrl} style={{ width: "100%", aspectRatio: 2.2, borderRadius: radius.md, backgroundColor: theme.surfaceMuted }} contentFit="cover" /> : null}
         <View style={{ flexDirection: "row", gap: space.md, alignItems: "center" }}>
-            {story.coverUrl
-                ? <Image source={{ uri: story.coverUrl }} style={{ width: 64, height: 64, borderRadius: radius.sm, backgroundColor: theme.surfaceMuted }} contentFit="cover" />
-                : <View style={{ width: 64, height: 64, borderRadius: radius.sm, backgroundColor: theme.surfaceMuted, alignItems: "center", justifyContent: "center" }}>
-                    <Ionicons name="film-outline" size={24} color={theme.textMuted} />
-                </View>}
-            <View style={{ flex: 1, gap: 3 }}>
-                <Text numberOfLines={2} style={{ color: theme.text, fontSize: 16, fontWeight: "600" }}>{name}</Text>
-                <Text style={{ color: theme.textMuted, fontSize: 13 }}>{meta}</Text>
+            {!story.coverUrl && <View style={{ borderRadius: radius.md, backgroundColor: theme.selected, padding: space.md }}>
+                <Ionicons name="film-outline" size={22} color={theme.primary} />
+            </View>}
+            <View style={{ flex: 1, gap: space.xs }}>
+                <Text numberOfLines={2} style={{ color: theme.text, fontSize: 18, fontWeight: "600", letterSpacing: -0.3 }}>{name}</Text>
+                <Text style={{ color: theme.primary, fontWeight: "500", fontSize: 13 }}>{meta}</Text>
                 <Text style={{ color: theme.textMuted, fontSize: 12 }}>{t("projects.edited", { when: formatRelativeTime(i18n.language, story.updatedAt) })}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
@@ -60,10 +59,10 @@ export default function ProjectsScreen() {
     const newStory = <PrimaryButton label={t("projects.newStory")} onPress={() => router.push("/story")} />;
     const empty = <EmptyState icon="albums-outline" title={t("projects.empty")} hint={t("projects.emptyHint")} />;
 
-    if (auth.status !== "signedIn") return <View style={{ flex: 1, backgroundColor: theme.background, padding: space.lg, gap: space.lg }}>
-        {empty}
-        <PrimaryButton label={t("auth.signInToGenerate")} onPress={() => router.push("/sign-in")} />
-    </View>;
+    if (auth.status !== "signedIn") return <Screen>
+        <EmptyState icon="albums-outline" title={t("projects.title")} hint={t("auth.signInForProjects")} />
+        <PrimaryButton label={t("profile.signIn")} onPress={() => router.push("/sign-in")} />
+    </Screen>;
 
     const header = <View style={{ gap: space.md }}>
         {activeShort && showShort ? <Card onPress={() => router.push("/short-story")}>
@@ -76,14 +75,7 @@ export default function ProjectsScreen() {
                 <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
             </View>
         </Card> : null}
-        <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder={t("projects.searchPlaceholder")}
-            placeholderTextColor={theme.textMuted}
-            accessibilityLabel={t("projects.searchPlaceholder")}
-            style={{ color: theme.text, fontSize: 15, backgroundColor: theme.surfaceMuted, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm }}
-        />
+        <SearchField label={t("projects.searchPlaceholder")} value={query} onChange={setQuery} />
         {stories.error ? <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm, padding: space.sm, borderRadius: radius.md, backgroundColor: theme.surfaceMuted }}>
             <Text style={{ flex: 1, color: theme.danger, fontSize: 13 }}>{t(`errors:${errorCode(stories.error)}`)}</Text>
             <Chip icon="refresh" label={t("common:actions.retry")} onPress={() => void (stories.isFetchNextPageError ? stories.fetchNextPage() : stories.refetch())} />
@@ -91,7 +83,7 @@ export default function ProjectsScreen() {
         {newStory}
     </View>;
 
-    return <FlatList
+    return <FlatList keyboardShouldPersistTaps="handled"
         style={{ flex: 1, backgroundColor: theme.background }}
         contentContainerStyle={{ padding: space.lg, gap: space.md, maxWidth: 640, width: "100%", alignSelf: "center" }}
         data={filteredStories}
