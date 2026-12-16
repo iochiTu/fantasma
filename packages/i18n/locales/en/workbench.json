@@ -1764,7 +1764,32 @@
         "styleLabel": "Visual style",
         "customStylePlaceholder": "Describe visual style, lighting, or mood...",
         "draftButton": "Draft script",
-        "redraftButton": "Regenerate script"
+        "redraftButton": "Regenerate script",
+        "modeLabel": "Who writes the script",
+        "mode_ai": "AI writes it",
+        "mode_manual": "I'll write it",
+        "manualHint": "Paste or type your own script and split it into shots, or build it shot by shot. No AI is used, so writing is free.",
+        "topicOptionalLabel": "Topic (optional)",
+        "manualLabel": "Your script",
+        "manualPlaceholder": "Visual: Sunrise over quiet rooftops\nNarration: The best ideas arrive before breakfast.\n\nVisual: Steam rising from a cup\nNarration: So make time for them.",
+        "manualRules": "One line per shot, or a blank line between shots. Start a line with “Visual:” to describe the picture. Long lines are divided.",
+        "splitSummary_one": "{{count}} shot · about {{duration}}",
+        "splitSummary_other": "{{count}} shots · about {{duration}}",
+        "tooManyShots": "{{count}} shots is too many. A short can have up to {{max}}.",
+        "splitButton": "Split into shots",
+        "blankButton": "Add an empty shot",
+        "styleManualHint": "Added to each shot's visual prompt.",
+        "replaceTitle": "Replace your current shots?",
+        "replaceBody_one": "This short already has {{count}} shot. Replacing it removes its text, visual and voice line. Files stay in Assets.",
+        "replaceBody_other": "This short already has {{count}} shots. Replacing them removes their text, visuals and voice lines. Files stay in Assets.",
+        "replaceAction": "Replace shots",
+        "appendAction": "Add to the end",
+        "redraftTitle": "Let AI write a new script?",
+        "redraftBody_one": "The new script replaces your current shot, including its text, visual and voice line. Files stay in Assets.",
+        "redraftBody_other": "The new script replaces your {{count}} shots, including their text, visuals and voice lines. Files stay in Assets.",
+        "topicReplaceTitle": "Replace your topic?",
+        "topicReplaceBody": "You typed “{{current}}”. Replace it with “{{topic}}”?",
+        "topicReplaceAction": "Replace topic"
       },
       "shots": {
         "title": "Shots & Scenes",
@@ -1781,7 +1806,7 @@
         "moveDown": "Move shot down",
         "remove": "Remove shot",
         "promptLabel": "Visual prompt",
-        "promptPlaceholder": "Visual scene description for AI generation...",
+        "promptPlaceholder": "Describe the picture, or leave empty to show the narration...",
         "captionLabel": "Caption & narration",
         "captionPlaceholder": "Spoken line & burned-in subtitle text...",
         "makeVisual": "Make visual",
@@ -1790,7 +1815,9 @@
         "upload": "Upload",
         "makeVoice": "Make voice",
         "regenVoice": "Redo voice",
-        "add": "Add shot"
+        "add": "Add shot",
+        "emptyManual": "No shots yet. Split your script above, or add an empty shot.",
+        "lengthLabel": "Shot length"
       },
       "settings": {
         "visualsTitle": "Video & Visuals",
@@ -1863,7 +1890,9 @@
         "assetUnavailable": "Could not locate that asset in your Library.",
         "unsupportedFileType": "That file type is not supported here.",
         "bgmTooLarge": "Background music file must be 20 MB or smaller for server rendering.",
-        "tooLong": "Total video length cannot exceed {{max}} seconds."
+        "tooLong": "Total video length cannot exceed {{max}} seconds.",
+        "noShots": "Write or add at least one shot first.",
+        "shotEmpty": "Shot {{number}} is empty. Give it narration or a visual prompt, or remove it."
       }
     }
   },

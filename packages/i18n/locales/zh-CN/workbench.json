@@ -1711,7 +1711,29 @@
         "styleLabel": "画面风格",
         "customStylePlaceholder": "描述画面风格、光影或情绪基调...",
         "draftButton": "生成脚本",
-        "redraftButton": "重新生成脚本"
+        "redraftButton": "重新生成脚本",
+        "modeLabel": "脚本由谁来写",
+        "mode_ai": "AI 编写",
+        "mode_manual": "自己写",
+        "manualHint": "粘贴或输入自己的脚本并拆分为分镜，也可以逐个添加分镜。全程不使用 AI，编写脚本免费。",
+        "topicOptionalLabel": "主题（选填）",
+        "manualLabel": "你的脚本",
+        "manualPlaceholder": "画面：宁静屋顶上的日出\n旁白：最好的灵感总在早餐之前到来。\n\n画面：杯中升起的热气\n旁白：所以，给它们留点时间。",
+        "manualRules": "一行一个分镜，或用空行分隔分镜。以「画面：」开头的行用来描述画面，过长的文字会自动拆分。",
+        "splitSummary_other": "{{count}} 个分镜 · 约 {{duration}}",
+        "tooManyShots": "{{count}} 个分镜太多了，一条短视频最多 {{max}} 个。",
+        "splitButton": "拆分为分镜",
+        "blankButton": "添加空白分镜",
+        "styleManualHint": "会附加到每个分镜的画面提示词中。",
+        "replaceTitle": "替换当前分镜？",
+        "replaceBody_other": "这条短视频已有 {{count}} 个分镜。替换后，它们的文案、画面和配音会被移除，文件仍保留在资产库。",
+        "replaceAction": "替换分镜",
+        "appendAction": "追加到末尾",
+        "redraftTitle": "让 AI 重新编写脚本？",
+        "redraftBody_other": "新脚本会替换当前 {{count}} 个分镜，包括文案、画面和配音，文件仍保留在资产库。",
+        "topicReplaceTitle": "替换你的主题？",
+        "topicReplaceBody": "你输入了「{{current}}」，要替换为「{{topic}}」吗？",
+        "topicReplaceAction": "替换主题"
       },
       "shots": {
         "title": "分镜列表",
@@ -1728,7 +1750,7 @@
         "moveDown": "下移分镜",
         "remove": "删除分镜",
         "promptLabel": "画面提示词",
-        "promptPlaceholder": "用于 AI 生成画面的场景描述...",
+        "promptPlaceholder": "描述画面，留空则按旁白内容生成...",
         "captionLabel": "字幕与旁白文案",
         "captionPlaceholder": "配音朗读及烧录字幕文本...",
         "makeVisual": "生成画面",
@@ -1737,7 +1759,9 @@
         "upload": "上传",
         "makeVoice": "生成配音",
         "regenVoice": "重配音",
-        "add": "添加分镜"
+        "add": "添加分镜",
+        "emptyManual": "暂无分镜。请拆分上方的脚本，或添加空白分镜。",
+        "lengthLabel": "分镜时长"
       },
       "settings": {
         "visualsTitle": "视频与素材",
@@ -1810,7 +1834,9 @@
         "assetUnavailable": "在资产库中未找到该素材。",
         "unsupportedFileType": "暂不支持该文件格式。",
         "bgmTooLarge": "服务端合成时背景音乐文件不能超过 20 MB。",
-        "tooLong": "成片总时长不能超过 {{max}} 秒。"
+        "tooLong": "成片总时长不能超过 {{max}} 秒。",
+        "noShots": "请先编写或添加至少一个分镜。",
+        "shotEmpty": "分镜 {{number}} 是空的，请填写旁白或画面提示词，或将其删除。"
       }
     }
   },

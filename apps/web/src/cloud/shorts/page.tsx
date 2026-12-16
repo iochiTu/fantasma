@@ -8,13 +8,15 @@ import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { openBuyCredits } from "../billing";
 import { useCredits } from "../credits";
+import { AskDialog, type Question } from "./components/ask-dialog";
 import { PreviewPanel } from "./components/preview-panel";
 import { ScriptPanel } from "./components/script-panel";
 import { SettingsPanel } from "./components/settings-panel";
 import {
     draftProjectScript, estimateShortCredits, generateShotVisual, generateShotVoice, isShortsOwnKey,
-    problemMessage, renderProjectVideo, runFullShortPipeline, type PipelineProgress,
+    problemMessage, renderProjectVideo, runFullShortPipeline, scriptProblemMessage, type PipelineProgress,
 } from "./pipeline";
+import { fillTopic, scriptProblem, topicIsTyped } from "./script";
 import {
     createShortProject, deleteShortProject, patchShortProject, useShortProject, useShortProjects, type ShortProject,
 } from "./store";
@@ -48,6 +50,7 @@ export function ShortsRoute() {
     const [progress, setProgress] = useState<PipelineProgress>(IDLE_PROGRESS);
     const [busy, setBusy] = useState(false);
     const [mobileTab, setMobileTab] = useState("script");
+    const [question, setQuestion] = useState<Question | null>(null);
     const runAbortRef = useRef<AbortController | null>(null);
     const creatingInitialRef = useRef(false);
 
@@ -133,12 +136,29 @@ export function ShortsRoute() {
         </div>;
     }
 
-    const canStartFull = Boolean(project.topic.trim() || project.shots.length);
+    const problem = scriptProblem(project);
+    const canStartFull = !problem && Boolean(project.topic.trim() || project.shots.length);
+
+    /** Puts a suggested topic in the field, asking first when it would replace the user's own words. */
+    const suggestTopic = (text: string) => {
+        const fill = () => {
+            updateProject((current) => fillTopic(current, text));
+            setMobileTab("script");
+        };
+        if (!topicIsTyped(project) || project.topic.trim() === text) return fill();
+        setQuestion({
+            title: t("cloud.shorts.script.topicReplaceTitle"),
+            body: t("cloud.shorts.script.topicReplaceBody", { current: project.topic.trim().slice(0, 200), topic: text }),
+            actions: [{ label: t("cloud.shorts.script.topicReplaceAction"), run: fill }],
+        });
+    };
 
     const scriptNode = <ScriptPanel
         project={project}
         busy={busy}
         onUpdate={updateProject}
+        onAsk={setQuestion}
+        onFillTopic={suggestTopic}
         onDraftScript={() => void runTask(async (signal) => {
             await draftProjectScript(project.id, { signal, onProgress: setProgress });
             setProgress(IDLE_PROGRESS);
@@ -183,6 +203,7 @@ export function ShortsRoute() {
                     {estimate ? <span className="text-xs text-muted-foreground">
                         {t("cloud.shorts.estimatedCost", { credits: t("common:credits.amount", { count: estimate.total }) })}
                     </span> : null}
+                    {problem && !busy ? <span className="text-xs text-muted-foreground">{scriptProblemMessage(problem)}</span> : null}
                     {shortOfCredits ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>
                         {t("common:credits.buyAction")}
                     </Button> : null}
@@ -225,5 +246,6 @@ export function ShortsRoute() {
                 </Tabs>
             )}
         </div>
+        <AskDialog question={question} onClose={() => setQuestion(null)} />
     </div>;
 }
