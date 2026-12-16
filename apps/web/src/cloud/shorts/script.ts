@@ -1,4 +1,5 @@
 import { RENDER_LIMITS, SHORT_LIMITS, renderTimeline } from "@fantasmai/contracts";
+import labels from "./script-labels.json";
 import { newShortShot, type ShortProject, type ShortProjectShot, type StylePresetId } from "./store";
 
 /**
@@ -49,12 +50,13 @@ function fitCaption(text: string, level = 0): string[] {
     return parts;
 }
 
-const label = (words: string) => new RegExp(`^(?:${words})\\s*(?:[(（][^)）]*[)）]\\s*)?[:：]\\s*`, "iu");
-const TITLE = label("title|título|titulo|标题|標題|タイトル");
-const VISUAL = label("visuals?|visual prompt|scene description|b-?roll|video|image|imagen|v[íi]deo|imagem|画面|视觉|镜头描述|映像|画像|ビジュアル");
-const NARRATION = label("narration|narrator|voice ?-?over|v\\.?o\\.?|caption|text|audio|narraci[óo]n|narrador|voz en off|texto|narra[çc][ãa]o|locu[çc][ãa]o|legenda|旁白|配音|字幕|台词|ナレーション|セリフ|テロップ");
+/** The words people put before a line in their scripts (script-labels.json), in every language at once. */
+const words = (kind: "title" | "heading" | "visual" | "narration") => Object.values(labels).flatMap((language) => language[kind])
+    .sort((a, b) => b.length - a.length).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+const label = (kind: "title" | "visual" | "narration") => new RegExp(`^(?:${words(kind)})\\s*(?:[(（][^)）]*[)）]\\s*)?[:：]\\s*`, "iu");
+const TITLE = label("title"), VISUAL = label("visual"), NARRATION = label("narration");
 const SEPARATOR = "[:：.、–—-]";
-const HEADING = new RegExp(`^(?:shot|scene|clip|toma|plano|escena|cena|镜头|分镜|场景|ショット|シーン|カット)\\s*#?\\s*\\d+\\s*(?:[(（[][^)）\\]]*[)）\\]]\\s*${SEPARATOR}?|${SEPARATOR}|$)\\s*`, "iu");
+const HEADING = new RegExp(`^(?:${words("heading")})\\s*#?\\s*\\d+\\s*(?:[(（[][^)）\\]]*[)）\\]]\\s*${SEPARATOR}?|${SEPARATOR}|$)\\s*`, "iu");
 const TIMING = /^[[(（]\s*\d[\d:.]*\s*s?(?:\s*[-–—~]\s*\d[\d:.]*\s*s?)?\s*[\])）]\s*[:：–—-]?\s*/iu;
 const BULLET = /^(?:[-*•–]\s+|\d{1,2}[.)]\s+|\d{1,2}、\s*)/u;
 const BRACKETED = /^[[(（【]([^\])）】]+)[\])）】]$/u;

@@ -1,0 +1,32 @@
+{
+  "en": {
+    "title": ["title"],
+    "heading": ["shot", "scene", "clip"],
+    "visual": ["visual", "visuals", "visual prompt", "scene description", "b-roll", "broll", "video", "image"],
+    "narration": ["narration", "narrator", "voiceover", "voice-over", "voice over", "vo", "v.o.", "caption", "text", "audio"]
+  },
+  "es": {
+    "title": ["título", "titulo"],
+    "heading": ["toma", "plano", "escena"],
+    "visual": ["visual", "imagen", "vídeo"],
+    "narration": ["narración", "narracion", "narrador", "voz en off", "texto", "subtítulo"]
+  },
+  "ja": {
+    "title": ["タイトル"],
+    "heading": ["ショット", "シーン", "カット"],
+    "visual": ["映像", "画像", "ビジュアル"],
+    "narration": ["ナレーション", "セリフ", "台詞", "テロップ", "字幕"]
+  },
+  "pt-BR": {
+    "title": ["título", "titulo"],
+    "heading": ["cena", "tomada"],
+    "visual": ["visual", "imagem", "vídeo"],
+    "narration": ["narração", "narracao", "narrador", "locução", "locucao", "texto", "legenda"]
+  },
+  "zh-CN": {
+    "title": ["标题", "標題"],
+    "heading": ["镜头", "分镜", "场景", "鏡頭", "分鏡", "場景"],
+    "visual": ["画面", "视觉", "镜头描述", "畫面"],
+    "narration": ["旁白", "配音", "字幕", "台词", "文案"]
+  }
+}
