@@ -4,6 +4,7 @@
     "localFailed": "Não foi possível abrir a área de trabalho. Confira se o aplicativo local está em execução e abra de novo o endereço exibido pelo comando de inicialização."
   },
   "nav": {
+    "home": "Início",
     "main": "Navegação principal",
     "canvas": "Tela",
     "create": "Criar",
@@ -110,6 +111,8 @@
     "evening": "Boa noite"
   },
   "home": {
+    "edit": "Editar prompt",
+    "replaceHint": "O prompt será substituído e as imagens de referência serão mantidas.",
     "headline": "{{greeting}}, o que você quer <highlight>criar</highlight> hoje?",
     "modes": "Modo da página inicial",
     "modeCreate": "Criar",
@@ -147,6 +150,8 @@
     "home": "Voltar ao início"
   },
   "composer": {
+    "reference": "Referência",
+    "ask": "Perguntar ao agente",
     "types": {
       "agent": "Modo agente",
       "agentShort": "Agente",

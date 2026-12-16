@@ -67,7 +67,7 @@ function RootStack() {
                 title: t("auth.title"),
                 presentation: "modal",
                 headerRight: () => (
-                    <Pressable accessibilityRole="button" accessibilityLabel={t("common:actions.close")} onPress={() => router.canGoBack() ? router.back() : router.replace("/")} hitSlop={8}>
+                    <Pressable style={{ marginRight: space.sm, minHeight: 44, justifyContent: "center" }} accessibilityRole="button" accessibilityLabel={t("common:actions.close")} onPress={() => router.canGoBack() ? router.back() : router.replace("/")} hitSlop={8}>
                         <Text style={{ color: theme.primary, fontSize: 16, fontWeight: "600" }}>{t("common:actions.close")}</Text>
                     </Pressable>
                 ),

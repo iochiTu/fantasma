@@ -3,7 +3,7 @@ import * as Haptics from "expo-haptics";
 import { useEffect, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import Animated, { cancelAnimation, useReducedMotion, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
 import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { i18n } from "../i18n";
@@ -90,7 +90,7 @@ export function SectionLabel({ children }: { children: ReactNode }) {
 
 export function Card({ children, onPress, selected }: { children: ReactNode; selected?: boolean; onPress?: () => void }) {
     const theme = useTheme();
-    const style = [styles.card, { backgroundColor: theme.surface, borderColor: theme.border }];
+    const style = [styles.card, { backgroundColor: selected ? theme.selected : theme.surface, borderColor: selected ? theme.primary : theme.border }];
     if (!onPress) return <View style={style}>{children}</View>;
     return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [style, pressed && { opacity: 0.7 }]}>
         {children}
@@ -99,13 +99,14 @@ export function Card({ children, onPress, selected }: { children: ReactNode; sel
 
 export function Chip({ label, selected, icon, onPress, disabled = !onPress }: { label: string; disabled?: boolean; selected?: boolean; icon?: IconName; onPress?: () => void }) {
     const theme = useTheme();
-    return <Pressable accessibilityRole="button" accessibilityState={{ selected: Boolean(selected), disabled }} disabled={disabled} onPress={() => {
+    const color = selected ? theme.primary : theme.text;
+    return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: Boolean(selected), disabled }} disabled={disabled} onPress={() => {
             if (selected === false) void Haptics.selectionAsync().catch(() => undefined);
             onPress?.();
         }}
-        style={({ pressed }) => [styles.chip, { borderColor: selected ? theme.text : theme.border, backgroundColor: selected ? theme.surfaceMuted : "transparent", opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}>
-        {icon ? <Ionicons name={icon} size={14} color={theme.text} /> : null}
-        <Text style={{ color: theme.text, flexShrink: 1, fontSize: 13, fontWeight: selected ? "600" : "400" }}>{label}</Text>
+        style={({ pressed }) => [styles.chip, { borderColor: selected ? theme.selected : theme.border, backgroundColor: selected ? theme.selected : "transparent", opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}>
+        {icon ? <Ionicons name={icon} size={16} color={color} /> : null}
+        <Text style={{ color, flexShrink: 1, fontSize: 13, fontWeight: selected ? "600" : "400" }}>{label}</Text>
     </Pressable>;
 }
 
@@ -132,12 +133,34 @@ export function TextButton({ label, onPress, disabled, tone }: { label: string; 
     </Pressable>;
 }
 
+export function SearchField({ value, onChange, label, disabled = false }: {
+    value: string; onChange: (text: string) => void; label: string; disabled?: boolean;
+}) {
+    const { t } = useTranslation("mobile");
+    const theme = useTheme();
+    const [focused, setFocused] = useState(false);
+    return <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingLeft: space.md, backgroundColor: theme.surface,
+        borderWidth: 1, borderColor: focused ? theme.primary : theme.border, borderRadius: radius.md }}>
+        <Ionicons name="search-outline" size={18} color={theme.textMuted} />
+        <TextInput value={value} editable={!disabled} onChangeText={onChange} accessibilityLabel={label}
+            placeholder={label} placeholderTextColor={theme.textMuted} returnKeyType="search" autoCorrect={false}
+            onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+            style={{ minHeight: 46, flex: 1, fontSize: 16, color: theme.text, paddingVertical: space.sm }} />
+        {value ? <Pressable accessibilityRole="button" accessibilityLabel={t("library.clearSearch")} disabled={disabled} onPress={() => onChange("")}
+            style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name="close-circle" size={19} color={theme.textMuted} />
+        </Pressable> : null}
+    </View>;
+}
+
 export function EmptyState({ icon, title, hint }: { icon: IconName; title: string; hint: string }) {
     const theme = useTheme();
     return <View style={styles.empty}>
-        <Ionicons name={icon} size={40} color={theme.textMuted} />
-        <Text style={{ color: theme.text, fontSize: 17, fontWeight: "600", textAlign: "center" }}>{title}</Text>
-        <Text style={{ color: theme.textMuted, fontSize: 14, textAlign: "center", lineHeight: 20 }}>{hint}</Text>
+        <View style={{ backgroundColor: theme.selected, padding: space.lg, borderRadius: radius.lg, marginBottom: space.sm }}>
+            <Ionicons name={icon} size={30} color={theme.primary} />
+        </View>
+        <Text style={{ color: theme.text, fontSize: 20, fontWeight: "600", letterSpacing: -0.4, textAlign: "center" }}>{title}</Text>
+        {hint ? <Text style={{ color: theme.textMuted, fontSize: 14, textAlign: "center", lineHeight: 20 }}>{hint}</Text> : null}
     </View>;
 }
 
@@ -151,7 +174,7 @@ const styles = StyleSheet.create({
     title: { fontSize: 28, fontWeight: "700", letterSpacing: -0.5 },
     sectionLabel: { fontSize: 13, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
     card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
-    chip: { minHeight: 44, minWidth: 44, flexDirection: "row", alignItems: "center", gap: space.xs, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 6 },
+    chip: { minHeight: 44, minWidth: 44, flexDirection: "row", alignItems: "center", gap: space.xs, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.sm, paddingVertical: 6 },
     primary: { minHeight: 48, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: space.sm, padding: space.md, borderRadius: radius.md },
     textButton: { minHeight: 44, minWidth: 44, justifyContent: "center", paddingVertical: space.sm, alignItems: "center" },
     empty: { alignItems: "center", justifyContent: "center", gap: space.sm, paddingVertical: 64, paddingHorizontal: space.xl },

@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation, useMatch } from "react-router-dom";
-import { Puzzle } from "lucide-react";
+import { House, Puzzle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { PluginLayout, PluginLayoutProps } from "@infinite-canvas/plugin-sdk";
 import { layouts, pages } from "@infinite-canvas/plugin-sdk/builtin";
@@ -26,8 +26,8 @@ import { usePluginViewScope } from "@workbench/hooks/use-plugin-view-scope";
 
 function Brand() {
     const { t } = useTranslation();
-    return <Link to="/" className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-medium tracking-tight">
-        <span className="size-5 bg-current" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("app.name")}
+    return <Link to="/" className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-lg font-semibold tracking-tight">
+        <span className="size-6 bg-primary" style={{ mask: "url(/logo.svg) center / contain no-repeat" }} />{t("app.name")}
     </Link>;
 }
 
@@ -72,6 +72,7 @@ export default function UserLayout({ children }: { children: ReactNode }) {
         id: slug, title: labelKey ? t(labelKey) : label, to: `/${slug}`, active: pathname.split("/")[1] === slug,
         icon: <Icon className="size-4" />,
     }));
+    catalog.unshift({ id: "home", title: t("nav.home"), to: "/", active: pathname === "/", icon: <House className="size-4" /> });
     for (const { item, entry } of binding ? getPluginContributions(pages, binding) : []) {
         if (!item.navigation) continue;
         const to = `/extensions/${encodeURIComponent(entry.id)}`;
@@ -109,7 +110,7 @@ export default function UserLayout({ children }: { children: ReactNode }) {
     const standard = <div className="flex h-full min-h-0 min-w-0">
         {sidebar && isDesktop ? <AppSidebar items={items} brand={brand} collapsed={sidebarCollapsed} onToggle={toggleSidebar} /> : null}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {sidebar && isDesktop ? <AppTopBar actions={actions} /> : sidebar && !isDesktop ? <div>{navigation}</div> : null}
+            {sidebar && isDesktop ? <AppTopBar actions={actions} title={pathname === "/create/history" ? t("create.history") : items.find((item) => item.active)?.title} /> : sidebar && !isDesktop ? <div>{navigation}</div> : null}
             {page}
         </div>
     </div>;

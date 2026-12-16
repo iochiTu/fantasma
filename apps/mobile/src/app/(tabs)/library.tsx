@@ -4,14 +4,14 @@ import type { Asset, AssetKind } from "@fantasmai/contracts";
 import { formatDuration } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
-import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { api, errorCode } from "../../api";
 import { useAuth } from "../../auth";
 import { LocalRenderCard } from "../../components/deviceRender";
 import { assetLabel } from "../../components/media";
-import { Chip, confirmDestructive, EmptyState, LoadingCards, PrimaryButton, Row, TextButton } from "../../components/ui";
+import { Chip, confirmDestructive, EmptyState, LoadingCards, PrimaryButton, Row, Screen, SearchField, TextButton } from "../../components/ui";
 import { useLocalRenders } from "../../deviceRender/localRenders";
 import { assetsDeleted, useAssets, usePullToRefresh } from "../../queries";
 import { radius, space, useTheme } from "../../theme";
@@ -32,7 +32,7 @@ function Tile({ asset, size, selecting, selected, onPress }: { asset: Asset; siz
         accessibilityLabel={label}
         onPress={onPress}
         style={({ pressed }) => ({
-            width: size, height: size, borderRadius: radius.sm, overflow: "hidden", backgroundColor: theme.surfaceMuted,
+            width: size, height: size, borderRadius: radius.md, overflow: "hidden", backgroundColor: theme.surfaceMuted,
             opacity: pressed ? 0.7 : 1, borderWidth: selected ? 3 : 0, borderColor: selected ? theme.primary : "transparent",
         })}
     >
@@ -117,12 +117,12 @@ export default function LibraryScreen() {
         setSelectedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
     };
 
-    const size = Math.floor((Math.min(width, 640) - space.lg * 2 - space.xs * (COLUMNS - 1)) / COLUMNS);
+    const size = Math.floor((Math.min(width, 640) - space.lg * 2 - space.sm * (COLUMNS - 1)) / COLUMNS);
 
-    if (auth.status === "signedOut") return <View style={{ flex: 1, backgroundColor: theme.background, padding: space.lg }}>
-        <EmptyState icon="images-outline" title={t("library.empty")} hint={t("auth.signInForLibrary")} />
+    if (auth.status === "signedOut") return <Screen>
+        <EmptyState icon="images-outline" title={t("library.title")} hint={t("auth.signInForLibrary")} />
         <PrimaryButton label={t("profile.signIn")} onPress={() => router.push("/sign-in")} />
-    </View>;
+    </Screen>;
 
     const filters = <Row>
         {FILTERS.map((item) => <Chip key={item} label={t(`library.filters.${item}`)} selected={kind === item}
@@ -141,15 +141,8 @@ export default function LibraryScreen() {
     />;
 
     const header = <View style={{ gap: space.sm, paddingBottom: space.sm }}>
-        <TextInput
-            value={query}
-            editable={!bulkDelete.isPending}
-            onChangeText={(text) => { setQuery(text); setSelectedIds([]); setBulkError(undefined); }}
-            placeholder={t("library.searchPlaceholder")}
-            placeholderTextColor={theme.textMuted}
-            accessibilityLabel={t("library.searchPlaceholder")}
-            style={{ color: theme.text, fontSize: 15, backgroundColor: theme.surfaceMuted, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm }}
-        />
+        <SearchField label={t("library.searchPlaceholder")} value={query} disabled={bulkDelete.isPending}
+            onChange={(text) => { setQuery(text); setSelectedIds([]); setBulkError(undefined); }} />
         {filters}
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: space.xs }}>
             {kind === "all" ? <Chip icon={hideIntermediates ? "eye-off-outline" : "eye-outline"} label={t("library.hideIntermediates")}
@@ -171,9 +164,10 @@ export default function LibraryScreen() {
 
     return <FlatList
         key="cloud"
+        keyboardShouldPersistTaps="handled"
         style={{ backgroundColor: theme.background }}
-        contentContainerStyle={{ padding: space.lg, gap: space.xs, maxWidth: 640, width: "100%", alignSelf: "center" }}
-        columnWrapperStyle={{ gap: space.xs }}
+        contentContainerStyle={{ padding: space.lg, gap: space.sm, maxWidth: 640, width: "100%", alignSelf: "center" }}
+        columnWrapperStyle={{ gap: space.sm }}
         data={items}
         numColumns={COLUMNS}
         keyExtractor={(asset) => asset.id}

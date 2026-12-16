@@ -6,6 +6,10 @@
     "profile": "Profile"
   },
   "create": {
+    "editPrompt": "Edit prompt",
+    "video": "Video",
+    "openEditor": "Open editor",
+    "replaceHint": "Use this scene in place of the prompt you edited?",
     "title": "What do you want to make?",
     "image": {
       "title": "Image",
@@ -392,6 +396,7 @@
     "searchPlaceholder": "Search projects"
   },
   "library": {
+    "clearSearch": "Clear search",
     "title": "Library",
     "empty": "Your library is empty",
     "emptyHint": "Images and videos you generate are saved here.",
@@ -537,6 +542,7 @@
     "signOut": "Sign out",
     "signedInAs": "Signed in as {{email}}",
     "signInToGenerate": "Sign in to generate",
+    "signInForProjects": "Sign in to pick up where you left off with your stories.",
     "signInForLibrary": "Sign in to see the images and videos you've made.",
     "notConfigured": "Sign-in isn't available in this build.",
     "problems": {

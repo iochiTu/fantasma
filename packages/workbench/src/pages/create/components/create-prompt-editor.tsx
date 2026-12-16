@@ -176,12 +176,13 @@ export function CreationPromptEditor({ value, references, placeholder, onChange,
                 ref={editorRef}
                 role="textbox"
                 aria-multiline="true"
+                aria-label={t("composer.editPrompt")}
                 contentEditable
                 suppressContentEditableWarning
                 data-placeholder={placeholder}
                 className={cn(
                     "whitespace-pre-wrap overflow-y-auto text-base leading-6 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)]",
-                    dialog ? "h-[52dvh] min-h-64 rounded-xl border p-4" : "max-h-48 min-h-24 rounded-lg py-1 pr-10",
+                    dialog ? "h-[52dvh] min-h-64 rounded-xl border p-4" : "max-h-48 min-h-20 rounded-lg py-1 pr-10",
                 )}
                 onInput={(event) => {
                     if (composing.current) return;

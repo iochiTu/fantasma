@@ -4,6 +4,7 @@
     "localFailed": "暂时无法打开工作台。请确认本地程序仍在运行，并从启动命令显示的地址重新打开。"
   },
   "nav": {
+    "home": "首页",
     "main": "主导航",
     "canvas": "画布",
     "create": "创作",
@@ -110,6 +111,8 @@
     "evening": "晚上好"
   },
   "home": {
+    "edit": "编辑提示词",
+    "replaceHint": "将替换当前提示词，已添加的参考图会保留。",
     "headline": "{{greeting}}，今天想要<highlight>创作</highlight>什么？",
     "modes": "首页模式",
     "modeCreate": "创作",
@@ -147,6 +150,8 @@
     "home": "返回首页"
   },
   "composer": {
+    "reference": "添加参考图",
+    "ask": "询问智能体",
     "types": {
       "agent": "Agent 模式",
       "agentShort": "Agent",

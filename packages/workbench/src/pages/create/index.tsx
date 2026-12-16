@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { saveAs } from "file-saver";
 import mime from "mime";
 import { toast } from "sonner";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 
 import type { CanvasAssetInput } from "@infinite-canvas/plugin-sdk";
@@ -29,7 +29,6 @@ import { findGroupModel, useConfigStore, useEffectiveConfig, type AiConfig } fro
 import { nanoid } from "nanoid";
 import { takeCreateDraft } from "@workbench/services/create/draft";
 import type { ReferenceImage } from "@workbench/types/image";
-import { greetingKey } from "@workbench/lib/greeting";
 import { createSessionId, createSessions, mergeSessions, sessionIdOf, sessionLogs, type AudioLog, type CreateKind, type CreateLog, type CreateMode, type ImageLog, type VideoLog } from "@workbench/services/create/logs";
 import { agentSession, type CreateAgentItem } from "@workbench/services/create/agent-logs";
 import { useCreateAgent } from "./use-create-agent";
@@ -38,7 +37,12 @@ import { CreateComposer } from "./components/create-composer";
 import { CreateEntry, type CreateEntryActions } from "./components/create-entry";
 import { CreateHistory } from "./components/create-history";
 
-const PRESET_PROMPTS = ["cyberpunk", "festival", "productVideo", "voiceover", "brand", "storyOutline"] as const;
+const PRESET_PROMPTS = {
+    agent: ["brand", "storyOutline"],
+    image: ["cyberpunk", "festival"],
+    video: ["productVideo"],
+    audio: ["voiceover"],
+} as const;
 
 export default function CreatePage() {
     const { t } = useTranslation(["workbench", "common"]);
@@ -53,7 +57,7 @@ export default function CreatePage() {
     const [searchParams, setSearchParams] = useSearchParams();
     const sessionParam = searchParams.get("session");
     const promptParam = searchParams.get("prompt");
-    const runParam = searchParams.get("run");
+    const submittedDraft = useRef<string | null>(null);
     const appliedPrompt = useRef<string | null>(null);
     const [referenceFilesReady, setReferenceFilesReady] = useState(true);
     const [promptDialogOpen, setPromptDialogOpen] = useState(false);
@@ -106,7 +110,9 @@ export default function CreatePage() {
     useEffect(() => {
         const pending = takeCreateDraft();
         if (!pending) return;
-        if (pending.type) setType(pending.type);
+        if (pending.submit) submittedDraft.current = pending.prompt;
+        setType(pending.type);
+        setPrompt(pending.prompt);
         if (!pending.files.length) return;
         setReferenceFilesReady(false);
         void addReferenceFiles(pending.files, pageAbort()).finally(() => {
@@ -158,12 +164,14 @@ export default function CreatePage() {
         if (!promptParam) { appliedPrompt.current = null; return; }
         if (appliedPrompt.current === promptParam) return;
         appliedPrompt.current = promptParam;
+        if (searchParams.get("run")) submittedDraft.current = promptParam;
         setPrompt(promptParam);
         const requestedType = searchParams.get("type");
         if (requestedType === "agent" || requestedType === "image" || requestedType === "video" || requestedType === "audio") setType(requestedType);
         const next = new URLSearchParams(searchParams);
         next.delete("prompt");
         next.delete("type");
+        next.delete("run");
         if (!next.has("session")) {
             touched.current = true;
             next.set("session", activeSessionId);
@@ -174,13 +182,13 @@ export default function CreatePage() {
     }, [promptParam]);
 
     useEffect(() => {
-        if (sessionParam || promptParam || runParam) return;
+        if (sessionParam || promptParam) return;
         const id = createSessionId();
         setActiveSessionId(id);
         setSearchParams({ session: id }, { replace: true });
         // 创作页没有指定对话时始终从空白对话开始，不自动打开最近记录。
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [sessionParam, promptParam, runParam]);
+    }, [sessionParam, promptParam]);
 
     useEffect(() => {
         if (!sessionParam || !loaded || !agent.ready || sessionParam === activeSessionId) return;
@@ -265,7 +273,8 @@ export default function CreatePage() {
     };
 
     const generate = () => {
-        if (!prompt || running) return;
+        if (!prompt.trim() || running || !referenceFilesReady) return;
+        submittedDraft.current = null;
         if (type === "agent") {
             touched.current = true;
             const text = prompt;
@@ -277,17 +286,17 @@ export default function CreatePage() {
         void runGeneration(type, prompt, clearComposer);
     };
 
-    const autoRun = useRef(false);
     useEffect(() => {
-        if (!runParam || autoRun.current || !loaded || !agent.ready || !prompt || !referenceFilesReady) return;
-        autoRun.current = true;
-        const next = new URLSearchParams(searchParams);
-        next.delete("run");
-        setSearchParams(next, { replace: true });
+        if (!submittedDraft.current || !prompt) return;
+        if (submittedDraft.current !== prompt) {
+            submittedDraft.current = null;
+            return;
+        }
+        if (!sessionParam || !loaded || !agent.ready || !referenceFilesReady) return;
         generate();
-        // 首页发送后直接提交，只执行一次。
+        // 只自动提交首页已确认的草稿，灵感库的草稿留给用户编辑。
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [runParam, loaded, agent.ready, prompt, referenceFilesReady]);
+    }, [sessionParam, loaded, agent.ready, prompt, referenceFilesReady]);
 
     const saveImage = async (log: ImageLog, image: StoredOutputImage) => {
         try {
@@ -442,9 +451,15 @@ export default function CreatePage() {
     const blank = !agentThread && !entries.length;
     const composerProps = {
         type,
-        onTypeChange: setType,
+        onTypeChange: (mode: CreateMode) => {
+            submittedDraft.current = null;
+            setType(mode);
+        },
         prompt,
-        onPromptChange: setPrompt,
+        onPromptChange: (value: string) => {
+            submittedDraft.current = null;
+            setPrompt(value);
+        },
         references,
         running,
         config: generationConfig,
@@ -474,23 +489,23 @@ export default function CreatePage() {
     return (
         <main className="flex h-full min-w-0 overflow-hidden bg-background text-foreground">
             <section className="relative flex min-h-0 min-w-0 flex-1 flex-col studio-surface">
-                {blank ? <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-6 pb-10">
-                    <Button type="button" variant="ghost" size="sm" className="absolute right-4 top-4 lg:hidden" onClick={() => setHistoryOpen(true)}><History data-icon="inline-start" />{t("create.history")}</Button>
-                    <h2 className="text-balance text-center text-3xl font-semibold tracking-tight sm:text-[38px]"><Trans t={t} i18nKey="home.headline" values={{ greeting: t(greetingKey()) }} components={{ highlight: <span /> }} /></h2>
-                    <div className="mt-6 flex w-full max-w-[900px] flex-wrap items-center justify-center gap-2">
-                        {PRESET_PROMPTS.map((preset) => (
-                            <button key={preset} type="button" title={t("create.presetTitle")} aria-label={t("create.presetAria", { prompt: t(`create.presets.${preset}`) })} onClick={() => setPrompt(t(`create.presets.${preset}`))}
-                                className="rounded-full border border-border/70 bg-card px-4 py-2 text-sm text-muted-foreground shadow-sm transition-colors hover:border-foreground/20 hover:text-foreground">
+                {blank ? <div className="relative flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-3 py-10 sm:px-6">
+                    <Button type="button" variant="ghost" size="sm" className="absolute right-4 top-2" onClick={() => setHistoryOpen(true)}><History data-icon="inline-start" />{t("create.history")}</Button>
+                    <h1 className="mt-auto pt-6 text-balance text-center font-serif text-3xl tracking-tight sm:text-5xl">{t("common:studio.question")}</h1>
+                    <div className="mt-6 w-full max-w-[1000px]"><CreateComposer {...composerProps} inline /></div>
+                    <div className="mb-auto mt-5 flex w-full max-w-[1000px] flex-wrap items-center justify-center gap-2">
+                        {PRESET_PROMPTS[type].map((preset) => (
+                            <button key={preset} disabled={!!prompt.trim()} type="button" title={t("create.presetTitle")} aria-label={t("create.presetAria", { prompt: t(`create.presets.${preset}`) })} onClick={() => setPrompt(t(`create.presets.${preset}`))}
+                                className="rounded-xl border border-border/70 bg-card px-4 py-2 text-left text-sm disabled:invisible text-muted-foreground shadow-sm transition-colors hover:border-foreground/20 hover:text-foreground">
                                 {t(`create.presets.${preset}`)}
                             </button>
                         ))}
                     </div>
-                    <div className="mt-8 w-full max-w-[1000px]"><CreateComposer {...composerProps} inline /></div>
                 </div> : <>
-                    <div ref={feed} className="thin-scrollbar min-h-0 flex-1 overflow-y-auto px-6 pb-72 pt-8 lg:px-10 lg:pt-10">
+                    <div ref={feed} className="thin-scrollbar min-h-0 flex-1 overflow-y-auto px-3 py-5 sm:px-6 lg:px-10 lg:pt-10">
                         <div className="mx-auto w-full max-w-[1000px]">
-                            <div className="mb-10 flex items-center justify-between gap-4">
-                                <h2 className="min-w-0 truncate text-[26px] font-semibold tracking-[-0.03em]">{session?.title || t("create.untitledSession")}</h2>
+                            <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+                                <h2 className="min-w-0 truncate text-xl sm:text-[26px] font-semibold tracking-[-0.03em]">{session?.title || t("create.untitledSession")}</h2>
                                 <div className="flex shrink-0 items-center gap-2">
                                     <Button variant="outline" size="sm" onClick={createSession}><Plus data-icon="inline-start" />{t("create.newSession")}</Button>
                                     <Button variant="outline" size="sm" onClick={() => setHistoryOpen(true)}><History data-icon="inline-start" />{t("create.history")}</Button>

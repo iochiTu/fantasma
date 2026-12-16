@@ -1,4 +1,5 @@
 import { type UIEvent, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import { PromptMasonry } from "@workbench/components/prompts/prompt-masonry";
@@ -9,12 +10,14 @@ import { PromptDetailDialog } from "@workbench/components/prompts/prompt-detail-
 import { useCopyText } from "@workbench/hooks/use-copy-text";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { ALL_PROMPTS_OPTION, type Prompt } from "@workbench/services/api/prompts";
+import { stageCreateDraft } from "@workbench/services/create/draft";
 import { savePromptAssets } from "@workbench/services/prompt-assets";
 import { t } from "@workbench/lib/i18n";
 import { useTranslation } from "react-i18next";
 
 export default function PromptsPage() {
     useTranslation();
+    const navigate = useNavigate();
     const [titleKeyword, setTitleKeyword] = useState("");
     const [selectedCategory, setSelectedCategory] = useState(ALL_PROMPTS_OPTION);
     const [selectedPrompt, setSelectedPrompt] = useState<Prompt | null>(null);
@@ -45,12 +48,12 @@ export default function PromptsPage() {
     };
 
     return (
-        <div className="flex h-full flex-col overflow-hidden bg-background text-stone-800 dark:text-stone-100">
-            <main className="min-h-0 flex-1 overflow-y-auto bg-background bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] px-4 py-6 [background-size:16px_16px] sm:px-6 lg:py-8 dark:bg-[radial-gradient(rgba(245,245,244,.16)_1px,transparent_1px)]" onScroll={handleListScroll}>
+        <div className="flex h-full flex-col overflow-hidden bg-background text-foreground">
+            <main className="min-h-0 flex-1 overflow-y-auto bg-background px-4 py-6 sm:px-6 lg:py-8" onScroll={handleListScroll}>
                 <div className="mx-auto max-w-7xl">
-                    <div className="text-center">
-                        <h1 className="text-2xl font-semibold text-stone-950 dark:text-stone-100">{t("workbench:promptsUi.centerTitle")}</h1>
-                        <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">{t("workbench:promptsUi.total", { count: totalPrompts })}</p>
+                    <div className="flex flex-wrap items-baseline gap-3">
+                        <h1 className="text-2xl font-semibold tracking-tight">{t("workbench:promptsUi.centerTitle")}</h1>
+                        <p className="mt-1 text-sm text-muted-foreground">{t("workbench:promptsUi.total", { count: totalPrompts })}</p>
                     </div>
                     <div className="mt-6 min-w-0">
                         <PromptSearch value={titleKeyword} onChange={setTitleKeyword} placeholder={t("workbench:promptsUi.searchAll")} />
@@ -60,13 +63,16 @@ export default function PromptsPage() {
                                 <PromptMasonry items={promptItems} onOpen={setSelectedPrompt} onCopy={(item) => copyText(item.prompt, t("workbench:sidePrompts.copied"))} onSave={(item) => void savePromptAsset(item)} />
                                 {!promptItems.length && <ListEmpty className="py-16" text={t("workbench:sidePrompts.noMatch")} />}
                             </div>}
-                            <div className="mt-6 text-center text-xs text-stone-500 dark:text-stone-400">{query.isFetchingNextPage ? t("common:status.loading") : query.hasNextPage ? t("common:status.loadMore") : promptItems.length > 0 ? t("common:status.end") : null}</div>
+                            <div className="mt-6 text-center text-xs text-muted-foreground">{query.isFetchingNextPage ? t("common:status.loading") : query.hasNextPage ? t("common:status.loadMore") : promptItems.length > 0 ? t("common:status.end") : null}</div>
                         </section>
                     </div>
                 </div>
             </main>
 
-            <PromptDetailDialog prompt={selectedPrompt} onClose={() => setSelectedPrompt(null)} onCopy={(prompt) => copyText(prompt, t("workbench:sidePrompts.copied"))} onSaveAsset={savePromptAsset} />
+            <PromptDetailDialog prompt={selectedPrompt} onUse={(prompt) => {
+                stageCreateDraft({ type: "image", prompt, files: [], submit: false });
+                navigate("/create");
+            }} onClose={() => setSelectedPrompt(null)} onCopy={(prompt) => copyText(prompt, t("workbench:sidePrompts.copied"))} onSaveAsset={savePromptAsset} />
         </div>
     );
 }

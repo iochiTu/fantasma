@@ -4,6 +4,7 @@
     "localFailed": "No se pudo abrir el espacio de trabajo. Comprueba que la aplicación local esté en ejecución y vuelve a abrir la dirección que muestra el comando de inicio."
   },
   "nav": {
+    "home": "Inicio",
     "main": "Navegación principal",
     "canvas": "Lienzo",
     "create": "Crear",
@@ -110,6 +111,8 @@
     "evening": "Buenas noches"
   },
   "home": {
+    "edit": "Editar prompt",
+    "replaceHint": "Se reemplazará el prompt y se conservarán las imágenes de referencia.",
     "headline": "{{greeting}}, ¿qué te gustaría <highlight>crear</highlight> hoy?",
     "modes": "Modo de inicio",
     "modeCreate": "Crear",
@@ -147,6 +150,8 @@
     "home": "Volver al inicio"
   },
   "composer": {
+    "reference": "Referencia",
+    "ask": "Consultar al agente",
     "types": {
       "agent": "Modo agente",
       "agentShort": "Agente",

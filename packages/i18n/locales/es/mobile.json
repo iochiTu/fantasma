@@ -6,6 +6,10 @@
     "profile": "Perfil"
   },
   "create": {
+    "editPrompt": "Editar prompt",
+    "video": "Video",
+    "openEditor": "Abrir editor",
+    "replaceHint": "¿Usar esta escena en lugar del prompt que editaste?",
     "title": "¿Qué quieres crear?",
     "image": {
       "title": "Imagen",
@@ -392,6 +396,7 @@
     "searchPlaceholder": "Buscar proyectos"
   },
   "library": {
+    "clearSearch": "Borrar búsqueda",
     "title": "Biblioteca",
     "empty": "Tu biblioteca está vacía",
     "emptyHint": "Las imágenes y los videos que generes se guardan aquí.",
@@ -537,6 +542,7 @@
     "signOut": "Cerrar sesión",
     "signedInAs": "Sesión iniciada como {{email}}",
     "signInToGenerate": "Inicia sesión para generar",
+    "signInForProjects": "Inicia sesión para continuar tus historias donde las dejaste.",
     "signInForLibrary": "Inicia sesión para ver las imágenes y los videos que has creado.",
     "notConfigured": "El inicio de sesión no está disponible en esta versión.",
     "problems": {

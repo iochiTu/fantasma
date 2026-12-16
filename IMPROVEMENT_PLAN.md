@@ -21,6 +21,27 @@ Implemented locally. Native device, signed-in cloud and deployment checks remain
 - **Delivery.** The Web, Admin and API Fly Dockerfiles install dependencies from workspace manifests before copying the source tree. Check warm rebuilds with a Dockerfile 1.20 builder. All 23 workspace manifests match the lockfile.
 - **Verified locally.** In a separate browser session, folder menu navigation, right-click, Escape, canvas rename, focus return and narrow-screen recent work were checked. The selected suites covered 219 workbench cases, 37 localization cases, nine Web cases and five mobile cases. The temporary plugin bundling case was excluded.
 
+## Creator workspace · Web and shared workbench
+
+Implemented locally for the shared Web and CLI workbench. The native mobile implementation is covered below.
+
+- Home opens on the composer. Six original illustrated scenes fill in an editable image or video prompt. Choosing another idea asks before replacing edited text and keeps attached references.
+- The prompt library can open a draft in Create. The workbench passes the text in memory. Only an explicit submission on Home requests generation during that handoff.
+- Home, Canvas, available Stories, and History are reachable from the workspace. The composer keeps model controls, cost estimates where available, and the current mode together. Conversations scroll independently above it.
+- Web sign-in and the workspace share the same artwork. On phones the navigation drawer holds secondary actions so the account and model settings stay accessible.
+
+Checked desktop and narrow browser layouts in both themes, the local own-key path, switching modes, draft replacement and cancellation, and opening a library prompt. Web and CLI UI type checks, application lint, the translation baseline, and the Web and locale suites passed. Live sign-in, generation with a configured provider, device checks, and deployment remain open.
+
+## Creator workspace · Native mobile
+
+Implemented locally in the Expo app.
+
+- Create and sign-in share the Web artwork. The composer supports Image, Video and Story. Six illustrated scenes use the same editable prompts as Web in all five languages.
+- Choosing a scene asks before replacing edited text. Drafts pass to the existing editors in memory. Opening an editor or reusing a prompt from the Library does not start generation.
+- Projects displays wide covers and story progress. Projects and Library share search and clear controls. Profile offers device, light and dark themes alongside language selection.
+
+Checked the signed-out Expo web preview at phone widths with placeholder connection settings. Checks covered scene selection, cancelling a replacement, returning from the AI consent screen, retaining text across tabs, theme switching and multilingual layouts. Native iOS and Android acceptance remains open for keyboards and safe areas, sign-in, reference picking, populated project and library searches, and live generation. No release was deployed.
+
 ## Phase 4.3 · Trust and safety, observability and the admin portal
 
 Implemented locally. Staging, Sentry and provider billing checks remain open.
