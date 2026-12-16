@@ -23,7 +23,9 @@
     "purchases": "Purchases",
     "jobs": "Generations",
     "text": "Text requests",
-    "audit": "Staff actions"
+    "audit": "Staff actions",
+    "publish": "Publish",
+    "feed": "Topics & news"
   },
   "signIn": {
     "title": "Staff sign-in",
@@ -452,7 +454,10 @@
       "keyRevoke": "Revoked access",
       "purchaseRefund": "Requested payment refund",
       "reportRefund": "Returned job credits",
-      "modelToggle": "Changed model availability"
+      "modelToggle": "Changed model availability",
+      "feedCreate": "Published item",
+      "feedUpdate": "Changed published item",
+      "feedRemove": "Removed published item"
     },
     "detail": {
       "delta": "{{delta}} credits",
@@ -461,7 +466,8 @@
       "role": "{{from}} → {{to}}",
       "model": "Model: {{model}}",
       "enabled": "Turned on",
-      "disabled": "Turned off"
+      "disabled": "Turned off",
+      "title": "Title: {{title}}"
     },
     "filters": {
       "actor": "Staff account id",
@@ -515,7 +521,9 @@
     "self": "You can't do this to your own account.",
     "built_in_admin": "This admin comes from the API's settings and can't be changed here.",
     "required": "Fill this in.",
-    "invalid": "This value isn't valid."
+    "invalid": "This value isn't valid.",
+    "END_BEFORE_START": "The end has to be after the publish time.",
+    "url": "Use a full link that starts with https://."
   },
   "ops": {
     "revoke": "Revoke access",
@@ -584,5 +592,53 @@
     "export": "Export CSV",
     "exporting": "Exporting…",
     "exportHint": "The rows these filters match, newest first, up to 5,000. Account ids, without emails or prompts."
+  },
+  "feed": {
+    "title": "Topics & news",
+    "subtitle": "Trending topics, news, ideas and updates people see beside the Shorts Studio on the web. Clicking one fills in their topic.",
+    "new": "New item",
+    "edit": "Edit item",
+    "publish": "Publish",
+    "schedule": "Schedule",
+    "remove": "Remove",
+    "removeInfo": "“{{title}}” disappears from everyone's Shorts Studio and can't be brought back. To only end it, edit its end time instead.",
+    "empty": "Nothing published yet. Add the first item and people will see it in their Shorts Studio.",
+    "topicIs": "Topic: {{topic}}",
+    "noTopic": "Only to read: fills in no topic",
+    "status": {
+      "live": "Live",
+      "scheduled": "Scheduled",
+      "expired": "Ended"
+    },
+    "kinds": {
+      "trend": "Trending topic",
+      "news": "News",
+      "idea": "Idea",
+      "update": "Product update"
+    },
+    "columns": {
+      "status": "Status",
+      "item": "Item",
+      "kind": "Type",
+      "language": "Language",
+      "publish": "Publishes",
+      "expire": "Ends",
+      "by": "Added by",
+      "actions": "Actions"
+    },
+    "form": {
+      "title": "Title",
+      "summary": "Short text (optional)",
+      "topic": "Topic it fills in (optional)",
+      "topicHint": "Left empty, the title becomes the topic.",
+      "topicHintUpdate": "Left empty, people can only read this update.",
+      "url": "Link to read more (optional)",
+      "language": "Who sees it",
+      "everyone": "Everyone",
+      "publishAt": "Publish at (optional)",
+      "publishHint": "Left empty: right away. Times are in {{timeZone}}.",
+      "expiresAt": "Ends at (optional)",
+      "expireHint": "Left empty: it stays until you remove it."
+    }
   }
 }

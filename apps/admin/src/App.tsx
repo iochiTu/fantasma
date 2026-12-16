@@ -7,6 +7,7 @@ import { api, ApiError } from "./api";
 import { signOut, useSignedIn } from "./auth";
 import { chosenLocale, setLocale } from "./i18n";
 import { AuditPage } from "./pages/Audit";
+import { FeedPage } from "./pages/Feed";
 import { JobsPage } from "./pages/Jobs";
 import { OverviewPage } from "./pages/Overview";
 import { PurchasesPage } from "./pages/Purchases";
@@ -77,6 +78,7 @@ function Shell() {
     const groups: { title: string; links: [string, string][] }[] = [
         { title: t("nav.monitor"), links: [["/", t("nav.overview")], ["/usage", t("nav.usage")], ["/system", t("nav.system")]] },
         { title: t("nav.people"), links: [["/users", t("nav.users")], ["/reports", t("nav.reports")], ["/purchases", t("nav.purchases")]] },
+        { title: t("nav.publish"), links: [["/feed", t("nav.feed")]] },
         { title: t("nav.logs"), links: [["/logs/jobs", t("nav.jobs")], ["/logs/text", t("nav.text")], ["/logs/audit", t("nav.audit")]] },
     ];
     return (
@@ -112,6 +114,7 @@ function Shell() {
                     <Route path="/users/:id" element={<UserPage />} />
                     <Route path="/reports" element={<ReportsPage />} />
                     <Route path="/purchases" element={<PurchasesPage />} />
+                    <Route path="/feed" element={<FeedPage />} />
                     <Route path="/logs/jobs" element={<JobsPage />} />
                     <Route path="/logs/text" element={<TextRequestsPage />} />
                     <Route path="/logs/audit" element={<AuditPage />} />

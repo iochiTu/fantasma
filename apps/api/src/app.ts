@@ -18,6 +18,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { streamSSE } from "hono/streaming";
 import { ZodError } from "zod";
 import { registerAdminRoutes } from "./admin";
+import { publishedFeed } from "./feed";
 import { MAX_IMAGE_BYTES, apiKeyMayUse, apiKeyToContract, hashApiKeySecret, isApiKeyToken, newApiKeySecret, waitForJob } from "./agents";
 import { purchaseToContract, WebhookSignatureError } from "./billing";
 import { StoreWebhookError } from "./iap";
@@ -243,6 +244,9 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         await catalog.refresh();
         return c.json({ models: catalog.publicEntries() });
     });
+
+    /** What staff published for everyone, in the reader's language (session only: apiKeyMayUse doesn't list it). */
+    app.get("/v1/feed", async (c) => c.json({ items: await publishedFeed(services.database, services.now(), c.get("locale")) }));
 
     /** The agent-facing REST API as OpenAPI 3.1, e.g. for a custom GPT's Actions. */
     app.get("/v1/openapi.json", (c) => c.json(openApiDocument(apiOrigin(c))));

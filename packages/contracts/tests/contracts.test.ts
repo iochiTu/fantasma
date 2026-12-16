@@ -9,6 +9,7 @@ import {
     STORY_STEPS,
     aspectRatioSchema,
     crossfadeSec,
+    feedItemTopic,
     renderDurationSec,
     renderTimeline,
     storyMinuteCredits,
@@ -257,4 +258,11 @@ test("story drafting prompts, parsers and buildOutlineDraft", async () => {
     assert.deepEqual(parsedShots[0]!.characterIds, ["ch_existing"]);
     assert.equal(parsedShots[0]!.durationSec, 6);
     assert.equal(parsedShots[0]!.transition, "crossfade");
+});
+
+test("a published item suggests its topic, else its title, and an update only a topic of its own", () => {
+    assert.equal(feedItemTopic({ kind: "news", title: "Moon landing", topic: "Why we go back to the Moon" }), "Why we go back to the Moon");
+    assert.equal(feedItemTopic({ kind: "trend", title: "Moon landing", topic: "" }), "Moon landing");
+    assert.equal(feedItemTopic({ kind: "update", title: "New voices", topic: "" }), "");
+    assert.equal(feedItemTopic({ kind: "update", title: "New voices", topic: "Try the new voices" }), "Try the new voices");
 });

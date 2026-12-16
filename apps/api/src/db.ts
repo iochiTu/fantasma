@@ -691,4 +691,24 @@ export const MIGRATIONS = [
     );
     ALTER TABLE render_devices ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- What staff publish to everyone (feed.ts): trending topics, news, ideas and updates, shown from publish_at until expires_at
+    -- (NULL: for good) to people using the apps in \`locale\` (NULL: every language).
+    CREATE TABLE feed_items (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        title TEXT NOT NULL,
+        summary TEXT NOT NULL DEFAULT '',
+        topic TEXT NOT NULL DEFAULT '',
+        url TEXT,
+        locale TEXT,
+        publish_at TIMESTAMPTZ NOT NULL,
+        expires_at TIMESTAMPTZ,
+        created_by TEXT NOT NULL REFERENCES users(id),
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE INDEX feed_items_publish ON feed_items(publish_at DESC, id DESC);
+    ALTER TABLE feed_items ENABLE ROW LEVEL SECURITY;
+    `,
 ];

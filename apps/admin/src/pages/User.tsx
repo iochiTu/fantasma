@@ -179,7 +179,7 @@ export function UserPage() {
     );
 }
 
-function useSubmit() {
+export function useSubmit() {
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string>();
     const submit = async (action: () => Promise<void>) => {

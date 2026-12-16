@@ -23,7 +23,9 @@
     "purchases": "购买记录",
     "jobs": "生成任务",
     "text": "文本请求",
-    "audit": "操作记录"
+    "audit": "操作记录",
+    "publish": "发布",
+    "feed": "话题与资讯"
   },
   "signIn": {
     "title": "员工登录",
@@ -446,7 +448,10 @@
       "keyRevoke": "撤销授权",
       "purchaseRefund": "申请支付退款",
       "reportRefund": "退还任务积分",
-      "modelToggle": "调整模型可用性"
+      "modelToggle": "调整模型可用性",
+      "feedCreate": "发布了内容",
+      "feedUpdate": "修改了已发布内容",
+      "feedRemove": "移除了已发布内容"
     },
     "detail": {
       "delta": "{{delta}} 积分",
@@ -455,7 +460,8 @@
       "role": "{{from}} → {{to}}",
       "model": "模型：{{model}}",
       "enabled": "已启用",
-      "disabled": "已停用"
+      "disabled": "已停用",
+      "title": "标题：{{title}}"
     },
     "filters": {
       "actor": "员工账户 ID",
@@ -509,7 +515,9 @@
     "self": "不能对自己的账户执行此操作。",
     "built_in_admin": "该管理员来自 API 配置，无法在此更改。",
     "required": "请填写此项。",
-    "invalid": "这个值无效。"
+    "invalid": "这个值无效。",
+    "END_BEFORE_START": "结束时间必须晚于发布时间。",
+    "url": "请填写以 https:// 开头的完整链接。"
   },
   "ops": {
     "revoke": "撤销授权",
@@ -576,5 +584,53 @@
     "export": "导出 CSV",
     "exporting": "正在导出…",
     "exportHint": "导出符合当前筛选条件的记录，按时间倒序，最多 5000 行；只含账户 ID，不含邮箱和提示词。"
+  },
+  "feed": {
+    "title": "话题与资讯",
+    "subtitle": "用户在网页版短视频工作室旁看到的热门话题、新闻、创意和产品动态。点击即可填入主题。",
+    "new": "新建内容",
+    "edit": "编辑内容",
+    "publish": "发布",
+    "schedule": "定时发布",
+    "remove": "移除",
+    "removeInfo": "“{{title}}”将从所有人的短视频工作室中消失，且无法恢复。如果只是想结束展示，请改为编辑结束时间。",
+    "empty": "还没有发布任何内容。添加第一条后，用户就能在短视频工作室看到。",
+    "topicIs": "主题：{{topic}}",
+    "noTopic": "仅供阅读，不会填入主题",
+    "status": {
+      "live": "展示中",
+      "scheduled": "待发布",
+      "expired": "已结束"
+    },
+    "kinds": {
+      "trend": "热门话题",
+      "news": "新闻",
+      "idea": "创意",
+      "update": "产品动态"
+    },
+    "columns": {
+      "status": "状态",
+      "item": "内容",
+      "kind": "类型",
+      "language": "语言",
+      "publish": "发布时间",
+      "expire": "结束时间",
+      "by": "添加人",
+      "actions": "操作"
+    },
+    "form": {
+      "title": "标题",
+      "summary": "简短说明（可选）",
+      "topic": "填入的主题（可选）",
+      "topicHint": "留空则使用标题作为主题。",
+      "topicHintUpdate": "留空则该动态仅供阅读。",
+      "url": "了解更多的链接（可选）",
+      "language": "展示给谁",
+      "everyone": "所有人",
+      "publishAt": "发布时间（可选）",
+      "publishHint": "留空则立即发布。时间按 {{timeZone}} 计算。",
+      "expiresAt": "结束时间（可选）",
+      "expireHint": "留空则一直展示，直到你移除。"
+    }
   }
 }
