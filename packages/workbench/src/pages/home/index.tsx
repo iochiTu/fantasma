@@ -151,7 +151,7 @@ export default function HomePage() {
             <header className="mx-auto flex min-h-46 max-w-[1000px] flex-col items-start justify-center gap-4 px-1 text-white sm:min-h-[clamp(200px,17vw,320px)] sm:gap-6">
                 <div className="drop-shadow-md">
                     <p className="mb-1 text-sm font-medium text-white/85 sm:text-base">{t(greetingKey())}</p>
-                    <h1 className="max-w-[6.2em] sm:max-w-[12em] text-balance font-serif text-[clamp(1.85rem,4vw,3.75rem)] leading-[1.06] tracking-[-0.035em]">{t("home.question")}</h1>
+                    <h1 className="max-w-[6.2em] sm:max-w-[12em] text-balance font-serif text-[clamp(1.85rem,4vw,3.75rem)] leading-[1.06] tracking-[-0.035em]">{t("common:studio.question")}</h1>
                 </div>
                 <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-white/20 bg-black/30 p-1 backdrop-blur-md" role="group" aria-label={t("home.modes")}>
                     {modes.map(({ id, label, Icon }) => <button key={id} type="button" aria-pressed={mode === id}
@@ -216,7 +216,7 @@ export default function HomePage() {
 
             {mode === "create" && <section className="mt-7 sm:mt-8" aria-labelledby="home-scenes">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                    <h2 id="home-scenes" className="text-xl font-semibold tracking-tight">{t("home.ideas")}</h2>
+                    <h2 id="home-scenes" className="text-xl font-semibold tracking-tight">{t("common:studio.ideas")}</h2>
                     <Link to="/create/history" className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
                         <History className="size-4" />{t("create.history")}
                     </Link>
@@ -225,10 +225,10 @@ export default function HomePage() {
                     {SCENES.map(([scene, kind]) => {
                         if (hiddenCapabilities?.includes(kind)) return null;
                         const Icon = kind === "video" ? Video : ImageIcon;
-                        const title = t(`home.${scene}`);
+                        const title = t(`common:studio.${scene}`);
                         const label = t(`composer.types.${kind}`);
-                        return <button type="button" key={scene} disabled={preparing} aria-label={t("home.editScene", { title, type: label })}
-                            onClick={() => chooseIdea(t(`home.${scene}Prompt`), kind)}
+                        return <button type="button" key={scene} disabled={preparing} aria-label={t("common:studio.editScene", { title, type: label })}
+                            onClick={() => chooseIdea(t(`common:studio.${scene}Prompt`), kind)}
                             className="group relative isolate flex aspect-[4/5] flex-col items-start justify-between overflow-hidden rounded-xl bg-muted p-3 text-left text-white outline-offset-4 sm:aspect-square xl:aspect-[5/6]">
                             <img src={`/studio/${scene}.webp`} alt="" className="absolute inset-0 -z-10 size-full object-cover motion-safe:transition-transform motion-safe:duration-500 group-hover:scale-105 group-focus-visible:scale-105" />
                             <span className="absolute inset-0 -z-10 bg-linear-to-t from-black/80 via-transparent to-transparent" />
@@ -258,11 +258,11 @@ export default function HomePage() {
             <AlertDialog.Portal>
                 <AlertDialog.Overlay className="fixed inset-0 z-[1100] bg-black/45" />
                 <AlertDialog.Content className="fixed left-1/2 top-1/2 z-[1100] w-[min(420px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-popover p-5 text-popover-foreground shadow-xl">
-                    <AlertDialog.Title className="text-base font-semibold">{t("home.replace")}</AlertDialog.Title>
+                    <AlertDialog.Title className="text-base font-semibold">{t("common:studio.replace")}</AlertDialog.Title>
                     <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">{t("home.replaceHint")}</AlertDialog.Description>
                     <div className="mt-5 flex flex-wrap justify-end gap-2">
                         <AlertDialog.Cancel asChild><Button variant="outline">{t("common:actions.cancel")}</Button></AlertDialog.Cancel>
-                        <AlertDialog.Action asChild><Button onClick={() => replacement && applyIdea(replacement.text, replacement.type)}>{t("home.confirm")}</Button></AlertDialog.Action>
+                        <AlertDialog.Action asChild><Button onClick={() => replacement && applyIdea(replacement.text, replacement.type)}>{t("common:studio.confirm")}</Button></AlertDialog.Action>
                     </div>
                 </AlertDialog.Content>
             </AlertDialog.Portal>

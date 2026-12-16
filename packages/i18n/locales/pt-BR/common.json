@@ -147,5 +147,24 @@
       "audio": "Voz",
       "render": "Renderização"
     }
+  },
+  "studio": {
+    "question": "O que você vai criar?",
+    "ideas": "Comece com uma cena",
+    "editScene": "Editar “{{title}}” como prompt de {{type}}",
+    "replace": "Substituir o rascunho?",
+    "confirm": "Substituir prompt",
+    "silk": "Seda escarlate",
+    "silkPrompt": "Retrato de moda de perfil, cabelo preto curto emoldurado por seda escarlate ao vento. Sol âmbar no rosto contra um céu vermelho vivo. Grão fino, lente de 85 mm.",
+    "orbit": "Órbita azul",
+    "orbitPrompt": "Deslize sobre um lago espelhado até um astronauta solitário de branco. Uma lua crescente gigante surge sobre picos azuis na névoa. Uma onda rompe o reflexo. Plano aberto contínuo.",
+    "citrus": "Banho cítrico",
+    "citrusPrompt": "Fotografe um frasco de perfume laranja translúcido inclinado entre gotas de água. Folhas cítricas, fundo pêssego e luz intensa de verão. Sem rótulo.",
+    "coast": "Estrada costeira",
+    "coastPrompt": "Acompanhe um cupê branco clássico pela estrada à beira do Mediterrâneo. Flores rosas passam pela lente e revelam a baía turquesa. Cenário de anime pintado à mão e luz suave de verão.",
+    "plush": "Pelúcia pop",
+    "plushPrompt": "Monstrinho lilás de fones laranja enormes, olhos brilhantes e dois dentinhos. Cada pelo aparece sob a luz suave de estúdio contra um fundo lavanda. Retrato 3D divertido.",
+    "rush": "Corrida noturna",
+    "rushPrompt": "Acompanhe uma moto preta fazendo uma curva em uma rua molhada à noite. Mantenha o piloto em foco enquanto luzes verdes deixam rastros. Câmera baixa, gotas iluminadas pelos faróis."
   }
 }

@@ -491,7 +491,7 @@ export default function CreatePage() {
             <section className="relative flex min-h-0 min-w-0 flex-1 flex-col studio-surface">
                 {blank ? <div className="relative flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-3 py-10 sm:px-6">
                     <Button type="button" variant="ghost" size="sm" className="absolute right-4 top-2" onClick={() => setHistoryOpen(true)}><History data-icon="inline-start" />{t("create.history")}</Button>
-                    <h1 className="mt-auto pt-6 text-balance text-center font-serif text-3xl tracking-tight sm:text-5xl">{t("home.question")}</h1>
+                    <h1 className="mt-auto pt-6 text-balance text-center font-serif text-3xl tracking-tight sm:text-5xl">{t("common:studio.question")}</h1>
                     <div className="mt-6 w-full max-w-[1000px]"><CreateComposer {...composerProps} inline /></div>
                     <div className="mb-auto mt-5 flex w-full max-w-[1000px] flex-wrap items-center justify-center gap-2">
                         {PRESET_PROMPTS[type].map((preset) => (
