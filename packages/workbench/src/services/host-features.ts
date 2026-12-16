@@ -18,6 +18,13 @@ export type HostModelConstraints = {
     hideAudioExtras?: boolean;
 };
 
+export type HostHomeMode = {
+    id: string;
+    label: () => string;
+    icon?: ComponentType<{ className?: string }>;
+    Component: ComponentType;
+};
+
 /**
  * Declarative UI and feature overrides a host (such as Fantasmai Cloud) can inject without
  * branching on host internals throughout upstream workbench components.
@@ -36,7 +43,7 @@ export type HostFeatures = {
     describeModel?: (model: string) => HostModelOptionMeta | undefined;
     modelConstraints?: (capability: ModelCapability, model: string) => HostModelConstraints | undefined;
     sidebarSection?: ComponentType;
-    homeMode?: { id: string; label: () => string; Component: ComponentType };
+    homeModes?: readonly HostHomeMode[];
 };
 
 let current: HostFeatures = {};

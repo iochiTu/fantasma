@@ -1,13 +1,22 @@
 import { SPEECH_VOICES, type SpeechVoice } from "@fantasmai/contracts";
 import type { ModelCapability } from "@infinite-canvas/shared/models";
+import { Clapperboard } from "lucide-react";
 import { i18n, t } from "@workbench/lib/i18n";
-import { setHostFeatures, type HostFeatures, type HostModelConstraints, type HostModelOptionMeta } from "@workbench/services/host-features";
+import { setHostFeatures, type HostFeatures, type HostHomeMode, type HostModelConstraints, type HostModelOptionMeta } from "@workbench/services/host-features";
 import { decodeGroupModel } from "@workbench/stores/use-config-store";
 import { CloudExternalAgentPanel } from "./agents";
 import { CLOUD_GROUP_ID, catalogEntries, catalogEntry, workbenchCapability } from "./channels";
 import { MAX_IMAGES_PER_JOB } from "./generation-options";
 import { formatModelPrices } from "./model-settings";
+import { shortsHomeMode } from "./shorts/widgets";
 import { HomeStoriesTab, SidebarStoriesSection } from "./stories/widgets";
+
+const storiesHomeMode: HostHomeMode = {
+    id: "stories",
+    label: () => t("workbench:cloud.stories.title"),
+    icon: Clapperboard,
+    Component: HomeStoriesTab,
+};
 
 const VOICE_KEYS = {
     "calm-woman": "workbench:cloud.stories.voices.calmWoman",
@@ -100,15 +109,15 @@ export function registerCloudHostFeatures() {
         describeModel: describeCloudModel,
         modelConstraints: cloudModelConstraints,
         sidebarSection: SidebarStoriesSection,
-        homeMode: { id: "stories", label: () => t("workbench:cloud.stories.title"), Component: HomeStoriesTab },
+        homeModes: [shortsHomeMode, storiesHomeMode],
     });
 }
 
-/** Registers Own-key host features once the workbench stores are initialized (adds Stories to Home and Sidebar). */
+/** Registers Own-key host features once the workbench stores are initialized (adds Shorts and Stories to Home and Sidebar). */
 export function registerOwnKeyHostFeatures(hasCloudSession: boolean) {
     setHostFeatures({
         ...initialOwnKeyHostFeatures(hasCloudSession),
         sidebarSection: SidebarStoriesSection,
-        homeMode: { id: "stories", label: () => t("workbench:cloud.stories.title"), Component: HomeStoriesTab },
+        homeModes: [shortsHomeMode, storiesHomeMode],
     });
 }

@@ -48,7 +48,7 @@ export default function HomePage() {
     const openConfigDialog = useConfigStore((state) => state.openConfigDialog);
     const projects = useCanvasStore((state) => state.projects);
     const hydrated = useCanvasStore((state) => state.hydrated);
-    const { homeMode, hiddenCapabilities } = useHostFeatures();
+    const { homeModes, hiddenCapabilities } = useHostFeatures();
     const [mode, setMode] = useState("create");
     const [type, setType] = useState<CreateMode>("agent");
     const [prompt, setPrompt] = useState("");
@@ -138,8 +138,9 @@ export default function HomePage() {
     const modes = [
         { id: "create", label: t("home.modeCreate"), Icon: Sparkles },
         { id: "canvas", label: t("home.modeCanvas"), Icon: PanelsTopLeft },
-        ...(homeMode ? [{ id: homeMode.id, label: homeMode.label(), Icon: Clapperboard }] : []),
+        ...(homeModes ?? []).map((item) => ({ id: item.id, label: item.label(), Icon: item.icon ?? Clapperboard })),
     ];
+    const activeHostMode = homeModes?.find((item) => item.id === mode);
 
     return <main className="relative isolate h-full overflow-y-auto bg-background text-foreground" onScroll={loadMorePrompts}>
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[300px] overflow-hidden bg-[#112440] sm:h-[clamp(320px,31vw,480px)]">
@@ -165,7 +166,7 @@ export default function HomePage() {
             <motion.section ref={composer} key={mode} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: HOME_SECTION_EASE }}
                 className={cn("mx-auto max-w-[1000px] scroll-mt-4", mode !== "create" && "rounded-2xl border bg-card p-4 shadow-sm sm:p-6")}
                 aria-label={modes.find((item) => item.id === mode)?.label}>
-                {homeMode && mode === homeMode.id ? <homeMode.Component /> : mode === "create" ? <CreateComposer
+                {activeHostMode ? <activeHostMode.Component /> : mode === "create" ? <CreateComposer
                     inline
                     type={type}
                     onTypeChange={setType}

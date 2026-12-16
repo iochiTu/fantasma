@@ -9,9 +9,16 @@ import { initAnalytics } from "@/lib/analytics";
 import { router } from "./router";
 
 import { NavigationContext } from "@infinite-canvas/workbench/constant/navigation-tools";
+import { getHostFeatures, setHostFeatures } from "@infinite-canvas/workbench/services/host-features";
+import { cloudEnabled } from "./cloud/config";
+import { shortsHomeMode } from "./cloud/shorts/widgets";
 import { navigationTools } from "./navigation";
 
 initAnalytics();
+
+if (!cloudEnabled) {
+    setHostFeatures({ ...getHostFeatures(), homeModes: [shortsHomeMode] });
+}
 
 createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
