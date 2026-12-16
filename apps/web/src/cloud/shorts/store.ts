@@ -233,8 +233,12 @@ export async function createShortProject(locale: string): Promise<ShortProject> 
     return saveShortProject(makeShortProject(locale));
 }
 
+/**
+ * Once the projects are loaded the change shows before this returns: React puts a controlled field back to its old
+ * value when an input event ends without a new one, so a change applied later would lose what was typed.
+ */
 export async function patchShortProject(id: string, updater: (current: ShortProject) => ShortProject): Promise<ShortProject | undefined> {
-    await ensureHydrated();
+    if (!hydrated) await ensureHydrated();
     const current = cache.get(id);
     if (!current) return undefined;
     const candidate = updater(current);
