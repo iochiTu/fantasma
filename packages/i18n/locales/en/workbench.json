@@ -1893,6 +1893,26 @@
         "tooLong": "Total video length cannot exceed {{max}} seconds.",
         "noShots": "Write or add at least one shot first.",
         "shotEmpty": "Shot {{number}} is empty. Give it narration or a visual prompt, or remove it."
+      },
+      "feed": {
+        "title": "Topics & news",
+        "hint": "Picked by Fantasmai. Click one to make it your topic.",
+        "refresh": "Check for new items",
+        "hide": "Hide topics & news",
+        "failed": "Couldn't load topics and news.",
+        "empty": "Nothing here right now. New topics, news and ideas will show up here.",
+        "filter": "Show",
+        "kinds": {
+          "trend": "Trending",
+          "news": "News",
+          "idea": "Idea",
+          "update": "Update"
+        },
+        "new": "New",
+        "newCount": "{{count}} new",
+        "use": "Use as topic",
+        "useTitle": "Use “{{title}}” as your topic",
+        "readMore": "Read more"
       }
     }
   },

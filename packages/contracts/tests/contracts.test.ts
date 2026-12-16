@@ -21,6 +21,7 @@ import {
     storySchema,
     storyShots,
     textCredits,
+    unseenFeedItems,
     videoClipCredits,
 } from "../src/index.ts";
 
@@ -265,4 +266,12 @@ test("a published item suggests its topic, else its title, and an update only a 
     assert.equal(feedItemTopic({ kind: "trend", title: "Moon landing", topic: "" }), "Moon landing");
     assert.equal(feedItemTopic({ kind: "update", title: "New voices", topic: "" }), "");
     assert.equal(feedItemTopic({ kind: "update", title: "New voices", topic: "Try the new voices" }), "Try the new voices");
+});
+
+test("published items count as new until something as recent has been shown", () => {
+    const items = [{ id: "b", publishedAt: "2026-12-16T12:00:00.000Z" }, { id: "a", publishedAt: "2026-12-15T12:00:00.000Z" }];
+    const unseen = (seen: string) => unseenFeedItems(items, seen).map((item) => item.id);
+    assert.deepEqual(unseen(""), ["b", "a"]);
+    assert.deepEqual(unseen("2026-12-15T12:00:00.000Z"), ["b"]);
+    assert.deepEqual(unseen("2026-12-16T12:00:00.000Z"), []);
 });

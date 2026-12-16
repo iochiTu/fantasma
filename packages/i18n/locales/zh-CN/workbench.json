@@ -1837,6 +1837,26 @@
         "tooLong": "成片总时长不能超过 {{max}} 秒。",
         "noShots": "请先编写或添加至少一个分镜。",
         "shotEmpty": "分镜 {{number}} 是空的，请填写旁白或画面提示词，或将其删除。"
+      },
+      "feed": {
+        "title": "话题与资讯",
+        "hint": "由 Fantasmai 精选，点击即可用作主题。",
+        "refresh": "检查新内容",
+        "hide": "隐藏话题与资讯",
+        "failed": "无法加载话题与资讯。",
+        "empty": "暂时没有内容。新的话题、新闻和创意会出现在这里。",
+        "filter": "显示",
+        "kinds": {
+          "trend": "热门",
+          "news": "新闻",
+          "idea": "创意",
+          "update": "动态"
+        },
+        "new": "新",
+        "newCount": "{{count}} 条新内容",
+        "use": "用作主题",
+        "useTitle": "将“{{title}}”用作主题",
+        "readMore": "了解更多"
       }
     }
   },

@@ -1893,6 +1893,26 @@
         "tooLong": "A duração total do vídeo não pode ultrapassar {{max}} segundos.",
         "noShots": "Escreva ou adicione pelo menos uma cena primeiro.",
         "shotEmpty": "A cena {{number}} está vazia. Adicione narração ou um prompt visual, ou remova-a."
+      },
+      "feed": {
+        "title": "Temas e notícias",
+        "hint": "Escolhidos pela Fantasmai. Clique em um para usá-lo como tema.",
+        "refresh": "Buscar novidades",
+        "hide": "Ocultar temas e notícias",
+        "failed": "Não foi possível carregar os temas e as notícias.",
+        "empty": "Nada por aqui agora. Novos temas, notícias e ideias vão aparecer aqui.",
+        "filter": "Mostrar",
+        "kinds": {
+          "trend": "Tendência",
+          "news": "Notícia",
+          "idea": "Ideia",
+          "update": "Novidade"
+        },
+        "new": "Novo",
+        "newCount": "Novos: {{count}}",
+        "use": "Usar como tema",
+        "useTitle": "Usar “{{title}}” como tema",
+        "readMore": "Ler mais"
       }
     }
   },

@@ -61,6 +61,9 @@ function ShotThumb({ shot, aspect, running }: { shot: ShortProjectShot; aspect: 
     </Frame>;
 }
 
+/** Lets the page bring the field into view when a suggestion fills it. */
+export const TOPIC_FIELD_ID = "shorts-topic";
+
 export function ScriptPanel({
     project,
     busy,
@@ -206,13 +209,14 @@ export function ScriptPanel({
             <label className="flex flex-col gap-1.5 text-sm">
                 <span className="text-xs font-medium text-muted-foreground">{t(manual ? "cloud.shorts.script.topicOptionalLabel" : "cloud.shorts.script.topicLabel")}</span>
                 <Textarea
+                    id={TOPIC_FIELD_ID}
                     rows={manual ? 1 : 3}
                     disabled={busy}
                     maxLength={SHORT_LIMITS.ideaChars}
                     value={project.topic}
                     placeholder={t("cloud.shorts.script.topicPlaceholder")}
                     onChange={(event) => onUpdate((current) => ({ ...current, topic: event.target.value }))}
-                    className={manual ? "min-h-9" : undefined}
+                    className={manual ? "min-h-9 scroll-mt-16" : "scroll-mt-16"}
                 />
             </label>
 

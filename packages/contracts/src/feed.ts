@@ -67,6 +67,11 @@ export type AdminFeedItem = {
     updatedAt: string;
 };
 
+/** The items published after `seen`, the publish time of the newest one someone was shown; all of them when it is empty. */
+export function unseenFeedItems<T extends Pick<FeedItem, "publishedAt">>(items: readonly T[], seen: string): T[] {
+    return items.filter((item) => Date.parse(item.publishedAt) > (Date.parse(seen) || 0));
+}
+
 /** The topic a published item suggests, if any. */
 export function feedItemTopic(item: Pick<AdminFeedItem, "kind" | "title" | "topic">): string {
     return item.topic || (item.kind === "update" ? "" : item.title);
