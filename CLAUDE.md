@@ -233,7 +233,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Runs Canvas, Create, and full Stories creation/drafting/takes/free browser renders directly against the user's configured
   workbench channels (`createBrowserChannels`, `createBrowserModels`) using shared prompt builders in `@fantasmai/contracts`
   (`story-prompts.ts`), with zero credit charges and zero requests to the Fantasmai API or Supabase Auth (no eager top-level
-  import of `auth.ts`). Shares the browser IndexedDB workspace and local storage config with Cloud mode; if a cached Cloud
+  import of `auth.ts`). Upstream's sponsor list is removed (don't bring it back when merging upstream): a channel without models shows
+  a plain form (base URL, key, fetch or type a model name) plus `HostFeatures.channelSetupNotice`, here the button back to Fantasmai's models;
+  Cloud mode's Settings → Models & Pricing has the reverse button and Buy credits (`model-settings.tsx`). Shares the browser IndexedDB workspace and local storage config with Cloud mode; if a cached Cloud
   session exists in `localStorage["fantasmai:auth"]`, third-party plugins (`cloudPlugins`, `builtin:plugins`) stay locked until
   the user explicitly signs out locally or via Cloud mode.
 - Agents (Claude, ChatGPT, Cursor, scripts) use an account through personal API keys (`fm_…`, account menu → Agents & API;

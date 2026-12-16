@@ -38,6 +38,8 @@ export type HostFeatures = {
     hiddenApplicationActions?: readonly string[];
     docsUrl?: string;
     disableUrlChannelImport?: boolean;
+    /** Shown under the key form of a channel that has no models yet. */
+    channelSetupNotice?: ComponentType;
     hiddenCapabilities?: readonly ModelCapability[];
     maxImageCount?: number;
     describeModel?: (model: string) => HostModelOptionMeta | undefined;

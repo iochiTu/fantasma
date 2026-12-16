@@ -7,7 +7,7 @@ import { decodeGroupModel } from "@workbench/stores/use-config-store";
 import { CloudExternalAgentPanel } from "./agents";
 import { CLOUD_GROUP_ID, catalogEntries, catalogEntry, workbenchCapability } from "./channels";
 import { MAX_IMAGES_PER_JOB } from "./generation-options";
-import { formatModelPrices } from "./model-settings";
+import { FantasmaiModelsNotice, formatModelPrices } from "./model-settings";
 import { shortsHomeMode } from "./shorts/widgets";
 import { HomeStoriesTab, SidebarStoriesSection } from "./stories/widgets";
 
@@ -113,10 +113,11 @@ export function registerCloudHostFeatures() {
     });
 }
 
-/** Registers Own-key host features once the workbench stores are initialized (adds Shorts and Stories to Home and Sidebar). */
+/** Registers Own-key host features once the workbench stores are initialized (adds Shorts and Stories to Home and Sidebar, and the way back to Fantasmai's models). */
 export function registerOwnKeyHostFeatures(hasCloudSession: boolean) {
     setHostFeatures({
         ...initialOwnKeyHostFeatures(hasCloudSession),
+        channelSetupNotice: FantasmaiModelsNotice,
         sidebarSection: SidebarStoriesSection,
         homeModes: [shortsHomeMode, storiesHomeMode],
     });

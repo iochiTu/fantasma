@@ -1,10 +1,15 @@
 import type { ModelCatalogEntry } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
-import { useId } from "react";
+import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
+import { Cloud, CreditCard, KeyRound } from "lucide-react";
+import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { provideChannelSettings } from "@workbench/components/layout/config-channels";
 import { t as translate } from "@workbench/lib/i18n";
+import { useConfigStore } from "@workbench/stores/use-config-store";
+import { openBuyCredits } from "./billing";
 import { catalogEntries, workbenchCapability } from "./channels";
+import { readStoredCloudSession, switchWebMode } from "./mode";
 
 const SECTIONS = ["image", "video", "audio", "text"] as const;
 
@@ -39,9 +44,35 @@ function ModelRow({ entry }: { entry: ModelCatalogEntry }) {
     );
 }
 
+function ModeNotice({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+    return (
+        <div className="flex max-w-2xl flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl border border-(--channel-line) p-4">
+            <div className="min-w-0 flex-1 basis-64">
+                <p className="m-0 text-sm font-medium">{title}</p>
+                <p className="m-0 mt-1 text-xs leading-5 text-(--channel-secondary)">{hint}</p>
+            </div>
+            {children}
+        </div>
+    );
+}
+
+/** In Own-key mode, under a channel that has no models yet: the way to Fantasmai's own models, paid with credits. */
+export function FantasmaiModelsNotice() {
+    const { t } = useTranslation(["workbench", "common"]);
+    const { hasSession } = readStoredCloudSession();
+    return (
+        <ModeNotice title={t("cloud.ownKey.noKeyTitle")} hint={t("cloud.ownKey.noKeyHint")}>
+            <Button type="button" onClick={() => switchWebMode("cloud")}>
+                <Cloud aria-hidden className="size-4" />{t(hasSession ? "cloud.ownKey.switchToCloud" : "cloud.ownKey.signInToCloud")}
+            </Button>
+        </ModeNotice>
+    );
+}
+
 /**
  * Settings → Channels while signed in: the models Fantasmai runs and what each costs, instead of upstream's
- * channel, key and call-script editing (none of which applies to models that run on the API).
+ * channel, key and call-script editing (none of which applies to models that run on the API). Keys of the user's
+ * own are added in Own-key mode, one button away.
  */
 function CloudModelSettings() {
     const { t } = useTranslation(["workbench", "common"]);
@@ -50,7 +81,13 @@ function CloudModelSettings() {
     return (
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 lg:px-8">
             <h2 className="m-0 mb-2 text-base font-semibold">{t("cloud.modelsPage.title")}</h2>
-            <p className="mb-6 max-w-2xl text-sm leading-[22px] text-(--channel-tertiary)">{t("cloud.modelsPage.intro")}</p>
+            <p className="mb-4 max-w-2xl text-sm leading-[22px] text-(--channel-tertiary)">{t("cloud.modelsPage.intro")}</p>
+            <Button type="button" className="mb-6" onClick={() => {
+                useConfigStore.getState().setConfigDialogOpen(false);
+                openBuyCredits();
+            }}>
+                <CreditCard aria-hidden className="size-4" />{t("cloud.billing.title")}
+            </Button>
             {SECTIONS.map((section) => {
                 const models = entries.filter((entry) => workbenchCapability(entry) === section);
                 if (!models.length) return null;
@@ -61,6 +98,11 @@ function CloudModelSettings() {
                     </section>
                 );
             })}
+            <ModeNotice title={t("cloud.ownKey.haveKeysTitle")} hint={t("cloud.ownKey.haveKeysHint")}>
+                <Button type="button" variant="outline" onClick={() => switchWebMode("own-key")}>
+                    <KeyRound aria-hidden className="size-4" />{t("cloud.ownKey.switchToOwnKey")}
+                </Button>
+            </ModeNotice>
         </div>
     );
 }

@@ -7,7 +7,7 @@ import { Button as SettingsButton } from "@infinite-canvas/plugin-sdk/ui/button"
 import { Input as SettingsInput } from "@infinite-canvas/plugin-sdk/ui/input";
 import { ChevronRight, CircleAlert, CircleX, CodeXml, LoaderCircle, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 
@@ -15,6 +15,7 @@ import { ModelIcon } from "@workbench/components/model-icon";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { defaultCallScriptId, detectChannelModel } from "@workbench/lib/model-utils";
 import { channels } from "@workbench/services/channels/runtime";
+import { useHostFeatures } from "@workbench/services/host-features";
 import { channelWrites, createModelGroup, useConfigStore } from "@workbench/stores/use-config-store";
 import { listCallScripts, useCallScriptStore } from "@workbench/stores/use-call-script-store";
 import { modelCapabilities } from "@infinite-canvas/shared/models";
@@ -25,8 +26,9 @@ import { ChannelSegments } from "./channel-segments";
 import { SettingsPasswordInput } from "./settings-network-controls";
 import styles from "./app-config-modal.module.css";
 
-export function ChannelEditorPanel({ channel, groupId, onChange, newChannel, sponsors }: { channel: ModelChannel; groupId?: string; onChange: (channel: ModelChannel) => void; newChannel?: boolean; sponsors?: ReactNode }) {
+export function ChannelEditorPanel({ channel, groupId, onChange, newChannel }: { channel: ModelChannel; groupId?: string; onChange: (channel: ModelChannel) => void; newChannel?: boolean }) {
     const { t } = useTranslation(["workbench", "common"]);
+    const SetupNotice = useHostFeatures().channelSetupNotice;
     usePluginStore((state) => state.revision);
     const savedScripts = useCallScriptStore((state) => state.scripts);
     const removedBuiltinIds = useCallScriptStore((state) => state.removedBuiltinIds);
@@ -87,7 +89,7 @@ export function ChannelEditorPanel({ channel, groupId, onChange, newChannel, spo
         setSearch("");
     };
     const addManual = () => {
-        if (!manual) return;
+        if (!manual || !group) return;
         addModels([manual]);
         setManual("");
     };
@@ -141,6 +143,11 @@ export function ChannelEditorPanel({ channel, groupId, onChange, newChannel, spo
     const fetchControl = <SettingsButton ref={fetchButton} type="button" className="shrink-0" variant="ghost" aria-disabled={loading} aria-busy={loading} onClick={(event) => { if (!loading) void fetchModels(event.currentTarget); }}>
         {loading ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <RefreshCw aria-hidden className="size-4" />}{t("channels.editor.fetchModels")}
     </SettingsButton>;
+    const manualControl = <>
+        <SettingsInput className="settings-network-field min-w-0 flex-1" aria-label={t("channels.editor.modelNamePlaceholder")} value={manual} onChange={(event) => setManual(event.target.value)}
+            onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) addManual(); }} placeholder={t("channels.editor.modelNamePlaceholder")} />
+        <SettingsButton type="button" className="shrink-0" variant="ghost" disabled={!manual || !group} onClick={addManual}><Plus aria-hidden className="size-4" />{t("channels.editor.addModel")}</SettingsButton>
+    </>;
 
     return (
         <div className="flex h-full min-h-0 flex-col">
@@ -152,7 +159,9 @@ export function ChannelEditorPanel({ channel, groupId, onChange, newChannel, spo
                             {formatControl}
                             {fetchControl}
                         </div>
-                        {sponsors}
+                        <div className="flex flex-wrap items-center gap-3">{manualControl}</div>
+                        <p className="m-0 text-xs leading-5 text-(--channel-secondary)">{t("channels.setupHint")}</p>
+                        {SetupNotice ? <SetupNotice /> : null}
                     </div>
                 ) : group ? (
                     <div className="channel-models settings-network generation-workspace-controls flex min-h-0 flex-1 flex-col gap-4 max-lg:flex-none">
@@ -184,9 +193,7 @@ export function ChannelEditorPanel({ channel, groupId, onChange, newChannel, spo
                                 </div>
                             </div> : null}
                             <div className="flex shrink-0 flex-wrap items-center gap-3">
-                                <SettingsInput className="settings-network-field min-w-0 flex-1" aria-label={t("channels.editor.modelNamePlaceholder")} value={manual} onChange={(event) => setManual(event.target.value)}
-                                    onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) addManual(); }} placeholder={t("channels.editor.modelNamePlaceholder")} />
-                                <SettingsButton type="button" className="shrink-0" variant="ghost" disabled={!manual} onClick={addManual}><Plus aria-hidden className="size-4" />{t("channels.editor.addModel")}</SettingsButton>
+                                {manualControl}
                                 {formatControl}
                                 {fetchControl}
                             </div>
