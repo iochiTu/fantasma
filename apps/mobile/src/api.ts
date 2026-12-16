@@ -3,6 +3,8 @@ import {
     apiErrorSchema,
     assetListSchema,
     assetResponseSchema,
+    browserRenderSettleResponseSchema,
+    browserRenderStartResponseSchema,
     contentReportResponseSchema,
     creditsResponseSchema,
     deleteAccountResponseSchema,
@@ -25,6 +27,7 @@ import {
     storyTakeResponseSchema,
     type ApiErrorCode,
     type AssetKind,
+    type BrowserRenderStartRequestInput,
     type ContentReportRequestInput,
     type GenerationRequest,
     type PushDevice,
@@ -139,6 +142,13 @@ export const api = {
         request("/v1/chat/completions", chatReplySchema, { method: "POST", body, timeoutMs: 60_000 }),
     /** A short's shots, drafted from an idea by a text model. */
     draftShort: (body: Partial<ShortDraftRequest> & Pick<ShortDraftRequest, "idea">) => request("/v1/shorts/draft", shortDraftResponseSchema, { method: "POST", body }),
+    /** Holds the credits for a render this phone makes itself; charged on finish, released on cancel (or after 2 hours). */
+    startDeviceRender: (body: BrowserRenderStartRequestInput, idempotencyKey: string) =>
+        request("/v1/renders/browser", browserRenderStartResponseSchema, { method: "POST", body, idempotencyKey }),
+    finishDeviceRender: (id: string, durationSec: number) =>
+        request(`/v1/renders/browser/${encodeURIComponent(id)}/finish`, browserRenderSettleResponseSchema, { method: "POST", body: { durationSec } }),
+    cancelDeviceRender: (id: string) =>
+        request(`/v1/renders/browser/${encodeURIComponent(id)}/cancel`, browserRenderSettleResponseSchema, { method: "POST" }),
     /** Join clips into one video. Followed like a generation (kind "render"). */
     createRender: (body: RenderRequestInput) => request("/v1/renders", generationJobResponseSchema, { method: "POST", body }),
     /** Report a generated file that shouldn't have been made. */

@@ -840,9 +840,9 @@ export class Store {
                 const finishedAt = iso(now);
                 await this.run(tx, `INSERT INTO jobs (id, user_id, kind, model_id, provider, status, prompt, request, parent_asset_ids,
                         held_credits, hold_active, charged_credits, provider_cost_microusd, deadline_at, created_at, updated_at, finished_at, api_key_id, idempotency_key)
-                    VALUES ($1, $2, 'render', $3, $4, $5, $6, $7, '[]', $8, false, $9, 0, $10, $11, $12, $12, $13, $14)`,
+                    VALUES ($1, $2, 'render', $3, $4, $5, $6, $7, $8, $9, false, $10, 0, $11, $12, $13, $13, $14, $15)`,
                 holdId, userId, RENDER_MODEL_ID, BROWSER_RENDER_PROVIDER, outcome, String(meta.title ?? ""), JSON.stringify(meta),
-                heldCredits, charge, Number(hold.expires_at), time(hold.created_at), finishedAt, apiKeyId ?? null, opt(hold.idempotency_key) ?? null);
+                JSON.stringify(Array.isArray(meta.parentAssetIds) ? meta.parentAssetIds : []), heldCredits, charge, Number(hold.expires_at), time(hold.created_at), finishedAt, apiKeyId ?? null, opt(hold.idempotency_key) ?? null);
                 await this.run(tx, `INSERT INTO job_tasks (id, job_id, idx, provider, status, unit_credits, next_at, updated_at, provider_cost_microusd)
                     VALUES ($1, $2, 0, $3, $4, $5, $6, $7, 0)`,
                 `task_${randomUUID()}`, holdId, BROWSER_RENDER_PROVIDER, outcome, heldCredits, now, finishedAt);
@@ -1405,6 +1405,34 @@ export class Store {
 
     async createAsset(asset: Omit<AssetRow, "createdAt">): Promise<AssetRow> {
         return toAsset(await this.insertAsset(this.db, asset));
+    }
+
+    /** The first file a job made (a render has one), if the user still has it. */
+    async assetByJob(userId: string, jobId: string): Promise<AssetRow | undefined> {
+        const row = await this.one(this.db, "SELECT * FROM assets WHERE user_id = $1 AND job_id = $2 ORDER BY created_at, id LIMIT 1", userId, jobId);
+        return row ? toAsset(row) : undefined;
+    }
+
+    /**
+     * Saves the video a phone uploaded from a render it made (`asset.jobId` is that render), once: with the user
+     * locked, an upload that lost a race gets the file saved first ("existing"), and one past the quota gets "quota".
+     * `storyTake`: the story it renders, which gets the file as a take while it is still the user's.
+     */
+    async saveRenderUpload(asset: Omit<AssetRow, "createdAt">, { quotaBytes, storyTake }: { quotaBytes: number; storyTake?: { storyId: string; target: "animatic" | "render" } }):
+        Promise<{ ok: true; asset: AssetRow; existing: boolean } | { ok: false; reason: "quota" }> {
+        return this.db.transaction(async (tx) => {
+            await this.lockUser(tx, asset.userId);
+            const existing = await this.one(tx, "SELECT * FROM assets WHERE user_id = $1 AND job_id = $2 ORDER BY created_at, id LIMIT 1", asset.userId, asset.jobId);
+            if (existing) return { ok: true as const, asset: toAsset(existing), existing: true };
+            const used = Number((await this.one(tx, "SELECT COALESCE(SUM(bytes), 0) AS total FROM assets WHERE user_id = $1", asset.userId))?.total ?? 0);
+            if (used + asset.bytes > quotaBytes) return { ok: false as const, reason: "quota" as const };
+            const row = await this.insertAsset(tx, asset);
+            if (storyTake && asset.jobId && await this.one(tx, "SELECT 1 FROM stories WHERE id = $1 AND user_id = $2", storyTake.storyId, asset.userId)) {
+                await this.run(tx, "INSERT INTO story_takes (id, story_id, target_kind, target_id, job_id, created_at) VALUES ($1, $2, $3, $4, $5, $6)",
+                    `tk_${randomUUID()}`, storyTake.storyId, storyTake.target, storyTake.storyId, asset.jobId, iso(this.now()));
+            }
+            return { ok: true as const, asset: toAsset(row), existing: false };
+        });
     }
 
     /**

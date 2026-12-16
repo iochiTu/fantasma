@@ -55,7 +55,17 @@ export async function saveToDevice(asset: Asset): Promise<void> {
     }
     const permission = await requestPermissionsAsync(true);
     if (!permission.granted) throw new MediaActionError("permission");
-    const file = await localCopy(asset);
+    await addToPhotos(await localCopy(asset));
+}
+
+/** Native: adds a file on the phone (a video it rendered) to Photos, asking only to add. */
+export async function saveFileToPhotos(file: LocalFile): Promise<void> {
+    const permission = await requestPermissionsAsync(true);
+    if (!permission.granted) throw new MediaActionError("permission");
+    await addToPhotos(file);
+}
+
+async function addToPhotos(file: LocalFile) {
     try {
         await LibraryAsset.create(file.uri);
     } catch {
@@ -85,9 +95,14 @@ export async function shareAsset(asset: Asset, dialogTitle: string): Promise<voi
         return;
     }
     if (!(await Sharing.isAvailableAsync())) throw new MediaActionError("unavailable");
-    const local = await localCopy(asset);
+    await shareFile(await localCopy(asset), asset.contentType, dialogTitle);
+}
+
+/** Native: the share sheet with a file on the phone. */
+export async function shareFile(file: LocalFile, mimeType: string, dialogTitle: string): Promise<void> {
+    if (!(await Sharing.isAvailableAsync())) throw new MediaActionError("unavailable");
     try {
-        await Sharing.shareAsync(local.uri, { mimeType: asset.contentType, dialogTitle });
+        await Sharing.shareAsync(file.uri, { mimeType, dialogTitle });
     } catch {
         throw new MediaActionError("failed");
     }

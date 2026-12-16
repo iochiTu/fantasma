@@ -9,7 +9,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import {
     BROWSER_RENDER_HOLD_TTL_MS, BROWSER_RENDER_PROVIDER, RENDER_MODEL_ID, apiErrorSchema, assetSchema, browserRenderSettleResponseSchema,
-    browserRenderStartResponseSchema, createdApiKeySchema, generationJobResponseSchema, meResponseSchema, renderRequestSchema,
+    assetListSchema, assetResponseSchema, browserRenderStartResponseSchema, createdApiKeySchema, generationJobResponseSchema, meResponseSchema,
+    renderRequestSchema, storyResponseSchema,
     type AdminJob, type AdminOverview, type AdminPage, type AdminUsage, type AssetKind, type GenerationJob,
 } from "@fantasmai/contracts";
 import { AI_GENERATED_TAG, FfmpegRenderer, RenderError, assText, captionsToAss, crossfadeArgs, ffmpegRendererFromEnv, finalArgs, localInputsOnly, loudnessGainDb, moderationFrameTimes, parseLoudness, parseProbe, sampleFrameArgs, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
@@ -765,4 +766,142 @@ test("browser renders hold credits, settle on finish, release on cancel/expiry, 
     const overview = await (await s.call("/v1/admin/overview?days=7&tz=UTC", { user: "boss01" })).json() as AdminOverview;
     assert.equal(overview.jobs.credits, 3);
     assert.equal(overview.days.reduce((sum, day) => sum + day.creditsSpent, 0), overview.jobs.credits + overview.text.credits);
+});
+
+/** Bytes that start like an MP4 (a size, then "ftyp"); the fake renderer below reads the rest. */
+function mp4Bytes(size = 64): Uint8Array<ArrayBuffer> {
+    const bytes = new Uint8Array(size).fill(7);
+    bytes.set([0, 0, 0, 24], 0);
+    bytes.set(new TextEncoder().encode("ftypisom"), 4);
+    return bytes;
+}
+
+/** A renderer that "reads" uploads as a video of `durationSec`, with a still per moderation time. */
+function inspectingRenderer(durationSec = 20): Renderer & { inspected: number[] } {
+    const inspected: number[] = [];
+    return {
+        ...fakeRenderer(),
+        inspected,
+        async inspectVideoFile(file, times) {
+            inspected.push(readFileSync(file).length);
+            return {
+                probe: { durationSec, hasVideo: true, hasAudio: true, width: 720, height: 1280 },
+                frames: times(durationSec).map(() => new Uint8Array([0xff, 0xd8, 0xff])),
+                poster: new Uint8Array([1, 2, 3]),
+            };
+        },
+    };
+}
+
+test("a phone's render: the hold names its story and files, and its video uploads to the Library once, checked like a server render", async () => {
+    const renderer = inspectingRenderer(20);
+    const checked: Uint8Array[][] = [];
+    let block = false;
+    const moderator = {
+        checkPrompt: async () => ({ allowed: true }),
+        async checkFrames(_userId: string, frames: Uint8Array[]) {
+            checked.push(frames);
+            if (block) throw new ApiError("MODERATION_BLOCKED");
+        },
+    };
+    const s = setup({ renderer, moderator, config: { assetQuotaBytes: 1000, paidAssetQuotaBytes: 1000 } });
+    const clip = await addAsset(s, "video", { durationSec: 10 });
+    const music = await addAsset(s, "audio");
+    const story = storyResponseSchema.parse(await (await s.post("/v1/stories", { idea: "A fox crosses the snow" })).json()).story;
+    const start = async (body: Record<string, unknown>, user?: string) => s.call("/v1/renders/browser", { method: "POST", user, body: JSON.stringify(body) });
+    const upload = (id: string, bytes: Uint8Array<ArrayBuffer>, user?: string) => s.call(`/v1/renders/browser/${id}/file`, {
+        method: "PUT", user, body: bytes, headers: { "Content-Type": "video/mp4", "Content-Length": String(bytes.length) },
+    });
+    const finished = async (body: Record<string, unknown>) => {
+        const render = browserRenderStartResponseSchema.parse(await (await start(body)).json()).render;
+        assert.equal((await s.post(`/v1/renders/browser/${render.id}/finish`, {})).status, 200);
+        return render.id;
+    };
+
+    // The story and files a hold names must be the user's.
+    assert.equal((await error(await start({ durationSec: 20, storyId: "st_nobody" }))).code, "NOT_FOUND");
+    const bobs = await addAsset(s, "video", { user: "bobby01" });
+    assert.deepEqual((await error(await start({ durationSec: 20, parentAssetIds: [clip.id, bobs.id] }))).fields, { parentAssetIds: ["not_found"] });
+
+    // Until it is finished there is nothing to upload; a canceled render has nothing either.
+    const open = browserRenderStartResponseSchema.parse(await (await start({ durationSec: 20 })).json()).render;
+    assert.equal((await upload(open.id, mp4Bytes())).status, 404);
+    await s.post(`/v1/renders/browser/${open.id}/cancel`, {});
+    assert.deepEqual((await error(await upload(open.id, mp4Bytes()))).fields, { render: ["not_finished"] });
+
+    // A finished story render keeps its lineage, and its upload is a generated video and the story's take.
+    const id = await finished({ durationSec: 20, title: "Fox", target: "render", client: "phone", storyId: story.id, parentAssetIds: [clip.id, music.id, clip.id] });
+    assert.deepEqual((await s.services.store.getJob(id))?.parentAssetIds, [clip.id, music.id, clip.id]);
+    assert.equal((await error(await upload(id, mp4Bytes(), "bobby01"))).code, "NOT_FOUND", "another user's render");
+    assert.deepEqual((await error(await upload(id, new Uint8Array(64).fill(1)))).fields, { file: ["unsupported_type"] });
+    const first = await upload(id, mp4Bytes(300));
+    assert.equal(first.status, 201, await first.clone().text());
+    const asset = assetResponseSchema.parse(await first.json()).asset;
+    assert.equal(asset.kind, "video");
+    assert.equal(asset.modelId, RENDER_MODEL_ID);
+    assert.equal(asset.durationSec, 20);
+    assert.equal(asset.bytes, 300);
+    assert.deepEqual(asset.parentAssetIds, [clip.id, music.id]);
+    assert.ok(asset.thumbnailUrl, "the poster is its preview");
+    assert.deepEqual(renderer.inspected, [300]);
+    assert.equal(checked[0]?.length, 4, "moderated on its stills, one per 5 s");
+    const library = assetListSchema.parse(await (await s.call("/v1/assets")).json());
+    assert.ok(library.assets.some((item) => item.id === asset.id));
+    const read = storyResponseSchema.parse(await (await s.call(`/v1/stories/${story.id}`)).json()).story;
+    assert.equal(read.render?.assetId, asset.id);
+    assert.equal(read.render?.status, "succeeded");
+
+    // Uploading again answers the same file, without reading or storing it again.
+    const again = await upload(id, mp4Bytes(300));
+    assert.equal(again.status, 200);
+    assert.equal(assetResponseSchema.parse(await again.json()).asset.id, asset.id);
+    assert.deepEqual(renderer.inspected, [300]);
+
+    // Longer than what was paid for, moderated, or past the quota: refused, and nothing is kept.
+    const short = await finished({ durationSec: 10 });
+    assert.deepEqual((await error(await upload(short, mp4Bytes()))).fields, { file: ["too_long"] });
+    const flagged = await finished({ durationSec: 20 });
+    block = true;
+    assert.equal((await error(await upload(flagged, mp4Bytes()))).code, "MODERATION_BLOCKED");
+    block = false;
+    const big = await finished({ durationSec: 20 });
+    assert.equal((await error(await upload(big, mp4Bytes(900)))).code, "STORAGE_QUOTA_EXCEEDED");
+    const after = assetListSchema.parse(await (await s.call("/v1/assets")).json());
+    assert.equal(after.assets.filter((item) => item.modelId === RENDER_MODEL_ID).length, 1);
+
+    // API keys can't upload: the route is the user's own session only.
+    const { secret } = createdApiKeySchema.parse(await (await s.post("/v1/api-keys", { name: "Agent" })).json());
+    const keyRes = await s.app.request(`/v1/renders/browser/${big}/file`, { method: "PUT", body: mp4Bytes(), headers: { Authorization: `Bearer ${secret}` } });
+    assert.equal(keyRes.status, 403);
+});
+
+test("without FFmpeg, a phone's render can't be uploaded: it couldn't be checked", async () => {
+    const s = setup({ renderer: fakeRenderer() });
+    const render = browserRenderStartResponseSchema.parse(await (await s.post("/v1/renders/browser", { durationSec: 12 })).json()).render;
+    await s.post(`/v1/renders/browser/${render.id}/finish`, {});
+    const res = await s.call(`/v1/renders/browser/${render.id}/file`, { method: "PUT", body: mp4Bytes(), headers: { "Content-Type": "video/mp4" } });
+    assert.equal((await error(res)).code, "MODEL_UNAVAILABLE");
+});
+
+test("FFmpeg reads an uploaded video from disk: its length, size, moderation stills and poster", { skip: !ffmpeg && "FFmpeg is not installed" }, async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "fantasmai-inspect-test-"));
+    try {
+        const file = path.join(dir, "upload.mp4");
+        const made = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=red:size=360x640:rate=30:duration=12",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=12", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", file]);
+        assert.equal(made.status, 0, made.stderr?.toString());
+        const inspection = await ffmpeg!.renderer.inspectVideoFile(file, moderationFrameTimes, AbortSignal.timeout(30_000));
+        assert.ok(inspection);
+        assert.equal(Math.round(inspection.probe.durationSec), 12);
+        assert.deepEqual([inspection.probe.width, inspection.probe.height, inspection.probe.hasAudio], [360, 640, true]);
+        assert.equal(inspection.frames.length, 3);
+        assert.deepEqual([...inspection.frames[0].subarray(0, 2)], [0xff, 0xd8], "JPEG stills");
+        // Homebrew's FFmpeg has no WebP encoder: then there's no poster, as there's no preview for other files either.
+        const webp = spawnSync("ffmpeg", ["-hide_banner", "-encoders"], { encoding: "utf8" }).stdout.includes("libwebp");
+        assert.equal(inspection.poster && new TextDecoder().decode(inspection.poster.subarray(8, 12)), webp ? "WEBP" : null);
+        writeFileSync(path.join(dir, "text.mp4"), "not a video");
+        assert.equal(await ffmpeg!.renderer.inspectVideoFile(path.join(dir, "text.mp4"), moderationFrameTimes, AbortSignal.timeout(30_000)), null);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 });

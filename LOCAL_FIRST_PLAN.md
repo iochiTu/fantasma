@@ -85,8 +85,13 @@ and `POST /v1/renders` took `keep: false`. Once part 3 shipped nothing used them
 
 - **Safari on the Mac** hasn't rendered in an automated run. It is in the acceptance checklist, with the other rows for
   this work (`apps/docs/content/docs/progress/pending-test.mdx`).
-- **Where phone and agent renders run** on the server is still to decide ([IMPROVEMENT_PLAN.md](IMPROVEMENT_PLAN.md),
-  "Render load measurements"). It changes infrastructure, so it needs approval.
+- **Phones render on the device** when they can, with the web's renderer in a hidden WebView; the video stays on the
+  phone unless the user uploads it to the Library, where it counts against their storage. Selling storage plans is a
+  later plan.
+- **Where agent renders, and renders from phones that can't make them, run** on the server is still to decide
+  ([IMPROVEMENT_PLAN.md](IMPROVEMENT_PLAN.md), "Render load measurements"). It changes infrastructure, so it needs approval.
+- **Phone renders can't finish in the background on iOS** (that needs native `BGContinuedProcessingTask`): leaving the app
+  cancels the render, and nothing is charged.
 - **Backups to the user's own storage** (WebDAV) weren't built.
 
 ## Risks accepted

@@ -195,6 +195,15 @@ export const browserRenderStartRequestSchema = z.object({
     resolution: renderResolutionSchema.default("720p"),
     title: z.string().trim().max(200).default(""),
     target: z.enum(["animatic", "render"]).default("render"),
+    /** Which app renders it, so usage can tell them apart. */
+    client: z.enum(["web", "phone"]).optional(),
+    /**
+     * The server story it renders (the phone's stories; the web's stay in the browser): the uploaded video becomes
+     * that story's take.
+     */
+    storyId: z.string().min(1).max(100).optional(),
+    /** The user's server files it uses (clips, stills, voice lines, music): the uploaded video's lineage. */
+    parentAssetIds: z.array(z.string().min(1).max(100)).max(RENDER_LIMITS.clips * 2 + 1).optional(),
 });
 export type BrowserRenderStartRequest = z.infer<typeof browserRenderStartRequestSchema>;
 export type BrowserRenderStartRequestInput = z.input<typeof browserRenderStartRequestSchema>;
@@ -221,3 +230,9 @@ export const browserRenderSettleResponseSchema = z.object({
     }),
 });
 export type BrowserRenderSettleResponse = z.infer<typeof browserRenderSettleResponseSchema>;
+
+/**
+ * Largest video a phone may upload from a render it made (PUT /v1/renders/browser/:id/file): a 300 s 1080p render
+ * is about 150–410 MB, depending on the phone's encoder.
+ */
+export const DEVICE_RENDER_UPLOAD_MAX_BYTES = 600 * 1024 * 1024;

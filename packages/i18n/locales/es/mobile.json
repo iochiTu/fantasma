@@ -403,7 +403,8 @@
       "all": "Todo",
       "image": "Imágenes",
       "video": "Videos",
-      "audio": "Audio"
+      "audio": "Audio",
+      "phone": "En este teléfono"
     },
     "hideIntermediates": "Ocultar material de historias",
     "select": "Seleccionar",
@@ -411,7 +412,9 @@
     "bulkDeleteTitle": "¿Eliminar la selección?",
     "bulkDeleteBody": "¿Eliminar los archivos seleccionados ({{count}}) de forma permanente? Las historias que los usen perderán el acceso.",
     "deletePartial": "No se pudieron eliminar {{count}}. Siguen seleccionados.",
-    "noMatches": "Sin resultados"
+    "noMatches": "Sin resultados",
+    "phoneEmpty": "Aún no hay nada renderizado en este teléfono",
+    "phoneEmptyHint": "Los videos que renderizas en este teléfono se quedan aquí hasta que los borres."
   },
   "profile": {
     "title": "Perfil",
@@ -575,5 +578,46 @@
     "copied": "Copiado",
     "copyFailed": "Error al copiar. Reintentar",
     "madeFrom": "Creado a partir de"
+  },
+  "deviceRender": {
+    "makeAnimatic": "Ver el animatic en este teléfono · {{credits}}",
+    "remakeAnimatic": "Nuevo animatic en este teléfono · {{credits}}",
+    "renderStory": "Renderizar en este teléfono · {{credits}}",
+    "renderAgain": "Renderizar de nuevo en este teléfono · {{credits}}",
+    "makeShort": "Crear video en este teléfono · {{credits}}",
+    "downloading": "Obteniendo los archivos… {{percent}}",
+    "rendering": "Renderizando… {{percent}}",
+    "phase": {
+      "preparing": "Preparando…",
+      "audio": "Mezclando el sonido…",
+      "finalizing": "Guardando el video…"
+    },
+    "keepOpen": "Mantén Fantasmai abierta hasta que termine. Si sales de la app, el renderizado se detiene y no se cobra nada.",
+    "otherRunning": "Otro video se está renderizando en este teléfono. Inténtalo de nuevo cuando termine.",
+    "onThisPhone": "En este teléfono",
+    "upload": "Subir a la Biblioteca",
+    "uploading": "Subiendo… {{percent}}",
+    "inLibrary": "En tu Biblioteca",
+    "uploadHint": "Se guarda en este teléfono. Súbelo para verlo en tus otros dispositivos; entonces cuenta para tu almacenamiento.",
+    "delete": "Borrar del teléfono",
+    "deleteTitle": "¿Borrar de este teléfono?",
+    "deleteBody": "No se ha subido, así que se perderá para siempre.",
+    "deleteBodyUploaded": "La copia de tu Biblioteca se conserva.",
+    "storageHint": "Comprar créditos una vez le da más almacenamiento a tu cuenta.",
+    "kind": {
+      "animatic": "Animatic",
+      "render": "Video de la historia",
+      "short": "Video corto"
+    },
+    "errors": {
+      "canceled": "Renderizado cancelado. No se cobró nada.",
+      "background": "El renderizado se detuvo porque Fantasmai salió de la pantalla. No se cobró nada.",
+      "download": "No se pudieron obtener los archivos. Revisa tu conexión e inténtalo de nuevo. No se cobró nada.",
+      "unsupported": "Este teléfono no puede crear este video. No se cobró nada.",
+      "input": "No se pudo leer uno de los archivos. No se cobró nada.",
+      "failed": "El renderizado no terminó. No se cobró nada.",
+      "tooLarge": "Este video es demasiado grande para subirlo."
+    },
+    "megabytes": "{{value}} MB"
   }
 }

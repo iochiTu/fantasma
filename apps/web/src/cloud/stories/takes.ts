@@ -498,7 +498,7 @@ async function startBrowserRender(storyId: string, target: "animatic" | "render"
         ? undefined
         : (await cloudJson("/v1/renders/browser", browserRenderStartResponseSchema, {
             method: "POST",
-            body: JSON.stringify({ durationSec: plan.durationSec, resolution: request.resolution, title: request.title, target }),
+            body: JSON.stringify({ durationSec: plan.durationSec, resolution: request.resolution, title: request.title, target, client: "web" }),
             headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
         })).render;
     if (held) void refreshCredits();

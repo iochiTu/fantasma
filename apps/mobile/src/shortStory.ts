@@ -38,6 +38,8 @@ export type ShortStory = {
     captions: boolean;
     music?: { assetId: string; name: string };
     renderJobId?: string;
+    /** The video this phone rendered of it (a render in `localRenders`); let go of with any change, like renderJobId. */
+    localRenderId?: string;
     /**
      * The clip batch being handed to the server: its Idempotency-Key and the shots' keys, saved before it is sent so a
      * retry after a lost answer gets the same batch instead of a second one.
@@ -152,9 +154,9 @@ export function startShortStory(owner: string, idea: string, draft: ShortDraft, 
 export function updateShortStory(change: (story: ShortStory) => ShortStory, { keepRender = false } = {}) {
     if (!current) return;
     const next = change(current);
-    const jobChanged = next.renderJobId !== current.renderJobId || next.submission !== current.submission || next.shots.some((shot, index) =>
+    const jobChanged = next.renderJobId !== current.renderJobId || next.localRenderId !== current.localRenderId || next.submission !== current.submission || next.shots.some((shot, index) =>
         shot.pendingKey !== current?.shots[index]?.pendingKey || shot.jobId !== current?.shots[index]?.jobId || shot.batchId !== current?.shots[index]?.batchId);
-    current = keepRender ? next : { ...next, renderJobId: undefined };
+    current = keepRender ? next : { ...next, renderJobId: undefined, localRenderId: undefined };
     notify();
     schedulePersist(current.owner, current, jobChanged);
 }

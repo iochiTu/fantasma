@@ -14,6 +14,9 @@ import { useTranslation } from "react-i18next";
 import { ApiClientError, api, errorCode } from "../api";
 import { AiConsentGate } from "../components/aiConsent";
 import { AssetAudioPlayer, AssetPreview, MediaActions } from "../components/media";
+import { DeviceRenderButton, LocalRenderVideo } from "../components/deviceRender";
+import { useLocalRenders } from "../deviceRender/localRenders";
+import { useDeviceRenderSupport } from "../deviceRender/support";
 import { BuyCreditsLink } from "../components/credits";
 import { IconButton } from "../components/story";
 import { Card, Chip, confirmDestructive, EmptyState, ErrorBanner, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
@@ -183,6 +186,11 @@ function ShortStoryEditor() {
     useWatchedJobs([story?.renderJobId]);
     const [startError, setStartError] = useState<ReturnType<typeof errorCode>>();
     const [confirming, setConfirming] = useState(false);
+    // Whether this phone makes the video itself (else the server does): once every clip is made, at its length.
+    const localRenders = useLocalRenders();
+    const finished = Boolean(story?.shots.length) && Boolean(story?.shots.every((shot) => states.get(shot.id) === "done"));
+    const finishedSec = finished && story ? story.shots.reduce((sum, shot) => sum + (jobs.get(shot.jobId!)?.results[0]?.durationSec ?? shot.durationSec), 0) : 0;
+    const onPhone = useDeviceRenderSupport(finished && story ? { aspect: story.aspectRatio, resolution: "720p", durationSec: finishedSec } : undefined);
 
     // Hands every waiting shot to the server in one batch, which starts the clips as room allows even after the app
     // closes. The batch's key is saved first, so resending after a lost answer gets the same batch back; each clip's
@@ -348,6 +356,8 @@ function ShortStoryEditor() {
     const renderJob = story.renderJobId ? jobs.get(story.renderJobId) : undefined;
     const rendering = render.isPending || (Boolean(story.renderJobId) && (!renderJob || renderJob.status === "queued" || renderJob.status === "running"));
     const video = renderJob?.status === "succeeded" ? renderJob.results[0] : undefined;
+    const localVideo = story.localRenderId ? localRenders.find((item) => item.id === story.localRenderId) : undefined;
+    const shortRequest = allDone ? shortRenderRequest({ title: story.title || story.idea, aspectRatio: story.aspectRatio, clips, captions: story.captions, musicAssetId: story.music?.assetId }) : undefined;
     const failure: ApiErrorCode | "NETWORK" | undefined = startError ?? (stop.error ? errorCode(stop.error) : discard.error ? errorCode(discard.error)
         : render.error ? errorCode(render.error) : renderJob?.status === "failed" ? renderJob.errorCode ?? "RENDER_FAILED" : music.error ? errorCode(music.error) : undefined);
     const missingPrompt = needClips.some((shot) => !shot.prompt.trim());
@@ -432,7 +442,8 @@ function ShortStoryEditor() {
             </Row>
             {story.music ? <AssetAudioPlayer assetId={story.music.assetId} label={story.music.name} /> : null}
             <Text style={{ color: theme.textMuted, fontSize: 12 }}>{t("shortStory.musicHint")}</Text>
-            {video ? <View style={{ gap: space.sm }}>
+            {localVideo ? <LocalRenderVideo render={localVideo} aspectRatio={9 / 16} label={story.title || story.idea} />
+                : video ? <View style={{ gap: space.sm }}>
                 <AssetPreview asset={video} fallbackAspect={9 / 16} />
                 <MediaActions asset={video} />
             </View> : rendering ? <View style={{ alignItems: "center", gap: space.sm, paddingVertical: space.lg }} accessibilityLiveRegion="polite">
@@ -440,15 +451,20 @@ function ShortStoryEditor() {
                 <Text style={{ color: theme.text, fontSize: 15 }}>{t("shortStory.rendering")}</Text>
                 <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{t("shortStory.renderHint")}</Text>
             </View> : <>
-                <PrimaryButton
-                    label={t("shortStory.render", { credits: credits(renderCost) })}
+                {onPhone === "yes" ? <DeviceRenderButton
+                    input={shortRequest ? { key: "short", kind: "short", title: story.title || story.idea, request: shortRequest, durationSec: totalSec, resolution: "720p" } : undefined}
+                    label={t("deviceRender.makeShort", { credits: credits(renderCost) })}
                     disabled={available !== undefined && available < renderCost}
-                    onPress={() => {
-                        // The render runs on the server whether or not the app stays open: offer a notification for when it's done.
-                        void registerForPush({ account: story.owner, ask: true });
-                        render.mutate({ ...shortRenderRequest({ title: story.title || story.idea, aspectRatio: story.aspectRatio, clips, captions: story.captions, musicAssetId: story.music?.assetId }), notify: true });
-                    }}
-                />
+                    onDone={(made) => updateShortStory((current) => ({ ...current, localRenderId: made.id }), { keepRender: true })} />
+                    : <PrimaryButton
+                        label={t("shortStory.render", { credits: credits(renderCost) })}
+                        disabled={(available !== undefined && available < renderCost) || onPhone === "checking"}
+                        onPress={() => {
+                            // The render runs on the server whether or not the app stays open: offer a notification for when it's done.
+                            void registerForPush({ account: story.owner, ask: true });
+                            render.mutate({ ...shortRequest!, notify: true });
+                        }}
+                    />}
                 {available !== undefined && available < renderCost ? <>
                     <Text style={{ color: theme.danger, fontSize: 13, textAlign: "center" }}>{t("errors:INSUFFICIENT_CREDITS")}</Text>
                     <BuyCreditsLink />

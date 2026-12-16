@@ -508,6 +508,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         const user = c.get("user");
         const idempotencyKey = idempotencyKeyOf(c);
         const body = browserRenderStartRequestSchema.parse(await c.req.json().catch(() => ({})));
+        await services.deviceRenders.checkStart(user.id, body);
         const credits = renderCredits(body.durationSec);
         const held = await store.holdCredits({
             userId: user.id,
@@ -541,6 +542,17 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         const settled = await store.settleBrowserRenderHold(c.req.param("id"), c.get("user").id, "canceled");
         if (!settled.ok) throw new ApiError("NOT_FOUND");
         return c.json({ render: { id: settled.id, status: settled.status, chargedCredits: settled.chargedCredits } });
+    });
+
+    /**
+     * Uploads the MP4 of a finished render the phone made itself, when the user asks (session only): streamed to a
+     * temporary file rather than held in memory (so no bodyLimit), checked like a server render and saved to the
+     * Library once. A second upload answers the first file (200).
+     */
+    app.put("/v1/renders/browser/:id/file", async (c) => {
+        const declared = Number(c.req.header("Content-Length")) || 0;
+        const { asset, existing } = await services.deviceRenders.upload(c.get("user").id, c.req.param("id"), c.req.raw.body, declared);
+        return c.json({ asset: await assetToContract(asset, signerFor(c)) }, existing ? 200 : 201);
     });
 
     /** Drafts a short's shots from an idea with a text model (charged by tokens). The client keeps the shot list. */

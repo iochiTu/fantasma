@@ -384,7 +384,8 @@
       "all": "すべて",
       "image": "画像",
       "video": "動画",
-      "audio": "音声"
+      "audio": "音声",
+      "phone": "このスマホ"
     },
     "hideIntermediates": "ストーリーの素材を隠す",
     "select": "選択",
@@ -392,7 +393,9 @@
     "bulkDeleteTitle": "選択した項目を削除しますか？",
     "bulkDeleteBody": "選択したファイル（{{count}} 件）を完全に削除しますか？ それらを使っているストーリーからは利用できなくなります。",
     "deletePartial": "{{count}} 件を削除できませんでした。選択されたままです。",
-    "noMatches": "一致する項目はありません"
+    "noMatches": "一致する項目はありません",
+    "phoneEmpty": "このスマホでレンダリングした動画はまだありません",
+    "phoneEmptyHint": "このスマホでレンダリングした動画は、削除するまでここに残ります。"
   },
   "profile": {
     "title": "プロフィール",
@@ -556,5 +559,46 @@
     "copied": "コピーしました",
     "copyFailed": "コピーできませんでした。再試行",
     "madeFrom": "作成元"
+  },
+  "deviceRender": {
+    "makeAnimatic": "このスマホでアニマティックをプレビュー · {{credits}}",
+    "remakeAnimatic": "このスマホで新しいアニマティック · {{credits}}",
+    "renderStory": "このスマホでレンダリング · {{credits}}",
+    "renderAgain": "このスマホでもう一度レンダリング · {{credits}}",
+    "makeShort": "このスマホで動画をつくる · {{credits}}",
+    "downloading": "ファイルを取得中… {{percent}}",
+    "rendering": "レンダリング中… {{percent}}",
+    "phase": {
+      "preparing": "準備中…",
+      "audio": "音声をミックス中…",
+      "finalizing": "動画を保存中…"
+    },
+    "keepOpen": "終わるまで Fantasmai を開いたままにしてください。アプリを離れるとレンダリングは止まり、料金はかかりません。",
+    "otherRunning": "このスマホで別の動画をレンダリング中です。終わってからもう一度お試しください。",
+    "onThisPhone": "このスマホ",
+    "upload": "ライブラリにアップロード",
+    "uploading": "アップロード中… {{percent}}",
+    "inLibrary": "ライブラリにあります",
+    "uploadHint": "このスマホに保存されています。ほかのデバイスでも見るにはアップロードしてください。アップロードするとストレージを使います。",
+    "delete": "スマホから削除",
+    "deleteTitle": "このスマホから削除しますか？",
+    "deleteBody": "まだアップロードしていないため、完全に失われます。",
+    "deleteBodyUploaded": "ライブラリのコピーは残ります。",
+    "storageHint": "クレジットを一度購入すると、アカウントのストレージが増えます。",
+    "kind": {
+      "animatic": "アニマティック",
+      "render": "ストーリー動画",
+      "short": "ショート動画"
+    },
+    "errors": {
+      "canceled": "レンダリングをキャンセルしました。料金はかかっていません。",
+      "background": "Fantasmai が画面を離れたため、レンダリングが止まりました。料金はかかっていません。",
+      "download": "ファイルを取得できませんでした。接続を確認して、もう一度お試しください。料金はかかっていません。",
+      "unsupported": "このスマホではこの動画をつくれません。料金はかかっていません。",
+      "input": "ファイルの一つを読み込めませんでした。料金はかかっていません。",
+      "failed": "レンダリングが完了しませんでした。料金はかかっていません。",
+      "tooLarge": "この動画は大きすぎてアップロードできません。"
+    },
+    "megabytes": "{{value}} MB"
   }
 }

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { base64ToBytes } from "../src/deviceRender/base64.ts";
 import { DEVICE_RENDER_LIMITS, withinDeviceRenderLimits } from "../src/deviceRender/limits.ts";
 import {
-    changeRender, dropRender, latestStoryRender, parseRenderList, putRender, type LocalRender,
+    changeRender, dropRender, latestStoryRender, parseRenderList, preferLocalRender, putRender, type LocalRender,
 } from "../src/deviceRender/renderList.ts";
 
 test("base64ToBytes decodes what Node encodes, with and without padding, at every length", () => {
@@ -55,4 +55,18 @@ test("the list of renders on the phone keeps the newest first and survives broke
     assert.deepEqual(parseRenderList("not json"), []);
     assert.deepEqual(parseRenderList(null), []);
     assert.deepEqual(dropRender(list, "r2").map((item) => item.id), ["r1"]);
+});
+
+test("a story card shows the newer of the phone's render and the server's take, and the phone's copy of its own upload", () => {
+    const local: LocalRender = {
+        id: "br_1", kind: "render", storyId: "st_1", title: "Fox", fileName: "br_1.mp4", width: 720, height: 1280,
+        durationSec: 30, bytes: 1000, createdAt: "2026-12-16T10:00:00.000Z",
+    };
+    assert.equal(preferLocalRender(undefined, { createdAt: "2026-12-16T09:00:00.000Z" }), undefined);
+    assert.equal(preferLocalRender(local, undefined), local);
+    assert.equal(preferLocalRender(local, { createdAt: "2026-12-16T09:00:00.000Z", assetId: "a_old" }), local, "the server's take is older");
+    assert.equal(preferLocalRender(local, { createdAt: "2026-12-16T11:00:00.000Z", assetId: "a_new" }), undefined, "the server rendered since");
+    const uploaded = { ...local, uploadedAssetId: "a_up" };
+    assert.equal(preferLocalRender(uploaded, { createdAt: "2026-12-16T11:00:00.000Z", assetId: "a_up" }), uploaded, "the take is this render's upload");
+    assert.equal(preferLocalRender(local, { assetId: "a_x" }), local, "a take without a time");
 });

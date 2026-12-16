@@ -14,10 +14,14 @@ import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import { useLocalRenders } from "../deviceRender/localRenders";
+import { latestStoryRender, preferLocalRender } from "../deviceRender/renderList";
+import { useDeviceRenderSupport } from "../deviceRender/support";
 import { registerForPush } from "../push";
 import { storyChanged, useAsset, useMe, useModels } from "../queries";
 import { radius, space, useTheme } from "../theme";
 import { BuyCreditsLink } from "./credits";
+import { DeviceRenderButton, LocalRenderVideo } from "./deviceRender";
 import { AssetAudioPlayer, ClipPlayer } from "./media";
 import { Failure, StoryStep, useFieldStyle } from "./story";
 import { Keyframe, THUMB, byOrder } from "./storyBoard";
@@ -125,7 +129,8 @@ export function ClipsStep({ story, reload, onBack, onDone }: { story: StoryRecor
 
 /**
  * The story render: each shot's clip (or its keyframe, held, while it has none) with its voice line and captions, the
- * story's music under it, at 720p or 1080p. Also what the story has cost so far, and per finished minute.
+ * story's music under it, at 720p or 1080p. Made on this phone when it can (kept here until the user uploads it), else
+ * on the server; the newer of the two is shown. Also what the story has cost so far, and per finished minute.
  */
 function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean; reload: () => void }) {
     const { t } = useTranslation(["mobile", "common"]);
@@ -167,7 +172,11 @@ function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean
     };
     const stills = plan ? plan.request.clips.length - plan.clips : 0;
     const credits = plan ? t("common:credits.amount", { count: plan.credits }) : undefined;
-    const again = Boolean(take);
+    const local = latestStoryRender(useLocalRenders(), story.id, "render");
+    const onPhone = useDeviceRenderSupport(plan ? { aspect: story.aspect, resolution, durationSec: plan.durationSec } : undefined);
+    const showLocal = preferLocalRender(local, take);
+    const again = Boolean(take || local);
+    const label = t("story.renderLabel", { title: story.title || story.idea });
     const perMinute = plan ? storyMinuteCredits(story.spentCredits, plan.durationSec) : null;
     const amount = (count: number) => t("common:credits.amount", { count });
 
@@ -177,8 +186,9 @@ function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean
         {running ? <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <ActivityIndicator color={theme.text} />
             <Text style={{ flex: 1, color: theme.textMuted, fontSize: 14 }}>{t("story.renderRunning")}</Text>
-        </View> : take?.status === "succeeded" && take.assetId ? <>
-            <StoryVideo assetId={take.assetId} aspectRatio={RATIO[story.aspect]} label={t("story.renderLabel", { title: story.title || story.idea })} />
+        </View> : showLocal ? <LocalRenderVideo render={showLocal} aspectRatio={RATIO[story.aspect]} label={label} />
+            : take?.status === "succeeded" && take.assetId ? <>
+            <StoryVideo assetId={take.assetId} aspectRatio={RATIO[story.aspect]} label={label} />
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticSaved")}</Text>
         </> : take?.status === "failed" ? <Text style={{ color: theme.danger, fontSize: 14 }}>{t("story.renderFailed")}</Text> : null}
         <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600", paddingTop: space.xs }}>{t("story.music")}</Text>
@@ -216,9 +226,13 @@ function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean
             {plan.hidden ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.hiddenCount", { count: plan.hidden })}</Text> : null}
             {busy && !running ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.renderWait")}</Text> : null}
         </> : <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticNoKeyframes")}</Text>}
-        <PrimaryButton
-            label={make.isPending ? t("story.startingSheet") : credits ? t(again ? "story.renderAgain" : "story.renderStory", { credits }) : t(again ? "story.renderAgainPlain" : "story.renderStoryPlain")}
-            disabled={!plan || busy || running || make.isPending} onPress={() => make.mutate()} />
+        {onPhone === "yes" ? <DeviceRenderButton
+            input={plan ? { key: `story:${story.id}:render`, kind: "render", storyId: story.id, title: story.title || story.idea, request: plan.request, durationSec: plan.durationSec, resolution } : undefined}
+            label={credits ? t(again ? "deviceRender.renderAgain" : "deviceRender.renderStory", { credits }) : t("story.renderStoryPlain")}
+            disabled={!plan || busy || running} />
+            : <PrimaryButton
+                label={make.isPending ? t("story.startingSheet") : credits ? t(again ? "story.renderAgain" : "story.renderStory", { credits }) : t(again ? "story.renderAgainPlain" : "story.renderStoryPlain")}
+                disabled={!plan || busy || running || make.isPending || onPhone === "checking"} onPress={() => make.mutate()} />}
         {make.error ? <Failure error={make.error} reload={reload} /> : null}
         {story.spentCredits > 0 ? <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>
             {perMinute === null ? t("story.costSoFar", { credits: amount(story.spentCredits) })

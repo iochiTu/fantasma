@@ -58,7 +58,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `PROVIDER_MODELVERSE="minimax-speech https://api.modelverse.cn"` with a ModelVerse key (console.compshare.cn → API keys, not the
   `sk-ml-` video key) and `MODEL_MINIMAX_SPEECH="modelverse:speech-2.8-turbo"`. 15 credits per 1,000 characters. Without the key
   development answers from a mock WAV of beeps (about 15 characters a second, after ~1.5 s).
-  Renders (`POST /v1/renders`, render worker v1; used for mobile and agent/MCP renders): a job of kind `render` that joins the user's clips in order with FFmpeg,
+  Renders (`POST /v1/renders`, render worker v1; used for agent/MCP renders and phones that can't render themselves): a job of kind `render` that joins the user's clips in order with FFmpeg,
   burns in captions and mixes a music bed (an uploaded audio asset), saving a video whose lineage is its clips. A clip may also be
   a still image held for its `durationSec` (`motion` `zoom_in` or `none`), and any clip may lay a voice line (`voiceAssetId`, an
   audio asset) over its own sound. Captions need FFmpeg built with libass (Homebrew's `ffmpeg` has none; renders with captions are
@@ -217,7 +217,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `/v1/generations` jobs with `keep: false` built with the contracts builders; the tab that holds a take's Web Lock follows it, saves
   its file to the Library ("Stories" source) and deletes the server copy, and a take left running is finished on the next visit.
   A "continue" shot's first frame is read in the browser (`lastFrame`, a seeked video drawn on a canvas, saved once per clip).
-  The animatic and final render run directly in the browser (`apps/web/src/cloud/stories/render/`, a wrapper around `renderMedia` in `packages/story-render`, which the phone's render page shares): `renderInBrowser` renders in a Web Worker on an `OffscreenCanvas` via Mediabunny/WebCodecs (`H.264` High, else Main, else Baseline, whichever `pickAvcCodec` sees encoding frames; `AAC`; 30 fps; `comment=AI-generated with Fantasmai`), mixing clip sound, voice lines and ducked music on the main thread in `OfflineAudioContext` and levelling to -16 LUFS (`loudnessGainDb` shared from contracts). Credits are held and settled via session-only `POST /v1/renders/browser` (`Idempotency-Key`, 2 h hold), `/finish` and `/cancel`, recorded in `jobs`/`job_tasks` with `provider = "browser"`; finished MP4s save locally to the Library without uploading clips or results (phone and agent/MCP renders stay on `/v1/renders`). Unavailable browsers (`checkBrowserRenderSupport`) show a notice naming Chrome, Safari and Edge; active tabs hold a `fantasmai-browser-render:<takeId>` Web Lock, screen wake lock, and `beforeunload` guard.
+  The animatic and final render run directly in the browser (`apps/web/src/cloud/stories/render/`, a wrapper around `renderMedia` in `packages/story-render`, which the phone's render page shares): `renderInBrowser` renders in a Web Worker on an `OffscreenCanvas` via Mediabunny/WebCodecs (`H.264` High, else Main, else Baseline, whichever `pickAvcCodec` sees encoding frames; `AAC`; 30 fps; `comment=AI-generated with Fantasmai`), mixing clip sound, voice lines and ducked music on the main thread in `OfflineAudioContext` and levelling to -16 LUFS (`loudnessGainDb` shared from contracts). Credits are held and settled via session-only `POST /v1/renders/browser` (`Idempotency-Key`, 2 h hold), `/finish` and `/cancel`, recorded in `jobs`/`job_tasks` with `provider = "browser"`; finished MP4s save locally to the Library without uploading clips or results (agent/MCP renders, and phones that can't render, stay on `/v1/renders`). Unavailable browsers (`checkBrowserRenderSupport`) show a notice naming Chrome, Safari and Edge; active tabs hold a `fantasmai-browser-render:<takeId>` Web Lock, screen wake lock, and `beforeunload` guard.
   "From your phone" (`phone.tsx`, `import.ts`) copies a server story with the files it uses, or single Library files, into the
   browser; copies remember their source (`importedFrom`, `metadata.serverAssetId`) so a file is copied once. Back up and restore
   exports stories with their files (`backup.ts`, `stories.json` in a .zip). "Lay out on canvas" builds a canvas from the story's
@@ -263,11 +263,22 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 - Mobile: `pnpm --filter @fantasmai/mobile start`. It finds the API on the dev machine at port 8787, or `EXPO_PUBLIC_API_URL`
   (release builds call only an https one). The Supabase session lives in the Keychain / Android Keystore (expo-secure-store,
   in pieces: `src/sessionStorage.ts`, tested with `pnpm --filter @fantasmai/mobile test`), not AsyncStorage.
-  On-device renders (in progress; no screen uses them yet): `src/deviceRender/` runs `@fantasmai/story-render` in a hidden WebView
-  (`RenderHost`, mounted in `_layout.tsx`) that loads `assets/render-host.html`, one file built from `render-host/` by
-  `pnpm --filter @fantasmai/mobile build:render-host` (run by `start`/`ios`/`android` and on EAS; git-ignored). Inputs are local
-  `file://` copies; the MP4 comes back in 2 MiB chunks written to `Paths.document/renders/`. The development screen
-  `/dev/render-check` renders made-up stories on the phone and times them.
+  On-device renders: the animatic, the story render and Short Story's video are made on the phone when it can
+  (`useDeviceRenderSupport`: the engine encodes H.264 + AAC at that size, asked once per app and OS version, and the length is
+  within `DEVICE_RENDER_LIMITS`), else on the server as before; `EXPO_PUBLIC_DEVICE_RENDER=off` sends them all to the server.
+  `src/deviceRender/` runs `@fantasmai/story-render` in a hidden WebView (`RenderHost`, mounted in `_layout.tsx`) that loads
+  `assets/render-host.html`, one file built from `render-host/` by `pnpm --filter @fantasmai/mobile build:render-host` (run by
+  `start`/`ios`/`android` and on EAS; git-ignored). `startDeviceRender` (`jobs.ts`, one at a time) holds the credits with
+  `POST /v1/renders/browser` (`client: "phone"`, the story and the files it uses), downloads the files (local `file://` copies),
+  renders (the MP4 comes back in 2 MiB chunks written to `Paths.document/renders/<hold id>.mp4`), charges on `/finish` and
+  adds it to the account's list on this phone (`localRenders.ts`, AsyncStorage). Leaving the app cancels it (iOS suspends the
+  WebView), releasing the hold. The video stays on the phone (Library → On this phone): Save to Photos, Share, Delete, and
+  Upload to Library, which `PUT /v1/renders/browser/:id/file` (session only, `apps/api/src/device-renders.ts`) streams to a
+  temporary file, checks (an MP4, at most `DEVICE_RENDER_UPLOAD_MAX_BYTES` and the account's quota, no longer than what was
+  paid for, moderated on stills like a server render; FFmpeg's `inspectVideoFile`, so without FFmpeg uploads are refused) and
+  saves once as a generated video whose lineage is its files; a story's render also becomes the story's take, so other
+  devices show it. A story card shows the newer of the phone's render and the server's take (`preferLocalRender`). The
+  development screen `/dev/render-check` renders made-up stories on the phone and times them.
   Build screens on `Screen` (`src/components/ui.tsx`): it keeps the focused field above the keyboard (react-native-keyboard-controller;
   Android draws edge to edge, so the window doesn't shrink for the keyboard). Android checks run in Expo Go on an emulator (no push there).
   Store builds: `apps/mobile/RELEASE.md` (EAS profiles in `eas.json`, all on staging; what needs Apple/Google/Expo accounts).

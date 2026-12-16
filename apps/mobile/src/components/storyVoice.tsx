@@ -8,9 +8,13 @@ import { useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
+import { useLocalRenders } from "../deviceRender/localRenders";
+import { latestStoryRender, preferLocalRender } from "../deviceRender/renderList";
+import { useDeviceRenderSupport } from "../deviceRender/support";
 import { storyChanged, useAsset, useMe } from "../queries";
 import { space, useTheme } from "../theme";
 import { BuyCreditsLink } from "./credits";
+import { DeviceRenderButton, LocalRenderVideo } from "./deviceRender";
 import { AssetAudioPlayer, ClipPlayer, MediaActions } from "./media";
 import { Failure } from "./story";
 import { Card, Chip, PrimaryButton, Row, TextButton } from "./ui";
@@ -136,8 +140,9 @@ export function ShotVoice({ story, shot, model, onFailure }: { story: StoryRecor
 }
 
 /**
- * The animatic: the whole story as keyframes held for their shots with a slow zoom, voice lines and captions, made on
- * the server and played here. Priced and planned like the server does (animaticPlan); the video also lands in the Library.
+ * The animatic: the whole story as keyframes held for their shots with a slow zoom, voice lines and captions. Made on
+ * this phone when it can (kept on the phone until the user uploads it), else on the server, where it also lands in the
+ * Library. Priced and planned the same either way (animaticPlan). The newer of the two is shown.
  */
 export function AnimaticCard({ story, busy, reload }: { story: StoryRecord; busy: boolean; reload: () => void }) {
     const { t } = useTranslation(["mobile", "common"]);
@@ -151,7 +156,12 @@ export function AnimaticCard({ story, busy, reload }: { story: StoryRecord; busy
     });
     const unvoiced = plan ? Math.max(0, (plan.request.captions?.length ?? 0) - plan.voiced) : 0;
     const credits = plan ? t("common:credits.amount", { count: plan.credits }) : undefined;
-    const again = Boolean(take);
+    const local = latestStoryRender(useLocalRenders(), story.id, "animatic");
+    const resolution = plan?.request.resolution ?? "720p";
+    const onPhone = useDeviceRenderSupport(plan ? { aspect: story.aspect, resolution, durationSec: plan.durationSec } : undefined);
+    const showLocal = preferLocalRender(local, take);
+    const again = Boolean(take || local);
+    const label = t("story.animaticLabel", { title: story.title || story.idea });
 
     return <Card>
         <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 16, fontWeight: "700" }}>{t("story.animaticTitle")}</Text>
@@ -159,8 +169,9 @@ export function AnimaticCard({ story, busy, reload }: { story: StoryRecord; busy
         {running ? <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <ActivityIndicator color={theme.text} />
             <Text style={{ flex: 1, color: theme.textMuted, fontSize: 14 }}>{t("story.animaticRunning")}</Text>
-        </View> : take?.status === "succeeded" && take.assetId ? <>
-            <StoryVideo assetId={take.assetId} aspectRatio={RATIO[story.aspect]} label={t("story.animaticLabel", { title: story.title || story.idea })} />
+        </View> : showLocal ? <LocalRenderVideo render={showLocal} aspectRatio={RATIO[story.aspect]} label={label} />
+            : take?.status === "succeeded" && take.assetId ? <>
+            <StoryVideo assetId={take.assetId} aspectRatio={RATIO[story.aspect]} label={label} />
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticSaved")}</Text>
         </> : take?.status === "failed" ? <Text style={{ color: theme.danger, fontSize: 14 }}>{t("story.animaticFailed")}</Text> : null}
         {plan ? <>
@@ -168,9 +179,13 @@ export function AnimaticCard({ story, busy, reload }: { story: StoryRecord; busy
             {unvoiced ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticUnvoiced", { count: unvoiced })}</Text> : null}
             {busy && !running ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticWait")}</Text> : null}
         </> : <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticNoKeyframes")}</Text>}
-        <PrimaryButton
-            label={make.isPending ? t("story.startingSheet") : credits ? t(again ? "story.remakeAnimatic" : "story.makeAnimatic", { credits }) : t(again ? "story.remakeAnimaticPlain" : "story.makeAnimaticPlain")}
-            disabled={!plan || busy || running || make.isPending} onPress={() => make.mutate()} />
+        {onPhone === "yes" ? <DeviceRenderButton
+            input={plan ? { key: `story:${story.id}:animatic`, kind: "animatic", storyId: story.id, title: story.title || story.idea, request: plan.request, durationSec: plan.durationSec, resolution } : undefined}
+            label={credits ? t(again ? "deviceRender.remakeAnimatic" : "deviceRender.makeAnimatic", { credits }) : t("story.makeAnimaticPlain")}
+            disabled={!plan || busy || running} />
+            : <PrimaryButton
+                label={make.isPending ? t("story.startingSheet") : credits ? t(again ? "story.remakeAnimatic" : "story.makeAnimatic", { credits }) : t(again ? "story.remakeAnimaticPlain" : "story.makeAnimaticPlain")}
+                disabled={!plan || busy || running || make.isPending || onPhone === "checking"} onPress={() => make.mutate()} />}
         {make.error ? <Failure error={make.error} reload={reload} /> : null}
     </Card>;
 }

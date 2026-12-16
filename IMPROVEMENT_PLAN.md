@@ -55,7 +55,7 @@ Implemented locally on the branch after the cleanup work. Staging checks remain 
 
 ## Render load measurements
 
-Measured locally in the API image, on staging, and in the browser. **Decision implemented for Web:** web animatics and final renders now run directly in the user's browser (Mediabunny/WebCodecs in a Web Worker + `OfflineAudioContext` + BS.1770 `-16 LUFS` leveling, settled via `/v1/renders/browser*` with zero clip or MP4 uploads); phone and agent/MCP renders stay on the server. The plan behind it, the three pull requests that shipped it and what is still open are in [LOCAL_FIRST_PLAN.md](LOCAL_FIRST_PLAN.md).
+Measured locally in the API image, on staging, and in the browser. **Decision implemented for Web:** web animatics and final renders now run directly in the user's browser (Mediabunny/WebCodecs in a Web Worker + `OfflineAudioContext` + BS.1770 `-16 LUFS` leveling, settled via `/v1/renders/browser*` with zero clip or MP4 uploads); phones render on the device too when they can (the same renderer in a hidden WebView). Only agent/MCP renders and phones that can't render (no H.264/AAC encoder, or longer than `DEVICE_RENDER_LIMITS`) stay on the server, so the server-render sizing question below now covers far fewer renders. The plan behind it, the pull requests that shipped it and what is still open are in [LOCAL_FIRST_PLAN.md](LOCAL_FIRST_PLAN.md).
 
 - **Method.** `pnpm --filter @fantasmai/api render-bench` (in the API image, `node /app/dist/render-bench.js`) runs the FFmpeg renderer on made-up 9:16 stories. It records wall time, CPU time, peak FFmpeg and Node memory, and temporary disk. Each shot is a 6 s 768p clip or a 1080×1920 keyframe with a 5 s voice line and a caption. Music ducks under the voice lines, and every third shot dissolves into the previous one. After each render, the script takes the moderation stills and builds the request the job sends, without sending it. The local runs used the API image (Debian FFmpeg 5.1 with libass) in Docker on an Apple M2 Pro, pinned to one CPU with 2 GB of memory and no swap.
 
@@ -81,6 +81,21 @@ Wall and CPU times come from one sequential run, before moderation used stills. 
 | 300 s story, 1080p | 292.0 s | 57.0 s (0.20×) | 55 ms | +803 MB | 348 MB | 309.9 MB |
 
 All three browser outputs verified with `ffprobe` / `ffmpeg -af ebur128` as H.264/AAC 30 fps, tagged `AI-generated with Fantasmai`, at `-16.0 LUFS` integrated loudness (`-9.9` to `-10.3 dBFS` peak).
+
+- **Phone renders.** The same renderer, run in each phone's web view (the Claude app's, holding every file in memory) on 9:16 synthetic stories with stills, voice lines, captions, crossfades and ducked music. Every run finished; videos are 59 / 295 s long because of crossfade overlap. The app's renders hold less (files are read as their shots start, and the video is saved in 2 MiB pieces). These set `DEVICE_RENDER_LIMITS` (300 s at both sizes).
+
+| Phone | Render | Wall time | File |
+| --- | --- | --- | --- |
+| iPhone 16 Pro, iOS 18.7 (WKWebView, H.264 High) | 60 s 720p | 13.0 s (0.22×) | 9.8 MB |
+| | 300 s 720p | 61.9 s (0.21×) | 47.4 MB |
+| | 60 s 1080p | 24.4 s (0.41×) | 28.2 MB |
+| | 300 s 1080p | 151.0 s (0.51×) | 147.2 MB |
+| Galaxy S26 (Android WebView, Chrome 158, H.264 High) | 60 s 720p | 10.0 s (0.17×) | 23.2 MB |
+| | 300 s 720p | 46.5 s (0.16×) | 117.1 MB |
+| | 60 s 1080p | 16.8 s (0.28×) | 44.9 MB |
+| | 300 s 1080p | 90.3 s (0.31×) | 220.9 MB |
+
+In the app's own WebView, the iOS Simulator (whose H.264 High and Main encoders accept a setup and then stop after a few frames, so it uses Baseline) rendered the 60 s 720p story in 24.9 s, and the Android emulator (Main) in 28.1 s; neither says anything about phone speed. On the S26 the sound step took 11.2 s at 1080p against 2.7 s at 720p, probably because the mixer decodes each clip's whole file; worth a look if 1080p phone renders feel slow.
 
 - **On staging.** The staging API runs on one `shared-cpu-1x` machine (x64, 2 GB) with 7.4 GB free on its root filesystem. The idle API used 139 MB. The benchmark ran there beside the live API:
     - A 60 s 720p story took 204 s and 203 CPU s. The idle machine's burst balance covered it all. Its core is about 1.46 times slower than the M2's. FFmpeg peaked at 206 MB, Node added 56 MB, temporary files reached 359 MB, and the moderation request was 407 KB.

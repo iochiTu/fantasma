@@ -52,10 +52,15 @@ export function useLocalRenders(): LocalRender[] {
     const auth = useAuth();
     const userId = auth.status === "signedIn" ? auth.userId : undefined;
     useEffect(() => { void loadForUser(userId); }, [userId]);
-    return useSyncExternalStore((listener) => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-    }, () => (userId === activeUserId ? current : []));
+    return useSyncExternalStore(subscribe, () => (userId === activeUserId ? current : NONE));
+}
+
+/** One empty list, so React sees the same answer while another account's list (or none) is loaded. */
+const NONE: LocalRender[] = [];
+
+function subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
 }
 
 export async function addLocalRender(userId: string, render: LocalRender): Promise<void> {

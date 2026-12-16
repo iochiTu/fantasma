@@ -65,3 +65,13 @@ export function dropRender(list: readonly LocalRender[], id: string): LocalRende
 export function latestStoryRender(list: readonly LocalRender[], storyId: string, kind: "animatic" | "render"): LocalRender | undefined {
     return list.find((item) => item.storyId === storyId && item.kind === kind);
 }
+
+/**
+ * Which video a story card shows: the render on this phone when it is newer than the server's take, or when the take
+ * is its own upload (the phone's copy plays without downloading); otherwise the take.
+ */
+export function preferLocalRender(local: LocalRender | undefined, take: { createdAt?: string; assetId?: string } | undefined): LocalRender | undefined {
+    if (!local) return undefined;
+    if (!take?.createdAt || (local.uploadedAssetId && take.assetId === local.uploadedAssetId)) return local;
+    return local.createdAt >= take.createdAt ? local : undefined;
+}

@@ -9,6 +9,7 @@ import { StoreBillingService, type StoreBillingConfig } from "./iap";
 import { devAuthenticator, supabaseAuthenticator, supabaseIdentityAdmin, type Authenticator, type IdentityAdmin } from "./auth";
 import { LocalBlobStore, MemoryBlobStore, type BlobStore } from "./blobs";
 import { BlobCleanup } from "./cleanup";
+import { DeviceRenderUploads } from "./device-renders";
 import { SpendMonitor } from "./spend";
 import { createCatalog, type Catalog, type MediaModel, type Route, type TextModelId, type TextModelSetting } from "./catalog";
 import type { ApiConfig } from "./config";
@@ -43,6 +44,8 @@ export type Services = {
     billing: BillingService;
     storeBilling: StoreBillingService;
     assets: AssetService;
+    /** Videos the phone rendered itself, uploaded to the Library when the user asks. */
+    deviceRenders: DeviceRenderUploads;
     account: AccountService;
     push: PushService;
     auth: Authenticator;
@@ -121,7 +124,8 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const billing = new BillingService({ store, payments, packs, config, now, log });
     const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
     const assets = new AssetService({ moderator, store, blobs, cleanup, fetchRemote, renderer, config, now, log });
+    const deviceRenders = new DeviceRenderUploads({ store, blobs, cleanup, renderer, moderator, config });
     const account = new AccountService({ store, cleanup, events, identities, log });
     const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
-    return { config, database, store, blobs, cleanup, catalog, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, spend, text, shorts, shortBatches, stories, billing, storeBilling: iap, assets, account, push, auth, now };
+    return { config, database, store, blobs, cleanup, catalog, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, spend, text, shorts, shortBatches, stories, billing, storeBilling: iap, assets, deviceRenders, account, push, auth, now };
 }

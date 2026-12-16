@@ -403,7 +403,8 @@
       "all": "Tudo",
       "image": "Imagens",
       "video": "Vídeos",
-      "audio": "Áudio"
+      "audio": "Áudio",
+      "phone": "Neste celular"
     },
     "hideIntermediates": "Ocultar materiais de histórias",
     "select": "Selecionar",
@@ -411,7 +412,9 @@
     "bulkDeleteTitle": "Excluir seleção?",
     "bulkDeleteBody": "Excluir os arquivos selecionados ({{count}}) permanentemente? As histórias que os usam perderão o acesso.",
     "deletePartial": "Não foi possível excluir {{count}}. Continuam selecionados.",
-    "noMatches": "Nenhum resultado"
+    "noMatches": "Nenhum resultado",
+    "phoneEmpty": "Nada renderizado neste celular ainda",
+    "phoneEmptyHint": "Os vídeos que você renderiza neste celular ficam aqui até você apagá-los."
   },
   "profile": {
     "title": "Perfil",
@@ -575,5 +578,46 @@
     "copied": "Copiado",
     "copyFailed": "Falha ao copiar. Tentar de novo",
     "madeFrom": "Criado a partir de"
+  },
+  "deviceRender": {
+    "makeAnimatic": "Ver o animatic neste celular · {{credits}}",
+    "remakeAnimatic": "Novo animatic neste celular · {{credits}}",
+    "renderStory": "Renderizar neste celular · {{credits}}",
+    "renderAgain": "Renderizar de novo neste celular · {{credits}}",
+    "makeShort": "Criar vídeo neste celular · {{credits}}",
+    "downloading": "Baixando os arquivos… {{percent}}",
+    "rendering": "Renderizando… {{percent}}",
+    "phase": {
+      "preparing": "Preparando…",
+      "audio": "Mixando o som…",
+      "finalizing": "Salvando o vídeo…"
+    },
+    "keepOpen": "Mantenha o Fantasmai aberto até terminar. Se você sair do app, a renderização para e nada é cobrado.",
+    "otherRunning": "Outro vídeo está sendo renderizado neste celular. Tente de novo quando terminar.",
+    "onThisPhone": "Neste celular",
+    "upload": "Enviar para a Biblioteca",
+    "uploading": "Enviando… {{percent}}",
+    "inLibrary": "Na sua Biblioteca",
+    "uploadHint": "Ele fica neste celular. Envie para vê-lo nos seus outros dispositivos; aí ele passa a contar no seu armazenamento.",
+    "delete": "Apagar do celular",
+    "deleteTitle": "Apagar deste celular?",
+    "deleteBody": "Ele não foi enviado, então será perdido para sempre.",
+    "deleteBodyUploaded": "A cópia na sua Biblioteca continua.",
+    "storageHint": "Comprar créditos uma vez dá mais armazenamento à sua conta.",
+    "kind": {
+      "animatic": "Animatic",
+      "render": "Vídeo da história",
+      "short": "Vídeo curto"
+    },
+    "errors": {
+      "canceled": "Renderização cancelada. Nada foi cobrado.",
+      "background": "A renderização parou porque o Fantasmai saiu da tela. Nada foi cobrado.",
+      "download": "Não foi possível baixar os arquivos. Verifique sua conexão e tente de novo. Nada foi cobrado.",
+      "unsupported": "Este celular não consegue criar este vídeo. Nada foi cobrado.",
+      "input": "Um dos arquivos não pôde ser lido. Nada foi cobrado.",
+      "failed": "A renderização não terminou. Nada foi cobrado.",
+      "tooLarge": "Este vídeo é grande demais para enviar."
+    },
+    "megabytes": "{{value}} MB"
   }
 }

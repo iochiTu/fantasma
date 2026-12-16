@@ -403,7 +403,8 @@
       "all": "All",
       "image": "Images",
       "video": "Videos",
-      "audio": "Audio"
+      "audio": "Audio",
+      "phone": "On this phone"
     },
     "hideIntermediates": "Hide story materials",
     "select": "Select",
@@ -411,7 +412,9 @@
     "bulkDeleteTitle": "Delete selection?",
     "bulkDeleteBody": "Permanently delete the selected files ({{count}})? Stories that use them will lose access.",
     "deletePartial": "Couldn’t delete {{count}}. They’re still selected.",
-    "noMatches": "No matches"
+    "noMatches": "No matches",
+    "phoneEmpty": "Nothing rendered on this phone yet",
+    "phoneEmptyHint": "Videos you render on this phone stay here until you delete them."
   },
   "profile": {
     "title": "Profile",
@@ -575,5 +578,46 @@
     "copied": "Copied",
     "copyFailed": "Copy failed. Retry",
     "madeFrom": "Made from"
+  },
+  "deviceRender": {
+    "makeAnimatic": "Preview animatic on this phone · {{credits}}",
+    "remakeAnimatic": "New animatic on this phone · {{credits}}",
+    "renderStory": "Render on this phone · {{credits}}",
+    "renderAgain": "Render again on this phone · {{credits}}",
+    "makeShort": "Make video on this phone · {{credits}}",
+    "downloading": "Getting the files… {{percent}}",
+    "rendering": "Rendering… {{percent}}",
+    "phase": {
+      "preparing": "Getting ready…",
+      "audio": "Mixing the sound…",
+      "finalizing": "Saving the video…"
+    },
+    "keepOpen": "Keep Fantasmai open until it's done. Leaving the app stops the render, and nothing is charged.",
+    "otherRunning": "Another video is rendering on this phone. Try again when it's done.",
+    "onThisPhone": "On this phone",
+    "upload": "Upload to Library",
+    "uploading": "Uploading… {{percent}}",
+    "inLibrary": "In your Library",
+    "uploadHint": "It's kept on this phone. Upload it to see it on your other devices; it then counts toward your storage.",
+    "delete": "Delete from phone",
+    "deleteTitle": "Delete from this phone?",
+    "deleteBody": "It hasn't been uploaded, so it will be gone for good.",
+    "deleteBodyUploaded": "The copy in your Library stays.",
+    "storageHint": "Buying credits once gives your account more storage.",
+    "kind": {
+      "animatic": "Animatic",
+      "render": "Story video",
+      "short": "Short video"
+    },
+    "errors": {
+      "canceled": "Render canceled. Nothing was charged.",
+      "background": "The render stopped because Fantasmai left the screen. Nothing was charged.",
+      "download": "Couldn't get the files. Check your connection and try again. Nothing was charged.",
+      "unsupported": "This phone can't make this video. Nothing was charged.",
+      "input": "One of the files couldn't be read. Nothing was charged.",
+      "failed": "The render didn't finish. Nothing was charged.",
+      "tooLarge": "This video is too large to upload."
+    },
+    "megabytes": "{{value}} MB"
   }
 }

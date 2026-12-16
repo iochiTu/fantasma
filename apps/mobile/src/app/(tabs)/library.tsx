@@ -4,19 +4,22 @@ import type { Asset, AssetKind } from "@fantasmai/contracts";
 import { formatDuration } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { api, errorCode } from "../../api";
 import { useAuth } from "../../auth";
+import { LocalRenderCard } from "../../components/deviceRender";
 import { assetLabel } from "../../components/media";
 import { Chip, confirmDestructive, EmptyState, LoadingCards, PrimaryButton, Row, TextButton } from "../../components/ui";
+import { useLocalRenders } from "../../deviceRender/localRenders";
 import { assetsDeleted, useAssets, usePullToRefresh } from "../../queries";
 import { radius, space, useTheme } from "../../theme";
 
 const COLUMNS = 3;
-type FilterKind = "all" | AssetKind;
-const FILTERS: readonly FilterKind[] = ["all", "image", "video", "audio"];
+/** "phone": the videos rendered on this phone (not in the cloud Library until the user uploads them). */
+type FilterKind = "all" | AssetKind | "phone";
+const FILTERS: readonly FilterKind[] = Platform.OS === "web" ? ["all", "image", "video", "audio"] : ["all", "image", "video", "audio", "phone"];
 
 function Tile({ asset, size, selecting, selected, onPress }: { asset: Asset; size: number; selecting: boolean; selected: boolean; onPress: () => void }) {
     const { t } = useTranslation("mobile");
@@ -59,7 +62,10 @@ function Tile({ asset, size, selecting, selected, onPress }: { asset: Asset; siz
     </Pressable>;
 }
 
-/** Library: filter by kind, search prompts, hide intermediate takes, and multi-select bulk delete. */
+/**
+ * Library: filter by kind, search prompts, hide intermediate takes, and multi-select bulk delete. "On this phone" lists
+ * the videos rendered here, with their own actions (upload, save, share, delete from the phone).
+ */
 export default function LibraryScreen() {
     const { t } = useTranslation(["mobile", "common", "errors"]);
     const theme = useTheme();
@@ -74,7 +80,8 @@ export default function LibraryScreen() {
     const [bulkError, setBulkError] = useState<string>();
 
     const search = useDeferredValue(query.trim());
-    const assets = useAssets(kind === "all" ? undefined : kind, search, hideIntermediates && kind === "all");
+    const assets = useAssets(kind === "all" || kind === "phone" ? undefined : kind, search, hideIntermediates && kind === "all");
+    const localRenders = useLocalRenders();
     const pull = usePullToRefresh(assets.refetch);
     const items = assets.data?.pages.flatMap((page) => page.assets) ?? [];
 
@@ -117,6 +124,22 @@ export default function LibraryScreen() {
         <PrimaryButton label={t("profile.signIn")} onPress={() => router.push("/sign-in")} />
     </View>;
 
+    const filters = <Row>
+        {FILTERS.map((item) => <Chip key={item} label={t(`library.filters.${item}`)} selected={kind === item}
+            onPress={bulkDelete.isPending ? undefined : () => { setKind(item); setSelecting(false); setSelectedIds([]); setBulkError(undefined); }} />)}
+    </Row>;
+
+    if (kind === "phone") return <FlatList
+        key="phone"
+        style={{ backgroundColor: theme.background }}
+        contentContainerStyle={{ padding: space.lg, gap: space.sm, maxWidth: 640, width: "100%", alignSelf: "center" }}
+        data={localRenders}
+        keyExtractor={(render) => render.id}
+        ListHeaderComponent={<View style={{ paddingBottom: space.sm }}>{filters}</View>}
+        renderItem={({ item }) => <LocalRenderCard render={item} />}
+        ListEmptyComponent={<EmptyState icon="phone-portrait-outline" title={t("library.phoneEmpty")} hint={t("library.phoneEmptyHint")} />}
+    />;
+
     const header = <View style={{ gap: space.sm, paddingBottom: space.sm }}>
         <TextInput
             value={query}
@@ -127,10 +150,7 @@ export default function LibraryScreen() {
             accessibilityLabel={t("library.searchPlaceholder")}
             style={{ color: theme.text, fontSize: 15, backgroundColor: theme.surfaceMuted, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm }}
         />
-        <Row>
-            {FILTERS.map((item) => <Chip key={item} label={t(`library.filters.${item}`)} selected={kind === item}
-                onPress={bulkDelete.isPending ? undefined : () => { setKind(item); setSelectedIds([]); setBulkError(undefined); }} />)}
-        </Row>
+        {filters}
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: space.xs }}>
             {kind === "all" ? <Chip icon={hideIntermediates ? "eye-off-outline" : "eye-outline"} label={t("library.hideIntermediates")}
                 selected={hideIntermediates} onPress={bulkDelete.isPending ? undefined : () => { setSelectedIds([]); setHideIntermediates((value) => !value); }} /> : <View />}
@@ -150,6 +170,7 @@ export default function LibraryScreen() {
     </View>;
 
     return <FlatList
+        key="cloud"
         style={{ backgroundColor: theme.background }}
         contentContainerStyle={{ padding: space.lg, gap: space.xs, maxWidth: 640, width: "100%", alignSelf: "center" }}
         columnWrapperStyle={{ gap: space.xs }}

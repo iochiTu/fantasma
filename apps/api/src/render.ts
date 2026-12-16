@@ -46,7 +46,15 @@ export interface Renderer {
      * finished render is moderated on (moderationFrameTimes). Times past the end give no still.
      */
     sampleFrames?(bytes: Uint8Array, contentType: string, times: number[], signal: AbortSignal): Promise<Uint8Array[]>;
+    /**
+     * Reads a video already on this server's disk (a phone's upload, never read whole into memory): its length and
+     * size, JPEG stills at the seconds `times` picks for that length (as sampleFrames) and a WebP poster (as
+     * posterFrame). Null when it isn't a video FFmpeg can read.
+     */
+    inspectVideoFile?(file: string, times: (durationSec: number) => number[], signal: AbortSignal): Promise<VideoFileInspection | null>;
 }
+
+export type VideoFileInspection = { probe: Probe; frames: Uint8Array[]; poster: Uint8Array | null };
 
 /** Most stills a finished render is moderated on, and how far apart they are at most until then. */
 export const MODERATION_FRAMES = 12;
@@ -193,6 +201,11 @@ export function lastFrameArgs(input: string, output: string): string[] {
 }
 
 /** One still at `seconds` as a JPEG scaled to fit MODERATION_FRAME_SIZE; seeking before the input keeps it to a short decode. */
+/** A WebP still at most 640 px across from an image or a video's first frame: the Library's preview. */
+export function posterArgs(input: string, output: string): string[] {
+    return [...QUIET, "-i", input, "-frames:v", "1", "-vf", "scale='min(640,iw)':'min(640,ih)':force_original_aspect_ratio=decrease", "-c:v", "libwebp", output];
+}
+
 export function sampleFrameArgs(input: string, seconds: number, output: string): string[] {
     const size = MODERATION_FRAME_SIZE;
     return [
@@ -431,9 +444,7 @@ export class FfmpegRenderer implements Renderer {
         try {
             const file = `in.${CONTENT_TYPE_EXTENSIONS[contentType] ?? "bin"}`;
             await writeFile(path.join(dir, file), bytes);
-            await run(this.tools.ffmpeg, [
-                ...QUIET, "-i", file, "-frames:v", "1", "-vf", "scale='min(640,iw)':'min(640,ih)':force_original_aspect_ratio=decrease", "-c:v", "libwebp", "thumb.webp",
-            ], { cwd: dir, signal });
+            await run(this.tools.ffmpeg, posterArgs(file, "thumb.webp"), { cwd: dir, signal });
             return await readFile(path.join(dir, "thumb.webp"));
         } finally {
             await rm(dir, { recursive: true, force: true });
@@ -456,6 +467,38 @@ export class FfmpegRenderer implements Renderer {
                 if (still?.length) frames.push(still);
             }
             return frames;
+        } finally {
+            await rm(dir, { recursive: true, force: true });
+        }
+    }
+
+    async inspectVideoFile(file: string, times: (durationSec: number) => number[], signal: AbortSignal): Promise<VideoFileInspection | null> {
+        const dir = await mkdtemp(path.join(this.tmpDir, "fantasmai-inspect-"));
+        const input = path.resolve(file);
+        try {
+            let probe: Probe;
+            try {
+                probe = await this.probe(input, dir, signal);
+            } catch (error) {
+                if (signal.aborted) throw error;
+                return null;
+            }
+            if (!probe.hasVideo || !(probe.durationSec > 0)) return null;
+            const frames: Uint8Array[] = [];
+            for (const [index, seconds] of times(probe.durationSec).entries()) {
+                if (seconds >= probe.durationSec) continue;
+                const output = `frame-${index}.jpg`;
+                await run(this.tools.ffmpeg, sampleFrameArgs(input, seconds, output), { cwd: dir, signal });
+                const still = await readFile(path.join(dir, output)).catch(() => null);
+                if (still?.length) frames.push(still);
+            }
+            const poster = await run(this.tools.ffmpeg, posterArgs(input, "thumb.webp"), { cwd: dir, signal })
+                .then(() => readFile(path.join(dir, "thumb.webp")))
+                .catch((error: unknown) => {
+                    if (signal.aborted) throw error;
+                    return null;
+                });
+            return { probe: { ...probe, durationSec: Math.round(probe.durationSec * 100) / 100 }, frames, poster: poster?.length ? poster : null };
         } finally {
             await rm(dir, { recursive: true, force: true });
         }
