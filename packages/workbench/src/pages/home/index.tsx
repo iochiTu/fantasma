@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type UIEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
-import { Plus } from "lucide-react";
+import { AlertDialog } from "radix-ui";
+import { ArrowRight, ArrowUpRight, Clapperboard, History, ImageIcon, PanelsTopLeft, Plus, Sparkles, Video } from "lucide-react";
 import type { CanvasAssetInput } from "@infinite-canvas/plugin-sdk";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import { toast } from "sonner";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { nanoid } from "nanoid";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { PromptMasonry } from "@workbench/components/prompts/prompt-masonry";
@@ -31,7 +32,10 @@ import { useConfigStore, useEffectiveConfig } from "@workbench/stores/use-config
 import { useHostFeatures } from "@workbench/services/host-features";
 import type { CreateMode } from "@workbench/services/create/logs";
 
-type HomeMode = string;
+const SCENES = [
+    ["silk", "image"], ["orbit", "video"], ["citrus", "image"],
+    ["coast", "video"], ["plush", "image"], ["rush", "video"],
+] as const;
 
 const HOME_SECTION_EASE = [0.22, 1, 0.36, 1] as const;
 const MATERIALS_LOAD_AHEAD = 480;
@@ -44,8 +48,8 @@ export default function HomePage() {
     const openConfigDialog = useConfigStore((state) => state.openConfigDialog);
     const projects = useCanvasStore((state) => state.projects);
     const hydrated = useCanvasStore((state) => state.hydrated);
-    const homeMode = useHostFeatures().homeMode;
-    const [mode, setMode] = useState<HomeMode>("create");
+    const { homeMode, hiddenCapabilities } = useHostFeatures();
+    const [mode, setMode] = useState("create");
     const [type, setType] = useState<CreateMode>("agent");
     const [prompt, setPrompt] = useState("");
     const [preparing, setPreparing] = useState(false);
@@ -85,8 +89,8 @@ export default function HomePage() {
                 const blob = await readReference(item, pageAbort());
                 files.push(new File([blob], item.name, { type: item.type || "image/png" }));
             }
-            stageCreateDraft({ type, files });
-            navigate(`/create?prompt=${encodeURIComponent(text)}&type=${type}&run=1`);
+            stageCreateDraft({ type, files, prompt: text, submit: true });
+            navigate("/create");
         } catch (error) {
             console.error("[home] prepare create", error);
             if (!pageAbort().aborted) toast.error(t("home.referencesFailed"), workbenchMessageOptions.error);
@@ -96,7 +100,7 @@ export default function HomePage() {
     };
 
     const insertPickedAsset = async (payload: CanvasAssetInput) => {
-        if (payload.kind === "text") setPrompt(payload.content);
+        if (payload.kind === "text") chooseIdea(payload.content);
         else if (payload.kind === "image") await acceptReferences([{ id: nanoid(), name: payload.title, type: payload.mimeType, dataUrl: payload.url, storageKey: payload.storageKey }], pageAbort(), "append");
         else toast.warning(t("home.assetTypeUnsupported"), workbenchMessageOptions.warning);
     };
@@ -111,23 +115,56 @@ export default function HomePage() {
         }
     };
 
-    return <main className="h-full overflow-y-auto studio-surface text-foreground" onScroll={loadMorePrompts}>
-        <div className="mx-auto w-full max-w-6xl px-6 pb-16 pt-12 sm:pt-16">
-            <header className="text-center">
-                <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-[38px]">
-                    <Trans t={t} i18nKey="home.headline" values={{ greeting: t(greetingKey()) }} components={{ highlight: <span className="text-primary" /> }} />
-                </h1>
-                <div className="relative mt-8 inline-flex items-center rounded-full border border-border bg-foreground/[0.03] p-1" aria-label={t("home.modes")}>
-                    {(homeMode ? ["create", "canvas", homeMode.id] : ["create", "canvas"]).map((item) => <button key={item} type="button" aria-pressed={mode === item}
-                        className={cn("relative h-9 min-w-32 rounded-full px-6 text-sm transition-colors", mode === item ? "font-medium text-background" : "text-muted-foreground hover:text-foreground")}
-                        onClick={() => setMode(item)}>
-                        {mode === item ? <motion.span layoutId="home-mode-indicator" className="absolute inset-0 rounded-full bg-foreground shadow-sm" transition={{ type: "spring", stiffness: 420, damping: 34 }} /> : null}
-                        <span className="relative">{item === "create" ? t("home.modeCreate") : item === "canvas" ? t("home.modeCanvas") : homeMode!.label()}</span>
+    const composer = useRef<HTMLElement>(null);
+    const [replacement, setReplacement] = useState<{ text: string; type: CreateMode } | null>(null);
+    const appliedPrompt = useRef("");
+    const applyIdea = (text: string, nextType: CreateMode) => {
+        setMode("create");
+        setType(nextType);
+        setPrompt(text);
+        appliedPrompt.current = text;
+        requestAnimationFrame(() => {
+            composer.current?.querySelector<HTMLElement>('[role="textbox"]')?.focus({ preventScroll: true });
+            composer.current?.scrollIntoView({ block: "nearest" });
+        });
+    };
+    const chooseIdea = (text: string, nextType = type) => {
+        if (prompt.trim() && prompt !== appliedPrompt.current && prompt !== text) {
+            setReplacement({ text, type: nextType });
+        } else {
+            applyIdea(text, nextType);
+        }
+    };
+    const modes = [
+        { id: "create", label: t("home.modeCreate"), Icon: Sparkles },
+        { id: "canvas", label: t("home.modeCanvas"), Icon: PanelsTopLeft },
+        ...(homeMode ? [{ id: homeMode.id, label: homeMode.label(), Icon: Clapperboard }] : []),
+    ];
+
+    return <main className="relative isolate h-full overflow-y-auto bg-background text-foreground" onScroll={loadMorePrompts}>
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[300px] overflow-hidden bg-[#112440] sm:h-[clamp(320px,31vw,480px)]">
+            <img src="/studio/sky.webp" alt="" fetchPriority="high" className="h-[185px] w-full object-cover object-[91%_top] sm:h-full sm:object-[65%_top]" />
+            <div className="absolute inset-0 bg-linear-to-r from-[#09152d]/85 via-[#09152d]/40 to-transparent sm:via-transparent" />
+            <div className="absolute inset-0 bg-linear-to-t from-background via-transparent via-55% to-transparent" />
+        </div>
+        <div className="mx-auto w-full max-w-[1280px] px-3 pb-16 sm:px-8 xl:px-12">
+            <header className="mx-auto flex min-h-46 max-w-[1000px] flex-col items-start justify-center gap-4 px-1 text-white sm:min-h-[clamp(200px,17vw,320px)] sm:gap-6">
+                <div className="drop-shadow-md">
+                    <p className="mb-1 text-sm font-medium text-white/85 sm:text-base">{t(greetingKey())}</p>
+                    <h1 className="max-w-[6.2em] sm:max-w-[12em] text-balance font-serif text-[clamp(1.85rem,4vw,3.75rem)] leading-[1.06] tracking-[-0.035em]">{t("home.question")}</h1>
+                </div>
+                <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-white/20 bg-black/30 p-1 backdrop-blur-md" role="group" aria-label={t("home.modes")}>
+                    {modes.map(({ id, label, Icon }) => <button key={id} type="button" aria-pressed={mode === id}
+                        className={cn("flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium transition-colors sm:px-4", mode === id ? "bg-white text-[#112440]" : "hover:bg-white/15")}
+                        onClick={() => setMode(id)}>
+                        <Icon className="hidden size-4 min-[375px]:block" />{label}
                     </button>)}
                 </div>
             </header>
 
-            <motion.section key={mode} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: HOME_SECTION_EASE }} className="mt-8" aria-label={mode === "create" ? t("home.startCreating") : mode === "canvas" ? t("home.recentCanvases") : homeMode?.label()}>
+            <motion.section ref={composer} key={mode} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: HOME_SECTION_EASE }}
+                className={cn("mx-auto max-w-[1000px] scroll-mt-4", mode !== "create" && "rounded-2xl border bg-card p-4 shadow-sm sm:p-6")}
+                aria-label={modes.find((item) => item.id === mode)?.label}>
                 {homeMode && mode === homeMode.id ? <homeMode.Component /> : mode === "create" ? <CreateComposer
                     inline
                     type={type}
@@ -177,12 +214,37 @@ export default function HomePage() {
                 </div>}
             </motion.section>
 
-            <section className="mt-16" aria-labelledby="home-materials">
-                <div className="flex items-end justify-between gap-4">
-                    <div>
-                        <h2 id="home-materials" className="text-lg font-semibold">{t("home.materials")}</h2>
-                        <p className="mt-1 text-xs text-muted-foreground">{t("home.materialsSource")}</p>
-                    </div>
+            {mode === "create" && <section className="mt-7 sm:mt-8" aria-labelledby="home-scenes">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <h2 id="home-scenes" className="text-xl font-semibold tracking-tight">{t("home.ideas")}</h2>
+                    <Link to="/create/history" className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+                        <History className="size-4" />{t("create.history")}
+                    </Link>
+                </div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+                    {SCENES.map(([scene, kind]) => {
+                        if (hiddenCapabilities?.includes(kind)) return null;
+                        const Icon = kind === "video" ? Video : ImageIcon;
+                        const title = t(`home.${scene}`);
+                        const label = t(`composer.types.${kind}`);
+                        return <button type="button" key={scene} disabled={preparing} aria-label={t("home.editScene", { title, type: label })}
+                            onClick={() => chooseIdea(t(`home.${scene}Prompt`), kind)}
+                            className="group relative isolate flex aspect-[4/5] flex-col items-start justify-between overflow-hidden rounded-xl bg-muted p-3 text-left text-white outline-offset-4 sm:aspect-square xl:aspect-[5/6]">
+                            <img src={`/studio/${scene}.webp`} alt="" className="absolute inset-0 -z-10 size-full object-cover motion-safe:transition-transform motion-safe:duration-500 group-hover:scale-105 group-focus-visible:scale-105" />
+                            <span className="absolute inset-0 -z-10 bg-linear-to-t from-black/80 via-transparent to-transparent" />
+                            <span className="flex items-center gap-1 rounded-md bg-black/55 px-2 py-1 text-xs font-medium backdrop-blur-sm"><Icon className="size-3.5" />{label}</span>
+                            <span className="flex w-full items-center justify-between gap-1 text-sm font-semibold sm:text-base">{title}<ArrowUpRight className="size-4 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></span>
+                        </button>;
+                    })}
+                </div>
+            </section>}
+
+            <section className="mt-9" aria-labelledby="home-materials">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 id="home-materials" className="text-xl font-semibold tracking-tight">{t("home.materials")}</h2>
+                    <Link to="/prompts" className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+                        {t("home.viewPrompts")}<ArrowRight className="size-4" />
+                    </Link>
                 </div>
                 {promptsQuery.isLoading ? <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
                     {Array.from({ length: 8 }, (_, item) => <div key={item} className="aspect-square animate-pulse rounded-xl bg-foreground/[0.05]" />)}
@@ -192,8 +254,21 @@ export default function HomePage() {
                 </p> : null}
             </section>
         </div>
-        <PromptDetailDialog prompt={selectedPrompt} onClose={() => setSelectedPrompt(null)} onCopy={(text) => void copyText(text, t("home.promptCopied"))} onSaveAsset={(item) => void savePromptAsset(item)} />
-        <PromptSelectDialog open={promptDialogOpen} onOpenChange={setPromptDialogOpen} onSelect={setPrompt} />
+        <AlertDialog.Root open={!!replacement} onOpenChange={(open) => { if (!open) setReplacement(null); }}>
+            <AlertDialog.Portal>
+                <AlertDialog.Overlay className="fixed inset-0 z-[1100] bg-black/45" />
+                <AlertDialog.Content className="fixed left-1/2 top-1/2 z-[1100] w-[min(420px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-popover p-5 text-popover-foreground shadow-xl">
+                    <AlertDialog.Title className="text-base font-semibold">{t("home.replace")}</AlertDialog.Title>
+                    <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">{t("home.replaceHint")}</AlertDialog.Description>
+                    <div className="mt-5 flex flex-wrap justify-end gap-2">
+                        <AlertDialog.Cancel asChild><Button variant="outline">{t("common:actions.cancel")}</Button></AlertDialog.Cancel>
+                        <AlertDialog.Action asChild><Button onClick={() => replacement && applyIdea(replacement.text, replacement.type)}>{t("home.confirm")}</Button></AlertDialog.Action>
+                    </div>
+                </AlertDialog.Content>
+            </AlertDialog.Portal>
+        </AlertDialog.Root>
+        <PromptDetailDialog prompt={selectedPrompt} onUse={(text) => { setSelectedPrompt(null); chooseIdea(text); }} onClose={() => setSelectedPrompt(null)} onCopy={(text) => void copyText(text, t("home.promptCopied"))} onSaveAsset={(item) => void savePromptAsset(item)} />
+        <PromptSelectDialog open={promptDialogOpen} onOpenChange={setPromptDialogOpen} onSelect={chooseIdea} />
         <AssetPickerModal open={assetPickerOpen} parentSignal={pageSignal.current.signal} onInsert={insertPickedAsset} onClose={() => setAssetPickerOpen(false)} />
         {preview ? <ImagePreviewGroup items={preview.items} current={preview.index} open onChange={preview.select} onOpenChange={(open) => { if (!open) preview.close(); }} /> : null}
     </main>;

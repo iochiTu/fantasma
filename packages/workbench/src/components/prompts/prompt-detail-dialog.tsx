@@ -1,4 +1,4 @@
-import { Copy, FileText, FolderPlus, X } from "lucide-react";
+import { Copy, FilePenLine, FileText, FolderPlus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useCallback, useRef, useState } from "react";
 import { Dialog } from "radix-ui";
@@ -9,12 +9,13 @@ import { formatPromptDate, type Prompt } from "@workbench/services/api/prompts";
 type PromptDetailDialogProps = {
     prompt: Prompt | null;
     onClose: () => void;
+    onUse?: (text: string) => void;
     onCopy: (prompt: string) => void;
     onSaveAsset?: (prompt: Prompt) => void;
     container?: HTMLElement | null;
 };
 
-export function PromptDetailDialog({ prompt: selected, onClose, onCopy, onSaveAsset, container: parent }: PromptDetailDialogProps) {
+export function PromptDetailDialog({ prompt: selected, onClose, onCopy, onUse, onSaveAsset, container: parent }: PromptDetailDialogProps) {
     const { t } = useTranslation(["workbench", "common"]);
     const [closing, setClosing] = useState<{ prompt: Prompt; container?: HTMLElement | null } | null>(null);
     const prompt = selected ?? closing?.prompt;
@@ -50,11 +51,11 @@ export function PromptDetailDialog({ prompt: selected, onClose, onCopy, onSaveAs
                         <X aria-hidden className="size-5" />
                     </Dialog.Close>
                     <Dialog.Title className="mb-2 pr-8 text-base font-semibold leading-6">{prompt.title}</Dialog.Title>
-                    <div className="flex h-[calc(85vh_-_55px)] min-h-0 flex-col overflow-hidden">
+                    <div className="flex h-[calc(85dvh_-_55px)] min-h-0 flex-col overflow-hidden">
                         <div className="shrink-0 space-y-3 pb-4">
                             {prompt.coverUrl
-                                ? <img src={prompt.coverUrl} alt={prompt.title} className="h-48 w-full rounded-lg object-cover sm:h-56" />
-                                : <div className="grid h-48 w-full place-items-center rounded-lg bg-stone-100 text-stone-400 dark:bg-stone-900 dark:text-stone-600 sm:h-56"><FileText className="size-9" /></div>}
+                                ? <img src={prompt.coverUrl} alt={prompt.title} className="h-28 w-full rounded-lg object-cover sm:h-[min(28dvh,14rem)]" />
+                                : <div className="grid h-28 w-full place-items-center rounded-lg bg-stone-100 text-stone-400 dark:bg-stone-900 dark:text-stone-600 sm:h-[min(28dvh,14rem)]"><FileText className="size-9" /></div>}
                             {prompt.referenceImageUrls.length > 1 && <div className="grid grid-cols-6 gap-2">
                                 {prompt.referenceImageUrls.filter((url) => url !== prompt.coverUrl).slice(0, 6).map((url) => (
                                     <img key={url} src={url} alt="" className="aspect-square w-full rounded-md object-cover" loading="lazy" />
@@ -76,7 +77,8 @@ export function PromptDetailDialog({ prompt: selected, onClose, onCopy, onSaveAs
                             </div>}
                         </div>
                         <div className="flex shrink-0 flex-wrap gap-2 pt-4">
-                            <Button size="sm" type="button" onClick={() => onCopy(prompt.prompt)}><Copy className="size-4" />{t("promptsUi.copy")}</Button>
+                            {onUse && <Button size="sm" type="button" onClick={() => onUse(prompt.prompt)}><FilePenLine className="size-4" />{t("home.edit")}</Button>}
+                            <Button size="sm" type="button" variant={onUse ? "outline" : "default"} onClick={() => onCopy(prompt.prompt)}><Copy className="size-4" />{t("promptsUi.copy")}</Button>
                             {onSaveAsset && <Button type="button" size="sm" variant="outline" onClick={() => onSaveAsset(prompt)}><FolderPlus className="size-4" />{t("nodeTools.saveAssetTitle")}</Button>}
                         </div>
                     </div>

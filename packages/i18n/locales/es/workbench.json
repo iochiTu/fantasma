@@ -4,6 +4,7 @@
     "localFailed": "No se pudo abrir el espacio de trabajo. Comprueba que la aplicación local esté en ejecución y vuelve a abrir la dirección que muestra el comando de inicio."
   },
   "nav": {
+    "home": "Inicio",
     "main": "Navegación principal",
     "canvas": "Lienzo",
     "create": "Crear",
@@ -110,6 +111,25 @@
     "evening": "Buenas noches"
   },
   "home": {
+    "question": "¿Qué vas a crear?",
+    "ideas": "Empieza con una escena",
+    "edit": "Editar prompt",
+    "editScene": "Editar «{{title}}» como prompt de {{type}}",
+    "replace": "¿Reemplazar tu borrador?",
+    "replaceHint": "Se reemplazará el prompt y se conservarán las imágenes de referencia.",
+    "confirm": "Reemplazar prompt",
+    "silk": "Seda escarlata",
+    "silkPrompt": "Retrato de moda de perfil, melena corta negra entre sedas escarlatas al viento. Un sol ámbar ilumina el rostro contra un cielo bermellón. Grano fino, objetivo de 85 mm.",
+    "orbit": "Órbita azul",
+    "orbitPrompt": "Avanza sobre un lago de espejo hacia un astronauta solitario de blanco. Una enorme luna creciente se eleva sobre cumbres azules entre la niebla. Una onda rompe el reflejo. Plano general continuo.",
+    "citrus": "Destello cítrico",
+    "citrusPrompt": "Fotografía un frasco de perfume naranja translúcido inclinado entre gotas de agua. Hojas de cítricos, fondo melocotón y luz nítida de verano. Sin etiqueta.",
+    "coast": "Ruta costera",
+    "coastPrompt": "Sigue a un cupé blanco clásico por una carretera costera del Mediterráneo. Flores rosas pasan ante la cámara y aparece la bahía turquesa. Fondos de anime pintados a mano y suave luz de verano.",
+    "plush": "Peluche pop",
+    "plushPrompt": "Un monstruito lila con enormes auriculares naranjas, ojos brillantes y dos colmillos. Cada pelo se distingue bajo una luz suave sobre fondo lavanda. Retrato 3D divertido.",
+    "rush": "Carrera nocturna",
+    "rushPrompt": "Sigue a una moto negra que toma una curva en una calle mojada de noche. Mantén al piloto enfocado mientras las luces verdes dejan estelas. Cámara baja, gotas iluminadas por los faros.",
     "headline": "{{greeting}}, ¿qué te gustaría <highlight>crear</highlight> hoy?",
     "modes": "Modo de inicio",
     "modeCreate": "Crear",

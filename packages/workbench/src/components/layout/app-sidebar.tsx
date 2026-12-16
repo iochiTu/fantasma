@@ -84,7 +84,7 @@ export function AppSidebar({ items, brand, collapsed = false, onToggle }: Pick<P
         initial={false}
         animate={{ width: collapsed ? 64 : 220 }}
         transition={{ duration: SIDEBAR_MOTION_SECONDS, ease: SIDEBAR_EASE }}
-        className="flex shrink-0 flex-col overflow-hidden border-r border-border bg-foreground/[0.025]"
+        className="flex shrink-0 flex-col overflow-hidden border-r border-border bg-card"
     >
         <div className={cn("flex h-14 shrink-0 items-center gap-2 pt-1", folded ? "justify-center" : "justify-between px-4")}>
             <div
@@ -94,16 +94,16 @@ export function AppSidebar({ items, brand, collapsed = false, onToggle }: Pick<P
             >{brand}</div>
             {folded ? null : <button type="button" onClick={onToggle} aria-label={t("sidebar.collapse")} title={t("sidebar.collapse")} className={cn("grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground cursor-pointer transition hover:text-foreground", collapsed && "pointer-events-none opacity-0")}><PanelLeftClose className="size-4" /></button>}
         </div>
-        <nav aria-label={t("nav.main")} className="shrink-0 space-y-1 px-2">
+        <nav aria-label={t("nav.main")} className="shrink-0 space-y-1 px-3 py-3">
             {items.map((item) => <Link key={item.id} to={item.to} aria-current={item.active ? "page" : undefined} aria-label={folded ? item.title : undefined} title={folded ? item.title : undefined}
-                className={cn("flex h-10 min-w-0 items-center overflow-hidden rounded-lg text-sm text-muted-foreground transition-colors duration-200 hover:bg-foreground/[0.045] hover:text-foreground [&>span]:min-w-0 [&>span]:truncate [&>span]:transition-opacity [&>span]:duration-150 [&_svg]:size-4",
+                className={cn("flex h-10 min-w-0 items-center overflow-hidden rounded-lg text-sm text-muted-foreground transition-colors duration-200 hover:bg-foreground/[0.045] hover:text-foreground [&>span]:min-w-0 [&>span]:truncate [&>span]:transition-opacity [&>span]:duration-150 [&_svg]:size-[18px]",
                     folded ? "justify-center px-0" : "gap-2.5 px-3",
                     collapsed ? "[&>span]:w-0 [&>span]:opacity-0" : "[&>span]:opacity-100 [&>span]:delay-100",
-                    item.active && "bg-foreground/[0.07] font-medium text-foreground")}>
+                    item.active && "bg-primary/10 font-semibold text-primary hover:bg-primary/15 hover:text-primary")}>
                 {item.label}
             </Link>)}
         </nav>
-        <div className={cn("thin-scrollbar mt-1 min-h-0 w-[220px] flex-1 overflow-y-auto px-2 pb-3 transition-opacity", collapsed ? "invisible pointer-events-none opacity-0" : "visible opacity-100 duration-150 delay-100")}
+        <div className={cn("thin-scrollbar mt-1 min-h-0 w-[220px] flex-1 overflow-y-auto border-t border-border px-3 pb-3 transition-opacity", collapsed ? "invisible pointer-events-none opacity-0" : "visible opacity-100 duration-150 delay-100")}
             inert={collapsed} aria-hidden={collapsed || undefined}>
             <Section title={t("sidebar.sessions")} allTo="/create/history" createTo="/create" createLabel={t("sidebar.newSession")}>
                 {!hydrated ? <Empty>{t("common:status.loading")}</Empty> : sessions.length ? sessions.slice(0, RECENT_LIMIT).map((session) => <div key={session.id} className="group relative">
