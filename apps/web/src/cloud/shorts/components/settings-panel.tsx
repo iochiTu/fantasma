@@ -12,9 +12,9 @@ import { FolderOpen, Music, Upload, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Card, ModelSelect } from "../stories/cards";
-import { ASPECT_CLASS, AssetAudio } from "../stories/media";
-import { openChannelSettings, useOwnKeyStoryModels, type StoryModelOption } from "../stories/own-key";
+import { Card, ModelSelect } from "../../stories/cards";
+import { ASPECT_CLASS, AssetAudio } from "../../stories/media";
+import { openChannelSettings, useOwnKeyStoryModels, type StoryModelOption } from "../../stories/own-key";
 import { cloudShortModels, isShortsOwnKey, problemMessage, resolvePickedAsset, saveUploadedShortAsset } from "../pipeline";
 import type { ShortProject, VisualSourceMode } from "../store";
 

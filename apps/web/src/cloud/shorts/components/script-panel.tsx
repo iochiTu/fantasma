@@ -15,9 +15,9 @@ import {
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { useAsset } from "../stories/api";
-import { Card } from "../stories/cards";
-import { AssetAudio, AssetImage, Frame } from "../stories/media";
+import { useAsset } from "../../stories/api";
+import { Card } from "../../stories/cards";
+import { AssetAudio, AssetImage, Frame } from "../../stories/media";
 import { problemMessage, resolvePickedAsset, saveUploadedShortAsset } from "../pipeline";
 import { newShortShot, type ShortProject, type ShortProjectShot, type StylePresetId } from "../store";
 

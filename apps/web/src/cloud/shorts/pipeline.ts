@@ -35,6 +35,12 @@ import {
 
 const WAIT_SEC = 25;
 const MAX_UPLOAD_AUDIO_BYTES = 20 * 1024 * 1024;
+const RENDER_PHASE_KEYS = {
+    preparing: "workbench:cloud.stories.render.phasePreparing",
+    audio: "workbench:cloud.stories.render.phaseAudio",
+    rendering: "workbench:cloud.stories.render.phaseRendering",
+    finalizing: "workbench:cloud.stories.render.phaseFinalizing",
+} as const;
 
 export type PipelinePhase = "idle" | "script" | "visuals" | "voiceover" | "render" | "done" | "failed" | "canceled";
 
@@ -660,7 +666,7 @@ export async function renderProjectVideo(
                     onProgress?.({
                         phase: "render",
                         stepLabel: t("workbench:cloud.shorts.steps.render"),
-                        detail: t(`workbench:cloud.stories.render.phase${state.phase[0]!.toUpperCase()}${state.phase.slice(1)}`),
+                        detail: t(RENDER_PHASE_KEYS[state.phase]),
                         progress: 0.72 + state.progress * 0.26,
                     });
                 },
@@ -733,7 +739,7 @@ export async function renderProjectVideo(
         const voiceAssetId = project.voiceoverEnabled ? shot.voiceServerAssetId : undefined;
         return {
             assetId: shot.serverAssetId!,
-            ...(clip.durationSec !== undefined ? { durationSec: clip.durationSec, motion: clip.motion } : {}),
+            ...("durationSec" in clip ? { durationSec: clip.durationSec, motion: clip.motion } : {}),
             ...(voiceAssetId ? { voiceAssetId } : {}),
             ...(clip.crossfade ? { crossfade: true } : {}),
         };

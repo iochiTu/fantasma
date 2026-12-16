@@ -5,9 +5,9 @@ import { AlertCircle, CheckCircle2, Clapperboard, Download, ExternalLink, Film, 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { useAsset } from "../stories/api";
-import { Card } from "../stories/cards";
-import { AssetVideo } from "../stories/media";
+import { useAsset } from "../../stories/api";
+import { Card } from "../../stories/cards";
+import { AssetVideo } from "../../stories/media";
 import type { PipelinePhase, PipelineProgress } from "../pipeline";
 import type { ShortProject } from "../store";
 
