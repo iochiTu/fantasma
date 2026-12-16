@@ -17,6 +17,7 @@ import { CLOUD_GROUP_ID, catalogEntry } from "./channels";
 import { cloudConfig } from "./config";
 import { refreshCredits } from "./credits";
 import { audioRequest, imageRequest, videoRequest } from "./generation-options";
+import { readEventStream } from "./sse";
 
 const POLL_MS = 2_000;
 /** What the API accepts as a reference image; anything else is converted to PNG first. */
@@ -247,26 +248,10 @@ const chatChunkSchema = z.object({
 
 /** Reads an OpenAI-style event stream: calls onChunk for every JSON event until [DONE]. */
 async function readEvents(response: Response, onChunk: (chunk: z.infer<typeof chatChunkSchema>) => void) {
-    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
-    let buffer = "";
-    try {
-        for (;;) {
-            const { done, value } = await reader.read();
-            if (done) return;
-            buffer += value;
-            let end: number;
-            while ((end = buffer.indexOf("\n\n")) >= 0) {
-                const event = buffer.slice(0, end);
-                buffer = buffer.slice(end + 2);
-                const data = event.split("\n").filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trim()).join("");
-                if (!data) continue;
-                if (data === "[DONE]") return;
-                onChunk(chatChunkSchema.parse(JSON.parse(data)));
-            }
-        }
-    } finally {
-        reader.cancel().catch(() => undefined);
-    }
+    await readEventStream(response, ({ data }) => {
+        if (data === "[DONE]") return false;
+        if (data) onChunk(chatChunkSchema.parse(JSON.parse(data)));
+    });
 }
 
 /** Streams a reply from the API's /v1/chat/completions, reporting the whole text so far after each piece. */

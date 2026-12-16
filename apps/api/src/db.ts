@@ -679,4 +679,16 @@ export const MIGRATIONS = [
     ALTER TABLE credit_holds ADD COLUMN metadata JSONB;
     CREATE UNIQUE INDEX credit_holds_idempotency ON credit_holds(user_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
     `,
+    `
+    -- Web app tabs that render for the user's agents (device-jobs.ts): seen_at is renewed while a tab's event stream is open,
+    -- so any API server knows whether a render can wait for one.
+    CREATE TABLE render_devices (
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        id TEXT NOT NULL,
+        max_resolution TEXT NOT NULL,
+        seen_at TIMESTAMPTZ NOT NULL,
+        PRIMARY KEY (user_id, id)
+    );
+    ALTER TABLE render_devices ENABLE ROW LEVEL SECURITY;
+    `,
 ];

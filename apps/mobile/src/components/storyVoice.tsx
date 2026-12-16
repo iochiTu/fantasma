@@ -142,7 +142,8 @@ export function ShotVoice({ story, shot, model, onFailure }: { story: StoryRecor
 /**
  * The animatic: the whole story as keyframes held for their shots with a slow zoom, voice lines and captions. Made on
  * this phone when it can (kept on the phone until the user uploads it), else on the server, where it also lands in the
- * Library. Priced and planned the same either way (animaticPlan). The newer of the two is shown.
+ * Library. Priced and planned the same either way (animaticPlan). The newer of the two is shown; one an agent had the
+ * user's web app make is only named, since its video is on that computer.
  */
 export function AnimaticCard({ story, busy, reload }: { story: StoryRecord; busy: boolean; reload: () => void }) {
     const { t } = useTranslation(["mobile", "common"]);
@@ -173,7 +174,8 @@ export function AnimaticCard({ story, busy, reload }: { story: StoryRecord; busy
             : take?.status === "succeeded" && take.assetId ? <>
             <StoryVideo assetId={take.assetId} aspectRatio={RATIO[story.aspect]} label={label} />
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticSaved")}</Text>
-        </> : take?.status === "failed" ? <Text style={{ color: theme.danger, fontSize: 14 }}>{t("story.animaticFailed")}</Text> : null}
+        </> : take?.renderedOn === "device" ? <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("story.madeOnComputer")}</Text>
+            : take?.status === "failed" ? <Text style={{ color: theme.danger, fontSize: 14 }}>{t("story.animaticFailed")}</Text> : null}
         {plan ? <>
             {plan.skipped ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticSkipped", { count: plan.skipped })}</Text> : null}
             {unvoiced ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticUnvoiced", { count: unvoiced })}</Text> : null}

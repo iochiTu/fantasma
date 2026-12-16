@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { assetSchema } from "./assets";
 import { aspectRatioSchema } from "./catalog";
+import { generationJobSchema } from "./generation";
 
 /**
  * Renders (PLAN.md §5, render worker v1): join a user's clips in order, burn in captions and lay a music
@@ -106,6 +108,14 @@ export const musicBedSchema = z.object({
 });
 export type MusicBed = z.infer<typeof musicBedSchema>;
 
+/**
+ * Where a render may run. `server`: FFmpeg on the API. `device`: the user's own open web app, which keeps the video in
+ * its Library; the render waits for one. `auto`: a connected web app that renders for agents, else the server.
+ */
+export const RENDER_PLACES = ["auto", "device", "server"] as const;
+export const renderPlaceSchema = z.enum(RENDER_PLACES);
+export type RenderPlace = z.infer<typeof renderPlaceSchema>;
+
 export const renderRequestSchema = z.object({
     kind: z.literal("render"),
     /** Shown in the library as the video's prompt. */
@@ -120,6 +130,8 @@ export const renderRequestSchema = z.object({
     music: musicBedSchema.optional(),
     /** Send a push notification to the user's phones when the job finishes (the phone sets this for jobs worth waiting for). */
     notify: z.boolean().optional(),
+    /** Where to render it. Left out: `auto` for an API key or connected app, `server` for the user's own session. */
+    renderOn: renderPlaceSchema.optional(),
 });
 export type RenderRequest = z.infer<typeof renderRequestSchema>;
 export type RenderRequestInput = z.input<typeof renderRequestSchema>;
@@ -236,3 +248,30 @@ export type BrowserRenderSettleResponse = z.infer<typeof browserRenderSettleResp
  * is about 150–410 MB, depending on the phone's encoder.
  */
 export const DEVICE_RENDER_UPLOAD_MAX_BYTES = 600 * 1024 * 1024;
+
+// ── Agents' renders made by the user's open web app ──────────────────────────
+
+/** A random id each browser keeps for itself, to say which one claimed a render. */
+export const renderDeviceIdSchema = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
+
+/** GET /v1/events?renderDevice=&renderMax=: this web app renders for the user's agents while the stream is open. */
+export const renderDeviceQuerySchema = z.object({ renderDevice: renderDeviceIdSchema, renderMax: renderResolutionSchema.default("720p") });
+
+/** POST /v1/renders/device/:id/claim, /progress and /finish. */
+export const deviceRenderRequestSchema = z.object({ deviceId: renderDeviceIdSchema });
+export type DeviceRenderRequest = z.infer<typeof deviceRenderRequestSchema>;
+
+/** Why a web app gives a render back: it can't encode it, the render failed, or the page is closing. */
+export const DEVICE_RELEASE_REASONS = ["unsupported", "failed", "closing"] as const;
+/** POST /v1/renders/device/:id/release */
+export const deviceRenderReleaseSchema = deviceRenderRequestSchema.extend({ reason: z.enum(DEVICE_RELEASE_REASONS).default("failed") });
+export type DeviceRenderRelease = z.infer<typeof deviceRenderReleaseSchema>;
+
+/** A claimed render: what to make, its files (with fresh links, kinds and sizes), and how long it may go without a report. */
+export const deviceRenderClaimResponseSchema = z.object({
+    job: generationJobSchema,
+    request: renderRequestSchema,
+    assets: z.array(assetSchema),
+    leaseSec: z.number().int().positive(),
+});
+export type DeviceRenderClaimResponse = z.infer<typeof deviceRenderClaimResponseSchema>;

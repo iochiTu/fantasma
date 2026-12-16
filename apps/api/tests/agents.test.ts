@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
-    apiErrorSchema, apiKeyListSchema, apiKeyResponseSchema, assetSchema, createdApiKeySchema, generationJobResponseSchema, meResponseSchema, storyDraftResponseSchema,
+    apiErrorSchema, apiKeyListSchema, apiKeyResponseSchema, assetListSchema, assetSchema, createdApiKeySchema, generationJobResponseSchema, meResponseSchema, storyDraftResponseSchema,
     storyListResponseSchema, storyResponseSchema, type GenerationJob, type StoryRecord,
 } from "@fantasmai/contracts";
 import { createMockAdapter, createMockChatProvider } from "@fantasmai/model-gateway";
@@ -402,6 +402,20 @@ test("an agent reads speech and stories over MCP: it reads stories and makes the
     const clip = await call<{ job: GenerationJob }>("make_story_clip", { storyId: created.id, shotId });
     assert.equal(clip.job.kind, "video");
     await settle();
+
+    // What the agent had made, which the web app copies for the user: not its uploads, nor what the user made.
+    const own = await job(await s.post("/v1/generations", image()));
+    await withKey(s, secret, "/v1/assets", { method: "POST", body: JSON.stringify({ data: Buffer.from(png(64, 64)).toString("base64") }) });
+    await settle();
+    const list = async (query: string) => assetListSchema.parse(await (await s.call(`/v1/assets?limit=100${query}`)).json()).assets;
+    const everything = await list("");
+    const ownFile = everything.find((asset) => asset.jobId === own.id), upload = everything.find((asset) => asset.source === "upload");
+    assert.deepEqual([ownFile?.agentMade, upload?.agentMade], [undefined, undefined]);
+    const jobs = (assets: { jobId?: string }[]) => assets.map((asset) => asset.jobId).sort();
+    assert.deepEqual(jobs(await list("&agentMade=true")), [speech.id, keyframe.job.id, line.job.id, clip.job.id].sort());
+    assert.deepEqual(jobs(await list("&agentMade=true&hideIntermediates=true")), [speech.id, keyframe.job.id, clip.job.id].sort(), "a story's voice lines stay out, as in the phone's Library");
+    assert.equal((await job(await s.call(`/v1/generations/${clip.job.id}`))).results[0]!.agentMade, true);
+
     const animatic = await call<{ job: GenerationJob }>("render_story_animatic", { storyId: created.id });
     const render = await call<{ job: GenerationJob }>("render_story", { storyId: created.id, resolution: "1080p" });
     assert.deepEqual([animatic.job.kind, render.job.kind], ["render", "render"]);

@@ -298,6 +298,7 @@
     "animaticRunning": "Creando el animatic…",
     "animaticFailed": "No se pudo crear el último animatic.",
     "animaticSaved": "También está en tu biblioteca.",
+    "madeOnComputer": "El último video de tu agente se creó en tu equipo. Lo encontrarás allí, en Recursos de Fantasmai.",
     "animaticSkipped_one": "{{count}} plano aún no tiene fotograma clave y queda fuera.",
     "animaticSkipped_other": "{{count}} planos aún no tienen fotograma clave y quedan fuera.",
     "animaticUnvoiced_one": "{{count}} línea aún no se ha leído: solo aparece como subtítulo.",

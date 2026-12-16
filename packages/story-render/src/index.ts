@@ -7,6 +7,7 @@ import { BrowserRenderUnsupportedError, checkBrowserRenderSupport, pickAvcCodec 
 import type { RenderWorkerIncomingMessage, RenderWorkerOutgoingMessage, RenderWorkerStartMessage } from "./worker";
 
 export { BrowserRenderUnsupportedError, checkBrowserRenderSupport, pickAvcCodec } from "./support";
+export { mediaInfo, videoStill } from "./still";
 export type { ResolvedClipAsset } from "./schedule";
 export type { RenderPhase } from "./host-protocol";
 

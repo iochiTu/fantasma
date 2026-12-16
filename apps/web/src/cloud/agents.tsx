@@ -4,6 +4,7 @@ import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@infinite-canvas/plugin-sdk/ui/dialog";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
+import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
 import { Check, Copy, KeyRound, Plug, Trash2 } from "lucide-react";
@@ -12,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
+import { agentRenderResolution, setAgentRenders, useAgentRendersOn } from "./agent-renders/state";
 import { cloudFetch, cloudJson } from "./api";
 import { cloudConfig } from "./config";
 
@@ -235,6 +237,27 @@ function CreateKeyForm({ onCreated }: { onCreated: (key: ApiKey, secret: string)
     </form>;
 }
 
+/** Whether this browser makes the videos agents join from clips (agent-renders/), or the server. */
+function RenderHereSetting() {
+    const { t } = useTranslation(["workbench"]);
+    const on = useAgentRendersOn();
+    const [supported, setSupported] = useState<boolean>();
+    useEffect(() => {
+        let live = true;
+        void agentRenderResolution().then((resolution) => { if (live) setSupported(Boolean(resolution)); });
+        return () => { live = false; };
+    }, []);
+    return <section className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="cloud-agent-renders">{t("cloud.agents.render.title")}</Label>
+            <Switch id="cloud-agent-renders" checked={on && supported !== false} disabled={!supported} aria-describedby="cloud-agent-renders-hint" onCheckedChange={setAgentRenders} />
+        </div>
+        <p id="cloud-agent-renders-hint" className="text-xs text-muted-foreground">
+            {supported === false ? t("cloud.stories.render.unsupportedBrowser") : t("cloud.agents.render.hint")}
+        </p>
+    </section>;
+}
+
 function AgentsContent({ active }: { active: boolean }) {
     const { t } = useTranslation(["workbench", "common", "errors"]);
     const [keys, setKeys] = useState<ApiKey[]>();
@@ -284,6 +307,8 @@ function AgentsContent({ active }: { active: boolean }) {
                 void load();
             }} />
         </section>
+
+        <div className="border-t border-border pt-4"><RenderHereSetting /></div>
 
         <section className="flex flex-col gap-2 border-t border-border pt-4">
             <h3 className="text-sm font-medium">{t("cloud.agents.connect.title")}</h3>

@@ -1314,7 +1314,17 @@
       "noApps": "No apps connected. Add Fantasmai as a connector in claude.ai or ChatGPT (see below): you'll approve it here, no key needed.",
       "disconnect": "Disconnect",
       "disconnectNamed": "Disconnect {{name}}",
-      "confirmDisconnect": "Disconnect app"
+      "confirmDisconnect": "Disconnect app",
+      "render": {
+        "title": "Render agents' videos in this browser",
+        "hint": "While Fantasmai is open here, even in the background, this browser makes the videos your agents put together from clips and stories. They're saved to Assets in this browser and aren't uploaded, so agents get no link to them. Clips, images and speech your agents make from now on are copied to Assets too. Renders cost the same credits. If this browser can't make one, or has unloaded this tab to save memory, the server usually does.",
+        "full": "This browser has no room left, so your agents' new files aren't being copied here. They're still in your account. Free up some space, then reload the page.",
+        "source": "Agents",
+        "untitled": "Agent video",
+        "done": "“{{title}}” is ready. This browser made it for your agent.",
+        "open": "Open Assets",
+        "progress": "Rendering here {{percent}}%"
+      }
     },
     "consent": {
       "title": "Connect {{app}}",

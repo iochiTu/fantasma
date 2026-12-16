@@ -1,5 +1,5 @@
 import type { RenderRequest } from "@fantasmai/contracts";
-import { renderMedia, type RenderPhase, type RenderProgress, type ResolvedClipAsset } from "@fantasmai/story-render";
+import { renderMedia, type RenderMediaOptions, type RenderPhase, type RenderProgress, type ResolvedClipAsset } from "@fantasmai/story-render";
 import RenderWorker from "@fantasmai/story-render/worker?worker";
 import { readFile } from "../files";
 import { libraryAsset } from "../local-store";
@@ -51,14 +51,18 @@ export async function acquireWakeLock(signal: AbortSignal): Promise<() => void> 
     };
 }
 
-/** Renders a story animatic or final video in this browser from the Library's files (`renderMedia`). */
+/** Where a render's files come from. */
+export type RenderFiles = Pick<RenderMediaOptions, "open" | "describe">;
+
+const libraryFiles: RenderFiles = { open: (assetId, signal) => readFile(assetId, signal), describe: describeLibraryFile };
+
+/** Renders a video in this browser (`renderMedia`), from the Library's files unless told otherwise. */
 export async function renderInBrowser(
     request: RenderRequest,
-    { signal, onProgress }: { signal: AbortSignal; onProgress?: (state: BrowserRenderProgress) => void },
+    { signal, onProgress, files = libraryFiles }: { signal: AbortSignal; onProgress?: (state: BrowserRenderProgress) => void; files?: RenderFiles },
 ): Promise<BrowserRenderResult> {
     const result = await renderMedia(request, {
-        open: (assetId, abort) => readFile(assetId, abort),
-        describe: describeLibraryFile,
+        ...files,
         createWorker: () => new RenderWorker(),
         output: "buffer",
         signal,

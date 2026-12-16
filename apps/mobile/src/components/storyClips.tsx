@@ -130,7 +130,8 @@ export function ClipsStep({ story, reload, onBack, onDone }: { story: StoryRecor
 /**
  * The story render: each shot's clip (or its keyframe, held, while it has none) with its voice line and captions, the
  * story's music under it, at 720p or 1080p. Made on this phone when it can (kept here until the user uploads it), else
- * on the server; the newer of the two is shown. Also what the story has cost so far, and per finished minute.
+ * on the server; the newer of the two is shown. One an agent had the user's web app make is only named: its video is on that
+ * computer. Also what the story has cost so far, and per finished minute.
  */
 function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean; reload: () => void }) {
     const { t } = useTranslation(["mobile", "common"]);
@@ -190,7 +191,8 @@ function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean
             : take?.status === "succeeded" && take.assetId ? <>
             <StoryVideo assetId={take.assetId} aspectRatio={RATIO[story.aspect]} label={label} />
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticSaved")}</Text>
-        </> : take?.status === "failed" ? <Text style={{ color: theme.danger, fontSize: 14 }}>{t("story.renderFailed")}</Text> : null}
+        </> : take?.renderedOn === "device" ? <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("story.madeOnComputer")}</Text>
+            : take?.status === "failed" ? <Text style={{ color: theme.danger, fontSize: 14 }}>{t("story.renderFailed")}</Text> : null}
         <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600", paddingTop: space.xs }}>{t("story.music")}</Text>
         <Row>
             {story.style.musicAssetId

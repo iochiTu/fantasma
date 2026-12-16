@@ -298,6 +298,7 @@
     "animaticRunning": "Criando o animatic…",
     "animaticFailed": "Não foi possível criar o último animatic.",
     "animaticSaved": "Ele também está na sua biblioteca.",
+    "madeOnComputer": "O vídeo mais recente do seu agente foi criado no seu computador. Você o encontra lá, em Recursos no Fantasmai.",
     "animaticSkipped_one": "{{count}} plano ainda não tem quadro-chave e fica de fora.",
     "animaticSkipped_other": "{{count}} planos ainda não têm quadro-chave e ficam de fora.",
     "animaticUnvoiced_one": "{{count}} fala ainda não foi lida: aparece só como legenda.",

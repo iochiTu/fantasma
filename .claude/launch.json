@@ -73,28 +73,25 @@
     },
     {
       "name": "api-dev-sign-in",
-      "runtimeExecutable": "env",
+      "runtimeExecutable": "pnpm",
       "runtimeArgs": [
-        "SUPABASE_URL=",
-        "DATABASE_URL=",
-        "DATA_DIR=.data/dev-sign-in",
-        "PORT=8788",
-        "ADMINS=dev:admin01",
-        "pnpm",
         "--filter",
         "@fantasmai/api",
         "dev"
       ],
+      "env": {
+        "SUPABASE_URL": "",
+        "DATABASE_URL": "",
+        "DATA_DIR": ".data/dev-sign-in",
+        "PORT": "8788",
+        "ADMINS": "dev:admin01"
+      },
       "port": 8788
     },
     {
       "name": "admin-dev-sign-in",
-      "runtimeExecutable": "env",
+      "runtimeExecutable": "pnpm",
       "runtimeArgs": [
-        "VITE_SUPABASE_URL=",
-        "VITE_SUPABASE_PUBLISHABLE_KEY=",
-        "VITE_API_URL=http://localhost:8788",
-        "pnpm",
         "--filter",
         "@fantasmai/admin",
         "exec",
@@ -103,6 +100,11 @@
         "3201",
         "--strictPort"
       ],
+      "env": {
+        "VITE_SUPABASE_URL": "",
+        "VITE_SUPABASE_PUBLISHABLE_KEY": "",
+        "VITE_API_URL": "http://localhost:8788"
+      },
       "port": 3201
     }
   ]

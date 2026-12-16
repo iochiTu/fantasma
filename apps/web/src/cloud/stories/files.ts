@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { t } from "@workbench/lib/i18n";
 import { readMediaBlob, uploadMediaFile } from "@workbench/services/file-storage";
+import { getThumbnailDimensions } from "@workbench/lib/image-thumbnail";
 import { loadImagePreview, readImageBlob, uploadImage } from "@workbench/services/image-storage";
+import { storage } from "@workbench/services/storage/runtime";
 import { flushAssetWrites, registerMediaAsset, useAssetStore } from "@workbench/stores/use-asset-store";
 import { CloudApiError } from "../api";
 import { fileDurationSec, libraryAsset, whenFilesLoaded } from "./local-store";
@@ -82,16 +84,44 @@ export function useFile(id: string | undefined): StoryFile | undefined {
 export type SaveOptions = {
     kind: "image" | "video" | "audio";
     title: string;
-    /** Its length in seconds, for lines and clips (measured here when left out). */
+    /** A video's or line's length in seconds, and a video's size (read from the file when left out). */
     durationSec?: number;
+    width?: number;
+    height?: number;
+    /** Where the Library says it came from; "Stories" when left out. */
+    source?: string;
     /** What else to remember with it (the clip a last frame was read from, say). */
     metadata?: Record<string, unknown>;
 };
 
-/** Saves a file to the Library (its "Stories" source) and answers its id. */
-export async function saveFile(blob: Blob, { kind, title, durationSec, metadata }: SaveOptions): Promise<string> {
+/**
+ * Stores a video or audio file, with a video's cover. Its size and length come from the caller, else from the file itself:
+ * uploadMediaFile waits for a `<video>` or `<audio>` element, which a hidden tab may never load. It is only used for a
+ * format that can't be read otherwise.
+ */
+async function storeMedia(blob: Blob, kind: "video" | "audio", known: Pick<SaveOptions, "width" | "height" | "durationSec">) {
+    const { mediaInfo, videoStill } = await import("@fantasmai/story-render");
+    const complete = known.durationSec && (kind === "audio" || (known.width && known.height));
+    const read: Partial<Awaited<ReturnType<typeof mediaInfo>>> | undefined = complete ? {} : await mediaInfo(blob, kind).catch(() => undefined);
+    if (!read) {
+        const { durationMs, ...media } = await uploadMediaFile(blob, kind);
+        return { ...media, durationSec: known.durationSec ?? (durationMs ? durationMs / 1000 : undefined) };
+    }
+    const width = known.width || read.width, height = known.height || read.height, durationSec = known.durationSec || read.durationSec;
+    const storageKey = `${kind}:${crypto.randomUUID()}`;
+    await storage.media.setItem(storageKey, blob);
+    if (kind === "video" && width && height) {
+        // Just after the start, which may be black.
+        await videoStill(blob, { atSec: Math.min(0.1, (durationSec ?? 0.2) / 2), ...getThumbnailDimensions(width, height) })
+            .then((cover) => storage.previews.setItem(storageKey, cover))
+            .catch((error: unknown) => console.warn("[stories] a video has no cover", error));
+    }
+    return { storageKey, width, height, bytes: blob.size, mimeType: blob.type || "application/octet-stream", durationSec };
+}
+
+/** Saves a file to the Library and answers its id. */
+export async function saveFile(blob: Blob, { kind, title, metadata, source = t("workbench:cloud.stories.fileSource"), ...known }: SaveOptions): Promise<string> {
     await whenFilesLoaded();
-    const source = t("workbench:cloud.stories.fileSource");
     let id: string | null;
     if (kind === "image") {
         const image = await uploadImage(blob);
@@ -100,11 +130,10 @@ export async function saveFile(blob: Blob, { kind, title, durationSec, metadata 
             mimeType: image.mimeType || blob.type, title, source, ...(metadata ? { metadata } : {}),
         });
     } else {
-        const media = await uploadMediaFile(blob, kind);
-        const seconds = durationSec ?? (media.durationMs ? media.durationMs / 1000 : undefined);
+        const media = await storeMedia(blob, kind, known);
         id = await registerMediaAsset({
-            kind, storageKey: media.storageKey, width: media.width ?? 0, height: media.height ?? 0, bytes: media.bytes, mimeType: media.mimeType || blob.type,
-            title, source, metadata: { ...metadata, ...(seconds ? { durationSec: Math.round(seconds * 1000) / 1000 } : {}) },
+            kind, storageKey: media.storageKey, width: media.width ?? 0, height: media.height ?? 0, bytes: media.bytes, mimeType: media.mimeType,
+            title, source, metadata: { ...metadata, ...(media.durationSec ? { durationSec: Math.round(media.durationSec * 1000) / 1000 } : {}) },
         });
     }
     if (!id) throw new CloudApiError("INTERNAL", t("workbench:cloud.stories.saveFailed"));

@@ -1,4 +1,4 @@
-import type { Asset, GenerationJob, StoryRecord, StorySummary } from "@fantasmai/contracts";
+import { BROWSER_RENDER_PROVIDER, type Asset, type GenerationJob, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
 import type { FileLink } from "./blobs";
 import type { AssetRow, JobRow, Store } from "./store";
 
@@ -26,6 +26,7 @@ export async function assetToContract(row: AssetRow, sign: Signer): Promise<Asse
         modelId: row.modelId,
         jobId: row.jobId,
         parentAssetIds: row.parentAssetIds,
+        ...(row.apiKeyId && row.source === "generated" ? { agentMade: true as const } : {}),
         createdAt: row.createdAt,
     };
 }
@@ -99,6 +100,7 @@ export async function jobsToContract(store: Store, jobs: JobRow[], sign: Signer)
             progress: { done: own.filter((task) => task.status !== "queued" && task.status !== "submitted").length, total: Math.max(own.length, 1) },
             results,
             parentAssetIds: job.parentAssetIds,
+            render: job.kind === "render" ? { on: job.provider === BROWSER_RENDER_PROVIDER ? "device" as const : "server" as const } : undefined,
             errorCode: job.errorCode,
             createdAt: job.createdAt,
             updatedAt: job.updatedAt,
