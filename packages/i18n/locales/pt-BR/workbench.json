@@ -386,7 +386,6 @@
   },
   "channels": {
     "saveFailed": "O canal não foi salvo. Verifique sua conexão e edite de novo, ou atualize a página e tente de novo.",
-    "sponsorApplied": "Mudou para o canal patrocinador “{{name}}”",
     "keepOne": "Mantenha pelo menos um canal",
     "channels": "Canais",
     "addChannel": "Adicionar canal",
@@ -409,11 +408,7 @@
     "selectChannelFirst": "Selecione um canal primeiro",
     "models": "Modelos",
     "emptyHint": "Selecione um canal e um grupo para gerenciar modelos e métodos de chamada.",
-    "sponsors": "Canais patrocinadores",
-    "sponsorsHint": "Escolher um preenche o nome do canal e a URL base. Você também pode digitar a URL acima, depois adicionar uma chave de API e buscar a lista de modelos.",
-    "openWebsite": "Abrir o site de {{name}}",
-    "website": "Site",
-    "use": "Usar",
+    "setupHint": "Digite a URL base e a chave de API do seu provedor e depois busque a lista de modelos ou digite o nome de um modelo.",
     "confirmPopover": {
       "confirm": "Confirmar",
       "remove": "Remover",
@@ -1096,6 +1091,10 @@
   },
   "cloud": {
     "ownKey": {
+      "noKeyTitle": "Não tem uma chave de API?",
+      "noKeyHint": "Os modelos do Fantasmai não precisam de configuração e funcionam com créditos.",
+      "haveKeysTitle": "Tem suas próprias chaves de API?",
+      "haveKeysHint": "Mude para o modo de chaves próprias para adicioná-las. Essas gerações vão direto ao seu provedor e não usam créditos.",
       "useOwnKeys": "Usar suas próprias chaves API",
       "signInHint": "Sem necessidade de login. Configure suas próprias chaves de provedor e renderize grátis no navegador.",
       "badge": "Chaves próprias",
@@ -2380,48 +2379,6 @@
     "total_one": "{{count}} prompt",
     "total_other": "{{count}} prompts",
     "searchAll": "Pesquisar títulos, conteúdo ou tags"
-  },
-  "channelSponsors": {
-    "kunrouai": {
-      "name": "KunrouAI",
-      "description": "Plataforma de criação visual com IA e API aberta"
-    },
-    "apimart": {
-      "name": "APIMart",
-      "description": "API de geração de imagens e vídeos de baixo custo"
-    },
-    "atlascloud": {
-      "name": "Atlas Cloud",
-      "description": "Plataforma de inferência de IA multimodal"
-    },
-    "metaso": {
-      "name": "Metaso",
-      "description": "API de geração de vídeo MiniMax H3"
-    },
-    "88api": {
-      "name": "88API",
-      "description": "Fork do Infinite Canvas com otimizações profundas"
-    },
-    "infistar": {
-      "name": "Infistar.ai",
-      "description": "API multimodal completa"
-    },
-    "compshare": {
-      "name": "Compshare",
-      "description": "API de geração de vídeo H3"
-    },
-    "packycode": {
-      "name": "PackyCode",
-      "description": "Serviço de retransmissão de API estável e eficiente"
-    },
-    "klong": {
-      "name": "Klong",
-      "description": "Serviço de retransmissão de API de IA"
-    },
-    "heyroute": {
-      "name": "HeyRoute",
-      "description": "Provedor de API multimodal completo"
-    }
   },
   "canvasActions": {
     "saveFailed": "Não foi possível salvar a tela agora. Tente de novo.",

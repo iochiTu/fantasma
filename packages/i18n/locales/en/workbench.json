@@ -386,7 +386,6 @@
   },
   "channels": {
     "saveFailed": "The channel wasn't saved. Check your connection and edit it again, or refresh and try again.",
-    "sponsorApplied": "Switched to the “{{name}}” sponsor channel",
     "keepOne": "Keep at least one channel",
     "channels": "Channels",
     "addChannel": "Add channel",
@@ -409,11 +408,7 @@
     "selectChannelFirst": "Select a channel first",
     "models": "Models",
     "emptyHint": "Select a channel and group to manage models and call methods.",
-    "sponsors": "Sponsor channels",
-    "sponsorsHint": "Picking one fills in the channel name and base URL. You can also enter the URL above, then add an API key and fetch the model list.",
-    "openWebsite": "Open the {{name}} website",
-    "website": "Website",
-    "use": "Use",
+    "setupHint": "Enter your provider's base URL and API key, then fetch its model list or type a model name.",
     "confirmPopover": {
       "confirm": "Confirm",
       "remove": "Remove",
@@ -1096,6 +1091,10 @@
   },
   "cloud": {
     "ownKey": {
+      "noKeyTitle": "No API key?",
+      "noKeyHint": "Fantasmai's own models need no setup and run on credits.",
+      "haveKeysTitle": "Have your own API keys?",
+      "haveKeysHint": "Switch to own-key mode to add them. Those generations go straight to your provider and don't use credits.",
       "useOwnKeys": "Use your own API keys",
       "signInHint": "No sign-in required. Configure your own provider keys and render locally in your browser for free.",
       "badge": "Own keys",
@@ -2380,48 +2379,6 @@
     "total_one": "{{count}} prompt",
     "total_other": "{{count}} prompts",
     "searchAll": "Search titles, content or tags"
-  },
-  "channelSponsors": {
-    "kunrouai": {
-      "name": "KunrouAI",
-      "description": "AI visual creation and open API platform"
-    },
-    "apimart": {
-      "name": "APIMart",
-      "description": "Low-cost image and video generation API"
-    },
-    "atlascloud": {
-      "name": "Atlas Cloud",
-      "description": "Multimodal AI inference platform"
-    },
-    "metaso": {
-      "name": "Metaso",
-      "description": "MiniMax H3 video generation API"
-    },
-    "88api": {
-      "name": "88API",
-      "description": "Infinite Canvas fork with deep optimizations"
-    },
-    "infistar": {
-      "name": "Infistar.ai",
-      "description": "All-in-one multimodal API"
-    },
-    "compshare": {
-      "name": "Compshare",
-      "description": "H3 video generation API"
-    },
-    "packycode": {
-      "name": "PackyCode",
-      "description": "Stable, efficient API relay service"
-    },
-    "klong": {
-      "name": "Klong",
-      "description": "AI API relay service"
-    },
-    "heyroute": {
-      "name": "HeyRoute",
-      "description": "All-in-one multimodal API provider"
-    }
   },
   "canvasActions": {
     "saveFailed": "The canvas couldn't be saved right now. Please try again.",

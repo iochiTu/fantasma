@@ -379,7 +379,6 @@
   },
   "channels": {
     "saveFailed": "渠道尚未保存，请检查连接后重新修改，或刷新后重试。",
-    "sponsorApplied": "当前已切换到「{{name}}」赞助商渠道",
     "keepOne": "至少保留一个渠道",
     "channels": "渠道",
     "addChannel": "新增渠道",
@@ -402,11 +401,7 @@
     "selectChannelFirst": "请先选择渠道",
     "models": "模型",
     "emptyHint": "选择渠道和分组，管理模型及调用方式。",
-    "sponsors": "赞助商渠道",
-    "sponsorsHint": "选择后自动填写渠道名称和服务地址；也可在上方手动填写地址，填写 API Key 后拉取模型列表。",
-    "openWebsite": "打开 {{name}} 官网",
-    "website": "官网",
-    "use": "使用",
+    "setupHint": "填写服务商的服务地址和 API Key，然后拉取模型列表，或直接输入模型名称。",
     "confirmPopover": {
       "confirm": "确 定",
       "remove": "移 除",
@@ -1067,6 +1062,10 @@
   },
   "cloud": {
     "ownKey": {
+      "noKeyTitle": "没有 API Key？",
+      "noKeyHint": "Fantasmai 自有模型无需配置，使用积分即可。",
+      "haveKeysTitle": "有自己的 API Key？",
+      "haveKeysHint": "切换到自有密钥模式即可添加。这类生成直接请求你的服务商，不消耗积分。",
       "useOwnKeys": "使用自己的 API 密钥",
       "signInHint": "无需登录，在浏览器中配置自己的服务商密钥即可创作并免费本地渲染。",
       "badge": "自有密钥",
@@ -2313,48 +2312,6 @@
     "centerTitle": "提示词中心",
     "total_other": "当前共 {{count}} 条提示词",
     "searchAll": "搜索标题、内容或标签"
-  },
-  "channelSponsors": {
-    "kunrouai": {
-      "name": "坤肉AI",
-      "description": "AI 视觉创作与 API 开放平台"
-    },
-    "apimart": {
-      "name": "APIMart",
-      "description": "低价图片、视频生成 API"
-    },
-    "atlascloud": {
-      "name": "Atlas Cloud",
-      "description": "全模态 AI 推理平台"
-    },
-    "metaso": {
-      "name": "秘塔科技",
-      "description": "MiniMax H3 视频生成 API"
-    },
-    "88api": {
-      "name": "88API",
-      "description": "无限画布深度优化分支"
-    },
-    "infistar": {
-      "name": "Infistar.ai 无限星河",
-      "description": "全能多模态 API"
-    },
-    "compshare": {
-      "name": "优云智算",
-      "description": "H3 视频生成 API"
-    },
-    "packycode": {
-      "name": "PackyCode",
-      "description": "稳定高效的 API 中转服务"
-    },
-    "klong": {
-      "name": "Klong",
-      "description": "AI API 中转服务"
-    },
-    "heyroute": {
-      "name": "HeyRoute",
-      "description": "全能多模态 API 服务商"
-    }
   },
   "canvasActions": {
     "saveFailed": "暂时无法保存画布，请重试。",

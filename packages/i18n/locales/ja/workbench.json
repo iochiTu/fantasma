@@ -379,7 +379,6 @@
   },
   "channels": {
     "saveFailed": "チャネルを保存できませんでした。接続を確認してもう一度編集するか、ページを更新してもう一度お試しください。",
-    "sponsorApplied": "スポンサーチャネル「{{name}}」に切り替えました",
     "keepOne": "少なくとも 1 つのチャネルを残してください",
     "channels": "チャネル",
     "addChannel": "チャネルを追加",
@@ -402,11 +401,7 @@
     "selectChannelFirst": "先にチャネルを選択してください",
     "models": "モデル",
     "emptyHint": "チャネルとグループを選択すると、モデルと呼び出し方式を管理できます。",
-    "sponsors": "スポンサーチャネル",
-    "sponsorsHint": "選ぶとチャネル名とベース URL が入力されます。上に URL を直接入力することもできます。その後 API キーを追加してモデル一覧を取得してください。",
-    "openWebsite": "{{name}} のウェブサイトを開く",
-    "website": "ウェブサイト",
-    "use": "使う",
+    "setupHint": "プロバイダーのベース URL と API キーを入力し、モデル一覧を取得するか、モデル名を入力してください。",
     "confirmPopover": {
       "confirm": "確定",
       "remove": "削除",
@@ -1067,6 +1062,10 @@
   },
   "cloud": {
     "ownKey": {
+      "noKeyTitle": "API キーがない場合",
+      "noKeyHint": "Fantasmai のモデルなら設定は不要で、クレジットで利用できます。",
+      "haveKeysTitle": "自分の API キーがある場合",
+      "haveKeysHint": "自分のキーを使うモードに切り替えて追加できます。生成はプロバイダーに直接送られ、クレジットは使いません。",
       "useOwnKeys": "自分の API キーを使う",
       "signInHint": "サインイン不要。自分のプロバイダーキーを設定し、ブラウザ内で無料レンダリングできます。",
       "badge": "独自キー",
@@ -2313,48 +2312,6 @@
     "centerTitle": "プロンプトセンター",
     "total_other": "{{count}} 件のプロンプト",
     "searchAll": "タイトル、内容、タグを検索"
-  },
-  "channelSponsors": {
-    "kunrouai": {
-      "name": "KunrouAI",
-      "description": "AI ビジュアル制作とオープン API のプラットフォーム"
-    },
-    "apimart": {
-      "name": "APIMart",
-      "description": "低価格の画像・動画生成 API"
-    },
-    "atlascloud": {
-      "name": "Atlas Cloud",
-      "description": "マルチモーダル AI 推論プラットフォーム"
-    },
-    "metaso": {
-      "name": "Metaso",
-      "description": "MiniMax H3 動画生成 API"
-    },
-    "88api": {
-      "name": "88API",
-      "description": "徹底的に最適化した Infinite Canvas のフォーク"
-    },
-    "infistar": {
-      "name": "Infistar.ai",
-      "description": "オールインワンのマルチモーダル API"
-    },
-    "compshare": {
-      "name": "Compshare",
-      "description": "H3 動画生成 API"
-    },
-    "packycode": {
-      "name": "PackyCode",
-      "description": "安定して効率的な API 中継サービス"
-    },
-    "klong": {
-      "name": "Klong",
-      "description": "AI API 中継サービス"
-    },
-    "heyroute": {
-      "name": "HeyRoute",
-      "description": "オールインワンのマルチモーダル API プロバイダー"
-    }
   },
   "canvasActions": {
     "saveFailed": "現在キャンバスを保存できません。もう一度お試しください。",
