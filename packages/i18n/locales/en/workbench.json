@@ -1775,6 +1775,26 @@
         "limit": "Shorten the text to fit this mention.",
         "empty": "Add a character, location or product to this Short to use @."
       },
+      "director": {
+        "title": "AI Director",
+        "hint": "Choose shots to edit. Locked shots stay fixed. Each request sends storyboard text and reference names to the text model and may incur charges.",
+        "pace": "Speed up the opening",
+        "frame": "End on a close-up",
+        "budget": "Use stills to cut costs",
+        "prompt": "Move the scene to a rainy street. Start wide and push in slowly.",
+        "refine": "What should change in this proposal?",
+        "ask": "Propose edits",
+        "revise": "Revise proposal",
+        "invalid": "The reply contained invalid or out-of-scope edits. Try rephrasing your request.",
+        "stale": "The storyboard changed during review. Reopen AI Director to plan from the current shots.",
+        "unchanged": "No shot changes proposed.",
+        "reuse": "Keep current still",
+        "history": "Applying saves the edits only. Replaced visuals stay in shot history. Voices and captions stay unchanged.",
+        "applied": "Edits saved. You can close this panel without generating media.",
+        "cost": "Estimated visual cost · {{number}} shots",
+        "apply": "Apply edits ({{number}})",
+        "generate": "Generate edited visuals"
+      },
       "board": {
         "play": "Preview storyboard",
         "title": "Storyboard",

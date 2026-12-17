@@ -1775,6 +1775,26 @@
         "limit": "Encurte o texto para inserir esta menção.",
         "empty": "Adicione um personagem, local ou produto a este vídeo para usar @."
       },
+      "director": {
+        "title": "Diretor de IA",
+        "hint": "Selecione as cenas para editar. Cenas bloqueadas permanecem intactas. Cada pedido envia o texto do storyboard e os nomes das referências ao modelo de texto e pode gerar cobranças.",
+        "pace": "Acelere a abertura",
+        "frame": "Termine com um close",
+        "budget": "Economize com imagens",
+        "prompt": "Mude a cena para uma rua chuvosa. Comece com um plano aberto e aproxime devagar.",
+        "refine": "O que deve mudar nesta proposta?",
+        "ask": "Propor edições",
+        "revise": "Revisar proposta",
+        "invalid": "A resposta contém edições inválidas ou fora da seleção. Reformule o pedido.",
+        "stale": "O storyboard mudou. Reabra o diretor para usar as cenas atuais.",
+        "unchanged": "Nenhuma alteração proposta.",
+        "reuse": "Manter imagem atual",
+        "history": "Aplicar apenas salva as edições. Os originais ficam no histórico. Vozes e legendas não mudam.",
+        "applied": "Edições salvas. Você pode fechar sem gerar mídia.",
+        "cost": "Custo visual estimado · {{number}} cenas",
+        "apply": "Aplicar edições ({{number}})",
+        "generate": "Gerar cenas editadas"
+      },
       "board": {
         "play": "Reproduzir storyboard",
         "title": "Storyboard",

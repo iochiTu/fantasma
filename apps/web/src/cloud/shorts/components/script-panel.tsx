@@ -32,6 +32,7 @@ import { VoiceProfileSelect } from "./voice-profiles";
 import { MentionTextarea } from "./mention-textarea";
 import { recordShotMedia, selectTake } from "../shot-takes";
 import { ShotHistory } from "./shot-history";
+import { AiDirector } from "./ai-director";
 
 const STYLE_PRESETS: readonly StylePresetId[] = ["cinematic", "energetic", "documentary", "minimal", "anime", "custom"];
 const CONTENT_LOCALES = ["en", "zh-CN", "es", "ja", "pt-BR"] as const;
@@ -399,6 +400,8 @@ export function ScriptPanel({
                 </div>
                 <p className="text-xs leading-relaxed text-muted-foreground">{t("cloud.shorts.board.hint")}</p>
                 <div className="flex flex-wrap items-center gap-2">
+                    {project.visualSource !== "library" && <AiDirector key={project.id} project={project} busy={busy}
+                        onGenerate={(shots) => onGenerateVisual(shots, "generate")} />}
                     {!missing.length && <Dialog>
                         <DialogTrigger asChild>
                             <Button type="button" size="sm" variant="secondary" disabled={busy}>

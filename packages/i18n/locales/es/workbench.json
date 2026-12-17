@@ -1775,6 +1775,26 @@
         "limit": "Acorta el texto para insertar esta mención.",
         "empty": "Añade un personaje, un lugar o un producto a este corto para usar @."
       },
+      "director": {
+        "title": "Director IA",
+        "hint": "Elige las tomas que quieres editar. Las bloqueadas se conservan. Cada petición envía el texto del guion gráfico y los nombres de referencia al modelo de texto y puede generar cargos.",
+        "pace": "Acelera el inicio",
+        "frame": "Termina con un primer plano",
+        "budget": "Ahorra con imágenes fijas",
+        "prompt": "Traslada la escena a una calle lluviosa. Empieza con un plano general y acércate despacio.",
+        "refine": "¿Qué cambiarías en esta propuesta?",
+        "ask": "Proponer cambios",
+        "revise": "Revisar propuesta",
+        "invalid": "La respuesta incluye cambios no válidos o fuera de la selección. Reformula tu petición.",
+        "stale": "El guion gráfico cambió. Vuelve a abrir el director para usar las tomas actuales.",
+        "unchanged": "No se propusieron cambios.",
+        "reuse": "Conservar imagen",
+        "history": "Aplicar solo guarda los cambios. Los originales quedan en el historial. Las voces y subtítulos se conservan.",
+        "applied": "Cambios guardados. Puedes cerrar sin generar contenido.",
+        "cost": "Coste visual estimado · {{number}} tomas",
+        "apply": "Aplicar cambios ({{number}})",
+        "generate": "Generar tomas editadas"
+      },
       "board": {
         "play": "Reproducir guion gráfico",
         "title": "Guion gráfico",
