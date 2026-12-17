@@ -159,10 +159,10 @@ export function shotCharacters(project: ShortProject, shot: ShortProjectShot) {
         const numbers = character.refAssetIds.map((_, index) => refs.length + index + 1);
         refs.push(...character.refAssetIds);
         const look = character.description ? ` — ${character.description}` : "";
-        lines.push(`${character.name} (reference images ${numbers.join(", ")})${look}`);
+        lines.push(`${character.kind ?? "character"} ${character.name} (reference images ${numbers.join(", ")})${look}`);
     }
     const direction = lines.length
-        ? ["Show the following cast. Match each character's face, hair, clothing and proportions to their reference images. Multiple views of the same character represent one person.", ...lines].join("\n")
+        ? ["Use each reference only for its assigned role. Preserve each character's face, hair, clothing and proportions across views. Multiple views represent one subject. Match locations, products and outfits to their images. Style references guide only the visual treatment.", ...lines].join("\n")
         : "";
     return { refs, direction };
 }

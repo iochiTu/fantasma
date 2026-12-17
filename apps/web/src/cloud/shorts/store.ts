@@ -11,8 +11,10 @@ export type ShotStepStatus = "idle" | "running" | "done" | "failed";
 /** Who writes the script: a text model from the topic, or the user. */
 export type ScriptMode = "ai" | "manual";
 
+export const REFERENCE_KINDS = ["character", "outfit", "location", "product", "style"] as const;
 export type ShortCharacter = {
     id: string;
+    kind?: typeof REFERENCE_KINDS[number];
     name: string;
     description: string;
     refAssetIds: string[];

@@ -1,6 +1,7 @@
 import type { CanvasAssetInput } from "@infinite-canvas/plugin-sdk";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { AssetPickerModal } from "@workbench/components/canvas/asset-picker-modal";
@@ -14,7 +15,8 @@ import { Card } from "../../stories/cards";
 import { AssetImage } from "../../stories/media";
 import { problemMessage, resolvePickedAsset, saveUploadedShortAsset } from "../pipeline";
 import { inShot } from "../script";
-import type { ShortCharacter, ShortProject, ShortProjectShot } from "../store";
+import { REFERENCE_KINDS, type ShortCharacter, type ShortProject, type ShortProjectShot } from "../store";
+import { ReferenceLibrary } from "./reference-library";
 import type { Question } from "./ask-dialog";
 
 function Portrait({ id, size }: { id: string; size: string }) {
@@ -85,11 +87,11 @@ export function ShortCast({ project, busy, onUpdate, onAsk }: {
         }
     };
 
-    return <Card title={t("cloud.stories.cast.castTitle")} hint={t("cloud.shorts.cast.hint")}>
+    return <Card title={t("cloud.shorts.library.project")} hint={t("cloud.shorts.cast.hint")}>
         {cast.map((member) => <div key={member.id} className="flex items-center gap-2">
             <Portrait id={member.refAssetIds[0]!} size="size-11" />
             <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{member.name}</p>
+                <p className="truncate text-sm font-medium">{member.name} · {t(`cloud.shorts.library.${member.kind ?? "character"}`)}</p>
                 <p className="text-xs text-muted-foreground">{t("cloud.shorts.cast.summary", {
                     images: member.refAssetIds.length, shots: project.shots.filter((shot) => inShot(shot, member) && !shot.approvedFrame).length,
                 })}</p>
@@ -107,19 +109,28 @@ export function ShortCast({ project, busy, onUpdate, onAsk }: {
                 <Trash2 aria-hidden />
             </Button>
         </div>)}
-        {!draft ? <Button type="button" variant="outline" size="sm" disabled={busy}
-            onClick={() => setDraft({ id: crypto.randomUUID(), name: "", description: "", refAssetIds: [], allShots: false })}>
-            <Plus aria-hidden />{t("cloud.stories.cast.addCharacter")}
-        </Button> : <form className="flex flex-col gap-2" onSubmit={(event) => {
+        {!draft ? <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={busy}
+                onClick={() => setDraft({ id: crypto.randomUUID(), name: "", description: "", refAssetIds: [], allShots: false })}>
+                <Plus aria-hidden />{t("cloud.shorts.library.new")}
+            </Button>
+            <ReferenceLibrary cast={cast} disabled={busy} onCopy={setDraft} onAsk={onAsk} />
+        </div> : <form className="flex flex-col gap-2" onSubmit={(event) => {
             event.preventDefault();
             if (disabled || duplicate || !draft.name.trim() || !draft.refAssetIds.length) return;
             commit({ ...draft, name: draft.name.trim(), description: draft.description.trim() });
         }}>
-            <Input autoFocus value={draft.name} disabled={disabled} aria-label={t("cloud.stories.cast.characterName")}
-                placeholder={t("cloud.stories.cast.characterName")} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+            <Select value={draft.kind ?? "character"} disabled={disabled}
+                onValueChange={(kind) => setDraft({ ...draft, kind: kind as ShortCharacter["kind"] })}>
+                <SelectTrigger aria-label={t("cloud.shorts.library.project")}><SelectValue /></SelectTrigger>
+                <SelectContent>{REFERENCE_KINDS.map((kind) =>
+                    <SelectItem key={kind} value={kind}>{t(`cloud.shorts.library.${kind}`)}</SelectItem>)}</SelectContent>
+            </Select>
+            <Input autoFocus value={draft.name} disabled={disabled} aria-label={t("cloud.shorts.library.name")}
+                placeholder={t("cloud.shorts.library.name")} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
             {duplicate && <p role="alert" className="text-xs text-destructive">{t("cloud.shorts.cast.duplicate")}</p>}
-            <Textarea rows={2} value={draft.description} disabled={disabled} aria-label={t("cloud.stories.cast.characterDesc")}
-                placeholder={t("cloud.stories.cast.characterDesc")} onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
+            <Textarea rows={2} value={draft.description} disabled={disabled} aria-label={t("cloud.shorts.library.look")}
+                placeholder={t("cloud.shorts.library.look")} onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
             <div className="flex flex-wrap gap-2">
                 {draft.refAssetIds.map((id, index) => <div key={id} className="relative">
                     <Portrait id={id} size="size-16" />
@@ -167,7 +178,7 @@ export function ShotCast({ cast, shot, busy, onToggle }: {
 }) {
     const { t } = useTranslation("workbench");
     if (shot.approvedFrame) return <p className="text-xs text-muted-foreground">{t("cloud.shorts.cast.locked")}</p>;
-    return <div role="group" aria-label={t("cloud.stories.cast.castTitle")} className="flex flex-wrap gap-1.5">
+    return <div role="group" aria-label={t("cloud.shorts.library.project")} className="flex flex-wrap gap-1.5">
         {cast.map((member) => {
             const selected = inShot(shot, member);
             return <button key={member.id} type="button" disabled={busy} aria-pressed={selected}
