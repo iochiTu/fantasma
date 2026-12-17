@@ -14,6 +14,7 @@ import { FeedPanel } from "./components/feed-panel";
 import { PreviewPanel } from "./components/preview-panel";
 import { ScriptPanel, TOPIC_FIELD_ID } from "./components/script-panel";
 import { SettingsPanel } from "./components/settings-panel";
+import { VoiceLibraryProvider } from "./components/voice-profiles";
 import { useFeed } from "./feed";
 import {
     checkShotReferences, draftProjectScript, estimateShortCredits, generateShotVisual, generateShotVoice, isShortsOwnKey,
@@ -195,7 +196,7 @@ export function ShortsRoute() {
             setProgress(IDLE_PROGRESS);
         })}
     />;
-    const settingsNode = <SettingsPanel project={project} busy={busy} onUpdate={updateProject} />;
+    const settingsNode = <SettingsPanel project={project} busy={busy} onUpdate={updateProject} onAsk={setQuestion} />;
     const previewNode = <PreviewPanel
         project={project}
         projects={projects ?? []}
@@ -209,7 +210,7 @@ export function ShortsRoute() {
         })}
     />;
 
-    return <div className="studio-surface flex h-full">
+    return <VoiceLibraryProvider><div className="studio-surface flex h-full">
         <div className="@container h-full min-w-0 flex-1 overflow-y-auto">
             <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 p-4 sm:p-6">
                 <header className="flex flex-wrap items-start justify-between gap-4">
@@ -292,5 +293,5 @@ export function ShortsRoute() {
             </SheetContent>
         </Sheet>
         <AskDialog question={question} onClose={() => setQuestion(null)} />
-    </div>;
+    </div></VoiceLibraryProvider>;
 }

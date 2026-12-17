@@ -30,7 +30,7 @@ import {
     mcpCancelGeneration, mcpDraftShort, mcpGenerateImage, mcpGenerateSpeech, mcpGenerateVideo, mcpGetGeneration,
     mcpRenderVideo, mcpUploadAudio,
 } from "./mcp-client";
-import { resolveStyleHint, scriptProblem, shotCharacters, shotVisualPrompt, shotVoiceId, type ScriptProblem } from "./script";
+import { resolveStyleHint, scriptProblem, shotCharacters, shotVisualPrompt, shotVoiceId, voiceForShot, type ScriptProblem } from "./script";
 import { recordShotMedia } from "./shot-takes";
 import {
     newShortShot, patchShortProject, readShortProject, type ShortCharacter, type ShortProject, type ShortProjectShot, type ShortRenderRecord,
@@ -177,10 +177,10 @@ export function estimateShortCredits(project: ShortProject) {
             if (cost === null) return null;
             visuals += cost;
         }
-        if (project.voiceoverEnabled && shot.caption.trim() && !shotVoiceId(shot)) {
+        if (project.voiceoverEnabled && shot.caption.trim() && !shotVoiceId(shot, project)) {
             if (!models.speech) return null;
             const cost = estimateCredits(models.speech, {
-                kind: "audio", modelId: models.speech.id, text: shot.caption.trim(), voice: project.voice,
+                kind: "audio", modelId: models.speech.id, text: shot.caption.trim(), voice: voiceForShot(project, shot).voice,
             });
             if (cost === null) return null;
             voices += cost;
@@ -520,6 +520,7 @@ export async function generateShotVoice(
     if (!shot) throw new CloudApiError("NOT_FOUND", t("errors:NOT_FOUND"), 404);
     const text = shot.caption.trim();
     if (!text) return project;
+    const voiceUsed = voiceForShot(project, shot);
 
     const ownKey = isShortsOwnKey();
     onProgress?.({
@@ -547,7 +548,7 @@ export async function generateShotVoice(
                 ...config,
                 model: modelValue,
                 audioModel: modelValue,
-                audioVoice: ownKeySpeechVoice(project.voice),
+                audioVoice: ownKeySpeechVoice(voiceUsed.voice),
                 audioFormat: config.audioFormat || "mp3",
             };
             const result = await requestAudioGeneration(audioConfig, text, { signal });
@@ -556,8 +557,8 @@ export async function generateShotVoice(
             const model = requireModel(cloudShortModels(project).speech);
             const started = await mcpGenerateSpeech({
                 text,
-                voice: project.voice,
-                language: project.contentLocale,
+                voice: voiceUsed.voice,
+                language: voiceUsed.language,
                 modelId: model.id,
                 idempotencyKey: crypto.randomUUID(),
             }, signal);
@@ -585,6 +586,7 @@ export async function generateShotVoice(
             voiceServerAssetId: serverAssetId,
             voiceDurationSec: realDuration ? Math.round(realDuration * 100) / 100 : undefined,
             voiceText: text,
+            voiceUsed,
             voiceStatus: "done",
             voiceError: undefined,
             voiceJobId: undefined,
@@ -672,7 +674,7 @@ export function shortPlayback(project: ShortProject) {
     const clips = readyShots.map((shot, index) => {
         const asset = libraryAsset(shot.localAssetId!)!;
         const isImage = asset.kind === "image";
-        const voice = project.voiceoverEnabled ? shotVoiceId(shot) : undefined;
+        const voice = project.voiceoverEnabled ? shotVoiceId(shot, project) : undefined;
         const voiceId = voice && libraryAsset(voice) ? voice : undefined;
         const durationSec = isImage
             ? Math.min(60, Math.max(1, shot.durationSec, voiceId && shot.voiceDurationSec ? Math.ceil(shot.voiceDurationSec + 0.4) : 0))
@@ -799,7 +801,7 @@ export async function renderProjectVideo(
 
     // Browser cannot encode H.264/AAC here: fall back to Cloud MCP server render when server assets are available.
     const allHaveServerVisuals = readyShots.every((shot) => Boolean(shot.serverAssetId));
-    const allHaveServerVoices = readyShots.every((shot) => !project.voiceoverEnabled || !shotVoiceId(shot) || Boolean(shot.voiceServerAssetId));
+    const allHaveServerVoices = readyShots.every((shot) => !project.voiceoverEnabled || !shotVoiceId(shot, project) || Boolean(shot.voiceServerAssetId));
     if (ownKey || !allHaveServerVisuals || !allHaveServerVoices) {
         throw new BrowserRenderUnsupportedError();
     }
@@ -822,7 +824,7 @@ export async function renderProjectVideo(
 
     const serverClips = readyShots.map((shot, index) => {
         const clip = clips[index]!;
-        const voiceAssetId = project.voiceoverEnabled && shotVoiceId(shot) ? shot.voiceServerAssetId : undefined;
+        const voiceAssetId = project.voiceoverEnabled && shotVoiceId(shot, project) ? shot.voiceServerAssetId : undefined;
         return {
             assetId: shot.serverAssetId!,
             ...("durationSec" in clip ? { durationSec: clip.durationSec, motion: clip.motion } : {}),
@@ -907,7 +909,7 @@ export async function runFullShortPipeline(
 
     if (project.voiceoverEnabled) {
         const missingVoices = project.shots.filter((shot) => {
-            const voice = shotVoiceId(shot);
+            const voice = shotVoiceId(shot, project);
             return shot.caption.trim() && (!voice || !libraryAsset(voice));
         });
         for (const [index, shot] of missingVoices.entries()) {

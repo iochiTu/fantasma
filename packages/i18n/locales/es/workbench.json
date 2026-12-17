@@ -1758,6 +1758,16 @@
         "locked": "Vuelve a la imagen original y desbloquéala para usar otra.",
         "replaceCaption": "¿Restaurar esta voz y sustituir el subtítulo actual?"
       },
+      "voiceProfiles": {
+        "title": "Voces guardadas",
+        "none": "Sin perfil guardado",
+        "character": "Voz del personaje · Guarda voces en Narración",
+        "speaker": "Hablante",
+        "narrator": "Narrador del proyecto",
+        "name": "Nombre de la voz",
+        "hint": "Guarda esta voz y el idioma ({{language}}) para otros cortos en este navegador. Con clave propia, el modelo deduce el idioma del texto.",
+        "failed": "No se pudieron cargar las voces. Vuelve a abrir el estudio."
+      },
       "board": {
         "play": "Reproducir guion gráfico",
         "title": "Guion gráfico",

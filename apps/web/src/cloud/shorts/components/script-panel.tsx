@@ -28,6 +28,7 @@ import { newShortShot, type ScriptMode, type ShortProject, type ShortProjectShot
 import type { Question } from "./ask-dialog";
 import { StoryboardPreview } from "./storyboard-preview";
 import { ShortCast, ShotCast } from "./short-cast";
+import { VoiceProfileSelect } from "./voice-profiles";
 import { recordShotMedia, selectTake } from "../shot-takes";
 import { ShotHistory } from "./shot-history";
 
@@ -442,7 +443,7 @@ export function ScriptPanel({
                     const visualRunning = busy && shot.visualStatus === "running";
                     const voiceRunning = busy && shot.voiceStatus === "running";
                     const canAddCaption = Boolean(shot.caption.trim());
-                    const voiceId = shotVoiceId(shot);
+                    const voiceId = shotVoiceId(shot, project);
                     const durations = [...new Set<number>([...SHOT_DURATIONS, shot.durationSec])].sort((a, b) => a - b);
                     const frame = shot.approvedFrame;
                     const animated = shot.visualKind === "video";
@@ -532,6 +533,11 @@ export function ScriptPanel({
                             </div>
                         </div>
 
+                        {project.voiceoverEnabled && canAddCaption && <div className="flex min-w-0 items-center gap-2">
+                            <span className="shrink-0 text-xs text-muted-foreground">{t("cloud.shorts.voiceProfiles.speaker")}</span>
+                            <VoiceProfileSelect cast={project.cast ?? []} value={shot.voiceProfile} speakerId={shot.speakerId} disabled={busy}
+                                onChange={(voiceProfile, speakerId) => updateShot(shot.id, (current) => ({ ...current, voiceProfile, speakerId }))} />
+                        </div>}
                         {project.visualSource !== "library" && project.cast?.length ? <ShotCast cast={project.cast} shot={shot} busy={busy}
                             onToggle={(id, selected) => updateShot(shot.id, (current) => ({
                                 ...current, castOverrides: { ...current.castOverrides, [id]: selected },
@@ -541,7 +547,7 @@ export function ScriptPanel({
                             onChange={(event) => updateShot(shot.id, (current) => ({ ...current, camera: event.target.value }))} />}
 
                         <div className="flex flex-wrap items-center gap-1.5">
-                            {shot.takes?.length ? <ShotHistory shot={shot} busy={busy} onAsk={onAsk}
+                            {shot.takes?.length ? <ShotHistory shot={shot} voiceId={voiceId} busy={busy} onAsk={onAsk}
                                 onSelect={(take) => updateShot(shot.id, (current) => selectTake(current, take))} /> : null}
                             {shot.visualKind === "image" && shot.localAssetId && <Button type="button" variant="outline" size="sm"
                                 aria-pressed={Boolean(frame)} disabled={busy} onClick={() => updateShot(shot.id, (current) => ({

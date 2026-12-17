@@ -1758,6 +1758,16 @@
         "locked": "Return to the original still and unlock it to use a different frame.",
         "replaceCaption": "Restore this voice and replace the current caption?"
       },
+      "voiceProfiles": {
+        "title": "Saved voices",
+        "none": "No saved profile",
+        "character": "Character voice · Save voices in Voiceover",
+        "speaker": "Speaker",
+        "narrator": "Project narrator",
+        "name": "Name this voice",
+        "hint": "Save this preset and language ({{language}}) for other Shorts in this browser. Own-key models infer language from the text.",
+        "failed": "Couldn’t load saved voices. Reopen Shorts to try again."
+      },
       "board": {
         "play": "Preview storyboard",
         "title": "Storyboard",

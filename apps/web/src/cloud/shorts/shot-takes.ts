@@ -20,6 +20,7 @@ export function recordShotMedia(before: ShortProjectShot, after: ShortProjectSho
         }
         takes.unshift(audio ? {
             assetId, createdAt, kind: "audio", text: shot.voiceText ?? shot.caption,
+            voiceUsed: shot.voiceUsed,
             serverAssetId: shot.voiceServerAssetId, durationSec: shot.voiceDurationSec,
         } : {
             assetId, createdAt, kind: shot.visualKind, text: shot === after ? prompt ?? "" : "",
@@ -38,6 +39,7 @@ export function selectTake(shot: ShortProjectShot, take: ShotTake): ShortProject
     if (!canSelectTake(shot, take)) return shot;
     if (take.kind === "audio") return {
         ...shot, voiceLocalAssetId: take.assetId, voiceServerAssetId: take.serverAssetId,
+        voiceUsed: take.voiceUsed, voiceProfile: take.voiceUsed, speakerId: undefined,
         voiceText: take.text, caption: shot.caption.trim() === take.text ? shot.caption : take.text, voiceDurationSec: take.durationSec,
         voiceStatus: "done", voiceError: undefined, voiceJobId: undefined,
     };

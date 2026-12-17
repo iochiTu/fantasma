@@ -19,6 +19,7 @@ import { planCharacterSheet, problemMessage, resolvePickedAsset, saveUploadedSho
 import { inShot } from "../script";
 import { REFERENCE_KINDS, type ShortCharacter, type ShortProject, type ShortProjectShot } from "../store";
 import { ReferenceLibrary } from "./reference-library";
+import { VoiceProfileSelect } from "./voice-profiles";
 import type { Question } from "./ask-dialog";
 
 function Portrait({ id, size }: { id: string; size: string }) {
@@ -90,12 +91,13 @@ export function ShortCast({ project, busy, onUpdate, onAsk }: {
             const next = remove ? members.filter((item) => item.id !== character.id)
                 : previous ? members.map((item) => item.id === character.id ? character : item)
                 : [...members, character];
-            if (!remove && previous?.allShots === character.allShots) return { ...current, cast: next };
+            const reset = remove || previous?.allShots !== character.allShots;
             const shots = current.shots.map((shot) => {
-                if (shot.castOverrides?.[character.id] === undefined) return shot;
+                const speakerId = shot.speakerId === character.id && (remove || !character.voiceProfile) ? undefined : shot.speakerId;
+                if (!reset || shot.castOverrides?.[character.id] === undefined) return { ...shot, speakerId };
                 const castOverrides = { ...shot.castOverrides };
                 delete castOverrides[character.id];
-                return { ...shot, castOverrides };
+                return { ...shot, castOverrides, speakerId };
             });
             return { ...current, cast: next, shots };
         });
@@ -130,7 +132,7 @@ export function ShortCast({ project, busy, onUpdate, onAsk }: {
         {cast.map((member) => <div key={member.id} className="flex items-center gap-2">
             <Portrait id={member.refAssetIds[0]!} size="size-11" />
             <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{member.name} · {t(`cloud.shorts.library.${member.kind ?? "character"}`)}</p>
+                <p className="truncate text-sm font-medium">{member.name} · {t(`cloud.shorts.library.${member.kind ?? "character"}`)}{member.voiceProfile && ` · ${member.voiceProfile.name}`}</p>
                 <p className="text-xs text-muted-foreground">{t("cloud.shorts.cast.summary", {
                     images: member.refAssetIds.length, shots: project.shots.filter((shot) => inShot(shot, member) && !shot.approvedFrame).length,
                 })}</p>
@@ -157,7 +159,8 @@ export function ShortCast({ project, busy, onUpdate, onAsk }: {
         </div> : <form className="flex flex-col gap-2" onSubmit={(event) => {
             event.preventDefault();
             if (disabled || duplicate || !draft.name.trim() || !draft.refAssetIds.length) return;
-            commit({ ...draft, name: draft.name.trim(), description: draft.description.trim() });
+            commit({ ...draft, name: draft.name.trim(), description: draft.description.trim(),
+                voiceProfile: (draft.kind ?? "character") === "character" ? draft.voiceProfile : undefined });
         }}>
             <Select value={draft.kind ?? "character"} disabled={disabled}
                 onValueChange={(kind) => setDraft({ ...draft, kind: kind as ShortCharacter["kind"] })}>
@@ -165,6 +168,11 @@ export function ShortCast({ project, busy, onUpdate, onAsk }: {
                 <SelectContent>{REFERENCE_KINDS.map((kind) =>
                     <SelectItem key={kind} value={kind}>{t(`cloud.shorts.library.${kind}`)}</SelectItem>)}</SelectContent>
             </Select>
+            {(draft.kind ?? "character") === "character" && <>
+                <span className="text-xs text-muted-foreground">{t("cloud.shorts.voiceProfiles.character")}</span>
+                <VoiceProfileSelect value={draft.voiceProfile} disabled={disabled}
+                    onChange={(voiceProfile) => setDraft({ ...draft, voiceProfile })} />
+            </>}
             <Input autoFocus value={draft.name} disabled={disabled} aria-label={t("cloud.shorts.library.name")}
                 placeholder={t("cloud.shorts.library.name")} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
             {duplicate && <p role="alert" className="text-xs text-destructive">{t("cloud.shorts.cast.duplicate")}</p>}

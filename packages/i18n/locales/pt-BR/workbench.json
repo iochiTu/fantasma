@@ -1758,6 +1758,16 @@
         "locked": "Volte à imagem original e desbloqueie para usar outro quadro.",
         "replaceCaption": "Restaurar esta voz e substituir a legenda atual?"
       },
+      "voiceProfiles": {
+        "title": "Vozes salvas",
+        "none": "Sem perfil salvo",
+        "character": "Voz do personagem · Salve vozes em Narração",
+        "speaker": "Locutor",
+        "narrator": "Narrador do projeto",
+        "name": "Nome da voz",
+        "hint": "Salve a voz e o idioma ({{language}}) para outros vídeos neste navegador. Com chave própria, o modelo deduz o idioma pelo texto.",
+        "failed": "Falha ao carregar vozes. Abra o estúdio novamente."
+      },
       "board": {
         "play": "Reproduzir storyboard",
         "title": "Storyboard",

@@ -12,6 +12,8 @@ export type ShotStepStatus = "idle" | "running" | "done" | "failed";
 export type ScriptMode = "ai" | "manual";
 
 export const REFERENCE_KINDS = ["character", "outfit", "location", "product", "style"] as const;
+export type VoiceProfile = { name: string; voice: SpeechVoice; language: string };
+
 export type ShortCharacter = {
     id: string;
     kind?: typeof REFERENCE_KINDS[number];
@@ -19,6 +21,7 @@ export type ShortCharacter = {
     description: string;
     refAssetIds: string[];
     allShots: boolean;
+    voiceProfile?: VoiceProfile;
 };
 
 export type ShortProjectShot = {
@@ -42,6 +45,9 @@ export type ShortProjectShot = {
     voiceDurationSec?: number;
     /** The narration the voice line reads; a different caption needs a new one (shotVoiceId). */
     voiceText?: string;
+    speakerId?: string;
+    voiceProfile?: VoiceProfile;
+    voiceUsed?: VoiceProfile;
     voiceStatus: ShotStepStatus;
     voiceError?: string;
     voiceJobId?: string;
@@ -53,7 +59,7 @@ export type ShotTake = {
     createdAt: string;
     text: string;
 } & (
-    | { kind: "audio"; durationSec?: number }
+    | { kind: "audio"; durationSec?: number; voiceUsed?: VoiceProfile }
     | { kind: "image" | "video"; durationSec: number; motion: StillMotion; approvedFrame?: ShortProjectShot["approvedFrame"] }
 );
 
@@ -94,6 +100,7 @@ export type ShortProject = {
     textModelId?: string;
     voiceoverEnabled: boolean;
     voice: SpeechVoice;
+    voiceProfile?: VoiceProfile;
     crossfadeEnabled: boolean;
     captionsEnabled: boolean;
     captionStyle: CaptionStyle;

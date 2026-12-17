@@ -5,8 +5,8 @@ import { useAssetStore } from "@workbench/stores/use-asset-store";
 import { History, ImageIcon, Mic, Video } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { VOICE_KEYS } from "./voice-profiles";
 import { useAsset } from "../../stories/api";
-import { shotVoiceId } from "../script";
 import { canSelectTake } from "../shot-takes";
 import type { ShortProjectShot, ShotTake } from "../store";
 import type { Question } from "./ask-dialog";
@@ -27,12 +27,16 @@ function TakePreview({ take, label }: { take: ShotTake; label: string }) {
             {formatDate(i18n.language, take.createdAt, { dateStyle: "short", timeStyle: "medium" })}
             {take.durationSec ? ` · ${formatNumber(i18n.language, take.durationSec, { style: "unit", unit: "second", unitDisplay: "short" })}` : null}
         </p>
+        {take.kind === "audio" && take.voiceUsed && <p className="text-xs font-medium">
+            {[take.voiceUsed.name, t(VOICE_KEYS[take.voiceUsed.voice]), take.voiceUsed.language].filter(Boolean).join(" · ")}
+        </p>}
         {take.text && <p className="max-h-28 overflow-auto whitespace-pre-wrap break-words text-xs">{take.text}</p>}
     </div>;
 }
 
-export function ShotHistory({ shot, busy, onSelect, onAsk }: {
+export function ShotHistory({ shot, voiceId, busy, onSelect, onAsk }: {
     shot: ShortProjectShot;
+    voiceId?: string;
     busy: boolean;
     onSelect: (take: ShotTake) => void;
     onAsk: (question: Question) => void;
@@ -41,7 +45,7 @@ export function ShotHistory({ shot, busy, onSelect, onAsk }: {
     const [open, setOpen] = useState(false);
     const [selected, setSelected] = useState<string>();
     const takes = shot.takes ?? [];
-    const currentId = (take: ShotTake) => take.kind === "audio" ? shotVoiceId(shot) : shot.localAssetId;
+    const currentId = (take: ShotTake) => take.kind === "audio" ? voiceId : shot.localAssetId;
     const alternatives = takes.filter((take) => take.assetId !== currentId(take));
     const candidate = alternatives.find((take) => take.assetId === selected) ?? alternatives[0];
     const current = candidate && takes.find((take) => take.assetId === currentId(candidate));

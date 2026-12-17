@@ -167,9 +167,20 @@ export function shotCharacters(project: ShortProject, shot: ShortProjectShot) {
     return { refs, direction };
 }
 
-/** The shot's voice line, unless its narration was changed since that was read. */
-export function shotVoiceId(shot: Pick<ShortProjectShot, "caption" | "voiceText" | "voiceLocalAssetId">): string | undefined {
-    return shot.voiceText === undefined || shot.voiceText === shot.caption.trim() ? shot.voiceLocalAssetId : undefined;
+export function voiceForShot(project: ShortProject, shot: Pick<ShortProjectShot, "speakerId" | "voiceProfile">) {
+    const speaker = shot.speakerId ? project.cast?.find((member) => member.id === shot.speakerId) : undefined;
+    return speaker?.voiceProfile ?? shot.voiceProfile ?? project.voiceProfile
+        ?? { name: "", voice: project.voice, language: project.contentLocale };
+}
+
+/** Only reuse audio that still matches the line and its effective voice. */
+export function shotVoiceId(shot: Pick<ShortProjectShot, "caption" | "voiceText" | "voiceLocalAssetId" | "voiceUsed" | "speakerId" | "voiceProfile">, project?: ShortProject): string | undefined {
+    if (shot.voiceText !== undefined && shot.voiceText !== shot.caption.trim()) return;
+    if (project && shot.voiceUsed) {
+        const { voice, language } = voiceForShot(project, shot);
+        if (shot.voiceUsed.voice !== voice || shot.voiceUsed.language !== language) return;
+    }
+    return shot.voiceLocalAssetId;
 }
 
 export type ScriptProblem = { key: "noShots" } | { key: "shotEmpty"; number: number } | { key: "tooLong"; max: number };

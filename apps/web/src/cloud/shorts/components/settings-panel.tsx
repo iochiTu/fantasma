@@ -1,6 +1,6 @@
 import {
     ASPECT_RATIO_KEYS, CAPTION_POSITIONS, CAPTION_SIZES, RENDER_RESOLUTIONS, SPEECH_VOICES,
-    type AspectRatio, type CaptionPosition, type CaptionSize, type ModelCatalogEntry, type RenderResolution, type SpeechVoice,
+    type AspectRatio, type CaptionPosition, type CaptionSize, type ModelCatalogEntry, type RenderResolution,
 } from "@fantasmai/contracts";
 import type { CanvasAssetInput } from "@infinite-canvas/plugin-sdk";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
@@ -17,18 +17,11 @@ import { ASPECT_CLASS, AssetAudio } from "../../stories/media";
 import { openChannelSettings, useOwnKeyStoryModels, type StoryModelOption } from "../../stories/own-key";
 import { cloudShortModels, isShortsOwnKey, problemMessage, resolvePickedAsset, saveUploadedShortAsset } from "../pipeline";
 import type { ShortProject, VisualSourceMode } from "../store";
+import { ProjectVoices, VOICE_KEYS } from "./voice-profiles";
+import type { Question } from "./ask-dialog";
 
 const ASPECTS: readonly AspectRatio[] = ["9:16", "16:9", "1:1"];
 const VISUAL_SOURCES: readonly VisualSourceMode[] = ["ai-video", "ai-image", "library"];
-
-const VOICE_KEYS = {
-    "calm-woman": "cloud.stories.voices.calmWoman",
-    "wise-woman": "cloud.stories.voices.wiseWoman",
-    "friendly-man": "cloud.stories.voices.friendlyMan",
-    "deep-man": "cloud.stories.voices.deepMan",
-    "patient-man": "cloud.stories.voices.patientMan",
-} as const satisfies Record<SpeechVoice, string>;
-
 const TEXT_COLOR_SWATCHES = ["#FFFFFF", "#FFE600", "#5EEAD4", "#FCA5A5"] as const;
 const OUTLINE_COLOR_SWATCHES = ["#101010", "#1E293B", "#7C2D12", "#312E81"] as const;
 
@@ -45,12 +38,13 @@ const PREVIEW_POS_CLASS: Record<CaptionPosition, string> = {
 };
 
 type SettingsPanelProps = {
+    onAsk: (question: Question) => void;
     project: ShortProject;
     busy: boolean;
     onUpdate: (updater: (current: ShortProject) => ShortProject) => void;
 };
 
-export function SettingsPanel({ project, busy, onUpdate }: SettingsPanelProps) {
+export function SettingsPanel({ project, busy, onUpdate, onAsk }: SettingsPanelProps) {
     const { t } = useTranslation(["workbench", "common", "story"]);
     const ownKey = isShortsOwnKey();
     const ownKeyModels = useOwnKeyStoryModels();
@@ -206,11 +200,15 @@ export function SettingsPanel({ project, busy, onUpdate }: SettingsPanelProps) {
                     <span className="text-xs font-medium text-muted-foreground">{t("cloud.stories.voice.label")}</span>
                     <div className="flex flex-wrap gap-1.5">
                         {SPEECH_VOICES.map((voice) => <button key={voice} type="button" disabled={busy} aria-pressed={project.voice === voice}
-                            onClick={() => onUpdate((current) => ({ ...current, voice }))} className={chipClass(project.voice === voice)}>
+                            onClick={() => onUpdate((current) => ({ ...current, voice, voiceProfile: undefined }))} className={chipClass(project.voice === voice)}>
                             {t(VOICE_KEYS[voice])}
                         </button>)}
                     </div>
                 </div>
+                <ProjectVoices key={project.id} project={project} disabled={busy} onAsk={onAsk}
+                    onChange={(voiceProfile) => onUpdate((current) => ({
+                        ...current, voice: voiceProfile?.voice ?? current.voice, voiceProfile,
+                    }))} />
                 {speechModels.length > 1 ? (
                     <ModelSelect label={t("cloud.shorts.settings.speechModelLabel")} models={speechModels} selected={activeSpeechId} disabled={busy}
                         onChange={(id) => onUpdate((current) => ({ ...current, speechModelId: id }))} />
