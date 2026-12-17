@@ -1764,7 +1764,32 @@
         "styleLabel": "Estilo visual",
         "customStylePlaceholder": "Describe el estilo visual, iluminación o atmósfera...",
         "draftButton": "Redactar guion",
-        "redraftButton": "Regenerar guion"
+        "redraftButton": "Regenerar guion",
+        "modeLabel": "Quién escribe el guion",
+        "mode_ai": "Lo escribe la IA",
+        "mode_manual": "Lo escribo yo",
+        "manualHint": "Pega o escribe tu propio guion y divídelo en tomas, o créalo toma a toma. No se usa IA, así que escribir es gratis.",
+        "topicOptionalLabel": "Tema (opcional)",
+        "manualLabel": "Tu guion",
+        "manualPlaceholder": "Visual: Amanecer sobre tejados tranquilos\nNarración: Las mejores ideas llegan antes del desayuno.\n\nVisual: Vapor que sube de una taza\nNarración: Hazles un hueco.",
+        "manualRules": "Una línea por toma, o una línea en blanco entre tomas. Empieza una línea con «Visual:» para describir la imagen. Las líneas largas se dividen.",
+        "splitSummary_one": "{{count}} toma · unos {{duration}}",
+        "splitSummary_other": "{{count}} tomas · unos {{duration}}",
+        "tooManyShots": "{{count}} tomas son demasiadas. Un corto admite hasta {{max}}.",
+        "splitButton": "Dividir en tomas",
+        "blankButton": "Agregar una toma vacía",
+        "styleManualHint": "Se añade al prompt visual de cada toma.",
+        "replaceTitle": "¿Reemplazar tus tomas actuales?",
+        "replaceBody_one": "Este corto ya tiene {{count}} toma. Al reemplazarla se quitan su texto, visual y voz. Los archivos siguen en Recursos.",
+        "replaceBody_other": "Este corto ya tiene {{count}} tomas. Al reemplazarlas se quitan sus textos, visuales y voces. Los archivos siguen en Recursos.",
+        "replaceAction": "Reemplazar tomas",
+        "appendAction": "Agregar al final",
+        "redraftTitle": "¿Que la IA escriba un guion nuevo?",
+        "redraftBody_one": "El guion nuevo reemplaza tu toma actual, con su texto, visual y voz. Los archivos siguen en Recursos.",
+        "redraftBody_other": "El guion nuevo reemplaza tus {{count}} tomas, con sus textos, visuales y voces. Los archivos siguen en Recursos.",
+        "topicReplaceTitle": "¿Reemplazar tu tema?",
+        "topicReplaceBody": "Escribiste «{{current}}». ¿Reemplazarlo por «{{topic}}»?",
+        "topicReplaceAction": "Reemplazar tema"
       },
       "shots": {
         "title": "Tomas y escenas",
@@ -1781,7 +1806,7 @@
         "moveDown": "Bajar toma",
         "remove": "Eliminar toma",
         "promptLabel": "Prompt visual",
-        "promptPlaceholder": "Descripción visual de la escena para la IA...",
+        "promptPlaceholder": "Describe la imagen, o déjalo vacío para mostrar la narración...",
         "captionLabel": "Subtítulo y narración",
         "captionPlaceholder": "Texto hablado y subtítulo incrustado...",
         "makeVisual": "Crear visual",
@@ -1790,7 +1815,9 @@
         "upload": "Subir",
         "makeVoice": "Crear voz",
         "regenVoice": "Rehacer voz",
-        "add": "Agregar toma"
+        "add": "Agregar toma",
+        "emptyManual": "Aún no hay tomas. Divide tu guion arriba o agrega una toma vacía.",
+        "lengthLabel": "Duración de la toma"
       },
       "settings": {
         "visualsTitle": "Video y visuales",
@@ -1863,7 +1890,29 @@
         "assetUnavailable": "No se pudo encontrar ese recurso en tu Biblioteca.",
         "unsupportedFileType": "Ese tipo de archivo no es compatible aquí.",
         "bgmTooLarge": "La música de fondo debe pesar 20 MB o menos para renderizar en servidor.",
-        "tooLong": "La duración total no puede superar los {{max}} segundos."
+        "tooLong": "La duración total no puede superar los {{max}} segundos.",
+        "noShots": "Escribe o agrega primero al menos una toma.",
+        "shotEmpty": "La toma {{number}} está vacía. Ponle narración o un prompt visual, o elimínala."
+      },
+      "feed": {
+        "title": "Temas y noticias",
+        "hint": "Elegidos por Fantasmai. Pulsa uno para usarlo como tema.",
+        "refresh": "Buscar novedades",
+        "hide": "Ocultar temas y noticias",
+        "failed": "No se pudieron cargar los temas y las noticias.",
+        "empty": "Ahora mismo no hay nada. Aquí aparecerán temas, noticias e ideas nuevos.",
+        "filter": "Mostrar",
+        "kinds": {
+          "trend": "Tendencia",
+          "news": "Noticia",
+          "idea": "Idea",
+          "update": "Novedad"
+        },
+        "new": "Nuevo",
+        "newCount": "Nuevos: {{count}}",
+        "use": "Usar como tema",
+        "useTitle": "Usar «{{title}}» como tema",
+        "readMore": "Leer más"
       }
     }
   },

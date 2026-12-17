@@ -8,13 +8,13 @@ import type { ReportReason } from "./safety";
 /**
  * The admin portal (apps/admin) and its routes (/v1/admin/*, apps/api/src/admin.ts). Staff sign in like
  * everyone else; an account's role decides what it may do there. Operators run support (read everything,
- * suspend accounts, cancel jobs, close reports); admins also adjust credits and name staff.
+ * suspend accounts, cancel jobs, close reports); admins also adjust credits, name staff and publish to everyone.
  */
 export const STAFF_ROLES = ["admin", "operator"] as const;
 export const staffRoleSchema = z.enum(STAFF_ROLES);
 export type StaffRole = z.infer<typeof staffRoleSchema>;
 
-export const ADMIN_PERMISSIONS = ["read", "suspend", "cancel_jobs", "reports", "credits", "roles", "revoke", "refund", "models"] as const;
+export const ADMIN_PERMISSIONS = ["read", "suspend", "cancel_jobs", "reports", "credits", "roles", "revoke", "refund", "models", "feed"] as const;
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];
 
 export const ROLE_PERMISSIONS: Record<StaffRole, readonly AdminPermission[]> = {
@@ -230,7 +230,7 @@ export type AdminReport = {
     refundableCredits?: number;
 };
 
-export const ADMIN_ACTIONS = ["credits.adjust", "user.suspend", "user.unsuspend", "user.role", "job.cancel", "report.resolve", "report.dismiss", "asset.remove", "key.revoke", "purchase.refund", "report.refund", "model.toggle"] as const;
+export const ADMIN_ACTIONS = ["credits.adjust", "user.suspend", "user.unsuspend", "user.role", "job.cancel", "report.resolve", "report.dismiss", "asset.remove", "key.revoke", "purchase.refund", "report.refund", "model.toggle", "feed.create", "feed.update", "feed.remove"] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 
 export type AdminAuditEntry = {

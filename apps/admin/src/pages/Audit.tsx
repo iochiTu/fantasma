@@ -17,6 +17,9 @@ const ACTION_KEYS: Record<AdminAction, string> = {
     "report.refund": "reportRefund",
     "model.toggle": "modelToggle",
     "asset.remove": "assetRemove",
+    "feed.create": "feedCreate",
+    "feed.update": "feedUpdate",
+    "feed.remove": "feedRemove",
 };
 
 export function AuditPage() {
@@ -63,6 +66,7 @@ export function AuditRows({ entries, hideTarget }: { entries: AdminAuditEntry[];
         if (typeof d.note === "string") lines.push(t("audit.detail.note", { note: d.note }));
         if (typeof d.enabled === "boolean") lines.push(t(d.enabled ? "audit.detail.enabled" : "audit.detail.disabled"));
         if (typeof d.modelId === "string") lines.push(t("audit.detail.model", { model: d.modelId }));
+        if (typeof d.title === "string") lines.push(t("audit.detail.title", { title: d.title }));
         return lines;
     };
     return (

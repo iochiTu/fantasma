@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
-    ADMIN_ACTIONS, ADMIN_REPORT_STATUSES, TEXT_PURPOSES, REPORT_REASONS, ADMIN_USAGE_GROUPS, GENERATION_STATUSES, JOB_KINDS, MAX_ADMIN_RANGE_DAYS, ROLE_PERMISSIONS, adminCreditAdjustmentSchema,
+    ADMIN_ACTIONS, ADMIN_FEED_STATUSES, ADMIN_REPORT_STATUSES, adminFeedItemInputSchema, TEXT_PURPOSES, REPORT_REASONS, ADMIN_USAGE_GROUPS, GENERATION_STATUSES, JOB_KINDS, MAX_ADMIN_RANGE_DAYS, ROLE_PERMISSIONS, adminCreditAdjustmentSchema,
     adminReportDecisionSchema, adminRoleSchema, adminSuspendSchema,
-    type AdminAction, type AdminApiKey, type AdminAuditEntry, type AdminDay, type AdminJob, type AdminMe, type AdminOverview, type AdminPage, type AdminPermission,
+    type AdminAction, type AdminApiKey, type AdminAuditEntry, type AdminDay, type AdminFeedItem, type AdminFeedStatus, type AdminJob, type AdminMe, type AdminOverview, type AdminPage, type AdminPermission,
     type AdminPurchase, type AdminReport, type AdminSystem, type AdminTextRequest, type AdminUsage, type AdminUsageGroup, type AdminUsageRow, type AdminUserDetail,
     type AdminUserStatus, type AdminUserSummary, type StaffRole,
 } from "@fantasmai/contracts";
@@ -13,6 +13,7 @@ import { baseBlobStore } from "./cleanup";
 import type { ApiConfig } from "./config";
 import type { Database, Row, Sql } from "./db";
 import { ApiError } from "./errors";
+import { feedStatusSql, saveFeedItem, toAdminFeedItem } from "./feed";
 import type { Signer } from "./serialize";
 import type { Services } from "./services";
 import { spendCheck } from "./spend";
@@ -505,6 +506,17 @@ export class AdminStore {
             [`aa_${randomUUID()}`, actorId, action, target.userId ?? null, target.id ?? null, JSON.stringify(details), iso(this.now())]);
     }
 
+    /** Everything staff published or scheduled, by publish time. */
+    async feed(filter: { status?: AdminFeedStatus; id?: string; cursor?: string; limit: number }): Promise<AdminPage<AdminFeedItem>> {
+        const where = new Where([iso(this.now())]).add("f.id = ?", filter.id).add(`${feedStatusSql("$1")} = ?`, filter.status);
+        const after = decodePair(filter.cursor);
+        if (after) where.raw(`(f.publish_at, f.id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
+        const rows = await this.all(this.db, `SELECT f.*, ${feedStatusSql("$1")} AS status, u.email AS created_by_email FROM feed_items f JOIN users u ON u.id = f.created_by
+            ${where} ORDER BY f.publish_at DESC, f.id DESC LIMIT ${where.param(filter.limit + 1)}`, where.params);
+        const page = rows.slice(0, filter.limit), last = page.at(-1);
+        return { items: page.map(toAdminFeedItem), nextCursor: rows.length > filter.limit && last ? pairCursor(last.publish_at, last.id) : null };
+    }
+
     /** Adds a staff adjustment to the ledger. Refused if it would take the balance below zero. */
     async adjustCredits(actorId: string, userId: string, delta: number, note: string): Promise<"ok" | "exceeds_balance"> {
         return this.db.transaction(async (tx) => {
@@ -903,6 +915,38 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
             if (!result.rowCount) throw new ApiError("VALIDATION_FAILED");
             await admin.record(tx, c.get("user").id, "report.refund", { userId: String(report.user_id), id: entryId },
                 { reportId: id, jobId: report.id, delta: report.charged_credits });
+        });
+        return c.json({ ok: true });
+    });
+
+    // ── Published content ────────────────────────────────────────────────────
+
+    routes.get("/v1/admin/feed", async (c) => c.json(await admin.feed({
+        status: oneOf(ADMIN_FEED_STATUSES, c.req.query("status"), "status"), cursor: c.req.query("cursor"), limit: pageLimit(c),
+    })));
+
+    /** Creates an item, or changes the one in the path, and answers with it as it now is. */
+    const saveFeed = async (c: Context<AdminEnv>, existing?: string) => {
+        need(c, "feed");
+        const input = adminFeedItemInputSchema.parse(await body(c));
+        const actorId = c.get("user").id;
+        const id = await database.transaction(async (tx) => {
+            const saved = await saveFeedItem(tx, input, { id: existing, actorId, now: now() });
+            await admin.record(tx, actorId, existing ? "feed.update" : "feed.create", { id: saved }, { kind: input.kind, title: input.title });
+            return saved;
+        });
+        return (await admin.feed({ id, limit: 1 })).items[0]!;
+    };
+    routes.post("/v1/admin/feed", bodyLimit({ maxSize: 16 * 1024 }), async (c) => c.json(await saveFeed(c), 201));
+    routes.put("/v1/admin/feed/:id", bodyLimit({ maxSize: 16 * 1024 }), async (c) => c.json(await saveFeed(c, c.req.param("id"))));
+
+    routes.delete("/v1/admin/feed/:id", async (c) => {
+        need(c, "feed");
+        const id = c.req.param("id");
+        await database.transaction(async (tx) => {
+            const [removed] = (await tx.query("DELETE FROM feed_items WHERE id = $1 RETURNING kind, title", [id])).rows;
+            if (!removed) throw new ApiError("NOT_FOUND");
+            await admin.record(tx, c.get("user").id, "feed.remove", { id }, { kind: removed.kind, title: removed.title });
         });
         return c.json({ ok: true });
     });

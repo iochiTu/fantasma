@@ -179,7 +179,7 @@ export function SettingsPanel({ project, busy, onUpdate }: SettingsPanelProps) {
                 <ModelSelect label={t("cloud.shorts.settings.textModelLabel")} models={textModels} selected={activeTextId} disabled={busy}
                     onChange={(id) => onUpdate((current) => ({ ...current, textModelId: id }))} />
             ) : null}
-            {ownKey && ((project.visualSource === "ai-video" && !videoModels.length) || (project.visualSource === "ai-image" && !imageModels.length) || !textModels.length) ? (
+            {ownKey && ((project.visualSource === "ai-video" && !videoModels.length) || (project.visualSource === "ai-image" && !imageModels.length) || (project.scriptMode !== "manual" && !textModels.length)) ? (
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <span>{t("cloud.ownKey.needModel")}</span>
                     <Button type="button" size="sm" variant="outline" onClick={openChannelSettings}>{t("cloud.ownKey.configureKeys")}</Button>

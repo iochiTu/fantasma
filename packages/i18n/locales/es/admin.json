@@ -23,7 +23,9 @@
     "purchases": "Compras",
     "jobs": "Generaciones",
     "text": "Solicitudes de texto",
-    "audit": "Acciones del equipo"
+    "audit": "Acciones del equipo",
+    "publish": "Publicar",
+    "feed": "Temas y noticias"
   },
   "signIn": {
     "title": "Acceso del equipo",
@@ -452,7 +454,10 @@
       "keyRevoke": "Acceso revocado",
       "purchaseRefund": "Reembolso solicitado",
       "reportRefund": "Créditos devueltos",
-      "modelToggle": "Disponibilidad del modelo modificada"
+      "modelToggle": "Disponibilidad del modelo modificada",
+      "feedCreate": "Publicó un elemento",
+      "feedUpdate": "Cambió un elemento publicado",
+      "feedRemove": "Quitó un elemento publicado"
     },
     "detail": {
       "delta": "{{delta}} créditos",
@@ -461,7 +466,8 @@
       "role": "{{from}} → {{to}}",
       "model": "Modelo: {{model}}",
       "enabled": "Activado",
-      "disabled": "Desactivado"
+      "disabled": "Desactivado",
+      "title": "Título: {{title}}"
     },
     "filters": {
       "actor": "Id de la cuenta del personal",
@@ -515,7 +521,9 @@
     "self": "No puedes hacer esto con tu propia cuenta.",
     "built_in_admin": "Este administrador viene de la configuración de la API y no se puede cambiar aquí.",
     "required": "Rellena este campo.",
-    "invalid": "Este valor no es válido."
+    "invalid": "Este valor no es válido.",
+    "END_BEFORE_START": "El final debe ser posterior a la publicación.",
+    "url": "Usa un enlace completo que empiece por https://."
   },
   "ops": {
     "revoke": "Revocar acceso",
@@ -584,5 +592,53 @@
     "export": "Exportar CSV",
     "exporting": "Exportando…",
     "exportHint": "Las filas que coinciden con estos filtros, de la más reciente a la más antigua, hasta 5000. Con ids de cuenta, sin correos ni prompts."
+  },
+  "feed": {
+    "title": "Temas y noticias",
+    "subtitle": "Tendencias, noticias, ideas y novedades que la gente ve junto al Estudio de Cortos en la web. Al pulsar una, se rellena su tema.",
+    "new": "Nuevo elemento",
+    "edit": "Editar elemento",
+    "publish": "Publicar",
+    "schedule": "Programar",
+    "remove": "Quitar",
+    "removeInfo": "«{{title}}» desaparecerá del Estudio de Cortos de todos y no se podrá recuperar. Si solo quieres terminarlo, edita su fecha de fin.",
+    "empty": "Todavía no hay nada publicado. Añade el primer elemento y la gente lo verá en su Estudio de Cortos.",
+    "topicIs": "Tema: {{topic}}",
+    "noTopic": "Solo para leer, no rellena ningún tema",
+    "status": {
+      "live": "Visible",
+      "scheduled": "Programado",
+      "expired": "Terminado"
+    },
+    "kinds": {
+      "trend": "Tendencia",
+      "news": "Noticia",
+      "idea": "Idea",
+      "update": "Novedad del producto"
+    },
+    "columns": {
+      "status": "Estado",
+      "item": "Elemento",
+      "kind": "Tipo",
+      "language": "Idioma",
+      "publish": "Se publica",
+      "expire": "Termina",
+      "by": "Añadido por",
+      "actions": "Acciones"
+    },
+    "form": {
+      "title": "Título",
+      "summary": "Texto breve (opcional)",
+      "topic": "Tema que rellena (opcional)",
+      "topicHint": "Si lo dejas vacío, el título será el tema.",
+      "topicHintUpdate": "Si lo dejas vacío, esta novedad solo se puede leer.",
+      "url": "Enlace para leer más (opcional)",
+      "language": "Quién lo ve",
+      "everyone": "Todos",
+      "publishAt": "Publicar el (opcional)",
+      "publishHint": "Vacío: ahora mismo. Las horas son de {{timeZone}}.",
+      "expiresAt": "Termina el (opcional)",
+      "expireHint": "Vacío: se queda hasta que lo quites."
+    }
   }
 }

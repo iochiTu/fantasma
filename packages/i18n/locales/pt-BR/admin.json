@@ -23,7 +23,9 @@
     "purchases": "Compras",
     "jobs": "Gerações",
     "text": "Solicitações de texto",
-    "audit": "Ações da equipe"
+    "audit": "Ações da equipe",
+    "publish": "Publicar",
+    "feed": "Temas e notícias"
   },
   "signIn": {
     "title": "Acesso da equipe",
@@ -452,7 +454,10 @@
       "keyRevoke": "Acesso revogado",
       "purchaseRefund": "Reembolso solicitado",
       "reportRefund": "Créditos devolvidos",
-      "modelToggle": "Disponibilidade do modelo alterada"
+      "modelToggle": "Disponibilidade do modelo alterada",
+      "feedCreate": "Publicou um item",
+      "feedUpdate": "Alterou um item publicado",
+      "feedRemove": "Removeu um item publicado"
     },
     "detail": {
       "delta": "{{delta}} créditos",
@@ -461,7 +466,8 @@
       "role": "{{from}} → {{to}}",
       "model": "Modelo: {{model}}",
       "enabled": "Ativado",
-      "disabled": "Desativado"
+      "disabled": "Desativado",
+      "title": "Título: {{title}}"
     },
     "filters": {
       "actor": "Id da conta da equipe",
@@ -515,7 +521,9 @@
     "self": "Você não pode fazer isso com a sua própria conta.",
     "built_in_admin": "Este administrador vem das configurações da API e não pode ser alterado aqui.",
     "required": "Preencha este campo.",
-    "invalid": "Este valor não é válido."
+    "invalid": "Este valor não é válido.",
+    "END_BEFORE_START": "O término precisa ser depois da publicação.",
+    "url": "Use um link completo que comece com https://."
   },
   "ops": {
     "revoke": "Revogar acesso",
@@ -584,5 +592,53 @@
     "export": "Exportar CSV",
     "exporting": "Exportando…",
     "exportHint": "As linhas que correspondem a estes filtros, das mais recentes às mais antigas, até 5.000. Com ids de conta, sem e-mails nem prompts."
+  },
+  "feed": {
+    "title": "Temas e notícias",
+    "subtitle": "Tendências, notícias, ideias e novidades que as pessoas veem ao lado do Estúdio de Shorts na web. Clicar em uma preenche o tema.",
+    "new": "Novo item",
+    "edit": "Editar item",
+    "publish": "Publicar",
+    "schedule": "Agendar",
+    "remove": "Remover",
+    "removeInfo": "“{{title}}” some do Estúdio de Shorts de todos e não pode ser recuperado. Para só encerrar, edite a data de término.",
+    "empty": "Nada publicado ainda. Adicione o primeiro item e as pessoas o verão no Estúdio de Shorts.",
+    "topicIs": "Tema: {{topic}}",
+    "noTopic": "Só para ler, não preenche nenhum tema",
+    "status": {
+      "live": "No ar",
+      "scheduled": "Agendado",
+      "expired": "Encerrado"
+    },
+    "kinds": {
+      "trend": "Tendência",
+      "news": "Notícia",
+      "idea": "Ideia",
+      "update": "Novidade do produto"
+    },
+    "columns": {
+      "status": "Status",
+      "item": "Item",
+      "kind": "Tipo",
+      "language": "Idioma",
+      "publish": "Publicação",
+      "expire": "Término",
+      "by": "Adicionado por",
+      "actions": "Ações"
+    },
+    "form": {
+      "title": "Título",
+      "summary": "Texto curto (opcional)",
+      "topic": "Tema que ele preenche (opcional)",
+      "topicHint": "Se ficar vazio, o título vira o tema.",
+      "topicHintUpdate": "Se ficar vazio, esta novidade é só para ler.",
+      "url": "Link para ler mais (opcional)",
+      "language": "Quem vê",
+      "everyone": "Todos",
+      "publishAt": "Publicar em (opcional)",
+      "publishHint": "Vazio: agora mesmo. Os horários são de {{timeZone}}.",
+      "expiresAt": "Termina em (opcional)",
+      "expireHint": "Vazio: fica até você remover."
+    }
   }
 }

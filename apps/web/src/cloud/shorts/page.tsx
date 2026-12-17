@@ -1,25 +1,32 @@
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
+import { Sheet, SheetContent, SheetTitle } from "@workbench/components/ui/sheet";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
-import { Loader2, Play, Plus, Square } from "lucide-react";
+import { Loader2, Newspaper, Play, Plus, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { openBuyCredits } from "../billing";
 import { useCredits } from "../credits";
+import { AskDialog, type Question } from "./components/ask-dialog";
+import { FeedPanel } from "./components/feed-panel";
 import { PreviewPanel } from "./components/preview-panel";
-import { ScriptPanel } from "./components/script-panel";
+import { ScriptPanel, TOPIC_FIELD_ID } from "./components/script-panel";
 import { SettingsPanel } from "./components/settings-panel";
+import { useFeed } from "./feed";
 import {
     draftProjectScript, estimateShortCredits, generateShotVisual, generateShotVoice, isShortsOwnKey,
-    problemMessage, renderProjectVideo, runFullShortPipeline, type PipelineProgress,
+    problemMessage, renderProjectVideo, runFullShortPipeline, scriptProblemMessage, type PipelineProgress,
 } from "./pipeline";
+import { fillTopic, scriptProblem, topicIsTyped } from "./script";
 import {
     createShortProject, deleteShortProject, patchShortProject, useShortProject, useShortProjects, type ShortProject,
 } from "./store";
 
 const IDLE_PROGRESS: PipelineProgress = { phase: "idle", stepLabel: "", progress: 0 };
+/** "off" once the user has hidden the sidebar with topics and news. */
+const FEED_KEY = "fantasmai:shorts-feed";
 
 function useIsDesktopGrid() {
     const [isDesktop, setIsDesktop] = useState(
@@ -48,6 +55,12 @@ export function ShortsRoute() {
     const [progress, setProgress] = useState<PipelineProgress>(IDLE_PROGRESS);
     const [busy, setBusy] = useState(false);
     const [mobileTab, setMobileTab] = useState("script");
+    const [question, setQuestion] = useState<Question | null>(null);
+    /** The topics and news sidebar: beside the studio on wide screens, a drawer on narrow ones. */
+    const [feedShown, setFeedShown] = useState(() => localStorage.getItem(FEED_KEY) !== "off");
+    const [feedDrawer, setFeedDrawer] = useState(false);
+    const feedBeside = !ownKey && isDesktop && feedShown;
+    const feed = useFeed(!ownKey, feedBeside || feedDrawer);
     const runAbortRef = useRef<AbortController | null>(null);
     const creatingInitialRef = useRef(false);
 
@@ -133,12 +146,36 @@ export function ShortsRoute() {
         </div>;
     }
 
-    const canStartFull = Boolean(project.topic.trim() || project.shots.length);
+    const problem = scriptProblem(project);
+    const canStartFull = !problem && Boolean(project.topic.trim() || project.shots.length);
+
+    /** Puts a suggested topic in the field, asking first when it would replace the user's own words. */
+    const suggestTopic = (text: string) => {
+        const fill = () => {
+            updateProject((current) => fillTopic(current, text));
+            setMobileTab("script");
+            requestAnimationFrame(() => document.getElementById(TOPIC_FIELD_ID)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+        };
+        if (!topicIsTyped(project) || project.topic.trim() === text) return fill();
+        setQuestion({
+            title: t("cloud.shorts.script.topicReplaceTitle"),
+            body: t("cloud.shorts.script.topicReplaceBody", { current: project.topic.trim().slice(0, 200), topic: text }),
+            actions: [{ label: t("cloud.shorts.script.topicReplaceAction"), run: fill }],
+        });
+    };
+
+    const showFeed = (shown: boolean) => {
+        if (!isDesktop) return setFeedDrawer(shown);
+        setFeedShown(shown);
+        localStorage.setItem(FEED_KEY, shown ? "on" : "off");
+    };
 
     const scriptNode = <ScriptPanel
         project={project}
         busy={busy}
         onUpdate={updateProject}
+        onAsk={setQuestion}
+        onFillTopic={suggestTopic}
         onDraftScript={() => void runTask(async (signal) => {
             await draftProjectScript(project.id, { signal, onProgress: setProgress });
             setProgress(IDLE_PROGRESS);
@@ -166,64 +203,87 @@ export function ShortsRoute() {
         })}
     />;
 
-    return <div className="studio-surface h-full overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 p-4 sm:p-6">
-            <header className="flex flex-wrap items-start justify-between gap-4">
-                <div className="flex flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <h1 className="studio-title">{t("cloud.shorts.title")}</h1>
-                        <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs text-muted-foreground">
-                            {t(ownKey ? "cloud.shorts.modeOwnKey" : "cloud.shorts.modeCloudMcp")}
-                        </span>
+    return <div className="studio-surface flex h-full">
+        <div className="@container h-full min-w-0 flex-1 overflow-y-auto">
+            <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 p-4 sm:p-6">
+                <header className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="flex flex-col gap-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h1 className="studio-title">{t("cloud.shorts.title")}</h1>
+                            <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs text-muted-foreground">
+                                {t(ownKey ? "cloud.shorts.modeOwnKey" : "cloud.shorts.modeCloudMcp")}
+                            </span>
+                        </div>
+                        <p className="text-sm text-muted-foreground">{t("cloud.shorts.subtitle")}</p>
                     </div>
-                    <p className="text-sm text-muted-foreground">{t("cloud.shorts.subtitle")}</p>
-                </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                    {estimate ? <span className="text-xs text-muted-foreground">
-                        {t("cloud.shorts.estimatedCost", { credits: t("common:credits.amount", { count: estimate.total }) })}
-                    </span> : null}
-                    {shortOfCredits ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>
-                        {t("common:credits.buyAction")}
-                    </Button> : null}
-                    <Button type="button" variant="outline" disabled={busy} onClick={() => void handleNew()}>
-                        <Plus className="size-4" aria-hidden />
-                        {t("cloud.shorts.newShort")}
-                    </Button>
-                    {busy ? <Button type="button" variant="destructive" onClick={() => runAbortRef.current?.abort()}>
-                        <Square className="size-4" aria-hidden />
-                        {t("cloud.shorts.stopPipeline")}
-                    </Button> : <Button type="button" disabled={!canStartFull || shortOfCredits} onClick={() => {
-                        setMobileTab("preview");
-                        void runTask(async (signal) => {
-                            await runFullShortPipeline(project.id, { signal, onProgress: setProgress });
-                            toast.success(t("cloud.shorts.preview.finishedToast"), workbenchMessageOptions.success);
-                        });
-                    }}>
-                        <Play className="size-4" aria-hidden />
-                        {t("cloud.shorts.generateButton")}
-                    </Button>}
-                </div>
-            </header>
+                    <div className="flex flex-wrap items-center gap-2">
+                        {estimate ? <span className="text-xs text-muted-foreground">
+                            {t("cloud.shorts.estimatedCost", { credits: t("common:credits.amount", { count: estimate.total }) })}
+                        </span> : null}
+                        {ownKey || feedBeside ? null : <Button type="button" variant="outline" onClick={() => showFeed(true)}>
+                            <Newspaper className="size-4" aria-hidden />
+                            {t("cloud.shorts.feed.title")}
+                            {feed.unseen.size ? <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none font-medium text-primary-foreground">
+                                {t("cloud.shorts.feed.newCount", { count: feed.unseen.size })}
+                            </span> : null}
+                        </Button>}
+                        {shortOfCredits ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>
+                            {t("common:credits.buyAction")}
+                        </Button> : null}
+                        <Button type="button" variant="outline" disabled={busy} onClick={() => void handleNew()}>
+                            <Plus className="size-4" aria-hidden />
+                            {t("cloud.shorts.newShort")}
+                        </Button>
+                        {busy ? <Button type="button" variant="destructive" onClick={() => runAbortRef.current?.abort()}>
+                            <Square className="size-4" aria-hidden />
+                            {t("cloud.shorts.stopPipeline")}
+                        </Button> : <Button type="button" disabled={!canStartFull || shortOfCredits} onClick={() => {
+                            setMobileTab("preview");
+                            void runTask(async (signal) => {
+                                await runFullShortPipeline(project.id, { signal, onProgress: setProgress });
+                                toast.success(t("cloud.shorts.preview.finishedToast"), workbenchMessageOptions.success);
+                            });
+                        }}>
+                            <Play className="size-4" aria-hidden />
+                            {t("cloud.shorts.generateButton")}
+                        </Button>}
+                    </div>
+                    {problem && !busy ? <p className="w-full text-xs text-muted-foreground sm:text-right">{scriptProblemMessage(problem)}</p> : null}
+                </header>
 
-            {isDesktop ? (
-                <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)_minmax(0,0.95fr)]">
-                    {scriptNode}
-                    {settingsNode}
-                    {previewNode}
-                </div>
-            ) : (
-                <Tabs value={mobileTab} onValueChange={setMobileTab} className="gap-4">
-                    <TabsList className="grid w-full grid-cols-3">
-                        <TabsTrigger value="script">{t("cloud.shorts.tabs.script")}</TabsTrigger>
-                        <TabsTrigger value="settings">{t("cloud.shorts.tabs.settings")}</TabsTrigger>
-                        <TabsTrigger value="preview">{t("cloud.shorts.tabs.preview")}</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="script">{scriptNode}</TabsContent>
-                    <TabsContent value="settings">{settingsNode}</TabsContent>
-                    <TabsContent value="preview">{previewNode}</TabsContent>
-                </Tabs>
-            )}
+                {isDesktop ? (
+                    // Three columns where they fit beside the sidebar, else the preview above the settings in a second one.
+                    <div className="grid grid-cols-2 items-start gap-5 @[60rem]:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)_minmax(0,0.95fr)]">
+                        {scriptNode}
+                        <div className="flex min-w-0 flex-col gap-5 @[60rem]:contents">
+                            <div className="order-2 min-w-0 @[60rem]:order-none">{settingsNode}</div>
+                            <div className="min-w-0">{previewNode}</div>
+                        </div>
+                    </div>
+                ) : (
+                    <Tabs value={mobileTab} onValueChange={setMobileTab} className="gap-4">
+                        <TabsList className="grid w-full grid-cols-3">
+                            <TabsTrigger value="script">{t("cloud.shorts.tabs.script")}</TabsTrigger>
+                            <TabsTrigger value="settings">{t("cloud.shorts.tabs.settings")}</TabsTrigger>
+                            <TabsTrigger value="preview">{t("cloud.shorts.tabs.preview")}</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="script">{scriptNode}</TabsContent>
+                        <TabsContent value="settings">{settingsNode}</TabsContent>
+                        <TabsContent value="preview">{previewNode}</TabsContent>
+                    </Tabs>
+                )}
+            </div>
         </div>
+        {feedBeside ? <aside aria-label={t("cloud.shorts.feed.title")} className="h-full w-76 shrink-0 overflow-y-auto border-l border-border bg-background">
+            <FeedPanel feed={feed} busy={busy} onPick={suggestTopic} onHide={() => showFeed(false)} />
+        </aside> : null}
+        <Sheet open={feedDrawer} onOpenChange={setFeedDrawer}>
+            <SheetContent aria-describedby={undefined} className="overflow-y-auto">
+                <SheetTitle className="sr-only">{t("cloud.shorts.feed.title")}</SheetTitle>
+                <FeedPanel feed={feed} busy={busy} onPick={(topic) => { setFeedDrawer(false); suggestTopic(topic); }} />
+            </SheetContent>
+        </Sheet>
+        <AskDialog question={question} onClose={() => setQuestion(null)} />
     </div>;
 }

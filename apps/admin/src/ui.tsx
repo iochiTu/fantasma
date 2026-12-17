@@ -243,8 +243,8 @@ export function Badge({ tone = "neutral", children, title }: { tone?: Tone; chil
 }
 
 export const STATUS_TONE: Record<string, Tone> = {
-    succeeded: "good", paid: "good", active: "good", resolved: "good",
-    running: "info", queued: "neutral", pending: "neutral", open: "warning",
+    succeeded: "good", paid: "good", active: "good", resolved: "good", live: "good",
+    running: "info", scheduled: "info", queued: "neutral", pending: "neutral", open: "warning",
     failed: "critical", suspended: "critical", refunded: "warning",
     canceled: "neutral", expired: "neutral", dismissed: "neutral", deleted: "neutral",
 };
@@ -265,6 +265,8 @@ export function apiProblem(error: unknown): string {
     if (error instanceof ApiError && error.fields) {
         const code = Object.values(error.fields).flat()[0];
         if (code === "exceeds_balance" || code === "self" || code === "built_in_admin") return i18n.t(`admin:validation.${code}`);
+        if (code === "END_BEFORE_START") return i18n.t("admin:validation.END_BEFORE_START");
+        if ("url" in error.fields) return i18n.t("admin:validation.url");
         if (code === "too_small" || code === "invalid_type") return i18n.t("admin:validation.required");
     }
     return error instanceof Error ? error.message : String(error);

@@ -5,6 +5,7 @@ export * from "./billing";
 export * from "./catalog";
 export * from "./credits";
 export * from "./errors";
+export * from "./feed";
 export * from "./generation";
 export * from "./legal";
 export * from "./push";

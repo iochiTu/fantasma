@@ -23,7 +23,9 @@
     "purchases": "購入",
     "jobs": "生成",
     "text": "テキストリクエスト",
-    "audit": "スタッフの操作"
+    "audit": "スタッフの操作",
+    "publish": "公開",
+    "feed": "トピックとニュース"
   },
   "signIn": {
     "title": "スタッフのサインイン",
@@ -446,7 +448,10 @@
       "keyRevoke": "アクセスを取り消し",
       "purchaseRefund": "支払いの返金を依頼",
       "reportRefund": "ジョブのクレジットを返還",
-      "modelToggle": "モデルの利用可否を変更"
+      "modelToggle": "モデルの利用可否を変更",
+      "feedCreate": "項目を公開",
+      "feedUpdate": "公開項目を変更",
+      "feedRemove": "公開項目を削除"
     },
     "detail": {
       "delta": "{{delta}} クレジット",
@@ -455,7 +460,8 @@
       "role": "{{from}} → {{to}}",
       "model": "モデル：{{model}}",
       "enabled": "オンにした",
-      "disabled": "オフにした"
+      "disabled": "オフにした",
+      "title": "タイトル: {{title}}"
     },
     "filters": {
       "actor": "スタッフのアカウント ID",
@@ -509,7 +515,9 @@
     "self": "自分のアカウントに対してこの操作はできません。",
     "built_in_admin": "この管理者は API の設定によるもので、ここでは変更できません。",
     "required": "入力してください。",
-    "invalid": "この値は無効です。"
+    "invalid": "この値は無効です。",
+    "END_BEFORE_START": "終了日時は公開日時より後にしてください。",
+    "url": "https:// で始まる完全なリンクを入力してください。"
   },
   "ops": {
     "revoke": "アクセスを取り消す",
@@ -576,5 +584,53 @@
     "export": "CSV をエクスポート",
     "exporting": "エクスポート中…",
     "exportHint": "これらの条件に一致する行を新しい順に最大 5,000 行。アカウント ID のみで、メールアドレスやプロンプトは含みません。"
+  },
+  "feed": {
+    "title": "トピックとニュース",
+    "subtitle": "Web のショート動画スタジオの横に表示されるトレンド、ニュース、アイデア、お知らせです。クリックするとトピックに入力されます。",
+    "new": "新しい項目",
+    "edit": "項目を編集",
+    "publish": "公開する",
+    "schedule": "予約する",
+    "remove": "削除",
+    "removeInfo": "「{{title}}」は全員のショート動画スタジオから消え、元に戻せません。終了させるだけなら、終了日時を編集してください。",
+    "empty": "まだ何も公開していません。最初の項目を追加すると、ショート動画スタジオに表示されます。",
+    "topicIs": "トピック: {{topic}}",
+    "noTopic": "読むだけ（トピックは入力されません）",
+    "status": {
+      "live": "公開中",
+      "scheduled": "予約済み",
+      "expired": "終了"
+    },
+    "kinds": {
+      "trend": "トレンド",
+      "news": "ニュース",
+      "idea": "アイデア",
+      "update": "製品のお知らせ"
+    },
+    "columns": {
+      "status": "状態",
+      "item": "項目",
+      "kind": "種類",
+      "language": "言語",
+      "publish": "公開",
+      "expire": "終了",
+      "by": "追加した人",
+      "actions": "操作"
+    },
+    "form": {
+      "title": "タイトル",
+      "summary": "短い説明（任意）",
+      "topic": "入力されるトピック（任意）",
+      "topicHint": "空欄の場合、タイトルがトピックになります。",
+      "topicHintUpdate": "空欄の場合、このお知らせは読むだけになります。",
+      "url": "詳細へのリンク（任意）",
+      "language": "表示する相手",
+      "everyone": "全員",
+      "publishAt": "公開日時（任意）",
+      "publishHint": "空欄ならすぐに公開します。時刻は {{timeZone}} です。",
+      "expiresAt": "終了日時（任意）",
+      "expireHint": "空欄なら削除するまで表示されます。"
+    }
   }
 }

@@ -8,6 +8,8 @@ const CHANNEL = "fantasmai-shorts";
 export type VisualSourceMode = "ai-video" | "ai-image" | "library";
 export type StylePresetId = "cinematic" | "energetic" | "documentary" | "minimal" | "anime" | "custom";
 export type ShotStepStatus = "idle" | "running" | "done" | "failed";
+/** Who writes the script: a text model from the topic, or the user. */
+export type ScriptMode = "ai" | "manual";
 
 export type ShortProjectShot = {
     id: string;
@@ -24,6 +26,8 @@ export type ShortProjectShot = {
     voiceLocalAssetId?: string;
     voiceServerAssetId?: string;
     voiceDurationSec?: number;
+    /** The narration the voice line reads; a different caption needs a new one (shotVoiceId). */
+    voiceText?: string;
     voiceStatus: ShotStepStatus;
     voiceError?: string;
     voiceJobId?: string;
@@ -45,6 +49,12 @@ export type ShortProject = {
     id: string;
     title: string;
     topic: string;
+    /** The topic as a suggestion filled it in, until the user types their own. */
+    filledTopic?: string;
+    /** Left out: "ai". */
+    scriptMode?: ScriptMode;
+    /** The script as the user typed or pasted it, before it was split into shots. */
+    scriptText?: string;
     stylePreset: StylePresetId;
     customStyle: string;
     contentLocale: string;
@@ -233,8 +243,12 @@ export async function createShortProject(locale: string): Promise<ShortProject> 
     return saveShortProject(makeShortProject(locale));
 }
 
+/**
+ * Once the projects are loaded the change shows before this returns: React puts a controlled field back to its old
+ * value when an input event ends without a new one, so a change applied later would lose what was typed.
+ */
 export async function patchShortProject(id: string, updater: (current: ShortProject) => ShortProject): Promise<ShortProject | undefined> {
-    await ensureHydrated();
+    if (!hydrated) await ensureHydrated();
     const current = cache.get(id);
     if (!current) return undefined;
     const candidate = updater(current);

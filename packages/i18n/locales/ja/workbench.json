@@ -1711,7 +1711,29 @@
         "styleLabel": "映像スタイル",
         "customStylePlaceholder": "映像スタイルや照明、雰囲気を入力...",
         "draftButton": "台本を作成",
-        "redraftButton": "台本を再生成"
+        "redraftButton": "台本を再生成",
+        "modeLabel": "台本を書く人",
+        "mode_ai": "AIが書く",
+        "mode_manual": "自分で書く",
+        "manualHint": "自分の台本を貼り付けるか入力してカットに分けるか、1カットずつ作成します。AIは使わないので、台本づくりは無料です。",
+        "topicOptionalLabel": "トピック（任意）",
+        "manualLabel": "あなたの台本",
+        "manualPlaceholder": "映像：静かな屋根に昇る朝日\nナレーション：いいアイデアは朝食の前にやってくる。\n\n映像：カップから立ちのぼる湯気\nナレーション：だから、その時間をつくろう。",
+        "manualRules": "1行で1カット、または空行でカットを区切ります。「映像：」で始まる行は画面の説明になります。長い行は分割されます。",
+        "splitSummary_other": "{{count}} カット · 約 {{duration}}",
+        "tooManyShots": "{{count}} カットは多すぎます。ショート動画は {{max}} カットまでです。",
+        "splitButton": "カットに分ける",
+        "blankButton": "空のカットを追加",
+        "styleManualHint": "各カットの映像プロンプトに追加されます。",
+        "replaceTitle": "現在のカットを置き換えますか？",
+        "replaceBody_other": "このショートにはすでに {{count}} カットあります。置き換えるとテキスト・映像・音声が外れます。ファイルはアセットに残ります。",
+        "replaceAction": "カットを置き換える",
+        "appendAction": "末尾に追加",
+        "redraftTitle": "AIに新しい台本を書かせますか？",
+        "redraftBody_other": "現在の {{count}} カットが、テキスト・映像・音声ごと新しい台本に置き換わります。ファイルはアセットに残ります。",
+        "topicReplaceTitle": "トピックを置き換えますか？",
+        "topicReplaceBody": "入力した「{{current}}」を「{{topic}}」に置き換えますか？",
+        "topicReplaceAction": "トピックを置き換える"
       },
       "shots": {
         "title": "カット一覧",
@@ -1728,7 +1750,7 @@
         "moveDown": "下へ移動",
         "remove": "カットを削除",
         "promptLabel": "映像プロンプト",
-        "promptPlaceholder": "AI生成用のシーン描写...",
+        "promptPlaceholder": "映像の説明。空欄ならナレーションの内容を映します...",
         "captionLabel": "字幕・ナレーション",
         "captionPlaceholder": "読み上げと焼き込み字幕のテキスト...",
         "makeVisual": "映像を生成",
@@ -1737,7 +1759,9 @@
         "upload": "アップロード",
         "makeVoice": "音声を作成",
         "regenVoice": "音声を再生成",
-        "add": "カットを追加"
+        "add": "カットを追加",
+        "emptyManual": "まだカットがありません。上の台本をカットに分けるか、空のカットを追加してください。",
+        "lengthLabel": "カットの長さ"
       },
       "settings": {
         "visualsTitle": "映像と素材",
@@ -1810,7 +1834,29 @@
         "assetUnavailable": "ライブラリからそのアセットを見つけられませんでした。",
         "unsupportedFileType": "このファイル形式には対応していません。",
         "bgmTooLarge": "サーバー書き出し用の BGM ファイルは 20 MB 以下にしてください。",
-        "tooLong": "動画の合計時間は {{max}} 秒以内にしてください。"
+        "tooLong": "動画の合計時間は {{max}} 秒以内にしてください。",
+        "noShots": "先にカットを1つ以上書くか追加してください。",
+        "shotEmpty": "カット {{number}} が空です。ナレーションか映像プロンプトを入力するか、削除してください。"
+      },
+      "feed": {
+        "title": "トピックとニュース",
+        "hint": "Fantasmai が選んだ話題です。クリックするとトピックになります。",
+        "refresh": "新しい項目を確認",
+        "hide": "トピックとニュースを隠す",
+        "failed": "トピックとニュースを読み込めませんでした。",
+        "empty": "今は何もありません。新しいトピック、ニュース、アイデアはここに表示されます。",
+        "filter": "表示",
+        "kinds": {
+          "trend": "トレンド",
+          "news": "ニュース",
+          "idea": "アイデア",
+          "update": "お知らせ"
+        },
+        "new": "新着",
+        "newCount": "新着 {{count}} 件",
+        "use": "トピックに使う",
+        "useTitle": "「{{title}}」をトピックに使う",
+        "readMore": "詳しく読む"
       }
     }
   },

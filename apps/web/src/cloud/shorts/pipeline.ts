@@ -29,8 +29,9 @@ import {
     mcpCancelGeneration, mcpDraftShort, mcpGenerateImage, mcpGenerateSpeech, mcpGenerateVideo, mcpGetGeneration,
     mcpRenderVideo, mcpUploadAudio,
 } from "./mcp-client";
+import { resolveStyleHint, scriptProblem, shotVisualPrompt, shotVoiceId, type ScriptProblem } from "./script";
 import {
-    newShortShot, patchShortProject, readShortProject, type ShortProject, type ShortProjectShot, type ShortRenderRecord, type StylePresetId,
+    newShortShot, patchShortProject, readShortProject, type ShortProject, type ShortProjectShot, type ShortRenderRecord,
 } from "./store";
 
 const WAIT_SEC = 25;
@@ -53,21 +54,14 @@ export type PipelineProgress = {
     error?: string;
 };
 
-export const STYLE_PRESET_PROMPTS: Record<Exclude<StylePresetId, "custom">, string> = {
-    cinematic: "cinematic film photography, rich lighting, natural depth of field, smooth camera motion",
-    energetic: "fast-paced vibrant social media reel, bold framing, dynamic movement, crisp high contrast",
-    documentary: "realistic documentary footage, authentic textures, natural light, grounded storytelling",
-    minimal: "clean minimalist aesthetic, soft diffused light, calm composition, modern editorial look",
-    anime: "stylized Japanese anime visuals, expressive lighting, vivid palette, clean line art",
-};
-
 export function isShortsOwnKey(): boolean {
     return !cloudEnabled || isOwnKeyMode();
 }
 
-export function resolveStyleHint(project: Pick<ShortProject, "stylePreset" | "customStyle">): string | undefined {
-    if (project.stylePreset === "custom") return project.customStyle.trim() || undefined;
-    return STYLE_PRESET_PROMPTS[project.stylePreset];
+export function scriptProblemMessage(problem: ScriptProblem): string {
+    if (problem.key === "shotEmpty") return t("workbench:cloud.shorts.errors.shotEmpty", { number: problem.number });
+    if (problem.key === "tooLong") return t("workbench:cloud.shorts.errors.tooLong", { max: problem.max });
+    return t("workbench:cloud.shorts.errors.noShots");
 }
 
 export function cloudShortModels() {
@@ -168,7 +162,7 @@ export function estimateShortCredits(project: ShortProject): {
                 }) ?? 0;
             }
         }
-        if (project.voiceoverEnabled && shot.caption.trim() && !shot.voiceLocalAssetId && speechModel) {
+        if (project.voiceoverEnabled && shot.caption.trim() && !shotVoiceId(shot) && speechModel) {
             voices += estimateCredits(speechModel, {
                 kind: "audio",
                 modelId: speechModel.id,
@@ -309,7 +303,7 @@ export async function generateShotVisual(
     const project = await requireProject(projectId);
     const shot = project.shots.find((item) => item.id === shotId);
     if (!shot) throw new CloudApiError("NOT_FOUND", t("errors:NOT_FOUND"), 404);
-    const prompt = shot.prompt.trim();
+    const prompt = shotVisualPrompt(project, shot);
     if (!prompt) throw new Error(t("workbench:cloud.shorts.errors.promptRequired"));
 
     const ownKey = isShortsOwnKey();
@@ -510,6 +504,7 @@ export async function generateShotVoice(
             voiceLocalAssetId: assetId,
             ...(serverAssetId ? { voiceServerAssetId: serverAssetId } : {}),
             ...(realDuration ? { voiceDurationSec: Math.round(realDuration * 100) / 100 } : {}),
+            voiceText: text,
             voiceStatus: "done",
             voiceError: undefined,
             voiceJobId: undefined,
@@ -601,7 +596,8 @@ export async function renderProjectVideo(
     const clips = readyShots.map((shot, index) => {
         const asset = libraryAsset(shot.localAssetId!)!;
         const isImage = asset.kind === "image";
-        const voiceId = project.voiceoverEnabled && shot.voiceLocalAssetId && libraryAsset(shot.voiceLocalAssetId) ? shot.voiceLocalAssetId : undefined;
+        const voice = project.voiceoverEnabled ? shotVoiceId(shot) : undefined;
+        const voiceId = voice && libraryAsset(voice) ? voice : undefined;
         const durationSec = isImage
             ? Math.min(60, Math.max(1, shot.durationSec, voiceId && shot.voiceDurationSec ? Math.ceil(shot.voiceDurationSec + 0.4) : 0))
             : (fileDurationSec(asset) ?? shot.durationSec);
@@ -713,7 +709,7 @@ export async function renderProjectVideo(
 
     // Browser cannot encode H.264/AAC here: fall back to Cloud MCP server render when server assets are available.
     const allHaveServerVisuals = readyShots.every((shot) => Boolean(shot.serverAssetId));
-    const allHaveServerVoices = readyShots.every((shot) => !project.voiceoverEnabled || !shot.voiceLocalAssetId || Boolean(shot.voiceServerAssetId));
+    const allHaveServerVoices = readyShots.every((shot) => !project.voiceoverEnabled || !shotVoiceId(shot) || Boolean(shot.voiceServerAssetId));
     if (ownKey || !allHaveServerVisuals || !allHaveServerVoices) {
         throw new BrowserRenderUnsupportedError();
     }
@@ -736,7 +732,7 @@ export async function renderProjectVideo(
 
     const serverClips = readyShots.map((shot, index) => {
         const clip = clips[index]!;
-        const voiceAssetId = project.voiceoverEnabled ? shot.voiceServerAssetId : undefined;
+        const voiceAssetId = project.voiceoverEnabled && shotVoiceId(shot) ? shot.voiceServerAssetId : undefined;
         return {
             assetId: shot.serverAssetId!,
             ...("durationSec" in clip ? { durationSec: clip.durationSec, motion: clip.motion } : {}),
@@ -797,6 +793,8 @@ export async function runFullShortPipeline(
     { signal, onProgress }: { signal: AbortSignal; onProgress: (state: PipelineProgress) => void },
 ): Promise<ShortProject> {
     let project = await requireProject(projectId);
+    const problem = scriptProblem(project);
+    if (problem) throw new Error(scriptProblemMessage(problem));
     if (!project.shots.length) {
         project = await draftProjectScript(projectId, { signal, onProgress });
     }
@@ -813,7 +811,10 @@ export async function runFullShortPipeline(
     }
 
     if (project.voiceoverEnabled) {
-        const missingVoices = project.shots.filter((shot) => shot.caption.trim() && (!shot.voiceLocalAssetId || !libraryAsset(shot.voiceLocalAssetId)));
+        const missingVoices = project.shots.filter((shot) => {
+            const voice = shotVoiceId(shot);
+            return shot.caption.trim() && (!voice || !libraryAsset(voice));
+        });
         for (const [index, shot] of missingVoices.entries()) {
             signal.throwIfAborted();
             const progressAt = 0.54 + (index / Math.max(1, missingVoices.length)) * 0.16;

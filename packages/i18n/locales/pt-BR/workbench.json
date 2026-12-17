@@ -1764,7 +1764,32 @@
         "styleLabel": "Estilo visual",
         "customStylePlaceholder": "Descreva o estilo visual, iluminação ou clima...",
         "draftButton": "Gerar roteiro",
-        "redraftButton": "Gerar roteiro de novo"
+        "redraftButton": "Gerar roteiro de novo",
+        "modeLabel": "Quem escreve o roteiro",
+        "mode_ai": "A IA escreve",
+        "mode_manual": "Eu escrevo",
+        "manualHint": "Cole ou digite seu próprio roteiro e divida em cenas, ou crie cena por cena. Nenhuma IA é usada, então escrever é grátis.",
+        "topicOptionalLabel": "Tema (opcional)",
+        "manualLabel": "Seu roteiro",
+        "manualPlaceholder": "Visual: Nascer do sol sobre telhados tranquilos\nNarração: As melhores ideias chegam antes do café.\n\nVisual: Vapor subindo de uma xícara\nNarração: Então abra espaço para elas.",
+        "manualRules": "Uma linha por cena, ou uma linha em branco entre as cenas. Comece uma linha com “Visual:” para descrever a imagem. Linhas longas são divididas.",
+        "splitSummary_one": "{{count}} cena · cerca de {{duration}}",
+        "splitSummary_other": "{{count}} cenas · cerca de {{duration}}",
+        "tooManyShots": "{{count}} cenas é demais. Um short pode ter até {{max}}.",
+        "splitButton": "Dividir em cenas",
+        "blankButton": "Adicionar cena vazia",
+        "styleManualHint": "Adicionado ao prompt visual de cada cena.",
+        "replaceTitle": "Substituir suas cenas atuais?",
+        "replaceBody_one": "Este short já tem {{count}} cena. Substituir remove o texto, o visual e a voz dela. Os arquivos ficam em Recursos.",
+        "replaceBody_other": "Este short já tem {{count}} cenas. Substituir remove os textos, visuais e vozes delas. Os arquivos ficam em Recursos.",
+        "replaceAction": "Substituir cenas",
+        "appendAction": "Adicionar ao final",
+        "redraftTitle": "Deixar a IA escrever um novo roteiro?",
+        "redraftBody_one": "O novo roteiro substitui sua cena atual, com texto, visual e voz. Os arquivos ficam em Recursos.",
+        "redraftBody_other": "O novo roteiro substitui suas {{count}} cenas, com textos, visuais e vozes. Os arquivos ficam em Recursos.",
+        "topicReplaceTitle": "Substituir seu tema?",
+        "topicReplaceBody": "Você digitou “{{current}}”. Substituir por “{{topic}}”?",
+        "topicReplaceAction": "Substituir tema"
       },
       "shots": {
         "title": "Cenas e tomadas",
@@ -1781,7 +1806,7 @@
         "moveDown": "Mover cena para baixo",
         "remove": "Remover cena",
         "promptLabel": "Prompt visual",
-        "promptPlaceholder": "Descrição visual da cena para geração por IA...",
+        "promptPlaceholder": "Descreva a imagem, ou deixe vazio para mostrar a narração...",
         "captionLabel": "Legenda e narração",
         "captionPlaceholder": "Texto falado e legenda gravada no vídeo...",
         "makeVisual": "Gerar visual",
@@ -1790,7 +1815,9 @@
         "upload": "Enviar",
         "makeVoice": "Gerar voz",
         "regenVoice": "Refazer voz",
-        "add": "Adicionar cena"
+        "add": "Adicionar cena",
+        "emptyManual": "Nenhuma cena ainda. Divida seu roteiro acima ou adicione uma cena vazia.",
+        "lengthLabel": "Duração da cena"
       },
       "settings": {
         "visualsTitle": "Vídeo e visuais",
@@ -1863,7 +1890,29 @@
         "assetUnavailable": "Não foi possível localizar esse recurso na sua Biblioteca.",
         "unsupportedFileType": "Este tipo de arquivo não é suportado aqui.",
         "bgmTooLarge": "A música de fundo deve ter 20 MB ou menos para renderização no servidor.",
-        "tooLong": "A duração total do vídeo não pode ultrapassar {{max}} segundos."
+        "tooLong": "A duração total do vídeo não pode ultrapassar {{max}} segundos.",
+        "noShots": "Escreva ou adicione pelo menos uma cena primeiro.",
+        "shotEmpty": "A cena {{number}} está vazia. Adicione narração ou um prompt visual, ou remova-a."
+      },
+      "feed": {
+        "title": "Temas e notícias",
+        "hint": "Escolhidos pela Fantasmai. Clique em um para usá-lo como tema.",
+        "refresh": "Buscar novidades",
+        "hide": "Ocultar temas e notícias",
+        "failed": "Não foi possível carregar os temas e as notícias.",
+        "empty": "Nada por aqui agora. Novos temas, notícias e ideias vão aparecer aqui.",
+        "filter": "Mostrar",
+        "kinds": {
+          "trend": "Tendência",
+          "news": "Notícia",
+          "idea": "Ideia",
+          "update": "Novidade"
+        },
+        "new": "Novo",
+        "newCount": "Novos: {{count}}",
+        "use": "Usar como tema",
+        "useTitle": "Usar “{{title}}” como tema",
+        "readMore": "Ler mais"
       }
     }
   },

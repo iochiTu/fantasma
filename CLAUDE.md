@@ -81,6 +81,13 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   may close. Each clip's Idempotency-Key is the shot's `pendingKey` and the batch has its own (saved as `submission` first),
   so resending never pays twice; `GET /v1/shorts/batches?key=` finds a batch whose answer was lost, and `…/cancel`
   drops waiting clips (`stopStarted` also stops running ones). The render stays the user's tap (`/v1/renders`, `shortRenderRequest`).
+  Shorts Studio (web, `/shorts`, `apps/web/src/cloud/shorts/`): projects live in this browser (`store.ts`; a change made while typing must be
+  applied synchronously, or React puts the field's old text back). A script comes from the AI draft or is written by hand
+  (`scriptMode`, `splitScript` in `script.ts`, pure and tested; no text request), and both run the same voice, visual and render steps.
+  Its sidebar shows what staff publish (table `feed_items`, `apps/api/src/feed.ts`, types in contracts `feed.ts`): `GET /v1/feed` (session only)
+  gives the items live now in the reader's language, newest first (at most 50), reread every 5 minutes (`FEED_REFRESH_MS`). Admins
+  (permission `feed`; operators only look) write them in the portal's Topics & news page (`/v1/admin/feed`, actions `feed.*`), with an optional
+  publish time, end time and language. Own-key mode has no sidebar and asks for nothing.
   Stories (long-form, `apps/api/src/stories.ts`, types in contracts `story.ts`): the server keeps them in `stories` (style, cast and
   locations as JSONB), `story_scenes` and `story_shots` (`/v1/stories`, session only). Every change sends the story's `version`; a stale one gets
   `STORY_CHANGED` (409). `text-quality` drafts in two steps so each call stays small: `POST /v1/stories/:id/script/draft` writes the
