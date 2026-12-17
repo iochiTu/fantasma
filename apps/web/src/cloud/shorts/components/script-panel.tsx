@@ -23,12 +23,13 @@ import { AssetAudio, Frame } from "../../stories/media";
 import { useCredits } from "../../credits";
 import { openBuyCredits } from "../../billing";
 import { cloudShortModels, isShortsOwnKey, problemMessage, resolvePickedAsset, saveUploadedShortAsset, visualCredits, type VisualAction } from "../pipeline";
-import { SCRIPT_CHARS, SHOT_DURATIONS, SHOT_PROMPT_CHARS, projectShots, scriptProblem, shotVoiceId, splitScript } from "../script";
+import { SHOT_DURATIONS, projectShots, scriptProblem, shotVoiceId, splitScript } from "../script";
 import { newShortShot, type ScriptMode, type ShortProject, type ShortProjectShot, type StylePresetId } from "../store";
 import type { Question } from "./ask-dialog";
 import { StoryboardPreview } from "./storyboard-preview";
 import { ShortCast, ShotCast } from "./short-cast";
 import { VoiceProfileSelect } from "./voice-profiles";
+import { MentionTextarea } from "./mention-textarea";
 import { recordShotMedia, selectTake } from "../shot-takes";
 import { ShotHistory } from "./shot-history";
 
@@ -279,18 +280,9 @@ export function ScriptPanel({
             </label>
 
             {manual ? <div className="flex flex-col gap-1.5">
-                <label className="flex flex-col gap-1.5 text-sm">
-                    <span className="text-xs font-medium text-muted-foreground">{t("cloud.shorts.script.manualLabel")}</span>
-                    <Textarea
-                        rows={8}
-                        disabled={busy}
-                        maxLength={SCRIPT_CHARS}
-                        value={project.scriptText ?? ""}
-                        placeholder={t("cloud.shorts.script.manualPlaceholder")}
-                        onChange={(event) => onUpdate((current) => ({ ...current, scriptText: event.target.value }))}
-                        className="max-h-96 min-h-44 overflow-y-auto"
-                    />
-                </label>
+                <MentionTextarea manual value={project.scriptText ?? ""} disabled={busy}
+                    cast={project.visualSource === "library" ? undefined : project.cast ?? []}
+                    onChange={(scriptText) => onUpdate((current) => ({ ...current, scriptText }))} />
                 <p className="text-xs text-muted-foreground">{t("cloud.shorts.script.manualRules")}</p>
             </div> : <div className="flex flex-wrap gap-1.5">
                 {STARTER_TOPIC_KEYS.map((key) => {
@@ -503,18 +495,9 @@ export function ScriptPanel({
                         <div className="flex items-start gap-3">
                             <ShotThumb shot={shot} aspect={project.aspectRatio} running={visualRunning} />
                             <div className="flex min-w-0 flex-1 flex-col gap-2">
-                                <label className="flex flex-col gap-1">
-                                    <span className="text-[11px] font-medium text-muted-foreground">{t("cloud.shorts.shots.promptLabel")}</span>
-                                    <Textarea
-                                        rows={2}
-                                        disabled={busy}
-                                        maxLength={SHOT_PROMPT_CHARS}
-                                        value={shot.prompt}
-                                        placeholder={t("cloud.shorts.shots.promptPlaceholder")}
-                                        onChange={(event) => updateShot(shot.id, (current) => ({ ...current, prompt: event.target.value }))}
-                                        className="min-h-[60px] text-xs md:text-xs"
-                                    />
-                                </label>
+                                <MentionTextarea value={shot.prompt} disabled={busy}
+                                    cast={frame || project.visualSource === "library" ? undefined : project.cast ?? []}
+                                    onChange={(prompt) => updateShot(shot.id, (current) => ({ ...current, prompt }))} />
                                 <label className="flex flex-col gap-1">
                                     <span className="flex justify-between gap-2 text-[11px] font-medium text-muted-foreground">
                                         {t("cloud.shorts.shots.captionLabel")}

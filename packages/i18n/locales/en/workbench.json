@@ -1768,6 +1768,13 @@
         "hint": "Save this preset and language ({{language}}) for other Shorts in this browser. Own-key models infer language from the text.",
         "failed": "Couldn’t load saved voices. Reopen Shorts to try again."
       },
+      "mentions": {
+        "hint": "Type @ to find a character, location or product.",
+        "script": "Use @ on visual lines to attach project references.",
+        "linked": "Remove the mention from the prompt to change its selection.",
+        "limit": "Shorten the text to fit this mention.",
+        "empty": "Add a character, location or product to this Short to use @."
+      },
       "board": {
         "play": "Preview storyboard",
         "title": "Storyboard",

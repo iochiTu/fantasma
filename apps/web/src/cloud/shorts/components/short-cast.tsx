@@ -16,7 +16,7 @@ import { useCredits } from "../../credits";
 import { openBuyCredits } from "../../billing";
 import { AssetImage } from "../../stories/media";
 import { planCharacterSheet, problemMessage, resolvePickedAsset, saveUploadedShortAsset } from "../pipeline";
-import { inShot } from "../script";
+import { inShot, mentionable, resolveMentions, visualScriptLine } from "../script";
 import { REFERENCE_KINDS, type ShortCharacter, type ShortProject, type ShortProjectShot } from "../store";
 import { ReferenceLibrary } from "./reference-library";
 import { VoiceProfileSelect } from "./voice-profiles";
@@ -48,6 +48,8 @@ export function ShortCast({ project, busy, onUpdate, onAsk }: {
     const [uploading, setUploading] = useState(false);
     const input = useRef<HTMLInputElement>(null);
     const cast = project.cast ?? [];
+    const unlocked = project.shots.filter((shot) => !shot.approvedFrame)
+        .map((shot) => ({ shot, mentions: resolveMentions(shot.prompt, cast).ids }));
     const editing = cast.find((item) => item.id === draft?.id);
     const disabled = busy || uploading || Boolean(generating);
     const duplicate = draft && cast.some((item) => item.id !== draft.id && item.name.toLowerCase() === draft.name.trim().toLowerCase());
@@ -92,14 +94,21 @@ export function ShortCast({ project, busy, onUpdate, onAsk }: {
                 : previous ? members.map((item) => item.id === character.id ? character : item)
                 : [...members, character];
             const reset = remove || previous?.allShots !== character.allShots;
+            const drop = remove || !mentionable(character);
+            const rewrite = previous && mentionable(previous) && (drop || previous.name !== character.name);
+            const rename = (text: string) => resolveMentions(text, members, {
+                id: character.id, replacement: drop ? character.name : `[@${character.name}]`,
+            }).text;
+            const scriptText = rewrite ? current.scriptText?.split("\n").map((line) => visualScriptLine(line) ? rename(line) : line).join("\n")
+                : current.scriptText;
             const shots = current.shots.map((shot) => {
+                const prompt = rewrite ? rename(shot.prompt) : shot.prompt;
                 const speakerId = shot.speakerId === character.id && (remove || !character.voiceProfile) ? undefined : shot.speakerId;
-                if (!reset || shot.castOverrides?.[character.id] === undefined) return { ...shot, speakerId };
                 const castOverrides = { ...shot.castOverrides };
-                delete castOverrides[character.id];
-                return { ...shot, castOverrides, speakerId };
+                if (reset) delete castOverrides[character.id];
+                return { ...shot, prompt, castOverrides, speakerId };
             });
-            return { ...current, cast: next, shots };
+            return { ...current, cast: next, shots, scriptText };
         });
         setDraft(undefined);
         setSheet(undefined);
@@ -134,7 +143,7 @@ export function ShortCast({ project, busy, onUpdate, onAsk }: {
             <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{member.name} · {t(`cloud.shorts.library.${member.kind ?? "character"}`)}{member.voiceProfile && ` · ${member.voiceProfile.name}`}</p>
                 <p className="text-xs text-muted-foreground">{t("cloud.shorts.cast.summary", {
-                    images: member.refAssetIds.length, shots: project.shots.filter((shot) => inShot(shot, member) && !shot.approvedFrame).length,
+                    images: member.refAssetIds.length, shots: unlocked.filter(({ shot, mentions }) => inShot(shot, member, mentions)).length,
                 })}</p>
             </div>
             <Button type="button" variant="ghost" size="icon-sm" disabled={busy || Boolean(draft)}
@@ -242,16 +251,20 @@ export function ShotCast({ cast, shot, busy, onToggle }: {
 }) {
     const { t } = useTranslation("workbench");
     if (shot.approvedFrame) return <p className="text-xs text-muted-foreground">{t("cloud.shorts.cast.locked")}</p>;
+    const { ids } = resolveMentions(shot.prompt, cast);
     return <div role="group" aria-label={t("cloud.shorts.library.project")} className="flex flex-wrap gap-1.5">
         {cast.map((member) => {
-            const selected = inShot(shot, member);
-            return <button key={member.id} type="button" disabled={busy} aria-pressed={selected}
+            const selected = inShot(shot, member, ids);
+            const mentioned = ids.has(member.id);
+            return <button key={member.id} type="button" disabled={busy || mentioned} aria-pressed={selected}
+                title={mentioned ? t("cloud.shorts.mentions.linked") : undefined}
                 onClick={() => onToggle(member.id, !selected)}
                 className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border py-1 pl-1 pr-2 text-xs hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/10 disabled:opacity-60">
                 <Portrait id={member.refAssetIds[0]!} size="size-6" />
-                <span className="truncate">{member.name}</span>
+                <span className="truncate">{mentioned ? "@" : ""}{member.name}</span>
                 {selected && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
             </button>;
         })}
+        {ids.size > 0 && <p className="w-full text-[11px] text-muted-foreground">{t("cloud.shorts.mentions.linked")}</p>}
     </div>;
 }

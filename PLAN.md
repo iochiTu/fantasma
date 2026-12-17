@@ -323,11 +323,15 @@ Build a studio for creators making social shorts, serialized dramas and commerci
 
 #### Phase 2 · Reusable references and shot versions
 
+**Implemented in Web Shorts, awaiting [manual acceptance](apps/docs/content/docs/progress/pending-test.mdx).**
+
 Web Shorts has a shared library for characters, outfits, locations, products and styles. [Kling's multi-image references](https://ir.kuaishou.com/news-releases/news-release-details/kuaishou-kling-ai-unveils-multi-image-reference-feature-further/) and [Vidu's subject library](https://platform.vidu.com/docs/api-reference/task-management/subjects) inform the design. Save named groups of existing Assets in this browser. Adding a saved entry to another Short creates an independent draft with shot assignments cleared. Editing a project leaves the saved entry unchanged until the creator explicitly replaces it. Removing a library entry preserves project copies and underlying files.
 
 **Voice profiles.** Inspired by [Kling's character and voice binding](https://ir.kuaishou.com/news-releases/news-release-details/kling-ai-launches-30-model-ushering-era-where-everyone-can-be/), save a speech preset and language under a name in this browser. Choose a project narrator, bind a profile to a character or pick a speaker for a single shot. Each line has one speaker. Hosted speech receives the language, while own-key speech uses the mapped preset and the text. Restoring a take pins its recorded voice settings to that shot. This workflow uses preset voices and does not clone voices.
 
 **Character sheets.** Start with a description, reference photos or both. Review the generation cost, then generate a three-view sheet with the current image model. The result stays in Assets. Add it to the character after reviewing it, then save the updated profile to the shared library if desired.
+
+**Named references.** Following [Vidu's subject mentions](https://platform.vidu.com/docs/api-reference/video-models/vidu-q3/reference-to-video), type `@` in a shot prompt or a manual script’s visual line. Filter by name or type, such as `@Character`, `@Location` or `@Product`. For example, `[@Mina] opens [@Blue Bottle] at [@West Pier]` attaches those project references to the next still or direct video generation. Repeated images count once. Removing the mention restores manual selection. Renaming a reference updates mentions, while removing it leaves the name as plain text. Approved animations keep their first frame. Visual mentions leave the speaker and narration unchanged.
 
 **Shot history.** Compare the current take with a previous image, clip or voice line. Selecting a saved visual restores its file, duration and motion without rewriting the script. A locked frame only accepts its own animations. A voice take with different narration requires confirmation before replacing the caption. Versions reference files in Assets and stay with their shot. Deleting a shot or replacing the script removes that shot's history.
 

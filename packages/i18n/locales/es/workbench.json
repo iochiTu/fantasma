@@ -1768,6 +1768,13 @@
         "hint": "Guarda esta voz y el idioma ({{language}}) para otros cortos en este navegador. Con clave propia, el modelo deduce el idioma del texto.",
         "failed": "No se pudieron cargar las voces. Vuelve a abrir el estudio."
       },
+      "mentions": {
+        "hint": "Escribe @ para buscar un personaje, lugar o producto.",
+        "script": "Usa @ en las líneas visuales para adjuntar referencias del proyecto.",
+        "linked": "Borra la mención de la descripción para cambiar la selección.",
+        "limit": "Acorta el texto para insertar esta mención.",
+        "empty": "Añade un personaje, un lugar o un producto a este corto para usar @."
+      },
       "board": {
         "play": "Reproducir guion gráfico",
         "title": "Guion gráfico",

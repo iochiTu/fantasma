@@ -62,6 +62,11 @@ const BULLET = /^(?:[-*•–]\s+|\d{1,2}[.)]\s+|\d{1,2}、\s*)/u;
 const BRACKETED = /^[[(（【]([^\])）】]+)[\])）】]$/u;
 const QUOTED = /^(?:"([^"]+)"|“([^”]+)”|「([^」]+)」|«([^»]+)»)$/u;
 
+export function visualScriptLine(line: string) {
+    const text = line.trimStart().replace(HEADING, "").replace(TIMING, "").replace(BULLET, "");
+    return VISUAL.test(text);
+}
+
 type Draft = { lead: string[]; narration: string[]; visual: string[] };
 
 /**
@@ -136,28 +141,54 @@ export function resolveStyleHint(project: Pick<ShortProject, "stylePreset" | "cu
     return STYLE_PRESET_PROMPTS[project.stylePreset];
 }
 
+export function mentionable(member: ShortCharacter) {
+    return !member.kind || member.kind === "character" || member.kind === "location" || member.kind === "product";
+}
+
+/** The picker delimits names with brackets. Also accept typed @names at word boundaries. */
+export function resolveMentions(prompt: string, cast: ShortCharacter[] = [], edit?: { id: string; replacement: string }) {
+    const ids = new Set<string>();
+    if (!prompt.includes("@")) return { text: prompt, ids };
+    const members = cast.filter(mentionable).sort((a, b) => b.name.length - a.name.length);
+    if (!members.length) return { text: prompt, ids };
+    const names = members.map(({ name }) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+    const pattern = new RegExp("\\[@(" + names + ")\\]|(?<![\\p{L}\\p{M}\\p{N}_@\\[])@(" + names + ")(?![\\p{L}\\p{M}\\p{N}_])", "giu");
+    const text = prompt.replace(pattern, (token, bracketed, plain) => {
+        const key = (bracketed ?? plain).toLowerCase();
+        const member = members.find((item) => item.name.toLowerCase() === key);
+        if (!member) return token;
+        ids.add(member.id);
+        if (edit) return member.id === edit.id ? edit.replacement : token;
+        return member.name;
+    });
+    return { text, ids };
+}
+
 /**
  * What the image or video model is asked for: the shot's visual prompt, or its narration when it has none. A drafted
  * prompt already follows the chosen style; one written by hand gets it added here.
  */
-export function shotVisualPrompt(project: Pick<ShortProject, "scriptMode" | "stylePreset" | "customStyle">, shot: Pick<ShortProjectShot, "prompt" | "caption">): string {
-    const text = shot.prompt.trim() || shot.caption.trim();
+export function shotVisualPrompt(project: Pick<ShortProject, "scriptMode" | "stylePreset" | "customStyle" | "cast">, shot: Pick<ShortProjectShot, "prompt" | "caption">): string {
+    const text = resolveMentions(shot.prompt, project.cast).text.trim() || shot.caption.trim();
     const style = text && project.scriptMode === "manual" ? resolveStyleHint(project) : undefined;
     return style ? `${text}\nStyle: ${style}.` : text;
 }
 
-export function inShot(shot: ShortProjectShot, character: ShortCharacter) {
-    return shot.castOverrides?.[character.id] ?? character.allShots;
+export function inShot(shot: ShortProjectShot, character: ShortCharacter, mentions: Set<string>) {
+    return mentions.has(character.id) || (shot.castOverrides?.[character.id] ?? character.allShots);
 }
 
 /** Keep image numbering in the prompt aligned with the model input order. */
 export function shotCharacters(project: ShortProject, shot: ShortProjectShot) {
     const refs: string[] = [];
     const lines: string[] = [];
+    const { ids } = resolveMentions(shot.prompt, project.cast);
     for (const character of project.cast ?? []) {
-        if (!inShot(shot, character)) continue;
-        const numbers = character.refAssetIds.map((_, index) => refs.length + index + 1);
-        refs.push(...character.refAssetIds);
+        if (!inShot(shot, character, ids)) continue;
+        const numbers = character.refAssetIds.map((assetId) => {
+            const index = refs.indexOf(assetId);
+            return index === -1 ? refs.push(assetId) : index + 1;
+        });
         const look = character.description ? ` — ${character.description}` : "";
         lines.push(`${character.kind ?? "character"} ${character.name} (reference images ${numbers.join(", ")})${look}`);
     }
