@@ -8,7 +8,7 @@ export { MINIMAX_VOICES, createMinimaxSpeechAdapter, minimaxLanguage, parseSpeec
 export { createOpenAIImageAdapter, type OpenAIImageOptions } from "./openai-image";
 export { OPENAI_VOICES, createOpenAISpeechAdapter, type OpenAISpeechOptions } from "./openai-speech";
 export { mockSpeechSeconds, renderSpeechPlaceholder } from "./mock-audio";
-export { PROTOCOLS, PROVIDER_PRESETS, createProviderAdapter, isProtocol, knownProviders, providerConfigsFromEnv, type KnownProvider, type ProtocolName, type ProtocolSettings, type ProviderConfig } from "./providers";
+export { PROTOCOLS, PROVIDER_PRESETS, createProviderAdapter, isProtocol, knownProviders, NOT_PROVIDER_SETTINGS, providerConfigsFromEnv, type KnownProvider, type ProtocolName, type ProtocolSettings, type ProviderConfig } from "./providers";
 export { createMockAdapter, type MockOptions } from "./mock";
 export { encodePng, renderPlaceholder } from "./png";
 export type * from "./types";

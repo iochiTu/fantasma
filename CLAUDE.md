@@ -40,7 +40,8 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   and `OPENAI_API_KEY` for OpenAI images), `PROVIDER_<NAME>="<protocol> <base URL> [name=value…]"` adds any provider that speaks a
   gateway protocol (`minimax-v2`, `minimax-speech`, `openai-speech`, `openai-image` for OpenAI-style `/images/generations`+`/edits`
   relays such as new-api, `fal` for fal.ai's queue, `compshare-image`, `bfl`), and `MODEL_<ID>` (the id uppercased, `-`/`.` as `_`)
-  picks which provider serves a model. Its routes are in order of preference: new jobs go to the first one set up, and a task its
+  picks which provider serves a model. An API setting of its own that starts with `PROVIDER_` (`PROVIDER_FAILOVER`…) must be listed in
+  `NOT_PROVIDER_SETTINGS` (`packages/model-gateway/src/providers.ts`), or the API reads it as a provider and won't start. A model's routes are in order of preference: new jobs go to the first one set up, and a task its
   provider can't serve moves to the next (`JobRunner.failOver`, `movesToNextRoute`; `PROVIDER_FAILOVER=0` turns it off): at once for
   our key or balance refused there or the model missing, after a second try for errors that may pass, and when the provider says
   the generation failed; never for moderation or bad input, nor once a provider took the task and is still working on it.

@@ -178,6 +178,12 @@ test("providers come from presets that need only a key, or PROVIDER_<NAME> setti
     assert.throws(() => createProviderAdapter(providerConfigsFromEnv({ PROVIDER_X: "openai-image https://x.example sizes=huge", PROVIDER_X_API_KEY: "k" })[0]), /sizes must be one of/);
 
     assert.throws(() => providerConfigsFromEnv({ PROVIDER_X: "smoke-signals https://x.example", PROVIDER_X_API_KEY: "k" }), /unknown protocol/);
+    const secret = "0123456789abcdef".repeat(4);
+    assert.throws(() => providerConfigsFromEnv({ PROVIDER_OOPS: secret, PROVIDER_OOPS_API_KEY: "k" }), (error: Error) => !error.message.includes(secret.slice(4)), "a long value isn't printed");
+    // The API's own PROVIDER_ settings are not providers.
+    const own = { PROVIDER_FAILOVER: "0", PROVIDER_KEYS_SECRET: secret, PROVIDER_MEDIA_BASE_URL: "https://media.example", BFL_API_KEY: "b" };
+    assert.deepEqual(providerConfigsFromEnv(own).map((config) => config.name), ["bfl"]);
+    assert.ok(knownProviders(own).every((provider) => !["failover", "keys-secret", "media-base-url"].includes(provider.name)));
     assert.throws(() => providerConfigsFromEnv({ PROVIDER_X: "minimax-v2" , PROVIDER_X_API_KEY: "k" }), /must look like/);
     assert.throws(() => providerConfigsFromEnv({ PROVIDER_X: "minimax-v2 https://x.example" }), /PROVIDER_X_API_KEY/);
     assert.throws(() => createProviderAdapter(providerConfigsFromEnv({ PROVIDER_X: "minimax-v2 https://x.example audio=loud", PROVIDER_X_API_KEY: "k" })[0]), /audio must be one of/);
