@@ -1,12 +1,13 @@
 import { logger } from "./log";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
     aspectRatioSchema, modelCapabilitySchema, modelCatalogEntrySchema, modelTierSchema, pricingSchema, type ModelCapability, type ModelCatalogEntry,
 } from "@fantasmai/contracts";
 import { z } from "zod";
 import {
-    CHAT_PRESETS, createMockAdapter, createMockChatProvider, createOpenAICompatibleProvider, createProviderAdapter, providerConfigsFromEnv,
-    type ChatProvider, type FetchLike, type ProviderAdapter,
+    CHAT_PRESETS, createMockAdapter, createMockChatProvider, createOpenAICompatibleProvider, createProviderAdapter, knownProviders, providerConfigsFromEnv,
+    type ChatProvider, type FetchLike, type KnownProvider, type ProviderAdapter,
 } from "@fantasmai/model-gateway";
 
 /** A catalog entry plus what only the server needs: the provider's own model id. */
@@ -93,7 +94,7 @@ export const DEFAULT_TEXT_MODELS: Record<TextModelId, TextModelSetting> = Object
  */
 export type Route = { provider: string; providerModel: string; params?: Record<string, unknown> };
 
-/** How long a read of the models staff turned off stays current before the next request reads it again. */
+/** How long a read of what staff set in the admin portal (models turned off, provider keys and order) stays current. */
 const DISABLED_MODELS_TTL_MS = 5_000;
 
 export type Catalog = {
@@ -101,46 +102,76 @@ export type Catalog = {
     /** Whether the settings make this model available: only those can be turned off and on again by staff. */
     configured(id: string): boolean;
     /**
-     * Applies the models staff turned off (disabled_models) to `enabled`. Reads the database at most every
-     * few seconds, so other API machines catch up quickly; `force` reads it now (after a change here).
+     * Applies what staff set in the admin portal: the models they turned off (disabled_models) to `enabled`, and the provider
+     * keys and order they saved (provider-settings.ts) to the providers and routes. Reads the database at most every few
+     * seconds, so other API machines catch up quickly; `force` reads it now (after a change here).
      */
     refresh(options?: { force?: boolean }): Promise<void>;
     get(id: string): CatalogModel | undefined;
     /** The provider's model id for a catalog model on a given provider (a task keeps the provider it was given). */
     providerModel(modelId: string, provider: string): string | undefined;
-    /** The route that serves a catalog model on a given provider, with its params. */
+    /** The route that serves a catalog model on a given provider, with its params (now, or else as settings give it). */
     route(modelId: string, provider: string): Route | undefined;
+    /** A media model's providers now, in order: the admin portal's when staff set them (routesFromPortal), else settings'. */
+    routes(modelId: string): Route[];
+    /** A media model's providers as settings give them (MODEL_<ID>, CATALOG_MODELS or built in), whatever the portal says. */
+    settingsRoutes(modelId: string): Route[];
+    /** Whether staff set this media model's providers in the admin portal. */
+    routesFromPortal(modelId: string): boolean;
+    /**
+     * The routes that can serve a media model now, in order of preference: those whose provider is set up for its kind.
+     * The first is the one new jobs go to; a task its provider can't serve moves down the list (JobRunner.failOver).
+     */
+    servingRoutes(modelId: string): Route[];
     adapter(provider: string): ProviderAdapter | undefined;
+    /** Every media provider set up now, with settings' keys and the admin portal's. */
+    adapters(): Partial<Record<string, ProviderAdapter>>;
     chat(provider: string): ChatProvider | undefined;
     /** What clients see: no provider model ids. */
     publicEntries(): ModelCatalogEntry[];
 };
 
+/** What the admin portal saved (provider-settings.ts): keys by setting name, and models' providers in order. */
+export type PortalProviders = { keys: Record<string, string>; routes: Partial<Record<string, { provider: string; providerModel: string }[]>> };
+
+const fingerprint = (keys: Record<string, string>) => createHash("sha256").update(JSON.stringify(Object.entries(keys).sort(([a], [b]) => a.localeCompare(b)))).digest("hex");
+
 /**
  * A model is enabled only when an adapter can run it, so nothing is offered that can't run. Each media model
- * is served by the first of its routes (settings may replace them: routesFromEnv) whose provider is set up.
+ * is served by the first of its routes (settings may replace them: routesFromEnv; the admin portal may replace those)
+ * whose provider is set up.
  */
 export function createCatalog(
-    adapters: Partial<Record<string, ProviderAdapter>>,
-    { disabled, chat = {}, textModels = DEFAULT_TEXT_MODELS, routes = {}, models: defined = [] }: {
+    initialAdapters: Partial<Record<string, ProviderAdapter>>,
+    { disabled, chat = {}, textModels = DEFAULT_TEXT_MODELS, routes = {}, models: defined = [], portal, adaptersFor, log = logger }: {
         disabled?: () => Promise<Set<string>>;
         chat?: Partial<Record<string, ChatProvider>>;
         textModels?: Record<TextModelId, TextModelSetting>;
         routes?: Partial<Record<string, Route[]>>;
         /** Media models from settings (modelDefinitionsFromEnv): new ones, or built-in ones redefined (same id). */
         models?: MediaModel[];
+        /** What staff saved in the admin portal, read with `disabled`. */
+        portal?: () => Promise<PortalProviders>;
+        /** The media providers settings define, with these keys (setting name → key) laid over settings' own. */
+        adaptersFor?: (keys: Record<string, string>) => Partial<Record<string, ProviderAdapter>>;
+        log?: Pick<Console, "error">;
     } = {},
 ): Catalog {
     const mediaModels = mediaCatalog(defined);
-    // MODEL_<ID> routes keep the params a definition gave the same provider and model.
-    const routesOf = new Map(mediaModels.map((model) => [model.id, routes[model.id]?.map((route) => ({
+    // A route named in settings or the portal keeps the params a definition gave the same provider and model.
+    const withParams = (model: MediaModel, list: { provider: string; providerModel: string; params?: Record<string, unknown> }[]): Route[] => list.map((route) => ({
         ...model.routes.find((own) => own.provider === route.provider && own.providerModel === route.providerModel), ...route,
-    })) ?? model.routes]));
-    const media = mediaModels.map(({ routes: _routes, ...model }): CatalogModel => {
-        const route = routesOf.get(model.id)!.find(({ provider }) => adapters[provider]?.kinds.includes(model.kind));
-        const { provider, providerModel } = route ?? routesOf.get(model.id)![0];
-        return { ...model, provider, providerModel, enabled: Boolean(route) };
-    });
+    }));
+    const fromSettings = new Map(mediaModels.map((model) => [model.id, routes[model.id] ? withParams(model, routes[model.id]!) : model.routes]));
+    let adapters = initialAdapters;
+    let keysSeen = fingerprint({});
+    let chosen: PortalProviders["routes"] = {};
+    let routesOf = new Map<string, Route[]>();
+    let servingOf = new Map<string, Route[]>();
+    let available = new Set<string>();
+    let off = new Set<string>();
+
+    const media = mediaModels.map(({ routes: own, ...model }): CatalogModel => ({ ...model, provider: own[0].provider, providerModel: own[0].providerModel, enabled: false }));
     const text = TEXT_MODELS.map(({ id, displayName, tier, maxOutputTokens }): CatalogModel => {
         const { provider, providerModel, inputPer1M, outputPer1M } = textModels[id];
         return {
@@ -149,30 +180,68 @@ export function createCatalog(
         };
     });
     const models = [...media, ...text];
+
+    /** Works out each media model's routes, those that can serve it now and the provider new jobs go to, then `enabled`. */
+    const arrange = () => {
+        routesOf = new Map(mediaModels.map((model) => {
+            const picked = chosen[model.id];
+            return [model.id, picked?.length ? withParams(model, picked) : fromSettings.get(model.id)!];
+        }));
+        servingOf = new Map(mediaModels.map((model) => [model.id, routesOf.get(model.id)!.filter(({ provider }) => Boolean(adapters[provider]?.kinds.includes(model.kind)))]));
+        available = new Set(text.filter((model) => chat[model.provider]).map((model) => model.id));
+        for (const model of media) {
+            const [route] = servingOf.get(model.id)!;
+            const { provider, providerModel } = route ?? routesOf.get(model.id)![0];
+            Object.assign(model, { provider, providerModel });
+            if (route) available.add(model.id);
+        }
+        for (const model of models) model.enabled = available.has(model.id) && !off.has(model.id);
+    };
+    arrange();
     for (const { providerModel: _providerModel, kind: _kind, maxOutputTokens: _max, ...entry } of models) modelCatalogEntrySchema.parse(entry);
-    const available = new Set(models.filter((model) => model.enabled).map((model) => model.id));
+
     let readAt = -Infinity;
     let reading: Promise<void> | undefined;
     const read = async () => {
-        const off = await disabled!();
-        for (const model of models) model.enabled = available.has(model.id) && !off.has(model.id);
+        const [turnedOff, saved] = await Promise.all([disabled?.() ?? new Set<string>(), portal?.()]);
+        off = turnedOff;
+        if (saved) {
+            const seen = fingerprint(saved.keys);
+            if (adaptersFor && seen !== keysSeen) {
+                keysSeen = seen;
+                try {
+                    adapters = adaptersFor(saved.keys);
+                } catch (error) {
+                    log.error("[api] the providers with the admin portal's keys could not be set up; the ones before stay", error);
+                }
+            }
+            chosen = saved.routes;
+        }
+        arrange();
         readAt = Date.now();
     };
+    const routeOn = (modelId: string, provider: string) => routesOf.get(modelId)?.find((route) => route.provider === provider)
+        ?? fromSettings.get(modelId)?.find((route) => route.provider === provider);
     return {
         models,
         configured: (id) => available.has(id),
         async refresh({ force = false } = {}) {
-            if (!disabled) return;
+            if (!disabled && !portal) return;
             if (force) return read();
             if (Date.now() - readAt < DISABLED_MODELS_TTL_MS) return;
             reading ??= read().finally(() => { reading = undefined; });
             return reading;
         },
         get: (id) => models.find((model) => model.id === id),
-        providerModel: (modelId, provider) => routesOf.get(modelId)?.find((route) => route.provider === provider)?.providerModel
+        providerModel: (modelId, provider) => routeOn(modelId, provider)?.providerModel
             ?? models.find((model) => model.id === modelId && model.provider === provider)?.providerModel,
-        route: (modelId, provider) => routesOf.get(modelId)?.find((route) => route.provider === provider),
+        route: routeOn,
+        routes: (modelId) => routesOf.get(modelId) ?? [],
+        settingsRoutes: (modelId) => fromSettings.get(modelId) ?? [],
+        routesFromPortal: (modelId) => Boolean(chosen[modelId]?.length && fromSettings.has(modelId)),
+        servingRoutes: (modelId) => servingOf.get(modelId) ?? [],
         adapter: (provider) => adapters[provider],
+        adapters: () => adapters,
         chat: (provider) => chat[provider],
         publicEntries: () => models.map(({ providerModel: _providerModel, kind: _kind, maxOutputTokens: _max, ...entry }) => entry),
     };
@@ -248,7 +317,11 @@ export function chatProvidersFromEnv(
 export function adaptersFromEnv(env: NodeJS.ProcessEnv, { fetch = globalThis.fetch, log = logger.info }: { fetch?: FetchLike; log?: (message: string) => void } = {}) {
     const allowMock = env.NODE_ENV !== "production" && env.MOCK_PROVIDERS !== "0";
     const adapters: Record<string, ProviderAdapter> = {};
-    for (const config of providerConfigsFromEnv(env)) adapters[config.name] = createProviderAdapter(config, fetch);
+    // A PROVIDER_<NAME> without its key is off until one is set here or saved in the admin portal.
+    for (const config of providerConfigsFromEnv(env, { missingKeys: "skip" })) adapters[config.name] = createProviderAdapter(config, fetch);
+    for (const { name, keyName } of knownProviders(env)) {
+        if (keyName.startsWith("PROVIDER_") && !adapters[name]) log(`[api] provider ${name}: no key (set ${keyName}, or save one in the admin portal)`);
+    }
     if (!adapters.bfl && allowMock) adapters.bfl = createMockAdapter({ provider: "bfl" });
     // Video: without any provider that serves video, minimax-h3's first route answers from a placeholder clip.
     if (allowMock && !Object.values(adapters).some((adapter) => adapter.mode !== "mock" && adapter.kinds.includes("video"))) {
@@ -261,6 +334,34 @@ export function adaptersFromEnv(env: NodeJS.ProcessEnv, { fetch = globalThis.fet
     for (const [name, adapter] of Object.entries(adapters)) log(`[api] provider ${name}: ${adapter.mode === "mock" ? "mock" : adapter.kinds.join(", ")}`);
     if (!Object.keys(adapters).length) log("[api] no image or video providers (set a provider key: deploy/fly/README.md)");
     return adapters;
+}
+
+/** A media provider settings define, and whether they hold its key. */
+export type ProviderSlot = Omit<KnownProvider, "protocol"> & { protocol: string; keyInSettings: boolean };
+
+/**
+ * The media providers settings define (presets and PROVIDER_<NAME>), and how to set them up again with keys from the admin
+ * portal laid over settings' (provider-settings.ts): what the catalog calls when staff save or remove a key.
+ */
+export type ProviderSetup = {
+    known: ProviderSlot[];
+    adaptersFor(keys: Record<string, string>): Partial<Record<string, ProviderAdapter>>;
+};
+
+export function providerSetupFromEnv(env: NodeJS.ProcessEnv, { fetch = globalThis.fetch, log = logger.info }: { fetch?: FetchLike; log?: (message: string) => void } = {}): ProviderSetup {
+    const known = knownProviders(env).map((provider) => ({ ...provider, keyInSettings: Boolean(env[provider.keyName]) }));
+    const keyNames = new Set(known.map((provider) => provider.keyName));
+    return {
+        known,
+        adaptersFor(keys) {
+            // Only keys: a saved name can never define a provider or change another setting.
+            const allowed = Object.fromEntries(Object.entries(keys).filter(([name, key]) => keyNames.has(name) && key));
+            const lines: string[] = [];
+            const adapters = adaptersFromEnv({ ...env, ...allowed }, { fetch, log: (line) => lines.push(line) });
+            log(`[api] providers set up again with the admin portal's keys: ${Object.entries(adapters).map(([name, adapter]) => `${name}${adapter?.mode === "mock" ? " (mock)" : ""}`).join(", ") || "none"}`);
+            return adapters;
+        },
+    };
 }
 
 /**

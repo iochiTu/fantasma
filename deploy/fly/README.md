@@ -121,6 +121,13 @@ stores it without restarting anything, and the first deploy picks it up.
 fly secrets set --app fantasmai-api-staging --stage MEDIA_SIGNING_SECRET="$(openssl rand -hex 32)"
 ```
 
+To let staff save provider keys in the admin portal (Providers page), also set the secret they're encrypted with. Keep
+it: with another one, keys saved there can't be read, and the API uses the secrets' keys until staff save them again.
+
+```bash
+fly secrets set --app fantasmai-api-staging --stage PROVIDER_KEYS_SECRET="$(openssl rand -hex 32)"
+```
+
 Features, each off without its key (the API logs which are on when it starts):
 
 | Secret | Turns on |
@@ -131,8 +138,8 @@ Features, each off without its key (the API logs which are on when it starts):
 | `BFL_API_KEY` | FLUX.2 images. |
 | `FAL_KEY` | fal.ai, for the models `CATALOG_MODELS` routes to `fal` (no built-in model uses it). |
 | `OPENAI_API_KEY` | Text models through OpenAI, and OpenAI images (`openai-image`) for the models `CATALOG_MODELS` routes there. |
-| `PROVIDER_<NAME>` and `PROVIDER_<NAME>_API_KEY` | Any other provider that speaks one of the gateway's protocols: `PROVIDER_PACKY="minimax-v2 https://cf.api.fan audio=mute_audio"`; speech from Compshare: `PROVIDER_MODELVERSE="minimax-speech https://api.modelverse.cn"` (a ModelVerse key from console.compshare.cn → API keys); images from a new-api reseller: `PROVIDER_RELAY="openai-image https://relay.example/v1"`. PLAN.md §4.3 lists the protocols and who speaks them. Set them in one `fly secrets set` with the key: a `PROVIDER_` without its key stops the API from starting. |
-| `MODEL_<ID>` | Which providers serve a model, in order: `MODEL_MINIMAX_H3="compshare:MiniMax-H3,minimax:MiniMax-H3"`, `MODEL_MINIMAX_SPEECH="modelverse:speech-2.8-turbo"`. The id is uppercased, with `-` and `.` as `_`. Without it, a model uses the first of its built-in providers that has a key. |
+| `PROVIDER_<NAME>` and `PROVIDER_<NAME>_API_KEY` | Any other provider that speaks one of the gateway's protocols: `PROVIDER_PACKY="minimax-v2 https://cf.api.fan audio=mute_audio"`; speech from Compshare: `PROVIDER_MODELVERSE="minimax-speech https://api.modelverse.cn"` (a ModelVerse key from console.compshare.cn → API keys); images from a new-api reseller: `PROVIDER_RELAY="openai-image https://relay.example/v1"`. PLAN.md §4.3 lists the protocols and who speaks them. Without its key the provider stays off until the key is set here or saved in the admin portal. |
+| `MODEL_<ID>` | Which providers serve a model, in order: `MODEL_MINIMAX_H3="compshare:MiniMax-H3,minimax:MiniMax-H3"`, `MODEL_MINIMAX_SPEECH="modelverse:speech-2.8-turbo"`. The id is uppercased, with `-` and `.` as `_`. Without it, a model uses the first of its built-in providers that has a key. The admin portal's Providers page can set the order instead (it wins over this) and save keys. |
 | `CATALOG_MODELS` | Models beyond the built-in ones, or new prices for them: a JSON array (see `modelDefinitionSchema` in `apps/api/src/catalog.ts`). A model is offered once one of its routes' providers is set up. Example below. |
 
 The API logs each provider it set up when it starts.

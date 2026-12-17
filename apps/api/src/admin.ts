@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import {
     ADMIN_ACTIONS, ADMIN_FEED_STATUSES, ADMIN_REPORT_STATUSES, adminFeedItemInputSchema, TEXT_PURPOSES, REPORT_REASONS, ADMIN_USAGE_GROUPS, GENERATION_STATUSES, JOB_KINDS, MAX_ADMIN_RANGE_DAYS, ROLE_PERMISSIONS, adminCreditAdjustmentSchema,
-    adminReportDecisionSchema, adminRoleSchema, adminSuspendSchema,
-    type AdminAction, type AdminApiKey, type AdminAuditEntry, type AdminDay, type AdminFeedItem, type AdminFeedStatus, type AdminJob, type AdminMe, type AdminOverview, type AdminPage, type AdminPermission,
+    adminModelRoutesInputSchema, adminProviderKeyInputSchema, adminReportDecisionSchema, adminRoleSchema, adminSuspendSchema,
+    type AdminModelRoutes, type AdminProvider, type AdminProviderKey, type AdminProviders,
+    type AdminAction, type AdminApiKey, type AdminAuditEntry, type AdminDay, type AdminFeedItem, type AdminFeedStatus, type AdminJob, type AdminMe, type AdminOverview, type AdminPage, type AdminPermission, type AdminTaskFailover,
     type AdminPurchase, type AdminReport, type AdminSystem, type AdminTextRequest, type AdminUsage, type AdminUsageGroup, type AdminUsageRow, type AdminUserDetail,
     type AdminUserStatus, type AdminUserSummary, type StaffRole,
 } from "@fantasmai/contracts";
@@ -409,6 +410,7 @@ export class AdminStore {
                 tasks: tasks.filter((task) => task.job_id === row.id).map((task) => ({
                     idx: num(task.idx), provider: String(task.provider), status: String(task.status), attempts: num(task.attempts),
                     errorCode: opt(task.error_code), errorDetail: opt(task.error_detail),
+                    ...(task.failovers ? { failovers: (typeof task.failovers === "string" ? JSON.parse(task.failovers) : task.failovers) as AdminTaskFailover[] } : {}),
                 })),
             };
         });
@@ -635,7 +637,7 @@ function oneOf<T extends string>(values: readonly T[], value: string | undefined
 const body = async (c: Context<AdminEnv>) => c.req.json().catch(() => ({}));
 
 export function registerAdminRoutes(app: Hono<any>, services: Services, signerFor: (c: Context<any>) => Signer) {
-    const { config, store, catalog, events, assets, billing, storeBilling, blobs, now, database } = services;
+    const { config, store, catalog, events, assets, billing, storeBilling, blobs, now, database, providers, providerSettings } = services;
     const admin = new AdminStore(database, now, config);
     const routes = app as Hono<AdminEnv>;
 
@@ -951,6 +953,119 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
         return c.json({ ok: true });
     });
 
+    // ── Providers ────────────────────────────────────────────────────────────
+    // Keys saved here stand in for the setting of the same name, and a model's order here replaces settings' (provider-settings.ts).
+    // Every API server follows within seconds (catalog.refresh). Keys are never sent back, nor written to the staff log.
+
+    const keyNames = () => new Set(providers.known.map((provider) => provider.keyName).filter(Boolean));
+
+    /** The providers settings define, their keys (where each comes from, never the key) and each media model's order. */
+    const providersView = async (): Promise<AdminProviders> => {
+        await catalog.refresh({ force: true });
+        const [savedKeys, savedRoutes] = await Promise.all([providerSettings.savedKeys(), providerSettings.savedRoutes()]);
+        const keyRows = new Map(savedKeys.map((row) => [row.name, row]));
+        const routeRows = new Map(savedRoutes.map((row) => [row.modelId, row]));
+        const live = catalog.adapters();
+        const known = new Map(providers.known.map((provider) => [provider.name, provider]));
+        const list = [...new Set([...known.keys(), ...Object.keys(live)])].sort().map((name): AdminProvider => {
+            const slot = known.get(name);
+            const adapter = live[name];
+            return {
+                name, protocol: slot?.protocol ?? (adapter?.mode === "mock" ? "mock" : "custom"),
+                ...(slot?.baseUrl ? { baseUrl: slot.baseUrl } : {}), ...(slot?.keyName ? { keyName: slot.keyName } : {}),
+                mode: adapter ? (adapter.mode === "mock" ? "mock" : "live") : "off", kinds: [...(adapter?.kinds ?? [])],
+            };
+        });
+        // A key saved for a provider settings no longer define still shows, so staff can remove it.
+        const keys = [...new Set([...keyNames(), ...keyRows.keys()])].sort().map((name): AdminProviderKey => {
+            const saved = keyRows.get(name);
+            const inSettings = providers.known.some((provider) => provider.keyName === name && provider.keyInSettings);
+            return {
+                name, providers: providers.known.filter((provider) => provider.keyName === name).map((provider) => provider.name),
+                source: saved ? "portal" : inSettings ? "settings" : "none", inSettings,
+                ...(saved ? { hint: saved.hint || undefined, updatedAt: saved.updatedAt, updatedBy: saved.updatedBy, updatedByEmail: saved.updatedByEmail } : {}),
+            };
+        });
+        const models = catalog.models.filter((model) => model.kind !== "text").map((model): AdminModelRoutes => {
+            const serving = new Set(catalog.servingRoutes(model.id).map((route) => route.provider));
+            const fromPortal = catalog.routesFromPortal(model.id);
+            const saved = fromPortal ? routeRows.get(model.id) : undefined;
+            return {
+                modelId: model.id, displayName: model.displayName, kind: model.kind, enabled: model.enabled,
+                routes: catalog.routes(model.id).map((route) => ({
+                    provider: route.provider, providerModel: route.providerModel, serving: serving.has(route.provider),
+                    params: Boolean(route.params && Object.keys(route.params).length),
+                })),
+                settingsRoutes: catalog.settingsRoutes(model.id).map(({ provider, providerModel }) => ({ provider, providerModel })),
+                source: fromPortal ? "portal" : "settings",
+                ...(saved ? { updatedAt: saved.updatedAt, updatedBy: saved.updatedBy, updatedByEmail: saved.updatedByEmail } : {}),
+            };
+        });
+        return { keysEditable: providerSettings.keysEditable, failover: config.providerFailover, providers: list, keys, models };
+    };
+
+    routes.get("/v1/admin/providers", async (c) => c.json(await providersView()));
+
+    /** Saves a key for one of settings' key names (MINIMAX_API_KEY…); it wins over the setting until removed here. */
+    routes.put("/v1/admin/provider-keys/:name", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
+        need(c, "providers");
+        const name = c.req.param("name");
+        if (!keyNames().has(name)) throw new ApiError("NOT_FOUND");
+        if (!providerSettings.keysEditable) throw new ApiError("NOT_IMPLEMENTED");
+        const { key } = adminProviderKeyInputSchema.parse(await body(c));
+        const replaced = (await providerSettings.savedKeys()).some((row) => row.name === name);
+        await database.transaction(async (tx) => {
+            const hint = await providerSettings.saveKey(tx, name, key, c.get("user").id);
+            await admin.record(tx, c.get("user").id, "provider.key", { id: name }, {
+                name, ...(hint ? { hint } : {}), replaced, providers: providers.known.filter((provider) => provider.keyName === name).map((provider) => provider.name),
+            });
+        });
+        return c.json(await providersView());
+    });
+
+    /** Removes the key saved here, so the setting's (if any) is used again. */
+    routes.delete("/v1/admin/provider-keys/:name", async (c) => {
+        need(c, "providers");
+        const name = c.req.param("name");
+        await database.transaction(async (tx) => {
+            if (!await providerSettings.removeKey(tx, name)) throw new ApiError("NOT_FOUND");
+            await admin.record(tx, c.get("user").id, "provider.keyRemove", { id: name }, { name });
+        });
+        return c.json(await providersView());
+    });
+
+    /** Sets a media model's providers in order: the first set up serves new jobs, the next take over tasks it can't do. */
+    routes.put("/v1/admin/model-routes/:id", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
+        need(c, "providers");
+        const id = c.req.param("id");
+        const model = catalog.get(id);
+        if (!model || model.kind === "text") throw new ApiError("NOT_FOUND");
+        const input = adminModelRoutesInputSchema.parse(await body(c));
+        const live = catalog.adapters();
+        const known = new Set([...providers.known.map((provider) => provider.name), ...Object.keys(live)]);
+        const issues = input.routes.flatMap(({ provider }) => !known.has(provider) ? ["unknown_provider"]
+            : live[provider] && !live[provider]!.kinds.includes(model.kind as never) ? ["wrong_kind"] : []);
+        if (issues.length) throw new ApiError("VALIDATION_FAILED", { routes: [...new Set(issues)] });
+        const previous = catalog.routes(id).map(({ provider, providerModel }) => ({ provider, providerModel }));
+        await database.transaction(async (tx) => {
+            await providerSettings.saveRoutes(tx, id, input.routes, c.get("user").id);
+            await admin.record(tx, c.get("user").id, "model.routes", { id }, { modelId: id, routes: input.routes, previous });
+        });
+        return c.json(await providersView());
+    });
+
+    /** Puts a model back on the order settings give it. */
+    routes.delete("/v1/admin/model-routes/:id", async (c) => {
+        need(c, "providers");
+        const id = c.req.param("id");
+        const previous = catalog.routes(id).map(({ provider, providerModel }) => ({ provider, providerModel }));
+        await database.transaction(async (tx) => {
+            if (!await providerSettings.removeRoutes(tx, id)) throw new ApiError("NOT_FOUND");
+            await admin.record(tx, c.get("user").id, "model.routesReset", { id }, { modelId: id, previous });
+        });
+        return c.json(await providersView());
+    });
+
     // ── System ───────────────────────────────────────────────────────────────
 
     routes.put("/v1/admin/models/:id/:state", async (c) => {
@@ -974,14 +1089,19 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
         await catalog.refresh({ force: true });
         const [queue, health, metrics, bucketReachable, spend, fileCleanup] = await Promise.all([
             admin.queue(),
+            // A task that moved to the model's next route (provider failover) counts as a failed request of the provider it left.
             database.query(`WITH calls AS (
                 SELECT provider, status, finished_at AS at_time, EXTRACT(EPOCH FROM (finished_at - created_at)) * 1000 AS duration
                 FROM jobs WHERE finished_at >= $1::timestamptz - interval '24 hours'
                 UNION ALL SELECT provider, status, created_at, duration_ms FROM text_requests WHERE created_at >= $1::timestamptz - interval '24 hours'
-            ) SELECT provider, hours, COUNT(*) AS requests, COUNT(*) FILTER (WHERE status = 'failed') AS failed,
+                UNION ALL SELECT f->>'provider', 'failed_over', (f->>'at')::timestamptz, NULL
+                FROM job_tasks t CROSS JOIN LATERAL jsonb_array_elements(t.failovers) f
+                WHERE t.failovers IS NOT NULL AND t.updated_at >= $1::timestamptz - interval '24 hours'
+            ) SELECT provider, hours, COUNT(*) AS requests, COUNT(*) FILTER (WHERE status IN ('failed', 'failed_over')) AS failed,
+                COUNT(*) FILTER (WHERE status = 'failed_over') AS failed_over,
                 percentile_cont(0.95) WITHIN GROUP (ORDER BY duration) AS p95
                 FROM calls CROSS JOIN (VALUES (1),(24)) windows(hours)
-                WHERE status IN ('failed','succeeded') AND at_time BETWEEN $1::timestamptz - hours * interval '1 hour' AND $1
+                WHERE status IN ('failed','succeeded','failed_over') AND at_time BETWEEN $1::timestamptz - hours * interval '1 hour' AND $1
                 GROUP BY provider, hours ORDER BY provider, hours`, [iso(now())]),
             database.query(`SELECT (SELECT COUNT(*) FROM jobs WHERE error_code='RENDER_FAILED' AND finished_at >= $1::timestamptz - interval '24 hours') AS failures,
                 (SELECT MIN(created_at) FROM jobs WHERE status='queued') AS queued`, [iso(now())]),
@@ -1000,7 +1120,10 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
             workerAt: services.runner.lastPassAt === undefined ? undefined : iso(services.runner.lastPassAt),
             renderFailures: num(metrics.rows[0].failures), mediaModeration: services.mediaModeration, fileCleanup,
             queueLagMs: metrics.rows[0].queued ? Math.max(0, now() - Date.parse(time(metrics.rows[0].queued))) : 0,
-            providers: health.rows.map((r) => ({ provider: String(r.provider), hours: num(r.hours), requests: num(r.requests), failed: num(r.failed), p95Ms: Math.round(num(r.p95)) })),
+            providers: health.rows.map((r) => ({
+                provider: String(r.provider), hours: num(r.hours), requests: num(r.requests), failed: num(r.failed), failedOver: num(r.failed_over),
+                ...(r.p95 === null || r.p95 === undefined ? {} : { p95Ms: Math.round(num(r.p95)) }),
+            })),
             spend: { ...spend, ...config.spendAlerts },
             limits: { signupCredits: config.signupCredits, maxActiveJobsPerUser: config.maxActiveJobsPerUser, maxActiveTextPerUser: config.maxActiveTextPerUser },
         };

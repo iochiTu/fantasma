@@ -68,6 +68,16 @@ export type ApiConfig = {
     temporaryFileTtlMs: number;
     /** SHORT_CLIP_START_ATTEMPTS (default 5): unexpected failures a Short Story clip waits through before it gives up. */
     shortClipStartAttempts: number;
+    /**
+     * PROVIDER_FAILOVER (default on; 0 turns it off): a task its provider can't serve moves to the model's next route whose
+     * provider is set up (JobRunner.failOver), so one provider's outage or empty balance doesn't fail every job on its models.
+     */
+    providerFailover: boolean;
+    /**
+     * PROVIDER_KEYS_SECRET (at least 32 characters): encrypts provider keys saved in the admin portal (provider-settings.ts).
+     * Unset in production: keys can't be saved there, and settings' keys are used. Development has a fixed one.
+     */
+    providerKeysSecret?: string;
 };
 
 export type FileCleanupConfig = {
@@ -95,6 +105,7 @@ export type ReferralConfig = {
 };
 
 const DEV_SIGNING_SECRET = "dev-only-media-signing-secret";
+const DEV_PROVIDER_KEYS_SECRET = "dev-only-provider-keys-secret-not-for-production";
 
 /** Loopback only: localhost, *.localhost (browsers always resolve it to this machine), 127.0.0.1, [::1]. */
 const LOCAL_ORIGIN = /^http:\/\/((?:[a-z0-9-]+\.)*localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
@@ -123,6 +134,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     if (mode === "supabase" && !supabaseUrl) throw new Error("[api] AUTH_MODE=supabase needs SUPABASE_URL.");
     if (production && mode === "dev") throw new Error("[api] The development sign-in has no secret, so it can't run in production. Set SUPABASE_URL.");
     if (production && !env.MEDIA_SIGNING_SECRET) throw new Error("[api] Set MEDIA_SIGNING_SECRET in production: it signs file links.");
+    // Anyone who reads the database and guesses it has every provider key saved in the admin portal.
+    if (env.PROVIDER_KEYS_SECRET && env.PROVIDER_KEYS_SECRET.length < 32) throw new Error("[api] PROVIDER_KEYS_SECRET is too short: use at least 32 random characters (openssl rand -hex 32).");
     // Anyone who guesses it can sign links to every user's files.
     if (production && env.MEDIA_SIGNING_SECRET!.length < 32) throw new Error("[api] MEDIA_SIGNING_SECRET is too short: use at least 32 random characters (openssl rand -hex 32).");
     // Without it, file links and OAuth metadata name whatever Host the request claimed.
@@ -181,6 +194,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         },
         temporaryFileTtlMs: Math.max(1, int(env.TEMPORARY_FILE_TTL_HOURS, 168)) * 60 * 60_000,
         shortClipStartAttempts: Math.max(1, int(env.SHORT_CLIP_START_ATTEMPTS, 5)),
+        providerFailover: env.PROVIDER_FAILOVER !== "0",
+        providerKeysSecret: env.PROVIDER_KEYS_SECRET || (production ? undefined : DEV_PROVIDER_KEYS_SECRET),
     };
 }
 
@@ -212,6 +227,8 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
         fileCleanup: { writeGraceMs: 6 * 60 * 60_000, deleteDelayMs: 60_000, sweepEveryMs: 60_000, batch: 200, concurrency: 16 },
         temporaryFileTtlMs: 7 * 24 * 60 * 60_000,
         shortClipStartAttempts: 5,
+        providerFailover: true,
+        providerKeysSecret: "test-provider-keys-secret-0123456789abcdef",
         ...overrides,
     };
 }

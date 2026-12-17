@@ -40,7 +40,17 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   and `OPENAI_API_KEY` for OpenAI images), `PROVIDER_<NAME>="<protocol> <base URL> [name=value…]"` adds any provider that speaks a
   gateway protocol (`minimax-v2`, `minimax-speech`, `openai-speech`, `openai-image` for OpenAI-style `/images/generations`+`/edits`
   relays such as new-api, `fal` for fal.ai's queue, `compshare-image`, `bfl`), and `MODEL_<ID>` (the id uppercased, `-`/`.` as `_`)
-  picks which provider serves a model. Models themselves can be settings too: `CATALOG_MODELS` (JSON array) or `CATALOG_MODELS_FILE`
+  picks which provider serves a model. Its routes are in order of preference: new jobs go to the first one set up, and a task its
+  provider can't serve moves to the next (`JobRunner.failOver`, `movesToNextRoute`; `PROVIDER_FAILOVER=0` turns it off): at once for
+  our key or balance refused there or the model missing, after a second try for errors that may pass, and when the provider says
+  the generation failed; never for moderation or bad input, nor once a provider took the task and is still working on it.
+  Each task tries a provider once; `job_tasks.failovers` records the ones it left, `jobs.provider` follows it, and the admin
+  System page counts each move as a failure of the provider left. Staff (permission `providers`: admins and operators) can do both
+  in the portal's Providers page (`/v1/admin/providers`, `apps/api/src/provider-settings.ts`): a key saved there (`provider_keys`,
+  AES-256-GCM under `PROVIDER_KEYS_SECRET`, never sent back or logged) stands in for the setting of the same name, and a model's
+  order there (`model_routes`) replaces `MODEL_<ID>`; `catalog.refresh()` rereads both and sets providers up again
+  (`providerSetupFromEnv`), so every instance follows within seconds. A queued task whose provider lost its key moves on
+  (`NOT_SET_UP`); one a provider took waits for the key to return. Models themselves can be settings too: `CATALOG_MODELS` (JSON array) or `CATALOG_MODELS_FILE`
   (`modelDefinitionSchema` in `apps/api/src/catalog.ts`: id, kind, capabilities, tier, lengths, resolutions, price, routes as
   `"provider:model"` or `{provider, model, params}`) adds models or redefines a built-in one (its price, say); route `params` are extra
   request fields for that model (`null` removes one), laid over the protocol's own by `openai-image` and `fal`. New formats are new

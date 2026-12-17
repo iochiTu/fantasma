@@ -70,6 +70,8 @@ code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; 
 .faint { color: var(--text-tertiary); }
 .num { font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
 .nowrap { white-space: nowrap; }
+/* A table cell of buttons whose labels stay on one line (its confirmation dialogs still wrap). */
+.button-cell > .toolbar > button { white-space: nowrap; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip-link { position: absolute; left: 8px; top: -40px; background: var(--surface-1); padding: 8px 12px; z-index: 10; }
 .skip-link:focus { top: 8px; }
@@ -174,6 +176,7 @@ pre.block { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; backgroun
 
 /* Dialog */
 dialog { border: 1px solid var(--border); border-radius: 12px; padding: 0; background: var(--surface-1); color: var(--text-primary); box-shadow: var(--shadow); width: min(480px, calc(100vw - 32px)); }
+dialog.wide { width: min(680px, calc(100vw - 32px)); }
 dialog::backdrop { background: rgb(0 0 0 / 35%); }
 .dialog-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }

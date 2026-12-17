@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-    createCompshareImageAdapter, createFalAdapter, createMinimaxAdapter, createOpenAIImageAdapter, createProviderAdapter, encodePng, GatewayError, imageInfo, providerConfigsFromEnv,
+    createCompshareImageAdapter, createFalAdapter, createMinimaxAdapter, createOpenAIImageAdapter, createProviderAdapter, encodePng, GatewayError, imageInfo, knownProviders, providerConfigsFromEnv,
     type FetchLike, type ImageTask, type VideoTask,
 } from "../src/index.ts";
 
@@ -181,6 +181,22 @@ test("providers come from presets that need only a key, or PROVIDER_<NAME> setti
     assert.throws(() => providerConfigsFromEnv({ PROVIDER_X: "minimax-v2" , PROVIDER_X_API_KEY: "k" }), /must look like/);
     assert.throws(() => providerConfigsFromEnv({ PROVIDER_X: "minimax-v2 https://x.example" }), /PROVIDER_X_API_KEY/);
     assert.throws(() => createProviderAdapter(providerConfigsFromEnv({ PROVIDER_X: "minimax-v2 https://x.example audio=loud", PROVIDER_X_API_KEY: "k" })[0]), /audio must be one of/);
+});
+
+test("known providers name the setting each key goes in, keyed or not; a custom one may wait for its key", () => {
+    const env = { PROVIDER_PACKY: "minimax-v2 https://cf.api.fan", PROVIDER_FAL: "fal https://fal.example", MINIMAX_API_KEY: "m" };
+    const known = new Map(knownProviders(env).map((provider) => [provider.name, provider]));
+    assert.deepEqual(known.get("minimax"), { name: "minimax", protocol: "minimax-v2", baseUrl: undefined, keyName: "MINIMAX_API_KEY" });
+    assert.equal(known.get("minimax-speech")?.keyName, "MINIMAX_API_KEY", "presets may share a key");
+    assert.equal(known.get("compshare-image")?.keyName, "COMPSHARE_H3_API_KEY");
+    assert.deepEqual(known.get("packy"), { name: "packy", protocol: "minimax-v2", baseUrl: "https://cf.api.fan", keyName: "PROVIDER_PACKY_API_KEY" });
+    assert.deepEqual(known.get("fal"), { name: "fal", protocol: "fal", baseUrl: "https://fal.example", keyName: "PROVIDER_FAL_API_KEY" }, "a custom provider replaces the preset");
+
+    assert.throws(() => providerConfigsFromEnv(env), /PROVIDER_PACKY_API_KEY/);
+    const skipped = providerConfigsFromEnv({ ...env, FAL_KEY: "f" }, { missingKeys: "skip" });
+    assert.deepEqual(skipped.map((config) => config.name).sort(), ["minimax", "minimax-speech"], "packy waits for its key; fal's preset key doesn't serve the custom fal");
+    const keyed = providerConfigsFromEnv({ ...env, PROVIDER_PACKY_API_KEY: "p" }, { missingKeys: "skip" });
+    assert.deepEqual(keyed.find((config) => config.name === "packy")?.apiKey, "p");
 });
 
 test("openai-image: generations without references, b64 answers become a data: URI with their size", async () => {

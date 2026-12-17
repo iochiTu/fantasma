@@ -25,7 +25,8 @@
     "text": "テキストリクエスト",
     "audit": "スタッフの操作",
     "publish": "公開",
-    "feed": "トピックとニュース"
+    "feed": "トピックとニュース",
+    "providers": "プロバイダー"
   },
   "signIn": {
     "title": "スタッフのサインイン",
@@ -339,6 +340,7 @@
     "tasks": "プロバイダー呼び出し",
     "details": "生成 {{id}} の詳細",
     "taskLine_other": "#{{idx}} {{provider}} · {{status}} · {{count}} 回試行",
+    "movedFrom": "{{provider}} から切り替え · {{code}}",
     "cancel": "この生成を停止",
     "canceling": "停止中…",
     "cancelConfirm": "停止しますか？ 完成した出力は保持され請求されます。残りの確保分はアカウントに返却されます。"
@@ -451,7 +453,11 @@
       "modelToggle": "モデルの利用可否を変更",
       "feedCreate": "項目を公開",
       "feedUpdate": "公開項目を変更",
-      "feedRemove": "公開項目を削除"
+      "feedRemove": "公開項目を削除",
+      "providerKey": "プロバイダーキーを保存",
+      "providerKeyRemove": "プロバイダーキーを削除",
+      "modelRoutes": "モデルのプロバイダーを変更",
+      "modelRoutesReset": "モデルのプロバイダーを元に戻す"
     },
     "detail": {
       "delta": "{{delta}} クレジット",
@@ -461,7 +467,11 @@
       "model": "モデル：{{model}}",
       "enabled": "オンにした",
       "disabled": "オフにした",
-      "title": "タイトル: {{title}}"
+      "title": "タイトル: {{title}}",
+      "setting": "設定：{{name}}",
+      "keyHint": "設定：{{name}} · キー末尾 {{hint}}",
+      "order": "順序：{{order}}",
+      "previousOrder": "変更前：{{order}}"
     },
     "filters": {
       "actor": "スタッフのアカウント ID",
@@ -517,7 +527,9 @@
     "required": "入力してください。",
     "invalid": "この値は無効です。",
     "END_BEFORE_START": "終了日時は公開日時より後にしてください。",
-    "url": "https:// で始まる完全なリンクを入力してください。"
+    "url": "https:// で始まる完全なリンクを入力してください。",
+    "unknown_provider": "そのプロバイダーはサーバーに設定されていません。",
+    "wrong_kind": "そのプロバイダーはこの種類のメディアを作れません。"
   },
   "ops": {
     "revoke": "アクセスを取り消す",
@@ -541,8 +553,9 @@
     "cleanupFailing_other": "{{count}} 件が失敗中",
     "cleanupOldest": "最も古い待機の開始",
     "health": "プロバイダーの状態",
-    "healthHint": "完了したリクエストのみ。ジョブのレイテンシには待機時間と処理時間が含まれます。",
+    "healthHint": "完了したリクエストのみ。ジョブのレイテンシには待機時間と処理時間が含まれます。他のプロバイダーに切り替えたタスクは、切り替え元の失敗として数えます。",
     "rate": "失敗率",
+    "failedOver": "切り替え",
     "latency": "P95（ms）",
     "enable": "有効にする",
     "disable": "無効にする",
@@ -632,5 +645,70 @@
       "expiresAt": "終了日時（任意）",
       "expireHint": "空欄なら削除するまで表示されます。"
     }
+  },
+  "providers": {
+    "title": "プロバイダー",
+    "subtitle": "画像・動画・音声を作るサービスのキーと、各モデルが最初に使うプロバイダー。変更は数秒ですべてのサーバーに反映されます。",
+    "noSecret": "ここではキーを保存できません：API に PROVIDER_KEYS_SECRET がありません。設定されるまでキーはサーバーの設定から読まれます。",
+    "failoverOff": "サーバーで切り替えがオフです（PROVIDER_FAILOVER=0）：タスクは最初のプロバイダーのままです。",
+    "keys": "キー",
+    "keysHint": "ここに保存したキーは、同じ名前のサーバー設定の代わりに使われます。暗号化して保存され、二度と表示されません（末尾 4 文字のみ表示）。",
+    "columns": {
+      "key": "設定",
+      "providers": "有効にするもの",
+      "source": "キー",
+      "updated": "変更",
+      "actions": "操作",
+      "model": "モデル",
+      "order": "プロバイダー（順番）",
+      "status": "状態"
+    },
+    "mode": {
+      "live": "オン",
+      "mock": "モック",
+      "off": "オフ"
+    },
+    "source": {
+      "portal": "ここで保存",
+      "portalHint": "ここで保存 · 末尾 {{hint}}",
+      "settings": "サーバー設定",
+      "none": "未設定"
+    },
+    "overridesSettings": "サーバー設定の代わりに使用",
+    "unused": "現在使っているプロバイダーはありません",
+    "setKey": "キーを設定",
+    "replaceKey": "キーを置き換え",
+    "removeKey": "削除",
+    "removeKeyInfo": "{{name}} のここで保存したキーを削除し、{{providers}} はオフになります。待機中のタスクは各モデルの次のプロバイダーへ移ります。",
+    "removeKeyInfoSettings": "{{name}} のここで保存したキーを削除し、{{providers}} はサーバー設定のキーに戻ります。",
+    "keyDialog": "{{name}} のキー",
+    "keyFor": "使用先：{{providers}}",
+    "keyLabel": "API キー",
+    "keyHint": "キー全体を貼り付けてください。数秒ですべてのサーバーが使い始めます。",
+    "keyHintSettings": "キー全体を貼り付けてください。数秒ですべてのサーバーがサーバー設定のキーの代わりに使い始めます。",
+    "models": "モデルのプロバイダー",
+    "modelsHint": "新しいジョブはオンになっている最初のプロバイダーへ。タスクを受けられない場合（キー、残高、またはモデルが拒否された）、タスクは次へ移ります。",
+    "main": "メイン",
+    "notServing": "オフ",
+    "notServingHint": "このプロバイダーはキーがないか、この種類のメディアを作れません。",
+    "params": "· 追加フィールド",
+    "paramsHint": "サーバー設定が、このプロバイダーでこのモデルに追加のリクエストフィールドを送ります。",
+    "fromPortal": "順番はここで設定",
+    "fromSettings": "順番はサーバー設定から",
+    "available": "利用可",
+    "unavailable": "利用不可",
+    "editOrder": "順番を変更",
+    "reset": "設定の順番に戻す",
+    "resetInfo": "{{model}} をサーバー設定の順番に戻します：{{order}}。",
+    "orderDialog": "{{model}} のプロバイダー",
+    "orderHint": "オンになっている最初のプロバイダーが新しいジョブを処理し、下のプロバイダーが処理できないタスクを引き継ぎます。各タスクは各プロバイダーで一度だけ試されます。",
+    "mainProvider": "メインプロバイダー",
+    "failoverProvider": "予備 {{n}}",
+    "providerModel": "プロバイダー側のモデル ID",
+    "moveUp": "上へ",
+    "moveDown": "下へ",
+    "removeRoute": "外す",
+    "addRoute": "プロバイダーを追加",
+    "noneServing": "どのプロバイダーもオンではないため、いずれかにキーが設定されるまでこのモデルは使えません。"
   }
 }

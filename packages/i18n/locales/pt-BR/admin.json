@@ -25,7 +25,8 @@
     "text": "Solicitações de texto",
     "audit": "Ações da equipe",
     "publish": "Publicar",
-    "feed": "Temas e notícias"
+    "feed": "Temas e notícias",
+    "providers": "Provedores"
   },
   "signIn": {
     "title": "Acesso da equipe",
@@ -345,6 +346,7 @@
     "details": "Detalhes da geração {{id}}",
     "taskLine_one": "#{{idx}} em {{provider}} · {{status}} · {{count}} tentativa",
     "taskLine_other": "#{{idx}} em {{provider}} · {{status}} · {{count}} tentativas",
+    "movedFrom": "Movida de {{provider}} · {{code}}",
     "cancel": "Parar esta geração",
     "canceling": "Parando…",
     "cancelConfirm": "Parar? Os resultados prontos são mantidos e cobrados; o restante da reserva volta para a conta."
@@ -457,7 +459,11 @@
       "modelToggle": "Disponibilidade do modelo alterada",
       "feedCreate": "Publicou um item",
       "feedUpdate": "Alterou um item publicado",
-      "feedRemove": "Removeu um item publicado"
+      "feedRemove": "Removeu um item publicado",
+      "providerKey": "Chave de provedor salva",
+      "providerKeyRemove": "Chave de provedor removida",
+      "modelRoutes": "Provedores do modelo alterados",
+      "modelRoutesReset": "Provedores do modelo restaurados"
     },
     "detail": {
       "delta": "{{delta}} créditos",
@@ -467,7 +473,11 @@
       "model": "Modelo: {{model}}",
       "enabled": "Ativado",
       "disabled": "Desativado",
-      "title": "Título: {{title}}"
+      "title": "Título: {{title}}",
+      "setting": "Configuração: {{name}}",
+      "keyHint": "Configuração: {{name}} · chave terminando em {{hint}}",
+      "order": "Ordem: {{order}}",
+      "previousOrder": "Antes: {{order}}"
     },
     "filters": {
       "actor": "Id da conta da equipe",
@@ -523,7 +533,9 @@
     "required": "Preencha este campo.",
     "invalid": "Este valor não é válido.",
     "END_BEFORE_START": "O término precisa ser depois da publicação.",
-    "url": "Use um link completo que comece com https://."
+    "url": "Use um link completo que comece com https://.",
+    "unknown_provider": "Esse provedor não está configurado no servidor.",
+    "wrong_kind": "Esse provedor não cria esse tipo de mídia."
   },
   "ops": {
     "revoke": "Revogar acesso",
@@ -548,8 +560,9 @@
     "cleanupFailing_other": "{{count}} com falha",
     "cleanupOldest": "O mais antigo aguarda desde",
     "health": "Saúde dos provedores",
-    "healthHint": "Apenas solicitações concluídas. A latência inclui fila e processamento.",
+    "healthHint": "Apenas solicitações concluídas. A latência inclui fila e processamento. Uma tarefa movida para outro provedor conta como falha do provedor que ela deixou.",
     "rate": "Taxa de falhas",
+    "failedOver": "Movidas",
     "latency": "P95 (ms)",
     "enable": "Ativar",
     "disable": "Desativar",
@@ -640,5 +653,70 @@
       "expiresAt": "Termina em (opcional)",
       "expireHint": "Vazio: fica até você remover."
     }
+  },
+  "providers": {
+    "title": "Provedores",
+    "subtitle": "Os serviços que criam imagens, vídeo e voz: suas chaves e qual cada modelo usa primeiro. As mudanças chegam a todos os servidores em segundos.",
+    "noSecret": "Não é possível salvar chaves aqui: a API não tem PROVIDER_KEYS_SECRET. Até lá, as chaves vêm das configurações do servidor.",
+    "failoverOff": "A troca de provedor está desligada no servidor (PROVIDER_FAILOVER=0): cada tarefa fica com o provedor em que começou.",
+    "keys": "Chaves",
+    "keysHint": "Uma chave salva aqui é usada no lugar da configuração do servidor com o mesmo nome. Ela é guardada criptografada e não aparece de novo; só os 4 últimos caracteres.",
+    "columns": {
+      "key": "Configuração",
+      "providers": "Liga",
+      "source": "Chave",
+      "updated": "Alteração",
+      "actions": "Ações",
+      "model": "Modelo",
+      "order": "Provedores, em ordem",
+      "status": "Status"
+    },
+    "mode": {
+      "live": "Ligado",
+      "mock": "Simulado",
+      "off": "Desligado"
+    },
+    "source": {
+      "portal": "Salva aqui",
+      "portalHint": "Salva aqui · termina em {{hint}}",
+      "settings": "Das configurações do servidor",
+      "none": "Não definida"
+    },
+    "overridesSettings": "Usada no lugar da configuração do servidor",
+    "unused": "Nenhum provedor usa agora",
+    "setKey": "Definir chave",
+    "replaceKey": "Trocar chave",
+    "removeKey": "Remover",
+    "removeKeyInfo": "A chave salva aqui para {{name}} é apagada e {{providers}} desligam. Tarefas em espera passam para o próximo provedor de cada modelo.",
+    "removeKeyInfoSettings": "A chave salva aqui para {{name}} é apagada e {{providers}} voltam a usar a chave das configurações do servidor.",
+    "keyDialog": "Chave para {{name}}",
+    "keyFor": "Usada por: {{providers}}",
+    "keyLabel": "Chave de API",
+    "keyHint": "Cole a chave inteira. Todos os servidores passam a usá-la em segundos.",
+    "keyHintSettings": "Cole a chave inteira. Todos os servidores passam a usá-la em segundos, no lugar da que está nas configurações do servidor.",
+    "models": "Provedores dos modelos",
+    "modelsHint": "Novos trabalhos vão para o primeiro provedor ligado. Se ele não puder aceitar uma tarefa (nossa chave, nosso saldo ou o modelo recusado lá), a tarefa desce na lista.",
+    "main": "Principal",
+    "notServing": "Desligado",
+    "notServingHint": "Este provedor não tem chave ou não cria esse tipo de mídia.",
+    "params": "· campos extras",
+    "paramsHint": "As configurações do servidor enviam campos extras para este modelo neste provedor.",
+    "fromPortal": "Ordem definida aqui",
+    "fromSettings": "Ordem das configurações do servidor",
+    "available": "Disponível",
+    "unavailable": "Indisponível",
+    "editOrder": "Mudar ordem",
+    "reset": "Usar a ordem das configurações",
+    "resetInfo": "{{model}} volta para a ordem das configurações do servidor: {{order}}.",
+    "orderDialog": "Provedores de {{model}}",
+    "orderHint": "O primeiro provedor ligado atende os novos trabalhos; os de baixo assumem as tarefas que ele não consegue fazer. Cada tarefa tenta cada provedor uma vez.",
+    "mainProvider": "Provedor principal",
+    "failoverProvider": "Reserva {{n}}",
+    "providerModel": "Id do modelo no provedor",
+    "moveUp": "Subir",
+    "moveDown": "Descer",
+    "removeRoute": "Tirar",
+    "addRoute": "Adicionar provedor",
+    "noneServing": "Nenhum destes provedores está ligado, então o modelo não pode ser usado até que um tenha chave."
   }
 }

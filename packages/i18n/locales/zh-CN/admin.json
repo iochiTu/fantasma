@@ -25,7 +25,8 @@
     "text": "文本请求",
     "audit": "操作记录",
     "publish": "发布",
-    "feed": "话题与资讯"
+    "feed": "话题与资讯",
+    "providers": "服务商"
   },
   "signIn": {
     "title": "员工登录",
@@ -339,6 +340,7 @@
     "tasks": "服务商调用",
     "details": "生成任务 {{id}} 的详情",
     "taskLine_other": "#{{idx}} · {{provider}} · {{status}} · 尝试 {{count}} 次",
+    "movedFrom": "已从 {{provider}} 转移 · {{code}}",
     "cancel": "停止这个生成任务",
     "canceling": "正在停止…",
     "cancelConfirm": "确定停止？已完成的产出会保留并计费，其余预留积分将退还给账户。"
@@ -451,7 +453,11 @@
       "modelToggle": "调整模型可用性",
       "feedCreate": "发布了内容",
       "feedUpdate": "修改了已发布内容",
-      "feedRemove": "移除了已发布内容"
+      "feedRemove": "移除了已发布内容",
+      "providerKey": "保存了服务商密钥",
+      "providerKeyRemove": "删除了服务商密钥",
+      "modelRoutes": "修改了模型的服务商",
+      "modelRoutesReset": "恢复了模型的服务商"
     },
     "detail": {
       "delta": "{{delta}} 积分",
@@ -461,7 +467,11 @@
       "model": "模型：{{model}}",
       "enabled": "已启用",
       "disabled": "已停用",
-      "title": "标题：{{title}}"
+      "title": "标题：{{title}}",
+      "setting": "配置项：{{name}}",
+      "keyHint": "配置项：{{name}} · 密钥末尾 {{hint}}",
+      "order": "顺序：{{order}}",
+      "previousOrder": "之前：{{order}}"
     },
     "filters": {
       "actor": "员工账户 ID",
@@ -517,7 +527,9 @@
     "required": "请填写此项。",
     "invalid": "这个值无效。",
     "END_BEFORE_START": "结束时间必须晚于发布时间。",
-    "url": "请填写以 https:// 开头的完整链接。"
+    "url": "请填写以 https:// 开头的完整链接。",
+    "unknown_provider": "服务器上没有这个服务商。",
+    "wrong_kind": "这个服务商不能生成这类内容。"
   },
   "ops": {
     "revoke": "撤销授权",
@@ -541,8 +553,9 @@
     "cleanupFailing_other": "{{count}} 个删除失败",
     "cleanupOldest": "最早等待时间",
     "health": "服务商健康状况",
-    "healthHint": "仅统计已完成的成功和失败请求。任务延迟包含排队和处理时间。",
+    "healthHint": "仅统计已完成的成功和失败请求。任务延迟包含排队和处理时间。转移到其他服务商的任务计为原服务商的一次失败。",
     "rate": "失败率",
+    "failedOver": "已转移",
     "latency": "P95（毫秒）",
     "enable": "启用",
     "disable": "停用",
@@ -632,5 +645,70 @@
       "expiresAt": "结束时间（可选）",
       "expireHint": "留空则一直展示，直到你移除。"
     }
+  },
+  "providers": {
+    "title": "服务商",
+    "subtitle": "生成图片、视频和语音的服务：它们的密钥，以及每个模型优先使用哪一家。改动几秒内对所有服务器生效。",
+    "noSecret": "无法在此保存密钥：API 没有设置 PROVIDER_KEYS_SECRET。设置之前，密钥来自服务器配置。",
+    "failoverOff": "服务器已关闭故障转移（PROVIDER_FAILOVER=0）：任务只使用开始时的服务商。",
+    "keys": "密钥",
+    "keysHint": "在此保存的密钥会代替服务器上同名的配置项。密钥加密保存，之后不再显示，只显示最后 4 个字符。",
+    "columns": {
+      "key": "配置项",
+      "providers": "启用的服务商",
+      "source": "密钥",
+      "updated": "修改",
+      "actions": "操作",
+      "model": "模型",
+      "order": "服务商（按顺序）",
+      "status": "状态"
+    },
+    "mode": {
+      "live": "已启用",
+      "mock": "模拟",
+      "off": "未启用"
+    },
+    "source": {
+      "portal": "在此保存",
+      "portalHint": "在此保存 · 末尾 {{hint}}",
+      "settings": "来自服务器配置",
+      "none": "未设置"
+    },
+    "overridesSettings": "代替服务器配置使用",
+    "unused": "目前没有服务商使用",
+    "setKey": "设置密钥",
+    "replaceKey": "更换密钥",
+    "removeKey": "删除",
+    "removeKeyInfo": "将删除在此为 {{name}} 保存的密钥，{{providers}} 随之停用。等待中的任务会转到各模型的下一个服务商。",
+    "removeKeyInfoSettings": "将删除在此为 {{name}} 保存的密钥，{{providers}} 改回使用服务器配置中的密钥。",
+    "keyDialog": "{{name}} 的密钥",
+    "keyFor": "使用者：{{providers}}",
+    "keyLabel": "API 密钥",
+    "keyHint": "粘贴完整的密钥。几秒内所有服务器都会使用它。",
+    "keyHintSettings": "粘贴完整的密钥。几秒内所有服务器都会改用它，代替服务器配置中的密钥。",
+    "models": "模型服务商",
+    "modelsHint": "新任务交给第一个已启用的服务商。如果它接不了任务（我们的密钥、余额，或那边拒绝该模型），任务会按顺序转到下一个。",
+    "main": "主服务商",
+    "notServing": "未启用",
+    "notServingHint": "这个服务商没有密钥，或不能生成这类内容。",
+    "params": "· 附加字段",
+    "paramsHint": "服务器配置会为该模型在这个服务商上附加请求字段。",
+    "fromPortal": "顺序在此设置",
+    "fromSettings": "顺序来自服务器配置",
+    "available": "可用",
+    "unavailable": "不可用",
+    "editOrder": "修改顺序",
+    "reset": "恢复配置顺序",
+    "resetInfo": "{{model}} 将恢复服务器配置给出的顺序：{{order}}。",
+    "orderDialog": "{{model}} 的服务商",
+    "orderHint": "第一个已启用的服务商处理新任务，下面的服务商接手它做不了的任务。每个任务在每个服务商上只尝试一次。",
+    "mainProvider": "主服务商",
+    "failoverProvider": "备用 {{n}}",
+    "providerModel": "服务商的模型 ID",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "removeRoute": "移除",
+    "addRoute": "添加服务商",
+    "noneServing": "这些服务商都未启用，在其中一个有密钥之前，这个模型无法使用。"
   }
 }

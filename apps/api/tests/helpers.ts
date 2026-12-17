@@ -8,7 +8,7 @@ import type { IdentityAdmin } from "../src/auth.ts";
 import type { PaymentProvider } from "../src/billing.ts";
 import type { StoreBillingConfig } from "../src/iap.ts";
 import type { BlobStore } from "../src/blobs.ts";
-import type { MediaModel } from "../src/catalog.ts";
+import type { MediaModel, ProviderSetup } from "../src/catalog.ts";
 import { testConfig, type ApiConfig } from "../src/config.ts";
 import { lazyDatabase, memoryDatabase, migrate, postgresDatabase, type Database } from "../src/db.ts";
 import type { Moderator } from "../src/jobs.ts";
@@ -77,9 +77,11 @@ export { GatewayError };
 
 export type Setup = ReturnType<typeof setup>;
 
-export function setup({ config, adapters, models, fetch, chat, moderator, payments, packs, storeBilling, blobs, fetchRemote, renderer, identities, pushSender }: {
+export function setup({ config, adapters, providers, models, fetch, chat, moderator, payments, packs, storeBilling, blobs, fetchRemote, renderer, identities, pushSender }: {
     config?: Partial<ApiConfig>;
     adapters?: (now: () => number) => Partial<Record<string, ProviderAdapter>>;
+    /** The providers settings define and how keys saved in the admin portal set them up (providerSetupFromEnv). */
+    providers?: ProviderSetup;
     /** Media models from settings (CATALOG_MODELS). */
     models?: MediaModel[];
     fetch?: FetchLike;
@@ -106,6 +108,7 @@ export function setup({ config, adapters, models, fetch, chat, moderator, paymen
         config: testConfig(config),
         database: testDatabase(),
         adapters: adapters ? adapters(now) : { bfl: createMockAdapter({ provider: "bfl", delayMs: 1000, now }) },
+        providers,
         models,
         chat,
         moderator,

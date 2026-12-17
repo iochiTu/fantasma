@@ -12,7 +12,8 @@ import { BlobCleanup } from "./cleanup";
 import { DeviceRenderJobs } from "./device-jobs";
 import { DeviceRenderUploads } from "./device-renders";
 import { SpendMonitor } from "./spend";
-import { createCatalog, type Catalog, type MediaModel, type Route, type TextModelId, type TextModelSetting } from "./catalog";
+import { createCatalog, type Catalog, type MediaModel, type ProviderSetup, type Route, type TextModelId, type TextModelSetting } from "./catalog";
+import { ProviderSettings } from "./provider-settings";
 import type { ApiConfig } from "./config";
 import { lazyDatabase, memoryDatabase, openDatabase, type Database } from "./db";
 import { JobEvents } from "./events";
@@ -33,6 +34,10 @@ export type Services = {
     blobs: BlobStore;
     cleanup: BlobCleanup;
     catalog: Catalog;
+    /** The media providers settings define, and how they're set up again with keys saved in the admin portal. */
+    providers: ProviderSetup;
+    /** Provider keys and order staff save in the admin portal. */
+    providerSettings: ProviderSettings;
     mediaModeration: boolean;
     events: JobEvents;
     jobs: JobService;
@@ -63,6 +68,11 @@ export type ServiceOptions = {
      */
     database?: Database;
     adapters: Partial<Record<string, ProviderAdapter>>;
+    /**
+     * The media providers settings define, for the admin portal's Providers page and its keys (providerSetupFromEnv).
+     * Default: the adapters given, keys in settings, none of them changeable there.
+     */
+    providers?: ProviderSetup;
     /** OpenAI-compatible text providers, by name (openrouter, openai, compatible…). */
     chat?: Partial<Record<string, ChatProvider>>;
     textModels?: Record<TextModelId, TextModelSetting>;
@@ -93,7 +103,7 @@ export type ServiceOptions = {
 };
 
 /** Wires the API's parts together. Tests pass fakes for adapters, fetch and the clock. */
-export function createServices({ config, database, adapters, chat, textModels, routes, models, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), storeBilling = null, blobs, log = logger, fetchRemote = fetchPublicUrl, renderer = null, pushSender }: ServiceOptions): Services {
+export function createServices({ config, database, adapters, providers, chat, textModels, routes, models, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), storeBilling = null, blobs, log = logger, fetchRemote = fetchPublicUrl, renderer = null, pushSender }: ServiceOptions): Services {
     auth ??= config.auth.mode === "supabase"
         ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, allowLegacyHs256: Boolean(config.auth.allowLegacyHs256), fetch, now })
         : devAuthenticator;
@@ -108,9 +118,16 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const cleanup = new BlobCleanup({ store, blobs: storage, now, log, settings: config.fileCleanup });
     blobs = cleanup.track(storage);
     const db = database;
+    providers ??= {
+        known: Object.entries(adapters).map(([name, adapter]) => ({ name, protocol: adapter?.mode === "mock" ? "mock" : "custom", keyName: "", keyInSettings: true })),
+        adaptersFor: () => adapters,
+    };
+    const providerSettings = new ProviderSettings({ database, secret: config.providerKeysSecret, now, log });
     const catalog = createCatalog(adapters, {
-        chat, textModels, routes, models,
+        chat, textModels, routes, models, log,
         disabled: async () => new Set((await db.query("SELECT id FROM disabled_models")).rows.map((r) => String(r.id))),
+        portal: () => providerSettings.load(),
+        adaptersFor: providers.adaptersFor,
     });
     const events = new JobEvents();
     if (pushSender === undefined) pushSender = expoPushSender({ fetch, accessToken: config.expoAccessToken });
@@ -131,5 +148,5 @@ export function createServices({ config, database, adapters, chat, textModels, r
     const deviceRenders = new DeviceRenderUploads({ store, blobs, cleanup, renderer, moderator, config });
     const account = new AccountService({ store, cleanup, events, identities, log });
     const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
-    return { config, database, store, blobs, cleanup, catalog, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, billing, storeBilling: iap, assets, deviceRenders, account, push, auth, now };
+    return { config, database, store, blobs, cleanup, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, billing, storeBilling: iap, assets, deviceRenders, account, push, auth, now };
 }

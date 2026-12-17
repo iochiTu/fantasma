@@ -711,4 +711,31 @@ export const MIGRATIONS = [
     CREATE INDEX feed_items_publish ON feed_items(publish_at DESC, id DESC);
     ALTER TABLE feed_items ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- Providers a task left for the model's next route (JobRunner.failOver), oldest first: [{provider, code, detail, at}].
+    -- NULL: it stayed where it was queued. The System page counts each as a failed request of the provider it left.
+    ALTER TABLE job_tasks ADD COLUMN failovers JSONB;
+    CREATE INDEX job_tasks_failovers ON job_tasks(updated_at) WHERE failovers IS NOT NULL;
+    `,
+    `
+    -- Provider keys staff saved in the admin portal (provider-settings.ts), each standing in for the setting of the same name
+    -- (MINIMAX_API_KEY, PROVIDER_PACKY_API_KEY…): AES-256-GCM under PROVIDER_KEYS_SECRET, never sent to anyone. hint: its last 4 characters.
+    CREATE TABLE provider_keys (
+        name TEXT PRIMARY KEY,
+        ciphertext TEXT NOT NULL,
+        hint TEXT NOT NULL DEFAULT '',
+        updated_by TEXT NOT NULL REFERENCES users(id),
+        updated_at TIMESTAMPTZ NOT NULL
+    );
+    ALTER TABLE provider_keys ENABLE ROW LEVEL SECURITY;
+    -- The providers that serve a media model, in order (the first is its main provider, the rest its failovers), set in the
+    -- admin portal: they replace MODEL_<ID> and the built-in order. routes: [{provider, providerModel}].
+    CREATE TABLE model_routes (
+        model_id TEXT PRIMARY KEY,
+        routes JSONB NOT NULL,
+        updated_by TEXT NOT NULL REFERENCES users(id),
+        updated_at TIMESTAMPTZ NOT NULL
+    );
+    ALTER TABLE model_routes ENABLE ROW LEVEL SECURITY;
+    `,
 ];

@@ -20,6 +20,10 @@ const ACTION_KEYS: Record<AdminAction, string> = {
     "feed.create": "feedCreate",
     "feed.update": "feedUpdate",
     "feed.remove": "feedRemove",
+    "provider.key": "providerKey",
+    "provider.keyRemove": "providerKeyRemove",
+    "model.routes": "modelRoutes",
+    "model.routesReset": "modelRoutesReset",
 };
 
 export function AuditPage() {
@@ -67,6 +71,10 @@ export function AuditRows({ entries, hideTarget }: { entries: AdminAuditEntry[];
         if (typeof d.enabled === "boolean") lines.push(t(d.enabled ? "audit.detail.enabled" : "audit.detail.disabled"));
         if (typeof d.modelId === "string") lines.push(t("audit.detail.model", { model: d.modelId }));
         if (typeof d.title === "string") lines.push(t("audit.detail.title", { title: d.title }));
+        if (typeof d.name === "string") lines.push(t(typeof d.hint === "string" ? "audit.detail.keyHint" : "audit.detail.setting", { name: d.name, hint: d.hint }));
+        const order = (routes: unknown) => Array.isArray(routes) ? routes.map((route: { provider?: string; providerModel?: string }) => `${route.provider} (${route.providerModel})`).join(" → ") : "";
+        if (Array.isArray(d.routes)) lines.push(t("audit.detail.order", { order: order(d.routes) }));
+        if (Array.isArray(d.previous)) lines.push(t("audit.detail.previousOrder", { order: order(d.previous) }));
         return lines;
     };
     return (
