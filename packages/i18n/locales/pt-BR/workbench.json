@@ -1714,6 +1714,7 @@
       "stopPipeline": "Parar",
       "estimatedCost": "Est. {{credits}}",
       "board": {
+        "play": "Reproduzir storyboard",
         "title": "Storyboard",
         "ready": "{{ready}} de {{total}} cenas prontas",
         "hint": "Gere imagens para as cenas vazias ou adicione as suas. Abra a miniatura para conferir e bloqueie os quadros que quiser animar. As demais imagens ficam na edição final.",

@@ -1661,6 +1661,7 @@
       "stopPipeline": "停止",
       "estimatedCost": "预计 {{credits}}",
       "board": {
+        "play": "播放分镜",
         "title": "分镜预演",
         "ready": "已完成 {{ready}} / {{total}} 个画面",
         "hint": "为空镜头生成分镜图，或自行添加素材。点击缩略图预览，确认并锁定首帧后即可生成视频。其余图片会保留在成片中。",

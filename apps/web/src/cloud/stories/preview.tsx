@@ -121,7 +121,7 @@ function follow(element: HTMLMediaElement, target: number, playing: boolean, onA
     if (!playing && !element.paused) element.pause();
 }
 
-export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, musicVolume, captions, controls }: {
+export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, musicVolume, captions, controls, clipAudio = true, duck = true, staticShots }: {
     timeline: StoryTimeline;
     aspect: AspectRatio;
     keyframesByShot: ReadonlyMap<string, string>;
@@ -129,11 +129,14 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
     musicVolume: number;
     captions: boolean;
     controls: PreviewControls;
+    clipAudio?: boolean;
+    duck?: boolean;
+    staticShots?: ReadonlySet<string>;
 }) {
     const { t } = useTranslation(["workbench", "common"]);
     const { playing, getTime, subscribe, seek, toggle } = controls;
     const entries = timeline.entries;
-    const [clipMuted, setClipMuted] = useState(false);
+    const [clipMuted, setClipMuted] = useState(!clipAudio);
     const [activeShotId, setActiveShotId] = useState<string | undefined>(() => entryAt(entries, getTime())?.shotId);
     const [atStart, setAtStart] = useState(() => getTime() === 0);
 
@@ -185,7 +188,7 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
         const voiceOn = Boolean(current?.voiceAssetId && offset < Math.min(current.voiceSec ?? current.seconds, current.seconds));
 
         if (stillImgRef.current && current?.kind === "still") {
-            const scale = 1 + ZOOM * Math.min(1, offset / Math.max(0.1, current.seconds));
+            const scale = staticShots?.has(current.shotId) ? 1 : 1 + ZOOM * Math.min(1, offset / Math.max(0.1, current.seconds));
             stillImgRef.current.style.transform = `scale(${scale})`;
         }
         if (videoRef.current && state.clipUrl && current?.kind === "clip") {
@@ -196,10 +199,10 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
             follow(voiceRef.current, offset, state.playing && voiceOn);
         }
         if (musicRef.current) {
-            musicRef.current.volume = Math.max(0, Math.min(1, state.musicVolume * (voiceOn ? DUCK : 1)));
+            musicRef.current.volume = Math.max(0, Math.min(1, state.musicVolume * (duck && voiceOn ? DUCK : 1)));
             follow(musicRef.current, musicRef.current.duration ? time % musicRef.current.duration : time, state.playing);
         }
-    }, []);
+    }, [duck, staticShots]);
 
     // Subscribe to 60fps clock updates without re-rendering React on every tick.
     useEffect(() => {

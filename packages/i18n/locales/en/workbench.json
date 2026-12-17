@@ -1714,6 +1714,7 @@
       "stopPipeline": "Stop",
       "estimatedCost": "Est. {{credits}}",
       "board": {
+        "play": "Preview storyboard",
         "title": "Storyboard",
         "ready": "{{ready}} of {{total}} visuals ready",
         "hint": "Fill empty shots with stills or add your own. Open a thumbnail to review it. Lock the frames you want to animate. Other stills stay in the final cut.",

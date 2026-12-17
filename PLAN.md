@@ -310,6 +310,8 @@ Build a studio for creators making social shorts, serialized dramas and commerci
 
 #### Phase 1 delivery order
 
+**In progress.** Web Shorts now has still generation, approval, camera directions, selective animation, estimates and local storyboard playback. These await [manual acceptance](apps/docs/content/docs/progress/pending-test.mdx). Per-shot character references and reconciliation of estimates against actual charges remain open.
+
 1. Start in Web Shorts with a topic, a news item or a pasted script. Keep the existing one-click path. Give creators a separate way to generate missing storyboard images without starting video, speech or export jobs.
 2. Show each shot's keyframe, description, narration or dialogue, duration and cost. Let creators replace or regenerate a still, approve and lock it, then use it as the first frame on a compatible model. Preserve the approved still if animation fails. Reuse the Stories first-frame flow and existing MCP tools.
 3. Make costs clear at each decision. Distinguish a topic-only estimate from a priced shot list. Recalculate after drafting and before generating paid media. Exclude completed work and show when pricing is unavailable.

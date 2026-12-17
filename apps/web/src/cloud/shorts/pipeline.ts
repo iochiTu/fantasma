@@ -149,7 +149,10 @@ export function estimateShortCredits(project: ShortProject) {
             voices += cost;
         }
     }
-    const render = renderCredits(Math.max(1, durationSum));
+    const duration = project.shots.every((shot) => shot.localAssetId)
+        ? shortPlayback(project)?.timeline.durationSec
+        : undefined;
+    const render = renderCredits(Math.max(1, duration ?? durationSum));
     return { total: visuals + voices + render, visuals, voices, render };
 }
 
@@ -577,18 +580,10 @@ export async function saveUploadedShortAsset(
     return { assetId, kind, durationSec };
 }
 
-export async function renderProjectVideo(
-    projectId: string,
-    { signal, onProgress }: { signal: AbortSignal; onProgress?: (state: PipelineProgress) => void },
-): Promise<{ project: ShortProject; record: ShortRenderRecord }> {
-    const project = await requireProject(projectId);
-    const ownKey = isShortsOwnKey();
-    await whenFilesLoaded();
+/** The local preview and export use the same shot order, narration lengths and transition overlaps. */
+export function shortPlayback(project: ShortProject) {
     const readyShots = project.shots.filter((shot) => shot.localAssetId);
-    if (readyShots.some((shot) => !libraryAsset(shot.localAssetId!))) {
-        throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
-    }
-    if (!readyShots.length) throw new Error(t("workbench:cloud.shorts.errors.noVisuals"));
+    if (readyShots.some((shot) => !libraryAsset(shot.localAssetId!))) return null;
 
     const captionInput: Array<{ durationSec: number; caption: string; crossfade?: boolean }> = [];
     const clips = readyShots.map((shot, index) => {
@@ -606,8 +601,22 @@ export async function renderProjectVideo(
             : { assetId: shot.localAssetId!, ...(voiceId ? { voiceAssetId: voiceId } : {}), ...(crossfade ? { crossfade } : {}) };
     });
 
-    const captions = project.captionsEnabled ? shortTimelineCaptions(captionInput) : [];
     const timeline = renderTimeline(clips, captionInput.map((item) => item.durationSec));
+    return { readyShots, clips, captionInput, timeline };
+}
+
+export async function renderProjectVideo(
+    projectId: string,
+    { signal, onProgress }: { signal: AbortSignal; onProgress?: (state: PipelineProgress) => void },
+): Promise<{ project: ShortProject; record: ShortRenderRecord }> {
+    const project = await requireProject(projectId);
+    const ownKey = isShortsOwnKey();
+    await whenFilesLoaded();
+    const playback = shortPlayback(project);
+    if (!playback) throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
+    const { readyShots, clips, captionInput, timeline } = playback;
+    if (!readyShots.length) throw new Error(t("workbench:cloud.shorts.errors.noVisuals"));
+    const captions = project.captionsEnabled ? shortTimelineCaptions(captionInput) : [];
     if (timeline.durationSec > RENDER_LIMITS.maxDurationSec) {
         throw new Error(t("workbench:cloud.shorts.errors.tooLong", { max: RENDER_LIMITS.maxDurationSec }));
     }

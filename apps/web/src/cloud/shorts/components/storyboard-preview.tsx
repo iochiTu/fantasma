@@ -1,0 +1,37 @@
+import type { StoryTimeline, TimelineEntry } from "@fantasmai/contracts";
+import { useAssetStore } from "@workbench/stores/use-asset-store";
+import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { Preview, usePreview } from "../../stories/preview";
+import { shortPlayback } from "../pipeline";
+import type { ShortProject } from "../store";
+
+export function StoryboardPreview({ project }: { project: ShortProject }) {
+    const { t } = useTranslation("workbench");
+    const loaded = useAssetStore((state) => state.hydrated || Boolean(state.loadError));
+    const playback = useMemo(() => loaded ? shortPlayback(project) : null, [loaded, project]);
+    const timeline = useMemo<StoryTimeline>(() => {
+        let end = 0;
+        const entries = playback?.readyShots.map((shot, index): TimelineEntry => {
+            const clip = playback.clips[index]!;
+            const seconds = playback.timeline.seconds[index]!;
+            const overlapSec = playback.timeline.overlaps[index]!;
+            const startSec = end - overlapSec;
+            end = startSec + seconds;
+            return {
+                shotId: shot.id, assetId: clip.assetId, kind: "durationSec" in clip ? "still" : "clip",
+                startSec, seconds, overlapSec, crossfade: Boolean(clip.crossfade),
+                line: shot.caption, voiceAssetId: clip.voiceAssetId, voiceSec: shot.voiceDurationSec,
+            };
+        }) ?? [];
+        return { entries, durationSec: end, skipped: 0, hidden: 0 };
+    }, [playback]);
+    const controls = usePreview(timeline);
+    const frames = useMemo(() => new Map(project.shots.flatMap((shot) =>
+        shot.approvedFrame ? [[shot.id, shot.approvedFrame.assetId] as const] : [])), [project.shots]);
+    const staticShots = useMemo(() => new Set(project.shots.filter((shot) => shot.motion === "none").map((shot) => shot.id)), [project.shots]);
+    if (!playback && loaded) return <p role="alert">{t("cloud.shorts.errors.assetUnavailable")}</p>;
+    return <Preview timeline={timeline} controls={controls} aspect={project.aspectRatio} keyframesByShot={frames}
+        musicAssetId={project.bgm?.assetId} musicVolume={project.bgm?.volume ?? 0} duck={project.bgm?.duck}
+        clipAudio={!project.voiceoverEnabled} captions={project.captionsEnabled} staticShots={staticShots} />;
+}

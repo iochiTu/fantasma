@@ -11,7 +11,7 @@ import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { AssetPickerModal } from "@workbench/components/canvas/asset-picker-modal";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import {
-    ArrowDown, ArrowUp, Clapperboard, FolderOpen, ImageIcon, Images, Loader2, Lock, Mic, PenLine, Plus, RefreshCw,
+    ArrowDown, ArrowUp, Clapperboard, FolderOpen, ImageIcon, Images, Loader2, Lock, Mic, PenLine, Play, Plus, RefreshCw,
     RotateCcw, Scissors, Sparkles, Trash2, Unlock, Upload, Video,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
@@ -26,6 +26,7 @@ import { cloudShortModels, isShortsOwnKey, problemMessage, resolvePickedAsset, s
 import { SCRIPT_CHARS, SHOT_DURATIONS, SHOT_PROMPT_CHARS, projectShots, scriptProblem, shotVoiceId, splitScript } from "../script";
 import { newShortShot, type ScriptMode, type ShortProject, type ShortProjectShot, type StylePresetId } from "../store";
 import type { Question } from "./ask-dialog";
+import { StoryboardPreview } from "./storyboard-preview";
 
 const STYLE_PRESETS: readonly StylePresetId[] = ["cinematic", "energetic", "documentary", "minimal", "anime", "custom"];
 const CONTENT_LOCALES = ["en", "zh-CN", "es", "ja", "pt-BR"] as const;
@@ -400,6 +401,17 @@ export function ScriptPanel({
                 </div>
                 <p className="text-xs leading-relaxed text-muted-foreground">{t("cloud.shorts.board.hint")}</p>
                 <div className="flex flex-wrap items-center gap-2">
+                    {!missing.length && <Dialog>
+                        <DialogTrigger asChild>
+                            <Button type="button" size="sm" variant="secondary" disabled={busy}>
+                                <Play aria-hidden />{t("cloud.shorts.board.play")}
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent className="workbench-dialog max-h-[90dvh] overflow-y-auto sm:max-w-2xl" aria-describedby={undefined}>
+                            <DialogTitle className="pr-6">{t("cloud.shorts.board.play")}</DialogTitle>
+                            <StoryboardPreview project={project} />
+                        </DialogContent>
+                    </Dialog>}
                     {missing.length > 0 && project.visualSource !== "library" && <Button type="button" size="sm" variant="secondary"
                         disabled={busy || Boolean(scriptProblem(project))} onClick={() => review(missing, "still")}>
                         <Images aria-hidden />{t("cloud.shorts.board.fill")}
@@ -428,7 +440,7 @@ export function ScriptPanel({
                     const voiceId = shotVoiceId(shot);
                     const durations = [...new Set<number>([...SHOT_DURATIONS, shot.durationSec])].sort((a, b) => a - b);
                     const frame = shot.approvedFrame;
-                    const animated = frame && shot.visualKind === "video";
+                    const animated = shot.visualKind === "video";
                     const hasPrompt = Boolean(shot.prompt.trim() || shot.caption.trim());
                     return <li key={shot.id} className={`flex flex-col gap-2.5 rounded-lg border bg-background/50 p-3 ${frame ? "border-primary/50" : "border-border"}`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">

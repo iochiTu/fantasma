@@ -1714,6 +1714,7 @@
       "stopPipeline": "Detener",
       "estimatedCost": "Est. {{credits}}",
       "board": {
+        "play": "Reproducir guion gráfico",
         "title": "Guion gráfico",
         "ready": "{{ready}} de {{total}} tomas listas",
         "hint": "Genera imágenes para las tomas vacías o añade las tuyas. Abre una miniatura para revisarla y bloquea las imágenes que quieras animar. Las demás se conservan en el montaje.",
