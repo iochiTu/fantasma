@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { base64ToBytes } from "../src/deviceRender/base64.ts";
+import { base64ByteLength, base64ToBytes } from "../src/deviceRender/base64.ts";
 import { DEVICE_RENDER_LIMITS, withinDeviceRenderLimits } from "../src/deviceRender/limits.ts";
 import {
     changeRender, dropRender, latestStoryRender, parseRenderList, preferLocalRender, putRender, type LocalRender,
@@ -12,6 +12,8 @@ test("base64ToBytes decodes what Node encodes, with and without padding, at ever
         const encoded = Buffer.from(bytes).toString("base64");
         assert.deepEqual([...base64ToBytes(encoded)], [...bytes], `padded, length ${length}`);
         assert.deepEqual([...base64ToBytes(encoded.replace(/=+$/, ""))], [...bytes], `unpadded, length ${length}`);
+        assert.equal(base64ByteLength(encoded), length, `byte length, padded, length ${length}`);
+        assert.equal(base64ByteLength(encoded.replace(/=+$/, "")), length, `byte length, unpadded, length ${length}`);
     }
     const big = Uint8Array.from({ length: 2 * 1024 * 1024 + 1 }, (_, i) => (i * 7919) & 255);
     assert.deepEqual(base64ToBytes(Buffer.from(big).toString("base64")), big);

@@ -8,8 +8,8 @@ import {
     BrowserRenderCanceledError, BrowserRenderUnsupportedError, checkBrowserRenderSupport, pickAvcCodec, renderMedia,
 } from "@fantasmai/story-render";
 import {
-    RENDER_HOST_CHUNK_SIZE, RENDER_HOST_RECEIVE, type RenderHostCommand, type RenderHostErrorCode, type RenderHostEvent,
-    type RenderHostFile,
+    RENDER_HOST_CHUNK_SIZE, RENDER_HOST_RECEIVE, RENDER_HOST_UNSAVED_CHUNKS, type RenderHostCommand, type RenderHostErrorCode,
+    type RenderHostEvent, type RenderHostFile,
 } from "@fantasmai/story-render/host-protocol";
 import { TEST_FILE_EXTENSIONS, makeTestStory } from "@fantasmai/story-render/test-media";
 import RenderWorker from "@fantasmai/story-render/worker?worker&inline";
@@ -32,7 +32,17 @@ class InputError extends Error {
 }
 
 let job: AbortController | null = null;
-let pendingWrite: (() => void) | null = null;
+/** Pieces sent and not yet answered with `written`, and the senders waiting for one of them to be saved. */
+let unsaved = 0;
+let slotWaiters: (() => void)[] = [];
+
+/** Forgets every unsaved piece (a job ended or was canceled) and lets waiting senders go on, to find out. */
+function releaseSlots() {
+    unsaved = 0;
+    const waiters = slotWaiters;
+    slotWaiters = [];
+    waiters.forEach((wake) => wake());
+}
 
 function toBase64(data: Uint8Array): Promise<string> {
     const native = (data as Uint8Array & { toBase64?: () => string }).toBase64;
@@ -48,15 +58,27 @@ function toBase64(data: Uint8Array): Promise<string> {
     });
 }
 
-/** Sends bytes of `file` to the app and waits until it has saved them. */
+/**
+ * Sends bytes of `file` to the app. Returns once they are on their way and `data` may be reused; it waits first while
+ * `RENDER_HOST_UNSAVED_CHUNKS` pieces are still being saved, which bounds the memory they hold.
+ */
 async function sendChunk(file: string, position: number, data: Uint8Array, signal: AbortSignal): Promise<void> {
     signal.throwIfAborted();
-    const base64 = await toBase64(data);
-    await new Promise<void>((resolve) => {
-        pendingWrite = resolve;
-        emit({ type: "chunk", file, position, base64 });
-    });
-    signal.throwIfAborted();
+    while (unsaved >= RENDER_HOST_UNSAVED_CHUNKS) {
+        await new Promise<void>((resolve) => slotWaiters.push(resolve));
+        signal.throwIfAborted();
+    }
+    unsaved++;
+    let base64: string;
+    try {
+        base64 = await toBase64(data);
+        signal.throwIfAborted();
+    } catch (error) {
+        unsaved = Math.max(0, unsaved - 1);
+        slotWaiters.shift()?.();
+        throw error;
+    }
+    emit({ type: "chunk", file, position, base64 });
 }
 
 /** Reads a local file the app named. WKWebView has no fetch for `file://` addresses, so XHR. */
@@ -107,7 +129,7 @@ function runJob(work: (signal: AbortSignal) => Promise<void>) {
     job = controller;
     void work(controller.signal).catch(fail).finally(() => {
         if (job === controller) job = null;
-        pendingWrite = null;
+        releaseSlots();
     });
 }
 
@@ -171,19 +193,14 @@ host[RENDER_HOST_RECEIVE] = (command) => {
         case "makeTestStory":
             runJob((signal) => testStory(command, signal));
             return;
-        case "written": {
-            const done = pendingWrite;
-            pendingWrite = null;
-            done?.();
+        case "written":
+            unsaved = Math.max(0, unsaved - 1);
+            slotWaiters.shift()?.();
             return;
-        }
-        case "cancel": {
+        case "cancel":
             job?.abort();
-            const done = pendingWrite;
-            pendingWrite = null;
-            done?.();
+            releaseSlots();
             return;
-        }
     }
 };
 

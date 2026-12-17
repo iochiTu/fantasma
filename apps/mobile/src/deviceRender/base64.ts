@@ -33,3 +33,10 @@ export function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
     }
     return out;
 }
+
+/** How many bytes standard base64 (with or without `=` padding) decodes to, without decoding it. */
+export function base64ByteLength(base64: string): number {
+    let end = base64.length;
+    while (end > 0 && base64.charCodeAt(end - 1) === 61 /* = */) end--;
+    return Math.floor((end * 3) / 4);
+}

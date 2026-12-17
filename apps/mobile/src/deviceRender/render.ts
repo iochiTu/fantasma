@@ -6,7 +6,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { Directory, File as LocalFile, Paths } from "expo-file-system";
 import { AppState } from "react-native";
 import { localCopy } from "../media";
-import { base64ToBytes } from "./base64";
+import { base64ByteLength, base64ToBytes } from "./base64";
 import { onRenderHostEvent, requestRenderHost, sendToRenderHost } from "./host";
 
 /** Why a render on the phone failed: the engine's codes, plus `download` (a file couldn't be fetched) and `background`. */
@@ -46,7 +46,7 @@ type ChunkSink = (file: string) => LocalFile;
 
 /**
  * Runs one job on the render page (`start`, or the check screen's `makeTestStory`) until `until` says it's done, saving
- * every `chunk` at its position in the file `sink` names, one at a time.
+ * every `chunk` at its position in the file `sink` names, in the order they came, and answering each with `written`.
  */
 export function runRenderHostJob<T>(
     start: () => void,
@@ -58,6 +58,8 @@ export function runRenderHostJob<T>(
     },
 ): Promise<{ value: T; saveSec: number }> {
     return new Promise((resolve, reject) => {
+        // Each named file, and where its written bytes end; handles only for writes before that end.
+        const targets = new Map<string, { file: LocalFile; end: number }>();
         const handles = new Map<string, ReturnType<LocalFile["open"]>>();
         let saveMs = 0;
         let settled = false;
@@ -85,16 +87,29 @@ export function runRenderHostJob<T>(
 
         const save = async (file: string, position: number, base64: string) => {
             const started = Date.now();
-            let handle = handles.get(file);
-            if (!handle) {
-                const target = sink(file);
-                target.create({ intermediates: true, overwrite: true });
-                handle = target.open();
-                handles.set(file, handle);
+            let target = targets.get(file);
+            if (!target) {
+                target = { file: sink(file), end: 0 };
+                target.file.create({ intermediates: true, overwrite: true });
+                targets.set(file, target);
             }
-            const bytes = base64ToBytes(base64);
-            handle.offset = position;
-            await handle.writeBytes(bytes);
+            if (position === target.end) {
+                // Nearly every piece continues the file: the file system decodes it natively, in a few milliseconds
+                // (decoding 2 MiB in JavaScript took 0.3–0.5 s, most of the time a render spent saving).
+                await target.file.write(base64, { encoding: "base64", append: true });
+                target.end += base64ByteLength(base64);
+            } else {
+                // The muxer goes back to fill in a header (a few bytes) once it knows its size: write it in place.
+                let handle = handles.get(file);
+                if (!handle) {
+                    handle = target.file.open();
+                    handles.set(file, handle);
+                }
+                const bytes = base64ToBytes(base64);
+                handle.offset = position;
+                await handle.writeBytes(bytes);
+                target.end = Math.max(target.end, position + bytes.length);
+            }
             saveMs += Date.now() - started;
         };
 
