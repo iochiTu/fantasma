@@ -128,6 +128,14 @@ it: with another one, keys saved there can't be read, and the API uses the secre
 fly secrets set --app fantasmai-api-staging --stage PROVIDER_KEYS_SECRET="$(openssl rand -hex 32)"
 ```
 
+The API won't start without a model that checks images, videos and renders before they're saved (one call per file;
+a render is checked on up to 12 stills, and a file it can't check is refused). It runs on a text provider, so it also
+needs `OPENROUTER_API_KEY` (below), and the model must read images. Staging uses DeepSeek V4.1 Flash 1017:
+
+```bash
+fly secrets set --app fantasmai-api-staging --stage MEDIA_MODERATION_MODEL="openrouter:deepseek/deepseek-v4.1-flash-1017"
+```
+
 Features, each off without its key (the API logs which are on when it starts):
 
 | Secret | Turns on |

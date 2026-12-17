@@ -78,7 +78,8 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   and needs `ffmpeg`/`ffprobe` on PATH (`brew install ffmpeg`; the API image installs it); without them renders are refused
   and the FFmpeg tests skip. API tests use a fake renderer (`setup({ renderer })`). Media moderation checks a finished render on up to 12
   JPEG stills taken across it (`moderationFrameTimes`, `Renderer.sampleFrames`) in one request (`Moderator.checkFrames`), not
-  the whole file; a render no stills can be read from fails.
+  the whole file; a render no stills can be read from fails. Production won't start without
+  `MEDIA_MODERATION_MODEL` (a `provider:model` on a text provider that reads images; staging: `openrouter:deepseek/deepseek-v4.1-flash-1017`).
   `pnpm --filter @fantasmai/api render-bench`
   (in the API image `node /app/dist/render-bench.js`) measures renders' time, CPU, memory and temporary disk on made-up stories;
   results and what they mean for staging are in `IMPROVEMENT_PLAN.md` ("Render load measurements").

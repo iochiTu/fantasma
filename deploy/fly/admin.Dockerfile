@@ -13,7 +13,8 @@ COPY --parents apps/*/package.json packages/*/package.json plugins/*/package.jso
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts --filter @fantasmai/admin... --store-dir=/pnpm/store
 COPY . .
-ARG VITE_SENTRY_DSN
+# Optional: without it the portal sends no errors to Sentry. The default keeps `set -u` below from failing when unset.
+ARG VITE_SENTRY_DSN=""
 ARG VITE_API_URL
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_PUBLISHABLE_KEY
