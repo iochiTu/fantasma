@@ -64,20 +64,17 @@ export function SettingsPanel({ project, busy, onUpdate }: SettingsPanelProps) {
         catalog: entry,
     }), [t]);
 
-    const { videoModels, imageModels, speechModels, textModels } = useMemo(() => {
-        if (ownKey) return ownKeyModels;
-        const cloud = cloudShortModels();
-        return {
-            videoModels: cloud.videoModels.map(toCatalogOption),
-            imageModels: cloud.imageModels.map(toCatalogOption),
-            speechModels: cloud.speechModels.map(toCatalogOption),
-            textModels: [] as StoryModelOption[],
-        };
-    }, [ownKey, ownKeyModels, toCatalogOption]);
-
-    const activeVideoId = videoModels.find((m) => m.id === project.videoModelId)?.id ?? videoModels[0]?.id;
-    const activeImageId = imageModels.find((m) => m.id === project.imageModelId)?.id ?? imageModels[0]?.id;
-    const activeSpeechId = speechModels.find((m) => m.id === project.speechModelId)?.id ?? speechModels[0]?.id;
+    const cloud = ownKey ? undefined : cloudShortModels(project);
+    const videoModels = cloud ? cloud.videoModels.map(toCatalogOption) : ownKeyModels.videoModels;
+    const imageModels = cloud ? cloud.imageModels.map(toCatalogOption) : ownKeyModels.imageModels;
+    const animationModels = cloud ? cloud.animationModels.map(toCatalogOption) : ownKeyModels.videoModels;
+    const speechModels = cloud ? cloud.speechModels.map(toCatalogOption) : ownKeyModels.speechModels;
+    const textModels = ownKey ? ownKeyModels.textModels : [];
+    const activeVideoId = cloud?.video?.id ?? videoModels.find((m) => m.id === project.videoModelId)?.id ?? ownKeyModels.defaultVideo?.id;
+    const activeImageId = cloud?.image?.id ?? imageModels.find((m) => m.id === project.imageModelId)?.id ?? ownKeyModels.defaultImage?.id;
+    const activeAnimationId = cloud?.animation?.id ?? animationModels.find((m) => m.id === project.animationModelId)?.id ?? ownKeyModels.defaultVideo?.id;
+    const activeSpeechId = cloud?.speech?.id ?? speechModels.find((m) => m.id === project.speechModelId)?.id ?? ownKeyModels.defaultSpeech?.id;
+    const hasFrames = project.shots.some((shot) => (shot.visualKind === "image" && shot.localAssetId) || shot.approvedFrame);
     const activeTextId = textModels.find((m) => m.id === project.textModelId)?.id ?? textModels[0]?.id;
 
     const setVisualSource = (visualSource: VisualSourceMode) => {
@@ -171,15 +168,19 @@ export function SettingsPanel({ project, busy, onUpdate }: SettingsPanelProps) {
                 <ModelSelect label={t("cloud.shorts.settings.videoModelLabel")} models={videoModels} selected={activeVideoId} disabled={busy}
                     onChange={(id) => onUpdate((current) => ({ ...current, videoModelId: id }))} />
             ) : null}
-            {project.visualSource === "ai-image" && imageModels.length ? (
+            {project.visualSource !== "library" && imageModels.length ? (
                 <ModelSelect label={t("cloud.shorts.settings.imageModelLabel")} models={imageModels} selected={activeImageId} disabled={busy}
                     onChange={(id) => onUpdate((current) => ({ ...current, imageModelId: id }))} />
+            ) : null}
+            {hasFrames && animationModels.length ? (
+                <ModelSelect label={t("cloud.shorts.board.animationModel")} models={animationModels} selected={activeAnimationId} disabled={busy}
+                    onChange={(id) => onUpdate((current) => ({ ...current, animationModelId: id }))} />
             ) : null}
             {ownKey && textModels.length > 1 ? (
                 <ModelSelect label={t("cloud.shorts.settings.textModelLabel")} models={textModels} selected={activeTextId} disabled={busy}
                     onChange={(id) => onUpdate((current) => ({ ...current, textModelId: id }))} />
             ) : null}
-            {ownKey && ((project.visualSource === "ai-video" && !videoModels.length) || (project.visualSource === "ai-image" && !imageModels.length) || (project.scriptMode !== "manual" && !textModels.length)) ? (
+            {ownKey && (((project.visualSource === "ai-video" || hasFrames) && !videoModels.length) || (project.visualSource !== "library" && !imageModels.length) || (project.scriptMode !== "manual" && !textModels.length)) ? (
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <span>{t("cloud.ownKey.needModel")}</span>
                     <Button type="button" size="sm" variant="outline" onClick={openChannelSettings}>{t("cloud.ownKey.configureKeys")}</Button>

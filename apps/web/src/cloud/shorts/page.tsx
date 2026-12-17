@@ -180,8 +180,13 @@ export function ShortsRoute() {
             await draftProjectScript(project.id, { signal, onProgress: setProgress });
             setProgress(IDLE_PROGRESS);
         })}
-        onGenerateVisual={(shotId) => void runTask(async (signal) => {
-            await generateShotVisual(project.id, shotId, { signal, onProgress: setProgress });
+        onGenerateVisual={(shots, action) => void runTask(async (signal) => {
+            for (const [index, shot] of shots.entries()) {
+                signal.throwIfAborted();
+                await generateShotVisual(project.id, shot.id, {
+                    signal, onProgress: setProgress, action, progressAt: index / shots.length,
+                });
+            }
             setProgress(IDLE_PROGRESS);
         })}
         onGenerateVoice={(shotId) => void runTask(async (signal) => {
@@ -218,8 +223,9 @@ export function ShortsRoute() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        {estimate ? <span className="text-xs text-muted-foreground">
-                            {t("cloud.shorts.estimatedCost", { credits: t("common:credits.amount", { count: estimate.total }) })}
+                        {!ownKey ? <span className="text-xs text-muted-foreground">
+                            {estimate ? t("cloud.shorts.estimatedCost", { credits: t("common:credits.amount", { count: estimate.total }) })
+                                : t(project.shots.length ? "cloud.shorts.board.unpriced" : "cloud.shorts.board.afterDraft")}
                         </span> : null}
                         {ownKey || feedBeside ? null : <Button type="button" variant="outline" onClick={() => showFeed(true)}>
                             <Newspaper className="size-4" aria-hidden />

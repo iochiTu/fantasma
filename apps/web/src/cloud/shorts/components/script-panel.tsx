@@ -4,22 +4,26 @@ import {
 import { formatNumber } from "@fantasmai/i18n";
 import type { CanvasAssetInput } from "@infinite-canvas/plugin-sdk";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@infinite-canvas/plugin-sdk/ui/dialog";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { AssetPickerModal } from "@workbench/components/canvas/asset-picker-modal";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import {
-    ArrowDown, ArrowUp, FolderOpen, ImageIcon, Loader2, Mic, PenLine, Plus, RefreshCw, Scissors, Sparkles, Trash2, Upload, Video,
+    ArrowDown, ArrowUp, Clapperboard, FolderOpen, ImageIcon, Images, Loader2, Lock, Mic, PenLine, Plus, RefreshCw,
+    RotateCcw, Scissors, Sparkles, Trash2, Unlock, Upload, Video,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useAsset } from "../../stories/api";
 import { Card } from "../../stories/cards";
-import { AssetAudio, AssetImage, Frame } from "../../stories/media";
-import { problemMessage, resolvePickedAsset, saveUploadedShortAsset } from "../pipeline";
-import { SCRIPT_CHARS, SHOT_DURATIONS, SHOT_PROMPT_CHARS, projectShots, shotVoiceId, splitScript } from "../script";
+import { AssetAudio, Frame } from "../../stories/media";
+import { useCredits } from "../../credits";
+import { openBuyCredits } from "../../billing";
+import { cloudShortModels, isShortsOwnKey, problemMessage, resolvePickedAsset, saveUploadedShortAsset, visualCredits, type VisualAction } from "../pipeline";
+import { SCRIPT_CHARS, SHOT_DURATIONS, SHOT_PROMPT_CHARS, projectShots, scriptProblem, shotVoiceId, splitScript } from "../script";
 import { newShortShot, type ScriptMode, type ShortProject, type ShortProjectShot, type StylePresetId } from "../store";
 import type { Question } from "./ask-dialog";
 
@@ -35,26 +39,34 @@ type ScriptPanelProps = {
     onAsk: (question: Question) => void;
     onFillTopic: (text: string) => void;
     onDraftScript: () => void;
-    onGenerateVisual: (shotId: string) => void;
+    onGenerateVisual: (shots: ShortProjectShot[], action: VisualAction) => void;
     onGenerateVoice: (shotId: string) => void;
 };
 
 function ShotThumb({ shot, aspect, running }: { shot: ShortProjectShot; aspect: AspectRatio; running: boolean }) {
+    const { t } = useTranslation("workbench");
     const asset = useAsset(shot.localAssetId);
     if (running) {
         return <Frame aspect={aspect} className="w-24 shrink-0">
             <Loader2 className="size-5 animate-spin" aria-hidden />
         </Frame>;
     }
-    if (shot.localAssetId && asset?.kind === "image") {
-        return <AssetImage assetId={shot.localAssetId} aspect={aspect} alt="" thumb className="w-24 shrink-0" />;
-    }
-    if (shot.localAssetId && asset?.kind === "video") {
-        return <Frame aspect={aspect} className="w-24 shrink-0 bg-black">
-            {asset.thumbnailUrl
-                ? <img src={asset.thumbnailUrl} alt="" draggable={false} className="size-full object-cover" />
-                : <video src={`${asset.url}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover" />}
-        </Frame>;
+    if (asset && (asset.kind === "image" || asset.kind === "video")) {
+        const label = shot.prompt || shot.caption || t("cloud.shorts.shots.title");
+        return <Dialog>
+            <DialogTrigger className="w-24 shrink-0 rounded-md hover:ring-2 hover:ring-primary" aria-label={label}>
+                <Frame aspect={aspect}>
+                    {asset.thumbnailUrl || asset.kind === "image"
+                        ? <img src={asset.thumbnailUrl ?? asset.url} alt="" draggable={false} className="size-full object-cover" />
+                        : <video src={`${asset.url}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover" />}
+                </Frame>
+            </DialogTrigger>
+            <DialogContent className="workbench-dialog sm:max-w-3xl" aria-describedby={undefined}>
+                <DialogTitle className="line-clamp-2 pr-6 text-sm">{label}</DialogTitle>
+                {asset.kind === "image" ? <img src={asset.url} alt={label} className="max-h-[70dvh] w-full object-contain" />
+                    : <video src={asset.url} controls playsInline className="max-h-[70dvh] w-full" />}
+            </DialogContent>
+        </Dialog>;
     }
     return <Frame aspect={aspect} className="w-24 shrink-0">
         {shot.visualKind === "image" ? <ImageIcon className="size-5" aria-hidden /> : <Video className="size-5" aria-hidden />}
@@ -74,12 +86,53 @@ export function ScriptPanel({
     onGenerateVisual,
     onGenerateVoice,
 }: ScriptPanelProps) {
-    const { t, i18n } = useTranslation(["workbench", "common", "story"]);
+    const { t, i18n } = useTranslation(["workbench", "common", "story", "errors"]);
     const [pickerShotId, setPickerShotId] = useState<string | null>(null);
     const uploadTargetRef = useRef<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const manual = project.scriptMode === "manual";
     const split = useMemo(() => splitScript(manual ? project.scriptText ?? "" : ""), [manual, project.scriptText]);
+    const credits = useCredits();
+    const models = isShortsOwnKey() ? null : cloudShortModels(project);
+    const missing = project.shots.filter((shot) => !shot.localAssetId);
+    const approved = project.shots.filter((shot) => shot.approvedFrame && shot.visualKind === "image");
+    const canAnimate = !models || Boolean(models.animation);
+
+    const price = (shots: ShortProjectShot[], action: VisualAction) => {
+        if (!models) return null;
+        let total = 0;
+        for (const shot of shots) {
+            const cost = visualCredits(project, shot, action, models);
+            if (cost === null) return null;
+            total += cost;
+        }
+        return total;
+    };
+    const priceText = (total: number | null) => total === null
+        ? t(models ? "cloud.shorts.board.unpriced" : "cloud.shorts.board.channelCost")
+        : t("cloud.shorts.estimatedCost", { credits: t("common:credits.amount", { count: total }) });
+
+    const review = (shots: ShortProjectShot[], action: "still" | "animate") => {
+        const label = t(action === "still" ? "cloud.shorts.board.fill" : "cloud.shorts.board.animate");
+        const cost = price(shots, action);
+        const model = action === "still" ? models?.image : models?.animation;
+        if (models && !model) {
+            toast.warning(t("errors:MODEL_UNAVAILABLE"), workbenchMessageOptions.warning);
+            return;
+        }
+        const insufficient = credits && cost !== null && cost > credits.available;
+        onAsk({
+            title: label,
+            body: [
+                t("cloud.shorts.board.selection", { number: shots.length }),
+                model?.displayName,
+                priceText(cost),
+                insufficient && t("errors:INSUFFICIENT_CREDITS"),
+            ].filter(Boolean).join(" · "),
+            actions: [insufficient ? { label: t("common:credits.buyAction"), run: () => openBuyCredits("buy") }
+                : { label, run: () => onGenerateVisual(shots, action) }],
+        });
+    };
 
     const updateShot = (shotId: string, updater: (shot: ShortProjectShot) => ShortProjectShot) => {
         onUpdate((current) => ({
@@ -336,6 +389,28 @@ export function ScriptPanel({
                 />
             </label>
 
+            {project.shots.length > 0 && <div className="space-y-2 border-y border-border py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="flex items-center gap-1.5 font-semibold">
+                        <Images className="size-4" aria-hidden />{t("cloud.shorts.board.title")}
+                    </span>
+                    <span className="tabular-nums text-muted-foreground" aria-live="polite">
+                        {t("cloud.shorts.board.ready", { ready: project.shots.length - missing.length, total: project.shots.length })}
+                    </span>
+                </div>
+                <p className="text-xs leading-relaxed text-muted-foreground">{t("cloud.shorts.board.hint")}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                    {missing.length > 0 && project.visualSource !== "library" && <Button type="button" size="sm" variant="secondary"
+                        disabled={busy || Boolean(scriptProblem(project))} onClick={() => review(missing, "still")}>
+                        <Images aria-hidden />{t("cloud.shorts.board.fill")}
+                    </Button>}
+                    {approved.length > 1 && canAnimate && <Button type="button" size="sm" disabled={busy || approved.some((shot) => !shot.prompt.trim() && !shot.caption.trim() && !shot.camera?.trim())}
+                        onClick={() => review(approved, "animate")}>
+                        <Clapperboard aria-hidden />{t("cloud.shorts.board.animateAll", { number: approved.length })}
+                    </Button>}
+                </div>
+            </div>}
+
             <input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={(event) => {
                 const picked = event.target.files?.[0];
                 event.target.value = "";
@@ -352,13 +427,16 @@ export function ScriptPanel({
                     const canAddCaption = Boolean(shot.caption.trim());
                     const voiceId = shotVoiceId(shot);
                     const durations = [...new Set<number>([...SHOT_DURATIONS, shot.durationSec])].sort((a, b) => a - b);
-                    return <li key={shot.id} className="flex flex-col gap-2.5 rounded-lg border border-border bg-background/50 p-3">
-                        <div className="flex items-center justify-between gap-2">
+                    const frame = shot.approvedFrame;
+                    const animated = frame && shot.visualKind === "video";
+                    const hasPrompt = Boolean(shot.prompt.trim() || shot.caption.trim());
+                    return <li key={shot.id} className={`flex flex-col gap-2.5 rounded-lg border bg-background/50 p-3 ${frame ? "border-primary/50" : "border-border"}`}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-muted-foreground">
                                 {t("cloud.shorts.shots.shotNumber", { number: index + 1 })}
                             </span>
-                            <div className="flex items-center gap-1">
-                                <button type="button" disabled={busy}
+                            <div className="flex flex-wrap items-center gap-1">
+                                <button type="button" disabled={busy || Boolean(frame)}
                                     onClick={() => updateShot(shot.id, (current) => ({
                                         ...current,
                                         visualKind: current.visualKind === "video" ? "image" : "video",
@@ -397,7 +475,7 @@ export function ScriptPanel({
                                     aria-label={t("cloud.shorts.shots.moveDown")} onClick={() => moveShot(index, 1)}>
                                     <ArrowDown className="size-3.5" aria-hidden />
                                 </Button>
-                                <Button type="button" size="icon-sm" variant="ghost" disabled={busy}
+                                <Button type="button" size="icon-sm" variant="ghost" disabled={busy || Boolean(frame)}
                                     aria-label={t("cloud.shorts.shots.remove")} onClick={() => removeShot(shot.id)}>
                                     <Trash2 className="size-3.5" aria-hidden />
                                 </Button>
@@ -437,19 +515,44 @@ export function ScriptPanel({
                             </div>
                         </div>
 
+                        {frame && <Input className="h-8 text-xs md:text-xs" disabled={busy} value={shot.camera ?? ""}
+                            aria-label={t("cloud.shorts.board.camera")} placeholder={t("cloud.shorts.board.camera")}
+                            onChange={(event) => updateShot(shot.id, (current) => ({ ...current, camera: event.target.value }))} />}
+
                         <div className="flex flex-wrap items-center gap-1.5">
-                            {project.visualSource !== "library" ? <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs"
-                                disabled={busy || !(shot.prompt.trim() || shot.caption.trim())} onClick={() => onGenerateVisual(shot.id)}>
+                            {shot.visualKind === "image" && shot.localAssetId && <Button type="button" variant="outline" size="sm"
+                                aria-pressed={Boolean(frame)} disabled={busy} onClick={() => updateShot(shot.id, (current) => ({
+                                    ...current,
+                                    approvedFrame: current.approvedFrame || !current.localAssetId ? undefined : {
+                                        assetId: current.localAssetId, serverAssetId: current.serverAssetId, durationSec: current.durationSec,
+                                    },
+                                }))}>
+                                {frame ? <Unlock aria-hidden /> : <Lock aria-hidden />}
+                                {t(frame ? "cloud.shorts.board.unlock" : "cloud.shorts.board.approve")}
+                            </Button>}
+                            {frame && animated && <Button type="button" variant="outline" size="sm" disabled={busy}
+                                onClick={() => updateShot(shot.id, (current) => ({
+                                    ...current, visualKind: "image", localAssetId: frame.assetId, serverAssetId: frame.serverAssetId,
+                                    durationSec: frame.durationSec, visualStatus: "done", visualError: undefined,
+                                }))}>
+                                <RotateCcw aria-hidden />{t("cloud.shorts.board.restore")}
+                            </Button>}
+                            {frame && (canAnimate ? <Button type="button" size="sm" disabled={busy || (!hasPrompt && !shot.camera?.trim())}
+                                onClick={() => review([shot], "animate")}>
+                                <Clapperboard aria-hidden />{t(animated ? "cloud.shorts.board.redo" : "cloud.shorts.board.animate")}
+                            </Button> : <span className="text-xs text-muted-foreground">{t("cloud.shorts.board.noModel")}</span>)}
+                            {!frame && project.visualSource !== "library" ? <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs"
+                                disabled={busy || !hasPrompt} onClick={() => onGenerateVisual([shot], "generate")}>
                                 <RefreshCw className={`size-3 ${visualRunning ? "animate-spin" : ""}`} aria-hidden />
                                 {t(shot.localAssetId ? "cloud.shorts.shots.regenVisual" : "cloud.shorts.shots.makeVisual")}
                             </Button> : null}
                             <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs"
-                                disabled={busy} onClick={() => setPickerShotId(shot.id)}>
+                                disabled={busy || Boolean(frame)} onClick={() => setPickerShotId(shot.id)}>
                                 <FolderOpen className="size-3" aria-hidden />
                                 {t("cloud.shorts.shots.pickLibrary")}
                             </Button>
                             <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs"
-                                disabled={busy} onClick={() => { uploadTargetRef.current = shot.id; fileInputRef.current?.click(); }}>
+                                disabled={busy || Boolean(frame)} onClick={() => { uploadTargetRef.current = shot.id; fileInputRef.current?.click(); }}>
                                 <Upload className="size-3" aria-hidden />
                                 {t("cloud.shorts.shots.upload")}
                             </Button>
@@ -460,6 +563,10 @@ export function ScriptPanel({
                             </Button> : null}
                         </div>
 
+                        {models && (frame ? canAnimate : project.visualSource !== "library") && <span className="text-xs tabular-nums text-muted-foreground">
+                            {t(frame ? "cloud.shorts.board.animate" : shot.localAssetId ? "cloud.shorts.shots.regenVisual" : "cloud.shorts.shots.makeVisual")}
+                            {" · "}{priceText(price([shot], frame ? "animate" : "generate"))}
+                        </span>}
                         {voiceId ? <AssetAudio assetId={voiceId} label={t("cloud.shorts.voiceLabel")} /> : null}
                         {shot.visualError ? <p className="text-xs text-destructive">{shot.visualError}</p> : null}
                         {shot.voiceError ? <p className="text-xs text-destructive">{shot.voiceError}</p> : null}

@@ -17,12 +17,13 @@ import { callScriptsReady } from "@workbench/stores/use-call-script-store";
 import { channelWrites, resolveModelRequestConfig, useConfigStore } from "@workbench/stores/use-config-store";
 import { refreshActiveJobs } from "../active-jobs";
 import { CloudApiError, cloudJson } from "../api";
-import { catalogEntries, catalogEntry } from "../channels";
+import { catalogEntries } from "../channels";
 import { cloudEnabled } from "../config";
 import { refreshCredits } from "../credits";
 import { isOwnKeyMode } from "../mode";
-import { readFile, saveFile } from "../stories/files";
-import { fileDurationSec, libraryAsset } from "../stories/local-store";
+import { uploadTemporary, uploadableImage } from "../models";
+import { localReferenceImage, readFile, saveFile } from "../stories/files";
+import { fileDurationSec, libraryAsset, whenFilesLoaded } from "../stories/local-store";
 import { ownKeySpeechVoice, pickOwnKeyModel } from "../stories/own-key";
 import { BrowserRenderUnsupportedError, acquireWakeLock, checkBrowserRenderSupport, renderInBrowser } from "../stories/render";
 import {
@@ -64,45 +65,31 @@ export function scriptProblemMessage(problem: ScriptProblem): string {
     return t("workbench:cloud.shorts.errors.noShots");
 }
 
-export function cloudShortModels() {
+/** Keep the model shown in Settings, the estimate and the submitted request in sync. */
+export function cloudShortModels(project: ShortProject) {
     const catalog = catalogEntries().filter((entry) => entry.enabled);
     const videoModels = catalog.filter((entry) => entry.capabilities.includes("text_to_video"));
+    const animationModels = catalog.filter((entry) => entry.capabilities.includes("image_to_video_first"));
     const imageModels = catalog.filter((entry) => entry.capabilities.includes("text_to_image"));
     const speechModels = catalog.filter((entry) => entry.capabilities.includes("text_to_speech"));
-    return { catalog, videoModels, imageModels, speechModels };
+    const video = storyVideoModel(catalog);
+    const image = storyImageModel(catalog);
+    return {
+        videoModels, animationModels, imageModels, speechModels,
+        video: videoModels.find((m) => m.id === project.videoModelId)
+            ?? (video?.capabilities.includes("text_to_video") ? video : undefined)
+            ?? videoModels.find((m) => m.tier === "fast") ?? videoModels[0],
+        animation: animationModels.find((m) => m.id === project.animationModelId) ?? video,
+        image: imageModels.find((m) => m.id === project.imageModelId)
+            ?? (image?.capabilities.includes("text_to_image") ? image : undefined)
+            ?? imageModels.find((m) => m.tier === "fast") ?? imageModels[0],
+        speech: speechModels.find((m) => m.id === project.speechModelId) ?? storySpeechModel(catalog),
+    };
 }
 
-function pickCloudVideoModel(project: Pick<ShortProject, "videoModelId">): ModelCatalogEntry {
-    const { catalog, videoModels } = cloudShortModels();
-    const explicit = project.videoModelId ? catalogEntry(project.videoModelId) : undefined;
-    if (explicit?.capabilities.includes("text_to_video")) return explicit;
-    const preferred = storyVideoModel(catalog);
-    const model = (preferred?.capabilities.includes("text_to_video") ? preferred : undefined)
-        ?? videoModels.find((entry) => entry.tier === "fast")
-        ?? videoModels[0];
+function requireModel(model?: ModelCatalogEntry) {
     if (!model) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
     return model;
-}
-
-function pickCloudImageModel(project: Pick<ShortProject, "imageModelId">): ModelCatalogEntry {
-    const { catalog, imageModels } = cloudShortModels();
-    const explicit = project.imageModelId ? catalogEntry(project.imageModelId) : undefined;
-    if (explicit?.capabilities.includes("text_to_image")) return explicit;
-    const preferred = storyImageModel(catalog);
-    const model = (preferred?.capabilities.includes("text_to_image") ? preferred : undefined)
-        ?? imageModels.find((entry) => entry.tier === "fast")
-        ?? imageModels[0];
-    if (!model) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
-    return model;
-}
-
-function pickCloudSpeechModel(project: Pick<ShortProject, "speechModelId">): ModelCatalogEntry {
-    const { catalog, speechModels } = cloudShortModels();
-    const explicit = project.speechModelId ? catalogEntry(project.speechModelId) : undefined;
-    if (explicit?.capabilities.includes("text_to_speech")) return explicit;
-    const preferred = storySpeechModel(catalog) ?? speechModels[0];
-    if (!preferred) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
-    return preferred;
 }
 
 function pickVideoDuration(model: ModelCatalogEntry, desired: number): number {
@@ -122,56 +109,47 @@ function pickAspectRatio(model: ModelCatalogEntry, preferred: AspectRatio): Aspe
     return model.aspectRatios[0]!;
 }
 
-export function estimateShortCredits(project: ShortProject): {
-    total: number;
-    visuals: number;
-    voices: number;
-    render: number;
-} | null {
-    if (isShortsOwnKey()) return null;
-    const { videoModels, imageModels, speechModels } = cloudShortModels();
-    const videoModel = videoModels.find((entry) => entry.id === project.videoModelId) ?? videoModels.find((entry) => entry.tier === "fast") ?? videoModels[0];
-    const imageModel = imageModels.find((entry) => entry.id === project.imageModelId) ?? imageModels.find((entry) => entry.tier === "fast") ?? imageModels[0];
-    const speechModel = speechModels.find((entry) => entry.id === project.speechModelId) ?? speechModels[0];
+export type VisualAction = "generate" | "still" | "animate";
 
+export function visualCredits(project: ShortProject, shot: ShortProjectShot, action: VisualAction, models: ReturnType<typeof cloudShortModels>) {
+    if (action === "still" || (action === "generate" && shot.visualKind === "image")) {
+        const model = models.image;
+        return model ? estimateCredits(model, {
+            kind: "image", modelId: model.id, prompt: "-", aspectRatio: pickAspectRatio(model, project.aspectRatio),
+            count: 1, referenceAssetIds: [],
+        }) : null;
+    }
+    const model = action === "animate" ? models.animation : models.video;
+    return model ? estimateCredits(model, {
+        kind: "video", modelId: model.id, prompt: "-", durationSec: pickVideoDuration(model, shot.durationSec),
+        resolution: pickVideoResolution(model, project.resolution), aspectRatio: pickAspectRatio(model, project.aspectRatio),
+        referenceAssetIds: [], generateAudio: !project.voiceoverEnabled,
+    }) : null;
+}
+
+export function estimateShortCredits(project: ShortProject) {
+    if (isShortsOwnKey() || !project.shots.length) return null;
+    const models = cloudShortModels(project);
     let visuals = 0;
     let voices = 0;
     let durationSum = 0;
     for (const shot of project.shots) {
         durationSum += shot.durationSec;
         if (!shot.localAssetId && project.visualSource !== "library") {
-            if (shot.visualKind === "image" && imageModel) {
-                visuals += estimateCredits(imageModel, {
-                    kind: "image",
-                    modelId: imageModel.id,
-                    prompt: "-",
-                    aspectRatio: pickAspectRatio(imageModel, project.aspectRatio),
-                    count: 1,
-                    referenceAssetIds: [],
-                }) ?? 0;
-            } else if (shot.visualKind === "video" && videoModel) {
-                visuals += estimateCredits(videoModel, {
-                    kind: "video",
-                    modelId: videoModel.id,
-                    prompt: "-",
-                    durationSec: pickVideoDuration(videoModel, shot.durationSec),
-                    resolution: pickVideoResolution(videoModel, project.resolution),
-                    aspectRatio: pickAspectRatio(videoModel, project.aspectRatio),
-                    referenceAssetIds: [],
-                    generateAudio: !project.voiceoverEnabled,
-                }) ?? 0;
-            }
+            const cost = visualCredits(project, shot, "generate", models);
+            if (cost === null) return null;
+            visuals += cost;
         }
-        if (project.voiceoverEnabled && shot.caption.trim() && !shotVoiceId(shot) && speechModel) {
-            voices += estimateCredits(speechModel, {
-                kind: "audio",
-                modelId: speechModel.id,
-                text: shot.caption.trim(),
-                voice: project.voice,
-            }) ?? 0;
+        if (project.voiceoverEnabled && shot.caption.trim() && !shotVoiceId(shot)) {
+            if (!models.speech) return null;
+            const cost = estimateCredits(models.speech, {
+                kind: "audio", modelId: models.speech.id, text: shot.caption.trim(), voice: project.voice,
+            });
+            if (cost === null) return null;
+            voices += cost;
         }
     }
-    const render = renderCredits(Math.max(1, durationSum || project.targetSec));
+    const render = renderCredits(Math.max(1, durationSum));
     return { total: visuals + voices + render, visuals, voices, render };
 }
 
@@ -272,7 +250,7 @@ export async function draftProjectScript(
         if (!parsed) throw new CloudApiError("PROVIDER_FAILED", t("errors:PROVIDER_FAILED"), 502);
         draft = parsed;
     } else {
-        const videoModel = project.visualSource === "ai-video" ? cloudShortModels().videoModels.find((m) => m.id === project.videoModelId) ?? cloudShortModels().videoModels[0] : undefined;
+        const videoModel = project.visualSource === "ai-video" ? cloudShortModels(project).video : undefined;
         const res = await mcpDraftShort({
             idea,
             targetSec: project.targetSec,
@@ -298,16 +276,23 @@ export async function draftProjectScript(
 export async function generateShotVisual(
     projectId: string,
     shotId: string,
-    { signal, onProgress, progressAt = 0.3 }: { signal: AbortSignal; onProgress?: (state: PipelineProgress) => void; progressAt?: number },
+    { signal, onProgress, progressAt = 0.3, action = "generate" }: {
+        signal: AbortSignal; onProgress?: (state: PipelineProgress) => void; progressAt?: number; action?: VisualAction;
+    },
 ): Promise<ShortProject> {
     const project = await requireProject(projectId);
     const shot = project.shots.find((item) => item.id === shotId);
     if (!shot) throw new CloudApiError("NOT_FOUND", t("errors:NOT_FOUND"), 404);
-    const prompt = shotVisualPrompt(project, shot);
+    const firstFrame = action === "animate" ? shot.approvedFrame?.assetId : undefined;
+    if (action === "still" && shot.localAssetId) return project;
+    if ((action === "animate" && !firstFrame) || (action !== "animate" && shot.approvedFrame)) {
+        throw new Error(t("errors:VALIDATION_FAILED"));
+    }
+    const kind = action === "still" ? "image" : firstFrame ? "video" : shot.visualKind;
+    const prompt = [shotVisualPrompt(project, shot), firstFrame && shot.camera?.trim()].filter(Boolean).join("\n");
     if (!prompt) throw new Error(t("workbench:cloud.shorts.errors.promptRequired"));
 
     const ownKey = isShortsOwnKey();
-    const kind = shot.visualKind;
     const mcpTool = kind === "image" ? "generate_image" : "generate_video";
     onProgress?.({
         phase: "visuals",
@@ -338,7 +323,7 @@ export async function generateShotVisual(
                 if (!results[0]) throw new CloudApiError("PROVIDER_FAILED", t("errors:PROVIDER_FAILED"), 502);
                 blob = await readImageBlob(undefined, results[0], { signal });
             } else {
-                const modelValue = pickOwnKeyModel(config, "video", project.videoModelId);
+                const modelValue = pickOwnKeyModel(config, "video", firstFrame ? project.animationModelId : project.videoModelId);
                 if (!modelValue) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
                 resolveModelRequestConfig(config, modelValue);
                 const videoConfig = {
@@ -351,7 +336,9 @@ export async function generateShotVisual(
                     videoGenerateAudio: project.voiceoverEnabled ? "false" : "true",
                     videoMode: "frames",
                 };
-                const task = await createVideoGenerationTask(videoConfig, prompt, [], { signal });
+                if (firstFrame) await whenFilesLoaded();
+                const refs = firstFrame ? [localReferenceImage(firstFrame)] : [];
+                const task = await createVideoGenerationTask(videoConfig, prompt, refs, { signal });
                 const result = await waitForVideoGenerationTask(videoConfig, task, { signal });
                 const resolved = await resolveGeneratedVideo(result, signal);
                 blob = "external" in resolved
@@ -362,7 +349,7 @@ export async function generateShotVisual(
             const key = crypto.randomUUID();
             const started = kind === "image"
                 ? await (() => {
-                    const model = pickCloudImageModel(project);
+                    const model = requireModel(cloudShortModels(project).image);
                     return mcpGenerateImage({
                         prompt,
                         modelId: model.id,
@@ -371,10 +358,16 @@ export async function generateShotVisual(
                         idempotencyKey: key,
                     }, signal);
                 })()
-                : await (() => {
-                    const model = pickCloudVideoModel(project);
+                : await (async () => {
+                    const models = cloudShortModels(project);
+                    const model = requireModel(firstFrame ? models.animation : models.video);
+                    const firstFrameAssetId = firstFrame
+                        ? await uploadTemporary(await uploadableImage(await readFile(firstFrame, signal)))
+                        : undefined;
+                    signal.throwIfAborted();
                     return mcpGenerateVideo({
                         prompt,
+                        firstFrameAssetId,
                         modelId: model.id,
                         durationSec: pickVideoDuration(model, shot.durationSec),
                         resolution: pickVideoResolution(model, project.resolution),
@@ -408,8 +401,9 @@ export async function generateShotVisual(
         });
         const realDuration = kind === "video" ? fileDurationSec(libraryAsset(assetId)) ?? durationSec : undefined;
         const updated = await patchShortProject(projectId, (current) => updateShotInProject(current, shotId, {
+            visualKind: kind,
             localAssetId: assetId,
-            ...(serverAssetId ? { serverAssetId } : {}),
+            serverAssetId,
             ...(realDuration ? { durationSec: Math.round(realDuration * 10) / 10 } : {}),
             visualStatus: "done",
             visualError: undefined,
@@ -473,7 +467,7 @@ export async function generateShotVoice(
             const result = await requestAudioGeneration(audioConfig, text, { signal });
             blob = result instanceof Blob ? result : await readMediaBlob(undefined, result, { signal });
         } else {
-            const model = pickCloudSpeechModel(project);
+            const model = requireModel(cloudShortModels(project).speech);
             const started = await mcpGenerateSpeech({
                 text,
                 voice: project.voice,
@@ -589,7 +583,11 @@ export async function renderProjectVideo(
 ): Promise<{ project: ShortProject; record: ShortRenderRecord }> {
     const project = await requireProject(projectId);
     const ownKey = isShortsOwnKey();
-    const readyShots = project.shots.filter((shot) => shot.localAssetId && libraryAsset(shot.localAssetId));
+    await whenFilesLoaded();
+    const readyShots = project.shots.filter((shot) => shot.localAssetId);
+    if (readyShots.some((shot) => !libraryAsset(shot.localAssetId!))) {
+        throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
+    }
     if (!readyShots.length) throw new Error(t("workbench:cloud.shorts.errors.noVisuals"));
 
     const captionInput: Array<{ durationSec: number; caption: string; crossfade?: boolean }> = [];
@@ -799,8 +797,12 @@ export async function runFullShortPipeline(
         project = await draftProjectScript(projectId, { signal, onProgress });
     }
 
+    await whenFilesLoaded();
+    if (project.shots.some((shot) => shot.localAssetId && !libraryAsset(shot.localAssetId))) {
+        throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
+    }
     if (project.visualSource !== "library") {
-        const missingVisuals = project.shots.filter((shot) => !shot.localAssetId || !libraryAsset(shot.localAssetId));
+        const missingVisuals = project.shots.filter((shot) => !shot.localAssetId);
         for (const [index, shot] of missingVisuals.entries()) {
             signal.throwIfAborted();
             const progressAt = 0.18 + (index / Math.max(1, missingVisuals.length)) * 0.34;

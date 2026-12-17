@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [新增] 短视频工作室支持补齐分镜图、预览并锁定首帧，按运镜提示单独或批量生成视频，制作前可查看预估费用。
+
 + [修复] 管理后台镜像在未设置 `VITE_SENTRY_DSN` 时也能构建；文档补充生产环境必需的 `MEDIA_MODERATION_MODEL`（测试环境使用 DeepSeek V4.1 Flash 1017）。
 + [修复] API 不再把 `PROVIDER_FAILOVER`、`PROVIDER_KEYS_SECRET`、`PROVIDER_MEDIA_BASE_URL` 当作服务商配置而无法启动；生产构建修复与 Sentry 的 `createRequire` 重名导致的启动失败，构建时会检查产物能否被 Node 加载。
 + [新增] 管理后台新增「服务商」页：管理员和运营可直接保存或更换图片、视频、语音服务商的 API 密钥（加密保存，只显示末尾 4 位，代替服务器上同名配置），并为每个模型设置主服务商和备用服务商的顺序（覆盖 `MODEL_<ID>`，可恢复为配置顺序）；改动几秒内对所有 API 服务器生效，密钥被删除时排队中的任务自动转到下一个服务商，所有操作写入员工日志（不记录密钥）。需要设置 `PROVIDER_KEYS_SECRET`（开发环境自带）。

@@ -5,6 +5,7 @@ import { getThumbnailDimensions } from "@workbench/lib/image-thumbnail";
 import { loadImagePreview, readImageBlob, uploadImage } from "@workbench/services/image-storage";
 import { storage } from "@workbench/services/storage/runtime";
 import { flushAssetWrites, registerMediaAsset, useAssetStore } from "@workbench/stores/use-asset-store";
+import type { ReferenceImage } from "@workbench/types/image";
 import { CloudApiError } from "../api";
 import { fileDurationSec, libraryAsset, whenFilesLoaded } from "./local-store";
 
@@ -25,6 +26,18 @@ export type StoryFile = {
 };
 
 const missing = () => new CloudApiError("NOT_FOUND", t("errors:NOT_FOUND"), 404);
+
+export function localReferenceImage(assetId: string): ReferenceImage {
+    const asset = libraryAsset(assetId);
+    if (!asset || asset.kind !== "image") throw missing();
+    return {
+        id: assetId,
+        name: asset.title || assetId,
+        type: asset.data.mimeType || "image/png",
+        storageKey: asset.data.storageKey,
+        dataUrl: asset.data.dataUrl,
+    };
+}
 
 /** The bytes of a file in the Library. */
 export async function readFile(id: string, signal?: AbortSignal): Promise<Blob> {

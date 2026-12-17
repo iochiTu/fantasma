@@ -20,14 +20,13 @@ import { readMediaBlob } from "@workbench/services/file-storage";
 import { readImageBlob } from "@workbench/services/image-storage";
 import { callScriptsReady } from "@workbench/stores/use-call-script-store";
 import { channelWrites, resolveModelRequestConfig, useConfigStore } from "@workbench/stores/use-config-store";
-import type { ReferenceImage } from "@workbench/types/image";
 import { CloudApiError, cloudJson } from "../api";
 import { refreshActiveJobs } from "../active-jobs";
 import { catalogEntries, catalogEntry } from "../channels";
 import { refreshCredits } from "../credits";
 import { isOwnKeyMode } from "../mode";
 import { discard, uploadTemporary, uploadableImage } from "../models";
-import { findFile, lastFrame, readFile, saveFile } from "./files";
+import { findFile, lastFrame, localReferenceImage, readFile, saveFile } from "./files";
 import { addTake, applyShotUpdate, deriveStory, updateTake, type LocalStory, type LocalTake, type TakeTarget } from "./local-model";
 import { changeStory, fileDurationSec, libraryAsset, readStory, storyFiles, whenFilesLoaded } from "./local-store";
 import { ownKeySpeechVoice, pickOwnKeyModel } from "./own-key";
@@ -111,18 +110,6 @@ function localMediaInput(assetId: string): ModelMediaInput {
     const asset = libraryAsset(assetId);
     if (!asset || asset.kind !== "image") throw refused("NOT_FOUND");
     return { storageKey: asset.data.storageKey, url: asset.data.dataUrl };
-}
-
-function localReferenceImage(assetId: string): ReferenceImage {
-    const asset = libraryAsset(assetId);
-    if (!asset || asset.kind !== "image") throw refused("NOT_FOUND");
-    return {
-        id: assetId,
-        name: asset.title || assetId,
-        type: asset.data.mimeType || "image/png",
-        storageKey: asset.data.storageKey,
-        dataUrl: asset.data.dataUrl,
-    };
 }
 
 async function resultImageToBlob(source: string): Promise<Blob> {

@@ -20,6 +20,8 @@ export type ShortProjectShot = {
     motion: StillMotion;
     localAssetId?: string;
     serverAssetId?: string;
+    approvedFrame?: { assetId: string; serverAssetId?: string; durationSec: number };
+    camera?: string;
     visualStatus: ShotStepStatus;
     visualError?: string;
     visualJobId?: string;
@@ -63,6 +65,7 @@ export type ShortProject = {
     resolution: RenderResolution;
     visualSource: VisualSourceMode;
     videoModelId?: string;
+    animationModelId?: string;
     imageModelId?: string;
     speechModelId?: string;
     textModelId?: string;

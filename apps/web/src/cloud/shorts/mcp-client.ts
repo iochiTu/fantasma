@@ -100,6 +100,7 @@ export function mcpDraftShort(
 export function mcpGenerateVideo(
     input: {
         prompt: string;
+        firstFrameAssetId?: string;
         modelId?: string;
         durationSec?: number;
         resolution?: string;
