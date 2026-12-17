@@ -296,6 +296,33 @@ fantasmai/                      # = fork of basketikun/infinite-canvas
 
 ## 9. Roadmap
 
+### Current roadmap for video production
+
+Build a studio for creators making social shorts, serialized dramas and commercial videos. Keep one-click production alongside a workflow where creators can direct individual shots. Support multiple providers, personal API keys, local rendering and Agent access throughout.
+
+| Phase | What creators can do | Product references |
+| --- | --- | --- |
+| 1 · Intelligent Storyboard Studio | Preview a Short as stills, approve compositions, animate selected shots and export a mix of clips and stills. | [Jimeng intelligent preview](https://jimeng.jianying.com/tutorials/drama-studio/preview) and [Kling Canvas](https://lab.klingai.com/global/) |
+| 2 · Character and asset library | Save characters, outfits, locations, products, styles and voices. Mention them by name across scenes and episodes. Compare takes and restore a previous version. | [Kling Elements and multi-shot controls](https://ir.kuaishou.com/news-releases/news-release-details/kling-ai-launches-30-model-ushering-era-where-everyone-can-be/) and [Vidu reference to video](https://platform.vidu.com/docs/api-reference/video-models/vidu-q1/reference-to-video) |
+| 3 · AI Director | Request changes to pacing, framing, setting, duration or budget in conversation. Review affected shots and costs before the Agent runs paid operations. Respect locks. | [Jimeng Agent](https://jimeng.jianying.com/tutorials/agent-guide) |
+| 4 · Commercial templates | Start with product ads, faceless videos and short dramas. Add news, animation, explainers, real estate and virtual presenters. Make scripts, framing, style, narration and export settings editable. | [CapCut script to video](https://www.capcut.com/tools/script-to-video-maker) |
+| 5 · Editing and distribution | Refine the multitrack timeline, lip sync, sound effects, clip extensions, selective edits and dubbing. Export multiple aspect ratios, produce batches and publish to social platforms. | Validate each workflow with creators before expanding it. |
+
+#### Phase 1 delivery order
+
+1. Start in Web Shorts with a topic, a news item or a pasted script. Keep the existing one-click path. Give creators a separate way to generate missing storyboard images without starting video, speech or export jobs.
+2. Show each shot's keyframe, description, narration or dialogue, duration and cost. Let creators replace or regenerate a still, approve and lock it, then use it as the first frame on a compatible model. Preserve the approved still if animation fails. Reuse the Stories first-frame flow and existing MCP tools.
+3. Make costs clear at each decision. Distinguish a topic-only estimate from a priced shot list. Recalculate after drafting and before generating paid media. Exclude completed work and show when pricing is unavailable.
+4. Add camera direction, per-shot character references and timed storyboard playback. Let creators animate approved selections together, then review voice, captions, music and the final cut.
+
+**Acceptance scenario.** Draft three shots, replace the second still, approve and animate only that shot, then export the mixed sequence. Reopening the project should preserve the choices. Retrying an interrupted operation should leave finished shots intact. Check both hosted and own-key modes.
+
+**Workspace direction.** Home for discovery, trends and recent work, Create for individual assets, Shorts for automated production, AI Film Studio for advanced Stories and timelines, Canvas for freeform work, Assets for reusable media and identities, and AI Agent for conversational direction. Introduce navigation changes as the workflows mature.
+
+Continue provider reliability, staging verification, billing reconciliation and mobile acceptance in parallel. Track implementation in [TODO](apps/docs/content/docs/progress/todo.mdx) and [manual acceptance](apps/docs/content/docs/progress/pending-test.mdx).
+
+### Original platform delivery plan
+
 Rough estimates for 2–3 engineers plus a part-time designer. Phase 2 can overlap Phase 1 once the API contracts are stable.
 
 ### Phase 0: Foundations and spikes (≈2 weeks)
