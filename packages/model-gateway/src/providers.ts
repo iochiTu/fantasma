@@ -108,15 +108,22 @@ export function knownProviders(env: Record<string, string | undefined>): KnownPr
     return [...known.values()];
 }
 
+/**
+ * The API's own settings that start with PROVIDER_ but define no provider. Reading one as a provider would stop the
+ * server (and its error would print the setting's value, a secret for PROVIDER_KEYS_SECRET). Add any new one here.
+ */
+export const NOT_PROVIDER_SETTINGS: ReadonlySet<string> = new Set(["PROVIDER_FAILOVER", "PROVIDER_KEYS_SECRET", "PROVIDER_MEDIA_BASE_URL"]);
+
 /** `PROVIDER_<NAME>="<protocol> <base URL> [name=value…]"` entries, parsed; mistakes stop the server with what's wrong. */
 function customProviders(env: Record<string, string | undefined>): (Omit<ProviderConfig, "apiKey"> & { keyName: string })[] {
     const found: (Omit<ProviderConfig, "apiKey"> & { keyName: string })[] = [];
     for (const [key, value] of Object.entries(env)) {
         const match = /^PROVIDER_([A-Z0-9_]+)$/.exec(key);
-        if (!match || match[1].endsWith("_API_KEY") || !value?.trim()) continue;
+        if (!match || match[1].endsWith("_API_KEY") || NOT_PROVIDER_SETTINGS.has(key) || !value?.trim()) continue;
         const name = match[1].toLowerCase().replaceAll("_", "-");
         const [protocol, baseUrl, ...rest] = value.trim().split(/\s+/);
-        if (!isProtocol(protocol)) throw new Error(`[api] ${key}: unknown protocol "${protocol}" (known: ${Object.keys(PROTOCOLS).join(", ")}).`);
+        // Only a short start of the value: a secret set under a PROVIDER_ name by mistake stays out of the log.
+        if (!isProtocol(protocol)) throw new Error(`[api] ${key}: unknown protocol "${protocol.length > 24 ? `${protocol.slice(0, 4)}…` : protocol}" (known: ${Object.keys(PROTOCOLS).join(", ")}).`);
         if (!baseUrl || !/^https?:\/\//.test(baseUrl)) throw new Error(`[api] ${key} must look like "${protocol} https://…".`);
         const options = Object.fromEntries(rest.map((item) => {
             const [option, ...parts] = item.split("=");
