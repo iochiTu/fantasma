@@ -10,6 +10,7 @@ import { AuditPage } from "./pages/Audit";
 import { FeedPage } from "./pages/Feed";
 import { JobsPage } from "./pages/Jobs";
 import { OverviewPage } from "./pages/Overview";
+import { ProvidersPage } from "./pages/Providers";
 import { PurchasesPage } from "./pages/Purchases";
 import { ReportsPage } from "./pages/Reports";
 import { SignIn } from "./pages/SignIn";
@@ -76,7 +77,7 @@ function Shell() {
     const { t } = useTranslation("admin");
     const me = useMe();
     const groups: { title: string; links: [string, string][] }[] = [
-        { title: t("nav.monitor"), links: [["/", t("nav.overview")], ["/usage", t("nav.usage")], ["/system", t("nav.system")]] },
+        { title: t("nav.monitor"), links: [["/", t("nav.overview")], ["/usage", t("nav.usage")], ["/system", t("nav.system")], ["/providers", t("nav.providers")]] },
         { title: t("nav.people"), links: [["/users", t("nav.users")], ["/reports", t("nav.reports")], ["/purchases", t("nav.purchases")]] },
         { title: t("nav.publish"), links: [["/feed", t("nav.feed")]] },
         { title: t("nav.logs"), links: [["/logs/jobs", t("nav.jobs")], ["/logs/text", t("nav.text")], ["/logs/audit", t("nav.audit")]] },
@@ -110,6 +111,7 @@ function Shell() {
                     <Route path="/" element={<OverviewPage />} />
                     <Route path="/usage" element={<UsagePage />} />
                     <Route path="/system" element={<SystemPage />} />
+                    <Route path="/providers" element={<ProvidersPage />} />
                     <Route path="/users" element={<UsersPage />} />
                     <Route path="/users/:id" element={<UserPage />} />
                     <Route path="/reports" element={<ReportsPage />} />

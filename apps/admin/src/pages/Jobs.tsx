@@ -116,6 +116,11 @@ export function JobsPage() {
                                                     <ul style={{ margin: "4px 0 0", paddingInlineStart: 18 }}>
                                                         {job.tasks.map((task) => (
                                                             <li key={task.idx}>
+                                                                {task.failovers?.map((failover) => (
+                                                                    <div key={failover.at} className="muted" title={failover.detail}>
+                                                                        {t("jobs.movedFrom", { provider: failover.provider, code: failover.code })} · {format.dateTime(failover.at)}
+                                                                    </div>
+                                                                ))}
                                                                 {t("jobs.taskLine", { idx: task.idx + 1, provider: task.provider, status: t(`jobs.status.${task.status}` as "jobs.status.failed", { defaultValue: task.status }), count: task.attempts })}
                                                                 {task.errorCode && <> · <code>{task.errorCode}</code></>}
                                                                 {task.errorDetail && <pre className="block" style={{ marginTop: 4 }}>{task.errorDetail}</pre>}

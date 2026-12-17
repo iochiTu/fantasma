@@ -66,6 +66,9 @@ export type JobRow = {
 
 export type TaskStatus = "queued" | "submitted" | "succeeded" | "failed" | "canceled";
 
+/** A provider a task left for the model's next route, and why (a gateway error code, e.g. PROVIDER_BALANCE). */
+export type TaskFailover = { provider: string; code: string; detail?: string; at: string };
+
 export type TaskRow = {
     id: string;
     jobId: string;
@@ -79,6 +82,8 @@ export type TaskRow = {
     assetId?: string;
     errorCode?: ApiErrorCode;
     errorDetail?: string;
+    /** Providers it left for the next route, oldest first. */
+    failovers?: TaskFailover[];
 };
 
 export type AssetRow = {
@@ -565,6 +570,7 @@ function toTask(row: Row): TaskRow {
         assetId: opt(row.asset_id),
         errorCode: opt(row.error_code),
         errorDetail: opt(row.error_detail),
+        ...(row.failovers === null || row.failovers === undefined ? {} : { failovers: json<TaskFailover[]>(row.failovers) }),
     };
 }
 
@@ -1127,6 +1133,24 @@ export class Store {
             if (current?.status !== "submitted" && current?.status !== "queued") return false;
             await this.insertAsset(tx, asset);
             await this.run(tx, "UPDATE job_tasks SET status = 'succeeded', asset_id = $1, updated_at = $2 WHERE id = $3", asset.id, iso(this.now()), task.id);
+            return true;
+        });
+    }
+
+    /**
+     * Moves a task from `from` to provider `to` (the model's next route): queued again with no provider handle and a fresh
+     * count of attempts, noting the provider it left. The job follows it, so it is listed and costed under the provider that
+     * serves it. Returns false, changing nothing, when the task has ended or moved meanwhile.
+     */
+    async failOverTask(task: Pick<TaskRow, "id" | "jobId">, from: string, to: string, reason: { code: string; detail?: string }): Promise<boolean> {
+        const now = this.now();
+        const entry: TaskFailover = { provider: from, code: reason.code, ...(reason.detail ? { detail: reason.detail.slice(0, 300) } : {}), at: iso(now) };
+        return this.db.transaction(async (tx) => {
+            const moved = await this.run(tx, `UPDATE job_tasks SET provider = $1, status = 'queued', handle = NULL, attempts = 0, next_at = $2, updated_at = $3,
+                failovers = COALESCE(failovers, '[]'::jsonb) || $4::jsonb WHERE id = $5 AND provider = $6 AND status IN ('queued', 'submitted')`,
+                to, now, iso(now), JSON.stringify([entry]), task.id, from);
+            if (!moved) return false;
+            await this.run(tx, "UPDATE jobs SET provider = $1, updated_at = $2 WHERE id = $3", to, iso(now), task.jobId);
             return true;
         });
     }

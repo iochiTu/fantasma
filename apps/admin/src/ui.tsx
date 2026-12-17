@@ -266,6 +266,7 @@ export function apiProblem(error: unknown): string {
         const code = Object.values(error.fields).flat()[0];
         if (code === "exceeds_balance" || code === "self" || code === "built_in_admin") return i18n.t(`admin:validation.${code}`);
         if (code === "END_BEFORE_START") return i18n.t("admin:validation.END_BEFORE_START");
+        if (code === "unknown_provider" || code === "wrong_kind") return i18n.t(`admin:validation.${code}`);
         if ("url" in error.fields) return i18n.t("admin:validation.url");
         if (code === "too_small" || code === "invalid_type") return i18n.t("admin:validation.required");
     }
@@ -311,8 +312,11 @@ export function CopyId({ value }: { value: string }) {
 }
 
 /** A modal form on the native <dialog>: Escape and the Cancel button close it. */
-export function Dialog({ open, title, onClose, onSubmit, submitLabel, busy, danger, children }: {
-    open: boolean; title: string; onClose: () => void; onSubmit: () => void | Promise<void>; submitLabel: string; busy?: boolean; danger?: boolean; children?: ReactNode;
+export function Dialog({ open, title, onClose, onSubmit, submitLabel, busy, danger, wide, children }: {
+    open: boolean; title: string; onClose: () => void; onSubmit: () => void | Promise<void>; submitLabel: string; busy?: boolean; danger?: boolean;
+    /** For rows of several fields. */
+    wide?: boolean;
+    children?: ReactNode;
 }) {
     const { t } = useTranslation("common");
     const titleId = useId();
@@ -328,7 +332,7 @@ export function Dialog({ open, title, onClose, onSubmit, submitLabel, busy, dang
         void onSubmit();
     };
     return (
-        <dialog ref={ref} onClose={onClose} aria-labelledby={titleId}>
+        <dialog ref={ref} onClose={onClose} aria-labelledby={titleId} className={wide ? "wide" : undefined}>
             {open && (
                 <form className="dialog-body" onSubmit={submit}>
                     <h2 id={titleId}>{title}</h2>

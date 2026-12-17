@@ -4,7 +4,7 @@ import { createApp } from "./app";
 import { packsFromEnv, paymentsFromEnv } from "./billing";
 import { storeBillingFromEnv } from "./iap";
 import { S3BlobStore, s3SettingsFromEnv } from "./blobs";
-import { adaptersFromEnv, chatProvidersFromEnv, modelDefinitionsFromEnv, routesFromEnv, textModelsFromEnv } from "./catalog";
+import { adaptersFromEnv, chatProvidersFromEnv, modelDefinitionsFromEnv, providerSetupFromEnv, routesFromEnv, textModelsFromEnv } from "./catalog";
 import { loadConfig } from "./config";
 import { openDatabase } from "./db";
 import { allowAllModerator } from "./jobs";
@@ -38,10 +38,12 @@ const textModels = textModelsFromEnv(process.env);
 const models = modelDefinitionsFromEnv(process.env);
 if (models.length) logger.info(`[api] models from settings: ${models.map((model) => model.id).join(", ")}`);
 const chat = chatProvidersFromEnv(process.env, textModels);
+const providers = providerSetupFromEnv(process.env);
 const services = createServices({
     config,
     database,
     adapters: adaptersFromEnv(process.env),
+    providers,
     routes: routesFromEnv(process.env, models),
     models,
     chat,

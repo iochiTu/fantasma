@@ -91,20 +91,26 @@ export const PROVIDER_PRESETS: Record<string, { protocol: ProtocolName; keyEnv: 
 /** A configured provider: what settings said, before an adapter is made from it. */
 export type ProviderConfig = { name: string; protocol: ProtocolName; baseUrl?: string; apiKey: string; options: Record<string, string> };
 
+/** A provider settings define, keyed or not: a preset, or a `PROVIDER_<NAME>`. `keyName` is the setting that holds its key. */
+export type KnownProvider = { name: string; protocol: ProtocolName; baseUrl?: string; keyName: string };
+
 /**
- * Providers from settings: each preset whose key is set, plus `PROVIDER_<NAME>="<protocol> <base URL>
- * [name=value…]"` with its key in `PROVIDER_<NAME>_API_KEY` (e.g. PROVIDER_PACKY="minimax-v2
- * https://cf.api.fan audio=mute_audio"). The name is lowercased, with `_` as `-`. A custom provider may reuse
- * a preset's name to replace it.
+ * Every provider a key would turn on: each preset (whose key is its `keyEnv`), and each `PROVIDER_<NAME>` (whose key is
+ * `PROVIDER_<NAME>_API_KEY`), the latter replacing a preset of the same name. Presets may share a key (MiniMax's video and
+ * speech, Compshare's video and images).
  */
-export function providerConfigsFromEnv(env: Record<string, string | undefined>): ProviderConfig[] {
-    const configs = new Map<string, ProviderConfig>();
+export function knownProviders(env: Record<string, string | undefined>): KnownProvider[] {
+    const known = new Map<string, KnownProvider>();
     for (const [name, preset] of Object.entries(PROVIDER_PRESETS)) {
-        const apiKey = env[preset.keyEnv];
-        if (!apiKey) continue;
-        const baseUrl = (preset.baseUrlEnv && env[preset.baseUrlEnv]) || preset.baseUrl;
-        configs.set(name, { name, protocol: preset.protocol, baseUrl, apiKey, options: { ...preset.options } });
+        known.set(name, { name, protocol: preset.protocol, baseUrl: (preset.baseUrlEnv && env[preset.baseUrlEnv]) || preset.baseUrl, keyName: preset.keyEnv });
     }
+    for (const { name, protocol, baseUrl, keyName } of customProviders(env)) known.set(name, { name, protocol, baseUrl, keyName });
+    return [...known.values()];
+}
+
+/** `PROVIDER_<NAME>="<protocol> <base URL> [name=value…]"` entries, parsed; mistakes stop the server with what's wrong. */
+function customProviders(env: Record<string, string | undefined>): (Omit<ProviderConfig, "apiKey"> & { keyName: string })[] {
+    const found: (Omit<ProviderConfig, "apiKey"> & { keyName: string })[] = [];
     for (const [key, value] of Object.entries(env)) {
         const match = /^PROVIDER_([A-Z0-9_]+)$/.exec(key);
         if (!match || match[1].endsWith("_API_KEY") || !value?.trim()) continue;
@@ -117,9 +123,36 @@ export function providerConfigsFromEnv(env: Record<string, string | undefined>):
             if (!option || !parts.length) throw new Error(`[api] ${key}: "${item}" isn't name=value.`);
             return [option, parts.join("=")];
         }));
-        const apiKey = env[`${key}_API_KEY`];
-        if (!apiKey) throw new Error(`[api] ${key} needs its key in ${key}_API_KEY.`);
-        configs.set(name, { name, protocol, baseUrl, apiKey, options });
+        found.push({ name, protocol, baseUrl, options, keyName: `${key}_API_KEY` });
+    }
+    return found;
+}
+
+/**
+ * Providers from settings: each preset whose key is set, plus `PROVIDER_<NAME>="<protocol> <base URL>
+ * [name=value…]"` with its key in `PROVIDER_<NAME>_API_KEY` (e.g. PROVIDER_PACKY="minimax-v2
+ * https://cf.api.fan audio=mute_audio"). The name is lowercased, with `_` as `-`. A custom provider may reuse
+ * a preset's name to replace it. One without its key stops the server, unless `missingKeys` is "skip" (the API's,
+ * where the key may be saved in the admin portal instead).
+ */
+export function providerConfigsFromEnv(env: Record<string, string | undefined>, { missingKeys = "throw" }: { missingKeys?: "throw" | "skip" } = {}): ProviderConfig[] {
+    const configs = new Map<string, ProviderConfig>();
+    for (const [name, preset] of Object.entries(PROVIDER_PRESETS)) {
+        const apiKey = env[preset.keyEnv];
+        if (!apiKey) continue;
+        const baseUrl = (preset.baseUrlEnv && env[preset.baseUrlEnv]) || preset.baseUrl;
+        configs.set(name, { name, protocol: preset.protocol, baseUrl, apiKey, options: { ...preset.options } });
+    }
+    for (const { keyName, ...config } of customProviders(env)) {
+        const apiKey = env[keyName];
+        if (!apiKey) {
+            if (missingKeys === "skip") {
+                configs.delete(config.name);
+                continue;
+            }
+            throw new Error(`[api] ${keyName.replace(/_API_KEY$/, "")} needs its key in ${keyName}.`);
+        }
+        configs.set(config.name, { ...config, apiKey });
     }
     return [...configs.values()];
 }

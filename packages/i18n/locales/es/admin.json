@@ -25,7 +25,8 @@
     "text": "Solicitudes de texto",
     "audit": "Acciones del equipo",
     "publish": "Publicar",
-    "feed": "Temas y noticias"
+    "feed": "Temas y noticias",
+    "providers": "Proveedores"
   },
   "signIn": {
     "title": "Acceso del equipo",
@@ -345,6 +346,7 @@
     "details": "Detalles de la generación {{id}}",
     "taskLine_one": "#{{idx}} en {{provider}} · {{status}} · {{count}} intento",
     "taskLine_other": "#{{idx}} en {{provider}} · {{status}} · {{count}} intentos",
+    "movedFrom": "Trasladada desde {{provider}} · {{code}}",
     "cancel": "Detener esta generación",
     "canceling": "Deteniendo…",
     "cancelConfirm": "¿Detenerla? Los resultados terminados se conservan y se cobran; el resto de lo reservado vuelve a la cuenta."
@@ -457,7 +459,11 @@
       "modelToggle": "Disponibilidad del modelo modificada",
       "feedCreate": "Publicó un elemento",
       "feedUpdate": "Cambió un elemento publicado",
-      "feedRemove": "Quitó un elemento publicado"
+      "feedRemove": "Quitó un elemento publicado",
+      "providerKey": "Clave de proveedor guardada",
+      "providerKeyRemove": "Clave de proveedor eliminada",
+      "modelRoutes": "Proveedores del modelo modificados",
+      "modelRoutesReset": "Proveedores del modelo restablecidos"
     },
     "detail": {
       "delta": "{{delta}} créditos",
@@ -467,7 +473,11 @@
       "model": "Modelo: {{model}}",
       "enabled": "Activado",
       "disabled": "Desactivado",
-      "title": "Título: {{title}}"
+      "title": "Título: {{title}}",
+      "setting": "Ajuste: {{name}}",
+      "keyHint": "Ajuste: {{name}} · clave que termina en {{hint}}",
+      "order": "Orden: {{order}}",
+      "previousOrder": "Antes: {{order}}"
     },
     "filters": {
       "actor": "Id de la cuenta del personal",
@@ -523,7 +533,9 @@
     "required": "Rellena este campo.",
     "invalid": "Este valor no es válido.",
     "END_BEFORE_START": "El final debe ser posterior a la publicación.",
-    "url": "Usa un enlace completo que empiece por https://."
+    "url": "Usa un enlace completo que empiece por https://.",
+    "unknown_provider": "Ese proveedor no está configurado en el servidor.",
+    "wrong_kind": "Ese proveedor no puede crear este tipo de contenido."
   },
   "ops": {
     "revoke": "Revocar acceso",
@@ -548,8 +560,9 @@
     "cleanupFailing_other": "{{count}} con fallos",
     "cleanupOldest": "El más antiguo espera desde",
     "health": "Estado de los proveedores",
-    "healthHint": "Solo solicitudes finalizadas. La latencia incluye la espera y el procesamiento.",
+    "healthHint": "Solo solicitudes finalizadas. La latencia incluye la espera y el procesamiento. Una tarea trasladada a otro proveedor cuenta como un error del proveedor que dejó.",
     "rate": "Tasa de errores",
+    "failedOver": "Trasladadas",
     "latency": "P95 (ms)",
     "enable": "Activar",
     "disable": "Desactivar",
@@ -640,5 +653,70 @@
       "expiresAt": "Termina el (opcional)",
       "expireHint": "Vacío: se queda hasta que lo quites."
     }
+  },
+  "providers": {
+    "title": "Proveedores",
+    "subtitle": "Los servicios que crean imágenes, vídeo y voz: sus claves y cuál usa primero cada modelo. Los cambios llegan a todos los servidores en segundos.",
+    "noSecret": "Aquí no se pueden guardar claves: la API no tiene PROVIDER_KEYS_SECRET. Hasta que se configure, las claves vienen de los ajustes del servidor.",
+    "failoverOff": "El cambio de proveedor está desactivado en el servidor (PROVIDER_FAILOVER=0): cada tarea se queda con el proveedor con el que empezó.",
+    "keys": "Claves",
+    "keysHint": "Una clave guardada aquí se usa en lugar del ajuste del servidor con el mismo nombre. Se guarda cifrada y no se vuelve a mostrar; solo sus 4 últimos caracteres.",
+    "columns": {
+      "key": "Ajuste",
+      "providers": "Activa",
+      "source": "Clave",
+      "updated": "Cambio",
+      "actions": "Acciones",
+      "model": "Modelo",
+      "order": "Proveedores, en orden",
+      "status": "Estado"
+    },
+    "mode": {
+      "live": "Activo",
+      "mock": "Simulado",
+      "off": "Inactivo"
+    },
+    "source": {
+      "portal": "Guardada aquí",
+      "portalHint": "Guardada aquí · termina en {{hint}}",
+      "settings": "De los ajustes del servidor",
+      "none": "Sin configurar"
+    },
+    "overridesSettings": "Se usa en lugar del ajuste del servidor",
+    "unused": "Ningún proveedor la usa ahora",
+    "setKey": "Poner clave",
+    "replaceKey": "Cambiar clave",
+    "removeKey": "Eliminar",
+    "removeKeyInfo": "Se elimina la clave guardada aquí para {{name}} y {{providers}} se desactivan. Las tareas en espera pasan al siguiente proveedor de cada modelo.",
+    "removeKeyInfoSettings": "Se elimina la clave guardada aquí para {{name}} y {{providers}} vuelven a la clave de los ajustes del servidor.",
+    "keyDialog": "Clave para {{name}}",
+    "keyFor": "La usan: {{providers}}",
+    "keyLabel": "Clave de API",
+    "keyHint": "Pega la clave completa. Todos los servidores la usan en segundos.",
+    "keyHintSettings": "Pega la clave completa. Todos los servidores la usan en segundos, en lugar de la de los ajustes del servidor.",
+    "models": "Proveedores de los modelos",
+    "modelsHint": "Los trabajos nuevos van al primer proveedor activo. Si no puede aceptar una tarea (nuestra clave, el saldo o el modelo rechazado allí), la tarea baja en la lista.",
+    "main": "Principal",
+    "notServing": "Inactivo",
+    "notServingHint": "Este proveedor no tiene clave o no puede crear este tipo de contenido.",
+    "params": "· campos extra",
+    "paramsHint": "Los ajustes del servidor envían campos extra para este modelo en este proveedor.",
+    "fromPortal": "Orden puesto aquí",
+    "fromSettings": "Orden de los ajustes del servidor",
+    "available": "Disponible",
+    "unavailable": "No disponible",
+    "editOrder": "Cambiar orden",
+    "reset": "Usar el orden de los ajustes",
+    "resetInfo": "{{model}} vuelve al orden de los ajustes del servidor: {{order}}.",
+    "orderDialog": "Proveedores de {{model}}",
+    "orderHint": "El primer proveedor activo atiende los trabajos nuevos; los de abajo se encargan de las tareas que él no puede hacer. Cada tarea prueba cada proveedor una vez.",
+    "mainProvider": "Proveedor principal",
+    "failoverProvider": "Reserva {{n}}",
+    "providerModel": "Id del modelo en el proveedor",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "removeRoute": "Quitar",
+    "addRoute": "Añadir proveedor",
+    "noneServing": "Ninguno de estos proveedores está activo, así que el modelo no se puede usar hasta que uno tenga clave."
   }
 }

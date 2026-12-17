@@ -96,6 +96,7 @@ export function SystemPage() {
                                         <th>{t("ops.window")}</th>
                                         <th className="num">{t("usage.columns.requests")}</th>
                                         <th className="num">{t("ops.rate")}</th>
+                                        <th className="num">{t("ops.failedOver")}</th>
                                         <th className="num">{t("ops.latency")}</th>
                                     </tr>
                                 </thead>
@@ -106,7 +107,8 @@ export function SystemPage() {
                                             <td>{t("ops.lastHours", { count: row.hours })}</td>
                                             <td className="num">{format.n(row.requests)}</td>
                                             <td className="num"><Badge tone={row.failed / row.requests >= 0.2 ? "critical" : row.failed ? "warning" : "good"}>{format.pct(row.failed / row.requests)}</Badge></td>
-                                            <td className="num">{format.n(row.p95Ms)}</td>
+                                            <td className="num">{format.n(row.failedOver)}</td>
+                                            <td className="num">{row.p95Ms !== undefined ? format.n(row.p95Ms) : "—"}</td>
                                         </tr>
                                     ))}
                                 </tbody>

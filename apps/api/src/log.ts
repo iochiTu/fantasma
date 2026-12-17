@@ -2,7 +2,7 @@
 let capture: ((error: Error) => void) | undefined;
 export function reportErrors(send: (error: Error) => void) { capture = send; }
 
-const fields = new Set(["requestId", "method", "route", "status", "durationMs", "code", "provider", "purpose", "taskId", "jobId", "batchId", "purchaseId", "assetId", "credits", "costMicrousd"]);
+const fields = new Set(["requestId", "method", "route", "status", "durationMs", "code", "provider", "toProvider", "modelId", "purpose", "taskId", "jobId", "batchId", "purchaseId", "assetId", "credits", "costMicrousd"]);
 function write(level: string, message: string, context?: unknown) {
     const data = context && typeof context === "object" ? Object.entries(context) : [];
     const safe = Object.fromEntries(data.filter(([key, value]) => fields.has(key) && ["number", "string", "boolean"].includes(typeof value)));

@@ -3,7 +3,7 @@ import {
     BROWSER_RENDER_PROVIDER, RENDER_LIMITS, RENDER_MODEL_ID, estimateCredits, generationRequestSchema, isFinishedStatus, renderAssetIds, renderCredits, renderDurationSec,
     renderRequestSchema, requestAssetIds, requestIssues, type ApiErrorCode, type GenerationRequest, type JobKind, type RenderRequest,
 } from "@fantasmai/contracts";
-import { FLUX_SIZES, GatewayError, type FetchLike, type GenerationTask, type MediaInput, type ProviderAdapter, type ProviderOutput } from "@fantasmai/model-gateway";
+import { FLUX_SIZES, GatewayError, type FetchLike, type GenerationTask, type MediaInput, type ProviderAdapter, type ProviderHandle, type ProviderOutput } from "@fantasmai/model-gateway";
 import { CONTENT_TYPE_EXTENSIONS, EXTENSION_CONTENT_TYPES, signFileUrl, type BlobStore } from "./blobs";
 import type { Catalog, CatalogModel } from "./catalog";
 import type { ApiConfig } from "./config";
@@ -39,6 +39,30 @@ const MAX_ATTEMPTS = 5;
 const MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024;
 
 const backoffMs = (attempts: number) => Math.min(60_000, 2000 * 2 ** attempts);
+/** Tries a provider gets at a task through errors that may pass (rate limits, 5xx, network) before it moves to the next route. */
+const SAME_PROVIDER_TRIES = 2;
+/** How often a task a provider is working on checks whether that provider is set up again (its key was removed). */
+const GONE_PROVIDER_RECHECK_MS = 30_000;
+
+/**
+ * Whether a provider error moves a task to its model's next route (JobRunner.failOver), `tries` being the failed tries
+ * on this provider so far, this one included: at once when our account there can't be used (key, balance), the model
+ * isn't there or the provider refused the call outright; after SAME_PROVIDER_TRIES when the error may pass. Never for
+ * moderation or input the provider refused: those are about the request, and another provider mustn't judge them again.
+ */
+export function movesToNextRoute(error: GatewayError, tries: number): boolean {
+    switch (error.code) {
+        case "MODERATION_BLOCKED":
+        case "INVALID_INPUT": return false;
+        case "PROVIDER_AUTH":
+        case "PROVIDER_BALANCE":
+        case "NOT_FOUND": return true;
+        default: return !error.retryable || tries >= SAME_PROVIDER_TRIES;
+    }
+}
+
+/** Errors that aren't the gateway's (a network failure in fetch, say) count as a provider failure that may pass. */
+const asGatewayError = (error: unknown) => error instanceof GatewayError ? error : new GatewayError("PROVIDER_FAILED", (error as Error)?.message ?? String(error), { retryable: true });
 
 /** What users see for a provider failure. Account problems on our side read as "model unavailable". */
 export function apiCodeFor(error: GatewayError): ApiErrorCode {
@@ -416,6 +440,8 @@ export class JobRunner {
     private async step(): Promise<number> {
         const { store, catalog, now } = this.deps;
         let dispatched = 0;
+        // Keys and provider order staff change in the admin portal reach this server's runner too (at most every few seconds).
+        await catalog.refresh().catch((error) => this.deps.log.error("[jobs] could not reread the providers", error));
         if (this.batchHook) await this.batchHook().catch((error) => this.deps.log.error("[jobs] story batch step failed", error));
         if (this.deps.push?.checkReceipts) void this.deps.push.checkReceipts(now()).catch(() => undefined);
         for (const job of await store.overdueJobs(now())) {
@@ -445,6 +471,14 @@ export class JobRunner {
             }
             const adapter = catalog.adapter(task.provider);
             if (!adapter) {
+                // Its key was removed (admin portal) or the provider left settings. A provider already working on the task
+                // gets it back if a key returns before the job's deadline; one that hasn't started it is passed by.
+                if (task.status === "submitted") {
+                    await store.reschedule(task, now() + GONE_PROVIDER_RECHECK_MS);
+                    continue;
+                }
+                const job = await store.getJob(task.jobId);
+                if (job && await this.failOver(task, job, { code: "NOT_SET_UP", detail: `${task.provider} is not set up now` })) continue;
                 await this.fail(task, "MODEL_UNAVAILABLE", `no adapter for ${task.provider}`);
                 continue;
             }
@@ -475,13 +509,17 @@ export class JobRunner {
         if (!job || !model) return this.fail(task, "MODEL_UNAVAILABLE", "model removed from catalog");
         try {
             const providerTask = await this.providerTask(job, task, model);
-            if (adapter.run) {
-                const output = await adapter.run(providerTask);
-                await this.storeOutput(task, output);
-                return;
+            let result: { output: ProviderOutput } | { handle: ProviderHandle };
+            try {
+                result = adapter.run ? { output: await adapter.run(providerTask) } : { handle: await adapter.submit(providerTask) };
+            } catch (error) {
+                // The provider didn't take the task: another one may.
+                const gateway = asGatewayError(error);
+                if (movesToNextRoute(gateway, task.attempts + 1) && await this.failOver(task, job, gateway)) return;
+                throw gateway;
             }
-            const handle = await adapter.submit(providerTask);
-            await store.markSubmitted(task, handle, now() + adapter.pollIntervalMs);
+            if ("output" in result) return await this.storeOutput(task, result.output);
+            await store.markSubmitted(task, result.handle, now() + adapter.pollIntervalMs);
             this.notify(job);
         } catch (error) {
             await this.handleError(task, error);
@@ -493,7 +531,12 @@ export class JobRunner {
         try {
             const result = await adapter.poll(task.handle ?? {});
             if (result.state === "pending") return store.reschedule(task, now() + adapter.pollIntervalMs);
-            if (result.state === "failed") return this.fail(task, apiCodeFor(result.error), result.error.detail || result.error.code);
+            if (result.state === "failed") {
+                // The provider gave up on the task (a failed task isn't charged): another one may make it.
+                const job = movesToNextRoute(result.error, Infinity) ? await store.getJob(task.jobId) : undefined;
+                if (job && await this.failOver(task, job, result.error)) return;
+                return this.fail(task, apiCodeFor(result.error), result.error.detail || result.error.code);
+            }
             await this.storeOutput(task, result.output);
         } catch (error) {
             await this.handleError(task, error);
@@ -767,9 +810,29 @@ export class JobRunner {
         return "keep" in job.request && job.request.keep === false ? new Date(this.deps.now() + this.deps.config.temporaryFileTtlMs).toISOString() : undefined;
     }
 
+    /**
+     * Moves a task its provider can't serve to the first of its model's routes (catalog.servingRoutes) whose provider is set
+     * up and hasn't had it, starting its attempts over there. Only before a provider took the task, or once it said the task
+     * failed: one it is still working on, or whose output exists, stays where it is, so nothing is paid for twice (a submit
+     * lost in the network may still have started one). Returns false when failover is off or no route is left; true once
+     * the task moved, or ended meanwhile.
+     */
+    private async failOver(task: TaskRow, job: JobRow, error: { code: string; detail?: string }): Promise<boolean> {
+        const { config, catalog, store, log } = this.deps;
+        if (!config.providerFailover) return false;
+        const tried = new Set([task.provider, ...(task.failovers ?? []).map((failover) => failover.provider)]);
+        const next = catalog.servingRoutes(job.modelId).find((route) => !tried.has(route.provider));
+        if (!next) return false;
+        const moved = await store.failOverTask(task, task.provider, next.provider, { code: error.code, detail: error.detail });
+        // Our key or balance there needs someone's attention; the rest passes by itself.
+        const report = error.code === "PROVIDER_AUTH" || error.code === "PROVIDER_BALANCE" || error.code === "NOT_SET_UP" ? log.error : log.info;
+        if (moved) report("[jobs] task moved to the next provider", { taskId: task.id, jobId: task.jobId, modelId: job.modelId, provider: task.provider, toProvider: next.provider, code: error.code });
+        return true;
+    }
+
     private async handleError(task: TaskRow, error: unknown) {
         if (error instanceof ApiError) return this.fail(task, error.code, error.code);
-        const gateway = error instanceof GatewayError ? error : new GatewayError("PROVIDER_FAILED", (error as Error)?.message ?? String(error), { retryable: true });
+        const gateway = asGatewayError(error);
         if (gateway.retryable && task.attempts + 1 < MAX_ATTEMPTS) {
             await this.deps.store.reschedule(task, this.deps.now() + backoffMs(task.attempts), { countAttempt: true });
             return;

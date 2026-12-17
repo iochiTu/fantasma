@@ -25,7 +25,8 @@
     "text": "Text requests",
     "audit": "Staff actions",
     "publish": "Publish",
-    "feed": "Topics & news"
+    "feed": "Topics & news",
+    "providers": "Providers"
   },
   "signIn": {
     "title": "Staff sign-in",
@@ -345,6 +346,7 @@
     "details": "Details for generation {{id}}",
     "taskLine_one": "#{{idx}} on {{provider}} · {{status}} · {{count}} try",
     "taskLine_other": "#{{idx}} on {{provider}} · {{status}} · {{count}} tries",
+    "movedFrom": "Moved from {{provider}} · {{code}}",
     "cancel": "Stop this generation",
     "canceling": "Stopping…",
     "cancelConfirm": "Stop it? Finished outputs are kept and charged; the rest of the hold goes back to the account."
@@ -457,7 +459,11 @@
       "modelToggle": "Changed model availability",
       "feedCreate": "Published item",
       "feedUpdate": "Changed published item",
-      "feedRemove": "Removed published item"
+      "feedRemove": "Removed published item",
+      "providerKey": "Saved provider key",
+      "providerKeyRemove": "Removed provider key",
+      "modelRoutes": "Changed model's providers",
+      "modelRoutesReset": "Reset model's providers"
     },
     "detail": {
       "delta": "{{delta}} credits",
@@ -467,7 +473,11 @@
       "model": "Model: {{model}}",
       "enabled": "Turned on",
       "disabled": "Turned off",
-      "title": "Title: {{title}}"
+      "title": "Title: {{title}}",
+      "setting": "Setting: {{name}}",
+      "keyHint": "Setting: {{name}} · key ending {{hint}}",
+      "order": "Order: {{order}}",
+      "previousOrder": "Before: {{order}}"
     },
     "filters": {
       "actor": "Staff account id",
@@ -523,7 +533,9 @@
     "required": "Fill this in.",
     "invalid": "This value isn't valid.",
     "END_BEFORE_START": "The end has to be after the publish time.",
-    "url": "Use a full link that starts with https://."
+    "url": "Use a full link that starts with https://.",
+    "unknown_provider": "That provider isn't set up on the server.",
+    "wrong_kind": "That provider can't make this kind of media."
   },
   "ops": {
     "revoke": "Revoke access",
@@ -548,8 +560,9 @@
     "cleanupFailing_other": "{{count}} failing",
     "cleanupOldest": "Oldest waiting since",
     "health": "Provider health",
-    "healthHint": "Completed requests only. Job latency includes queue and processing time.",
+    "healthHint": "Completed requests only. Job latency includes queue and processing time. A task that moved to another provider counts as a failure of the one it left.",
     "rate": "Failure rate",
+    "failedOver": "Failed over",
     "latency": "P95 (ms)",
     "enable": "Enable",
     "disable": "Disable",
@@ -640,5 +653,70 @@
       "expiresAt": "Ends at (optional)",
       "expireHint": "Left empty: it stays until you remove it."
     }
+  },
+  "providers": {
+    "title": "Providers",
+    "subtitle": "The services that make images, video and speech: their keys, and which one each model uses first. Changes reach every server within seconds.",
+    "noSecret": "Keys can't be saved here: the API has no PROVIDER_KEYS_SECRET. Keys come from the server's settings until it's set.",
+    "failoverOff": "Failover is off on the server (PROVIDER_FAILOVER=0): each task stays with the provider it started on.",
+    "keys": "Keys",
+    "keysHint": "A key saved here is used instead of the server setting of the same name. It's stored encrypted and never shown again; only its last 4 characters are.",
+    "columns": {
+      "key": "Setting",
+      "providers": "Turns on",
+      "source": "Key",
+      "updated": "Changed",
+      "actions": "Actions",
+      "model": "Model",
+      "order": "Providers, in order",
+      "status": "Status"
+    },
+    "mode": {
+      "live": "On",
+      "mock": "Mock",
+      "off": "Off"
+    },
+    "source": {
+      "portal": "Saved here",
+      "portalHint": "Saved here · ends in {{hint}}",
+      "settings": "From server settings",
+      "none": "Not set"
+    },
+    "overridesSettings": "Used instead of the server setting",
+    "unused": "No provider uses it now",
+    "setKey": "Set key",
+    "replaceKey": "Replace key",
+    "removeKey": "Remove",
+    "removeKeyInfo": "The key saved here for {{name}} is deleted, and {{providers}} turn off. Waiting tasks move to each model's next provider.",
+    "removeKeyInfoSettings": "The key saved here for {{name}} is deleted, and {{providers}} go back to the server setting's key.",
+    "keyDialog": "Key for {{name}}",
+    "keyFor": "Used by: {{providers}}",
+    "keyLabel": "API key",
+    "keyHint": "Paste the whole key. Every server uses it within seconds.",
+    "keyHintSettings": "Paste the whole key. Every server uses it within seconds, instead of the one in the server's settings.",
+    "models": "Model providers",
+    "modelsHint": "New jobs go to the first provider that's on. If it can't take a task (our key, our balance, or the model is refused there), the task moves down the list.",
+    "main": "Main",
+    "notServing": "Not on",
+    "notServingHint": "This provider has no key, or can't make this kind of media.",
+    "params": "· extra fields",
+    "paramsHint": "The server's settings send extra request fields for this model on this provider.",
+    "fromPortal": "Order set here",
+    "fromSettings": "Order from server settings",
+    "available": "Available",
+    "unavailable": "Unavailable",
+    "editOrder": "Change order",
+    "reset": "Use settings' order",
+    "resetInfo": "{{model}} goes back to the order the server's settings give: {{order}}.",
+    "orderDialog": "Providers for {{model}}",
+    "orderHint": "The first provider that's on serves new jobs; the ones below take over tasks it can't do. A task tries each provider once.",
+    "mainProvider": "Main provider",
+    "failoverProvider": "Failover {{n}}",
+    "providerModel": "Model id at the provider",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "removeRoute": "Remove",
+    "addRoute": "Add provider",
+    "noneServing": "None of these providers is on, so the model can't be used until one has a key."
   }
 }

@@ -221,7 +221,7 @@ test("the system page reports provider health over the last hour and day", async
     const system = await get<AdminSystem>(s, "/v1/admin/system");
     const rows = system.providers.map((row) => [row.provider, row.hours, row.requests, row.failed]);
     assert.deepEqual(rows, [["bfl", 1, 1, 0], ["bfl", 24, 1, 0], ["openrouter", 1, 1, 0], ["openrouter", 24, 1, 0]]);
-    assert.ok(system.providers.every((row) => row.p95Ms >= 0));
+    assert.ok(system.providers.every((row) => row.p95Ms !== undefined && row.p95Ms >= 0));
     assert.deepEqual([system.renderFailures, system.queueLagMs, system.waitingClients], [0, 0, 0]);
     assert.ok(system.databaseMs >= 0);
 });

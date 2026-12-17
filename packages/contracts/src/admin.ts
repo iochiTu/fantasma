@@ -8,17 +8,18 @@ import type { ReportReason } from "./safety";
 /**
  * The admin portal (apps/admin) and its routes (/v1/admin/*, apps/api/src/admin.ts). Staff sign in like
  * everyone else; an account's role decides what it may do there. Operators run support (read everything,
- * suspend accounts, cancel jobs, close reports); admins also adjust credits, name staff and publish to everyone.
+ * suspend accounts, cancel jobs, close reports, and keep the image and video providers running: their keys and order);
+ * admins also adjust credits, name staff and publish to everyone.
  */
 export const STAFF_ROLES = ["admin", "operator"] as const;
 export const staffRoleSchema = z.enum(STAFF_ROLES);
 export type StaffRole = z.infer<typeof staffRoleSchema>;
 
-export const ADMIN_PERMISSIONS = ["read", "suspend", "cancel_jobs", "reports", "credits", "roles", "revoke", "refund", "models", "feed"] as const;
+export const ADMIN_PERMISSIONS = ["read", "suspend", "cancel_jobs", "reports", "providers", "credits", "roles", "revoke", "refund", "models", "feed"] as const;
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];
 
 export const ROLE_PERMISSIONS: Record<StaffRole, readonly AdminPermission[]> = {
-    operator: ["read", "suspend", "cancel_jobs", "reports"],
+    operator: ["read", "suspend", "cancel_jobs", "reports", "providers"],
     admin: ADMIN_PERMISSIONS,
 };
 
@@ -161,7 +162,13 @@ export type AdminUserDetail = {
 export type AdminLedgerEntry = CreditEntry & { note?: string };
 export type AdminItem = { id: string; label: string; createdAt: string; jobId?: string };
 
-export type AdminJobTask = { idx: number; provider: string; status: string; attempts: number; errorCode?: string; errorDetail?: string };
+/** A provider a task left for the model's next route (provider failover), why (a gateway error code) and when. */
+export type AdminTaskFailover = { provider: string; code: string; detail?: string; at: string };
+export type AdminJobTask = {
+    idx: number; provider: string; status: string; attempts: number; errorCode?: string; errorDetail?: string;
+    /** Providers it left before the one it is on, oldest first. */
+    failovers?: AdminTaskFailover[];
+};
 
 export type AdminJob = {
     id: string;
@@ -230,7 +237,7 @@ export type AdminReport = {
     refundableCredits?: number;
 };
 
-export const ADMIN_ACTIONS = ["credits.adjust", "user.suspend", "user.unsuspend", "user.role", "job.cancel", "report.resolve", "report.dismiss", "asset.remove", "key.revoke", "purchase.refund", "report.refund", "model.toggle", "feed.create", "feed.update", "feed.remove"] as const;
+export const ADMIN_ACTIONS = ["credits.adjust", "user.suspend", "user.unsuspend", "user.role", "job.cancel", "report.resolve", "report.dismiss", "asset.remove", "key.revoke", "purchase.refund", "report.refund", "model.toggle", "feed.create", "feed.update", "feed.remove", "provider.key", "provider.keyRemove", "model.routes", "model.routesReset"] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 
 export type AdminAuditEntry = {
@@ -260,7 +267,11 @@ export type AdminSystem = {
     /** Stored files waiting to be removed (deleted rows' files, and writes left without a row), those failing repeatedly, and the oldest. */
     fileCleanup: { pending: number; failing: number; oldestAt?: string };
     mediaModeration: boolean;
-    providers: { provider: string; hours: number; requests: number; failed: number; p95Ms: number }[];
+    /**
+     * Requests per provider and window; `failed` includes `failedOver`, tasks it failed that moved to another provider.
+     * `p95Ms` is unset when none of them finished there (a provider whose every task moved on has no latency to show).
+     */
+    providers: { provider: string; hours: number; requests: number; failed: number; failedOver: number; p95Ms?: number }[];
     /** Provider spend in the last 24 hours against the usual day, and the alert's settings (SPEND_ALERT_*). */
     spend: { last24hMicrousd: number; dailyAverageMicrousd: number; anomalous: boolean; ratio: number; minimumMicrousd: number };
     queue: { queuedJobs: number; runningJobs: number; dueTasks: number; submittedTasks: number; oldestOpenAt?: string };
@@ -289,3 +300,80 @@ export const adminReportDecisionSchema = z.object({
     note: z.string().trim().max(500).optional(),
 });
 export type AdminReportDecision = z.infer<typeof adminReportDecisionSchema>;
+
+/** An image, video or speech provider settings define (a preset, or PROVIDER_<NAME>), and whether it's running here. */
+export type AdminProvider = {
+    name: string;
+    /** The gateway protocol it speaks; "custom" or "mock" when the API wasn't told (tests, development stand-ins). */
+    protocol: string;
+    baseUrl?: string;
+    /** The setting its key is saved under (MINIMAX_API_KEY, PROVIDER_PACKY_API_KEY…); several presets may share one. */
+    keyName?: string;
+    /** live: set up with a key; mock: a development stand-in; off: no key. */
+    mode: "live" | "mock" | "off";
+    kinds: string[];
+};
+
+/** A provider key: where it comes from (never the key itself). */
+export type AdminProviderKey = {
+    /** The setting it stands for, e.g. MINIMAX_API_KEY. */
+    name: string;
+    /** The providers it turns on. */
+    providers: string[];
+    /** portal: saved in this portal (it wins over settings); settings: the server's environment; none: no key yet. */
+    source: "portal" | "settings" | "none";
+    /** Whether settings hold one too (removing the portal's falls back to it). */
+    inSettings: boolean;
+    /** The last 4 characters of the portal's key. */
+    hint?: string;
+    updatedAt?: string;
+    updatedBy?: string;
+    updatedByEmail?: string;
+};
+
+export type AdminRoute = { provider: string; providerModel: string };
+
+/** A media model's providers in order: the first that's set up serves new jobs, the rest take over a task it can't do. */
+export type AdminModelRoutes = {
+    modelId: string;
+    displayName: string;
+    kind: string;
+    /** Whether new jobs can run now (a provider is set up and staff didn't turn it off). */
+    enabled: boolean;
+    /** The order in force, each with whether its provider can serve this model now and whether settings give it extra request fields. */
+    routes: (AdminRoute & { serving: boolean; params: boolean })[];
+    /** The order settings give (MODEL_<ID>, CATALOG_MODELS or built in): what "Reset" goes back to. */
+    settingsRoutes: AdminRoute[];
+    /** portal: staff set the order here; settings: settings' order is in force. */
+    source: "portal" | "settings";
+    updatedAt?: string;
+    updatedBy?: string;
+    updatedByEmail?: string;
+};
+
+export type AdminProviders = {
+    /** Whether keys can be saved here: the API has PROVIDER_KEYS_SECRET (development has its own). */
+    keysEditable: boolean;
+    /** Whether a task moves to the next provider at all (PROVIDER_FAILOVER). */
+    failover: boolean;
+    providers: AdminProvider[];
+    keys: AdminProviderKey[];
+    models: AdminModelRoutes[];
+};
+
+/** Most providers per model: the main one and its failovers. */
+export const MAX_MODEL_ROUTES = 8;
+
+export const adminProviderKeyInputSchema = z.object({
+    key: z.string().trim().min(8).max(4096).refine((key) => !/\s/.test(key), "no spaces or line breaks"),
+});
+export type AdminProviderKeyInput = z.infer<typeof adminProviderKeyInputSchema>;
+
+export const adminModelRoutesInputSchema = z.object({
+    routes: z.array(z.object({
+        provider: z.string().trim().min(1).max(64),
+        providerModel: z.string().trim().min(1).max(200),
+    })).min(1).max(MAX_MODEL_ROUTES)
+        .refine((routes) => new Set(routes.map((route) => route.provider)).size === routes.length, "each provider once"),
+});
+export type AdminModelRoutesInput = z.infer<typeof adminModelRoutesInputSchema>;
