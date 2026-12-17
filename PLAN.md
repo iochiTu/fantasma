@@ -325,6 +325,8 @@ Build a studio for creators making social shorts, serialized dramas and commerci
 
 Web Shorts has a shared library for characters, outfits, locations, products and styles. [Kling's multi-image references](https://ir.kuaishou.com/news-releases/news-release-details/kuaishou-kling-ai-unveils-multi-image-reference-feature-further/) and [Vidu's subject library](https://platform.vidu.com/docs/api-reference/task-management/subjects) inform the design. Save named groups of existing Assets in this browser. Adding a saved entry to another Short creates an independent draft with shot assignments cleared. Editing a project leaves the saved entry unchanged until the creator explicitly replaces it. Removing a library entry preserves project copies and underlying files.
 
+**Character sheets.** Start with a description, reference photos or both. Review the generation cost, then generate a three-view sheet with the current image model. The result stays in Assets. Add it to the character after reviewing it, then save the updated profile to the shared library if desired.
+
 **Workspace direction.** Home for discovery, trends and recent work, Create for individual assets, Shorts for automated production, AI Film Studio for advanced Stories and timelines, Canvas for freeform work, Assets for reusable media and identities, and AI Agent for conversational direction. Introduce navigation changes as the workflows mature.
 
 Continue provider reliability, staging verification, billing reconciliation and mobile acceptance in parallel. Track implementation in [TODO](apps/docs/content/docs/progress/todo.mdx) and [manual acceptance](apps/docs/content/docs/progress/pending-test.mdx).

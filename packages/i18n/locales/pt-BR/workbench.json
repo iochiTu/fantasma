@@ -1746,6 +1746,11 @@
         "style": "Estilo",
         "outfit": "Figurino"
       },
+      "sheet": {
+        "hint": "Gere vistas de frente, de três quartos e de perfil a partir de texto ou fotos. A ficha fica salva em Recursos.",
+        "use": "Adicionar ficha às referências",
+        "unsupported": "Escolha um modelo de imagem compatível com 16:9 e as referências escolhidas."
+      },
       "board": {
         "play": "Reproduzir storyboard",
         "title": "Storyboard",

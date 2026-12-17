@@ -7,13 +7,15 @@ import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { AssetPickerModal } from "@workbench/components/canvas/asset-picker-modal";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { useAssetStore } from "@workbench/stores/use-asset-store";
-import { Check, FolderOpen, ImageOff, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { Check, FolderOpen, ImageOff, Loader2, Pencil, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Card } from "../../stories/cards";
+import { useCredits } from "../../credits";
+import { openBuyCredits } from "../../billing";
 import { AssetImage } from "../../stories/media";
-import { problemMessage, resolvePickedAsset, saveUploadedShortAsset } from "../pipeline";
+import { planCharacterSheet, problemMessage, resolvePickedAsset, saveUploadedShortAsset } from "../pipeline";
 import { inShot } from "../script";
 import { REFERENCE_KINDS, type ShortCharacter, type ShortProject, type ShortProjectShot } from "../store";
 import { ReferenceLibrary } from "./reference-library";
@@ -35,15 +37,51 @@ export function ShortCast({ project, busy, onUpdate, onAsk }: {
     onUpdate: (updater: (current: ShortProject) => ShortProject) => void;
     onAsk: (question: Question) => void;
 }) {
-    const { t } = useTranslation(["workbench", "common"]);
+    const { t } = useTranslation(["workbench", "common", "errors"]);
     const [draft, setDraft] = useState<ShortCharacter>();
+    const [sheet, setSheet] = useState<string>();
+    const [generating, setGenerating] = useState<AbortController>();
+    const credits = useCredits();
+    useEffect(() => () => generating?.abort(), [generating]);
     const [picking, setPicking] = useState(false);
     const [uploading, setUploading] = useState(false);
     const input = useRef<HTMLInputElement>(null);
     const cast = project.cast ?? [];
     const editing = cast.find((item) => item.id === draft?.id);
-    const disabled = busy || uploading;
+    const disabled = busy || uploading || Boolean(generating);
     const duplicate = draft && cast.some((item) => item.id !== draft.id && item.name.toLowerCase() === draft.name.trim().toLowerCase());
+
+    function reviewSheet(member: ShortCharacter) {
+        try {
+            const plan = planCharacterSheet(project, member);
+            const insufficient = plan.cost !== null && credits && plan.cost > credits.available;
+            const label = t("cloud.stories.cast.makeSheet");
+            const generate = async () => {
+                const controller = new AbortController();
+                setGenerating(controller);
+                try {
+                    setSheet(await plan.generate(controller.signal));
+                } catch (error) {
+                    if (!controller.signal.aborted) toast.error(problemMessage(error, t("common:status.error")), workbenchMessageOptions.error);
+                } finally {
+                    setGenerating(undefined);
+                }
+            };
+            onAsk({
+                title: label,
+                body: [
+                    t("cloud.shorts.sheet.hint"), plan.model,
+                    plan.cost === null ? t("cloud.shorts.board.channelCost")
+                        : t("cloud.shorts.estimatedCost", { credits: t("common:credits.amount", { count: plan.cost }) }),
+                    insufficient && t("errors:INSUFFICIENT_CREDITS"),
+                ].filter(Boolean).join(" · "),
+                actions: [insufficient ? { label: t("common:credits.buyAction"), run: () => openBuyCredits("buy") }
+                    : { label, run: () => void generate() }],
+            });
+        } catch (error) {
+            toast.error(problemMessage(error, t("common:status.error")), workbenchMessageOptions.error);
+        }
+    }
 
     function commit(character: ShortCharacter, remove = false) {
         onUpdate((current) => {
@@ -62,6 +100,7 @@ export function ShortCast({ project, busy, onUpdate, onAsk }: {
             return { ...current, cast: next, shots };
         });
         setDraft(undefined);
+        setSheet(undefined);
     }
 
     const addReference = (id: string) => setDraft((current) => current && ({
@@ -154,13 +193,30 @@ export function ShortCast({ project, busy, onUpdate, onAsk }: {
                     <FolderOpen aria-hidden />{t("cloud.shorts.shots.pickLibrary")}
                 </Button>
             </div>
+            {(draft.kind ?? "character") === "character" && <div className="space-y-2 border-y border-border py-2">
+                <p className="text-xs text-muted-foreground">{t("cloud.shorts.sheet.hint")}</p>
+                {sheet && <AssetImage assetId={sheet} aspect="16:9" alt={draft.name} className="w-full" />}
+                <div className="flex flex-wrap gap-2">
+                    {generating ? <Button type="button" size="sm" variant="outline" onClick={() => generating.abort()}>
+                        <Loader2 aria-hidden className="animate-spin" />{t("cloud.shorts.stopPipeline")}
+                    </Button> : <Button type="button" size="sm" variant="outline"
+                        disabled={disabled || duplicate || !draft.name.trim() || (!draft.description.trim() && !draft.refAssetIds.length)}
+                        onClick={() => reviewSheet(draft)}>
+                        <Sparkles aria-hidden />{t("cloud.stories.cast.makeSheet")}
+                    </Button>}
+                    {sheet && !draft.refAssetIds.includes(sheet) && <Button type="button" size="sm" disabled={disabled}
+                        onClick={() => addReference(sheet)}>
+                        <Plus aria-hidden />{t("cloud.shorts.sheet.use")}
+                    </Button>}
+                </div>
+            </div>}
             <label className="flex items-center gap-2 py-1 text-sm">
                 <Switch checked={draft.allShots} disabled={disabled} onCheckedChange={(allShots) => setDraft({ ...draft, allShots })} />
                 {t("cloud.shorts.cast.allShots")}
             </label>
             {editing && editing.allShots !== draft.allShots && <p className="text-xs text-muted-foreground">{t("cloud.shorts.cast.reset")}</p>}
             <div className="flex justify-end gap-2">
-                <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => setDraft(undefined)}>{t("common:actions.cancel")}</Button>
+                <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => { setDraft(undefined); setSheet(undefined); }}>{t("common:actions.cancel")}</Button>
                 <Button type="submit" size="sm" disabled={disabled || Boolean(duplicate) || !draft.name.trim() || !draft.refAssetIds.length}>
                     {t("common:actions.save")}
                 </Button>

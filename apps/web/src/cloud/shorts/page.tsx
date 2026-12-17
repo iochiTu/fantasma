@@ -275,7 +275,7 @@ export function ShortsRoute() {
                             <TabsTrigger value="settings">{t("cloud.shorts.tabs.settings")}</TabsTrigger>
                             <TabsTrigger value="preview">{t("cloud.shorts.tabs.preview")}</TabsTrigger>
                         </TabsList>
-                        <TabsContent value="script">{scriptNode}</TabsContent>
+                        <TabsContent value="script" forceMount className="data-[state=inactive]:hidden">{scriptNode}</TabsContent>
                         <TabsContent value="settings">{settingsNode}</TabsContent>
                         <TabsContent value="preview">{previewNode}</TabsContent>
                     </Tabs>

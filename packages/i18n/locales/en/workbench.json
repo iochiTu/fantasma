@@ -1746,6 +1746,11 @@
         "style": "Style",
         "outfit": "Outfit"
       },
+      "sheet": {
+        "hint": "Generate front, three-quarter and side views from a description or photos. The sheet is saved to Assets.",
+        "use": "Add sheet to references",
+        "unsupported": "Choose an image model that supports 16:9 and your selected references."
+      },
       "board": {
         "play": "Preview storyboard",
         "title": "Storyboard",

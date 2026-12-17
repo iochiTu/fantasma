@@ -1,7 +1,7 @@
 import {
     FALLBACK_CLIP_SECONDS, RENDER_LIMITS, browserRenderSettleResponseSchema, browserRenderStartResponseSchema,
     estimateCredits, generationRequestSchema, isFinishedStatus, parseShortDraft, renderCredits, renderRequestSchema, renderSize, requestIssues,
-    renderTimeline, shortDraftPrompt, shortTimelineCaptions, snapDuration, storyImageModel, storySpeechModel, storyVideoModel,
+    renderTimeline, sheetPrompt, shortDraftPrompt, shortTimelineCaptions, snapDuration, storyImageModel, storySpeechModel, storyVideoModel, styleBibleSchema,
     type AspectRatio, type GenerationJob, type ModelCatalogEntry, type RenderResolution,
 } from "@fantasmai/contracts";
 import type { CanvasAssetInput } from "@infinite-canvas/plugin-sdk";
@@ -32,7 +32,7 @@ import {
 } from "./mcp-client";
 import { resolveStyleHint, scriptProblem, shotCharacters, shotVisualPrompt, shotVoiceId, type ScriptProblem } from "./script";
 import {
-    newShortShot, patchShortProject, readShortProject, type ShortProject, type ShortProjectShot, type ShortRenderRecord,
+    newShortShot, patchShortProject, readShortProject, type ShortCharacter, type ShortProject, type ShortProjectShot, type ShortRenderRecord,
 } from "./store";
 
 const WAIT_SEC = 25;
@@ -205,9 +205,9 @@ function isAbortError(error: unknown, signal: AbortSignal): boolean {
 
 async function waitCloudJob(jobId: string, signal: AbortSignal): Promise<GenerationJob> {
     for (;;) {
-        signal.throwIfAborted();
         let job: GenerationJob;
         try {
+            signal.throwIfAborted();
             ({ job } = await mcpGetGeneration(jobId, WAIT_SEC, signal));
         } catch (error) {
             if (isAbortError(error, signal)) {
@@ -312,6 +312,134 @@ export async function draftProjectScript(
     return updated;
 }
 
+async function runVisual(
+    project: ShortProject,
+    visual: { kind: "image" | "video"; prompt: string; refs: string[]; firstFrame?: string; durationSec?: number },
+    plan: ReturnType<typeof cloudVisual>,
+    signal: AbortSignal,
+    onJob?: (jobId: string) => Promise<unknown>,
+) {
+    const { kind, prompt, firstFrame, refs } = visual;
+    let blob: Blob;
+    let width: number | undefined;
+    let height: number | undefined;
+    let durationSec = kind === "video" ? visual.durationSec : undefined;
+    let serverAssetId: string | undefined;
+
+    if (isShortsOwnKey()) {
+        await Promise.all([callScriptsReady, channelWrites.flush()]);
+        const config = useConfigStore.getState().config;
+        if (kind === "image") {
+            const modelValue = pickOwnKeyModel(config, "image", project.imageModelId);
+            if (!modelValue) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
+            const call = resolveModelRequestConfig(config, modelValue);
+            const size = imageSizePresets["1k"][project.aspectRatio] ?? "1024x1024";
+            const images = refs.map((id) => {
+                const { storageKey, dataUrl } = localReferenceImage(id);
+                return { storageKey, url: dataUrl };
+            });
+            const results = await models.generateImages({ call, prompt, images, options: { size, ratio: project.aspectRatio, resolution: "1K", count: 1 } }, { signal });
+            if (!results[0]) throw new CloudApiError("PROVIDER_FAILED", t("errors:PROVIDER_FAILED"), 502);
+            blob = await readImageBlob(undefined, results[0], { signal });
+        } else {
+            const modelValue = pickOwnKeyModel(config, "video", firstFrame ? project.animationModelId : project.videoModelId);
+            if (!modelValue) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
+            resolveModelRequestConfig(config, modelValue);
+            const videoConfig = {
+                ...config,
+                model: modelValue,
+                videoModel: modelValue,
+                size: project.aspectRatio,
+                videoSeconds: String(snapDuration(visual.durationSec!, FALLBACK_CLIP_SECONDS)),
+                vquality: project.resolution,
+                videoGenerateAudio: project.voiceoverEnabled ? "false" : "true",
+                videoMode: refs.length ? "reference" : "frames",
+            };
+            if (firstFrame) await whenFilesLoaded();
+            const images = (firstFrame ? [firstFrame] : refs).map(localReferenceImage);
+            const task = await createVideoGenerationTask(videoConfig, prompt, images, { signal });
+            const result = await waitForVideoGenerationTask(videoConfig, task, { signal });
+            const resolved = await resolveGeneratedVideo(result, signal);
+            blob = "external" in resolved
+                ? await readMediaBlob(undefined, resolved.external.url, { signal })
+                : resolved.input instanceof Blob ? resolved.input : await readMediaBlob(undefined, resolved.input, { signal });
+        }
+    } else {
+        if (!plan) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
+        const { request } = plan;
+        const referenceAssetIds: string[] = [];
+        for (const id of refs) {
+            signal.throwIfAborted();
+            referenceAssetIds.push(await uploadTemporary(await uploadableImage(await readFile(id, signal))));
+        }
+        const firstFrameAssetId = firstFrame
+            ? await uploadTemporary(await uploadableImage(await readFile(firstFrame, signal)))
+            : undefined;
+        signal.throwIfAborted();
+        const input = {
+            prompt, modelId: request.modelId, aspectRatio: request.aspectRatio,
+            ...(refs.length ? { referenceAssetIds } : {}),
+            idempotencyKey: crypto.randomUUID(),
+        };
+        const started = request.kind === "image"
+            ? await mcpGenerateImage({ ...input, count: request.count }, signal)
+            : await mcpGenerateVideo({
+                ...input, firstFrameAssetId,
+                durationSec: request.durationSec,
+                resolution: request.resolution,
+                generateAudio: request.generateAudio,
+            }, signal);
+
+        void refreshCredits();
+        void refreshActiveJobs();
+        await onJob?.(started.job.id);
+        const finished = await waitCloudJob(started.job.id, signal);
+        const result = finished.status === "succeeded" ? finished.results.find((asset) => asset.kind === kind) : undefined;
+        if (!result) throw new CloudApiError(finished.errorCode ?? "PROVIDER_FAILED", t(`errors:${finished.errorCode ?? "PROVIDER_FAILED"}`));
+        blob = await fetchBlob(result.url, signal);
+        width = result.width;
+        height = result.height;
+        durationSec = result.durationSec ?? durationSec;
+        serverAssetId = result.id;
+    }
+    return { blob, width, height, durationSec, serverAssetId };
+}
+
+export function planCharacterSheet(project: ShortProject, member: ShortCharacter) {
+    const style = styleBibleSchema.parse({ preset: project.stylePreset === "custom" ? "" : project.stylePreset });
+    const refs = member.refAssetIds;
+    const prompt = sheetPrompt({ style }, "character", member, {
+        withRefs: refs.length > 0, note: project.stylePreset === "custom" ? project.customStyle : undefined,
+    });
+    const settings: ShortProject = { ...project, aspectRatio: "16:9" };
+    const ownKey = isShortsOwnKey();
+    const model = ownKey ? undefined : requireModel(cloudShortModels(project).image);
+    const request = {
+        kind: "image" as const, modelId: model?.id ?? "", prompt, aspectRatio: settings.aspectRatio,
+        referenceAssetIds: refs, count: 1,
+    };
+    if (model && (Object.keys(requestIssues(model, request)).length || !generationRequestSchema.safeParse(request).success)) {
+        throw new Error(t("workbench:cloud.shorts.sheet.unsupported"));
+    }
+    return {
+        model: model?.displayName,
+        cost: model ? estimateCredits(model, request) : null,
+        async generate(signal: AbortSignal) {
+            await whenFilesLoaded();
+            signal.throwIfAborted();
+            if (refs.some((id) => libraryAsset(id)?.kind !== "image")) throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
+            const result = await runVisual(settings, { kind: "image", prompt, refs }, model ? { model, request } : null, signal);
+            signal.throwIfAborted();
+            return saveFile(result.blob, {
+                kind: "image", width: result.width, height: result.height,
+                title: `${member.name} · ${t("workbench:cloud.stories.files.character")}`,
+                source: t("workbench:cloud.shorts.source"),
+                metadata: { shortId: project.id, characterId: member.id },
+            });
+        },
+    };
+}
+
 export async function generateShotVisual(
     projectId: string,
     shotId: string,
@@ -342,90 +470,11 @@ export async function generateShotVisual(
     await patchShortProject(projectId, (current) => updateShotInProject(current, shotId, { visualStatus: "running", visualError: undefined }));
 
     try {
-        let blob: Blob;
-        let width: number | undefined;
-        let height: number | undefined;
-        let durationSec: number | undefined = kind === "video" ? shot.durationSec : undefined;
-        let serverAssetId: string | undefined;
-
-        if (ownKey) {
-            await Promise.all([callScriptsReady, channelWrites.flush()]);
-            const config = useConfigStore.getState().config;
-            if (kind === "image") {
-                const modelValue = pickOwnKeyModel(config, "image", project.imageModelId);
-                if (!modelValue) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
-                const call = resolveModelRequestConfig(config, modelValue);
-                const size = imageSizePresets["1k"][project.aspectRatio] ?? "1024x1024";
-                const images = refs.map((id) => {
-                    const { storageKey, dataUrl } = localReferenceImage(id);
-                    return { storageKey, url: dataUrl };
-                });
-                const results = await models.generateImages({ call, prompt, images, options: { size, ratio: project.aspectRatio, resolution: "1K", count: 1 } }, { signal });
-                if (!results[0]) throw new CloudApiError("PROVIDER_FAILED", t("errors:PROVIDER_FAILED"), 502);
-                blob = await readImageBlob(undefined, results[0], { signal });
-            } else {
-                const modelValue = pickOwnKeyModel(config, "video", firstFrame ? project.animationModelId : project.videoModelId);
-                if (!modelValue) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
-                resolveModelRequestConfig(config, modelValue);
-                const videoConfig = {
-                    ...config,
-                    model: modelValue,
-                    videoModel: modelValue,
-                    size: project.aspectRatio,
-                    videoSeconds: String(snapDuration(shot.durationSec, FALLBACK_CLIP_SECONDS)),
-                    vquality: project.resolution,
-                    videoGenerateAudio: project.voiceoverEnabled ? "false" : "true",
-                    videoMode: refs.length ? "reference" : "frames",
-                };
-                if (firstFrame) await whenFilesLoaded();
-                const images = (firstFrame ? [firstFrame] : refs).map(localReferenceImage);
-                const task = await createVideoGenerationTask(videoConfig, prompt, images, { signal });
-                const result = await waitForVideoGenerationTask(videoConfig, task, { signal });
-                const resolved = await resolveGeneratedVideo(result, signal);
-                blob = "external" in resolved
-                    ? await readMediaBlob(undefined, resolved.external.url, { signal })
-                    : resolved.input instanceof Blob ? resolved.input : await readMediaBlob(undefined, resolved.input, { signal });
-            }
-        } else {
-            const plan = cloudVisual(project, shot, action, cloudShortModels(project));
-            if (!plan) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
-            const { request } = plan;
-            const referenceAssetIds: string[] = [];
-            for (const id of refs) {
-                signal.throwIfAborted();
-                referenceAssetIds.push(await uploadTemporary(await uploadableImage(await readFile(id, signal))));
-            }
-            const firstFrameAssetId = firstFrame
-                ? await uploadTemporary(await uploadableImage(await readFile(firstFrame, signal)))
-                : undefined;
-            signal.throwIfAborted();
-            const input = {
-                prompt, modelId: request.modelId, aspectRatio: request.aspectRatio,
-                ...(refs.length ? { referenceAssetIds } : {}),
-                idempotencyKey: crypto.randomUUID(),
-            };
-            const started = request.kind === "image"
-                ? await mcpGenerateImage({ ...input, count: request.count }, signal)
-                : await mcpGenerateVideo({
-                    ...input, firstFrameAssetId,
-                    durationSec: request.durationSec,
-                    resolution: request.resolution,
-                    generateAudio: request.generateAudio,
-                }, signal);
-
-            void refreshCredits();
-            void refreshActiveJobs();
-            await patchShortProject(projectId, (current) => updateShotInProject(current, shotId, { visualJobId: started.job.id }));
-            const finished = await waitCloudJob(started.job.id, signal);
-            const result = finished.status === "succeeded" ? finished.results.find((asset) => asset.kind === kind) : undefined;
-            if (!result) throw new CloudApiError(finished.errorCode ?? "PROVIDER_FAILED", t(`errors:${finished.errorCode ?? "PROVIDER_FAILED"}`));
-            blob = await fetchBlob(result.url, signal);
-            width = result.width;
-            height = result.height;
-            durationSec = result.durationSec ?? durationSec;
-            serverAssetId = result.id;
-        }
-
+        const plan = ownKey ? null : cloudVisual(project, shot, action, cloudShortModels(project));
+        const { blob, width, height, durationSec, serverAssetId } = await runVisual(
+            project, { kind, prompt, refs, firstFrame, durationSec: shot.durationSec }, plan, signal,
+            (visualJobId) => patchShortProject(projectId, (current) => updateShotInProject(current, shotId, { visualJobId })),
+        );
         const assetId = await saveFile(blob, {
             kind,
             title: `${(project.title || project.topic || t("workbench:cloud.shorts.defaultTitle")).slice(0, 48)} · ${kind}`,
