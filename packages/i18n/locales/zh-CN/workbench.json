@@ -1660,6 +1660,22 @@
       "generateButton": "一键生成短视频",
       "stopPipeline": "停止",
       "estimatedCost": "预计 {{credits}}",
+      "cast": {
+        "hint": "为角色命名并添加一张或多张不同角度的参考图。可逐镜选择，也可用于全片。更改会在下次生成画面时生效。",
+        "summary": "参考图 {{images}} 张 · 未锁定镜头 {{shots}} 个",
+        "allShots": "用于所有未锁定镜头和新增镜头",
+        "reset": "切换此项会重置该角色的逐镜选择。",
+        "edit": "编辑{{name}}",
+        "remove": "从此短视频中移除{{name}}？",
+        "removeHint": "将从所有镜头移除此角色，保留已生成的画面和素材库图片。",
+        "removeImage": "移除第 {{number}} 张参考图",
+        "imageOnly": "请选择角色图片。",
+        "duplicate": "请为每个角色使用不同的名字。",
+        "locked": "动画以锁定的首帧为准。如需更换角色，请解锁并重新生成分镜图。",
+        "missing": "镜头 {{number}} 缺少角色参考图，请在角色列表中替换。",
+        "unsupported": "当前模型无法使用镜头 {{number}} 的角色参考图，请选择支持参考图的模型或减少图片数量。",
+        "invalid": "请检查镜头 {{number}}，缩短提示词和角色描述或减少参考图。"
+      },
       "board": {
         "play": "播放分镜",
         "title": "分镜预演",

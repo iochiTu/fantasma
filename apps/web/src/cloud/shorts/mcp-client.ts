@@ -101,6 +101,7 @@ export function mcpGenerateVideo(
     input: {
         prompt: string;
         firstFrameAssetId?: string;
+        referenceAssetIds?: string[];
         modelId?: string;
         durationSec?: number;
         resolution?: string;
@@ -116,6 +117,7 @@ export function mcpGenerateVideo(
 export function mcpGenerateImage(
     input: {
         prompt: string;
+        referenceAssetIds?: string[];
         modelId?: string;
         aspectRatio?: AspectRatio;
         count?: number;

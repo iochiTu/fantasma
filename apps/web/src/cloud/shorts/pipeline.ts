@@ -1,6 +1,6 @@
 import {
     FALLBACK_CLIP_SECONDS, RENDER_LIMITS, browserRenderSettleResponseSchema, browserRenderStartResponseSchema,
-    estimateCredits, isFinishedStatus, parseShortDraft, renderCredits, renderRequestSchema, renderSize,
+    estimateCredits, generationRequestSchema, isFinishedStatus, parseShortDraft, renderCredits, renderRequestSchema, renderSize, requestIssues,
     renderTimeline, shortDraftPrompt, shortTimelineCaptions, snapDuration, storyImageModel, storySpeechModel, storyVideoModel,
     type AspectRatio, type GenerationJob, type ModelCatalogEntry, type RenderResolution,
 } from "@fantasmai/contracts";
@@ -30,7 +30,7 @@ import {
     mcpCancelGeneration, mcpDraftShort, mcpGenerateImage, mcpGenerateSpeech, mcpGenerateVideo, mcpGetGeneration,
     mcpRenderVideo, mcpUploadAudio,
 } from "./mcp-client";
-import { resolveStyleHint, scriptProblem, shotVisualPrompt, shotVoiceId, type ScriptProblem } from "./script";
+import { resolveStyleHint, scriptProblem, shotCharacters, shotVisualPrompt, shotVoiceId, type ScriptProblem } from "./script";
 import {
     newShortShot, patchShortProject, readShortProject, type ShortProject, type ShortProjectShot, type ShortRenderRecord,
 } from "./store";
@@ -111,20 +111,56 @@ function pickAspectRatio(model: ModelCatalogEntry, preferred: AspectRatio): Aspe
 
 export type VisualAction = "generate" | "still" | "animate";
 
+function visualInput(project: ShortProject, shot: ShortProjectShot, action: VisualAction) {
+    // A locked frame already contains the cast. Video models take either frames or references.
+    const firstFrame = action === "animate" ? shot.approvedFrame?.assetId : undefined;
+    const { refs, direction } = firstFrame ? { refs: [], direction: "" } : shotCharacters(project, shot);
+    const kind: ShortProjectShot["visualKind"] = action === "still" ? "image" : firstFrame ? "video" : shot.visualKind;
+    const prompt = [shotVisualPrompt(project, shot), direction, firstFrame && shot.camera?.trim()].filter(Boolean).join("\n");
+    return { kind, prompt, firstFrame, refs };
+}
+
+function cloudVisual(project: ShortProject, shot: ShortProjectShot, action: VisualAction, models: ReturnType<typeof cloudShortModels>) {
+    const { kind, prompt, firstFrame, refs } = visualInput(project, shot, action);
+    const model = kind === "image" ? models.image : firstFrame ? models.animation : models.video;
+    if (!model) return null;
+    const base = { modelId: model.id, prompt, aspectRatio: pickAspectRatio(model, project.aspectRatio), referenceAssetIds: refs };
+    const request = kind === "image" ? { ...base, kind, count: 1 } as const : {
+        ...base, kind, firstFrameAssetId: firstFrame,
+        durationSec: pickVideoDuration(model, shot.durationSec),
+        resolution: pickVideoResolution(model, project.resolution),
+        generateAudio: !project.voiceoverEnabled,
+    } as const;
+    return { model, request };
+}
+
 export function visualCredits(project: ShortProject, shot: ShortProjectShot, action: VisualAction, models: ReturnType<typeof cloudShortModels>) {
-    if (action === "still" || (action === "generate" && shot.visualKind === "image")) {
-        const model = models.image;
-        return model ? estimateCredits(model, {
-            kind: "image", modelId: model.id, prompt: "-", aspectRatio: pickAspectRatio(model, project.aspectRatio),
-            count: 1, referenceAssetIds: [],
-        }) : null;
+    const plan = cloudVisual(project, shot, action, models);
+    if (!plan || requestIssues(plan.model, plan.request).referenceAssetIds) return null;
+    if (plan.request.referenceAssetIds.length && !generationRequestSchema.safeParse(plan.request).success) return null;
+    return estimateCredits(plan.model, plan.request);
+}
+
+/** Check the whole selection before the first paid visual, including references on later shots. */
+export async function checkShotReferences(project: ShortProject, shots: ShortProjectShot[], action: VisualAction) {
+    if (!project.cast?.length || action === "animate") return;
+    await whenFilesLoaded();
+    const models = isShortsOwnKey() ? null : cloudShortModels(project);
+    for (const shot of shots) {
+        const { refs } = shotCharacters(project, shot);
+        if (!refs.length) continue;
+        const number = project.shots.findIndex((item) => item.id === shot.id) + 1;
+        if (refs.some((id) => libraryAsset(id)?.kind !== "image")) {
+            throw new Error(t("workbench:cloud.shorts.cast.missing", { number }));
+        }
+        if (!models) continue;
+        const plan = cloudVisual(project, shot, action, models);
+        if (!plan || requestIssues(plan.model, plan.request).referenceAssetIds) {
+            throw new Error(t("workbench:cloud.shorts.cast.unsupported", { number }));
+        }
+        const result = generationRequestSchema.safeParse(plan.request);
+        if (!result.success) throw new Error(t("workbench:cloud.shorts.cast.invalid", { number }));
     }
-    const model = action === "animate" ? models.animation : models.video;
-    return model ? estimateCredits(model, {
-        kind: "video", modelId: model.id, prompt: "-", durationSec: pickVideoDuration(model, shot.durationSec),
-        resolution: pickVideoResolution(model, project.resolution), aspectRatio: pickAspectRatio(model, project.aspectRatio),
-        referenceAssetIds: [], generateAudio: !project.voiceoverEnabled,
-    }) : null;
 }
 
 export function estimateShortCredits(project: ShortProject) {
@@ -286,13 +322,11 @@ export async function generateShotVisual(
     const project = await requireProject(projectId);
     const shot = project.shots.find((item) => item.id === shotId);
     if (!shot) throw new CloudApiError("NOT_FOUND", t("errors:NOT_FOUND"), 404);
-    const firstFrame = action === "animate" ? shot.approvedFrame?.assetId : undefined;
+    const { kind, prompt, firstFrame, refs } = visualInput(project, shot, action);
     if (action === "still" && shot.localAssetId) return project;
     if ((action === "animate" && !firstFrame) || (action !== "animate" && shot.approvedFrame)) {
         throw new Error(t("errors:VALIDATION_FAILED"));
     }
-    const kind = action === "still" ? "image" : firstFrame ? "video" : shot.visualKind;
-    const prompt = [shotVisualPrompt(project, shot), firstFrame && shot.camera?.trim()].filter(Boolean).join("\n");
     if (!prompt) throw new Error(t("workbench:cloud.shorts.errors.promptRequired"));
 
     const ownKey = isShortsOwnKey();
@@ -322,7 +356,11 @@ export async function generateShotVisual(
                 if (!modelValue) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
                 const call = resolveModelRequestConfig(config, modelValue);
                 const size = imageSizePresets["1k"][project.aspectRatio] ?? "1024x1024";
-                const results = await models.generateImages({ call, prompt, images: [], options: { size, ratio: project.aspectRatio, resolution: "1K", count: 1 } }, { signal });
+                const images = refs.map((id) => {
+                    const { storageKey, dataUrl } = localReferenceImage(id);
+                    return { storageKey, url: dataUrl };
+                });
+                const results = await models.generateImages({ call, prompt, images, options: { size, ratio: project.aspectRatio, resolution: "1K", count: 1 } }, { signal });
                 if (!results[0]) throw new CloudApiError("PROVIDER_FAILED", t("errors:PROVIDER_FAILED"), 502);
                 blob = await readImageBlob(undefined, results[0], { signal });
             } else {
@@ -337,11 +375,11 @@ export async function generateShotVisual(
                     videoSeconds: String(snapDuration(shot.durationSec, FALLBACK_CLIP_SECONDS)),
                     vquality: project.resolution,
                     videoGenerateAudio: project.voiceoverEnabled ? "false" : "true",
-                    videoMode: "frames",
+                    videoMode: refs.length ? "reference" : "frames",
                 };
                 if (firstFrame) await whenFilesLoaded();
-                const refs = firstFrame ? [localReferenceImage(firstFrame)] : [];
-                const task = await createVideoGenerationTask(videoConfig, prompt, refs, { signal });
+                const images = (firstFrame ? [firstFrame] : refs).map(localReferenceImage);
+                const task = await createVideoGenerationTask(videoConfig, prompt, images, { signal });
                 const result = await waitForVideoGenerationTask(videoConfig, task, { signal });
                 const resolved = await resolveGeneratedVideo(result, signal);
                 blob = "external" in resolved
@@ -349,36 +387,31 @@ export async function generateShotVisual(
                     : resolved.input instanceof Blob ? resolved.input : await readMediaBlob(undefined, resolved.input, { signal });
             }
         } else {
-            const key = crypto.randomUUID();
-            const started = kind === "image"
-                ? await (() => {
-                    const model = requireModel(cloudShortModels(project).image);
-                    return mcpGenerateImage({
-                        prompt,
-                        modelId: model.id,
-                        aspectRatio: pickAspectRatio(model, project.aspectRatio),
-                        count: 1,
-                        idempotencyKey: key,
-                    }, signal);
-                })()
-                : await (async () => {
-                    const models = cloudShortModels(project);
-                    const model = requireModel(firstFrame ? models.animation : models.video);
-                    const firstFrameAssetId = firstFrame
-                        ? await uploadTemporary(await uploadableImage(await readFile(firstFrame, signal)))
-                        : undefined;
-                    signal.throwIfAborted();
-                    return mcpGenerateVideo({
-                        prompt,
-                        firstFrameAssetId,
-                        modelId: model.id,
-                        durationSec: pickVideoDuration(model, shot.durationSec),
-                        resolution: pickVideoResolution(model, project.resolution),
-                        aspectRatio: pickAspectRatio(model, project.aspectRatio),
-                        generateAudio: !project.voiceoverEnabled,
-                        idempotencyKey: key,
-                    }, signal);
-                })();
+            const plan = cloudVisual(project, shot, action, cloudShortModels(project));
+            if (!plan) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
+            const { request } = plan;
+            const referenceAssetIds: string[] = [];
+            for (const id of refs) {
+                signal.throwIfAborted();
+                referenceAssetIds.push(await uploadTemporary(await uploadableImage(await readFile(id, signal))));
+            }
+            const firstFrameAssetId = firstFrame
+                ? await uploadTemporary(await uploadableImage(await readFile(firstFrame, signal)))
+                : undefined;
+            signal.throwIfAborted();
+            const input = {
+                prompt, modelId: request.modelId, aspectRatio: request.aspectRatio,
+                ...(refs.length ? { referenceAssetIds } : {}),
+                idempotencyKey: crypto.randomUUID(),
+            };
+            const started = request.kind === "image"
+                ? await mcpGenerateImage({ ...input, count: request.count }, signal)
+                : await mcpGenerateVideo({
+                    ...input, firstFrameAssetId,
+                    durationSec: request.durationSec,
+                    resolution: request.resolution,
+                    generateAudio: request.generateAudio,
+                }, signal);
 
             void refreshCredits();
             void refreshActiveJobs();
@@ -812,6 +845,7 @@ export async function runFullShortPipeline(
     }
     if (project.visualSource !== "library") {
         const missingVisuals = project.shots.filter((shot) => !shot.localAssetId);
+        await checkShotReferences(project, missingVisuals, "generate");
         for (const [index, shot] of missingVisuals.entries()) {
             signal.throwIfAborted();
             const progressAt = 0.18 + (index / Math.max(1, missingVisuals.length)) * 0.34;

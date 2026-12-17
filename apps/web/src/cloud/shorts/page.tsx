@@ -16,7 +16,7 @@ import { ScriptPanel, TOPIC_FIELD_ID } from "./components/script-panel";
 import { SettingsPanel } from "./components/settings-panel";
 import { useFeed } from "./feed";
 import {
-    draftProjectScript, estimateShortCredits, generateShotVisual, generateShotVoice, isShortsOwnKey,
+    checkShotReferences, draftProjectScript, estimateShortCredits, generateShotVisual, generateShotVoice, isShortsOwnKey,
     problemMessage, renderProjectVideo, runFullShortPipeline, scriptProblemMessage, type PipelineProgress,
 } from "./pipeline";
 import { fillTopic, scriptProblem, topicIsTyped } from "./script";
@@ -181,6 +181,7 @@ export function ShortsRoute() {
             setProgress(IDLE_PROGRESS);
         })}
         onGenerateVisual={(shots, action) => void runTask(async (signal) => {
+            await checkShotReferences(project, shots, action);
             for (const [index, shot] of shots.entries()) {
                 signal.throwIfAborted();
                 await generateShotVisual(project.id, shot.id, {

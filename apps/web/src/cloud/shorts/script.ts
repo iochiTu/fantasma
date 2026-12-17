@@ -1,6 +1,6 @@
 import { RENDER_LIMITS, SHORT_LIMITS, renderTimeline } from "@fantasmai/contracts";
 import labels from "./script-labels.json";
-import { newShortShot, type ShortProject, type ShortProjectShot, type StylePresetId } from "./store";
+import { newShortShot, type ShortCharacter, type ShortProject, type ShortProjectShot, type StylePresetId } from "./store";
 
 /**
  * Scripts people write themselves: splitting pasted text into shots, what a shot without a visual prompt shows, and
@@ -144,6 +144,27 @@ export function shotVisualPrompt(project: Pick<ShortProject, "scriptMode" | "sty
     const text = shot.prompt.trim() || shot.caption.trim();
     const style = text && project.scriptMode === "manual" ? resolveStyleHint(project) : undefined;
     return style ? `${text}\nStyle: ${style}.` : text;
+}
+
+export function inShot(shot: ShortProjectShot, character: ShortCharacter) {
+    return shot.castOverrides?.[character.id] ?? character.allShots;
+}
+
+/** Keep image numbering in the prompt aligned with the model input order. */
+export function shotCharacters(project: ShortProject, shot: ShortProjectShot) {
+    const refs: string[] = [];
+    const lines: string[] = [];
+    for (const character of project.cast ?? []) {
+        if (!inShot(shot, character)) continue;
+        const numbers = character.refAssetIds.map((_, index) => refs.length + index + 1);
+        refs.push(...character.refAssetIds);
+        const look = character.description ? ` — ${character.description}` : "";
+        lines.push(`${character.name} (reference images ${numbers.join(", ")})${look}`);
+    }
+    const direction = lines.length
+        ? ["Show the following cast. Match each character's face, hair, clothing and proportions to their reference images. Multiple views of the same character represent one person.", ...lines].join("\n")
+        : "";
+    return { refs, direction };
 }
 
 /** The shot's voice line, unless its narration was changed since that was read. */

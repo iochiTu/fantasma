@@ -1713,6 +1713,22 @@
       "generateButton": "Generar video corto",
       "stopPipeline": "Detener",
       "estimatedCost": "Est. {{credits}}",
+      "cast": {
+        "hint": "Ponle nombre al personaje y añade una o varias vistas. Elígelo por toma o en todo el vídeo. Los cambios se aplican al volver a generar las imágenes o los vídeos.",
+        "summary": "Imágenes · {{images}}  Tomas sin bloquear · {{shots}}",
+        "allShots": "Usar en todas las tomas nuevas y sin bloquear",
+        "reset": "Este cambio sustituye las selecciones por toma de este personaje.",
+        "edit": "Editar a {{name}}",
+        "remove": "¿Quitar a {{name}} de este vídeo?",
+        "removeHint": "El personaje se quitará de todas las tomas. Se conservarán el material generado y las imágenes de la biblioteca.",
+        "removeImage": "Quitar referencia {{number}}",
+        "imageOnly": "Elige una imagen del personaje.",
+        "duplicate": "Usa un nombre distinto para cada personaje.",
+        "locked": "La animación usa la imagen bloqueada. Desbloquéala y vuelve a generarla para cambiar el reparto.",
+        "missing": "Falta una imagen de personaje en la toma {{number}}. Sustitúyela en el reparto.",
+        "unsupported": "El modelo no admite las referencias de la toma {{number}}. Cambia de modelo o usa menos imágenes.",
+        "invalid": "Revisa la toma {{number}}. Acorta las descripciones o quita imágenes."
+      },
       "board": {
         "play": "Reproducir guion gráfico",
         "title": "Guion gráfico",

@@ -1713,6 +1713,22 @@
       "generateButton": "Gerar vídeo curto",
       "stopPipeline": "Parar",
       "estimatedCost": "Est. {{credits}}",
+      "cast": {
+        "hint": "Dê um nome ao personagem e adicione imagens de um ou mais ângulos. Selecione por cena ou para o vídeo inteiro. As alterações valem para a próxima geração de imagem ou vídeo.",
+        "summary": "Imagens · {{images}}  Cenas desbloqueadas · {{shots}}",
+        "allShots": "Usar em todas as cenas novas e desbloqueadas",
+        "reset": "Esta mudança substitui as seleções por cena deste personagem.",
+        "edit": "Editar {{name}}",
+        "remove": "Remover {{name}} deste vídeo?",
+        "removeHint": "O personagem será removido de todas as cenas. O material gerado e as imagens da biblioteca serão mantidos.",
+        "removeImage": "Remover referência {{number}}",
+        "imageOnly": "Escolha uma imagem do personagem.",
+        "duplicate": "Escolha um nome diferente para cada personagem.",
+        "locked": "A animação usa o quadro bloqueado. Para mudar o elenco, desbloqueie e gere a imagem de novo.",
+        "missing": "Falta uma imagem de personagem na cena {{number}}. Substitua no elenco.",
+        "unsupported": "O modelo não aceita as referências da cena {{number}}. Escolha um modelo compatível ou reduza o número de imagens.",
+        "invalid": "Revise a cena {{number}}. Encurte o texto e as descrições ou remova algumas imagens."
+      },
       "board": {
         "play": "Reproduzir storyboard",
         "title": "Storyboard",

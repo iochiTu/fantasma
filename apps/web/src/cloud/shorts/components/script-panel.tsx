@@ -27,6 +27,7 @@ import { SCRIPT_CHARS, SHOT_DURATIONS, SHOT_PROMPT_CHARS, projectShots, scriptPr
 import { newShortShot, type ScriptMode, type ShortProject, type ShortProjectShot, type StylePresetId } from "../store";
 import type { Question } from "./ask-dialog";
 import { StoryboardPreview } from "./storyboard-preview";
+import { ShortCast, ShotCast } from "./short-cast";
 
 const STYLE_PRESETS: readonly StylePresetId[] = ["cinematic", "energetic", "documentary", "minimal", "anime", "custom"];
 const CONTENT_LOCALES = ["en", "zh-CN", "es", "ja", "pt-BR"] as const;
@@ -378,6 +379,8 @@ export function ScriptPanel({
             </div>}
         </Card>
 
+        {project.visualSource !== "library" && <ShortCast key={project.id} project={project} busy={busy} onUpdate={onUpdate} onAsk={onAsk} />}
+
         <Card title={t("cloud.shorts.shots.title")} hint={t("cloud.shorts.shots.hint")}>
             <label className="flex flex-col gap-1.5 text-sm">
                 <span className="text-xs font-medium text-muted-foreground">{t("cloud.shorts.shots.videoTitleLabel")}</span>
@@ -527,6 +530,10 @@ export function ScriptPanel({
                             </div>
                         </div>
 
+                        {project.visualSource !== "library" && project.cast?.length ? <ShotCast cast={project.cast} shot={shot} busy={busy}
+                            onToggle={(id, selected) => updateShot(shot.id, (current) => ({
+                                ...current, castOverrides: { ...current.castOverrides, [id]: selected },
+                            }))} /> : null}
                         {frame && <Input className="h-8 text-xs md:text-xs" disabled={busy} value={shot.camera ?? ""}
                             aria-label={t("cloud.shorts.board.camera")} placeholder={t("cloud.shorts.board.camera")}
                             onChange={(event) => updateShot(shot.id, (current) => ({ ...current, camera: event.target.value }))} />}

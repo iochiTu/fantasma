@@ -1,0 +1,182 @@
+import type { CanvasAssetInput } from "@infinite-canvas/plugin-sdk";
+import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
+import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
+import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
+import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
+import { AssetPickerModal } from "@workbench/components/canvas/asset-picker-modal";
+import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
+import { useAssetStore } from "@workbench/stores/use-asset-store";
+import { Check, FolderOpen, ImageOff, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { Card } from "../../stories/cards";
+import { AssetImage } from "../../stories/media";
+import { problemMessage, resolvePickedAsset, saveUploadedShortAsset } from "../pipeline";
+import { inShot } from "../script";
+import type { ShortCharacter, ShortProject, ShortProjectShot } from "../store";
+import type { Question } from "./ask-dialog";
+
+function Portrait({ id, size }: { id: string; size: string }) {
+    const missing = useAssetStore((state) => state.hydrated && !state.assets.some((asset) => asset.id === id));
+    const { t } = useTranslation("workbench");
+    if (missing) return <span role="img" aria-label={t("cloud.shorts.errors.assetUnavailable")}
+        className={`flex shrink-0 items-center justify-center rounded-md bg-muted text-destructive ${size}`}>
+        <ImageOff className="size-4" aria-hidden />
+    </span>;
+    return <AssetImage assetId={id} aspect="1:1" alt="" thumb className={`${size} shrink-0`} />;
+}
+
+export function ShortCast({ project, busy, onUpdate, onAsk }: {
+    project: ShortProject;
+    busy: boolean;
+    onUpdate: (updater: (current: ShortProject) => ShortProject) => void;
+    onAsk: (question: Question) => void;
+}) {
+    const { t } = useTranslation(["workbench", "common"]);
+    const [draft, setDraft] = useState<ShortCharacter>();
+    const [picking, setPicking] = useState(false);
+    const [uploading, setUploading] = useState(false);
+    const input = useRef<HTMLInputElement>(null);
+    const cast = project.cast ?? [];
+    const editing = cast.find((item) => item.id === draft?.id);
+    const disabled = busy || uploading;
+    const duplicate = draft && cast.some((item) => item.id !== draft.id && item.name.toLowerCase() === draft.name.trim().toLowerCase());
+
+    function commit(character: ShortCharacter, remove = false) {
+        onUpdate((current) => {
+            const members = current.cast ?? [];
+            const previous = members.find((item) => item.id === character.id);
+            const next = remove ? members.filter((item) => item.id !== character.id)
+                : previous ? members.map((item) => item.id === character.id ? character : item)
+                : [...members, character];
+            if (!remove && previous?.allShots === character.allShots) return { ...current, cast: next };
+            const shots = current.shots.map((shot) => {
+                if (shot.castOverrides?.[character.id] === undefined) return shot;
+                const castOverrides = { ...shot.castOverrides };
+                delete castOverrides[character.id];
+                return { ...shot, castOverrides };
+            });
+            return { ...current, cast: next, shots };
+        });
+        setDraft(undefined);
+    }
+
+    const addReference = (id: string) => setDraft((current) => current && ({
+        ...current, refAssetIds: [...new Set([...current.refAssetIds, id])],
+    }));
+    const pick = async (payload: CanvasAssetInput) => {
+        const asset = resolvePickedAsset(payload);
+        if (asset?.kind !== "image") {
+            toast.warning(t("cloud.shorts.cast.imageOnly"), workbenchMessageOptions.warning);
+            return false;
+        }
+        addReference(asset.id);
+        return true;
+    };
+    const upload = async (files: File[]) => {
+        setUploading(true);
+        try {
+            for (const file of files) addReference((await saveUploadedShortAsset(file, ["image"])).assetId);
+        } catch (error) {
+            toast.error(problemMessage(error, t("common:status.error")), workbenchMessageOptions.error);
+        } finally {
+            setUploading(false);
+        }
+    };
+
+    return <Card title={t("cloud.stories.cast.castTitle")} hint={t("cloud.shorts.cast.hint")}>
+        {cast.map((member) => <div key={member.id} className="flex items-center gap-2">
+            <Portrait id={member.refAssetIds[0]!} size="size-11" />
+            <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{member.name}</p>
+                <p className="text-xs text-muted-foreground">{t("cloud.shorts.cast.summary", {
+                    images: member.refAssetIds.length, shots: project.shots.filter((shot) => inShot(shot, member) && !shot.approvedFrame).length,
+                })}</p>
+            </div>
+            <Button type="button" variant="ghost" size="icon-sm" disabled={busy || Boolean(draft)}
+                aria-label={t("cloud.shorts.cast.edit", { name: member.name })} onClick={() => setDraft(member)}>
+                <Pencil aria-hidden />
+            </Button>
+            <Button type="button" variant="ghost" size="icon-sm" disabled={busy || Boolean(draft)}
+                aria-label={t("cloud.shorts.cast.remove", { name: member.name })} onClick={() => onAsk({
+                    title: t("cloud.shorts.cast.remove", { name: member.name }),
+                    body: t("cloud.shorts.cast.removeHint"),
+                    actions: [{ label: t("common:actions.delete"), run: () => commit(member, true) }],
+                })}>
+                <Trash2 aria-hidden />
+            </Button>
+        </div>)}
+        {!draft ? <Button type="button" variant="outline" size="sm" disabled={busy}
+            onClick={() => setDraft({ id: crypto.randomUUID(), name: "", description: "", refAssetIds: [], allShots: false })}>
+            <Plus aria-hidden />{t("cloud.stories.cast.addCharacter")}
+        </Button> : <form className="flex flex-col gap-2" onSubmit={(event) => {
+            event.preventDefault();
+            if (disabled || duplicate || !draft.name.trim() || !draft.refAssetIds.length) return;
+            commit({ ...draft, name: draft.name.trim(), description: draft.description.trim() });
+        }}>
+            <Input autoFocus value={draft.name} disabled={disabled} aria-label={t("cloud.stories.cast.characterName")}
+                placeholder={t("cloud.stories.cast.characterName")} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+            {duplicate && <p role="alert" className="text-xs text-destructive">{t("cloud.shorts.cast.duplicate")}</p>}
+            <Textarea rows={2} value={draft.description} disabled={disabled} aria-label={t("cloud.stories.cast.characterDesc")}
+                placeholder={t("cloud.stories.cast.characterDesc")} onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
+            <div className="flex flex-wrap gap-2">
+                {draft.refAssetIds.map((id, index) => <div key={id} className="relative">
+                    <Portrait id={id} size="size-16" />
+                    <Button type="button" size="icon-sm" variant="secondary" className="absolute right-0 top-0 size-6" disabled={disabled}
+                        aria-label={t("cloud.shorts.cast.removeImage", { number: index + 1 })}
+                        onClick={() => setDraft({ ...draft, refAssetIds: draft.refAssetIds.filter((ref) => ref !== id) })}>
+                        <X aria-hidden />
+                    </Button>
+                </div>)}
+            </div>
+            <div className="flex flex-wrap gap-2">
+                <input ref={input} type="file" accept="image/*" multiple hidden onChange={(event) => {
+                    const files = Array.from(event.target.files ?? []);
+                    event.target.value = "";
+                    void upload(files);
+                }} />
+                <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => input.current?.click()}>
+                    <Upload aria-hidden />{t("cloud.stories.cast.uploadRef")}
+                </Button>
+                <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => setPicking(true)}>
+                    <FolderOpen aria-hidden />{t("cloud.shorts.shots.pickLibrary")}
+                </Button>
+            </div>
+            <label className="flex items-center gap-2 py-1 text-sm">
+                <Switch checked={draft.allShots} disabled={disabled} onCheckedChange={(allShots) => setDraft({ ...draft, allShots })} />
+                {t("cloud.shorts.cast.allShots")}
+            </label>
+            {editing && editing.allShots !== draft.allShots && <p className="text-xs text-muted-foreground">{t("cloud.shorts.cast.reset")}</p>}
+            <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => setDraft(undefined)}>{t("common:actions.cancel")}</Button>
+                <Button type="submit" size="sm" disabled={disabled || Boolean(duplicate) || !draft.name.trim() || !draft.refAssetIds.length}>
+                    {t("common:actions.save")}
+                </Button>
+            </div>
+        </form>}
+        <AssetPickerModal open={picking} onInsert={pick} onClose={() => setPicking(false)} />
+    </Card>;
+}
+
+export function ShotCast({ cast, shot, busy, onToggle }: {
+    cast: ShortCharacter[];
+    shot: ShortProjectShot;
+    busy: boolean;
+    onToggle: (id: string, selected: boolean) => void;
+}) {
+    const { t } = useTranslation("workbench");
+    if (shot.approvedFrame) return <p className="text-xs text-muted-foreground">{t("cloud.shorts.cast.locked")}</p>;
+    return <div role="group" aria-label={t("cloud.stories.cast.castTitle")} className="flex flex-wrap gap-1.5">
+        {cast.map((member) => {
+            const selected = inShot(shot, member);
+            return <button key={member.id} type="button" disabled={busy} aria-pressed={selected}
+                onClick={() => onToggle(member.id, !selected)}
+                className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border py-1 pl-1 pr-2 text-xs hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/10 disabled:opacity-60">
+                <Portrait id={member.refAssetIds[0]!} size="size-6" />
+                <span className="truncate">{member.name}</span>
+                {selected && <Check className="size-3.5 shrink-0 text-primary" aria-hidden />}
+            </button>;
+        })}
+    </div>;
+}

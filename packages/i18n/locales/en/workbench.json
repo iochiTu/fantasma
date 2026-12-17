@@ -1713,6 +1713,22 @@
       "generateButton": "Generate short video",
       "stopPipeline": "Stop",
       "estimatedCost": "Est. {{credits}}",
+      "cast": {
+        "hint": "Name a character and add one or more views. Select them on individual shots or include them throughout. Changes apply the next time you generate a visual.",
+        "summary": "Images · {{images}}  Unlocked shots · {{shots}}",
+        "allShots": "Use in all unlocked and new shots",
+        "reset": "Changing this replaces the individual shot selections for this character.",
+        "edit": "Edit {{name}}",
+        "remove": "Remove {{name}} from this short?",
+        "removeHint": "The character will be removed from every shot. Existing visuals and library images will stay.",
+        "removeImage": "Remove reference {{number}}",
+        "imageOnly": "Choose an image of the character.",
+        "duplicate": "Choose a different name for each character.",
+        "locked": "Animation uses the locked frame. Unlock and regenerate the still to change the cast.",
+        "missing": "Shot {{number}} has a missing character image. Replace it in Cast.",
+        "unsupported": "The model can’t use the references in shot {{number}}. Choose a compatible model or use fewer images.",
+        "invalid": "Check shot {{number}}. Shorten the prompt and character descriptions or remove extra images."
+      },
       "board": {
         "play": "Preview storyboard",
         "title": "Storyboard",

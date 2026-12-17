@@ -11,6 +11,14 @@ export type ShotStepStatus = "idle" | "running" | "done" | "failed";
 /** Who writes the script: a text model from the topic, or the user. */
 export type ScriptMode = "ai" | "manual";
 
+export type ShortCharacter = {
+    id: string;
+    name: string;
+    description: string;
+    refAssetIds: string[];
+    allShots: boolean;
+};
+
 export type ShortProjectShot = {
     id: string;
     prompt: string;
@@ -22,6 +30,7 @@ export type ShortProjectShot = {
     serverAssetId?: string;
     approvedFrame?: { assetId: string; serverAssetId?: string; durationSec: number };
     camera?: string;
+    castOverrides?: Record<string, boolean>;
     visualStatus: ShotStepStatus;
     visualError?: string;
     visualJobId?: string;
@@ -64,6 +73,7 @@ export type ShortProject = {
     aspectRatio: AspectRatio;
     resolution: RenderResolution;
     visualSource: VisualSourceMode;
+    cast?: ShortCharacter[];
     videoModelId?: string;
     animationModelId?: string;
     imageModelId?: string;
