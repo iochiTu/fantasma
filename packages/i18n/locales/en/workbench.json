@@ -1751,6 +1751,13 @@
         "use": "Add sheet to references",
         "unsupported": "Choose an image model that supports 16:9 and your selected references."
       },
+      "takes": {
+        "title": "Shot history",
+        "hint": "Compare image, video or voice takes. Restoring uses the saved media without generating again. Visual changes keep your current script.",
+        "version": "Take {{number}}",
+        "locked": "Return to the original still and unlock it to use a different frame.",
+        "replaceCaption": "Restore this voice and replace the current caption?"
+      },
       "board": {
         "play": "Preview storyboard",
         "title": "Storyboard",

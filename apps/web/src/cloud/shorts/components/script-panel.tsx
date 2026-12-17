@@ -28,6 +28,8 @@ import { newShortShot, type ScriptMode, type ShortProject, type ShortProjectShot
 import type { Question } from "./ask-dialog";
 import { StoryboardPreview } from "./storyboard-preview";
 import { ShortCast, ShotCast } from "./short-cast";
+import { recordShotMedia, selectTake } from "../shot-takes";
+import { ShotHistory } from "./shot-history";
 
 const STYLE_PRESETS: readonly StylePresetId[] = ["cinematic", "energetic", "documentary", "minimal", "anime", "custom"];
 const CONTENT_LOCALES = ["en", "zh-CN", "es", "ja", "pt-BR"] as const;
@@ -139,7 +141,7 @@ export function ScriptPanel({
     const updateShot = (shotId: string, updater: (shot: ShortProjectShot) => ShortProjectShot) => {
         onUpdate((current) => ({
             ...current,
-            shots: current.shots.map((shot) => (shot.id === shotId ? updater(shot) : shot)),
+            shots: current.shots.map((shot) => (shot.id === shotId ? recordShotMedia(shot, updater(shot)) : shot)),
         }));
     };
 
@@ -539,6 +541,8 @@ export function ScriptPanel({
                             onChange={(event) => updateShot(shot.id, (current) => ({ ...current, camera: event.target.value }))} />}
 
                         <div className="flex flex-wrap items-center gap-1.5">
+                            {shot.takes?.length ? <ShotHistory shot={shot} busy={busy} onAsk={onAsk}
+                                onSelect={(take) => updateShot(shot.id, (current) => selectTake(current, take))} /> : null}
                             {shot.visualKind === "image" && shot.localAssetId && <Button type="button" variant="outline" size="sm"
                                 aria-pressed={Boolean(frame)} disabled={busy} onClick={() => updateShot(shot.id, (current) => ({
                                     ...current,

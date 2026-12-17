@@ -327,6 +327,8 @@ Web Shorts has a shared library for characters, outfits, locations, products and
 
 **Character sheets.** Start with a description, reference photos or both. Review the generation cost, then generate a three-view sheet with the current image model. The result stays in Assets. Add it to the character after reviewing it, then save the updated profile to the shared library if desired.
 
+**Shot history.** Compare the current take with a previous image, clip or voice line. Selecting a saved visual restores its file, duration and motion without rewriting the script. A locked frame only accepts its own animations. A voice take with different narration requires confirmation before replacing the caption. Versions reference files in Assets and stay with their shot. Deleting a shot or replacing the script removes that shot's history.
+
 **Workspace direction.** Home for discovery, trends and recent work, Create for individual assets, Shorts for automated production, AI Film Studio for advanced Stories and timelines, Canvas for freeform work, Assets for reusable media and identities, and AI Agent for conversational direction. Introduce navigation changes as the workflows mature.
 
 Continue provider reliability, staging verification, billing reconciliation and mobile acceptance in parallel. Track implementation in [TODO](apps/docs/content/docs/progress/todo.mdx) and [manual acceptance](apps/docs/content/docs/progress/pending-test.mdx).

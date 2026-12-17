@@ -1751,6 +1751,13 @@
         "use": "Añadir ficha a las referencias",
         "unsupported": "Elige un modelo compatible con 16:9 y las referencias seleccionadas."
       },
+      "takes": {
+        "title": "Historial de la toma",
+        "hint": "Compara imágenes, vídeos o voces. Restaurar reutiliza el archivo guardado sin generar de nuevo. Al cambiar la imagen o el vídeo se conserva el guion.",
+        "version": "Versión {{number}}",
+        "locked": "Vuelve a la imagen original y desbloquéala para usar otra.",
+        "replaceCaption": "¿Restaurar esta voz y sustituir el subtítulo actual?"
+      },
       "board": {
         "play": "Reproducir guion gráfico",
         "title": "Guion gráfico",

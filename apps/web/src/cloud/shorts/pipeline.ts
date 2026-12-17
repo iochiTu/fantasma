@@ -31,6 +31,7 @@ import {
     mcpRenderVideo, mcpUploadAudio,
 } from "./mcp-client";
 import { resolveStyleHint, scriptProblem, shotCharacters, shotVisualPrompt, shotVoiceId, type ScriptProblem } from "./script";
+import { recordShotMedia } from "./shot-takes";
 import {
     newShortShot, patchShortProject, readShortProject, type ShortCharacter, type ShortProject, type ShortProjectShot, type ShortRenderRecord,
 } from "./store";
@@ -248,10 +249,10 @@ async function requireProject(projectId: string): Promise<ShortProject> {
     return project;
 }
 
-function updateShotInProject(project: ShortProject, shotId: string, patch: Partial<ShortProjectShot>): ShortProject {
+function updateShotInProject(project: ShortProject, shotId: string, patch: Partial<ShortProjectShot>, prompt?: string): ShortProject {
     return {
         ...project,
-        shots: project.shots.map((shot) => (shot.id === shotId ? { ...shot, ...patch } : shot)),
+        shots: project.shots.map((shot) => (shot.id === shotId ? recordShotMedia(shot, { ...shot, ...patch }, prompt) : shot)),
     };
 }
 
@@ -493,7 +494,7 @@ export async function generateShotVisual(
             visualStatus: "done",
             visualError: undefined,
             visualJobId: undefined,
-        }));
+        }, prompt));
         return updated ?? project;
     } catch (error) {
         const canceled = isAbortError(error, signal);
@@ -581,8 +582,8 @@ export async function generateShotVoice(
         const realDuration = fileDurationSec(libraryAsset(assetId)) ?? durationSec;
         const updated = await patchShortProject(projectId, (current) => updateShotInProject(current, shotId, {
             voiceLocalAssetId: assetId,
-            ...(serverAssetId ? { voiceServerAssetId: serverAssetId } : {}),
-            ...(realDuration ? { voiceDurationSec: Math.round(realDuration * 100) / 100 } : {}),
+            voiceServerAssetId: serverAssetId,
+            voiceDurationSec: realDuration ? Math.round(realDuration * 100) / 100 : undefined,
             voiceText: text,
             voiceStatus: "done",
             voiceError: undefined,

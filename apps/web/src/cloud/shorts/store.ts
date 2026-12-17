@@ -33,6 +33,7 @@ export type ShortProjectShot = {
     approvedFrame?: { assetId: string; serverAssetId?: string; durationSec: number };
     camera?: string;
     castOverrides?: Record<string, boolean>;
+    takes?: ShotTake[];
     visualStatus: ShotStepStatus;
     visualError?: string;
     visualJobId?: string;
@@ -45,6 +46,16 @@ export type ShortProjectShot = {
     voiceError?: string;
     voiceJobId?: string;
 };
+
+export type ShotTake = {
+    assetId: string;
+    serverAssetId?: string;
+    createdAt: string;
+    text: string;
+} & (
+    | { kind: "audio"; durationSec?: number }
+    | { kind: "image" | "video"; durationSec: number; motion: StillMotion; approvedFrame?: ShortProjectShot["approvedFrame"] }
+);
 
 export type ShortRenderRecord = {
     id: string;
