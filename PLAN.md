@@ -305,7 +305,7 @@ Build a studio for creators making social shorts, serialized dramas and commerci
 | 1 · Intelligent Storyboard Studio | Preview a Short as stills, approve compositions, animate selected shots and export a mix of clips and stills. | [Jimeng intelligent preview](https://jimeng.jianying.com/tutorials/drama-studio/preview) and [Kling Canvas](https://lab.klingai.com/global/) |
 | 2 · Character and asset library | Save characters, outfits, locations, products, styles and voices. Mention them by name across scenes and episodes. Compare takes and restore a previous version. | [Kling Elements and multi-shot controls](https://ir.kuaishou.com/news-releases/news-release-details/kling-ai-launches-30-model-ushering-era-where-everyone-can-be/) and [Vidu reference to video](https://platform.vidu.com/docs/api-reference/video-models/vidu-q1/reference-to-video) |
 | 3 · AI Director | Request changes to pacing, framing, setting, duration or budget in conversation. Review affected shots and generation costs. Respect locks. | [Kling multi-shot storyboards](https://ir.kuaishou.com/news-releases/news-release-details/kling-ai-launches-30-model-ushering-era-where-everyone-can-be/), [Vidu Q3](https://platform.vidu.com/docs/api-reference/video-models/vidu-q3/reference-to-video) and [Jimeng Agent](https://jimeng.jianying.com/tutorials/agent-guide) |
-| 4 · Commercial templates | Start with product ads, faceless videos and short dramas. Add news, animation, explainers, real estate and virtual presenters. Make scripts, framing, style, narration and export settings editable. | [CapCut script to video](https://www.capcut.com/tools/script-to-video-maker) |
+| 4 · Commercial templates | Start with product ads, faceless videos and short dramas. Add news, animation, explainers, real estate and virtual presenters. Make scripts, framing, style, narration and export settings editable. | [Kling commercial workflows](https://ir.kuaishou.com/news-releases/news-release-details/kling-ai-officially-launches-next-generation-kling-40-raising/), [Vidu Drama Ads](https://platform.vidu.com/docs/api-reference/solutions/advertising/drama-ads) and [CapCut script to video](https://www.capcut.com/tools/script-to-video-maker) |
 | 5 · Editing and distribution | Refine the multitrack timeline, lip sync, sound effects, clip extensions, selective edits and dubbing. Export multiple aspect ratios, produce batches and publish to social platforms. | Validate each workflow with creators before expanding it. |
 
 #### Phase 1 delivery order
@@ -344,6 +344,18 @@ Web Shorts has a shared library for characters, outfits, locations, products and
 **Budget and review.** Enter a target for remaining hosted credits before requesting or revising a proposal. Compare the original and selected estimates for unfinished visuals, narration and one export across all shots. The target guides suggestions and does not enforce a spending limit. Text requests are charged separately. Final timing and charges can differ after generation. Own-key mode shows provider billing guidance. Review each edit before saving. Locked shots stay fixed, narration edits keep existing visuals and old takes remain available. A separate action generates only the selected changes that need new media.
 
 **Acceptance scenario.** Lock the middle of three shots. Reframe the opening, shorten the ending narration and assign a character to read it. Revise the request and deselect one change. Check that prices and timing follow the selection, apply, reopen and restore a previous take. Repeat with hosted and own-key models.
+
+#### Phase 4 · Commercial templates
+
+**In progress.** Open Templates in Web Shorts. Choose a format, adjust the aspect ratio, then edit the shots and narration in the current Short’s content language. The preview uses the selected models for timing and hosted credit estimates. Creating a draft opens a separate project without generating media or changing the source.
+
+| Template | Starting storyboard | Customization |
+| --- | --- | --- |
+| Product ad | Product reveal, detail in use and a static closing offer, targeting 15 seconds | Describe the product or pick a product reference. Write the offer and call to action. |
+| Faceless video | Five narrated stills with slow zooms, targeting 30 seconds | Replace the desk reset example with another step-by-step story. The default prompts keep people out of frame. |
+| Short drama | Five alternating shots ending on a cliffhanger, targeting 30 seconds | Describe two leads or assign project or library characters. Characters with voice profiles use them. Other roles use distinct speech presets. |
+
+After creation, use the storyboard and AI Director to refine prompts, pacing and voices. Adjust style, resolution, music and subtitles in Shorts before generating. Next formats include news, animation, explainers, real estate and virtual presenters.
 
 **Workspace direction.** Home for discovery, trends and recent work, Create for individual assets, Shorts for automated production, AI Film Studio for advanced Stories and timelines, Canvas for freeform work, Assets for reusable media and identities, and AI Agent for conversational direction. Introduce navigation changes as the workflows mature.
 

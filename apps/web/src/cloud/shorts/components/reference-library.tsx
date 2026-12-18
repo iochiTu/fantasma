@@ -13,6 +13,10 @@ import { AssetImage } from "../../stories/media";
 
 const libraryKey = "fantasmai:shorts:references";
 
+export async function readReferenceLibrary() {
+    return await storage.state.getItem<ShortCharacter[]>(libraryKey) ?? [];
+}
+
 /** Copies retain the library file IDs, never a project's shot selections. */
 export function ReferenceLibrary({ cast, disabled, onCopy, onAsk }: {
     cast: ShortCharacter[];
@@ -30,7 +34,7 @@ export function ReferenceLibrary({ cast, disabled, onCopy, onAsk }: {
     const read = async () => {
         setPending(true);
         try {
-            setItems(await storage.state.getItem<ShortCharacter[]>(libraryKey) ?? []);
+            setItems(await readReferenceLibrary());
             setFailed(false);
         } catch {
             setFailed(true);

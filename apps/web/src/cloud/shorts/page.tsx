@@ -16,6 +16,7 @@ import { PreviewPanel } from "./components/preview-panel";
 import { ScriptPanel, TOPIC_FIELD_ID } from "./components/script-panel";
 import { SettingsPanel } from "./components/settings-panel";
 import { VoiceLibraryProvider } from "./components/voice-profiles";
+import { CommercialTemplates } from "./components/commercial-templates";
 import { useFeed } from "./feed";
 import {
     checkShotReferences, draftProjectScript, estimateShortCredits, generateShotVisual, generateShotVoice, isShortsOwnKey,
@@ -248,6 +249,11 @@ export function ShortsRoute() {
                         {shortOfCredits ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>
                             {t("common:credits.buyAction")}
                         </Button> : null}
+                        <CommercialTemplates key={project.id} project={project} busy={busy} onCreated={(projectId) => {
+                            setMobileTab("script");
+                            setProgress(IDLE_PROGRESS);
+                            navigate(`/shorts/${encodeURIComponent(projectId)}`);
+                        }} />
                         <Button type="button" variant="outline" disabled={busy} onClick={() => void handleNew()}>
                             <Plus className="size-4" aria-hidden />
                             {t("cloud.shorts.newShort")}
