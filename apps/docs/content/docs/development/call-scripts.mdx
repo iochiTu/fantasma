@@ -99,6 +99,7 @@ async function main(params) {
 | 字段 | 说明 |
 | --- | --- |
 | `mode` | `frames` 首尾帧；`reference` 多素材参考 |
+| `operation` | 可选。Vidu 视频脚本仅在显式指定 `lip-sync` 时向 `/ent/v2/lip-sync` 提交一个视频和一段音频，分别通过 `utils.toPublicUrl` 生成 `video_url` 与 `audio_url`。复用视频任务查询流程。 |
 | `seconds` | 时长（秒，字符串） |
 | `size` | 像素尺寸；自动时为 `null` |
 | `resolution` | 如 `720p`、`1080p` |

@@ -1896,6 +1896,17 @@
         "empty": "请先将音频导入素材库",
         "link": "跟随分镜时间"
       },
+      "clip": {
+        "sync": "对口型",
+        "extend": "延长片段",
+        "syncHint": "通过公开素材链接将原视频和旁白发送给 Vidu。采用新版本后从头播放旁白并取消裁剪，原片段保留在历史中。",
+        "extendHint": "用裁剪后片段的尾帧生成新分镜，预览后可插入此片段之后。",
+        "channel": "请在自带密钥模式下配置使用 Vidu 视频脚本的视频模型及公开对象存储。",
+        "voice": "请先启用配音并生成该分镜的旁白。",
+        "saved": "已存入素材库。关闭可保持分镜不变。",
+        "insert": "插入续拍分镜",
+        "prompt": "描述接下来的动作和运镜。"
+      },
       "board": {
         "play": "播放分镜",
         "title": "分镜预演",
@@ -2978,7 +2989,7 @@
       },
       "vidu-video": {
         "name": "Vidu 协议视频",
-        "description": "POST /ent/v2/{text2video|img2video|start-end2video|reference2video}\n按参考素材选择路径。"
+        "description": "POST /ent/v2/{text2video|img2video|start-end2video|reference2video|lip-sync}\n对口型需指定操作并提供一个视频和一段音频。"
       },
       "hailuo-video": {
         "name": "MiniMax 协议视频",

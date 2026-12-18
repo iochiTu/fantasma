@@ -1949,6 +1949,17 @@
         "empty": "Importe áudio para os recursos primeiro",
         "link": "Seguir tempo da cena"
       },
+      "clip": {
+        "sync": "Sincronizar lábios",
+        "extend": "Estender clipe",
+        "syncHint": "Envia o vídeo original e a narração ao Vidu por links públicos. Ao usar a nova tomada, a voz começa no início e o corte é removido. O original fica no histórico.",
+        "extendHint": "Use o último quadro do clipe cortado para gerar uma cena. Confira antes de inseri-la após este clipe.",
+        "channel": "No modo de chave própria, configure um modelo com o script de vídeo Vidu e armazenamento público de objetos.",
+        "voice": "Ative a narração e gere a fala desta cena primeiro.",
+        "saved": "Salvo nos recursos. Feche para manter o storyboard inalterado.",
+        "insert": "Inserir continuação",
+        "prompt": "Descreva a próxima ação e o movimento da câmera."
+      },
       "board": {
         "play": "Reproduzir storyboard",
         "title": "Storyboard",
@@ -3054,7 +3065,7 @@
       },
       "vidu-video": {
         "name": "Vidu (vídeo)",
-        "description": "POST /ent/v2/{text2video|img2video|start-end2video|reference2video}\nO caminho é escolhido conforme o material de referência."
+        "description": "POST /ent/v2/{text2video|img2video|start-end2video|reference2video|lip-sync}\nA sincronização labial exige uma operação explícita, um vídeo e uma faixa de áudio."
       },
       "hailuo-video": {
         "name": "MiniMax (vídeo)",

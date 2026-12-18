@@ -1949,6 +1949,17 @@
         "empty": "Import audio into Assets first",
         "link": "Follow shot timing"
       },
+      "clip": {
+        "sync": "Lip sync",
+        "extend": "Extend clip",
+        "syncHint": "Send the original video and narration to Vidu using public media links. Applying the new take starts the voice at the beginning and removes the trim. The original stays in history.",
+        "extendHint": "Use the last frame of the trimmed clip to generate a new shot. Review it before inserting it after this clip.",
+        "channel": "In own-key mode, configure a video model with the Vidu video script and public object storage.",
+        "voice": "Enable voiceover and generate the narration for this shot first.",
+        "saved": "Saved to Assets. Close to keep the storyboard unchanged.",
+        "insert": "Insert continuation",
+        "prompt": "Describe what happens next and how the camera moves."
+      },
       "board": {
         "play": "Preview storyboard",
         "title": "Storyboard",
@@ -3054,7 +3065,7 @@
       },
       "vidu-video": {
         "name": "Vidu video",
-        "description": "POST /ent/v2/{text2video|img2video|start-end2video|reference2video}\nThe path is chosen by the reference media."
+        "description": "POST /ent/v2/{text2video|img2video|start-end2video|reference2video|lip-sync}\nLip sync requires an explicit operation, one video and one audio track."
       },
       "hailuo-video": {
         "name": "MiniMax video",

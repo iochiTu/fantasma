@@ -22,7 +22,7 @@ import { cloudEnabled } from "../config";
 import { refreshCredits } from "../credits";
 import { isOwnKeyMode } from "../mode";
 import { uploadTemporary, uploadableImage } from "../models";
-import { localReferenceImage, readFile, saveFile } from "../stories/files";
+import { lastFrame, localReferenceImage, readFile, saveFile } from "../stories/files";
 import { fileDurationSec, libraryAsset, whenFilesLoaded } from "../stories/local-store";
 import { ownKeySpeechVoice, pickOwnKeyModel } from "../stories/own-key";
 import { BrowserRenderUnsupportedError, acquireWakeLock, checkBrowserRenderSupport, renderInBrowser } from "../stories/render";
@@ -332,6 +332,13 @@ export async function draftProjectScript(
     return updated;
 }
 
+async function videoBlob(result: Awaited<ReturnType<typeof waitForVideoGenerationTask>>, signal: AbortSignal) {
+    const resolved = await resolveGeneratedVideo(result, signal);
+    return "external" in resolved
+        ? readMediaBlob(undefined, resolved.external.url, { signal })
+        : resolved.input instanceof Blob ? resolved.input : readMediaBlob(undefined, resolved.input, { signal });
+}
+
 async function runVisual(
     project: ShortProject,
     visual: { kind: "image" | "video"; prompt: string; refs: string[]; firstFrame?: string; durationSec?: number },
@@ -379,10 +386,7 @@ async function runVisual(
             const images = (firstFrame ? [firstFrame] : refs).map(localReferenceImage);
             const task = await createVideoGenerationTask(videoConfig, prompt, images, { signal });
             const result = await waitForVideoGenerationTask(videoConfig, task, { signal });
-            const resolved = await resolveGeneratedVideo(result, signal);
-            blob = "external" in resolved
-                ? await readMediaBlob(undefined, resolved.external.url, { signal })
-                : resolved.input instanceof Blob ? resolved.input : await readMediaBlob(undefined, resolved.input, { signal });
+            blob = await videoBlob(result, signal);
         }
     } else {
         if (!plan) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
@@ -423,6 +427,55 @@ async function runVisual(
         serverAssetId = result.id;
     }
     return { blob, width, height, durationSec, serverAssetId };
+}
+
+/** A continuation is an editable shot. The source clip, including its out point, stays intact. */
+export async function extendShortClip(project: ShortProject, source: ShortProjectShot, prompt: string, seconds: number, signal: AbortSignal) {
+    const frame = await lastFrame(source.localAssetId!, source.clipTrim?.endSec);
+    signal.throwIfAborted();
+    const title = project.title || t("workbench:cloud.shorts.defaultTitle");
+    const frameId = await saveFile(frame, { kind: "image", title, metadata: { shortId: project.id, continuedFrom: source.localAssetId, endSec: source.clipTrim?.endSec } });
+    signal.throwIfAborted();
+    const shot = newShortShot("video", seconds, {
+        prompt, crossfade: false, approvedFrame: { assetId: frameId, durationSec: seconds },
+    });
+    const plan = isShortsOwnKey() ? undefined : cloudVisual(project, shot, "animate", cloudShortModels(project));
+    const result = await runVisual(project, { ...visualInput(project, shot, "animate"), durationSec: seconds }, plan, signal);
+    signal.throwIfAborted();
+    const id = await saveFile(result.blob, {
+        kind: "video", title, width: result.width, height: result.height,
+        metadata: { shortId: project.id, shotId: shot.id, continuedFrom: source.localAssetId },
+    });
+    return recordShotMedia(shot, {
+        ...shot, localAssetId: id, serverAssetId: result.serverAssetId, visualStatus: "done",
+        durationSec: fileDurationSec(libraryAsset(id)) ?? result.durationSec ?? seconds,
+    }, prompt);
+}
+
+export async function lipSyncShortClip(project: ShortProject, shot: ShortProjectShot, model: string, signal: AbortSignal) {
+    await Promise.all([callScriptsReady, channelWrites.flush(), whenFilesLoaded()]);
+    const config = { ...useConfigStore.getState().config, model, videoModel: model };
+    if (!isShortsOwnKey() || resolveModelRequestConfig(config, model).scriptId !== "vidu-video") {
+        throw new Error(t("errors:MODEL_UNAVAILABLE"));
+    }
+    const media = (id: string | undefined, kind: "audio" | "video") => {
+        const asset = id && libraryAsset(id);
+        if (!asset || asset.kind !== kind) throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
+        return { id: asset.id, name: asset.title || asset.id, type: asset.data.mimeType || "", storageKey: asset.data.storageKey, url: asset.data.url };
+    };
+    const task = await createVideoGenerationTask(config, shot.caption, [], {
+        signal, operation: "lip-sync", videos: [media(shot.localAssetId, "video")], audios: [media(shotVoiceId(shot, project), "audio")],
+    });
+    const blob = await videoBlob(await waitForVideoGenerationTask(config, task, { signal }), signal);
+    signal.throwIfAborted();
+    const id = await saveFile(blob, {
+        kind: "video", title: project.title || t("workbench:cloud.shorts.defaultTitle"),
+        metadata: { shortId: project.id, shotId: shot.id, syncedFrom: shot.localAssetId },
+    });
+    return recordShotMedia(shot, {
+        ...shot, localAssetId: id, serverAssetId: undefined, visualStatus: "done", visualError: undefined, visualJobId: undefined,
+        durationSec: fileDurationSec(libraryAsset(id)) ?? shot.durationSec, voiceAtSec: undefined, voiceMuted: false,
+    }, shot.caption);
 }
 
 export function planCharacterSheet(project: ShortProject, member: ShortCharacter) {

@@ -4,7 +4,7 @@ export const viduScripts = [createVideoProtocolScript(
     "vidu-video",
     "Vidu video",
     "/ent/v2",
-    "POST {root}/{text2video|img2video|start-end2video|reference2video}\nThe path is chosen by the reference media.",
+    "POST {root}/{text2video|img2video|start-end2video|reference2video|lip-sync}\nLip sync requires an explicit operation, one video and one audio track.",
     { logo: "/icons/vidu.svg" },
     {
         query: String.raw`if (taskId) {
@@ -24,7 +24,22 @@ export const viduScripts = [createVideoProtocolScript(
     }
     return { status: "failed" };
 }`,
-        create: String.raw`if (videos.length || audios.length) {
+        create: String.raw`if (options.operation === "lip-sync") {
+    if (images.length || videos.length !== 1 || audios.length !== 1) {
+        throw new Error("SCRIPT_VIDEO_REFERENCES_UNSUPPORTED");
+    }
+    const synced = await utils.request({
+        method: "post",
+        url: root + "/lip-sync",
+        headers,
+        data: {
+            video_url: await utils.toPublicUrl(videos[0]),
+            audio_url: await utils.toPublicUrl(audios[0]),
+        },
+    });
+    return { id: synced.task_id };
+}
+if (videos.length || audios.length) {
     throw new Error("SCRIPT_VIDEO_REFERENCES_UNSUPPORTED");
 }
 const operation = !images.length

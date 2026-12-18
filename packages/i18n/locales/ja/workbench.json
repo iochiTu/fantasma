@@ -1896,6 +1896,17 @@
         "empty": "先に素材に音声を追加してください",
         "link": "ショットに合わせる"
       },
+      "clip": {
+        "sync": "リップシンク",
+        "extend": "クリップを延長",
+        "syncHint": "公開リンクで元の動画とナレーションを Vidu に送信します。新しいテイクを使うと音声は冒頭から始まり、トリミングが解除されます。元の動画は履歴に残ります。",
+        "extendHint": "トリミング後の最終フレームから新しいショットを生成します。確認してからこのクリップの直後に挿入できます。",
+        "channel": "自分の API キーを使うモードで、Vidu 動画スクリプトを使うモデルと公開オブジェクトストレージを設定してください。",
+        "voice": "先に音声を有効にして、このショットのナレーションを生成してください。",
+        "saved": "素材に保存しました。閉じると絵コンテは変更されません。",
+        "insert": "続きを挿入",
+        "prompt": "次の動きとカメラワークを説明してください。"
+      },
       "board": {
         "play": "絵コンテを再生",
         "title": "絵コンテ",
@@ -2978,7 +2989,7 @@
       },
       "vidu-video": {
         "name": "Vidu 動画",
-        "description": "POST /ent/v2/{text2video|img2video|start-end2video|reference2video}\nパスは参照メディアによって決まります。"
+        "description": "POST /ent/v2/{text2video|img2video|start-end2video|reference2video|lip-sync}\nリップシンクには操作の指定と、動画と音声が各 1 件必要です。"
       },
       "hailuo-video": {
         "name": "MiniMax 動画",

@@ -11,6 +11,7 @@ const optionDocs: Record<ModelCapability, string[]> = {
     ],
     video: [
         "@param {string} params.options.mode frames for first/last frame; reference for multi-media reference",
+        "@param {string} [params.options.operation] lip-sync for explicit audio-driven video dubbing on Vidu",
         "@param {string} params.options.seconds Video length in seconds",
         "@param {string|null} params.options.size Video size in pixels; null when automatic",
         "@param {string} params.options.resolution Video resolution, such as 720p or 1080p",

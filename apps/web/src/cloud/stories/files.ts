@@ -164,7 +164,7 @@ export async function findFile(match: (metadata: Record<string, unknown>) => boo
  * The last frame of a video in the Library, as a JPEG: the video is seeked to its end and drawn on a canvas. A
  * "continue" shot starts from it (the server does this with FFmpeg for the phone's stories).
  */
-export async function lastFrame(videoId: string): Promise<Blob> {
+export async function lastFrame(videoId: string, endSec?: number): Promise<Blob> {
     const blob = await readFile(videoId);
     const url = URL.createObjectURL(blob);
     const video = document.createElement("video");
@@ -183,7 +183,7 @@ export async function lastFrame(videoId: string): Promise<Blob> {
         const end = Number.isFinite(video.duration) ? video.duration : 0;
         const seeked = event("seeked");
         // Just before the end: browsers show nothing when asked for the time the video ends at.
-        video.currentTime = Math.max(0, end - 0.04);
+        video.currentTime = Math.max(0, Math.min(end, endSec ?? end) - 0.04);
         await seeked;
         const canvas = document.createElement("canvas");
         canvas.width = video.videoWidth;

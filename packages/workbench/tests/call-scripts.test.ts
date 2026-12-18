@@ -885,6 +885,21 @@ for (const response of [{ status: "expired" }, { status: "done", video: { url: v
     });
 }
 
+fixtures.find((item) => item.id === "vidu-video")!.cases.push({
+    name: "Vidu 对口型使用指定视频与音频且不发送文生参数",
+    input: { videos: [videoUrl], audios: [audioUrl], options: { operation: "lip-sync" } },
+    steps: [{
+        method: "post", url: root + "/ent/v2/lip-sync", headers: { Authorization: "Token test-key" },
+        data: { video_url: videoUrl, audio_url: audioUrl }, response: { task_id: "sync" },
+    }],
+    result: { id: "sync" },
+}, {
+    name: "Vidu 对口型缺少声音时不提交",
+    input: { videos: [videoUrl], options: { operation: "lip-sync" } },
+    steps: [],
+    error: /SCRIPT_VIDEO_REFERENCES_UNSUPPORTED/,
+});
+
 test("每个内置脚本都有独立输入输出样例，且 ID 不重复", () => {
     const actual = builtinCallScripts.map((script) => script.id).sort();
     const covered = fixtures.map((fixture) => fixture.id).sort();

@@ -378,7 +378,12 @@ Voice and captions follow each shot until dragged or given a timeline start. Det
 
 Left and right arrow keys step through playback in tenths of a second outside text and range inputs. Undo and redo stay within the open edit session. Save applies the cut to the storyboard, estimates and future exports. Cancel discards the draft. Preview approximates dissolves, caption styling and audio mixing.
 
-Next, validate timing with creators and add lip sync, dubbing, clip extension, selective edits, alternate aspect ratios and batch publishing.
+**Clip tools.** Open a video shot on the Web Shorts storyboard. Both tools save results to Assets for review. Closing without applying leaves the storyboard unchanged.
+
+- **Lip sync** follows [Vidu’s audio-driven workflow](https://docs.platform.vidu.com/334415683e0). Generate a voice line first. In own-key mode choose a channel configured with the Vidu video script. It shares the original video and narration through public URLs, using configured object storage for local files. Applying the result adds a take, clears its trim and aligns narration to its start. The source remains in take history.
+- **Extend clip** follows [Vidu’s continuation workflow](https://s.vidu.com/tools/ai-video-extender). Describe the next action and choose a duration. The selected hosted or own-key animation model receives the frame at the edited out point. The continuation is inserted after the source as a separate shot with a cut. Motion continuity depends on the model.
+
+Next, validate timing with creators and add multilingual dubbing, selective edits, alternate aspect ratios and batch publishing.
 
 **Workspace direction.** Home for discovery, trends and recent work, Create for individual assets, Shorts for automated production, AI Film Studio for advanced Stories and timelines, Canvas for freeform work, Assets for reusable media and identities, and AI Agent for conversational direction. Introduce navigation changes as the workflows mature.
 
