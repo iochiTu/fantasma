@@ -1808,7 +1808,15 @@
         "total": "Total",
         "over": "Supera el presupuesto en {{amount}}",
         "left": "Quedan {{amount}}",
-        "note": "Incluye todas las tomas pendientes y una exportación. El texto se cobra aparte. El presupuesto orienta las propuestas sin limitar el gasto."
+        "note": "Incluye todas las tomas pendientes y una exportación. El texto se cobra aparte. El presupuesto orienta las propuestas sin limitar el gasto.",
+        "effects": "Efectos",
+        "position": "Inicio en la línea de tiempo",
+        "duration": "Duración del subtítulo",
+        "volume": "Volumen del efecto",
+        "outside": "Empieza después del final del vídeo. Adelántalo para incluirlo.",
+        "add": "Añadir audio en el cursor",
+        "empty": "Importa audio a Recursos primero",
+        "link": "Seguir el tiempo del plano"
       },
       "templates": {
         "news": "Noticias",
@@ -1938,16 +1946,6 @@
         "follow": "Usar texto de la narración",
         "musicStart": "Empezar música en",
         "addMusic": "Añade una pista en Música de fondo en los ajustes del proyecto."
-      },
-      "mix": {
-        "effects": "Efectos",
-        "position": "Inicio en la línea de tiempo",
-        "duration": "Duración del subtítulo",
-        "volume": "Volumen del efecto",
-        "outside": "Empieza después del final del vídeo. Adelántalo para incluirlo.",
-        "add": "Añadir audio en el cursor",
-        "empty": "Importa audio a Recursos primero",
-        "link": "Seguir el tiempo del plano"
       },
       "clip": {
         "sync": "Sincronizar labios",

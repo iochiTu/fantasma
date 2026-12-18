@@ -439,7 +439,7 @@ export async function extendShortClip(project: ShortProject, source: ShortProjec
     const shot = newShortShot("video", seconds, {
         prompt, crossfade: false, approvedFrame: { assetId: frameId, durationSec: seconds },
     });
-    const plan = isShortsOwnKey() ? undefined : cloudVisual(project, shot, "animate", cloudShortModels(project));
+    const plan = isShortsOwnKey() ? null : cloudVisual(project, shot, "animate", cloudShortModels(project));
     const result = await runVisual(project, { ...visualInput(project, shot, "animate"), durationSec: seconds }, plan, signal);
     signal.throwIfAborted();
     const id = await saveFile(result.blob, {
@@ -605,7 +605,7 @@ export async function editShortVisual(
             prompt: plan.prompt,
             aspectRatio: pickAspectRatio(plan.model, project.aspectRatio),
             referenceAssetIds: refs,
-            count: 1,
+            count: 1 as const,
         },
     } : null;
     const result = await runVisual(project, { kind: "image", prompt: plan.prompt, refs }, cloudPlan, signal);
@@ -667,7 +667,7 @@ export function planCharacterSheet(project: ShortProject, member: ShortCharacter
     const model = ownKey ? undefined : requireModel(cloudShortModels(project).image);
     const request = {
         kind: "image" as const, modelId: model?.id ?? "", prompt, aspectRatio: settings.aspectRatio,
-        referenceAssetIds: refs, count: 1,
+        referenceAssetIds: refs, count: 1 as const,
     };
     if (model && (Object.keys(requestIssues(model, request)).length || !generationRequestSchema.safeParse(request).success)) {
         throw new Error(t("workbench:cloud.shorts.sheet.unsupported"));

@@ -1808,7 +1808,15 @@
         "total": "Total",
         "over": "{{amount}} over target",
         "left": "{{amount}} left in budget",
-        "note": "Includes all unfinished shots and one export. Text requests are billed separately. The target guides proposals and does not cap spending."
+        "note": "Includes all unfinished shots and one export. Text requests are billed separately. The target guides proposals and does not cap spending.",
+        "effects": "Effects",
+        "position": "Timeline start",
+        "duration": "Caption duration",
+        "volume": "Effect volume",
+        "outside": "This starts after the video ends. Move it earlier to include it.",
+        "add": "Add audio at playhead",
+        "empty": "Import audio into Assets first",
+        "link": "Follow shot timing"
       },
       "templates": {
         "news": "News brief",
@@ -1938,16 +1946,6 @@
         "follow": "Use narration text",
         "musicStart": "Start music at",
         "addMusic": "Add a track under Background Music in the project settings."
-      },
-      "mix": {
-        "effects": "Effects",
-        "position": "Timeline start",
-        "duration": "Caption duration",
-        "volume": "Effect volume",
-        "outside": "This starts after the video ends. Move it earlier to include it.",
-        "add": "Add audio at playhead",
-        "empty": "Import audio into Assets first",
-        "link": "Follow shot timing"
       },
       "clip": {
         "sync": "Lip sync",

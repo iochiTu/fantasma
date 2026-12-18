@@ -1808,7 +1808,15 @@
         "total": "Total",
         "over": "{{amount}} acima da meta",
         "left": "Restam {{amount}}",
-        "note": "Inclui todas as cenas pendentes e uma exportação. Texto é cobrado à parte. A meta orienta as propostas sem limitar gastos."
+        "note": "Inclui todas as cenas pendentes e uma exportação. Texto é cobrado à parte. A meta orienta as propostas sem limitar gastos.",
+        "effects": "Efeitos",
+        "position": "Início na linha do tempo",
+        "duration": "Duração da legenda",
+        "volume": "Volume do efeito",
+        "outside": "Começa após o fim do vídeo. Antecipe o início para incluir na exportação.",
+        "add": "Adicionar áudio no cursor",
+        "empty": "Importe áudio para os recursos primeiro",
+        "link": "Seguir tempo da cena"
       },
       "templates": {
         "news": "Boletim",
@@ -1938,16 +1946,6 @@
         "follow": "Usar texto da narração",
         "musicStart": "Iniciar música em",
         "addMusic": "Adicione uma faixa em Música de fundo nas configurações do projeto."
-      },
-      "mix": {
-        "effects": "Efeitos",
-        "position": "Início na linha do tempo",
-        "duration": "Duração da legenda",
-        "volume": "Volume do efeito",
-        "outside": "Começa após o fim do vídeo. Antecipe o início para incluir na exportação.",
-        "add": "Adicionar áudio no cursor",
-        "empty": "Importe áudio para os recursos primeiro",
-        "link": "Seguir tempo da cena"
       },
       "clip": {
         "sync": "Sincronizar lábios",
