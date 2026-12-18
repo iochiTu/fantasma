@@ -35,9 +35,10 @@ import { MentionTextarea } from "./mention-textarea";
 import { recordShotMedia, selectTake } from "../shot-takes";
 import { ShotHistory } from "./shot-history";
 import { AiDirector } from "./ai-director";
+import { DubbingDialog } from "./dubbing-dialog";
+import { CONTENT_LOCALES } from "../dubbing";
 
 const STYLE_PRESETS: readonly StylePresetId[] = ["cinematic", "energetic", "documentary", "minimal", "anime", "custom"];
-const CONTENT_LOCALES = ["en", "zh-CN", "es", "ja", "pt-BR"] as const;
 const SCRIPT_MODES: readonly { mode: ScriptMode; icon: typeof Sparkles }[] = [{ mode: "ai", icon: Sparkles }, { mode: "manual", icon: PenLine }];
 const STARTER_TOPIC_KEYS = ["morningCoffee", "nightCity", "productivity", "cosmos"] as const;
 
@@ -50,6 +51,7 @@ type ScriptPanelProps = {
     onDraftScript: () => void;
     onGenerateVisual: (shots: ShortProjectShot[], action: VisualAction, lines?: ShortProjectShot[]) => void;
     onGenerateVoice: (shotId: string) => void;
+    onDubbed: (projectId: string, voiceShotIds: string[]) => void;
 };
 
 function ShotThumb({ shot, aspect, running }: { shot: ShortProjectShot; aspect: AspectRatio; running: boolean }) {
@@ -94,6 +96,7 @@ export function ScriptPanel({
     onDraftScript,
     onGenerateVisual,
     onGenerateVoice,
+    onDubbed,
 }: ScriptPanelProps) {
     const { t, i18n } = useTranslation(["workbench", "common", "story", "errors"]);
     const [pickerShotId, setPickerShotId] = useState<string | null>(null);
@@ -406,6 +409,7 @@ export function ScriptPanel({
                 <div className="flex flex-wrap items-center gap-2">
                     {project.visualSource !== "library" && <AiDirector key={project.id} project={project} busy={busy}
                         onGenerate={(shots, lines) => onGenerateVisual(shots, "generate", lines)} />}
+                    <DubbingDialog key={`dub:${project.id}`} project={project} busy={busy} onDubbed={onDubbed} />
                     <Dialog>
                         <DialogTrigger asChild>
                             <Button type="button" size="sm" variant="outline" disabled={busy || Boolean(missing.length)}>

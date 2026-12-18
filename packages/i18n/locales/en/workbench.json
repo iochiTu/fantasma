@@ -1960,6 +1960,25 @@
         "insert": "Insert continuation",
         "prompt": "Describe what happens next and how the camera moves."
       },
+      "dub": {
+        "title": "Dub language",
+        "hint": "Translate narration and subtitles while keeping your shots and assigned character voices. Generate speech in the new language as a separate copy or in place.",
+        "targetLanguage": "Target language",
+        "modeLabel": "Save as",
+        "mode_copy": "New dubbed copy",
+        "mode_replace": "Replace current",
+        "translate": "Translate script",
+        "manualHint": "You can also edit lines manually without calling a text model. Text requests are billed separately.",
+        "invalidTranslation": "The model didn't return a valid translation. Try again or edit the lines manually.",
+        "lineLabel": "Dubbed narration for shot {{number}}",
+        "subtitleLabel": "Dubbed subtitle for shot {{number}}",
+        "copyNote": "Creates a separate Short reusing all visuals and timing. Original project stays unchanged.",
+        "replaceNote": "Replaces narration and subtitles here while keeping visuals and previous voice takes in history.",
+        "voiceCount": "{{count}} voice lines to generate",
+        "saveCopy": "Save dubbed copy",
+        "applyReplace": "Apply translation",
+        "saveAndVoice": "Save & generate voices"
+      },
       "board": {
         "play": "Preview storyboard",
         "title": "Storyboard",

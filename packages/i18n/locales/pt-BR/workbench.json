@@ -1960,6 +1960,25 @@
         "insert": "Inserir continuação",
         "prompt": "Descreva a próxima ação e o movimento da câmera."
       },
+      "dub": {
+        "title": "Dublagem",
+        "hint": "Traduza a narração e as legendas mantendo suas cenas e as vozes atribuídas. Gere a fala no novo idioma em uma cópia ou no projeto atual.",
+        "targetLanguage": "Idioma de destino",
+        "modeLabel": "Salvar como",
+        "mode_copy": "Nova cópia dublada",
+        "mode_replace": "Substituir atual",
+        "translate": "Traduzir roteiro",
+        "manualHint": "Você também pode editar as falas manualmente sem chamar um modelo de texto. Solicitações de texto são cobradas à parte.",
+        "invalidTranslation": "O modelo não retornou uma tradução válida. Tente novamente ou edite as falas manualmente.",
+        "lineLabel": "Narração dublada da cena {{number}}",
+        "subtitleLabel": "Legenda dublada da cena {{number}}",
+        "copyNote": "Cria um Short separado reutilizando todos os visuais e tempos. O projeto original permanece intacto.",
+        "replaceNote": "Substitui a narração e legendas aqui, mantendo visuais e tomadas de voz anteriores no histórico.",
+        "voiceCount": "{{count}} falas para gerar",
+        "saveCopy": "Salvar cópia dublada",
+        "applyReplace": "Aplicar tradução",
+        "saveAndVoice": "Salvar e gerar vozes"
+      },
       "board": {
         "play": "Reproduzir storyboard",
         "title": "Storyboard",

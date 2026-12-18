@@ -205,6 +205,23 @@ export function ShortsRoute() {
             await generateShotVoice(project.id, shotId, { signal, onProgress: setProgress });
             setProgress(IDLE_PROGRESS);
         })}
+        onDubbed={(targetId, voiceShotIds) => {
+            if (targetId !== project.id) {
+                setProgress(IDLE_PROGRESS);
+                navigate(`/shorts/${encodeURIComponent(targetId)}`);
+            }
+            if (voiceShotIds.length) {
+                void runTask(async (signal) => {
+                    for (const [index, shotId] of voiceShotIds.entries()) {
+                        signal.throwIfAborted();
+                        await generateShotVoice(targetId, shotId, {
+                            signal, onProgress: setProgress, progressAt: index / voiceShotIds.length,
+                        });
+                    }
+                    setProgress(IDLE_PROGRESS);
+                });
+            }
+        }}
     />;
     const settingsNode = <SettingsPanel project={project} busy={busy} onUpdate={updateProject} onAsk={setQuestion} />;
     const previewNode = <PreviewPanel

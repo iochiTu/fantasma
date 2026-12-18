@@ -1960,6 +1960,25 @@
         "insert": "Insertar continuación",
         "prompt": "Describe la acción siguiente y el movimiento de la cámara."
       },
+      "dub": {
+        "title": "Doblaje",
+        "hint": "Traduce la narración y los subtítulos conservando tus planos y las voces asignadas. Genera la voz en el nuevo idioma en una copia o aquí mismo.",
+        "targetLanguage": "Idioma de destino",
+        "modeLabel": "Guardar como",
+        "mode_copy": "Nueva copia doblada",
+        "mode_replace": "Reemplazar actual",
+        "translate": "Traducir guion",
+        "manualHint": "También puedes editar las líneas manualmente sin llamar al modelo de texto. Las solicitudes de texto se cobran aparte.",
+        "invalidTranslation": "El modelo no devolvió una traducción válida. Inténtalo de nuevo o edita las líneas manualmente.",
+        "lineLabel": "Narración doblada del plano {{number}}",
+        "subtitleLabel": "Subtítulo doblado del plano {{number}}",
+        "copyNote": "Crea un corto independiente reutilizando todas las imágenes y tiempos. El proyecto original no cambia.",
+        "replaceNote": "Reemplaza la narración y subtítulos aquí, conservando las imágenes y las tomas de voz anteriores en el historial.",
+        "voiceCount": "{{count}} líneas de voz por generar",
+        "saveCopy": "Guardar copia doblada",
+        "applyReplace": "Aplicar traducción",
+        "saveAndVoice": "Guardar y generar voces"
+      },
       "board": {
         "play": "Reproducir guion gráfico",
         "title": "Guion gráfico",

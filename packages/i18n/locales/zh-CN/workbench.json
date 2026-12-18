@@ -1907,6 +1907,25 @@
         "insert": "插入续拍分镜",
         "prompt": "描述接下来的动作和运镜。"
       },
+      "dub": {
+        "title": "多语言配音",
+        "hint": "保留现有画面和角色音色绑定，翻译旁白与字幕，另存为配音副本或替换当前项目。",
+        "targetLanguage": "目标语言",
+        "modeLabel": "保存方式",
+        "mode_copy": "另存配音副本",
+        "mode_replace": "替换当前项目",
+        "translate": "翻译台词",
+        "manualHint": "也可直接手动修改台词，不调用文本模型；文本请求另行计费。",
+        "invalidTranslation": "模型未返回有效翻译，请重试或手动编辑台词。",
+        "lineLabel": "镜头 {{number}} 配音旁白",
+        "subtitleLabel": "镜头 {{number}} 配音字幕",
+        "copyNote": "将创建独立的短视频副本并复用全部画面与时间轴，原项目保持不变。",
+        "replaceNote": "将替换当前旁白与字幕，保留画面并把原语言配音留在镜头历史中。",
+        "voiceCount": "待生成 {{count}} 条配音",
+        "saveCopy": "保存配音副本",
+        "applyReplace": "应用翻译",
+        "saveAndVoice": "保存并生成配音"
+      },
       "board": {
         "play": "播放分镜",
         "title": "分镜预演",
