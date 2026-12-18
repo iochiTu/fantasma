@@ -121,21 +121,29 @@ function follow(element: HTMLMediaElement, target: number, playing: boolean, onA
     if (!playing && !element.paused) element.pause();
 }
 
-export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, musicVolume, captions, controls, clipAudio = true, duck = true, staticShots }: {
+function timecode(time: number) {
+    const tenths = Math.round(time * 10);
+    return `${formatDuration(Math.floor(tenths / 10))}.${tenths % 10}`;
+}
+
+export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, musicVolume, musicStartSec = 0, captions, controls, clipAudio = true, duck = true, staticShots, editing }: {
     timeline: StoryTimeline;
     aspect: AspectRatio;
     keyframesByShot: ReadonlyMap<string, string>;
     musicAssetId?: string;
     musicVolume: number;
+    musicStartSec?: number;
     captions: boolean;
     controls: PreviewControls;
     clipAudio?: boolean;
     duck?: boolean;
     staticShots?: ReadonlySet<string>;
+    editing?: boolean;
 }) {
     const { t } = useTranslation(["workbench", "common"]);
     const { playing, getTime, subscribe, seek, toggle } = controls;
     const entries = timeline.entries;
+    const displayTime = editing ? timecode : formatDuration;
     const [clipMuted, setClipMuted] = useState(!clipAudio);
     const [activeShotId, setActiveShotId] = useState<string | undefined>(() => entryAt(entries, getTime())?.shotId);
     const [atStart, setAtStart] = useState(() => getTime() === 0);
@@ -176,7 +184,7 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
 
     const syncMedia = useCallback((time: number) => {
         const state = latestRef.current;
-        if (timeLabelRef.current) timeLabelRef.current.textContent = formatDuration(time);
+        if (timeLabelRef.current) timeLabelRef.current.textContent = displayTime(time);
         const nowAtStart = time <= 0.001;
         setAtStart((prev) => prev === nowAtStart ? prev : nowAtStart);
 
@@ -200,9 +208,10 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
         }
         if (musicRef.current) {
             musicRef.current.volume = Math.max(0, Math.min(1, state.musicVolume * (duck && voiceOn ? DUCK : 1)));
-            follow(musicRef.current, musicRef.current.duration ? time % musicRef.current.duration : time, state.playing);
+            const musicTime = time + musicStartSec;
+            follow(musicRef.current, musicRef.current.duration ? musicTime % musicRef.current.duration : musicTime, state.playing);
         }
-    }, [duck, staticShots]);
+    }, [duck, staticShots, musicStartSec, displayTime]);
 
     // Subscribe to 60fps clock updates without re-rendering React on every tick.
     useEffect(() => {
@@ -213,13 +222,14 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
     // Sync immediately when playback state, active media, volume, or mute changes.
     useEffect(() => {
         syncMedia(getTime());
-    }, [playing, clipUrl, stillUrl, voiceUrl, musicUrl, musicVolume, clipMuted, entry?.shotId, getTime, syncMedia]);
+    }, [playing, clipUrl, stillUrl, voiceUrl, musicUrl, musicVolume, clipMuted, entries, entry?.shotId, getTime, syncMedia]);
 
     const loading = entry && !(clipUrl || stillUrl);
     const caption = captions && entry?.line ? entry.line : undefined;
 
     return <div className="flex flex-col gap-2">
-        <div className={`relative mx-auto w-full overflow-hidden rounded-lg bg-black ${ASPECT_CLASS[aspect]} ${aspect === "16:9" ? "" : "max-h-[60vh] w-auto"}`}>
+        <div className={`relative mx-auto w-full overflow-hidden rounded-lg bg-black ${ASPECT_CLASS[aspect]} ${editing || aspect === "16:9" ? "" : "max-h-[60vh] w-auto"}`}
+            style={editing ? { maxWidth: `calc(32dvh * ${aspect.replace(":", " / ")})` } : undefined}>
             {posterUrl && clipUrl ? <img src={posterUrl} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-contain opacity-90" /> : null}
             {clipUrl ? <video ref={videoRef} src={clipUrl} poster={posterUrl} muted={clipMuted} playsInline preload="auto"
                 onLoadedMetadata={() => syncMedia(getTime())} className="relative z-10 size-full object-contain" /> : null}
@@ -237,7 +247,7 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
         {nextClipUrl && nextClipUrl !== clipUrl ? <video key={`pre:${nextClipUrl}`} src={nextClipUrl} muted playsInline preload="auto" className="hidden" aria-hidden /> : null}
         {nextVoiceUrl && nextVoiceUrl !== voiceUrl ? <audio key={`pre-v:${nextVoiceUrl}`} src={nextVoiceUrl} preload="auto" className="hidden" aria-hidden /> : null}
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
             <Button type="button" size="icon-sm" variant="secondary" disabled={!entries.length} onClick={toggle}
                 aria-label={t(playing ? "cloud.stories.timeline.pause" : "cloud.stories.timeline.play")}>
                 {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
@@ -251,7 +261,7 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
                 {clipMuted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
             </Button>
             <span className="whitespace-nowrap text-sm tabular-nums text-muted-foreground" aria-live="off">
-                <span ref={timeLabelRef}>{formatDuration(getTime())}</span> / {formatDuration(timeline.durationSec)}
+                <span ref={timeLabelRef}>{displayTime(getTime())}</span> / {displayTime(timeline.durationSec)}
             </span>
         </div>
         <p className="text-xs text-muted-foreground">{t("cloud.stories.timeline.previewHint")}</p>

@@ -306,7 +306,7 @@ Build a studio for creators making social shorts, serialized dramas and commerci
 | 2 · Character and asset library | Save characters, outfits, locations, products, styles and voices. Mention them by name across scenes and episodes. Compare takes and restore a previous version. | [Kling Elements and multi-shot controls](https://ir.kuaishou.com/news-releases/news-release-details/kling-ai-launches-30-model-ushering-era-where-everyone-can-be/) and [Vidu reference to video](https://platform.vidu.com/docs/api-reference/video-models/vidu-q1/reference-to-video) |
 | 3 · AI Director | Request changes to pacing, framing, setting, duration or budget in conversation. Review affected shots and generation costs. Respect locks. | [Kling multi-shot storyboards](https://ir.kuaishou.com/news-releases/news-release-details/kling-ai-launches-30-model-ushering-era-where-everyone-can-be/), [Vidu Q3](https://platform.vidu.com/docs/api-reference/video-models/vidu-q3/reference-to-video) and [Jimeng Agent](https://jimeng.jianying.com/tutorials/agent-guide) |
 | 4 · Commercial templates | Start with product ads, faceless videos and short dramas. Add news, animation, explainers, real estate and virtual presenters. Make scripts, framing, style, narration and export settings editable. | [Kling commercial workflows](https://ir.kuaishou.com/news-releases/news-release-details/kling-ai-officially-launches-next-generation-kling-40-raising/), [Vidu Drama Ads](https://platform.vidu.com/docs/api-reference/solutions/advertising/drama-ads) and [CapCut script to video](https://www.capcut.com/tools/script-to-video-maker) |
-| 5 · Editing and distribution | Refine the multitrack timeline, lip sync, sound effects, clip extensions, selective edits and dubbing. Export multiple aspect ratios, produce batches and publish to social platforms. | Validate each workflow with creators before expanding it. |
+| 5 · Editing and distribution | Edit picture, voice, subtitles and music on a shared timeline. Add lip sync, sound effects, clip extensions, selective edits and dubbing. Export multiple aspect ratios, produce batches and publish to social platforms. | [Kling shot controls](https://ir.kuaishou.com/news-releases/news-release-details/kling-ai-launches-30-model-ushering-era-where-everyone-can-be/) and [Vidu scene timing](https://platform.vidu.com/vidu-stream/doc/vidu-s2-editing/async/introduction) |
 
 #### Phase 1 delivery order
 
@@ -361,6 +361,21 @@ Web Shorts has a shared library for characters, outfits, locations, products and
 | Virtual presenter | Three host shots alternate with two inserts | Describe the host or choose a character. A bound voice continues over inserts without attaching the host’s image. Speech is generated separately without lip sync. |
 
 The five additional formats target 30 seconds each. [Kling’s storyboard controls](https://ir.kuaishou.com/news-releases/news-release-details/kling-ai-launches-30-model-ushering-era-where-everyone-can-be/) informed the per-shot framing and [Vidu’s subject references](https://platform.vidu.com/docs/api-reference/video-models/vidu-q3/reference-to-video) informed how subjects carry across camera angles. Choose a preset or saved voice for narrated formats. After creation, use the storyboard and AI Director to refine prompts, pacing and voices. Adjust style, resolution, music and subtitles in Shorts before generating.
+
+#### Phase 5 · Multitrack editing and distribution
+
+**In progress.** The first Web Shorts timeline is ready for [manual acceptance](apps/docs/content/docs/progress/pending-test.mdx). With a visual on every shot, open **Timeline** on the storyboard. The editor combines per-shot pacing inspired by Kling with time-based scene selection inspired by Vidu. Editing uses the existing Stories preview and render pipeline and requires no provider call.
+
+| Track | First release |
+| --- | --- |
+| Video | Scrub, zoom, move shots, trim a video take, adjust still duration and motion, and set a cut or crossfade into each shot. |
+| Voice | Review recorded lines, check for narration longer than its clip and mute individual lines. Muted lines skip automatic speech generation. |
+| Captions | Follow narration or override the displayed text per shot. Clear an override to hide the subtitle or restore the link to narration. |
+| Music | Choose a track in Settings, then set its starting position, volume and ducking while previewing the mix. |
+
+Voice and captions move with each shot. Left and right arrow keys step through playback in tenths of a second outside text and range inputs. Undo and redo stay within the open edit session. Save applies the cut to the storyboard, estimates and future exports. Cancel discards the draft. Preview approximates dissolves, caption styling and audio mixing.
+
+Next, validate timing with creators before adding independent track placement, sound effects, lip sync, dubbing, clip extension, selective edits, alternate aspect ratios and batch publishing.
 
 **Workspace direction.** Home for discovery, trends and recent work, Create for individual assets, Shorts for automated production, AI Film Studio for advanced Stories and timelines, Canvas for freeform work, Assets for reusable media and identities, and AI Agent for conversational direction. Introduce navigation changes as the workflows mature.
 

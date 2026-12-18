@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { storiesApi, useAsset } from "./api";
 import { Card, RenderCard } from "./cards";
 import { AssetImage } from "./media";
-import { Preview, usePreview, type PreviewControls } from "./preview";
+import { Preview, entryAt, usePreview, type PreviewControls } from "./preview";
 import type { ShotActions } from "./shot";
 
 const ZOOMS = [12, 20, 32, 48, 72, 110, 160];
@@ -138,7 +138,8 @@ export function TimelineView({ story, busy, actions }: { story: StoryRecord; bus
             <Preview timeline={timeline} aspect={story.aspect} keyframesByShot={keyframesByShot}
                 musicAssetId={story.style.musicAssetId} musicVolume={liveMusicVolume ?? storyMusicVolume(story)}
                 captions={storyCaptions(story)} controls={preview} />
-            <Tracks story={story} timeline={timeline} labels={labels} selected={selected} onSelect={select}
+            <Tracks shots={shots} captions={storyCaptions(story)} musicVolume={story.style.musicAssetId ? liveMusicVolume ?? storyMusicVolume(story) : undefined}
+                timeline={timeline} labels={labels} selected={selected} onSelect={select}
                 onInlineTrim={handleInlineTrim} onReorder={handleReorder} controls={preview} />
         </div>
         <aside className="flex flex-col gap-4">
@@ -175,12 +176,17 @@ function PlayheadLine({ controls, scale, scroller }: { controls: PreviewControls
     return <span ref={lineRef} className="pointer-events-none absolute top-0 bottom-2 z-20 w-px bg-destructive" style={{ left: controls.getTime() * scale }} aria-hidden />;
 }
 
-function Tracks({ story, timeline, labels, selected, onSelect, onInlineTrim, onReorder, controls }: {
-    story: StoryRecord;
+type TrackShot = Pick<Shot, "id" | "clipSec" | "keyframeAssetId"> & { narration?: string };
+
+export function Tracks({ shots: sources, captions, musicVolume, timeline, labels, selected, onSelect, onInspect, onInlineTrim, onReorder, controls }: {
+    shots: readonly TrackShot[];
+    captions: boolean;
+    musicVolume?: number;
     timeline: StoryTimeline;
     labels: Labels;
     selected?: string;
     onSelect: (entry: TimelineEntry) => void;
+    onInspect?: (entry: TimelineEntry, lane: "voice" | "captions" | "music") => void;
     onInlineTrim: (shotId: string, trim: { startSec: number; endSec: number } | null) => void;
     onReorder: (fromShotId: string, toShotId: string) => void;
     controls: PreviewControls;
@@ -190,19 +196,16 @@ function Tracks({ story, timeline, labels, selected, onSelect, onInlineTrim, onR
     const [dragShotId, setDragShotId] = useState<string | null>(null);
     const [dropShotId, setDropShotId] = useState<string | null>(null);
     const [trimDraft, setTrimDraft] = useState<{ shotId: string; startSec: number; endSec: number; clipLen: number; edge: "left" | "right" } | null>(null);
-    const trimDraftRef = useRef(trimDraft);
-    trimDraftRef.current = trimDraft;
 
     const scale = ZOOMS[zoom]!;
     const length = Math.max(timeline.durationSec, 1);
     const width = Math.ceil(length * scale) + 24;
     const step = scale >= 72 ? 1 : scale >= 32 ? 2 : scale >= 20 ? 5 : 10;
     const ticks = Array.from({ length: Math.floor(length / step) + 1 }, (_, index) => index * step);
-    const captions = storyCaptions(story);
     const scroller = useRef<HTMLDivElement>(null);
     const trackGridRef = useRef<HTMLDivElement>(null);
     const scrubbingRef = useRef(false);
-    const shots = useMemo(() => new Map(storyShots(story).map((shot) => [shot.id, shot])), [story]);
+    const shots = useMemo(() => new Map(sources.map((shot) => [shot.id, shot])), [sources]);
 
     const seekClientX = (clientX: number) => {
         const box = trackGridRef.current?.getBoundingClientRect();
@@ -215,6 +218,11 @@ function Tracks({ story, timeline, labels, selected, onSelect, onInlineTrim, onR
         scrubbingRef.current = true;
         event.currentTarget.setPointerCapture(event.pointerId);
         seekClientX(event.clientX);
+        const lane = event.currentTarget.dataset.lane;
+        if (onInspect && (lane === "voice" || lane === "captions" || lane === "music")) {
+            const entry = entryAt(timeline.entries, controls.getTime());
+            if (entry) onInspect(entry, lane);
+        }
     };
     const moveScrub = (event: React.PointerEvent<HTMLDivElement>) => {
         if (!scrubbingRef.current) return;
@@ -226,36 +234,36 @@ function Tracks({ story, timeline, labels, selected, onSelect, onInlineTrim, onR
         if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     };
 
-    const startTrimDrag = (event: React.PointerEvent<HTMLSpanElement>, entry: TimelineEntry, shot: Shot, edge: "left" | "right") => {
+    const startTrimDrag = (event: React.PointerEvent<HTMLSpanElement>, entry: TimelineEntry, shot: TrackShot, edge: "left" | "right") => {
         event.stopPropagation();
         event.preventDefault();
         const clipLen = shot.clipSec ?? entry.seconds;
+        if (clipLen <= MIN_TRIM_SEC) return;
         const initStart = entry.trim?.startSec ?? 0;
         const initEnd = entry.trim?.endSec ?? clipLen;
         const originX = event.clientX;
         const target = event.currentTarget;
         target.setPointerCapture(event.pointerId);
-        setTrimDraft({ shotId: shot.id, startSec: initStart, endSec: initEnd, clipLen, edge });
+        const draft = { shotId: shot.id, startSec: initStart, endSec: initEnd, clipLen, edge };
+        setTrimDraft({ ...draft });
 
         const onMove = (moveEvent: PointerEvent) => {
             const deltaSec = (moveEvent.clientX - originX) / scale;
             if (edge === "left") {
-                const nextStart = Math.max(0, Math.min(initEnd - MIN_TRIM_SEC, initStart + deltaSec));
-                setTrimDraft({ shotId: shot.id, startSec: nextStart, endSec: initEnd, clipLen, edge });
+                draft.startSec = Math.max(0, Math.min(initEnd - MIN_TRIM_SEC, initStart + deltaSec));
             } else {
-                const nextEnd = Math.min(clipLen, Math.max(initStart + MIN_TRIM_SEC, initEnd + deltaSec));
-                setTrimDraft({ shotId: shot.id, startSec: initStart, endSec: nextEnd, clipLen, edge });
+                draft.endSec = Math.min(clipLen, Math.max(initStart + MIN_TRIM_SEC, initEnd + deltaSec));
             }
+            setTrimDraft({ ...draft });
         };
-        const onUp = () => {
+        const onUp = (up: PointerEvent) => {
             target.removeEventListener("pointermove", onMove);
             target.removeEventListener("pointerup", onUp);
             target.removeEventListener("pointercancel", onUp);
-            const final = trimDraftRef.current;
             setTrimDraft(null);
-            if (!final) return;
-            const roundedStart = Math.round(final.startSec * 10) / 10;
-            const roundedEnd = Math.round(final.endSec * 10) / 10;
+            if (up.type === "pointercancel") return;
+            const roundedStart = edge === "left" ? Math.min(initEnd - MIN_TRIM_SEC, Math.round(draft.startSec * 10) / 10) : initStart;
+            const roundedEnd = edge === "right" ? Math.min(clipLen, Math.max(initStart + MIN_TRIM_SEC, Math.round(draft.endSec * 10) / 10)) : initEnd;
             const unchanged = Math.abs(roundedStart - initStart) < 0.05 && Math.abs(roundedEnd - initEnd) < 0.05;
             if (unchanged) return;
             const full = roundedStart <= 0.05 && roundedEnd >= clipLen - 0.05;
@@ -286,7 +294,7 @@ function Tracks({ story, timeline, labels, selected, onSelect, onInlineTrim, onR
             <div ref={scroller} className="min-w-0 flex-1 overflow-x-auto pb-2">
                 <div ref={trackGridRef} className="relative select-none" style={{ width }}>
                     {/* Ruler: click or drag to scrub the playhead smoothly. */}
-                    <div className="relative h-5 cursor-ew-resize border-b border-border"
+                    <div className="relative h-5 touch-none cursor-ew-resize border-b border-border"
                         onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
                         {ticks.map((tick) => <span key={tick} className="pointer-events-none absolute top-0 h-full border-l border-border pl-1 text-[10px] leading-5 text-muted-foreground" style={{ left: tick * scale }}>{formatDuration(tick)}</span>)}
                     </div>
@@ -336,35 +344,36 @@ function Tracks({ story, timeline, labels, selected, onSelect, onInlineTrim, onR
                                 </span>
                                 {entry.crossfade ? <span className="pointer-events-none absolute inset-y-0 left-0 bg-gradient-to-r from-background/80 to-transparent" style={{ width: entry.overlapSec * scale }} /> : null}
                                 {entry.kind === "clip" && shot ? <>
-                                    <span role="slider" aria-label={t("cloud.stories.timeline.trimStart")}
+                                    <span aria-hidden onClick={(event) => event.stopPropagation()}
                                         onPointerDown={(event) => startTrimDrag(event, entry, shot, "left")}
-                                        className="absolute inset-y-0 left-0 z-20 w-2 cursor-ew-resize bg-primary/0 transition hover:bg-primary/60 group-hover:bg-primary/35" />
-                                    <span role="slider" aria-label={t("cloud.stories.timeline.trimEnd")}
+                                        className="absolute inset-y-0 left-0 z-20 w-2 touch-none cursor-ew-resize bg-primary/0 transition hover:bg-primary/60 group-hover:bg-primary/35" />
+                                    <span aria-hidden onClick={(event) => event.stopPropagation()}
                                         onPointerDown={(event) => startTrimDrag(event, entry, shot, "right")}
-                                        className="absolute inset-y-0 right-0 z-20 w-2 cursor-ew-resize bg-primary/0 transition hover:bg-primary/60 group-hover:bg-primary/35" />
+                                        className="absolute inset-y-0 right-0 z-20 w-2 touch-none cursor-ew-resize bg-primary/0 transition hover:bg-primary/60 group-hover:bg-primary/35" />
                                 </> : null}
                             </div>;
                         })}
                     </div>
-                    <div className={LANE} onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
+                    <div data-lane="voice" className={LANE} onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
                         {timeline.entries.filter((entry) => entry.voiceAssetId).map((entry) => {
                             const spoken = entry.voiceSec ?? entry.seconds;
+                            const narration = shots.get(entry.shotId)?.narration ?? entry.line;
                             const over = Math.max(0, spoken - entry.seconds);
                             return <span key={entry.shotId} className="pointer-events-none absolute top-2 bottom-2 flex overflow-hidden rounded bg-sky-500/25" style={place(entry.startSec, Math.min(spoken, entry.seconds))}
-                                title={over ? t("cloud.stories.timeline.lineCut", { seconds: formatNumber(i18n.language, over, { style: "unit", unit: "second", unitDisplay: "short", maximumFractionDigits: 1 }) }) : entry.line}>
-                                <span className="truncate px-1.5 text-[10px] leading-8">{entry.line}</span>
+                                title={over ? t("cloud.stories.timeline.lineCut", { seconds: formatNumber(i18n.language, over, { style: "unit", unit: "second", unitDisplay: "short", maximumFractionDigits: 1 }) }) : narration}>
+                                <span className="truncate px-1.5 text-[10px] leading-8">{narration}</span>
                                 {over ? <span className="absolute inset-y-0 right-0 w-1 bg-destructive" aria-hidden /> : null}
                             </span>;
                         })}
                     </div>
-                    <div className={LANE} onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
+                    <div data-lane="captions" className={LANE} onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
                         {captions ? timeline.entries.filter((entry) => entry.line).map((entry) =>
                             <span key={entry.shotId} className="pointer-events-none absolute top-2 bottom-2 truncate rounded bg-amber-500/20 px-1.5 text-[10px] leading-8" style={place(entry.startSec, entry.seconds)}>{entry.line}</span>)
                             : <span className="pointer-events-none absolute inset-y-2 left-0 flex items-center text-xs text-muted-foreground">{t("cloud.stories.timeline.captionsOff")}</span>}
                     </div>
-                    <div className={LANE} onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
-                        {story.style.musicAssetId ? <span className="pointer-events-none absolute top-2 bottom-2 left-0 rounded bg-emerald-500/20 px-1.5 text-[10px] leading-8" style={{ width: timeline.durationSec * scale }}>
-                            {t("cloud.stories.timeline.musicAt", { volume: Math.round(storyMusicVolume(story) * 100) })}
+                    <div data-lane="music" className={LANE} onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
+                        {musicVolume !== undefined ? <span className="pointer-events-none absolute top-2 bottom-2 left-0 rounded bg-emerald-500/20 px-1.5 text-[10px] leading-8" style={{ width: timeline.durationSec * scale }}>
+                            {t("cloud.stories.timeline.musicAt", { volume: Math.round(musicVolume * 100) })}
                         </span> : <span className="pointer-events-none absolute inset-y-2 left-0 flex items-center text-xs text-muted-foreground">{t("cloud.stories.timeline.noMusic")}</span>}
                     </div>
                     <PlayheadLine controls={controls} scale={scale} scroller={scroller} />
@@ -376,7 +385,8 @@ function Tracks({ story, timeline, labels, selected, onSelect, onInlineTrim, onR
 
 function Thumb({ assetId }: { assetId: string }) {
     const asset = useAsset(assetId);
-    return asset ? <img src={asset.thumbnailUrl ?? asset.url} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-cover opacity-80" /> : null;
+    const src = asset?.thumbnailUrl ?? (asset?.kind === "image" ? asset.url : undefined);
+    return src ? <img src={src} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-cover opacity-80" /> : null;
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {

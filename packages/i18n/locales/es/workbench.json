@@ -1925,6 +1925,20 @@
         "twistView": "Acércate a los ojos mientras se reflejan dos faros.",
         "twistLine": "Ya está aquí."
       },
+      "tracks": {
+        "needsMedia": "Añade una imagen o un vídeo a cada plano para editar la línea de tiempo.",
+        "hint": "Arrastra los planos para reordenarlos, los bordes para recortar o selecciona una pista para editarla.",
+        "earlier": "Adelantar plano",
+        "later": "Retrasar plano",
+        "inherit": "Predeterminado del proyecto",
+        "mute": "Silenciar esta narración",
+        "muted": "Narración silenciada",
+        "pending": "Genera esta narración en el guion gráfico para escucharla aquí.",
+        "voiceOff": "Activa la narración con IA en los ajustes del proyecto para editar esta pista.",
+        "follow": "Usar texto de la narración",
+        "musicStart": "Empezar música en",
+        "addMusic": "Añade una pista en Música de fondo en los ajustes del proyecto."
+      },
       "board": {
         "play": "Reproducir guion gráfico",
         "title": "Guion gráfico",

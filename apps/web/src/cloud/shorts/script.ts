@@ -216,14 +216,18 @@ export function shotVoiceId(shot: Pick<ShortProjectShot, "caption" | "voiceText"
 
 export type ScriptProblem = { key: "noShots" } | { key: "shotEmpty"; number: number } | { key: "tooLong"; max: number };
 
+export function shotSeconds(shot: ShortProjectShot, sourceSec = shot.durationSec) {
+    return shot.clipTrim ? shot.clipTrim.endSec - shot.clipTrim.startSec : sourceSec;
+}
+
 /** What keeps the shots from becoming a video, found before anything is generated (and paid for). */
 export function scriptProblem(project: Pick<ShortProject, "scriptMode" | "shots" | "visualSource" | "crossfadeEnabled">): ScriptProblem | null {
     if (!project.shots.length) return project.scriptMode === "manual" ? { key: "noShots" } : null;
     const empty = project.visualSource === "library" ? -1 : project.shots.findIndex((shot) => !shot.localAssetId && !shot.prompt.trim() && !shot.caption.trim());
     if (empty >= 0) return { key: "shotEmpty", number: empty + 1 };
     const { durationSec } = renderTimeline(
-        project.shots.map((_, index) => ({ crossfade: index > 0 && project.crossfadeEnabled ? true : undefined })),
-        project.shots.map((shot) => shot.durationSec),
+        project.shots.map((shot) => ({ crossfade: shot.crossfade ?? project.crossfadeEnabled })),
+        project.shots.map((shot) => shotSeconds(shot)),
     );
     return durationSec > RENDER_LIMITS.maxDurationSec ? { key: "tooLong", max: RENDER_LIMITS.maxDurationSec } : null;
 }

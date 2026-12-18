@@ -1925,6 +1925,20 @@
         "twistView": "Slow push into the speaker’s eyes as twin headlights appear in the reflection.",
         "twistLine": "It’s already here."
       },
+      "tracks": {
+        "needsMedia": "Add a visual to every shot to edit the timeline.",
+        "hint": "Drag shots to reorder, drag edges to trim or select a track to edit it.",
+        "earlier": "Move shot earlier",
+        "later": "Move shot later",
+        "inherit": "Project default",
+        "mute": "Mute this narration",
+        "muted": "Narration muted",
+        "pending": "Generate this voice line on the storyboard to hear it here.",
+        "voiceOff": "Turn on AI Voiceover in the project settings to edit this track.",
+        "follow": "Use narration text",
+        "musicStart": "Start music at",
+        "addMusic": "Add a track under Background Music in the project settings."
+      },
       "board": {
         "play": "Preview storyboard",
         "title": "Storyboard",

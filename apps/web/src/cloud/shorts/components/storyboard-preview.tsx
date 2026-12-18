@@ -6,7 +6,7 @@ import { Preview, usePreview } from "../../stories/preview";
 import { shortPlayback } from "../pipeline";
 import type { ShortProject } from "../store";
 
-export function StoryboardPreview({ project }: { project: ShortProject }) {
+export function useStoryboardPreview(project: ShortProject, editing = false) {
     const { t } = useTranslation("workbench");
     const loaded = useAssetStore((state) => state.hydrated || Boolean(state.loadError));
     const playback = useMemo(() => loaded ? shortPlayback(project) : null, [loaded, project]);
@@ -21,7 +21,8 @@ export function StoryboardPreview({ project }: { project: ShortProject }) {
             return {
                 shotId: shot.id, assetId: clip.assetId, kind: "durationSec" in clip ? "still" : "clip",
                 startSec, seconds, overlapSec, crossfade: Boolean(clip.crossfade),
-                line: shot.caption, voiceAssetId: clip.voiceAssetId, voiceSec: shot.voiceDurationSec,
+                trim: shot.clipTrim, line: playback.captionInput[index]!.caption.trim(),
+                voiceAssetId: clip.voiceAssetId, voiceSec: shot.voiceDurationSec,
             };
         }) ?? [];
         return { entries, durationSec: end, skipped: 0, hidden: 0 };
@@ -30,8 +31,14 @@ export function StoryboardPreview({ project }: { project: ShortProject }) {
     const frames = useMemo(() => new Map(project.shots.flatMap((shot) =>
         shot.approvedFrame ? [[shot.id, shot.approvedFrame.assetId] as const] : [])), [project.shots]);
     const staticShots = useMemo(() => new Set(project.shots.filter((shot) => shot.motion === "none").map((shot) => shot.id)), [project.shots]);
-    if (!playback && loaded) return <p role="alert">{t("cloud.shorts.errors.assetUnavailable")}</p>;
-    return <Preview timeline={timeline} controls={controls} aspect={project.aspectRatio} keyframesByShot={frames}
-        musicAssetId={project.bgm?.assetId} musicVolume={project.bgm?.volume ?? 0} duck={project.bgm?.duck}
-        clipAudio={!project.voiceoverEnabled} captions={project.captionsEnabled} staticShots={staticShots} />;
+    const preview = !playback && loaded ? <p role="alert">{t("cloud.shorts.errors.assetUnavailable")}</p>
+        : <Preview timeline={timeline} controls={controls} aspect={project.aspectRatio} keyframesByShot={frames}
+            editing={editing} musicStartSec={project.bgm?.startSec}
+            musicAssetId={project.bgm?.assetId} musicVolume={project.bgm?.volume ?? 0} duck={project.bgm?.duck}
+            clipAudio={!project.voiceoverEnabled} captions={project.captionsEnabled} staticShots={staticShots} />;
+    return { preview, timeline, controls };
+}
+
+export function StoryboardPreview({ project }: { project: ShortProject }) {
+    return useStoryboardPreview(project).preview;
 }

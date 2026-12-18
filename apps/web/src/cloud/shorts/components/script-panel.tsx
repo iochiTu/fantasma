@@ -12,7 +12,7 @@ import { AssetPickerModal } from "@workbench/components/canvas/asset-picker-moda
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import {
     ArrowDown, ArrowUp, Clapperboard, FolderOpen, ImageIcon, Images, Loader2, Lock, Mic, PenLine, Play, Plus, RefreshCw,
-    RotateCcw, Scissors, Sparkles, Trash2, Unlock, Upload, Video,
+    PanelsTopLeft, RotateCcw, Scissors, Sparkles, Trash2, Unlock, Upload, Video,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,6 +27,7 @@ import { SHOT_DURATIONS, projectShots, scriptProblem, shotVoiceId, splitScript }
 import { newShortShot, type ScriptMode, type ShortProject, type ShortProjectShot, type StylePresetId } from "../store";
 import type { Question } from "./ask-dialog";
 import { StoryboardPreview } from "./storyboard-preview";
+import { TimelineEditor } from "./timeline-editor";
 import { ShortCast, ShotCast } from "./short-cast";
 import { VoiceProfileSelect } from "./voice-profiles";
 import { MentionTextarea } from "./mention-textarea";
@@ -398,10 +399,23 @@ export function ScriptPanel({
                         {t("cloud.shorts.board.ready", { ready: project.shots.length - missing.length, total: project.shots.length })}
                     </span>
                 </div>
-                <p className="text-xs leading-relaxed text-muted-foreground">{t("cloud.shorts.board.hint")}</p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                    {t("cloud.shorts.board.hint")} {missing.length > 0 && t("cloud.shorts.tracks.needsMedia")}
+                </p>
                 <div className="flex flex-wrap items-center gap-2">
                     {project.visualSource !== "library" && <AiDirector key={project.id} project={project} busy={busy}
                         onGenerate={(shots, lines) => onGenerateVisual(shots, "generate", lines)} />}
+                    <Dialog>
+                        <DialogTrigger asChild>
+                            <Button type="button" size="sm" variant="outline" disabled={busy || Boolean(missing.length)}>
+                                <PanelsTopLeft aria-hidden />{t("cloud.stories.timeline.title")}
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent className="workbench-dialog max-h-[94dvh] overflow-y-auto sm:max-w-5xl" aria-describedby={undefined}>
+                            <DialogTitle className="pr-6">{t("cloud.stories.timeline.title")}</DialogTitle>
+                            <TimelineEditor key={project.id} project={project} onUpdate={onUpdate} />
+                        </DialogContent>
+                    </Dialog>
                     {!missing.length && <Dialog>
                         <DialogTrigger asChild>
                             <Button type="button" size="sm" variant="secondary" disabled={busy}>
@@ -447,6 +461,8 @@ export function ScriptPanel({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-muted-foreground">
                                 {t("cloud.shorts.shots.shotNumber", { number: index + 1 })}
+                                {shot.clipTrim && <> · {secondsText(shot.clipTrim.endSec - shot.clipTrim.startSec)}</>}
+                                {shot.voiceMuted && <> · {t("cloud.shorts.tracks.muted")}</>}
                             </span>
                             <div className="flex flex-wrap items-center gap-1">
                                 <button type="button" disabled={busy || Boolean(frame)}
@@ -519,6 +535,9 @@ export function ScriptPanel({
                             </div>
                         </div>
 
+                        {shot.subtitle !== undefined && <p className="break-words text-xs text-muted-foreground">
+                            {t("cloud.shorts.subtitles.title")} · {shot.subtitle || t("cloud.stories.timeline.captionsOff")}
+                        </p>}
                         {project.voiceoverEnabled && canAddCaption && <div className="flex min-w-0 items-center gap-2">
                             <span className="shrink-0 text-xs text-muted-foreground">{t("cloud.shorts.voiceProfiles.speaker")}</span>
                             <VoiceProfileSelect cast={project.cast ?? []} value={shot.voiceProfile} speakerId={shot.speakerId} disabled={busy}
@@ -571,7 +590,7 @@ export function ScriptPanel({
                                 <Upload className="size-3" aria-hidden />
                                 {t("cloud.shorts.shots.upload")}
                             </Button>
-                            {project.voiceoverEnabled && canAddCaption ? <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs"
+                            {project.voiceoverEnabled && !shot.voiceMuted && canAddCaption ? <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs"
                                 disabled={busy} onClick={() => onGenerateVoice(shot.id)}>
                                 <Mic className={`size-3 ${voiceRunning ? "animate-spin" : ""}`} aria-hidden />
                                 {t(voiceId ? "cloud.shorts.shots.regenVoice" : "cloud.shorts.shots.makeVoice")}

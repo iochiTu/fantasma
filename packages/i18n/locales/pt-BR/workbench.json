@@ -1925,6 +1925,20 @@
         "twistView": "Aproxime dos olhos enquanto dois faróis aparecem no reflexo.",
         "twistLine": "Já chegou."
       },
+      "tracks": {
+        "needsMedia": "Adicione uma imagem ou um vídeo a cada cena para editar a linha do tempo.",
+        "hint": "Arraste cenas para reordenar, arraste as bordas para cortar ou selecione uma faixa para editar.",
+        "earlier": "Mover cena para antes",
+        "later": "Mover cena para depois",
+        "inherit": "Padrão do projeto",
+        "mute": "Silenciar esta narração",
+        "muted": "Narração silenciada",
+        "pending": "Gere esta narração no storyboard para ouvi-la aqui.",
+        "voiceOff": "Ative a narração por IA nas configurações do projeto para editar esta faixa.",
+        "follow": "Usar texto da narração",
+        "musicStart": "Iniciar música em",
+        "addMusic": "Adicione uma faixa em Música de fundo nas configurações do projeto."
+      },
       "board": {
         "play": "Reproduzir storyboard",
         "title": "Storyboard",

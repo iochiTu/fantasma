@@ -30,7 +30,7 @@ import {
     mcpCancelGeneration, mcpDraftShort, mcpGenerateImage, mcpGenerateSpeech, mcpGenerateVideo, mcpGetGeneration,
     mcpRenderVideo, mcpUploadAudio,
 } from "./mcp-client";
-import { resolveStyleHint, scriptProblem, shotCharacters, shotVisualPrompt, shotVoiceId, voiceForShot, type ScriptProblem } from "./script";
+import { resolveStyleHint, scriptProblem, shotCharacters, shotSeconds, shotVisualPrompt, shotVoiceId, voiceForShot, type ScriptProblem } from "./script";
 import { recordShotMedia } from "./shot-takes";
 import {
     newShortShot, patchShortProject, readShortProject, type ShortCharacter, type ShortProject, type ShortProjectShot, type ShortRenderRecord,
@@ -166,7 +166,7 @@ export async function checkShotReferences(project: ShortProject, shots: ShortPro
 
 export function needsSpeech(project: ShortProject, shot: ShortProjectShot) {
     const id = shotVoiceId(shot, project);
-    return project.voiceoverEnabled && Boolean(shot.caption.trim()) && (!id || (useAssetStore.getState().hydrated && !libraryAsset(id)));
+    return project.voiceoverEnabled && !shot.voiceMuted && Boolean(shot.caption.trim()) && (!id || (useAssetStore.getState().hydrated && !libraryAsset(id)));
 }
 
 export function lineCredits(project: ShortProject, shot: ShortProjectShot, model?: ModelCatalogEntry) {
@@ -183,11 +183,11 @@ function stillSeconds(shot: ShortProjectShot, voiced: boolean) {
 export function plannedSeconds(project: ShortProject) {
     const model = !isShortsOwnKey() && cloudShortModels(project).video;
     return renderTimeline(
-        project.shots.map((_, index) => ({ crossfade: index > 0 && project.crossfadeEnabled ? true : undefined })),
+        project.shots.map((shot) => ({ crossfade: shot.crossfade ?? project.crossfadeEnabled })),
         project.shots.map((shot) => {
-            const voice = project.voiceoverEnabled && shotVoiceId(shot, project);
+            const voice = project.voiceoverEnabled && !shot.voiceMuted && shotVoiceId(shot, project);
             if (shot.visualKind === "image") return stillSeconds(shot, Boolean(voice && libraryAsset(voice)));
-            if (shot.localAssetId) return fileDurationSec(libraryAsset(shot.localAssetId)) ?? shot.durationSec;
+            if (shot.localAssetId) return shotSeconds(shot, fileDurationSec(libraryAsset(shot.localAssetId)));
             return model ? pickVideoDuration(model, shot.durationSec) : snapDuration(shot.durationSec, FALLBACK_CLIP_SECONDS);
         }),
     ).durationSec;
@@ -693,16 +693,19 @@ export function shortPlayback(project: ShortProject) {
     const clips = readyShots.map((shot, index) => {
         const asset = libraryAsset(shot.localAssetId!)!;
         const isImage = asset.kind === "image";
-        const voice = project.voiceoverEnabled ? shotVoiceId(shot, project) : undefined;
+        const voice = project.voiceoverEnabled && !shot.voiceMuted ? shotVoiceId(shot, project) : undefined;
         const voiceId = voice && libraryAsset(voice) ? voice : undefined;
         const durationSec = isImage
             ? stillSeconds(shot, Boolean(voiceId))
-            : (fileDurationSec(asset) ?? shot.durationSec);
-        const crossfade = index > 0 && project.crossfadeEnabled ? true : undefined;
-        captionInput.push({ durationSec, caption: shot.caption, crossfade });
-        return isImage
-            ? { assetId: shot.localAssetId!, durationSec, motion: shot.motion, ...(voiceId ? { voiceAssetId: voiceId } : {}), ...(crossfade ? { crossfade } : {}) }
-            : { assetId: shot.localAssetId!, ...(voiceId ? { voiceAssetId: voiceId } : {}), ...(crossfade ? { crossfade } : {}) };
+            : shotSeconds(shot, fileDurationSec(asset));
+        const crossfade = index > 0 && (shot.crossfade ?? project.crossfadeEnabled);
+        captionInput.push({ durationSec, caption: shot.subtitle ?? shot.caption, crossfade });
+        return {
+            assetId: shot.localAssetId!,
+            ...(isImage ? { durationSec, motion: shot.motion } : shot.clipTrim),
+            ...(voiceId ? { voiceAssetId: voiceId } : {}),
+            ...(crossfade ? { crossfade } : {}),
+        };
     });
 
     const timeline = renderTimeline(clips, captionInput.map((item) => item.durationSec));
@@ -736,7 +739,7 @@ export async function renderProjectVideo(
         clipAudio: !project.voiceoverEnabled,
         captions,
         ...(project.captionsEnabled ? { captionStyle: project.captionStyle } : {}),
-        ...(hasBgm && project.bgm ? { music: { assetId: project.bgm.assetId, volume: project.bgm.volume, startSec: 0, duck: project.bgm.duck } } : {}),
+        ...(hasBgm && project.bgm ? { music: { assetId: project.bgm.assetId, volume: project.bgm.volume, startSec: project.bgm.startSec ?? 0, duck: project.bgm.duck } } : {}),
     });
 
     const browserSupported = await checkBrowserRenderSupport(renderSize(project.aspectRatio, project.resolution));
@@ -820,7 +823,7 @@ export async function renderProjectVideo(
 
     // Browser cannot encode H.264/AAC here: fall back to Cloud MCP server render when server assets are available.
     const allHaveServerVisuals = readyShots.every((shot) => Boolean(shot.serverAssetId));
-    const allHaveServerVoices = readyShots.every((shot) => !project.voiceoverEnabled || !shotVoiceId(shot, project) || Boolean(shot.voiceServerAssetId));
+    const allHaveServerVoices = readyShots.every((shot, index) => !clips[index]!.voiceAssetId || Boolean(shot.voiceServerAssetId));
     if (ownKey || !allHaveServerVisuals || !allHaveServerVoices) {
         throw new BrowserRenderUnsupportedError();
     }
@@ -841,16 +844,11 @@ export async function renderProjectVideo(
         serverMusicAssetId = uploaded.asset.id;
     }
 
-    const serverClips = readyShots.map((shot, index) => {
-        const clip = clips[index]!;
-        const voiceAssetId = project.voiceoverEnabled && shotVoiceId(shot, project) ? shot.voiceServerAssetId : undefined;
-        return {
-            assetId: shot.serverAssetId!,
-            ...("durationSec" in clip ? { durationSec: clip.durationSec, motion: clip.motion } : {}),
-            ...(voiceAssetId ? { voiceAssetId } : {}),
-            ...(clip.crossfade ? { crossfade: true } : {}),
-        };
-    });
+    const serverClips = clips.map((clip, index) => ({
+        ...clip,
+        assetId: readyShots[index]!.serverAssetId!,
+        voiceAssetId: clip.voiceAssetId ? readyShots[index]!.voiceServerAssetId : undefined,
+    }));
 
     const started = await mcpRenderVideo({
         clips: serverClips,
@@ -859,7 +857,7 @@ export async function renderProjectVideo(
         resolution: project.resolution,
         captions,
         ...(project.captionsEnabled ? { captionStyle: project.captionStyle } : {}),
-        ...(serverMusicAssetId && project.bgm ? { music: { assetId: serverMusicAssetId, volume: project.bgm.volume, startSec: 0, duck: project.bgm.duck } } : {}),
+        ...(serverMusicAssetId && project.bgm ? { music: { assetId: serverMusicAssetId, volume: project.bgm.volume, startSec: project.bgm.startSec ?? 0, duck: project.bgm.duck } } : {}),
         clipAudio: !project.voiceoverEnabled,
         renderOn: "server",
         idempotencyKey: crypto.randomUUID(),

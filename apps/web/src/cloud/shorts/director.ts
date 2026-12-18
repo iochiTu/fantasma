@@ -135,7 +135,7 @@ export function directedShots(project: ShortProject, turn?: DirectorTurn) {
         const fields: Partial<ShortProjectShot> = { prompt, visualKind, durationSec, caption };
         if (voiceChanged) Object.assign(fields, { speakerId: choice.speakerId, voiceProfile: choice.voiceProfile });
         if (promptChanged || visualKind !== before.visualKind || (visualChanged && visualKind === "video")) {
-            Object.assign(fields, { localAssetId: undefined, serverAssetId: undefined, visualJobId: undefined, visualStatus: "idle", visualError: undefined });
+            Object.assign(fields, { localAssetId: undefined, serverAssetId: undefined, clipTrim: undefined, visualJobId: undefined, visualStatus: "idle", visualError: undefined });
         }
         if (speechChanged && !shotVoiceId({ ...before, ...fields }, project)) {
             fields.voiceStatus = "idle";

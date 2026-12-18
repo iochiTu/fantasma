@@ -5,6 +5,10 @@ export function recordShotMedia(before: ShortProjectShot, after: ShortProjectSho
     const audio = before.voiceLocalAssetId !== after.voiceLocalAssetId;
     if (!audio && before.localAssetId === after.localAssetId) return after;
     const takes = [...(before.takes ?? [])];
+    if (before.localAssetId !== after.localAssetId) {
+        const next = takes.find((take) => take.assetId === after.localAssetId);
+        after = { ...after, clipTrim: next?.kind === "video" ? next.clipTrim : undefined };
+    }
     const createdAt = new Date().toISOString();
     for (const shot of [before, after]) {
         const assetId = audio ? shot.voiceLocalAssetId : shot.localAssetId;
@@ -14,7 +18,7 @@ export function recordShotMedia(before: ShortProjectShot, after: ShortProjectSho
             // Remember the final shot timing when leaving an existing take.
             const take = takes[index]!;
             if (shot === before && take.kind !== "audio") {
-                takes[index] = { ...take, durationSec: shot.durationSec, motion: shot.motion, approvedFrame: shot.approvedFrame };
+                takes[index] = { ...take, durationSec: shot.durationSec, motion: shot.motion, clipTrim: shot.clipTrim, approvedFrame: shot.approvedFrame };
             }
             continue;
         }
@@ -24,7 +28,7 @@ export function recordShotMedia(before: ShortProjectShot, after: ShortProjectSho
             serverAssetId: shot.voiceServerAssetId, durationSec: shot.voiceDurationSec,
         } : {
             assetId, createdAt, kind: shot.visualKind, text: shot === after ? prompt ?? "" : "",
-            serverAssetId: shot.serverAssetId, durationSec: shot.durationSec, motion: shot.motion, approvedFrame: shot.approvedFrame,
+            serverAssetId: shot.serverAssetId, durationSec: shot.durationSec, motion: shot.motion, clipTrim: shot.clipTrim, approvedFrame: shot.approvedFrame,
         });
     }
     return { ...after, takes };
