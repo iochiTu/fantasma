@@ -1,6 +1,6 @@
 import {
     MCP_PATH, apiErrorSchema, type AspectRatio, type Asset, type CaptionCue, type CaptionStyle, type GenerationJob,
-    type RenderPlace, type RenderResolution, type ShortDraft, type SpeechVoice, type StillMotion,
+    type AudioCue, type RenderPlace, type RenderResolution, type ShortDraft, type SpeechVoice, type StillMotion,
 } from "@fantasmai/contracts";
 import { t } from "@workbench/lib/i18n";
 import { CloudApiError, cloudFetch } from "../api";
@@ -161,7 +161,8 @@ export function mcpRenderVideo(
         resolution?: RenderResolution;
         captions?: CaptionCue[];
         captionStyle?: CaptionStyle;
-        music?: { assetId: string; volume?: number; startSec?: number; duck?: boolean };
+        music?: { assetId: string; volume?: number; startSec?: number; atSec?: number; duck?: boolean };
+        audioCues?: AudioCue[];
         clipAudio?: boolean;
         renderOn?: RenderPlace;
         idempotencyKey?: string;

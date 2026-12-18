@@ -1,4 +1,4 @@
-import { type AspectRatio, type StoryTimeline, type TimelineEntry } from "@fantasmai/contracts";
+import { type AspectRatio, type AudioCue, type CaptionCue, type StoryTimeline, type TimelineEntry } from "@fantasmai/contracts";
 import { formatDuration } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Loader2, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
@@ -126,13 +126,17 @@ function timecode(time: number) {
     return `${formatDuration(Math.floor(tenths / 10))}.${tenths % 10}`;
 }
 
-export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, musicVolume, musicStartSec = 0, captions, controls, clipAudio = true, duck = true, staticShots, editing }: {
+export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, musicVolume, musicStartSec = 0, musicAtSec = 0,
+    captions, captionCues, audioCues, controls, clipAudio = true, duck = true, staticShots, editing }: {
     timeline: StoryTimeline;
     aspect: AspectRatio;
     keyframesByShot: ReadonlyMap<string, string>;
     musicAssetId?: string;
     musicVolume: number;
     musicStartSec?: number;
+    musicAtSec?: number;
+    audioCues?: AudioCue[];
+    captionCues?: CaptionCue[];
     captions: boolean;
     controls: PreviewControls;
     clipAudio?: boolean;
@@ -147,6 +151,8 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
     const [clipMuted, setClipMuted] = useState(!clipAudio);
     const [activeShotId, setActiveShotId] = useState<string | undefined>(() => entryAt(entries, getTime())?.shotId);
     const [atStart, setAtStart] = useState(() => getTime() === 0);
+    const [cueText, setCueText] = useState("");
+    const players = useRef(new Map<number, HTMLAudioElement>());
 
     const allAssetIds = useMemo(() => [
         ...entries.flatMap((entry) => [
@@ -155,7 +161,8 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
             ...(entry.voiceAssetId ? [entry.voiceAssetId] : []),
         ]),
         ...(musicAssetId ? [musicAssetId] : []),
-    ], [entries, keyframesByShot, musicAssetId]);
+        ...(audioCues ?? []).map((cue) => cue.assetId),
+    ], [entries, keyframesByShot, musicAssetId, audioCues]);
     const urls = useAssetUrls(allAssetIds);
 
     const activeIndex = useMemo(() => {
@@ -206,12 +213,26 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
         if (voiceRef.current && state.voiceUrl) {
             follow(voiceRef.current, offset, state.playing && voiceOn);
         }
+        if (captionCues) setCueText(captionCues.filter((cue) => time >= cue.startSec && time < cue.endSec).map((cue) => cue.text).join("\n"));
+        let foreground = voiceOn;
+        audioCues?.forEach((cue, index) => {
+            const player = players.current.get(index);
+            if (!player) return;
+            const elapsed = time - cue.atSec;
+            if (elapsed < 0 || elapsed >= player.duration || !cue.volume) {
+                if (!player.paused) player.pause();
+                return;
+            }
+            foreground = true;
+            player.volume = cue.volume;
+            follow(player, elapsed, state.playing);
+        });
         if (musicRef.current) {
-            musicRef.current.volume = Math.max(0, Math.min(1, state.musicVolume * (duck && voiceOn ? DUCK : 1)));
-            const musicTime = time + musicStartSec;
-            follow(musicRef.current, musicRef.current.duration ? musicTime % musicRef.current.duration : musicTime, state.playing);
+            musicRef.current.volume = Math.max(0, Math.min(1, state.musicVolume * (duck && foreground ? DUCK : 1)));
+            const musicTime = Math.max(0, time - musicAtSec) + musicStartSec;
+            follow(musicRef.current, musicRef.current.duration ? musicTime % musicRef.current.duration : musicTime, state.playing && time >= musicAtSec);
         }
-    }, [duck, staticShots, musicStartSec, displayTime]);
+    }, [duck, staticShots, musicStartSec, musicAtSec, displayTime, audioCues, captionCues]);
 
     // Subscribe to 60fps clock updates without re-rendering React on every tick.
     useEffect(() => {
@@ -225,7 +246,7 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
     }, [playing, clipUrl, stillUrl, voiceUrl, musicUrl, musicVolume, clipMuted, entries, entry?.shotId, getTime, syncMedia]);
 
     const loading = entry && !(clipUrl || stillUrl);
-    const caption = captions && entry?.line ? entry.line : undefined;
+    const caption = captions && (captionCues ? cueText : entry?.line);
 
     return <div className="flex flex-col gap-2">
         <div className={`relative mx-auto w-full overflow-hidden rounded-lg bg-black ${ASPECT_CLASS[aspect]} ${editing || aspect === "16:9" ? "" : "max-h-[60vh] w-auto"}`}
@@ -237,10 +258,13 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
             {loading ? <div className="absolute inset-0 z-20 flex items-center justify-center text-white/70"><Loader2 className="size-6 animate-spin" aria-hidden /></div> : null}
             {!entries.length ? <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/70">{t("cloud.stories.noKeyframes")}</div> : null}
             {caption ? <div className="pointer-events-none absolute inset-x-0 bottom-[6%] z-20 flex justify-center px-[8%]">
-                <span className="rounded bg-black/60 px-2 py-1 text-center text-sm text-white sm:text-base">{caption}</span>
+                <span className="whitespace-pre-line rounded bg-black/60 px-2 py-1 text-center text-sm text-white sm:text-base">{caption}</span>
             </div> : null}
         </div>
         {/* Active audio tracks */}
+        {audioCues?.map((cue, index) => <audio key={`${cue.assetId}:${index}`} src={urls.get(cue.assetId)} preload="auto"
+            ref={(player) => { if (player) players.current.set(index, player); else players.current.delete(index); }}
+            onLoadedMetadata={() => syncMedia(getTime())} className="hidden" />)}
         {voiceUrl ? <audio ref={voiceRef} src={voiceUrl} preload="auto" onLoadedMetadata={() => syncMedia(getTime())} className="hidden" /> : null}
         {musicUrl ? <audio ref={musicRef} src={musicUrl} preload="auto" loop onLoadedMetadata={() => syncMedia(getTime())} className="hidden" /> : null}
         {/* Preload the upcoming shot's clip and voice line offscreen so cuts play seamlessly without stalls */}

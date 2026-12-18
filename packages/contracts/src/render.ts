@@ -116,6 +116,14 @@ export const captionStyleSchema = z.object({
 export type CaptionStyle = z.infer<typeof captionStyleSchema>;
 export type CaptionStyleInput = z.input<typeof captionStyleSchema>;
 
+/** One-shot audio on the finished timeline, independent of shot boundaries. */
+export const audioCueSchema = z.object({
+    assetId: assetIdSchema,
+    atSec: seconds,
+    volume: z.number().min(0).max(1),
+});
+export type AudioCue = z.infer<typeof audioCueSchema>;
+
 export const musicBedSchema = z.object({
     /** An audio asset (uploaded MP3, M4A, WAV, AAC or Ogg). It loops if it is shorter than the video. */
     assetId: assetIdSchema,
@@ -123,6 +131,7 @@ export const musicBedSchema = z.object({
     volume: z.number().min(0).max(1).default(0.25),
     /** Where in the track to start, in seconds. */
     startSec: seconds.default(0),
+    atSec: seconds.optional(),
     /** Turn the music down while the clips' own sound (a voice line) plays, and back up in between. */
     duck: z.boolean().default(false),
 });
@@ -149,6 +158,7 @@ export const renderRequestSchema = z.object({
     captions: z.array(captionCueSchema).max(RENDER_LIMITS.captions).default([]),
     captionStyle: captionStyleSchema.optional(),
     music: musicBedSchema.optional(),
+    audioCues: z.array(audioCueSchema).optional(),
     /** Send a push notification to the user's phones when the job finishes (the phone sets this for jobs worth waiting for). */
     notify: z.boolean().optional(),
     /** Where to render it. Left out: `auto` for an API key or connected app, `server` for the user's own session. */
@@ -158,11 +168,12 @@ export type RenderRequest = z.infer<typeof renderRequestSchema>;
 export type RenderRequestInput = z.input<typeof renderRequestSchema>;
 
 /** Every asset a render reads (clips, then voice lines, then music), without repeats. Becomes the result's lineage. */
-export function renderAssetIds(request: Pick<RenderRequest, "clips" | "music">): string[] {
+export function renderAssetIds(request: Pick<RenderRequest, "clips" | "music" | "audioCues">): string[] {
     return [...new Set([
         ...request.clips.map((clip) => clip.assetId),
         ...request.clips.flatMap((clip) => (clip.voiceAssetId ? [clip.voiceAssetId] : [])),
         ...(request.music ? [request.music.assetId] : []),
+        ...(request.audioCues ?? []).map((cue) => cue.assetId),
     ])];
 }
 

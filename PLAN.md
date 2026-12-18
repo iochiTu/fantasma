@@ -372,10 +372,13 @@ The five additional formats target 30 seconds each. [Kling’s storyboard contro
 | Voice | Review recorded lines, check for narration longer than its clip and mute individual lines. Muted lines skip automatic speech generation. |
 | Captions | Follow narration or override the displayed text per shot. Clear an override to hide the subtitle or restore the link to narration. |
 | Music | Choose a track in Settings, then set its starting position, volume and ducking while previewing the mix. |
+| Effects | Add audio from Assets at the playhead. Layer sounds, move them independently and adjust each gain. |
 
-Voice and captions move with each shot. Left and right arrow keys step through playback in tenths of a second outside text and range inputs. Undo and redo stay within the open edit session. Save applies the cut to the storyboard, estimates and future exports. Cancel discards the draft. Preview approximates dissolves, caption styling and audio mixing.
+Voice and captions follow each shot until dragged or given a timeline start. Detached narration can cross cuts. Set subtitle duration independently or restore shot timing. The music’s timeline position is independent of its source offset. Audio and captions end with the picture. These controls build on [Kling’s use of action sounds and ambience](https://ir.kuaishou.com/news-releases/news-release-details/kuaishou-technology-announces-fourth-quarter-and-full-year-2025/).
 
-Next, validate timing with creators before adding independent track placement, sound effects, lip sync, dubbing, clip extension, selective edits, alternate aspect ratios and batch publishing.
+Left and right arrow keys step through playback in tenths of a second outside text and range inputs. Undo and redo stay within the open edit session. Save applies the cut to the storyboard, estimates and future exports. Cancel discards the draft. Preview approximates dissolves, caption styling and audio mixing.
+
+Next, validate timing with creators and add lip sync, dubbing, clip extension, selective edits, alternate aspect ratios and batch publishing.
 
 **Workspace direction.** Home for discovery, trends and recent work, Create for individual assets, Shorts for automated production, AI Film Studio for advanced Stories and timelines, Canvas for freeform work, Assets for reusable media and identities, and AI Agent for conversational direction. Introduce navigation changes as the workflows mature.
 

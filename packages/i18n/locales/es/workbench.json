@@ -1939,6 +1939,16 @@
         "musicStart": "Empezar música en",
         "addMusic": "Añade una pista en Música de fondo en los ajustes del proyecto."
       },
+      "mix": {
+        "effects": "Efectos",
+        "position": "Inicio en la línea de tiempo",
+        "duration": "Duración del subtítulo",
+        "volume": "Volumen del efecto",
+        "outside": "Empieza después del final del vídeo. Adelántalo para incluirlo.",
+        "add": "Añadir audio en el cursor",
+        "empty": "Importa audio a Recursos primero",
+        "link": "Seguir el tiempo del plano"
+      },
       "board": {
         "play": "Reproducir guion gráfico",
         "title": "Guion gráfico",

@@ -228,6 +228,11 @@ export class JobService {
                 else if (voice.kind !== "audio") add(`clips.${index}.voiceAssetId`, "not_audio");
             }
         });
+        request.audioCues?.forEach((cue, index) => {
+            const asset = found.get(cue.assetId);
+            if (!asset) add(`audioCues.${index}.assetId`, "not_found");
+            else if (asset.kind !== "audio") add(`audioCues.${index}.assetId`, "not_audio");
+        });
         if (request.music) {
             const asset = found.get(request.music.assetId);
             if (!asset) add("music.assetId", "not_found");

@@ -237,7 +237,8 @@ export type FinalSpec = {
     durationSec: number;
     /** An ASS file to burn in. */
     captions?: string;
-    music?: { input: string; startSec: number; volume: number; duck?: boolean };
+    music?: { input: string; startSec: number; atSec?: number; volume: number; duck?: boolean };
+    audioCues?: { input: string; atSec: number; volume: number }[];
     output: string;
     /**
      * "measure": only measure the mix's loudness (no picture, nothing written; read it with parseLoudness). A number: the
@@ -253,26 +254,35 @@ export type FinalSpec = {
  * fails on silence). Encoded once more as H.264/AAC with the index up front, so it plays while it
  * downloads.
  */
-export function finalArgs({ list, durationSec, captions, music, output, level }: FinalSpec): string[] {
+export function finalArgs({ list, durationSec, captions, music, audioCues = [], output, level }: FinalSpec): string[] {
     const duration = ffSeconds(durationSec);
     const video = captions ? `[0:v]subtitles=filename=${captions}[v]` : "[0:v]null[v]";
     const LEVEL = level === "measure"
         ? `loudnorm=I=${LOUDNESS_LUFS}:TP=${TRUE_PEAK_DB}:LRA=11:print_format=json`
         : typeof level === "number" && level !== 0 ? `volume=${level.toFixed(2)}dB` : "anull";
-    let sound = `[0:a]${LEVEL}[a]`;
+    const delay = (at: number) => at ? `,adelay=${Math.round(at * 1000)}:all=1` : "";
+    const cues = audioCues.filter((cue) => cue.atSec < durationSec && cue.volume);
+    const foreground = cues.length ? "[foreground]" : "[0:a]";
+    const positioned = cues.length ? cues.map((cue, i) =>
+        `[${i + (music ? 2 : 1)}:a]${AUDIO_FORMAT},asetpts=PTS-STARTPTS,volume=${cue.volume.toFixed(3)}${delay(cue.atSec)}[cue${i}];`
+    ).join("") + `[0:a]${cues.map((_, i) => `[cue${i}]`).join("")}amix=inputs=${cues.length + 1}:duration=first:dropout_transition=0:normalize=0[foreground];` : "";
+    let sound = `${foreground}${LEVEL}[a]`;
     if (music) {
-        const fade = Math.min(2, durationSec / 4);
-        const bed = `[1:a]${AUDIO_FORMAT},atrim=duration=${duration},asetpts=PTS-STARTPTS,volume=${music.volume.toFixed(3)},`
-            + `afade=t=in:d=${ffSeconds(Math.min(0.5, fade))},afade=t=out:st=${ffSeconds(Math.max(0, durationSec - fade))}:d=${ffSeconds(fade)}`;
+        const at = music.atSec ?? 0;
+        const fade = Math.min(2, (durationSec - at) / 4);
+        const bed = `[1:a]${AUDIO_FORMAT},atrim=duration=${ffSeconds(durationSec - at)},asetpts=PTS-STARTPTS,volume=${music.volume.toFixed(3)}${delay(at)},`
+            + `afade=t=in:st=${ffSeconds(at)}:d=${ffSeconds(Math.min(0.5, fade))},afade=t=out:st=${ffSeconds(Math.max(0, durationSec - fade))}:d=${ffSeconds(fade)}`;
         sound = music.duck
             // The clips' sound is split: one copy is mixed, the other only drives the compressor on the music.
-            ? `[0:a]asplit=2[clips][key];${bed}[bed];[bed][key]sidechaincompress=threshold=0.015:ratio=8:attack=20:release=400[m];`
+            ? `${foreground}asplit=2[clips][key];${bed}[bed];[bed][key]sidechaincompress=threshold=0.015:ratio=8:attack=20:release=400[m];`
                 + `[clips][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,${LEVEL}[a]`
-            : `${bed}[m];[0:a][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,${LEVEL}[a]`;
+            : `${bed}[m];${foreground}[m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,${LEVEL}[a]`;
     }
+    sound = positioned + sound;
     const inputs = [
         "-f", "concat", "-safe", "0", "-i", list,
         ...(music ? ["-stream_loop", "-1", "-ss", ffSeconds(music.startSec), "-i", music.input] : []),
+        ...cues.flatMap((cue) => ["-i", cue.input]),
     ];
     if (level === "measure") {
         // loudnorm prints its measurement at the info level; nothing else is needed from this run.
@@ -585,7 +595,13 @@ export class FfmpegRenderer implements Renderer {
 
             const final = {
                 list: "segments.txt", durationSec, captions,
-                music: music && request.music ? { input: music.file, startSec: request.music.startSec, volume: request.music.volume, duck: request.music.duck } : undefined,
+                music: music && request.music && (request.music.atSec ?? 0) < durationSec
+                    ? { input: music.file, startSec: request.music.startSec, atSec: request.music.atSec, volume: request.music.volume, duck: request.music.duck } : undefined,
+                audioCues: request.audioCues?.map((cue) => {
+                    const audio = files.get(cue.assetId);
+                    if (!audio?.probe.hasAudio) throw new RenderError("the audio cue has no sound");
+                    return { input: audio.file, atSec: cue.atSec, volume: cue.volume };
+                }),
                 output: "out.mp4",
             };
             const measured = parseLoudness(await run(this.tools.ffmpeg, finalArgs({ ...final, level: "measure" }), { cwd: dir, signal, stderr: true }));

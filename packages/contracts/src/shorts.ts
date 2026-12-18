@@ -205,7 +205,7 @@ export function mockShortDraft(request: ShortDraftRequest, durations: readonly n
 }
 
 /** Captions positioned on the finished render timeline, accounting for crossfade overlaps between clips. */
-export function shortTimelineCaptions(clips: readonly { durationSec: number; caption: string; crossfade?: boolean }[]): CaptionCue[] {
+export function shortTimelineCaptions(clips: readonly { durationSec: number; caption: string; crossfade?: boolean; captionAtSec?: number; captionSec?: number }[]): CaptionCue[] {
     if (!clips.length) return [];
     const timeline = renderTimeline(
         clips.map((clip) => ({ crossfade: clip.crossfade })),
@@ -220,7 +220,10 @@ export function shortTimelineCaptions(clips: readonly { durationSec: number; cap
         const clipEnd = clipStart + duration;
         const text = clips[index]!.caption.trim();
         if (text && duration > 0.4) {
-            cues.push({ text, startSec: round(clipStart + 0.1), endSec: round(clipEnd - 0.15) });
+            const at = clips[index]!.captionAtSec ?? clipStart + 0.1;
+            const startSec = round(at);
+            const endSec = round(Math.min(timeline.durationSec, at + (clips[index]!.captionSec ?? duration - 0.25)));
+            if (endSec > startSec) cues.push({ text, startSec, endSec });
         }
         start = clipEnd;
     }

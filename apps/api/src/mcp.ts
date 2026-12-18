@@ -1,7 +1,7 @@
 import { logger } from "./log";
 import {
     DEFAULT_SPEECH_VOICE, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, SHORT_LIMITS, SPEECH_MAX_CHARS, SPEECH_VOICES, STILL_MOTIONS, STORY_LIMITS,
-    aspectRatioSchema, captionStyleSchema, estimateCredits, generationRequestSchema, idempotencyKeySchema, renderPlaceSchema, requestIssues, speechVoiceSchema, type GenerationRequest,
+    aspectRatioSchema, audioCueSchema, captionStyleSchema, estimateCredits, generationRequestSchema, idempotencyKeySchema, renderPlaceSchema, requestIssues, speechVoiceSchema, type GenerationRequest,
 } from "@fantasmai/contracts";
 import type { I18n } from "@fantasmai/i18n";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -263,10 +263,12 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
                 endSec: z.number().positive(),
             })).max(RENDER_LIMITS.captions).optional().describe("Captions on the finished video's timeline (seconds from its start). \\n breaks a line."),
             captionStyle: captionStyleSchema.optional().describe("Subtitle styling: position (bottom, center, top), size (small, medium, large), text color and outlineColor (#RRGGBB)."),
+            audioCues: z.array(audioCueSchema).optional().describe("Audio assets at absolute times in the finished video. Each plays once."),
             music: z.object({
                 assetId: assetId.describe("An audio asset from upload_audio."),
                 volume: z.number().min(0).max(1).optional().describe("Music level under the clips' sound, 0-1. Default 0.25."),
                 startSec: z.number().nonnegative().optional().describe("Where in the track to start."),
+                atSec: z.number().nonnegative().optional().describe("Where on the video timeline to start the music."),
                 duck: z.boolean().optional().describe("Lower the music automatically while clips' voiceovers or sound play."),
             }).optional(),
             clipAudio: z.boolean().optional().describe("Keep each clip's own sound. Default true."),

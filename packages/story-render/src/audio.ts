@@ -178,7 +178,21 @@ export async function mixAudio(
         }
     }
 
-    if (request.music) {
+    for (const cue of request.audioCues ?? []) {
+        signal.throwIfAborted();
+        if (cue.atSec >= schedule.durationSec || !cue.volume) continue;
+        const buffer = await loadAudio(cue.assetId, false);
+        if (!buffer) throw new Error("Audio cue unavailable");
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        const gain = ctx.createGain();
+        gain.gain.value = cue.volume;
+        source.connect(gain).connect(ctx.destination);
+        source.start(cue.atSec);
+        foregroundIntervals.push({ startSec: cue.atSec, endSec: Math.min(schedule.durationSec, cue.atSec + buffer.duration) });
+    }
+
+    if (request.music && (request.music.atSec ?? 0) < schedule.durationSec) {
         const musicBuf = await loadAudio(request.music.assetId, false);
         if (musicBuf && musicBuf.duration > 0.01) {
             const musicSrc = ctx.createBufferSource();
@@ -188,12 +202,13 @@ export async function mixAudio(
             musicSrc.loopEnd = musicBuf.duration;
 
             const volumeGain = ctx.createGain();
-            const fade = Math.min(2, schedule.durationSec / 4);
+            const at = request.music.atSec ?? 0;
+            const fade = Math.min(2, (schedule.durationSec - at) / 4);
             const fadeIn = Math.min(0.5, fade);
             const vol = request.music.volume;
             if (fadeIn > 0.005) {
-                volumeGain.gain.setValueAtTime(0, 0);
-                volumeGain.gain.linearRampToValueAtTime(vol, fadeIn);
+                volumeGain.gain.setValueAtTime(0, at);
+                volumeGain.gain.linearRampToValueAtTime(vol, at + fadeIn);
             } else {
                 volumeGain.gain.setValueAtTime(vol, 0);
             }
@@ -214,7 +229,7 @@ export async function mixAudio(
                 musicSrc.connect(volumeGain);
             }
             volumeGain.connect(ctx.destination);
-            musicSrc.start(0, request.music.startSec % musicBuf.duration, schedule.durationSec);
+            musicSrc.start(at, request.music.startSec % musicBuf.duration, schedule.durationSec - at);
         }
     }
 

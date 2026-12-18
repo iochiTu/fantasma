@@ -1939,6 +1939,16 @@
         "musicStart": "Iniciar música em",
         "addMusic": "Adicione uma faixa em Música de fundo nas configurações do projeto."
       },
+      "mix": {
+        "effects": "Efeitos",
+        "position": "Início na linha do tempo",
+        "duration": "Duração da legenda",
+        "volume": "Volume do efeito",
+        "outside": "Começa após o fim do vídeo. Antecipe o início para incluir na exportação.",
+        "add": "Adicionar áudio no cursor",
+        "empty": "Importe áudio para os recursos primeiro",
+        "link": "Seguir tempo da cena"
+      },
       "board": {
         "play": "Reproduzir storyboard",
         "title": "Storyboard",

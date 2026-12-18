@@ -1,4 +1,4 @@
-import type { AspectRatio, CaptionStyle, ClipTrim, RenderResolution, SpeechVoice, StillMotion } from "@fantasmai/contracts";
+import type { AspectRatio, AudioCue, CaptionStyle, ClipTrim, RenderResolution, SpeechVoice, StillMotion } from "@fantasmai/contracts";
 import { useEffect, useSyncExternalStore } from "react";
 
 export const SHORTS_DATABASE = "fantasmai-shorts";
@@ -30,6 +30,9 @@ export type ShortProjectShot = {
     caption: string;
     /** Undefined follows narration. An empty override hides this subtitle. */
     subtitle?: string;
+    captionAtSec?: number;
+    captionSec?: number;
+    voiceAtSec?: number;
     voiceMuted?: boolean;
     crossfade?: boolean;
     clipTrim?: ClipTrim;
@@ -109,7 +112,8 @@ export type ShortProject = {
     crossfadeEnabled: boolean;
     captionsEnabled: boolean;
     captionStyle: CaptionStyle;
-    bgm?: { assetId: string; title: string; volume: number; duck: boolean; startSec?: number };
+    bgm?: { assetId: string; title: string; volume: number; duck: boolean; startSec?: number; atSec?: number };
+    effects?: (AudioCue & { id: string; title: string; durationSec?: number })[];
     shots: ShortProjectShot[];
     renders: ShortRenderRecord[];
     createdAt: string;

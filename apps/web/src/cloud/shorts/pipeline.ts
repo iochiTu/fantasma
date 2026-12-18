@@ -2,7 +2,7 @@ import {
     FALLBACK_CLIP_SECONDS, RENDER_LIMITS, browserRenderSettleResponseSchema, browserRenderStartResponseSchema,
     estimateCredits, generationRequestSchema, isFinishedStatus, parseShortDraft, renderCredits, renderRequestSchema, renderSize, requestIssues,
     renderTimeline, sheetPrompt, shortDraftPrompt, shortTimelineCaptions, snapDuration, storyImageModel, storySpeechModel, storyVideoModel, styleBibleSchema,
-    type AspectRatio, type GenerationJob, type ModelCatalogEntry, type RenderResolution,
+    type AspectRatio, type AudioCue, type GenerationJob, type ModelCatalogEntry, type RenderResolution,
 } from "@fantasmai/contracts";
 import type { CanvasAssetInput } from "@infinite-canvas/plugin-sdk";
 import { t } from "@workbench/lib/i18n";
@@ -177,7 +177,7 @@ export function lineCredits(project: ShortProject, shot: ShortProjectShot, model
 }
 
 function stillSeconds(shot: ShortProjectShot, voiced: boolean) {
-    return Math.min(60, Math.max(1, shot.durationSec, voiced && shot.voiceDurationSec ? Math.ceil(shot.voiceDurationSec + 0.4) : 0));
+    return Math.min(60, Math.max(1, shot.durationSec, voiced && shot.voiceAtSec === undefined && shot.voiceDurationSec ? Math.ceil(shot.voiceDurationSec + 0.4) : 0));
 }
 
 export function plannedSeconds(project: ShortProject) {
@@ -689,7 +689,9 @@ export function shortPlayback(project: ShortProject) {
     const readyShots = project.shots.filter((shot) => shot.localAssetId);
     if (readyShots.some((shot) => !libraryAsset(shot.localAssetId!))) return null;
 
-    const captionInput: Array<{ durationSec: number; caption: string; crossfade?: boolean }> = [];
+    const captionInput: Parameters<typeof shortTimelineCaptions>[0][number][] = [];
+    const audioCues: AudioCue[] = [];
+    const voices = new Map<string, string>();
     const clips = readyShots.map((shot, index) => {
         const asset = libraryAsset(shot.localAssetId!)!;
         const isImage = asset.kind === "image";
@@ -699,17 +701,25 @@ export function shortPlayback(project: ShortProject) {
             ? stillSeconds(shot, Boolean(voiceId))
             : shotSeconds(shot, fileDurationSec(asset));
         const crossfade = index > 0 && (shot.crossfade ?? project.crossfadeEnabled);
-        captionInput.push({ durationSec, caption: shot.subtitle ?? shot.caption, crossfade });
+        if (voiceId) {
+            voices.set(shot.id, voiceId);
+            if (shot.voiceAtSec !== undefined) audioCues.push({ assetId: voiceId, atSec: shot.voiceAtSec, volume: 1 });
+        }
+        captionInput.push({ durationSec, caption: shot.subtitle ?? shot.caption, crossfade, captionAtSec: shot.captionAtSec, captionSec: shot.captionSec });
         return {
             assetId: shot.localAssetId!,
             ...(isImage ? { durationSec, motion: shot.motion } : shot.clipTrim),
-            ...(voiceId ? { voiceAssetId: voiceId } : {}),
+            ...(voiceId && shot.voiceAtSec === undefined ? { voiceAssetId: voiceId } : {}),
             ...(crossfade ? { crossfade } : {}),
         };
     });
 
     const timeline = renderTimeline(clips, captionInput.map((item) => item.durationSec));
-    return { readyShots, clips, captionInput, timeline };
+    for (const { assetId, atSec, volume } of project.effects ?? []) {
+        audioCues.push({ assetId, atSec, volume });
+    }
+    const captions = project.captionsEnabled ? shortTimelineCaptions(captionInput) : [];
+    return { readyShots, clips, captions, audioCues, voices, timeline };
 }
 
 export async function renderProjectVideo(
@@ -721,9 +731,9 @@ export async function renderProjectVideo(
     await whenFilesLoaded();
     const playback = shortPlayback(project);
     if (!playback) throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
-    const { readyShots, clips, captionInput, timeline } = playback;
+    const { readyShots, clips, captions, audioCues, timeline } = playback;
+    if (audioCues.some((cue) => !libraryAsset(cue.assetId))) throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
     if (!readyShots.length) throw new Error(t("workbench:cloud.shorts.errors.noVisuals"));
-    const captions = project.captionsEnabled ? shortTimelineCaptions(captionInput) : [];
     if (timeline.durationSec > RENDER_LIMITS.maxDurationSec) {
         throw new Error(t("workbench:cloud.shorts.errors.tooLong", { max: RENDER_LIMITS.maxDurationSec }));
     }
@@ -736,10 +746,11 @@ export async function renderProjectVideo(
         aspectRatio: project.aspectRatio,
         resolution: project.resolution,
         clips,
+        audioCues,
         clipAudio: !project.voiceoverEnabled,
         captions,
         ...(project.captionsEnabled ? { captionStyle: project.captionStyle } : {}),
-        ...(hasBgm && project.bgm ? { music: { assetId: project.bgm.assetId, volume: project.bgm.volume, startSec: project.bgm.startSec ?? 0, duck: project.bgm.duck } } : {}),
+        ...(hasBgm && project.bgm ? { music: { assetId: project.bgm.assetId, volume: project.bgm.volume, startSec: project.bgm.startSec ?? 0, atSec: project.bgm.atSec, duck: project.bgm.duck } } : {}),
     });
 
     const browserSupported = await checkBrowserRenderSupport(renderSize(project.aspectRatio, project.resolution));
@@ -836,13 +847,22 @@ export async function renderProjectVideo(
         mcpTool: "render_video",
     });
 
-    let serverMusicAssetId: string | undefined;
-    if (hasBgm && project.bgm) {
-        const bgmBlob = await readFile(project.bgm.assetId, signal);
+    const serverAudio = new Map<string, string>();
+    for (const shot of readyShots) {
+        if (shot.voiceLocalAssetId && shot.voiceServerAssetId) serverAudio.set(shot.voiceLocalAssetId, shot.voiceServerAssetId);
+    }
+    async function uploadAudio(id: string) {
+        const existing = serverAudio.get(id);
+        if (existing) return existing;
+        const bgmBlob = await readFile(id, signal);
         if (bgmBlob.size > MAX_UPLOAD_AUDIO_BYTES) throw new Error(t("workbench:cloud.shorts.errors.bgmTooLarge"));
         const uploaded = await mcpUploadAudio({ data: `data:${bgmBlob.type || "audio/mpeg"};base64,${await blobToBase64(bgmBlob)}` }, signal);
-        serverMusicAssetId = uploaded.asset.id;
+        serverAudio.set(id, uploaded.asset.id);
+        return uploaded.asset.id;
     }
+    const serverMusicAssetId = request.music && await uploadAudio(request.music.assetId);
+    const serverCues: AudioCue[] = [];
+    for (const cue of audioCues) serverCues.push({ ...cue, assetId: await uploadAudio(cue.assetId) });
 
     const serverClips = clips.map((clip, index) => ({
         ...clip,
@@ -852,12 +872,13 @@ export async function renderProjectVideo(
 
     const started = await mcpRenderVideo({
         clips: serverClips,
+        audioCues: serverCues,
         title,
         aspectRatio: project.aspectRatio,
         resolution: project.resolution,
         captions,
         ...(project.captionsEnabled ? { captionStyle: project.captionStyle } : {}),
-        ...(serverMusicAssetId && project.bgm ? { music: { assetId: serverMusicAssetId, volume: project.bgm.volume, startSec: project.bgm.startSec ?? 0, duck: project.bgm.duck } } : {}),
+        ...(serverMusicAssetId && request.music ? { music: { ...request.music, assetId: serverMusicAssetId } } : {}),
         clipAudio: !project.voiceoverEnabled,
         renderOn: "server",
         idempotencyKey: crypto.randomUUID(),

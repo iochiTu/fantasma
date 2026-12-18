@@ -176,17 +176,22 @@ function PlayheadLine({ controls, scale, scroller }: { controls: PreviewControls
     return <span ref={lineRef} className="pointer-events-none absolute top-0 bottom-2 z-20 w-px bg-destructive" style={{ left: controls.getTime() * scale }} aria-hidden />;
 }
 
-type TrackShot = Pick<Shot, "id" | "clipSec" | "keyframeAssetId"> & { narration?: string };
+type TrackShot = Pick<Shot, "id" | "clipSec" | "keyframeAssetId"> & {
+    narration?: string; voiceAtSec?: number; captionAtSec?: number; captionSec?: number;
+};
+type CueLane = "voice" | "captions" | "music" | "effects";
 
-export function Tracks({ shots: sources, captions, musicVolume, timeline, labels, selected, onSelect, onInspect, onInlineTrim, onReorder, controls }: {
+export function Tracks({ shots: sources, captions, musicVolume, musicAtSec = 0, effects, timeline, labels, selected, onSelect, onCue, onInlineTrim, onReorder, controls }: {
     shots: readonly TrackShot[];
     captions: boolean;
     musicVolume?: number;
+    musicAtSec?: number;
+    effects?: readonly { id: string; title: string; atSec: number; durationSec?: number }[];
     timeline: StoryTimeline;
     labels: Labels;
     selected?: string;
     onSelect: (entry: TimelineEntry) => void;
-    onInspect?: (entry: TimelineEntry, lane: "voice" | "captions" | "music") => void;
+    onCue?: (lane: CueLane, id: string, atSec?: number) => void;
     onInlineTrim: (shotId: string, trim: { startSec: number; endSec: number } | null) => void;
     onReorder: (fromShotId: string, toShotId: string) => void;
     controls: PreviewControls;
@@ -219,9 +224,9 @@ export function Tracks({ shots: sources, captions, musicVolume, timeline, labels
         event.currentTarget.setPointerCapture(event.pointerId);
         seekClientX(event.clientX);
         const lane = event.currentTarget.dataset.lane;
-        if (onInspect && (lane === "voice" || lane === "captions" || lane === "music")) {
+        if (onCue && (lane === "voice" || lane === "captions" || lane === "music" || lane === "effects")) {
             const entry = entryAt(timeline.entries, controls.getTime());
-            if (entry) onInspect(entry, lane);
+            if (entry) onCue(lane, lane === "effects" ? "" : entry.shotId);
         }
     };
     const moveScrub = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -275,6 +280,33 @@ export function Tracks({ shots: sources, captions, musicVolume, timeline, labels
     };
 
     const place = (start: number, seconds: number) => ({ left: start * scale, width: Math.max(2, seconds * scale) });
+    const cueProps = (lane: CueLane, id: string, at: number, seconds: number) => ({
+        style: place(at, Math.min(seconds, timeline.durationSec - at)),
+        onPointerDown: onCue ? (event: React.PointerEvent<HTMLSpanElement>) => {
+            if (event.button !== 0) return;
+            event.stopPropagation();
+            const block = event.currentTarget;
+            block.setPointerCapture(event.pointerId);
+            const origin = event.clientX;
+            const position = (x: number) => Math.max(0, Math.min(timeline.durationSec - 0.1, Math.round((at + (x - origin) / scale) * 10) / 10));
+            const move = (e: PointerEvent) => { block.style.left = `${position(e.clientX) * scale}px`; };
+            const finish = (e: PointerEvent) => {
+                block.removeEventListener("pointermove", move);
+                block.removeEventListener("pointerup", finish);
+                block.removeEventListener("pointercancel", finish);
+                block.style.left = `${at * scale}px`;
+                if (e.type === "pointercancel") return;
+                const moved = e.clientX !== origin && position(e.clientX) !== position(origin);
+                if (moved) controls.seek(position(e.clientX));
+                else seekClientX(e.clientX);
+                onCue(lane, id, moved ? position(e.clientX) : undefined);
+            };
+            block.addEventListener("pointermove", move);
+            block.addEventListener("pointerup", finish);
+            block.addEventListener("pointercancel", finish);
+        } : undefined,
+    });
+    const cueClass = `absolute top-2 bottom-2 overflow-hidden rounded text-[10px] leading-8 ${onCue ? "touch-none cursor-grab active:cursor-grabbing active:z-10" : "pointer-events-none"}`;
 
     return <section className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3" aria-label={t("cloud.stories.timeline.tracks")}>
         <div className="flex items-center justify-between gap-2">
@@ -290,6 +322,7 @@ export function Tracks({ shots: sources, captions, musicVolume, timeline, labels
             <div className="flex w-20 shrink-0 flex-col pt-5 text-xs text-muted-foreground">
                 {[t("cloud.stories.timeline.video"), t("cloud.stories.timeline.voice"), t("cloud.stories.timeline.captions"), t("cloud.stories.timeline.music")].map((name) =>
                     <span key={name} className="flex h-12 items-center">{name}</span>)}
+                {effects && <span className="flex h-12 items-center">{t("cloud.shorts.mix.effects")}</span>}
             </div>
             <div ref={scroller} className="min-w-0 flex-1 overflow-x-auto pb-2">
                 <div ref={trackGridRef} className="relative select-none" style={{ width }}>
@@ -355,11 +388,14 @@ export function Tracks({ shots: sources, captions, musicVolume, timeline, labels
                         })}
                     </div>
                     <div data-lane="voice" className={LANE} onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
-                        {timeline.entries.filter((entry) => entry.voiceAssetId).map((entry) => {
+                        {timeline.entries.filter((entry) => entry.voiceAssetId || shots.get(entry.shotId)?.voiceAtSec !== undefined).map((entry) => {
                             const spoken = entry.voiceSec ?? entry.seconds;
                             const narration = shots.get(entry.shotId)?.narration ?? entry.line;
-                            const over = Math.max(0, spoken - entry.seconds);
-                            return <span key={entry.shotId} className="pointer-events-none absolute top-2 bottom-2 flex overflow-hidden rounded bg-sky-500/25" style={place(entry.startSec, Math.min(spoken, entry.seconds))}
+                            const at = shots.get(entry.shotId)?.voiceAtSec;
+                            const available = at === undefined ? entry.seconds : timeline.durationSec - at;
+                            const over = Math.max(0, spoken - available);
+                            return <span key={entry.shotId} className={`${cueClass} flex bg-sky-500/25`}
+                                {...cueProps("voice", entry.shotId, at ?? entry.startSec, Math.min(spoken, available))}
                                 title={over ? t("cloud.stories.timeline.lineCut", { seconds: formatNumber(i18n.language, over, { style: "unit", unit: "second", unitDisplay: "short", maximumFractionDigits: 1 }) }) : narration}>
                                 <span className="truncate px-1.5 text-[10px] leading-8">{narration}</span>
                                 {over ? <span className="absolute inset-y-0 right-0 w-1 bg-destructive" aria-hidden /> : null}
@@ -367,15 +403,22 @@ export function Tracks({ shots: sources, captions, musicVolume, timeline, labels
                         })}
                     </div>
                     <div data-lane="captions" className={LANE} onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
-                        {captions ? timeline.entries.filter((entry) => entry.line).map((entry) =>
-                            <span key={entry.shotId} className="pointer-events-none absolute top-2 bottom-2 truncate rounded bg-amber-500/20 px-1.5 text-[10px] leading-8" style={place(entry.startSec, entry.seconds)}>{entry.line}</span>)
+                        {captions ? timeline.entries.filter((entry) => entry.line).map((entry) => {
+                            const shot = shots.get(entry.shotId);
+                            return <span key={entry.shotId} className={`${cueClass} truncate bg-amber-500/20 px-1.5`}
+                                {...cueProps("captions", entry.shotId, shot?.captionAtSec ?? entry.startSec, shot?.captionSec ?? entry.seconds)}>{entry.line}</span>;
+                        })
                             : <span className="pointer-events-none absolute inset-y-2 left-0 flex items-center text-xs text-muted-foreground">{t("cloud.stories.timeline.captionsOff")}</span>}
                     </div>
                     <div data-lane="music" className={LANE} onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
-                        {musicVolume !== undefined ? <span className="pointer-events-none absolute top-2 bottom-2 left-0 rounded bg-emerald-500/20 px-1.5 text-[10px] leading-8" style={{ width: timeline.durationSec * scale }}>
+                        {musicVolume !== undefined ? <span className={`${cueClass} bg-emerald-500/20 px-1.5`} {...cueProps("music", "", musicAtSec, timeline.durationSec)}>
                             {t("cloud.stories.timeline.musicAt", { volume: Math.round(musicVolume * 100) })}
                         </span> : <span className="pointer-events-none absolute inset-y-2 left-0 flex items-center text-xs text-muted-foreground">{t("cloud.stories.timeline.noMusic")}</span>}
                     </div>
+                    {effects && <div data-lane="effects" className={LANE} onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
+                        {effects.map((effect) => <span key={effect.id} title={effect.title} className={`${cueClass} truncate bg-violet-500/25 px-1.5`}
+                            {...cueProps("effects", effect.id, effect.atSec, effect.durationSec ?? timeline.durationSec)}>{effect.title}</span>)}
+                    </div>}
                     <PlayheadLine controls={controls} scale={scale} scroller={scroller} />
                 </div>
             </div>

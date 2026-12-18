@@ -1939,6 +1939,16 @@
         "musicStart": "Start music at",
         "addMusic": "Add a track under Background Music in the project settings."
       },
+      "mix": {
+        "effects": "Effects",
+        "position": "Timeline start",
+        "duration": "Caption duration",
+        "volume": "Effect volume",
+        "outside": "This starts after the video ends. Move it earlier to include it.",
+        "add": "Add audio at playhead",
+        "empty": "Import audio into Assets first",
+        "link": "Follow shot timing"
+      },
       "board": {
         "play": "Preview storyboard",
         "title": "Storyboard",
