@@ -1,7 +1,7 @@
 import { logger } from "./log";
 import {
     DEFAULT_SPEECH_VOICE, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, SHORT_LIMITS, SPEECH_MAX_CHARS, SPEECH_VOICES, STILL_MOTIONS, STORY_LIMITS,
-    aspectRatioSchema, audioCueSchema, captionStyleSchema, estimateCredits, generationRequestSchema, idempotencyKeySchema, renderPlaceSchema, requestIssues, speechVoiceSchema, type GenerationRequest,
+    aspectRatioSchema, audioCueSchema, captionStyleSchema, estimateCredits, frameModeSchema, generationRequestSchema, idempotencyKeySchema, renderPlaceSchema, requestIssues, speechVoiceSchema, type GenerationRequest,
 } from "@fantasmai/contracts";
 import type { I18n } from "@fantasmai/i18n";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -256,6 +256,7 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
             })).min(1).max(RENDER_LIMITS.clips).describe("Video or image assets (e.g. generate_video or generate_image results) in playing order."),
             title: z.string().max(200).optional().describe("Name shown in the library."),
             aspectRatio: aspectRatio.optional().describe("Output frame; clips of another shape get black bars. Default: the first clip's shape."),
+            frameMode: frameModeSchema.optional().describe("How clips of another aspect ratio fit the frame: \"fit\" (black bars, default) or \"fill\" (center crop)."),
             resolution: z.enum(RENDER_RESOLUTIONS).optional().describe("Default 720p."),
             captions: z.array(z.object({
                 text: z.string().min(1).max(300),

@@ -1955,6 +1955,24 @@
         "animateButton": "動画化",
         "useVideo": "アニメーションを使う"
       },
+      "export": {
+        "button": "複数比率で書き出し",
+        "title": "複数のアスペクト比で書き出し",
+        "hint": "ショットを再生成せずに、このタイムラインを各プラットフォーム向けのアスペクト比で書き出します。",
+        "aspectsLabel": "アスペクト比",
+        "use_portrait": "TikTok・Reels・Shorts",
+        "use_landscape": "YouTube・Web",
+        "use_square": "SNS フィード",
+        "framingLabel": "フレーミング",
+        "frame_fill": "画面を埋める（中央切り抜き）",
+        "frame_fit": "全体を表示（黒帯）",
+        "frameHint_fill": "比率が異なるショットを拡大し、中央基準で切り抜いて画面いっぱいに表示します。",
+        "frameHint_fit": "映像全体を残し、比率が異なる部分に黒帯を付けます。",
+        "selectOne": "アスペクト比を 1 つ以上選択してください。",
+        "ownKeyNote": "ブラウザ内でローカルレンダリングされるためクレジットはかかりません。",
+        "start": "{{count}} 種類を書き出す",
+        "finishedToast": "{{count}} 種類の動画を素材に書き出しました。"
+      },
       "board": {
         "play": "絵コンテを再生",
         "title": "絵コンテ",

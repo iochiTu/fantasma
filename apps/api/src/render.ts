@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import {
     AI_GENERATED_TAG, LOUDNESS_LUFS, RENDER_FPS, STILL_ZOOM, TRUE_PEAK_DB, loudnessGainDb, nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize,
-    renderTimeline, type CaptionCue, type CaptionPosition, type CaptionSize, type CaptionStyle, type RenderRequest, type StillMotion,
+    renderTimeline, type CaptionCue, type CaptionPosition, type CaptionSize, type CaptionStyle, type FrameMode, type RenderRequest, type StillMotion,
 } from "@fantasmai/contracts";
 import { CONTENT_TYPE_EXTENSIONS } from "./blobs";
 import type { AssetRow } from "./store";
@@ -107,6 +107,7 @@ export type SegmentSpec = {
     audio: boolean;
     width: number;
     height: number;
+    frameMode?: FrameMode;
     output: string;
     /** The input is an image, held for durationSec and moved like this. */
     still?: StillMotion;
@@ -118,21 +119,26 @@ export type SegmentSpec = {
 const fit = (width: number, height: number) =>
     `scale=${width}:${height}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1`;
 
+/** Fills w×h by scaling up and center-cropping to the exact output size. */
+const fill = (width: number, height: number) =>
+    `scale=${width}:${height}:force_original_aspect_ratio=increase:force_divisible_by=2,crop=${width}:${height},setsar=1`;
+
 /**
- * Step 1, once per clip: trim it (or hold a still), fit it inside the output frame (black bars, never cropped),
+ * Step 1, once per clip: trim it (or hold a still), fit or center-crop it to the output frame,
  * set one frame rate and one audio format, and mix in its voice line, so the segments can be joined without
  * surprises. Each clip gets its own process, which keeps memory flat however many clips there are.
  */
-export function segmentArgs({ input, startSec, durationSec, audio, width, height, output, still, voice }: SegmentSpec): string[] {
+export function segmentArgs({ input, startSec, durationSec, audio, width, height, frameMode, output, still, voice }: SegmentSpec): string[] {
     const duration = ffSeconds(durationSec);
+    const frame = frameMode === "fill" ? fill : fit;
     let video: string;
     if (still === "zoom_in") {
         // The Ken Burns push: zoompan on a picture twice the output size, so the slow zoom doesn't step pixel by pixel.
         const frames = Math.max(1, Math.round(durationSec * RENDER_FPS));
-        video = `[0:v]${fit(width * 2, height * 2)},zoompan=z='1+${STILL_ZOOM}*on/${frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`
+        video = `[0:v]${frame(width * 2, height * 2)},zoompan=z='1+${STILL_ZOOM}*on/${frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`
             + `:d=1:s=${width}x${height}:fps=${RENDER_FPS},setsar=1,format=yuv420p,trim=duration=${duration},setpts=PTS-STARTPTS[v]`;
     } else {
-        video = `[0:v]${fit(width, height)},fps=${RENDER_FPS},format=yuv420p,`
+        video = `[0:v]${frame(width, height)},fps=${RENDER_FPS},format=yuv420p,`
             // A video track a little shorter than its file holds its last frame to the full length (a still, all of it).
             + `tpad=stop_mode=clone:stop_duration=${still ? duration : 1},trim=duration=${duration},setpts=PTS-STARTPTS[v]`;
     }
@@ -566,7 +572,7 @@ export class FfmpegRenderer implements Renderer {
             for (const [index, clip] of clips.entries()) {
                 await run(this.tools.ffmpeg, segmentArgs({
                     input: clip.file, startSec: clip.startSec, durationSec: clip.durationSec,
-                    audio: request.clipAudio && clip.probe.hasAudio, width, height, output: `seg-${index}.mp4`, still: clip.still, voice: clip.voice,
+                    audio: request.clipAudio && clip.probe.hasAudio, width, height, frameMode: request.frameMode, output: `seg-${index}.mp4`, still: clip.still, voice: clip.voice,
                 }), { cwd: dir, signal });
             }
             // Runs of segments that dissolve into each other become one segment each; cuts join as they are.

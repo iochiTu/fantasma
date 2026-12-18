@@ -20,7 +20,7 @@ import { CommercialTemplates } from "./components/commercial-templates";
 import { useFeed } from "./feed";
 import {
     checkShotReferences, draftProjectScript, estimateShortCredits, generateShotVisual, generateShotVoice, isShortsOwnKey,
-    problemMessage, renderProjectVideo, runFullShortPipeline, scriptProblemMessage, type PipelineProgress,
+    problemMessage, renderProjectAspects, renderProjectVideo, runFullShortPipeline, scriptProblemMessage, type PipelineProgress,
 } from "./pipeline";
 import { fillTopic, scriptProblem, topicIsTyped } from "./script";
 import {
@@ -234,6 +234,11 @@ export function ShortsRoute() {
         onRerender={() => void runTask(async (signal) => {
             await renderProjectVideo(project.id, { signal, onProgress: setProgress });
             setProgress({ phase: "done", stepLabel: t("cloud.shorts.steps.done"), progress: 1 });
+        })}
+        onExportAspects={({ aspects, resolution, frameMode }) => void runTask(async (signal) => {
+            await renderProjectAspects(project.id, { aspects, resolution, frameMode, signal, onProgress: setProgress });
+            setProgress({ phase: "done", stepLabel: t("cloud.shorts.steps.done"), progress: 1 });
+            toast.success(t("cloud.shorts.export.finishedToast", { count: aspects.length }), workbenchMessageOptions.success);
         })}
     />;
 

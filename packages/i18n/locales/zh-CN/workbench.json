@@ -1955,6 +1955,24 @@
         "animateButton": "生成动态",
         "useVideo": "采用动态版本"
       },
+      "export": {
+        "button": "多画幅导出",
+        "title": "导出多种画幅",
+        "hint": "无需重新生成镜头，直接将当前时间线导出为适配各平台的多种画幅。",
+        "aspectsLabel": "导出画幅",
+        "use_portrait": "抖音、TikTok、Reels、Shorts",
+        "use_landscape": "YouTube、网页横屏",
+        "use_square": "社交动态方图",
+        "framingLabel": "构图方式",
+        "frame_fill": "铺满（居中裁剪）",
+        "frame_fit": "完整（黑边留白）",
+        "frameHint_fill": "放大并居中裁剪不同比例的画面，无黑边铺满画幅。",
+        "frameHint_fit": "保留完整画面内容，比例不同时上下或左右留黑边。",
+        "selectOne": "请至少选择一种画幅。",
+        "ownKeyNote": "在浏览器本地渲染，不消耗积分。",
+        "start": "导出 {{count}} 种画幅",
+        "finishedToast": "已导出 {{count}} 种画幅成片至素材库。"
+      },
       "board": {
         "play": "播放分镜",
         "title": "分镜预演",

@@ -2,7 +2,7 @@ import {
     FALLBACK_CLIP_SECONDS, RENDER_LIMITS, browserRenderSettleResponseSchema, browserRenderStartResponseSchema,
     estimateCredits, generationRequestSchema, isFinishedStatus, parseShortDraft, renderCredits, renderRequestSchema, renderSize, requestIssues,
     renderTimeline, sheetPrompt, shortDraftPrompt, shortTimelineCaptions, snapDuration, storyImageModel, storySpeechModel, storyVideoModel, styleBibleSchema,
-    type AspectRatio, type AudioCue, type GenerationJob, type ModelCatalogEntry, type RenderResolution,
+    type AspectRatio, type AudioCue, type FrameMode, type GenerationJob, type ModelCatalogEntry, type RenderResolution,
 } from "@fantasmai/contracts";
 import type { CanvasAssetInput } from "@infinite-canvas/plugin-sdk";
 import { t } from "@workbench/lib/i18n";
@@ -955,9 +955,20 @@ export function shortPlayback(project: ShortProject) {
 
 export async function renderProjectVideo(
     projectId: string,
-    { signal, onProgress }: { signal: AbortSignal; onProgress?: (state: PipelineProgress) => void },
+    { signal, onProgress, aspectRatio: overrideAspect, resolution: overrideResolution, frameMode = "fit", progressRange }: {
+        signal: AbortSignal;
+        onProgress?: (state: PipelineProgress) => void;
+        aspectRatio?: AspectRatio;
+        resolution?: RenderResolution;
+        frameMode?: FrameMode;
+        progressRange?: [number, number];
+    },
 ): Promise<{ project: ShortProject; record: ShortRenderRecord }> {
     const project = await requireProject(projectId);
+    const aspectRatio = overrideAspect ?? project.aspectRatio;
+    const resolution = overrideResolution ?? project.resolution;
+    const [pStart, pEnd] = progressRange ?? [0.72, 0.98];
+    const pSpan = pEnd - pStart;
     const ownKey = isShortsOwnKey();
     await whenFilesLoaded();
     const playback = shortPlayback(project);
@@ -971,12 +982,14 @@ export async function renderProjectVideo(
     }
     const totalSec = Math.max(0.5, timeline.durationSec);
     const hasBgm = Boolean(project.bgm?.volume && (project.bgm.atSec ?? 0) < timeline.durationSec && libraryAsset(project.bgm.assetId));
-    const title = (project.title.trim() || project.topic.trim() || t("workbench:cloud.shorts.defaultTitle")).slice(0, 200);
+    const baseTitle = project.title.trim() || project.topic.trim() || t("workbench:cloud.shorts.defaultTitle");
+    const title = (aspectRatio !== project.aspectRatio ? `${baseTitle} (${aspectRatio})` : baseTitle).slice(0, 200);
     const request = renderRequestSchema.parse({
         kind: "render",
         title,
-        aspectRatio: project.aspectRatio,
-        resolution: project.resolution,
+        aspectRatio,
+        frameMode,
+        resolution,
         clips,
         audioCues,
         clipAudio: !project.voiceoverEnabled,
@@ -985,13 +998,13 @@ export async function renderProjectVideo(
         ...(hasBgm && project.bgm ? { music: { assetId: project.bgm.assetId, volume: project.bgm.volume, startSec: project.bgm.startSec ?? 0, atSec: project.bgm.atSec, duck: project.bgm.duck } } : {}),
     });
 
-    const browserSupported = await checkBrowserRenderSupport(renderSize(project.aspectRatio, project.resolution));
+    const browserSupported = await checkBrowserRenderSupport(renderSize(aspectRatio, resolution));
     if (browserSupported) {
         onProgress?.({
             phase: "render",
             stepLabel: t("workbench:cloud.shorts.steps.render"),
-            detail: t("workbench:cloud.stories.render.phasePreparing"),
-            progress: 0.72,
+            detail: `${aspectRatio} · ${t("workbench:cloud.stories.render.phasePreparing")}`,
+            progress: pStart,
         });
 
         let holdId: string | undefined;
@@ -1001,7 +1014,7 @@ export async function renderProjectVideo(
                 headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
                 body: JSON.stringify({
                     durationSec: totalSec,
-                    resolution: project.resolution,
+                    resolution,
                     title,
                     target: "render",
                     client: "web",
@@ -1019,8 +1032,8 @@ export async function renderProjectVideo(
                     onProgress?.({
                         phase: "render",
                         stepLabel: t("workbench:cloud.shorts.steps.render"),
-                        detail: t(RENDER_PHASE_KEYS[state.phase]),
-                        progress: 0.72 + state.progress * 0.26,
+                        detail: `${aspectRatio} · ${t(RENDER_PHASE_KEYS[state.phase])}`,
+                        progress: pStart + state.progress * pSpan,
                     });
                 },
             });
@@ -1031,7 +1044,7 @@ export async function renderProjectVideo(
                 width: result.width,
                 height: result.height,
                 durationSec: result.durationSec,
-                metadata: { shortId: projectId },
+                metadata: { shortId: projectId, aspectRatio, frameMode },
             });
             if (holdId) {
                 await finishBrowserHold(holdId, result.durationSec);
@@ -1043,8 +1056,10 @@ export async function renderProjectVideo(
                 durationSec: result.durationSec,
                 width: result.width,
                 height: result.height,
-                resolution: project.resolution,
-                aspectRatio: project.aspectRatio,
+                resolution,
+                aspectRatio,
+                frameMode,
+                locale: project.contentLocale,
                 createdAt: new Date().toISOString(),
                 via: "browser",
             };
@@ -1074,8 +1089,8 @@ export async function renderProjectVideo(
     onProgress?.({
         phase: "render",
         stepLabel: t("workbench:cloud.shorts.steps.render"),
-        detail: t("workbench:cloud.shorts.renderingOnServer"),
-        progress: 0.78,
+        detail: `${aspectRatio} · ${t("workbench:cloud.shorts.renderingOnServer")}`,
+        progress: pStart + pSpan * 0.25,
         mcpTool: "render_video",
     });
 
@@ -1106,8 +1121,9 @@ export async function renderProjectVideo(
         clips: serverClips,
         audioCues: serverCues,
         title,
-        aspectRatio: project.aspectRatio,
-        resolution: project.resolution,
+        aspectRatio,
+        frameMode,
+        resolution,
         captions,
         ...(project.captionsEnabled ? { captionStyle: project.captionStyle } : {}),
         ...(serverMusicAssetId && request.music ? { music: { ...request.music, assetId: serverMusicAssetId } } : {}),
@@ -1129,17 +1145,19 @@ export async function renderProjectVideo(
         width: result.width,
         height: result.height,
         durationSec: result.durationSec,
-        metadata: { shortId: projectId, jobId: finished.id },
+        metadata: { shortId: projectId, jobId: finished.id, aspectRatio, frameMode },
     });
-    const size = renderSize(project.aspectRatio, project.resolution);
+    const size = renderSize(aspectRatio, resolution);
     const record: ShortRenderRecord = {
         id: `ren_${crypto.randomUUID()}`,
         assetId,
         durationSec: result.durationSec ?? totalSec,
         width: result.width ?? size.width,
         height: result.height ?? size.height,
-        resolution: project.resolution,
-        aspectRatio: project.aspectRatio,
+        resolution,
+        aspectRatio,
+        frameMode,
+        locale: project.contentLocale,
         createdAt: new Date().toISOString(),
         via: "mcp-server",
     };
@@ -1148,6 +1166,37 @@ export async function renderProjectVideo(
         renders: [record, ...current.renders],
     }));
     return { project: updated ?? project, record };
+}
+
+export async function renderProjectAspects(
+    projectId: string,
+    { aspects, resolution, frameMode, signal, onProgress }: {
+        aspects: AspectRatio[];
+        resolution: RenderResolution;
+        frameMode: FrameMode;
+        signal: AbortSignal;
+        onProgress?: (state: PipelineProgress) => void;
+    },
+): Promise<{ project: ShortProject; records: ShortRenderRecord[] }> {
+    const uniqueAspects = [...new Set(aspects)];
+    if (!uniqueAspects.length) throw new Error(t("workbench:cloud.shorts.export.selectOne"));
+    let latest = await requireProject(projectId);
+    const records: ShortRenderRecord[] = [];
+    for (const [index, aspectRatio] of uniqueAspects.entries()) {
+        signal.throwIfAborted();
+        const range: [number, number] = [index / uniqueAspects.length, (index + 1) / uniqueAspects.length];
+        const result = await renderProjectVideo(projectId, {
+            signal,
+            onProgress,
+            aspectRatio,
+            resolution,
+            frameMode,
+            progressRange: range,
+        });
+        latest = result.project;
+        records.push(result.record);
+    }
+    return { project: latest, records };
 }
 
 export async function runFullShortPipeline(

@@ -2008,6 +2008,25 @@
         "animateButton": "Animate frame",
         "useVideo": "Use animated take"
       },
+      "export": {
+        "button": "Export formats",
+        "title": "Export aspect ratios",
+        "hint": "Render this timeline into one or more aspect ratios for social platforms without regenerating your shots.",
+        "aspectsLabel": "Aspect ratios",
+        "use_portrait": "TikTok, Reels, Shorts",
+        "use_landscape": "YouTube, Web",
+        "use_square": "Social feeds",
+        "framingLabel": "Framing",
+        "frame_fill": "Fill (crop)",
+        "frame_fit": "Fit (bars)",
+        "frameHint_fill": "Scales to fill the whole frame by center-cropping mismatched shots.",
+        "frameHint_fit": "Keeps the full picture visible with black bars when shapes differ.",
+        "selectOne": "Select at least one aspect ratio.",
+        "ownKeyNote": "Rendered locally in your browser at no credit cost.",
+        "start": "Export {{count}} format",
+        "start_other": "Export {{count}} formats",
+        "finishedToast": "Exported {{count}} video format(s) to Assets."
+      },
       "board": {
         "play": "Preview storyboard",
         "title": "Storyboard",

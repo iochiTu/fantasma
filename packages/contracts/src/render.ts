@@ -145,12 +145,17 @@ export const RENDER_PLACES = ["auto", "device", "server"] as const;
 export const renderPlaceSchema = z.enum(RENDER_PLACES);
 export type RenderPlace = z.infer<typeof renderPlaceSchema>;
 
+export const FRAME_MODES = ["fit", "fill"] as const;
+export const frameModeSchema = z.enum(FRAME_MODES);
+export type FrameMode = z.infer<typeof frameModeSchema>;
+
 export const renderRequestSchema = z.object({
     kind: z.literal("render"),
     /** Shown in the library as the video's prompt. */
     title: z.string().trim().max(200).default(""),
-    /** Output frame. Clips of another shape are fitted inside it with black bars. Default: the first clip's shape. */
+    /** Output frame. Clips of another shape are fitted inside it with black bars by default, or center-cropped with "fill". */
     aspectRatio: aspectRatioSchema.optional(),
+    frameMode: frameModeSchema.optional(),
     resolution: renderResolutionSchema.default("720p"),
     clips: z.array(renderClipSchema).min(1).max(RENDER_LIMITS.clips),
     /** Keep each clip's own sound (silence for clips without any). */

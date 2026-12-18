@@ -1,15 +1,17 @@
+import type { AspectRatio, FrameMode, RenderResolution } from "@fantasmai/contracts";
 import { formatDuration, formatRelativeTime } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Dialog } from "radix-ui";
 import { AlertCircle, CheckCircle2, Clapperboard, Download, ExternalLink, Film, Loader2, RefreshCw, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAsset } from "../../stories/api";
 import { Card } from "../../stories/cards";
 import { AssetVideo } from "../../stories/media";
 import type { PipelinePhase, PipelineProgress } from "../pipeline";
-import type { ShortProject } from "../store";
+import type { ShortProject, ShortRenderRecord } from "../store";
+import { ExportFormatsDialog } from "./export-dialog";
 
 const PIPELINE_STEPS: readonly Exclude<PipelinePhase, "idle" | "done" | "failed" | "canceled">[] = [
     "script",
@@ -26,11 +28,13 @@ type PreviewPanelProps = {
     onSelectProject: (id: string) => void;
     onDeleteProject: (id: string) => void;
     onRerender: () => void;
+    onExportAspects: (options: { aspects: AspectRatio[]; resolution: RenderResolution; frameMode: FrameMode }) => void;
 };
 
-function downloadFilename(title: string): string {
+function downloadFilename(title: string, aspectRatio?: AspectRatio): string {
     const clean = title.trim().replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").slice(0, 80).trim();
-    return `${clean || "short"}.mp4`;
+    const suffix = aspectRatio ? `-${aspectRatio.replace(":", "x")}` : "";
+    return `${clean || "short"}${suffix}.mp4`;
 }
 
 export function PreviewPanel({
@@ -41,10 +45,22 @@ export function PreviewPanel({
     onSelectProject,
     onDeleteProject,
     onRerender,
+    onExportAspects,
 }: PreviewPanelProps) {
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const [deleteTarget, setDeleteTarget] = useState<ShortProject | null>(null);
-    const latestRender = project.renders[0];
+    const [selectedAspect, setSelectedAspect] = useState<AspectRatio | undefined>(undefined);
+    const latestByAspect = useMemo(() => {
+        const seen = new Set<AspectRatio>();
+        const items: ShortRenderRecord[] = [];
+        for (const record of project.renders) {
+            if (seen.has(record.aspectRatio)) continue;
+            seen.add(record.aspectRatio);
+            items.push(record);
+        }
+        return items;
+    }, [project.renders]);
+    const latestRender = latestByAspect.find((record) => record.aspectRatio === selectedAspect) ?? project.renders[0];
     const renderAsset = useAsset(latestRender?.assetId);
     const hasVisuals = project.shots.some((shot) => Boolean(shot.localAssetId));
 
@@ -94,7 +110,18 @@ export function PreviewPanel({
 
         <Card title={t("cloud.shorts.preview.outputTitle")}>
             {latestRender ? <div className="flex flex-col gap-3">
+                {latestByAspect.length > 1 && <div role="group" aria-label={t("cloud.shorts.export.aspectsLabel")} className="flex flex-wrap justify-center gap-1.5">
+                    {latestByAspect.map((record) => (
+                        <Button key={record.aspectRatio} type="button" size="xs"
+                            variant={record.aspectRatio === latestRender.aspectRatio ? "secondary" : "outline"}
+                            aria-pressed={record.aspectRatio === latestRender.aspectRatio}
+                            onClick={() => setSelectedAspect(record.aspectRatio)}>
+                            {record.aspectRatio}
+                        </Button>
+                    ))}
+                </div>}
                 <AssetVideo
+                    key={latestRender.id}
                     assetId={latestRender.assetId}
                     aspect={latestRender.aspectRatio}
                     label={project.title || project.topic || t("cloud.shorts.defaultTitle")}
@@ -102,14 +129,17 @@ export function PreviewPanel({
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span>
-                        {latestRender.resolution} · {formatDuration(latestRender.durationSec)} · {t(`cloud.shorts.preview.via_${latestRender.via}`)}
+                        {latestRender.aspectRatio} · {latestRender.resolution}
+                        {latestRender.frameMode ? ` · ${t(`cloud.shorts.export.frame_${latestRender.frameMode}`)}` : ""}
+                        {" · "}{formatDuration(latestRender.durationSec)} · {t(`cloud.shorts.preview.via_${latestRender.via}`)}
                     </span>
                     <div className="flex flex-wrap items-center gap-2">
-                        {renderAsset ? <a href={renderAsset.url} download={downloadFilename(project.title || project.topic)}
+                        {renderAsset ? <a href={renderAsset.url} download={downloadFilename(project.title || project.topic, latestByAspect.length > 1 ? latestRender.aspectRatio : undefined)}
                             className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-xs font-medium text-foreground hover:bg-accent">
                             <Download className="size-3.5" aria-hidden />
                             {t("common:actions.download")}
                         </a> : null}
+                        <ExportFormatsDialog project={project} busy={busy} hasVisuals={hasVisuals} onExport={onExportAspects} />
                         <Button type="button" size="sm" variant="outline" disabled={busy || !hasVisuals} onClick={onRerender}>
                             <RefreshCw className="size-3.5" aria-hidden />
                             {t("cloud.shorts.preview.rerender")}
@@ -123,10 +153,13 @@ export function PreviewPanel({
             </div> : <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
                 <Film className="size-8 opacity-50" aria-hidden />
                 <p>{t("cloud.shorts.preview.empty")}</p>
-                {hasVisuals ? <Button type="button" size="sm" variant="outline" disabled={busy} onClick={onRerender}>
-                    <Clapperboard className="size-4" aria-hidden />
-                    {t("cloud.shorts.preview.renderNow")}
-                </Button> : null}
+                {hasVisuals ? <div className="flex flex-wrap justify-center gap-2">
+                    <Button type="button" size="sm" variant="outline" disabled={busy} onClick={onRerender}>
+                        <Clapperboard className="size-4" aria-hidden />
+                        {t("cloud.shorts.preview.renderNow")}
+                    </Button>
+                    <ExportFormatsDialog project={project} busy={busy} hasVisuals={hasVisuals} onExport={onExportAspects} />
+                </div> : null}
             </div>}
         </Card>
 

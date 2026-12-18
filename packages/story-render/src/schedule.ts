@@ -1,6 +1,6 @@
 import {
     RENDER_FPS, STILL_ZOOM, nearestAspectRatio, renderClipSeconds, renderSize, renderTimeline,
-    type RenderRequest, type StillMotion,
+    type FrameMode, type RenderRequest, type StillMotion,
 } from "@fantasmai/contracts";
 
 /** Metadata resolved from a local Library asset before scheduling a browser render. */
@@ -150,12 +150,12 @@ function toLayer(segment: ScheduledSegment, alpha: number, timeSec: number): Fra
 }
 
 /**
- * Fits a source frame inside `dstWidth × dstHeight` without cropping (preserving aspect ratio, leaving black bars
- * when shapes differ), scaled by `zoom` centered in the output frame.
+ * Fits a source frame inside `dstWidth × dstHeight`, scaled by `zoom` centered in the output frame.
+ * `"fit"` preserves the whole picture with black bars; `"fill"` covers the frame by center-cropping.
  */
-export function fitRect(srcWidth: number, srcHeight: number, dstWidth: number, dstHeight: number, zoom = 1): DrawRect {
+export function fitRect(srcWidth: number, srcHeight: number, dstWidth: number, dstHeight: number, zoom = 1, mode: FrameMode = "fit"): DrawRect {
     if (srcWidth <= 0 || srcHeight <= 0) return { x: 0, y: 0, width: dstWidth, height: dstHeight };
-    const scale = Math.min(dstWidth / srcWidth, dstHeight / srcHeight) * zoom;
+    const scale = (mode === "fill" ? Math.max(dstWidth / srcWidth, dstHeight / srcHeight) : Math.min(dstWidth / srcWidth, dstHeight / srcHeight)) * zoom;
     const width = srcWidth * scale;
     const height = srcHeight * scale;
     return {

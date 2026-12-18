@@ -2008,6 +2008,25 @@
         "animateButton": "Animar quadro",
         "useVideo": "Usar tomada animada"
       },
+      "export": {
+        "button": "Exportar formatos",
+        "title": "Exportar proporções",
+        "hint": "Renderize esta linha do tempo em várias proporções para redes sociais sem gerar as cenas novamente.",
+        "aspectsLabel": "Proporções",
+        "use_portrait": "TikTok, Reels, Shorts",
+        "use_landscape": "YouTube, Web",
+        "use_square": "Feeds sociais",
+        "framingLabel": "Enquadramento",
+        "frame_fill": "Preencher (corte)",
+        "frame_fit": "Ajustar (barras)",
+        "frameHint_fill": "Amplia para preencher todo o quadro cortando ao centro cenas com outra proporção.",
+        "frameHint_fit": "Mantém a imagem inteira visível com barras pretas quando as proporções diferem.",
+        "selectOne": "Selecione pelo menos uma proporção.",
+        "ownKeyNote": "Renderizado localmente no navegador sem custo de créditos.",
+        "start": "Exportar {{count}} formato",
+        "start_other": "Exportar {{count}} formatos",
+        "finishedToast": "{{count}} formato(s) de vídeo exportado(s) para os recursos."
+      },
       "board": {
         "play": "Reproduzir storyboard",
         "title": "Storyboard",

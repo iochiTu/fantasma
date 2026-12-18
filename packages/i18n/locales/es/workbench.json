@@ -2008,6 +2008,25 @@
         "animateButton": "Animar fotograma",
         "useVideo": "Usar toma animada"
       },
+      "export": {
+        "button": "Exportar formatos",
+        "title": "Exportar relaciones de aspecto",
+        "hint": "Renderiza esta línea de tiempo en varias relaciones de aspecto para redes sociales sin volver a generar los planos.",
+        "aspectsLabel": "Relaciones de aspecto",
+        "use_portrait": "TikTok, Reels, Shorts",
+        "use_landscape": "YouTube, Web",
+        "use_square": "Publicaciones sociales",
+        "framingLabel": "Encuadre",
+        "frame_fill": "Rellenar (recorte)",
+        "frame_fit": "Ajustar (barras)",
+        "frameHint_fill": "Escala para llenar todo el cuadro recortando al centro los planos distintos.",
+        "frameHint_fit": "Mantiene toda la imagen visible con barras negras si la proporción cambia.",
+        "selectOne": "Selecciona al menos una relación de aspecto.",
+        "ownKeyNote": "Renderizado localmente en tu navegador sin coste de créditos.",
+        "start": "Exportar {{count}} formato",
+        "start_other": "Exportar {{count}} formatos",
+        "finishedToast": "Se exportaron {{count}} formato(s) de vídeo a Recursos."
+      },
       "board": {
         "play": "Reproducir guion gráfico",
         "title": "Guion gráfico",

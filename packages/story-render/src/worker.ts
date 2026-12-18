@@ -256,12 +256,12 @@ async function runRender({ schedule, request, videoCodec, output: outputMode, au
                 const active = activeSegments.get(layer.segment.index)!;
                 ctx.globalAlpha = layer.alpha;
                 if (active.kind === "image") {
-                    const rect = fitRect(active.bitmap.width, active.bitmap.height, width, height, layer.zoomScale);
+                    const rect = fitRect(active.bitmap.width, active.bitmap.height, width, height, layer.zoomScale, request.frameMode ?? "fit");
                     ctx.drawImage(active.bitmap, rect.x, rect.y, rect.width, rect.height);
                 } else {
                     const sample = await nextVideoSample(active);
                     if (sample) {
-                        const rect = fitRect(sample.displayWidth, sample.displayHeight, width, height, layer.zoomScale);
+                        const rect = fitRect(sample.displayWidth, sample.displayHeight, width, height, layer.zoomScale, request.frameMode ?? "fit");
                         sample.draw(ctx, rect.x, rect.y, rect.width, rect.height);
                     }
                 }

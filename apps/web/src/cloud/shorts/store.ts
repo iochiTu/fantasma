@@ -1,4 +1,4 @@
-import type { AspectRatio, AudioCue, CaptionStyle, ClipTrim, RenderResolution, SpeechVoice, StillMotion } from "@fantasmai/contracts";
+import type { AspectRatio, AudioCue, CaptionStyle, ClipTrim, FrameMode, RenderResolution, SpeechVoice, StillMotion } from "@fantasmai/contracts";
 import { useEffect, useSyncExternalStore } from "react";
 
 export const SHORTS_DATABASE = "fantasmai-shorts";
@@ -79,6 +79,8 @@ export type ShortRenderRecord = {
     height: number;
     resolution: RenderResolution;
     aspectRatio: AspectRatio;
+    frameMode?: FrameMode;
+    locale?: string;
     createdAt: string;
     via: "browser" | "mcp-server";
 };
