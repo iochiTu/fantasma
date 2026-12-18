@@ -1,20 +1,25 @@
-import { SHORT_LIMITS } from "@fantasmai/contracts";
+import { SHORT_LIMITS, SPEECH_VOICES, type SpeechVoice } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@infinite-canvas/plugin-sdk/ui/dialog";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
-import { Clapperboard, LayoutTemplate, Mic, ShoppingBag } from "lucide-react";
+import { BookOpen, Clapperboard, House, LayoutTemplate, Mic, Newspaper, Presentation, ShoppingBag, WandSparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { estimateShortCredits, isShortsOwnKey, plannedSeconds } from "../pipeline";
 import { SHOT_PROMPT_CHARS } from "../script";
 import { saveShortProject, type ShortCharacter, type ShortProject } from "../store";
-import { composeTemplate, templateDraft, templates, type TemplateId, type TemplateText } from "../templates";
+import { composeTemplate, templateDraft, templates, visibleRole, type TemplateId, type TemplateText } from "../templates";
 import { readReferenceLibrary } from "./reference-library";
+import { VOICE_KEYS, VoiceProfileSelect } from "./voice-profiles";
 
-const icons = { ad: ShoppingBag, faceless: Mic, drama: Clapperboard };
+const icons = {
+    ad: ShoppingBag, faceless: Mic, drama: Clapperboard, news: Newspaper,
+    animation: WandSparkles, explainer: BookOpen, realEstate: House, presenter: Presentation,
+};
+const templateIds = Object.keys(templates) as TemplateId[];
 
 export function CommercialTemplates({ project, busy, onCreated }: {
     project: ShortProject;
@@ -29,6 +34,10 @@ export function CommercialTemplates({ project, busy, onCreated }: {
     const [id, setId] = useState<TemplateId>("ad");
     const [drafts, setDrafts] = useState<Partial<Record<TemplateId, ReturnType<typeof templateDraft>>>>({});
     const draft = drafts[id];
+    const hostVoice = id === "presenter" ? draft?.roles[0]?.reference?.voiceProfile : undefined;
+    const updateProject = (fields: Partial<ShortProject>) => {
+        if (draft) setDrafts({ ...drafts, [id]: { ...draft, project: { ...draft.project, ...fields } } });
+    };
     const text = (key: TemplateText) => t(`cloud.shorts.templates.${key}`, { lng: project.contentLocale });
     const choose = (key: TemplateId) => {
         setId(key);
@@ -75,36 +84,46 @@ export function CommercialTemplates({ project, busy, onCreated }: {
         <DialogTrigger asChild><Button type="button" disabled={busy} variant="outline">
             <LayoutTemplate aria-hidden />{t("cloud.shorts.templates.title")}
         </Button></DialogTrigger>
-        <DialogContent className="workbench-dialog flex max-h-[92dvh] flex-col gap-4 sm:max-w-3xl">
+        <DialogContent className="workbench-dialog flex max-h-[92dvh] flex-col gap-3 overflow-y-auto p-4 sm:max-w-3xl sm:p-6">
             <DialogHeader>
                 <DialogTitle>{t("cloud.shorts.templates.title")}</DialogTitle>
                 <DialogDescription>{t("cloud.shorts.templates.hint")}</DialogDescription>
             </DialogHeader>
-            <div className="grid grid-cols-3 gap-2">
-                {(Object.keys(templates) as TemplateId[]).map((key) => {
+            <div className="sm:hidden">
+                <Select value={id} disabled={saving} onValueChange={(key) => choose(key as TemplateId)}>
+                    <SelectTrigger className="w-full" aria-label={t("cloud.shorts.templates.title")}><SelectValue /></SelectTrigger>
+                    <SelectContent>{templateIds.map((key) =>
+                        <SelectItem key={key} value={key}>{t(`cloud.shorts.templates.${key}`)}</SelectItem>)}</SelectContent>
+                </Select>
+            </div>
+            <div role="group" aria-label={t("cloud.shorts.templates.title")} className="hidden grid-cols-4 gap-2 sm:grid">
+                {templateIds.map((key) => {
                     const Icon = icons[key];
                     return <button type="button" key={key} disabled={saving} aria-pressed={id === key}
-                        className="flex flex-col items-start gap-2 rounded-lg border border-border p-3 text-left text-xs font-semibold hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/10 sm:flex-row sm:items-center sm:text-sm"
+                        className="flex items-center gap-2 rounded-lg border border-border px-2.5 py-2 text-left text-sm font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary aria-pressed:bg-primary/10"
                         onClick={() => choose(key)}>
                         <Icon className="size-4 shrink-0" aria-hidden />{t(`cloud.shorts.templates.${key}`)}
                     </button>;
                 })}
             </div>
-            {draft && result && <fieldset key={id} disabled={saving} className="min-h-0 min-w-0 space-y-4 overflow-y-auto px-1 pb-2">
+            {draft && result && <fieldset key={id} disabled={saving} className="min-h-32 min-w-0 space-y-4 overflow-y-auto px-1 pb-2">
+                {(id === "news" || id === "realEstate" || id === "presenter") &&
+                    <p className="text-xs leading-relaxed text-muted-foreground">{t(`cloud.shorts.templates.${id}Note`)}</p>}
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                     <Input className="min-w-0 flex-1 basis-48 font-semibold" maxLength={120} value={draft.project.title}
                         aria-label={t("cloud.shorts.shots.videoTitleLabel")}
-                        onChange={(event) => setDrafts({ ...drafts, [id]: { ...draft, project: { ...draft.project, title: event.target.value } } })} />
+                        onChange={(event) => updateProject({ title: event.target.value })} />
                     <div className="flex gap-1">{(["9:16", "1:1", "16:9"] as const).map((aspectRatio) =>
                         <Button key={aspectRatio} size="sm" type="button" aria-pressed={result.aspectRatio === aspectRatio}
                             variant={result.aspectRatio === aspectRatio ? "secondary" : "ghost"}
-                            onClick={() => setDrafts({ ...drafts, [id]: { ...draft, project: { ...draft.project, aspectRatio } } })}>
+                            onClick={() => updateProject({ aspectRatio })}>
                             {aspectRatio}
                         </Button>)}</div>
                 </div>
                 {templates[id].roles.map((role, index) => {
                     const slot = draft.roles[index]!;
-                    const choices = references.filter((item) => (item.kind ?? "character") === (role === "product" ? "product" : "character"))
+                    const kind = role === "product" ? "product" : role === "property" ? "location" : "character";
+                    const choices = references.filter((item) => (item.kind ?? "character") === kind)
                         .filter((item, i, items) => items.findIndex((entry) => entry.name.toLowerCase() === item.name.toLowerCase()) === i);
                     const update = (value: typeof slot) => setDrafts({ ...drafts, [id]: {
                         ...draft, roles: draft.roles.map((entry, i) => i === index ? value : entry),
@@ -126,15 +145,30 @@ export function CommercialTemplates({ project, busy, onCreated }: {
                             aria-label={t(`cloud.shorts.templates.${role}`)} onChange={(event) => update({ name: event.target.value })} />}
                     </div>;
                 })}
+                {id !== "drama" && <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-medium">{t("cloud.stories.voice.label")}</span>
+                    {hostVoice ? <span className="truncate">{[hostVoice.name, t(VOICE_KEYS[hostVoice.voice]), hostVoice.language].join(" · ")}</span> : <>
+                        <Select value={result.voice} disabled={saving} onValueChange={(voice) => updateProject({ voice: voice as SpeechVoice, voiceProfile: undefined })}>
+                            <SelectTrigger className="h-8 text-xs" aria-label={t("cloud.stories.voice.label")}><SelectValue /></SelectTrigger>
+                            <SelectContent>{SPEECH_VOICES.map((voice) =>
+                                <SelectItem key={voice} value={voice}>{t(VOICE_KEYS[voice])}</SelectItem>)}</SelectContent>
+                        </Select>
+                        <div className="min-w-0 flex-1 basis-48">
+                            <VoiceProfileSelect value={result.voiceProfile} disabled={saving}
+                                onChange={(voiceProfile) => updateProject({ voiceProfile, voice: voiceProfile?.voice ?? result.voice })} />
+                        </div>
+                    </>}
+                </div>}
                 {draft.project.shots.map((shot, i) => {
-                    const edit = (field: "caption" | "prompt", value: string) => setDrafts({ ...drafts, [id]: {
-                        ...draft, project: { ...draft.project, shots: draft.project.shots.map((entry, n) => n === i ? { ...entry, [field]: value } : entry) },
-                    } });
-                    const role = draft.roles[i % 2] ?? draft.roles[0];
+                    const edit = (field: "caption" | "prompt", value: string) => updateProject({
+                        shots: draft.project.shots.map((entry, n) => n === i ? { ...entry, [field]: value } : entry),
+                    });
+                    const slot = visibleRole(id, i);
+                    const role = slot === undefined ? undefined : draft.roles[slot];
                     return <div key={shot.id} className="space-y-2 border-t border-border pt-3">
                         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                             <strong className="text-foreground">{t("cloud.shorts.shots.shotNumber", { number: i + 1 })}</strong>
-                            {role?.reference?.name ?? role?.name}
+                            {role?.reference?.name ?? role?.name ?? (id === "presenter" && t("cloud.shorts.templates.cutaway"))}
                             <span className="ml-auto">{t(`cloud.shorts.shots.kind_${shot.visualKind}`)} · {formatNumber(i18n.language, shot.durationSec, { style: "unit", unit: "second", unitDisplay: "short" })}</span>
                         </div>
                         <div className="grid gap-2 sm:grid-cols-2">

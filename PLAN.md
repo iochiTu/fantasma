@@ -347,15 +347,20 @@ Web Shorts has a shared library for characters, outfits, locations, products and
 
 #### Phase 4 · Commercial templates
 
-**In progress.** Open Templates in Web Shorts. Choose a format, adjust the aspect ratio, then edit the shots and narration in the current Short’s content language. The preview uses the selected models for timing and hosted credit estimates. Creating a draft opens a separate project without generating media or changing the source.
+**Eight formats implemented in Web Shorts, awaiting [manual acceptance](apps/docs/content/docs/progress/pending-test.mdx).** Open Templates, choose a format and aspect ratio, then edit the shots and narration in the current Short’s content language. The preview uses the selected models for timing and hosted credit estimates. Creating a draft opens a separate project without generating media or changing the source.
 
 | Template | Starting storyboard | Customization |
 | --- | --- | --- |
 | Product ad | Product reveal, detail in use and a static closing offer, targeting 15 seconds | Describe the product or pick a product reference. Write the offer and call to action. |
 | Faceless video | Five narrated stills with slow zooms, targeting 30 seconds | Replace the desk reset example with another step-by-step story. The default prompts keep people out of frame. |
 | Short drama | Five alternating shots ending on a cliffhanger, targeting 30 seconds | Describe two leads or assign project or library characters. Characters with voice profiles use them. Other roles use distinct speech presets. |
+| News brief | Headline, source, context, impact and outlook | Replace the fictional library bulletin with verified reporting and clearly identify illustrative footage. |
+| Animation | A five-shot chase following a clockwork fox | Describe an original character or choose a character reference for all five shots. The narrator is independent. |
+| Explainer | Four landscape illustrations and a moving demonstration | Adapt the flipbook lesson to introduce a question, show the steps, demonstrate the result and suggest an experiment. |
+| Real estate | Landscape walkthrough from entrance to courtyard | Choose a location reference or describe the property. Check each room against the actual listing and replace illustrative shots with photos as needed. |
+| Virtual presenter | Three host shots alternate with two inserts | Describe the host or choose a character. A bound voice continues over inserts without attaching the host’s image. Speech is generated separately without lip sync. |
 
-After creation, use the storyboard and AI Director to refine prompts, pacing and voices. Adjust style, resolution, music and subtitles in Shorts before generating. Next formats include news, animation, explainers, real estate and virtual presenters.
+The five additional formats target 30 seconds each. [Kling’s storyboard controls](https://ir.kuaishou.com/news-releases/news-release-details/kling-ai-launches-30-model-ushering-era-where-everyone-can-be/) informed the per-shot framing and [Vidu’s subject references](https://platform.vidu.com/docs/api-reference/video-models/vidu-q3/reference-to-video) informed how subjects carry across camera angles. Choose a preset or saved voice for narrated formats. After creation, use the storyboard and AI Director to refine prompts, pacing and voices. Adjust style, resolution, music and subtitles in Shorts before generating.
 
 **Workspace direction.** Home for discovery, trends and recent work, Create for individual assets, Shorts for automated production, AI Film Studio for advanced Stories and timelines, Canvas for freeform work, Assets for reusable media and identities, and AI Agent for conversational direction. Introduce navigation changes as the workflows mature.
 
