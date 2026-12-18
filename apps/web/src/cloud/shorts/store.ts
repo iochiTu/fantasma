@@ -85,6 +85,19 @@ export type ShortRenderRecord = {
     via: "browser" | "mcp-server";
 };
 
+export const PUBLISH_PLATFORMS = ["tiktok", "youtube", "instagram", "x"] as const;
+export type PublishPlatform = (typeof PUBLISH_PLATFORMS)[number];
+
+export type ShortPublishDraft = {
+    platform: PublishPlatform;
+    title: string;
+    description: string;
+    hashtags: string;
+    discloseAi: boolean;
+    updatedAt?: string;
+    exportedAt?: string;
+};
+
 export type ShortProject = {
     id: string;
     title: string;
@@ -118,6 +131,7 @@ export type ShortProject = {
     effects?: (AudioCue & { id: string; title: string; durationSec?: number })[];
     shots: ShortProjectShot[];
     renders: ShortRenderRecord[];
+    publish?: ShortPublishDraft;
     createdAt: string;
     updatedAt: string;
 };

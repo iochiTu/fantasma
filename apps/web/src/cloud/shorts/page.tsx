@@ -17,6 +17,7 @@ import { ScriptPanel, TOPIC_FIELD_ID } from "./components/script-panel";
 import { SettingsPanel } from "./components/settings-panel";
 import { VoiceLibraryProvider } from "./components/voice-profiles";
 import { CommercialTemplates } from "./components/commercial-templates";
+import { BatchPublishDialog } from "./components/batch-publish";
 import { useFeed } from "./feed";
 import {
     checkShotReferences, draftProjectScript, estimateShortCredits, generateShotVisual, generateShotVoice, isShortsOwnKey,
@@ -57,6 +58,8 @@ export function ShortsRoute() {
     const { project, loading: itemLoading } = useShortProject(id);
     const [progress, setProgress] = useState<PipelineProgress>(IDLE_PROGRESS);
     const [busy, setBusy] = useState(false);
+    const [batchBusy, setBatchBusy] = useState(false);
+    const pageBusy = busy || batchBusy;
     const [mobileTab, setMobileTab] = useState("script");
     const [question, setQuestion] = useState<Question | null>(null);
     /** The topics and news sidebar: beside the studio on wide screens, a drawer on narrow ones. */
@@ -90,7 +93,7 @@ export function ShortsRoute() {
     }, [id]);
 
     const runTask = useCallback(async (task: (signal: AbortSignal) => Promise<void>) => {
-        if (busy) return;
+        if (busy || batchBusy) return;
         const controller = new AbortController();
         runAbortRef.current = controller;
         setBusy(true);
@@ -111,10 +114,10 @@ export function ShortsRoute() {
             if (runAbortRef.current === controller) runAbortRef.current = null;
             setBusy(false);
         }
-    }, [busy, t]);
+    }, [busy, batchBusy, t]);
 
     const handleNew = async () => {
-        if (busy) return;
+        if (pageBusy) return;
         const created = await createShortProject(i18n.language);
         setProgress(IDLE_PROGRESS);
         navigate(`/shorts/${encodeURIComponent(created.id)}`);
@@ -176,7 +179,7 @@ export function ShortsRoute() {
 
     const scriptNode = <ScriptPanel
         project={project}
-        busy={busy}
+        busy={pageBusy}
         onUpdate={updateProject}
         onAsk={setQuestion}
         onFillTopic={suggestTopic}
@@ -223,12 +226,12 @@ export function ShortsRoute() {
             }
         }}
     />;
-    const settingsNode = <SettingsPanel project={project} busy={busy} onUpdate={updateProject} onAsk={setQuestion} />;
+    const settingsNode = <SettingsPanel project={project} busy={pageBusy} onUpdate={updateProject} onAsk={setQuestion} />;
     const previewNode = <PreviewPanel
         project={project}
         projects={projects ?? []}
         progress={progress}
-        busy={busy}
+        busy={pageBusy}
         onSelectProject={(nextId) => { setProgress(IDLE_PROGRESS); navigate(`/shorts/${encodeURIComponent(nextId)}`); }}
         onDeleteProject={(targetId) => void handleDelete(targetId)}
         onRerender={() => void runTask(async (signal) => {
@@ -271,19 +274,20 @@ export function ShortsRoute() {
                         {shortOfCredits ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>
                             {t("common:credits.buyAction")}
                         </Button> : null}
-                        <CommercialTemplates key={project.id} project={project} busy={busy} onCreated={(projectId) => {
+                        <BatchPublishDialog project={project} projects={projects ?? []} busy={busy} onBusyChange={setBatchBusy} />
+                        <CommercialTemplates key={project.id} project={project} busy={pageBusy} onCreated={(projectId) => {
                             setMobileTab("script");
                             setProgress(IDLE_PROGRESS);
                             navigate(`/shorts/${encodeURIComponent(projectId)}`);
                         }} />
-                        <Button type="button" variant="outline" disabled={busy} onClick={() => void handleNew()}>
+                        <Button type="button" variant="outline" disabled={pageBusy} onClick={() => void handleNew()}>
                             <Plus className="size-4" aria-hidden />
                             {t("cloud.shorts.newShort")}
                         </Button>
                         {busy ? <Button type="button" variant="destructive" onClick={() => runAbortRef.current?.abort()}>
                             <Square className="size-4" aria-hidden />
                             {t("cloud.shorts.stopPipeline")}
-                        </Button> : <Button type="button" disabled={!canStartFull || shortOfCredits} onClick={() => {
+                        </Button> : <Button type="button" disabled={batchBusy || !canStartFull || shortOfCredits} onClick={() => {
                             setMobileTab("preview");
                             void runTask(async (signal) => {
                                 await runFullShortPipeline(project.id, { signal, onProgress: setProgress });
@@ -321,12 +325,12 @@ export function ShortsRoute() {
             </div>
         </div>
         {feedBeside ? <aside aria-label={t("cloud.shorts.feed.title")} className="h-full w-76 shrink-0 overflow-y-auto border-l border-border bg-background">
-            <FeedPanel feed={feed} busy={busy} onPick={suggestTopic} onHide={() => showFeed(false)} />
+            <FeedPanel feed={feed} busy={pageBusy} onPick={suggestTopic} onHide={() => showFeed(false)} />
         </aside> : null}
         <Sheet open={feedDrawer} onOpenChange={setFeedDrawer}>
             <SheetContent aria-describedby={undefined} className="overflow-y-auto">
                 <SheetTitle className="sr-only">{t("cloud.shorts.feed.title")}</SheetTitle>
-                <FeedPanel feed={feed} busy={busy} onPick={(topic) => { setFeedDrawer(false); suggestTopic(topic); }} />
+                <FeedPanel feed={feed} busy={pageBusy} onPick={(topic) => { setFeedDrawer(false); suggestTopic(topic); }} />
             </SheetContent>
         </Sheet>
         <AskDialog question={question} onClose={() => setQuestion(null)} />

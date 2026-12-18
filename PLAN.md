@@ -364,7 +364,7 @@ The five additional formats target 30 seconds each. [Kling’s storyboard contro
 
 #### Phase 5 · Multitrack editing and distribution
 
-**In progress.** The first Web Shorts timeline is ready for [manual acceptance](apps/docs/content/docs/progress/pending-test.mdx). With a visual on every shot, open **Timeline** on the storyboard. The editor combines per-shot pacing inspired by Kling with time-based scene selection inspired by Vidu. Editing uses the existing Stories preview and render pipeline and requires no provider call.
+**Implemented in Web Shorts, awaiting [manual acceptance](apps/docs/content/docs/progress/pending-test.mdx).** With a visual on every shot, open **Timeline** on the storyboard. The editor combines per-shot pacing inspired by Kling with time-based scene selection inspired by Vidu. Editing uses the existing Stories preview and render pipeline and requires no provider call.
 
 | Track | First release |
 | --- | --- |
@@ -385,8 +385,9 @@ Left and right arrow keys step through playback in tenths of a second outside te
 - **Multilingual dubbing** keeps existing shots, timing and character-voice bindings (informed by [Kling’s character and voice binding](https://ir.kuaishou.com/news-releases/news-release-details/kling-ai-launches-30-model-ushering-era-where-everyone-can-be/) and [Vidu’s voice localization](https://www.vidu.com/tools/ai-lip-sync)). Translate narration and subtitles with the active text model or edit lines manually, review speech credit estimates, then save as a separate dubbed copy or replace in place while keeping prior voice takes in history.
 - **Selective editing** follows [Kling’s Multi-Elements workflow](https://ir.kuaishou.com/news-releases/news-release-details/kling-ai-launches-30-model-ushering-era-where-everyone-can-be/) and [Vidu’s AI video editor](https://www.vidu.com/tools/ai-video-editor). On any unlocked image or video shot, extract a frame (scrubbing video time inside the edited trim), optionally drag a region box, choose swap/add/remove/restyle, attach project reference elements and review before/after edits before applying or re-animating video shots.
 - **Multi-aspect-ratio exports** follow [Vidu’s multi-aspect outputs](https://www.vidu.com/tools/ai-video-editor) and [Kling’s social framing controls](https://ir.kuaishou.com/news-releases/news-release-details/kling-ai-launches-30-model-ushering-era-where-everyone-can-be/). Export the same timeline in `9:16`, `16:9` and `1:1` with either `fill` (center-crop) or `fit` (letterbox) framing across browser rendering, server FFmpeg and MCP `render_video`, then preview and download each ratio independently.
+- **Batch production & publishing** follows [Kling’s commercial workflows](https://ir.kuaishou.com/news-releases/news-release-details/kling-ai-officially-launches-next-generation-kling-40-raising/) and [Vidu Drama Ads](https://platform.vidu.com/docs/api-reference/solutions/advertising/drama-ads) batch campaigns. Run multiple Shorts sequentially to finish and render or export aspect ratios with combined upfront cost estimates, draft platform-specific social copy with AI or edit it manually, export SRT subtitles, share natively where supported, open platform upload studios, and package selected renders with copy and manifests into a `.zip` publish bundle.
 
-Next, validate timing with creators and add batch publishing.
+Next, validate timing, framing, and publishing bundles with creators during manual acceptance.
 
 **Workspace direction.** Home for discovery, trends and recent work, Create for individual assets, Shorts for automated production, AI Film Studio for advanced Stories and timelines, Canvas for freeform work, Assets for reusable media and identities, and AI Agent for conversational direction. Introduce navigation changes as the workflows mature.
 
