@@ -161,10 +161,9 @@ export async function findFile(match: (metadata: Record<string, unknown>) => boo
 }
 
 /**
- * The last frame of a video in the Library, as a JPEG: the video is seeked to its end and drawn on a canvas. A
- * "continue" shot starts from it (the server does this with FFmpeg for the phone's stories).
+ * A single frame of a video in the Library at `atSec` (or near the end when omitted), as a JPEG.
  */
-export async function lastFrame(videoId: string, endSec?: number): Promise<Blob> {
+export async function videoFrameAt(videoId: string, atSec?: number): Promise<Blob> {
     const blob = await readFile(videoId);
     const url = URL.createObjectURL(blob);
     const video = document.createElement("video");
@@ -181,9 +180,10 @@ export async function lastFrame(videoId: string, endSec?: number): Promise<Blob>
         video.src = url;
         await loaded;
         const end = Number.isFinite(video.duration) ? video.duration : 0;
+        const latest = Math.max(0, end - 0.04);
         const seeked = event("seeked");
         // Just before the end: browsers show nothing when asked for the time the video ends at.
-        video.currentTime = Math.max(0, Math.min(end, endSec ?? end) - 0.04);
+        video.currentTime = atSec === undefined ? latest : Math.max(0, Math.min(latest, atSec));
         await seeked;
         const canvas = document.createElement("canvas");
         canvas.width = video.videoWidth;
@@ -192,11 +192,19 @@ export async function lastFrame(videoId: string, endSec?: number): Promise<Blob>
         if (!context || !canvas.width || !canvas.height) throw new Error("[stories] the clip has no picture");
         context.drawImage(video, 0, 0);
         const frame = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
-        if (!frame) throw new Error("[stories] the last frame couldn't be encoded");
+        if (!frame) throw new Error("[stories] the frame couldn't be encoded");
         return frame;
     } finally {
         video.removeAttribute("src");
         video.load();
         URL.revokeObjectURL(url);
     }
+}
+
+/**
+ * The last frame of a video in the Library, as a JPEG: the video is seeked to its end and drawn on a canvas. A
+ * "continue" shot starts from it (the server does this with FFmpeg for the phone's stories).
+ */
+export function lastFrame(videoId: string, endSec?: number): Promise<Blob> {
+    return videoFrameAt(videoId, endSec === undefined ? undefined : Math.max(0, endSec - 0.04));
 }

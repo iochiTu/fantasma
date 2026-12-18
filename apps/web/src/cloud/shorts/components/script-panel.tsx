@@ -29,6 +29,7 @@ import type { Question } from "./ask-dialog";
 import { StoryboardPreview } from "./storyboard-preview";
 import { TimelineEditor } from "./timeline-editor";
 import { ClipTools } from "./clip-tools";
+import { SelectiveEdit } from "./selective-edit";
 import { ShortCast, ShotCast } from "./short-cast";
 import { VoiceProfileSelect } from "./voice-profiles";
 import { MentionTextarea } from "./mention-textarea";
@@ -559,6 +560,7 @@ export function ScriptPanel({
                         <div className="flex flex-wrap items-center gap-1.5">
                             {shot.takes?.length ? <ShotHistory shot={shot} voiceId={voiceId} busy={busy} onAsk={onAsk}
                                 onSelect={(take) => updateShot(shot.id, (current) => selectTake(current, take))} /> : null}
+                            {shot.localAssetId && <SelectiveEdit project={project} shot={shot} busy={busy} />}
                             {animated && shot.localAssetId && <ClipTools project={project} shot={shot} busy={busy} />}
                             {shot.visualKind === "image" && shot.localAssetId && <Button type="button" variant="outline" size="sm"
                                 aria-pressed={Boolean(frame)} disabled={busy} onClick={() => updateShot(shot.id, (current) => ({

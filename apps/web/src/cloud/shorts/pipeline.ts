@@ -22,7 +22,7 @@ import { cloudEnabled } from "../config";
 import { refreshCredits } from "../credits";
 import { isOwnKeyMode } from "../mode";
 import { uploadTemporary, uploadableImage } from "../models";
-import { lastFrame, localReferenceImage, readFile, saveFile } from "../stories/files";
+import { lastFrame, localReferenceImage, readFile, saveFile, videoFrameAt } from "../stories/files";
 import { fileDurationSec, libraryAsset, whenFilesLoaded } from "../stories/local-store";
 import { ownKeySpeechVoice, pickOwnKeyModel } from "../stories/own-key";
 import { BrowserRenderUnsupportedError, acquireWakeLock, checkBrowserRenderSupport, renderInBrowser } from "../stories/render";
@@ -476,6 +476,184 @@ export async function lipSyncShortClip(project: ShortProject, shot: ShortProject
         ...shot, localAssetId: id, serverAssetId: undefined, visualStatus: "done", visualError: undefined, visualJobId: undefined,
         durationSec: fileDurationSec(libraryAsset(id)) ?? shot.durationSec, voiceAtSec: undefined, voiceMuted: false,
     }, shot.caption);
+}
+
+export type SelectiveEditMode = "swap" | "add" | "remove" | "restyle";
+export type SelectiveEditRegion = { x: number; y: number; width: number; height: number };
+
+const EDIT_MODE_INSTRUCTIONS: Record<SelectiveEditMode, string> = {
+    swap: "Replace the specified element in reference image 1 while preserving camera angle, composition, lighting, and all untouched areas.",
+    add: "Insert the requested element naturally into reference image 1, matching perspective, shadows, lighting, and scene depth while keeping everything else unchanged.",
+    remove: "Cleanly remove the specified element from reference image 1 and reconstruct the background seamlessly without altering untouched areas.",
+    restyle: "Restyle the specified area or visual treatment of reference image 1 while keeping the subject pose, framing, and core composition intact.",
+};
+
+function describeRegion(region: SelectiveEditRegion): string {
+    const cx = region.x + region.width / 2;
+    const cy = region.y + region.height / 2;
+    const horizontal = cx < 0.33 ? "left" : cx > 0.67 ? "right" : "center";
+    const vertical = cy < 0.33 ? "top" : cy > 0.67 ? "bottom" : "middle";
+    const pct = (value: number) => `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`;
+    return `Focus edits inside the ${vertical}-${horizontal} region (x: ${pct(region.x)}–${pct(region.x + region.width)}, y: ${pct(region.y)}–${pct(region.y + region.height)}). Keep everything outside that region unchanged.`;
+}
+
+export function selectiveEditPrompt({ mode, instruction, region, references }: {
+    mode: SelectiveEditMode;
+    instruction: string;
+    region?: SelectiveEditRegion;
+    references: ShortCharacter[];
+}): string {
+    const lines = [
+        "Edit reference image 1 (the original shot frame).",
+        EDIT_MODE_INSTRUCTIONS[mode],
+    ];
+    if (region && region.width > 0.02 && region.height > 0.02) {
+        lines.push(describeRegion(region));
+    }
+    const clean = instruction.trim();
+    if (clean) lines.push(`Instruction: ${clean}`);
+    if (references.length) {
+        const refIds: string[] = [];
+        lines.push("Match any added or swapped elements to these reference images:");
+        for (const member of references) {
+            const numbers = member.refAssetIds.map((assetId) => {
+                const index = refIds.indexOf(assetId);
+                return index === -1 ? refIds.push(assetId) + 1 : index + 2;
+            });
+            const look = member.description ? ` — ${member.description}` : "";
+            lines.push(`${member.kind ?? "character"} ${member.name} (reference images ${numbers.join(", ")})${look}`);
+        }
+    }
+    return lines.join("\n");
+}
+
+export function planSelectiveEdit(
+    project: ShortProject,
+    shot: ShortProjectShot,
+    input: { mode: SelectiveEditMode; instruction: string; region?: SelectiveEditRegion; elementIds: string[] },
+) {
+    const references = input.mode === "remove"
+        ? []
+        : (project.cast ?? []).filter((member) => input.elementIds.includes(member.id) && member.refAssetIds.length > 0);
+    const elementRefs = [...new Set(references.flatMap((member) => member.refAssetIds))].filter((id) => id !== shot.localAssetId);
+    const prompt = selectiveEditPrompt({ mode: input.mode, instruction: input.instruction, region: input.region, references });
+    const ownKey = isShortsOwnKey();
+    const model = ownKey ? undefined : cloudShortModels(project).image;
+    const ownModelId = ownKey ? pickOwnKeyModel(useConfigStore.getState().config, "image", project.imageModelId) : undefined;
+    const referenceAssetIds = [shot.localAssetId || "frame", ...elementRefs];
+    const request = model ? {
+        kind: "image" as const,
+        modelId: model.id,
+        prompt,
+        aspectRatio: pickAspectRatio(model, project.aspectRatio),
+        referenceAssetIds,
+        count: 1,
+    } : undefined;
+    const unsupported = Boolean(
+        model && request && (requestIssues(model, request).referenceAssetIds || !generationRequestSchema.safeParse(request).success),
+    );
+    const cost = model && request && !unsupported ? estimateCredits(model, request) : null;
+    return {
+        model,
+        ownModelId,
+        cost,
+        unsupported,
+        totalRefs: referenceAssetIds.length,
+        prompt,
+        elementRefs,
+        references,
+    };
+}
+
+export async function editShortVisual(
+    project: ShortProject,
+    shot: ShortProjectShot,
+    input: { mode: SelectiveEditMode; instruction: string; region?: SelectiveEditRegion; elementIds: string[]; frameAtSec?: number },
+    signal: AbortSignal,
+) {
+    await whenFilesLoaded();
+    signal.throwIfAborted();
+    const plan = planSelectiveEdit(project, shot, input);
+    if (!shot.localAssetId || !libraryAsset(shot.localAssetId)) {
+        throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
+    }
+    if (plan.elementRefs.some((id) => libraryAsset(id)?.kind !== "image")) {
+        throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
+    }
+    if (plan.unsupported) {
+        throw new Error(t("workbench:cloud.shorts.edit.unsupported"));
+    }
+    const title = project.title || t("workbench:cloud.shorts.defaultTitle");
+    let sourceFrameId = shot.localAssetId;
+    if (shot.visualKind === "video") {
+        const frame = await videoFrameAt(shot.localAssetId, input.frameAtSec ?? shot.clipTrim?.startSec ?? 0);
+        signal.throwIfAborted();
+        sourceFrameId = await saveFile(frame, {
+            kind: "image",
+            title,
+            source: t("workbench:cloud.shorts.source"),
+            metadata: { shortId: project.id, shotId: shot.id, extractedFrom: shot.localAssetId },
+        });
+        signal.throwIfAborted();
+    }
+    const refs = [sourceFrameId, ...plan.elementRefs];
+    const cloudPlan = plan.model ? {
+        model: plan.model,
+        request: {
+            kind: "image" as const,
+            modelId: plan.model.id,
+            prompt: plan.prompt,
+            aspectRatio: pickAspectRatio(plan.model, project.aspectRatio),
+            referenceAssetIds: refs,
+            count: 1,
+        },
+    } : null;
+    const result = await runVisual(project, { kind: "image", prompt: plan.prompt, refs }, cloudPlan, signal);
+    signal.throwIfAborted();
+    const assetId = await saveFile(result.blob, {
+        kind: "image",
+        title,
+        source: t("workbench:cloud.shorts.source"),
+        width: result.width,
+        height: result.height,
+        metadata: { shortId: project.id, shotId: shot.id, editedFrom: shot.localAssetId, editMode: input.mode },
+    });
+    return { assetId, serverAssetId: result.serverAssetId, width: result.width, height: result.height, prompt: plan.prompt, sourceFrameId };
+}
+
+export async function animateEditedShortFrame(
+    project: ShortProject,
+    shot: ShortProjectShot,
+    edited: { assetId: string; serverAssetId?: string },
+    camera: string,
+    seconds: number,
+    signal: AbortSignal,
+) {
+    const tempShot: ShortProjectShot = {
+        ...shot,
+        camera,
+        durationSec: seconds,
+        approvedFrame: { assetId: edited.assetId, serverAssetId: edited.serverAssetId, durationSec: seconds },
+    };
+    const visual = visualInput(project, tempShot, "animate");
+    const plan = isShortsOwnKey() ? null : cloudVisual(project, tempShot, "animate", cloudShortModels(project));
+    const result = await runVisual(project, { ...visual, durationSec: seconds }, plan, signal);
+    signal.throwIfAborted();
+    const assetId = await saveFile(result.blob, {
+        kind: "video",
+        title: project.title || t("workbench:cloud.shorts.defaultTitle"),
+        source: t("workbench:cloud.shorts.source"),
+        width: result.width,
+        height: result.height,
+        durationSec: result.durationSec,
+        metadata: { shortId: project.id, shotId: shot.id, animatedFromEdit: edited.assetId },
+    });
+    return {
+        assetId,
+        serverAssetId: result.serverAssetId,
+        durationSec: fileDurationSec(libraryAsset(assetId)) ?? result.durationSec ?? seconds,
+        prompt: visual.prompt,
+    };
 }
 
 export function planCharacterSheet(project: ShortProject, member: ShortCharacter) {
