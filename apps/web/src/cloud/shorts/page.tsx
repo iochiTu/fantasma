@@ -2,6 +2,7 @@ import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
 import { Sheet, SheetContent, SheetTitle } from "@workbench/components/ui/sheet";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
+import { useAssetStore } from "@workbench/stores/use-asset-store";
 import { Loader2, Newspaper, Play, Plus, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -127,7 +128,8 @@ export function ShortsRoute() {
         }
     };
 
-    const estimate = useMemo(() => (project ? estimateShortCredits(project) : null), [project]);
+    const assets = useAssetStore((state) => state.assets);
+    const estimate = useMemo(() => (project ? estimateShortCredits(project) : null), [project, assets]);
     const shortOfCredits = Boolean(!ownKey && estimate && credits !== undefined && credits.available < estimate.total);
 
     if (!id || listLoading || itemLoading) {
@@ -181,12 +183,19 @@ export function ShortsRoute() {
             await draftProjectScript(project.id, { signal, onProgress: setProgress });
             setProgress(IDLE_PROGRESS);
         })}
-        onGenerateVisual={(shots, action) => void runTask(async (signal) => {
-            await checkShotReferences(project, shots, action);
+        onGenerateVisual={(shots, action, lines = []) => void runTask(async (signal) => {
+            const count = shots.length + lines.length;
+            if (shots.length) await checkShotReferences(project, shots, action);
             for (const [index, shot] of shots.entries()) {
                 signal.throwIfAborted();
                 await generateShotVisual(project.id, shot.id, {
-                    signal, onProgress: setProgress, action, progressAt: index / shots.length,
+                    signal, onProgress: setProgress, action, progressAt: index / count,
+                });
+            }
+            for (const [index, shot] of lines.entries()) {
+                signal.throwIfAborted();
+                await generateShotVoice(project.id, shot.id, {
+                    signal, onProgress: setProgress, progressAt: (shots.length + index) / count,
                 });
             }
             setProgress(IDLE_PROGRESS);

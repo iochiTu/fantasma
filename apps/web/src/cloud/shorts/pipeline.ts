@@ -164,32 +164,51 @@ export async function checkShotReferences(project: ShortProject, shots: ShortPro
     }
 }
 
+export function needsSpeech(project: ShortProject, shot: ShortProjectShot) {
+    const id = shotVoiceId(shot, project);
+    return project.voiceoverEnabled && Boolean(shot.caption.trim()) && (!id || (useAssetStore.getState().hydrated && !libraryAsset(id)));
+}
+
+export function lineCredits(project: ShortProject, shot: ShortProjectShot, model?: ModelCatalogEntry) {
+    if (!needsSpeech(project, shot)) return 0;
+    return model ? estimateCredits(model, {
+        kind: "audio", modelId: model.id, text: shot.caption.trim(), voice: voiceForShot(project, shot).voice,
+    }) : null;
+}
+
+function stillSeconds(shot: ShortProjectShot, voiced: boolean) {
+    return Math.min(60, Math.max(1, shot.durationSec, voiced && shot.voiceDurationSec ? Math.ceil(shot.voiceDurationSec + 0.4) : 0));
+}
+
+export function plannedSeconds(project: ShortProject) {
+    const model = !isShortsOwnKey() && cloudShortModels(project).video;
+    return renderTimeline(
+        project.shots.map((_, index) => ({ crossfade: index > 0 && project.crossfadeEnabled ? true : undefined })),
+        project.shots.map((shot) => {
+            const voice = project.voiceoverEnabled && shotVoiceId(shot, project);
+            if (shot.visualKind === "image") return stillSeconds(shot, Boolean(voice && libraryAsset(voice)));
+            if (shot.localAssetId) return fileDurationSec(libraryAsset(shot.localAssetId)) ?? shot.durationSec;
+            return model ? pickVideoDuration(model, shot.durationSec) : snapDuration(shot.durationSec, FALLBACK_CLIP_SECONDS);
+        }),
+    ).durationSec;
+}
+
 export function estimateShortCredits(project: ShortProject) {
     if (isShortsOwnKey() || !project.shots.length) return null;
     const models = cloudShortModels(project);
     let visuals = 0;
     let voices = 0;
-    let durationSum = 0;
     for (const shot of project.shots) {
-        durationSum += shot.durationSec;
         if (!shot.localAssetId && project.visualSource !== "library") {
             const cost = visualCredits(project, shot, "generate", models);
             if (cost === null) return null;
             visuals += cost;
         }
-        if (project.voiceoverEnabled && shot.caption.trim() && !shotVoiceId(shot, project)) {
-            if (!models.speech) return null;
-            const cost = estimateCredits(models.speech, {
-                kind: "audio", modelId: models.speech.id, text: shot.caption.trim(), voice: voiceForShot(project, shot).voice,
-            });
-            if (cost === null) return null;
-            voices += cost;
-        }
+        const cost = lineCredits(project, shot, models.speech);
+        if (cost === null) return null;
+        voices += cost;
     }
-    const duration = project.shots.every((shot) => shot.localAssetId)
-        ? shortPlayback(project)?.timeline.durationSec
-        : undefined;
-    const render = renderCredits(Math.max(1, duration ?? durationSum));
+    const render = renderCredits(plannedSeconds(project));
     return { total: visuals + voices + render, visuals, voices, render };
 }
 
@@ -677,7 +696,7 @@ export function shortPlayback(project: ShortProject) {
         const voice = project.voiceoverEnabled ? shotVoiceId(shot, project) : undefined;
         const voiceId = voice && libraryAsset(voice) ? voice : undefined;
         const durationSec = isImage
-            ? Math.min(60, Math.max(1, shot.durationSec, voiceId && shot.voiceDurationSec ? Math.ceil(shot.voiceDurationSec + 0.4) : 0))
+            ? stillSeconds(shot, Boolean(voiceId))
             : (fileDurationSec(asset) ?? shot.durationSec);
         const crossfade = index > 0 && project.crossfadeEnabled ? true : undefined;
         captionInput.push({ durationSec, caption: shot.caption, crossfade });
@@ -908,10 +927,7 @@ export async function runFullShortPipeline(
     }
 
     if (project.voiceoverEnabled) {
-        const missingVoices = project.shots.filter((shot) => {
-            const voice = shotVoiceId(shot, project);
-            return shot.caption.trim() && (!voice || !libraryAsset(voice));
-        });
+        const missingVoices = project.shots.filter((shot) => needsSpeech(project, shot));
         for (const [index, shot] of missingVoices.entries()) {
             signal.throwIfAborted();
             const progressAt = 0.54 + (index / Math.max(1, missingVoices.length)) * 0.16;

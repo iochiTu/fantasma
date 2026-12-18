@@ -1777,7 +1777,8 @@
       },
       "director": {
         "title": "Director IA",
-        "hint": "Elige las tomas que quieres editar. Las bloqueadas se conservan. Cada petición envía el texto del guion gráfico y los nombres de referencia al modelo de texto y puede generar cargos.",
+        "hint": "Elige tomas desbloqueadas. Se envían el texto y los nombres de referencias y voces al modelo, lo que puede consumir créditos.",
+        "narrate": "Acorta la narración y usa una voz más cálida",
         "pace": "Acelera el inicio",
         "frame": "Termina con un primer plano",
         "budget": "Ahorra con imágenes fijas",
@@ -1789,11 +1790,25 @@
         "stale": "El guion gráfico cambió. Vuelve a abrir el director para usar las tomas actuales.",
         "unchanged": "No se propusieron cambios.",
         "reuse": "Conservar imagen",
-        "history": "Aplicar solo guarda los cambios. Los originales quedan en el historial. Las voces y subtítulos se conservan.",
+        "history": "Aplicar solo guarda los cambios. El historial conserva las versiones. La narración también actualiza los subtítulos.",
         "applied": "Cambios guardados. Puedes cerrar sin generar contenido.",
-        "cost": "Coste visual estimado · {{number}} tomas",
         "apply": "Aplicar cambios ({{number}})",
-        "generate": "Generar tomas editadas"
+        "generate": "Generar selección"
+      },
+      "mix": {
+        "current": "Línea actual",
+        "proposed": "Línea propuesta",
+        "silence": "Sin narración",
+        "jobs": "Selección · {{visuals}} imágenes o clips, {{lines}} voces",
+        "remaining": "Coste estimado para terminar",
+        "target": "Presupuesto en créditos",
+        "visuals": "Imágenes y vídeos",
+        "voices": "Voces",
+        "render": "Exportación",
+        "total": "Total",
+        "over": "Supera el presupuesto en {{amount}}",
+        "left": "Quedan {{amount}}",
+        "note": "Incluye todas las tomas pendientes y una exportación. El texto se cobra aparte. El presupuesto orienta las propuestas sin limitar el gasto."
       },
       "board": {
         "play": "Reproducir guion gráfico",

@@ -1777,7 +1777,8 @@
       },
       "director": {
         "title": "Diretor de IA",
-        "hint": "Selecione as cenas para editar. Cenas bloqueadas permanecem intactas. Cada pedido envia o texto do storyboard e os nomes das referências ao modelo de texto e pode gerar cobranças.",
+        "hint": "Selecione cenas desbloqueadas. O texto e os nomes de referências e vozes são enviados ao modelo e podem consumir créditos.",
+        "narrate": "Encurte a narração e use uma voz mais acolhedora",
         "pace": "Acelere a abertura",
         "frame": "Termine com um close",
         "budget": "Economize com imagens",
@@ -1789,11 +1790,25 @@
         "stale": "O storyboard mudou. Reabra o diretor para usar as cenas atuais.",
         "unchanged": "Nenhuma alteração proposta.",
         "reuse": "Manter imagem atual",
-        "history": "Aplicar apenas salva as edições. Os originais ficam no histórico. Vozes e legendas não mudam.",
+        "history": "Aplicar apenas salva as edições. As versões ficam no histórico. Alterar a narração também atualiza as legendas.",
         "applied": "Edições salvas. Você pode fechar sem gerar mídia.",
-        "cost": "Custo visual estimado · {{number}} cenas",
         "apply": "Aplicar edições ({{number}})",
-        "generate": "Gerar cenas editadas"
+        "generate": "Gerar mídia selecionada"
+      },
+      "mix": {
+        "current": "Fala atual",
+        "proposed": "Fala proposta",
+        "silence": "Sem narração",
+        "jobs": "Seleção · {{visuals}} visuais, {{lines}} falas",
+        "remaining": "Custo estimado para concluir",
+        "target": "Meta em créditos",
+        "visuals": "Imagens e vídeos",
+        "voices": "Vozes",
+        "render": "Exportação",
+        "total": "Total",
+        "over": "{{amount}} acima da meta",
+        "left": "Restam {{amount}}",
+        "note": "Inclui todas as cenas pendentes e uma exportação. Texto é cobrado à parte. A meta orienta as propostas sem limitar gastos."
       },
       "board": {
         "play": "Reproduzir storyboard",

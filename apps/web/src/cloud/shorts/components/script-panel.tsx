@@ -46,7 +46,7 @@ type ScriptPanelProps = {
     onAsk: (question: Question) => void;
     onFillTopic: (text: string) => void;
     onDraftScript: () => void;
-    onGenerateVisual: (shots: ShortProjectShot[], action: VisualAction) => void;
+    onGenerateVisual: (shots: ShortProjectShot[], action: VisualAction, lines?: ShortProjectShot[]) => void;
     onGenerateVoice: (shotId: string) => void;
 };
 
@@ -401,7 +401,7 @@ export function ScriptPanel({
                 <p className="text-xs leading-relaxed text-muted-foreground">{t("cloud.shorts.board.hint")}</p>
                 <div className="flex flex-wrap items-center gap-2">
                     {project.visualSource !== "library" && <AiDirector key={project.id} project={project} busy={busy}
-                        onGenerate={(shots) => onGenerateVisual(shots, "generate")} />}
+                        onGenerate={(shots, lines) => onGenerateVisual(shots, "generate", lines)} />}
                     {!missing.length && <Dialog>
                         <DialogTrigger asChild>
                             <Button type="button" size="sm" variant="secondary" disabled={busy}>

@@ -1777,7 +1777,8 @@
       },
       "director": {
         "title": "AI Director",
-        "hint": "Choose shots to edit. Locked shots stay fixed. Each request sends storyboard text and reference names to the text model and may incur charges.",
+        "hint": "Select unlocked shots. Requests share storyboard text, reference names and voice names with the text model and may cost credits.",
+        "narrate": "Shorten narration and use a warmer voice",
         "pace": "Speed up the opening",
         "frame": "End on a close-up",
         "budget": "Use stills to cut costs",
@@ -1789,11 +1790,25 @@
         "stale": "The storyboard changed during review. Reopen AI Director to plan from the current shots.",
         "unchanged": "No shot changes proposed.",
         "reuse": "Keep current still",
-        "history": "Applying saves the edits only. Replaced visuals stay in shot history. Voices and captions stay unchanged.",
+        "history": "Applying saves edits only. Previous takes remain in history. Narration edits also update subtitles.",
         "applied": "Edits saved. You can close this panel without generating media.",
-        "cost": "Estimated visual cost · {{number}} shots",
         "apply": "Apply edits ({{number}})",
-        "generate": "Generate edited visuals"
+        "generate": "Generate selected media"
+      },
+      "mix": {
+        "current": "Current line",
+        "proposed": "Proposed line",
+        "silence": "No narration",
+        "jobs": "Selected edits · {{visuals}} visuals, {{lines}} lines",
+        "remaining": "Estimated cost to finish",
+        "target": "Credit target",
+        "visuals": "Visuals",
+        "voices": "Speech",
+        "render": "Export",
+        "total": "Total",
+        "over": "{{amount}} over target",
+        "left": "{{amount}} left in budget",
+        "note": "Includes all unfinished shots and one export. Text requests are billed separately. The target guides proposals and does not cap spending."
       },
       "board": {
         "play": "Preview storyboard",
