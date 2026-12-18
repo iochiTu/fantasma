@@ -2156,7 +2156,7 @@
         "pickAudioOnly": "Escolha um arquivo de áudio para a música de fundo.",
         "assetUnavailable": "Não foi possível localizar esse recurso na sua Biblioteca.",
         "unsupportedFileType": "Este tipo de arquivo não é suportado aqui.",
-        "bgmTooLarge": "A música de fundo deve ter 20 MB ou menos para renderização no servidor.",
+        "audioTooLarge": "Cada arquivo de áudio deve ter 20 MB ou menos para renderização no servidor.",
         "tooLong": "A duração total do vídeo não pode ultrapassar {{max}} segundos.",
         "noShots": "Escreva ou adicione pelo menos uma cena primeiro.",
         "shotEmpty": "A cena {{number}} está vazia. Adicione narração ou um prompt visual, ou remova-a."

@@ -784,14 +784,15 @@ export async function renderProjectVideo(
     await whenFilesLoaded();
     const playback = shortPlayback(project);
     if (!playback) throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
-    const { readyShots, clips, captions, audioCues, timeline } = playback;
+    const { readyShots, clips, captions, timeline } = playback;
+    const audioCues = playback.audioCues.filter((cue) => cue.atSec < timeline.durationSec && cue.volume > 0);
     if (audioCues.some((cue) => !libraryAsset(cue.assetId))) throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
     if (!readyShots.length) throw new Error(t("workbench:cloud.shorts.errors.noVisuals"));
     if (timeline.durationSec > RENDER_LIMITS.maxDurationSec) {
         throw new Error(t("workbench:cloud.shorts.errors.tooLong", { max: RENDER_LIMITS.maxDurationSec }));
     }
     const totalSec = Math.max(0.5, timeline.durationSec);
-    const hasBgm = Boolean(project.bgm && libraryAsset(project.bgm.assetId));
+    const hasBgm = Boolean(project.bgm?.volume && (project.bgm.atSec ?? 0) < timeline.durationSec && libraryAsset(project.bgm.assetId));
     const title = (project.title.trim() || project.topic.trim() || t("workbench:cloud.shorts.defaultTitle")).slice(0, 200);
     const request = renderRequestSchema.parse({
         kind: "render",
@@ -907,9 +908,9 @@ export async function renderProjectVideo(
     async function uploadAudio(id: string) {
         const existing = serverAudio.get(id);
         if (existing) return existing;
-        const bgmBlob = await readFile(id, signal);
-        if (bgmBlob.size > MAX_UPLOAD_AUDIO_BYTES) throw new Error(t("workbench:cloud.shorts.errors.bgmTooLarge"));
-        const uploaded = await mcpUploadAudio({ data: `data:${bgmBlob.type || "audio/mpeg"};base64,${await blobToBase64(bgmBlob)}` }, signal);
+        const audio = await readFile(id, signal);
+        if (audio.size > MAX_UPLOAD_AUDIO_BYTES) throw new Error(t("workbench:cloud.shorts.errors.audioTooLarge"));
+        const uploaded = await mcpUploadAudio({ data: `data:${audio.type || "audio/mpeg"};base64,${await blobToBase64(audio)}` }, signal);
         serverAudio.set(id, uploaded.asset.id);
         return uploaded.asset.id;
     }

@@ -2156,7 +2156,7 @@
         "pickAudioOnly": "Please choose an audio asset for background music.",
         "assetUnavailable": "Could not locate that asset in your Library.",
         "unsupportedFileType": "That file type is not supported here.",
-        "bgmTooLarge": "Background music file must be 20 MB or smaller for server rendering.",
+        "audioTooLarge": "Each audio file must be 20 MB or smaller for server rendering.",
         "tooLong": "Total video length cannot exceed {{max}} seconds.",
         "noShots": "Write or add at least one shot first.",
         "shotEmpty": "Shot {{number}} is empty. Give it narration or a visual prompt, or remove it."
