@@ -38,7 +38,6 @@
     "deleteFailed": "No se pudo eliminar la conversación. Inténtalo de nuevo."
   },
   "actions": {
-    "docs": "Documentación",
     "settings": "Configuración",
     "releases": "Novedades",
     "shortcuts": "Atajos de teclado"

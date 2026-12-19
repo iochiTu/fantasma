@@ -38,7 +38,6 @@
     "deleteFailed": "会話を削除できませんでした。もう一度お試しください。"
   },
   "actions": {
-    "docs": "ドキュメント",
     "settings": "設定",
     "releases": "新機能",
     "shortcuts": "キーボードショートカット"

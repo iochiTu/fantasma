@@ -38,7 +38,6 @@ async function startOwnKey() {
             hiddenSettingsTabs: storedSession.hasSession ? ["builtin:object-storage", "builtin:plugins"] : ["builtin:object-storage"],
             hideConfigImportExport: false,
             hideGenerationOptionEditor: false,
-            hiddenApplicationActions: import.meta.env?.VITE_DOC_URL ? [] : ["builtin:docs"],
             disableUrlChannelImport: false,
         },
     });
@@ -111,7 +110,6 @@ export async function startCloud() {
             hiddenSettingsTabs: ["builtin:local-proxy", "builtin:object-storage", "builtin:plugins"],
             hideConfigImportExport: true,
             hideGenerationOptionEditor: true,
-            hiddenApplicationActions: import.meta.env?.VITE_DOC_URL ? [] : ["builtin:docs"],
             disableUrlChannelImport: true,
             maxImageCount: 4,
         },

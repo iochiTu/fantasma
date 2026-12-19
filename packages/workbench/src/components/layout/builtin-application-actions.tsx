@@ -1,8 +1,7 @@
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
-import { BookOpen, Bot, Keyboard, Settings2 } from "lucide-react";
+import { Bot, Keyboard, Settings2 } from "lucide-react";
 import { applicationActions } from "@infinite-canvas/plugin-sdk/builtin";
 import { AnimatedThemeToggler } from "@workbench/components/ui/animated-theme-toggler";
-import { DOCS_URL } from "@workbench/constant/env";
 import { getHostFeatures } from "@workbench/services/host-features";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
 import { hostActions } from "@workbench/lib/canvas/host-actions";
@@ -12,7 +11,6 @@ import { useAgentStore } from "@workbench/stores/use-agent-store";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import { t } from "@workbench/lib/i18n";
 import { LanguageSwitcher } from "./language-switcher";
-import { GitHubLink } from "./github-link";
 import { VersionReleaseModal } from "./version-release-modal";
 
 export const applicationActionClassName = "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-stone-600 transition-colors hover:bg-black/5 hover:text-stone-950 disabled:cursor-not-allowed disabled:opacity-40 dark:text-stone-300 dark:hover:bg-white/10 dark:hover:text-white [&_svg]:size-4";
@@ -33,7 +31,6 @@ export function registerBuiltinApplicationActions() {
                 const features = getHostFeatures();
                 const hiddenActions = new Set(features.hiddenApplicationActions ?? []);
                 return [
-                    { id: "builtin:docs", type: "external", title: t("workbench:actions.docs"), icon: <BookOpen className="size-4" />, href: features.docsUrl || DOCS_URL },
                     { id: "builtin:config", type: "action", title: t("workbench:actions.settings"), icon: <Settings2 className="size-4" />, hidden: !target.showConfig, run: () => {
                         ctx.scope.signal.throwIfAborted();
                         useConfigStore.getState().openConfigDialog(false);
@@ -44,7 +41,6 @@ export function registerBuiltinApplicationActions() {
                     }} className={applicationActionClassName} style={style} aria-label={themeTitle} title={themeTitle} /> },
                     { id: "builtin:language", type: "content", title: t("language.switch"), content: <LanguageSwitcher className={applicationActionClassName} style={style} /> },
                     { id: "builtin:version", type: "content", title: t("workbench:actions.releases"), content: <VersionReleaseModal style={style} /> },
-                    { id: "builtin:github", type: "content", title: "GitHub", content: <GitHubLink className="size-7 bg-transparent text-base hover:bg-transparent dark:hover:bg-transparent" style={style} /> },
                     ...items,
                     ...(canvasScope ? [
                         { id: "builtin:shortcuts", type: "action" as const, title: t("workbench:actions.shortcuts"), icon: <Keyboard className="size-4" />, run: () => hostActions.canvasOpenShortcuts(undefined, ctx.signal) },

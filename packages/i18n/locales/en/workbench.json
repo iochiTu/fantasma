@@ -38,7 +38,6 @@
     "deleteFailed": "Couldn't delete the conversation. Please try again."
   },
   "actions": {
-    "docs": "Docs",
     "settings": "Settings",
     "releases": "What's new",
     "shortcuts": "Keyboard shortcuts"

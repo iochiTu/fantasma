@@ -38,7 +38,6 @@
     "deleteFailed": "对话未能删除，请重试。"
   },
   "actions": {
-    "docs": "文档",
     "settings": "配置",
     "releases": "查看版本更新",
     "shortcuts": "快捷键"

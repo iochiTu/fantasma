@@ -26,7 +26,7 @@ type UserStatusActionsProps = {
     canvasScope?: ScopeBinding;
 };
 
-const drawerActions = new Set(["builtin:docs", "builtin:theme", "builtin:language", "builtin:version", "builtin:github"]);
+const drawerActions = new Set(["builtin:theme", "builtin:language", "builtin:version"]);
 
 export function UserStatusActions({ showConfig = true, variant = "default", region = "status", canvasScope, mobileDrawer = false }: UserStatusActionsProps) {
     useTranslation(); // re-run the action builders below when the language changes

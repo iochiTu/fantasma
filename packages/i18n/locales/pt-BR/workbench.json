@@ -38,7 +38,6 @@
     "deleteFailed": "Não foi possível excluir a conversa. Tente de novo."
   },
   "actions": {
-    "docs": "Documentação",
     "settings": "Configurações",
     "releases": "Novidades",
     "shortcuts": "Atalhos de teclado"
