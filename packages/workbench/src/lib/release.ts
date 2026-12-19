@@ -1,5 +1,4 @@
-/** Fantasmai's repository: the GitHub link, the latest VERSION and the release notes come from here. */
-export const FANTASMAI_REPOSITORY = "https://github.com/iochiTu/fantasma";
+/** The latest VERSION and the release notes come from Fantasmai's repository. */
 const rawFiles = "https://raw.githubusercontent.com/iochiTu/fantasma/main";
 export const latestVersionUrl = `${rawFiles}/VERSION`;
 /** Release notes in `locale`, written in changelog/<locale>.md. */

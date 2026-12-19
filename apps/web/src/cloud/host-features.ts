@@ -34,7 +34,6 @@ export function initialCloudHostFeatures(): HostFeatures {
         hiddenSettingsTabs: HIDDEN_SETTINGS_TABS,
         hideConfigImportExport: true,
         hideGenerationOptionEditor: true,
-        hiddenApplicationActions: import.meta.env?.VITE_DOC_URL ? [] : ["builtin:docs"],
         disableUrlChannelImport: true,
         maxImageCount: MAX_IMAGES_PER_JOB,
     };
@@ -49,7 +48,6 @@ export function initialOwnKeyHostFeatures(hasCloudSession: boolean): HostFeature
         hiddenSettingsTabs: hasCloudSession ? ["builtin:object-storage", "builtin:plugins"] : ["builtin:object-storage"],
         hideConfigImportExport: false,
         hideGenerationOptionEditor: false,
-        hiddenApplicationActions: import.meta.env?.VITE_DOC_URL ? [] : ["builtin:docs"],
         disableUrlChannelImport: false,
     };
 }

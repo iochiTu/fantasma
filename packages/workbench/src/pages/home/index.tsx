@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type UIEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { motion } from "motion/react";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { AlertDialog } from "radix-ui";
 import { ArrowRight, ArrowUpRight, Clapperboard, History, ImageIcon, PanelsTopLeft, Plus, Sparkles, Video } from "lucide-react";
 import type { CanvasAssetInput } from "@infinite-canvas/plugin-sdk";
@@ -19,6 +19,7 @@ import { CanvasDeleteProjectsDialog } from "@workbench/components/canvas/canvas-
 import { PromptSelectDialog } from "@workbench/components/prompts/prompt-select-dialog";
 import { AssetPickerModal } from "@workbench/components/canvas/asset-picker-modal";
 import { ImagePreviewGroup } from "@workbench/components/ui/image-preview-group";
+import { AnimatedContent, ClickSpark, FadeContent, MOTION_TAB_SPRING, Skeleton } from "@workbench/components/ui/react-bits";
 import { useCopyText } from "@workbench/hooks/use-copy-text";
 import { useGroupedImagePreview } from "@workbench/hooks/use-grouped-image-preview";
 import { useReferenceImages } from "@workbench/hooks/use-reference-images";
@@ -211,11 +212,16 @@ export default function HomePage() {
                         </div>
                         <div className="flex items-center gap-1.5">
                             <Button type="button" variant="ghost" size="sm" onClick={() => navigate("/canvas")}>{t("home.allCanvases")}</Button>
-                            <Button type="button" size="sm" onClick={() => navigate("/canvas?mode=new")}><Plus className="size-4" />{t("home.newCanvas")}</Button>
+                            <ClickSpark><Button type="button" size="sm" onClick={() => navigate("/canvas?mode=new")}><Plus className="size-4" />{t("home.newCanvas")}</Button></ClickSpark>
                         </div>
                     </div>
-                    {!hydrated ? <p className="py-10 text-center text-sm text-muted-foreground">{t("home.loadingCanvases")}</p> : projects.length ? <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                        {projects.slice(0, 3).map((project) => <CanvasProjectCard key={project.id} project={project} />)}
+                    {!hydrated ? <div role="status" aria-label={t("home.loadingCanvases")} className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        {Array.from({ length: 3 }, (_, index) => <div key={index} className="flex min-h-44 flex-col justify-between rounded-2xl bg-[#f1eee8] p-5 dark:bg-white/5">
+                            <div className="space-y-3"><Skeleton className="h-6 w-2/3 rounded-lg" /><Skeleton className="h-4 w-1/2 rounded" /></div>
+                            <Skeleton className="mt-8 h-3.5 w-28 rounded" />
+                        </div>)}
+                    </div> : projects.length ? <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        {projects.slice(0, 3).map((project, index) => <AnimatedContent key={project.id} distance={10} duration={0.22} delay={index * 0.04}><CanvasProjectCard project={project} /></AnimatedContent>)}
                     </div> : <div className="mt-5 flex flex-col items-center gap-3 rounded-xl border border-dashed border-border py-10 text-center">
                         <p className="text-sm text-muted-foreground">{t("home.noCanvases")}</p>
                         <Button type="button" size="sm" onClick={() => navigate("/canvas?mode=new")}><Plus className="size-4" />{t("home.newCanvas")}</Button>
@@ -256,8 +262,8 @@ export default function HomePage() {
                         {t("home.viewPrompts")}<ArrowRight className="size-4" />
                     </Link>
                 </div>
-                {promptsQuery.isLoading ? <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-                    {Array.from({ length: 8 }, (_, item) => <div key={item} className="aspect-square animate-pulse rounded-xl bg-foreground/[0.05]" />)}
+                {promptsQuery.isLoading ? <div role="status" aria-label={t("common:status.loading")} className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+                    {Array.from({ length: 8 }, (_, item) => <Skeleton key={item} className="aspect-square rounded-xl" />)}
                 </div> : promptsQuery.isError ? <p className="mt-4 rounded-xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">{t("home.materialsFailed")}</p> : prompts.length ? <div className="mt-4"><PromptMasonry items={prompts} onOpen={setSelectedPrompt} onCopy={(item) => void copyText(item.prompt, t("home.promptCopied"))} onSave={(item) => void savePromptAsset(item)} /></div> : <p className="mt-4 rounded-xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">{t("home.noMaterials")}</p>}
                 {!promptsQuery.isLoading && !promptsQuery.isError && prompts.length ? <p className="mt-6 text-center text-xs text-muted-foreground">
                     {promptsQuery.isFetchingNextPage ? t("common:status.loading") : promptsQuery.hasNextPage ? t("common:status.loadMore") : t("common:status.end")}

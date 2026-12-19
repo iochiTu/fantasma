@@ -36,7 +36,6 @@ export type HostFeatures = {
     settingsTabTitleOverrides?: Partial<Record<string, () => string>>;
     externalAgentComponent?: ComponentType;
     hiddenApplicationActions?: readonly string[];
-    docsUrl?: string;
     disableUrlChannelImport?: boolean;
     /** Shown under the key form of a channel that has no models yet. */
     channelSetupNotice?: ComponentType;

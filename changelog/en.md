@@ -13,6 +13,16 @@
 + [Changed] Plugins come from the Fantasmai plugin source and show their names, guides and settings in your language.
 + [Changed] With Fantasmai Cloud, generation runs on Fantasmai models only: your own channels, API keys and plugin installs are turned off.
 
+## v1.1.0 - 2026-12-19
+
++ [Added] Dragging nodes on the canvas snaps them into line with nearby nodes and shows guide lines. Hold Alt while dragging to turn it off.
++ [Added] With your own API keys, Settings → Preferences sets the default value of each generation option, used by new canvas nodes and the Create page.
++ [Changed] The canvas shows original images. Settings → Preferences → Make image thumbnails (off by default) brings thumbnails back for images added afterwards.
++ [Changed] Smoother animations, loading placeholders, thinner scrollbars and a clearer keyboard shortcuts dialog.
++ [Fixed] Switching nodes or closing the prompt panel while a generation or retry is running no longer cancels it.
++ [Fixed] Regenerating or retrying an image no longer sends that image back as its own reference, and dropped files with no file type are recognized.
++ [Fixed] With your own API keys, channel addresses that already end in a version (such as Volcano Ark's `/api/v3`) work, and Seedance accepts canvas images, videos and audio as references.
+
 ## v1.0.0 - 2026-11-24
 
 + [Changed] Fantasmai is built on Infinite Canvas 1.0.0: the web and local versions are separate products, organized into Home, Create, Canvas, Assets and Inspiration.

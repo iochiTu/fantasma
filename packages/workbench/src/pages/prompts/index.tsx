@@ -3,8 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import { PromptMasonry } from "@workbench/components/prompts/prompt-masonry";
-import { FilterGroup, PromptLoading, PromptSearch } from "@workbench/components/prompts/prompt-list-controls";
+import { FilterGroup, PromptSearch } from "@workbench/components/prompts/prompt-list-controls";
 import { ListEmpty } from "@workbench/components/ui/list-empty";
+import { FadeContent, Skeleton } from "@workbench/components/ui/react-bits";
 import { usePromptList } from "@workbench/components/prompts/use-prompt-list";
 import { PromptDetailDialog } from "@workbench/components/prompts/prompt-detail-dialog";
 import { useCopyText } from "@workbench/hooks/use-copy-text";
@@ -51,15 +52,19 @@ export default function PromptsPage() {
         <div className="flex h-full flex-col overflow-hidden bg-background text-foreground">
             <main className="min-h-0 flex-1 overflow-y-auto bg-background px-4 py-6 sm:px-6 lg:py-8" onScroll={handleListScroll}>
                 <div className="mx-auto max-w-7xl">
-                    <div className="flex flex-wrap items-baseline gap-3">
+                    <FadeContent y={6} duration={0.22} className="flex flex-wrap items-baseline gap-3">
                         <h1 className="text-2xl font-semibold tracking-tight">{t("workbench:promptsUi.centerTitle")}</h1>
                         <p className="mt-1 text-sm text-muted-foreground">{t("workbench:promptsUi.total", { count: totalPrompts })}</p>
-                    </div>
+                    </FadeContent>
                     <div className="mt-6 min-w-0">
                         <PromptSearch value={titleKeyword} onChange={setTitleKeyword} placeholder={t("workbench:promptsUi.searchAll")} />
                         <div className="mt-4"><FilterGroup label={t("workbench:promptsUi.category")} options={promptCategoryOptions} selected={[selectedCategory]} onChange={setSelectedCategory} /></div>
                         <section className="min-w-0">
-                            {query.isLoading ? <PromptLoading className="h-60" /> : <div className="mt-5">
+                            {query.isLoading ? <div role="status" aria-label={t("workbench:sidePrompts.loading")} className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                                {(["aspect-[3/4]", "aspect-square", "aspect-[4/5]", "aspect-[3/4]", "aspect-[4/5]", "aspect-[3/4]", "aspect-square", "aspect-[4/5]"] as const).map((ratio, index) => (
+                                    <Skeleton key={index} className={`${ratio} w-full rounded-xl`} />
+                                ))}
+                            </div> : <div className="mt-5">
                                 <PromptMasonry items={promptItems} onOpen={setSelectedPrompt} onCopy={(item) => copyText(item.prompt, t("workbench:sidePrompts.copied"))} onSave={(item) => void savePromptAsset(item)} />
                                 {!promptItems.length && <ListEmpty className="py-16" text={t("workbench:sidePrompts.noMatch")} />}
                             </div>}
