@@ -37,9 +37,9 @@ export function apiKeyToContract(row: ApiKeyUsageRow): ApiKey {
 
 /**
  * What a request signed with an API key, or with an OAuth access token issued to a connected app, may do: make and follow generations and renders, upload references and music, read the
- * account and its credits, use text models, delete files the key itself made, read stories and make their keyframes, voice lines, clips, animatic
+ * account and its credits, use text models, delete files the key itself made, create/draft/read stories and make their sheets, keyframes, voice lines, clips, animatic
  * and render, and the MCP endpoint. Not: manage keys (a leaked key could otherwise make more), buy credits, redeem invites, change the profile,
- * write or change stories, or touch the synced workspace.
+ * edit/delete stories manually, or touch the synced workspace.
  */
 export const KEY_ROUTES: readonly (readonly [method: string, path: RegExp])[] = [
     ["GET", /^\/v1\/me$/],
@@ -55,9 +55,13 @@ export const KEY_ROUTES: readonly (readonly [method: string, path: RegExp])[] = 
     ["GET", /^\/v1\/assets\/[^/]+$/],
     ["DELETE", /^\/v1\/assets\/[^/]+$/],
     ["GET", /^\/v1\/events$/],
-    // Stories: read them and make takes. Writing, drafting and changing them stays with the user's own session.
+    // Stories: create, draft scripts/shots, read, and make sheets/takes. Manual edits and deletes stay with the user's own session.
     ["GET", /^\/v1\/stories$/],
+    ["POST", /^\/v1\/stories$/],
     ["GET", /^\/v1\/stories\/[^/]+$/],
+    ["POST", /^\/v1\/stories\/[^/]+\/script\/draft$/],
+    ["POST", /^\/v1\/stories\/[^/]+\/scenes\/[^/]+\/shots\/draft$/],
+    ["POST", /^\/v1\/stories\/[^/]+\/sheets$/],
     ["POST", /^\/v1\/stories\/[^/]+\/shots\/[^/]+\/(keyframes|voice|clip)$/],
     ["POST", /^\/v1\/stories\/[^/]+\/(animatic|render)$/],
     ["POST", /^\/v1\/chat\/completions$/],

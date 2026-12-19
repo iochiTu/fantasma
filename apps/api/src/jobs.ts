@@ -251,7 +251,7 @@ export class JobService {
         const held = deviceOnly || !onDevice ? credits : serverRenderCredits(durationSec);
         await this.precheck(user, held, options.apiKeyId);
 
-        const text = [request.title, ...request.captions.map((cue) => cue.text)].filter(Boolean).join("\n");
+        const text = [request.title, request.watermark, ...request.captions.map((cue) => cue.text)].filter(Boolean).join("\n");
         if (text && !(await moderator.checkPrompt(text, user.id, options.apiKeyId)).allowed) throw new ApiError("MODERATION_BLOCKED");
 
         return this.queue(user, {

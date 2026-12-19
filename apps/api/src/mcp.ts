@@ -1,7 +1,7 @@
 import { logger } from "./log";
 import {
-    DEFAULT_SPEECH_VOICE, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, SHORT_LIMITS, SPEECH_MAX_CHARS, SPEECH_VOICES, STILL_MOTIONS, STORY_LIMITS,
-    aspectRatioSchema, audioCueSchema, captionStyleSchema, estimateCredits, frameModeSchema, generationRequestSchema, idempotencyKeySchema, renderPlaceSchema, requestIssues, speechVoiceSchema, type GenerationRequest,
+    DEFAULT_SPEECH_VOICE, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, SHEET_TARGETS, SHORT_LIMITS, SPEECH_MAX_CHARS, SPEECH_VOICES, STILL_MOTIONS, STORY_LIMITS,
+    aspectRatioSchema, audioCueSchema, captionStyleSchema, estimateCredits, frameModeSchema, generationRequestSchema, idempotencyKeySchema, renderPlaceSchema, requestIssues, speechVoiceSchema, storyFormatSchema, type GenerationRequest,
 } from "@fantasmai/contracts";
 import type { I18n } from "@fantasmai/i18n";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -22,7 +22,7 @@ import type { UserRow } from "./store";
 
 const INSTRUCTIONS = `Fantasmai generates images, short video clips and speech for the signed-in account, joins clips into finished videos, and charges its credits.
 
-Typical flow for a video:
+Typical flow for a quick social video (TikTok, Instagram Reels, YouTube Shorts):
 1. list_models to see models, durations, resolutions and prices; get_account for the credit balance.
 2. Optional: draft_short turns a topic or keyword into a 3-8 shot social short video script (title + shots with visual prompts, captions and durations).
 3. Optional: upload_image for reference images or a first/last frame (a public URL or base64), or generate_image to make a keyframe or still visual.
@@ -33,7 +33,10 @@ Typical flow for a video:
 
 generate_speech reads text aloud (a voiceover) as an audio file, for example as a clip's voiceAssetId or in render_video's music.
 
-Stories are the user's long-form videos, written in the Fantasmai apps: list_stories and get_story read them (scenes, shots, their takes and files). For a shot, make_story_keyframe draws its keyframe, make_story_voice_line reads its line and make_story_clip animates its keyframe; render_story_animatic and render_story put the story together, where render_video would (render.on). Each returns a job to follow with get_generation; the story then uses the newest finished take unless the user picked another in the apps.
+Multi-scene stories and vertical short dramas (mini-dramas):
+- Use create_story (defaults to 9:16 vertical; pass previousStoryId to continue an existing series carrying over cast, locations, and visual style) -> draft_story_script -> draft_story_shots for each scene, or list_stories and get_story to read existing stories.
+- Use make_story_sheet for character/location reference sheets, then make_story_keyframe, make_story_voice_line, and make_story_clip for each shot.
+- Use render_story_animatic for a quick preview or render_story for the finished video (render.on). Each returns a job to follow with get_generation.
 
 Credits are held when a job starts and only outputs that succeed are charged; failures and cancellations are refunded.`;
 
@@ -265,7 +268,8 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
                 startSec: z.number().nonnegative(),
                 endSec: z.number().positive(),
             })).max(RENDER_LIMITS.captions).optional().describe("Captions on the finished video's timeline (seconds from its start). \\n breaks a line."),
-            captionStyle: captionStyleSchema.optional().describe("Subtitle styling: position (bottom, center, top), size (small, medium, large), text color and outlineColor (#RRGGBB)."),
+            captionStyle: captionStyleSchema.optional().describe("Subtitle styling: position (bottom, center, top), size (small, medium, large), text color, outlineColor, animation (none, karaoke, pop, highlight), and highlightColor (#RRGGBB)."),
+            watermark: z.string().trim().max(60).optional().describe("Optional handle/watermark burned into the top-left safe zone (e.g. @yourhandle)."),
             audioCues: z.array(audioCueSchema).optional().describe("Audio assets at absolute times in the finished video. Each plays once."),
             music: z.object({
                 assetId: assetId.describe("An audio asset from upload_audio."),
@@ -305,7 +309,7 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     }, ({ idempotencyKey: key, ...input }) => run(() => start(speechRequest(input), key)));
 
-    // ── Stories: read them and make takes; scripts are written in the apps ──
+    // ── Stories: create, draft, read and make sheets/takes ──
 
     const options = (key?: string) => ({ locale: i18n.language, apiKeyId, idempotencyKey: key });
     const take = async (result: Promise<{ takeId: string; jobId: string }>) => {
@@ -315,6 +319,74 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         return { takeId, job: await jobToContract(store, job, sign) };
     };
     const starts = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
+    server.registerTool("create_story", {
+        title: "Create story",
+        description: "Creates a new multi-scene story or vertical short drama (default 9:16), returning it with its id and version. Pass previousStoryId to continue a multi-episode series with the same cast, locations, and style. Next call draft_story_script.",
+        inputSchema: {
+            idea: z.string().min(1).max(STORY_LIMITS.ideaChars).describe("Premise, plot or topic for the story."),
+            title: z.string().max(STORY_LIMITS.titleChars).optional(),
+            aspect: aspectRatio.optional().describe("Default 9:16 (vertical TikTok, Reels, Shorts), or inherited from previousStoryId."),
+            targetSec: z.number().int().min(STORY_LIMITS.minTargetSec).max(STORY_LIMITS.maxTargetSec).optional().describe("Target duration in seconds (default 180; 60-90 recommended for short dramas)."),
+            format: storyFormatSchema.optional(),
+            contentLocale: z.string().min(2).max(35).optional().describe("BCP-47 language for dialogue, voiceover and titles."),
+            stylePreset: z.string().max(100).optional().describe("Visual style preset, e.g. \"cinematic\", \"anime\", \"3d animation\", \"documentary\"."),
+            previousStoryId: z.string().min(1).max(100).optional().describe("Optional previous episode story id to carry over cast, locations, aspect ratio, and visual style into the next episode."),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    }, ({ stylePreset, aspect, ...input }) => run(async () => {
+        const story = await services.stories.create(user, {
+            ...input,
+            ...(aspect !== undefined || !input.previousStoryId ? { aspect: aspect ?? "9:16" } : {}),
+            ...(stylePreset ? { style: { preset: stylePreset } } : {}),
+        }, { locale: i18n.language });
+        return { story: await attachStoryAssets(store, user.id, story, sign) };
+    }));
+
+    server.registerTool("draft_story_script", {
+        title: "Draft story script",
+        description: "Drafts the story's title, logline, cast, locations and scenes from its idea. Charged like a text request.",
+        inputSchema: {
+            storyId,
+            version: z.number().int().min(1).optional().describe("Story version; defaults to the current saved version."),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    }, ({ storyId: id, version }) => run(async () => {
+        const resolvedVersion = version ?? (await services.stories.get(user.id, id)).version;
+        const result = await services.stories.draftScript(user, id, { version: resolvedVersion }, { locale: i18n.language, apiKeyId });
+        return { story: await attachStoryAssets(store, user.id, result.story, sign), credits: result.credits };
+    }));
+
+    server.registerTool("draft_story_shots", {
+        title: "Draft scene shots",
+        description: "Drafts shots (visual description, camera, duration, dialogue, voiceover) for one scene of a story. Charged like a text request.",
+        inputSchema: {
+            storyId,
+            sceneId: z.string().min(1).describe("A scene id from get_story or draft_story_script (scenes[].id)."),
+            version: z.number().int().min(1).optional().describe("Story version; defaults to the current saved version."),
+            note: takeNote,
+            videoModelId: z.string().min(1).optional().describe("Video model id whose supported durations guide shot lengths."),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    }, ({ storyId: id, sceneId, version, note, videoModelId }) => run(async () => {
+        const resolvedVersion = version ?? (await services.stories.get(user.id, id)).version;
+        const result = await services.stories.draftSceneShots(user, id, sceneId, { version: resolvedVersion, note, videoModelId }, { locale: i18n.language, apiKeyId });
+        return { story: await attachStoryAssets(store, user.id, result.story, sign), credits: result.credits };
+    }));
+
+    server.registerTool("make_story_sheet", {
+        title: "Make a character or location sheet",
+        description: "Generates a reference sheet for a character (front/side/back views) or location in a story, charged like generate_image. Returns the take id and its job; follow it with get_generation.",
+        inputSchema: {
+            storyId,
+            target: z.enum(SHEET_TARGETS),
+            targetId: z.string().min(1).max(100).describe("A character or location id from the story's cast[] or locations[]."),
+            modelId: z.string().optional().describe("An image model id from list_models. Default: the story's model."),
+            note: takeNote,
+            idempotencyKey,
+        },
+        annotations: starts,
+    }, ({ storyId: id, idempotencyKey: key, ...input }) => run(() => take(services.stories.generateSheet(user, id, input, options(key)))));
 
     server.registerTool("list_stories", {
         title: "List stories",

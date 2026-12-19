@@ -24,7 +24,30 @@
       "description": "Un video largo construido toma a toma a partir de tu idea."
     },
     "resume": "Continuar trabajando",
-    "recent": "Creaciones recientes"
+    "recent": "Creaciones recientes",
+    "templates": {
+      "title": "Plantillas rápidas de video",
+      "drama": {
+        "title": "Minidrama",
+        "description": "Drama vertical de 30 s con giro",
+        "prompt": "Un minidrama vertical de 30 s donde una directora encubierta que trabaja como barista sorprende a un cliente arrogante"
+      },
+      "storytime": {
+        "title": "Relato",
+        "description": "Historia narrada para TikTok",
+        "prompt": "Un relato de 30 s sobre una pequeña panadería que solo abre después de medianoche con una receta secreta"
+      },
+      "promo": {
+        "title": "Anuncio",
+        "description": "Anuncio rápido de 15 s",
+        "prompt": "Un anuncio vertical de 15 s que muestra una lámpara de escritorio ámbar iluminando un espacio acogedor"
+      },
+      "anime": {
+        "title": "Corto anime",
+        "description": "Corto estilizado de fantasía",
+        "prompt": "Un corto estilo anime de 30 s sobre una mensajera volando en planeador luminoso sobre tejados de neón bajo la lluvia"
+      }
+    }
   },
   "image": {
     "title": "Estudio de imágenes",
@@ -85,7 +108,9 @@
     "noModel": "No hay ningún modelo de video disponible en este momento.",
     "frames": "Fotogramas inicial y final (opcional)",
     "firstFrame": "Primer fotograma",
-    "lastFrame": "Último fotograma"
+    "lastFrame": "Último fotograma",
+    "moreOptions": "Más opciones",
+    "hideOptions": "Ocultar opciones"
   },
   "shortStory": {
     "targetLength": "Duración objetivo",
@@ -136,7 +161,21 @@
     "confirmDiscard": "¿Descartar este corto y empezar de nuevo? Los clips generados se conservarán en tu biblioteca.",
     "overwriteTitle": "¿Reemplazar tu short actual?",
     "overwriteBody": "Ya tienes una historia corta en curso. Escribir una nueva la reemplazará (los clips generados permanecen en tu biblioteca).",
-    "overwriteConfirm": "Reemplazar"
+    "overwriteConfirm": "Reemplazar",
+    "steps": {
+      "script": "Guion",
+      "clips": "Clips",
+      "video": "Video"
+    },
+    "showVisual": "Editar escena visual",
+    "hideVisual": "Ocultar escena visual",
+    "captionStyle": "Animación de subtítulos",
+    "caption_viral": "Pop Viral",
+    "caption_karaoke": "Karaoke",
+    "caption_drama": "Drama",
+    "caption_classic": "Clásico",
+    "watermarkPlaceholder": "Marca de agua (p. ej. @tucanal)",
+    "safeZone": "Zona segura 9:16"
   },
   "story": {
     "title": "Historia",
@@ -150,6 +189,9 @@
     "notFound": "Esta historia ya no existe.",
     "delete": "Eliminar historia",
     "confirmDelete": "¿Eliminar esta historia de forma permanente? Esta acción no se puede deshacer.",
+    "nextEpisode": "Siguiente episodio (+1)",
+    "creatingNextEpisode": "Creando episodio…",
+    "nextEpisodeIdea": "Continúa la historia después de \"{{title}}\" manteniendo el reparto y un giro inesperado.",
     "reload": "Volver a cargar",
     "storyTitle": "Título",
     "titlePlaceholder": "Sin título: el borrador del guion puede ponerle uno",
@@ -437,6 +479,15 @@
       "system": "Seguir el tema del dispositivo",
       "light": "Claro",
       "dark": "Oscuro"
+    },
+    "agents": {
+      "sectionTitle": "Agentes IA",
+      "title": "Úsalo con Codex, Claude o ChatGPT",
+      "description": "Conecta tu agente de IA mediante MCP y pega este prompt para crear videos verticales 9:16 para TikTok/Reels automáticamente.",
+      "copyPrompt": "Copiar prompt para agente IA",
+      "copyMcpUrl": "Copiar URL MCP",
+      "copied": "¡Copiado!",
+      "promptTemplate": "Conéctate a Fantasmai MCP ({{mcpUrl}}) y crea un minidrama vertical 9:16 de 30 segundos para TikTok/Reels sobre un barista encubierto que resulta ser el nuevo dueño de la empresa. Escribe el guion, genera visuales coherentes y locución, añade subtítulos legibles, renderiza a MP4 en el servidor y envíame el enlace de descarga junto con el texto para publicar."
     }
   },
   "deleteAccount": {

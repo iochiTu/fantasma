@@ -104,7 +104,15 @@ export const CAPTION_SIZES = ["small", "medium", "large"] as const;
 export const captionSizeSchema = z.enum(CAPTION_SIZES);
 export type CaptionSize = z.infer<typeof captionSizeSchema>;
 
+export const CAPTION_ANIMATIONS = ["none", "karaoke", "pop", "highlight"] as const;
+export const captionAnimationSchema = z.enum(CAPTION_ANIMATIONS);
+export type CaptionAnimation = z.infer<typeof captionAnimationSchema>;
+
 const hexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+
+export function defaultHighlightColor(textColor?: string): string {
+    return (textColor ?? "#FFFFFF").toUpperCase() === "#FFE600" ? "#FFFFFF" : "#FFE600";
+}
 
 /** Visual styling for burned-in subtitles. Defaults match the classic centered white text with dark outline. */
 export const captionStyleSchema = z.object({
@@ -112,9 +120,112 @@ export const captionStyleSchema = z.object({
     size: captionSizeSchema.default("medium"),
     color: hexColorSchema.default("#FFFFFF"),
     outlineColor: hexColorSchema.default("#101010"),
+    animation: captionAnimationSchema.optional(),
+    highlightColor: hexColorSchema.optional(),
 });
 export type CaptionStyle = z.infer<typeof captionStyleSchema>;
 export type CaptionStyleInput = z.input<typeof captionStyleSchema>;
+
+export type CaptionWordSpan = {
+    text: string;
+    startSec: number;
+    endSec: number;
+    leadingSpace: boolean;
+    lineBreakBefore: boolean;
+};
+
+const HAS_CJK = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/;
+const TRAILING_PUNCT = /^[，。！？、；：…,.!?;:）」』】》]$/;
+const END_PAUSE_PUNCT = /[.!?。！？]$/;
+const MID_PAUSE_PUNCT = /[,;:，、；：]$/;
+const STRIP_PUNCT = /[.,!?;:，。！？、；：…"'()（）]/g;
+
+/** Splits a timed caption cue into rhythmic word/beat spans for karaoke, pop, and highlight rendering. */
+export function captionWordSpans(cue: Pick<CaptionCue, "text" | "startSec" | "endSec">): CaptionWordSpan[] {
+    const lines = cue.text.trim().replace(/\r\n?|\n/g, "\n").split("\n").map((line) => line.trim()).filter(Boolean);
+    if (!lines.length) return [];
+
+    const raw: { text: string; leadingSpace: boolean; lineBreakBefore: boolean }[] = [];
+
+    for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+        const words = lines[lineIdx]!.split(/\s+/).filter(Boolean);
+        let firstOnLine = true;
+
+        const pushToken = (text: string, leadingSpace: boolean) => {
+            raw.push({ text, leadingSpace, lineBreakBefore: lineIdx > 0 && firstOnLine });
+            firstOnLine = false;
+        };
+
+        for (let wordIdx = 0; wordIdx < words.length; wordIdx++) {
+            const word = words[wordIdx]!;
+            const spaceBeforeChunk = wordIdx > 0;
+            if (!HAS_CJK.test(word)) {
+                pushToken(word, spaceBeforeChunk);
+                continue;
+            }
+            const chars = [...word];
+            let usedChunkSpace = false;
+            let i = 0;
+            while (i < chars.length) {
+                const ch = chars[i]!;
+                if (TRAILING_PUNCT.test(ch)) {
+                    if (raw.length && !firstOnLine) raw[raw.length - 1]!.text += ch;
+                    else {
+                        pushToken(ch, spaceBeforeChunk && !usedChunkSpace);
+                        usedChunkSpace = true;
+                    }
+                    i += 1;
+                    continue;
+                }
+                if (HAS_CJK.test(ch)) {
+                    let beat = ch;
+                    i += 1;
+                    if (i < chars.length && HAS_CJK.test(chars[i]!) && !TRAILING_PUNCT.test(chars[i]!)) {
+                        beat += chars[i]!;
+                        i += 1;
+                    }
+                    while (i < chars.length && TRAILING_PUNCT.test(chars[i]!)) {
+                        beat += chars[i]!;
+                        i += 1;
+                    }
+                    pushToken(beat, spaceBeforeChunk && !usedChunkSpace);
+                    usedChunkSpace = true;
+                    continue;
+                }
+                let latin = "";
+                while (i < chars.length && !HAS_CJK.test(chars[i]!) && !TRAILING_PUNCT.test(chars[i]!)) {
+                    latin += chars[i]!;
+                    i += 1;
+                }
+                while (i < chars.length && TRAILING_PUNCT.test(chars[i]!)) {
+                    latin += chars[i]!;
+                    i += 1;
+                }
+                if (latin) {
+                    pushToken(latin, spaceBeforeChunk && !usedChunkSpace);
+                    usedChunkSpace = true;
+                }
+            }
+        }
+    }
+
+    if (!raw.length) return [];
+    const weights = raw.map((token) => {
+        const spokenLen = [...token.text.replace(STRIP_PUNCT, "")].length;
+        const pause = END_PAUSE_PUNCT.test(token.text) ? 0.8 : MID_PAUSE_PUNCT.test(token.text) ? 0.4 : 0;
+        return Math.max(1, spokenLen) + pause;
+    });
+    const totalWeight = weights.reduce((sum, w) => sum + w, 0);
+    const totalSec = Math.max(0.01, cue.endSec - cue.startSec);
+    let cursor = cue.startSec;
+
+    return raw.map((token, idx) => {
+        const startSec = idx === 0 ? cue.startSec : cursor;
+        const endSec = idx === raw.length - 1 ? cue.endSec : startSec + (totalSec * weights[idx]!) / totalWeight;
+        cursor = endSec;
+        return { ...token, startSec, endSec };
+    });
+}
 
 /** One-shot audio on the finished timeline, independent of shot boundaries. */
 export const audioCueSchema = z.object({
@@ -162,6 +273,8 @@ export const renderRequestSchema = z.object({
     clipAudio: z.boolean().default(true),
     captions: z.array(captionCueSchema).max(RENDER_LIMITS.captions).default([]),
     captionStyle: captionStyleSchema.optional(),
+    /** Optional handle/brand watermark burned into the safe top-left corner. */
+    watermark: z.string().trim().max(60).optional(),
     music: musicBedSchema.optional(),
     audioCues: z.array(audioCueSchema).optional(),
     /** Send a push notification to the user's phones when the job finishes (the phone sets this for jobs worth waiting for). */

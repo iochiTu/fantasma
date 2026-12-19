@@ -24,7 +24,30 @@
       "description": "アイデアからショットを積み重ねてつくる長編動画。"
     },
     "resume": "作業を続ける",
-    "recent": "最近の作品"
+    "recent": "最近の作品",
+    "templates": {
+      "title": "クイック動画テンプレート",
+      "drama": {
+        "title": "ショートドラマ",
+        "description": "30 秒のどんでん返し劇",
+        "prompt": "カフェの静かなバリスタとしてお忍びで働く新オーナーが、横柄な VIP 客を驚かせる 30 秒の縦型ショートドラマ"
+      },
+      "storytime": {
+        "title": "ストーリー",
+        "description": "語りで引き込むショート",
+        "prompt": "真夜中すぎにだけ開き、たった 1 つの秘密のレシピを持つ小さなパン屋の 30 秒ストーリー"
+      },
+      "promo": {
+        "title": "商品 PR",
+        "description": "15 秒のすっきり広告",
+        "prompt": "琥珀色に光るスマートデスクランプが心地よい作業部屋を照らし出す 15 秒の縦型商品紹介"
+      },
+      "anime": {
+        "title": "アニメ短編",
+        "description": "ファンタジー風リール",
+        "prompt": "雨のネオン街の屋根の上を光るグライダーで駆ける配達員の 30 秒アニメ風ショート"
+      }
+    }
   },
   "image": {
     "title": "イメージスタジオ",
@@ -85,7 +108,9 @@
     "noModel": "現在利用できる動画モデルがありません。",
     "frames": "開始・終了フレーム（任意）",
     "firstFrame": "最初のフレーム",
-    "lastFrame": "最後のフレーム"
+    "lastFrame": "最後のフレーム",
+    "moreOptions": "詳細オプション",
+    "hideOptions": "オプションを隠す"
   },
   "shortStory": {
     "targetLength": "目標の長さ",
@@ -133,7 +158,21 @@
     "confirmDiscard": "このショートを破棄して最初からやり直しますか？ 生成済みのクリップはライブラリに残ります。",
     "overwriteTitle": "現在のショートを置き換えますか？",
     "overwriteBody": "作成中のショートストーリーがあります。新しく下書きすると置き換えられます（生成済みのクリップはライブラリに残ります）。",
-    "overwriteConfirm": "置き換える"
+    "overwriteConfirm": "置き換える",
+    "steps": {
+      "script": "台本",
+      "clips": "クリップ",
+      "video": "動画"
+    },
+    "showVisual": "映像シーンを編集",
+    "hideVisual": "映像シーンを隠す",
+    "captionStyle": "字幕アニメーション",
+    "caption_viral": "ポップ",
+    "caption_karaoke": "カラオケ",
+    "caption_drama": "ドラマハイライト",
+    "caption_classic": "シンプル",
+    "watermarkPlaceholder": "透かし (@yourhandle)",
+    "safeZone": "9:16 安全ガイド"
   },
   "story": {
     "title": "ストーリー",
@@ -146,6 +185,9 @@
     "notFound": "このストーリーはもう存在しません。",
     "delete": "ストーリーを削除",
     "confirmDelete": "このストーリーを完全に削除しますか？ この操作は取り消せません。",
+    "nextEpisode": "次のエピソード (+1)",
+    "creatingNextEpisode": "第2話を作成中…",
+    "nextEpisodeIdea": "「{{title}}」の続きを同じキャストと舞台で展開し、最後に意外な急展開を加える。",
     "reload": "再読み込み",
     "storyTitle": "タイトル",
     "titlePlaceholder": "無題：脚本の下書きでタイトルを付けられます",
@@ -418,6 +460,15 @@
       "system": "デバイスのテーマを使用",
       "light": "ライト",
       "dark": "ダーク"
+    },
+    "agents": {
+      "sectionTitle": "AI エージェント",
+      "title": "Codex・Claude・ChatGPT で使う",
+      "description": "お好みの AI エージェントを MCP で接続し、このプロンプトを貼り付けるだけで 9:16 の TikTok / Reels 動画を自動作成できます。",
+      "copyPrompt": "AI エージェント用プロンプトをコピー",
+      "copyMcpUrl": "MCP URL をコピー",
+      "copied": "コピーしました！",
+      "promptTemplate": "Fantasmai MCP（{{mcpUrl}}）に接続し、TikTok / Reels 向けの 30 秒 9:16 縦型ショートドラマを作成してください。テーマは「お忍びで働くバリスタが実は会社の新オーナーだった」です。台本をつくり、一貫した映像と音声を生成して読みやすい字幕を入れ、サーバーで MP4 に書き出してダウンロードリンクと投稿文を教えてください。"
     }
   },
   "deleteAccount": {

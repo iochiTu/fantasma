@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
-    AI_GENERATED_TAG, LOUDNESS_LUFS, RENDER_FPS, STILL_ZOOM, TRUE_PEAK_DB, loudnessGainDb, nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize,
+    AI_GENERATED_TAG, LOUDNESS_LUFS, RENDER_FPS, STILL_ZOOM, TRUE_PEAK_DB, captionWordSpans, defaultHighlightColor, loudnessGainDb, nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize,
     renderTimeline, type CaptionCue, type CaptionPosition, type CaptionSize, type CaptionStyle, type FrameMode, type RenderRequest, type StillMotion,
 } from "@fantasmai/contracts";
 import { CONTENT_TYPE_EXTENSIONS } from "./blobs";
@@ -335,19 +335,74 @@ export function hexToAssColor(hex: string): string {
  * Captions as an ASS subtitle file sized to the output: bold white text with a dark outline, centred near the
  * bottom, higher up on portrait video so it clears the app buttons that TikTok, Reels and Shorts draw there.
  */
-export function captionsToAss(cues: CaptionCue[], { width, height, font, durationSec, style }: { width: number; height: number; font: string; durationSec: number; style?: CaptionStyle }): string {
+export function captionsToAss(cues: CaptionCue[], { width, height, font, durationSec, style, watermark }: { width: number; height: number; font: string; durationSec: number; style?: Partial<CaptionStyle>; watermark?: string }): string {
     const factor = CAPTION_SIZE_FACTORS[style?.size ?? "medium"];
     const size = Math.round(Math.min(width, height) * factor);
     const outline = Math.max(2, Math.round(size * 0.08));
     const marginV = Math.round(height * (height > width ? 0.16 : 0.08));
     const marginH = Math.round(width * 0.07);
-    const primaryColor = hexToAssColor(style?.color ?? "#FFFFFF");
+    const baseHex = style?.color ?? "#FFFFFF";
+    const highlightHex = style?.highlightColor ?? defaultHighlightColor(baseHex);
+    const baseAss = hexToAssColor(baseHex);
+    const highlightAss = hexToAssColor(highlightHex);
     const outlineColor = hexToAssColor(style?.outlineColor ?? "#101010");
     const alignment = ASS_ALIGNMENTS[style?.position ?? "bottom"];
-    const lines = [...cues]
-        .filter((cue) => cue.startSec < durationSec)
-        .sort((a, b) => a.startSec - b.startSec)
-        .map((cue) => `Dialogue: 0,${assTime(cue.startSec)},${assTime(Math.min(cue.endSec, durationSec))},Default,,0,0,0,,${assText(cue.text)}`);
+    const animation = style?.animation ?? "none";
+
+    const primaryColor = animation === "karaoke" ? highlightAss : baseAss;
+    const secondaryColor = animation === "karaoke" ? baseAss : "&H00FFFFFF";
+
+    const sorted = [...cues]
+        .filter((cue) => cue.startSec < durationSec && Math.min(cue.endSec, durationSec) > cue.startSec)
+        .sort((a, b) => a.startSec - b.startSec);
+
+    const lines: string[] = [];
+    for (const cue of sorted) {
+        const cueEnd = Math.min(cue.endSec, durationSec);
+        if (animation === "none") {
+            lines.push(`Dialogue: 0,${assTime(cue.startSec)},${assTime(cueEnd)},Default,,0,0,0,,${assText(cue.text)}`);
+            continue;
+        }
+        const spans = captionWordSpans({ text: cue.text, startSec: cue.startSec, endSec: cueEnd });
+        if (!spans.length) continue;
+        if (animation === "karaoke") {
+            const kText = spans.map((span) => {
+                const prefix = span.lineBreakBefore ? "\\N" : span.leadingSpace ? " " : "";
+                const cs = Math.max(1, Math.round((span.endSec - span.startSec) * 100));
+                return `${prefix}{\\kf${cs}}${assText(span.text)}`;
+            }).join("");
+            lines.push(`Dialogue: 0,${assTime(cue.startSec)},${assTime(cueEnd)},Default,,0,0,0,,${kText}`);
+            continue;
+        }
+        for (let activeIdx = 0; activeIdx < spans.length; activeIdx++) {
+            const active = spans[activeIdx]!;
+            const start = Math.max(0, active.startSec);
+            const end = Math.min(durationSec, active.endSec);
+            if (end <= start) continue;
+            const spanTag = animation === "pop"
+                ? `{\\c${highlightAss}&\\fscx116\\fscy116}`
+                : `{\\c${highlightAss}&\\b1}`;
+            const lineText = spans.map((span, idx) => {
+                const prefix = span.lineBreakBefore ? "\\N" : span.leadingSpace ? " " : "";
+                const safe = assText(span.text);
+                return idx === activeIdx ? `${prefix}${spanTag}${safe}{\\r}` : `${prefix}${safe}`;
+            }).join("");
+            lines.push(`Dialogue: 0,${assTime(start)},${assTime(end)},Default,,0,0,0,,${lineText}`);
+        }
+    }
+
+    const cleanWatermark = watermark?.trim();
+    const wmSize = Math.max(16, Math.round(Math.min(width, height) * 0.03));
+    const wmMarginL = Math.round(width * 0.06);
+    const wmMarginV = Math.round(height * (height > width ? 0.105 : 0.06));
+    const wmOutline = Math.max(2, Math.round(wmSize * 0.1));
+    const wmStyleLine = cleanWatermark
+        ? [`Style: Watermark,${font.replace(/,/g, " ")},${wmSize},&H38FFFFFF,&H38FFFFFF,&H44101010,&H00000000,-1,0,0,0,100,100,0,0,1,${wmOutline},1,7,${wmMarginL},${wmMarginL},${wmMarginV},1`]
+        : [];
+    if (cleanWatermark) {
+        lines.push(`Dialogue: 1,0:00:00.00,${assTime(durationSec)},Watermark,,0,0,0,,${assText(cleanWatermark)}`);
+    }
+
     return [
         "[Script Info]",
         "ScriptType: v4.00+",
@@ -358,7 +413,8 @@ export function captionsToAss(cues: CaptionCue[], { width, height, font, duratio
         "",
         "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        `Style: Default,${font.replace(/,/g, " ")},${size},${primaryColor},&H00FFFFFF,${outlineColor},&H80000000,-1,0,0,0,100,100,0,0,1,${outline},1,${alignment},${marginH},${marginH},${marginV},1`,
+        `Style: Default,${font.replace(/,/g, " ")},${size},${primaryColor},${secondaryColor},${outlineColor},&H80000000,-1,0,0,0,100,100,0,0,1,${outline},1,${alignment},${marginH},${marginH},${marginV},1`,
+        ...wmStyleLine,
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
@@ -594,8 +650,8 @@ export class FfmpegRenderer implements Renderer {
             }
             await writeFile(path.join(dir, "segments.txt"), parts.map((file) => `file '${file}'\n`).join(""));
 
-            const captions = request.captions.length ? "captions.ass" : undefined;
-            if (captions) await writeFile(path.join(dir, captions), captionsToAss(request.captions, { width, height, font: this.font, durationSec, style: request.captionStyle }));
+            const captions = (request.captions.length || (request.watermark?.trim() && this.captions)) ? "captions.ass" : undefined;
+            if (captions) await writeFile(path.join(dir, captions), captionsToAss(request.captions, { width, height, font: this.font, durationSec, style: request.captionStyle, watermark: request.watermark }));
             const music = request.music && files.get(request.music.assetId);
             if (music && !music.probe.hasAudio) throw new RenderError("the music file has no sound");
 

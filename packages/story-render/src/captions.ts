@@ -1,4 +1,4 @@
-import type { CaptionCue, CaptionSize, CaptionStyle } from "@fantasmai/contracts";
+import { captionWordSpans, defaultHighlightColor, type CaptionCue, type CaptionSize, type CaptionStyle, type CaptionWordSpan } from "@fantasmai/contracts";
 
 const SIZE_FACTORS: Record<CaptionSize, number> = { small: 0.045, medium: 0.06, large: 0.075 };
 
@@ -22,6 +22,7 @@ export type TextCanvasContext = Pick<
     "save" | "restore" | "font" | "textAlign" | "textBaseline" | "lineJoin" | "miterLimit" | "lineWidth"
     | "strokeStyle" | "fillStyle" | "shadowColor" | "shadowBlur" | "shadowOffsetX" | "shadowOffsetY"
     | "measureText" | "strokeText" | "fillText"
+    | "translate" | "scale" | "globalAlpha" | "beginPath" | "moveTo" | "lineTo" | "quadraticCurveTo" | "closePath" | "fill"
 >;
 
 /** Matches the server's `captionsToAss` layout proportions (higher margin on portrait so social UI buttons clear). */
@@ -134,6 +135,174 @@ export function layoutCaptions(
     }));
 }
 
+type TimedLineWord = { span: CaptionWordSpan; width: number; x: number };
+type TimedLine = { words: TimedLineWord[]; width: number };
+
+function contrastTextColor(hex: string): string {
+    const clean = hex.replace("#", "");
+    if (clean.length !== 6) return "#101010";
+    const r = Number.parseInt(clean.slice(0, 2), 16);
+    const g = Number.parseInt(clean.slice(2, 4), 16);
+    const b = Number.parseInt(clean.slice(4, 6), 16);
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) >= 145 ? "#101010" : "#FFFFFF";
+}
+
+function roundRectFill(ctx: TextCanvasContext, x: number, y: number, w: number, h: number, r: number) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + w - radius, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+    ctx.lineTo(x + w, y + h - radius);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+    ctx.lineTo(x + radius, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+    ctx.fill();
+}
+
+function wrapTimedLines(spans: readonly CaptionWordSpan[], maxWidth: number, measure: (text: string) => number): TimedLine[] {
+    const spaceWidth = measure(" ");
+    const lines: TimedLine[] = [];
+    let current: TimedLine = { words: [], width: 0 };
+
+    for (const span of spans) {
+        const wordWidth = measure(span.text);
+        if (span.lineBreakBefore && current.words.length) {
+            lines.push(current);
+            current = { words: [], width: 0 };
+        }
+        const gap = current.words.length && span.leadingSpace ? spaceWidth : 0;
+        if (current.words.length && current.width + gap + wordWidth > maxWidth) {
+            lines.push(current);
+            current = { words: [], width: 0 };
+        }
+        const x = current.words.length && span.leadingSpace ? current.width + spaceWidth : current.width;
+        current.words.push({ span, width: wordWidth, x });
+        current.width = x + wordWidth;
+    }
+    if (current.words.length) lines.push(current);
+    return lines;
+}
+
+function drawAnimatedCaptions(
+    ctx: TextCanvasContext,
+    cues: readonly CaptionCue[],
+    timeSec: number,
+    { width, height, durationSec, style }: { width: number; height: number; durationSec: number; style: Partial<CaptionStyle> },
+) {
+    const active = activeCaptions(cues, timeSec, durationSec);
+    if (!active.length) return;
+    const metrics = captionMetrics(width, height, style);
+    ctx.save();
+    ctx.font = captionFont(metrics.fontSize);
+
+    const measure = (text: string) => ctx.measureText(text).width;
+    const lines = active.flatMap((cue) => {
+        const clippedEnd = Math.min(cue.endSec, durationSec);
+        return wrapTimedLines(captionWordSpans({ text: cue.text, startSec: cue.startSec, endSec: clippedEnd }), metrics.maxWidth, measure);
+    });
+    if (!lines.length) {
+        ctx.restore();
+        return;
+    }
+
+    const animation = style.animation ?? "none";
+    const baseColor = style.color ?? "#FFFFFF";
+    const outlineColor = style.outlineColor ?? "#101010";
+    const hlColor = style.highlightColor ?? defaultHighlightColor(baseColor);
+    const position = style.position ?? "bottom";
+    const firstY = position === "top"
+        ? metrics.marginV + metrics.lineHeight
+        : position === "center"
+            ? (height - lines.length * metrics.lineHeight) / 2 + metrics.lineHeight
+            : height - metrics.marginV - (lines.length - 1) * metrics.lineHeight;
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
+    ctx.lineWidth = metrics.outlineWidth * 2;
+    ctx.strokeStyle = outlineColor;
+
+    const applyShadow = (enabled: boolean) => {
+        ctx.shadowColor = enabled ? "rgba(0, 0, 0, 0.55)" : "transparent";
+        ctx.shadowBlur = enabled ? Math.max(2, metrics.outlineWidth) : 0;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = enabled ? Math.max(1, Math.round(metrics.outlineWidth * 0.5)) : 0;
+    };
+
+    for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+        const line = lines[lineIdx]!;
+        const baselineY = firstY + lineIdx * metrics.lineHeight;
+        const leftEdge = (width - line.width) / 2;
+
+        for (const word of line.words) {
+            const wordCenterX = leftEdge + word.x + word.width / 2;
+            const spoken = timeSec >= word.span.startSec - 1e-6;
+            const isCurrent = spoken && timeSec < word.span.endSec - 1e-6;
+
+            if (animation === "karaoke") {
+                ctx.globalAlpha = spoken ? 1 : 0.65;
+                applyShadow(true);
+                ctx.strokeText(word.span.text, wordCenterX, baselineY);
+                applyShadow(false);
+                ctx.fillStyle = spoken ? hlColor : baseColor;
+                ctx.fillText(word.span.text, wordCenterX, baselineY);
+                continue;
+            }
+
+            if (animation === "pop" && isCurrent) {
+                const age = Math.max(0, timeSec - word.span.startSec);
+                const scale = 1.18 - 0.1 * Math.min(1, age / 0.12);
+                const pivotY = baselineY - metrics.fontSize * 0.42;
+                ctx.save();
+                ctx.translate(wordCenterX, pivotY);
+                ctx.scale(scale, scale);
+                ctx.globalAlpha = 1;
+                applyShadow(true);
+                ctx.strokeText(word.span.text, 0, metrics.fontSize * 0.42);
+                applyShadow(false);
+                ctx.fillStyle = hlColor;
+                ctx.fillText(word.span.text, 0, metrics.fontSize * 0.42);
+                ctx.restore();
+                continue;
+            }
+
+            if (animation === "highlight" && isCurrent) {
+                const padX = Math.max(4, Math.round(metrics.fontSize * 0.16));
+                const padY = Math.max(2, Math.round(metrics.fontSize * 0.08));
+                const pillRadius = Math.max(4, Math.round(metrics.fontSize * 0.18));
+                ctx.globalAlpha = 1;
+                applyShadow(false);
+                ctx.fillStyle = hlColor;
+                roundRectFill(
+                    ctx,
+                    leftEdge + word.x - padX,
+                    baselineY - metrics.fontSize - padY * 0.25,
+                    word.width + padX * 2,
+                    metrics.fontSize + padY * 1.4,
+                    pillRadius,
+                );
+                ctx.fillStyle = contrastTextColor(hlColor);
+                ctx.fillText(word.span.text, wordCenterX, baselineY);
+                continue;
+            }
+
+            ctx.globalAlpha = 1;
+            applyShadow(true);
+            ctx.strokeText(word.span.text, wordCenterX, baselineY);
+            applyShadow(false);
+            ctx.fillStyle = baseColor;
+            ctx.fillText(word.span.text, wordCenterX, baselineY);
+        }
+    }
+
+    ctx.restore();
+}
+
 /** Burns active captions onto a 2D canvas context with bold text and a dark outline/shadow. */
 export function drawCaptions(
     ctx: TextCanvasContext,
@@ -142,6 +311,10 @@ export function drawCaptions(
     { width, height, durationSec, style }: { width: number; height: number; durationSec: number; style?: Partial<CaptionStyle> },
 ): void {
     if (!cues.length) return;
+    if (style?.animation && style.animation !== "none") {
+        drawAnimatedCaptions(ctx, cues, timeSec, { width, height, durationSec, style });
+        return;
+    }
     const metrics = captionMetrics(width, height, style);
     ctx.save();
     ctx.font = captionFont(metrics.fontSize);
@@ -172,5 +345,40 @@ export function drawCaptions(
     for (const line of lines) {
         ctx.fillText(line.text, line.x, line.y);
     }
+    ctx.restore();
+}
+
+/** Burns an unobtrusive creator handle watermark into the top-left safe zone. */
+export function drawWatermark(
+    ctx: TextCanvasContext,
+    text: string,
+    { width, height }: { width: number; height: number },
+): void {
+    const clean = text.trim();
+    if (!clean) return;
+    const fontSize = Math.max(16, Math.round(Math.min(width, height) * 0.03));
+    const marginX = Math.round(width * 0.06);
+    const marginY = Math.round(height * (height > width ? 0.105 : 0.06));
+    const lineWidth = Math.max(2, Math.round(fontSize * 0.12));
+
+    ctx.save();
+    ctx.font = captionFont(fontSize);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
+    ctx.globalAlpha = 0.78;
+    ctx.lineWidth = lineWidth;
+    ctx.strokeStyle = "rgba(16, 16, 16, 0.8)";
+    ctx.fillStyle = "#FFFFFF";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+    ctx.shadowBlur = Math.max(2, Math.round(fontSize * 0.12));
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 1;
+    ctx.strokeText(clean, marginX, marginY);
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.fillText(clean, marginX, marginY);
     ctx.restore();
 }

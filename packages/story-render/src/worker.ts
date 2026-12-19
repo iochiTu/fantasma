@@ -3,7 +3,7 @@ import {
     ALL_FORMATS, AudioSample, AudioSampleSource, BlobSource, BufferTarget, CanvasSource, Input, Mp4OutputFormat, Output,
     Quality, StreamTarget, VideoSample, VideoSampleSink, type StreamTargetChunk, type Target,
 } from "mediabunny";
-import { drawCaptions } from "./captions";
+import { drawCaptions, drawWatermark } from "./captions";
 import { fitRect, layersAt, segmentSampleTimestamps, type RenderSchedule, type ScheduledSegment } from "./schedule";
 import { RENDER_AUDIO_BITRATE } from "./support";
 
@@ -270,6 +270,9 @@ async function runRender({ schedule, request, videoCodec, output: outputMode, au
 
             if (request.captions.length) {
                 drawCaptions(ctx, request.captions, timeSec, { width, height, durationSec, style: request.captionStyle });
+            }
+            if (request.watermark) {
+                drawWatermark(ctx, request.watermark, { width, height });
             }
 
             await videoSource.add(timeSec, frameDuration);

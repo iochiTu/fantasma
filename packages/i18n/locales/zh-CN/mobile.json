@@ -24,7 +24,30 @@
       "description": "从你的创意出发，逐个镜头生成长视频。"
     },
     "resume": "继续创作",
-    "recent": "最近创作"
+    "recent": "最近创作",
+    "templates": {
+      "title": "短视频快捷模板",
+      "drama": {
+        "title": "竖屏短剧",
+        "description": "30 秒反转剧情短剧",
+        "prompt": "30 秒竖屏短剧，低调在咖啡店打工的咖啡师其实是集团新来的继承人，当场打脸傲慢顾客"
+      },
+      "storytime": {
+        "title": "故事讲述",
+        "description": "口播悬念吸睛开场",
+        "prompt": "30 秒引人入胜的旁白故事，一家只在午夜后营业的小面包店和它唯一的秘密配方"
+      },
+      "promo": {
+        "title": "商品种草",
+        "description": "15 秒干脆产品展示",
+        "prompt": "15 秒质感竖屏产品短片，暖琥珀色智能台灯点亮温馨治愈的桌面空间"
+      },
+      "anime": {
+        "title": "动漫短片",
+        "description": "高燃二次元幻想风",
+        "prompt": "30 秒日式动漫风短片，雨夜中驾驶发光滑翔翼穿梭霓虹屋顶的少年快递员"
+      }
+    }
   },
   "image": {
     "title": "图片工作室",
@@ -85,7 +108,9 @@
     "noModel": "目前没有可用的视频模型。",
     "frames": "首尾帧图片（可选）",
     "firstFrame": "首帧",
-    "lastFrame": "尾帧"
+    "lastFrame": "尾帧",
+    "moreOptions": "更多选项",
+    "hideOptions": "收起选项"
   },
   "shortStory": {
     "targetLength": "目标时长",
@@ -133,7 +158,21 @@
     "confirmDiscard": "要放弃当前短片并重新开始吗？已生成的片段会保留在素材库中。",
     "overwriteTitle": "替换当前进行中的短片？",
     "overwriteBody": "你已有一个进行中的短故事。重新生成分镜将替换当前草稿（已生成的片段仍保存在素材库中）。",
-    "overwriteConfirm": "替换"
+    "overwriteConfirm": "替换",
+    "steps": {
+      "script": "写剧本",
+      "clips": "生成片段",
+      "video": "合成视频"
+    },
+    "showVisual": "编辑画面描述",
+    "hideVisual": "收起画面描述",
+    "captionStyle": "逐字动态字幕",
+    "caption_viral": "爆款跳动",
+    "caption_karaoke": "卡拉OK扫色",
+    "caption_drama": "短剧高亮",
+    "caption_classic": "极简清晰",
+    "watermarkPlaceholder": "频道水印（例如 @你的账号名）",
+    "safeZone": "9:16 安全区参考线"
   },
   "story": {
     "title": "故事",
@@ -146,6 +185,9 @@
     "notFound": "这个故事已不存在。",
     "delete": "删除故事",
     "confirmDelete": "要永久删除此故事吗？此操作无法撤销。",
+    "nextEpisode": "续拍下一集 (+1)",
+    "creatingNextEpisode": "正在创建下一集…",
+    "nextEpisodeIdea": "延续《{{title}}》结尾，保留原班角色并引爆新的剧情反转。",
     "reload": "重新加载",
     "storyTitle": "标题",
     "titlePlaceholder": "未命名：生成剧本时可以自动起名",
@@ -418,6 +460,15 @@
       "system": "跟随系统",
       "light": "浅色",
       "dark": "深色"
+    },
+    "agents": {
+      "sectionTitle": "AI 智能体",
+      "title": "用 Codex、Claude 或 ChatGPT 制作",
+      "description": "通过 MCP 连接你常用的 AI 智能体并粘贴下方提示词，即可自动生成 9:16 竖屏 TikTok / Reels 短片。",
+      "copyPrompt": "复制智能体专用提示词",
+      "copyMcpUrl": "复制 MCP 地址",
+      "copied": "已复制！",
+      "promptTemplate": "请连接 Fantasmai MCP（{{mcpUrl}}），帮我制作一条 30 秒的 9:16 TikTok / Reels 竖屏短剧，讲述低调咖啡师其实是公司新任老板的反转故事。请完成分镜剧本、生成画面与配音、添加醒目字幕并在服务端导出 MP4，最后返回下载链接和发布文案。"
     }
   },
   "deleteAccount": {

@@ -212,9 +212,10 @@ test("the OpenAPI document describes the agent routes and needs no sign-in", asy
     assert.deepEqual(doc.servers, [{ url: "https://api.example.com" }]);
     const operations = Object.values(doc.paths).flatMap((methods) => Object.values(methods).map((op) => op.operationId));
     assert.deepEqual(operations.sort(), [
-        "cancelGeneration", "createChatCompletion", "deleteAsset", "getAccount", "getAsset", "getGeneration", "getStory", "listAssets", "listCredits", "listGenerations",
-        "listModels", "listStories", "makeStoryClip", "makeStoryKeyframe", "makeStoryVoiceLine", "renderStory", "renderStoryAnimatic", "startGeneration", "startRender",
-        "streamEvents", "uploadImage",
+        "cancelGeneration", "createChatCompletion", "createStory", "deleteAsset", "draftStoryScript", "draftStoryShots",
+        "getAccount", "getAsset", "getGeneration", "getStory", "listAssets", "listCredits", "listGenerations",
+        "listModels", "listStories", "makeStoryClip", "makeStoryKeyframe", "makeStorySheet", "makeStoryVoiceLine",
+        "renderStory", "renderStoryAnimatic", "startGeneration", "startRender", "streamEvents", "uploadImage",
     ]);
     assert.ok(doc.components.schemas.GenerationRequest && doc.components.schemas.GenerationJob);
     assert.ok(operations.length <= 30, "GPT Actions take at most 30 operations");
@@ -260,9 +261,10 @@ test("an agent makes media over MCP with an API key", async () => {
 
     const tools = (await client.listTools()).tools.map((tool) => tool.name).sort();
     assert.deepEqual(tools, [
-        "cancel_generation", "delete_asset", "draft_short", "estimate_cost", "generate_image", "generate_speech", "generate_video", "get_account", "get_generation", "get_story",
-        "list_generations", "list_models", "list_stories", "make_story_clip", "make_story_keyframe", "make_story_voice_line", "render_story", "render_story_animatic",
-        "render_video", "upload_audio", "upload_image",
+        "cancel_generation", "create_story", "delete_asset", "draft_short", "draft_story_script", "draft_story_shots",
+        "estimate_cost", "generate_image", "generate_speech", "generate_video", "get_account", "get_generation", "get_story",
+        "list_generations", "list_models", "list_stories", "make_story_clip", "make_story_keyframe", "make_story_sheet",
+        "make_story_voice_line", "render_story", "render_story_animatic", "render_video", "upload_audio", "upload_image",
     ]);
 
     const models = (await client.callTool({ name: "list_models" }) as Structured<{ models: { id: string; kind: string }[] }>).structuredContent!.models;
@@ -328,7 +330,7 @@ test("the MCP endpoint needs a valid key or session", async () => {
     await assert.rejects(mcpClient(s, "fm_wrong"));
 });
 
-test("an agent reads speech and stories over MCP: it reads stories and makes their takes, but can't change them", async () => {
+test("an agent creates, drafts, and makes takes for stories over MCP and REST, while manual edits stay session-only", async () => {
     const renderer: Renderer = { maxConcurrent: 1, captions: true, render: async () => ({ bytes: new Uint8Array([7, 7]), width: 1280, height: 720, durationSec: 9 }) };
     const s = setup({
         chat: { openrouter: createMockChatProvider({ provider: "openrouter" }) }, renderer,
@@ -357,12 +359,12 @@ test("an agent reads speech and stories over MCP: it reads stories and makes the
     const shotId = lined.scenes[0].shots[0].id;
 
     const { key, secret } = await makeKey(s, { name: "Claude" });
-    // REST: a key reads stories but can't write, draft or change them.
+    // REST: a key reads, creates, and drafts stories, while manual edits and deletes stay session-only.
     assert.equal(storyListResponseSchema.parse(await (await withKey(s, secret, "/v1/stories")).json()).stories.length, 1);
     assert.equal((await withKey(s, secret, `/v1/stories/${created.id}`)).status, 200);
     for (const [method, path] of [
-        ["POST", "/v1/stories"], ["PATCH", `/v1/stories/${created.id}`], ["DELETE", `/v1/stories/${created.id}`], ["PUT", `/v1/stories/${created.id}/script`],
-        ["POST", `/v1/stories/${created.id}/script/draft`], ["POST", `/v1/stories/${created.id}/sheets`], ["PATCH", `/v1/stories/${created.id}/shots/${shotId}`],
+        ["PATCH", `/v1/stories/${created.id}`], ["DELETE", `/v1/stories/${created.id}`], ["PUT", `/v1/stories/${created.id}/script`],
+        ["PATCH", `/v1/stories/${created.id}/shots/${shotId}`],
         ["POST", `/v1/stories/${created.id}/batches`], ["POST", "/v1/stories/drafts/script"], ["POST", "/v1/stories/drafts/shots"],
     ] as const) {
         assert.equal((await withKey(s, secret, path, { method, body: "{}" })).status, 403, `${method} ${path}`);
@@ -458,4 +460,20 @@ test("an agent reads speech and stories over MCP: it reads stories and makes the
     assert.equal(directRes.status, 200, await directRes.clone().text());
     const directJson = await directRes.json() as { result?: { structuredContent?: { draft?: { shots?: unknown[] } } } };
     assert.ok((directJson.result?.structuredContent?.draft?.shots?.length ?? 0) >= 3);
+
+    // Agent creates and drafts a vertical short-drama story and starts a character sheet take over MCP.
+    const agentStory = (await call<{ story: StoryRecord }>("create_story", { idea: "CEO returns undercover to a café", targetSec: 60, stylePreset: "cinematic" })).story;
+    assert.equal(agentStory.aspect, "9:16");
+    const draftedOutline = await call<{ story: StoryRecord; credits: number }>("draft_story_script", { storyId: agentStory.id });
+    assert.ok(draftedOutline.story.scenes.length >= 1 && draftedOutline.story.cast.length >= 1);
+    const draftedShots = await call<{ story: StoryRecord; credits: number }>("draft_story_shots", { storyId: agentStory.id, sceneId: draftedOutline.story.scenes[0]!.id, videoModelId: "minimax-h3" });
+    assert.ok(draftedShots.story.scenes[0]!.shots.length >= 1);
+    const sheetTake = await call<{ takeId: string; job: GenerationJob }>("make_story_sheet", {
+        storyId: agentStory.id, target: "character", targetId: draftedOutline.story.cast[0]!.id, note: "modern trench coat", idempotencyKey: "sheet-1",
+    });
+    assert.equal(sheetTake.job.kind, "image");
+    assert.ok(sheetTake.takeId);
+    await settle();
+    const afterAgentStory = await call<{ apiKey: { creditsUsed: number } }>("get_account");
+    assert.ok(afterAgentStory.apiKey.creditsUsed > account.apiKey.creditsUsed);
 });

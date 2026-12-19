@@ -24,7 +24,30 @@
       "description": "Um vídeo longo montado tomada por tomada a partir da sua ideia."
     },
     "resume": "Continuar projeto",
-    "recent": "Criações recentes"
+    "recent": "Criações recentes",
+    "templates": {
+      "title": "Modelos rápidos de vídeo",
+      "drama": {
+        "title": "Minidrama",
+        "description": "Drama vertical de 30 s com virada",
+        "prompt": "Um minidrama vertical de 30 s em que uma diretora disfarçada de barista surpreende um cliente VIP arrogante"
+      },
+      "storytime": {
+        "title": "Storytime",
+        "description": "História narrada para Reels",
+        "prompt": "Um relato envolvente de 30 s sobre uma pequena padaria que só abre depois da meia-noite com uma receita secreta"
+      },
+      "promo": {
+        "title": "Anúncio",
+        "description": "Comercial rápido de 15 s",
+        "prompt": "Um anúncio vertical de 15 s destacando uma luminária âmbar inteligente iluminando uma mesa aconchegante"
+      },
+      "anime": {
+        "title": "Curta anime",
+        "description": "Reel estilizado de fantasia",
+        "prompt": "Um curta estilo anime de 30 s sobre uma mensageira pilotando um planador luminoso sobre telhados neon na chuva"
+      }
+    }
   },
   "image": {
     "title": "Estúdio de imagens",
@@ -85,7 +108,9 @@
     "noModel": "Nenhum modelo de vídeo está disponível no momento.",
     "frames": "Quadros inicial e final (opcional)",
     "firstFrame": "Primeiro quadro",
-    "lastFrame": "Último quadro"
+    "lastFrame": "Último quadro",
+    "moreOptions": "Mais opções",
+    "hideOptions": "Ocultar opções"
   },
   "shortStory": {
     "targetLength": "Duração desejada",
@@ -136,7 +161,21 @@
     "confirmDiscard": "Descartar este curta e começar de novo? Os clipes gerados ficarão na sua biblioteca.",
     "overwriteTitle": "Substituir seu short atual?",
     "overwriteBody": "Você já tem uma história curta em andamento. Criar uma nova vai substituí-la (os clipes gerados continuam na sua biblioteca).",
-    "overwriteConfirm": "Substituir"
+    "overwriteConfirm": "Substituir",
+    "steps": {
+      "script": "Roteiro",
+      "clips": "Clipes",
+      "video": "Vídeo"
+    },
+    "showVisual": "Editar cena visual",
+    "hideVisual": "Ocultar cena visual",
+    "captionStyle": "Animação da legenda",
+    "caption_viral": "Pop Viral",
+    "caption_karaoke": "Karaokê",
+    "caption_drama": "Drama",
+    "caption_classic": "Clássico",
+    "watermarkPlaceholder": "Marca d'água (ex.: @seucanal)",
+    "safeZone": "Zona segura 9:16"
   },
   "story": {
     "title": "História",
@@ -150,6 +189,9 @@
     "notFound": "Esta história não existe mais.",
     "delete": "Excluir história",
     "confirmDelete": "Excluir esta história permanentemente? Essa ação não pode ser desfeita.",
+    "nextEpisode": "Próximo episódio (+1)",
+    "creatingNextEpisode": "Criando episódio…",
+    "nextEpisodeIdea": "Continue a história após \"{{title}}\" mantendo o elenco e adicionando uma reviravolta.",
     "reload": "Recarregar",
     "storyTitle": "Título",
     "titlePlaceholder": "Sem título: o rascunho do roteiro pode dar um nome",
@@ -437,6 +479,15 @@
       "system": "Usar tema do dispositivo",
       "light": "Claro",
       "dark": "Escuro"
+    },
+    "agents": {
+      "sectionTitle": "Agentes IA",
+      "title": "Use com Codex, Claude ou ChatGPT",
+      "description": "Conecte seu agente de IA via MCP e cole este prompt para criar vídeos verticais 9:16 para TikTok/Reels automaticamente.",
+      "copyPrompt": "Copiar prompt para agente IA",
+      "copyMcpUrl": "Copiar URL MCP",
+      "copied": "Copiado!",
+      "promptTemplate": "Conecte-se ao Fantasmai MCP ({{mcpUrl}}) e crie um minidrama vertical 9:16 de 30 segundos para TikTok/Reels sobre um barista disfarçado que revela ser o novo dono da empresa. Escreva o roteiro, gere visuais consistentes e narração, adicione legendas legíveis, renderize em MP4 no servidor e responda com o link para download e a legenda pronta."
     }
   },
   "deleteAccount": {

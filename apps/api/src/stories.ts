@@ -81,11 +81,41 @@ export class StoryService {
 
     async create(user: UserRow, input: unknown, { locale }: Options): Promise<StoryRecord> {
         const request = storyCreateRequestSchema.parse(input);
-        await this.checkImages(user.id, request.style.refAssetIds, "style.refAssetIds");
-        await this.checkMusic(user.id, request.style);
+        const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+        const rawStyle = raw.style && typeof raw.style === "object" ? (raw.style as Record<string, unknown>) : {};
+        const prev = request.previousStoryId ? await this.get(user.id, request.previousStoryId) : undefined;
+        const style = prev
+            ? {
+                preset: rawStyle.preset !== undefined ? request.style.preset : prev.style.preset,
+                palette: rawStyle.palette !== undefined ? request.style.palette : prev.style.palette,
+                lighting: rawStyle.lighting !== undefined ? request.style.lighting : prev.style.lighting,
+                lens: rawStyle.lens !== undefined ? request.style.lens : prev.style.lens,
+                negative: rawStyle.negative !== undefined ? request.style.negative : prev.style.negative,
+                refAssetIds: rawStyle.refAssetIds !== undefined ? request.style.refAssetIds : prev.style.refAssetIds,
+                voice: rawStyle.voice !== undefined ? request.style.voice : prev.style.voice,
+                musicAssetId: rawStyle.musicAssetId !== undefined ? request.style.musicAssetId : prev.style.musicAssetId,
+                musicVolume: rawStyle.musicVolume !== undefined ? request.style.musicVolume : prev.style.musicVolume,
+                captions: rawStyle.captions !== undefined ? request.style.captions : prev.style.captions,
+                captionStyle: rawStyle.captionStyle !== undefined ? request.style.captionStyle : prev.style.captionStyle,
+            }
+            : request.style;
+        await this.checkImages(user.id, style.refAssetIds, "style.refAssetIds");
+        await this.checkMusic(user.id, style);
+        const cast = prev ? prev.cast.map(({ takes: _takes, ...member }) => member) : [];
+        const locations = prev ? prev.locations.map(({ takes: _takes, ...place }) => place) : [];
         return this.deps.store.createStory(user.id, {
-            projectId: request.projectId ?? null, title: request.title ?? "", idea: request.idea, format: request.format, aspect: request.aspect,
-            targetSec: request.targetSec, contentLocale: request.contentLocale ?? locale, logline: "", step: "idea", style: request.style, cast: [], locations: [],
+            projectId: request.projectId ?? null,
+            title: request.title ?? "",
+            idea: request.idea,
+            format: raw.format !== undefined ? request.format : (prev?.format ?? request.format),
+            aspect: raw.aspect !== undefined ? request.aspect : (prev?.aspect ?? request.aspect),
+            targetSec: request.targetSec,
+            contentLocale: request.contentLocale ?? prev?.contentLocale ?? locale,
+            logline: "",
+            step: "idea",
+            style,
+            cast,
+            locations,
         });
     }
 

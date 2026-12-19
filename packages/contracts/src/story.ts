@@ -3,7 +3,7 @@ import { assetSchema } from "./assets";
 import { DEFAULT_SPEECH_VOICE, SPEECH_VOICES, aspectRatioSchema, speechVoiceSchema, videoClipCredits, type ModelCatalogEntry, type SpeechVoice } from "./catalog";
 import { apiErrorCodeSchema } from "./errors";
 import { generationStatusSchema } from "./generation";
-import { RENDER_LIMITS, crossfadeSec, renderCredits, renderPlaceSchema, serverRenderCredits, type RenderRequestInput } from "./render";
+import { RENDER_LIMITS, captionStyleSchema, crossfadeSec, renderCredits, renderPlaceSchema, serverRenderCredits, type RenderRequestInput } from "./render";
 import { snapDuration } from "./shorts";
 
 /**
@@ -184,6 +184,8 @@ export const styleBibleSchema = z.object({
     musicVolume: z.number().finite().min(0).max(1).optional(),
     /** false: the animatic and the render have no captions (they do until turned off on the Timeline). */
     captions: z.boolean().optional(),
+    /** Optional typography and word-animation styling for burned-in captions. */
+    captionStyle: captionStyleSchema.optional(),
 });
 export type StyleBible = z.infer<typeof styleBibleSchema>;
 
@@ -304,6 +306,8 @@ export const storyCreateRequestSchema = z.object({
     contentLocale: z.string().min(2).max(35).optional(),
     style: styleBibleSchema.default({}),
     projectId: z.string().min(1).max(200).optional(),
+    /** Optional previous episode story id to inherit cast, locations, aspect ratio, and visual style. */
+    previousStoryId: z.string().min(1).max(100).optional(),
 });
 export type StoryCreateRequest = z.infer<typeof storyCreateRequestSchema>;
 export type StoryCreateRequestInput = z.input<typeof storyCreateRequestSchema>;
@@ -569,7 +573,7 @@ export type StoryRenderPlan = {
     music: boolean;
 };
 
-type PlannedStory = Pick<Story, "title" | "idea" | "aspect" | "scenes"> & { style?: Pick<StyleBible, "musicAssetId" | "musicVolume" | "captions"> };
+type PlannedStory = Pick<Story, "title" | "idea" | "aspect" | "scenes"> & { style?: Pick<StyleBible, "musicAssetId" | "musicVolume" | "captions" | "captionStyle"> };
 
 /** A shot's place in the finished video. */
 export type TimelineEntry = {
@@ -676,6 +680,7 @@ function storyPlan(story: PlannedStory, resolution: "720p" | "1080p", useClips: 
     return {
         request: {
             kind: "render", title: (story.title || story.idea).slice(0, 200), aspectRatio: story.aspect, resolution, clips, clipAudio: true, captions,
+            ...(captions.length && story.style?.captionStyle ? { captionStyle: story.style.captionStyle } : {}),
             ...(music ? { music: { assetId: music, volume: storyMusicVolume(story), duck: true } } : {}),
         },
         durationSec,

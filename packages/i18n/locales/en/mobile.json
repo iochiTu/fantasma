@@ -24,7 +24,30 @@
       "description": "A long-form video built shot by shot from your idea."
     },
     "resume": "Continue working",
-    "recent": "Recent creations"
+    "recent": "Recent creations",
+    "templates": {
+      "title": "Quick video templates",
+      "drama": {
+        "title": "Short drama",
+        "description": "30s twisty mini-drama",
+        "prompt": "A 30s vertical mini-drama where an undercover CEO working as a quiet cafe barista surprises an arrogant VIP customer"
+      },
+      "storytime": {
+        "title": "Storytime",
+        "description": "Narrated TikTok hook",
+        "prompt": "A 30s engaging storytime about a tiny late-night bakery that only opens after midnight with one secret recipe"
+      },
+      "promo": {
+        "title": "Product promo",
+        "description": "Fast 15s social ad",
+        "prompt": "A sleek 15s vertical product showcase for a glowing amber smart desk lamp transforming a cozy workspace"
+      },
+      "anime": {
+        "title": "Anime short",
+        "description": "Stylized fantasy reel",
+        "prompt": "A 30s stylized anime short about a courier riding a glowing glider above neon rooftops in the rain"
+      }
+    }
   },
   "image": {
     "title": "Image Studio",
@@ -85,7 +108,9 @@
     "noModel": "No video model is available right now.",
     "frames": "Start & end frames (optional)",
     "firstFrame": "First frame",
-    "lastFrame": "Last frame"
+    "lastFrame": "Last frame",
+    "moreOptions": "More options",
+    "hideOptions": "Hide options"
   },
   "shortStory": {
     "targetLength": "Target length",
@@ -136,7 +161,21 @@
     "confirmDiscard": "Discard this short and start over? Generated clips will stay in your Library.",
     "overwriteTitle": "Replace your current short?",
     "overwriteBody": "You already have a short story in progress. Drafting a new one replaces it (generated clips stay in your library).",
-    "overwriteConfirm": "Replace"
+    "overwriteConfirm": "Replace",
+    "steps": {
+      "script": "Script",
+      "clips": "Clips",
+      "video": "Video"
+    },
+    "showVisual": "Edit visual scene",
+    "hideVisual": "Hide visual scene",
+    "captionStyle": "Caption animation",
+    "caption_viral": "Viral Pop",
+    "caption_karaoke": "Karaoke",
+    "caption_drama": "Drama",
+    "caption_classic": "Classic",
+    "watermarkPlaceholder": "Handle watermark (e.g. @yourhandle)",
+    "safeZone": "9:16 Safe Zone"
   },
   "story": {
     "title": "Story",
@@ -150,6 +189,9 @@
     "notFound": "This story doesn't exist anymore.",
     "delete": "Delete story",
     "confirmDelete": "Permanently delete this story? This cannot be undone.",
+    "nextEpisode": "Next episode (+1)",
+    "creatingNextEpisode": "Creating next episode…",
+    "nextEpisodeIdea": "Continue the story after \"{{title}}\" with recurring characters and a sharp plot twist.",
     "reload": "Reload",
     "storyTitle": "Title",
     "titlePlaceholder": "Untitled: the script draft can name it",
@@ -437,6 +479,15 @@
       "system": "Use device theme",
       "light": "Light",
       "dark": "Dark"
+    },
+    "agents": {
+      "sectionTitle": "AI Agents",
+      "title": "Use with Codex, Claude or ChatGPT",
+      "description": "Connect your favorite AI agent via MCP and paste this prompt to make 9:16 TikTok/Reels videos automatically.",
+      "copyPrompt": "Copy prompt for AI agent",
+      "copyMcpUrl": "Copy MCP URL",
+      "copied": "Copied!",
+      "promptTemplate": "Connect to Fantasmai MCP ({{mcpUrl}}) and create a 30-second 9:16 vertical short drama for TikTok/Reels about an undercover barista who reveals they are the company’s new owner. Draft the script, generate consistent visuals and voiceover, burn in readable subtitles, render to MP4 on the server, and reply with the download link plus a ready-to-post caption."
     }
   },
   "deleteAccount": {

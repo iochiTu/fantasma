@@ -1,7 +1,8 @@
 import {
     ASSET_KINDS, IDEMPOTENCY_HEADER, MAX_WAIT_SEC, apiErrorSchema, assetImportSchema, assetListSchema, assetSchema, creditBalanceSchema, creditsResponseSchema,
     generationJobSchema, generationRequestSchema, meResponseSchema, modelCatalogEntrySchema, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, renderRequestSchema,
-    storyAnimaticRequestSchema, storyClipRequestSchema, storyKeyframeRequestSchema, storyListResponseSchema, storyRecordSchema, storyRenderRequestSchema,
+    sceneShotsDraftRequestSchema, storyAnimaticRequestSchema, storyClipRequestSchema, storyCreateRequestSchema, storyKeyframeRequestSchema, storyListResponseSchema,
+    storyRecordSchema, storyRenderRequestSchema, storyScriptDraftRequestSchema, storySheetRequestSchema,
 } from "@fantasmai/contracts";
 import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
 import type { ZodTypeAny } from "zod";
@@ -44,6 +45,10 @@ const ZOD_COMPONENTS: Record<string, ZodTypeAny> = {
     ChatCompletionRequest: chatCompletionRequestSchema,
     Story: storyRecordSchema,
     StoryList: storyListResponseSchema,
+    StoryCreateRequest: storyCreateRequestSchema,
+    StoryScriptDraftRequest: storyScriptDraftRequestSchema,
+    SceneShotsDraftRequest: sceneShotsDraftRequestSchema,
+    StorySheetRequest: storySheetRequestSchema,
     StoryKeyframeRequest: storyKeyframeRequestSchema,
     StoryClipRequest: storyClipRequestSchema,
     StoryAnimaticRequest: storyAnimaticRequestSchema.omit({ notify: true }),
@@ -64,6 +69,7 @@ const idempotency = {
 const query = (name: string, schema: Record<string, unknown>, description?: string) => ({ name, in: "query", required: false, schema, ...(description ? { description } : {}) });
 const cursor = query("cursor", { type: "string" }, "nextCursor from the previous page.");
 const storyIdParam = { ...idParam, description: "The story id." };
+const sceneIdParam = { name: "sceneId", in: "path", required: true, schema: { type: "string" }, description: "A scene id from the story's scenes[]." };
 const shotIdParam = { name: "shotId", in: "path", required: true, schema: { type: "string" }, description: "A shot id from the story's scenes[].shots[]." };
 const takeResponse = { description: "Take started; follow jobId with getGeneration", ...json(ref("StoryTake")) };
 /** A story take: its request body (if any) and summary. Writing a story stays in the apps. */
@@ -201,9 +207,15 @@ export function openApiDocument(baseUrl: string) {
             },
             "/v1/stories": {
                 get: {
-                    operationId: "listStories", summary: "The user's long-form stories (written in the Fantasmai apps), most recently changed first.",
+                    operationId: "listStories", summary: "The user's long-form stories, most recently changed first.",
                     parameters: [query("q", { type: "string" }, "Only stories whose title or idea contains this."), query("limit", { type: "integer", minimum: 1, maximum: 200 }), cursor],
                     responses: { 200: { description: "Stories", ...json(ref("StoryList")) }, 401: error },
+                },
+                post: {
+                    operationId: "createStory",
+                    summary: "Create a new multi-scene story or vertical short drama (optionally pass previousStoryId to inherit cast, locations, and style for a next episode). Next draft its script with draftStoryScript.",
+                    requestBody: { required: true, ...json(ref("StoryCreateRequest")) },
+                    responses: { 201: { description: "Story", ...json({ type: "object", properties: { story: ref("Story") }, required: ["story"] }) }, ...errors },
                 },
             },
             "/v1/stories/{id}": {
@@ -213,6 +225,32 @@ export function openApiDocument(baseUrl: string) {
                     responses: { 200: { description: "Story", ...json({ type: "object", properties: { story: ref("Story") }, required: ["story"] }) }, ...errors },
                 },
             },
+            "/v1/stories/{id}/script/draft": {
+                post: {
+                    operationId: "draftStoryScript",
+                    summary: "Have the text model draft the story's title, logline, cast, locations and scenes.",
+                    parameters: [storyIdParam],
+                    requestBody: { required: true, ...json(ref("StoryScriptDraftRequest")) },
+                    responses: {
+                        200: { description: "Drafted story", ...json({ type: "object", properties: { story: ref("Story"), credits: { type: "integer" } }, required: ["story", "credits"] }) },
+                        409: error, ...errors,
+                    },
+                },
+            },
+            "/v1/stories/{id}/scenes/{sceneId}/shots/draft": {
+                post: {
+                    operationId: "draftStoryShots",
+                    summary: "Have the text model draft one scene's shots (description, camera, length, dialogue, voiceover).",
+                    parameters: [storyIdParam, sceneIdParam],
+                    requestBody: { required: true, ...json(ref("SceneShotsDraftRequest")) },
+                    responses: {
+                        200: { description: "Drafted story", ...json({ type: "object", properties: { story: ref("Story"), credits: { type: "integer" } }, required: ["story", "credits"] }) },
+                        409: error, ...errors,
+                    },
+                },
+            },
+            "/v1/stories/{id}/sheets": storyTake("makeStorySheet",
+                "Generate a reference sheet for a character or location in a story. Charged like an image job.", [storyIdParam], "StorySheetRequest"),
             "/v1/stories/{id}/shots/{shotId}/keyframes": storyTake("makeStoryKeyframe",
                 "Draw a shot's keyframe from its description, location, cast references and the story's style. Charged like an image job.", [storyIdParam, shotIdParam], "StoryKeyframeRequest"),
             "/v1/stories/{id}/shots/{shotId}/voice": storyTake("makeStoryVoiceLine",

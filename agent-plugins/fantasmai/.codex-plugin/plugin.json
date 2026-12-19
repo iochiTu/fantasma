@@ -1,0 +1,25 @@
+{
+  "name": "fantasmai",
+  "version": "0.1.0",
+  "description": "Create TikTok/Instagram Reels short videos and multi-scene vertical dramas (短剧) with Fantasmai MCP.",
+  "author": {
+    "name": "Fantasmai"
+  },
+  "license": "MIT",
+  "keywords": ["fantasmai", "video", "tiktok", "reels", "shorts", "drama", "mcp"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Fantasmai Video Studio",
+    "shortDescription": "Generate vertical short dramas, TikTok/Reels videos, voiceovers, and captions via Fantasmai.",
+    "longDescription": "Turns plain-language ideas into complete 9:16 short videos and multi-scene dramas with AI scripts, character sheets, keyframes, voiceovers, burned-in captions, and music via Fantasmai Cloud MCP.",
+    "developerName": "Fantasmai",
+    "category": "Media & Video",
+    "capabilities": ["Video Generation", "Voiceover", "Captions", "MCP"],
+    "defaultPrompt": [
+      "Use Fantasmai to create a 30s vertical TikTok mini-drama about an undercover CEO at a coffee shop",
+      "Make a 20s Instagram Reel with voiceover and bold yellow captions explaining 3 morning habits",
+      "Create a multi-scene 9:16 short story in Fantasmai and render the final video"
+    ],
+    "brandColor": "#112440"
+  }
+}
