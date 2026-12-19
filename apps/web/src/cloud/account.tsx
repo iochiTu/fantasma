@@ -214,7 +214,7 @@ function OwnKeyPill({ style }: { style?: CSSProperties }) {
             className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/70 bg-background/60 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
         >
             <KeyRound className="size-3.5 shrink-0" aria-hidden />
-            <span>{t("cloud.ownKey.badge")}</span>
+            <span className="hidden sm:inline">{t("cloud.ownKey.badge")}</span>
         </button>
     );
 }
