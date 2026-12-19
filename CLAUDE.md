@@ -74,7 +74,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   a still image held for its `durationSec` (`motion` `zoom_in` or `none`), and any clip may lay a voice line (`voiceAssetId`, an
   audio asset) over its own sound. Captions need FFmpeg built with libass (Homebrew's `ffmpeg` has none; renders with captions are
   then refused with `captions: unsupported`). It is followed and
-  stopped with the `/v1/generations/:id` routes and costs 1 credit per started 10 s. It runs inside the job runner (`apps/api/src/render.ts`)
+  stopped with the `/v1/generations/:id` routes and costs 1 credit per started 10 s when the user's device makes it (`renderCredits`:
+  browser, phone, an agent's render a web app makes) and twice that on our server (`serverRenderCredits`); an `auto` render a tab is
+  offered holds the server's price and moves its task to it if the server takes over (`requeueDeviceTask`). It runs inside the job runner (`apps/api/src/render.ts`)
   and needs `ffmpeg`/`ffprobe` on PATH (`brew install ffmpeg`; the API image installs it); without them renders are refused
   and the FFmpeg tests skip. API tests use a fake renderer (`setup({ renderer })`). Media moderation checks a finished render on up to 12
   JPEG stills taken across it (`moderationFrameTimes`, `Renderer.sampleFrames`) in one request (`Moderator.checkFrames`), not

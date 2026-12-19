@@ -85,7 +85,7 @@
       "image": "图片生成：{{credits}} 起",
       "video": "6 秒视频片段：{{credits}} 起",
       "audio": "语音配音（每千字）：{{credits}} 起",
-      "render": "1 分钟视频合成：{{credits}}"
+      "render": "1 分钟视频合成：在你的设备上 {{credits}}，在我们的服务器上 {{server}}"
     }
   },
   "referral": {

@@ -23,6 +23,7 @@ import {
     checkShotReferences, draftProjectScript, estimateShortCredits, generateShotVisual, generateShotVoice, isShortsOwnKey,
     problemMessage, renderProjectAspects, renderProjectVideo, runFullShortPipeline, scriptProblemMessage, type PipelineProgress,
 } from "./pipeline";
+import { useShortRenderSupport } from "./render-price";
 import { fillTopic, scriptProblem, topicIsTyped } from "./script";
 import {
     createShortProject, deleteShortProject, patchShortProject, useShortProject, useShortProjects, type ShortProject,
@@ -133,7 +134,8 @@ export function ShortsRoute() {
     };
 
     const assets = useAssetStore((state) => state.assets);
-    const estimate = useMemo(() => (project ? estimateShortCredits(project) : null), [project, assets]);
+    const renderSupport = useShortRenderSupport();
+    const estimate = useMemo(() => (project ? estimateShortCredits(project) : null), [project, assets, renderSupport]);
     const shortOfCredits = Boolean(!ownKey && estimate && credits !== undefined && credits.available < estimate.total);
 
     if (!id || listLoading || itemLoading) {

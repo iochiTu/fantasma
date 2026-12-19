@@ -1,6 +1,6 @@
 import { logger } from "./log";
 import {
-    DEFAULT_SPEECH_VOICE, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, SHORT_LIMITS, SPEECH_MAX_CHARS, SPEECH_VOICES, STILL_MOTIONS, STORY_LIMITS,
+    DEFAULT_SPEECH_VOICE, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, SHORT_LIMITS, SPEECH_MAX_CHARS, SPEECH_VOICES, STILL_MOTIONS, STORY_LIMITS,
     aspectRatioSchema, audioCueSchema, captionStyleSchema, estimateCredits, frameModeSchema, generationRequestSchema, idempotencyKeySchema, renderPlaceSchema, requestIssues, speechVoiceSchema, type GenerationRequest,
 } from "@fantasmai/contracts";
 import type { I18n } from "@fantasmai/i18n";
@@ -73,6 +73,8 @@ const speechInput = {
 
 const renderOn = renderPlaceSchema.optional().describe("Where to render. \"auto\" (default): the user's open web app if they turned that on, else the server. "
     + "\"server\": always the server; use it when you need a download url. \"device\": only the user's web app, waiting up to 2 hours for them to open it.");
+const RENDER_PRICE = `Costs ${SERVER_RENDER_CREDIT_MULTIPLIER} credits per started ${RENDER_SECONDS_PER_CREDIT} s of output on the server, `
+    + `1 when the user's web app makes it (an "auto" render holds the server's price until then).`;
 const DEVICE_NOTE = "A job whose render.on is \"device\" is made by the user's own open web app: once it succeeds, the video is on that computer (Assets in the web app) and results is empty.";
 
 const storyId = z.string().min(1).describe("The story id from list_stories.");
@@ -242,7 +244,7 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
     server.registerTool("render_video", {
         title: "Render video",
         description: `Joins the account's video clips or still images, in order, into one MP4 (up to ${RENDER_LIMITS.maxDurationSec} s), with optional trims, still motion, crossfades, per-clip voiceovers, styled burned-in captions and a ducked music bed. `
-            + `Costs 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s of output. Returns the job right away; follow it with get_generation. The result's parentAssetIds are the clips, voiceovers and music it used. `
+            + `${RENDER_PRICE} Returns the job right away; follow it with get_generation. The result's parentAssetIds are the clips, voiceovers and music it used. `
             + DEVICE_NOTE,
         inputSchema: {
             clips: z.array(z.object({
@@ -357,14 +359,14 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
 
     server.registerTool("render_story_animatic", {
         title: "Render a story's animatic",
-        description: `A preview of the story: each shot's keyframe held for its length with a slow zoom, its voice line and captions. Shots without a keyframe are left out. Costs 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s. Returns the take id and its job. ${DEVICE_NOTE}`,
+        description: `A preview of the story: each shot's keyframe held for its length with a slow zoom, its voice line and captions. Shots without a keyframe are left out. ${RENDER_PRICE} Returns the take id and its job. ${DEVICE_NOTE}`,
         inputSchema: { storyId, resolution: storyResolution, renderOn, idempotencyKey },
         annotations: starts,
     }, ({ storyId: id, idempotencyKey: key, ...input }) => run(() => take(services.stories.renderAnimatic(user, id, input, options(key)))));
 
     server.registerTool("render_story", {
         title: "Render a story",
-        description: `The finished story: each shot's clip (or its held keyframe while it has none) with its voice line, captions, transitions and the story's music. Costs 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s. Returns the take id and its job. ${DEVICE_NOTE}`,
+        description: `The finished story: each shot's clip (or its held keyframe while it has none) with its voice line, captions, transitions and the story's music. ${RENDER_PRICE} Returns the take id and its job. ${DEVICE_NOTE}`,
         inputSchema: { storyId, resolution: storyResolution, renderOn, idempotencyKey },
         annotations: starts,
     }, ({ storyId: id, idempotencyKey: key, ...input }) => run(() => take(services.stories.renderStory(user, id, input, options(key)))));

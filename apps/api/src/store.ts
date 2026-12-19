@@ -1306,8 +1306,10 @@ export class Store {
             if (!matches) return undefined;
             const now = this.now();
             const server = to.place === "server";
-            await this.run(tx, "UPDATE job_tasks SET status = 'queued', provider = $1, handle = NULL, attempts = $2, next_at = $3, updated_at = $4 WHERE id = $5",
-                server ? RENDER_MODEL_ID : BROWSER_RENDER_PROVIDER, server ? 0 : task.attempts + 1, now, iso(now), task.id);
+            // On the server it costs what the job held: the server's price (JobService.createRender).
+            await this.run(tx, "UPDATE job_tasks SET status = 'queued', provider = $1, handle = NULL, attempts = $2, next_at = $3, updated_at = $4, unit_credits = $5 WHERE id = $6",
+                server ? RENDER_MODEL_ID : BROWSER_RENDER_PROVIDER, server ? 0 : task.attempts + 1, now, iso(now),
+                server ? Number(found.job.held_credits) : task.unitCredits, task.id);
             const job = await this.one(tx, "UPDATE jobs SET status = 'queued', provider = $1, deadline_at = $2, updated_at = $3 WHERE id = $4 RETURNING *",
                 server ? RENDER_MODEL_ID : BROWSER_RENDER_PROVIDER, server ? to.deadlineAt : Number(found.job.deadline_at), iso(now), jobId);
             return toJob(job!);

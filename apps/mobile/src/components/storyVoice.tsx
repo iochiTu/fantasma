@@ -156,10 +156,11 @@ export function AnimaticCard({ story, busy, reload }: { story: StoryRecord; busy
         onSuccess: (result) => storyChanged(result.story, { charged: true }),
     });
     const unvoiced = plan ? Math.max(0, (plan.request.captions?.length ?? 0) - plan.voiced) : 0;
-    const credits = plan ? t("common:credits.amount", { count: plan.credits }) : undefined;
     const local = latestStoryRender(useLocalRenders(), story.id, "animatic");
     const resolution = plan?.request.resolution ?? "720p";
     const onPhone = useDeviceRenderSupport(plan ? { aspect: story.aspect, resolution, durationSec: plan.durationSec } : undefined);
+    // Made on the phone it costs plan.credits, on our servers twice that (plan.serverCredits).
+    const credits = plan ? t("common:credits.amount", { count: onPhone === "yes" ? plan.credits : plan.serverCredits }) : undefined;
     const showLocal = preferLocalRender(local, take);
     const again = Boolean(take || local);
     const label = t("story.animaticLabel", { title: story.title || story.idea });

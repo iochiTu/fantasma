@@ -85,7 +85,7 @@
       "image": "画像：{{credits}} から",
       "video": "6 秒の動画クリップ：{{credits}} から",
       "audio": "音声（1,000 文字）：{{credits}} から",
-      "render": "1 分のストーリーのレンダリング：{{credits}}"
+      "render": "1 分のストーリーのレンダリング：お使いのデバイスで {{credits}}、当社のサーバーで {{server}}"
     }
   },
   "referral": {

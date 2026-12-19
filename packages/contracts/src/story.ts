@@ -3,7 +3,7 @@ import { assetSchema } from "./assets";
 import { DEFAULT_SPEECH_VOICE, SPEECH_VOICES, aspectRatioSchema, speechVoiceSchema, videoClipCredits, type ModelCatalogEntry, type SpeechVoice } from "./catalog";
 import { apiErrorCodeSchema } from "./errors";
 import { generationStatusSchema } from "./generation";
-import { RENDER_LIMITS, crossfadeSec, renderCredits, renderPlaceSchema, type RenderRequestInput } from "./render";
+import { RENDER_LIMITS, crossfadeSec, renderCredits, renderPlaceSchema, serverRenderCredits, type RenderRequestInput } from "./render";
 import { snapDuration } from "./shorts";
 
 /**
@@ -553,7 +553,10 @@ export type StoryRenderPlan = {
     request: RenderRequestInput;
     /** Estimated length (a clip's own length is used when known, else its shot's). */
     durationSec: number;
+    /** Its price when the user's own device makes it (renderCredits)... */
     credits: number;
+    /** ...and when our servers do (serverRenderCredits). */
+    serverCredits: number;
     /** Shots left out: no keyframe yet. */
     skipped: number;
     /** Shots left out on purpose (`hidden`). */
@@ -677,6 +680,7 @@ function storyPlan(story: PlannedStory, resolution: "720p" | "1080p", useClips: 
         },
         durationSec,
         credits: renderCredits(durationSec),
+        serverCredits: serverRenderCredits(durationSec),
         skipped: timeline.skipped,
         hidden: timeline.hidden,
         voiced: timeline.entries.filter((entry) => entry.voiceAssetId).length,

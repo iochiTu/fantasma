@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { renderCredits, videoClipCredits, type CreditEntry, type Purchase } from "@fantasmai/contracts";
+import { renderCredits, serverRenderCredits, videoClipCredits, type CreditEntry, type Purchase } from "@fantasmai/contracts";
 import { formatMoney, formatNumber, formatRelativeTime } from "@fantasmai/i18n";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -108,7 +108,7 @@ function EstimatorGuideCard() {
         if (minImage !== null) result.push(t("credits.guide.image", { credits: t("credits.amount", { count: minImage }) }));
         if (minVideo !== null) result.push(t("credits.guide.video", { credits: t("credits.amount", { count: minVideo }) }));
         if (minAudio !== null) result.push(t("credits.guide.audio", { credits: t("credits.amount", { count: minAudio }) }));
-        result.push(t("credits.guide.render", { credits: t("credits.amount", { count: renderCredits(60) }) }));
+        result.push(t("credits.guide.render", { credits: t("credits.amount", { count: renderCredits(60) }), server: t("credits.amount", { count: serverRenderCredits(60) }) }));
         return result;
     }, [models.data?.models, t]);
     return <Card>

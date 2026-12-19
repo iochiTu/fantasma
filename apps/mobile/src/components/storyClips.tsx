@@ -172,9 +172,10 @@ function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean
         }
     };
     const stills = plan ? plan.request.clips.length - plan.clips : 0;
-    const credits = plan ? t("common:credits.amount", { count: plan.credits }) : undefined;
     const local = latestStoryRender(useLocalRenders(), story.id, "render");
     const onPhone = useDeviceRenderSupport(plan ? { aspect: story.aspect, resolution, durationSec: plan.durationSec } : undefined);
+    // Made on the phone it costs plan.credits, on our servers twice that (plan.serverCredits).
+    const credits = plan ? t("common:credits.amount", { count: onPhone === "yes" ? plan.credits : plan.serverCredits }) : undefined;
     const showLocal = preferLocalRender(local, take);
     const again = Boolean(take || local);
     const label = t("story.renderLabel", { title: story.title || story.idea });

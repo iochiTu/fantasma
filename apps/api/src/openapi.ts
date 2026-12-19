@@ -1,6 +1,6 @@
 import {
     ASSET_KINDS, IDEMPOTENCY_HEADER, MAX_WAIT_SEC, apiErrorSchema, assetImportSchema, assetListSchema, assetSchema, creditBalanceSchema, creditsResponseSchema,
-    generationJobSchema, generationRequestSchema, meResponseSchema, modelCatalogEntrySchema, RENDER_SECONDS_PER_CREDIT, renderRequestSchema,
+    generationJobSchema, generationRequestSchema, meResponseSchema, modelCatalogEntrySchema, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, renderRequestSchema,
     storyAnimaticRequestSchema, storyClipRequestSchema, storyKeyframeRequestSchema, storyListResponseSchema, storyRecordSchema, storyRenderRequestSchema,
 } from "@fantasmai/contracts";
 import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
@@ -159,7 +159,7 @@ export function openApiDocument(baseUrl: string) {
             "/v1/renders": {
                 post: {
                     operationId: "startRender",
-                    summary: `Join video clips in order into one MP4 with captions and a music bed. 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s. Returns a job; follow it with getGeneration. renderOn "server" always gives a download url; else the user's web app may make and keep the video (render.on "device").`,
+                    summary: `Join video clips in order into one MP4 with captions and music. Per started ${RENDER_SECONDS_PER_CREDIT} s: ${SERVER_RENDER_CREDIT_MULTIPLIER} credits on the server, 1 in the user's web app. Returns a job; follow it with getGeneration. renderOn "server" gives a download url; else the web app may make and keep it (render.on "device").`,
                     parameters: [idempotency],
                     requestBody: { required: true, ...json(ref("RenderRequest")) },
                     responses: { 200: jobResponse("The job this Idempotency-Key already started"), 202: jobResponse("Render started"), 409: error, 503: error, ...errors },
@@ -220,9 +220,9 @@ export function openApiDocument(baseUrl: string) {
             "/v1/stories/{id}/shots/{shotId}/clip": storyTake("makeStoryClip",
                 "Animate a shot from its keyframe at the shot's length, without sound. Charged like a video clip. Needs a keyframe first.", [storyIdParam, shotIdParam], "StoryClipRequest"),
             "/v1/stories/{id}/animatic": storyTake("renderStoryAnimatic",
-                `Render a preview: each keyframe held for its shot with a slow zoom, voice lines and captions. 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s. renderOn works as in startRender.`, [storyIdParam], "StoryAnimaticRequest"),
+                `Render a preview: each keyframe held for its shot with a slow zoom, voice lines and captions. Per started ${RENDER_SECONDS_PER_CREDIT} s: ${SERVER_RENDER_CREDIT_MULTIPLIER} credits on the server, 1 in the user's web app. renderOn works as in startRender.`, [storyIdParam], "StoryAnimaticRequest"),
             "/v1/stories/{id}/render": storyTake("renderStory",
-                `Render the story: each shot's clip (or held keyframe) with voice lines, captions, transitions and music. 1 credit per started ${RENDER_SECONDS_PER_CREDIT} s. renderOn works as in startRender.`, [storyIdParam], "StoryRenderRequest"),
+                `Render the story: each shot's clip (or held keyframe) with voice lines, captions, transitions and music. Per started ${RENDER_SECONDS_PER_CREDIT} s: ${SERVER_RENDER_CREDIT_MULTIPLIER} credits on the server, 1 in the user's web app. renderOn works as in startRender.`, [storyIdParam], "StoryRenderRequest"),
         },
         components: {
             securitySchemes: { apiKey: { type: "http", scheme: "bearer", description: "A Fantasmai API key (fm_…), made in the web app: account menu → Agents & API." } },

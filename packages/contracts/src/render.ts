@@ -215,9 +215,20 @@ export function renderDurationSec(request: Pick<RenderRequest, "clips">, duratio
     return renderTimeline(request.clips, seconds).durationSec;
 }
 
-/** Credits a render of this length holds and charges: one per started RENDER_SECONDS_PER_CREDIT, at least one. */
+/**
+ * Credits a render of this length costs when the user's own device makes it (the browser, the phone, or an agent's render
+ * a connected web app makes): one per started RENDER_SECONDS_PER_CREDIT, at least one.
+ */
 export function renderCredits(durationSec: number): number {
     return Math.max(1, Math.ceil(durationSec / RENDER_SECONDS_PER_CREDIT - 1e-9));
+}
+
+/** A render made on our servers (FFmpeg) costs this many times what the user's own device pays (renderCredits). */
+export const SERVER_RENDER_CREDIT_MULTIPLIER = 2;
+
+/** Credits a render of this length costs when our servers make it. */
+export function serverRenderCredits(durationSec: number): number {
+    return renderCredits(durationSec) * SERVER_RENDER_CREDIT_MULTIPLIER;
 }
 
 /** Output size in pixels: the short side is the resolution's height. Even numbers, as H.264 needs. */

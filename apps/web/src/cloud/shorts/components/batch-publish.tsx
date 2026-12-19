@@ -1,5 +1,5 @@
 import {
-    FRAME_MODES, RENDER_RESOLUTIONS, renderCredits,
+    FRAME_MODES, RENDER_RESOLUTIONS,
     type AspectRatio, type FrameMode, type RenderResolution,
 } from "@fantasmai/contracts";
 import { formatDuration } from "@fantasmai/i18n";
@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { openBuyCredits } from "../../billing";
+import { shortRenderCredits, useShortRenderSupport } from "../render-price";
 import { CLOUD_GROUP_ID, catalogEntries } from "../../channels";
 import { useCredits } from "../../credits";
 import { formatModelPrices } from "../../model-settings";
@@ -114,13 +115,15 @@ function BatchProduceTab({ projects, onRunningChange }: { projects: ShortProject
     };
 
     const chosen = projects.filter((item) => selectedIds.includes(item.id) && isEligible(item));
+    const renderSupport = useShortRenderSupport();
     const estimateTotal = useMemo(() => {
         if (ownKey || !chosen.length) return null;
         if (mode === "export" && !aspects.length) return null;
         let total = 0;
         for (const item of chosen) {
             if (mode === "export") {
-                total += renderCredits(plannedSeconds(item)) * aspects.length;
+                const seconds = plannedSeconds(item);
+                for (const ratio of aspects) total += shortRenderCredits(seconds, ratio, resolution);
             } else {
                 const est = estimateShortCredits(item);
                 if (!est) return null;
@@ -128,7 +131,7 @@ function BatchProduceTab({ projects, onRunningChange }: { projects: ShortProject
             }
         }
         return total;
-    }, [ownKey, chosen, mode, aspects.length]);
+    }, [ownKey, chosen, mode, aspects, resolution, renderSupport]);
 
     const insufficient = !ownKey && estimateTotal !== null && credits !== undefined && estimateTotal > credits.available;
     const chipClass = (selected: boolean) =>

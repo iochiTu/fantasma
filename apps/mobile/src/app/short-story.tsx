@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
-    SHORT_LIMITS, estimateCredits, renderCredits, shortRenderRequest, snapDuration,
+    SHORT_LIMITS, estimateCredits, renderCredits, serverRenderCredits, shortRenderRequest, snapDuration,
     type ApiErrorCode, type GenerationJob, type ModelCatalogEntry, type ShortBatch, type VideoGenerationRequest,
 } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
@@ -352,7 +352,8 @@ function ShortStoryEditor() {
         return { assetId: clip.id, durationSec: clip.durationSec ?? shot.durationSec, caption: shot.caption };
     }) : [];
     const totalSec = allDone ? clips.reduce((sum, clip) => sum + clip.durationSec, 0) : story.shots.reduce((sum, shot) => sum + shot.durationSec, 0);
-    const renderCost = renderCredits(totalSec);
+    // Made on the phone it costs renderCredits, on our servers twice that.
+    const renderCost = onPhone === "yes" ? renderCredits(totalSec) : serverRenderCredits(totalSec);
     const renderJob = story.renderJobId ? jobs.get(story.renderJobId) : undefined;
     const rendering = render.isPending || (Boolean(story.renderJobId) && (!renderJob || renderJob.status === "queued" || renderJob.status === "running"));
     const video = renderJob?.status === "succeeded" ? renderJob.results[0] : undefined;
