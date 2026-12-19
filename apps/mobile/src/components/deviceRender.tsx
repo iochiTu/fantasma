@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { formatDate, formatDuration, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { ApiClientError, errorCode } from "../api";
@@ -87,7 +87,7 @@ export function DeviceRenderButton({ input, label, disabled, onDone }: {
  * A video this phone rendered: it plays from the phone, with Save to Photos, Share, Upload to Library (once; it then
  * counts against the account's storage) and Delete from phone.
  */
-export function LocalRenderVideo({ render, aspectRatio, label }: { render: LocalRender; aspectRatio: number; label: string }) {
+export function LocalRenderVideo({ render, aspectRatio, label, overlay }: { render: LocalRender; aspectRatio: number; label: string; overlay?: ReactNode }) {
     const { t, i18n } = useTranslation(["mobile", "common"]);
     const theme = useTheme();
     const auth = useAuth();
@@ -111,8 +111,9 @@ export function LocalRenderVideo({ render, aspectRatio, label }: { render: Local
     const details = [t("deviceRender.onThisPhone"), formatDuration(render.durationSec), megabytes(i18n.language, render.bytes)].join(" · ");
 
     return <View style={{ gap: space.sm }}>
-        <View style={{ width: ratio < 1 ? "60%" : "100%", alignSelf: "center" }}>
+        <View style={{ width: ratio < 1 ? "60%" : "100%", alignSelf: "center", position: "relative" }}>
             <ClipPlayer key={render.id} url={file.uri} aspectRatio={ratio} label={label} sound />
+            {overlay}
         </View>
         <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>{details}</Text>
         <Row style={{ justifyContent: "center" }}>

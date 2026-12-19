@@ -23,6 +23,7 @@ import { radius, space, useTheme } from "../theme";
 import { BuyCreditsLink } from "./credits";
 import { DeviceRenderButton, LocalRenderVideo } from "./deviceRender";
 import { AssetAudioPlayer, ClipPlayer } from "./media";
+import { MOBILE_CAPTION_PRESETS, MOBILE_CAPTION_PRESET_IDS, MobileSafeZoneOverlay, detectMobileCaptionPreset } from "./safeZone";
 import { Failure, StoryStep, useFieldStyle } from "./story";
 import { Keyframe, THUMB, byOrder } from "./storyBoard";
 import { TILE, TakeTile } from "./storyCast";
@@ -161,7 +162,9 @@ function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean
     const VOLUME_STEPS = [0, 20, 35, 50, 75, 100] as const;
     const currentVolume = Math.round(storyMusicVolume(story) * 100);
     const captionsOn = storyCaptions(story);
+    const captionPreset = detectMobileCaptionPreset(story.style.captionStyle);
     const [picking, setPicking] = useState(false);
+    const [showSafeZone, setShowSafeZone] = useState(false);
     const pickMusic = async () => {
         setPicking(true);
         try {
@@ -188,9 +191,20 @@ function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean
         {running ? <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <ActivityIndicator color={theme.text} />
             <Text style={{ flex: 1, color: theme.textMuted, fontSize: 14 }}>{t("story.renderRunning")}</Text>
-        </View> : showLocal ? <LocalRenderVideo render={showLocal} aspectRatio={RATIO[story.aspect]} label={label} />
-            : take?.status === "succeeded" && take.assetId ? <>
-            <StoryVideo assetId={take.assetId} aspectRatio={RATIO[story.aspect]} label={label} />
+        </View> : showLocal ? <>
+            {story.aspect === "9:16" ? <Row>
+                <Chip icon={showSafeZone ? "checkmark" : "scan-outline"} label={t("shortStory.safeZone")} selected={showSafeZone}
+                    onPress={() => setShowSafeZone((value) => !value)} />
+            </Row> : null}
+            <LocalRenderVideo render={showLocal} aspectRatio={RATIO[story.aspect]} label={label}
+                overlay={showSafeZone && story.aspect === "9:16" ? <MobileSafeZoneOverlay /> : undefined} />
+        </> : take?.status === "succeeded" && take.assetId ? <>
+            {story.aspect === "9:16" ? <Row>
+                <Chip icon={showSafeZone ? "checkmark" : "scan-outline"} label={t("shortStory.safeZone")} selected={showSafeZone}
+                    onPress={() => setShowSafeZone((value) => !value)} />
+            </Row> : null}
+            <StoryVideo assetId={take.assetId} aspectRatio={RATIO[story.aspect]} label={label}
+                overlay={showSafeZone && story.aspect === "9:16" ? <MobileSafeZoneOverlay /> : undefined} />
             <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticSaved")}</Text>
         </> : take?.renderedOn === "device" ? <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("story.madeOnComputer")}</Text>
             : take?.status === "failed" ? <Text style={{ color: theme.danger, fontSize: 14 }}>{t("story.renderFailed")}</Text> : null}
@@ -216,6 +230,12 @@ function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean
             <Switch value={captionsOn} disabled={updateStyle.isPending} onValueChange={(captions) => updateStyle.mutate({ captions })}
                 accessibilityLabel={t("story.captions")} />
         </View>
+        {captionsOn ? <Row>
+            {MOBILE_CAPTION_PRESET_IDS.map((presetId) => (
+                <Chip key={presetId} label={t(`shortStory.caption_${presetId}`)} selected={captionPreset === presetId}
+                    onPress={updateStyle.isPending ? undefined : () => updateStyle.mutate({ captionStyle: MOBILE_CAPTION_PRESETS[presetId] })} />
+            ))}
+        </Row> : null}
         {setMusic.error ? <Failure error={setMusic.error} reload={reload} /> : null}
         {updateStyle.error ? <Failure error={updateStyle.error} reload={reload} /> : null}
         <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600", paddingTop: space.xs }}>{t("story.quality")}</Text>

@@ -7,7 +7,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { createAudioPlayer, type AudioStatus } from "expo-audio";
 import { useFocusEffect } from "expo-router";
 import Animated, { FadeIn, ReduceMotion, useReducedMotion } from "react-native-reanimated";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -115,7 +115,7 @@ export function ClipPlayer({ url, aspectRatio, label, sound = false }: { url: st
  * An image, a playing clip, or an inline audio player at its own shape (`fallbackAspect` when the size isn't known),
  * no taller than 60% of the screen so a portrait clip leaves room for what's below it.
  */
-export function AssetPreview({ asset, fallbackAspect = 1, sound }: { asset: Asset; fallbackAspect?: number; sound?: boolean }) {
+export function AssetPreview({ asset, fallbackAspect = 1, sound, overlay }: { asset: Asset; fallbackAspect?: number; sound?: boolean; overlay?: ReactNode }) {
     const { t } = useTranslation("mobile");
     const theme = useTheme();
     const screen = useWindowDimensions();
@@ -126,11 +126,12 @@ export function AssetPreview({ asset, fallbackAspect = 1, sound }: { asset: Asse
     if (asset.kind === "audio") return <View style={{ alignSelf: "stretch", gap: space.sm }}>
         <AudioPlayer key={asset.id} url={asset.url} durationSec={asset.durationSec} label={asset.prompt || label} />
     </View>;
-    return <View style={{ width, maxWidth: "100%", alignSelf: "center" }}>
+    return <View style={{ width, maxWidth: "100%", alignSelf: "center", position: "relative" }}>
         {asset.kind === "video"
             ? <ClipPlayer key={asset.id} url={asset.url} aspectRatio={aspectRatio} label={label} sound={playWithSound} />
             : <Image source={{ uri: asset.url }} accessibilityLabel={label} contentFit="contain" style={{ width: "100%", aspectRatio, borderRadius: radius.lg, backgroundColor: theme.surfaceMuted }} />}
         {asset.source === "generated" ? <AiBadge /> : null}
+        {overlay}
     </View>;
 }
 

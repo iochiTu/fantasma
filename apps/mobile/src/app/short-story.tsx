@@ -18,6 +18,7 @@ import { DeviceRenderButton, LocalRenderVideo } from "../components/deviceRender
 import { useLocalRenders } from "../deviceRender/localRenders";
 import { useDeviceRenderSupport } from "../deviceRender/support";
 import { BuyCreditsLink } from "../components/credits";
+import { MOBILE_CAPTION_PRESETS, MOBILE_CAPTION_PRESET_IDS, MobileSafeZoneOverlay, detectMobileCaptionPreset } from "../components/safeZone";
 import { IconButton } from "../components/story";
 import { Card, Chip, confirmDestructive, EmptyState, ErrorBanner, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
 import { registerForPush, useWatchedJobs } from "../push";
@@ -92,6 +93,7 @@ function ShotCard({ story, shot, index, state, job, durations, retakeCost }: {
     const { t, i18n } = useTranslation(["mobile", "common", "story", "errors"]);
     const theme = useTheme();
     const router = useRouter();
+    const [showVisual, setShowVisual] = useState(() => !shot.prompt.trim());
     const busy = state === "running" || state === "waiting";
     const clip = state === "done" ? job?.results[0] : undefined;
     const count = story.shots.length;
@@ -126,16 +128,6 @@ function ShotCard({ story, shot, index, state, job, durations, retakeCost }: {
             </Pressable>
             <View style={{ flex: 1, gap: space.sm }}>
                 <TextInput
-                    value={shot.prompt}
-                    onChangeText={(prompt) => updateShot(shot.id, (current) => ({ ...current, prompt }))}
-                    editable={!busy}
-                    multiline
-                    placeholder={t("shortStory.prompt")}
-                    placeholderTextColor={theme.textMuted}
-                    accessibilityLabel={t("shortStory.prompt")}
-                    style={[input, { minHeight: 72, textAlignVertical: "top" }]}
-                />
-                <TextInput
                     value={shot.caption}
                     onChangeText={(caption) => updateShot(shot.id, (current) => ({ ...current, caption }))}
                     maxLength={SHORT_LIMITS.captionChars}
@@ -144,6 +136,24 @@ function ShotCard({ story, shot, index, state, job, durations, retakeCost }: {
                     accessibilityLabel={t("shortStory.caption")}
                     style={input}
                 />
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: showVisual }}
+                    onPress={() => setShowVisual((open) => !open)}
+                    style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+                    <Ionicons name={showVisual ? "chevron-down" : "chevron-forward"} size={14} color={theme.textMuted} />
+                    <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: "600" }}>
+                        {t(showVisual ? "shortStory.hideVisual" : "shortStory.showVisual")}
+                    </Text>
+                </Pressable>
+                {showVisual ? <TextInput
+                    value={shot.prompt}
+                    onChangeText={(prompt) => updateShot(shot.id, (current) => ({ ...current, prompt }))}
+                    editable={!busy}
+                    multiline
+                    placeholder={t("shortStory.prompt")}
+                    placeholderTextColor={theme.textMuted}
+                    accessibilityLabel={t("shortStory.prompt")}
+                    style={[input, { minHeight: 72, textAlignVertical: "top" }]}
+                /> : null}
             </View>
         </View>
         <Row>
@@ -280,6 +290,7 @@ function ShortStoryEditor() {
         onSuccess: (picked) => updateShortStory((current) => ({ ...current, music: picked })),
     });
     const [picking, setPicking] = useState(false);
+    const [showSafeZone, setShowSafeZone] = useState(false);
     const pickMusic = async () => {
         setPicking(true);
         try {
@@ -358,17 +369,42 @@ function ShortStoryEditor() {
     const rendering = render.isPending || (Boolean(story.renderJobId) && (!renderJob || renderJob.status === "queued" || renderJob.status === "running"));
     const video = renderJob?.status === "succeeded" ? renderJob.results[0] : undefined;
     const localVideo = story.localRenderId ? localRenders.find((item) => item.id === story.localRenderId) : undefined;
-    const shortRequest = allDone ? shortRenderRequest({ title: story.title || story.idea, aspectRatio: story.aspectRatio, clips, captions: story.captions, musicAssetId: story.music?.assetId }) : undefined;
+    const captionPreset = detectMobileCaptionPreset(story.captionStyle);
+    const shortRequest = allDone ? {
+        ...shortRenderRequest({ title: story.title || story.idea, aspectRatio: story.aspectRatio, clips, captions: story.captions, musicAssetId: story.music?.assetId }),
+        ...(story.captions && story.captionStyle ? { captionStyle: story.captionStyle } : {}),
+        ...(story.watermark?.trim() ? { watermark: story.watermark.trim() } : {}),
+    } : undefined;
     const failure: ApiErrorCode | "NETWORK" | undefined = startError ?? (stop.error ? errorCode(stop.error) : discard.error ? errorCode(discard.error)
         : render.error ? errorCode(render.error) : renderJob?.status === "failed" ? renderJob.errorCode ?? "RENDER_FAILED" : music.error ? errorCode(music.error) : undefined);
     const missingPrompt = needClips.some((shot) => !shot.prompt.trim());
     // The server's FFmpeg can't burn in captions (no libass): say so, rather than "some fields are invalid".
     const captionsUnavailable = render.error instanceof ApiClientError && Boolean(render.error.fields?.captions?.includes("unsupported"));
 
+    const anyClipStarted = story.shots.some((shot) => Boolean(shot.jobId || shot.pendingKey));
+    const hasRender = Boolean(video || localVideo);
+    const activeStep = hasRender || finished ? 2 : anyClipStarted ? 1 : 0;
+    const stepItems = [
+        { key: "script", done: story.shots.length > 0 && activeStep > 0 },
+        { key: "clips", done: finished },
+        { key: "video", done: hasRender },
+    ] as const;
+
     return <Screen banner={failure ? <View>
         <ErrorBanner>{captionsUnavailable ? t("shortStory.captionsUnavailable") : t(`errors:${failure}`)}</ErrorBanner>
         {failure === "INSUFFICIENT_CREDITS" ? <BuyCreditsLink /> : null}
     </View> : null}>
+        <View style={{ flexDirection: "row", gap: space.xs }}>
+            {stepItems.map((item, idx) => {
+                const active = activeStep === idx;
+                return <View key={item.key} style={{ flex: 1, gap: 4 }}>
+                    <View style={{ height: 4, borderRadius: 2, backgroundColor: item.done || active ? theme.accentShort : theme.border }} />
+                    <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: active ? "700" : "500", color: active || item.done ? theme.text : theme.textMuted }}>
+                        {`${idx + 1}. ${t(`shortStory.steps.${item.key}`)}`}
+                    </Text>
+                </View>;
+            })}
+        </View>
         <View style={{ gap: space.xs }}>
             <TextInput
                 value={story.title}
@@ -441,11 +477,35 @@ function ShortStoryEditor() {
                     : <Chip icon="musical-notes-outline" label={music.isPending ? t("shortStory.uploadingMusic") : t("shortStory.addMusic")}
                         onPress={music.isPending || picking ? undefined : () => void pickMusic()} />}
             </Row>
+            {story.captions ? <>
+                <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: "600" }}>{t("shortStory.captionStyle")}</Text>
+                <Row>
+                    {MOBILE_CAPTION_PRESET_IDS.map((presetId) => (
+                        <Chip key={presetId} label={t(`shortStory.caption_${presetId}`)} selected={captionPreset === presetId}
+                            onPress={() => updateShortStory((current) => ({ ...current, captionStyle: MOBILE_CAPTION_PRESETS[presetId] }))} />
+                    ))}
+                </Row>
+            </> : null}
+            <TextInput
+                value={story.watermark ?? ""}
+                onChangeText={(watermark) => updateShortStory((current) => ({ ...current, watermark }))}
+                maxLength={60}
+                placeholder={t("shortStory.watermarkPlaceholder")}
+                placeholderTextColor={theme.textMuted}
+                accessibilityLabel={t("shortStory.watermarkPlaceholder")}
+                style={{ color: theme.text, fontSize: 14, backgroundColor: theme.surfaceMuted, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm }}
+            />
             {story.music ? <AssetAudioPlayer assetId={story.music.assetId} label={story.music.name} /> : null}
             <Text style={{ color: theme.textMuted, fontSize: 12 }}>{t("shortStory.musicHint")}</Text>
-            {localVideo ? <LocalRenderVideo render={localVideo} aspectRatio={9 / 16} label={story.title || story.idea} />
+            {story.aspectRatio === "9:16" && (localVideo || video) ? <Row>
+                <Chip icon={showSafeZone ? "checkmark" : "scan-outline"} label={t("shortStory.safeZone")} selected={showSafeZone}
+                    onPress={() => setShowSafeZone((value) => !value)} />
+            </Row> : null}
+            {localVideo ? <LocalRenderVideo render={localVideo} aspectRatio={9 / 16} label={story.title || story.idea}
+                overlay={showSafeZone && story.aspectRatio === "9:16" ? <MobileSafeZoneOverlay /> : undefined} />
                 : video ? <View style={{ gap: space.sm }}>
-                <AssetPreview asset={video} fallbackAspect={9 / 16} />
+                <AssetPreview asset={video} fallbackAspect={9 / 16}
+                    overlay={showSafeZone && story.aspectRatio === "9:16" ? <MobileSafeZoneOverlay /> : undefined} />
                 <MediaActions asset={video} />
             </View> : rendering ? <View style={{ alignItems: "center", gap: space.sm, paddingVertical: space.lg }} accessibilityLiveRegion="polite">
                 <ActivityIndicator color={theme.text} />

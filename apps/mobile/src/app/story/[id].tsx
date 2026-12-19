@@ -67,12 +67,32 @@ function StoryStepper({ story, reload }: { story: StoryRecord; reload: () => voi
             leave();
         },
     });
+    const continueNext = useMutation({
+        mutationFn: () => api.createStory({
+            idea: t("story.nextEpisodeIdea", { title: story.title || story.idea }),
+            previousStoryId: story.id,
+        }),
+        onSuccess: ({ story: saved }) => {
+            storyChanged(saved);
+            router.push({ pathname: "/story/[id]", params: { id: saved.id } });
+        },
+    });
     return <StoryFrame.Provider value={{
         title: story.title || story.idea, step, select: goStep,
-        problem: remove.error ? <Failure error={remove.error} reload={() => { remove.reset(); reload(); }} /> : null,
-        end: <TextButton tone="danger" disabled={remove.isPending}
-            label={remove.isPending ? t("common:actions.deleting") : t("story.delete")}
-            onPress={() => confirmDestructive(t("story.delete"), t("story.confirmDelete"), t("story.delete"), () => remove.mutate())} />,
+        problem: remove.error ? <Failure error={remove.error} reload={() => { remove.reset(); reload(); }} />
+            : continueNext.error ? <Failure error={continueNext.error} reload={() => { continueNext.reset(); reload(); }} /> : null,
+        end: <View style={{ gap: space.sm }}>
+            <PrimaryButton
+                variant="secondary"
+                disabled={continueNext.isPending || remove.isPending}
+                loading={continueNext.isPending}
+                label={continueNext.isPending ? t("story.creatingNextEpisode") : t("story.nextEpisode")}
+                onPress={() => continueNext.mutate()}
+            />
+            <TextButton tone="danger" disabled={remove.isPending || continueNext.isPending}
+                label={remove.isPending ? t("common:actions.deleting") : t("story.delete")}
+                onPress={() => confirmDestructive(t("story.delete"), t("story.confirmDelete"), t("story.delete"), () => remove.mutate())} />
+        </View>,
     }}>
         {step === 0 ? <IdeaStep story={story} reload={reload} onNext={() => goStep(1)} />
             : step === 1 ? <ScriptStep story={story} reload={reload} onBack={() => goStep(0)} onNext={() => goStep(2)} />

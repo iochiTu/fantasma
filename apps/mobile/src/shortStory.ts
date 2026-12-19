@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { ApiErrorCode, AspectRatio, ShortDraft } from "@fantasmai/contracts";
+import type { ApiErrorCode, AspectRatio, CaptionStyle, ShortDraft } from "@fantasmai/contracts";
 import { useEffect, useSyncExternalStore } from "react";
 import { useAuth } from "./auth";
 
@@ -36,6 +36,8 @@ export type ShortStory = {
     resolution: string;
     shots: StoryShot[];
     captions: boolean;
+    captionStyle?: CaptionStyle;
+    watermark?: string;
     music?: { assetId: string; name: string };
     renderJobId?: string;
     /** The video this phone rendered of it (a render in `localRenders`); let go of with any change, like renderJobId. */

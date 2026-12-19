@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import { STORY_LIMITS } from "@fantasmai/contracts";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { router } from "expo-router";
-import { FlatList, Keyboard, Pressable, Text, TextInput, View } from "react-native";
+import { FlatList, Keyboard, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Card, Chip, confirmDestructive, PrimaryButton, Screen, SectionLabel, TextButton, type ScreenScroll } from "../../components/ui";
 import { StudioBanner, StudioScenes } from "../../components/studio";
@@ -16,9 +16,16 @@ import { useShortStory } from "../../shortStory";
 import { radius, space, useTheme } from "../../theme";
 
 const MODES = [
-    ["image", "image-outline", "create.image.title"],
     ["short", "videocam-outline", "create.video"],
+    ["image", "image-outline", "create.image.title"],
     ["story", "film-outline", "create.story.title"],
+] as const;
+
+const SHORT_TEMPLATES = [
+    ["drama", "videocam-outline"],
+    ["storytime", "chatbubble-ellipses-outline"],
+    ["promo", "megaphone-outline"],
+    ["anime", "sparkles-outline"],
 ] as const;
 
 export default function CreateScreen() {
@@ -33,7 +40,7 @@ export default function CreateScreen() {
     const auth = useAuth();
     const account = auth.status === "signedIn" ? auth.userId : undefined;
     const models = useModels(!!account).data?.models.filter((model) => model.enabled) ?? [];
-    const [mode, setMode] = useState<StudioMode>("image");
+    const [mode, setMode] = useState<StudioMode>("short");
     const [prompt, setPrompt] = useState("");
     const [edited, setEdited] = useState(false);
     const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -110,6 +117,33 @@ export default function CreateScreen() {
                 <Ionicons name="arrow-forward" size={18} color={theme.primary} />
             </View>
         </Card> : null}
+        <View style={{ gap: space.sm }}>
+            <SectionLabel>{t("create.templates.title")}</SectionLabel>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+                {SHORT_TEMPLATES.map(([key, icon]) => (
+                    <Pressable key={key} accessibilityRole="button"
+                        onPress={() => { Keyboard.dismiss(); openStudio("short", t(`create.templates.${key}.prompt`), [], { shortMode: "shortStory" }); }}
+                        style={({ pressed }) => ({
+                            width: 172,
+                            gap: space.xs,
+                            padding: space.md,
+                            borderRadius: radius.md,
+                            borderWidth: 1,
+                            borderColor: theme.border,
+                            backgroundColor: theme.surface,
+                            opacity: pressed ? 0.75 : 1,
+                        })}>
+                        <Ionicons name={icon} size={20} color={theme.accentShort} />
+                        <Text numberOfLines={1} style={{ color: theme.text, fontSize: 14, fontWeight: "700" }}>
+                            {t(`create.templates.${key}.title`)}
+                        </Text>
+                        <Text numberOfLines={2} style={{ color: theme.textMuted, fontSize: 12, lineHeight: 16 }}>
+                            {t(`create.templates.${key}.description`)}
+                        </Text>
+                    </Pressable>
+                ))}
+            </ScrollView>
+        </View>
         <StudioScenes onSelect={chooseScene} />
         {recent?.length ? <>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>

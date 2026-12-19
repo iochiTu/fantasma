@@ -1,10 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { MCP_PATH } from "@fantasmai/contracts";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, type Locale } from "@fantasmai/i18n";
 import Constants from "expo-constants";
+import { setStringAsync } from "expo-clipboard";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { apiBaseUrl } from "../../api";
 import { signOut, useAuth } from "../../auth";
 import { NotificationsCard } from "../../components/notifications";
 import { ReferralCard } from "../../components/referral";
@@ -25,6 +28,19 @@ export default function ProfileScreen() {
     const credits = useMe().data?.credits;
     const [restoring, setRestoring] = useState(false);
     const [restoreMessage, setRestoreMessage] = useState<{ text: string; error?: boolean }>();
+    const [copiedAgent, setCopiedAgent] = useState<"prompt" | "url">();
+    useEffect(() => {
+        if (!copiedAgent) return;
+        const timer = setTimeout(() => setCopiedAgent(undefined), 2000);
+        return () => clearTimeout(timer);
+    }, [copiedAgent]);
+    const mcpUrl = (() => {
+        try {
+            return `${apiBaseUrl()}${MCP_PATH}`;
+        } catch {
+            return "";
+        }
+    })();
     const onRestore = async () => {
         if (auth.status !== "signedIn" || restoring) return;
         setRestoring(true);
@@ -72,6 +88,28 @@ export default function ProfileScreen() {
         {auth.status === "signedIn" ? <>
             <ReferralCard />
             <NotificationsCard account={auth.userId} />
+            {mcpUrl ? <>
+                <SectionLabel>{t("profile.agents.sectionTitle")}</SectionLabel>
+                <Card>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                        <Ionicons name="sparkles-outline" size={20} color={theme.primary} />
+                        <Text style={{ color: theme.text, fontSize: 16, fontWeight: "600", flex: 1 }}>{t("profile.agents.title")}</Text>
+                    </View>
+                    <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("profile.agents.description")}</Text>
+                    <Text selectable style={{ color: theme.textMuted, fontSize: 12, backgroundColor: theme.surfaceMuted, borderRadius: radius.sm, padding: space.sm }}>
+                        {mcpUrl}
+                    </Text>
+                    <PrimaryButton
+                        label={t(copiedAgent === "prompt" ? "profile.agents.copied" : "profile.agents.copyPrompt")}
+                        onPress={() => void setStringAsync(t("profile.agents.promptTemplate", { mcpUrl })).then((ok) => { if (ok) setCopiedAgent("prompt"); })}
+                    />
+                    <PrimaryButton
+                        variant="secondary"
+                        label={t(copiedAgent === "url" ? "profile.agents.copied" : "profile.agents.copyMcpUrl")}
+                        onPress={() => void setStringAsync(mcpUrl).then((ok) => { if (ok) setCopiedAgent("url"); })}
+                    />
+                </Card>
+            </> : null}
         </> : null}
 
         <SectionLabel>{t("profile.appearance")}</SectionLabel>

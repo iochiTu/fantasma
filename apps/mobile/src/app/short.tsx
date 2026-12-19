@@ -44,8 +44,9 @@ function ShortVideo({ initial }: { initial?: StudioDraft }) {
     const [targetSec, setTargetSec] = useState<number>(30);
     const { story } = useShortStory();
     // A scene or first frame opens Quick Clip even when a short story is in progress.
-    const [pickedMode, setMode] = useState<Mode | undefined>(() => initial !== undefined || params.firstFrameAssetId ? "quickClip" : undefined);
+    const [pickedMode, setMode] = useState<Mode | undefined>(() => initial?.shortMode ?? (initial !== undefined || params.firstFrameAssetId ? "quickClip" : undefined));
     const mode: Mode = pickedMode ?? (story ? "shortStory" : "quickClip");
+    const [showAdvanced, setShowAdvanced] = useState(false);
     const [tier, setTier] = useState<ModelTier>("fast");
     const [aspect, setAspect] = useState<AspectRatio>(PREFERRED_ASPECT);
     const [seconds, setSeconds] = useState(PREFERRED_SECONDS);
@@ -224,16 +225,37 @@ function ShortVideo({ initial }: { initial?: StudioDraft }) {
                 <Row>
                     {durations.map((value) => <Chip key={value} label={secondsLabel(value)} selected={activeSeconds === value} onPress={() => setSeconds(value)} />)}
                 </Row>
-                {resolutions.length > 1 ? <>
-                    <SectionLabel>{t("short.resolution")}</SectionLabel>
-                    <Row>
-                        {resolutions.map((value) => <Chip key={value} label={resolutionLabel(value)} selected={activeResolution === value} onPress={() => setResolution(value)} />)}
-                    </Row>
+                {(resolutions.length > 1 || tiers.length > 1) ? <>
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: showAdvanced }}
+                        onPress={() => setShowAdvanced((open) => !open)}
+                        style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: space.xs }}
+                    >
+                        <Text style={{ color: theme.accentShort, fontSize: 13, fontWeight: "600" }}>
+                            {t(showAdvanced ? "short.hideOptions" : "short.moreOptions")}
+                        </Text>
+                        <Text style={{ color: theme.textMuted, fontSize: 12 }}>
+                            {[
+                                t(`story:aspect.${ASPECT_RATIO_KEYS[activeAspect]}`),
+                                activeSeconds !== undefined ? secondsLabel(activeSeconds) : undefined,
+                                activeTier ? t(`image.${activeTier}`) : undefined,
+                            ].filter(Boolean).join(" · ")}
+                        </Text>
+                    </Pressable>
+                    {showAdvanced ? <>
+                        {resolutions.length > 1 ? <>
+                            <SectionLabel>{t("short.resolution")}</SectionLabel>
+                            <Row>
+                                {resolutions.map((value) => <Chip key={value} label={resolutionLabel(value)} selected={activeResolution === value} onPress={() => setResolution(value)} />)}
+                            </Row>
+                        </> : null}
+                        {tiers.length > 1 ? <Row>
+                            {(["fast", "quality"] as const).filter((value) => tiers.includes(value)).map((value) =>
+                                <Chip key={value} label={t(`image.${value}`)} selected={activeTier === value} onPress={() => setTier(value)} />)}
+                        </Row> : null}
+                    </> : null}
                 </> : null}
-                {tiers.length > 1 ? <Row>
-                    {(["fast", "quality"] as const).filter((value) => tiers.includes(value)).map((value) =>
-                        <Chip key={value} label={t(`image.${value}`)} selected={activeTier === value} onPress={() => setTier(value)} />)}
-                </Row> : null}
             </> : null}
             {!quickClip ? <>
                 <SectionLabel>{t("shortStory.targetLength")}</SectionLabel>

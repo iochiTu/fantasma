@@ -4,7 +4,7 @@ import {
 } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
@@ -194,12 +194,13 @@ export function AnimaticCard({ story, busy, reload }: { story: StoryRecord; busy
 }
 
 /** A story video (the animatic or the render), with sound and inline Save/Share/Report actions. */
-export function StoryVideo({ assetId, aspectRatio, label }: { assetId: string; aspectRatio: number; label: string }) {
+export function StoryVideo({ assetId, aspectRatio, label, overlay }: { assetId: string; aspectRatio: number; label: string; overlay?: ReactNode }) {
     const asset = useAsset(assetId).data?.asset;
     if (!asset) return <ActivityIndicator />;
     return <View style={{ gap: space.sm }}>
-        <View style={{ width: aspectRatio < 1 ? "60%" : "100%", alignSelf: "center" }}>
+        <View style={{ width: aspectRatio < 1 ? "60%" : "100%", alignSelf: "center", position: "relative" }}>
             <ClipPlayer key={asset.id} url={asset.url} aspectRatio={asset.width && asset.height ? asset.width / asset.height : aspectRatio} label={label} sound />
+            {overlay}
         </View>
         <MediaActions asset={asset} />
     </View>;
