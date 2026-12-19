@@ -7,9 +7,10 @@ Built on a fork of [infinite-canvas](https://github.com/basketikun/infinite-canv
 ## Monorepo Architecture
 
 ### Fantasmai Platform & Clients
-- `apps/api` — Hono + Node 22 platform API: Supabase Auth + OAuth 2.1, Postgres (or embedded PGlite in dev), append-only credit ledger, Stripe & RevenueCat billing, S3/R2 presigned media storage, job runner, FFmpeg render pipeline, Story API, and stateless Streamable HTTP MCP (`/mcp`).
-- `apps/web` — Hosted Web app (Vite + React 19 + Tailwind) combining the infinite-canvas workbench with Fantasmai Cloud (`apps/web/src/cloud/`: sign-in, automatic encrypted-in-transit workspace sync, credits/billing, Agents & API, OAuth consent, Stories & Timeline).
-- `apps/mobile` — Expo (React Native + Expo Router) iOS/Android app with guided flows: Image Studio, Quick Clip, Short Story, 5-step Long-form Story, Library, Push Notifications, and RevenueCat in-app purchases.
+- `apps/api` — Hono + Node 22 platform API: Supabase Auth + OAuth 2.1, Postgres (or embedded PGlite in dev), append-only credit ledger, Stripe & RevenueCat billing, S3/R2 presigned media storage, job runner, FFmpeg render pipeline, Story API, and stateless Streamable HTTP MCP (`/mcp`, including short-video and vertical drama creation/drafting tools for Codex, Claude, and ChatGPT).
+- `apps/web` — Hosted Web app (Vite + React 19 + Tailwind) combining a video-first Home, Shorts Studio (default 3-step Easy Mode for non-technical TikTok/Reels/短剧 creators + 1-click Pro Studio toggle), Stories & Timeline, and the infinite-canvas workbench (`apps/web/src/cloud/`).
+- `apps/mobile` — Expo (React Native + Expo Router) iOS/Android app with video-first Create + quick templates, Quick Clip, 3-step Short Story, 5-step Long-form Story, Image Studio, Library, Push Notifications, and RevenueCat in-app purchases.
+- `agent-plugins/fantasmai` — Codex plugin & `fantasmai-video` skill for generating 9:16 TikTok/Reels shorts and multi-scene vertical dramas directly from Codex, Claude Code, Cursor, or ChatGPT.
 - `apps/admin` — Staff operations portal (Vite + React 19) for usage/token analytics, user management, credit adjustments, job/text logs, audit trails, and content report moderation.
 - `packages/contracts` — Shared Zod schemas and pure domain logic (generations, stories, timelines, renders, billing, safety, admin) shared across Web, Mobile, Admin, and API.
 - `packages/model-gateway` — Typed server-side provider protocol adapters (`bfl`, `minimax-v2`, `compshare-image`, `openai-image`, `fal`, `minimax-speech`, `openai-speech`, OpenAI-compatible chat).

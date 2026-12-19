@@ -96,14 +96,19 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   so resending never pays twice; `GET /v1/shorts/batches?key=` finds a batch whose answer was lost, and `…/cancel`
   drops waiting clips (`stopStarted` also stops running ones). The render stays the user's tap (`/v1/renders`, `shortRenderRequest`).
   Shorts Studio (web, `/shorts`, `apps/web/src/cloud/shorts/`): projects live in this browser (`store.ts`; a change made while typing must be
-  applied synchronously, or React puts the field's old text back). A script comes from the AI draft or is written by hand
+  applied synchronously, or React puts the field's old text back). Web Home defaults to the Shorts launcher (`defaultHomeMode: "shorts"`,
+  `homeModesFirst: true` on `HostFeatures`, `widgets.tsx`; sidebar puts Shorts and Stories first in `apps/web/src/navigation.ts`).
+  `/shorts` defaults to a 3-step Easy Mode (`components/easy-studio.tsx`: Idea & Style → Story & Cast → Preview & Export, with `CAPTION_PRESETS`,
+  quick templates with animated 9:16 preview cards in `components/template-preview.tsx`, built-in royalty-free PCM WAV BGM & SFX (`audio-library.ts`, `components/builtin-audio-picker.tsx`), a toggleable 9:16 TikTok/Reels safe-zone overlay (`components/safe-zone-overlay.tsx`), multi-episode series continuation carrying over cast/style/BGM (`series.ts`, `components/series-controls.tsx`), native dialogue lip-sync speaking mode (`shot.speaking` in `pipeline.ts`), 3-hook A/B opening generator (`components/hook-variants.tsx`), 1-click TikTok draft handoff (`sendToTikTokDraft` in `publish.ts`), and `?autodraft=1` auto-drafting from Home) with a 1-click toggle to the 3-column Pro Studio persisted in
+  `localStorage["fantasmai:shorts-studio-mode"]`. A script comes from the AI draft or is written by hand
   (`scriptMode`, `splitScript` in `script.ts`, pure and tested; no text request), and both run the same voice, visual and render steps.
   Its sidebar shows what staff publish (table `feed_items`, `apps/api/src/feed.ts`, types in contracts `feed.ts`): `GET /v1/feed` (session only)
   gives the items live now in the reader's language, newest first (at most 50), reread every 5 minutes (`FEED_REFRESH_MS`). Admins
   (permission `feed`; operators only look) write them in the portal's Topics & news page (`/v1/admin/feed`, actions `feed.*`), with an optional
   publish time, end time and language. Own-key mode has no sidebar and asks for nothing.
   Stories (long-form, `apps/api/src/stories.ts`, types in contracts `story.ts`): the server keeps them in `stories` (style, cast and
-  locations as JSONB), `story_scenes` and `story_shots` (`/v1/stories`, session only). Every change sends the story's `version`; a stale one gets
+  locations as JSONB; `POST /v1/stories` and MCP `create_story` also accept `previousStoryId` to inherit cast, locations, aspect ratio, and style into a continuation episode), `story_scenes` and `story_shots` (`GET`/`POST /v1/stories`, `script/draft`, `shots/draft`, `sheets`, and take/render routes are open to
+  sessions and agent keys/OAuth apps via `KEY_ROUTES`, while manual edits `PATCH`, `PUT /script`, `DELETE`, `batches`, and `drafts/*` stay session-only). Every change sends the story's `version`; a stale one gets
   `STORY_CHANGED` (409). `text-quality` drafts in two steps so each call stays small: `POST /v1/stories/:id/script/draft` writes the
   logline, cast and scenes (replacing the scenes, keeping an existing cast), and `POST /v1/stories/:id/scenes/:sceneId/shots/draft`
   writes one scene's shots; `PUT /v1/stories/:id/script` saves the edited script, keeping the scene and shot ids it names.
@@ -238,9 +243,8 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `/v1/generations` jobs with `keep: false` built with the contracts builders; the tab that holds a take's Web Lock follows it, saves
   its file to the Library ("Stories" source) and deletes the server copy, and a take left running is finished on the next visit.
   A "continue" shot's first frame is read in the browser (`lastFrame`, a seeked video drawn on a canvas, saved once per clip).
-  The animatic and final render run directly in the browser (`apps/web/src/cloud/stories/render/`, a wrapper around `renderMedia` in `packages/story-render`, which the phone's render page shares): `renderInBrowser` renders in a Web Worker on an `OffscreenCanvas` via Mediabunny/WebCodecs (`H.264` High, else Main, else Baseline, whichever `pickAvcCodec` sees encoding frames; `AAC`; 30 fps; `comment=AI-generated with Fantasmai`), mixing clip sound, voice lines and ducked music on the main thread in `OfflineAudioContext` and levelling to -16 LUFS (`loudnessGainDb` shared from contracts). Credits are held and settled via session-only `POST /v1/renders/browser` (`Idempotency-Key`, 2 h hold), `/finish` and `/cancel`, recorded in `jobs`/`job_tasks` with `provider = "browser"`; finished MP4s save locally to the Library without uploading clips or results (agent/MCP renders, unless the user lets this browser make them, and phones that can't render, stay on `/v1/renders`). Unavailable browsers (`checkBrowserRenderSupport`) show a notice naming Chrome, Safari and Edge; active tabs hold a `fantasmai-browser-render:<takeId>` Web Lock, screen wake lock, and `beforeunload` guard.
-  "From your phone" (`phone.tsx`, `import.ts`) copies a server story with the files it uses, or single Library files, into the
-  browser; copies remember their source (`importedFrom`, `metadata.serverAssetId`) so a file is copied once. Back up and restore
+  The animatic and final render run directly in the browser (`apps/web/src/cloud/stories/render/`, a wrapper around `renderMedia` in `packages/story-render`, which the phone's render page shares): `renderInBrowser` renders in a Web Worker on an `OffscreenCanvas` via Mediabunny/WebCodecs (`H.264` High, else Main, else Baseline, whichever `pickAvcCodec` sees encoding frames; `AAC`; 30 fps; `comment=AI-generated with Fantasmai`), mixing clip sound, voice lines and ducked music on the main thread in `OfflineAudioContext`, burning static or word-by-word animated captions (`captionWordSpans`, `CAPTION_ANIMATIONS` shared from contracts, mirrored by server `captionsToAss` and live `Preview`), and levelling to -16 LUFS (`loudnessGainDb` shared from contracts). Credits are held and settled via session-only `POST /v1/renders/browser` (`Idempotency-Key`, 2 h hold), `/finish` and `/cancel`, recorded in `jobs`/`job_tasks` with `provider = "browser"`; finished MP4s save locally to the Library without uploading clips or results (agent/MCP renders, unless the user lets this browser make them, and phones that can't render, stay on `/v1/renders`). Unavailable browsers (`checkBrowserRenderSupport`) show a notice naming Chrome, Safari and Edge; active tabs hold a `fantasmai-browser-render:<takeId>` Web Lock, screen wake lock, and `beforeunload` guard.
+  "From your phone" (`phone.tsx`, `import.ts`) and unified Cloud Sync (`cloud-sync.ts`: `syncStoryToCloud`, `pullStoryFromCloud`, `syncShortToCloud`, `importCloudStoryAsShort`, `useCloudStories`) synchronize Web Stories and Web Shorts with `/v1/stories` in Cloud mode so Mobile and Codex/Claude MCP projects flow seamlessly between devices; linked copies remember their server source (`importedFrom`, `cloudStoryId`, `cloudSyncedAt`, `metadata.serverAssetId`) without duplicating assets. Back up and restore
   exports stories with their files (`backup.ts`, `stories.json` in a .zip). "Lay out on canvas" builds a canvas from the story's
   Library files with a group per scene (`storyCanvasGraph`, pure, tested) and keeps its `projectId`.
   Timeline (`?view=timeline`, `timeline.tsx`, `preview.tsx`): the story as `storyTimeline` (contracts) lays it out, the one function the
@@ -259,15 +263,20 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Cloud mode's Settings → Models & Pricing has the reverse button and Buy credits (`model-settings.tsx`). Shares the browser IndexedDB workspace and local storage config with Cloud mode; if a cached Cloud
   session exists in `localStorage["fantasmai:auth"]`, third-party plugins (`cloudPlugins`, `builtin:plugins`) stay locked until
   the user explicitly signs out locally or via Cloud mode.
-- Agents (Claude, ChatGPT, Cursor, scripts) use an account through personal API keys (`fm_…`, account menu → Agents & API;
+- Agents (Codex, Claude, ChatGPT, Cursor, scripts) use an account through personal API keys (`fm_…`, account menu → Agents & API;
   `/v1/api-keys`, managed from a session only) with an optional credit cap per key and an optional expiry (`expiresInDays`,
   1–365; none when left out, while the web form preselects 90; `API_KEY_EXPIRED` after it, and a PATCH renews it). A key reaches
-  only the agent routes (`KEY_ROUTES`/`apiKeyMayUse` in `apps/api/src/agents.ts`): stories are read-only to keys apart from
-  starting takes (keyframes, voice lines, clips, the animatic and the render), so scripts are still written in the apps. The MCP
-  server is `POST /mcp` (stateless Streamable HTTP, tools in `apps/api/src/mcp.ts`, speech and the story takes included);
+  only the agent routes (`KEY_ROUTES`/`apiKeyMayUse` in `apps/api/src/agents.ts`): agents can make media/speech/renders, create and draft
+  stories (`POST /v1/stories`, `script/draft`, `shots/draft`), generate character/location sheets (`sheets`), and start takes (keyframes, voice
+  lines, clips, animatic, render), while manual edits/deletes (`PATCH`, `PUT /script`, `DELETE`, `batches`) stay session-only. The MCP
+  server is `POST /mcp` (stateless Streamable HTTP, tools in `apps/api/src/mcp.ts`, including `draft_short`, `render_video`, `create_story` defaulting
+  to `9:16`, `draft_story_script`, `draft_story_shots`, `make_story_sheet`, and story take/render tools);
   `GET /v1/openapi.json` describes the REST side for GPT Actions, and a test keeps its operations equal to `KEY_ROUTES`. `POST /v1/generations` takes an
   `Idempotency-Key`, `GET /v1/generations/:id?wait=50` long-polls, and `POST /v1/assets` also takes JSON `{url}` (public
   addresses only, `remote.ts`) or `{data}` (base64). The platform only makes media; agents post to social networks themselves.
+  `apps/web/src/cloud/agents.tsx` leads with the connection guide (OAuth connector, Codex CLI/`config.toml`, Claude Code, Claude Desktop, Cursor,
+  ChatGPT, HTTP API, plus a copyable prompt example); `agent-plugins/fantasmai/` ships the Codex plugin and `fantasmai-video` skill for turning
+  plain prompts into 9:16 shorts and multi-scene dramas.
   Agents' renders on the user's computer (`AGENT_RENDER_PLAN.md`): with "Render agents' videos in this browser" on (Agents & API; off by
   default, per browser and account), one tab of the web app (`apps/web/src/cloud/agent-renders/`, Web Lock) keeps
   `GET /v1/events?renderDevice=&renderMax=` open, which notes it in `render_devices`. `renderOn` on `/v1/renders` and `render_video` picks the
@@ -296,7 +305,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   no framing, so the OAuth consent page can't be clickjacked); changing the inline script in `apps/web/index.html` needs
   its new hash there (`apps/web/tests/csp.test.ts` says which). The API sends its own (`secureHeaders` in `app.ts`), and
   production refuses to start without an https `PUBLIC_BASE_URL` or with a `MEDIA_SIGNING_SECRET` under 32 characters.
-- Mobile: `pnpm --filter @fantasmai/mobile start`. It finds the API on the dev machine at port 8787, or `EXPO_PUBLIC_API_URL`
+- Mobile: `pnpm --filter @fantasmai/mobile start`. Create defaults to `short` with quick short-video templates (`studioDraft.ts` `shortMode`);
+  Quick Clip (`short.tsx`) tucks resolution and model tier under "More options", and Short Story (`short-story.tsx`) shows a 3-step progress bar
+  (`Script`, `Clips`, `Video`) with caption-first shot cards and collapsible visual prompts. It finds the API on the dev machine at port 8787, or `EXPO_PUBLIC_API_URL`
   (release builds call only an https one). The Supabase session lives in the Keychain / Android Keystore (expo-secure-store,
   in pieces: `src/sessionStorage.ts`, tested with `pnpm --filter @fantasmai/mobile test`), not AsyncStorage.
   On-device renders: the animatic, the story render and Short Story's video are made on the phone when it can
