@@ -9,13 +9,15 @@ import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { t } from "@workbench/lib/i18n";
 import { builtinPlugin } from "@workbench/lib/plugins/registry";
 import { Dialog } from "radix-ui";
-import { Clapperboard, Loader2, Plus, Smartphone, Trash2 } from "lucide-react";
+import { Clapperboard, Cloud, Film, Loader2, Plus, RefreshCw, Smartphone, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { storiesApi, useAsset } from "./api";
+import { importCloudStoryAsShort, pullStoryFromCloud, useCloudStories } from "./cloud-sync";
 import { isOwnKeyMode } from "../mode";
+import { readStories } from "./local-store";
 import { PhoneImportDialog } from "./phone";
 import { STYLE_PRESETS } from "./cast";
 import { useStories } from "./state";
@@ -23,7 +25,7 @@ import { Storyboard, problemText } from "./storyboard";
 
 export const STORIES_PAGE_ID = "builtin:fantasmai-stories";
 
-const ASPECTS: readonly AspectRatio[] = ["16:9", "9:16", "1:1"];
+const ASPECTS: readonly AspectRatio[] = ["9:16", "16:9", "1:1"];
 const TARGETS = STORY_TARGETS_SEC.filter((sec) => sec <= RENDER_LIMITS.maxDurationSec);
 
 /** First-class `/stories` and `/stories/:id` route component. */
@@ -49,12 +51,31 @@ function LegacyStoriesRedirect() {
 
 function StoryList({ onOpen }: { onOpen: (id: string, view?: string) => void }) {
     const { t: translate, i18n } = useTranslation(["workbench", "common", "story"]);
+    const navigate = useNavigate();
+    const ownKey = isOwnKeyMode();
     const { stories, error, reload } = useStories();
+    const cloud = useCloudStories(!ownKey);
     const [params, setParams] = useSearchParams();
     const [createOpen, setCreateOpen] = useState(() => params.get("new") === "1");
     const [phoneOpen, setPhoneOpen] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<StorySummary | null>(null);
     const [deleting, setDeleting] = useState(false);
+    const [linkedByServerId, setLinkedByServerId] = useState<ReadonlyMap<string, { localId: string; syncedAt?: string }>>(new Map());
+    const [syncBusyId, setSyncBusyId] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (ownKey) return;
+        let active = true;
+        void readStories().then((docs) => {
+            if (!active) return;
+            const next = new Map<string, { localId: string; syncedAt?: string }>();
+            for (const doc of docs) {
+                if (doc.importedFrom) next.set(doc.importedFrom, { localId: doc.id, syncedAt: doc.cloudSyncedAt });
+            }
+            setLinkedByServerId(next);
+        }, () => undefined);
+        return () => { active = false; };
+    }, [ownKey, stories, cloud.stories]);
 
     useEffect(() => {
         if (params.get("new") === "1") {
@@ -82,7 +103,37 @@ function StoryList({ onOpen }: { onOpen: (id: string, view?: string) => void }) 
         }
     };
 
-    const ownKey = isOwnKeyMode();
+    const openCloudInStories = async (serverId: string) => {
+        if (syncBusyId) return;
+        setSyncBusyId(`story:${serverId}`);
+        try {
+            const existingLocalId = linkedByServerId.get(serverId)?.localId;
+            const { id } = await pullStoryFromCloud(serverId, existingLocalId);
+            toast.success(translate("cloud.cloudSync.pulledToast"), workbenchMessageOptions.success);
+            reload();
+            void cloud.reload();
+            onOpen(id);
+        } catch (err) {
+            toast.error(problemText(err, translate("cloud.cloudSync.syncFailed")), workbenchMessageOptions.error);
+        } finally {
+            setSyncBusyId(null);
+        }
+    };
+
+    const openCloudInShorts = async (serverId: string) => {
+        if (syncBusyId) return;
+        setSyncBusyId(`short:${serverId}`);
+        try {
+            const { id } = await importCloudStoryAsShort(serverId);
+            toast.success(translate("cloud.cloudSync.pulledToast"), workbenchMessageOptions.success);
+            navigate(`/shorts/${encodeURIComponent(id)}`);
+        } catch (err) {
+            toast.error(problemText(err, translate("cloud.cloudSync.syncFailed")), workbenchMessageOptions.error);
+        } finally {
+            setSyncBusyId(null);
+        }
+    };
+
     return <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-6">
         <header className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex flex-col gap-1">
@@ -113,6 +164,71 @@ function StoryList({ onOpen }: { onOpen: (id: string, view?: string) => void }) 
                     <Plus className="size-4" aria-hidden />{translate("cloud.stories.newStory")}
                 </Button>
             </div>}
+
+        {!ownKey ? <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+            <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                        <Cloud className="size-4" aria-hidden />
+                    </span>
+                    <div>
+                        <h2 className="text-sm font-semibold">{translate("cloud.cloudSync.sectionTitle")}</h2>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{translate("cloud.cloudSync.sectionHint")}</p>
+                    </div>
+                </div>
+                <Button type="button" size="icon-sm" variant="ghost" disabled={cloud.loading || Boolean(syncBusyId)}
+                    aria-label={translate("common:actions.retry")} onClick={() => void cloud.reload()}>
+                    <RefreshCw className={`size-4 ${cloud.loading ? "animate-spin" : ""}`} aria-hidden />
+                </Button>
+            </div>
+
+            {cloud.error && !cloud.stories ? <div className="flex items-center justify-between gap-2 text-xs text-destructive">
+                <span>{problemText(cloud.error, translate("cloud.stories.loadFailed"))}</span>
+                <Button type="button" size="xs" variant="outline" onClick={() => void cloud.reload()}>{translate("common:actions.retry")}</Button>
+            </div> : !cloud.stories ? <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
+                <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                {translate("common:status.loading")}
+            </div> : !cloud.stories.length ? <p className="text-xs text-muted-foreground">{translate("cloud.cloudSync.empty")}</p>
+                : <ul className="flex flex-col gap-2">
+                    {cloud.stories.map((item) => {
+                        const linked = linkedByServerId.get(item.id);
+                        const hasCloudUpdate = Boolean(linked && (!linked.syncedAt || item.updatedAt > linked.syncedAt));
+                        const badgeKey = !linked ? "cloudOnlyBadge" : hasCloudUpdate ? "updatedInCloudBadge" : "syncedBadge";
+                        const busyStory = syncBusyId === `story:${item.id}`;
+                        const busyShort = syncBusyId === `short:${item.id}`;
+                        return <li key={item.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background/60 p-3">
+                            {item.coverUrl
+                                ? <img src={item.coverUrl} alt="" draggable={false} className="size-11 shrink-0 rounded-md bg-muted object-cover" />
+                                : <Clapperboard className="size-5 shrink-0 text-muted-foreground" aria-hidden />}
+                            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="truncate text-sm font-medium">{item.title || item.idea}</span>
+                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${hasCloudUpdate ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>
+                                        {translate(`cloud.cloudSync.${badgeKey}`)}
+                                    </span>
+                                </div>
+                                <span className="text-xs text-muted-foreground">
+                                    {[
+                                        translate(`story:aspect.${ASPECT_RATIO_KEYS[item.aspect]}`),
+                                        translate("cloud.stories.shots", { count: item.shotCount }),
+                                        translate("cloud.stories.updated", { time: formatRelativeTime(i18n.language, item.updatedAt) }),
+                                    ].join(" · ")}
+                                </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <Button type="button" size="xs" variant="outline" disabled={Boolean(syncBusyId)} onClick={() => void openCloudInShorts(item.id)}>
+                                    {busyShort ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Film className="size-3" aria-hidden />}
+                                    {translate("cloud.cloudSync.openInShorts")}
+                                </Button>
+                                <Button type="button" size="xs" variant={hasCloudUpdate || !linked ? "secondary" : "outline"} disabled={Boolean(syncBusyId)} onClick={() => void openCloudInStories(item.id)}>
+                                    {busyStory ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
+                                    {translate(linked && hasCloudUpdate ? "cloud.cloudSync.pullFromCloud" : "cloud.cloudSync.openInStories")}
+                                </Button>
+                            </div>
+                        </li>;
+                    })}
+                </ul>}
+        </section> : null}
 
         {!ownKey ? <PhoneImportDialog open={phoneOpen} onOpenChange={setPhoneOpen} onOpenStory={(id) => onOpen(id)} /> : null}
 
@@ -148,8 +264,8 @@ function NewStoryDialog({ open, onOpenChange, locale, onCreated }: {
     const { t: translate } = useTranslation(["workbench", "common", "story"]);
     const [idea, setIdea] = useState("");
     const [title, setTitle] = useState("");
-    const [aspect, setAspect] = useState<AspectRatio>("16:9");
-    const [targetSec, setTargetSec] = useState<number>(180);
+    const [aspect, setAspect] = useState<AspectRatio>("9:16");
+    const [targetSec, setTargetSec] = useState<number>(60);
     const [preset, setPreset] = useState<string>("cinematic");
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string>();

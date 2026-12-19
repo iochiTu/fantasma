@@ -11,7 +11,9 @@ import { Card } from "../../stories/cards";
 import { AssetVideo } from "../../stories/media";
 import type { PipelinePhase, PipelineProgress } from "../pipeline";
 import type { ShortProject, ShortRenderRecord } from "../store";
+import { CoverDialog } from "./cover-dialog";
 import { ExportFormatsDialog } from "./export-dialog";
+import { SafeZoneOverlay, SafeZoneToggleButton } from "./safe-zone-overlay";
 
 const PIPELINE_STEPS: readonly Exclude<PipelinePhase, "idle" | "done" | "failed" | "canceled">[] = [
     "script",
@@ -31,7 +33,7 @@ type PreviewPanelProps = {
     onExportAspects: (options: { aspects: AspectRatio[]; resolution: RenderResolution; frameMode: FrameMode }) => void;
 };
 
-function downloadFilename(title: string, aspectRatio?: AspectRatio): string {
+export function downloadFilename(title: string, aspectRatio?: AspectRatio): string {
     const clean = title.trim().replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").slice(0, 80).trim();
     const suffix = aspectRatio ? `-${aspectRatio.replace(":", "x")}` : "";
     return `${clean || "short"}${suffix}.mp4`;
@@ -50,6 +52,7 @@ export function PreviewPanel({
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const [deleteTarget, setDeleteTarget] = useState<ShortProject | null>(null);
     const [selectedAspect, setSelectedAspect] = useState<AspectRatio | undefined>(undefined);
+    const [showSafeZone, setShowSafeZone] = useState(false);
     const latestByAspect = useMemo(() => {
         const seen = new Set<AspectRatio>();
         const items: ShortRenderRecord[] = [];
@@ -120,13 +123,16 @@ export function PreviewPanel({
                         </Button>
                     ))}
                 </div>}
-                <AssetVideo
-                    key={latestRender.id}
-                    assetId={latestRender.assetId}
-                    aspect={latestRender.aspectRatio}
-                    label={project.title || project.topic || t("cloud.shorts.defaultTitle")}
-                    className="max-h-[28rem] w-auto max-w-full self-center"
-                />
+                <div className="relative self-center overflow-hidden rounded-md">
+                    <AssetVideo
+                        key={latestRender.id}
+                        assetId={latestRender.assetId}
+                        aspect={latestRender.aspectRatio}
+                        label={project.title || project.topic || t("cloud.shorts.defaultTitle")}
+                        className="max-h-[28rem] w-auto max-w-full"
+                    />
+                    {showSafeZone && latestRender.aspectRatio === "9:16" ? <SafeZoneOverlay /> : null}
+                </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span>
                         {latestRender.aspectRatio} · {latestRender.resolution}
@@ -134,12 +140,16 @@ export function PreviewPanel({
                         {" · "}{formatDuration(latestRender.durationSec)} · {t(`cloud.shorts.preview.via_${latestRender.via}`)}
                     </span>
                     <div className="flex flex-wrap items-center gap-2">
+                        {latestRender.aspectRatio === "9:16" ? (
+                            <SafeZoneToggleButton active={showSafeZone} onToggle={() => setShowSafeZone((value) => !value)} />
+                        ) : null}
                         {renderAsset ? <a href={renderAsset.url} download={downloadFilename(project.title || project.topic, latestByAspect.length > 1 ? latestRender.aspectRatio : undefined)}
                             className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-xs font-medium text-foreground hover:bg-accent">
                             <Download className="size-3.5" aria-hidden />
                             {t("common:actions.download")}
                         </a> : null}
                         <ExportFormatsDialog project={project} busy={busy} hasVisuals={hasVisuals} onExport={onExportAspects} />
+                        <CoverDialog project={project} busy={busy} />
                         <Button type="button" size="sm" variant="outline" disabled={busy || !hasVisuals} onClick={onRerender}>
                             <RefreshCw className="size-3.5" aria-hidden />
                             {t("cloud.shorts.preview.rerender")}

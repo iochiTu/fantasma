@@ -48,6 +48,10 @@ export type ShortProjectShot = {
     visualStatus: ShotStepStatus;
     visualError?: string;
     visualJobId?: string;
+    /** When true on a video shot, the character speaks its dialogue directly on camera with native audio. */
+    speaking?: boolean;
+    /** When true on a video shot (index > 0), starts from the last frame of the previous shot's video. */
+    continueFromPrev?: boolean;
     voiceLocalAssetId?: string;
     voiceServerAssetId?: string;
     voiceDurationSec?: number;
@@ -98,6 +102,13 @@ export type ShortPublishDraft = {
     exportedAt?: string;
 };
 
+export type ShortBranding = {
+    watermark?: string;
+    outroEnabled?: boolean;
+    outroTitle?: string;
+    outroSubtitle?: string;
+};
+
 export type ShortProject = {
     id: string;
     title: string;
@@ -132,6 +143,15 @@ export type ShortProject = {
     shots: ShortProjectShot[];
     renders: ShortRenderRecord[];
     publish?: ShortPublishDraft;
+    /** Linked server story id when synced with Cloud (Mobile / AI Agents). */
+    cloudStoryId?: string;
+    cloudSyncedAt?: string;
+    /** Series continuity metadata for multi-episode short dramas. */
+    seriesId?: string;
+    seriesTitle?: string;
+    episodeNumber?: number;
+    previousEpisodeId?: string;
+    branding?: ShortBranding;
     createdAt: string;
     updatedAt: string;
 };

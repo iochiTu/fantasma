@@ -11,9 +11,14 @@ import { useTranslation } from "react-i18next";
 import { estimateShortCredits, isShortsOwnKey, plannedSeconds } from "../pipeline";
 import { useShortRenderSupport } from "../render-price";
 import { SHOT_PROMPT_CHARS } from "../script";
-import { saveShortProject, type ShortCharacter, type ShortProject } from "../store";
-import { composeTemplate, templateDraft, templates, visibleRole, type TemplateId, type TemplateText } from "../templates";
+import { saveShortProject, makeShortProject, type ShortCharacter, type ShortProject } from "../store";
+import { composeTemplate, createTemplateProject, QUICK_TEMPLATE_IDS, templateDraft, templates, visibleRole, type TemplateId, type TemplateText } from "../templates";
+import { toast } from "sonner";
+import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
+import { ensureBuiltinAudioAsset, recommendedBgmForTemplate, stopAudioPreview, type BuiltinBgmId } from "../audio-library";
+import { bgmLabelKey } from "./builtin-audio-picker";
 import { readReferenceLibrary } from "./reference-library";
+import { TemplatePreviewCard } from "./template-preview";
 import { VOICE_KEYS, VoiceProfileSelect } from "./voice-profiles";
 
 const icons = {
@@ -21,6 +26,16 @@ const icons = {
     animation: WandSparkles, explainer: BookOpen, realEstate: House, presenter: Presentation,
 };
 const templateIds = Object.keys(templates) as TemplateId[];
+
+async function attachRecommendedBgm(built: ShortProject, bgmId: BuiltinBgmId, title: string): Promise<ShortProject> {
+    if (built.bgm) return built;
+    try {
+        const { assetId } = await ensureBuiltinAudioAsset(bgmId, title);
+        return { ...built, bgm: { assetId, title, volume: 0.22, duck: true } };
+    } catch {
+        return built;
+    }
+}
 
 export function CommercialTemplates({ project, busy, onCreated }: {
     project: ShortProject;
@@ -64,9 +79,11 @@ export function CommercialTemplates({ project, busy, onCreated }: {
         if (!result || !valid || saving || busy) return;
         setSaving(true);
         try {
-            await saveShortProject(result);
+            const bgmId = recommendedBgmForTemplate(id);
+            const built = await attachRecommendedBgm(result, bgmId, t(bgmLabelKey(bgmId)));
+            await saveShortProject(built);
             setOpen(false);
-            onCreated(result.id);
+            onCreated(built.id);
         } catch {
             setError(t("cloud.stories.saveFailed"));
         } finally {
@@ -200,4 +217,64 @@ export function CommercialTemplates({ project, busy, onCreated }: {
             </div>
         </DialogContent>
     </Dialog>;
+}
+
+/** One-click starter template buttons used by Home and Easy Studio. */
+export function QuickTemplateChips({ project, disabled, onCreated, className, variant = "cards" }: {
+    project?: ShortProject;
+    disabled?: boolean;
+    onCreated: (id: string) => void;
+    className?: string;
+    variant?: "compact" | "cards";
+}) {
+    const { t, i18n } = useTranslation("workbench");
+    const [savingId, setSavingId] = useState<TemplateId | null>(null);
+    const pick = async (key: TemplateId) => {
+        if (disabled || savingId) return;
+        stopAudioPreview();
+        setSavingId(key);
+        try {
+            const source = project ?? makeShortProject(i18n.language);
+            const bgmId = recommendedBgmForTemplate(key);
+            const composed = createTemplateProject(source, key, (textKey) => t(`cloud.shorts.templates.${textKey}`, { lng: source.contentLocale }));
+            const built = await attachRecommendedBgm(composed, bgmId, t(bgmLabelKey(bgmId)));
+            const saved = await saveShortProject(built);
+            onCreated(saved.id);
+        } catch {
+            toast.error(t("cloud.stories.saveFailed"), workbenchMessageOptions.error);
+        } finally {
+            setSavingId(null);
+        }
+    };
+    if (variant === "compact") {
+        return <div className={className ?? "flex flex-wrap gap-2"}>
+            {QUICK_TEMPLATE_IDS.map((key) => {
+                const Icon = icons[key];
+                return <button key={key} type="button" disabled={disabled || Boolean(savingId)}
+                    onClick={() => void pick(key)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background/70 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent disabled:opacity-50">
+                    <Icon className="size-3.5 shrink-0 text-primary" aria-hidden />
+                    {t(`cloud.shorts.templates.${key}`)}
+                </button>;
+            })}
+        </div>;
+    }
+    return <div className={className ?? "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"}>
+        {QUICK_TEMPLATE_IDS.map((key) => {
+            const Icon = icons[key];
+            const sec = key === "ad" ? 15 : 30;
+            const secText = formatNumber(i18n.language, sec, { style: "unit", unit: "second", unitDisplay: "short" });
+            return <TemplatePreviewCard
+                key={key}
+                templateId={key}
+                icon={Icon}
+                title={t(`cloud.shorts.templates.${key}`)}
+                description={t(`cloud.shorts.home.templateDesc_${key}`)}
+                durationLabel={secText}
+                disabled={disabled || Boolean(savingId)}
+                saving={savingId === key}
+                onSelect={() => void pick(key)}
+            />;
+        })}
+    </div>;
 }

@@ -110,6 +110,8 @@ export function registerCloudHostFeatures() {
         modelConstraints: cloudModelConstraints,
         sidebarSection: SidebarStoriesSection,
         homeModes: [shortsHomeMode, storiesHomeMode],
+        defaultHomeMode: "shorts",
+        homeModesFirst: true,
     });
 }
 
@@ -120,5 +122,7 @@ export function registerOwnKeyHostFeatures(hasCloudSession: boolean) {
         channelSetupNotice: FantasmaiModelsNotice,
         sidebarSection: SidebarStoriesSection,
         homeModes: [shortsHomeMode, storiesHomeMode],
+        defaultHomeMode: "shorts",
+        homeModesFirst: true,
     });
 }

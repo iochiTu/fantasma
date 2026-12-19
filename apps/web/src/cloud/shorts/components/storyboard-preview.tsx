@@ -3,7 +3,7 @@ import { useAssetStore } from "@workbench/stores/use-asset-store";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Preview, usePreview } from "../../stories/preview";
-import { shortPlayback } from "../pipeline";
+import { shortPlayback, shotSpeaksNatively } from "../pipeline";
 import type { ShortProject } from "../store";
 
 export function useStoryboardPreview(project: ShortProject, editing = false) {
@@ -34,9 +34,10 @@ export function useStoryboardPreview(project: ShortProject, editing = false) {
     const preview = !playback && loaded ? <p role="alert">{t("cloud.shorts.errors.assetUnavailable")}</p>
         : <Preview timeline={timeline} controls={controls} aspect={project.aspectRatio} keyframesByShot={frames}
             editing={editing} musicStartSec={project.bgm?.startSec} musicAtSec={project.bgm?.atSec}
-            audioCues={playback?.audioCues} captionCues={playback?.captions}
+            audioCues={playback?.audioCues} captionCues={playback?.captions} captionStyle={project.captionStyle}
             musicAssetId={project.bgm?.assetId} musicVolume={project.bgm?.volume ?? 0} duck={project.bgm?.duck}
-            clipAudio={!project.voiceoverEnabled} captions={project.captionsEnabled} staticShots={staticShots} />;
+            watermark={project.branding?.watermark} clipAudio={!project.voiceoverEnabled || project.shots.some(shotSpeaksNatively)}
+            captions={project.captionsEnabled} staticShots={staticShots} />;
     return { preview, timeline, controls, voices: playback?.voices };
 }
 

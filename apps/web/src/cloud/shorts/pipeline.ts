@@ -26,6 +26,7 @@ import { lastFrame, localReferenceImage, readFile, saveFile, videoFrameAt } from
 import { fileDurationSec, libraryAsset, whenFilesLoaded } from "../stories/local-store";
 import { ownKeySpeechVoice, pickOwnKeyModel } from "../stories/own-key";
 import { BrowserRenderUnsupportedError, acquireWakeLock, checkBrowserRenderSupport, renderInBrowser } from "../stories/render";
+import { OUTRO_ASSET_ID, OUTRO_DURATION_SEC, defaultOutroTitle, renderOutroCardBlob } from "./branding";
 import { shortRenderCredits } from "./render-price";
 import {
     mcpCancelGeneration, mcpDraftShort, mcpGenerateImage, mcpGenerateSpeech, mcpGenerateVideo, mcpGetGeneration,
@@ -111,19 +112,30 @@ function pickAspectRatio(model: ModelCatalogEntry, preferred: AspectRatio): Aspe
     return model.aspectRatios[0]!;
 }
 
-export type VisualAction = "generate" | "still" | "animate";
-
-function visualInput(project: ShortProject, shot: ShortProjectShot, action: VisualAction) {
-    // A locked frame already contains the cast. Video models take either frames or references.
-    const firstFrame = action === "animate" ? shot.approvedFrame?.assetId : undefined;
-    const { refs, direction } = firstFrame ? { refs: [], direction: "" } : shotCharacters(project, shot);
-    const kind: ShortProjectShot["visualKind"] = action === "still" ? "image" : firstFrame ? "video" : shot.visualKind;
-    const prompt = [shotVisualPrompt(project, shot), direction, firstFrame && shot.camera?.trim()].filter(Boolean).join("\n");
-    return { kind, prompt, firstFrame, refs };
+export function shotSpeaksNatively(shot: ShortProjectShot): boolean {
+    return Boolean(shot.speaking && shot.visualKind === "video" && shot.caption.trim());
 }
 
-function cloudVisual(project: ShortProject, shot: ShortProjectShot, action: VisualAction, models: ReturnType<typeof cloudShortModels>) {
-    const { kind, prompt, firstFrame, refs } = visualInput(project, shot, action);
+export function shotContinuesPrev(project: ShortProject, shot: ShortProjectShot): boolean {
+    const index = project.shots.findIndex((item) => item.id === shot.id);
+    return Boolean(shot.continueFromPrev && shot.visualKind === "video" && !shot.approvedFrame && index > 0);
+}
+
+export type VisualAction = "generate" | "still" | "animate";
+
+function visualInput(project: ShortProject, shot: ShortProjectShot, action: VisualAction, overrideFirstFrame?: string) {
+    // A locked frame (or continued previous frame) already contains the scene. Video models take either frames or references.
+    const firstFrame = action === "animate" ? shot.approvedFrame?.assetId : overrideFirstFrame;
+    const { refs, direction } = firstFrame ? { refs: [], direction: "" } : shotCharacters(project, shot);
+    const kind: ShortProjectShot["visualKind"] = action === "still" ? "image" : firstFrame ? "video" : shot.visualKind;
+    const speaking = kind === "video" && shotSpeaksNatively(shot);
+    const speakingDirection = speaking ? `Speaking directly on camera with natural synchronized lip movement saying: "${shot.caption.trim()}"` : "";
+    const prompt = [shotVisualPrompt(project, shot), direction, firstFrame && shot.camera?.trim(), speakingDirection].filter(Boolean).join("\n");
+    return { kind, prompt, firstFrame, refs, speaking };
+}
+
+function cloudVisual(project: ShortProject, shot: ShortProjectShot, action: VisualAction, models: ReturnType<typeof cloudShortModels>, overrideFirstFrame?: string) {
+    const { kind, prompt, firstFrame, refs, speaking } = visualInput(project, shot, action, overrideFirstFrame);
     const model = kind === "image" ? models.image : firstFrame ? models.animation : models.video;
     if (!model) return null;
     const base = { modelId: model.id, prompt, aspectRatio: pickAspectRatio(model, project.aspectRatio), referenceAssetIds: refs };
@@ -131,13 +143,14 @@ function cloudVisual(project: ShortProject, shot: ShortProjectShot, action: Visu
         ...base, kind, firstFrameAssetId: firstFrame,
         durationSec: pickVideoDuration(model, shot.durationSec),
         resolution: pickVideoResolution(model, project.resolution),
-        generateAudio: !project.voiceoverEnabled,
+        generateAudio: !project.voiceoverEnabled || speaking,
     } as const;
     return { model, request };
 }
 
 export function visualCredits(project: ShortProject, shot: ShortProjectShot, action: VisualAction, models: ReturnType<typeof cloudShortModels>) {
-    const plan = cloudVisual(project, shot, action, models);
+    const overrideFirstFrame = action === "generate" && shotContinuesPrev(project, shot) ? "prev" : undefined;
+    const plan = cloudVisual(project, shot, action, models, overrideFirstFrame);
     if (!plan || requestIssues(plan.model, plan.request).referenceAssetIds) return null;
     if (plan.request.referenceAssetIds.length && !generationRequestSchema.safeParse(plan.request).success) return null;
     return estimateCredits(plan.model, plan.request);
@@ -149,6 +162,7 @@ export async function checkShotReferences(project: ShortProject, shots: ShortPro
     await whenFilesLoaded();
     const models = isShortsOwnKey() ? null : cloudShortModels(project);
     for (const shot of shots) {
+        if (action === "generate" && shotContinuesPrev(project, shot)) continue;
         const { refs } = shotCharacters(project, shot);
         if (!refs.length) continue;
         const number = project.shots.findIndex((item) => item.id === shot.id) + 1;
@@ -166,6 +180,7 @@ export async function checkShotReferences(project: ShortProject, shots: ShortPro
 }
 
 export function needsSpeech(project: ShortProject, shot: ShortProjectShot) {
+    if (shotSpeaksNatively(shot)) return false;
     const id = shotVoiceId(shot, project);
     return project.voiceoverEnabled && !shot.voiceMuted && Boolean(shot.caption.trim()) && (!id || (useAssetStore.getState().hydrated && !libraryAsset(id)));
 }
@@ -183,15 +198,19 @@ function stillSeconds(shot: ShortProjectShot, voiced: boolean) {
 
 export function plannedSeconds(project: ShortProject) {
     const model = !isShortsOwnKey() && cloudShortModels(project).video;
-    return renderTimeline(
-        project.shots.map((shot) => ({ crossfade: shot.crossfade ?? project.crossfadeEnabled })),
-        project.shots.map((shot) => {
-            const voice = project.voiceoverEnabled && !shot.voiceMuted && shotVoiceId(shot, project);
-            if (shot.visualKind === "image") return stillSeconds(shot, Boolean(voice && libraryAsset(voice)));
-            if (shot.localAssetId) return shotSeconds(shot, fileDurationSec(libraryAsset(shot.localAssetId)));
-            return model ? pickVideoDuration(model, shot.durationSec) : snapDuration(shot.durationSec, FALLBACK_CLIP_SECONDS);
-        }),
-    ).durationSec;
+    const hasOutro = Boolean(project.branding?.outroEnabled && project.shots.length > 0);
+    const clips = project.shots.map((shot) => ({ crossfade: shot.crossfade ?? project.crossfadeEnabled }));
+    const durations = project.shots.map((shot) => {
+        const voice = project.voiceoverEnabled && !shot.voiceMuted && !shotSpeaksNatively(shot) && shotVoiceId(shot, project);
+        if (shot.visualKind === "image") return stillSeconds(shot, Boolean(voice && libraryAsset(voice)));
+        if (shot.localAssetId) return shotSeconds(shot, fileDurationSec(libraryAsset(shot.localAssetId)));
+        return model ? pickVideoDuration(model, shot.durationSec) : snapDuration(shot.durationSec, FALLBACK_CLIP_SECONDS);
+    });
+    if (hasOutro) {
+        clips.push({ crossfade: true });
+        durations.push(OUTRO_DURATION_SEC);
+    }
+    return renderTimeline(clips, durations).durationSec;
 }
 
 export function estimateShortCredits(project: ShortProject) {
@@ -343,12 +362,12 @@ async function videoBlob(result: Awaited<ReturnType<typeof waitForVideoGeneratio
 
 async function runVisual(
     project: ShortProject,
-    visual: { kind: "image" | "video"; prompt: string; refs: string[]; firstFrame?: string; durationSec?: number },
+    visual: { kind: "image" | "video"; prompt: string; refs: string[]; firstFrame?: string; durationSec?: number; speaking?: boolean },
     plan: ReturnType<typeof cloudVisual>,
     signal: AbortSignal,
     onJob?: (jobId: string) => Promise<unknown>,
 ) {
-    const { kind, prompt, firstFrame, refs } = visual;
+    const { kind, prompt, firstFrame, refs, speaking } = visual;
     let blob: Blob;
     let width: number | undefined;
     let height: number | undefined;
@@ -381,7 +400,7 @@ async function runVisual(
                 size: project.aspectRatio,
                 videoSeconds: String(snapDuration(visual.durationSec!, FALLBACK_CLIP_SECONDS)),
                 vquality: project.resolution,
-                videoGenerateAudio: project.voiceoverEnabled ? "false" : "true",
+                videoGenerateAudio: (!project.voiceoverEnabled || speaking) ? "true" : "false",
                 videoMode: refs.length ? "reference" : "frames",
             };
             if (firstFrame) await whenFilesLoaded();
@@ -701,13 +720,37 @@ export async function generateShotVisual(
     },
 ): Promise<ShortProject> {
     const project = await requireProject(projectId);
-    const shot = project.shots.find((item) => item.id === shotId);
+    const shotIndex = project.shots.findIndex((item) => item.id === shotId);
+    const shot = shotIndex >= 0 ? project.shots[shotIndex] : undefined;
     if (!shot) throw new CloudApiError("NOT_FOUND", t("errors:NOT_FOUND"), 404);
-    const { kind, prompt, firstFrame, refs } = visualInput(project, shot, action);
     if (action === "still" && shot.localAssetId) return project;
-    if ((action === "animate" && !firstFrame) || (action !== "animate" && shot.approvedFrame)) {
+    if ((action === "animate" && !shot.approvedFrame?.assetId) || (action !== "animate" && shot.approvedFrame)) {
         throw new Error(t("errors:VALIDATION_FAILED"));
     }
+
+    let overrideFirstFrame: string | undefined;
+    if (action === "generate" && shotContinuesPrev(project, shot)) {
+        const prevShot = project.shots[shotIndex - 1];
+        if (prevShot?.localAssetId) {
+            await whenFilesLoaded();
+            signal.throwIfAborted();
+            const prevAsset = libraryAsset(prevShot.localAssetId);
+            if (prevAsset?.kind === "video") {
+                const frameBlob = await lastFrame(prevShot.localAssetId, prevShot.clipTrim?.endSec);
+                signal.throwIfAborted();
+                overrideFirstFrame = await saveFile(frameBlob, {
+                    kind: "image",
+                    title: project.title || t("workbench:cloud.shorts.defaultTitle"),
+                    source: t("workbench:cloud.shorts.source"),
+                    metadata: { shortId: projectId, continuedFrom: prevShot.localAssetId },
+                });
+            } else if (prevAsset?.kind === "image") {
+                overrideFirstFrame = prevShot.localAssetId;
+            }
+        }
+    }
+
+    const { kind, prompt, firstFrame, refs, speaking } = visualInput(project, shot, action, overrideFirstFrame);
     if (!prompt) throw new Error(t("workbench:cloud.shorts.errors.promptRequired"));
 
     const ownKey = isShortsOwnKey();
@@ -723,9 +766,9 @@ export async function generateShotVisual(
     await patchShortProject(projectId, (current) => updateShotInProject(current, shotId, { visualStatus: "running", visualError: undefined }));
 
     try {
-        const plan = ownKey ? null : cloudVisual(project, shot, action, cloudShortModels(project));
+        const plan = ownKey ? null : cloudVisual(project, shot, action, cloudShortModels(project), overrideFirstFrame);
         const { blob, width, height, durationSec, serverAssetId } = await runVisual(
-            project, { kind, prompt, refs, firstFrame, durationSec: shot.durationSec }, plan, signal,
+            project, { kind, prompt, refs, firstFrame, durationSec: shot.durationSec, speaking }, plan, signal,
             (visualJobId) => patchShortProject(projectId, (current) => updateShotInProject(current, shotId, { visualJobId })),
         );
         const assetId = await saveFile(blob, {
@@ -928,7 +971,7 @@ export function shortPlayback(project: ShortProject) {
     const clips = readyShots.map((shot, index) => {
         const asset = libraryAsset(shot.localAssetId!)!;
         const isImage = asset.kind === "image";
-        const voice = project.voiceoverEnabled && !shot.voiceMuted ? shotVoiceId(shot, project) : undefined;
+        const voice = project.voiceoverEnabled && !shot.voiceMuted && !shotSpeaksNatively(shot) ? shotVoiceId(shot, project) : undefined;
         const voiceId = voice && libraryAsset(voice) ? voice : undefined;
         const durationSec = isImage
             ? stillSeconds(shot, Boolean(voiceId))
@@ -976,14 +1019,30 @@ export async function renderProjectVideo(
     const playback = shortPlayback(project);
     if (!playback) throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
     const { readyShots, clips, captions, timeline } = playback;
-    const audioCues = playback.audioCues.filter((cue) => cue.atSec < timeline.durationSec && cue.volume > 0);
-    if (audioCues.some((cue) => !libraryAsset(cue.assetId))) throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
     if (!readyShots.length) throw new Error(t("workbench:cloud.shorts.errors.noVisuals"));
-    if (timeline.durationSec > RENDER_LIMITS.maxDurationSec) {
+    const watermark = project.branding?.watermark?.trim() || undefined;
+    const hasOutro = Boolean(project.branding?.outroEnabled && clips.length < RENDER_LIMITS.clips);
+    const outro = hasOutro
+        ? await renderOutroCardBlob({
+            aspectRatio,
+            resolution,
+            title: project.branding?.outroTitle?.trim() || defaultOutroTitle(project),
+            subtitle: project.branding?.outroSubtitle?.trim() || watermark,
+        })
+        : undefined;
+    const renderClipsList = outro
+        ? [...clips, { assetId: OUTRO_ASSET_ID, durationSec: OUTRO_DURATION_SEC, motion: "none" as const, crossfade: true }]
+        : clips;
+    const finalTimeline = outro
+        ? renderTimeline(renderClipsList, [...timeline.seconds, OUTRO_DURATION_SEC])
+        : timeline;
+    const audioCues = playback.audioCues.filter((cue) => cue.atSec < finalTimeline.durationSec && cue.volume > 0);
+    if (audioCues.some((cue) => !libraryAsset(cue.assetId))) throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
+    if (finalTimeline.durationSec > RENDER_LIMITS.maxDurationSec) {
         throw new Error(t("workbench:cloud.shorts.errors.tooLong", { max: RENDER_LIMITS.maxDurationSec }));
     }
-    const totalSec = Math.max(0.5, timeline.durationSec);
-    const hasBgm = Boolean(project.bgm?.volume && (project.bgm.atSec ?? 0) < timeline.durationSec && libraryAsset(project.bgm.assetId));
+    const totalSec = Math.max(0.5, finalTimeline.durationSec);
+    const hasBgm = Boolean(project.bgm?.volume && (project.bgm.atSec ?? 0) < finalTimeline.durationSec && libraryAsset(project.bgm.assetId));
     const baseTitle = project.title.trim() || project.topic.trim() || t("workbench:cloud.shorts.defaultTitle");
     const title = (aspectRatio !== project.aspectRatio ? `${baseTitle} (${aspectRatio})` : baseTitle).slice(0, 200);
     const request = renderRequestSchema.parse({
@@ -992,11 +1051,12 @@ export async function renderProjectVideo(
         aspectRatio,
         frameMode,
         resolution,
-        clips,
+        clips: renderClipsList,
         audioCues,
-        clipAudio: !project.voiceoverEnabled,
+        clipAudio: !project.voiceoverEnabled || project.shots.some(shotSpeaksNatively),
         captions,
         ...(project.captionsEnabled ? { captionStyle: project.captionStyle } : {}),
+        ...(watermark ? { watermark } : {}),
         ...(hasBgm && project.bgm ? { music: { assetId: project.bgm.assetId, volume: project.bgm.volume, startSec: project.bgm.startSec ?? 0, atSec: project.bgm.atSec, duck: project.bgm.duck } } : {}),
     });
 
@@ -1038,6 +1098,19 @@ export async function renderProjectVideo(
                         progress: pStart + state.progress * pSpan,
                     });
                 },
+                ...(outro ? {
+                    files: {
+                        open: (assetId, sig) => (assetId === OUTRO_ASSET_ID ? Promise.resolve(outro.blob) : readFile(assetId, sig)),
+                        describe: (assetId) => {
+                            if (assetId === OUTRO_ASSET_ID) return { kind: "image", width: outro.width, height: outro.height };
+                            const meta = libraryAsset(assetId);
+                            if (!meta) return undefined;
+                            if (meta.kind === "image") return { kind: "image", width: meta.data.width, height: meta.data.height };
+                            if (meta.kind === "video") return { kind: "video", width: meta.data.width, height: meta.data.height, durationSec: fileDurationSec(meta) };
+                            return undefined;
+                        },
+                    },
+                } : {}),
             });
             const assetId = await saveFile(result.blob, {
                 kind: "video",
@@ -1118,6 +1191,10 @@ export async function renderProjectVideo(
         assetId: readyShots[index]!.serverAssetId!,
         voiceAssetId: clip.voiceAssetId ? readyShots[index]!.voiceServerAssetId : undefined,
     }));
+    if (outro) {
+        const serverOutroId = await uploadTemporary(await uploadableImage(outro.blob));
+        serverClips.push({ assetId: serverOutroId, durationSec: OUTRO_DURATION_SEC, motion: "none" as const, crossfade: true, voiceAssetId: undefined });
+    }
 
     const started = await mcpRenderVideo({
         clips: serverClips,
@@ -1128,8 +1205,9 @@ export async function renderProjectVideo(
         resolution,
         captions,
         ...(project.captionsEnabled ? { captionStyle: project.captionStyle } : {}),
+        ...(watermark ? { watermark } : {}),
         ...(serverMusicAssetId && request.music ? { music: { ...request.music, assetId: serverMusicAssetId } } : {}),
-        clipAudio: !project.voiceoverEnabled,
+        clipAudio: !project.voiceoverEnabled || project.shots.some(shotSpeaksNatively),
         renderOn: "server",
         idempotencyKey: crypto.randomUUID(),
     }, signal);

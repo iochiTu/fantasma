@@ -46,6 +46,8 @@ export type HostFeatures = {
     modelConstraints?: (capability: ModelCapability, model: string) => HostModelConstraints | undefined;
     sidebarSection?: ComponentType;
     homeModes?: readonly HostHomeMode[];
+    defaultHomeMode?: string;
+    homeModesFirst?: boolean;
 };
 
 let current: HostFeatures = {};

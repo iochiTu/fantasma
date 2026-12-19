@@ -93,8 +93,31 @@ export const storiesApi = {
         const request = storyCreateRequestSchema.parse(body);
         await whenFilesLoaded();
         const files = storyFiles();
-        if (request.style.refAssetIds.some((id) => !files.has(id, "image"))) throw new LocalStoryError("VALIDATION_FAILED", { "style.refAssetIds": ["not_found"] });
-        const doc = createStory(request, { now: new Date().toISOString(), locale: i18n.language });
+        const prev = request.previousStoryId ? await stored(request.previousStoryId) : undefined;
+        const style = prev
+            ? {
+                preset: body.style?.preset ?? prev.style.preset,
+                palette: body.style?.palette ?? prev.style.palette,
+                lighting: body.style?.lighting ?? prev.style.lighting,
+                lens: body.style?.lens ?? prev.style.lens,
+                negative: body.style?.negative ?? prev.style.negative,
+                refAssetIds: body.style?.refAssetIds ?? prev.style.refAssetIds,
+                voice: body.style?.voice ?? prev.style.voice,
+                musicAssetId: body.style?.musicAssetId ?? prev.style.musicAssetId,
+                musicVolume: body.style?.musicVolume ?? prev.style.musicVolume,
+                captions: body.style?.captions ?? prev.style.captions,
+            }
+            : request.style;
+        if (style.refAssetIds.some((id) => !files.has(id, "image"))) throw new LocalStoryError("VALIDATION_FAILED", { "style.refAssetIds": ["not_found"] });
+        const doc = {
+            ...createStory({
+                ...request,
+                format: body.format ?? prev?.format ?? request.format,
+                aspect: body.aspect ?? prev?.aspect ?? request.aspect,
+                style,
+            }, { now: new Date().toISOString(), locale: i18n.language }),
+            ...(prev ? { cast: prev.cast.map((member) => ({ ...member })), locations: prev.locations.map((place) => ({ ...place })) } : {}),
+        };
         await putStory(doc);
         return { story: deriveStory(doc, files) };
     }),

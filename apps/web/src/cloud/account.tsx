@@ -14,7 +14,7 @@ import { formatStorageBytes } from "@workbench/lib/local-storage-utils";
 import { useConfigStore } from "@workbench/stores/use-config-store";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import { ActiveJobsIndicator } from "./active-jobs";
-import { AgentsDialog } from "./agents";
+import { GlobalAgentsDialog, openAgentsDialog } from "./agents";
 import { BackupDialog } from "./backup";
 import { legalUrl } from "./config";
 import { BuyCreditsDialog, openBuyCredits } from "./billing";
@@ -40,7 +40,6 @@ function AccountMenu({ email, onSignOut, onDeleted, style }: { email: string; on
     const storage = useBrowserStorage(opened);
     const [signingOut, setSigningOut] = useState(false);
     const [inviting, setInviting] = useState(false);
-    const [agents, setAgents] = useState(false);
     const [backingUp, setBackingUp] = useState(false);
     const [deletingCopy, setDeletingCopy] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -78,7 +77,7 @@ function AccountMenu({ email, onSignOut, onDeleted, style }: { email: string; on
                 <DropdownMenu.Item className={itemClass} onSelect={() => setInviting(true)}>
                     <Gift className="size-4" aria-hidden />{t("common:referral.title")}
                 </DropdownMenu.Item>
-                <DropdownMenu.Item className={itemClass} onSelect={() => setAgents(true)}>
+                <DropdownMenu.Item className={itemClass} onSelect={() => openAgentsDialog()}>
                     <Bot className="size-4" aria-hidden />{t("cloud.agents.title")}
                 </DropdownMenu.Item>
                 <DropdownMenu.Item className={`${itemClass} ${atRisk ? "font-medium text-amber-700 dark:text-amber-400" : ""}`} onSelect={() => setBackingUp(true)}>
@@ -114,7 +113,7 @@ function AccountMenu({ email, onSignOut, onDeleted, style }: { email: string; on
         </DropdownMenu.Portal>
     </DropdownMenu.Root>
     <ReferralDialog open={inviting} onOpenChange={setInviting} />
-    <AgentsDialog open={agents} onOpenChange={setAgents} />
+    <GlobalAgentsDialog />
     <BackupDialog open={backingUp} onOpenChange={setBackingUp} />
     <DeleteCloudCopyDialog open={deletingCopy} onOpenChange={setDeletingCopy} bytes={cloudCopy.bytes ?? 0} />
     <DeleteAccountDialog open={deleting} onOpenChange={setDeleting} email={email} onDeleted={onDeleted} />
@@ -144,6 +143,23 @@ function DeleteCloudCopyDialog({ open, onOpenChange, bytes }: { open: boolean; o
             </DialogFooter>
         </DialogContent>
     </Dialog>;
+}
+
+function AgentsPill({ style }: { style?: CSSProperties }) {
+    const { t } = useTranslation(["workbench"]);
+    return (
+        <button
+            type="button"
+            onClick={() => openAgentsDialog()}
+            style={style}
+            aria-label={t("cloud.agents.pillTooltip")}
+            title={t("cloud.agents.pillTooltip")}
+            className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/70 bg-background/60 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+        >
+            <Bot className="size-3.5 shrink-0" aria-hidden />
+            <span className="hidden sm:inline">{t("cloud.agents.pillLabel")}</span>
+        </button>
+    );
 }
 
 /** Always-visible top-bar pill showing available credits and opening billing & usage. */
@@ -177,6 +193,7 @@ export function registerAccountMenu(email: string, onSignOut: () => Promise<void
                 return [
                     ...items,
                     { id: "builtin:fantasmai-jobs", type: "content", title: t("common:jobs.title"), content: <ActiveJobsIndicator style={style} /> },
+                    { id: "builtin:fantasmai-agents", type: "content", title: t("workbench:cloud.agents.pillLabel"), content: <AgentsPill style={style} /> },
                     { id: "builtin:fantasmai-credits", type: "content", title: t("common:credits.label"), content: <CreditsPill style={style} /> },
                     { id: "builtin:fantasmai-account", type: "content", title: t("workbench:cloud.account.menu"), content: <AccountMenu email={email} onSignOut={onSignOut} onDeleted={onDeleted} style={style} /> },
                 ];

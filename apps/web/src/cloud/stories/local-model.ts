@@ -74,6 +74,8 @@ export type LocalStory = Omit<StoryRecord, "cast" | "locations" | "scenes" | "an
     takes: LocalTake[];
     /** The phone story it was copied from, if it was. */
     importedFrom?: string;
+    /** Last time this browser story synced with the cloud story record. */
+    cloudSyncedAt?: string;
 };
 
 /** What the store knows about the files a story names (local asset ids). */

@@ -162,6 +162,7 @@ export function mcpRenderVideo(
         resolution?: RenderResolution;
         captions?: CaptionCue[];
         captionStyle?: CaptionStyle;
+        watermark?: string;
         music?: { assetId: string; volume?: number; startSec?: number; atSec?: number; duck?: boolean };
         audioCues?: AudioCue[];
         clipAudio?: boolean;

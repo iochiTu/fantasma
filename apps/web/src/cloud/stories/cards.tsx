@@ -12,6 +12,8 @@ import { openBuyCredits } from "../billing";
 import { useCredits } from "../credits";
 import { isOwnKeyMode } from "../mode";
 import { ReportContentButton } from "../report";
+import { useBuiltinAudioId } from "../shorts/audio-library";
+import { BuiltinBgmPicker } from "../shorts/components/builtin-audio-picker";
 import { AssetAudio, AssetVideo } from "./media";
 import { openChannelSettings, type StoryModelOption } from "./own-key";
 import { checkBrowserRenderSupport, type BrowserRenderPhase } from "./render";
@@ -249,6 +251,7 @@ export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy:
     const supported = useBrowserRenderSupport(renderSize(story.aspect, resolution));
     const plan = storyRenderPlan(story, resolution);
     const take = story.render;
+    const builtinMusicId = useBuiltinAudioId(story.style.musicAssetId);
     const running = take ? takeIsRunning(take) : false;
     const short = !ownKey && plan !== null && balance !== undefined && balance.available < plan.credits;
     const stills = plan ? plan.request.clips.length - plan.clips : 0;
@@ -261,17 +264,31 @@ export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy:
         setStarting(true);
         storiesApi.render(story.id, { resolution }).then((result) => actions.onStory(result.story, { charged: !ownKey }), actions.onFailure).finally(() => setStarting(false));
     };
-    const setMusic = async (picked: File | null) => {
+    const applyMusicId = async (musicAssetId?: string) => {
         actions.onFailure(undefined);
         setSavingMusic(true);
         try {
-            const musicAssetId = picked ? (await storiesApi.upload(picked)).asset.id : undefined;
             const { musicAssetId: _old, ...style } = story.style;
             const { story: updated } = await storiesApi.update(story.id, { version: story.version, style: { ...style, ...(musicAssetId ? { musicAssetId } : {}) } });
             actions.onStory(updated);
         } catch (error) {
             actions.onFailure(error);
         } finally {
+            setSavingMusic(false);
+        }
+    };
+    const setMusic = async (picked: File | null) => {
+        if (!picked) {
+            await applyMusicId(undefined);
+            return;
+        }
+        actions.onFailure(undefined);
+        setSavingMusic(true);
+        try {
+            const musicAssetId = (await storiesApi.upload(picked)).asset.id;
+            await applyMusicId(musicAssetId);
+        } catch (error) {
+            actions.onFailure(error);
             setSavingMusic(false);
         }
     };
@@ -295,6 +312,13 @@ export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy:
                     </div>
                     : <Chip selected={false} disabled={savingMusic} onClick={() => file.current?.click()}><Music className="size-3.5" aria-hidden />{savingMusic ? t("cloud.stories.music.saving") : t("cloud.stories.music.add")}</Chip>}
             </div>
+            <BuiltinBgmPicker
+                compact
+                activeId={builtinMusicId}
+                hasBgm={Boolean(story.style.musicAssetId)}
+                disabled={savingMusic}
+                onPick={(picked) => void applyMusicId(picked.assetId)}
+            />
             <p className="text-xs text-muted-foreground">{t("cloud.stories.music.hint")}</p>
         </div>
         <div className="flex flex-col gap-2">

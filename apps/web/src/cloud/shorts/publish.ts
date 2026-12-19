@@ -1,11 +1,13 @@
-import { languageName, type AspectRatio, type CaptionCue } from "@fantasmai/contracts";
+import { SHORT_LIMITS, languageName, type AspectRatio, type CaptionCue } from "@fantasmai/contracts";
 import { createZip } from "@workbench/lib/zip";
 import { models } from "@workbench/services/api/models/runtime";
 import { callScriptsReady } from "@workbench/stores/use-call-script-store";
-import { channelWrites, resolveModelRequestConfig, useConfigStore } from "@workbench/stores/use-config-store";
+import { channelWrites, encodeGroupModel, resolveModelRequestConfig, useConfigStore, type AiConfig } from "@workbench/stores/use-config-store";
 import { z } from "zod";
+import { CLOUD_GROUP_ID, catalogEntries } from "../channels";
 import { readFile } from "../stories/files";
 import { whenFilesLoaded } from "../stories/local-store";
+import { pickOwnKeyModel } from "../stories/own-key";
 import { shortPlayback } from "./pipeline";
 import type { PublishPlatform, ShortProject, ShortPublishDraft, ShortRenderRecord } from "./store";
 
@@ -195,4 +197,143 @@ export async function shareRenderedVideo(
         files: [file],
     });
     return true;
+}
+
+export function resolveShortTextModel(config: AiConfig, ownKey: boolean, preferredModelId?: string) {
+    const textModels = ownKey ? [] : catalogEntries().filter((item) => item.enabled && item.capabilities.includes("llm"));
+    const hostedText = textModels.find((item) => encodeGroupModel(CLOUD_GROUP_ID, item.id) === config.textModel) ?? textModels[0];
+    const textModel = hostedText
+        ? encodeGroupModel(CLOUD_GROUP_ID, hostedText.id)
+        : ownKey ? pickOwnKeyModel(config, "text", preferredModelId) : undefined;
+    return { hostedText, textModel };
+}
+
+export const HOOK_ANGLES = ["twist", "question", "reveal"] as const;
+export type HookAngle = (typeof HOOK_ANGLES)[number];
+export type HookVariant = { angle: HookAngle; caption: string; prompt: string };
+
+const hookVariantsSchema = z.array(z.object({
+    angle: z.enum(HOOK_ANGLES),
+    caption: z.string().trim().min(1).max(SHORT_LIMITS.captionChars),
+    prompt: z.string().trim().min(1).max(500),
+}).strict()).min(1).max(3);
+
+/** Drafts 3 distinct 3-second opening hooks (twist, question, reveal) for A/B retention testing. */
+export async function draftHookVariants(
+    project: ShortProject,
+    model: string,
+    signal: AbortSignal,
+): Promise<HookVariant[] | null> {
+    await Promise.all([callScriptsReady, channelWrites.flush()]);
+    signal.throwIfAborted();
+    const call = resolveModelRequestConfig(useConfigStore.getState().config, model);
+    const language = languageName(project.contentLocale);
+    const prompt = [
+        "Write 3 high-retention 3-second opening hooks for this vertical 9:16 short video.",
+        `Reply ONLY with a JSON array of 3 objects. Spoken caption MUST be in ${language} (${project.contentLocale}) under ${SHORT_LIMITS.captionChars} characters. Visual prompt MUST be in English under 500 characters.`,
+        'Format: [{"angle":"twist","caption":"...","prompt":"..."},{"angle":"question","caption":"...","prompt":"..."},{"angle":"reveal","caption":"...","prompt":"..."}]',
+        "Angles must be exactly \"twist\", \"question\", \"reveal\".",
+        JSON.stringify({
+            title: project.title,
+            topic: project.topic,
+            style: project.stylePreset,
+            currentOpening: project.shots[0] ? { caption: project.shots[0].caption, prompt: project.shots[0].prompt } : undefined,
+            storySummary: project.shots.slice(0, 4).map((s) => s.caption).filter(Boolean),
+        }),
+    ].join("\n");
+
+    const reply = await models.generateText({ call, messages: [{ role: "user", content: prompt }] }, { signal, onEvent: () => {} });
+    signal.throwIfAborted();
+    const start = reply.indexOf("[");
+    const end = reply.lastIndexOf("]");
+    if (start < 0 || end <= start) return null;
+    try {
+        const parsed = hookVariantsSchema.safeParse(JSON.parse(reply.slice(start, end + 1)));
+        return parsed.success ? parsed.data : null;
+    } catch {
+        return null;
+    }
+}
+
+/** 1-click platform draft handoff: copies caption, invokes native share on supported devices, or downloads MP4 + opens platform Studio upload. */
+export async function sendToPlatformDraft(
+    project: ShortProject,
+    render: ShortRenderRecord,
+    platform: PublishPlatform,
+    postText: string,
+    signal?: AbortSignal,
+): Promise<"shared" | "opened"> {
+    if (postText && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(postText).catch(() => undefined);
+    }
+    if (canNativeShareFiles()) {
+        try {
+            if (await shareRenderedVideo(project, render, postText, signal)) return "shared";
+        } catch (error) {
+            if (error instanceof DOMException && error.name === "AbortError") throw error;
+        }
+    }
+    const blob = await readFile(render.assetId, signal);
+    const filename = `${safeSlug(project.title || project.topic)}-${render.aspectRatio.replace(":", "x")}.mp4`;
+    triggerBlobDownload(blob, filename);
+    if (typeof window !== "undefined") {
+        window.open(PLATFORM_PRESETS[platform].uploadUrl, "_blank", "noopener,noreferrer");
+    }
+    return "opened";
+}
+
+export function sendToTikTokDraft(
+    project: ShortProject,
+    render: ShortRenderRecord,
+    postText: string,
+    signal?: AbortSignal,
+): Promise<"shared" | "opened"> {
+    return sendToPlatformDraft(project, render, "tiktok", postText, signal);
+}
+
+function escapeIcsText(value: string): string {
+    return value
+        .replace(/\\/g, "\\\\")
+        .replace(/;/g, "\\;")
+        .replace(/,/g, "\\,")
+        .replace(/\r\n?|\n/g, "\\n");
+}
+
+function formatIcsUtc(date: Date): string {
+    return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+}
+
+/** Builds an RFC 5545 .ics calendar file scheduling episode releases with 15-minute reminders. */
+export function buildReleaseScheduleIcs(
+    entries: ReadonlyArray<{ title: string; description: string; startAt: Date }>,
+): string {
+    const stamp = formatIcsUtc(new Date());
+    const events = entries.flatMap((entry) => {
+        const start = entry.startAt;
+        const end = new Date(start.getTime() + 30 * 60_000);
+        return [
+            "BEGIN:VEVENT",
+            `UID:${crypto.randomUUID()}@fantasmai`,
+            `DTSTAMP:${stamp}`,
+            `DTSTART:${formatIcsUtc(start)}`,
+            `DTEND:${formatIcsUtc(end)}`,
+            `SUMMARY:${escapeIcsText(entry.title)}`,
+            `DESCRIPTION:${escapeIcsText(entry.description)}`,
+            "BEGIN:VALARM",
+            "ACTION:DISPLAY",
+            `DESCRIPTION:${escapeIcsText(entry.title)}`,
+            "TRIGGER:-PT15M",
+            "END:VALARM",
+            "END:VEVENT",
+        ];
+    });
+    return [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Fantasmai//Short Drama Schedule//EN",
+        "CALSCALE:GREGORIAN",
+        ...events,
+        "END:VCALENDAR",
+        "",
+    ].join("\r\n");
 }

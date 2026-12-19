@@ -3,14 +3,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@infinite-canvas/plugi
 import { Sheet, SheetContent, SheetTitle } from "@workbench/components/ui/sheet";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { useAssetStore } from "@workbench/stores/use-asset-store";
-import { Loader2, Newspaper, Play, Plus, Square } from "lucide-react";
+import { CloudUpload, Loader2, Newspaper, Play, Plus, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { openBuyCredits } from "../billing";
 import { useCredits } from "../credits";
+import { syncShortToCloud } from "../stories/cloud-sync";
 import { AskDialog, type Question } from "./components/ask-dialog";
+import { EasyStudio } from "./components/easy-studio";
 import { FeedPanel } from "./components/feed-panel";
 import { PreviewPanel } from "./components/preview-panel";
 import { ScriptPanel, TOPIC_FIELD_ID } from "./components/script-panel";
@@ -18,6 +20,8 @@ import { SettingsPanel } from "./components/settings-panel";
 import { VoiceLibraryProvider } from "./components/voice-profiles";
 import { CommercialTemplates } from "./components/commercial-templates";
 import { BatchPublishDialog } from "./components/batch-publish";
+import { SeasonSplitterDialog } from "./components/season-dialog";
+import { NextEpisodeButton, SeriesEpisodeBar } from "./components/series-controls";
 import { useFeed } from "./feed";
 import {
     checkShotReferences, draftProjectScript, estimateShortCredits, generateShotVisual, generateShotVoice, isShortsOwnKey,
@@ -32,6 +36,8 @@ import {
 const IDLE_PROGRESS: PipelineProgress = { phase: "idle", stepLabel: "", progress: 0 };
 /** "off" once the user has hidden the sidebar with topics and news. */
 const FEED_KEY = "fantasmai:shorts-feed";
+const STUDIO_MODE_KEY = "fantasmai:shorts-studio-mode";
+type StudioMode = "easy" | "pro";
 
 function useIsDesktopGrid() {
     const [isDesktop, setIsDesktop] = useState(
@@ -50,6 +56,7 @@ function useIsDesktopGrid() {
 
 export function ShortsRoute() {
     const { id } = useParams<{ id?: string }>();
+    const [searchParams, setSearchParams] = useSearchParams();
     const navigate = useNavigate();
     const { t, i18n } = useTranslation(["workbench", "common", "errors"]);
     const ownKey = isShortsOwnKey();
@@ -60,16 +67,24 @@ export function ShortsRoute() {
     const [progress, setProgress] = useState<PipelineProgress>(IDLE_PROGRESS);
     const [busy, setBusy] = useState(false);
     const [batchBusy, setBatchBusy] = useState(false);
-    const pageBusy = busy || batchBusy;
+    const [syncingCloud, setSyncingCloud] = useState(false);
+    const pageBusy = busy || batchBusy || syncingCloud;
+    const [studioMode, setStudioMode] = useState<StudioMode>(() => (localStorage.getItem(STUDIO_MODE_KEY) === "pro" ? "pro" : "easy"));
     const [mobileTab, setMobileTab] = useState("script");
     const [question, setQuestion] = useState<Question | null>(null);
     /** The topics and news sidebar: beside the studio on wide screens, a drawer on narrow ones. */
     const [feedShown, setFeedShown] = useState(() => localStorage.getItem(FEED_KEY) !== "off");
     const [feedDrawer, setFeedDrawer] = useState(false);
-    const feedBeside = !ownKey && isDesktop && feedShown;
+    const feedBeside = studioMode === "pro" && !ownKey && isDesktop && feedShown;
     const feed = useFeed(!ownKey, feedBeside || feedDrawer);
     const runAbortRef = useRef<AbortController | null>(null);
     const creatingInitialRef = useRef(false);
+    const autoDraftRef = useRef<string | null>(null);
+
+    const changeStudioMode = (next: StudioMode) => {
+        setStudioMode(next);
+        localStorage.setItem(STUDIO_MODE_KEY, next);
+    };
 
     useEffect(() => () => runAbortRef.current?.abort(), []);
 
@@ -93,13 +108,14 @@ export function ShortsRoute() {
         void patchShortProject(id, updater);
     }, [id]);
 
-    const runTask = useCallback(async (task: (signal: AbortSignal) => Promise<void>) => {
-        if (busy || batchBusy) return;
+    const runTask = useCallback(async (task: (signal: AbortSignal) => Promise<void>): Promise<boolean> => {
+        if (busy || batchBusy) return false;
         const controller = new AbortController();
         runAbortRef.current = controller;
         setBusy(true);
         try {
             await task(controller.signal);
+            return true;
         } catch (error) {
             const canceled = controller.signal.aborted
                 || (error instanceof DOMException && error.name === "AbortError")
@@ -111,11 +127,30 @@ export function ShortsRoute() {
                 setProgress({ phase: "failed", stepLabel: t("common:status.error"), error: message, progress: 0 });
                 toast.error(message, workbenchMessageOptions.error);
             }
+            return false;
         } finally {
             if (runAbortRef.current === controller) runAbortRef.current = null;
             setBusy(false);
         }
     }, [busy, batchBusy, t]);
+
+    useEffect(() => {
+        if (!project || listLoading || itemLoading) return;
+        if (searchParams.get("autodraft") !== "1") return;
+        setSearchParams((current) => {
+            const next = new URLSearchParams(current);
+            next.delete("autodraft");
+            return next;
+        }, { replace: true });
+        if (autoDraftRef.current === project.id) return;
+        if (project.topic.trim() && project.shots.length === 0 && !busy && !batchBusy) {
+            autoDraftRef.current = project.id;
+            void runTask(async (signal) => {
+                await draftProjectScript(project.id, { signal, onProgress: setProgress });
+                setProgress(IDLE_PROGRESS);
+            });
+        }
+    }, [project, listLoading, itemLoading, searchParams, setSearchParams, busy, batchBusy, runTask]);
 
     const handleNew = async () => {
         if (pageBusy) return;
@@ -179,6 +214,24 @@ export function ShortsRoute() {
         localStorage.setItem(FEED_KEY, shown ? "on" : "off");
     };
 
+    const handleDubbed = (targetId: string, voiceShotIds: string[]) => {
+        if (targetId !== project.id) {
+            setProgress(IDLE_PROGRESS);
+            navigate(`/shorts/${encodeURIComponent(targetId)}`);
+        }
+        if (voiceShotIds.length) {
+            void runTask(async (signal) => {
+                for (const [index, shotId] of voiceShotIds.entries()) {
+                    signal.throwIfAborted();
+                    await generateShotVoice(targetId, shotId, {
+                        signal, onProgress: setProgress, progressAt: index / voiceShotIds.length,
+                    });
+                }
+                setProgress(IDLE_PROGRESS);
+            });
+        }
+    };
+
     const scriptNode = <ScriptPanel
         project={project}
         busy={pageBusy}
@@ -210,23 +263,7 @@ export function ShortsRoute() {
             await generateShotVoice(project.id, shotId, { signal, onProgress: setProgress });
             setProgress(IDLE_PROGRESS);
         })}
-        onDubbed={(targetId, voiceShotIds) => {
-            if (targetId !== project.id) {
-                setProgress(IDLE_PROGRESS);
-                navigate(`/shorts/${encodeURIComponent(targetId)}`);
-            }
-            if (voiceShotIds.length) {
-                void runTask(async (signal) => {
-                    for (const [index, shotId] of voiceShotIds.entries()) {
-                        signal.throwIfAborted();
-                        await generateShotVoice(targetId, shotId, {
-                            signal, onProgress: setProgress, progressAt: index / voiceShotIds.length,
-                        });
-                    }
-                    setProgress(IDLE_PROGRESS);
-                });
-            }
-        }}
+        onDubbed={handleDubbed}
     />;
     const settingsNode = <SettingsPanel project={project} busy={pageBusy} onUpdate={updateProject} onAsk={setQuestion} />;
     const previewNode = <PreviewPanel
@@ -247,6 +284,29 @@ export function ShortsRoute() {
         })}
     />;
 
+    const handleSyncCloud = async () => {
+        if (!project || ownKey || pageBusy) return;
+        setSyncingCloud(true);
+        try {
+            await syncShortToCloud(project);
+            toast.success(t("cloud.cloudSync.syncedToast"), workbenchMessageOptions.success);
+        } catch (err) {
+            toast.error(problemMessage(err, t("cloud.cloudSync.syncFailed")), workbenchMessageOptions.error);
+        } finally {
+            setSyncingCloud(false);
+        }
+    };
+
+    const modeToggle = <div role="group" aria-label={t("cloud.shorts.easy.modeSwitchLabel")} className="inline-flex rounded-lg border border-border bg-muted p-0.5">
+        {(["easy", "pro"] as const).map((modeOption) => {
+            const active = studioMode === modeOption;
+            return <button key={modeOption} type="button" aria-pressed={active} onClick={() => changeStudioMode(modeOption)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
+                {t(modeOption === "easy" ? "cloud.shorts.easy.modeEasy" : "cloud.shorts.easy.modePro")}
+            </button>;
+        })}
+    </div>;
+
     return <VoiceLibraryProvider><div className="studio-surface flex h-full">
         <div className="@container h-full min-w-0 flex-1 overflow-y-auto">
             <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 p-4 sm:p-6">
@@ -254,14 +314,34 @@ export function ShortsRoute() {
                     <div className="flex flex-col gap-1">
                         <div className="flex flex-wrap items-center gap-2">
                             <h1 className="studio-title">{t("cloud.shorts.title")}</h1>
-                            <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs text-muted-foreground">
+                            {studioMode === "pro" ? <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs text-muted-foreground">
                                 {t(ownKey ? "cloud.shorts.modeOwnKey" : "cloud.shorts.modeCloudMcp")}
-                            </span>
+                            </span> : null}
                         </div>
-                        <p className="text-sm text-muted-foreground">{t("cloud.shorts.subtitle")}</p>
+                        <p className="text-sm text-muted-foreground">
+                            {t(studioMode === "easy" ? "cloud.shorts.easy.subtitle" : "cloud.shorts.subtitle")}
+                        </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    {studioMode === "easy" ? <div className="flex flex-wrap items-center gap-2">
+                        {modeToggle}
+                        {!ownKey ? <Button type="button" size="sm" variant="outline" disabled={pageBusy} onClick={() => void handleSyncCloud()}>
+                            {syncingCloud ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <CloudUpload className="size-3.5" aria-hidden />}
+                            {t(syncingCloud ? "cloud.cloudSync.syncing" : "cloud.cloudSync.syncToCloud")}
+                        </Button> : null}
+                        {shortOfCredits ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>
+                            {t("common:credits.buyAction")}
+                        </Button> : null}
+                        <Button type="button" variant="outline" disabled={pageBusy} onClick={() => void handleNew()}>
+                            <Plus className="size-4" aria-hidden />
+                            {t("cloud.shorts.newShort")}
+                        </Button>
+                        {busy ? <Button type="button" variant="destructive" onClick={() => runAbortRef.current?.abort()}>
+                            <Square className="size-4" aria-hidden />
+                            {t("cloud.shorts.stopPipeline")}
+                        </Button> : null}
+                    </div> : <div className="flex flex-wrap items-center gap-2">
+                        {modeToggle}
                         {!ownKey ? <span className="text-xs text-muted-foreground">
                             {estimate ? t("cloud.shorts.estimatedCost", { credits: t("common:credits.amount", { count: estimate.total }) })
                                 : t(project.shots.length ? "cloud.shorts.board.unpriced" : "cloud.shorts.board.afterDraft")}
@@ -276,12 +356,27 @@ export function ShortsRoute() {
                         {shortOfCredits ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>
                             {t("common:credits.buyAction")}
                         </Button> : null}
+                        {!ownKey ? <Button type="button" variant="outline" disabled={pageBusy} onClick={() => void handleSyncCloud()}>
+                            {syncingCloud ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <CloudUpload className="size-4" aria-hidden />}
+                            {t(syncingCloud ? "cloud.cloudSync.syncing" : "cloud.cloudSync.syncToCloud")}
+                        </Button> : null}
                         <BatchPublishDialog project={project} projects={projects ?? []} busy={busy} onBusyChange={setBatchBusy} />
+                        <SeasonSplitterDialog project={project} busy={pageBusy} onCreated={(firstId) => {
+                            setMobileTab("script");
+                            setProgress(IDLE_PROGRESS);
+                            navigate(`/shorts/${encodeURIComponent(firstId)}?autodraft=1`);
+                        }} />
                         <CommercialTemplates key={project.id} project={project} busy={pageBusy} onCreated={(projectId) => {
                             setMobileTab("script");
                             setProgress(IDLE_PROGRESS);
                             navigate(`/shorts/${encodeURIComponent(projectId)}`);
                         }} />
+                        {!project.seriesId ? <NextEpisodeButton project={project} projects={projects ?? []} busy={pageBusy}
+                            onCreated={(createdId, autodraft) => {
+                                setMobileTab("script");
+                                setProgress(IDLE_PROGRESS);
+                                navigate(`/shorts/${encodeURIComponent(createdId)}${autodraft ? "?autodraft=1" : ""}`);
+                            }} /> : null}
                         <Button type="button" variant="outline" disabled={pageBusy} onClick={() => void handleNew()}>
                             <Plus className="size-4" aria-hidden />
                             {t("cloud.shorts.newShort")}
@@ -299,11 +394,55 @@ export function ShortsRoute() {
                             <Play className="size-4" aria-hidden />
                             {t("cloud.shorts.generateButton")}
                         </Button>}
-                    </div>
-                    {problem && !busy ? <p className="w-full text-xs text-muted-foreground sm:text-right">{scriptProblemMessage(problem)}</p> : null}
+                    </div>}
+                    {studioMode === "pro" && problem && !busy ? <p className="w-full text-xs text-muted-foreground sm:text-right">{scriptProblemMessage(problem)}</p> : null}
                 </header>
 
-                {isDesktop ? (
+                <SeriesEpisodeBar
+                    project={project}
+                    projects={projects ?? []}
+                    busy={pageBusy}
+                    onSelectProject={(nextId) => { setProgress(IDLE_PROGRESS); navigate(`/shorts/${encodeURIComponent(nextId)}`); }}
+                    onCreated={(createdId, autodraft) => {
+                        setMobileTab("script");
+                        setProgress(IDLE_PROGRESS);
+                        navigate(`/shorts/${encodeURIComponent(createdId)}${autodraft ? "?autodraft=1" : ""}`);
+                    }}
+                />
+
+                {studioMode === "easy" ? (
+                    <EasyStudio
+                        project={project}
+                        projects={projects ?? []}
+                        progress={progress}
+                        busy={pageBusy}
+                        onUpdate={updateProject}
+                        onAsk={setQuestion}
+                        onFillTopic={suggestTopic}
+                        onSelectProject={(nextId) => { setProgress(IDLE_PROGRESS); navigate(`/shorts/${encodeURIComponent(nextId)}`); }}
+                        onDraftScript={() => runTask(async (signal) => {
+                            await draftProjectScript(project.id, { signal, onProgress: setProgress });
+                            setProgress(IDLE_PROGRESS);
+                        })}
+                        onRunFull={() => void runTask(async (signal) => {
+                            await runFullShortPipeline(project.id, { signal, onProgress: setProgress });
+                            toast.success(t("cloud.shorts.preview.finishedToast"), workbenchMessageOptions.success);
+                        })}
+                        onRerender={() => void runTask(async (signal) => {
+                            await renderProjectVideo(project.id, { signal, onProgress: setProgress });
+                            setProgress({ phase: "done", stepLabel: t("cloud.shorts.steps.done"), progress: 1 });
+                        })}
+                        onNew={() => void handleNew()}
+                        onSelectEpisode={(createdId, autodraft) => {
+                            setProgress(IDLE_PROGRESS);
+                            navigate(`/shorts/${encodeURIComponent(createdId)}${autodraft ? "?autodraft=1" : ""}`);
+                        }}
+                        onDubbed={handleDubbed}
+                        onSyncCloud={!ownKey ? () => void handleSyncCloud() : undefined}
+                        syncingCloud={syncingCloud}
+                        onSwitchToPro={() => changeStudioMode("pro")}
+                    />
+                ) : isDesktop ? (
                     // Three columns where they fit beside the sidebar, else the preview above the settings in a second one.
                     <div className="grid grid-cols-2 items-start gap-5 @[60rem]:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)_minmax(0,0.95fr)]">
                         {scriptNode}
@@ -329,12 +468,12 @@ export function ShortsRoute() {
         {feedBeside ? <aside aria-label={t("cloud.shorts.feed.title")} className="h-full w-76 shrink-0 overflow-y-auto border-l border-border bg-background">
             <FeedPanel feed={feed} busy={pageBusy} onPick={suggestTopic} onHide={() => showFeed(false)} />
         </aside> : null}
-        <Sheet open={feedDrawer} onOpenChange={setFeedDrawer}>
+        {studioMode === "pro" ? <Sheet open={feedDrawer} onOpenChange={setFeedDrawer}>
             <SheetContent aria-describedby={undefined} className="overflow-y-auto">
                 <SheetTitle className="sr-only">{t("cloud.shorts.feed.title")}</SheetTitle>
                 <FeedPanel feed={feed} busy={pageBusy} onPick={(topic) => { setFeedDrawer(false); suggestTopic(topic); }} />
             </SheetContent>
-        </Sheet>
+        </Sheet> : null}
         <AskDialog question={question} onClose={() => setQuestion(null)} />
     </div></VoiceLibraryProvider>;
 }

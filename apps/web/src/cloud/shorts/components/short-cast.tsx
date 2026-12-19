@@ -1,3 +1,4 @@
+import { SPEECH_VOICES, type SpeechVoice } from "@fantasmai/contracts";
 import type { CanvasAssetInput } from "@infinite-canvas/plugin-sdk";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
@@ -7,7 +8,7 @@ import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { AssetPickerModal } from "@workbench/components/canvas/asset-picker-modal";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { useAssetStore } from "@workbench/stores/use-asset-store";
-import { Check, FolderOpen, ImageOff, Loader2, Pencil, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
+import { Check, FolderOpen, ImageOff, Loader2, Mic, Pencil, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -52,6 +53,37 @@ export function ShortCast({ project, busy, onUpdate, onAsk }: {
         .map((shot) => ({ shot, mentions: resolveMentions(shot.prompt, cast).ids }));
     const editing = cast.find((item) => item.id === draft?.id);
     const disabled = busy || uploading || Boolean(generating);
+    const characters = cast.filter((member) => (member.kind ?? "character") === "character");
+
+    function assignVoices() {
+        const assignedIds = new Set(characters.map((member) => member.id));
+        const allSameOrMissing = characters.every((member) => !member.voiceProfile)
+            || new Set(characters.map((member) => member.voiceProfile?.voice).filter(Boolean)).size <= 1;
+        const usedVoices = new Set<SpeechVoice>(
+            allSameOrMissing ? [] : characters.map((member) => member.voiceProfile?.voice).filter((voice): voice is SpeechVoice => Boolean(voice)),
+        );
+        let cursor = 0;
+        const nextVoice = (): SpeechVoice => {
+            const unused = SPEECH_VOICES.find((voice) => !usedVoices.has(voice));
+            const picked = unused ?? SPEECH_VOICES[cursor % SPEECH_VOICES.length]!;
+            cursor += 1;
+            usedVoices.add(picked);
+            return picked;
+        };
+        onUpdate((current) => ({
+            ...current,
+            cast: (current.cast ?? []).map((member) => {
+                if (!assignedIds.has(member.id)) return member;
+                if (!allSameOrMissing && member.voiceProfile) return member;
+                return {
+                    ...member,
+                    voiceProfile: { name: member.name, voice: nextVoice(), language: current.contentLocale },
+                };
+            }),
+        }));
+        toast.success(t("cloud.shorts.cast.voicesAssigned"), workbenchMessageOptions.success);
+    }
+
     const duplicate = draft && cast.some((item) => item.id !== draft.id && item.name.toLowerCase() === draft.name.trim().toLowerCase());
 
     function reviewSheet(member: ShortCharacter) {
@@ -165,6 +197,9 @@ export function ShortCast({ project, busy, onUpdate, onAsk }: {
                 <Plus aria-hidden />{t("cloud.shorts.library.new")}
             </Button>
             <ReferenceLibrary cast={cast} disabled={busy} onCopy={setDraft} onAsk={onAsk} />
+            {characters.length >= 2 && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={assignVoices}>
+                <Mic aria-hidden />{t("cloud.shorts.cast.autoAssignVoices")}
+            </Button>}
         </div> : <form className="flex flex-col gap-2" onSubmit={(event) => {
             event.preventDefault();
             if (disabled || duplicate || !draft.name.trim() || !draft.refAssetIds.length) return;

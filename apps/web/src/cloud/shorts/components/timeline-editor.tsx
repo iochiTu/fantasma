@@ -13,6 +13,7 @@ import { fileDurationSec, libraryAsset } from "../../stories/local-store";
 import { Tracks } from "../../stories/timeline";
 import { SHOT_DURATIONS } from "../script";
 import type { ShortProject, ShortProjectShot } from "../store";
+import { BuiltinSfxStrip } from "./builtin-audio-picker";
 import { useStoryboardPreview } from "./storyboard-preview";
 
 const LANES = ["video", "voice", "captions", "music", "effects"] as const;
@@ -188,6 +189,11 @@ function Inspector({ lane, project, index, entry, length, total, getTime, effect
             effects: effects.map((item) => item === effect ? { ...item, ...fields } : item),
         }, field);
         return <>
+            <BuiltinSfxStrip onInsert={({ assetId, title, durationSec, volume }) => {
+                const id = crypto.randomUUID();
+                edit({ effects: [...effects, { id, assetId, title, atSec: Math.min(getTime(), endTime), durationSec, volume }] });
+                selectEffect(id);
+            }} />
             <Select value="" onValueChange={(assetId) => {
                 const asset = audio.find((item) => item.id === assetId);
                 if (!asset) return;

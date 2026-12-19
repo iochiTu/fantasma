@@ -11,7 +11,7 @@ import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { AssetPickerModal } from "@workbench/components/canvas/asset-picker-modal";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import {
-    ArrowDown, ArrowUp, Clapperboard, FolderOpen, ImageIcon, Images, Loader2, Lock, Mic, PenLine, Play, Plus, RefreshCw,
+    ArrowDown, ArrowUp, AudioLines, Clapperboard, FolderOpen, ImageIcon, Images, Link2, Loader2, Lock, Mic, PenLine, Play, Plus, RefreshCw,
     PanelsTopLeft, RotateCcw, Scissors, Sparkles, Trash2, Unlock, Upload, Video,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
@@ -37,6 +37,8 @@ import { recordShotMedia, selectTake } from "../shot-takes";
 import { ShotHistory } from "./shot-history";
 import { AiDirector } from "./ai-director";
 import { DubbingDialog } from "./dubbing-dialog";
+import { HookVariantsDialog } from "./hook-variants";
+import { RetentionCoach } from "./retention-coach";
 import { CONTENT_LOCALES } from "../dubbing";
 
 const STYLE_PRESETS: readonly StylePresetId[] = ["cinematic", "energetic", "documentary", "minimal", "anime", "custom"];
@@ -55,7 +57,7 @@ type ScriptPanelProps = {
     onDubbed: (projectId: string, voiceShotIds: string[]) => void;
 };
 
-function ShotThumb({ shot, aspect, running }: { shot: ShortProjectShot; aspect: AspectRatio; running: boolean }) {
+export function ShotThumb({ shot, aspect, running }: { shot: ShortProjectShot; aspect: AspectRatio; running: boolean }) {
     const { t } = useTranslation("workbench");
     const asset = useAsset(shot.localAssetId);
     if (running) {
@@ -410,6 +412,7 @@ export function ScriptPanel({
                 <div className="flex flex-wrap items-center gap-2">
                     {project.visualSource !== "library" && <AiDirector key={project.id} project={project} busy={busy}
                         onGenerate={(shots, lines) => onGenerateVisual(shots, "generate", lines)} />}
+                    <HookVariantsDialog key={`hooks:${project.id}`} project={project} busy={busy} onUpdate={onUpdate} />
                     <DubbingDialog key={`dub:${project.id}`} project={project} busy={busy} onDubbed={onDubbed} />
                     <Dialog>
                         <DialogTrigger asChild>
@@ -449,6 +452,8 @@ export function ScriptPanel({
                 event.target.value = "";
                 if (picked) void handleUploadFile(picked);
             }} />
+
+            <RetentionCoach project={project} busy={busy} onUpdate={onUpdate} />
 
             {!project.shots.length ? <div className="rounded-lg border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
                 {t(manual ? "cloud.shorts.shots.emptyManual" : "cloud.shorts.shots.empty")}
@@ -561,6 +566,20 @@ export function ScriptPanel({
                             {shot.takes?.length ? <ShotHistory shot={shot} voiceId={voiceId} busy={busy} onAsk={onAsk}
                                 onSelect={(take) => updateShot(shot.id, (current) => selectTake(current, take))} /> : null}
                             {shot.localAssetId && <SelectiveEdit project={project} shot={shot} busy={busy} />}
+                            {shot.visualKind === "video" && canAddCaption && <Button type="button" variant={shot.speaking ? "secondary" : "outline"} size="sm"
+                                aria-pressed={Boolean(shot.speaking)} disabled={busy}
+                                onClick={() => updateShot(shot.id, (current) => ({ ...current, speaking: !current.speaking }))}>
+                                <AudioLines aria-hidden />{t("cloud.shorts.lipSync.toggle")}
+                            </Button>}
+                            {shot.visualKind === "video" && index > 0 && !frame && <Button type="button" variant={shot.continueFromPrev ? "secondary" : "outline"} size="sm"
+                                aria-pressed={Boolean(shot.continueFromPrev)} disabled={busy}
+                                onClick={() => updateShot(shot.id, (current) => ({
+                                    ...current,
+                                    continueFromPrev: !current.continueFromPrev,
+                                    ...(!current.continueFromPrev ? { crossfade: false } : {}),
+                                }))}>
+                                <Link2 aria-hidden />{t("cloud.shorts.continuity.toggle")}
+                            </Button>}
                             {animated && shot.localAssetId && <ClipTools project={project} shot={shot} busy={busy} />}
                             {shot.visualKind === "image" && shot.localAssetId && <Button type="button" variant="outline" size="sm"
                                 aria-pressed={Boolean(frame)} disabled={busy} onClick={() => updateShot(shot.id, (current) => ({

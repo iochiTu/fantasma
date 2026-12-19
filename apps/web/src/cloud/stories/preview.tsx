@@ -1,11 +1,12 @@
-import { type AspectRatio, type AudioCue, type CaptionCue, type StoryTimeline, type TimelineEntry } from "@fantasmai/contracts";
+import { captionWordSpans, defaultHighlightColor, type AspectRatio, type AudioCue, type CaptionCue, type CaptionStyle, type CaptionWordSpan, type StoryTimeline, type TimelineEntry } from "@fantasmai/contracts";
 import { formatDuration } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Loader2, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { loadAsset } from "./api";
 import { ASPECT_CLASS } from "./media";
+import { SafeZoneOverlay, SafeZoneToggleButton } from "../shorts/components/safe-zone-overlay";
 
 /** Music plays this much quieter while a voice line plays (the render ducks it with a compressor). */
 const DUCK = 0.4;
@@ -126,8 +127,70 @@ function timecode(time: number) {
     return `${formatDuration(Math.floor(tenths / 10))}.${tenths % 10}`;
 }
 
+function isBrightHex(hex: string): boolean {
+    const clean = hex.replace("#", "");
+    if (clean.length !== 6) return true;
+    const r = Number.parseInt(clean.slice(0, 2), 16);
+    const g = Number.parseInt(clean.slice(2, 4), 16);
+    const b = Number.parseInt(clean.slice(4, 6), 16);
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) >= 145;
+}
+
+export function AnimatedCaptionText({
+    spans,
+    activeIndex,
+    style,
+    sizeClass = "text-sm sm:text-base",
+}: {
+    spans: readonly Pick<CaptionWordSpan, "text" | "leadingSpace" | "lineBreakBefore">[];
+    activeIndex: number;
+    style?: Partial<CaptionStyle>;
+    sizeClass?: string;
+}) {
+    const animation = style?.animation ?? "none";
+    const baseColor = style?.color ?? "#FFFFFF";
+    const outlineColor = style?.outlineColor ?? "#101010";
+    const hlColor = style?.highlightColor ?? defaultHighlightColor(baseColor);
+    const shadow = `0 0 3px ${outlineColor}, 1px 1px 0 ${outlineColor}, -1px -1px 0 ${outlineColor}`;
+
+    return <span className={`text-center font-bold leading-tight ${sizeClass}`}>
+        {spans.map((span, idx) => {
+            const isCurrent = idx === activeIndex;
+            const spoken = activeIndex >= 0 && idx <= activeIndex;
+            let wordStyle: CSSProperties;
+            if (animation === "karaoke") {
+                wordStyle = { color: spoken ? hlColor : baseColor, opacity: spoken ? 1 : 0.65, textShadow: shadow };
+            } else if (animation === "pop" && isCurrent) {
+                wordStyle = { color: hlColor, textShadow: shadow, transform: "scale(1.14)", display: "inline-block" };
+            } else if (animation === "highlight" && isCurrent) {
+                wordStyle = {
+                    color: isBrightHex(hlColor) ? "#101010" : "#FFFFFF",
+                    backgroundColor: hlColor,
+                    borderRadius: "0.25em",
+                    paddingInline: "0.2em",
+                    display: "inline-block",
+                };
+            } else {
+                wordStyle = { color: baseColor, textShadow: shadow };
+            }
+            return <Fragment key={idx}>
+                {span.lineBreakBefore ? <br /> : span.leadingSpace ? " " : null}
+                <span className="transition-transform duration-100" style={wordStyle}>{span.text}</span>
+            </Fragment>;
+        })}
+    </span>;
+}
+
+type LiveCaptionState = { key: string; spans: CaptionWordSpan[]; activeIndex: number };
+
+const PREVIEW_SIZE_CLASS = {
+    small: "text-xs sm:text-sm",
+    medium: "text-sm sm:text-base",
+    large: "text-base sm:text-lg",
+} as const;
+
 export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, musicVolume, musicStartSec = 0, musicAtSec = 0,
-    captions, captionCues, audioCues, controls, clipAudio = true, duck = true, staticShots, editing }: {
+    captions, captionStyle, captionCues, audioCues, controls, clipAudio = true, duck = true, watermark, staticShots, editing }: {
     timeline: StoryTimeline;
     aspect: AspectRatio;
     keyframesByShot: ReadonlyMap<string, string>;
@@ -136,11 +199,13 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
     musicStartSec?: number;
     musicAtSec?: number;
     audioCues?: AudioCue[];
+    captionStyle?: Partial<CaptionStyle>;
     captionCues?: CaptionCue[];
     captions: boolean;
     controls: PreviewControls;
     clipAudio?: boolean;
     duck?: boolean;
+    watermark?: string;
     staticShots?: ReadonlySet<string>;
     editing?: boolean;
 }) {
@@ -149,9 +214,11 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
     const entries = timeline.entries;
     const displayTime = editing ? timecode : formatDuration;
     const [clipMuted, setClipMuted] = useState(!clipAudio);
+    const [showSafeZone, setShowSafeZone] = useState(false);
     const [activeShotId, setActiveShotId] = useState<string | undefined>(() => entryAt(entries, getTime())?.shotId);
     const [atStart, setAtStart] = useState(() => getTime() === 0);
-    const [cueText, setCueText] = useState("");
+    const [liveCaption, setLiveCaption] = useState<LiveCaptionState | null>(null);
+    const captionStateRef = useRef<{ key: string; activeIndex: number }>({ key: "", activeIndex: -1 });
     const players = useRef(new Map<number, HTMLAudioElement>());
 
     const allAssetIds = useMemo(() => [
@@ -213,7 +280,35 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
         if (voiceRef.current && state.voiceUrl) {
             follow(voiceRef.current, offset, state.playing && voiceOn);
         }
-        if (captionCues) setCueText(captionCues.filter((cue) => time >= cue.startSec && time < cue.endSec).map((cue) => cue.text).join("\n"));
+        if (captions) {
+            const matched = captionCues
+                ? captionCues.filter((cue) => time >= cue.startSec && time < cue.endSec)
+                : current?.line
+                    ? [{ text: current.line, startSec: current.startSec, endSec: current.startSec + current.seconds }]
+                    : [];
+            const nextKey = matched.map((cue) => `${cue.startSec}:${cue.text}`).join("|");
+            if (!nextKey) {
+                if (captionStateRef.current.key !== "" || captionStateRef.current.activeIndex !== -1) {
+                    captionStateRef.current = { key: "", activeIndex: -1 };
+                    setLiveCaption(null);
+                }
+            } else {
+                const spans = matched.flatMap((cue, cueIdx) => captionWordSpans(cue).map((span, spanIdx) => (
+                    cueIdx > 0 && spanIdx === 0 ? { ...span, lineBreakBefore: true } : span
+                )));
+                let nextIdx = -1;
+                for (let i = 0; i < spans.length; i++) {
+                    if (time >= spans[i]!.startSec - 1e-6) nextIdx = i;
+                }
+                if (captionStateRef.current.key !== nextKey || captionStateRef.current.activeIndex !== nextIdx) {
+                    captionStateRef.current = { key: nextKey, activeIndex: nextIdx };
+                    setLiveCaption({ key: nextKey, spans, activeIndex: nextIdx });
+                }
+            }
+        } else if (captionStateRef.current.key !== "") {
+            captionStateRef.current = { key: "", activeIndex: -1 };
+            setLiveCaption(null);
+        }
         let foreground = voiceOn;
         audioCues?.forEach((cue, index) => {
             const player = players.current.get(index);
@@ -232,7 +327,7 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
             const musicTime = Math.max(0, time - musicAtSec) + musicStartSec;
             follow(musicRef.current, musicRef.current.duration ? musicTime % musicRef.current.duration : musicTime, state.playing && time >= musicAtSec);
         }
-    }, [duck, staticShots, musicStartSec, musicAtSec, displayTime, audioCues, captionCues]);
+    }, [duck, staticShots, musicStartSec, musicAtSec, displayTime, audioCues, captionCues, captions]);
 
     // Subscribe to 60fps clock updates without re-rendering React on every tick.
     useEffect(() => {
@@ -246,7 +341,10 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
     }, [playing, clipUrl, stillUrl, voiceUrl, musicUrl, musicVolume, clipMuted, entries, entry?.shotId, getTime, syncMedia]);
 
     const loading = entry && !(clipUrl || stillUrl);
-    const caption = captions && (captionCues ? cueText : entry?.line);
+    const captionPos = captionStyle?.position ?? "bottom";
+    const captionPosClass = captionPos === "top" ? "top-[12%]" : captionPos === "center" ? "top-1/2 -translate-y-1/2" : aspect === "9:16" ? "bottom-[14%]" : "bottom-[6%]";
+    const captionSizeClass = PREVIEW_SIZE_CLASS[captionStyle?.size ?? "medium"];
+    const cleanWatermark = watermark?.trim();
 
     return <div className="flex flex-col gap-2">
         <div className={`relative mx-auto w-full overflow-hidden rounded-lg bg-black ${ASPECT_CLASS[aspect]} ${editing || aspect === "16:9" ? "" : "max-h-[60vh] w-auto"}`}
@@ -257,9 +355,19 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
             {stillUrl ? <img ref={stillImgRef} src={stillUrl} alt="" draggable={false} className="size-full object-cover will-change-transform" /> : null}
             {loading ? <div className="absolute inset-0 z-20 flex items-center justify-center text-white/70"><Loader2 className="size-6 animate-spin" aria-hidden /></div> : null}
             {!entries.length ? <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/70">{t("cloud.stories.noKeyframes")}</div> : null}
-            {caption ? <div className="pointer-events-none absolute inset-x-0 bottom-[6%] z-20 flex justify-center px-[8%]">
-                <span className="whitespace-pre-line rounded bg-black/60 px-2 py-1 text-center text-sm text-white sm:text-base">{caption}</span>
+            {cleanWatermark ? <span className={`pointer-events-none absolute z-20 text-xs font-semibold text-white/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] ${aspect === "9:16" ? "top-[10%] left-[6%]" : "top-[6%] left-[4%]"}`}>
+                {cleanWatermark}
+            </span> : null}
+            {captions && liveCaption?.spans.length ? <div className={`pointer-events-none absolute inset-x-0 z-20 flex justify-center px-[8%] ${captionPosClass}`}>
+                {captionStyle ? (
+                    <AnimatedCaptionText spans={liveCaption.spans} activeIndex={liveCaption.activeIndex} style={captionStyle} sizeClass={captionSizeClass} />
+                ) : (
+                    <span className="rounded bg-black/60 px-2 py-1 text-center">
+                        <AnimatedCaptionText spans={liveCaption.spans} activeIndex={liveCaption.activeIndex} style={{}} sizeClass={captionSizeClass} />
+                    </span>
+                )}
             </div> : null}
+            {showSafeZone && aspect === "9:16" ? <SafeZoneOverlay className="z-30" /> : null}
         </div>
         {/* Active audio tracks */}
         {audioCues?.map((cue, index) => <audio key={`${cue.assetId}:${index}`} src={urls.get(cue.assetId)} preload="auto"
@@ -287,6 +395,7 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
             <span className="whitespace-nowrap text-sm tabular-nums text-muted-foreground" aria-live="off">
                 <span ref={timeLabelRef}>{displayTime(getTime())}</span> / {displayTime(timeline.durationSec)}
             </span>
+            {aspect === "9:16" ? <SafeZoneToggleButton active={showSafeZone} onToggle={() => setShowSafeZone((value) => !value)} /> : null}
         </div>
         <p className="text-xs text-muted-foreground">{t("cloud.stories.timeline.previewHint")}</p>
     </div>;

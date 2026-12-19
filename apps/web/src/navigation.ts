@@ -3,18 +3,6 @@ import { cloudEnabled } from "./cloud/config";
 
 export const navigationTools = [
     {
-        slug: "canvas",
-        label: "Canvas",
-        labelKey: "nav.canvas",
-        icon: Maximize2,
-    },
-    {
-        slug: "create",
-        label: "Create",
-        labelKey: "nav.create",
-        icon: MessageSquare,
-    },
-    {
         slug: "shorts",
         label: "Shorts",
         labelKey: "nav.shorts",
@@ -27,10 +15,22 @@ export const navigationTools = [
         icon: Clapperboard,
     }] as const : []),
     {
+        slug: "create",
+        label: "Create",
+        labelKey: "nav.create",
+        icon: MessageSquare,
+    },
+    {
         slug: "assets",
         label: "Assets",
         labelKey: "nav.assets",
         icon: Images,
+    },
+    {
+        slug: "canvas",
+        label: "Canvas",
+        labelKey: "nav.canvas",
+        icon: Maximize2,
     },
     {
         slug: "prompts",

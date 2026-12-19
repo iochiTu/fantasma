@@ -11,32 +11,38 @@ import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
 import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
-import { encodeGroupModel, modelOptionLabel, useConfigStore } from "@workbench/stores/use-config-store";
+import { modelOptionLabel, useConfigStore } from "@workbench/stores/use-config-store";
 import {
-    AlertCircle, CheckCircle2, Copy, Download, ExternalLink, FileArchive, Loader2, Play, Share2, Sparkles, Square, Subtitles,
+    AlertCircle, Calendar, CheckCircle2, Copy, Download, ExternalLink, FileArchive, Loader2, Play, Share2, Sparkles, Square, Subtitles,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { openBuyCredits } from "../../billing";
 import { shortRenderCredits, useShortRenderSupport } from "../render-price";
-import { CLOUD_GROUP_ID, catalogEntries } from "../../channels";
 import { useCredits } from "../../credits";
 import { formatModelPrices } from "../../model-settings";
-import { pickOwnKeyModel } from "../../stories/own-key";
 import {
     estimateShortCredits, isShortsOwnKey, plannedSeconds, problemMessage, renderProjectAspects, runFullShortPipeline, shortPlayback,
 } from "../pipeline";
 import {
-    PLATFORM_PRESETS, buildPublishBundle, canNativeShareFiles, defaultPublishDraft, draftPublishCopy,
-    formatPublishText, formatSrt, safeSlug, shareRenderedVideo, triggerBlobDownload,
+    PLATFORM_PRESETS, buildPublishBundle, buildReleaseScheduleIcs, canNativeShareFiles, defaultPublishDraft, draftPublishCopy,
+    formatPublishText, formatSrt, resolveShortTextModel, safeSlug, sendToPlatformDraft, shareRenderedVideo, triggerBlobDownload,
 } from "../publish";
+import { seriesEpisodes } from "../series";
 import { scriptProblem } from "../script";
 import {
     PUBLISH_PLATFORMS, patchShortProject, type PublishPlatform, type ShortProject, type ShortPublishDraft, type ShortRenderRecord,
 } from "../store";
 
 const ALL_ASPECTS: readonly AspectRatio[] = ["9:16", "16:9", "1:1"];
+const CADENCE_DAYS = [1, 2, 7] as const;
+
+function tomorrowDateInput(): string {
+    const date = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const pad = (value: number) => String(value).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
 const PLATFORM_LABELS: Record<PublishPlatform, string> = {
     tiktok: "TikTok",
     youtube: "YouTube",
@@ -315,10 +321,7 @@ function PublishKitTab({ project, projects, onExportingChange }: {
     const { t, i18n } = useTranslation(["workbench", "common", "errors"]);
     const config = useConfigStore((state) => state.config);
     const ownKey = isShortsOwnKey();
-    const textModels = ownKey ? [] : catalogEntries().filter((item) => item.enabled && item.capabilities.includes("llm"));
-    const hostedText = textModels.find((item) => encodeGroupModel(CLOUD_GROUP_ID, item.id) === config.textModel) ?? textModels[0];
-    const textModel = hostedText ? encodeGroupModel(CLOUD_GROUP_ID, hostedText.id)
-        : ownKey ? pickOwnKeyModel(config, "text", project.textModelId) : undefined;
+    const { hostedText, textModel } = resolveShortTextModel(config, ownKey, project.textModelId);
 
     const draft: ShortPublishDraft = defaultPublishDraft(project);
     const preset = PLATFORM_PRESETS[draft.platform];
@@ -341,6 +344,9 @@ function PublishKitTab({ project, projects, onExportingChange }: {
     }, [projects]);
 
     const [selectedKeys, setSelectedKeys] = useState<string[]>(() => availableRenders.map((entry) => entry.key));
+    const [startDate, setStartDate] = useState<string>(tomorrowDateInput);
+    const [postTime, setPostTime] = useState("19:00");
+    const [cadenceDays, setCadenceDays] = useState<number>(1);
     const [drafting, setDrafting] = useState(false);
     const [exporting, setExporting] = useState(false);
     const [error, setError] = useState("");
@@ -420,6 +426,35 @@ function PublishKitTab({ project, projects, onExportingChange }: {
         setSelectedKeys((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
     };
     const chosenCount = availableRenders.filter((entry) => selectedKeys.includes(entry.key)).length;
+    const scheduleItems = useMemo(() => {
+        const list = seriesEpisodes(projects, project);
+        const [yearStr, monthStr, dayStr] = startDate.split("-");
+        const [hourStr, minStr] = postTime.split(":");
+        const year = Number(yearStr) || new Date().getFullYear();
+        const month = (Number(monthStr) || 1) - 1;
+        const day = Number(dayStr) || 1;
+        const hour = Number(hourStr) || 19;
+        const minute = Number(minStr) || 0;
+        return list.map((item, idx) => {
+            const startAt = new Date(year, month, day + idx * cadenceDays, hour, minute, 0, 0);
+            const epPrefix = item.episodeNumber ? `${t("cloud.shorts.series.episodeBadge", { number: item.episodeNumber })} · ` : "";
+            const label = `${epPrefix}${item.title || item.topic || t("cloud.shorts.defaultTitle")}`;
+            const copy = formatPublishText(defaultPublishDraft(item), aiNotice);
+            return {
+                id: item.id,
+                startAt,
+                title: `[${PLATFORM_LABELS[draft.platform]}] ${label}`,
+                description: [copy, preset.uploadUrl].filter(Boolean).join("\n\n"),
+            };
+        });
+    }, [projects, project, startDate, postTime, cadenceDays, t, draft.platform, aiNotice, preset.uploadUrl]);
+
+    function downloadSchedule() {
+        const ics = buildReleaseScheduleIcs(scheduleItems);
+        triggerBlobDownload(new Blob([ics], { type: "text/calendar;charset=utf-8" }), "fantasmai-release-schedule.ics");
+        toast.success(t("cloud.shorts.batch.calendarReady"), workbenchMessageOptions.success);
+    }
+
     const chipClass = (selected: boolean) =>
         `inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs transition-colors disabled:opacity-60 ${selected ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-accent"}`;
 
@@ -470,6 +505,19 @@ function PublishKitTab({ project, projects, onExportingChange }: {
                 {canNativeShareFiles() && currentRender && (
                     <Button type="button" size="xs" variant="outline" onClick={() => void handleNativeShare()}>
                         <Share2 aria-hidden />{t("cloud.shorts.batch.shareVideo")}
+                    </Button>
+                )}
+                {currentRender && (
+                    <Button type="button" size="xs" variant="secondary" disabled={exporting} onClick={() => {
+                        void sendToPlatformDraft(project, currentRender, draft.platform, postText).then(
+                            (outcome) => toast.success(t(
+                                outcome === "shared" ? "cloud.shorts.batch.postSharedToast" : "cloud.shorts.batch.postOpenedToast",
+                                { platform: PLATFORM_LABELS[draft.platform] },
+                            ), workbenchMessageOptions.success),
+                            (cause) => toast.error(problemMessage(cause, t("common:status.error")), workbenchMessageOptions.error),
+                        );
+                    }}>
+                        <ExternalLink aria-hidden />{t("cloud.shorts.batch.postToPlatform", { platform: PLATFORM_LABELS[draft.platform] })}
                     </Button>
                 )}
                 <a href={preset.uploadUrl} target="_blank" rel="noopener noreferrer"
@@ -544,6 +592,48 @@ function PublishKitTab({ project, projects, onExportingChange }: {
                     {t("cloud.shorts.batch.downloadBundle", { count: chosenCount })}
                 </Button>
             </div>
+        </section>
+
+        <section className="space-y-2.5 rounded-lg border border-border p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <p className="font-semibold">{t("cloud.shorts.batch.scheduleTitle")}</p>
+                    <p className="text-muted-foreground">{t("cloud.shorts.batch.scheduleHint")}</p>
+                </div>
+                <Button type="button" size="sm" variant="outline" disabled={!scheduleItems.length} onClick={downloadSchedule}>
+                    <Calendar className="size-3.5" aria-hidden />
+                    {t("cloud.shorts.batch.downloadCalendar")}
+                </Button>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-3">
+                <label className="flex flex-col gap-1">
+                    <span className="text-muted-foreground">{t("cloud.shorts.batch.startDate")}</span>
+                    <Input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} className="h-8 text-xs md:text-xs" />
+                </label>
+                <label className="flex flex-col gap-1">
+                    <span className="text-muted-foreground">{t("cloud.shorts.batch.postTime")}</span>
+                    <Input type="time" value={postTime} onChange={(event) => setPostTime(event.target.value)} className="h-8 text-xs md:text-xs" />
+                </label>
+                <div className="flex flex-col gap-1">
+                    <span className="text-muted-foreground">{t("cloud.shorts.batch.cadenceLabel")}</span>
+                    <div className="flex flex-wrap gap-1">
+                        {CADENCE_DAYS.map((days) => (
+                            <button key={days} type="button" aria-pressed={cadenceDays === days} onClick={() => setCadenceDays(days)}
+                                className={chipClass(cadenceDays === days)}>
+                                {t(`cloud.shorts.batch.cadence_${days}`)}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            </div>
+            <ul className="space-y-1 text-muted-foreground">
+                {scheduleItems.slice(0, 5).map((entry) => (
+                    <li key={entry.id} className="flex items-center justify-between gap-2 truncate">
+                        <span className="truncate font-medium text-foreground">{entry.title}</span>
+                        <span className="shrink-0 tabular-nums">{entry.startAt.toLocaleString(i18n.language, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+                    </li>
+                ))}
+            </ul>
         </section>
 
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

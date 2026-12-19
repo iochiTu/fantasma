@@ -1,5 +1,5 @@
 import {
-    clippableShots, continuesFrom, shotClipCredits, shotClipRunning, shotNeedsKeyframe, shotNeedsVoice, shotVoiceLine, speechCredits,
+    STORY_LIMITS, clippableShots, continuesFrom, shotClipCredits, shotClipRunning, shotNeedsKeyframe, shotNeedsVoice, shotVoiceLine, speechCredits,
     storyImageModel, storySpeechModel, storyVideoModel, takeIsRunning, type ModelCatalogEntry, type Shot, type StoryRecord, type Take, ASPECT_RATIO_KEYS,
 } from "@fantasmai/contracts";
 import { formatDuration, formatNumber } from "@fantasmai/i18n";
@@ -7,7 +7,7 @@ import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@infinite-canvas/plugin-sdk/ui/tooltip";
 import { Dialog } from "radix-ui";
-import { ArrowLeft, LayoutGrid, Loader2, SquareArrowOutUpRight, Trash2, X } from "lucide-react";
+import { ArrowLeft, CloudDownload, CloudUpload, Layers, LayoutGrid, Loader2, SquareArrowOutUpRight, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -18,7 +18,9 @@ import { openBuyCredits } from "../billing";
 import { catalogEntries } from "../channels";
 import { isOwnKeyMode } from "../mode";
 import { storiesApi } from "./api";
+import { pullStoryFromCloud, syncStoryToCloud } from "./cloud-sync";
 import { layOutStoryOnCanvas, useStoryCanvasExists } from "./canvas";
+import { readStory } from "./local-store";
 import { AnimaticCard, BatchCard, ModelSelect, RenderCard, VoicePicker } from "./cards";
 import { CastAndLookEditor } from "./cast";
 import { useOwnKeyStoryModels, type StoryModelOption } from "./own-key";
@@ -134,8 +136,73 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
     const layOutAbort = useRef<AbortController | null>(null);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [creatingNext, setCreatingNext] = useState(false);
+    const [syncMeta, setSyncMeta] = useState<{ importedFrom?: string; cloudSyncedAt?: string } | null>(null);
+    const [syncingCloud, setSyncingCloud] = useState<"push" | "pull" | null>(null);
 
     useEffect(() => () => layOutAbort.current?.abort(), []);
+    useEffect(() => {
+        if (ownKey) return;
+        let active = true;
+        void readStory(story.id).then((doc) => {
+            if (active) setSyncMeta(doc ? { importedFrom: doc.importedFrom, cloudSyncedAt: doc.cloudSyncedAt } : null);
+        }, () => undefined);
+        return () => { active = false; };
+    }, [ownKey, story.id, story.version]);
+
+    const pushToCloud = async () => {
+        if (ownKey || syncingCloud) return;
+        setSyncingCloud("push");
+        try {
+            const { cloudStoryId, syncedAt } = await syncStoryToCloud(story.id);
+            setSyncMeta({ importedFrom: cloudStoryId, cloudSyncedAt: syncedAt });
+            toast.success(t("cloud.cloudSync.syncedToast"), workbenchMessageOptions.success);
+        } catch (error) {
+            toast.error(problemText(error, t("cloud.cloudSync.syncFailed")), workbenchMessageOptions.error);
+        } finally {
+            setSyncingCloud(null);
+        }
+    };
+
+    const pullFromCloud = async () => {
+        if (ownKey || syncingCloud || !syncMeta?.importedFrom) return;
+        setSyncingCloud("pull");
+        try {
+            await pullStoryFromCloud(syncMeta.importedFrom, story.id);
+            await reload();
+            toast.success(t("cloud.cloudSync.pulledToast"), workbenchMessageOptions.success);
+        } catch (error) {
+            toast.error(problemText(error, t("cloud.cloudSync.syncFailed")), workbenchMessageOptions.error);
+        } finally {
+            setSyncingCloud(null);
+        }
+    };
+
+    const createNextStoryEpisode = async () => {
+        if (creatingNext) return;
+        setCreatingNext(true);
+        try {
+            const rawTitle = (story.title || story.idea).trim();
+            const epMatch = rawTitle.match(/\s*·\s*Ep\s+(\d+)$/i);
+            const nextEp = epMatch ? Number(epMatch[1]) + 1 : 2;
+            const seriesRoot = rawTitle.replace(/\s*·\s*Ep\s+\d+$/i, "").trim();
+            const nextTitle = `${seriesRoot} · ${t("cloud.shorts.series.episodeBadge", { number: nextEp })}`.slice(0, STORY_LIMITS.titleChars);
+            const nextIdea = t("cloud.shorts.series.storyNextIdea", { number: nextEp, title: seriesRoot }).slice(0, STORY_LIMITS.ideaChars);
+            const { story: created } = await storiesApi.create({
+                previousStoryId: story.id,
+                title: nextTitle,
+                idea: nextIdea,
+                aspect: story.aspect,
+                targetSec: story.targetSec,
+                contentLocale: story.contentLocale,
+            });
+            navigate(`/stories/${encodeURIComponent(created.id)}?view=script`);
+        } catch (error) {
+            setFailure(error);
+        } finally {
+            setCreatingNext(false);
+        }
+    };
 
     // Active tab kept in ?view=script|cast|storyboard|timeline (defaults to script when story has no shots yet).
     const [params, setParams] = useSearchParams();
@@ -250,7 +317,21 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                    {!ownKey ? <>
+                        <Button type="button" variant="outline" disabled={Boolean(syncingCloud)} onClick={() => void pushToCloud()}>
+                            {syncingCloud === "push" ? <Loader2 className="animate-spin" aria-hidden /> : <CloudUpload aria-hidden />}
+                            {t(syncingCloud === "push" ? "cloud.cloudSync.syncing" : "cloud.cloudSync.syncToCloud")}
+                        </Button>
+                        {syncMeta?.importedFrom ? <Button type="button" variant="outline" disabled={Boolean(syncingCloud)} onClick={() => void pullFromCloud()}>
+                            {syncingCloud === "pull" ? <Loader2 className="animate-spin" aria-hidden /> : <CloudDownload aria-hidden />}
+                            {t("cloud.cloudSync.pullFromCloud")}
+                        </Button> : null}
+                    </> : null}
                     {canvasOpen ? <Button type="button" variant="outline" onClick={() => navigate(`/canvas/${story.projectId}`)}><SquareArrowOutUpRight aria-hidden />{t("cloud.stories.openCanvas")}</Button> : null}
+                    <Button type="button" variant="outline" disabled={creatingNext} onClick={() => void createNextStoryEpisode()}>
+                        {creatingNext ? <Loader2 className="animate-spin" aria-hidden /> : <Layers aria-hidden />}
+                        {t("cloud.shorts.series.storyNextEpisode")}
+                    </Button>
                     {layingOut ? <div className="flex items-center gap-1.5">
                         <Button type="button" variant="outline" disabled>
                             <Loader2 className="animate-spin" aria-hidden />

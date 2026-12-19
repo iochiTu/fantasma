@@ -48,8 +48,12 @@ export default function HomePage() {
     const openConfigDialog = useConfigStore((state) => state.openConfigDialog);
     const projects = useCanvasStore((state) => state.projects);
     const hydrated = useCanvasStore((state) => state.hydrated);
-    const { homeModes, hiddenCapabilities } = useHostFeatures();
-    const [mode, setMode] = useState("create");
+    const { homeModes, hiddenCapabilities, defaultHomeMode, homeModesFirst } = useHostFeatures();
+    const userPickedModeRef = useRef(false);
+    const [mode, setMode] = useState(() => defaultHomeMode ?? "create");
+    useEffect(() => {
+        if (!userPickedModeRef.current && defaultHomeMode) setMode(defaultHomeMode);
+    }, [defaultHomeMode]);
     const [type, setType] = useState<CreateMode>("agent");
     const [prompt, setPrompt] = useState("");
     const [preparing, setPreparing] = useState(false);
@@ -119,6 +123,7 @@ export default function HomePage() {
     const [replacement, setReplacement] = useState<{ text: string; type: CreateMode } | null>(null);
     const appliedPrompt = useRef("");
     const applyIdea = (text: string, nextType: CreateMode) => {
+        userPickedModeRef.current = true;
         setMode("create");
         setType(nextType);
         setPrompt(text);
@@ -135,11 +140,12 @@ export default function HomePage() {
             applyIdea(text, nextType);
         }
     };
-    const modes = [
+    const hostModeItems = (homeModes ?? []).map((item) => ({ id: item.id, label: item.label(), Icon: item.icon ?? Clapperboard }));
+    const baseModeItems = [
         { id: "create", label: t("home.modeCreate"), Icon: Sparkles },
         { id: "canvas", label: t("home.modeCanvas"), Icon: PanelsTopLeft },
-        ...(homeModes ?? []).map((item) => ({ id: item.id, label: item.label(), Icon: item.icon ?? Clapperboard })),
     ];
+    const modes = homeModesFirst ? [...hostModeItems, ...baseModeItems] : [...baseModeItems, ...hostModeItems];
     const activeHostMode = homeModes?.find((item) => item.id === mode);
 
     return <main className="relative isolate h-full overflow-y-auto bg-background text-foreground" onScroll={loadMorePrompts}>
@@ -157,7 +163,10 @@ export default function HomePage() {
                 <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-white/20 bg-black/30 p-1 backdrop-blur-md" role="group" aria-label={t("home.modes")}>
                     {modes.map(({ id, label, Icon }) => <button key={id} type="button" aria-pressed={mode === id}
                         className={cn("flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium transition-colors sm:px-4", mode === id ? "bg-white text-[#112440]" : "hover:bg-white/15")}
-                        onClick={() => setMode(id)}>
+                        onClick={() => {
+                            userPickedModeRef.current = true;
+                            setMode(id);
+                        }}>
                         <Icon className="hidden size-4 min-[375px]:block" />{label}
                     </button>)}
                 </div>

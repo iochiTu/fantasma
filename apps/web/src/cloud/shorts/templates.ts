@@ -17,6 +17,8 @@ type Template = typeof templates[TemplateId];
 export type TemplateText = `${TemplateId}Title` | `${Template["roles"][number]}Example` | `${Template["beats"][number]}${"View" | "Line"}`;
 type RoleChoice = { name: string; reference?: ShortCharacter };
 
+export const QUICK_TEMPLATE_IDS = ["drama", "faceless", "ad", "animation", "presenter"] as const satisfies readonly TemplateId[];
+
 const stills = new Set(["offer", "source", "outlook", "question", "frame", "sequence", "recap", "comparison"]);
 
 export function visibleRole(id: TemplateId, index: number) {
@@ -74,4 +76,8 @@ export function composeTemplate(id: TemplateId, draft: ReturnType<typeof templat
         `${words.narration[0]}: ${shot.caption}`,
     ].join("\n")).join("\n\n");
     return { ...project, title: project.title.trim(), cast, shots, scriptText };
+}
+
+export function createTemplateProject(source: ShortProject, id: TemplateId, text: (key: TemplateText) => string): ShortProject {
+    return composeTemplate(id, templateDraft(source, id, text));
 }

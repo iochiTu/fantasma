@@ -7,11 +7,12 @@ import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
 import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
-import { Check, Copy, KeyRound, Plug, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Bot, Check, Copy, KeyRound, Plug, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
+import { t as translateWorkbench } from "@workbench/lib/i18n";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { agentRenderResolution, setAgentRenders, useAgentRendersOn } from "./agent-renders/state";
 import { cloudFetch, cloudJson } from "./api";
@@ -27,6 +28,49 @@ const problemText = (error: unknown, fallback: string) => (error instanceof Erro
 
 /** How long Renew keeps an expiring or expired key working. */
 const RENEW_DAYS = 90;
+
+export const AGENT_PROMPT_PRESETS = ["drama", "season", "storytime", "promo"] as const;
+export type AgentPromptPreset = (typeof AGENT_PROMPT_PRESETS)[number];
+
+export function agentEndpoints() {
+    const { apiUrl } = cloudConfig();
+    const mcpUrl = `${apiUrl}${MCP_PATH}`;
+    const siteUrl = typeof window !== "undefined" ? window.location.origin : apiUrl;
+    return { apiUrl, mcpUrl, siteUrl };
+}
+
+export function buildAgentReadyPrompt(
+    preset: AgentPromptPreset,
+    mcpUrl: string,
+    siteUrl: string,
+    translate?: (key: `cloud.agents.promptPresets.${AgentPromptPreset}.prompt`, options: { mcpUrl: string; siteUrl: string }) => string,
+): string {
+    if (translate) return translate(`cloud.agents.promptPresets.${preset}.prompt`, { mcpUrl, siteUrl });
+    return translateWorkbench(`workbench:cloud.agents.promptPresets.${preset}.prompt`, { mcpUrl, siteUrl });
+}
+
+export async function copyAgentReadyPrompt(preset: AgentPromptPreset = "drama"): Promise<boolean> {
+    const { mcpUrl, siteUrl } = agentEndpoints();
+    const prompt = buildAgentReadyPrompt(preset, mcpUrl, siteUrl);
+    try {
+        await navigator.clipboard.writeText(prompt);
+        toast.success(translateWorkbench("workbench:cloud.agents.promptCopied"), workbenchMessageOptions.success);
+        return true;
+    } catch {
+        toast.error(translateWorkbench("common:status.error"), workbenchMessageOptions.error);
+        return false;
+    }
+}
+
+let agentsDialogOpen = false;
+const agentsDialogListeners = new Set<() => void>();
+function setAgentsDialogOpen(next: boolean) {
+    agentsDialogOpen = next;
+    agentsDialogListeners.forEach((listener) => listener());
+}
+export function openAgentsDialog() {
+    setAgentsDialogOpen(true);
+}
 
 function CopyButton({ value, label }: { value: string; label: string }) {
     const { t } = useTranslation(["workbench", "common"]);
@@ -59,6 +103,14 @@ function ConnectGuide({ secret }: { secret?: string }) {
     const mcpUrl = `${apiUrl}${MCP_PATH}`;
     const key = secret ?? "fm_YOUR_KEY";
     const claudeCode = `claude mcp add --transport http fantasmai ${mcpUrl} --header "Authorization: Bearer ${key}"`;
+    const codexCli = `codex mcp add fantasmai --url ${mcpUrl}`;
+    const codexConfig = [
+        "[mcp_servers.fantasmai]",
+        `url = "${mcpUrl}"`,
+        ...(secret
+            ? [`http_headers = { Authorization = "Bearer ${secret}" }`]
+            : ['bearer_token_env_var = "FANTASMAI_API_KEY"']),
+    ].join("\n");
     const claudeDesktop = JSON.stringify({
         mcpServers: { fantasmai: { command: "npx", args: ["-y", "mcp-remote", mcpUrl, "--header", "Authorization:${FANTASMAI_AUTH}"], env: { FANTASMAI_AUTH: `Bearer ${key}` } } },
     }, null, 2);
@@ -75,6 +127,7 @@ function ConnectGuide({ secret }: { secret?: string }) {
     return <Tabs defaultValue="connector" className="gap-3">
         <TabsList className="flex w-full flex-wrap group-data-[orientation=horizontal]/tabs:h-auto [&>button]:h-7 [&>button]:flex-none">
             <TabsTrigger value="connector">{t("cloud.agents.connect.connectorTab")}</TabsTrigger>
+            <TabsTrigger value="codex">Codex</TabsTrigger>
             <TabsTrigger value="claude-code">Claude Code</TabsTrigger>
             <TabsTrigger value="claude-desktop">Claude Desktop</TabsTrigger>
             <TabsTrigger value="cursor">Cursor</TabsTrigger>
@@ -85,6 +138,12 @@ function ConnectGuide({ secret }: { secret?: string }) {
             <p className={step}>{t("cloud.agents.connect.connector")}</p>
             <Snippet code={mcpUrl} label="MCP" />
             <p className={step}>{t("cloud.agents.connect.connectorAuth")}</p>
+        </TabsContent>
+        <TabsContent value="codex" className="flex flex-col gap-2">
+            <p className={step}>{t("cloud.agents.connect.codex")}</p>
+            <Snippet code={codexCli} label="Codex CLI" />
+            <Snippet code={codexConfig} label="Codex config.toml" />
+            <p className={step}>{t("cloud.agents.connect.codexSkill")}</p>
         </TabsContent>
         <TabsContent value="claude-code" className="flex flex-col gap-2">
             <p className={step}>{t("cloud.agents.connect.claudeCode")}</p>
@@ -108,6 +167,48 @@ function ConnectGuide({ secret }: { secret?: string }) {
             <Snippet code={curl} label="curl" />
         </TabsContent>
     </Tabs>;
+}
+
+function PromptBuilder() {
+    const { t } = useTranslation(["workbench", "common"]);
+    const [preset, setPreset] = useState<AgentPromptPreset>("drama");
+    const [copied, setCopied] = useState(false);
+    const { mcpUrl, siteUrl } = agentEndpoints();
+    const promptText = t(`cloud.agents.promptPresets.${preset}.prompt`, { mcpUrl, siteUrl });
+
+    useEffect(() => {
+        if (!copied) return;
+        const timer = setTimeout(() => setCopied(false), 2000);
+        return () => clearTimeout(timer);
+    }, [copied]);
+
+    return <section className="flex flex-col gap-2.5 rounded-xl border border-primary/25 bg-primary/5 p-3.5">
+        <div className="flex items-start gap-2">
+            <Bot className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+            <div className="min-w-0 flex-1">
+                <h3 className="text-sm font-semibold">{t("cloud.agents.promptCardTitle")}</h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">{t("cloud.agents.promptCardHint")}</p>
+            </div>
+        </div>
+        <div role="group" aria-label={t("cloud.agents.promptCardTitle")} className="flex flex-wrap gap-1.5">
+            {AGENT_PROMPT_PRESETS.map((id) => {
+                const active = preset === id;
+                return <button key={id} type="button" aria-pressed={active} onClick={() => setPreset(id)}
+                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-accent"}`}>
+                    {t(`cloud.agents.promptPresets.${id}.label`)}
+                </button>;
+            })}
+        </div>
+        <pre className="max-h-40 overflow-auto rounded-lg border border-border bg-background px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap select-all"
+            aria-label={t("cloud.agents.promptCardTitle")}>{promptText}</pre>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="truncate text-[11px] text-muted-foreground">{mcpUrl}</span>
+            <Button type="button" size="sm" onClick={() => void copyAgentReadyPrompt(preset).then((ok) => { if (ok) setCopied(true); })}>
+                {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                {t(copied ? "cloud.agents.copied" : "cloud.agents.copyPromptAction")}
+            </Button>
+        </div>
+    </section>;
 }
 
 function KeyRow({ apiKey, onRevoked, onChanged }: { apiKey: ApiKey; onRevoked: () => void; onChanged: () => void }) {
@@ -282,7 +383,15 @@ function AgentsContent({ active }: { active: boolean }) {
             <Snippet code={created.secret} label={t("cloud.agents.secretLabel")} />
         </div> : null}
 
+        <PromptBuilder />
+
         <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">{t("cloud.agents.connect.title")}</h3>
+            <p className="text-xs text-muted-foreground">{t("cloud.agents.connect.intro")}</p>
+            <ConnectGuide secret={created?.secret} />
+        </section>
+
+        <section className="flex flex-col gap-2 border-t border-border pt-4">
             <h3 className="text-sm font-medium">{t("cloud.agents.apps")}</h3>
             {problem ? null
                 : !apps ? <p className="text-sm text-muted-foreground">{t("common:status.loading")}</p>
@@ -290,7 +399,7 @@ function AgentsContent({ active }: { active: boolean }) {
                         : <p className="text-sm text-muted-foreground">{t("cloud.agents.noApps")}</p>}
         </section>
 
-        <section className="flex flex-col gap-2">
+        <section className="flex flex-col gap-2 border-t border-border pt-4">
             <h3 className="text-sm font-medium">{t("cloud.agents.keys")}</h3>
             {problem ? <div role="alert" className="flex items-center justify-between gap-2 text-sm text-destructive">
                 <span>{problem}</span>
@@ -309,12 +418,6 @@ function AgentsContent({ active }: { active: boolean }) {
         </section>
 
         <div className="border-t border-border pt-4"><RenderHereSetting /></div>
-
-        <section className="flex flex-col gap-2 border-t border-border pt-4">
-            <h3 className="text-sm font-medium">{t("cloud.agents.connect.title")}</h3>
-            <p className="text-xs text-muted-foreground">{t("cloud.agents.connect.intro")}</p>
-            <ConnectGuide secret={created?.secret} />
-        </section>
     </div>;
 }
 
@@ -338,4 +441,15 @@ export function AgentsDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             <AgentsContent active={open} />
         </DialogContent>
     </Dialog>;
+}
+
+export function GlobalAgentsDialog() {
+    const open = useSyncExternalStore(
+        (listener) => {
+            agentsDialogListeners.add(listener);
+            return () => agentsDialogListeners.delete(listener);
+        },
+        () => agentsDialogOpen,
+    );
+    return <AgentsDialog open={open} onOpenChange={setAgentsDialogOpen} />;
 }
