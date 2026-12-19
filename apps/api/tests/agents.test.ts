@@ -447,7 +447,7 @@ test("an agent reads speech and stories over MCP: it reads stories and makes the
         renderOn: "server",
     });
     assert.equal(renderedShort.job.kind, "render");
-    assert.equal(renderedShort.job.heldCredits, 1);
+    assert.equal(renderedShort.job.heldCredits, 2, "one 10 s block, at the server's price");
 
     // Direct stateless POST /mcp tools/call without prior initialize (as used by the web Shorts studio).
     const directRes = await s.call("/mcp", {

@@ -1,9 +1,10 @@
-import { FALLBACK_CLIP_SECONDS, RENDER_SECONDS_PER_CREDIT, SHORT_LIMITS, SPEECH_VOICES, snapDuration } from "@fantasmai/contracts";
+import { FALLBACK_CLIP_SECONDS, SHORT_LIMITS, SPEECH_VOICES, snapDuration } from "@fantasmai/contracts";
 import { z } from "zod";
 import { models } from "@workbench/services/api/models/runtime";
 import { callScriptsReady } from "@workbench/stores/use-call-script-store";
 import { channelWrites, resolveModelRequestConfig, useConfigStore } from "@workbench/stores/use-config-store";
 import { cloudShortModels, estimateShortCredits, isShortsOwnKey, needsSpeech, visualCredits } from "./pipeline";
+import { shortRenderSecondsPerCredit } from "./render-price";
 import { inShot, mentionable, resolveMentions, resolveStyleHint, SHOT_DURATIONS, SHOT_PROMPT_CHARS, shotVoiceId, voiceForShot } from "./script";
 import type { ShortProject, ShortProjectShot } from "./store";
 
@@ -71,7 +72,7 @@ function directorPrompt(project: ShortProject, scope: string[], turns: DirectorT
         JSON.stringify({
             aspectRatio: project.aspectRatio, style: resolveStyleHint(project), targetSec: project.targetSec,
             budget, remainingCredits: estimateShortCredits(project), speechRate: catalog?.speech?.pricing,
-            exportSecondsPerCredit: catalog ? RENDER_SECONDS_PER_CREDIT : undefined,
+            exportSecondsPerCredit: catalog ? shortRenderSecondsPerCredit(project.aspectRatio, project.resolution) : undefined,
             voiceoverEnabled: project.voiceoverEnabled,
             speakers: project.voiceoverEnabled ? speakers(project).map((choice, index) => ({
                 index, character: cast.find((item) => item.id === choice.speakerId)?.name, ...voiceForShot(project, choice),

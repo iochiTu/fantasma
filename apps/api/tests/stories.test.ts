@@ -612,7 +612,7 @@ test("voice lines and the animatic: each shot's line read aloud, then keyframes 
     assert.ok(["queued", "running"].includes(withAnimatic.animatic?.status ?? ""), "the runner may have started it already");
     const [renderJob] = await s.services.store.listJobs(me.user.id, 1);
     assert.equal(renderJob.kind, "render");
-    assert.equal(renderJob.heldCredits, plan.credits);
+    assert.equal(renderJob.heldCredits, plan.serverCredits, "made on the server");
     const request = renderJob.request.kind === "render" ? renderJob.request : undefined;
     const [one, two] = ready.scenes[0].shots;
     assert.deepEqual(request?.clips.slice(0, 2), [
@@ -739,7 +739,7 @@ test("clips: animated from the keyframe, picked, let go with the keyframe, and r
         { assetId: newer.assetId },
         { assetId: back.scenes[0].shots[1].keyframeAssetId, durationSec: second.durationSec, motion: "zoom_in" },
     ]);
-    assert.equal(renderJob.heldCredits, plan.credits);
+    assert.equal(renderJob.heldCredits, plan.serverCredits, "made on the server");
     await s.advance();
     await s.services.runner.rendersDone();
     const done = await read();

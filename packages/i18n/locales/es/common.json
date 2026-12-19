@@ -87,7 +87,7 @@
       "image": "Imagen: desde {{credits}}",
       "video": "Clip de video de 6 s: desde {{credits}}",
       "audio": "Voz (1.000 caracteres): desde {{credits}}",
-      "render": "Renderizado de 1 min: {{credits}}"
+      "render": "Renderizado de 1 min: {{credits}} en tu dispositivo, {{server}} en nuestros servidores"
     }
   },
   "referral": {

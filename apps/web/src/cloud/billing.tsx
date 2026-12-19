@@ -6,6 +6,7 @@ import {
     purchaseResponseSchema,
     purchasesResponseSchema,
     renderCredits,
+    serverRenderCredits,
     videoClipCredits,
     type BillingResponse,
     type CreditEntry,
@@ -128,7 +129,7 @@ function CreditEstimatorGuide() {
         if (minImage !== null) lines.push(t("credits.guide.image", { credits: t("credits.amount", { count: minImage }) }));
         if (minVideo !== null) lines.push(t("credits.guide.video", { credits: t("credits.amount", { count: minVideo }) }));
         if (minAudio !== null) lines.push(t("credits.guide.audio", { credits: t("credits.amount", { count: minAudio }) }));
-        lines.push(t("credits.guide.render", { credits: t("credits.amount", { count: renderCredits(60) }) }));
+        lines.push(t("credits.guide.render", { credits: t("credits.amount", { count: renderCredits(60) }), server: t("credits.amount", { count: serverRenderCredits(60) }) }));
         return lines;
     }, [t]);
     return (

@@ -77,7 +77,8 @@ test("an agent's render goes to the user's connected web app, which claims it, r
     const still = await addClip(a.s, { kind: "image" });
     const queued = await job(await a.render({ clips: [{ assetId: a.clip.id }, { assetId: still.id, durationSec: 5 }] }));
     assert.deepEqual(on(queued), ["queued", "device"]);
-    assert.deepEqual(await credits(a.s), { balance: 100, held: 2, available: 98 });
+    // It holds the server's price (twice the web app's), in case no tab makes it.
+    assert.deepEqual(await credits(a.s), { balance: 100, held: 4, available: 96 });
 
     const claimed = deviceRenderClaimResponseSchema.parse(await (await a.tab(queued.id, "claim")).json());
     assert.equal(claimed.job.status, "running");
@@ -95,7 +96,7 @@ test("an agent's render goes to the user's connected web app, which claims it, r
     assert.deepEqual(on(done), ["succeeded", "device"]);
     assert.deepEqual(done.results, []);
     assert.deepEqual(done.parentAssetIds, [a.clip.id, still.id]);
-    assert.equal(done.chargedCredits, 2);
+    assert.equal(done.chargedCredits, 2, "the web app's price");
     // A finish whose answer was lost, sent again: charged once.
     assert.equal((await job(await a.tab(queued.id, "finish"))).status, "succeeded");
     assert.deepEqual(await credits(a.s), { balance: 98, held: 0, available: 98 });
@@ -158,7 +159,7 @@ test("one tab wins a render; others, other accounts and agents are refused", asy
     }
     assert.equal((await a.tab(queued.id, "claim", "short")).status, 422);
     assert.equal((await getJob(a.s, queued.id)).status, "running");
-    assert.equal((await credits(a.s)).held, 2);
+    assert.equal((await credits(a.s)).held, 4);
 });
 
 test("a render no tab claims goes to the server after a minute, and is charged once", async () => {
@@ -171,7 +172,7 @@ test("a render no tab claims goes to the server after a minute, and is charged o
     const done = await getJob(a.s, queued.id);
     assert.deepEqual([...on(done), done.results.length], ["succeeded", "server", 1]);
     assert.equal((await a.tab(queued.id, "claim")).status, 404, "too late for the tab");
-    assert.deepEqual(await credits(a.s), { balance: 98, held: 0, available: 98 });
+    assert.deepEqual(await credits(a.s), { balance: 96, held: 0, available: 96 }, "the server's price");
 });
 
 test("while a tab is busy with one render the next waits its turn, for a while", async () => {
@@ -204,7 +205,7 @@ test("a tab that goes quiet loses its render to the server, and a late finish is
     assert.equal((await a.tab(queued.id, "finish")).status, 404);
     const done = await getJob(a.s, queued.id);
     assert.deepEqual([...on(done), done.results.length], ["succeeded", "server", 1]);
-    assert.deepEqual(await credits(a.s), { balance: 98, held: 0, available: 98 });
+    assert.deepEqual(await credits(a.s), { balance: 96, held: 0, available: 96 }, "the server's price");
     assert.equal(a.renderer.calls.length, 1);
 });
 
@@ -265,7 +266,7 @@ test("canceling works while a render waits and while a tab makes it", async () =
 });
 
 test("an Idempotency-Key returns the same device render, and its credits count against the key's cap", async () => {
-    const a = await agent({ creditLimit: 3 });
+    const a = await agent({ creditLimit: 5 });
     const first = await a.render({}, { "Idempotency-Key": "r-1" });
     assert.equal(first.status, 202);
     const again = await a.render({}, { "Idempotency-Key": "r-1" });
@@ -273,10 +274,10 @@ test("an Idempotency-Key returns the same device render, and its credits count a
     const { id } = await job(first);
     assert.equal((await job(again)).id, id);
     assert.equal((await error(await a.render({ renderOn: "server" }, { "Idempotency-Key": "r-1" }))).code, "IDEMPOTENCY_KEY_REUSED");
-    assert.equal((await error(await a.render())).code, "API_KEY_LIMIT_REACHED", "2 held of 3");
+    assert.equal((await error(await a.render())).code, "API_KEY_LIMIT_REACHED", "4 held of 5");
     await a.tab(id, "claim");
     await a.tab(id, "finish");
-    assert.equal((await error(await a.render())).code, "API_KEY_LIMIT_REACHED", "2 spent of 3");
+    assert.equal((await error(await a.render())).code, "API_KEY_LIMIT_REACHED", "2 spent of 5, and the next holds 4");
 });
 
 test("the event stream connects a web app and offers it the renders waiting; an agent can't connect as one", async () => {

@@ -9,6 +9,7 @@ import { BookOpen, Clapperboard, House, LayoutTemplate, Mic, Newspaper, Presenta
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { estimateShortCredits, isShortsOwnKey, plannedSeconds } from "../pipeline";
+import { useShortRenderSupport } from "../render-price";
 import { SHOT_PROMPT_CHARS } from "../script";
 import { saveShortProject, type ShortCharacter, type ShortProject } from "../store";
 import { composeTemplate, templateDraft, templates, visibleRole, type TemplateId, type TemplateText } from "../templates";
@@ -53,6 +54,7 @@ export function CommercialTemplates({ project, busy, onCreated }: {
     }, [open, t]);
 
     const result = draft && composeTemplate(id, draft);
+    useShortRenderSupport();
     const estimate = result && estimateShortCredits(result);
     const references = [...(project.cast ?? []), ...library];
     const tooLong = result?.shots.findIndex((shot) => shot.prompt.length > SHOT_PROMPT_CHARS) ?? -1;

@@ -79,19 +79,19 @@ test("a render holds credits, joins the clips and saves a video whose lineage is
     assert.equal(queued.kind, "render");
     assert.equal(queued.status, "queued");
     assert.equal(queued.modelId, "render");
-    assert.equal(queued.heldCredits, 3, "15 + 7 + 0.5 = 22.5 s: three started 10 s blocks");
+    assert.equal(queued.heldCredits, 6, "15 + 7 + 0.5 = 22.5 s: three started 10 s blocks, 2 credits each on the server");
     assert.deepEqual(queued.parentAssetIds, [first.id, second.id, music.id]);
-    assert.deepEqual(await credits(s), { balance: 100, held: 3, available: 97 });
+    assert.deepEqual(await credits(s), { balance: 100, held: 6, available: 94 });
 
     await runRenders(s);
     const done = await getJob(s, queued.id);
     assert.equal(done.status, "succeeded");
-    assert.equal(done.chargedCredits, 3);
+    assert.equal(done.chargedCredits, 6);
     const [video] = done.results;
     assert.deepEqual([video.kind, video.contentType, video.width, video.height, video.durationSec], ["video", "video/mp4", 720, 1280, 22]);
     assert.deepEqual([video.prompt, video.modelId, video.jobId], ["Fox story", "render", queued.id]);
     assert.deepEqual(video.parentAssetIds, [first.id, second.id, music.id]);
-    assert.deepEqual(await credits(s), { balance: 97, held: 0, available: 97 });
+    assert.deepEqual(await credits(s), { balance: 94, held: 0, available: 94 });
     assert.deepEqual([...new Uint8Array(await (await s.app.request(video.url)).arrayBuffer())], [9, 9, 9]);
 
     // The renderer got the request as sent, the user's assets, and a way to read their files.
@@ -165,7 +165,7 @@ test("stills are held for their durationSec; voice lines lie over clips and join
     const queued = await job(await s.post("/v1/renders", {
         clips: [{ assetId: still.id, durationSec: 4.5, voiceAssetId: line.id }, { assetId: clip.id, voiceAssetId: line.id }, { assetId: still.id, durationSec: 5, motion: "none" }],
     }));
-    assert.equal(queued.heldCredits, 2, "4.5 + 6 + 5 = 15.5 s");
+    assert.equal(queued.heldCredits, 4, "4.5 + 6 + 5 = 15.5 s: two blocks at the server's price");
     assert.deepEqual(queued.parentAssetIds, [still.id, clip.id, line.id]);
     await runRenders(s);
     assert.equal((await getJob(s, queued.id)).status, "succeeded");
@@ -216,7 +216,7 @@ test("stopping a render kills it and returns its credits", async () => {
     const queued = await job(await s.post("/v1/renders", { clips: [{ assetId: clip.id }] }));
     await s.advance();
     assert.equal((await getJob(s, queued.id)).status, "running");
-    assert.deepEqual(await credits(s), { balance: 100, held: 2, available: 98 });
+    assert.deepEqual(await credits(s), { balance: 100, held: 4, available: 96 });
 
     const stopped = await job(await s.call(`/v1/generations/${queued.id}/cancel`, { method: "POST" }));
     assert.equal(stopped.status, "canceled");

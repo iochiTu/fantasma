@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-    BROWSER_RENDER_PROVIDER, RENDER_LIMITS, RENDER_MODEL_ID, estimateCredits, generationRequestSchema, isFinishedStatus, renderAssetIds, renderCredits, renderDurationSec,
+    BROWSER_RENDER_PROVIDER, RENDER_LIMITS, RENDER_MODEL_ID, estimateCredits, generationRequestSchema, isFinishedStatus, renderAssetIds, renderCredits, renderDurationSec, serverRenderCredits,
     renderRequestSchema, requestAssetIds, requestIssues, type ApiErrorCode, type GenerationRequest, type JobKind, type RenderRequest,
 } from "@fantasmai/contracts";
 import { FLUX_SIZES, GatewayError, type FetchLike, type GenerationTask, type MediaInput, type ProviderAdapter, type ProviderHandle, type ProviderOutput } from "@fantasmai/model-gateway";
@@ -189,7 +189,9 @@ export class JobService {
 
     /**
      * Accepts a render: the clips must be the user's videos or images (stills), the voice lines and music their audio; the captions and title
-     * are moderated like a prompt. Holds one credit per started 10 s of output (renderCredits).
+     * are moderated like a prompt. A render the user's web app makes costs renderCredits (one per started 10 s of
+     * output), one our server makes serverRenderCredits (twice that). An `auto` render given to a web app holds the server's
+     * price, since it goes to the server if no tab makes it, and charges the web app's when a tab does (DeviceRenderJobs).
      *
      * `renderOn` decides who makes it: FFmpeg here, or the user's own open web app (device-jobs.ts), which needs no FFmpeg.
      * An agent's render, a story's included, goes to a connected web app by itself; the user's own session's only when asked.
@@ -244,8 +246,10 @@ export class JobService {
         if (durationSec !== null && durationSec > RENDER_LIMITS.maxDurationSec) add("clips", "too_long");
         if (Object.keys(fields).length || durationSec === null) throw new ApiError("VALIDATION_FAILED", fields);
 
-        const credits = renderCredits(durationSec);
-        await this.precheck(user, credits, options.apiKeyId);
+        const deviceOnly = onDevice && place === "device";
+        const credits = onDevice ? renderCredits(durationSec) : serverRenderCredits(durationSec);
+        const held = deviceOnly || !onDevice ? credits : serverRenderCredits(durationSec);
+        await this.precheck(user, held, options.apiKeyId);
 
         const text = [request.title, ...request.captions.map((cue) => cue.text)].filter(Boolean).join("\n");
         if (text && !(await moderator.checkPrompt(text, user.id, options.apiKeyId)).allowed) throw new ApiError("MODERATION_BLOCKED");
@@ -257,7 +261,7 @@ export class JobService {
             prompt: request.title,
             request,
             parentAssetIds: renderAssetIds(request),
-            heldCredits: credits,
+            heldCredits: held,
             taskCredits: [credits],
         }, options, place === "device" ? DEVICE_WAIT_MS : undefined);
     }

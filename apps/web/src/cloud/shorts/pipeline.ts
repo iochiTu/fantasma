@@ -1,6 +1,6 @@
 import {
     FALLBACK_CLIP_SECONDS, RENDER_LIMITS, browserRenderSettleResponseSchema, browserRenderStartResponseSchema,
-    estimateCredits, generationRequestSchema, isFinishedStatus, parseShortDraft, renderCredits, renderRequestSchema, renderSize, requestIssues,
+    estimateCredits, generationRequestSchema, isFinishedStatus, parseShortDraft, renderRequestSchema, renderSize, requestIssues,
     renderTimeline, sheetPrompt, shortDraftPrompt, shortTimelineCaptions, snapDuration, storyImageModel, storySpeechModel, storyVideoModel, styleBibleSchema,
     type AspectRatio, type AudioCue, type FrameMode, type GenerationJob, type ModelCatalogEntry, type RenderResolution,
 } from "@fantasmai/contracts";
@@ -26,6 +26,7 @@ import { lastFrame, localReferenceImage, readFile, saveFile, videoFrameAt } from
 import { fileDurationSec, libraryAsset, whenFilesLoaded } from "../stories/local-store";
 import { ownKeySpeechVoice, pickOwnKeyModel } from "../stories/own-key";
 import { BrowserRenderUnsupportedError, acquireWakeLock, checkBrowserRenderSupport, renderInBrowser } from "../stories/render";
+import { shortRenderCredits } from "./render-price";
 import {
     mcpCancelGeneration, mcpDraftShort, mcpGenerateImage, mcpGenerateSpeech, mcpGenerateVideo, mcpGetGeneration,
     mcpRenderVideo, mcpUploadAudio,
@@ -208,7 +209,8 @@ export function estimateShortCredits(project: ShortProject) {
         if (cost === null) return null;
         voices += cost;
     }
-    const render = renderCredits(plannedSeconds(project));
+    // The server's price when this browser can't render it (render-price.ts).
+    const render = shortRenderCredits(plannedSeconds(project), project.aspectRatio, project.resolution);
     return { total: visuals + voices + render, visuals, voices, render };
 }
 

@@ -15,6 +15,7 @@ import { formatModelPrices } from "../../model-settings";
 import { pickOwnKeyModel } from "../../stories/own-key";
 import { directedShots, proposeDirection, type DirectorTurn } from "../director";
 import { cloudShortModels, estimateShortCredits, isShortsOwnKey, lineCredits, needsSpeech, plannedSeconds, problemMessage, scriptProblemMessage, visualCredits } from "../pipeline";
+import { useShortRenderSupport } from "../render-price";
 import { scriptProblem, voiceForShot } from "../script";
 import { VOICE_KEYS } from "./voice-profiles";
 import { recordShotMedia } from "../shot-takes";
@@ -81,7 +82,8 @@ function DirectionSession({ project, busy, onGenerate }: DirectorProps) {
     const budget = target === "" ? undefined : Number(target);
     const invalidBudget = budget !== undefined && (!Number.isFinite(budget) || budget < 0);
     const assets = useAssetStore((state) => state.assets);
-    const baseline = useMemo(() => estimateShortCredits(original), [original, assets]);
+    const renderSupport = useShortRenderSupport();
+    const baseline = useMemo(() => estimateShortCredits(original), [original, assets, renderSupport]);
     const estimate = estimateShortCredits(next);
     const problem = scriptProblem(next);
     const stale = selected.some(({ number, before, after }) => {

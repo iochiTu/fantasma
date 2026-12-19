@@ -87,7 +87,7 @@
       "image": "Image: from {{credits}}",
       "video": "6s video clip: from {{credits}}",
       "audio": "Voice (1,000 chars): from {{credits}}",
-      "render": "1 min story render: {{credits}}"
+      "render": "1 min story render: {{credits}} on your device, {{server}} on our servers"
     }
   },
   "referral": {

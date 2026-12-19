@@ -1,5 +1,5 @@
 import {
-    ASPECT_RATIO_KEYS, FRAME_MODES, RENDER_RESOLUTIONS, renderCredits,
+    ASPECT_RATIO_KEYS, FRAME_MODES, RENDER_RESOLUTIONS,
     type AspectRatio, type FrameMode, type RenderResolution,
 } from "@fantasmai/contracts";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { openBuyCredits } from "../../billing";
 import { useCredits } from "../../credits";
 import { isShortsOwnKey, plannedSeconds } from "../pipeline";
+import { shortRenderCredits, useShortRenderSupport } from "../render-price";
 import type { ShortProject } from "../store";
 
 const ALL_ASPECTS: readonly AspectRatio[] = ["9:16", "16:9", "1:1"];
@@ -65,7 +66,9 @@ function ExportFormatsForm({ project, onExport }: { project: ShortProject; onExp
         setAspects((current) => current.includes(ratio) ? current.filter((item) => item !== ratio) : [...current, ratio]);
     };
 
-    const totalCredits = ownKey ? null : renderCredits(plannedSeconds(project)) * aspects.length;
+    useShortRenderSupport();
+    const seconds = plannedSeconds(project);
+    const totalCredits = ownKey ? null : aspects.reduce((sum, ratio) => sum + shortRenderCredits(seconds, ratio, resolution), 0);
     const insufficient = !ownKey && totalCredits !== null && credits !== undefined && totalCredits > credits.available;
     const chipClass = (selected: boolean) =>
         `inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs transition-colors ${selected ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-accent"}`;
