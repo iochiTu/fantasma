@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { t } from "@workbench/lib/i18n";
 import { nanoid } from "nanoid";
+import { normalizeMediaFile } from "@workbench/lib/media-source";
 import { imageBlobDimensions, readImageBlob, saveImageBlob } from "@workbench/services/image-storage";
 import type { ReferenceImage } from "@workbench/types/image";
 import { registerMediaAsset } from "@workbench/stores/use-asset-store";
@@ -76,7 +77,7 @@ export function useReferenceImages(limit?: number, options?: { registerAssets?: 
 
     async function addReferenceFiles(files: File[], signal: AbortSignal) {
         try {
-            const count = await add(files.filter((file) => file.type.startsWith("image/")), signal);
+            const count = await add(files.map(normalizeMediaFile).filter((file) => file.type.startsWith("image/")), signal);
             if (count && options?.registerAssets && !signal.aborted) toast.success(t("workbench:referenceImages.addedToAssets", { count }), workbenchMessageOptions.success);
         } catch (error) { if (!signal.aborted) toast.error(t("workbench:referenceImages.saveFailed"), workbenchMessageOptions.error); }
     }

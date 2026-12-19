@@ -1,6 +1,7 @@
 import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FadeContent, OptionHighlightGroup, OptionHighlightItem } from "@workbench/components/ui/react-bits";
 import { normalizeAudioFormatValue, normalizeAudioSpeedValue, normalizeAudioVoiceValue } from "@workbench/lib/audio-generation";
 import { normalizeGenerationOptions, visibleOptions } from "@workbench/lib/generation-options";
 import { type CanvasTheme } from "@workbench/lib/canvas-theme";
@@ -33,42 +34,42 @@ export function AudioSettingsPanel({ config, onConfigChange, theme, showTitle = 
     const speedList = visibleOptions(options.audioSpeed.filter((option) => option.enabled), speed);
 
     return (
-        <div className={className} style={{ color: theme.node.text }} onMouseDown={(event) => event.stopPropagation()}>
+        <FadeContent y={4} duration={0.18} className={className} style={{ color: theme.node.text }} onMouseDown={(event) => event.stopPropagation()}>
             {showTitle ? <div className="text-lg font-semibold">{t("genSettings.audio.title")}</div> : null}
             <SettingGroup title={t("genSettings.audio.voice")} color={theme.node.muted}>
-                <div className={constraints?.audioVoices?.length ? "grid grid-cols-2 gap-2.5" : "grid grid-cols-3 gap-2.5"}>
+                <OptionHighlightGroup className={constraints?.audioVoices?.length ? "grid grid-cols-2 gap-2.5" : "grid grid-cols-3 gap-1"}>
                     {voiceList.map((item) => (
-                        <OptionPill key={item.value} selected={voice === item.value} theme={theme} onClick={() => onConfigChange("audioVoice", item.value)}>
+                        <OptionPill key={item.value} value={item.value} selected={voice === item.value} onClick={() => onConfigChange("audioVoice", item.value)}>
                             {item.label}
                         </OptionPill>
                     ))}
-                </div>
+                </OptionHighlightGroup>
             </SettingGroup>
             {constraints?.hideAudioExtras ? null : <>
             <SettingGroup title={t("genSettings.audio.format")} color={theme.node.muted}>
-                <div className="grid grid-cols-3 gap-2.5">
+                <OptionHighlightGroup className="grid grid-cols-3 gap-1">
                     {formatList.map((item) => (
-                        <OptionPill key={item.value} selected={format === item.value} theme={theme} onClick={() => onConfigChange("audioFormat", item.value)}>
+                        <OptionPill key={item.value} value={item.value} selected={format === item.value} onClick={() => onConfigChange("audioFormat", item.value)}>
                             {item.label}
                         </OptionPill>
                     ))}
-                </div>
+                </OptionHighlightGroup>
             </SettingGroup>
             <SettingGroup title={t("genSettings.audio.speed")} color={theme.node.muted}>
-                <div className="grid grid-cols-4 gap-2.5">
+                <OptionHighlightGroup className="grid grid-cols-4 gap-1">
                     {speedList.map((item) => (
-                        <OptionPill key={item.value} selected={speed === item.value} theme={theme} onClick={() => onConfigChange("audioSpeed", item.value)}>
+                        <OptionPill key={item.value} value={item.value} selected={speed === item.value} onClick={() => onConfigChange("audioSpeed", item.value)}>
                             {item.label}
                         </OptionPill>
                     ))}
-                </div>
+                </OptionHighlightGroup>
                 <input
                     type="number"
                     min={0.25}
                     max={4}
                     step={0.05}
-                    className="h-9 w-full rounded-full border bg-transparent px-3 text-center text-sm outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                    style={{ borderColor: theme.node.stroke, color: theme.node.text, WebkitTextFillColor: theme.node.text }}
+                    className="h-9 w-full rounded-xl border border-transparent bg-foreground/[0.045] px-3 text-center text-sm tabular-nums transition-colors duration-150 outline-none focus:border-foreground/25 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    style={{ color: theme.node.text, WebkitTextFillColor: theme.node.text }}
                     value={config.audioSpeed || "1"}
                     onChange={(event) => onConfigChange("audioSpeed", event.target.value)}
                     onBlur={(event) => onConfigChange("audioSpeed", normalizeAudioSpeedValue(event.target.value))}
@@ -79,22 +80,22 @@ export function AudioSettingsPanel({ config, onConfigChange, theme, showTitle = 
                 <textarea
                     value={config.audioInstructions || ""}
                     placeholder={t("genSettings.audio.instructionsPlaceholder")}
-                    className="thin-scrollbar h-20 w-full resize-none rounded-xl border bg-transparent px-3 py-2 text-sm leading-5 outline-none"
-                    style={{ borderColor: theme.node.stroke, color: theme.node.text }}
+                    className="thin-scrollbar h-20 w-full resize-none rounded-xl border border-transparent bg-foreground/[0.045] px-3 py-2 text-sm leading-5 transition-colors duration-150 outline-none focus:border-foreground/25"
+                    style={{ color: theme.node.text }}
                     onChange={(event) => onConfigChange("audioInstructions", event.target.value)}
                     onMouseDown={(event) => event.stopPropagation()}
                 />
             </SettingGroup>
             </>}
-        </div>
+        </FadeContent>
     );
 }
 
-function OptionPill({ selected, theme, onClick, children }: { selected: boolean; theme: CanvasTheme; onClick: () => void; children: ReactNode }) {
+function OptionPill({ value, selected, onClick, children }: { value: string; selected: boolean; onClick: () => void; children: ReactNode }) {
     return (
-        <button type="button" className="h-9 cursor-pointer rounded-full border px-2 text-sm transition hover:opacity-80" style={{ background: "transparent", borderColor: selected ? theme.node.text : theme.node.stroke, color: theme.node.text }} onMouseDown={(event) => event.stopPropagation()} onClick={onClick}>
+        <OptionHighlightItem value={value} selected={selected} className="h-9 px-2" onClick={onClick}>
             {children}
-        </button>
+        </OptionHighlightItem>
     );
 }
 

@@ -76,8 +76,8 @@
     "defaultVideoModel": "既定の動画モデル",
     "defaultTextModel": "既定のテキストモデル",
     "defaultAudioModel": "既定の音声モデル",
-    "generationOptions": "生成オプション",
-    "generationOptionsHelp": "「つくる」ページとキャンバスのパラメータポップアップに表示するオプションを選びます。値はポップアップで選びます。タグをクリックすると追加・削除でき、少なくとも 1 つは残す必要があります。",
+    "generationOptions": "生成オプションと既定値",
+    "generationOptionsHelp": "「つくる」ページと新しいキャンバスノードに表示するオプションと、最初に使う値を選びます。タグをクリックすると追加・削除でき（少なくとも 1 つは残します）、既定値は右側で選べます。",
     "qualityNamePlaceholder": "表示名（例：Ultra）",
     "namePlaceholder": "名前（任意）",
     "canvasInteraction": "キャンバスと操作",
@@ -101,7 +101,13 @@
       "audioVoice": "値（例：luna）",
       "audioFormat": "値（例：m4a）",
       "audioSpeed": "値（例：2）"
-    }
+    },
+    "thumbnails": "画像のサムネイルを作成",
+    "thumbnailsHelp": "オンにすると、これから生成・インポートする画像にサムネイルも作成し、キャンバスの描画を軽くします。オフのときは元の画像をそのまま表示します。これから追加する画像にのみ適用されます。",
+    "defaultFor": "{{label}}の既定値",
+    "defaultTag": "既定",
+    "currentDefaultKeepOne": "現在の既定値（少なくとも 1 つのオプションを残してください）",
+    "currentDefaultClickToRemove": "現在の既定値。クリックして削除"
   },
   "greeting": {
     "lateNight": "夜更かしですね",
@@ -924,7 +930,7 @@
       "wheel": "スクロールホイール",
       "zoomSlider": "ズームスライダー",
       "click": "クリック",
-      "dropMedia": "画像/動画/音声をドロップ"
+      "dropFile": "ファイルをドロップ"
     },
     "actions": {
       "pan": "押している間、選択 / 移動を切り替え",
@@ -940,7 +946,13 @@
       "redo": "やり直す",
       "delete": "選択範囲を削除",
       "escape": "選択を解除してポップオーバーを閉じる",
-      "upload": "キャンバスにアップロード"
+      "upload": "画像・動画・音声をアップロード",
+      "snapOff": "ドラッグ中に整列スナップをオフにする"
+    },
+    "groups": {
+      "view": "キャンバスと表示",
+      "edit": "選択と編集",
+      "history": "コピー・グループ・履歴"
     }
   },
   "nodeInfo": {
@@ -3389,5 +3401,9 @@
         "description": "POST /v1/videos/generations\n確認：GET /v1/videos/{request_id}\nテキストから動画、単一の最初のフレーム、複数画像の参照に対応。最後のフレーム、動画・音声メディアには非対応。音声と透かしの有無はサービス次第です。"
       }
     }
+  },
+  "canvasMedia": {
+    "onlyMedia": "インポートできるのは画像・動画・音声ファイルだけです。",
+    "skipped_other": "対応していないファイル {{count}} 件をスキップしました。"
   }
 }

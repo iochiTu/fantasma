@@ -1,5 +1,6 @@
 import { appearanceVariables } from "@workbench/lib/plugin-appearance";
 import { type ReactNode, useLayoutEffect } from "react";
+import { MotionConfig } from "motion/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@infinite-canvas/plugin-sdk/ui/tooltip";
 import { I18nextProvider } from "react-i18next";
@@ -38,12 +39,14 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
     return (
         <I18nextProvider i18n={i18n}>
-            <QueryClientProvider client={queryClient}>
-                <TooltipProvider>
-                    <ClientRootInit>{children}</ClientRootInit>
-                    <Toaster />
-                </TooltipProvider>
-            </QueryClientProvider>
+            <MotionConfig reducedMotion="user">
+                <QueryClientProvider client={queryClient}>
+                    <TooltipProvider>
+                        <ClientRootInit>{children}</ClientRootInit>
+                        <Toaster />
+                    </TooltipProvider>
+                </QueryClientProvider>
+            </MotionConfig>
         </I18nextProvider>
     );
 }

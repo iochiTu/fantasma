@@ -27,6 +27,8 @@ export const seedanceScripts = [createVideoProtocolScript(
 }`,
         create: String.raw`const endpoint = root + "/contents/generations/tasks";
 const referenceMode = options.mode === "reference" || videos.length > 0 || audios.length > 0;
+// Workspace files (asset://images/... or asset://media/...) are converted before sending; any other asset:// is an Ark asset ID and is passed through as is.
+const isProviderAsset = (url) => url.startsWith("asset:") && !/^asset:\/\/(images|media)\//.test(url);
 const content = [{
     type: "text",
     text: prompt,
@@ -35,7 +37,7 @@ for (const [index, image] of images.entries()) {
     content.push({
         type: "image_url",
         image_url: {
-            url: image.startsWith("asset:") ? image
+            url: isProviderAsset(image) ? image
                 : /^https?:/.test(image) ? await utils.toPublicUrl(image) : await utils.toDataUrl(image),
         },
         role: referenceMode ? "reference_image" : index === 0 ? "first_frame" : "last_frame",
@@ -45,7 +47,7 @@ for (const video of videos) {
     content.push({
         type: "video_url",
         video_url: {
-            url: video.startsWith("asset:") ? video : await utils.toPublicUrl(video),
+            url: isProviderAsset(video) ? video : await utils.toPublicUrl(video),
         },
         role: "reference_video",
     });
@@ -54,7 +56,7 @@ for (const audio of audios) {
     content.push({
         type: "audio_url",
         audio_url: {
-            url: audio.startsWith("asset:") ? audio
+            url: isProviderAsset(audio) ? audio
                 : /^https?:/.test(audio) ? await utils.toPublicUrl(audio) : await utils.toDataUrl(audio),
         },
         role: "reference_audio",

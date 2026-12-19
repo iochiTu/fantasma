@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type Compon
 import { Popover, PopoverContent, PopoverTrigger } from "@infinite-canvas/plugin-sdk/ui/popover";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { ListEmpty } from "@workbench/components/ui/list-empty";
+import { FadeContent } from "@workbench/components/ui/react-bits";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { SidePanelSearch } from "./search";
@@ -14,6 +15,7 @@ import { assetKindLabels } from "@workbench/constant/labels";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
 import { toCanvasAssetInput } from "@workbench/lib/asset-utils";
 import { runPluginCallback } from "@workbench/lib/plugins/runtime";
+import { normalizeMediaFile } from "@workbench/lib/media-source";
 import { saveMediaAsset } from "@workbench/services/asset-upload";
 import { getImagePreviewRevision, loadImagePreview, previewUrlFor, subscribeImagePreviews } from "@workbench/services/image-storage";
 import { useAssetStore, type Asset } from "@workbench/stores/use-asset-store";
@@ -62,8 +64,9 @@ export function CanvasAssetsTab({ ctx, view }: ComponentProps<PluginCanvasSideTa
         try {
             const added = await runPluginCallback(ctx, "builtin:assets", "upload", async () => {
                 let count = 0;
-                for (const file of files) {
+                for (const rawFile of files) {
                     ctx.signal.throwIfAborted();
+                    const file = normalizeMediaFile(rawFile);
                     const kind = file.type.startsWith("image/") ? "image" : file.type.startsWith("video/") ? "video" : file.type.startsWith("audio/") ? "audio" : null;
                     if (!kind) continue;
                     await saveMediaAsset(file, kind, { title: file.name || assetKindLabels[kind], folderId: folderId === allAssetsFolderId ? undefined : folderId }, ctx.signal);
@@ -104,15 +107,17 @@ export function CanvasAssetsTab({ ctx, view }: ComponentProps<PluginCanvasSideTa
                     <button type="button" aria-current={folder.id === folderId ? "page" : undefined} className="max-w-28 truncate transition hover:opacity-100" onClick={() => openFolder(folder.id)}>{folder.name}</button>
                 </span>)}
             </div> : null}
-            {currentFolders.length ? <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-2 px-1 pb-2 pt-1">{currentFolders.map((folder) => <button key={folder.id} type="button" onClick={() => openFolder(folder.id)} className="relative flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-xl border p-2 text-center transition hover:-translate-y-0.5 hover:shadow-lg" style={{ borderColor: theme.node.stroke, background: theme.node.panel, color: theme.node.text }}>
-                <span className="absolute right-2 top-1.5 text-[11px] opacity-50">{t("assets.items", { count: counts.get(folder.id) ?? 0 })}</span><Folder className="size-5 opacity-60" /><span className="w-full truncate text-xs font-semibold">{folder.name}</span>
-            </button>)}</div> : null}
-            {filtered.length ? <div className="grid grid-cols-2 gap-2 px-1 pb-2 pt-1">{filtered.map((asset) => <AssetCard key={asset.id} asset={asset} onInsert={() => void insertAsset(asset)} onRemove={() => {
-                if (ctx.signal.aborted) return;
-                removeAsset(asset.id);
-                toast.success(t("assets.side.removed"), workbenchMessageOptions.success);
-            }} />)}</div> : null}
-            {!currentFolders.length && !filtered.length ? <ListEmpty text={query ? t("assets.noAssetsFound") : folderId === allAssetsFolderId ? t("assets.side.empty") : t("assets.picker.emptyFolder")} className="pt-16" /> : null}
+            <FadeContent key={folderId} y={5} duration={0.18}>
+                {currentFolders.length ? <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-2 px-1 pb-2 pt-1">{currentFolders.map((folder) => <button key={folder.id} type="button" onClick={() => openFolder(folder.id)} className="relative flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-xl border p-2 text-center transition-[transform,background-color] duration-150 hover:-translate-y-0.5 active:scale-[0.98]" style={{ borderColor: theme.node.stroke, background: theme.node.panel, color: theme.node.text }}>
+                    <span className="absolute right-2 top-1.5 text-[11px] opacity-50">{t("assets.items", { count: counts.get(folder.id) ?? 0 })}</span><Folder className="size-5 opacity-60" /><span className="w-full truncate text-xs font-semibold">{folder.name}</span>
+                </button>)}</div> : null}
+                {filtered.length ? <div className="grid grid-cols-2 gap-2 px-1 pb-2 pt-1">{filtered.map((asset) => <AssetCard key={asset.id} asset={asset} onInsert={() => void insertAsset(asset)} onRemove={() => {
+                    if (ctx.signal.aborted) return;
+                    removeAsset(asset.id);
+                    toast.success(t("assets.side.removed"), workbenchMessageOptions.success);
+                }} />)}</div> : null}
+                {!currentFolders.length && !filtered.length ? <ListEmpty text={query ? t("assets.noAssetsFound") : folderId === allAssetsFolderId ? t("assets.side.empty") : t("assets.picker.emptyFolder")} className="pt-16" /> : null}
+            </FadeContent>
         </div>
     </div>;
 }

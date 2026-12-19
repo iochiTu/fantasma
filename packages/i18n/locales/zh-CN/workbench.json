@@ -76,8 +76,8 @@
     "defaultVideoModel": "默认视频模型",
     "defaultTextModel": "默认文本模型",
     "defaultAudioModel": "默认音频模型",
-    "generationOptions": "生成可选项",
-    "generationOptionsHelp": "决定创作页和画布参数弹窗里出现哪些选项；具体使用哪一个仍在参数弹窗里选择。点击标签即可添加或移除，至少保留一个。",
+    "generationOptions": "生成参数与默认值",
+    "generationOptionsHelp": "决定创作页和画布新建节点的可选项与默认参数。点击标签添加或移除，至少保留一个；可在右侧选择默认值。",
     "qualityNamePlaceholder": "中文名（如 超高）",
     "namePlaceholder": "名称（可选）",
     "canvasInteraction": "画布与交互",
@@ -101,7 +101,13 @@
       "audioVoice": "值（如 luna）",
       "audioFormat": "值（如 m4a）",
       "audioSpeed": "值（如 2）"
-    }
+    },
+    "thumbnails": "生成图片缩略图",
+    "thumbnailsHelp": "开启后，新生成或导入的图片会额外生成缩略图以减轻画布渲染压力；关闭时直接渲染原图，仅影响之后新增的图片。",
+    "defaultFor": "{{label}}默认值",
+    "defaultTag": "默认",
+    "currentDefaultKeepOne": "当前默认（至少保留一个可选项）",
+    "currentDefaultClickToRemove": "当前默认，点击移除"
   },
   "greeting": {
     "lateNight": "夜深了",
@@ -924,7 +930,7 @@
       "wheel": "滚轮",
       "zoomSlider": "缩放滑杆",
       "click": "点击",
-      "dropMedia": "拖入图片/视频/音频"
+      "dropFile": "拖入文件"
     },
     "actions": {
       "pan": "临时切换选择 / 移动",
@@ -940,7 +946,13 @@
       "redo": "重做",
       "delete": "删除选中",
       "escape": "取消选择并关闭浮层",
-      "upload": "上传到画布"
+      "upload": "上传图片 / 视频 / 音频",
+      "snapOff": "拖动时关闭对齐吸附"
+    },
+    "groups": {
+      "view": "画布与视图",
+      "edit": "选择与编辑",
+      "history": "复制、分组与历史"
     }
   },
   "nodeInfo": {
@@ -3389,5 +3401,9 @@
         "description": "POST /v1/videos/generations\n查询：GET /v1/videos/{request_id}\n支持文生、单张首帧、多图参考；不支持尾帧、视频或音频素材。声音与水印由服务决定。"
       }
     }
+  },
+  "canvasMedia": {
+    "onlyMedia": "仅支持导入图片、视频或音频文件",
+    "skipped_other": "已跳过 {{count}} 个不支持的文件"
   }
 }

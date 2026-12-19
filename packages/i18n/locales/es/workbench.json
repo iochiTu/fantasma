@@ -76,8 +76,8 @@
     "defaultVideoModel": "Modelo de video predeterminado",
     "defaultTextModel": "Modelo de texto predeterminado",
     "defaultAudioModel": "Modelo de audio predeterminado",
-    "generationOptions": "Opciones de generación",
-    "generationOptionsHelp": "Elige qué opciones aparecen en las ventanas de parámetros de la página Crear y del lienzo. El valor lo sigues eligiendo en la ventana. Haz clic en una etiqueta para agregarla o quitarla; debe quedar al menos una.",
+    "generationOptions": "Opciones de generación y valores predeterminados",
+    "generationOptionsHelp": "Elige qué opciones ofrecen la página Crear y los nodos nuevos del lienzo, y con qué valor empiezan. Haz clic en una etiqueta para agregarla o quitarla (debe quedar al menos una) y elige el valor predeterminado a la derecha.",
     "qualityNamePlaceholder": "Nombre visible (p. ej., Ultra)",
     "namePlaceholder": "Nombre (opcional)",
     "canvasInteraction": "Lienzo e interacción",
@@ -101,7 +101,13 @@
       "audioVoice": "Valor (p. ej., luna)",
       "audioFormat": "Valor (p. ej., m4a)",
       "audioSpeed": "Valor (p. ej., 2)"
-    }
+    },
+    "thumbnails": "Crear miniaturas de imágenes",
+    "thumbnailsHelp": "Si está activado, las imágenes que generes o importes a partir de ahora también tendrán una miniatura, lo que aligera el lienzo. Si está desactivado, el lienzo muestra la imagen original. Solo afecta a las imágenes nuevas.",
+    "defaultFor": "Valor predeterminado de {{label}}",
+    "defaultTag": "Predeterminado",
+    "currentDefaultKeepOne": "Predeterminado actual (conserva al menos una opción)",
+    "currentDefaultClickToRemove": "Predeterminado actual. Haz clic para quitar"
   },
   "greeting": {
     "lateNight": "Ya es tarde",
@@ -953,7 +959,7 @@
       "wheel": "Rueda del mouse",
       "zoomSlider": "Control de zoom",
       "click": "Clic",
-      "dropMedia": "Soltar imagen/video/audio"
+      "dropFile": "Soltar archivos"
     },
     "actions": {
       "pan": "Alternar seleccionar / mover mientras se mantiene presionado",
@@ -969,7 +975,13 @@
       "redo": "Rehacer",
       "delete": "Eliminar selección",
       "escape": "Borrar la selección y cerrar ventanas emergentes",
-      "upload": "Subir al lienzo"
+      "upload": "Subir imágenes, videos o audio",
+      "snapOff": "Desactivar el ajuste de alineación al arrastrar"
+    },
+    "groups": {
+      "view": "Lienzo y vista",
+      "edit": "Selección y edición",
+      "history": "Copiar, grupos e historial"
     }
   },
   "nodeInfo": {
@@ -3469,5 +3481,10 @@
         "description": "POST /v1/videos/generations\nConsultar: GET /v1/videos/{request_id}\nAdmite texto a vídeo, un primer fotograma y referencia de varias imágenes; no admite último fotograma ni material de vídeo o audio. El sonido y la marca de agua dependen del servicio."
       }
     }
+  },
+  "canvasMedia": {
+    "onlyMedia": "Solo se pueden importar archivos de imagen, video y audio.",
+    "skipped_one": "Se omitió {{count}} archivo no compatible.",
+    "skipped_other": "Se omitieron {{count}} archivos no compatibles."
   }
 }

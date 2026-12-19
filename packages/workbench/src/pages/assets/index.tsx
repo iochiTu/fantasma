@@ -10,6 +10,8 @@ import { Button as AssetButton } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { ListEmpty } from "@workbench/components/ui/list-empty";
+import { AnimatePresence, motion } from "motion/react";
+import { FadeContent, MOTION_EASE, MOTION_POPOVER_SPRING, Skeleton } from "@workbench/components/ui/react-bits";
 import { AssetEditor } from "./asset-editor";
 import { AssetDialog } from "./asset-dialog";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
@@ -22,6 +24,7 @@ import { getImagePreviewRevision, loadImagePreview, readImageBlob, subscribeImag
 import { assetCoverUrl, flushAssetWrites, useAssetStore, type Asset, type AssetFolder, type AssetKind } from "@workbench/stores/use-asset-store";
 import { exportAssets, importAssetPackage } from "./asset-transfer";
 import { StorageError } from "@infinite-canvas/shared/storage-data";
+import { normalizeMediaFile } from "@workbench/lib/media-source";
 import { saveMediaAsset } from "@workbench/services/asset-upload";
 import { defaultAssetFolderId } from "@infinite-canvas/shared/sync-records";
 import { AssetFolderMoveDialog, AssetFolderNameDialog, type AssetMoveTarget } from "./asset-folder-dialogs";
@@ -227,7 +230,8 @@ export default function AssetsPage() {
         const folderId = currentFolder === allAssetsFolderId ? defaultAssetFolderId : currentFolder;
         let count = 0;
         try {
-            for (const file of files) {
+            for (const rawFile of files) {
+                const file = normalizeMediaFile(rawFile);
                 const kind = file.type.startsWith("image/") ? "image" as const : file.type.startsWith("video/") ? "video" as const : file.type.startsWith("audio/") ? "audio" as const : null;
                 if (!kind) continue;
                 await saveMediaAsset(file, kind, { title: file.name, source: translate("workbench:assetSources.imported"), folderId }, signal);
@@ -391,16 +395,20 @@ export default function AssetsPage() {
                             </span>)}
                         </div> : null}
 
-                        {selecting ? <div className="asset-batch-bar">
-                            <span className="text-sm">{t("assets.selectedCount", { count: selected.size })}</span>
-                            <AssetButton type="button" variant="outline" size="sm" disabled={!selected.size} onClick={() => setMoving({ kind: "assets", assets: selectedAssets })}><MoveRight className="size-3.5" />{t("assets.moveTo")}</AssetButton>
-                            <AssetButton type="button" variant="outline" size="sm" className="asset-delete" disabled={!selected.size} onClick={() => setBatchDeletion(true)}><Trash2 className="size-3.5" />{t("common:actions.delete")}</AssetButton>
-                            <AssetButton type="button" variant="outline" size="sm" disabled={!filteredAssets.length} onClick={toggleSelectAll}>{allFilteredSelected ? t("assets.deselectAll") : t("assets.selectAll")}</AssetButton>
-                            <AssetButton type="button" variant="outline" size="sm" disabled={!selected.size} onClick={() => void exportSelectedAssets()}><Download className="size-3.5" />{t("assets.export")}</AssetButton>
-                            <button type="button" className="asset-breadcrumb ml-auto" onClick={stopSelecting}>{t("common:actions.cancel")}</button>
-                        </div> : null}
+                        <AnimatePresence initial={false}>
+                            {selecting ? <motion.div initial={{ opacity: 0, height: 0, y: -4 }} animate={{ opacity: 1, height: "auto", y: 0 }} exit={{ opacity: 0, height: 0, y: -4 }} transition={{ duration: 0.18, ease: MOTION_EASE }} className="overflow-hidden">
+                                <div className="asset-batch-bar">
+                                    <span className="text-sm">{t("assets.selectedCount", { count: selected.size })}</span>
+                                    <AssetButton type="button" variant="outline" size="sm" disabled={!selected.size} onClick={() => setMoving({ kind: "assets", assets: selectedAssets })}><MoveRight className="size-3.5" />{t("assets.moveTo")}</AssetButton>
+                                    <AssetButton type="button" variant="outline" size="sm" className="asset-delete" disabled={!selected.size} onClick={() => setBatchDeletion(true)}><Trash2 className="size-3.5" />{t("common:actions.delete")}</AssetButton>
+                                    <AssetButton type="button" variant="outline" size="sm" disabled={!filteredAssets.length} onClick={toggleSelectAll}>{allFilteredSelected ? t("assets.deselectAll") : t("assets.selectAll")}</AssetButton>
+                                    <AssetButton type="button" variant="outline" size="sm" disabled={!selected.size} onClick={() => void exportSelectedAssets()}><Download className="size-3.5" />{t("assets.export")}</AssetButton>
+                                    <button type="button" className="asset-breadcrumb ml-auto" onClick={stopSelecting}>{t("common:actions.cancel")}</button>
+                                </div>
+                            </motion.div> : null}
+                        </AnimatePresence>
 
-                        <div className="mt-6 flex flex-col gap-5">
+                        <FadeContent key={currentFolder} y={5} duration={0.18} className="mt-6 flex flex-col gap-5">
                             {visibleFolders.length ? <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
                                 {visibleFolders.map((folder) => <FolderCard key={folder.id} folder={folder} count={folderCounts.get(folder.id) ?? 0}
                                     age={folderAge(validAssets, folders, folder)}
@@ -423,7 +431,7 @@ export default function AssetsPage() {
                             </p> : null}
 
                             {hasMoreAssets ? <div ref={loadMoreRef} aria-hidden className="h-8" /> : null}
-                        </div>
+                        </FadeContent>
                     </div>
                 </main>
             </AssetContextMenuView>
@@ -560,9 +568,9 @@ function AssetDetailDialog({ asset, onClose, onCopy, onDownload }: { asset: Asse
             : `${asset.data.width} × ${asset.data.height} · ${formatBytes(asset.data.bytes)} · ${asset.data.mimeType}`;
     return <Dialog.Root open={Boolean(asset)} onOpenChange={(open) => { if (!open) onClose(); }}>
         <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 z-[1000] bg-black/45" />
+            <Dialog.Overlay className="fixed inset-0 z-[1000] bg-black/45 duration-200 ease-out motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0" />
             <Dialog.Content aria-describedby={undefined}
-                className="asset-detail workbench-dialog fixed top-1/2 left-1/2 z-[1000] w-[calc(100%-24px)] max-w-[760px] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-(--workbench-elevated-panel) p-5 text-(--workbench-elevated-text) outline-none">
+                className="asset-detail workbench-dialog fixed top-1/2 left-1/2 z-[1000] w-[calc(100%-24px)] max-w-[760px] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-(--workbench-elevated-panel) p-5 text-(--workbench-elevated-text) outline-none duration-200 ease-out motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-95 motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=closed]:zoom-out-95">
                 <Dialog.Close aria-label={translate("common:actions.close")} className="absolute right-3 top-3 grid size-8 place-items-center rounded text-current/50 hover:bg-muted hover:text-current"><X aria-hidden className="size-5" /></Dialog.Close>
                 {asset ? <div className="flex h-[min(520px,68vh)] flex-col gap-3">
                     <Dialog.Title className="shrink-0 pr-8 text-base font-semibold">{asset.title}</Dialog.Title>
@@ -570,7 +578,7 @@ function AssetDetailDialog({ asset, onClose, onCopy, onDownload }: { asset: Asse
                         {asset.kind === "image" ? (
                             originalUrl ? <img src={originalUrl} alt={asset.title} className="mx-auto block max-h-full max-w-full object-contain" />
                                 : originalError ? <div className="grid min-h-48 place-items-center text-sm text-stone-400">{translate("workbench:assets.originalFailed")}</div>
-                                    : <div className="grid min-h-48 place-items-center text-sm text-stone-400">{translate("workbench:assets.originalLoading")}</div>
+                                    : <Skeleton role="status" aria-label={translate("workbench:assets.originalLoading")} className="size-full rounded-none bg-white/10" />
                         ) : asset.kind === "video" ? (
                             <MediaPlayer key={asset.id} source={{ kind: "video", storageKey: asset.data.storageKey, url: asset.data.url }} className="max-h-full w-full" />
                         ) : asset.kind === "audio" ? (
@@ -619,7 +627,7 @@ function ActionsMenu({ title, items }: { title: string; items: ContextMenuItem[]
                 <button type="button" className="asset-card-more" aria-label={translate("workbench:assets.actionsFor", { title })}><MoreHorizontal aria-hidden className="size-4" /></button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
-                <DropdownMenu.Content align="end" sideOffset={4} className="asset-folder-menu">
+                <DropdownMenu.Content align="end" sideOffset={4} className="asset-folder-menu origin-(--radix-dropdown-menu-content-transform-origin) duration-150 ease-out motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-95 motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=closed]:zoom-out-95">
                     <MenuItems items={items} />
                 </DropdownMenu.Content>
             </DropdownMenu.Portal>
@@ -642,7 +650,7 @@ function AssetContextMenuView({ items, children }: { items: ContextMenuItem[]; c
             {children}
         </ContextMenu.Trigger>
         <ContextMenu.Portal>
-            <ContextMenu.Content className="asset-folder-menu" collisionPadding={8}>
+            <ContextMenu.Content className="asset-folder-menu origin-(--radix-context-menu-content-transform-origin) duration-150 ease-out motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-95 motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=closed]:zoom-out-95" collisionPadding={8}>
                 <MenuItems items={items} context />
             </ContextMenu.Content>
         </ContextMenu.Portal>

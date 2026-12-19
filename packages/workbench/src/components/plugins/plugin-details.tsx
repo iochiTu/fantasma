@@ -3,6 +3,7 @@ import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { useTranslation } from "react-i18next";
 import { pluginDisplayText, pluginDisplayVersion, type InstalledPlugin } from "@infinite-canvas/shared/plugins";
 import { readPluginAsset } from "@workbench/lib/plugins/manager";
+import { Skeleton } from "@workbench/components/ui/react-bits";
 
 import "./plugin-readme.css";
 
@@ -36,7 +37,18 @@ export function PluginDetails({ record }: { record: InstalledPlugin }) {
         </dl>
         {failed ? <div role="alert" className="flex items-center gap-3 text-sm"><span>{t("pluginView.readmeFailed")}</span><Button variant="outline" size="sm" onClick={() => setRetry((value) => value + 1)}>{t("common:actions.retry")}</Button></div>
             : !pkg.infiniteCanvas.readme ? null
-            : content === undefined ? <p role="status" className="py-8 text-sm text-muted-foreground">{t("pluginView.readmeLoading")}</p>
-            : <Suspense fallback={<p role="status" className="py-8 text-sm text-muted-foreground">{t("pluginView.readmeLoading")}</p>}><Streamdown mode="static" skipHtml className="plugin-readme" controls={false} lineNumbers={false}>{content}</Streamdown></Suspense>}
+            : content === undefined ? <ReadmeSkeleton />
+            : <Suspense fallback={<ReadmeSkeleton />}><Streamdown mode="static" skipHtml className="plugin-readme" controls={false} lineNumbers={false}>{content}</Streamdown></Suspense>}
+    </div>;
+}
+
+function ReadmeSkeleton() {
+    const { t } = useTranslation("workbench");
+    return <div role="status" aria-label={t("pluginView.readmeLoading")} className="space-y-3 py-4">
+        <Skeleton className="h-5 w-1/3 rounded" />
+        <Skeleton className="h-4 w-full rounded" />
+        <Skeleton className="h-4 w-11/12 rounded" />
+        <Skeleton className="h-4 w-4/5 rounded" />
+        <Skeleton className="mt-4 h-24 w-full rounded-xl" />
     </div>;
 }

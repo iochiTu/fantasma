@@ -76,8 +76,8 @@
     "defaultVideoModel": "Default video model",
     "defaultTextModel": "Default text model",
     "defaultAudioModel": "Default audio model",
-    "generationOptions": "Generation options",
-    "generationOptionsHelp": "Choose which options appear in the parameter pop-ups on the Create page and the canvas. You still pick the value in the pop-up. Click a tag to add or remove it; at least one must stay.",
+    "generationOptions": "Generation options and defaults",
+    "generationOptionsHelp": "Choose which options Create and new canvas nodes offer, and the value they start with. Click a tag to add or remove it (keep at least one), and pick the default on the right.",
     "qualityNamePlaceholder": "Display name (e.g. Ultra)",
     "namePlaceholder": "Name (optional)",
     "canvasInteraction": "Canvas and interaction",
@@ -101,7 +101,13 @@
       "audioVoice": "Value (e.g. luna)",
       "audioFormat": "Value (e.g. m4a)",
       "audioSpeed": "Value (e.g. 2)"
-    }
+    },
+    "thumbnails": "Make image thumbnails",
+    "thumbnailsHelp": "When on, newly generated or imported images also get a thumbnail, which makes the canvas lighter to draw. When off, the canvas shows the original image. Only images added from now on are affected.",
+    "defaultFor": "Default for {{label}}",
+    "defaultTag": "Default",
+    "currentDefaultKeepOne": "Current default (keep at least one option)",
+    "currentDefaultClickToRemove": "Current default. Click to remove"
   },
   "greeting": {
     "lateNight": "It's late",
@@ -953,7 +959,7 @@
       "wheel": "Scroll wheel",
       "zoomSlider": "Zoom slider",
       "click": "Click",
-      "dropMedia": "Drop image/video/audio"
+      "dropFile": "Drop files"
     },
     "actions": {
       "pan": "Switch select / move while held",
@@ -969,7 +975,13 @@
       "redo": "Redo",
       "delete": "Delete selection",
       "escape": "Clear selection and close popovers",
-      "upload": "Upload to canvas"
+      "upload": "Upload images, videos or audio",
+      "snapOff": "Turn off alignment snapping while dragging"
+    },
+    "groups": {
+      "view": "Canvas and view",
+      "edit": "Select and edit",
+      "history": "Copy, groups and history"
     }
   },
   "nodeInfo": {
@@ -3469,5 +3481,10 @@
         "description": "POST /v1/videos/generations\nCheck: GET /v1/videos/{request_id}\nSupports text-to-video, a single first frame and multi-image reference; no last frame, video or audio media. Sound and watermark are up to the service."
       }
     }
+  },
+  "canvasMedia": {
+    "onlyMedia": "Only image, video and audio files can be imported.",
+    "skipped_one": "Skipped {{count}} unsupported file.",
+    "skipped_other": "Skipped {{count}} unsupported files."
   }
 }

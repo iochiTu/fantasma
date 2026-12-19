@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
+import { SpotlightCard } from "@workbench/components/ui/react-bits";
 import type { CreateSession } from "@workbench/services/create/logs";
 
 export function SessionCard({ session, selected, onToggle, onRename, onDelete }: {
@@ -33,7 +34,7 @@ export function SessionCard({ session, selected, onToggle, onRename, onDelete }:
         setSaving(false);
     };
 
-    return <article className="group flex min-h-44 cursor-pointer flex-col justify-between rounded-2xl bg-[#f1eee8] p-5 transition hover:bg-[#ebe6dc] dark:bg-white/5 dark:hover:bg-white/10" onClick={open}>
+    return <SpotlightCard className="group flex min-h-44 cursor-pointer flex-col justify-between rounded-2xl bg-[#f1eee8] p-5 transition-[transform,background-color] duration-200 hover:-translate-y-0.5 hover:bg-[#ebe6dc] dark:bg-white/5 dark:hover:bg-white/10" onClick={open}>
         <div className="flex items-start gap-3">
             <input
                 type="checkbox"
@@ -64,7 +65,7 @@ export function SessionCard({ session, selected, onToggle, onRename, onDelete }:
                 </>}
             </div>
         </div>
-    </article>;
+    </SpotlightCard>;
 }
 
 function formatTime(value: number, locale: string) {

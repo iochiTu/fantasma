@@ -13,6 +13,16 @@
 + [Changed] Los plugins vienen de la fuente de plugins de Fantasmai y muestran sus nombres, guías y ajustes en tu idioma.
 + [Changed] Con Fantasmai Cloud, la generación usa solo modelos de Fantasmai: tus propios canales, claves de API e instalaciones de plugins quedan desactivados.
 
+## v1.1.0 - 2026-12-19
+
++ [Added] Al arrastrar nodos en el lienzo, se alinean con los nodos cercanos y aparecen guías. Mantén Alt al arrastrar para desactivarlo.
++ [Added] Con tus propias claves de API, Configuración → Preferencias define el valor predeterminado de cada opción de generación, que usan los nodos nuevos del lienzo y la página Crear.
++ [Changed] El lienzo muestra las imágenes originales. Configuración → Preferencias → Crear miniaturas de imágenes (desactivado por defecto) vuelve a crear miniaturas para las imágenes que agregues después.
++ [Changed] Animaciones más fluidas, marcadores de carga, barras de desplazamiento más finas y un cuadro de atajos de teclado más claro.
++ [Fixed] Cambiar de nodo o cerrar el panel de prompt mientras se genera o reintenta ya no lo cancela.
++ [Fixed] Regenerar o reintentar una imagen ya no la envía como su propia referencia, y se reconocen los archivos soltados sin tipo de archivo.
++ [Fixed] Con tus propias claves de API, funcionan las direcciones de canal que ya terminan en una versión (como `/api/v3` de Volcano Ark), y Seedance acepta imágenes, videos y audio del lienzo como referencias.
+
 ## v1.0.0 - 2026-11-24
 
 + [Changed] Fantasmai está basado en Infinite Canvas 1.0.0: la versión web y la local son productos separados, organizados en Inicio, Crear, Lienzo, Recursos e Inspiración.

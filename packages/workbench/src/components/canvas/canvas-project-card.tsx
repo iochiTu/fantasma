@@ -5,6 +5,7 @@ import { formatDate } from "@fantasmai/i18n";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
+import { SpotlightCard } from "@workbench/components/ui/react-bits";
 
 import { useCanvasStore, type CanvasProject } from "@workbench/stores/canvas/use-canvas-store";
 import { useCanvasUiStore } from "@workbench/stores/canvas/use-canvas-ui-store";
@@ -59,7 +60,10 @@ export function CanvasProjectCard({ project }: { project: CanvasProject }) {
     };
 
     return (
-        <article className="group flex min-h-44 cursor-pointer flex-col justify-between rounded-2xl bg-[#f1eee8] p-5 transition hover:bg-[#ebe6dc] dark:bg-white/5 dark:hover:bg-white/10" onClick={() => !editing && open()}>
+        <SpotlightCard
+            className="group flex min-h-44 cursor-pointer flex-col justify-between rounded-2xl bg-[#f1eee8] p-5 transition-[transform,background-color] duration-200 hover:-translate-y-0.5 hover:bg-[#ebe6dc] dark:bg-white/5 dark:hover:bg-white/10"
+            onClick={() => !editing && open()}
+        >
             <div className="flex items-start gap-3">
                 <input
                     type="checkbox"
@@ -106,6 +110,6 @@ export function CanvasProjectCard({ project }: { project: CanvasProject }) {
                     )}
                 </div>
             </div>
-        </article>
+        </SpotlightCard>
     );
 }

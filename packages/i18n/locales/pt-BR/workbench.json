@@ -76,8 +76,8 @@
     "defaultVideoModel": "Modelo de vídeo padrão",
     "defaultTextModel": "Modelo de texto padrão",
     "defaultAudioModel": "Modelo de áudio padrão",
-    "generationOptions": "Opções de geração",
-    "generationOptionsHelp": "Escolha quais opções aparecem nos pop-ups de parâmetros da página Criar e da tela. O valor continua sendo escolhido no pop-up. Clique em uma etiqueta para adicioná-la ou removê-la; pelo menos uma precisa ficar.",
+    "generationOptions": "Opções de geração e padrões",
+    "generationOptionsHelp": "Escolha quais opções a página Criar e os novos nós da tela oferecem e com qual valor começam. Clique em uma etiqueta para adicioná-la ou removê-la (pelo menos uma precisa ficar) e escolha o padrão à direita.",
     "qualityNamePlaceholder": "Nome de exibição (ex.: Ultra)",
     "namePlaceholder": "Nome (opcional)",
     "canvasInteraction": "Tela e interação",
@@ -101,7 +101,13 @@
       "audioVoice": "Valor (ex.: luna)",
       "audioFormat": "Valor (ex.: m4a)",
       "audioSpeed": "Valor (ex.: 2)"
-    }
+    },
+    "thumbnails": "Criar miniaturas das imagens",
+    "thumbnailsHelp": "Quando ativado, as imagens geradas ou importadas a partir de agora também ganham uma miniatura, o que deixa a tela mais leve. Quando desativado, a tela mostra a imagem original. Só afeta as imagens novas.",
+    "defaultFor": "Padrão de {{label}}",
+    "defaultTag": "Padrão",
+    "currentDefaultKeepOne": "Padrão atual (mantenha pelo menos uma opção)",
+    "currentDefaultClickToRemove": "Padrão atual. Clique para remover"
   },
   "greeting": {
     "lateNight": "Já está tarde",
@@ -953,7 +959,7 @@
       "wheel": "Roda do mouse",
       "zoomSlider": "Controle de zoom",
       "click": "Clique",
-      "dropMedia": "Soltar imagem/vídeo/áudio"
+      "dropFile": "Soltar arquivos"
     },
     "actions": {
       "pan": "Alternar entre selecionar / mover enquanto pressionado",
@@ -969,7 +975,13 @@
       "redo": "Refazer",
       "delete": "Excluir seleção",
       "escape": "Limpar a seleção e fechar pop-ups",
-      "upload": "Enviar para a tela"
+      "upload": "Enviar imagens, vídeos ou áudio",
+      "snapOff": "Desativar o alinhamento automático ao arrastar"
+    },
+    "groups": {
+      "view": "Tela e visualização",
+      "edit": "Seleção e edição",
+      "history": "Copiar, grupos e histórico"
     }
   },
   "nodeInfo": {
@@ -3469,5 +3481,10 @@
         "description": "POST /v1/videos/generations\nConsultar: GET /v1/videos/{request_id}\nAceita texto para vídeo, um primeiro quadro e referência com várias imagens; não aceita último quadro nem material de vídeo ou áudio. Som e marca d'água dependem do serviço."
       }
     }
+  },
+  "canvasMedia": {
+    "onlyMedia": "Só é possível importar arquivos de imagem, vídeo e áudio.",
+    "skipped_one": "{{count}} arquivo incompatível foi ignorado.",
+    "skipped_other": "{{count}} arquivos incompatíveis foram ignorados."
   }
 }
