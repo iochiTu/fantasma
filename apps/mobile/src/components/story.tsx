@@ -23,7 +23,7 @@ export const STYLE_PRESETS = [
 
 export type IdeaValues = { idea: string; targetSec: number; aspect: AspectRatio; preset: string };
 
-export const DEFAULT_IDEA: IdeaValues = { idea: "", targetSec: 180, aspect: "16:9", preset: "cinematic" };
+export const DEFAULT_IDEA: IdeaValues = { idea: "", targetSec: 60, aspect: "9:16", preset: "cinematic" };
 
 /** "Step 2 of 5", a progress bar and selectable steps and the step's name. */
 export function StepHeader({ step, onSelect }: { step: number; onSelect?: (index: number) => void }) {

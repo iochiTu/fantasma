@@ -9,6 +9,14 @@
     "editPrompt": "编辑提示词",
     "video": "视频",
     "openEditor": "打开编辑器",
+    "startShort": "创作短视频",
+    "startImage": "创作图片",
+    "agentsHint": "一键复制 MCP 地址与 Codex、Claude、ChatGPT 专用提示词",
+    "howItWorks": {
+      "step1": "写创意",
+      "step2": "改分镜",
+      "step3": "竖屏成片"
+    },
     "replaceHint": "要将已编辑的提示词替换为这个场景吗？",
     "title": "今天想创作什么？",
     "image": {
@@ -172,7 +180,28 @@
     "caption_drama": "短剧高亮",
     "caption_classic": "极简清晰",
     "watermarkPlaceholder": "频道水印（例如 @你的账号名）",
-    "safeZone": "9:16 安全区参考线"
+    "safeZone": "9:16 安全区参考线",
+    "captionPreviewSample": "没人知道咖啡师的真实身份",
+    "copyPostCaption": "复制发布文案",
+    "postCaptionCopied": "文案已复制",
+    "status": {
+      "draft": "待生成",
+      "making": "生成中",
+      "ready": "已就绪",
+      "failed": "失败"
+    },
+    "retention": {
+      "title": "完播节奏诊断",
+      "allGood": "开头钩子、节奏与动态字幕都已就绪，适合发往抖音/TikTok/Reels。",
+      "fixCaptions": "开启爆款跳动字幕",
+      "issues": {
+        "missingHook": "第 1 镜建议填写简短吸睛的开头字幕，抓住黄金前 3 秒。",
+        "longHook": "建议将第 1 镜控制在 5 秒内并精简台词，降低划走率。",
+        "fastPace": "有分镜台词过长，超出当前镜头时长下观众舒适的阅读速度。",
+        "duration": "建议成片总时长控制在 15–60 秒之间，更利于提升完播率。",
+        "staticCaptions": "开启逐字动态字幕（爆款跳动 / 卡拉OK扫色 / 短剧高亮）有助于提升留存。"
+      }
+    }
   },
   "story": {
     "title": "故事",
@@ -415,6 +444,7 @@
     "title": "项目",
     "empty": "还没有项目",
     "emptyHint": "在网页或手机上创建的项目都会显示在这里。",
+    "newShort": "新建短视频",
     "newStory": "新故事",
     "edited": "{{when}}编辑",
     "searchPlaceholder": "搜索项目"
@@ -468,7 +498,24 @@
       "copyPrompt": "复制智能体专用提示词",
       "copyMcpUrl": "复制 MCP 地址",
       "copied": "已复制！",
-      "promptTemplate": "请连接 Fantasmai MCP（{{mcpUrl}}），帮我制作一条 30 秒的 9:16 TikTok / Reels 竖屏短剧，讲述低调咖啡师其实是公司新任老板的反转故事。请完成分镜剧本、生成画面与配音、添加醒目字幕并在服务端导出 MP4，最后返回下载链接和发布文案。"
+      "presets": {
+        "drama": {
+          "label": "30秒竖屏短剧",
+          "prompt": "请连接 Fantasmai MCP（{{mcpUrl}}），帮我制作一条 30 秒的 9:16 TikTok / Reels 竖屏短剧，题材为「看似普通的咖啡店店员其实是集团新来的继承人，当场打脸傲慢 VIP 顾客」。请自动写好剧本和分镜、生成角色连贯的画面与地道配音、添加醒目易读的字幕，并在服务端合成 MP4 后把下载链接和适合直接发布的标题文案、话题标签发给我。"
+        },
+        "season": {
+          "label": "三集连载短剧",
+          "prompt": "请连接 Fantasmai MCP（{{mcpUrl}}），使用 create_story（在第 1→2→3 集间传入 previousStoryId 继承角色与场景）为我制作一部 3 集连载 9:16 竖屏短剧。先锁定主角形象设定表，配好逐字跳动字幕（captionStyle.animation: \"pop\"），第 1、2 集结尾留强悬念反转，全部在服务端合成为 MP4 并返回 3 个下载链接和对应发布文案。"
+        },
+        "storytime": {
+          "label": "故事口播短片",
+          "prompt": "请连接 Fantasmai MCP（{{mcpUrl}}），制作一条 30 秒的 9:16 竖屏旁白短片，讲一家只在午夜后营业、只有一种秘密配方的深夜面包店。请写好吸睛开头和分镜，生成画面和配音，加上居中的爆款黄色大字幕，在服务端渲染成 MP4 并返回下载链接与发布文案。"
+        },
+        "promo": {
+          "label": "15秒产品宣传",
+          "prompt": "请连接 Fantasmai MCP（{{mcpUrl}}），制作一条干脆利落的 15 秒 9:16 竖屏产品短片，展示智能台灯点亮温馨桌面的过程。生成各镜头画面并配上亲切旁白与干净字幕，在服务端渲染成 MP4 后给我下载链接和推广文案。"
+        }
+      }
     }
   },
   "deleteAccount": {

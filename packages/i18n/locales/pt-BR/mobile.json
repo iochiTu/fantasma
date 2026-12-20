@@ -9,6 +9,14 @@
     "editPrompt": "Editar prompt",
     "video": "Vídeo",
     "openEditor": "Abrir editor",
+    "startShort": "Criar short",
+    "startImage": "Criar imagem",
+    "agentsHint": "Copie o link MCP e prompts prontos para Codex, Claude ou ChatGPT",
+    "howItWorks": {
+      "step1": "Ideia",
+      "step2": "Cenas",
+      "step3": "Vídeo 9:16"
+    },
     "replaceHint": "Usar esta cena no lugar do prompt que você editou?",
     "title": "O que você quer criar?",
     "image": {
@@ -175,7 +183,28 @@
     "caption_drama": "Drama",
     "caption_classic": "Clássico",
     "watermarkPlaceholder": "Marca d'água (ex.: @seucanal)",
-    "safeZone": "Zona segura 9:16"
+    "safeZone": "Zona segura 9:16",
+    "captionPreviewSample": "Ninguém sabia quem o barista realmente era",
+    "copyPostCaption": "Copiar legenda do post",
+    "postCaptionCopied": "Legenda copiada",
+    "status": {
+      "draft": "Rascunho",
+      "making": "Criando",
+      "ready": "Pronto",
+      "failed": "Falhou"
+    },
+    "retention": {
+      "title": "Análise de retenção",
+      "allGood": "Ritmo forte, gancho inicial e legendas animadas prontos para TikTok/Reels.",
+      "fixCaptions": "Usar legendas Pop Viral",
+      "issues": {
+        "missingHook": "Adicione uma legenda curta na Cena 1 para prender a atenção nos primeiros 3 segundos.",
+        "longHook": "Reduza a Cena 1 para menos de 5 s com um gancho mais direto para evitar desistências.",
+        "fastPace": "Uma ou mais cenas têm texto demais para o tempo de exibição.",
+        "duration": "Busque uma duração total de 15 a 60 s para melhor taxa de conclusão.",
+        "staticCaptions": "Ative legendas animadas (Pop Viral, Karaokê ou Drama) para reter mais audiência."
+      }
+    }
   },
   "story": {
     "title": "História",
@@ -434,6 +463,7 @@
     "title": "Projetos",
     "empty": "Nenhum projeto ainda",
     "emptyHint": "Os projetos que você cria na web ou no celular aparecem aqui.",
+    "newShort": "Novo short",
     "newStory": "Nova história",
     "edited": "Editada {{when}}",
     "searchPlaceholder": "Buscar projetos"
@@ -487,7 +517,24 @@
       "copyPrompt": "Copiar prompt para agente IA",
       "copyMcpUrl": "Copiar URL MCP",
       "copied": "Copiado!",
-      "promptTemplate": "Conecte-se ao Fantasmai MCP ({{mcpUrl}}) e crie um minidrama vertical 9:16 de 30 segundos para TikTok/Reels sobre um barista disfarçado que revela ser o novo dono da empresa. Escreva o roteiro, gere visuais consistentes e narração, adicione legendas legíveis, renderize em MP4 no servidor e responda com o link para download e a legenda pronta."
+      "presets": {
+        "drama": {
+          "label": "Minidrama 30s",
+          "prompt": "Conecte-se ao Fantasmai MCP ({{mcpUrl}}). Crie um minidrama vertical 9:16 de 30 segundos para TikTok/Reels sobre uma diretora disfarçada de barista discreta que surpreende um cliente VIP arrogante. Escreva o roteiro, gere visuais consistentes e narração expressiva, adicione legendas grandes e legíveis, renderize no servidor para MP4 e envie o link de download com legenda e hashtags."
+        },
+        "season": {
+          "label": "Temporada 3 episódios",
+          "prompt": "Conecte-se ao Fantasmai MCP ({{mcpUrl}}). Produza uma minissérie vertical 9:16 conectada de 3 episódios usando create_story (passando previousStoryId do Ep 1 -> Ep 2 -> Ep 3 para manter elenco e cenários idênticos). Trave as fichas de personagem, adicione legendas animadas (captionStyle.animation: \"pop\"), termine os episódios 1 e 2 em suspense, renderize cada episódio em MP4 no servidor e envie os 3 links de download com legendas para TikTok/Reels."
+        },
+        "storytime": {
+          "label": "Storytime TikTok",
+          "prompt": "Conecte-se ao Fantasmai MCP ({{mcpUrl}}). Crie um vídeo vertical 9:16 narrado de 30 segundos para Reels/TikTok sobre uma pequena padaria noturna que só abre após a meia-noite. Crie o gancho e as cenas, gere visuais e locução, queime legendas amarelas chamativas no centro, renderize em MP4 no servidor e responda com a URL de download e o texto do post."
+        },
+        "promo": {
+          "label": "Anúncio 15s",
+          "prompt": "Conecte-se ao Fantasmai MCP ({{mcpUrl}}). Faça um vídeo promocional vertical 9:16 de 15 segundos destacando uma luminária de mesa inteligente transformando um ambiente aconchegante. Gere as cenas, adicione narração amigável e legendas limpas, renderize no servidor para MP4 e compartilhe o link para baixar e o texto da publicação."
+        }
+      }
     }
   },
   "deleteAccount": {

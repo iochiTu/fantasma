@@ -19,6 +19,7 @@ function StoryRow({ story }: { story: StorySummary }) {
     const router = useRouter();
     const name = story.title || story.idea;
     const meta = [
+        story.aspect,
         t(`story:steps.${story.step}`),
         story.sceneCount ? t("story.sceneCount", { count: story.sceneCount }) : "",
         story.durationSec ? formatDuration(story.durationSec) : t("story.minutes", { count: Math.round(story.targetSec / 60) }),
@@ -56,7 +57,16 @@ export default function ProjectsScreen() {
     const filteredStories = stories.data?.pages.flatMap((page) => page.stories) ?? [];
     const showShort = activeShort && [activeShort.title, activeShort.idea].some((text) => text?.toLowerCase().includes(search.toLowerCase()));
 
-    const newStory = <PrimaryButton label={t("projects.newStory")} onPress={() => router.push("/story")} />;
+    const newActions = (
+        <View style={{ flexDirection: "row", gap: space.sm }}>
+            <View style={{ flex: 1 }}>
+                <PrimaryButton label={t("projects.newShort")} onPress={() => router.push("/short")} />
+            </View>
+            <View style={{ flex: 1 }}>
+                <PrimaryButton variant="secondary" label={t("projects.newStory")} onPress={() => router.push("/story")} />
+            </View>
+        </View>
+    );
     const empty = <EmptyState icon="albums-outline" title={t("projects.empty")} hint={t("projects.emptyHint")} />;
 
     if (auth.status !== "signedIn") return <Screen>
@@ -80,7 +90,7 @@ export default function ProjectsScreen() {
             <Text style={{ flex: 1, color: theme.danger, fontSize: 13 }}>{t(`errors:${errorCode(stories.error)}`)}</Text>
             <Chip icon="refresh" label={t("common:actions.retry")} onPress={() => void (stories.isFetchNextPageError ? stories.fetchNextPage() : stories.refetch())} />
         </View> : null}
-        {newStory}
+        {newActions}
     </View>;
 
     return <FlatList keyboardShouldPersistTaps="handled"

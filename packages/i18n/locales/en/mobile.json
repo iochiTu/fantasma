@@ -9,6 +9,14 @@
     "editPrompt": "Edit prompt",
     "video": "Video",
     "openEditor": "Open editor",
+    "startShort": "Create short",
+    "startImage": "Create image",
+    "agentsHint": "Copy MCP link & ready-to-use prompts for Codex, Claude or ChatGPT",
+    "howItWorks": {
+      "step1": "Idea",
+      "step2": "Shots",
+      "step3": "9:16 Video"
+    },
     "replaceHint": "Use this scene in place of the prompt you edited?",
     "title": "What do you want to make?",
     "image": {
@@ -175,7 +183,28 @@
     "caption_drama": "Drama",
     "caption_classic": "Classic",
     "watermarkPlaceholder": "Handle watermark (e.g. @yourhandle)",
-    "safeZone": "9:16 Safe Zone"
+    "safeZone": "9:16 Safe Zone",
+    "captionPreviewSample": "No one knew who the barista really was",
+    "copyPostCaption": "Copy post caption",
+    "postCaptionCopied": "Caption copied",
+    "status": {
+      "draft": "Draft",
+      "making": "Making",
+      "ready": "Ready",
+      "failed": "Failed"
+    },
+    "retention": {
+      "title": "Retention check",
+      "allGood": "Strong pacing, opening hook, and animated captions look ready for TikTok/Reels.",
+      "fixCaptions": "Use Viral Pop captions",
+      "issues": {
+        "missingHook": "Add a short opening caption on Shot 1 to hook viewers in the first 3 seconds.",
+        "longHook": "Trim Shot 1 to under 5s with a punchier hook line so viewers don't scroll past.",
+        "fastPace": "One or more shots have more caption text than fits comfortably in their duration.",
+        "duration": "Aim for 15–60 seconds total for the strongest short-video completion rate.",
+        "staticCaptions": "Turn on animated captions (Viral Pop, Karaoke, or Drama) to boost watch time."
+      }
+    }
   },
   "story": {
     "title": "Story",
@@ -434,6 +463,7 @@
     "title": "Projects",
     "empty": "No projects yet",
     "emptyHint": "Projects you create on the web or on your phone show up here.",
+    "newShort": "New short",
     "newStory": "New story",
     "edited": "Edited {{when}}",
     "searchPlaceholder": "Search projects"
@@ -487,7 +517,24 @@
       "copyPrompt": "Copy prompt for AI agent",
       "copyMcpUrl": "Copy MCP URL",
       "copied": "Copied!",
-      "promptTemplate": "Connect to Fantasmai MCP ({{mcpUrl}}) and create a 30-second 9:16 vertical short drama for TikTok/Reels about an undercover barista who reveals they are the company’s new owner. Draft the script, generate consistent visuals and voiceover, burn in readable subtitles, render to MP4 on the server, and reply with the download link plus a ready-to-post caption."
+      "presets": {
+        "drama": {
+          "label": "30s Short Drama",
+          "prompt": "Connect to Fantasmai MCP ({{mcpUrl}}). Create a 30-second 9:16 vertical short drama for TikTok/Reels about an undercover CEO working as a quiet barista who surprises an arrogant VIP customer. Draft the script, generate consistent visuals and expressive voiceover, burn in bold readable subtitles, render on the server to MP4, and send me the download link plus a ready-to-post caption and hashtags."
+        },
+        "season": {
+          "label": "3-Ep Drama Season",
+          "prompt": "Connect to Fantasmai MCP ({{mcpUrl}}). Produce a connected 3-episode 9:16 vertical mini-drama series using create_story (passing previousStoryId between Ep 1 -> Ep 2 -> Ep 3 so cast and locations stay identical). Lock character sheets, add bold animated subtitles (captionStyle.animation: \"pop\"), end Episodes 1 and 2 on cliffhangers, render each episode on the server to MP4, and return all 3 download links plus TikTok/Reels captions."
+        },
+        "storytime": {
+          "label": "TikTok Storytime",
+          "prompt": "Connect to Fantasmai MCP ({{mcpUrl}}). Create a 30-second 9:16 vertical narrated storytime video for Instagram Reels/TikTok about a tiny late-night bakery that only opens after midnight. Write the hook and shots, generate visuals and voiceover, burn in viral yellow center subtitles, render to MP4 on the server, and reply with the download URL and post caption."
+        },
+        "promo": {
+          "label": "15s Product Ad",
+          "prompt": "Connect to Fantasmai MCP ({{mcpUrl}}). Make a crisp 15-second 9:16 vertical promo video showcasing a sleek smart desk lamp transforming a cozy workspace. Generate the shots, add friendly voiceover and clean subtitles, render on the server to MP4, and share the download link and social copy."
+        }
+      }
     }
   },
   "deleteAccount": {
