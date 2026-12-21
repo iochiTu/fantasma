@@ -642,6 +642,9 @@ importers:
       '@supabase/supabase-js':
         specifier: ^2.120.0
         version: 2.120.0(@opentelemetry/api@1.10.0)
+      copy-to-clipboard:
+        specifier: ^4.0.2
+        version: 4.0.2
       lucide-react:
         specifier: ^1.16.0
         version: 1.53.0(@types/react@19.1.12)(react@19.2.5)
