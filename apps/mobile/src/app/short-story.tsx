@@ -6,6 +6,7 @@ import {
 import { formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
+import { setStringAsync } from "expo-clipboard";
 import { File as LocalFile } from "expo-file-system";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -18,7 +19,8 @@ import { DeviceRenderButton, LocalRenderVideo } from "../components/deviceRender
 import { useLocalRenders } from "../deviceRender/localRenders";
 import { useDeviceRenderSupport } from "../deviceRender/support";
 import { BuyCreditsLink } from "../components/credits";
-import { MOBILE_CAPTION_PRESETS, MOBILE_CAPTION_PRESET_IDS, MobileSafeZoneOverlay, detectMobileCaptionPreset } from "../components/safeZone";
+import { RetentionCheckCard } from "../components/retentionCheck";
+import { CaptionStylePreview, MOBILE_CAPTION_PRESETS, MOBILE_CAPTION_PRESET_IDS, MobileSafeZoneOverlay, detectMobileCaptionPreset } from "../components/safeZone";
 import { IconButton } from "../components/story";
 import { Card, Chip, confirmDestructive, EmptyState, ErrorBanner, PrimaryButton, Row, Screen, SectionLabel, TextButton } from "../components/ui";
 import { registerForPush, useWatchedJobs } from "../push";
@@ -106,9 +108,24 @@ function ShotCard({ story, shot, index, state, job, durations, retakeCost }: {
     const seconds = (value: number) => formatNumber(i18n.language, value, { style: "unit", unit: "second", unitDisplay: "short" });
     const input = { color: theme.text, fontSize: 15, backgroundColor: theme.surfaceMuted, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm };
 
+    const statusBadge: { key: "ready" | "making" | "failed" | "draft"; bg: string; fg: string } = state === "done"
+        ? { key: "ready", bg: theme.selected, fg: theme.primary }
+        : state === "running" || state === "waiting"
+            ? { key: "making", bg: theme.surfaceMuted, fg: theme.accentShort }
+            : state === "failed"
+                ? { key: "failed", bg: theme.surfaceMuted, fg: theme.danger }
+                : { key: "draft", bg: theme.surfaceMuted, fg: theme.textMuted };
+
     return <Card>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-            <Text style={{ flex: 1, color: theme.text, fontSize: 15, fontWeight: "700" }}>{t("shortStory.shotLabel", { number: index + 1 })}</Text>
+            <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: space.xs }}>
+                <Text style={{ color: theme.text, fontSize: 15, fontWeight: "700" }}>{t("shortStory.shotLabel", { number: index + 1 })}</Text>
+                <View style={{ backgroundColor: statusBadge.bg, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 }}>
+                    <Text style={{ color: statusBadge.fg, fontSize: 11, fontWeight: "600" }}>
+                        {t(`shortStory.status.${statusBadge.key}`)}
+                    </Text>
+                </View>
+            </View>
             <IconButton icon="chevron-up" label={t("shortStory.moveUp")} disabled={index === 0} onPress={() => move(-1)} />
             <IconButton icon="chevron-down" label={t("shortStory.moveDown")} disabled={index === count - 1} onPress={() => move(1)} />
             <IconButton icon="trash-outline" label={t("shortStory.remove")} disabled={count <= 1 || busy}
@@ -291,6 +308,12 @@ function ShortStoryEditor() {
     });
     const [picking, setPicking] = useState(false);
     const [showSafeZone, setShowSafeZone] = useState(false);
+    const [copiedPost, setCopiedPost] = useState(false);
+    useEffect(() => {
+        if (!copiedPost) return;
+        const timer = setTimeout(() => setCopiedPost(false), 2000);
+        return () => clearTimeout(timer);
+    }, [copiedPost]);
     const pickMusic = async () => {
         setPicking(true);
         try {
@@ -423,6 +446,11 @@ function ShortStoryEditor() {
             </Text>
         </View>
 
+        <RetentionCheckCard
+            story={story}
+            onApplyViralCaptions={() => updateShortStory((current) => ({ ...current, captions: true, captionStyle: MOBILE_CAPTION_PRESETS.viral }))}
+        />
+
         {story.shots.map((shot, index) => <ShotCard key={shot.id} story={story} shot={shot} index={index} state={states.get(shot.id)!}
             job={shot.jobId ? jobs.get(shot.jobId) : undefined} durations={durations}
             retakeCost={model ? (estimateCredits(model, clipRequest(story, shot)) ?? undefined) : undefined} />)}
@@ -485,6 +513,11 @@ function ShortStoryEditor() {
                             onPress={() => updateShortStory((current) => ({ ...current, captionStyle: MOBILE_CAPTION_PRESETS[presetId] }))} />
                     ))}
                 </Row>
+                <CaptionStylePreview
+                    preset={captionPreset}
+                    sample={story.shots[0]?.caption || undefined}
+                    watermark={story.watermark}
+                />
             </> : null}
             <TextInput
                 value={story.watermark ?? ""}
@@ -497,9 +530,20 @@ function ShortStoryEditor() {
             />
             {story.music ? <AssetAudioPlayer assetId={story.music.assetId} label={story.music.name} /> : null}
             <Text style={{ color: theme.textMuted, fontSize: 12 }}>{t("shortStory.musicHint")}</Text>
-            {story.aspectRatio === "9:16" && (localVideo || video) ? <Row>
-                <Chip icon={showSafeZone ? "checkmark" : "scan-outline"} label={t("shortStory.safeZone")} selected={showSafeZone}
-                    onPress={() => setShowSafeZone((value) => !value)} />
+            {localVideo || video ? <Row>
+                {story.aspectRatio === "9:16" ? (
+                    <Chip icon={showSafeZone ? "checkmark" : "scan-outline"} label={t("shortStory.safeZone")} selected={showSafeZone}
+                        onPress={() => setShowSafeZone((value) => !value)} />
+                ) : null}
+                <Chip
+                    icon={copiedPost ? "checkmark" : "copy-outline"}
+                    label={t(copiedPost ? "shortStory.postCaptionCopied" : "shortStory.copyPostCaption")}
+                    selected={copiedPost}
+                    onPress={() => {
+                        const postCaption = [story.title || story.idea, story.shots[0]?.caption?.trim(), "#shorts #reels #tiktok #shortdrama"].filter(Boolean).join("\n\n");
+                        void setStringAsync(postCaption).then((ok) => { if (ok) setCopiedPost(true); });
+                    }}
+                />
             </Row> : null}
             {localVideo ? <LocalRenderVideo render={localVideo} aspectRatio={9 / 16} label={story.title || story.idea}
                 overlay={showSafeZone && story.aspectRatio === "9:16" ? <MobileSafeZoneOverlay /> : undefined} />

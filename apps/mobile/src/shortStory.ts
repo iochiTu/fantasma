@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { ApiErrorCode, AspectRatio, CaptionStyle, ShortDraft } from "@fantasmai/contracts";
 import { useEffect, useSyncExternalStore } from "react";
 import { useAuth } from "./auth";
+import { MOBILE_CAPTION_PRESETS } from "./components/safeZone";
 
 /**
  * The short story being made (PLAN.md §6.2), kept on the phone between visits: the clips (a server batch) and the
@@ -142,7 +143,7 @@ export function startShortStory(owner: string, idea: string, draft: ShortDraft, 
     activeUserId = owner;
     loaded = true;
     current = {
-        owner, idea, title: draft.title, ...settings, captions: true,
+        owner, idea, title: draft.title, ...settings, captions: true, captionStyle: MOBILE_CAPTION_PRESETS.viral,
         shots: draft.shots.map((shot) => ({ id: newShotId(), prompt: shot.prompt, caption: shot.caption, durationSec: shot.durationSec })),
     };
     notify();

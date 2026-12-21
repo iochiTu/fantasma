@@ -23,7 +23,7 @@ import { radius, space, useTheme } from "../theme";
 import { BuyCreditsLink } from "./credits";
 import { DeviceRenderButton, LocalRenderVideo } from "./deviceRender";
 import { AssetAudioPlayer, ClipPlayer } from "./media";
-import { MOBILE_CAPTION_PRESETS, MOBILE_CAPTION_PRESET_IDS, MobileSafeZoneOverlay, detectMobileCaptionPreset } from "./safeZone";
+import { CaptionStylePreview, MOBILE_CAPTION_PRESETS, MOBILE_CAPTION_PRESET_IDS, MobileSafeZoneOverlay, detectMobileCaptionPreset } from "./safeZone";
 import { Failure, StoryStep, useFieldStyle } from "./story";
 import { Keyframe, THUMB, byOrder } from "./storyBoard";
 import { TILE, TakeTile } from "./storyCast";
@@ -230,12 +230,15 @@ function RenderCard({ story, busy, reload }: { story: StoryRecord; busy: boolean
             <Switch value={captionsOn} disabled={updateStyle.isPending} onValueChange={(captions) => updateStyle.mutate({ captions })}
                 accessibilityLabel={t("story.captions")} />
         </View>
-        {captionsOn ? <Row>
-            {MOBILE_CAPTION_PRESET_IDS.map((presetId) => (
-                <Chip key={presetId} label={t(`shortStory.caption_${presetId}`)} selected={captionPreset === presetId}
-                    onPress={updateStyle.isPending ? undefined : () => updateStyle.mutate({ captionStyle: MOBILE_CAPTION_PRESETS[presetId] })} />
-            ))}
-        </Row> : null}
+        {captionsOn ? <>
+            <Row>
+                {MOBILE_CAPTION_PRESET_IDS.map((presetId) => (
+                    <Chip key={presetId} label={t(`shortStory.caption_${presetId}`)} selected={captionPreset === presetId}
+                        onPress={updateStyle.isPending ? undefined : () => updateStyle.mutate({ captionStyle: MOBILE_CAPTION_PRESETS[presetId] })} />
+                ))}
+            </Row>
+            <CaptionStylePreview preset={captionPreset} />
+        </> : null}
         {setMusic.error ? <Failure error={setMusic.error} reload={reload} /> : null}
         {updateStyle.error ? <Failure error={updateStyle.error} reload={reload} /> : null}
         <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: "600", paddingTop: space.xs }}>{t("story.quality")}</Text>

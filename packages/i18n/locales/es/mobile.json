@@ -9,6 +9,14 @@
     "editPrompt": "Editar prompt",
     "video": "Video",
     "openEditor": "Abrir editor",
+    "startShort": "Crear short",
+    "startImage": "Crear imagen",
+    "agentsHint": "Copia el enlace MCP y prompts listos para Codex, Claude o ChatGPT",
+    "howItWorks": {
+      "step1": "Idea",
+      "step2": "Tomas",
+      "step3": "Video 9:16"
+    },
     "replaceHint": "¿Usar esta escena en lugar del prompt que editaste?",
     "title": "¿Qué quieres crear?",
     "image": {
@@ -175,7 +183,28 @@
     "caption_drama": "Drama",
     "caption_classic": "Clásico",
     "watermarkPlaceholder": "Marca de agua (p. ej. @tucanal)",
-    "safeZone": "Zona segura 9:16"
+    "safeZone": "Zona segura 9:16",
+    "captionPreviewSample": "Nadie sabía quién era realmente el barista",
+    "copyPostCaption": "Copiar texto del post",
+    "postCaptionCopied": "Texto copiado",
+    "status": {
+      "draft": "Borrador",
+      "making": "Creando",
+      "ready": "Listo",
+      "failed": "Error"
+    },
+    "retention": {
+      "title": "Revisión de retención",
+      "allGood": "Buen ritmo, gancho inicial y subtítulos animados listos para TikTok/Reels.",
+      "fixCaptions": "Usar subtítulos Pop Viral",
+      "issues": {
+        "missingHook": "Añade un subtítulo corto en la Toma 1 para atrapar en los primeros 3 segundos.",
+        "longHook": "Recorta la Toma 1 a menos de 5 s con un gancho más directo para retener más.",
+        "fastPace": "Alguna toma tiene más texto del que se lee cómodamente en su duración.",
+        "duration": "Apunta a una duración total de 15 a 60 s para lograr mayor retención.",
+        "staticCaptions": "Activa subtítulos animados (Pop Viral, Karaoke o Drama) para mejorar el ritmo."
+      }
+    }
   },
   "story": {
     "title": "Historia",
@@ -434,6 +463,7 @@
     "title": "Proyectos",
     "empty": "Aún no hay proyectos",
     "emptyHint": "Los proyectos que crees en la web o en tu teléfono aparecen aquí.",
+    "newShort": "Nuevo short",
     "newStory": "Nueva historia",
     "edited": "Editada {{when}}",
     "searchPlaceholder": "Buscar proyectos"
@@ -487,7 +517,24 @@
       "copyPrompt": "Copiar prompt para agente IA",
       "copyMcpUrl": "Copiar URL MCP",
       "copied": "¡Copiado!",
-      "promptTemplate": "Conéctate a Fantasmai MCP ({{mcpUrl}}) y crea un minidrama vertical 9:16 de 30 segundos para TikTok/Reels sobre un barista encubierto que resulta ser el nuevo dueño de la empresa. Escribe el guion, genera visuales coherentes y locución, añade subtítulos legibles, renderiza a MP4 en el servidor y envíame el enlace de descarga junto con el texto para publicar."
+      "presets": {
+        "drama": {
+          "label": "Minidrama de 30 s",
+          "prompt": "Conéctate a Fantasmai MCP ({{mcpUrl}}). Crea un minidrama vertical 9:16 de 30 segundos para TikTok/Reels sobre una directora encubierta que trabaja como barista y sorprende a un cliente VIP arrogante. Escribe el guion, genera visuales coherentes y locución expresiva, añade subtítulos grandes y legibles, renderiza en el servidor a MP4 y envíame el enlace de descarga junto con texto y hashtags para publicar."
+        },
+        "season": {
+          "label": "Temporada 3 episodios",
+          "prompt": "Conéctate a Fantasmai MCP ({{mcpUrl}}). Produce una miniserie vertical 9:16 de 3 episodios conectada con create_story (pasando previousStoryId del Ep 1 -> Ep 2 -> Ep 3 para mantener el reparto y los escenarios). Bloquea las fichas de personaje, usa subtítulos animados (captionStyle.animation: \"pop\"), termina los episodios 1 y 2 en suspenso, renderiza cada episodio en MP4 en el servidor y envíame los 3 enlaces de descarga con textos para TikTok/Reels."
+        },
+        "storytime": {
+          "label": "Relato TikTok",
+          "prompt": "Conéctate a Fantasmai MCP ({{mcpUrl}}). Crea un video vertical 9:16 narrado de 30 segundos para Reels/TikTok sobre una pequeña panadería nocturna que solo abre después de medianoche. Escribe el gancho y las escenas, genera visuales y voz en off, añade subtítulos amarillos llamativos centrados, renderiza a MP4 en el servidor y dame el enlace de descarga y la descripción."
+        },
+        "promo": {
+          "label": "Anuncio de 15 s",
+          "prompt": "Conéctate a Fantasmai MCP ({{mcpUrl}}). Crea un video promocional vertical 9:16 de 15 segundos mostrando una lámpara de escritorio inteligente iluminando un espacio acogedor. Genera las tomas, añade locución amigable y subtítulos limpios, renderiza en el servidor a MP4 y comparte el enlace de descarga y el texto del post."
+        }
+      }
     }
   },
   "deleteAccount": {

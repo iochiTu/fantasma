@@ -165,9 +165,39 @@ function ShortVideo({ initial }: { initial?: StudioDraft }) {
                     />}
         </>}>
         <View style={{ gap: space.sm }}>
-            <Row>
-                {options.map(({ value, icon }) => <Chip key={value} label={t(`short.${value}`)} icon={icon} selected={mode === value} onPress={() => setMode(value)} />)}
-            </Row>
+            <View style={{ flexDirection: "row", backgroundColor: theme.surfaceMuted, borderRadius: radius.md, padding: 3, gap: 3 }}>
+                {options.map(({ value, icon }) => {
+                    const selected = mode === value;
+                    const color = selected ? theme.primary : theme.textMuted;
+                    return (
+                        <Pressable
+                            key={value}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected }}
+                            onPress={() => setMode(value)}
+                            style={({ pressed }) => ({
+                                flex: 1,
+                                minHeight: 40,
+                                flexDirection: "row",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                gap: 6,
+                                paddingHorizontal: space.sm,
+                                borderRadius: radius.sm,
+                                backgroundColor: selected ? theme.surface : "transparent",
+                                borderWidth: selected ? 1 : 0,
+                                borderColor: selected ? theme.border : "transparent",
+                                opacity: pressed ? 0.75 : 1,
+                            })}
+                        >
+                            <Ionicons name={icon} size={16} color={color} />
+                            <Text numberOfLines={1} style={{ color, fontSize: 14, fontWeight: selected ? "600" : "500" }}>
+                                {t(`short.${value}`)}
+                            </Text>
+                        </Pressable>
+                    );
+                })}
+            </View>
             <Text style={{ fontSize: 14, lineHeight: 20, color: theme.textMuted }}>{options.find((item) => item.value === mode)?.description}</Text>
         </View>
 

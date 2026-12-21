@@ -9,6 +9,14 @@
     "editPrompt": "プロンプトを編集",
     "video": "動画",
     "openEditor": "編集画面へ",
+    "startShort": "ショートを作成",
+    "startImage": "画像を作成",
+    "agentsHint": "MCP URL と Codex・Claude・ChatGPT 向けプロンプトをコピー",
+    "howItWorks": {
+      "step1": "アイデア",
+      "step2": "ショット",
+      "step3": "9:16 動画"
+    },
     "replaceHint": "編集中のプロンプトをこのシーンに置き換えますか？",
     "title": "何をつくりますか？",
     "image": {
@@ -172,7 +180,28 @@
     "caption_drama": "ドラマハイライト",
     "caption_classic": "シンプル",
     "watermarkPlaceholder": "透かし (@yourhandle)",
-    "safeZone": "9:16 安全ガイド"
+    "safeZone": "9:16 安全ガイド",
+    "captionPreviewSample": "そのバリスタの正体を誰も知らなかった",
+    "copyPostCaption": "投稿用キャプションをコピー",
+    "postCaptionCopied": "コピーしました",
+    "status": {
+      "draft": "下書き",
+      "making": "生成中",
+      "ready": "完了",
+      "failed": "失敗"
+    },
+    "retention": {
+      "title": "維持率チェック",
+      "allGood": "テンポ、冒頭フック、アニメーション字幕が TikTok/Reels 向けに整っています。",
+      "fixCaptions": "ポップ字幕をオンにする",
+      "issues": {
+        "missingHook": "冒頭 3 秒で惹きつけるため、ショット 1 に短い字幕を入れてください。",
+        "longHook": "視聴離脱を防ぐため、ショット 1 を 5 秒以内・簡潔なフックにしてください。",
+        "fastPace": "秒数に対して字幕テキストが少し長すぎるショットがあります。",
+        "duration": "完走率を高めるため、全体の長さは 15〜60 秒が目安です。",
+        "staticCaptions": "視聴維持率を上げるため、動きのある字幕（ポップ・カラオケ・ドラマ）を有効にしましょう。"
+      }
+    }
   },
   "story": {
     "title": "ストーリー",
@@ -415,6 +444,7 @@
     "title": "プロジェクト",
     "empty": "プロジェクトはまだありません",
     "emptyHint": "ウェブやスマートフォンでつくったプロジェクトがここに表示されます。",
+    "newShort": "新しいショート",
     "newStory": "新しいストーリー",
     "edited": "{{when}}に編集",
     "searchPlaceholder": "プロジェクトを検索"
@@ -468,7 +498,24 @@
       "copyPrompt": "AI エージェント用プロンプトをコピー",
       "copyMcpUrl": "MCP URL をコピー",
       "copied": "コピーしました！",
-      "promptTemplate": "Fantasmai MCP（{{mcpUrl}}）に接続し、TikTok / Reels 向けの 30 秒 9:16 縦型ショートドラマを作成してください。テーマは「お忍びで働くバリスタが実は会社の新オーナーだった」です。台本をつくり、一貫した映像と音声を生成して読みやすい字幕を入れ、サーバーで MP4 に書き出してダウンロードリンクと投稿文を教えてください。"
+      "presets": {
+        "drama": {
+          "label": "30秒ショートドラマ",
+          "prompt": "Fantasmai MCP（{{mcpUrl}}）に接続して、TikTok / Reels 向けの 30 秒 9:16 縦型ショートドラマを作成してください。テーマは「静かなカフェのバリスタが実は会社の新オーナーで、横柄な VIP 客を驚かせる」です。台本を作成し、一貫した映像と自然な音声ナレーションを生成し、読みやすい太字字幕を焼き込んでサーバーで MP4 に書き出し、ダウンロードリンクと投稿用キャプション・ハッシュタグを教えてください。"
+        },
+        "season": {
+          "label": "3話連続ドラマシリーズ",
+          "prompt": "Fantasmai MCP（{{mcpUrl}}）に接続して、create_story（previousStoryId を Ep1 → Ep2 → Ep3 に引き継ぎ）でキャストと舞台を共通にした全 3 話の 9:16 縦型ショートドラマシリーズを制作してください。設定シートを固定し、ポップアニメーション字幕（captionStyle.animation: \"pop\"）を焼き込み、第 1・2 話は引きの強いクリフハンガーで締め、サーバーで各話 MP4 を書き出して全 3 話のリンクと投稿文案を返してください。"
+        },
+        "storytime": {
+          "label": "TikTok ストーリー",
+          "prompt": "Fantasmai MCP（{{mcpUrl}}）に接続して、Instagram Reels / TikTok 向けの 30 秒 9:16 縦型ナレーション動画を作成してください。テーマは「真夜中すぎにだけ開く小さなパン屋」です。フックとカット割りを作成し、映像と音声を生成し、中央配置の目立つ黄色い字幕を付けてサーバーで MP4 に書き出し、ダウンロード URL と投稿文を返してください。"
+        },
+        "promo": {
+          "label": "15秒商品 PR",
+          "prompt": "Fantasmai MCP（{{mcpUrl}}）に接続して、洗練されたスマートデスクランプが心地よいデスク空間を変える 15 秒 9:16 縦型 PR 動画を作成してください。各カットを生成し、親しみやすい音声とすっきりした字幕を追加してサーバーで MP4 に書き出し、ダウンロードリンクと投稿文案を共有してください。"
+        }
+      }
     }
   },
   "deleteAccount": {
