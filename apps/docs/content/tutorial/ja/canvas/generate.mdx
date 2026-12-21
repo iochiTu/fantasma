@@ -1,0 +1,72 @@
+---
+title: ノードで生成する
+description: プロンプトパネル、モデルと設定、まとめて生成、既存の内容の編集、費用、再試行。
+---
+
+テキスト・画像・動画・音声のノードは、それぞれ自分の中身を生成できます。操作はノードの**プロンプトパネル**で行います。
+
+## プロンプトパネル
+
+ノードをクリックすると、下にプロンプトパネルが開きます。上から順に：
+
+- **<UI k="nodeReferences.title" plain />**：このノードにつながっているノード（あれば）。[接続と参照](/docs/canvas/references)を参照。
+- **プロンプト欄**：作りたいものを書きます。<kbd>@</kbd> を入力すると参照を指定できます。<UI k="nodePrompt.expand" />
+  をクリックすると大きなエディターで書けます。
+- **モデル**：どのモデルで作るか。選んだモデルはこのノードにだけ適用されます。
+- **設定**：このノードの種類に応じたオプション（下記）。
+- **<UI k="nodePrompt.generate" plain />**：生成を始めます。実行中はボタンが <UI k="nodePrompt.stop" /> に変わります。
+
+選べるモデルは Fantasmai Cloud のもの、または <UI k="cloud.ownKey.badge" plain /> モードでは自分のチャネルのものです。
+新しいノードで最初に選ばれるモデルは、<UI k="settings.title" /> → <UI k="settings.tabs.preferences" />
+（<UI k="preferences.defaultImageModel" />、<UI k="preferences.defaultVideoModel" /> など）で、表示するオプションや
+その初期値と一緒に設定します。
+
+## ノードの種類ごとの設定
+
+| ノード | 設定 |
+| --- | --- |
+| 画像 | <UI k="genSettings.image.quality" />、<UI k="genSettings.image.scale" />、<UI k="genSettings.image.ratio" />、<UI k="genSettings.image.transparent" />（一部のモデルのみ）、<UI k="genSettings.image.count" /> |
+| 動画 | <UI k="genSettings.video.resolution" />、<UI k="genSettings.video.ratio" />、<UI k="genSettings.video.seconds" />、<UI k="genSettings.video.mode" />：<UI k="genSettings.video.modes.frames" /> または <UI k="genSettings.video.modes.reference" /> |
+| 音声 | <UI k="genSettings.audio.voice" />。自分のキーの場合は <UI k="genSettings.audio.format" />、<UI k="genSettings.audio.speed" />、<UI k="genSettings.audio.instructions" /> も |
+| テキスト | <UI k="genSettings.text.reasoning" />、<UI k="textSettings.count" /> |
+
+各モデルは対応している項目だけを表示します。長さ、解像度、アスペクト比は選んだモデルによって変わります。
+
+## まとめて生成：一度に複数の結果
+
+- **画像**：<UI k="genSettings.image.count" /> を 2 以上にすると、ノードに画像のセットが入ります。セットを展開して全体を見て、
+  ノードに表示して次へ渡したい 1 枚で <UI k="nodeStatus.setPrimaryImage" /> をクリックします。
+- **テキスト**：<UI k="textSettings.count" /> を 2 以上にすると別案が得られます。使うものを
+  <UI k="nodeStatus.setPrimaryText" /> にします。
+
+## ノードの中身を変える
+
+プロンプト欄の動きは、ノードに何が入っているかで変わります。
+
+| ノードの中身 | プロンプト | 結果 |
+| --- | --- | --- |
+| 空 | 「<UI k="nodePrompt.placeholders.image" plain />」 | プロンプトとノードの参照から新しい結果を作ります |
+| テキスト | 「<UI k="nodePrompt.placeholders.editText" plain />」 | テキストが書き直されて置き換わります。元の文章を残したいときは、先にノードを複製してください。 |
+| アップロードした画像 | 「<UI k="nodePrompt.placeholders.editImage" plain />」 | ほかの画像がつながっていなければ、その画像を参照として編集します |
+| 生成した画像 | 空のノードと同じ | プロンプトとつながっている参照から新しい画像を作ります。直前の結果は入力に**使われません**。 |
+
+生成した画像をもとに作りたいときは、その画像の右側の点から空いている場所へドラッグして <UI k="nodeCreate.image" /> を選び、
+新しいノードに変更内容を書きます。最初の画像は新しいノードの参照になり、元のまま残ります。
+
+## 停止、失敗、再試行
+
+- <UI k="nodePrompt.stop" /> をクリックすると止まります。すでに完成したものは残ります。
+- 生成に失敗すると、ノードに <UI k="nodeStatus.failed" /> とモデルのサービスが返した理由が表示されます。ノードにポインターを合わせて
+  <UI k="common:actions.retry" /> をクリックするか、プロンプトやモデルを変えて生成し直します。
+- ページを再読み込みしたときに生成中だった画像やテキストは止まります（「<UI k="nodeStatus.interrupted" plain />」）。
+- 動画は時間がかかります。動画ノードはタスクを覚えているので、キャンバスを開き直すと続きを確認します。すぐに確かめたいときは、
+  ツールバーの <UI k="nodeTools.queryTask" /> をクリックします。
+
+## クレジット（Fantasmai Cloud）
+
+<UI k="nodePrompt.generate" /> ボタンには、クリックする前に生成の費用が表示されます。実行中はクレジットが確保されます。
+途中で止めた場合は完成した分だけが請求されて残りは戻り、モデルのサービスが失敗した場合は確保されたクレジットが戻ります。
+残高はアカウントメニューで確認でき、そこで <UI k="cloud.billing.title" /> を選ぶこともできます。自分のキーを使う場合は
+クレジットはなく、各プロバイダーから直接請求されます。
+
+次へ：[接続と参照](/docs/canvas/references)

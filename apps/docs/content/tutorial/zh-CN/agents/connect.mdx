@@ -1,0 +1,154 @@
+---
+title: 连接你的智能体
+description: 设置 claude.ai、ChatGPT、Codex、Claude Code、Claude Desktop、Cursor 或 HTTP API，以及管理密钥和已连接的应用。
+---
+
+一切从网页版开始：账号菜单 → <UI k="cloud.agents.title" />。这个页面会显示你的 MCP 地址、<UI k="cloud.agents.keys" plain />、
+<UI k="cloud.agents.apps" plain />，以及每种助手可直接复制的设置。下面的示例中，请把 `YOUR_API_HOST` 换成页面上显示的地址，
+把 `fm_YOUR_KEY` 换成你的密钥。
+
+## 创建 API 密钥
+
+claude.ai、ChatGPT 连接器和用登录方式连接的 Codex 不需要密钥，可以跳过这一步。
+
+<Steps>
+<Step>
+
+在 <UI k="cloud.agents.keys" /> 下填写一个 <UI k="cloud.agents.name" />，例如“笔记本上的 Claude Code”。
+
+</Step>
+<Step>
+
+可以设置 <UI k="cloud.agents.cap" />：这个密钥最多能用掉的积分总数。留空则除了你的余额外没有其他限制。
+
+</Step>
+<Step>
+
+选择 <UI k="cloud.agents.expiry" plain />：30 天、90 天（默认）、1 年或永不过期。
+
+</Step>
+<Step>
+
+点击 <UI k="cloud.agents.create" />，**立刻**复制密钥。它以 `fm_` 开头，之后不会再显示。
+
+</Step>
+</Steps>
+
+每个密钥都会显示已用积分和最近一次使用的时间。快到期的密钥可以用续期按钮延长，用 <UI k="cloud.agents.revoke" /> 删除密钥后，
+使用它的智能体会立即停止工作。
+
+## 设置你的助手
+
+<Tabs items={['claude.ai · ChatGPT', 'Codex', 'Claude Code', 'Claude Desktop', 'Cursor', '自定义 GPT', 'HTTP API']}>
+<Tab value="claude.ai · ChatGPT">
+
+用这个地址添加一个自定义连接器（MCP 服务器）：
+
+```text
+https://YOUR_API_HOST/mcp
+```
+
+页面会跳转到 Fantasmai，让你登录并批准这个应用，还可以在那里为它设置积分上限。不需要 API 密钥。之后这个应用会出现在
+<UI k="cloud.agents.apps" /> 下，点击 <UI k="cloud.agents.disconnect" /> 即可移除。
+
+</Tab>
+<Tab value="Codex">
+
+用登录方式（OAuth）连接：
+
+```bash
+codex mcp add fantasmai --url https://YOUR_API_HOST/mcp
+```
+
+或者使用 API 密钥：把它放进环境变量 `FANTASMAI_API_KEY`，再把下面的内容加到 `~/.codex/config.toml`：
+
+```toml
+[mcp_servers.fantasmai]
+url = "https://YOUR_API_HOST/mcp"
+bearer_token_env_var = "FANTASMAI_API_KEY"
+```
+
+</Tab>
+<Tab value="Claude Code">
+
+在终端中运行：
+
+```bash
+claude mcp add --transport http fantasmai https://YOUR_API_HOST/mcp --header "Authorization: Bearer fm_YOUR_KEY"
+```
+
+</Tab>
+<Tab value="Claude Desktop">
+
+打开 Settings → Developer → Edit Config，把下面的内容加到 `claude_desktop_config.json`，然后重启应用。需要安装 Node.js。
+
+```json
+{
+  "mcpServers": {
+    "fantasmai": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://YOUR_API_HOST/mcp", "--header", "Authorization:${FANTASMAI_AUTH}"],
+      "env": { "FANTASMAI_AUTH": "Bearer fm_YOUR_KEY" }
+    }
+  }
+}
+```
+
+</Tab>
+<Tab value="Cursor">
+
+把下面的内容加到 `~/.cursor/mcp.json`，或项目里的 `.cursor/mcp.json`：
+
+```json
+{
+  "mcpServers": {
+    "fantasmai": {
+      "url": "https://YOUR_API_HOST/mcp",
+      "headers": { "Authorization": "Bearer fm_YOUR_KEY" }
+    }
+  }
+}
+```
+
+</Tab>
+<Tab value="自定义 GPT">
+
+在自定义 GPT 中打开 Configure → Actions → Create new action → Import from URL，粘贴：
+
+```text
+https://YOUR_API_HOST/v1/openapi.json
+```
+
+然后把 Authentication 设为 API Key，Auth Type 设为 Bearer，并粘贴你的密钥。
+
+</Tab>
+<Tab value="HTTP API">
+
+任何程序都可以通过 HTTP 使用同一个账号。先开始生成一个片段，再等待完成并下载每个结果的 `url`：
+
+```bash
+curl https://YOUR_API_HOST/v1/generations \
+  -H "Authorization: Bearer fm_YOUR_KEY" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"kind":"video","modelId":"minimax-h3","prompt":"A fox runs through fresh snow at sunrise","durationSec":6,"resolution":"768p","aspectRatio":"9:16"}'
+
+curl "https://YOUR_API_HOST/v1/generations/JOB_ID?wait=50" -H "Authorization: Bearer fm_YOUR_KEY"
+```
+
+用同一个 `Idempotency-Key` 重复发送，任务不会被启动（或扣费）两次。完整的 API 说明见 `https://YOUR_API_HOST/v1/openapi.json`。
+
+</Tab>
+</Tabs>
+
+## 检查是否可用
+
+对你的助手说：*“用 Fantasmai 显示我的积分余额和我能用的视频模型。”* 它应该会调用 `get_account` 和 `list_models`，并回复你的余额。
+如果它找不到这些工具，请在添加服务器后重新加载或重启助手。
+
+## 保护你的账号
+
+- 给每个智能体单独一个密钥，这样能看到各自的花费，撤销其中一个也不影响其他。
+- 用于试验的密钥，记得设置<UI k="cloud.agents.cap" plain />和有效期。
+- 像对待密码一样对待密钥：任何拿到它的人都能花你的积分。不要把它贴到共享文档、截图或公开的代码里。
+- 如果密钥可能已经泄露，请点击 <UI k="cloud.agents.revoke" /> 并新建一个。
+- 密钥和已连接的应用只能制作媒体、短视频和故事，并跟踪它们的任务。它们不能购买积分、修改账号、管理密钥，也不能打开你的画布。

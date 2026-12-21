@@ -1,0 +1,82 @@
+---
+title: Conexões e referências
+description: Conecte nós para que um alimente o próximo, aponte referências com @, use grupos como entradas e defina os quadros de um vídeo.
+---
+
+As conexões são o que faz da tela mais do que uma galeria: ao gerar, um nó usa como referências os nós conectados
+**a** ele.
+
+## Conectar dois nós
+
+Cada nó tem dois pontos, que aparecem quando você passa o ponteiro sobre ele ou o seleciona:
+
+- o ponto da **direita** é a saída,
+- o ponto da **esquerda** é a entrada.
+
+Arraste do ponto direito de um nó até outro nó. Agora o primeiro alimenta o segundo. As conexões vão da esquerda para a
+direita, e selecionar um nó destaca tudo o que está conectado a ele.
+
+Se, em vez disso, você arrastar de um ponto até um **espaço vazio**, escolha um tipo de nó em
+<UI k="nodeCreate.fromNode" />: o novo nó aparece ali, já conectado. Pelo ponto direito ele vem depois deste nó; pelo
+esquerdo vem antes e o alimenta. É o jeito mais rápido de montar uma cadeia como texto → imagem → vídeo.
+
+Para remover uma conexão, clique nela e pressione <kbd>Delete</kbd>, ou clique com o botão direito →
+<UI k="common:actions.delete" />.
+
+## O que um nó recebe das entradas
+
+| Entrada | Usada como |
+| --- | --- |
+| Texto | Acrescentado ao prompt |
+| Imagem | Uma imagem de referência (ou o primeiro ou último quadro, em vídeo) |
+| Vídeo | Um vídeo de referência, nos modelos de vídeo que aceitam |
+| Áudio | Um áudio de referência, nos modelos de vídeo que aceitam |
+| Grupo | Cada nó com conteúdo dentro do grupo |
+
+Os modelos aceitam um número limitado de referências. Se passar do limite, você verá
+"<UI k="referenceImages.limit" plain />".
+
+## A faixa de referências
+
+Quando um nó tem entradas, o painel de prompt as lista em <UI k="nodeReferences.title" />, numeradas por tipo:
+<UI k="nodeReferences.labels.image" number="1" plain />, <UI k="nodeReferences.labels.image" number="2" plain />,
+<UI k="nodeReferences.labels.text" number="1" plain /> e assim por diante.
+
+- Clique em uma referência para visualizá-la.
+- <UI k="nodeReferences.disconnect" /> remove essa conexão.
+- <UI k="nodeReferences.pick" /> (o botão +) permite clicar em nós da tela para conectá-los. Os nós que podem ser
+  escolhidos ficam destacados; pressione <kbd>Esc</kbd> para voltar ao prompt.
+
+## Apontar referências com @
+
+Digite <kbd>@</kbd> na caixa de prompt para inserir uma referência. Imagens aparecem como miniaturas. Use isso para dizer
+qual papel cada referência cumpre:
+
+> Coloque a jaqueta da @Imagem 2 na mulher da @Imagem 1, mesma pose, luz de estúdio.
+
+<Callout title="As menções escolhem o que é enviado">
+Sem nenhuma menção com @, **todas** as entradas conectadas vão junto com o prompt. Assim que o prompt menciona
+referências com @, **só as mencionadas** são enviadas. Assim você mantém muitos nós conectados e escolhe a cada geração.
+</Callout>
+
+## Grupos como entradas [#groups-as-inputs]
+
+Conecte um grupo a um nó e tudo o que tiver conteúdo dentro do grupo (imagens, vídeos, áudio, texto e nós de plugins que
+oferecem conteúdo) vira entrada. Um grupo só pode ser o início de uma conexão: não dá para conectar nada a ele.
+
+Isso ajuda a manter personagens ou produtos consistentes: guarde todas as imagens de referência de um personagem em um
+grupo e conecte esse grupo a cada tomada.
+
+## Quadros de vídeo
+
+Um nó de vídeo lê as imagens conectadas conforme a configuração <UI k="genSettings.video.mode" />:
+
+| Modo | Imagens conectadas |
+| --- | --- |
+| <UI k="genSettings.video.modes.frames" /> | 1 imagem: o primeiro quadro. 2 imagens: o primeiro e o último quadro, na ordem de conexão. Mais de 2: enviadas como referências, como no outro modo. |
+| <UI k="genSettings.video.modes.reference" /> | Todas as imagens são referências para o visual do vídeo, não quadros fixos |
+
+Texto conectado a um nó de vídeo passa a fazer parte do prompt. Nem todo modelo de vídeo aceita todos os modos; a lista
+de modelos mostra o que cada um aceita.
+
+Próximo: [Ferramentas de imagem, vídeo e texto](/docs/canvas/media-tools).

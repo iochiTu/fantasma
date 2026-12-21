@@ -1,0 +1,121 @@
+---
+title: Workflows
+description: Step-by-step recipes that combine nodes, references and tools into finished pieces.
+---
+
+Each recipe uses only what the earlier pages cover. Model names and prices vary, so pick whichever model the list
+offers.
+
+## Idea → polished prompt → four images
+
+<Steps>
+<Step>
+
+Add a <UI k="labels.kind.text" /> node and write a rough idea: *a cozy bookshop cat, rainy evening*.
+
+</Step>
+<Step>
+
+Click the text node and, in its prompt box, ask: *Turn this into a detailed image prompt: subject, composition,
+lighting, lens, mood.* Click <UI k="nodePrompt.generate" />. The text is rewritten in place.
+
+</Step>
+<Step>
+
+Drag from the text node's right dot into empty space and pick <UI k="nodeCreate.image" />.
+
+</Step>
+<Step>
+
+In the new image node, set <UI k="genSettings.image.count" /> to 4, choose an aspect ratio, and generate. Expand the
+set and click <UI k="nodeStatus.setPrimaryImage" /> on your favorite.
+
+</Step>
+</Steps>
+
+## Your product in a new scene
+
+<Steps>
+<Step>
+
+Drop a photo of the product onto the canvas.
+
+</Step>
+<Step>
+
+Drag from its right dot → <UI k="nodeCreate.image" />.
+
+</Step>
+<Step>
+
+Prompt: *Place @Image 1 on a marble kitchen counter, morning light, shallow depth of field, keep the label readable.*
+Generate. The photo itself is untouched; each new scene is its own node, so you can branch several from it.
+
+</Step>
+</Steps>
+
+## The same character in every shot
+
+1. Make or upload two or three pictures of the character (front, side, full body). Put them in a
+   <UI k="nodeInfo.group" />.
+2. For each shot, add an image node, connect the group to it, and describe only the action and setting:
+   *the character from the references, running across a rooftop at dusk*.
+3. If a shot drifts, add the best previous shot as an extra input and mention it: *same outfit as @Image 4*.
+
+## From a still to a moving shot
+
+<Steps>
+<Step>
+
+Generate or upload the opening frame as an image node.
+
+</Step>
+<Step>
+
+Drag from its right dot → <UI k="nodeCreate.video" />. In the video settings choose
+<UI k="genSettings.video.modes.frames" />, a duration and the aspect ratio.
+
+</Step>
+<Step>
+
+Describe the movement, not the picture: *slow push-in, steam rising from the cup, the cat's tail flicks*. Generate.
+
+</Step>
+<Step>
+
+For a planned ending, connect a second image as well: with two images the first is the opening frame and the second
+the closing frame.
+
+</Step>
+</Steps>
+
+## Continue a clip
+
+1. Right-click the finished video node → <UI k="videoFrames.captureLast" />. A new image node appears.
+2. Drag from that image's right dot → <UI k="nodeCreate.video" />, mode <UI k="genSettings.video.modes.frames" />.
+3. Describe what happens next and generate. The new clip starts exactly where the last one ended.
+
+## Add a voiceover
+
+1. Write the narration in a <UI k="labels.kind.text" /> node.
+2. Drag from its right dot → <UI k="nodeCreate.audio" />.
+3. Pick a <UI k="genSettings.audio.voice" />, and generate. Play it in the node, then <UI k="common:actions.download" />
+   or <UI k="nodeTools.saveAsset" />.
+
+For a finished short with captions, music and voice in one video, use <UI k="nav.shorts" /> or the <UI k="cloud.stories.title" /> page, or
+ask an [AI agent](/docs/agents/tools) to put it together.
+
+## Let the assistant set it up
+
+Open **Agent** and describe the whole job, for example:
+
+> Make a four-shot storyboard about a lighthouse keeper's last night on duty. Create a text node with the script,
+> then one image node per shot with a prompt, connected in order, 16:9. Don't generate yet.
+
+The assistant builds the nodes and connections. Check the prompts, then generate each node yourself, or ask it to.
+
+## Bring your agents' clips onto the canvas
+
+In Fantasmai Cloud, turn on <UI k="cloud.agents.render.title" /> in <UI k="cloud.agents.title" />. From then on, the
+clips, images and speech your agents make are copied to <UI k="composer.myAssets" plain /> in this browser. Open the
+<UI k="canvasSideTabs.assets" /> tab and insert them into any canvas to keep editing.

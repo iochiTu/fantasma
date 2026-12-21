@@ -1,0 +1,99 @@
+---
+title: Herramientas de imagen, video y texto
+description: Edita parte de una imagen, recorta, divide, amplía, cambia el ángulo de cámara, describe imágenes y captura fotogramas de video.
+---
+
+Apunta a un nodo para ver su barra de herramientas. Las herramientas que crean algo nuevo lo ponen en un **nodo nuevo**
+junto al original, así el original se queda como estaba.
+
+## Herramientas de imagen
+
+| Herramienta | Qué hace | Usa créditos o un modelo |
+| --- | --- | --- |
+| <UI k="nodeTools.mask" /> | Pinta sobre la parte que quieres cambiar y describe el cambio (ver más abajo) | Sí |
+| <UI k="nodeTools.crop" /> | Recorta con proporción libre, fija u original | No |
+| <UI k="nodeTools.split" /> | Corta la imagen en filas y columnas, por ejemplo una cuadrícula de stickers o una hoja de contactos | No |
+| <UI k="nodeTools.upscale" /> | Amplía la imagen hasta 4K | No |
+| <UI k="nodeTools.angle" /> | Vuelve a generar la imagen desde otro ángulo de cámara | Sí |
+| <UI k="nodeTools.reversePrompt" /> | Crea un nodo de texto con un prompt que describe la imagen | Sí (un modelo de texto) |
+| <UI k="nodeTools.copyPrompt" /> | Copia el prompt con el que se generó la imagen | No |
+| <UI k="nodeTools.view" /> | Abre la imagen en grande, con zoom, giro y volteo | No |
+| <UI k="nodeTools.replaceImage" /> / <UI k="nodeTools.uploadImage" /> | Pone otro archivo en este nodo | No |
+| <UI k="common:actions.download" /> | Guarda la imagen en tu computadora | No |
+| <UI k="nodeTools.saveAsset" /> | La añade a <UI k="composer.myAssets" plain />, para reutilizarla en cualquier lienzo | No |
+
+Elige cuáles aparecen con <UI k="nodeInfo.more" /> (…) → <UI k="toolbarSettings.title" />.
+
+### Editar parte de una imagen
+
+<Steps>
+<Step>
+
+Haz clic en <UI k="nodeTools.mask" />. Se abre la ventana <UI k="imageEdit.mask.title" />.
+
+</Step>
+<Step>
+
+Pinta la zona que quieres cambiar con <UI k="imageEdit.mask.brush" />; corrige errores con
+<UI k="imageEdit.mask.erase" />. <kbd>Alt</kbd> + arrastrar hacia los lados cambia el tamaño del pincel. Desplázate
+para hacer zoom, y mantén <kbd>Espacio</kbd> y arrastra para moverte.
+
+</Step>
+<Step>
+
+Describe el cambio en <UI k="imageEdit.mask.prompt" />, por ejemplo *que la chaqueta sea de cuero rojo, mantén la
+iluminación*.
+
+</Step>
+<Step>
+
+Haz clic en <UI k="imageEdit.mask.generate" /> para crearlo enseguida. O haz clic en <UI k="imageEdit.mask.export" />:
+coloca la máscara pintada debajo de la imagen como "<UI k="imageEdit.mask.maskNodeTitle" plain />" y, a su lado, un
+nodo con tu prompt, listo para generar cuando quieras.
+
+</Step>
+</Steps>
+
+### Recortar, dividir y ampliar
+
+Funcionan en tu navegador y no cuestan nada.
+
+- **<UI k="imageEdit.crop.title" plain />**: arrastra el marco, elige <UI k="imageEdit.crop.free" />,
+  <UI k="imageEdit.crop.fixed" /> u <UI k="imageEdit.crop.original" /> y luego <UI k="imageEdit.crop.confirm" />.
+- **<UI k="imageEdit.split.title" plain />**: define <UI k="imageEdit.split.rows" /> y
+  <UI k="imageEdit.split.columns" />, arrastra las líneas para ajustarlas y luego <UI k="imageEdit.split.generate" />.
+  Las piezas se colocan en la misma cuadrícula a la derecha de la imagen.
+- **<UI k="imageEdit.upscale.title" plain />**: elige un <UI k="imageEdit.upscale.target" /> y un
+  <UI k="imageEdit.upscale.algorithm" plain />: <UI k="imageEdit.upscale.algorithms.high.name" /> para fotos,
+  <UI k="imageEdit.upscale.algorithms.bilinear.name" /> para ir rápido, <UI k="imageEdit.upscale.algorithms.nearest.name" />
+  para pixel art. Luego <UI k="imageEdit.upscale.generate" />.
+
+### Otro ángulo de cámara
+
+<UI k="nodeTools.angle" /> abre <UI k="imageEdit.angle.title" />. Ajusta <UI k="imageEdit.angle.horizontal" />,
+<UI k="imageEdit.angle.pitch" />, <UI k="imageEdit.angle.distance" /> y si usar <UI k="imageEdit.angle.lens" />, y
+luego <UI k="imageEdit.angle.generate" />. La vista previa solo muestra la dirección; el resultado se genera a partir de
+la imagen original.
+
+## Herramientas de video [#video-tools]
+
+Haz clic derecho en un nodo de video para convertir un fotograma en un nodo de imagen:
+
+- <UI k="videoFrames.captureFirst" />
+- <UI k="videoFrames.captureLast" />
+- <UI k="videoFrames.captureCurrent" /> (donde está pausado el reproductor)
+
+Capturar el último fotograma y conectar la nueva imagen a otro nodo de video en modo
+<UI k="genSettings.video.modes.frames" /> es la forma de continuar un plano.
+
+La barra de herramientas también tiene <UI k="nodeTools.queryTask" /> (revisa un video que aún se está generando),
+<UI k="nodeTools.replaceVideo" />, <UI k="common:actions.download" /> y <UI k="nodeTools.saveAsset" />.
+
+## Herramientas de audio y texto
+
+- Nodos de audio: reproducir en el nodo, <UI k="nodeTools.replaceAudio" />, <UI k="common:actions.download" />,
+  <UI k="nodeTools.saveAsset" />.
+- Nodos de texto: <UI k="nodeTools.decreaseFontShort" /> y <UI k="nodeTools.increaseFontShort" /> cambian el tamaño de
+  la letra; <UI k="nodeTools.saveAsset" /> guarda el texto en <UI k="composer.myAssets" plain />.
+
+Siguiente: [El asistente del lienzo](/docs/canvas/assistant).

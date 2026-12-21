@@ -1,0 +1,73 @@
+---
+title: Painéis, recursos e salvamento
+description: O painel esquerdo, Meus recursos e a biblioteca de prompts, e como as telas são salvas, exportadas e copiadas em backup.
+---
+
+## O painel esquerdo
+
+Mostre ou oculte com o botão de painel no canto superior esquerdo. Arraste a borda para redimensionar. Ele tem três
+abas.
+
+### <UI k="canvasSideTabs.canvas" plain />
+
+<UI k="sideNodes.title" />: todos os nós desta tela.
+
+- <UI k="sideNodes.search" /> pelo nome e filtre por <UI k="sideNodes.typeFilter" plain />
+  (<UI k="sideNodes.filters.image" plain />, <UI k="sideNodes.filters.video" plain />,
+  <UI k="sideNodes.filters.text" plain />, <UI k="sideNodes.filters.audio" plain />,
+  <UI k="sideNodes.filters.group" plain />).
+- Alterne entre lista e miniaturas, e passe o ponteiro sobre um item para ver uma prévia.
+- <UI k="sideNodes.locate" /> leva você até o nó na tela.
+- Selecione itens e clique em <UI k="sideNodes.exportSelected" /> para baixá-los em um .zip.
+
+### <UI k="canvasSideTabs.assets" plain />
+
+Sua biblioteca **<UI k="composer.myAssets" plain />**: textos, imagens, vídeos e áudios que você salvou com
+<UI k="nodeTools.saveAsset" /> ou adicionou na página <UI k="nav.assets" />. Insira qualquer um deles na tela. Na página
+<UI k="nav.assets" /> da barra lateral você os organiza em pastas, pesquisa, importa e exporta.
+
+No Fantasmai Cloud, os arquivos feitos pelos seus agentes de IA também podem ser copiados para cá, com a origem
+"<UI k="cloud.agents.render.source" plain />" (veja [Ferramentas e fluxos de trabalho](/docs/agents/tools#where-renders-happen)).
+
+### <UI k="canvasSideTabs.prompts" plain />
+
+Prompts prontos de coleções públicas de prompts, com imagens de exemplo. <UI k="sidePrompts.search" />, abra
+<UI k="sidePrompts.details" />, copie um prompt ou use <UI k="sidePrompts.insert" /> para colocá-lo como nó de texto.
+Escolha quais coleções são usadas em <UI k="settings.title" /> → <UI k="settings.tabs.promptSources" />.
+
+## Salvamento
+
+As telas se salvam sozinhas enquanto você trabalha. O status ao lado do nome da tela mostra
+<UI k="canvasLeading.saveStatus.saved" /> quando tudo está guardado. Se mostrar <UI k="canvasLeading.saveStatus.error" />,
+mantenha a aba aberta e verifique se o navegador tem espaço de armazenamento.
+
+Desfazer e refazer (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd>, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Shift</kbd> +
+<kbd>Z</kbd>) valem para nós, conexões, a visão, a grade e as mudanças do assistente. Renomear uma tela, as
+configurações e <UI k="composer.myAssets" plain /> ficam fora do histórico da tela.
+
+<UI k="canvasActions.clear" /> na barra de ferramentas exclui todos os nós e conexões da tela depois que você confirma.
+
+## Exportar e importar telas
+
+- **Uma tela**: ☰ <UI k="canvasLeading.menu" plain /> → <UI k="canvasActions.exportCurrent" />. Você recebe um .zip
+  com a tela e os arquivos dela.
+- **Várias**: na página <UI k="canvasLibrary.title" />, selecione telas e clique em <UI k="sideNodes.exportSelected" />.
+- **Importar**: <UI k="canvasLibrary.import" /> na página <UI k="canvasLibrary.title" /> e escolha o .zip.
+
+## Onde o seu trabalho fica guardado
+
+Suas telas e recursos ficam guardados **neste navegador**, nos dois modos. Eles não são enviados para a sua conta do
+Fantasmai, e outro navegador ou computador não os vê. No Fantasmai Cloud, os arquivos gerados passam pelo Fantasmai só
+por um instante: a cópia no servidor é excluída assim que o seu navegador a salva.
+
+Para não perder nada:
+
+- Quando o Fantasmai pedir para manter o armazenamento persistente, permita. Senão, o navegador pode apagá-lo quando
+  faltar espaço.
+- Limpar os dados deste site no navegador apaga as suas telas.
+- Use de vez em quando <UI k="cloud.account.backup" plain /> no menu da conta. Isso salva telas, recursos e histórias
+  em um único arquivo, que você pode restaurar em qualquer navegador.
+- Sair da conta mantém o seu trabalho no navegador. Se outra conta entrar depois no mesmo navegador, o Fantasmai pede
+  que ela entre como a conta dona do trabalho ou que remova esse trabalho antes.
+
+Próximo: [Atalhos de teclado](/docs/canvas/shortcuts).

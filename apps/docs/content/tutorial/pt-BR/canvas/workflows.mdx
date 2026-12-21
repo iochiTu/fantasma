@@ -1,0 +1,124 @@
+---
+title: Fluxos de trabalho
+description: Receitas passo a passo que combinam nós, referências e ferramentas para chegar a peças prontas.
+---
+
+Cada receita usa só o que as páginas anteriores explicam. Nomes e preços de modelos variam, então escolha o modelo que a
+lista oferecer.
+
+## Ideia → prompt caprichado → quatro imagens
+
+<Steps>
+<Step>
+
+Adicione um nó de <UI k="labels.kind.text" /> e escreva uma ideia solta: *um gato aconchegado numa livraria, fim de
+tarde chuvoso*.
+
+</Step>
+<Step>
+
+Clique no nó de texto e, na caixa de prompt, peça: *Transforme isto em um prompt de imagem detalhado: tema, composição,
+iluminação, lente, clima.* Clique em <UI k="nodePrompt.generate" />. O texto é reescrito no próprio nó.
+
+</Step>
+<Step>
+
+Arraste do ponto direito do nó de texto até um espaço vazio e escolha <UI k="nodeCreate.image" />.
+
+</Step>
+<Step>
+
+No novo nó de imagem, coloque <UI k="genSettings.image.count" /> em 4, escolha uma proporção e gere. Expanda o conjunto e
+clique em <UI k="nodeStatus.setPrimaryImage" /> na sua favorita.
+
+</Step>
+</Steps>
+
+## Seu produto em um novo cenário
+
+<Steps>
+<Step>
+
+Solte uma foto do produto na tela.
+
+</Step>
+<Step>
+
+Arraste do ponto direito dela → <UI k="nodeCreate.image" />.
+
+</Step>
+<Step>
+
+Prompt: *Coloque a @Imagem 1 sobre uma bancada de cozinha de mármore, luz da manhã, pouca profundidade de campo, com o
+rótulo legível.* Gere. A foto em si não muda; cada novo cenário é um nó próprio, então você pode criar vários ramos a
+partir dela.
+
+</Step>
+</Steps>
+
+## O mesmo personagem em toda tomada
+
+1. Crie ou envie duas ou três imagens do personagem (de frente, de lado, de corpo inteiro). Coloque-as em um
+   <UI k="nodeInfo.group" />.
+2. Para cada tomada, adicione um nó de imagem, conecte o grupo a ele e descreva só a ação e o cenário:
+   *o personagem das referências, correndo por um telhado ao entardecer*.
+3. Se uma tomada sair do padrão, adicione a melhor tomada anterior como entrada extra e mencione-a: *mesma roupa da
+   @Imagem 4*.
+
+## De uma imagem parada a uma tomada em movimento
+
+<Steps>
+<Step>
+
+Gere ou envie o quadro de abertura como nó de imagem.
+
+</Step>
+<Step>
+
+Arraste do ponto direito dele → <UI k="nodeCreate.video" />. Nas configurações do vídeo, escolha
+<UI k="genSettings.video.modes.frames" />, uma duração e a proporção.
+
+</Step>
+<Step>
+
+Descreva o movimento, não a imagem: *aproximação lenta, vapor subindo da xícara, o rabo do gato balança*. Gere.
+
+</Step>
+<Step>
+
+Para um final planejado, conecte também uma segunda imagem: com duas imagens, a primeira é o quadro de abertura e a
+segunda o de encerramento.
+
+</Step>
+</Steps>
+
+## Continuar um clipe
+
+1. Clique com o botão direito no nó de vídeo pronto → <UI k="videoFrames.captureLast" />. Um novo nó de imagem aparece.
+2. Arraste do ponto direito dessa imagem → <UI k="nodeCreate.video" />, modo <UI k="genSettings.video.modes.frames" />.
+3. Descreva o que acontece em seguida e gere. O novo clipe começa exatamente onde o anterior terminou.
+
+## Adicionar uma narração
+
+1. Escreva a narração em um nó de <UI k="labels.kind.text" />.
+2. Arraste do ponto direito dele → <UI k="nodeCreate.audio" />.
+3. Escolha uma <UI k="genSettings.audio.voice" /> e gere. Ouça no próprio nó e depois use
+   <UI k="common:actions.download" /> ou <UI k="nodeTools.saveAsset" />.
+
+Para um short pronto com legendas, música e voz em um único vídeo, use <UI k="nav.shorts" /> ou a página
+<UI k="cloud.stories.title" />, ou peça a um [agente de IA](/docs/agents/tools) para montar.
+
+## Deixe o assistente preparar tudo
+
+Abra **Agent** e descreva o trabalho inteiro, por exemplo:
+
+> Faça um storyboard de quatro tomadas sobre a última noite de serviço de um faroleiro. Crie um nó de texto com o
+> roteiro e depois um nó de imagem por tomada com o prompt, conectados em ordem, 16:9. Não gere ainda.
+
+O assistente cria os nós e as conexões. Confira os prompts e depois gere cada nó você mesmo, ou peça para ele.
+
+## Traga os clipes dos seus agentes para a tela
+
+No Fantasmai Cloud, ative <UI k="cloud.agents.render.title" /> em <UI k="cloud.agents.title" />. A partir daí, os
+clipes, imagens e falas que os seus agentes fizerem são copiados para <UI k="composer.myAssets" plain /> neste navegador.
+Abra a aba <UI k="canvasSideTabs.assets" /> e insira-os em qualquer tela para continuar editando.

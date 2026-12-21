@@ -1,0 +1,63 @@
+---
+title: 画布助手
+description: 和能读取并操作画布的助手聊天，以及外部智能体从哪里接入。
+---
+
+画布助手是一个能看到并修改当前画布的聊天窗口。你可以让它整理画布、写分镜，或者帮你搭好一整条生成节点链。
+
+## 打开助手
+
+点击画布右上角的 **Agent**。右侧会打开一个面板，有三个标签页：
+
+- **<UI k="agent.panel.chat" plain />**：对话。
+- **<UI k="agent.panel.history" plain />**：这块画布上以前的对话。删除对话不会影响画布上的内容。
+- **MCP**：外部智能体如何接入（见下文的 [MCP 标签页](#the-mcp-tab)）。
+
+拖动面板左边缘可以加宽。切换画布时面板会关闭。
+
+## 它能做什么
+
+助手通过画布操作来工作，每个操作运行时都会显示在聊天中：
+
+| 操作 | |
+| --- | --- |
+| <UI k="agent.tools.canvas_get_state" /> 和 <UI k="agent.tools.canvas_get_nodes" /> | 查看画布上有什么 |
+| <UI k="agent.tools.canvas_apply_ops" /> | 移动、连接、编组和删除节点 |
+| <UI k="agent.tools.canvas_create_text_nodes" /> | 把文字写进新节点 |
+| <UI k="agent.tools.canvas_create_generation_flow" /> | 搭建带提示词、已连好线的图片、视频或音频节点，随时可以生成 |
+| <UI k="agent.tools.canvas_list_models" /> 和 <UI k="agent.tools.generation_get_status" /> | 选择模型并跟踪生成进度 |
+| <UI k="agent.tools.canvas_view_image" /> 和 <UI k="agent.tools.canvas_list_references" /> | 查看图片 |
+| <UI k="agent.tools.canvas_insert_media" /> | 把图片放到画布上 |
+| <UI k="agent.tools.prompts_search" />、<UI k="agent.tools.assets_list" /> 和 <UI k="agent.tools.assets_add" /> | 使用提示词库和<UI k="composer.myAssets" plain /> |
+
+聊天为空时，可以试试这些建议：
+
+- <UI k="agent.starters.organize" plain />
+- <UI k="agent.starters.storyboard" plain />
+- <UI k="agent.starters.series" plain />
+
+## 聊天技巧
+
+- 用 <UI k="agent.addImage" />（图片按钮）添加图片，也可以粘贴或拖进消息框。
+- <kbd>Enter</kbd> 发送；<kbd>Shift</kbd> + <kbd>Enter</kbd> 换行。
+- <UI k="agent.stop" /> 停止回复。已经完成的画布操作会保留，可以用 <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd> 撤销。
+- 回复还在输出时可以关闭面板，重新打开就能看到剩下的内容。
+- <UI k="agent.panel.newChat" /> 以空白上下文重新开始。
+
+齿轮按钮里是 <UI k="agent.settings.label" />：<UI k="agent.settings.contextWindow" />、<UI k="agent.settings.reasoning" />、
+<UI k="agent.settings.autoCompact" /> 和 <UI k="agent.settings.compactNow" />。压缩会把较早的消息总结起来，只保留最近两轮，
+让长对话可以继续进行。
+
+## 使用哪个模型
+
+- **Fantasmai Cloud**：Fantasmai 的文本模型。每次回复和其他文本请求一样按积分计费。
+- **<UI k="cloud.ownKey.badge" plain /> 模式**：你渠道里的某个文本模型。它的调用方式必须支持工具调用，否则助手无法操作画布。
+
+## MCP 标签页 [#the-mcp-tab]
+
+- 在 **Fantasmai Cloud** 中，这里显示 <UI k="cloud.agents.title" />：如何让 Claude、ChatGPT、Codex 或 Cursor 用你的账号创作。
+  这些智能体在你的账号里生成媒体，不会打开或编辑你的画布。详见 [AI 智能体与 MCP](/docs/agents)。
+- 在 **<UI k="cloud.ownKey.badge" plain /> 模式**下，这里介绍原项目的本地命令行版画布，Codex、Claude Code 等外部智能体可以直接操作它。
+  那里的作品保存在你电脑上的一个文件夹里，与这个浏览器分开。
+
+下一步：[面板、资产与保存](/docs/canvas/library-and-saving)。

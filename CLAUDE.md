@@ -10,6 +10,12 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 - Fantasmai: `packages/i18n`, `packages/contracts`, `packages/model-gateway`, `packages/story-render`, `apps/api`, `apps/mobile`, `apps/admin`,
   `apps/web/src/cloud` (web sign-in and sync), and `deploy/` (hosting). Prefer adding new
   folders, plugins and adapters over editing upstream files.
+- `apps/docs` is now ours: the user tutorial (infinite canvas, AI agents & MCP) in every app locale, under
+  `content/tutorial/<lang>/` with the same files in each (English is the source; "docs" in `.claude/launch.json`, port 3300).
+  Name buttons with `<UI k="…" />`, which the build replaces with the app's label from `packages/i18n/locales`;
+  `pnpm --dir apps/docs test` keeps the translations in step (see `apps/docs/README.md`). Upstream's Chinese site is gone and
+  `apps/docs/index.md` no longer exists; `apps/docs/content/docs/` (the todo, pending-test, features and development notes
+  `AGENTS.md` asks for) is kept but not published. When merging upstream, keep our side of `apps/docs`.
 
 ## Multilingual from day one
 - Every user-facing string goes through `@fantasmai/i18n`. English (`en`) is the source language;

@@ -1,0 +1,76 @@
+---
+title: 快速上手
+description: 打开一块画布，认识屏幕上各部分的位置，做出你的第一张图片。
+---
+
+## 打开画布
+
+<Steps>
+<Step>
+
+**打开 Fantasmai 并登录。** 也可以在登录页面选择 <UI k="cloud.ownKey.useOwnKeys" />，用你自己的模型密钥
+（见[网页版的两种使用方式](/docs#two-ways-to-use-the-web-app)）。
+
+</Step>
+<Step>
+
+**进入画布列表。** 在左侧边栏点击 <UI k="nav.canvas" />。<UI k="canvasLibrary.title" /> 页面列出这个浏览器里的所有画布。
+侧边栏的 <UI k="sidebar.canvases" /> 部分也会显示最近使用的画布。
+
+</Step>
+<Step>
+
+**新建一块画布。** 点击 <UI k="sidebar.newCanvas" />。也可以从首页开始：在顶部选择 <UI k="home.modeCanvas" />
+（首页默认先打开 <UI k="nav.shorts" />），再点击 <UI k="home.newCanvas" />。
+
+</Step>
+</Steps>
+
+在 <UI k="canvasLibrary.title" /> 页面上，你还可以在卡片上重命名画布、用 <UI k="canvasLibrary.import" /> 导入画布，
+或选中多块画布一起导出或删除。
+
+## 界面布局
+
+| 位置 | 作用 |
+| --- | --- |
+| 左上角 | ☰ <UI k="canvasLeading.menu" plain />（<UI k="projectMenu.home" plain />、<UI k="projectMenu.canvases" plain />、撤销和重做、<UI k="canvasActions.exportCurrent" plain />）、显示或隐藏左侧面板的按钮，以及画布名称和保存状态。点击名称可以重命名画布。 |
+| 左侧面板 | 三个标签页：<UI k="canvasSideTabs.canvas" />（这块画布上的所有内容）、<UI k="canvasSideTabs.assets" /> 和 <UI k="canvasSideTabs.prompts" />。见[面板、资产与保存](/docs/canvas/library-and-saving)。 |
+| 底部中间 | 工具栏：<UI k="canvasToolbar.select" />/<UI k="canvasToolbar.move" />、撤销、重做、<UI k="canvasToolbar.focus" />、<UI k="canvasToolbar.upload" />，然后是节点按钮（<UI k="labels.kind.text" />、<UI k="labels.kind.image" />、<UI k="labels.kind.video" />、<UI k="labels.kind.audio" />、<UI k="nodeInfo.group" />）、<UI k="canvasActions.clear" />、<UI k="canvasToolbar.appearance" />，选中内容时还有删除。 |
+| 左下角 | 缩放：缩放滑块、小地图、<UI k="zoom.reset" /> 和 <UI k="actions.shortcuts" />。 |
+| 右上角 | 主题、语言、更新内容、<UI k="actions.shortcuts" />，以及在右侧打开[画布助手](/docs/canvas/assistant)的 **Agent** 按钮。 |
+
+把鼠标指向任意按钮就能看到它的作用。名称旁边的保存状态会显示 <UI k="canvasLeading.saveStatus.saved" />、
+<UI k="canvasLeading.saveStatus.pending" />、<UI k="canvasLeading.saveStatus.saving" /> 或
+<UI k="canvasLeading.saveStatus.error" />。画布会自动保存，没有保存按钮。
+
+## 你的第一张图片
+
+<Steps>
+<Step>
+
+点击底部工具栏中的 <UI k="labels.kind.image" />。视图中央会出现一个空的图片节点。
+
+</Step>
+<Step>
+
+点击这个节点。它下方会打开提示词面板，显示“<UI k="nodePrompt.placeholders.image" plain />”。
+
+</Step>
+<Step>
+
+描述你想要的画面，例如*一只红狐蜷缩在日出时的新雪里，柔和的光线，35 毫米照片*。模型和设置先保持默认。
+
+</Step>
+<Step>
+
+点击 <UI k="nodePrompt.generate" />。在 Fantasmai Cloud 中，按钮上会显示将要消耗的积分。节点会先显示
+<UI k="nodeStatus.generating" />，然后出现图片。
+
+</Step>
+</Steps>
+
+<Callout title="请使用电脑">
+画布在带鼠标或触控板的台式机或笔记本上体验最好。手机和平板也能打开，但触屏编辑还不够完善。
+</Callout>
+
+下一步：[在画布上移动](/docs/canvas/navigation)。

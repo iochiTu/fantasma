@@ -1,0 +1,82 @@
+---
+title: Connections and references
+description: Connect nodes so one feeds the next, point at references with @, use groups as inputs, and set video frames.
+---
+
+Connections are what make the canvas more than a gallery: a node uses the nodes connected **into** it as references
+when it generates.
+
+## Connect two nodes
+
+Each node has two dots, shown when you point at it or select it:
+
+- the **right** dot is its output,
+- the **left** dot is its input.
+
+Drag from one node's right dot onto another node. The first node now feeds the second. Connections run from left to
+right, and selecting a node highlights everything connected to it.
+
+Drag from a dot into **empty space** instead and pick a kind of node from <UI k="nodeCreate.fromNode" />: the new node
+appears there, already connected. From the right dot it comes after this node; from the left dot it comes before and
+feeds into it. This is the quickest way to build a chain such as text → image → video.
+
+To remove a connection, click it and press <kbd>Delete</kbd>, or right-click it → <UI k="common:actions.delete" />.
+
+## What a node takes from its inputs
+
+| Input | Used as |
+| --- | --- |
+| Text | Added to the prompt |
+| Image | A reference image (or a first or last frame, for video) |
+| Video | A reference video, for video models that accept one |
+| Audio | A reference audio clip, for video models that accept one |
+| Group | Every node with content inside the group |
+
+Models accept a limited number of references. If you go over, you'll see
+"<UI k="referenceImages.limit" plain />".
+
+## The references strip
+
+When a node has inputs, its prompt panel lists them under <UI k="nodeReferences.title" />, numbered by kind:
+<UI k="nodeReferences.labels.image" number="1" plain />, <UI k="nodeReferences.labels.image" number="2" plain />,
+<UI k="nodeReferences.labels.text" number="1" plain />, and so on.
+
+- Click a reference to preview it.
+- <UI k="nodeReferences.disconnect" /> removes that connection.
+- <UI k="nodeReferences.pick" /> (the + button) lets you click nodes on the canvas to connect them. Nodes you can pick
+  are outlined; press <kbd>Esc</kbd> to go back to the prompt.
+
+## Point at references with @
+
+Type <kbd>@</kbd> in the prompt box to insert a reference. Images show as small thumbnails. Use it to say which
+reference plays which part:
+
+> Put the jacket from @Image 2 on the woman in @Image 1, same pose, studio light.
+
+<Callout title="Mentions choose what is sent">
+Without any @ mention, **all** connected inputs are sent with your prompt. As soon as the prompt mentions references
+with @, **only the mentioned ones** are sent. That lets you keep many nodes connected and pick per generation.
+</Callout>
+
+## Groups as inputs
+
+Connect a group to a node and everything with content inside the group (images, videos, audio, text and plugin nodes
+that offer content) becomes an input. A group can only be the start of a connection: you can't connect anything into
+it.
+
+This is handy for consistent characters or products: keep all the reference pictures of one character in a group and
+connect that group to every shot.
+
+## Video frames
+
+A video node reads its connected images according to its <UI k="genSettings.video.mode" /> setting:
+
+| Mode | Connected images |
+| --- | --- |
+| <UI k="genSettings.video.modes.frames" /> | 1 image: the first frame. 2 images: the first and the last frame, in connection order. More than 2: sent as references, as in the other mode. |
+| <UI k="genSettings.video.modes.reference" /> | All images are references for the look of the video, not fixed frames |
+
+Text connected to a video node becomes part of its prompt. Not every video model supports every mode; the model list
+shows what each one accepts.
+
+Next: [Image, video and text tools](/docs/canvas/media-tools).

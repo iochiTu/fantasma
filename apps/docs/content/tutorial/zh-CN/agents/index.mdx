@@ -1,0 +1,72 @@
+---
+title: AI 智能体与 MCP
+description: 让 Claude、ChatGPT、Codex、Cursor 或你自己的脚本用你的 Fantasmai 账号制作图片、片段、短视频和故事。
+---
+
+Fantasmai 提供一个 **MCP 服务器**。MCP 是 AI 助手调用外部工具的开放标准。只要把助手接入一次，就可以用平常的话让它做一部
+30 秒的竖屏短剧、一条产品广告或一部三集的系列。它会写好脚本，在你的账号里生成镜头、旁白和字幕，然后把成片交给你。
+
+## 智能体能做什么
+
+| 方面 | 例如 |
+| --- | --- |
+| 账号 | 查看积分余额、列出可用的模型、开始前估算费用 |
+| 媒体 | 生成图片、视频片段和语音；上传图片和音乐，用作参考内容或背景音乐 |
+| 短视频 | 根据主题起草 3–8 个镜头的短视频，再把片段合成一个 MP4，带字幕、旁白和在人声下自动压低的背景音乐 |
+| 故事 | 创建多场景的故事或短剧系列，起草脚本和镜头，制作角色设定图、关键帧、台词配音和片段，并渲染动态分镜和成片 |
+| 任务 | 跟踪、列出和停止生成任务；删除智能体生成的文件 |
+
+智能体**不能**购买积分、修改你的账号、管理 API 密钥，也不能打开你的画布。手动编辑故事仍然在应用里完成。
+
+## 智能体与画布助手
+
+|  | 画布助手 | 通过 MCP 接入的 AI 智能体 |
+| --- | --- | --- |
+| 在哪里对话 | 画布上的 **Agent** 面板 | Claude、ChatGPT、Codex、Cursor 等 |
+| 处理什么 | 你打开的画布 | 你账号里的媒体、短视频和故事 |
+| 能看到画布吗 | 能，当前打开的那块 | 不能 |
+| 结果 | 画布上的节点 | 你账号里的文件（附下载链接）；打开相应设置后也会出现在<UI k="composer.myAssets" plain />中 |
+
+## 两种登录方式
+
+- **连接器登录（OAuth）**，适用于 claude.ai、ChatGPT 和 Codex：添加 Fantasmai 的 MCP 地址，登录 Fantasmai 并批准这个应用。
+  不需要复制密钥。批准时可以设置积分上限。
+- **个人 API 密钥**（以 `fm_` 开头），适用于 Claude Code、Claude Desktop、Cursor、自定义 GPT 和脚本：创建一个密钥，粘贴到智能体的设置里。
+
+两种方式都会显示在 <UI k="cloud.agents.title" /> 中，你可以在那里看到每一个用了多少积分，并随时切断访问。
+
+## 快速开始
+
+<Steps>
+<Step>
+
+在 Fantasmai 网页版中打开账号菜单 → <UI k="cloud.agents.title" />。画布助手的 MCP 标签页里也有同样的指南。
+
+</Step>
+<Step>
+
+在 <UI k="cloud.agents.connect.title" /> 下选择你用的助手，按照它的两三行说明操作。页面会显示你真实的 MCP 地址，形如
+`https://YOUR_API_HOST/mcp`。详见[连接你的智能体](/docs/agents/connect)。
+
+</Step>
+<Step>
+
+在<UI k="cloud.agents.promptCardTitle" plain />下选择一个预设，点击 <UI k="cloud.agents.copyPromptAction" />。
+
+</Step>
+<Step>
+
+把提示词粘贴给你的助手。它会连接、制作视频，并回复下载链接和一段可直接发布的文案。
+
+</Step>
+</Steps>
+
+## 费用
+
+智能体和应用使用同样的积分、同样的价格。把片段合成视频时，由 Fantasmai 服务器完成每开始 10 秒收 2 积分，由你自己的浏览器完成则收 1 积分
+（见[在哪里渲染](/docs/agents/tools#where-renders-happen)）。给每个智能体单独一个带上限的密钥，可以控制开销。
+
+<Callout title="在用自己的 API 密钥？">
+托管的 MCP 服务器需要 Fantasmai 账号。在 <UI k="cloud.ownKey.badge" plain /> 模式下不会向 Fantasmai 发送任何内容，所以本章不适用。
+这种情况下，原项目的本地命令行版画布有自己的 MCP 连接方式。
+</Callout>

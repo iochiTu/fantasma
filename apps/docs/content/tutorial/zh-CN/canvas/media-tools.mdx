@@ -1,0 +1,90 @@
+---
+title: 图片、视频和文本工具
+description: 局部编辑图片、裁剪、拆分、放大、换机位、反推提示词，以及截取视频画面。
+---
+
+把鼠标指向节点即可看到它的工具栏。会产生新内容的工具都把结果放进原节点旁边的**新节点**，原节点保持不变。
+
+## 图片工具
+
+| 工具 | 作用 | 是否消耗积分或使用模型 |
+| --- | --- | --- |
+| <UI k="nodeTools.mask" /> | 涂抹要修改的部分并描述修改内容（见下文） | 是 |
+| <UI k="nodeTools.crop" /> | 按自由、固定或原图比例裁剪 | 否 |
+| <UI k="nodeTools.split" /> | 按行和列切开图片，例如一张贴纸合集或样片表 | 否 |
+| <UI k="nodeTools.upscale" /> | 把图片放大到最高 4K | 否 |
+| <UI k="nodeTools.angle" /> | 从另一个机位角度重新生成画面 | 是 |
+| <UI k="nodeTools.reversePrompt" /> | 新建一个文本节点，写入描述这张图的提示词 | 是（文本模型） |
+| <UI k="nodeTools.copyPrompt" /> | 复制生成这张图所用的提示词 | 否 |
+| <UI k="nodeTools.view" /> | 放大查看图片，可缩放、旋转和翻转 | 否 |
+| <UI k="nodeTools.replaceImage" /> / <UI k="nodeTools.uploadImage" /> | 把另一个文件放进这个节点 | 否 |
+| <UI k="common:actions.download" /> | 把图片保存到电脑 | 否 |
+| <UI k="nodeTools.saveAsset" /> | 加入<UI k="composer.myAssets" plain />，在任何画布上复用 | 否 |
+
+显示哪些工具，可在 <UI k="nodeInfo.more" />（…）→ <UI k="toolbarSettings.title" /> 中选择。
+
+### 局部编辑图片
+
+<Steps>
+<Step>
+
+点击 <UI k="nodeTools.mask" />，打开 <UI k="imageEdit.mask.title" /> 窗口。
+
+</Step>
+<Step>
+
+用 <UI k="imageEdit.mask.brush" /> 涂抹要修改的区域，涂错了用 <UI k="imageEdit.mask.erase" /> 修正。按住 <kbd>Alt</kbd>
+左右拖动可以调整画笔大小。滚动鼠标缩放，按住 <kbd>Space</kbd> 拖动可以移动画面。
+
+</Step>
+<Step>
+
+在 <UI k="imageEdit.mask.prompt" /> 中描述修改，例如*把夹克换成红色皮革，光线不变*。
+
+</Step>
+<Step>
+
+点击 <UI k="imageEdit.mask.generate" /> 立即生成。或者点击 <UI k="imageEdit.mask.export" />：涂好的遮罩会作为
+“<UI k="imageEdit.mask.maskNodeTitle" plain />”放在图片下方，旁边再放一个写好提示词的节点，你可以随时再生成。
+
+</Step>
+</Steps>
+
+### 裁剪、拆分和放大
+
+这些操作在浏览器里完成，不产生费用。
+
+- **<UI k="imageEdit.crop.title" plain />**：拖动裁剪框，选择 <UI k="imageEdit.crop.free" />、<UI k="imageEdit.crop.fixed" />
+  或 <UI k="imageEdit.crop.original" />，然后点击 <UI k="imageEdit.crop.confirm" />。
+- **<UI k="imageEdit.split.title" plain />**：设置 <UI k="imageEdit.split.rows" /> 和 <UI k="imageEdit.split.columns" />，
+  拖动分割线对齐，然后点击 <UI k="imageEdit.split.generate" />。切出的图片会按同样的网格排在原图右侧。
+- **<UI k="imageEdit.upscale.title" plain />**：选择 <UI k="imageEdit.upscale.target" /> 和<UI k="imageEdit.upscale.algorithm" plain />：
+  照片用 <UI k="imageEdit.upscale.algorithms.high.name" />，求快用 <UI k="imageEdit.upscale.algorithms.bilinear.name" />，
+  像素画用 <UI k="imageEdit.upscale.algorithms.nearest.name" />。然后点击 <UI k="imageEdit.upscale.generate" />。
+
+### 换一个机位
+
+<UI k="nodeTools.angle" /> 会打开 <UI k="imageEdit.angle.title" />。设置 <UI k="imageEdit.angle.horizontal" />、
+<UI k="imageEdit.angle.pitch" />、<UI k="imageEdit.angle.distance" />，以及是否使用 <UI k="imageEdit.angle.lens" />，
+然后点击 <UI k="imageEdit.angle.generate" />。预览只表示方向，结果是根据原图生成的。
+
+## 视频工具 [#video-tools]
+
+右键点击视频节点，可以把某一帧变成图片节点：
+
+- <UI k="videoFrames.captureFirst" />
+- <UI k="videoFrames.captureLast" />
+- <UI k="videoFrames.captureCurrent" />（播放器暂停的位置）
+
+截取尾帧，再把这张新图片连到另一个使用 <UI k="genSettings.video.modes.frames" /> 的视频节点，就能接着上一个镜头继续拍。
+
+工具栏里还有 <UI k="nodeTools.queryTask" />（查看仍在生成的视频）、<UI k="nodeTools.replaceVideo" />、
+<UI k="common:actions.download" /> 和 <UI k="nodeTools.saveAsset" />。
+
+## 音频和文本工具
+
+- 音频节点：在节点内播放、<UI k="nodeTools.replaceAudio" />、<UI k="common:actions.download" />、<UI k="nodeTools.saveAsset" />。
+- 文本节点：<UI k="nodeTools.decreaseFontShort" /> 和 <UI k="nodeTools.increaseFontShort" /> 调整字号；
+  <UI k="nodeTools.saveAsset" /> 把文字保存到<UI k="composer.myAssets" plain />。
+
+下一步：[画布助手](/docs/canvas/assistant)。

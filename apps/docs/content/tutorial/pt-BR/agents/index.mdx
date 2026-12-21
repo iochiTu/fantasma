@@ -1,0 +1,82 @@
+---
+title: Agentes de IA e MCP
+description: Deixe o Claude, o ChatGPT, o Codex, o Cursor ou seus próprios scripts criarem imagens, clipes, shorts e histórias com a sua conta do Fantasmai.
+---
+
+O Fantasmai tem um **servidor MCP**, o padrão aberto que os assistentes de IA usam para chamar ferramentas externas.
+Conecte seu assistente uma vez e você pode pedir, com suas próprias palavras, um drama vertical de 30 segundos, um
+anúncio de produto ou uma série de três episódios. Ele escreve o roteiro, gera as tomadas, a narração e as legendas na
+sua conta, e entrega o vídeo pronto.
+
+## O que um agente pode fazer
+
+| Área | Por exemplo |
+| --- | --- |
+| Conta | Ver seu saldo de créditos, listar os modelos que você pode usar, estimar um custo antes de começar |
+| Mídia | Gerar imagens, clipes de vídeo e voz; enviar imagens e músicas para usar como referências ou trilha de fundo |
+| Shorts | Esboçar um short de 3 a 8 tomadas a partir de um tema e depois juntar os clipes em um MP4 com legendas, narração e música que abaixa sob a voz |
+| Histórias | Criar uma história com várias cenas ou uma série dramática, esboçar roteiro e tomadas, fazer fichas de personagens, quadros-chave, falas e clipes, e renderizar o animatic e o vídeo final |
+| Tarefas | Acompanhar, listar e parar gerações; excluir arquivos que o agente fez |
+
+Um agente **não pode** comprar créditos, mudar sua conta, gerenciar chaves de API nem abrir suas telas. Editar uma
+história à mão continua sendo coisa dos apps.
+
+## O agente e o assistente da tela
+
+|  | Assistente da tela | Agente de IA via MCP |
+| --- | --- | --- |
+| Onde você conversa com ele | O painel **Agent** de uma tela | Claude, ChatGPT, Codex, Cursor… |
+| No que ele trabalha | A tela que você tem aberta | Mídia, shorts e histórias da sua conta |
+| Vê suas telas | Sim, a que está aberta | Não |
+| Resultados | Nós na tela | Arquivos na sua conta (com links para baixar), e em <UI k="composer.myAssets" plain /> se você ativar |
+
+## Duas formas de entrar
+
+- **Login do conector (OAuth)**, para claude.ai, ChatGPT e Codex: adicione o endereço MCP do Fantasmai, entre no
+  Fantasmai e aprove o app. Não há chave para copiar. Você pode definir um limite de créditos ao aprovar.
+- **Chave de API pessoal** (começa com `fm_`), para Claude Code, Claude Desktop, Cursor, GPTs personalizados e
+  scripts: crie uma chave e cole nas configurações do agente.
+
+As duas aparecem em <UI k="cloud.agents.title" />, onde você vê quanto cada uma gastou e pode cortar o acesso a
+qualquer momento.
+
+## Início rápido
+
+<Steps>
+<Step>
+
+No app web do Fantasmai, abra o menu da conta → <UI k="cloud.agents.title" />. O mesmo guia está na aba MCP do
+assistente da tela.
+
+</Step>
+<Step>
+
+Em <UI k="cloud.agents.connect.title" />, escolha seu assistente e siga as duas ou três linhas dele. A página mostra o
+seu endereço MCP real, parecido com `https://YOUR_API_HOST/mcp`. Detalhes: [Conecte seu agente](/docs/agents/connect).
+
+</Step>
+<Step>
+
+Em <UI k="cloud.agents.promptCardTitle" plain />, escolha um modelo pronto e clique em <UI k="cloud.agents.copyPromptAction" />.
+
+</Step>
+<Step>
+
+Cole o prompt no seu assistente. Ele se conecta, faz o vídeo e responde com um link para baixar e uma legenda para
+postar.
+
+</Step>
+</Steps>
+
+## Custos
+
+Os agentes gastam os mesmos créditos que os apps, pelos mesmos preços. Juntar clipes em um vídeo custa 2 créditos a
+cada 10 segundos iniciados quando o servidor do Fantasmai faz isso, e 1 crédito quando o seu próprio navegador faz (veja
+[onde a renderização acontece](/docs/agents/tools#where-renders-happen)). Dê a cada agente uma chave própria com limite
+para manter os gastos sob controle.
+
+<Callout title="Usa suas próprias chaves de API?">
+O servidor MCP hospedado precisa de uma conta do Fantasmai. No modo <UI k="cloud.ownKey.badge" plain /> nada é enviado
+ao Fantasmai, então esta seção não se aplica. Para esse caso, a versão local de linha de comando da tela do projeto
+original tem a sua própria conexão MCP.
+</Callout>

@@ -1,0 +1,75 @@
+---
+title: 节点
+description: 节点的种类、添加方式，以及如何移动、调整大小、复制、编组和删除。
+---
+
+## 节点种类
+
+| 节点 | 内容 | 可以生成 |
+| --- | --- | --- |
+| <UI k="nodeTypes.text.title" /> | 提示词、脚本、笔记等任何文字 | 用文本模型生成文字 |
+| <UI k="nodeTypes.image.title" /> | 一张上传或生成的图片，或一组图片 | 用图片模型生成图片 |
+| <UI k="nodeTypes.video.title" /> | 带播放器的视频片段 | 用视频模型生成视频 |
+| <UI k="nodeTypes.audio.title" /> | 旁白、音乐或音效 | 用音频模型生成语音或音频 |
+| <UI k="nodeTypes.group.title" /> | 其他节点，让它们一起移动 | 本身不生成内容，但可以把组内的所有内容一起传给另一个节点 |
+
+插件可以增加更多节点种类，它们显示在 <UI k="nodeCreate.extensions" /> 中。
+
+## 添加节点
+
+- **工具栏**：点击 <UI k="labels.kind.text" />、<UI k="labels.kind.image" />、<UI k="labels.kind.video" />、
+  <UI k="labels.kind.audio" /> 或 <UI k="nodeInfo.group" />，节点会出现在视图中央。
+- **双击空白画布**：在双击的位置打开 <UI k="nodeCreate.choose" /> 菜单。
+- **从另一个节点出发**：从节点的圆点拖到空白处。<UI k="nodeCreate.fromNode" /> 菜单提供 <UI k="nodeCreate.text" />、
+  <UI k="nodeCreate.image" />、<UI k="nodeCreate.video" /> 和 <UI k="nodeCreate.audio" />，新节点创建时就已经连好线。
+  见[连线与参考内容](/docs/canvas/references)。
+- **文件**：把图片、视频或音频文件拖到画布上，或点击 <UI k="canvasToolbar.upload" />。其他类型的文件会被跳过。
+- **粘贴**：<kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>V</kbd> 粘贴你复制的节点，或把剪贴板里的文字和图片变成新节点。
+- **从左侧面板**：插入 <UI k="canvasSideTabs.assets" /> 和 <UI k="canvasSideTabs.prompts" /> 中的内容
+  （见[面板、资产与保存](/docs/canvas/library-and-saving)）。
+
+## 操作节点
+
+| 想要 | 操作 |
+| --- | --- |
+| 打开提示词面板 | 点击节点（组没有提示词面板） |
+| 移动 | 拖动 |
+| 调整大小 | 拖动一个角。图片节点可以在节点工具栏中切换 <UI k="nodeTools.lockedRatio" /> 和 <UI k="nodeTools.freeRatio" />。 |
+| 重命名 | 双击标题 |
+| 编辑文本节点 | 双击文字 |
+| 查看大图 | 双击图片，或使用 <UI k="nodeTools.view" /> |
+| 查看详情 | <UI k="nodeTools.info" /> 显示名称、类型、尺寸、位置、状态、提示词和任务 ID |
+| 复制和粘贴 | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>C</kbd>，然后 <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>V</kbd>。被复制节点之间的连线也会一起复制。 |
+| 创建副本 | 右键 → <UI k="nodeStatus.duplicate" /> |
+| 删除 | <kbd>Delete</kbd> 或 <kbd>Backspace</kbd>、工具栏中的垃圾桶按钮，或右键 → <UI k="common:actions.delete" /> |
+
+### 节点工具栏
+
+把鼠标指向节点，上方会出现一个小工具栏。按钮因节点而异：图片有[图片、视频和文本工具](/docs/canvas/media-tools)中介绍的编辑工具，
+媒体节点有下载和替换，文本节点有 <UI k="nodeTools.decreaseFontShort" /> 和 <UI k="nodeTools.increaseFontShort" />。
+每个节点都有 <UI k="nodeTools.info" /> 和删除，生成失败的节点还有 <UI k="common:actions.retry" />。
+
+图片节点的工具栏可以自定义：点击工具栏中的 <UI k="nodeInfo.more" />（…）打开 <UI k="toolbarSettings.title" />，
+勾选需要的工具，并决定是否开启 <UI k="toolbarSettings.showLabels" />。
+
+### 右键菜单
+
+右键点击节点，可以看到 <UI k="nodeMenus.group" /> 或 <UI k="nodeMenus.ungroup" />（适用时）、<UI k="nodeStatus.duplicate" />
+和 <UI k="common:actions.delete" />。视频节点还有截取画面（见[图片、视频和文本工具](/docs/canvas/media-tools#video-tools)）。
+右键点击连线可以删除它。
+
+## 组
+
+组可以把相关的节点放在一起，比如一个场景的所有镜头。
+
+- **创建组**：选中两个或更多节点，点击选区上方工具条中的 <UI k="nodeMenus.group" />，或按 <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> +
+  <kbd>G</kbd>。节点位置保持不变。
+- **从空组开始**：点击工具栏中的 <UI k="nodeInfo.group" />，再把节点拖进去。
+- **添加或移出节点**：把节点拖进组里，或拖出组外。
+- **整体移动**：拖动组。
+- **解散组**：选中组，点击 <UI k="nodeTools.ungroup" />，或按 <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Shift</kbd> +
+  <kbd>G</kbd>。组里的节点会保留。
+
+组还可以把里面所有有内容的节点一次性传给某个生成任务，见[连线与参考内容](/docs/canvas/references#groups-as-inputs)。
+
+下一步：[用节点生成](/docs/canvas/generate)。

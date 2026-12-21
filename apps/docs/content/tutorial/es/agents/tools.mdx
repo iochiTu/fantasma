@@ -1,0 +1,91 @@
+---
+title: Herramientas y flujos de trabajo
+description: Las herramientas que ofrece el servidor MCP de Fantasmai, cómo las encadenan los agentes para hacer cortos e historias, y prompts listos para usar.
+---
+
+Estas herramientas no las llamas tú: tu asistente las elige a partir de lo que le pides. Conocerlas te ayuda a pedir
+exactamente lo que quieres y a entender qué está haciendo el asistente.
+
+## Las herramientas
+
+| Grupo | Herramientas | Qué hacen |
+| --- | --- | --- |
+| Cuenta | `get_account`, `list_models`, `estimate_cost` | El saldo (disponible y reservado), los modelos que puedes usar con sus duraciones, tamaños y precios, y el precio de una solicitud antes de empezar |
+| Subidas | `upload_image`, `upload_audio` | Añadir una imagen (PNG, JPEG, WebP) o música (MP3, M4A, AAC, WAV, Ogg), de hasta 20 MB, desde un enlace público o el propio archivo |
+| Multimedia | `generate_image`, `generate_video`, `generate_speech` | De 1 a 4 imágenes; un clip de unos segundos, opcionalmente a partir de un primer fotograma, del primero y el último, o de imágenes de referencia; hasta 2000 caracteres leídos en voz alta con una de las voces |
+| Cortos | `draft_short`, `render_video` | Convertir un tema en un guion de 3 a 8 planos; unir clips o imágenes fijas en un MP4 con recortes, fundidos, voces en off, subtítulos y música que baja bajo la voz |
+| Historias | `create_story`, `draft_story_script`, `draft_story_shots`, `make_story_sheet`, `list_stories`, `get_story` | Crear una historia o un episodio de una serie, esbozar su reparto, lugares y escenas, y luego los planos de cada escena; hacer hojas de personajes y lugares |
+| Tomas de la historia | `make_story_keyframe`, `make_story_voice_line`, `make_story_clip`, `render_story_animatic`, `render_story` | Un fotograma clave, una línea de voz y un clip por plano; un animatic de vista previa; el video terminado |
+| Trabajos | `get_generation`, `list_generations`, `cancel_generation`, `delete_asset` | Seguir un trabajo (esperando hasta 50 segundos por llamada), listar los recientes, detener uno, eliminar un archivo que hizo el agente |
+
+Las herramientas de generación responden enseguida con un trabajo; luego el asistente lo sigue con `get_generation`
+hasta que los resultados, cada uno con su enlace de descarga, están listos.
+
+## Cómo arma un agente un corto
+
+1. `draft_short` convierte tu tema en planos con prompts visuales, narración y duraciones.
+2. `generate_video` (o `generate_image` para imágenes fijas) crea cada plano; `generate_speech` lee cada línea de la
+   narración.
+3. `render_video` los une en orden con subtítulos en el estilo que pediste, las voces en off y la música si subiste
+   alguna, y devuelve el MP4 terminado.
+
+## Cómo arma un agente una historia o una serie
+
+1. `create_story` con la idea, el formato y la proporción (9:16 salvo que digas otra cosa).
+2. `draft_story_script` escribe la sinopsis, el reparto, los lugares y las escenas; `draft_story_shots` escribe los
+   planos de cada escena.
+3. `make_story_sheet` dibuja hojas de referencia para que personajes y lugares se mantengan coherentes.
+4. Para cada plano: `make_story_keyframe`, `make_story_voice_line` y luego `make_story_clip`, que anima el fotograma
+   clave.
+5. `render_story_animatic` para una vista previa rápida, `render_story` para el episodio terminado.
+
+En una serie, el siguiente episodio se crea con `previousStoryId` apuntando al anterior, así conserva el mismo reparto,
+los lugares, la proporción y el estilo. Estas historias se guardan en tu cuenta: la app del teléfono las abre, y la
+página <UI k="cloud.stories.title" /> de la app web puede traerlas para que sigas editando.
+
+## Dónde se renderiza [#where-renders-happen]
+
+Unir clips en un video (`render_video`, `render_story`, `render_story_animatic`) puede hacerse en dos sitios:
+
+- **El servidor de Fantasmai**: 2 créditos por cada 10 segundos iniciados. El resultado tiene enlace de descarga.
+- **Tu navegador**: 1 crédito por cada 10 segundos iniciados. Activa <UI k="cloud.agents.render.title" /> en
+  <UI k="cloud.agents.title" /> y mantén abierta una pestaña de Fantasmai (puede estar en segundo plano). El video se
+  guarda en <UI k="composer.myAssets" plain /> de ese navegador y no se sube, así que el agente **no recibe enlace de
+  descarga**.
+
+Por defecto, los agentes usan tu navegador cuando hay una pestaña así conectada, y el servidor en caso contrario. Pide al
+agente que "renderice en el servidor" siempre que necesites un enlace para descargar o compartir. Con el ajuste activado,
+los clips, imágenes y voces que hacen tus agentes también se copian a <UI k="composer.myAssets" plain /> (origen
+"<UI k="cloud.agents.render.source" plain />"), para que puedas usarlos en tus lienzos.
+
+## Prompts listos para usar
+
+<UI k="cloud.agents.title" /> ofrece cuatro plantillas que ya incluyen tu dirección MCP, así que puedes pegarlas tal
+cual:
+
+- <UI k="cloud.agents.promptPresets.drama.label" plain />
+- <UI k="cloud.agents.promptPresets.season.label" plain />
+- <UI k="cloud.agents.promptPresets.storytime.label" plain />
+- <UI k="cloud.agents.promptPresets.promo.label" plain />
+
+O escribe el tuyo. Un buen prompt indica:
+
+- la **plataforma y el formato**: *video vertical 9:16 de 30 segundos para TikTok*,
+- la **historia o el mensaje** y el **tono**,
+- la **voz y el idioma** de la narración,
+- el **estilo de subtítulos**: *subtítulos grandes que aparecen palabra por palabra*,
+- qué te debe **devolver**: *el enlace de descarga, un texto para la publicación y hashtags*.
+
+> Usa Fantasmai para hacer un video vertical 9:16 de 20 segundos para Instagram Reels sobre una pequeña panadería que
+> solo abre después de medianoche. Tono cálido y acogedor, voz en off femenina y tranquila en español, subtítulos
+> amarillos grandes palabra por palabra. Renderiza en el servidor y envíame el enlace de descarga y un texto con cinco
+> hashtags.
+
+El agente crea el contenido; publicarlo en TikTok, Instagram o YouTube depende de ti o de las herramientas propias de
+tu agente.
+
+## La skill fantasmai-video
+
+Para Codex y Claude Code hay una skill opcional, `fantasmai-video`, que enseña al agente los valores predeterminados de
+Fantasmai (encuadre 9:16, voces en off, subtítulos, series). Pide el paquete `agent-plugins/fantasmai` a quien gestione
+tu espacio de Fantasmai, o instala la skill desde él en la carpeta de skills de tu agente.

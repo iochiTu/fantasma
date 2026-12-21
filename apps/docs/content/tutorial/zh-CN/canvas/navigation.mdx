@@ -1,0 +1,53 @@
+---
+title: 在画布上移动
+description: 平移、缩放、选择，以及更改画布外观。
+---
+
+## 两种工具：选择和移动
+
+底部工具栏的第一个按钮在两种工具之间切换：
+
+- <UI k="canvasToolbar.select" />（箭头）：在空白画布上拖动会画出选择框。这是默认工具。
+- <UI k="canvasToolbar.move" />（手形）：在空白画布上任意位置拖动都会移动视图。
+
+一般不需要来回切换：按住 <kbd>Space</kbd> 或 <kbd>Ctrl</kbd> 时临时使用另一种工具，用鼠标中键拖动则始终是移动视图。
+
+## 缩放
+
+- 滚动鼠标滚轮，或在触控板上滑动，以指针为中心放大或缩小（5% 到 500%）。
+- 左下角的缩放滑块可以精确设置缩放比例。
+- <UI k="zoom.reset" /> 回到默认的缩放和位置。
+- 工具栏中的 <UI k="canvasToolbar.focus" /> 把选中的节点移到视图中央。
+
+如果希望每次点击节点时视图都跟过去，可以在 <UI k="settings.title" /> → <UI k="settings.tabs.preferences" /> 中打开
+<UI k="preferences.autoFocus" />。
+
+## 小地图
+
+点击缩放控件中的 <UI k="zoom.openMinimap" />，会显示整块画布的缩略地图。在里面点击或拖动可以跳到其他区域。再点一次同一个按钮即可关闭。
+
+## 选择
+
+| 想要 | 操作 |
+| --- | --- |
+| 选中一个节点 | 点击它 |
+| 加入选择，或从选择中移除 | <kbd>Shift</kbd> + 点击，或 <kbd>Cmd</kbd> + 点击 |
+| 框选一块区域 | 用 <UI k="canvasToolbar.select" /> 工具在空白画布上拖动；按住 <kbd>Shift</kbd> 会加到已选内容中 |
+| 全选 | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>A</kbd> |
+| 取消选择并关闭弹出层 | <kbd>Esc</kbd>，或点击空白画布 |
+
+选中一个节点时，向它输入的节点和连线、以及它输出到的节点和连线也会高亮显示。
+
+## 整齐地摆放节点
+
+拖动节点时，如果它的边缘或中心与附近节点对齐，会出现参考线，节点也会自动吸附到位。拖动时按住 <kbd>Alt</kbd> 可以自由摆放。
+
+## 更改画布外观
+
+点击工具栏中的 <UI k="canvasToolbar.appearance" />（调色板）：
+
+- <UI k="canvasToolbar.themeMode" />：<UI k="canvasToolbar.light" /> 或 <UI k="canvasToolbar.dark" />。
+- <UI k="canvasToolbar.grid" />：<UI k="canvasToolbar.grids.dots" />、<UI k="canvasToolbar.grids.lines" /> 或
+  <UI k="canvasToolbar.grids.blank" />。每块画布各自保存自己的网格设置。
+
+下一步：[节点](/docs/canvas/nodes)。

@@ -1,0 +1,56 @@
+---
+title: Moving around
+description: Pan, zoom, select and change how the canvas looks.
+---
+
+## Two tools: Select and Move
+
+The first button in the bottom toolbar switches between two tools:
+
+- <UI k="canvasToolbar.select" /> (arrow): dragging on empty canvas draws a selection box. This is the default.
+- <UI k="canvasToolbar.move" /> (hand): dragging anywhere on empty canvas moves the view.
+
+You rarely need to switch: hold <kbd>Space</kbd> or <kbd>Ctrl</kbd> to use the other tool while the key is down, and
+dragging with the middle mouse button always moves the view.
+
+## Zoom
+
+- Scroll the mouse wheel, or scroll on a trackpad, to zoom in and out around the pointer (from 5% to 500%).
+- The zoom slider at the bottom left sets the zoom exactly.
+- <UI k="zoom.reset" /> returns to the default zoom and position.
+- <UI k="canvasToolbar.focus" /> in the toolbar brings the selected node into the middle of the view.
+
+To have the view follow every node you click, turn on <UI k="preferences.autoFocus" /> in
+<UI k="settings.title" /> → <UI k="settings.tabs.preferences" />.
+
+## Minimap
+
+Click <UI k="zoom.openMinimap" /> in the zoom controls to show a small map of the whole canvas. Click or drag inside it
+to jump to another area. Close it the same way.
+
+## Select
+
+| To | Do this |
+| --- | --- |
+| Select a node | Click it |
+| Add to the selection, or take a node out of it | <kbd>Shift</kbd> + click, or <kbd>Cmd</kbd> + click |
+| Select an area | Drag on empty canvas with the <UI k="canvasToolbar.select" /> tool; hold <kbd>Shift</kbd> to add it to what's already selected |
+| Select everything | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>A</kbd> |
+| Clear the selection and close pop-ups | <kbd>Esc</kbd>, or click empty canvas |
+
+Selecting a node also highlights the nodes and connections that feed it and that it feeds.
+
+## Move nodes neatly
+
+While you drag nodes, guide lines appear when their edges or centers line up with nearby nodes, and the nodes snap
+into place. Hold <kbd>Alt</kbd> while dragging to place them freely.
+
+## Change how the canvas looks
+
+Click <UI k="canvasToolbar.appearance" /> (palette) in the toolbar:
+
+- <UI k="canvasToolbar.themeMode" />: <UI k="canvasToolbar.light" /> or <UI k="canvasToolbar.dark" />.
+- <UI k="canvasToolbar.grid" />: <UI k="canvasToolbar.grids.dots" />, <UI k="canvasToolbar.grids.lines" /> or
+  <UI k="canvasToolbar.grids.blank" />. Each canvas keeps its own grid.
+
+Next: [Nodes](/docs/canvas/nodes).

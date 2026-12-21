@@ -1,0 +1,55 @@
+---
+title: Bienvenida
+description: Qué es Fantasmai, las dos formas de usarlo y cómo están organizados estos tutoriales.
+---
+
+Fantasmai es una app de creación con IA para imágenes, videos cortos e historias largas. Su app web gira en torno a un
+**lienzo infinito**: un tablero sin bordes en el que cada parte de tu trabajo es un nodo. Escribes un prompt en un nodo
+de texto, lo conectas a un nodo de imagen, conviertes la imagen en video, añades una voz en off y mantienes cada paso a
+la vista, para poder volver a cualquiera de ellos y probar de nuevo.
+
+Esta documentación tiene dos partes:
+
+<Cards>
+  <Card title="Lienzo infinito" href="/docs/canvas/getting-started">
+    Moverse por el lienzo, nodos, generar, referencias, herramientas de edición, el asistente del lienzo, guardar y atajos.
+  </Card>
+  <Card title="Agentes de IA y MCP" href="/docs/agents">
+    Deja que Claude, ChatGPT, Codex o Cursor hagan clips, cortos e historias con tu cuenta de Fantasmai.
+  </Card>
+</Cards>
+
+## Dos formas de usar la app web [#two-ways-to-use-the-web-app]
+
+La página de inicio de sesión ofrece las dos. Puedes cambiar más tarde desde el menú de la cuenta; la página se recarga
+y tus lienzos se conservan, porque ambos modos usan el mismo espacio de trabajo en tu navegador.
+
+|  | Fantasmai Cloud | <UI k="cloud.ownKey.badge" plain /> |
+| --- | --- | --- |
+| Cómo empiezas | Inicias sesión con tu correo | <UI k="cloud.ownKey.useOwnKeys" /> en la página de inicio de sesión |
+| Modelos | Los modelos de imagen, video, voz y texto de Fantasmai | Los canales de modelos que configures con tus propias claves de API |
+| Costo | Créditos (el botón <UI k="nodePrompt.generate" /> muestra el precio) | Lo que te cobren tus proveedores; sin créditos |
+| Agentes de IA por MCP | Sí, consulta [Agentes de IA y MCP](/docs/agents) | No (el servidor MCP alojado funciona con una cuenta de Fantasmai) |
+| Dónde viven tus lienzos | En este navegador | En este navegador |
+
+Todo lo del tutorial del lienzo funciona igual en los dos modos, salvo que una página diga lo contrario.
+
+## ¿Vienes de un tutorial antiguo de infinite-canvas?
+
+El lienzo de Fantasmai se basa en [infinite-canvas](https://github.com/basketikun/infinite-canvas) 1.1. La mayoría de
+las guías y los videos que encontrarás en internet se hicieron para sus versiones 0.x, antes de la reescritura 1.0, y
+varios controles han cambiado desde entonces. Esta documentación está escrita para la versión actual. Las principales
+diferencias:
+
+| Los tutoriales antiguos dicen | Ahora |
+| --- | --- |
+| Arrastra el lienzo vacío para desplazarte; mantén <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> y arrastra para seleccionar con un recuadro | Arrastrar el lienzo vacío dibuja un recuadro de selección. Mantén <kbd>Espacio</kbd> o <kbd>Ctrl</kbd> (o cambia la barra de herramientas a <UI k="canvasToolbar.move" />) para desplazarte; arrastrar con el botón central del ratón siempre desplaza. Consulta [Moverse por el lienzo](/docs/canvas/navigation). |
+| Selecciona un nodo y haz clic en **Editar** en su barra de herramientas para abrir el cuadro de prompt | Haz clic en un nodo: su panel de prompt se abre justo debajo. Consulta [Generar con un nodo](/docs/canvas/generate). |
+| La barra de herramientas de un nodo de texto tiene un botón **Generar imagen** | Arrastra desde el punto derecho del nodo de texto hasta un espacio vacío y elige <UI k="nodeCreate.image" />. Consulta [Conexiones y referencias](/docs/canvas/references). |
+| Conecta agentes en **Ajustes → Configuración del agente** con una configuración MCP local | En Fantasmai Cloud, los agentes se conectan a tu cuenta a través del servidor MCP alojado (<UI k="cloud.agents.title" />). La conexión local con el lienzo pertenece a la versión de línea de comandos del proyecto original. |
+| Añade canales y claves de API antes de que algo funcione | Fantasmai Cloud trae sus modelos listos; los canales y las claves solo son para el modo <UI k="cloud.ownKey.badge" plain />. |
+
+Novedades desde esos tutoriales: guías de alineación al arrastrar (mantén <kbd>Alt</kbd> para desactivarlas), el
+[panel del lienzo](/docs/canvas/library-and-saving) a la izquierda, ediciones con máscara, las
+[herramientas de imagen](/docs/canvas/media-tools) para dividir, ampliar y generar varios ángulos, la captura de
+fotogramas de los videos y el [asistente del lienzo](/docs/canvas/assistant) con historial de chats.

@@ -1,0 +1,78 @@
+---
+title: Get started
+description: Open a canvas, learn what's where on the screen, and make your first image.
+---
+
+## Open a canvas
+
+<Steps>
+<Step>
+
+**Open Fantasmai and sign in.** Or choose <UI k="cloud.ownKey.useOwnKeys" /> on the sign-in page to work with your own
+model keys (see [Two ways to use the web app](/docs#two-ways-to-use-the-web-app)).
+
+</Step>
+<Step>
+
+**Go to your canvases.** In the left sidebar, click <UI k="nav.canvas" />. The <UI k="canvasLibrary.title" /> page lists
+every canvas in this browser. The sidebar's <UI k="sidebar.canvases" /> section also shows your recent ones.
+
+</Step>
+<Step>
+
+**Create one.** Click <UI k="sidebar.newCanvas" />. You can also start from Home: pick <UI k="home.modeCanvas" /> at the
+top (Home opens on <UI k="nav.shorts" /> first), then <UI k="home.newCanvas" />.
+
+</Step>
+</Steps>
+
+On the <UI k="canvasLibrary.title" /> page you can also rename a canvas from its card, bring one in with
+<UI k="canvasLibrary.import" />, and select several to export or delete them together.
+
+## What's where
+
+| Where | What it does |
+| --- | --- |
+| Top left | The ☰ <UI k="canvasLeading.menu" plain /> (<UI k="projectMenu.home" plain />, <UI k="projectMenu.canvases" plain />, undo and redo, <UI k="canvasActions.exportCurrent" plain />), the button that shows or hides the left panel, and the canvas name with its save status. Click the name to rename the canvas. |
+| Left panel | Three tabs: <UI k="canvasSideTabs.canvas" /> (everything on this canvas), <UI k="canvasSideTabs.assets" /> and <UI k="canvasSideTabs.prompts" />. See [Panels, assets and saving](/docs/canvas/library-and-saving). |
+| Bottom center | The toolbar: <UI k="canvasToolbar.select" />/<UI k="canvasToolbar.move" />, undo, redo, <UI k="canvasToolbar.focus" />, <UI k="canvasToolbar.upload" />, then the node buttons (<UI k="labels.kind.text" />, <UI k="labels.kind.image" />, <UI k="labels.kind.video" />, <UI k="labels.kind.audio" />, <UI k="nodeInfo.group" />), <UI k="canvasActions.clear" />, <UI k="canvasToolbar.appearance" /> and, while something is selected, delete. |
+| Bottom left | Zoom: the zoom slider, the minimap, <UI k="zoom.reset" /> and <UI k="actions.shortcuts" />. |
+| Top right | Theme, language, what's new, <UI k="actions.shortcuts" /> and the **Agent** button, which opens the [canvas assistant](/docs/canvas/assistant) on the right. |
+
+Point at any button to see what it does. The save status next to the name reads <UI k="canvasLeading.saveStatus.saved" />,
+<UI k="canvasLeading.saveStatus.pending" />, <UI k="canvasLeading.saveStatus.saving" /> or
+<UI k="canvasLeading.saveStatus.error" />. Canvases save themselves; there is no save button.
+
+## Your first image
+
+<Steps>
+<Step>
+
+Click <UI k="labels.kind.image" /> in the bottom toolbar. An empty image node appears in the middle of the view.
+
+</Step>
+<Step>
+
+Click the node. Its prompt panel opens below it, with the placeholder "<UI k="nodePrompt.placeholders.image" plain />".
+
+</Step>
+<Step>
+
+Describe the picture, for example *a red fox curled up in fresh snow at sunrise, soft light, 35 mm photo*. Leave the
+model and settings as they are for now.
+
+</Step>
+<Step>
+
+Click <UI k="nodePrompt.generate" />. In Fantasmai Cloud the button shows the credits it will use. The node shows
+<UI k="nodeStatus.generating" /> and then the image.
+
+</Step>
+</Steps>
+
+<Callout title="Use a computer">
+The canvas works best on a desktop or laptop with a mouse or trackpad. It opens on phones and tablets, but touch
+editing isn't polished yet.
+</Callout>
+
+Next: [Moving around](/docs/canvas/navigation).

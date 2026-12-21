@@ -1,0 +1,5 @@
+{
+  "title": "Agentes de IA y MCP",
+  "defaultOpen": true,
+  "pages": ["index", "connect", "tools", "troubleshooting"]
+}

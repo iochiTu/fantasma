@@ -1,0 +1,69 @@
+---
+title: Canvas assistant
+description: Chat with an assistant that reads and works on your canvas, and where to connect outside agents.
+---
+
+The canvas assistant is a chat that can see and change the canvas you have open. Ask it to tidy up, write a
+storyboard, or set up a whole chain of generation nodes for you.
+
+## Open it
+
+Click **Agent** at the top right of a canvas. The panel opens on the right with three tabs:
+
+- **<UI k="agent.panel.chat" plain />**: the conversation.
+- **<UI k="agent.panel.history" plain />**: earlier conversations on this canvas. Deleting one keeps what's on the
+  canvas.
+- **MCP**: how outside agents connect (see [the MCP tab](#the-mcp-tab) below).
+
+Drag the panel's left edge to make it wider. It closes when you switch canvases.
+
+## What it can do
+
+The assistant works through canvas actions. You'll see each one in the chat as it runs:
+
+| Action | |
+| --- | --- |
+| <UI k="agent.tools.canvas_get_state" /> and <UI k="agent.tools.canvas_get_nodes" /> | Look at what's on the canvas |
+| <UI k="agent.tools.canvas_apply_ops" /> | Move, connect, group and delete nodes |
+| <UI k="agent.tools.canvas_create_text_nodes" /> | Write text into new nodes |
+| <UI k="agent.tools.canvas_create_generation_flow" /> | Build connected image, video or audio nodes with prompts, ready to generate |
+| <UI k="agent.tools.canvas_list_models" /> and <UI k="agent.tools.generation_get_status" /> | Pick models and follow generations |
+| <UI k="agent.tools.canvas_view_image" /> and <UI k="agent.tools.canvas_list_references" /> | Look at images |
+| <UI k="agent.tools.canvas_insert_media" /> | Put images onto the canvas |
+| <UI k="agent.tools.prompts_search" />, <UI k="agent.tools.assets_list" /> and <UI k="agent.tools.assets_add" /> | Use the prompt library and <UI k="composer.myAssets" plain /> |
+
+On an empty chat, try one of the suggestions:
+
+- <UI k="agent.starters.organize" plain />
+- <UI k="agent.starters.storyboard" plain />
+- <UI k="agent.starters.series" plain />
+
+## Chat tips
+
+- Add pictures with <UI k="agent.addImage" /> (the image button), or paste or drop them into the message box.
+- <kbd>Enter</kbd> sends; <kbd>Shift</kbd> + <kbd>Enter</kbd> starts a new line.
+- <UI k="agent.stop" /> stops the reply. Canvas actions that already finished are kept, and you can undo them with
+  <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd>.
+- The panel can close while a reply is still coming; open it again to see the rest.
+- <UI k="agent.panel.newChat" /> starts over with an empty context.
+
+The gear button holds <UI k="agent.settings.label" />: <UI k="agent.settings.contextWindow" />,
+<UI k="agent.settings.reasoning" />, <UI k="agent.settings.autoCompact" /> and <UI k="agent.settings.compactNow" />.
+Compacting summarizes older messages and keeps the last two rounds, so long chats keep working.
+
+## Which model it uses
+
+- **Fantasmai Cloud**: Fantasmai's text models. Each reply is charged in credits like any text request.
+- **<UI k="cloud.ownKey.badge" plain /> mode**: a text model on your channels. Its call method must support tool calls,
+  or the assistant can't act on the canvas.
+
+## The MCP tab
+
+- In **Fantasmai Cloud** it shows <UI k="cloud.agents.title" />: how to let Claude, ChatGPT, Codex or Cursor create with
+  your account. Those agents make media in your account; they don't open or edit your canvases. Read
+  [AI agents & MCP](/docs/agents).
+- In **<UI k="cloud.ownKey.badge" plain /> mode** it explains upstream's local command-line version of the canvas,
+  which outside agents such as Codex and Claude Code can drive directly. Work there is kept in a folder on your
+  computer, separate from this browser.
+
+Next: [Panels, assets and saving](/docs/canvas/library-and-saving).

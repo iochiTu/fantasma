@@ -1,0 +1,79 @@
+---
+title: ノード
+description: ノードの種類、追加のしかた、移動・サイズ変更・コピー・グループ化・削除。
+---
+
+## ノードの種類
+
+| ノード | 入れるもの | 生成できるもの |
+| --- | --- | --- |
+| <UI k="nodeTypes.text.title" /> | プロンプト、台本、メモなどの文章 | テキストモデルによるテキスト |
+| <UI k="nodeTypes.image.title" /> | アップロードまたは生成した画像 1 枚、または画像のセット | 画像モデルによる画像 |
+| <UI k="nodeTypes.video.title" /> | プレーヤー付きの動画クリップ | 動画モデルによる動画 |
+| <UI k="nodeTypes.audio.title" /> | ナレーション、音楽、効果音 | 音声モデルによる音声やオーディオ |
+| <UI k="nodeTypes.group.title" /> | 一緒に動かすほかのノード | それ自体は何も作りませんが、中身をまとめて別のノードに渡せます |
+
+プラグインでノードの種類を増やせます。追加されたノードは <UI k="nodeCreate.extensions" /> に表示されます。
+
+## ノードを追加する
+
+- **ツールバー**：<UI k="labels.kind.text" />、<UI k="labels.kind.image" />、<UI k="labels.kind.video" />、
+  <UI k="labels.kind.audio" />、<UI k="nodeInfo.group" /> のいずれかをクリックします。画面の中央にノードが現れます。
+- **空いているキャンバスをダブルクリック**：クリックした場所に <UI k="nodeCreate.choose" /> メニューが開きます。
+- **ほかのノードから**：ノードの点から空いている場所へドラッグします。<UI k="nodeCreate.fromNode" /> メニューに
+  <UI k="nodeCreate.text" />、<UI k="nodeCreate.image" />、<UI k="nodeCreate.video" />、<UI k="nodeCreate.audio" />
+  が表示され、新しいノードは最初から接続された状態で作られます。[接続と参照](/docs/canvas/references)を参照。
+- **ファイル**：画像、動画、音声ファイルをキャンバスにドロップするか、<UI k="canvasToolbar.upload" /> をクリックします。
+  それ以外の種類のファイルは読み込まれません。
+- **貼り付け**：<kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>V</kbd> で、コピーしたノードを貼り付けるか、クリップボードの
+  テキストや画像を新しいノードにします。
+- **左パネルから**：<UI k="canvasSideTabs.assets" /> や <UI k="canvasSideTabs.prompts" /> の項目を挿入します
+  （[パネル、アセット、保存](/docs/canvas/library-and-saving)を参照）。
+
+## ノードを操作する
+
+| したいこと | 操作 |
+| --- | --- |
+| プロンプトパネルを開く | クリック（グループにはありません） |
+| 移動する | ドラッグ |
+| サイズを変える | 角をドラッグ。画像ノードでは、ノードのツールバーで <UI k="nodeTools.lockedRatio" /> と <UI k="nodeTools.freeRatio" /> を切り替えられます。 |
+| 名前を変える | タイトルをダブルクリック |
+| テキストノードを編集する | テキストをダブルクリック |
+| 画像を原寸で見る | 画像をダブルクリック、または <UI k="nodeTools.view" /> |
+| 詳細を見る | <UI k="nodeTools.info" /> で名前、種類、サイズ、位置、状態、プロンプト、タスク ID を表示 |
+| コピーして貼り付ける | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>C</kbd> のあと <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>V</kbd>。コピーしたノード同士の接続も一緒に複製されます。 |
+| 複製する | 右クリック → <UI k="nodeStatus.duplicate" /> |
+| 削除する | <kbd>Delete</kbd> か <kbd>Backspace</kbd>、ツールバーのゴミ箱ボタン、または右クリック → <UI k="common:actions.delete" /> |
+
+### ノードのツールバー
+
+ノードにポインターを合わせると、上に小さなツールバーが現れます。ボタンはノードによって異なります。画像には
+[画像・動画・テキストのツール](/docs/canvas/media-tools)で説明する編集ツールが、メディアのノードにはダウンロードと置き換えが、
+テキストノードには <UI k="nodeTools.decreaseFontShort" /> と <UI k="nodeTools.increaseFontShort" /> があります。
+どのノードにも <UI k="nodeTools.info" /> と削除があり、失敗したノードには <UI k="common:actions.retry" /> があります。
+
+画像ノードでは、表示するツールを選べます。ツールバーの <UI k="nodeInfo.more" />（…）をクリックして
+<UI k="toolbarSettings.title" /> を開き、使いたいツールにチェックを入れます。<UI k="toolbarSettings.showLabels" /> のオン・オフもここで切り替えます。
+
+### 右クリックメニュー
+
+ノードを右クリックすると、<UI k="nodeMenus.group" /> または <UI k="nodeMenus.ungroup" />（使える場合）、
+<UI k="nodeStatus.duplicate" />、<UI k="common:actions.delete" /> が表示されます。動画ノードにはフレームキャプチャも加わります
+（[画像・動画・テキストのツール](/docs/canvas/media-tools#video-tools)を参照）。接続を右クリックすると削除できます。
+
+## グループ
+
+グループを使うと、ひとつのシーンのショットなど、関連するノードをまとめておけます。
+
+- **グループを作る**：2 つ以上のノードを選び、選択範囲の上に出るバーで <UI k="nodeMenus.group" /> をクリックするか、
+  <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>G</kbd> を押します。ノードの位置は変わりません。
+- **空のグループから始める**：ツールバーの <UI k="nodeInfo.group" /> をクリックし、ノードをその中へドラッグします。
+- **ノードを出し入れする**：ノードをグループの中へ、または外へドラッグします。
+- **まとめて動かす**：グループをドラッグします。
+- **グループを解除する**：グループを選んで <UI k="nodeTools.ungroup" /> をクリックするか、<kbd>Ctrl</kbd>/<kbd>Cmd</kbd> +
+  <kbd>Shift</kbd> + <kbd>G</kbd> を押します。中のノードは残ります。
+
+グループは、中にある内容入りのノードをすべて一度に生成へ渡すこともできます。
+[接続と参照](/docs/canvas/references#groups-as-inputs)を参照してください。
+
+次へ：[ノードで生成する](/docs/canvas/generate)

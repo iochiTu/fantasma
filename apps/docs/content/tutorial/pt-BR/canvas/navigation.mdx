@@ -1,0 +1,56 @@
+---
+title: Navegar pela tela
+description: Mover a visão, dar zoom, selecionar e mudar a aparência da tela.
+---
+
+## Duas ferramentas: Selecionar e Mover
+
+O primeiro botão da barra de ferramentas inferior alterna entre duas ferramentas:
+
+- <UI k="canvasToolbar.select" /> (seta): arrastar na tela vazia desenha uma caixa de seleção. É a ferramenta padrão.
+- <UI k="canvasToolbar.move" /> (mão): arrastar em qualquer ponto da tela vazia move a visão.
+
+Raramente é preciso trocar: segure <kbd>Espaço</kbd> ou <kbd>Ctrl</kbd> para usar a outra ferramenta enquanto a tecla
+estiver pressionada, e arrastar com o botão do meio do mouse sempre move a visão.
+
+## Zoom
+
+- Gire a roda do mouse, ou role no trackpad, para aproximar e afastar em torno do ponteiro (de 5% a 500%).
+- O controle deslizante de zoom, no canto inferior esquerdo, define o zoom com precisão.
+- <UI k="zoom.reset" /> volta ao zoom e à posição padrão.
+- <UI k="canvasToolbar.focus" /> na barra de ferramentas traz o nó selecionado para o meio da visão.
+
+Para que a visão acompanhe cada nó em que você clica, ative <UI k="preferences.autoFocus" /> em
+<UI k="settings.title" /> → <UI k="settings.tabs.preferences" />.
+
+## Minimapa
+
+Clique em <UI k="zoom.openMinimap" /> nos controles de zoom para ver um pequeno mapa da tela inteira. Clique ou arraste
+dentro dele para ir a outra área. Feche-o da mesma forma.
+
+## Selecionar
+
+| Para | Faça isto |
+| --- | --- |
+| Selecionar um nó | Clique nele |
+| Adicionar à seleção, ou tirar um nó dela | <kbd>Shift</kbd> + clique, ou <kbd>Cmd</kbd> + clique |
+| Selecionar uma área | Arraste na tela vazia com a ferramenta <UI k="canvasToolbar.select" />; segure <kbd>Shift</kbd> para somar ao que já está selecionado |
+| Selecionar tudo | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>A</kbd> |
+| Limpar a seleção e fechar pop-ups | <kbd>Esc</kbd>, ou clique na tela vazia |
+
+Selecionar um nó também destaca os nós e conexões que o alimentam e os que ele alimenta.
+
+## Posicionar nós com capricho
+
+Enquanto você arrasta nós, aparecem linhas-guia quando as bordas ou os centros se alinham com nós próximos, e os nós
+se encaixam no lugar. Segure <kbd>Alt</kbd> enquanto arrasta para posicioná-los livremente.
+
+## Mudar a aparência da tela
+
+Clique em <UI k="canvasToolbar.appearance" /> (paleta) na barra de ferramentas:
+
+- <UI k="canvasToolbar.themeMode" />: <UI k="canvasToolbar.light" /> ou <UI k="canvasToolbar.dark" />.
+- <UI k="canvasToolbar.grid" />: <UI k="canvasToolbar.grids.dots" />, <UI k="canvasToolbar.grids.lines" /> ou
+  <UI k="canvasToolbar.grids.blank" />. Cada tela guarda a sua própria grade.
+
+Próximo: [Nós](/docs/canvas/nodes).

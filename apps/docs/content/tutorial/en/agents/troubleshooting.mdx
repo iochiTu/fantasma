@@ -1,0 +1,61 @@
+---
+title: Troubleshooting
+description: What the errors agents report mean, and fixes for common connection and render problems.
+---
+
+## Error messages
+
+When something goes wrong, the agent receives an error code and a message in your language. The common ones:
+
+| Code | Message | What to do |
+| --- | --- | --- |
+| `UNAUTHENTICATED` | <UI k="errors:UNAUTHENTICATED" plain /> | The key is missing, mistyped or revoked, or the connector needs signing in again. Check the `Authorization: Bearer fm_…` header, or reconnect the connector. |
+| `API_KEY_EXPIRED` | <UI k="errors:API_KEY_EXPIRED" plain /> | Renew the key in <UI k="cloud.agents.title" />, or create a new one. |
+| `API_KEY_LIMIT_REACHED` | <UI k="errors:API_KEY_LIMIT_REACHED" plain /> | Raise the key's cap, or give the agent another key. |
+| `INSUFFICIENT_CREDITS` | <UI k="errors:INSUFFICIENT_CREDITS" plain /> | <UI k="cloud.billing.title" plain /> from the account menu. |
+| `RATE_LIMITED` | <UI k="errors:RATE_LIMITED" plain /> | Too many jobs at once. Agents should wait and retry; ask yours to start fewer shots at a time. |
+| `MODERATION_BLOCKED` | <UI k="errors:MODERATION_BLOCKED" plain /> | Rephrase the request, or change the reference that was flagged. |
+| `MODEL_UNAVAILABLE` | <UI k="errors:MODEL_UNAVAILABLE" plain /> | Ask the agent to call `list_models` and pick another model. |
+| `PROVIDER_FAILED` | <UI k="errors:PROVIDER_FAILED" plain /> | Try again; the credits held for it are back in your balance. |
+| `RENDER_FAILED` | <UI k="errors:RENDER_FAILED" plain /> | Try again, or render on the server instead of your browser. |
+| `ASSET_IN_USE` | <UI k="errors:ASSET_IN_USE" plain /> | Wait for the job using the file to finish, then delete it. |
+| `STORY_CHANGED` | <UI k="errors:STORY_CHANGED" plain /> | The story was edited in an app meanwhile. The agent should read it again with `get_story` and continue. |
+| `ACCOUNT_SUSPENDED` | <UI k="errors:ACCOUNT_SUSPENDED" plain /> | Contact Fantasmai support. |
+
+## Common problems
+
+**The assistant doesn't list any Fantasmai tools.**
+Restart or reload the assistant after adding the server. Check that the address ends in `/mcp` and that it's the one
+shown in <UI k="cloud.agents.title" />. For Claude Desktop, make sure Node.js is installed.
+
+**The agent says it can't see my canvas.**
+That's expected: agents work with media, shorts and stories in your account, not with canvases. Turn on
+<UI k="cloud.agents.render.title" /> to have their files copied to <UI k="composer.myAssets" plain />, then place them on a canvas yourself, or
+use the [canvas assistant](/docs/canvas/assistant), which works on the canvas.
+
+**The render finished but there's no download link.**
+It was made in your browser, so the video is in <UI k="composer.myAssets" plain /> there (source
+"<UI k="cloud.agents.render.source" plain />"). Ask the agent to render on the server when you need a link.
+
+**A render waits for a long time.**
+A render meant for your browser waits for a Fantasmai tab to pick it up. Open the web app on the computer where the
+setting is on, or ask for a server render. Browsers sometimes unload background tabs to save memory; the server then
+usually takes over.
+
+**Captions are missing from a server render.**
+Some servers can't draw captions. Rendering in your browser includes them.
+
+**The connector keeps asking me to sign in.**
+Disconnect it under <UI k="cloud.agents.apps" /> and add it again. Check that you approve it with the Fantasmai
+account you want it to use.
+
+**I want to stop an agent right away.**
+Revoke its key, or disconnect its app, in <UI k="cloud.agents.title" />. Running jobs it already started can be stopped
+by asking it to call `cancel_generation`; finished outputs are kept and charged, the rest is returned.
+
+## Good practice
+
+- Videos Fantasmai puts together carry an "AI-generated with Fantasmai" note in their metadata. When you post, follow
+  each platform's rules for labeling AI content.
+- Upload only pictures and music you have the rights to use.
+- Review what an agent made before posting: agents post with their own tools, never through Fantasmai.

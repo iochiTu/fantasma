@@ -1,0 +1,79 @@
+---
+title: Nodes
+description: The kinds of nodes, the ways to add them, and how to move, resize, copy, group and delete them.
+---
+
+## Kinds of nodes
+
+| Node | Holds | Can generate |
+| --- | --- | --- |
+| <UI k="nodeTypes.text.title" /> | Prompts, scripts, notes, any writing | Text with a text model |
+| <UI k="nodeTypes.image.title" /> | A picture you upload or generate, or a set of pictures | Images with an image model |
+| <UI k="nodeTypes.video.title" /> | A video clip, with a player | Video with a video model |
+| <UI k="nodeTypes.audio.title" /> | A voiceover, music or sound | Speech or audio with an audio model |
+| <UI k="nodeTypes.group.title" /> | Other nodes, so they move together | Nothing itself, but it can feed everything inside it to another node |
+
+Plugins can add more kinds of nodes. They appear under <UI k="nodeCreate.extensions" />.
+
+## Add nodes
+
+- **Toolbar**: click <UI k="labels.kind.text" />, <UI k="labels.kind.image" />, <UI k="labels.kind.video" />,
+  <UI k="labels.kind.audio" /> or <UI k="nodeInfo.group" />. The node appears in the middle of the view.
+- **Double-click empty canvas**: the <UI k="nodeCreate.choose" /> menu opens where you clicked.
+- **From another node**: drag from a node's dot into empty space. The <UI k="nodeCreate.fromNode" /> menu offers
+  <UI k="nodeCreate.text" />, <UI k="nodeCreate.image" />, <UI k="nodeCreate.video" /> and <UI k="nodeCreate.audio" />,
+  and the new node arrives already connected. See [Connections and references](/docs/canvas/references).
+- **Files**: drop images, videos or audio files onto the canvas, or click <UI k="canvasToolbar.upload" />. Other kinds
+  of files are skipped.
+- **Paste**: <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>V</kbd> pastes nodes you copied, or turns text and images on your
+  clipboard into new nodes.
+- **From the left panel**: insert items from <UI k="canvasSideTabs.assets" /> and <UI k="canvasSideTabs.prompts" />
+  (see [Panels, assets and saving](/docs/canvas/library-and-saving)).
+
+## Work with a node
+
+| To | Do this |
+| --- | --- |
+| Open its prompt panel | Click it (groups have none) |
+| Move it | Drag it |
+| Resize it | Drag a corner. On image nodes, switch between <UI k="nodeTools.lockedRatio" /> and <UI k="nodeTools.freeRatio" /> in the node's toolbar. |
+| Rename it | Double-click its title |
+| Edit a text node | Double-click the text |
+| See an image full size | Double-click the image, or use <UI k="nodeTools.view" /> |
+| See details | <UI k="nodeTools.info" /> shows its name, type, size, position, status, prompt and task ID |
+| Copy and paste | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>C</kbd>, then <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>V</kbd>. Connections between the copied nodes come along. |
+| Duplicate | Right-click it → <UI k="nodeStatus.duplicate" /> |
+| Delete | <kbd>Delete</kbd> or <kbd>Backspace</kbd>, the trash button in the toolbar, or right-click → <UI k="common:actions.delete" /> |
+
+### The node toolbar
+
+Point at a node and a small toolbar appears above it. Its buttons depend on the node: images get the editing tools
+described in [Image, video and text tools](/docs/canvas/media-tools), media nodes get download and replace, text nodes
+get <UI k="nodeTools.decreaseFontShort" /> and <UI k="nodeTools.increaseFontShort" />. Every node has
+<UI k="nodeTools.info" /> and delete, and a failed node has <UI k="common:actions.retry" />.
+
+For image nodes you choose which tools appear: click <UI k="nodeInfo.more" /> (…) in the toolbar to open
+<UI k="toolbarSettings.title" />, tick the tools you want, and choose whether to <UI k="toolbarSettings.showLabels" />.
+
+### The right-click menu
+
+Right-click a node for <UI k="nodeMenus.group" /> or <UI k="nodeMenus.ungroup" /> (when they apply),
+<UI k="nodeStatus.duplicate" /> and <UI k="common:actions.delete" />. Video nodes add frame capture (see
+[Image, video and text tools](/docs/canvas/media-tools#video-tools)). Right-click a connection to delete it.
+
+## Groups
+
+Groups keep related nodes together, such as all the shots of one scene.
+
+- **Make a group**: select two or more nodes and click <UI k="nodeMenus.group" /> in the bar above the selection, or
+  press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>G</kbd>. The nodes stay where they are.
+- **Start with an empty group**: click <UI k="nodeInfo.group" /> in the toolbar, then drag nodes into it.
+- **Add or remove nodes**: drag a node into the group, or out of it.
+- **Move everything**: drag the group.
+- **Ungroup**: select the group and click <UI k="nodeTools.ungroup" />, or press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> +
+  <kbd>Shift</kbd> + <kbd>G</kbd>. The nodes inside stay.
+
+A group can also feed every node with content inside it into a generation at once; see
+[Connections and references](/docs/canvas/references#groups-as-inputs).
+
+Next: [Generate with a node](/docs/canvas/generate).

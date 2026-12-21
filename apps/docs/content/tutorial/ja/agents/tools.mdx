@@ -1,0 +1,85 @@
+---
+title: ツールとワークフロー
+description: Fantasmai の MCP サーバーが提供するツール、エージェントがそれらをつないでショート動画やストーリーを作る流れ、すぐ使えるプロンプト。
+---
+
+これらのツールを自分で呼び出すことはありません。アシスタントが依頼内容に合わせて選びます。知っておくと、ほしいものを
+正確に頼めて、アシスタントが何をしているのかもわかります。
+
+## ツール一覧
+
+| 分類 | ツール | できること |
+| --- | --- | --- |
+| アカウント | `get_account`、`list_models`、`estimate_cost` | 残高（使用可能分と確保中の分）、使えるモデルとその長さ・サイズ・価格、開始前のリクエストの価格 |
+| アップロード | `upload_image`、`upload_audio` | 画像（PNG、JPEG、WebP）や音楽（MP3、M4A、AAC、WAV、Ogg）を最大 20 MB まで、公開リンクまたはファイルそのものから追加 |
+| メディア | `generate_image`、`generate_video`、`generate_speech` | 画像 1〜4 枚。数秒のクリップ 1 本（最初のフレーム、最初と最後のフレーム、参照画像からも可）。最大 2,000 文字をいずれかの声で読み上げ |
+| ショート動画 | `draft_short`、`render_video` | テーマを 3〜8 ショットの台本にする。クリップや静止画を、トリミング、クロスフェード、ナレーション、字幕、声に合わせて音量を下げる BGM 付きで 1 本の MP4 にまとめる |
+| ストーリー | `create_story`、`draft_story_script`、`draft_story_shots`、`make_story_sheet`、`list_stories`、`get_story` | ストーリーやシリーズの 1 話を作成し、登場人物、場所、シーン、さらに各シーンのショットの下書きを作る。キャラクターや場所の設定画を作る |
+| ストーリーのテイク | `make_story_keyframe`、`make_story_voice_line`、`make_story_clip`、`render_story_animatic`、`render_story` | ショットごとのキーフレーム、セリフ音声、クリップ。確認用のアニマティック。完成動画 |
+| ジョブ | `get_generation`、`list_generations`、`cancel_generation`、`delete_asset` | ジョブの追跡（1 回の呼び出しで最大 50 秒待機）、最近のジョブの一覧、停止、エージェントが作ったファイルの削除 |
+
+生成系のツールはすぐにジョブを返します。アシスタントはそのあと `get_generation` で追跡し、ダウンロードリンク付きの結果が
+そろうのを待ちます。
+
+## エージェントがショート動画を作る流れ
+
+1. `draft_short` がテーマを、映像プロンプト、ナレーション、長さを持つショットに分けます。
+2. `generate_video`（静止画なら `generate_image`）が各ショットを作り、`generate_speech` がナレーションを 1 行ずつ読み上げます。
+3. `render_video` が、指定したスタイルの字幕、ナレーション、アップロードしていれば音楽と一緒に順番どおりにつなぎ、
+   完成した MP4 を返します。
+
+## エージェントがストーリーやシリーズを作る流れ
+
+1. `create_story` にアイデア、形式、アスペクト比（指定しなければ 9:16）を渡します。
+2. `draft_story_script` がログライン、登場人物、場所、シーンを書き、`draft_story_shots` が各シーンのショットを書きます。
+3. `make_story_sheet` が設定画を描き、キャラクターや場所の見た目をそろえます。
+4. ショットごとに `make_story_keyframe`、`make_story_voice_line`、そしてキーフレームを動かす `make_story_clip`。
+5. 手早く確認するなら `render_story_animatic`、完成版のエピソードは `render_story`。
+
+シリーズでは、次のエピソードを `previousStoryId` に前のエピソードを指定して作るので、登場人物、場所、アスペクト比、
+スタイルが引き継がれます。これらのストーリーはアカウントに保存されます。スマートフォンのアプリで開けるほか、Web アプリの
+<UI k="cloud.stories.title" /> ページに取り込んで編集を続けることもできます。
+
+## レンダリングする場所 [#where-renders-happen]
+
+クリップを 1 本の動画にまとめる処理（`render_video`、`render_story`、`render_story_animatic`）は、2 か所のどちらかで行われます。
+
+- **Fantasmai のサーバー**：開始した 10 秒ごとに 2 クレジット。結果にはダウンロードリンクが付きます。
+- **自分のブラウザ**：開始した 10 秒ごとに 1 クレジット。<UI k="cloud.agents.title" /> で
+  <UI k="cloud.agents.render.title" /> をオンにし、Fantasmai のタブを開いたままにしておきます（バックグラウンドでもかまいません）。
+  動画はそのブラウザの <UI k="composer.myAssets" plain /> に保存され、アップロードはされないので、エージェントには
+  **ダウンロードリンクが届きません**。
+
+初期設定では、そのようなタブが接続されていればブラウザを、なければサーバーを使います。ダウンロードや共有のためのリンクが
+必要なときは、エージェントに「サーバーでレンダリングして」と頼んでください。この設定をオンにすると、エージェントが作った
+クリップ、画像、音声も <UI k="composer.myAssets" plain />（出どころ「<UI k="cloud.agents.render.source" plain />」）に
+コピーされ、キャンバスで使えるようになります。
+
+## すぐ使えるプロンプト
+
+<UI k="cloud.agents.title" /> には、MCP アドレスが最初から入った 4 つのプリセットがあり、そのまま貼り付けられます。
+
+- <UI k="cloud.agents.promptPresets.drama.label" plain />
+- <UI k="cloud.agents.promptPresets.season.label" plain />
+- <UI k="cloud.agents.promptPresets.storytime.label" plain />
+- <UI k="cloud.agents.promptPresets.promo.label" plain />
+
+自分で書くこともできます。よいプロンプトには次のことが書かれています。
+
+- **プラットフォームと形式**：*TikTok 向けの 30 秒、9:16 の縦型動画*
+- **ストーリーやメッセージ**と**トーン**
+- ナレーションの**声と言語**
+- **字幕のスタイル**：*太字で、1 語ずつポップに出る字幕*
+- **返してほしいもの**：*ダウンロードリンク、投稿用の文章、ハッシュタグ*
+
+> Fantasmai を使って、真夜中を過ぎてから開く小さなパン屋の、Instagram リール向け 20 秒・9:16 の縦型動画を作って。
+> あたたかく居心地のよいトーンで、落ち着いた女性の日本語ナレーション、黄色の太字で 1 語ずつ出る字幕。サーバーで
+> レンダリングして、ダウンロードリンクとハッシュタグ 5 つ付きの投稿文を送って。
+
+エージェントが作るのはメディアまでです。TikTok、Instagram、YouTube への投稿は、あなた自身かエージェント自身のツールで行います。
+
+## fantasmai-video スキル
+
+Codex と Claude Code には、Fantasmai の基本設定（9:16 の構図、ナレーション、字幕、シリーズ）をエージェントに教える
+任意のスキル `fantasmai-video` があります。Fantasmai のワークスペースを管理している人に `agent-plugins/fantasmai`
+パッケージをもらうか、そこからエージェントのスキルフォルダにスキルをインストールしてください。

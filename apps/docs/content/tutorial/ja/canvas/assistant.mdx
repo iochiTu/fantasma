@@ -1,0 +1,66 @@
+---
+title: キャンバスアシスタント
+description: キャンバスを読み取って作業してくれるアシスタントとのチャットと、外部エージェントの接続先。
+---
+
+キャンバスアシスタントは、開いているキャンバスを見て変更できるチャットです。整理、絵コンテの作成、生成ノードの流れ全体の準備などを頼めます。
+
+## 開き方
+
+キャンバスの右上にある **Agent** をクリックします。右側にパネルが開き、3 つのタブがあります。
+
+- **<UI k="agent.panel.chat" plain />**：会話。
+- **<UI k="agent.panel.history" plain />**：このキャンバスでの過去の会話。削除してもキャンバス上の内容は残ります。
+- **MCP**：外部エージェントの接続方法（下の[MCP タブ](#the-mcp-tab)を参照）。
+
+パネルの左端をドラッグすると幅を広げられます。キャンバスを切り替えると閉じます。
+
+## できること
+
+アシスタントはキャンバス操作を通じて作業します。実行中の操作はチャットにひとつずつ表示されます。
+
+| 操作 | |
+| --- | --- |
+| <UI k="agent.tools.canvas_get_state" />、<UI k="agent.tools.canvas_get_nodes" /> | キャンバス上の内容を確認 |
+| <UI k="agent.tools.canvas_apply_ops" /> | ノードの移動、接続、グループ化、削除 |
+| <UI k="agent.tools.canvas_create_text_nodes" /> | 新しいノードにテキストを書く |
+| <UI k="agent.tools.canvas_create_generation_flow" /> | プロンプト付きでつながった画像・動画・音声ノードを作り、生成できる状態にする |
+| <UI k="agent.tools.canvas_list_models" />、<UI k="agent.tools.generation_get_status" /> | モデルを選び、生成の進み具合を追う |
+| <UI k="agent.tools.canvas_view_image" />、<UI k="agent.tools.canvas_list_references" /> | 画像を見る |
+| <UI k="agent.tools.canvas_insert_media" /> | 画像をキャンバスに置く |
+| <UI k="agent.tools.prompts_search" />、<UI k="agent.tools.assets_list" />、<UI k="agent.tools.assets_add" /> | プロンプトライブラリと <UI k="composer.myAssets" plain /> を使う |
+
+チャットが空のときは、提案から選んでみてください。
+
+- <UI k="agent.starters.organize" plain />
+- <UI k="agent.starters.storyboard" plain />
+- <UI k="agent.starters.series" plain />
+
+## チャットのコツ
+
+- 画像は <UI k="agent.addImage" />（画像ボタン）で追加するか、メッセージ欄に貼り付けたりドロップしたりします。
+- <kbd>Enter</kbd> で送信、<kbd>Shift</kbd> + <kbd>Enter</kbd> で改行します。
+- <UI k="agent.stop" /> で返信を止めます。すでに完了したキャンバス操作は残り、<kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd>
+  で元に戻せます。
+- 返信の途中でパネルを閉じてもかまいません。もう一度開けば続きが見られます。
+- <UI k="agent.panel.newChat" /> で、空のコンテキストから始め直します。
+
+歯車ボタンには <UI k="agent.settings.label" /> があります：<UI k="agent.settings.contextWindow" />、
+<UI k="agent.settings.reasoning" />、<UI k="agent.settings.autoCompact" />、<UI k="agent.settings.compactNow" />。
+圧縮すると古いメッセージが要約され、直近の 2 往復が残るので、長いチャットでも使い続けられます。
+
+## 使われるモデル
+
+- **Fantasmai Cloud**：Fantasmai のテキストモデル。返信ごとに、ほかのテキストリクエストと同じようにクレジットがかかります。
+- **<UI k="cloud.ownKey.badge" plain /> モード**：自分のチャネルのテキストモデル。その呼び出し方式がツール呼び出しに
+  対応していないと、アシスタントはキャンバスを操作できません。
+
+## MCP タブ [#the-mcp-tab]
+
+- **Fantasmai Cloud** では <UI k="cloud.agents.title" /> が表示されます。Claude、ChatGPT、Codex、Cursor にあなたの
+  アカウントで制作させる方法です。これらのエージェントはアカウントでメディアを作りますが、キャンバスを開いたり編集したりはしません。
+  [AI エージェントと MCP](/docs/agents) を読んでください。
+- **<UI k="cloud.ownKey.badge" plain /> モード**では、元のプロジェクトのコマンドライン版キャンバスについて説明しています。
+  Codex や Claude Code などの外部エージェントが直接操作できるもので、作業内容はこのブラウザとは別に、パソコン上のフォルダに保存されます。
+
+次へ：[パネル、アセット、保存](/docs/canvas/library-and-saving)

@@ -1,0 +1,78 @@
+---
+title: 使い始める
+description: キャンバスを開き、画面のどこに何があるかを知り、最初の画像を作ります。
+---
+
+## キャンバスを開く
+
+<Steps>
+<Step>
+
+**Fantasmai を開いてサインインします。** 自分のモデルキーで使う場合は、サインインページで
+<UI k="cloud.ownKey.useOwnKeys" /> を選びます（[Web アプリの 2 つの使い方](/docs#two-ways-to-use-the-web-app)を参照）。
+
+</Step>
+<Step>
+
+**キャンバスの一覧を開きます。** 左のサイドバーで <UI k="nav.canvas" /> をクリックします。<UI k="canvasLibrary.title" />
+ページには、このブラウザにあるすべてのキャンバスが並びます。サイドバーの <UI k="sidebar.canvases" /> にも最近のキャンバスが表示されます。
+
+</Step>
+<Step>
+
+**新しく作ります。** <UI k="sidebar.newCanvas" /> をクリックします。ホームから始めることもできます。上部で
+<UI k="home.modeCanvas" /> を選び（ホームは最初 <UI k="nav.shorts" /> で開きます）、<UI k="home.newCanvas" /> をクリックします。
+
+</Step>
+</Steps>
+
+<UI k="canvasLibrary.title" /> ページでは、カードからキャンバスの名前を変えたり、<UI k="canvasLibrary.import" />
+で取り込んだり、複数を選んでまとめて書き出し・削除したりもできます。
+
+## 画面のどこに何があるか
+
+| 場所 | 役割 |
+| --- | --- |
+| 左上 | ☰ <UI k="canvasLeading.menu" plain />（<UI k="projectMenu.home" plain />、<UI k="projectMenu.canvases" plain />、元に戻す・やり直し、<UI k="canvasActions.exportCurrent" plain />）、左パネルの表示切り替えボタン、キャンバス名と保存状態。名前をクリックすると名前を変更できます。 |
+| 左パネル | 3 つのタブ：<UI k="canvasSideTabs.canvas" />（このキャンバス上のすべて）、<UI k="canvasSideTabs.assets" />、<UI k="canvasSideTabs.prompts" />。[パネル、アセット、保存](/docs/canvas/library-and-saving)を参照。 |
+| 下中央 | ツールバー：<UI k="canvasToolbar.select" />/<UI k="canvasToolbar.move" />、元に戻す、やり直し、<UI k="canvasToolbar.focus" />、<UI k="canvasToolbar.upload" />、ノードのボタン（<UI k="labels.kind.text" />、<UI k="labels.kind.image" />、<UI k="labels.kind.video" />、<UI k="labels.kind.audio" />、<UI k="nodeInfo.group" />）、<UI k="canvasActions.clear" />、<UI k="canvasToolbar.appearance" />、そして何かを選択しているときは削除。 |
+| 左下 | ズーム：ズームスライダー、ミニマップ、<UI k="zoom.reset" />、<UI k="actions.shortcuts" />。 |
+| 右上 | テーマ、言語、新機能、<UI k="actions.shortcuts" />、そして右側に[キャンバスアシスタント](/docs/canvas/assistant)を開く **Agent** ボタン。 |
+
+ボタンにポインターを合わせると説明が表示されます。名前の横の保存状態は <UI k="canvasLeading.saveStatus.saved" />、
+<UI k="canvasLeading.saveStatus.pending" />、<UI k="canvasLeading.saveStatus.saving" />、
+<UI k="canvasLeading.saveStatus.error" /> のいずれかです。キャンバスは自動で保存され、保存ボタンはありません。
+
+## 最初の画像
+
+<Steps>
+<Step>
+
+下のツールバーで <UI k="labels.kind.image" /> をクリックします。画面の中央に空の画像ノードが現れます。
+
+</Step>
+<Step>
+
+ノードをクリックします。下にプロンプトパネルが開き、「<UI k="nodePrompt.placeholders.image" plain />」と表示されています。
+
+</Step>
+<Step>
+
+描きたい画像を説明します。たとえば *朝日の中、新雪の上で丸くなっている赤いキツネ、やわらかな光、35 mm の写真* のように。
+モデルと設定は、ひとまずそのままにしておきます。
+
+</Step>
+<Step>
+
+<UI k="nodePrompt.generate" /> をクリックします。Fantasmai Cloud では、ボタンに使うクレジットが表示されます。ノードに
+<UI k="nodeStatus.generating" /> と表示され、続いて画像が現れます。
+
+</Step>
+</Steps>
+
+<Callout title="パソコンでの利用がおすすめです">
+キャンバスは、マウスかトラックパッドのあるデスクトップやノートパソコンで最も快適に使えます。スマートフォンやタブレットでも
+開けますが、タッチ操作での編集はまだ十分に整っていません。
+</Callout>
+
+次へ：[キャンバスの移動](/docs/canvas/navigation)

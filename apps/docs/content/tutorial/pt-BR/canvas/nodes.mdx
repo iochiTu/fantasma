@@ -1,0 +1,82 @@
+---
+title: Nós
+description: Os tipos de nós, as formas de adicioná-los e como mover, redimensionar, copiar, agrupar e excluir.
+---
+
+## Tipos de nós
+
+| Nó | Guarda | Pode gerar |
+| --- | --- | --- |
+| <UI k="nodeTypes.text.title" /> | Prompts, roteiros, anotações, qualquer texto | Texto com um modelo de texto |
+| <UI k="nodeTypes.image.title" /> | Uma imagem que você envia ou gera, ou um conjunto de imagens | Imagens com um modelo de imagem |
+| <UI k="nodeTypes.video.title" /> | Um clipe de vídeo, com player | Vídeo com um modelo de vídeo |
+| <UI k="nodeTypes.audio.title" /> | Uma narração, música ou som | Voz ou áudio com um modelo de áudio |
+| <UI k="nodeTypes.group.title" /> | Outros nós, para que se movam juntos | Nada por si só, mas pode passar tudo o que tem dentro para outro nó |
+
+Plugins podem adicionar outros tipos de nós. Eles aparecem em <UI k="nodeCreate.extensions" />.
+
+## Adicionar nós
+
+- **Barra de ferramentas**: clique em <UI k="labels.kind.text" />, <UI k="labels.kind.image" />,
+  <UI k="labels.kind.video" />, <UI k="labels.kind.audio" /> ou <UI k="nodeInfo.group" />. O nó aparece no meio da
+  visão.
+- **Clique duplo na tela vazia**: o menu <UI k="nodeCreate.choose" /> abre onde você clicou.
+- **A partir de outro nó**: arraste do ponto de um nó até um espaço vazio. O menu <UI k="nodeCreate.fromNode" /> oferece
+  <UI k="nodeCreate.text" />, <UI k="nodeCreate.image" />, <UI k="nodeCreate.video" /> e <UI k="nodeCreate.audio" />, e o
+  novo nó já chega conectado. Veja [Conexões e referências](/docs/canvas/references).
+- **Arquivos**: solte imagens, vídeos ou arquivos de áudio na tela, ou clique em <UI k="canvasToolbar.upload" />. Outros
+  tipos de arquivo são ignorados.
+- **Colar**: <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>V</kbd> cola os nós que você copiou, ou transforma em novos nós o
+  texto e as imagens da sua área de transferência.
+- **Pelo painel esquerdo**: insira itens de <UI k="canvasSideTabs.assets" /> e <UI k="canvasSideTabs.prompts" /> (veja
+  [Painéis, recursos e salvamento](/docs/canvas/library-and-saving)).
+
+## Trabalhar com um nó
+
+| Para | Faça isto |
+| --- | --- |
+| Abrir o painel de prompt | Clique nele (grupos não têm) |
+| Mover | Arraste |
+| Redimensionar | Arraste um canto. Em nós de imagem, alterne entre <UI k="nodeTools.lockedRatio" /> e <UI k="nodeTools.freeRatio" /> na barra do nó. |
+| Renomear | Clique duplo no título |
+| Editar um nó de texto | Clique duplo no texto |
+| Ver uma imagem em tamanho real | Clique duplo na imagem, ou use <UI k="nodeTools.view" /> |
+| Ver detalhes | <UI k="nodeTools.info" /> mostra nome, tipo, tamanho, posição, status, prompt e ID da tarefa |
+| Copiar e colar | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>C</kbd> e depois <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>V</kbd>. As conexões entre os nós copiados vêm junto. |
+| Duplicar | Clique com o botão direito → <UI k="nodeStatus.duplicate" /> |
+| Excluir | <kbd>Delete</kbd> ou <kbd>Backspace</kbd>, o botão de lixeira na barra, ou clique com o botão direito → <UI k="common:actions.delete" /> |
+
+### A barra do nó
+
+Passe o ponteiro sobre um nó e uma pequena barra de ferramentas aparece acima dele. Os botões dependem do nó: imagens
+ganham as ferramentas de edição descritas em [Ferramentas de imagem, vídeo e texto](/docs/canvas/media-tools), nós de
+mídia ganham baixar e substituir, e nós de texto ganham <UI k="nodeTools.decreaseFontShort" /> e
+<UI k="nodeTools.increaseFontShort" />. Todo nó tem <UI k="nodeTools.info" /> e excluir, e um nó com falha tem
+<UI k="common:actions.retry" />.
+
+Nos nós de imagem você escolhe quais ferramentas aparecem: clique em <UI k="nodeInfo.more" /> (…) na barra para abrir
+<UI k="toolbarSettings.title" />, marque as ferramentas que quiser e ligue ou desligue <UI k="toolbarSettings.showLabels" />.
+
+### O menu do botão direito
+
+Clique com o botão direito em um nó para ver <UI k="nodeMenus.group" /> ou <UI k="nodeMenus.ungroup" /> (quando se
+aplicam), <UI k="nodeStatus.duplicate" /> e <UI k="common:actions.delete" />. Nós de vídeo acrescentam a captura de
+quadros (veja [Ferramentas de imagem, vídeo e texto](/docs/canvas/media-tools#video-tools)). Clique com o botão direito
+em uma conexão para excluí-la.
+
+## Grupos
+
+Grupos mantêm juntos os nós relacionados, como todas as tomadas de uma cena.
+
+- **Criar um grupo**: selecione dois ou mais nós e clique em <UI k="nodeMenus.group" /> na barra acima da seleção, ou
+  pressione <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>G</kbd>. Os nós ficam onde estão.
+- **Começar com um grupo vazio**: clique em <UI k="nodeInfo.group" /> na barra de ferramentas e arraste nós para dentro.
+- **Adicionar ou remover nós**: arraste um nó para dentro do grupo, ou para fora dele.
+- **Mover tudo**: arraste o grupo.
+- **Desagrupar**: selecione o grupo e clique em <UI k="nodeTools.ungroup" />, ou pressione
+  <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>G</kbd>. Os nós de dentro continuam.
+
+Um grupo também pode passar de uma vez para uma geração todos os nós com conteúdo que tem dentro; veja
+[Conexões e referências](/docs/canvas/references#groups-as-inputs).
+
+Próximo: [Gerar com um nó](/docs/canvas/generate).

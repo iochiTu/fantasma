@@ -1,0 +1,57 @@
+---
+title: 故障排查
+description: 智能体报告的错误是什么意思，以及常见连接和渲染问题的解决方法。
+---
+
+## 错误信息
+
+出问题时，智能体会收到一个错误代码和一条你所用语言的消息。常见的有：
+
+| 代码 | 消息 | 怎么办 |
+| --- | --- | --- |
+| `UNAUTHENTICATED` | <UI k="errors:UNAUTHENTICATED" plain /> | 密钥缺失、写错或已撤销，或者连接器需要重新登录。检查 `Authorization: Bearer fm_…` 请求头，或重新连接连接器。 |
+| `API_KEY_EXPIRED` | <UI k="errors:API_KEY_EXPIRED" plain /> | 在 <UI k="cloud.agents.title" /> 中为密钥续期，或新建一个。 |
+| `API_KEY_LIMIT_REACHED` | <UI k="errors:API_KEY_LIMIT_REACHED" plain /> | 提高密钥的上限，或给智能体换一个密钥。 |
+| `INSUFFICIENT_CREDITS` | <UI k="errors:INSUFFICIENT_CREDITS" plain /> | 在账号菜单中点击 <UI k="cloud.billing.title" />。 |
+| `RATE_LIMITED` | <UI k="errors:RATE_LIMITED" plain /> | 同时进行的任务太多。智能体应等待后重试；可以让它每次少开始几个镜头。 |
+| `MODERATION_BLOCKED` | <UI k="errors:MODERATION_BLOCKED" plain /> | 换个说法，或替换被标记的参考内容。 |
+| `MODEL_UNAVAILABLE` | <UI k="errors:MODEL_UNAVAILABLE" plain /> | 让智能体调用 `list_models` 换一个模型。 |
+| `PROVIDER_FAILED` | <UI k="errors:PROVIDER_FAILED" plain /> | 再试一次；为它冻结的积分已经退回余额。 |
+| `RENDER_FAILED` | <UI k="errors:RENDER_FAILED" plain /> | 再试一次，或改在服务器上渲染，而不是在浏览器里。 |
+| `ASSET_IN_USE` | <UI k="errors:ASSET_IN_USE" plain /> | 等使用这个文件的任务完成后再删除。 |
+| `STORY_CHANGED` | <UI k="errors:STORY_CHANGED" plain /> | 这期间故事在应用里被修改过。智能体应先用 `get_story` 重新读取再继续。 |
+| `ACCOUNT_SUSPENDED` | <UI k="errors:ACCOUNT_SUSPENDED" plain /> | 请联系 Fantasmai 客服。 |
+
+## 常见问题
+
+**助手里看不到任何 Fantasmai 工具。**
+添加服务器后，重启或重新加载助手。确认地址以 `/mcp` 结尾，并且和 <UI k="cloud.agents.title" /> 中显示的一致。使用 Claude Desktop
+时，确认已安装 Node.js。
+
+**智能体说看不到我的画布。**
+这是正常的：智能体处理的是你账号里的媒体、短视频和故事，而不是画布。打开 <UI k="cloud.agents.render.title" />，让它们的文件
+复制到<UI k="composer.myAssets" plain />，再自己放到画布上；或者使用能操作画布的[画布助手](/docs/canvas/assistant)。
+
+**渲染完成了，但没有下载链接。**
+它是在你的浏览器里渲染的，所以视频在那个浏览器的<UI k="composer.myAssets" plain />中（来源“<UI k="cloud.agents.render.source" plain />”）。
+需要链接时，让智能体在服务器上渲染。
+
+**渲染等了很久还没开始。**
+交给浏览器的渲染要等某个 Fantasmai 标签页来接手。在开启了该设置的电脑上打开网页版，或者改为在服务器上渲染。浏览器有时会为了节省内存
+卸载后台标签页，这时通常会由服务器接手。
+
+**服务器渲染的视频没有字幕。**
+有些服务器无法绘制字幕。在浏览器里渲染会带上字幕。
+
+**连接器总是要求我重新登录。**
+在 <UI k="cloud.agents.apps" /> 下断开它，再重新添加。确认你批准时用的是希望它使用的那个 Fantasmai 账号。
+
+**我想马上让某个智能体停下来。**
+在 <UI k="cloud.agents.title" /> 中撤销它的密钥，或断开它的应用。它已经开始的任务，可以让它调用 `cancel_generation` 来停止；
+已完成的结果会保留并扣费，其余退回。
+
+## 良好做法
+
+- Fantasmai 合成的视频会在元数据中带有“AI-generated with Fantasmai”标注。发布时，请遵守各平台关于标注 AI 内容的规定。
+- 只上传你有权使用的图片和音乐。
+- 发布前先检查智能体做出的内容：智能体用自己的工具发布，从不通过 Fantasmai 发布。

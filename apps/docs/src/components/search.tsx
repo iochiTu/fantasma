@@ -10,23 +10,26 @@ import {
   SearchDialogOverlay,
   type SharedProps,
 } from 'fumadocs-ui/components/dialog/search';
+import { useI18n } from 'fumadocs-ui/contexts/i18n';
 import { useDocsSearch } from 'fumadocs-core/search/client';
 import { create } from '@orama/orama';
 import { createDocsSearchTokenizer } from '@/lib/search-tokenizer';
 
-function initOrama() {
+function initOrama(locale?: string) {
   return create({
     schema: { _: 'string' },
     components: {
-      tokenizer: createDocsSearchTokenizer(),
+      tokenizer: createDocsSearchTokenizer(locale),
     },
   });
 }
 
 export default function DefaultSearchDialog(props: SharedProps) {
+  const { locale } = useI18n();
   const { search, setSearch, query } = useDocsSearch({
     type: 'static',
     initOrama,
+    locale,
   });
 
   return (

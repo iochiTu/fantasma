@@ -1,0 +1,84 @@
+---
+title: Conexiones y referencias
+description: Conecta nodos para que uno alimente al siguiente, señala referencias con @, usa grupos como entradas y define los fotogramas de un video.
+---
+
+Las conexiones son lo que convierte el lienzo en algo más que una galería: al generar, un nodo usa como referencias los
+nodos conectados **hacia** él.
+
+## Conectar dos nodos
+
+Cada nodo tiene dos puntos, que se muestran al apuntar a él o seleccionarlo:
+
+- el punto **derecho** es su salida,
+- el punto **izquierdo** es su entrada.
+
+Arrastra desde el punto derecho de un nodo hasta otro nodo. Ahora el primero alimenta al segundo. Las conexiones van de
+izquierda a derecha, y al seleccionar un nodo se resalta todo lo que está conectado a él.
+
+Si en cambio arrastras desde un punto hasta un **espacio vacío**, elige un tipo de nodo en
+<UI k="nodeCreate.fromNode" />: el nodo nuevo aparece allí, ya conectado. Desde el punto derecho queda después de este
+nodo; desde el izquierdo queda antes y lo alimenta. Es la forma más rápida de armar una cadena como
+texto → imagen → video.
+
+Para quitar una conexión, haz clic en ella y pulsa <kbd>Supr</kbd>, o haz clic derecho → <UI k="common:actions.delete" />.
+
+## Qué toma un nodo de sus entradas
+
+| Entrada | Se usa como |
+| --- | --- |
+| Texto | Se añade al prompt |
+| Imagen | Una imagen de referencia (o un primer o último fotograma, en video) |
+| Video | Un video de referencia, en los modelos de video que lo aceptan |
+| Audio | Un audio de referencia, en los modelos de video que lo aceptan |
+| Grupo | Cada nodo con contenido dentro del grupo |
+
+Los modelos aceptan un número limitado de referencias. Si te pasas, verás
+"<UI k="referenceImages.limit" plain />".
+
+## La franja de referencias
+
+Cuando un nodo tiene entradas, su panel de prompt las muestra en <UI k="nodeReferences.title" />, numeradas por tipo:
+<UI k="nodeReferences.labels.image" number="1" plain />, <UI k="nodeReferences.labels.image" number="2" plain />,
+<UI k="nodeReferences.labels.text" number="1" plain />, etc.
+
+- Haz clic en una referencia para verla.
+- <UI k="nodeReferences.disconnect" /> quita esa conexión.
+- <UI k="nodeReferences.pick" /> (el botón +) te deja hacer clic en nodos del lienzo para conectarlos. Los nodos que
+  puedes elegir aparecen resaltados; pulsa <kbd>Esc</kbd> para volver al prompt.
+
+## Señalar referencias con @
+
+Escribe <kbd>@</kbd> en el cuadro de prompt para insertar una referencia. Las imágenes se muestran como miniaturas.
+Úsalo para decir qué papel cumple cada referencia:
+
+> Pon la chaqueta de @Imagen 2 a la mujer de @Imagen 1, misma pose, luz de estudio.
+
+<Callout title="Las menciones eligen qué se envía">
+Sin ninguna mención con @, se envían **todas** las entradas conectadas junto con tu prompt. En cuanto el prompt menciona
+referencias con @, se envían **solo las mencionadas**. Así puedes tener muchos nodos conectados y elegir en cada
+generación.
+</Callout>
+
+## Grupos como entradas [#groups-as-inputs]
+
+Conecta un grupo a un nodo y todo lo que tenga contenido dentro del grupo (imágenes, videos, audio, texto y nodos de
+plugins que ofrezcan contenido) pasa a ser una entrada. Un grupo solo puede ser el inicio de una conexión: no puedes
+conectar nada hacia él.
+
+Es muy útil para mantener personajes o productos coherentes: guarda todas las imágenes de referencia de un personaje en
+un grupo y conecta ese grupo a cada plano.
+
+## Fotogramas de video
+
+Un nodo de video lee sus imágenes conectadas según su ajuste <UI k="genSettings.video.mode" />:
+
+| Modo | Imágenes conectadas |
+| --- | --- |
+| <UI k="genSettings.video.modes.frames" /> | 1 imagen: el primer fotograma. 2 imágenes: el primer y el último fotograma, en el orden de conexión. Más de 2: se envían como referencias, como en el otro modo. |
+| <UI k="genSettings.video.modes.reference" /> | Todas las imágenes son referencias para el aspecto del video, no fotogramas fijos |
+
+El texto conectado a un nodo de video pasa a formar parte de su prompt. No todos los modelos de video admiten todos los
+modos; la lista de modelos muestra qué acepta cada uno.
+
+Siguiente: [Herramientas de imagen, video y texto](/docs/canvas/media-tools).

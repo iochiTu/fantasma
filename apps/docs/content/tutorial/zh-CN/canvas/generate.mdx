@@ -1,0 +1,67 @@
+---
+title: 用节点生成
+description: 提示词面板、模型与设置、批量生成、修改节点已有内容、费用和重试。
+---
+
+每个文本、图片、视频和音频节点都可以生成自己的内容，操作都在节点的**提示词面板**里完成。
+
+## 提示词面板
+
+点击节点，下方会打开它的提示词面板。从上到下依次是：
+
+- **<UI k="nodeReferences.title" plain />**：连到这个节点的其他节点（如果有）。见[连线与参考内容](/docs/canvas/references)。
+- **提示词框**：描述你想要的内容。输入 <kbd>@</kbd> 可以指定某个参考内容。点击 <UI k="nodePrompt.expand" /> 可以打开更大的编辑框。
+- **模型**：用哪个模型生成。这个选择只对当前节点生效。
+- **设置**：这种节点的选项（见下文）。
+- **<UI k="nodePrompt.generate" plain />**：开始生成。生成过程中按钮会变成 <UI k="nodePrompt.stop" />。
+
+可选的模型来自 Fantasmai Cloud，在 <UI k="cloud.ownKey.badge" plain /> 模式下则来自你自己的渠道。新节点默认使用的模型在
+<UI k="settings.title" /> → <UI k="settings.tabs.preferences" /> 中设置（<UI k="preferences.defaultImageModel" />、
+<UI k="preferences.defaultVideoModel" /> 等），同时还能设置显示哪些选项以及它们的默认值。
+
+## 各类节点的设置
+
+| 节点 | 设置 |
+| --- | --- |
+| 图片 | <UI k="genSettings.image.quality" />、<UI k="genSettings.image.scale" />、<UI k="genSettings.image.ratio" />、<UI k="genSettings.image.transparent" />（仅部分模型）、<UI k="genSettings.image.count" /> |
+| 视频 | <UI k="genSettings.video.resolution" />、<UI k="genSettings.video.ratio" />、<UI k="genSettings.video.seconds" />，以及 <UI k="genSettings.video.mode" />：<UI k="genSettings.video.modes.frames" /> 或 <UI k="genSettings.video.modes.reference" /> |
+| 音频 | <UI k="genSettings.audio.voice" />；使用自有密钥时还有 <UI k="genSettings.audio.format" />、<UI k="genSettings.audio.speed" /> 和 <UI k="genSettings.audio.instructions" /> |
+| 文本 | <UI k="genSettings.text.reasoning" /> 和 <UI k="textSettings.count" /> |
+
+每个模型只提供它支持的选项：时长、分辨率和画面比例会随所选模型变化。
+
+## 批量生成：一次得到多个结果
+
+- **图片**：把 <UI k="genSettings.image.count" /> 设为大于 1，节点里会出现一组图片。展开这一组查看全部，在想让节点显示并向后传递的那张上点击
+  <UI k="nodeStatus.setPrimaryImage" />。
+- **文本**：把 <UI k="textSettings.count" /> 设为大于 1，可以得到多个备选版本，然后点击 <UI k="nodeStatus.setPrimaryText" />。
+
+## 修改节点已有的内容
+
+提示词框的作用取决于节点里已有的内容：
+
+| 节点里有 | 你的提示词 | 结果 |
+| --- | --- | --- |
+| 空 | “<UI k="nodePrompt.placeholders.image" plain />” | 根据提示词和节点的参考内容生成新结果 |
+| 文字 | “<UI k="nodePrompt.placeholders.editText" plain />” | 文字会被改写并替换。想保留原文，请先给节点创建副本。 |
+| 你上传的图片 | “<UI k="nodePrompt.placeholders.editImage" plain />” | 如果没有连接其他图片，就以这张图为参考进行编辑 |
+| 生成的图片 | 与空节点相同 | 根据提示词和连接的参考内容生成新图片。上一次的结果**不会**再作为输入。 |
+
+想在生成的图片基础上继续创作，可以从它右侧的圆点拖到空白处，选择 <UI k="nodeCreate.image" />，在新节点里描述要改的地方。
+原图会成为新节点的参考内容，并保持不变。
+
+## 停止、失败与重试
+
+- 点击 <UI k="nodePrompt.stop" /> 停止。已经完成的结果会保留。
+- 生成失败时，节点会显示 <UI k="nodeStatus.failed" /> 以及模型服务给出的原因。把鼠标指向节点点击
+  <UI k="common:actions.retry" />，或修改提示词、换个模型再生成。
+- 页面重新加载时仍在生成的图片和文字会停止（“<UI k="nodeStatus.interrupted" plain />”）。
+- 视频需要更长时间。视频节点会记住它的任务，重新打开画布时会继续查询；想立刻查看，点击工具栏中的 <UI k="nodeTools.queryTask" />。
+
+## 积分（Fantasmai Cloud）
+
+点击之前，<UI k="nodePrompt.generate" /> 按钮就会显示这次生成的费用。生成期间积分会被冻结。中途停止时，只按已完成的结果扣费，其余退回；
+如果模型服务出错，冻结的积分会退回。余额在账号菜单中查看，也可以在那里点击 <UI k="cloud.billing.title" />。使用自有密钥时不用积分，
+由各服务商直接向你收费。
+
+下一步：[连线与参考内容](/docs/canvas/references)。

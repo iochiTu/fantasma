@@ -1,0 +1,76 @@
+---
+title: Paneles, recursos y guardado
+description: El panel izquierdo, Mis recursos y la biblioteca de prompts, y cómo se guardan, exportan y respaldan los lienzos.
+---
+
+## El panel izquierdo
+
+Muéstralo u ocúltalo con el botón de panel de arriba a la izquierda. Arrastra su borde para cambiar su tamaño. Tiene
+tres pestañas.
+
+### <UI k="canvasSideTabs.canvas" plain />
+
+<UI k="sideNodes.title" />: todos los nodos de este lienzo.
+
+- <UI k="sideNodes.search" /> por nombre y filtra por <UI k="sideNodes.typeFilter" plain />
+  (<UI k="sideNodes.filters.image" plain />, <UI k="sideNodes.filters.video" plain />,
+  <UI k="sideNodes.filters.text" plain />, <UI k="sideNodes.filters.audio" plain />,
+  <UI k="sideNodes.filters.group" plain />).
+- Alterna entre lista y miniaturas, y apunta a un elemento para ver una vista previa.
+- <UI k="sideNodes.locate" /> te lleva al nodo en el lienzo.
+- Selecciona elementos y haz clic en <UI k="sideNodes.exportSelected" /> para descargarlos en un .zip.
+
+### <UI k="canvasSideTabs.assets" plain />
+
+Tu biblioteca **<UI k="composer.myAssets" plain />**: textos, imágenes, videos y audio que guardaste con
+<UI k="nodeTools.saveAsset" /> o añadiste en la página <UI k="nav.assets" />. Inserta cualquiera de ellos en el lienzo.
+En la página <UI k="nav.assets" /> de la barra lateral puedes organizarlos en carpetas, buscar, importar y exportar.
+
+En Fantasmai Cloud, los archivos que hacen tus agentes de IA también pueden copiarse aquí, con el origen
+"<UI k="cloud.agents.render.source" plain />" (consulta [Herramientas y flujos de trabajo](/docs/agents/tools#where-renders-happen)).
+
+### <UI k="canvasSideTabs.prompts" plain />
+
+Prompts listos para usar de colecciones públicas de prompts, con imágenes de ejemplo. <UI k="sidePrompts.search" />,
+abre <UI k="sidePrompts.details" />, copia un prompt o usa <UI k="sidePrompts.insert" /> para soltarlo como nodo de
+texto. Elige qué colecciones se usan en <UI k="settings.title" /> → <UI k="settings.tabs.promptSources" />.
+
+## Guardado
+
+Los lienzos se guardan solos mientras trabajas. El estado junto al nombre del lienzo indica
+<UI k="canvasLeading.saveStatus.saved" /> cuando todo está almacenado. Si indica
+<UI k="canvasLeading.saveStatus.error" />, mantén la pestaña abierta y comprueba que el navegador tenga espacio de
+almacenamiento.
+
+Deshacer y rehacer (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd>, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Shift</kbd> +
+<kbd>Z</kbd>) cubren nodos, conexiones, la vista, la cuadrícula y los cambios del asistente. El nombre del lienzo, los
+ajustes y <UI k="composer.myAssets" plain /> quedan fuera del historial del lienzo.
+
+<UI k="canvasActions.clear" /> en la barra de herramientas elimina todos los nodos y conexiones del lienzo después de
+que lo confirmes.
+
+## Exportar e importar lienzos
+
+- **Un lienzo**: ☰ <UI k="canvasLeading.menu" plain /> → <UI k="canvasActions.exportCurrent" />. Obtienes un .zip con
+  el lienzo y sus archivos.
+- **Varios**: en la página <UI k="canvasLibrary.title" />, selecciona lienzos y haz clic en
+  <UI k="sideNodes.exportSelected" />.
+- **Importar**: <UI k="canvasLibrary.import" /> en la página <UI k="canvasLibrary.title" /> y elige el .zip.
+
+## Dónde se guarda tu trabajo
+
+Tus lienzos y recursos se almacenan **en este navegador**, en los dos modos. No se suben a tu cuenta de Fantasmai, y
+otro navegador u otra computadora no los verán. En Fantasmai Cloud, los archivos generados pasan por Fantasmai solo un
+momento: la copia del servidor se elimina en cuanto tu navegador la guarda.
+
+Para no perder nada:
+
+- Cuando Fantasmai pida que su almacenamiento sea persistente, permítelo. Si no, el navegador puede borrarlo cuando le
+  falte espacio.
+- Borrar los datos de este sitio en el navegador elimina tus lienzos.
+- Usa de vez en cuando <UI k="cloud.account.backup" plain /> en el menú de la cuenta. Guarda tus lienzos, recursos e
+  historias en un solo archivo, que puedes restaurar en cualquier navegador.
+- Cerrar sesión conserva tu trabajo en el navegador. Si luego otra cuenta inicia sesión en el mismo navegador,
+  Fantasmai le pide que inicie sesión con la cuenta dueña del trabajo o que antes elimine ese trabajo.
+
+Siguiente: [Atajos de teclado](/docs/canvas/shortcuts).

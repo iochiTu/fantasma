@@ -1,0 +1,5 @@
+{
+  "title": "Lienzo infinito",
+  "defaultOpen": true,
+  "pages": ["getting-started", "navigation", "nodes", "generate", "references", "media-tools", "assistant", "library-and-saving", "shortcuts", "workflows"]
+}

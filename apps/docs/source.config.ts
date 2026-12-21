@@ -1,10 +1,11 @@
 import { defineConfig, defineDocs } from 'fumadocs-mdx/config';
 import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
+import { remarkUiLabels } from './remark-ui-labels.mjs';
 
-// You can customize Zod schemas for frontmatter and `meta.json` here
-// see https://fumadocs.dev/docs/mdx/collections
+// The published docs: one folder per language under content/tutorial (see src/lib/i18n.ts).
+// content/docs only keeps upstream's internal tracking and developer notes; it isn't published.
 export const docs = defineDocs({
-  dir: 'content/docs',
+  dir: 'content/tutorial',
   docs: {
     schema: pageSchema,
     postprocess: {
@@ -18,6 +19,6 @@ export const docs = defineDocs({
 
 export default defineConfig({
   mdxOptions: {
-    // MDX options
+    remarkPlugins: (plugins) => [remarkUiLabels, ...plugins],
   },
 });

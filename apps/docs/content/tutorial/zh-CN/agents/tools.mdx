@@ -1,0 +1,77 @@
+---
+title: 工具与工作流程
+description: Fantasmai MCP 服务器提供的工具、智能体如何把它们串成短视频和故事，以及现成的提示词。
+---
+
+这些工具不需要你自己调用：助手会根据你的要求自行选择。了解它们，可以帮你把需求说得更准确，也能看懂助手在做什么。
+
+## 工具一览
+
+| 类别 | 工具 | 作用 |
+| --- | --- | --- |
+| 账号 | `get_account`、`list_models`、`estimate_cost` | 余额（可用和冻结）、你能用的模型及其时长、尺寸和价格，以及开始前的请求价格 |
+| 上传 | `upload_image`、`upload_audio` | 从公开链接或文件本身添加图片（PNG、JPEG、WebP）或音乐（MP3、M4A、AAC、WAV、Ogg），最大 20 MB |
+| 媒体 | `generate_image`、`generate_video`、`generate_speech` | 1–4 张图片；一个几秒长的片段，可以基于首帧、首尾帧或参考图；用某个音色朗读最多 2,000 个字符 |
+| 短视频 | `draft_short`、`render_video` | 把主题写成 3–8 个镜头的脚本；把片段或静态图合成一个 MP4，支持裁剪、交叉淡化、旁白、字幕和在人声下自动压低的背景音乐 |
+| 故事 | `create_story`、`draft_story_script`、`draft_story_shots`、`make_story_sheet`、`list_stories`、`get_story` | 创建故事或系列中的一集，起草角色、场景地点和场次，再起草每场的镜头；制作角色和场景设定图 |
+| 故事素材 | `make_story_keyframe`、`make_story_voice_line`、`make_story_clip`、`render_story_animatic`、`render_story` | 每个镜头的关键帧、台词配音和片段；用于预览的动态分镜；成片 |
+| 任务 | `get_generation`、`list_generations`、`cancel_generation`、`delete_asset` | 跟踪任务（每次调用最多等待 50 秒）、列出最近的任务、停止任务、删除智能体生成的文件 |
+
+生成类工具会立刻返回一个任务；之后助手用 `get_generation` 跟踪，直到带下载链接的结果全部就绪。
+
+## 智能体如何做短视频
+
+1. `draft_short` 把你的主题拆成镜头，每个镜头有画面提示词、旁白和时长。
+2. `generate_video`（静态图则用 `generate_image`）生成每个镜头；`generate_speech` 朗读每一句旁白。
+3. `render_video` 按顺序把它们合成，加上你要求风格的字幕、旁白，以及你上传的音乐（如果有），返回成品 MP4。
+
+## 智能体如何做故事或系列
+
+1. 调用 `create_story`，传入想法、形式和画面比例（如果你不指定，就是 9:16）。
+2. `draft_story_script` 写出一句话梗概、角色、场景地点和场次；`draft_story_shots` 写出每场的镜头。
+3. `make_story_sheet` 绘制设定图，让角色和地点保持一致。
+4. 每个镜头依次调用 `make_story_keyframe`、`make_story_voice_line`，再用 `make_story_clip` 让关键帧动起来。
+5. 用 `render_story_animatic` 快速预览，用 `render_story` 输出成片。
+
+做系列时，下一集用 `previousStoryId` 指向上一集来创建，这样会沿用同样的角色、地点、画面比例和风格。这些故事保存在你的账号里：
+手机应用可以打开它们，网页版的 <UI k="cloud.stories.title" /> 页面也可以把它们导入进来继续编辑。
+
+## 在哪里渲染 [#where-renders-happen]
+
+把片段合成视频（`render_video`、`render_story`、`render_story_animatic`）可以在两个地方进行：
+
+- **Fantasmai 服务器**：每开始 10 秒收 2 积分。结果带下载链接。
+- **你的浏览器**：每开始 10 秒收 1 积分。在 <UI k="cloud.agents.title" /> 中打开 <UI k="cloud.agents.render.title" />，
+  并保持一个 Fantasmai 标签页开着（放在后台也可以）。视频会保存到那个浏览器的<UI k="composer.myAssets" plain />中，不会上传，
+  所以智能体**拿不到下载链接**。
+
+默认情况下，如果有这样的标签页在线，智能体就用你的浏览器渲染，否则用服务器。需要下载或分享链接时，让智能体“在服务器上渲染”即可。
+打开这项设置后，智能体生成的片段、图片和语音也会复制到<UI k="composer.myAssets" plain />（来源“<UI k="cloud.agents.render.source" plain />”），
+方便你在画布上使用。
+
+## 现成的提示词
+
+<UI k="cloud.agents.title" /> 提供四个已经填好你 MCP 地址的预设，可以直接粘贴使用：
+
+- <UI k="cloud.agents.promptPresets.drama.label" plain />
+- <UI k="cloud.agents.promptPresets.season.label" plain />
+- <UI k="cloud.agents.promptPresets.storytime.label" plain />
+- <UI k="cloud.agents.promptPresets.promo.label" plain />
+
+也可以自己写。好的提示词会说明：
+
+- **平台和格式**：*TikTok 用的 30 秒 9:16 竖屏视频*，
+- **故事或要传达的信息**，以及**基调**，
+- 旁白的**音色和语言**，
+- **字幕风格**：*醒目的逐字弹出字幕*，
+- 需要**返回什么**：*下载链接、一段发布文案和话题标签*。
+
+> 用 Fantasmai 做一个 20 秒 9:16 的竖屏视频，发 Instagram Reels，讲一家只在午夜后开门的小面包店。温暖、惬意的基调，
+> 平静的女声中文旁白，醒目的黄色逐字字幕。在服务器上渲染，然后把下载链接和一段带五个话题标签的文案发给我。
+
+智能体只负责做出媒体；发布到 TikTok、Instagram 或 YouTube 由你自己或智能体自己的工具完成。
+
+## fantasmai-video 技能
+
+Codex 和 Claude Code 可以选装一个 `fantasmai-video` 技能，让智能体了解 Fantasmai 的默认做法（9:16 构图、旁白、字幕、系列）。
+向管理你 Fantasmai 工作区的人索取 `agent-plugins/fantasmai` 包，或从中把这个技能安装到智能体的技能文件夹。
