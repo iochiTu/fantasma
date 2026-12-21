@@ -1,0 +1,97 @@
+---
+title: 画像・動画・テキストのツール
+description: 画像の一部を編集、切り抜き、分割、高解像度化、カメラアングルの変更、画像の説明文、動画のフレームキャプチャ。
+---
+
+ノードにポインターを合わせるとツールバーが表示されます。新しいものを作るツールは、結果を元のノードの隣の**新しいノード**に置くので、
+元のノードはそのまま残ります。
+
+## 画像のツール
+
+| ツール | できること | クレジットやモデルを使うか |
+| --- | --- | --- |
+| <UI k="nodeTools.mask" /> | 変えたい部分を塗って、変更内容を書きます（下記） | 使う |
+| <UI k="nodeTools.crop" /> | 自由・固定・元の比率で切り抜きます | 使わない |
+| <UI k="nodeTools.split" /> | ステッカーの一覧やコンタクトシートなどを、行と列で切り分けます | 使わない |
+| <UI k="nodeTools.upscale" /> | 画像を最大 4K まで拡大します | 使わない |
+| <UI k="nodeTools.angle" /> | 別のカメラアングルから画像を作り直します | 使う |
+| <UI k="nodeTools.reversePrompt" /> | 画像を説明するプロンプトを書いたテキストノードを作ります | 使う（テキストモデル） |
+| <UI k="nodeTools.copyPrompt" /> | 画像を生成したプロンプトをコピーします | 使わない |
+| <UI k="nodeTools.view" /> | 画像を大きく開き、拡大・回転・反転できます | 使わない |
+| <UI k="nodeTools.replaceImage" /> / <UI k="nodeTools.uploadImage" /> | このノードに別のファイルを入れます | 使わない |
+| <UI k="common:actions.download" /> | 画像をパソコンに保存します | 使わない |
+| <UI k="nodeTools.saveAsset" /> | <UI k="composer.myAssets" plain /> に追加し、どのキャンバスでも使えるようにします | 使わない |
+
+表示するツールは <UI k="nodeInfo.more" />（…）→ <UI k="toolbarSettings.title" /> で選べます。
+
+### 画像の一部を編集する
+
+<Steps>
+<Step>
+
+<UI k="nodeTools.mask" /> をクリックします。<UI k="imageEdit.mask.title" /> ウィンドウが開きます。
+
+</Step>
+<Step>
+
+<UI k="imageEdit.mask.brush" /> で変えたい部分を塗ります。はみ出したら <UI k="imageEdit.mask.erase" /> で直します。
+<kbd>Alt</kbd> を押しながら左右にドラッグするとブラシのサイズが変わります。スクロールで拡大・縮小し、<kbd>Space</kbd>
+を押しながらドラッグすると移動できます。
+
+</Step>
+<Step>
+
+<UI k="imageEdit.mask.prompt" /> に変更内容を書きます。たとえば *ジャケットを赤い革に、ライティングはそのまま*。
+
+</Step>
+<Step>
+
+すぐに作るなら <UI k="imageEdit.mask.generate" /> をクリックします。<UI k="imageEdit.mask.export" /> をクリックすると、
+塗ったマスクが「<UI k="imageEdit.mask.maskNodeTitle" plain />」として画像の下に置かれ、その横にプロンプト入りのノードが
+置かれます。好きなときに生成できます。
+
+</Step>
+</Steps>
+
+### 切り抜き、分割、高解像度化
+
+これらはブラウザ内で動き、費用はかかりません。
+
+- **<UI k="imageEdit.crop.title" plain />**：枠をドラッグし、<UI k="imageEdit.crop.free" />、<UI k="imageEdit.crop.fixed" />、
+  <UI k="imageEdit.crop.original" /> から選んで、<UI k="imageEdit.crop.confirm" /> をクリックします。
+- **<UI k="imageEdit.split.title" plain />**：<UI k="imageEdit.split.rows" /> と <UI k="imageEdit.split.columns" /> を設定し、
+  線をドラッグして合わせてから <UI k="imageEdit.split.generate" /> をクリックします。切り分けた画像は、元の画像の右に同じ
+  格子状に並びます。
+- **<UI k="imageEdit.upscale.title" plain />**：<UI k="imageEdit.upscale.target" /> と
+  <UI k="imageEdit.upscale.algorithm" plain /> を選びます。写真には <UI k="imageEdit.upscale.algorithms.high.name" />、
+  速さ重視なら <UI k="imageEdit.upscale.algorithms.bilinear.name" />、ピクセルアートには
+  <UI k="imageEdit.upscale.algorithms.nearest.name" />。最後に <UI k="imageEdit.upscale.generate" /> をクリックします。
+
+### 別のカメラアングル
+
+<UI k="nodeTools.angle" /> で <UI k="imageEdit.angle.title" /> が開きます。<UI k="imageEdit.angle.horizontal" />、
+<UI k="imageEdit.angle.pitch" />、<UI k="imageEdit.angle.distance" />、<UI k="imageEdit.angle.lens" /> を使うかを設定し、
+<UI k="imageEdit.angle.generate" /> をクリックします。プレビューは向きを示すだけで、結果は元の画像から生成されます。
+
+## 動画のツール [#video-tools]
+
+動画ノードを右クリックすると、フレームを画像ノードにできます。
+
+- <UI k="videoFrames.captureFirst" />
+- <UI k="videoFrames.captureLast" />
+- <UI k="videoFrames.captureCurrent" />（プレーヤーが一時停止している位置）
+
+最後のフレームをキャプチャし、その画像を <UI k="genSettings.video.modes.frames" /> モードの別の動画ノードにつなぐと、
+ショットの続きを作れます。
+
+ツールバーには <UI k="nodeTools.queryTask" />（生成中の動画を確認）、<UI k="nodeTools.replaceVideo" />、
+<UI k="common:actions.download" />、<UI k="nodeTools.saveAsset" /> もあります。
+
+## 音声とテキストのツール
+
+- 音声ノード：ノード内で再生、<UI k="nodeTools.replaceAudio" />、<UI k="common:actions.download" />、
+  <UI k="nodeTools.saveAsset" />。
+- テキストノード：<UI k="nodeTools.decreaseFontShort" /> と <UI k="nodeTools.increaseFontShort" /> で文字の大きさを変えます。
+  <UI k="nodeTools.saveAsset" /> でテキストを <UI k="composer.myAssets" plain /> に保存します。
+
+次へ：[キャンバスアシスタント](/docs/canvas/assistant)

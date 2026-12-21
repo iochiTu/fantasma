@@ -1,0 +1,99 @@
+---
+title: Ferramentas de imagem, vídeo e texto
+description: Edite parte de uma imagem, recorte, divida, amplie, mude o ângulo da câmera, descreva imagens e capture quadros de vídeo.
+---
+
+Passe o ponteiro sobre um nó para ver a barra dele. Ferramentas que criam algo novo colocam o resultado em um **novo nó**
+ao lado do original, então o original continua como estava.
+
+## Ferramentas de imagem
+
+| Ferramenta | O que faz | Usa créditos ou um modelo |
+| --- | --- | --- |
+| <UI k="nodeTools.mask" /> | Pinte a parte que quer mudar e descreva a mudança (veja abaixo) | Sim |
+| <UI k="nodeTools.crop" /> | Recorta com proporção livre, fixa ou original | Não |
+| <UI k="nodeTools.split" /> | Corta a imagem em linhas e colunas, por exemplo uma grade de figurinhas ou uma folha de contato | Não |
+| <UI k="nodeTools.upscale" /> | Amplia a imagem até 4K | Não |
+| <UI k="nodeTools.angle" /> | Gera a imagem de novo a partir de outro ângulo de câmera | Sim |
+| <UI k="nodeTools.reversePrompt" /> | Cria um nó de texto com um prompt que descreve a imagem | Sim (um modelo de texto) |
+| <UI k="nodeTools.copyPrompt" /> | Copia o prompt que gerou a imagem | Não |
+| <UI k="nodeTools.view" /> | Abre a imagem em tamanho grande, com zoom, girar e espelhar | Não |
+| <UI k="nodeTools.replaceImage" /> / <UI k="nodeTools.uploadImage" /> | Coloca outro arquivo neste nó | Não |
+| <UI k="common:actions.download" /> | Salva a imagem no seu computador | Não |
+| <UI k="nodeTools.saveAsset" /> | Adiciona a <UI k="composer.myAssets" plain />, para reutilizar em qualquer tela | Não |
+
+Escolha quais aparecem em <UI k="nodeInfo.more" /> (…) → <UI k="toolbarSettings.title" />.
+
+### Editar parte de uma imagem
+
+<Steps>
+<Step>
+
+Clique em <UI k="nodeTools.mask" />. A janela <UI k="imageEdit.mask.title" /> se abre.
+
+</Step>
+<Step>
+
+Pinte a área que quer mudar com <UI k="imageEdit.mask.brush" />; corrija erros com <UI k="imageEdit.mask.erase" />.
+<kbd>Alt</kbd> + arrastar para os lados muda o tamanho do pincel. Role para dar zoom, e segure <kbd>Espaço</kbd> e
+arraste para se mover.
+
+</Step>
+<Step>
+
+Descreva a mudança em <UI k="imageEdit.mask.prompt" />, por exemplo *deixe a jaqueta de couro vermelho, mantenha a
+iluminação*.
+
+</Step>
+<Step>
+
+Clique em <UI k="imageEdit.mask.generate" /> para criar na hora. Ou clique em <UI k="imageEdit.mask.export" />: a
+máscara pintada vai para baixo da imagem como "<UI k="imageEdit.mask.maskNodeTitle" plain />" e, ao lado dela, um nó
+com o seu prompt, pronto para gerar quando você quiser.
+
+</Step>
+</Steps>
+
+### Recortar, dividir e ampliar
+
+Rodam no seu navegador e não custam nada.
+
+- **<UI k="imageEdit.crop.title" plain />**: arraste o quadro, escolha <UI k="imageEdit.crop.free" />,
+  <UI k="imageEdit.crop.fixed" /> ou <UI k="imageEdit.crop.original" /> e depois <UI k="imageEdit.crop.confirm" />.
+- **<UI k="imageEdit.split.title" plain />**: defina <UI k="imageEdit.split.rows" /> e
+  <UI k="imageEdit.split.columns" />, arraste as linhas para ajustar e depois <UI k="imageEdit.split.generate" />. As
+  partes são dispostas na mesma grade à direita da imagem.
+- **<UI k="imageEdit.upscale.title" plain />**: escolha um <UI k="imageEdit.upscale.target" /> e um
+  <UI k="imageEdit.upscale.algorithm" plain />: <UI k="imageEdit.upscale.algorithms.high.name" /> para fotos,
+  <UI k="imageEdit.upscale.algorithms.bilinear.name" /> para rapidez, <UI k="imageEdit.upscale.algorithms.nearest.name" />
+  para pixel art. Depois <UI k="imageEdit.upscale.generate" />.
+
+### Outro ângulo de câmera
+
+<UI k="nodeTools.angle" /> abre <UI k="imageEdit.angle.title" />. Ajuste <UI k="imageEdit.angle.horizontal" />,
+<UI k="imageEdit.angle.pitch" />, <UI k="imageEdit.angle.distance" /> e se vai usar <UI k="imageEdit.angle.lens" />, e
+depois <UI k="imageEdit.angle.generate" />. A prévia só mostra a direção; o resultado é gerado a partir da imagem
+original.
+
+## Ferramentas de vídeo [#video-tools]
+
+Clique com o botão direito em um nó de vídeo para transformar um quadro em nó de imagem:
+
+- <UI k="videoFrames.captureFirst" />
+- <UI k="videoFrames.captureLast" />
+- <UI k="videoFrames.captureCurrent" /> (onde o player está pausado)
+
+Capturar o último quadro e conectar a nova imagem a outro nó de vídeo no modo <UI k="genSettings.video.modes.frames" />
+é a forma de continuar uma tomada.
+
+A barra também tem <UI k="nodeTools.queryTask" /> (confere um vídeo que ainda está sendo gerado),
+<UI k="nodeTools.replaceVideo" />, <UI k="common:actions.download" /> e <UI k="nodeTools.saveAsset" />.
+
+## Ferramentas de áudio e texto
+
+- Nós de áudio: tocar no próprio nó, <UI k="nodeTools.replaceAudio" />, <UI k="common:actions.download" />,
+  <UI k="nodeTools.saveAsset" />.
+- Nós de texto: <UI k="nodeTools.decreaseFontShort" /> e <UI k="nodeTools.increaseFontShort" /> mudam o tamanho da
+  fonte; <UI k="nodeTools.saveAsset" /> guarda o texto em <UI k="composer.myAssets" plain />.
+
+Próximo: [O assistente da tela](/docs/canvas/assistant).

@@ -1,0 +1,61 @@
+---
+title: Solução de problemas
+description: O que significam os erros que os agentes relatam, e soluções para problemas comuns de conexão e renderização.
+---
+
+## Mensagens de erro
+
+Quando algo dá errado, o agente recebe um código de erro e uma mensagem no seu idioma. Os mais comuns:
+
+| Código | Mensagem | O que fazer |
+| --- | --- | --- |
+| `UNAUTHENTICATED` | <UI k="errors:UNAUTHENTICATED" plain /> | A chave está faltando, foi digitada errado ou revogada, ou o conector precisa de um novo login. Confira o cabeçalho `Authorization: Bearer fm_…` ou reconecte o conector. |
+| `API_KEY_EXPIRED` | <UI k="errors:API_KEY_EXPIRED" plain /> | Renove a chave em <UI k="cloud.agents.title" /> ou crie uma nova. |
+| `API_KEY_LIMIT_REACHED` | <UI k="errors:API_KEY_LIMIT_REACHED" plain /> | Aumente o limite da chave ou dê outra chave ao agente. |
+| `INSUFFICIENT_CREDITS` | <UI k="errors:INSUFFICIENT_CREDITS" plain /> | <UI k="cloud.billing.title" plain /> pelo menu da conta. |
+| `RATE_LIMITED` | <UI k="errors:RATE_LIMITED" plain /> | Tarefas demais ao mesmo tempo. Os agentes devem esperar e tentar de novo; peça ao seu para iniciar menos tomadas de cada vez. |
+| `MODERATION_BLOCKED` | <UI k="errors:MODERATION_BLOCKED" plain /> | Reescreva o pedido ou troque a referência que foi sinalizada. |
+| `MODEL_UNAVAILABLE` | <UI k="errors:MODEL_UNAVAILABLE" plain /> | Peça ao agente para chamar `list_models` e escolher outro modelo. |
+| `PROVIDER_FAILED` | <UI k="errors:PROVIDER_FAILED" plain /> | Tente de novo; os créditos reservados já voltaram para o seu saldo. |
+| `RENDER_FAILED` | <UI k="errors:RENDER_FAILED" plain /> | Tente de novo, ou renderize no servidor em vez do seu navegador. |
+| `ASSET_IN_USE` | <UI k="errors:ASSET_IN_USE" plain /> | Espere terminar a tarefa que usa o arquivo e depois exclua. |
+| `STORY_CHANGED` | <UI k="errors:STORY_CHANGED" plain /> | A história foi editada em um app nesse meio-tempo. O agente deve lê-la de novo com `get_story` e continuar. |
+| `ACCOUNT_SUSPENDED` | <UI k="errors:ACCOUNT_SUSPENDED" plain /> | Fale com o suporte do Fantasmai. |
+
+## Problemas comuns
+
+**O assistente não mostra nenhuma ferramenta do Fantasmai.**
+Reinicie ou recarregue o assistente depois de adicionar o servidor. Confira se o endereço termina em `/mcp` e se é o
+mesmo mostrado em <UI k="cloud.agents.title" />. No Claude Desktop, verifique se o Node.js está instalado.
+
+**O agente diz que não consegue ver minha tela.**
+É o esperado: os agentes trabalham com mídia, shorts e histórias da sua conta, não com telas. Ative
+<UI k="cloud.agents.render.title" /> para que os arquivos deles sejam copiados para <UI k="composer.myAssets" plain /> e
+coloque-os você mesmo em uma tela, ou use o [assistente da tela](/docs/canvas/assistant), que trabalha na tela.
+
+**A renderização terminou, mas não há link para baixar.**
+Ela foi feita no seu navegador, então o vídeo está em <UI k="composer.myAssets" plain /> nesse navegador (origem
+"<UI k="cloud.agents.render.source" plain />"). Peça ao agente para renderizar no servidor quando precisar de um link.
+
+**Uma renderização demora muito para começar.**
+Uma renderização destinada ao seu navegador espera uma aba do Fantasmai assumi-la. Abra o app web no computador onde a
+opção está ativada, ou peça uma renderização no servidor. Às vezes os navegadores descarregam abas em segundo plano para
+economizar memória; nesse caso, o servidor costuma assumir.
+
+**Faltam legendas em uma renderização do servidor.**
+Alguns servidores não conseguem desenhar legendas. Renderizar no seu navegador as inclui.
+
+**O conector fica pedindo para eu entrar.**
+Desconecte-o em <UI k="cloud.agents.apps" /> e adicione de novo. Confira se você o aprova com a conta do Fantasmai que
+quer que ele use.
+
+**Quero parar um agente agora.**
+Revogue a chave dele, ou desconecte o app dele, em <UI k="cloud.agents.title" />. As tarefas que ele já iniciou podem ser
+paradas pedindo que ele chame `cancel_generation`; os resultados prontos são mantidos e cobrados, o resto volta.
+
+## Boas práticas
+
+- Os vídeos que o Fantasmai monta levam a nota "AI-generated with Fantasmai" nos metadados. Ao postar, siga as regras de
+  cada plataforma para identificar conteúdo feito com IA.
+- Envie só imagens e músicas que você tem direito de usar.
+- Revise o que um agente fez antes de postar: os agentes postam com as próprias ferramentas, nunca pelo Fantasmai.

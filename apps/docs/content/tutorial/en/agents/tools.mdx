@@ -1,0 +1,84 @@
+---
+title: Tools and workflows
+description: The tools Fantasmai's MCP server offers, how agents chain them into shorts and stories, and ready-made prompts.
+---
+
+You don't call these tools yourself: your assistant picks them from your request. Knowing them helps you ask for
+exactly what you want and understand what the assistant is doing.
+
+## The tools
+
+| Group | Tools | What they do |
+| --- | --- | --- |
+| Account | `get_account`, `list_models`, `estimate_cost` | Balance (available and held), the models you can use with their lengths, sizes and prices, and the price of a request before it starts |
+| Uploads | `upload_image`, `upload_audio` | Add a picture (PNG, JPEG, WebP) or music (MP3, M4A, AAC, WAV, Ogg), up to 20 MB, from a public link or the file itself |
+| Media | `generate_image`, `generate_video`, `generate_speech` | 1–4 images; one clip of a few seconds, optionally from a first frame, first and last frames, or reference images; up to 2,000 characters read aloud in one of the voices |
+| Shorts | `draft_short`, `render_video` | Turn a topic into a 3–8 shot script; join clips or stills into one MP4 with trims, crossfades, voiceovers, captions and a ducked music bed |
+| Stories | `create_story`, `draft_story_script`, `draft_story_shots`, `make_story_sheet`, `list_stories`, `get_story` | Create a story or series episode, draft its cast, locations and scenes, then each scene's shots; make character and location sheets |
+| Story takes | `make_story_keyframe`, `make_story_voice_line`, `make_story_clip`, `render_story_animatic`, `render_story` | A keyframe, voice line and clip per shot; a preview animatic; the finished video |
+| Jobs | `get_generation`, `list_generations`, `cancel_generation`, `delete_asset` | Follow a job (waiting up to 50 seconds per call), list recent ones, stop one, delete a file the agent made |
+
+Generation tools return at once with a job; the assistant then follows it with `get_generation` until the results,
+each with a download link, are ready.
+
+## How agents build a short
+
+1. `draft_short` turns your topic into shots with visual prompts, narration and lengths.
+2. `generate_video` (or `generate_image` for stills) makes each shot; `generate_speech` reads each narration line.
+3. `render_video` joins them in order with captions in the style you asked for, the voiceovers, and music if you
+   uploaded some, and returns the finished MP4.
+
+## How agents build a story or series
+
+1. `create_story` with the idea, the format and the aspect ratio (9:16 unless you say otherwise).
+2. `draft_story_script` writes the logline, cast, locations and scenes; `draft_story_shots` writes each scene's shots.
+3. `make_story_sheet` draws reference sheets so characters and places stay consistent.
+4. Per shot: `make_story_keyframe`, `make_story_voice_line`, then `make_story_clip`, which animates the keyframe.
+5. `render_story_animatic` for a quick preview, `render_story` for the finished episode.
+
+For a series, the next episode is created with `previousStoryId` set to the previous one, so it keeps the same cast,
+locations, aspect ratio and style. These stories are kept in your account: the phone app opens them, and the web app's
+<UI k="cloud.stories.title" /> page can bring them in so you can keep editing.
+
+## Where renders happen
+
+Joining clips into a video (`render_video`, `render_story`, `render_story_animatic`) can run in two places:
+
+- **Fantasmai's server**: 2 credits per started 10 seconds. The result has a download link.
+- **Your browser**: 1 credit per started 10 seconds. Turn on <UI k="cloud.agents.render.title" /> in
+  <UI k="cloud.agents.title" /> and keep a Fantasmai tab open (it can be in the background). The video is saved to <UI k="composer.myAssets" plain /> in that browser and isn't uploaded, so the agent gets **no download link**.
+
+By default agents use your browser when such a tab is connected, and the server otherwise. Ask the agent to "render on
+the server" whenever you need a link to download or share. With the setting on, the clips, images and speech your
+agents make are also copied to <UI k="composer.myAssets" plain /> (source "<UI k="cloud.agents.render.source" plain />"), so you can use them on
+your canvases.
+
+## Ready-made prompts
+
+<UI k="cloud.agents.title" /> offers four presets that already include your MCP address, so you can paste them as they
+are:
+
+- <UI k="cloud.agents.promptPresets.drama.label" plain />
+- <UI k="cloud.agents.promptPresets.season.label" plain />
+- <UI k="cloud.agents.promptPresets.storytime.label" plain />
+- <UI k="cloud.agents.promptPresets.promo.label" plain />
+
+Or write your own. Good prompts say:
+
+- the **platform and format**: *30-second 9:16 vertical video for TikTok*,
+- the **story or message** and the **tone**,
+- the **voice and language** of the narration,
+- the **caption style**: *bold, word-by-word pop captions*,
+- what to **send back**: *the download link, a post caption and hashtags*.
+
+> Use Fantasmai to make a 20-second 9:16 vertical video for Instagram Reels about a tiny bakery that opens only after
+> midnight. Warm, cozy tone, a calm female voiceover in English, bold yellow word-by-word captions. Render on the server
+> and send me the download link and a caption with five hashtags.
+
+The agent makes the media; posting it to TikTok, Instagram or YouTube is up to you or your agent's own tools.
+
+## The fantasmai-video skill
+
+For Codex and Claude Code there is an optional skill, `fantasmai-video`, that teaches the agent Fantasmai's defaults
+(9:16 framing, voiceovers, captions, series). Ask whoever runs your Fantasmai workspace for the
+`agent-plugins/fantasmai` package, or install the skill from it into your agent's skills folder.

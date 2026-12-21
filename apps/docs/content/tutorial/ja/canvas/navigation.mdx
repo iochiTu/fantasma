@@ -1,0 +1,56 @@
+---
+title: キャンバスの移動
+description: 表示の移動、ズーム、選択、キャンバスの見た目の変更。
+---
+
+## 2 つのツール：選択と移動
+
+下のツールバーの最初のボタンで、2 つのツールを切り替えます。
+
+- <UI k="canvasToolbar.select" />（矢印）：空いているキャンバスをドラッグすると選択範囲の枠が出ます。これが初期設定です。
+- <UI k="canvasToolbar.move" />（手）：空いているキャンバスのどこをドラッグしても表示が動きます。
+
+切り替えが必要になることはあまりありません。<kbd>Space</kbd> か <kbd>Ctrl</kbd> を押している間はもう一方のツールになり、
+マウスの中ボタンでドラッグすると常に表示が動きます。
+
+## ズーム
+
+- マウスホイールを回すか、トラックパッドでスクロールすると、ポインターの位置を中心に拡大・縮小します（5% から 500% まで）。
+- 左下のズームスライダーで倍率を正確に設定できます。
+- <UI k="zoom.reset" /> で初期の倍率と位置に戻ります。
+- ツールバーの <UI k="canvasToolbar.focus" /> で、選択したノードを画面の中央に移します。
+
+クリックしたノードに毎回表示を合わせたい場合は、<UI k="settings.title" /> → <UI k="settings.tabs.preferences" /> で
+<UI k="preferences.autoFocus" /> をオンにします。
+
+## ミニマップ
+
+ズームコントロールの <UI k="zoom.openMinimap" /> をクリックすると、キャンバス全体の小さな地図が表示されます。その中を
+クリックまたはドラッグすると別の場所へ移動できます。閉じるときも同じボタンを使います。
+
+## 選択
+
+| したいこと | 操作 |
+| --- | --- |
+| ノードを選択する | クリック |
+| 選択に加える・選択から外す | <kbd>Shift</kbd> + クリック、または <kbd>Cmd</kbd> + クリック |
+| 範囲を選択する | <UI k="canvasToolbar.select" /> ツールで空いているキャンバスをドラッグ。<kbd>Shift</kbd> を押したままにすると、選択済みのものに追加されます |
+| すべて選択する | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>A</kbd> |
+| 選択を解除してポップアップを閉じる | <kbd>Esc</kbd>、または空いているキャンバスをクリック |
+
+ノードを選択すると、そのノードに入力しているノードと接続、そのノードの出力先も強調表示されます。
+
+## ノードをきれいに並べる
+
+ノードをドラッグしている間、端や中心が近くのノードとそろうとガイド線が現れ、ノードがその位置に吸い付きます。自由に置きたいときは
+<kbd>Alt</kbd> を押しながらドラッグします。
+
+## キャンバスの見た目を変える
+
+ツールバーの <UI k="canvasToolbar.appearance" />（パレット）をクリックします。
+
+- <UI k="canvasToolbar.themeMode" />：<UI k="canvasToolbar.light" /> または <UI k="canvasToolbar.dark" />。
+- <UI k="canvasToolbar.grid" />：<UI k="canvasToolbar.grids.dots" />、<UI k="canvasToolbar.grids.lines" />、
+  <UI k="canvasToolbar.grids.blank" />。グリッドはキャンバスごとに保存されます。
+
+次へ：[ノード](/docs/canvas/nodes)

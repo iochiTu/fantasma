@@ -1,0 +1,64 @@
+---
+title: 面板、资产与保存
+description: 左侧面板、我的资产和提示词库，以及画布如何保存、导出和备份。
+---
+
+## 左侧面板
+
+用左上角的面板按钮显示或隐藏它，拖动边缘可以调整宽度。面板有三个标签页。
+
+### <UI k="canvasSideTabs.canvas" plain />
+
+<UI k="sideNodes.title" />：这块画布上的所有节点。
+
+- 按名称 <UI k="sideNodes.search" />，并按<UI k="sideNodes.typeFilter" plain />筛选
+  （<UI k="sideNodes.filters.image" plain />、<UI k="sideNodes.filters.video" plain />、
+  <UI k="sideNodes.filters.text" plain />、<UI k="sideNodes.filters.audio" plain />、
+  <UI k="sideNodes.filters.group" plain />）。
+- 可以在列表和缩略图之间切换，把鼠标指向某一项可以预览。
+- <UI k="sideNodes.locate" /> 会带你跳到画布上的这个节点。
+- 选中若干项后点击 <UI k="sideNodes.exportSelected" />，即可下载为 .zip。
+
+### <UI k="canvasSideTabs.assets" plain />
+
+你的 <UI k="composer.myAssets" /> 库：用 <UI k="nodeTools.saveAsset" /> 保存的、或在 <UI k="nav.assets" /> 页面添加的
+文字、图片、视频和音频。任何一项都可以插入画布。在侧边栏的 <UI k="nav.assets" /> 页面中，可以用文件夹整理、搜索、导入和导出。
+
+在 Fantasmai Cloud 中，AI 智能体生成的文件也可以复制到这里，来源显示为“<UI k="cloud.agents.render.source" plain />”
+（见[工具与工作流程](/docs/agents/tools#where-renders-happen)）。
+
+### <UI k="canvasSideTabs.prompts" plain />
+
+来自公开提示词合集的现成提示词，附带示例图片。可以 <UI k="sidePrompts.search" />、打开 <UI k="sidePrompts.details" />、
+复制提示词，或用 <UI k="sidePrompts.insert" /> 把它作为文本节点放到画布上。在 <UI k="settings.title" /> →
+<UI k="settings.tabs.promptSources" /> 中选择使用哪些合集。
+
+## 保存
+
+画布会在你工作时自动保存。全部保存后，画布名称旁的状态显示 <UI k="canvasLeading.saveStatus.saved" />。如果显示
+<UI k="canvasLeading.saveStatus.error" />，请保持标签页打开，并检查浏览器是否还有存储空间。
+
+撤销和重做（<kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd>、<kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd>）
+涵盖节点、连线、视图、网格以及助手做的修改。重命名画布、设置和<UI k="composer.myAssets" plain />不在画布的历史记录中。
+
+工具栏中的 <UI k="canvasActions.clear" /> 会在你确认后删除画布上的所有节点和连线。
+
+## 导出和导入画布
+
+- **一块画布**：☰ <UI k="canvasLeading.menu" plain /> → <UI k="canvasActions.exportCurrent" />。会得到一个包含画布及其文件的 .zip。
+- **多块画布**：在 <UI k="canvasLibrary.title" /> 页面选中画布，点击 <UI k="sideNodes.exportSelected" />。
+- **导入**：在 <UI k="canvasLibrary.title" /> 页面点击 <UI k="canvasLibrary.import" />，然后选择 .zip 文件。
+
+## 作品保存在哪里
+
+无论哪种模式，你的画布和资产都保存在**这个浏览器里**。它们不会上传到你的 Fantasmai 账号，其他浏览器或电脑也看不到。
+在 Fantasmai Cloud 中，生成的文件只是短暂经过 Fantasmai：浏览器保存好之后，服务器上的副本就会被删除。
+
+为了不丢失作品：
+
+- Fantasmai 请求持久保存存储空间时，请允许。否则浏览器在空间不足时可能会清除它。
+- 在浏览器中清除这个网站的数据会删除你的画布。
+- 不时使用账号菜单中的 <UI k="cloud.account.backup" plain />。它会把画布、资产和故事保存成一个文件，可以在任何浏览器中恢复。
+- 退出登录后作品仍保留在浏览器里。如果之后有另一个账号在同一浏览器登录，Fantasmai 会要求它以作品所属的账号登录，或先删除这些作品。
+
+下一步：[键盘快捷键](/docs/canvas/shortcuts)。

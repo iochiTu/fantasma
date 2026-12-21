@@ -1,0 +1,70 @@
+---
+title: El asistente del lienzo
+description: Chatea con un asistente que lee y trabaja en tu lienzo, y dónde conectar agentes externos.
+---
+
+El asistente del lienzo es un chat que puede ver y cambiar el lienzo que tienes abierto. Pídele que ordene, que escriba
+un guion gráfico o que te prepare toda una cadena de nodos de generación.
+
+## Abrirlo
+
+Haz clic en **Agent** arriba a la derecha de un lienzo. El panel se abre a la derecha con tres pestañas:
+
+- **<UI k="agent.panel.chat" plain />**: la conversación.
+- **<UI k="agent.panel.history" plain />**: conversaciones anteriores en este lienzo. Eliminar una no cambia lo que hay
+  en el lienzo.
+- **MCP**: cómo se conectan los agentes externos (consulta [la pestaña MCP](#the-mcp-tab) más abajo).
+
+Arrastra el borde izquierdo del panel para ensancharlo. Se cierra al cambiar de lienzo.
+
+## Qué puede hacer
+
+El asistente trabaja mediante acciones sobre el lienzo. Verás cada una en el chat mientras se ejecuta:
+
+| Acción | |
+| --- | --- |
+| <UI k="agent.tools.canvas_get_state" /> y <UI k="agent.tools.canvas_get_nodes" /> | Ver qué hay en el lienzo |
+| <UI k="agent.tools.canvas_apply_ops" /> | Mover, conectar, agrupar y eliminar nodos |
+| <UI k="agent.tools.canvas_create_text_nodes" /> | Escribir texto en nodos nuevos |
+| <UI k="agent.tools.canvas_create_generation_flow" /> | Crear nodos de imagen, video o audio conectados y con prompts, listos para generar |
+| <UI k="agent.tools.canvas_list_models" /> y <UI k="agent.tools.generation_get_status" /> | Elegir modelos y seguir las generaciones |
+| <UI k="agent.tools.canvas_view_image" /> y <UI k="agent.tools.canvas_list_references" /> | Mirar imágenes |
+| <UI k="agent.tools.canvas_insert_media" /> | Poner imágenes en el lienzo |
+| <UI k="agent.tools.prompts_search" />, <UI k="agent.tools.assets_list" /> y <UI k="agent.tools.assets_add" /> | Usar la biblioteca de prompts y <UI k="composer.myAssets" plain /> |
+
+Con el chat vacío, prueba una de las sugerencias:
+
+- <UI k="agent.starters.organize" plain />
+- <UI k="agent.starters.storyboard" plain />
+- <UI k="agent.starters.series" plain />
+
+## Consejos para el chat
+
+- Añade imágenes con <UI k="agent.addImage" /> (el botón de imagen), o pégalas o suéltalas en el cuadro de mensaje.
+- <kbd>Enter</kbd> envía; <kbd>Shift</kbd> + <kbd>Enter</kbd> empieza una línea nueva.
+- <UI k="agent.stop" /> detiene la respuesta. Las acciones sobre el lienzo que ya terminaron se conservan, y puedes
+  deshacerlas con <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd>.
+- El panel puede cerrarse mientras llega una respuesta; ábrelo de nuevo para ver el resto.
+- <UI k="agent.panel.newChat" /> empieza de cero con un contexto vacío.
+
+El botón del engranaje contiene <UI k="agent.settings.label" />: <UI k="agent.settings.contextWindow" />,
+<UI k="agent.settings.reasoning" />, <UI k="agent.settings.autoCompact" /> y <UI k="agent.settings.compactNow" />.
+Compactar resume los mensajes antiguos y conserva las dos últimas rondas, para que los chats largos sigan funcionando.
+
+## Qué modelo usa
+
+- **Fantasmai Cloud**: los modelos de texto de Fantasmai. Cada respuesta se cobra en créditos como cualquier solicitud
+  de texto.
+- **Modo <UI k="cloud.ownKey.badge" plain />**: un modelo de texto de tus canales. Su método de llamada debe admitir
+  llamadas a herramientas, o el asistente no podrá actuar sobre el lienzo.
+
+## La pestaña MCP [#the-mcp-tab]
+
+- En **Fantasmai Cloud** muestra <UI k="cloud.agents.title" />: cómo dejar que Claude, ChatGPT, Codex o Cursor creen
+  con tu cuenta. Esos agentes crean contenido multimedia en tu cuenta; no abren ni editan tus lienzos. Lee
+  [Agentes de IA y MCP](/docs/agents).
+- En el **modo <UI k="cloud.ownKey.badge" plain />** explica la versión local de línea de comandos del lienzo del
+  proyecto original, que agentes externos como Codex y Claude Code pueden controlar directamente. Ese trabajo se guarda
+  en una carpeta de tu computadora, separado de este navegador.
+
+Siguiente: [Paneles, recursos y guardado](/docs/canvas/library-and-saving).

@@ -1,0 +1,82 @@
+---
+title: Primeros pasos
+description: Abre un lienzo, aprende qué hay en cada parte de la pantalla y crea tu primera imagen.
+---
+
+## Abre un lienzo
+
+<Steps>
+<Step>
+
+**Abre Fantasmai e inicia sesión.** O elige <UI k="cloud.ownKey.useOwnKeys" /> en la página de inicio de sesión para
+trabajar con tus propias claves de modelos (consulta [Dos formas de usar la app web](/docs#two-ways-to-use-the-web-app)).
+
+</Step>
+<Step>
+
+**Ve a tus lienzos.** En la barra lateral izquierda, haz clic en <UI k="nav.canvas" />. La página
+<UI k="canvasLibrary.title" /> muestra todos los lienzos de este navegador. La sección <UI k="sidebar.canvases" /> de la
+barra lateral también muestra los recientes.
+
+</Step>
+<Step>
+
+**Crea uno.** Haz clic en <UI k="sidebar.newCanvas" />. También puedes empezar desde Inicio: elige
+<UI k="home.modeCanvas" /> arriba (Inicio abre primero en <UI k="nav.shorts" />) y luego <UI k="home.newCanvas" />.
+
+</Step>
+</Steps>
+
+En la página <UI k="canvasLibrary.title" /> también puedes cambiar el nombre de un lienzo desde su tarjeta, traer uno
+con <UI k="canvasLibrary.import" /> y seleccionar varios para exportarlos o eliminarlos a la vez.
+
+## Qué hay en cada parte
+
+| Dónde | Qué hace |
+| --- | --- |
+| Arriba a la izquierda | El ☰ <UI k="canvasLeading.menu" plain /> (<UI k="projectMenu.home" plain />, <UI k="projectMenu.canvases" plain />, deshacer y rehacer, <UI k="canvasActions.exportCurrent" plain />), el botón que muestra u oculta el panel izquierdo y el nombre del lienzo con su estado de guardado. Haz clic en el nombre para cambiarlo. |
+| Panel izquierdo | Tres pestañas: <UI k="canvasSideTabs.canvas" /> (todo lo que hay en este lienzo), <UI k="canvasSideTabs.assets" /> y <UI k="canvasSideTabs.prompts" />. Consulta [Paneles, recursos y guardado](/docs/canvas/library-and-saving). |
+| Abajo en el centro | La barra de herramientas: <UI k="canvasToolbar.select" />/<UI k="canvasToolbar.move" />, deshacer, rehacer, <UI k="canvasToolbar.focus" />, <UI k="canvasToolbar.upload" />, luego los botones de nodos (<UI k="labels.kind.text" />, <UI k="labels.kind.image" />, <UI k="labels.kind.video" />, <UI k="labels.kind.audio" />, <UI k="nodeInfo.group" />), <UI k="canvasActions.clear" />, <UI k="canvasToolbar.appearance" /> y, mientras haya algo seleccionado, eliminar. |
+| Abajo a la izquierda | Zoom: el control deslizante de zoom, el minimapa, <UI k="zoom.reset" /> y <UI k="actions.shortcuts" />. |
+| Arriba a la derecha | Tema, idioma, novedades, <UI k="actions.shortcuts" /> y el botón **Agent**, que abre el [asistente del lienzo](/docs/canvas/assistant) a la derecha. |
+
+Apunta a cualquier botón para ver qué hace. El estado de guardado junto al nombre indica
+<UI k="canvasLeading.saveStatus.saved" />, <UI k="canvasLeading.saveStatus.pending" />,
+<UI k="canvasLeading.saveStatus.saving" /> o <UI k="canvasLeading.saveStatus.error" />. Los lienzos se guardan solos; no
+hay botón de guardar.
+
+## Tu primera imagen
+
+<Steps>
+<Step>
+
+Haz clic en <UI k="labels.kind.image" /> en la barra de herramientas inferior. Aparece un nodo de imagen vacío en el
+centro de la vista.
+
+</Step>
+<Step>
+
+Haz clic en el nodo. Su panel de prompt se abre debajo, con el texto de ejemplo
+"<UI k="nodePrompt.placeholders.image" plain />".
+
+</Step>
+<Step>
+
+Describe la imagen, por ejemplo *un zorro rojo acurrucado en la nieve fresca al amanecer, luz suave, foto de 35 mm*.
+Deja el modelo y los ajustes como están por ahora.
+
+</Step>
+<Step>
+
+Haz clic en <UI k="nodePrompt.generate" />. En Fantasmai Cloud el botón muestra los créditos que usará. El nodo muestra
+<UI k="nodeStatus.generating" /> y luego la imagen.
+
+</Step>
+</Steps>
+
+<Callout title="Usa una computadora">
+El lienzo funciona mejor en una computadora de escritorio o portátil con ratón o trackpad. Se abre en teléfonos y
+tabletas, pero la edición táctil todavía no está pulida.
+</Callout>
+
+Siguiente: [Moverse por el lienzo](/docs/canvas/navigation).

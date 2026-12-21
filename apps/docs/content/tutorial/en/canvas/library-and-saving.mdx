@@ -1,0 +1,72 @@
+---
+title: Panels, assets and saving
+description: The left panel, My assets and the prompt library, and how canvases are saved, exported and backed up.
+---
+
+## The left panel
+
+Show or hide it with the panel button at the top left. Drag its edge to resize it. It has three tabs.
+
+### <UI k="canvasSideTabs.canvas" plain />
+
+<UI k="sideNodes.title" />: every node on this canvas.
+
+- <UI k="sideNodes.search" /> by name, and filter by <UI k="sideNodes.typeFilter" plain />
+  (<UI k="sideNodes.filters.image" plain />, <UI k="sideNodes.filters.video" plain />,
+  <UI k="sideNodes.filters.text" plain />, <UI k="sideNodes.filters.audio" plain />,
+  <UI k="sideNodes.filters.group" plain />).
+- Switch between a list and thumbnails, and point at an item for a preview.
+- <UI k="sideNodes.locate" /> takes you to the node on the canvas.
+- Select items and click <UI k="sideNodes.exportSelected" /> to download them in a .zip.
+
+### <UI k="canvasSideTabs.assets" plain />
+
+Your <UI k="composer.myAssets" /> library: text, images, videos and audio you saved with <UI k="nodeTools.saveAsset" /> or added on the
+<UI k="nav.assets" /> page. Insert any of them into the canvas. The <UI k="nav.assets" /> page in the sidebar is where
+you organize them in folders, search, import and export.
+
+In Fantasmai Cloud, files made by your AI agents can be copied here too, under the source
+"<UI k="cloud.agents.render.source" plain />" (see [Tools and workflows](/docs/agents/tools#where-renders-happen)).
+
+### <UI k="canvasSideTabs.prompts" plain />
+
+Ready-made prompts from public prompt collections, with example pictures. <UI k="sidePrompts.search" />, open
+<UI k="sidePrompts.details" />, copy a prompt, or <UI k="sidePrompts.insert" /> to drop it in as a text node. Choose which
+collections are used in <UI k="settings.title" /> → <UI k="settings.tabs.promptSources" />.
+
+## Saving
+
+Canvases save themselves as you work. The status next to the canvas name says
+<UI k="canvasLeading.saveStatus.saved" /> when everything is stored. If it says
+<UI k="canvasLeading.saveStatus.error" />, keep the tab open and check that the browser has storage space.
+
+Undo and redo (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd>, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Shift</kbd> +
+<kbd>Z</kbd>) cover nodes, connections, the view, the grid and the assistant's changes. Renaming a canvas, settings
+and <UI k="composer.myAssets" plain /> are outside the canvas history.
+
+<UI k="canvasActions.clear" /> in the toolbar deletes every node and connection on the canvas after you confirm.
+
+## Export and import canvases
+
+- **One canvas**: ☰ <UI k="canvasLeading.menu" plain /> → <UI k="canvasActions.exportCurrent" />. You get a .zip with
+  the canvas and its files.
+- **Several**: on the <UI k="canvasLibrary.title" /> page, select canvases and click
+  <UI k="sideNodes.exportSelected" />.
+- **Import**: <UI k="canvasLibrary.import" /> on the <UI k="canvasLibrary.title" /> page, then choose the .zip.
+
+## Where your work is kept
+
+Your canvases and assets are stored **in this browser**, in both modes. They are not uploaded to your Fantasmai
+account, and another browser or computer won't see them. In Fantasmai Cloud, generated files pass through Fantasmai
+only briefly: the copy on the server is deleted once your browser has saved it.
+
+So that nothing is lost:
+
+- When Fantasmai asks to keep its storage persistent, allow it. Otherwise the browser may clear it when space runs low.
+- Clearing this site's data in the browser deletes your canvases.
+- Use <UI k="cloud.account.backup" plain /> in the account menu now and then. It saves your canvases, assets and stories
+  in one file, which you can restore in any browser.
+- Signing out keeps your work in the browser. If a different account then signs in on the same browser, Fantasmai asks
+  it to sign in as the account that owns the work, or to remove that work first.
+
+Next: [Keyboard shortcuts](/docs/canvas/shortcuts).

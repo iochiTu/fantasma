@@ -1,0 +1,50 @@
+---
+title: 欢迎
+description: Fantasmai 是什么、两种使用方式，以及这些教程的组织方式。
+---
+
+Fantasmai 是一款用 AI 创作图片、短视频和长篇故事的应用。它的网页版以**无限画布**为核心：一块没有边界的画板，
+你的每一份作品都是一个节点。你可以在文本节点里写提示词，把它连到图片节点，再把图片变成视频、配上旁白，
+每一步都留在眼前，随时可以回到任何一步重新尝试。
+
+这份文档分为两部分：
+
+<Cards>
+  <Card title="无限画布" href="/docs/canvas/getting-started">
+    在画布上移动、节点、生成、参考内容、编辑工具、画布助手、保存和快捷键。
+  </Card>
+  <Card title="AI 智能体与 MCP" href="/docs/agents">
+    让 Claude、ChatGPT、Codex 或 Cursor 用你的 Fantasmai 账号制作片段、短视频和故事。
+  </Card>
+</Cards>
+
+## 网页版的两种使用方式 [#two-ways-to-use-the-web-app]
+
+登录页面两种都提供。之后也可以在账号菜单里切换；页面会重新加载，画布都还在，因为两种模式使用的是浏览器里同一个工作区。
+
+|  | Fantasmai Cloud | <UI k="cloud.ownKey.badge" plain /> |
+| --- | --- | --- |
+| 如何开始 | 用邮箱登录 | 在登录页面选择 <UI k="cloud.ownKey.useOwnKeys" /> |
+| 模型 | Fantasmai 的图片、视频、语音和文本模型 | 你用自己的 API 密钥配置的模型渠道 |
+| 费用 | 积分（<UI k="nodePrompt.generate" /> 按钮会显示价格） | 由各服务商直接向你收费；不使用积分 |
+| 通过 MCP 使用 AI 智能体 | 可以，见 [AI 智能体与 MCP](/docs/agents) | 不可以（托管的 MCP 服务器需要 Fantasmai 账号） |
+| 画布保存在哪里 | 这个浏览器里 | 这个浏览器里 |
+
+除非页面另有说明，画布教程中的所有内容在两种模式下都一样。
+
+## 看过旧版 infinite-canvas 教程？
+
+Fantasmai 的画布基于 [infinite-canvas](https://github.com/basketikun/infinite-canvas) 1.1。网上能找到的大多数教程和视频
+都是为 1.0 重写之前的 0.x 版本制作的，之后有不少操作发生了变化。本文档按当前版本编写。主要区别如下：
+
+| 旧教程的说法 | 现在 |
+| --- | --- |
+| 拖动空白画布来平移；按住 <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> 拖动来框选 | 拖动空白画布会画出选择框。按住 <kbd>Space</kbd> 或 <kbd>Ctrl</kbd>（或把工具栏切换到 <UI k="canvasToolbar.move" />）来平移；用鼠标中键拖动始终是平移。见[在画布上移动](/docs/canvas/navigation)。 |
+| 选中节点，点击其工具栏中的**编辑**来打开提示词框 | 点击节点，提示词面板会直接在它下方打开。见[用节点生成](/docs/canvas/generate)。 |
+| 文本节点的工具栏里有**生成图片**按钮 | 从文本节点右侧的圆点拖到空白处，选择 <UI k="nodeCreate.image" />。见[连线与参考内容](/docs/canvas/references)。 |
+| 在**设置 → 智能体设置**中用本地 MCP 配置连接智能体 | 在 Fantasmai Cloud 中，智能体通过托管的 MCP 服务器连接到你的账号（<UI k="cloud.agents.title" />）。连接本地画布是原项目命令行版本的功能。 |
+| 先添加渠道和 API 密钥，否则什么都用不了 | Fantasmai Cloud 自带可用的模型；渠道和密钥只用于 <UI k="cloud.ownKey.badge" plain /> 模式。 |
+
+这些教程之后新增的功能：拖动时的对齐参考线（按住 <kbd>Alt</kbd> 可关闭）、左侧的[画布面板](/docs/canvas/library-and-saving)、
+局部遮罩编辑、可拆分、放大和生成多角度的[图片工具](/docs/canvas/media-tools)、从视频截取画面，以及带聊天记录的
+[画布助手](/docs/canvas/assistant)。

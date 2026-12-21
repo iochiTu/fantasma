@@ -1,0 +1,125 @@
+---
+title: Flujos de trabajo
+description: Recetas paso a paso que combinan nodos, referencias y herramientas para obtener piezas terminadas.
+---
+
+Cada receta usa solo lo que explican las páginas anteriores. Los nombres y precios de los modelos varían, así que elige
+el modelo que ofrezca la lista.
+
+## Idea → prompt pulido → cuatro imágenes
+
+<Steps>
+<Step>
+
+Añade un nodo de <UI k="labels.kind.text" /> y escribe una idea aproximada: *un gato acogedor en una librería, tarde
+de lluvia*.
+
+</Step>
+<Step>
+
+Haz clic en el nodo de texto y, en su cuadro de prompt, pide: *Convierte esto en un prompt de imagen detallado: sujeto,
+composición, iluminación, lente, ambiente.* Haz clic en <UI k="nodePrompt.generate" />. El texto se reescribe en el
+mismo nodo.
+
+</Step>
+<Step>
+
+Arrastra desde el punto derecho del nodo de texto hasta un espacio vacío y elige <UI k="nodeCreate.image" />.
+
+</Step>
+<Step>
+
+En el nodo de imagen nuevo, pon <UI k="genSettings.image.count" /> en 4, elige una proporción y genera. Despliega el
+conjunto y haz clic en <UI k="nodeStatus.setPrimaryImage" /> en tu favorita.
+
+</Step>
+</Steps>
+
+## Tu producto en una escena nueva
+
+<Steps>
+<Step>
+
+Suelta una foto del producto sobre el lienzo.
+
+</Step>
+<Step>
+
+Arrastra desde su punto derecho → <UI k="nodeCreate.image" />.
+
+</Step>
+<Step>
+
+Prompt: *Coloca @Imagen 1 sobre una encimera de cocina de mármol, luz de mañana, poca profundidad de campo, que la
+etiqueta se pueda leer.* Genera. La foto no se toca; cada escena nueva es su propio nodo, así que puedes sacar varias
+ramas a partir de ella.
+
+</Step>
+</Steps>
+
+## El mismo personaje en cada plano
+
+1. Crea o sube dos o tres imágenes del personaje (de frente, de perfil, de cuerpo entero). Ponlas en un
+   <UI k="nodeInfo.group" />.
+2. Para cada plano, añade un nodo de imagen, conéctale el grupo y describe solo la acción y el lugar:
+   *el personaje de las referencias, corriendo por una azotea al atardecer*.
+3. Si un plano se desvía, añade el mejor plano anterior como entrada extra y menciónalo: *la misma ropa que @Imagen 4*.
+
+## De una imagen fija a un plano en movimiento
+
+<Steps>
+<Step>
+
+Genera o sube el fotograma inicial como nodo de imagen.
+
+</Step>
+<Step>
+
+Arrastra desde su punto derecho → <UI k="nodeCreate.video" />. En los ajustes del video elige
+<UI k="genSettings.video.modes.frames" />, una duración y la proporción.
+
+</Step>
+<Step>
+
+Describe el movimiento, no la imagen: *acercamiento lento, vapor saliendo de la taza, el gato mueve la cola*. Genera.
+
+</Step>
+<Step>
+
+Para un final planificado, conecta también una segunda imagen: con dos imágenes, la primera es el fotograma inicial y
+la segunda el final.
+
+</Step>
+</Steps>
+
+## Continuar un clip
+
+1. Haz clic derecho en el nodo de video terminado → <UI k="videoFrames.captureLast" />. Aparece un nodo de imagen nuevo.
+2. Arrastra desde el punto derecho de esa imagen → <UI k="nodeCreate.video" />, modo
+   <UI k="genSettings.video.modes.frames" />.
+3. Describe qué pasa después y genera. El clip nuevo empieza justo donde terminó el anterior.
+
+## Añadir una voz en off
+
+1. Escribe la narración en un nodo de <UI k="labels.kind.text" />.
+2. Arrastra desde su punto derecho → <UI k="nodeCreate.audio" />.
+3. Elige una <UI k="genSettings.audio.voice" /> y genera. Reprodúcela en el nodo y luego
+   <UI k="common:actions.download" /> o <UI k="nodeTools.saveAsset" />.
+
+Para un corto terminado con subtítulos, música y voz en un solo video, usa <UI k="nav.shorts" /> o la página
+<UI k="cloud.stories.title" />, o pide a un [agente de IA](/docs/agents/tools) que lo monte.
+
+## Deja que el asistente lo prepare
+
+Abre **Agent** y describe todo el trabajo, por ejemplo:
+
+> Haz un guion gráfico de cuatro planos sobre la última noche de servicio de un farero. Crea un nodo de texto con el
+> guion y luego un nodo de imagen por plano con su prompt, conectados en orden, 16:9. No generes todavía.
+
+El asistente crea los nodos y las conexiones. Revisa los prompts y luego genera cada nodo tú mismo, o pídeselo.
+
+## Trae al lienzo los clips de tus agentes
+
+En Fantasmai Cloud, activa <UI k="cloud.agents.render.title" /> en <UI k="cloud.agents.title" />. A partir de entonces,
+los clips, imágenes y voces que hagan tus agentes se copian a <UI k="composer.myAssets" plain /> en este navegador. Abre
+la pestaña <UI k="canvasSideTabs.assets" /> e insértalos en cualquier lienzo para seguir editando.

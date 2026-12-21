@@ -1,0 +1,54 @@
+---
+title: Boas-vindas
+description: O que é o Fantasmai, as duas formas de usá-lo e como estes tutoriais estão organizados.
+---
+
+O Fantasmai é um app de criação com IA para imagens, vídeos curtos e histórias longas. O app web gira em torno de uma
+**tela infinita**: um quadro sem bordas em que cada parte do seu trabalho é um nó. Você escreve um prompt em um nó de
+texto, conecta-o a um nó de imagem, transforma a imagem em vídeo, adiciona uma narração e mantém cada etapa à vista,
+para poder voltar a qualquer uma delas e tentar de novo.
+
+Esta documentação tem duas partes:
+
+<Cards>
+  <Card title="Tela infinita" href="/docs/canvas/getting-started">
+    Navegar pela tela, nós, gerar, referências, ferramentas de edição, o assistente da tela, salvamento e atalhos.
+  </Card>
+  <Card title="Agentes de IA e MCP" href="/docs/agents">
+    Deixe o Claude, o ChatGPT, o Codex ou o Cursor criarem clipes, shorts e histórias com a sua conta do Fantasmai.
+  </Card>
+</Cards>
+
+## Duas formas de usar o app web [#two-ways-to-use-the-web-app]
+
+A página de login oferece as duas. Você pode trocar depois pelo menu da conta; a página recarrega e suas telas
+continuam lá, porque os dois modos usam o mesmo espaço de trabalho no seu navegador.
+
+|  | Fantasmai Cloud | <UI k="cloud.ownKey.badge" plain /> |
+| --- | --- | --- |
+| Como começar | Entre com seu e-mail | <UI k="cloud.ownKey.useOwnKeys" /> na página de login |
+| Modelos | Os modelos de imagem, vídeo, voz e texto do Fantasmai | Os canais de modelos que você configurar com suas próprias chaves de API |
+| Custo | Créditos (o botão <UI k="nodePrompt.generate" /> mostra o preço) | O que seus provedores cobrarem; sem créditos |
+| Agentes de IA via MCP | Sim, veja [Agentes de IA e MCP](/docs/agents) | Não (o servidor MCP hospedado funciona com uma conta do Fantasmai) |
+| Onde ficam suas telas | Neste navegador | Neste navegador |
+
+Tudo no tutorial da tela funciona igual nos dois modos, a menos que a página diga o contrário.
+
+## Veio de um tutorial antigo do infinite-canvas?
+
+A tela do Fantasmai é baseada no [infinite-canvas](https://github.com/basketikun/infinite-canvas) 1.1. A maioria dos
+guias e vídeos que você vai encontrar na internet foi feita para as versões 0.x, antes da reescrita 1.0, e vários
+controles mudaram desde então. Esta documentação foi escrita para a versão atual. As principais diferenças:
+
+| Tutoriais antigos dizem | Agora |
+| --- | --- |
+| Arraste a tela vazia para se mover; segure <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> e arraste para selecionar com uma caixa | Arrastar a tela vazia desenha uma caixa de seleção. Segure <kbd>Espaço</kbd> ou <kbd>Ctrl</kbd> (ou mude a barra de ferramentas para <UI k="canvasToolbar.move" />) para se mover; arrastar com o botão do meio do mouse sempre move a visão. Veja [Navegar pela tela](/docs/canvas/navigation). |
+| Selecione um nó e clique em **Editar** na barra dele para abrir a caixa de prompt | Clique em um nó: o painel de prompt abre logo abaixo dele. Veja [Gerar com um nó](/docs/canvas/generate). |
+| A barra de um nó de texto tem um botão **Gerar imagem** | Arraste do ponto direito do nó de texto até um espaço vazio e escolha <UI k="nodeCreate.image" />. Veja [Conexões e referências](/docs/canvas/references). |
+| Conecte agentes em **Configurações → Configuração do agente** com uma configuração MCP local | No Fantasmai Cloud, os agentes se conectam à sua conta pelo servidor MCP hospedado (<UI k="cloud.agents.title" />). A conexão local com a tela pertence à versão de linha de comando do projeto original. |
+| Adicione canais e chaves de API antes de qualquer coisa funcionar | O Fantasmai Cloud já vem com os modelos prontos; canais e chaves são só para o modo <UI k="cloud.ownKey.badge" plain />. |
+
+Novidades desde esses tutoriais: guias de alinhamento ao arrastar (segure <kbd>Alt</kbd> para desligá-las), o
+[painel da tela](/docs/canvas/library-and-saving) à esquerda, edições com máscara, as
+[ferramentas de imagem](/docs/canvas/media-tools) para dividir, ampliar e gerar vários ângulos, a captura de quadros
+de vídeos e o [assistente da tela](/docs/canvas/assistant) com histórico de conversas.

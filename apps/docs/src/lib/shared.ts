@@ -1,11 +1,6 @@
-export const appName = '无限画布';
+export const appName = 'Fantasmai';
 export const docsRoute = '/docs';
-export const docsContentRoute = '/llms.mdx/docs';
+export const docsContentRoute = '/llms.mdx';
 
-// fill this with your actual GitHub info, for example:
-export const gitConfig = {
-  user: 'basketikun',
-  repo: 'infinite-canvas',
-  branch: 'main',
-  docsContentDir: 'apps/docs/content/docs',
-};
+/** The Fantasmai web app, linked from the docs header when set at build time. */
+export const appUrl = process.env.NEXT_PUBLIC_FANTASMAI_APP_URL?.replace(/\/+$/, '') || undefined;

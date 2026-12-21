@@ -1,0 +1,85 @@
+---
+title: Nodos
+description: Los tipos de nodos, las formas de añadirlos y cómo moverlos, cambiar su tamaño, copiarlos, agruparlos y eliminarlos.
+---
+
+## Tipos de nodos
+
+| Nodo | Contiene | Puede generar |
+| --- | --- | --- |
+| <UI k="nodeTypes.text.title" /> | Prompts, guiones, notas, cualquier texto | Texto con un modelo de texto |
+| <UI k="nodeTypes.image.title" /> | Una imagen que subes o generas, o un conjunto de imágenes | Imágenes con un modelo de imagen |
+| <UI k="nodeTypes.video.title" /> | Un clip de video, con reproductor | Video con un modelo de video |
+| <UI k="nodeTypes.audio.title" /> | Una voz en off, música o sonido | Voz o audio con un modelo de audio |
+| <UI k="nodeTypes.group.title" /> | Otros nodos, para que se muevan juntos | Nada por sí mismo, pero puede pasar todo lo que contiene a otro nodo |
+
+Los plugins pueden añadir más tipos de nodos. Aparecen en <UI k="nodeCreate.extensions" />.
+
+## Añadir nodos
+
+- **Barra de herramientas**: haz clic en <UI k="labels.kind.text" />, <UI k="labels.kind.image" />,
+  <UI k="labels.kind.video" />, <UI k="labels.kind.audio" /> o <UI k="nodeInfo.group" />. El nodo aparece en el centro
+  de la vista.
+- **Doble clic en el lienzo vacío**: el menú <UI k="nodeCreate.choose" /> se abre donde hiciste clic.
+- **Desde otro nodo**: arrastra desde el punto de un nodo hasta un espacio vacío. El menú
+  <UI k="nodeCreate.fromNode" /> ofrece <UI k="nodeCreate.text" />, <UI k="nodeCreate.image" />,
+  <UI k="nodeCreate.video" /> y <UI k="nodeCreate.audio" />, y el nuevo nodo llega ya conectado. Consulta
+  [Conexiones y referencias](/docs/canvas/references).
+- **Archivos**: suelta imágenes, videos o archivos de audio sobre el lienzo, o haz clic en
+  <UI k="canvasToolbar.upload" />. Los demás tipos de archivo se omiten.
+- **Pegar**: <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>V</kbd> pega los nodos que copiaste, o convierte en nodos nuevos el
+  texto y las imágenes de tu portapapeles.
+- **Desde el panel izquierdo**: inserta elementos de <UI k="canvasSideTabs.assets" /> y <UI k="canvasSideTabs.prompts" />
+  (consulta [Paneles, recursos y guardado](/docs/canvas/library-and-saving)).
+
+## Trabajar con un nodo
+
+| Para | Haz esto |
+| --- | --- |
+| Abrir su panel de prompt | Haz clic en él (los grupos no tienen) |
+| Moverlo | Arrástralo |
+| Cambiar su tamaño | Arrastra una esquina. En los nodos de imagen, alterna entre <UI k="nodeTools.lockedRatio" /> y <UI k="nodeTools.freeRatio" /> en la barra de herramientas del nodo. |
+| Cambiarle el nombre | Doble clic en su título |
+| Editar un nodo de texto | Doble clic en el texto |
+| Ver una imagen a tamaño completo | Doble clic en la imagen, o usa <UI k="nodeTools.view" /> |
+| Ver detalles | <UI k="nodeTools.info" /> muestra su nombre, tipo, tamaño, posición, estado, prompt e ID de tarea |
+| Copiar y pegar | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>C</kbd> y luego <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>V</kbd>. Las conexiones entre los nodos copiados también se copian. |
+| Duplicar | Clic derecho → <UI k="nodeStatus.duplicate" /> |
+| Eliminar | <kbd>Supr</kbd> o <kbd>Retroceso</kbd>, el botón de papelera de la barra de herramientas, o clic derecho → <UI k="common:actions.delete" /> |
+
+### La barra de herramientas del nodo
+
+Apunta a un nodo y aparece una pequeña barra de herramientas encima. Sus botones dependen del nodo: las imágenes tienen
+las herramientas de edición descritas en [Herramientas de imagen, video y texto](/docs/canvas/media-tools), los nodos
+multimedia tienen descargar y reemplazar, y los nodos de texto tienen <UI k="nodeTools.decreaseFontShort" /> y
+<UI k="nodeTools.increaseFontShort" />. Todos los nodos tienen <UI k="nodeTools.info" /> y eliminar, y un nodo con error
+tiene <UI k="common:actions.retry" />.
+
+En los nodos de imagen eliges qué herramientas aparecen: haz clic en <UI k="nodeInfo.more" /> (…) en la barra de
+herramientas para abrir <UI k="toolbarSettings.title" />, marca las herramientas que quieras y activa o desactiva
+<UI k="toolbarSettings.showLabels" />.
+
+### El menú contextual
+
+Haz clic derecho en un nodo para ver <UI k="nodeMenus.group" /> o <UI k="nodeMenus.ungroup" /> (cuando corresponda),
+<UI k="nodeStatus.duplicate" /> y <UI k="common:actions.delete" />. Los nodos de video añaden la captura de fotogramas
+(consulta [Herramientas de imagen, video y texto](/docs/canvas/media-tools#video-tools)). Haz clic derecho en una
+conexión para eliminarla.
+
+## Grupos
+
+Los grupos mantienen juntos los nodos relacionados, como todos los planos de una escena.
+
+- **Crear un grupo**: selecciona dos o más nodos y haz clic en <UI k="nodeMenus.group" /> en la barra que aparece sobre
+  la selección, o pulsa <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>G</kbd>. Los nodos se quedan donde están.
+- **Empezar con un grupo vacío**: haz clic en <UI k="nodeInfo.group" /> en la barra de herramientas y arrastra nodos
+  dentro.
+- **Añadir o quitar nodos**: arrastra un nodo dentro del grupo, o fuera de él.
+- **Mover todo**: arrastra el grupo.
+- **Desagrupar**: selecciona el grupo y haz clic en <UI k="nodeTools.ungroup" />, o pulsa
+  <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>G</kbd>. Los nodos de dentro se conservan.
+
+Un grupo también puede pasar a la vez todos los nodos con contenido que tiene dentro a una generación; consulta
+[Conexiones y referencias](/docs/canvas/references#groups-as-inputs).
+
+Siguiente: [Generar con un nodo](/docs/canvas/generate).

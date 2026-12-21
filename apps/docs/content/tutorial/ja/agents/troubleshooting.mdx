@@ -1,0 +1,60 @@
+---
+title: トラブルシューティング
+description: エージェントが報告するエラーの意味と、接続やレンダリングでよくある問題の解決方法。
+---
+
+## エラーメッセージ
+
+問題が起きると、エージェントはエラーコードと、あなたの言語のメッセージを受け取ります。よくあるもの：
+
+| コード | メッセージ | 対処 |
+| --- | --- | --- |
+| `UNAUTHENTICATED` | <UI k="errors:UNAUTHENTICATED" plain /> | キーがない、打ち間違い、無効化済み、またはコネクタの再サインインが必要です。`Authorization: Bearer fm_…` ヘッダーを確認するか、コネクタをつなぎ直してください。 |
+| `API_KEY_EXPIRED` | <UI k="errors:API_KEY_EXPIRED" plain /> | <UI k="cloud.agents.title" /> でキーを更新するか、新しいキーを作ってください。 |
+| `API_KEY_LIMIT_REACHED` | <UI k="errors:API_KEY_LIMIT_REACHED" plain /> | キーの上限を上げるか、エージェントに別のキーを渡してください。 |
+| `INSUFFICIENT_CREDITS` | <UI k="errors:INSUFFICIENT_CREDITS" plain /> | アカウントメニューの <UI k="cloud.billing.title" /> から購入してください。 |
+| `RATE_LIMITED` | <UI k="errors:RATE_LIMITED" plain /> | 同時に実行しているジョブが多すぎます。エージェントは待ってから再試行するはずです。一度に始めるショットを減らすよう頼んでください。 |
+| `MODERATION_BLOCKED` | <UI k="errors:MODERATION_BLOCKED" plain /> | 依頼の言い方を変えるか、引っかかった参照を差し替えてください。 |
+| `MODEL_UNAVAILABLE` | <UI k="errors:MODEL_UNAVAILABLE" plain /> | エージェントに `list_models` を呼び出して別のモデルを選ぶよう頼んでください。 |
+| `PROVIDER_FAILED` | <UI k="errors:PROVIDER_FAILED" plain /> | もう一度試してください。確保されていたクレジットは残高に戻っています。 |
+| `RENDER_FAILED` | <UI k="errors:RENDER_FAILED" plain /> | もう一度試すか、ブラウザではなくサーバーでレンダリングしてください。 |
+| `ASSET_IN_USE` | <UI k="errors:ASSET_IN_USE" plain /> | そのファイルを使っているジョブが終わるのを待ってから削除してください。 |
+| `STORY_CHANGED` | <UI k="errors:STORY_CHANGED" plain /> | その間にアプリでストーリーが編集されました。エージェントは `get_story` で読み直してから続けるはずです。 |
+| `ACCOUNT_SUSPENDED` | <UI k="errors:ACCOUNT_SUSPENDED" plain /> | Fantasmai のサポートに連絡してください。 |
+
+## よくある問題
+
+**アシスタントに Fantasmai のツールが 1 つも表示されない。**
+サーバーを追加したあと、アシスタントを再起動するか再読み込みしてください。アドレスが `/mcp` で終わっていて、
+<UI k="cloud.agents.title" /> に表示されているものと同じか確認します。Claude Desktop の場合は Node.js がインストールされているか確認してください。
+
+**エージェントが「キャンバスが見えない」と言う。**
+それで正常です。エージェントが扱うのはアカウント内のメディア、ショート動画、ストーリーで、キャンバスではありません。
+<UI k="cloud.agents.render.title" /> をオンにしてファイルを <UI k="composer.myAssets" plain /> にコピーし、自分でキャンバスに
+置くか、キャンバス上で作業する[キャンバスアシスタント](/docs/canvas/assistant)を使ってください。
+
+**レンダリングは終わったのにダウンロードリンクがない。**
+ブラウザでレンダリングされたため、動画はそのブラウザの <UI k="composer.myAssets" plain />（出どころ
+「<UI k="cloud.agents.render.source" plain />」）にあります。リンクが必要なときは、サーバーでレンダリングするよう頼んでください。
+
+**レンダリングがなかなか始まらない。**
+ブラウザ向けのレンダリングは、Fantasmai のタブが引き受けるのを待っています。設定をオンにしたパソコンで Web アプリを開くか、
+サーバーでのレンダリングを頼んでください。ブラウザはメモリ節約のためにバックグラウンドのタブを閉じることがあり、その場合は
+たいていサーバーが代わりに処理します。
+
+**サーバーでレンダリングした動画に字幕がない。**
+サーバーによっては字幕を描画できません。ブラウザでレンダリングすれば字幕が入ります。
+
+**コネクタが何度もサインインを求めてくる。**
+<UI k="cloud.agents.apps" /> で接続を解除し、もう一度追加してください。使いたい Fantasmai アカウントで承認しているかも確認します。
+
+**エージェントをすぐに止めたい。**
+<UI k="cloud.agents.title" /> でキーを無効化するか、アプリの接続を解除してください。すでに始まったジョブは、エージェントに
+`cancel_generation` を呼び出すよう頼めば止められます。完成した分は残って請求され、残りは戻ります。
+
+## 心がけたいこと
+
+- Fantasmai がまとめた動画には、メタデータに「AI-generated with Fantasmai」という注記が入ります。投稿するときは、
+  各プラットフォームの AI コンテンツの表示ルールに従ってください。
+- アップロードするのは、使う権利のある画像と音楽だけにしてください。
+- 投稿の前に、エージェントが作ったものを確認してください。エージェントは自分のツールで投稿し、Fantasmai を通して投稿することはありません。

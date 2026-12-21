@@ -1,0 +1,99 @@
+---
+title: Image, video and text tools
+description: Edit part of an image, crop, split, upscale, change the camera angle, describe images, and capture video frames.
+---
+
+Point at a node to see its toolbar. Tools that make something new put it in a **new node** next to the original, so
+the original stays as it was.
+
+## Image tools
+
+| Tool | What it does | Uses credits or a model |
+| --- | --- | --- |
+| <UI k="nodeTools.mask" /> | Paint over the part to change and describe the change (see below) | Yes |
+| <UI k="nodeTools.crop" /> | Crop with a free, fixed or original ratio | No |
+| <UI k="nodeTools.split" /> | Cut the image along rows and columns, for example a grid of stickers or a contact sheet | No |
+| <UI k="nodeTools.upscale" /> | Enlarge the image up to 4K | No |
+| <UI k="nodeTools.angle" /> | Regenerate the picture from another camera angle | Yes |
+| <UI k="nodeTools.reversePrompt" /> | Create a text node with a prompt that describes the image | Yes (a text model) |
+| <UI k="nodeTools.copyPrompt" /> | Copy the prompt that generated the image | No |
+| <UI k="nodeTools.view" /> | Open the image large, with zoom, rotate and flip | No |
+| <UI k="nodeTools.replaceImage" /> / <UI k="nodeTools.uploadImage" /> | Put another file in this node | No |
+| <UI k="common:actions.download" /> | Save the image to your computer | No |
+| <UI k="nodeTools.saveAsset" /> | Add it to <UI k="composer.myAssets" plain />, to reuse on any canvas | No |
+
+Choose which of these appear with <UI k="nodeInfo.more" /> (…) → <UI k="toolbarSettings.title" />.
+
+### Edit part of an image
+
+<Steps>
+<Step>
+
+Click <UI k="nodeTools.mask" />. The <UI k="imageEdit.mask.title" /> window opens.
+
+</Step>
+<Step>
+
+Paint over the area to change with <UI k="imageEdit.mask.brush" />; fix mistakes with <UI k="imageEdit.mask.erase" />.
+<kbd>Alt</kbd> + drag sideways changes the brush size. Scroll to zoom, and hold <kbd>Space</kbd> and drag to move
+around.
+
+</Step>
+<Step>
+
+Describe the change under <UI k="imageEdit.mask.prompt" />, for example *make the jacket red leather, keep the
+lighting*.
+
+</Step>
+<Step>
+
+Click <UI k="imageEdit.mask.generate" /> to make it right away. Or click <UI k="imageEdit.mask.export" />: it places
+the painted mask below the image as "<UI k="imageEdit.mask.maskNodeTitle" plain />" and a node with your prompt next to
+it, ready to generate when you choose.
+
+</Step>
+</Steps>
+
+### Crop, split and upscale
+
+These run in your browser and cost nothing.
+
+- **<UI k="imageEdit.crop.title" plain />**: drag the frame, pick <UI k="imageEdit.crop.free" />,
+  <UI k="imageEdit.crop.fixed" /> or <UI k="imageEdit.crop.original" />, then <UI k="imageEdit.crop.confirm" />.
+- **<UI k="imageEdit.split.title" plain />**: set <UI k="imageEdit.split.rows" /> and
+  <UI k="imageEdit.split.columns" />, drag the lines to fit, then <UI k="imageEdit.split.generate" />. The pieces are
+  laid out in the same grid to the right of the image.
+- **<UI k="imageEdit.upscale.title" plain />**: choose a <UI k="imageEdit.upscale.target" /> and an
+  <UI k="imageEdit.upscale.algorithm" plain />: <UI k="imageEdit.upscale.algorithms.high.name" /> for photos,
+  <UI k="imageEdit.upscale.algorithms.bilinear.name" /> for speed, <UI k="imageEdit.upscale.algorithms.nearest.name" />
+  for pixel art. Then <UI k="imageEdit.upscale.generate" />.
+
+### Another camera angle
+
+<UI k="nodeTools.angle" /> opens <UI k="imageEdit.angle.title" />. Set the <UI k="imageEdit.angle.horizontal" />, the
+<UI k="imageEdit.angle.pitch" />, the <UI k="imageEdit.angle.distance" /> and whether to use a
+<UI k="imageEdit.angle.lens" />, then <UI k="imageEdit.angle.generate" />. The preview only shows the direction; the
+result is generated from the original picture.
+
+## Video tools
+
+Right-click a video node to turn a frame into an image node:
+
+- <UI k="videoFrames.captureFirst" />
+- <UI k="videoFrames.captureLast" />
+- <UI k="videoFrames.captureCurrent" /> (where the player is paused)
+
+Capturing the last frame and connecting the new image to another video node in
+<UI k="genSettings.video.modes.frames" /> mode is how you continue a shot.
+
+The toolbar also has <UI k="nodeTools.queryTask" /> (checks on a video that's still generating),
+<UI k="nodeTools.replaceVideo" />, <UI k="common:actions.download" /> and <UI k="nodeTools.saveAsset" />.
+
+## Audio and text tools
+
+- Audio nodes: play in the node, <UI k="nodeTools.replaceAudio" />, <UI k="common:actions.download" />,
+  <UI k="nodeTools.saveAsset" />.
+- Text nodes: <UI k="nodeTools.decreaseFontShort" /> and <UI k="nodeTools.increaseFontShort" /> change the font size;
+  <UI k="nodeTools.saveAsset" /> keeps the text in <UI k="composer.myAssets" plain />.
+
+Next: [Canvas assistant](/docs/canvas/assistant).

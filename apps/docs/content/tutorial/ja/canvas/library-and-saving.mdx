@@ -1,0 +1,72 @@
+---
+title: パネル、アセット、保存
+description: 左パネル、マイアセット、プロンプトライブラリ、そしてキャンバスの保存・書き出し・バックアップ。
+---
+
+## 左パネル
+
+左上のパネルボタンで表示・非表示を切り替えます。端をドラッグすると幅を変えられます。タブは 3 つです。
+
+### <UI k="canvasSideTabs.canvas" plain />
+
+<UI k="sideNodes.title" />：このキャンバス上のすべてのノード。
+
+- 名前で <UI k="sideNodes.search" />し、<UI k="sideNodes.typeFilter" plain />
+  （<UI k="sideNodes.filters.image" plain />、<UI k="sideNodes.filters.video" plain />、
+  <UI k="sideNodes.filters.text" plain />、<UI k="sideNodes.filters.audio" plain />、
+  <UI k="sideNodes.filters.group" plain />）で絞り込みます。
+- 一覧表示とサムネイル表示を切り替えられ、項目にポインターを合わせるとプレビューが出ます。
+- <UI k="sideNodes.locate" /> でキャンバス上のそのノードへ移動します。
+- 項目を選んで <UI k="sideNodes.exportSelected" /> をクリックすると、.zip でダウンロードできます。
+
+### <UI k="canvasSideTabs.assets" plain />
+
+**<UI k="composer.myAssets" plain />** のライブラリです。<UI k="nodeTools.saveAsset" /> で保存したり、<UI k="nav.assets" />
+ページで追加したりしたテキスト、画像、動画、音声が入っています。どれでもキャンバスに挿入できます。フォルダでの整理、検索、
+取り込み、書き出しは、サイドバーの <UI k="nav.assets" /> ページで行います。
+
+Fantasmai Cloud では、AI エージェントが作ったファイルもここにコピーできます。出どころは「<UI k="cloud.agents.render.source" plain />」
+と表示されます（[ツールとワークフロー](/docs/agents/tools#where-renders-happen)を参照）。
+
+### <UI k="canvasSideTabs.prompts" plain />
+
+公開されているプロンプト集から集めた、作例付きのプロンプトです。<UI k="sidePrompts.search" />、<UI k="sidePrompts.details" />
+を開く、プロンプトをコピーする、<UI k="sidePrompts.insert" /> でテキストノードとして置く、といった使い方ができます。
+使うプロンプト集は <UI k="settings.title" /> → <UI k="settings.tabs.promptSources" /> で選びます。
+
+## 保存
+
+キャンバスは作業に合わせて自動で保存されます。すべて保存されると、キャンバス名の横に <UI k="canvasLeading.saveStatus.saved" />
+と表示されます。<UI k="canvasLeading.saveStatus.error" /> と表示されたら、タブを開いたままにして、ブラウザの保存領域に空きが
+あるか確認してください。
+
+元に戻す・やり直し（<kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd>、<kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Shift</kbd> +
+<kbd>Z</kbd>）の対象は、ノード、接続、表示位置、グリッド、アシスタントによる変更です。キャンバス名の変更、設定、
+<UI k="composer.myAssets" plain /> はキャンバスの履歴に含まれません。
+
+ツールバーの <UI k="canvasActions.clear" /> は、確認のあと、キャンバス上のすべてのノードと接続を削除します。
+
+## キャンバスの書き出しと取り込み
+
+- **1 つのキャンバス**：☰ <UI k="canvasLeading.menu" plain /> → <UI k="canvasActions.exportCurrent" />。キャンバスと
+  そのファイルが入った .zip が保存されます。
+- **複数**：<UI k="canvasLibrary.title" /> ページでキャンバスを選び、<UI k="sideNodes.exportSelected" /> をクリックします。
+- **取り込み**：<UI k="canvasLibrary.title" /> ページの <UI k="canvasLibrary.import" /> から .zip を選びます。
+
+## 作品の保存場所
+
+キャンバスとアセットは、どちらのモードでも**このブラウザ**に保存されます。Fantasmai アカウントにはアップロードされず、
+ほかのブラウザやパソコンからは見えません。Fantasmai Cloud では、生成したファイルは Fantasmai を一時的に通るだけで、
+ブラウザが保存した時点でサーバー上のコピーは削除されます。
+
+失わないために：
+
+- Fantasmai が保存領域を永続化してよいか尋ねたら、許可してください。許可しないと、空き容量が少なくなったときにブラウザが
+  消してしまうことがあります。
+- ブラウザでこのサイトのデータを消去すると、キャンバスも消えます。
+- ときどきアカウントメニューの <UI k="cloud.account.backup" plain /> を使ってください。キャンバス、アセット、ストーリーを
+  1 つのファイルに保存し、どのブラウザでも復元できます。
+- サインアウトしても作品はブラウザに残ります。そのあと同じブラウザで別のアカウントがサインインすると、Fantasmai は
+  作品の持ち主のアカウントでサインインするか、先にその作品を削除するよう求めます。
+
+次へ：[キーボードショートカット](/docs/canvas/shortcuts)

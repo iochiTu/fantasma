@@ -1,0 +1,54 @@
+---
+title: Welcome
+description: What Fantasmai is, the two ways to use it, and how these tutorials are organized.
+---
+
+Fantasmai is an AI creation app for images, short videos and long-form stories. Its web app is built around an
+**infinite canvas**: a board without edges where every piece of your work is a node. You write a prompt in a text
+node, connect it to an image node, turn the image into a video, add a voiceover, and keep every step in view, so you
+can go back to any of them and try again.
+
+These docs have two parts:
+
+<Cards>
+  <Card title="Infinite canvas" href="/docs/canvas/getting-started">
+    Moving around, nodes, generating, references, editing tools, the canvas assistant, saving and shortcuts.
+  </Card>
+  <Card title="AI agents & MCP" href="/docs/agents">
+    Let Claude, ChatGPT, Codex or Cursor make clips, shorts and stories with your Fantasmai account.
+  </Card>
+</Cards>
+
+## Two ways to use the web app
+
+The sign-in page offers both. You can switch later from the account menu; the page reloads and your canvases stay,
+because both modes use the same workspace in your browser.
+
+|  | Fantasmai Cloud | <UI k="cloud.ownKey.badge" plain /> |
+| --- | --- | --- |
+| How you start | Sign in with your email | <UI k="cloud.ownKey.useOwnKeys" /> on the sign-in page |
+| Models | Fantasmai's image, video, speech and text models | The model channels you set up with your own API keys |
+| Cost | Credits (the <UI k="nodePrompt.generate" /> button shows the price) | Whatever your providers charge you; no credits |
+| AI agents over MCP | Yes, see [AI agents & MCP](/docs/agents) | No (the hosted MCP server works with a Fantasmai account) |
+| Where your canvases live | In this browser | In this browser |
+
+Everything in the canvas tutorial works the same in both modes unless a page says otherwise.
+
+## Coming from an older infinite-canvas tutorial?
+
+Fantasmai's canvas is based on [infinite-canvas](https://github.com/basketikun/infinite-canvas) 1.1. Most guides and
+videos you'll find online were made for its 0.x versions, before the 1.0 rewrite, and several controls have changed
+since. These docs are written for the current version. The main differences:
+
+| Older tutorials say | Now |
+| --- | --- |
+| Drag the empty canvas to pan; hold <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> and drag to box-select | Dragging the empty canvas draws a selection box. Hold <kbd>Space</kbd> or <kbd>Ctrl</kbd> (or switch the toolbar to <UI k="canvasToolbar.move" />) to pan; dragging with the middle mouse button always pans. See [Moving around](/docs/canvas/navigation). |
+| Select a node and click **Edit** in its toolbar to open the prompt box | Click a node: its prompt panel opens right below it. See [Generate with a node](/docs/canvas/generate). |
+| A text node's toolbar has a **Generate image** button | Drag from the text node's right-hand dot into empty space and pick <UI k="nodeCreate.image" />. See [Connections and references](/docs/canvas/references). |
+| Connect agents in **Settings → Agent setup** with a local MCP config | In Fantasmai Cloud, agents connect to your account through the hosted MCP server (<UI k="cloud.agents.title" />). The local canvas connection belongs to upstream's command-line version. |
+| Add channels and API keys before anything works | Fantasmai Cloud comes with its models ready; channels and keys are only for <UI k="cloud.ownKey.badge" plain /> mode. |
+
+New since those tutorials: alignment guides while dragging (hold <kbd>Alt</kbd> to turn them off), the left
+[canvas panel](/docs/canvas/library-and-saving), masked edits, split, upscale and multi-angle
+[image tools](/docs/canvas/media-tools), frame capture from videos, and the [canvas assistant](/docs/canvas/assistant)
+with chat history.

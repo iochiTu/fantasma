@@ -1,0 +1,69 @@
+---
+title: O assistente da tela
+description: Converse com um assistente que lê e trabalha na sua tela, e onde conectar agentes externos.
+---
+
+O assistente da tela é um chat que consegue ver e mudar a tela que você tem aberta. Peça para ele organizar, escrever
+um storyboard ou montar para você uma cadeia inteira de nós de geração.
+
+## Abrir
+
+Clique em **Agent** no canto superior direito de uma tela. O painel abre à direita com três abas:
+
+- **<UI k="agent.panel.chat" plain />**: a conversa.
+- **<UI k="agent.panel.history" plain />**: conversas anteriores nesta tela. Excluir uma não muda o que está na tela.
+- **MCP**: como os agentes externos se conectam (veja [a aba MCP](#the-mcp-tab) abaixo).
+
+Arraste a borda esquerda do painel para alargá-lo. Ele fecha quando você troca de tela.
+
+## O que ele faz
+
+O assistente trabalha por meio de ações na tela. Você vê cada uma no chat enquanto ela roda:
+
+| Ação | |
+| --- | --- |
+| <UI k="agent.tools.canvas_get_state" /> e <UI k="agent.tools.canvas_get_nodes" /> | Ver o que está na tela |
+| <UI k="agent.tools.canvas_apply_ops" /> | Mover, conectar, agrupar e excluir nós |
+| <UI k="agent.tools.canvas_create_text_nodes" /> | Escrever texto em novos nós |
+| <UI k="agent.tools.canvas_create_generation_flow" /> | Montar nós de imagem, vídeo ou áudio conectados e com prompts, prontos para gerar |
+| <UI k="agent.tools.canvas_list_models" /> e <UI k="agent.tools.generation_get_status" /> | Escolher modelos e acompanhar gerações |
+| <UI k="agent.tools.canvas_view_image" /> e <UI k="agent.tools.canvas_list_references" /> | Olhar imagens |
+| <UI k="agent.tools.canvas_insert_media" /> | Colocar imagens na tela |
+| <UI k="agent.tools.prompts_search" />, <UI k="agent.tools.assets_list" /> e <UI k="agent.tools.assets_add" /> | Usar a biblioteca de prompts e <UI k="composer.myAssets" plain /> |
+
+Com o chat vazio, experimente uma das sugestões:
+
+- <UI k="agent.starters.organize" plain />
+- <UI k="agent.starters.storyboard" plain />
+- <UI k="agent.starters.series" plain />
+
+## Dicas para o chat
+
+- Adicione imagens com <UI k="agent.addImage" /> (o botão de imagem), ou cole ou solte-as na caixa de mensagem.
+- <kbd>Enter</kbd> envia; <kbd>Shift</kbd> + <kbd>Enter</kbd> começa uma nova linha.
+- <UI k="agent.stop" /> interrompe a resposta. As ações na tela que já terminaram são mantidas, e você pode desfazê-las
+  com <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd>.
+- O painel pode fechar enquanto uma resposta ainda está chegando; abra de novo para ver o resto.
+- <UI k="agent.panel.newChat" /> recomeça com o contexto vazio.
+
+O botão de engrenagem guarda <UI k="agent.settings.label" />: <UI k="agent.settings.contextWindow" />,
+<UI k="agent.settings.reasoning" />, <UI k="agent.settings.autoCompact" /> e <UI k="agent.settings.compactNow" />.
+Compactar resume as mensagens antigas e mantém as duas últimas rodadas, para que conversas longas continuem funcionando.
+
+## Qual modelo ele usa
+
+- **Fantasmai Cloud**: os modelos de texto do Fantasmai. Cada resposta é cobrada em créditos como qualquer pedido de
+  texto.
+- **Modo <UI k="cloud.ownKey.badge" plain />**: um modelo de texto dos seus canais. O método de chamada dele precisa
+  aceitar chamadas de ferramentas, senão o assistente não consegue agir na tela.
+
+## A aba MCP [#the-mcp-tab]
+
+- No **Fantasmai Cloud** ela mostra <UI k="cloud.agents.title" />: como deixar o Claude, o ChatGPT, o Codex ou o Cursor
+  criarem com a sua conta. Esses agentes fazem mídia na sua conta; eles não abrem nem editam suas telas. Leia
+  [Agentes de IA e MCP](/docs/agents).
+- No **modo <UI k="cloud.ownKey.badge" plain />** ela explica a versão local de linha de comando da tela do projeto
+  original, que agentes externos como o Codex e o Claude Code podem controlar diretamente. Esse trabalho fica em uma pasta
+  no seu computador, separado deste navegador.
+
+Próximo: [Painéis, recursos e salvamento](/docs/canvas/library-and-saving).

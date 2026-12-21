@@ -1,0 +1,83 @@
+---
+title: Agentes de IA y MCP
+description: Deja que Claude, ChatGPT, Codex, Cursor o tus propios scripts hagan imágenes, clips, cortos e historias con tu cuenta de Fantasmai.
+---
+
+Fantasmai tiene un **servidor MCP**, el estándar abierto que usan los asistentes de IA para llamar a herramientas
+externas. Conecta tu asistente una vez y podrás pedirle, con tus propias palabras, un drama vertical de 30 segundos, un
+anuncio de producto o una serie de tres episodios. Escribe el guion, genera los planos, la voz en off y los subtítulos
+en tu cuenta, y te entrega el video terminado.
+
+## Qué puede hacer un agente
+
+| Área | Por ejemplo |
+| --- | --- |
+| Cuenta | Consultar tu saldo de créditos, ver los modelos que puedes usar, estimar un costo antes de empezar |
+| Multimedia | Generar imágenes, clips de video y voz; subir imágenes y música para usarlas como referencias o como música de fondo |
+| Cortos | Esbozar un corto de 3 a 8 planos a partir de un tema y luego unir los clips en un MP4 con subtítulos, voz en off y música que baja de volumen bajo la voz |
+| Historias | Crear una historia de varias escenas o una serie dramática, esbozar su guion y sus planos, hacer hojas de personajes, fotogramas clave, líneas de voz y clips, y renderizar el animatic y el video final |
+| Trabajos | Seguir, listar y detener generaciones; eliminar archivos que hizo el agente |
+
+Un agente **no puede** comprar créditos, cambiar tu cuenta, gestionar claves de API ni abrir tus lienzos. Editar una
+historia a mano sigue siendo cosa de las apps.
+
+## El agente y el asistente del lienzo
+
+|  | Asistente del lienzo | Agente de IA por MCP |
+| --- | --- | --- |
+| Dónde hablas con él | El panel **Agent** de un lienzo | Claude, ChatGPT, Codex, Cursor… |
+| Sobre qué trabaja | El lienzo que tienes abierto | Contenido multimedia, cortos e historias de tu cuenta |
+| Ve tus lienzos | Sí, el que está abierto | No |
+| Resultados | Nodos en el lienzo | Archivos en tu cuenta (con enlaces de descarga), y en <UI k="composer.myAssets" plain /> si lo activas |
+
+## Dos formas de iniciar sesión
+
+- **Inicio de sesión del conector (OAuth)**, para claude.ai, ChatGPT y Codex: añade la dirección MCP de Fantasmai,
+  inicia sesión en Fantasmai y aprueba la app. No hay que copiar ninguna clave. Puedes fijar un límite de créditos al
+  aprobarla.
+- **Clave de API personal** (empieza por `fm_`), para Claude Code, Claude Desktop, Cursor, GPT personalizados y
+  scripts: crea una clave y pégala en los ajustes del agente.
+
+Ambas aparecen en <UI k="cloud.agents.title" />, donde puedes ver cuánto gastó cada una y cortarle el acceso en
+cualquier momento.
+
+## Inicio rápido
+
+<Steps>
+<Step>
+
+En la app web de Fantasmai, abre el menú de la cuenta → <UI k="cloud.agents.title" />. La misma guía está en la
+pestaña MCP del asistente del lienzo.
+
+</Step>
+<Step>
+
+En <UI k="cloud.agents.connect.title" />, elige tu asistente y sigue sus dos o tres líneas. La página muestra tu
+dirección MCP real, que tiene este aspecto: `https://YOUR_API_HOST/mcp`. Detalles: [Conecta tu agente](/docs/agents/connect).
+
+</Step>
+<Step>
+
+En <UI k="cloud.agents.promptCardTitle" plain />, elige una plantilla y haz clic en <UI k="cloud.agents.copyPromptAction" />.
+
+</Step>
+<Step>
+
+Pega el prompt en tu asistente. Se conecta, hace el video y responde con un enlace de descarga y un texto para
+publicar.
+
+</Step>
+</Steps>
+
+## Costos
+
+Los agentes gastan los mismos créditos que las apps, a los mismos precios. Unir clips en un video cuesta 2 créditos por
+cada 10 segundos iniciados cuando lo hace el servidor de Fantasmai, y 1 crédito cuando lo hace tu propio navegador
+(consulta [dónde se renderiza](/docs/agents/tools#where-renders-happen)). Da a cada agente su propia clave con un límite
+para mantener el gasto bajo control.
+
+<Callout title="¿Usas tus propias claves de API?">
+El servidor MCP alojado necesita una cuenta de Fantasmai. En el modo <UI k="cloud.ownKey.badge" plain /> no se envía
+nada a Fantasmai, así que esta sección no aplica. Para ese caso, la versión local de línea de comandos del lienzo del
+proyecto original tiene su propia conexión MCP.
+</Callout>

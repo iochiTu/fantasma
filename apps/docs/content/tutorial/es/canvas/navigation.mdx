@@ -1,0 +1,57 @@
+---
+title: Moverse por el lienzo
+description: Desplazarse, hacer zoom, seleccionar y cambiar el aspecto del lienzo.
+---
+
+## Dos herramientas: Seleccionar y Mover
+
+El primer botón de la barra de herramientas inferior alterna entre dos herramientas:
+
+- <UI k="canvasToolbar.select" /> (flecha): arrastrar sobre el lienzo vacío dibuja un recuadro de selección. Es la
+  herramienta predeterminada.
+- <UI k="canvasToolbar.move" /> (mano): arrastrar en cualquier parte del lienzo vacío mueve la vista.
+
+Rara vez necesitas cambiar: mantén <kbd>Espacio</kbd> o <kbd>Ctrl</kbd> para usar la otra herramienta mientras la tecla
+esté pulsada, y arrastrar con el botón central del ratón siempre mueve la vista.
+
+## Zoom
+
+- Gira la rueda del ratón, o desplázate en un trackpad, para acercar y alejar alrededor del puntero (del 5% al 500%).
+- El control deslizante de zoom, abajo a la izquierda, fija el zoom con precisión.
+- <UI k="zoom.reset" /> vuelve al zoom y la posición predeterminados.
+- <UI k="canvasToolbar.focus" /> en la barra de herramientas lleva el nodo seleccionado al centro de la vista.
+
+Para que la vista siga cada nodo en el que haces clic, activa <UI k="preferences.autoFocus" /> en
+<UI k="settings.title" /> → <UI k="settings.tabs.preferences" />.
+
+## Minimapa
+
+Haz clic en <UI k="zoom.openMinimap" /> en los controles de zoom para ver un pequeño mapa de todo el lienzo. Haz clic o
+arrastra dentro de él para saltar a otra zona. Ciérralo de la misma manera.
+
+## Seleccionar
+
+| Para | Haz esto |
+| --- | --- |
+| Seleccionar un nodo | Haz clic en él |
+| Añadir a la selección, o quitar un nodo de ella | <kbd>Shift</kbd> + clic, o <kbd>Cmd</kbd> + clic |
+| Seleccionar una zona | Arrastra sobre el lienzo vacío con la herramienta <UI k="canvasToolbar.select" />; mantén <kbd>Shift</kbd> para sumarla a lo que ya está seleccionado |
+| Seleccionar todo | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>A</kbd> |
+| Quitar la selección y cerrar ventanas emergentes | <kbd>Esc</kbd>, o haz clic en el lienzo vacío |
+
+Al seleccionar un nodo también se resaltan los nodos y las conexiones que lo alimentan y los que él alimenta.
+
+## Colocar nodos con orden
+
+Mientras arrastras nodos aparecen líneas guía cuando sus bordes o centros se alinean con nodos cercanos, y los nodos se
+ajustan a su sitio. Mantén <kbd>Alt</kbd> mientras arrastras para colocarlos libremente.
+
+## Cambiar el aspecto del lienzo
+
+Haz clic en <UI k="canvasToolbar.appearance" /> (paleta) en la barra de herramientas:
+
+- <UI k="canvasToolbar.themeMode" />: <UI k="canvasToolbar.light" /> u <UI k="canvasToolbar.dark" />.
+- <UI k="canvasToolbar.grid" />: <UI k="canvasToolbar.grids.dots" />, <UI k="canvasToolbar.grids.lines" /> o
+  <UI k="canvasToolbar.grids.blank" />. Cada lienzo conserva su propia cuadrícula.
+
+Siguiente: [Nodos](/docs/canvas/nodes).

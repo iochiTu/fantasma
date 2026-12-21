@@ -1,0 +1,79 @@
+---
+title: AI agents & MCP
+description: Let Claude, ChatGPT, Codex, Cursor or your own scripts make images, clips, shorts and stories with your Fantasmai account.
+---
+
+Fantasmai runs an **MCP server**, the open standard AI assistants use to call outside tools. Connect your assistant
+once and you can ask it, in plain words, for a 30-second vertical drama, a product ad or a three-episode series. It
+writes the script, generates the shots, voiceover and captions in your account, and hands you the finished video.
+
+## What an agent can do
+
+| Area | For example |
+| --- | --- |
+| Account | Check your credit balance, list the models you can use, estimate a cost before starting |
+| Media | Generate images, video clips and speech; upload images and music to use as references or a music bed |
+| Shorts | Draft a 3–8 shot short from a topic, then join clips into one MP4 with captions, voiceover and ducked music |
+| Stories | Create a multi-scene story or drama series, draft its script and shots, make character sheets, keyframes, voice lines and clips, and render the animatic and the final video |
+| Jobs | Follow, list and stop generations; delete files the agent made |
+
+An agent **can't** buy credits, change your account, manage API keys, or open your canvases. Editing a story by hand
+stays in the apps.
+
+## The agent and the canvas assistant
+
+|  | Canvas assistant | AI agent over MCP |
+| --- | --- | --- |
+| Where you talk to it | The **Agent** panel on a canvas | Claude, ChatGPT, Codex, Cursor… |
+| What it works on | The canvas you have open | Media, shorts and stories in your account |
+| Sees your canvases | Yes, the open one | No |
+| Results | Nodes on the canvas | Files in your account (with download links), and in <UI k="composer.myAssets" plain /> if you turn that on |
+
+## Two ways to sign in
+
+- **Connector sign-in (OAuth)**, for claude.ai, ChatGPT and Codex: add Fantasmai's MCP address, sign in to Fantasmai and
+  approve the app. No key to copy. You can set a credit cap while approving.
+- **Personal API key** (starts with `fm_`), for Claude Code, Claude Desktop, Cursor, custom GPTs and scripts: create a
+  key and paste it into the agent's settings.
+
+Both appear in <UI k="cloud.agents.title" />, where you can see what each one spent and cut it off at any time.
+
+## Quick start
+
+<Steps>
+<Step>
+
+In the Fantasmai web app, open the account menu → <UI k="cloud.agents.title" />. The same guide is in the MCP tab of
+the canvas assistant.
+
+</Step>
+<Step>
+
+Under <UI k="cloud.agents.connect.title" />, pick your assistant and follow its two or three lines. The page shows your
+real MCP address, which looks like `https://YOUR_API_HOST/mcp`. Details: [Connect your agent](/docs/agents/connect).
+
+</Step>
+<Step>
+
+Under <UI k="cloud.agents.promptCardTitle" plain />, choose a preset and click <UI k="cloud.agents.copyPromptAction" />.
+
+</Step>
+<Step>
+
+Paste the prompt into your assistant. It connects, makes the video and replies with a download link and a caption to
+post.
+
+</Step>
+</Steps>
+
+## Costs
+
+Agents spend the same credits as the apps, at the same prices. Joining clips into a video costs 2 credits per started
+10 seconds when Fantasmai's server does it, and 1 credit when your own browser does (see
+[where renders happen](/docs/agents/tools#where-renders-happen)). Give each agent its own key with a cap to keep spending
+in check.
+
+<Callout title="Using your own API keys?">
+The hosted MCP server needs a Fantasmai account. In <UI k="cloud.ownKey.badge" plain /> mode nothing is sent to
+Fantasmai, so this section doesn't apply. Upstream's local command-line canvas has its own MCP connection for that case.
+</Callout>

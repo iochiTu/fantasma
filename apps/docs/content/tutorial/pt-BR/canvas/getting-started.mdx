@@ -1,0 +1,80 @@
+---
+title: Primeiros passos
+description: Abra uma tela, veja o que fica onde e crie sua primeira imagem.
+---
+
+## Abra uma tela
+
+<Steps>
+<Step>
+
+**Abra o Fantasmai e entre na sua conta.** Ou escolha <UI k="cloud.ownKey.useOwnKeys" /> na página de login para
+trabalhar com suas próprias chaves de modelos (veja [Duas formas de usar o app web](/docs#two-ways-to-use-the-web-app)).
+
+</Step>
+<Step>
+
+**Vá até suas telas.** Na barra lateral esquerda, clique em <UI k="nav.canvas" />. A página
+<UI k="canvasLibrary.title" /> lista todas as telas deste navegador. A seção <UI k="sidebar.canvases" /> da barra
+lateral também mostra as recentes.
+
+</Step>
+<Step>
+
+**Crie uma.** Clique em <UI k="sidebar.newCanvas" />. Você também pode começar pelo Início: escolha
+<UI k="home.modeCanvas" /> no topo (o Início abre primeiro em <UI k="nav.shorts" />) e depois <UI k="home.newCanvas" />.
+
+</Step>
+</Steps>
+
+Na página <UI k="canvasLibrary.title" /> você também pode renomear uma tela pelo cartão dela, trazer uma com
+<UI k="canvasLibrary.import" /> e selecionar várias para exportá-las ou excluí-las de uma vez.
+
+## O que fica onde
+
+| Onde | O que faz |
+| --- | --- |
+| Canto superior esquerdo | O ☰ <UI k="canvasLeading.menu" plain /> (<UI k="projectMenu.home" plain />, <UI k="projectMenu.canvases" plain />, desfazer e refazer, <UI k="canvasActions.exportCurrent" plain />), o botão que mostra ou oculta o painel esquerdo e o nome da tela com o status de salvamento. Clique no nome para renomear a tela. |
+| Painel esquerdo | Três abas: <UI k="canvasSideTabs.canvas" /> (tudo nesta tela), <UI k="canvasSideTabs.assets" /> e <UI k="canvasSideTabs.prompts" />. Veja [Painéis, recursos e salvamento](/docs/canvas/library-and-saving). |
+| Centro inferior | A barra de ferramentas: <UI k="canvasToolbar.select" />/<UI k="canvasToolbar.move" />, desfazer, refazer, <UI k="canvasToolbar.focus" />, <UI k="canvasToolbar.upload" />, depois os botões de nós (<UI k="labels.kind.text" />, <UI k="labels.kind.image" />, <UI k="labels.kind.video" />, <UI k="labels.kind.audio" />, <UI k="nodeInfo.group" />), <UI k="canvasActions.clear" />, <UI k="canvasToolbar.appearance" /> e, enquanto algo estiver selecionado, excluir. |
+| Canto inferior esquerdo | Zoom: o controle deslizante de zoom, o minimapa, <UI k="zoom.reset" /> e <UI k="actions.shortcuts" />. |
+| Canto superior direito | Tema, idioma, novidades, <UI k="actions.shortcuts" /> e o botão **Agent**, que abre o [assistente da tela](/docs/canvas/assistant) à direita. |
+
+Passe o ponteiro sobre qualquer botão para ver o que ele faz. O status de salvamento ao lado do nome mostra
+<UI k="canvasLeading.saveStatus.saved" />, <UI k="canvasLeading.saveStatus.pending" />,
+<UI k="canvasLeading.saveStatus.saving" /> ou <UI k="canvasLeading.saveStatus.error" />. As telas se salvam sozinhas;
+não há botão de salvar.
+
+## Sua primeira imagem
+
+<Steps>
+<Step>
+
+Clique em <UI k="labels.kind.image" /> na barra de ferramentas inferior. Um nó de imagem vazio aparece no meio da visão.
+
+</Step>
+<Step>
+
+Clique no nó. O painel de prompt abre abaixo dele, com o texto de exemplo "<UI k="nodePrompt.placeholders.image" plain />".
+
+</Step>
+<Step>
+
+Descreva a imagem, por exemplo *uma raposa vermelha enrolada na neve fresca ao nascer do sol, luz suave, foto 35 mm*.
+Por enquanto, deixe o modelo e as configurações como estão.
+
+</Step>
+<Step>
+
+Clique em <UI k="nodePrompt.generate" />. No Fantasmai Cloud o botão mostra quantos créditos serão usados. O nó mostra
+<UI k="nodeStatus.generating" /> e depois a imagem.
+
+</Step>
+</Steps>
+
+<Callout title="Use um computador">
+A tela funciona melhor em um computador ou notebook com mouse ou trackpad. Ela abre em celulares e tablets, mas a edição
+por toque ainda não está refinada.
+</Callout>
+
+Próximo: [Navegar pela tela](/docs/canvas/navigation).

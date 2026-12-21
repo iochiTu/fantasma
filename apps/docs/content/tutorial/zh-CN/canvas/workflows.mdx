@@ -1,0 +1,116 @@
+---
+title: 工作流程
+description: 把节点、参考内容和工具组合成完整作品的分步示例。
+---
+
+每个示例只用到前面几页介绍过的功能。模型名称和价格会变化，请从列表中挑选可用的模型。
+
+## 想法 → 打磨好的提示词 → 四张图片
+
+<Steps>
+<Step>
+
+添加一个 <UI k="labels.kind.text" /> 节点，写下大致的想法：*书店里慵懒的猫，下雨的傍晚*。
+
+</Step>
+<Step>
+
+点击文本节点，在提示词框里写：*把它改写成详细的图片提示词：主体、构图、光线、镜头、氛围。* 点击
+<UI k="nodePrompt.generate" />，文字会在原节点里被改写。
+
+</Step>
+<Step>
+
+从文本节点右侧的圆点拖到空白处，选择 <UI k="nodeCreate.image" />。
+
+</Step>
+<Step>
+
+在新的图片节点中把 <UI k="genSettings.image.count" /> 设为 4，选择画面比例后生成。展开这一组，在最喜欢的那张上点击
+<UI k="nodeStatus.setPrimaryImage" />。
+
+</Step>
+</Steps>
+
+## 把你的产品放进新场景
+
+<Steps>
+<Step>
+
+把产品照片拖到画布上。
+
+</Step>
+<Step>
+
+从它右侧的圆点拖出 → <UI k="nodeCreate.image" />。
+
+</Step>
+<Step>
+
+提示词：*把 @图片1 放在大理石厨房台面上，清晨光线，浅景深，保持标签清晰可读。* 生成。原照片不会被改动；每个新场景都是独立的节点，
+可以从同一张照片分出多个版本。
+
+</Step>
+</Steps>
+
+## 每个镜头都是同一个角色
+
+1. 生成或上传两三张角色图片（正面、侧面、全身），把它们放进一个 <UI k="nodeInfo.group" />。
+2. 每个镜头添加一个图片节点，把这个组连过去，只描述动作和场景：*参考图中的角色，黄昏时在屋顶上奔跑*。
+3. 如果某个镜头跑偏了，把之前效果最好的镜头也作为输入连进来并提到它：*服装与 @图片4 相同*。
+
+## 从静态画面到动态镜头
+
+<Steps>
+<Step>
+
+生成或上传开场画面，作为一个图片节点。
+
+</Step>
+<Step>
+
+从它右侧的圆点拖出 → <UI k="nodeCreate.video" />。在视频设置中选择 <UI k="genSettings.video.modes.frames" />、时长和画面比例。
+
+</Step>
+<Step>
+
+描述运动，而不是画面本身：*镜头缓慢推进，杯子冒着热气，猫尾巴轻轻一甩*。生成。
+
+</Step>
+<Step>
+
+如果想控制结尾，再连一张图片：有两张图片时，第一张是首帧，第二张是尾帧。
+
+</Step>
+</Steps>
+
+## 接续一个片段
+
+1. 右键点击已完成的视频节点 → <UI k="videoFrames.captureLast" />，会出现一个新的图片节点。
+2. 从这张图片右侧的圆点拖出 → <UI k="nodeCreate.video" />，模式选 <UI k="genSettings.video.modes.frames" />。
+3. 描述接下来发生什么并生成。新片段会正好从上一个片段结束的地方开始。
+
+## 添加旁白
+
+1. 在 <UI k="labels.kind.text" /> 节点里写好旁白。
+2. 从它右侧的圆点拖出 → <UI k="nodeCreate.audio" />。
+3. 选择一个 <UI k="genSettings.audio.voice" /> 并生成。在节点里试听，然后点击 <UI k="common:actions.download" /> 或
+   <UI k="nodeTools.saveAsset" />。
+
+想做一条字幕、音乐和配音合在一起的完整短视频，可以使用 <UI k="nav.shorts" /> 或 <UI k="cloud.stories.title" /> 页面，
+或者让 [AI 智能体](/docs/agents/tools)帮你组装。
+
+## 让助手帮你搭好
+
+打开 **Agent**，描述整件事，例如：
+
+> 做一个四个镜头的分镜，讲灯塔看守人最后一晚值班。先建一个写有脚本的文本节点，再为每个镜头建一个带提示词的图片节点，
+> 按顺序连起来，16:9。先不要生成。
+
+助手会建好节点和连线。检查一遍提示词，然后自己逐个生成，或者让助手来生成。
+
+## 把智能体做的片段放到画布上
+
+在 Fantasmai Cloud 中，打开 <UI k="cloud.agents.title" /> 里的 <UI k="cloud.agents.render.title" />。之后智能体生成的片段、
+图片和语音都会复制到这个浏览器的<UI k="composer.myAssets" plain />中。打开 <UI k="canvasSideTabs.assets" /> 标签页，
+把它们插入任意画布继续编辑。

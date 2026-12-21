@@ -106,6 +106,20 @@
         "VITE_API_URL": "http://localhost:8788"
       },
       "port": 3201
+    },
+    {
+      "name": "docs",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "apps/docs",
+        "exec",
+        "next",
+        "dev",
+        "--port",
+        "3300"
+      ],
+      "port": 3300
     }
   ]
 }

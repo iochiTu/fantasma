@@ -1,0 +1,73 @@
+---
+title: Generate with a node
+description: The prompt panel, models and settings, batches, editing what a node already holds, costs and retries.
+---
+
+Every text, image, video and audio node can generate its own content. You do it from the node's **prompt panel**.
+
+## The prompt panel
+
+Click a node and its prompt panel opens below it. From top to bottom:
+
+- **<UI k="nodeReferences.title" plain />**: the nodes connected to this one, if any (see
+  [Connections and references](/docs/canvas/references)).
+- **The prompt box**: describe what you want. Type <kbd>@</kbd> to point at a reference. Click
+  <UI k="nodePrompt.expand" /> for a bigger editor.
+- **The model**: which model makes it. The choice applies to this node only.
+- **Settings**: the options for this kind of node (below).
+- **<UI k="nodePrompt.generate" plain />**: starts it. While it runs, the button becomes <UI k="nodePrompt.stop" />.
+
+The models you can pick come from Fantasmai Cloud, or in <UI k="cloud.ownKey.badge" plain /> mode from your own
+channels. Set the models new nodes start with in <UI k="settings.title" /> → <UI k="settings.tabs.preferences" />
+(<UI k="preferences.defaultImageModel" />, <UI k="preferences.defaultVideoModel" />, and so on), together with which
+options are offered and their defaults.
+
+## Settings for each kind of node
+
+| Node | Settings |
+| --- | --- |
+| Image | <UI k="genSettings.image.quality" />, <UI k="genSettings.image.scale" />, <UI k="genSettings.image.ratio" />, <UI k="genSettings.image.transparent" /> (some models only), <UI k="genSettings.image.count" /> |
+| Video | <UI k="genSettings.video.resolution" />, <UI k="genSettings.video.ratio" />, <UI k="genSettings.video.seconds" />, and <UI k="genSettings.video.mode" />: <UI k="genSettings.video.modes.frames" /> or <UI k="genSettings.video.modes.reference" /> |
+| Audio | <UI k="genSettings.audio.voice" />; with your own keys also <UI k="genSettings.audio.format" />, <UI k="genSettings.audio.speed" /> and <UI k="genSettings.audio.instructions" /> |
+| Text | <UI k="genSettings.text.reasoning" /> and <UI k="textSettings.count" /> |
+
+Each model only offers what it supports: durations, resolutions and aspect ratios change with the model you pick.
+
+## Batches: several results at once
+
+- **Images**: set <UI k="genSettings.image.count" /> above 1 and the node fills with a set of images. Expand the set
+  to see them all and click <UI k="nodeStatus.setPrimaryImage" /> on the one you want the node to show and pass on.
+- **Text**: set <UI k="textSettings.count" /> above 1 to get alternative versions, then
+  <UI k="nodeStatus.setPrimaryText" />.
+
+## Changing what a node already holds
+
+What the prompt box does depends on what's in the node:
+
+| The node holds | Your prompt | What happens |
+| --- | --- | --- |
+| Nothing | "<UI k="nodePrompt.placeholders.image" plain />" | A new result from your prompt and the node's references |
+| Text | "<UI k="nodePrompt.placeholders.editText" plain />" | The text is rewritten and replaced. Duplicate the node first to keep the original. |
+| A picture you uploaded | "<UI k="nodePrompt.placeholders.editImage" plain />" | The picture is used as the reference for the edit, unless other images are connected |
+| A picture that was generated | Same as an empty node | New images from the prompt and the connected references. The last result is **not** fed back in. |
+
+To build on a generated picture, drag from its right-hand dot into empty space, pick <UI k="nodeCreate.image" />, and
+describe the change in the new node. The first picture becomes the new node's reference and stays as it was.
+
+## Stopping, failures and retries
+
+- Click <UI k="nodePrompt.stop" /> to stop. Anything already finished is kept.
+- When a generation fails, the node shows <UI k="nodeStatus.failed" /> with the reason the model service gave. Point
+  at the node and click <UI k="common:actions.retry" />, or change the prompt or model and generate again.
+- Images and text that were still generating when the page reloaded stop ("<UI k="nodeStatus.interrupted" plain />").
+- Videos take longer. A video node keeps its task, so reopening the canvas picks it up again; to check right away,
+  click <UI k="nodeTools.queryTask" /> in its toolbar.
+
+## Credits (Fantasmai Cloud)
+
+The <UI k="nodePrompt.generate" /> button shows what a generation will cost before you click. The credits are held
+while it runs. If you stop it, finished results are charged and the rest is returned, and if the model service fails,
+the held credits come back. Your balance is in the account menu, where you can also
+<UI k="cloud.billing.title" plain />. With your own keys there are no credits: your providers bill you directly.
+
+Next: [Connections and references](/docs/canvas/references).
