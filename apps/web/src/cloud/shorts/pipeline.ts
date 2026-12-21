@@ -32,7 +32,7 @@ import {
     mcpCancelGeneration, mcpDraftShort, mcpGenerateImage, mcpGenerateSpeech, mcpGenerateVideo, mcpGetGeneration,
     mcpRenderVideo, mcpUploadAudio,
 } from "./mcp-client";
-import { runPaidJob } from "./paid-jobs";
+import { jobCanceler, runPaidJob } from "./paid-jobs";
 import { resolveStyleHint, scriptProblem, shotCharacters, shotSeconds, shotVisualPrompt, shotVoiceId, voiceForShot, type ScriptProblem } from "./script";
 import { recordShotMedia } from "./shot-takes";
 import {
@@ -245,7 +245,10 @@ function isAbortError(error: unknown, signal: AbortSignal): boolean {
     return signal.aborted || (error instanceof DOMException && error.name === "AbortError") || (error instanceof Error && error.name === "AbortError");
 }
 
-const cancelCloudJob = (jobId: string) => void mcpCancelGeneration(jobId).catch(() => undefined);
+const cancelCloudJob = jobCanceler(mcpCancelGeneration, () => {
+    void refreshCredits();
+    void refreshActiveJobs();
+});
 
 async function waitCloudJob(jobId: string, signal: AbortSignal): Promise<GenerationJob> {
     for (;;) {

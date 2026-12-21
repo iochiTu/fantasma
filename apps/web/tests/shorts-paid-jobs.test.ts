@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 import type { GenerationJob } from "@fantasmai/contracts";
-import { runPaidJob } from "../src/cloud/shorts/paid-jobs";
+import { jobCanceler, runPaidJob } from "../src/cloud/shorts/paid-jobs";
 
 const store = new Map<string, string>();
 let full = false;
@@ -137,4 +137,26 @@ test("it also works while the browser's storage is full, and forgets requests af
     for (const item of Object.values(kept)) item.at -= 25 * 60 * 60 * 1000;
     store.set(key, JSON.stringify(kept));
     assert.equal((await ask(old, "a bird")).job.id, "job_2");
+});
+
+test("stopping a job refreshes the page only once the cancel is through, even when its answer is lost", async () => {
+    const steps: string[] = [];
+    let answer!: (error?: Error) => void;
+    const stop = jobCanceler((jobId) => {
+        steps.push(`cancel ${jobId}`);
+        return new Promise<void>((resolve, reject) => { answer = (error) => error ? reject(error) : resolve(); });
+    }, () => { steps.push("refresh"); });
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 1));
+
+    stop("job_1");
+    await settle();
+    assert.deepEqual(steps, ["cancel job_1"], "asked now, the server would still count the credits as held");
+    answer();
+    await settle();
+    assert.deepEqual(steps, ["cancel job_1", "refresh"]);
+
+    stop("job_2");
+    answer(new TypeError("Failed to fetch"));
+    await settle();
+    assert.deepEqual(steps, ["cancel job_1", "refresh", "cancel job_2", "refresh"]);
 });
