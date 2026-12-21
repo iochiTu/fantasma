@@ -17,13 +17,32 @@ const scenes = [
 ] as const;
 
 const displayFont = Platform.select({ ios: "Georgia", default: "serif" });
+const PLATFORMS = ["TikTok", "Reels", "Shorts"] as const;
 
 export function StudioBanner({ signIn = false }: { signIn?: boolean }) {
-    const { t } = useTranslation("common");
+    const { t } = useTranslation(["common", "mobile"]);
     return <View style={styles.banner}>
         <Image source={sky} accessible={false} contentFit="cover" contentPosition={{ left: "84%", top: 0 }} style={StyleSheet.absoluteFill} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(6,16,38,0.28)" }]} />
-        <Text accessibilityRole="header" style={styles.headline}>{signIn ? t("app.name") : t("studio.question")}</Text>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: signIn ? "rgba(6,16,38,0.28)" : "rgba(10,14,24,0.72)" }]} />
+        {signIn ? (
+            <Text accessibilityRole="header" style={styles.headline}>{t("common:app.name")}</Text>
+        ) : (
+            <View style={{ gap: space.sm }}>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {PLATFORMS.map((platform) => (
+                        <View key={platform} style={styles.platformPill}>
+                            <Text style={styles.platformText}>{platform}</Text>
+                        </View>
+                    ))}
+                </View>
+                <Text accessibilityRole="header" style={[styles.headline, { width: "92%" }]}>
+                    {t("mobile:create.heroHeadline")}
+                </Text>
+                <Text style={styles.subtitle}>
+                    {t("mobile:create.heroSubtitle")}
+                </Text>
+            </View>
+        )}
     </View>;
 }
 
@@ -59,8 +78,11 @@ export function StudioScenes({ filter, onSelect }: {
 }
 
 const styles = StyleSheet.create({
-    banner: { minHeight: 178, backgroundColor: "#102343", justifyContent: "center", paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: 44, overflow: "hidden" },
-    headline: { width: "46%", color: "white", fontFamily: displayFont, fontSize: 30, lineHeight: 36, letterSpacing: -0.8, textShadowColor: "#08162f", textShadowRadius: 8 },
+    banner: { minHeight: 192, backgroundColor: "#10131d", justifyContent: "center", paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: 48, overflow: "hidden" },
+    headline: { width: "46%", color: "white", fontFamily: displayFont, fontSize: 27, lineHeight: 33, letterSpacing: -0.7, textShadowColor: "#08162f", textShadowRadius: 8 },
+    subtitle: { color: "rgba(255,255,255,0.8)", fontSize: 13, lineHeight: 18 },
+    platformPill: { backgroundColor: "rgba(255,255,255,0.12)", borderWidth: 1, borderColor: "rgba(255,255,255,0.22)", borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
+    platformText: { color: "white", fontSize: 11, fontWeight: "600" },
     scene: { backgroundColor: "#102343", borderRadius: radius.lg, overflow: "hidden", justifyContent: "flex-end" },
     badge: { position: "absolute", top: space.sm, left: space.sm, maxWidth: "90%", borderRadius: radius.sm, paddingVertical: 5, paddingHorizontal: space.sm, backgroundColor: "rgba(5,7,15,0.65)", flexDirection: "row", alignItems: "center", gap: space.xs },
     caption: { backgroundColor: "rgba(5,7,15,0.62)", padding: space.sm, flexDirection: "row", alignItems: "center", gap: space.xs },

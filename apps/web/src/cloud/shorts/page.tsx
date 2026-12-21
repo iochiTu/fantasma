@@ -1,19 +1,18 @@
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
-import { Sheet, SheetContent, SheetTitle } from "@workbench/components/ui/sheet";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { useAssetStore } from "@workbench/stores/use-asset-store";
-import { CloudUpload, Loader2, Newspaper, Play, Plus, Square } from "lucide-react";
+import { CloudUpload, Loader2, Play, Plus, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { openBuyCredits } from "../billing";
 import { useCredits } from "../credits";
+import { registerShortsTopicPicker } from "../news-sidebar";
 import { syncShortToCloud } from "../stories/cloud-sync";
 import { AskDialog, type Question } from "./components/ask-dialog";
 import { EasyStudio } from "./components/easy-studio";
-import { FeedPanel } from "./components/feed-panel";
 import { PreviewPanel } from "./components/preview-panel";
 import { ScriptPanel, TOPIC_FIELD_ID } from "./components/script-panel";
 import { SettingsPanel } from "./components/settings-panel";
@@ -22,7 +21,6 @@ import { CommercialTemplates } from "./components/commercial-templates";
 import { BatchPublishDialog } from "./components/batch-publish";
 import { SeasonSplitterDialog } from "./components/season-dialog";
 import { NextEpisodeButton, SeriesEpisodeBar } from "./components/series-controls";
-import { useFeed } from "./feed";
 import {
     checkShotReferences, draftProjectScript, estimateShortCredits, generateShotVisual, generateShotVoice, isShortsOwnKey,
     problemMessage, renderProjectAspects, renderProjectVideo, runFullShortPipeline, scriptProblemMessage, type PipelineProgress,
@@ -34,8 +32,6 @@ import {
 } from "./store";
 
 const IDLE_PROGRESS: PipelineProgress = { phase: "idle", stepLabel: "", progress: 0 };
-/** "off" once the user has hidden the sidebar with topics and news. */
-const FEED_KEY = "fantasmai:shorts-feed";
 const STUDIO_MODE_KEY = "fantasmai:shorts-studio-mode";
 type StudioMode = "easy" | "pro";
 
@@ -72,11 +68,6 @@ export function ShortsRoute() {
     const [studioMode, setStudioMode] = useState<StudioMode>(() => (localStorage.getItem(STUDIO_MODE_KEY) === "pro" ? "pro" : "easy"));
     const [mobileTab, setMobileTab] = useState("script");
     const [question, setQuestion] = useState<Question | null>(null);
-    /** The topics and news sidebar: beside the studio on wide screens, a drawer on narrow ones. */
-    const [feedShown, setFeedShown] = useState(() => localStorage.getItem(FEED_KEY) !== "off");
-    const [feedDrawer, setFeedDrawer] = useState(false);
-    const feedBeside = studioMode === "pro" && !ownKey && isDesktop && feedShown;
-    const feed = useFeed(!ownKey, feedBeside || feedDrawer);
     const runAbortRef = useRef<AbortController | null>(null);
     const creatingInitialRef = useRef(false);
     const autoDraftRef = useRef<string | null>(null);
@@ -173,6 +164,27 @@ export function ShortsRoute() {
     const estimate = useMemo(() => (project ? estimateShortCredits(project) : null), [project, assets, renderSupport]);
     const shortOfCredits = Boolean(!ownKey && estimate && credits !== undefined && credits.available < estimate.total);
 
+    /** Puts a suggested topic in the field, asking first when it would replace the user's own words. */
+    const suggestTopic = useCallback((text: string) => {
+        if (!project) return;
+        const fill = () => {
+            updateProject((current) => fillTopic(current, text));
+            setMobileTab("script");
+            requestAnimationFrame(() => document.getElementById(TOPIC_FIELD_ID)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+        };
+        if (!topicIsTyped(project) || project.topic.trim() === text) return fill();
+        setQuestion({
+            title: t("cloud.shorts.script.topicReplaceTitle"),
+            body: t("cloud.shorts.script.topicReplaceBody", { current: project.topic.trim().slice(0, 200), topic: text }),
+            actions: [{ label: t("cloud.shorts.script.topicReplaceAction"), run: fill }],
+        });
+    }, [project, t, updateProject]);
+
+    useEffect(() => {
+        registerShortsTopicPicker(suggestTopic);
+        return () => registerShortsTopicPicker(null);
+    }, [suggestTopic]);
+
     if (!id || listLoading || itemLoading) {
         return <div className="studio-surface flex h-full items-center justify-center gap-2 p-8 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -192,27 +204,6 @@ export function ShortsRoute() {
 
     const problem = scriptProblem(project);
     const canStartFull = !problem && Boolean(project.topic.trim() || project.shots.length);
-
-    /** Puts a suggested topic in the field, asking first when it would replace the user's own words. */
-    const suggestTopic = (text: string) => {
-        const fill = () => {
-            updateProject((current) => fillTopic(current, text));
-            setMobileTab("script");
-            requestAnimationFrame(() => document.getElementById(TOPIC_FIELD_ID)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
-        };
-        if (!topicIsTyped(project) || project.topic.trim() === text) return fill();
-        setQuestion({
-            title: t("cloud.shorts.script.topicReplaceTitle"),
-            body: t("cloud.shorts.script.topicReplaceBody", { current: project.topic.trim().slice(0, 200), topic: text }),
-            actions: [{ label: t("cloud.shorts.script.topicReplaceAction"), run: fill }],
-        });
-    };
-
-    const showFeed = (shown: boolean) => {
-        if (!isDesktop) return setFeedDrawer(shown);
-        setFeedShown(shown);
-        localStorage.setItem(FEED_KEY, shown ? "on" : "off");
-    };
 
     const handleDubbed = (targetId: string, voiceShotIds: string[]) => {
         if (targetId !== project.id) {
@@ -346,13 +337,6 @@ export function ShortsRoute() {
                             {estimate ? t("cloud.shorts.estimatedCost", { credits: t("common:credits.amount", { count: estimate.total }) })
                                 : t(project.shots.length ? "cloud.shorts.board.unpriced" : "cloud.shorts.board.afterDraft")}
                         </span> : null}
-                        {ownKey || feedBeside ? null : <Button type="button" variant="outline" onClick={() => showFeed(true)}>
-                            <Newspaper className="size-4" aria-hidden />
-                            {t("cloud.shorts.feed.title")}
-                            {feed.unseen.size ? <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none font-medium text-primary-foreground">
-                                {t("cloud.shorts.feed.newCount", { count: feed.unseen.size })}
-                            </span> : null}
-                        </Button>}
                         {shortOfCredits ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>
                             {t("common:credits.buyAction")}
                         </Button> : null}
@@ -465,15 +449,6 @@ export function ShortsRoute() {
                 )}
             </div>
         </div>
-        {feedBeside ? <aside aria-label={t("cloud.shorts.feed.title")} className="h-full w-76 shrink-0 overflow-y-auto border-l border-border bg-background">
-            <FeedPanel feed={feed} busy={pageBusy} onPick={suggestTopic} onHide={() => showFeed(false)} />
-        </aside> : null}
-        {studioMode === "pro" ? <Sheet open={feedDrawer} onOpenChange={setFeedDrawer}>
-            <SheetContent aria-describedby={undefined} className="overflow-y-auto">
-                <SheetTitle className="sr-only">{t("cloud.shorts.feed.title")}</SheetTitle>
-                <FeedPanel feed={feed} busy={pageBusy} onPick={(topic) => { setFeedDrawer(false); suggestTopic(topic); }} />
-            </SheetContent>
-        </Sheet> : null}
         <AskDialog question={question} onClose={() => setQuestion(null)} />
     </div></VoiceLibraryProvider>;
 }

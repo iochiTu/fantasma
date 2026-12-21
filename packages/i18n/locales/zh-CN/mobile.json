@@ -17,6 +17,8 @@
       "step2": "改分镜",
       "step3": "竖屏成片"
     },
+    "heroHeadline": "自动化生成抖音、TikTok 与 Reels",
+    "heroSubtitle": "通过 MCP 让 Codex / Claude 全自动出片，或轻点几步完成 9:16 竖屏短视频。",
     "replaceHint": "要将已编辑的提示词替换为这个场景吗？",
     "title": "今天想创作什么？",
     "image": {
@@ -498,6 +500,11 @@
       "copyPrompt": "复制智能体专用提示词",
       "copyMcpUrl": "复制 MCP 地址",
       "copied": "已复制！",
+      "spotlightBadge": "MCP · AI 智能体",
+      "spotlightTitle": "让 Codex 或 Claude 自动帮你做视频",
+      "spotlightSubtitle": "一键复制带有 MCP 地址的提示词，自动产出 TikTok、Reels 与 YouTube Shorts。",
+      "setupMcp": "MCP 配置",
+      "mcpBadge": "MCP",
       "presets": {
         "drama": {
           "label": "30秒竖屏短剧",
@@ -664,6 +671,25 @@
     "copied": "已复制",
     "copyFailed": "复制失败，重试",
     "madeFrom": "来源素材"
+  },
+  "news": {
+    "title": "话题与资讯",
+    "hint": "实时创作热点与灵感。点击任意条目即可一键生成 9:16 短视频草稿。",
+    "empty": "暂时还没有内容，最新热点、资讯和灵感会显示在这里。",
+    "failed": "话题与资讯加载失败。",
+    "refresh": "刷新",
+    "openFeed": "打开话题与资讯",
+    "collapse": "收起话题与资讯",
+    "expand": "展开话题与资讯",
+    "useTopic": "做同款短视频",
+    "readMore": "了解更多",
+    "newBadge": "新",
+    "kinds": {
+      "trend": "热点",
+      "news": "资讯",
+      "idea": "灵感",
+      "update": "动态"
+    }
   },
   "deviceRender": {
     "makeAnimatic": "在本机预览动态分镜 · {{credits}}",

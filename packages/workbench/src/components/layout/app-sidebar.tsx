@@ -41,7 +41,7 @@ export function AppSidebar({ items, brand, collapsed = false, onToggle }: Pick<P
     const [hoveredProject, setHoveredProject] = useState<string | null>(null);
     // 收起时先让宽度动画走完再切换成图标布局，避免文字和图标提前跳位。
     const [folded, setFolded] = useState(collapsed);
-    const SidebarExtra = useHostFeatures().sidebarSection;
+    const { sidebarTopAction: SidebarTopAction, sidebarSection: SidebarExtra } = useHostFeatures();
 
     useEffect(() => { void useCreateSessionStore.getState().load(); }, []);
     useEffect(() => {
@@ -98,6 +98,7 @@ export function AppSidebar({ items, brand, collapsed = false, onToggle }: Pick<P
             >{brand}</div>
             {folded ? null : <button type="button" onClick={onToggle} aria-label={t("sidebar.collapse")} title={t("sidebar.collapse")} className={cn("grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground cursor-pointer transition hover:text-foreground", collapsed && "pointer-events-none opacity-0")}><PanelLeftClose className="size-4" /></button>}
         </div>
+        {SidebarTopAction ? <SidebarTopAction collapsed={collapsed} folded={folded} /> : null}
         <LayoutGroup id="sidebar-nav">
             <nav aria-label={t("nav.main")} className="shrink-0 space-y-1 px-3 py-3" onMouseLeave={() => setHoveredNav(null)}>
                 {items.map((item) => <Link key={item.id} to={item.to} aria-current={item.active ? "page" : undefined} aria-label={folded ? item.title : undefined} title={folded ? item.title : undefined}

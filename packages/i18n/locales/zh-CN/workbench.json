@@ -1133,6 +1133,11 @@
       "backup": "备份与恢复…",
       "deleteCloudCopy": "删除云端副本…"
     },
+    "home": {
+      "badge": "MCP 全自动创作",
+      "headline": "用 AI 智能体自动化批量创作社媒短视频",
+      "subtitle": "将热点资讯、剧本或一句话直接变成 9:16 TikTok / Instagram Reels / YouTube Shorts 成片——支持亲自精修，也可直接交给 Codex、Claude 和 ChatGPT。"
+    },
     "boot": {
       "loading": "正在加载你的工作区…"
     },
@@ -1241,6 +1246,13 @@
       "intro": "让 Claude、ChatGPT 等 AI 智能体用你的账户生成图片和视频。它会消耗你的额度，因此请为每个智能体单独创建密钥，并可设置上限。",
       "pillLabel": "AI 智能体",
       "pillTooltip": "用 Codex、Claude 或 ChatGPT 一句话生成视频",
+      "spotlight": {
+        "badge": "MCP · AI 智能体全自动",
+        "title": "让你的 AI 智能体自动生成 TikTok、Reels 与 YouTube Shorts",
+        "subtitle": "省去繁琐手动点击——一键复制下方提示词发给 Codex、Claude、ChatGPT 或 Cursor，自动写剧本、配音、加字幕并合成竖屏成片。",
+        "sidebarTitle": "MCP · AI 智能体",
+        "sidebarSubtitle": "Codex · Claude · ChatGPT"
+      },
       "bannerTitle": "想直接让 Codex、Claude 或 ChatGPT 帮你做视频？",
       "bannerHint": "一键复制带有 MCP 地址的专用提示词，发给你的 AI 助手即可自动写剧本、配音、加字幕并输出成片。",
       "copyPromptAction": "复制智能体提示词",
@@ -2503,6 +2515,7 @@
         "hint": "由 Fantasmai 精选，点击即可用作主题。",
         "refresh": "检查新内容",
         "hide": "隐藏话题与资讯",
+        "openSidebar": "展开话题与资讯",
         "failed": "无法加载话题与资讯。",
         "empty": "暂时没有内容。新的话题、新闻和创意会出现在这里。",
         "filter": "显示",

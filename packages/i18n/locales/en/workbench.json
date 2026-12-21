@@ -1162,6 +1162,11 @@
       "backup": "Back up and restore…",
       "deleteCloudCopy": "Delete cloud copy…"
     },
+    "home": {
+      "badge": "MCP Auto-Pilot",
+      "headline": "Create & automate social videos with AI Agents",
+      "subtitle": "Turn trends, scripts, or one sentence into 9:16 TikTok, Instagram Reels & YouTube Shorts — manually or directly via Codex, Claude, and ChatGPT."
+    },
     "boot": {
       "loading": "Loading your workspace…"
     },
@@ -1276,6 +1281,13 @@
       "intro": "Let an AI agent such as Claude or ChatGPT make images and videos with your account. It spends your credits, so give each agent its own key, with a cap if you like.",
       "pillLabel": "AI Agents",
       "pillTooltip": "Use Codex, Claude, or ChatGPT to generate videos",
+      "spotlight": {
+        "badge": "MCP · AI Agents Autopilot",
+        "title": "Automate TikTok, Reels & YouTube Shorts with your AI Agent",
+        "subtitle": "Skip manual clicks — copy a ready-to-run prompt into Codex, Claude, ChatGPT, or Cursor to script, voice, caption, and render your vertical video.",
+        "sidebarTitle": "MCP · AI Agents",
+        "sidebarSubtitle": "Codex · Claude · ChatGPT"
+      },
       "bannerTitle": "Prefer to tell Codex, Claude, or ChatGPT what to make?",
       "bannerHint": "Copy a ready-made prompt with our MCP link and let your AI assistant write, voice, caption, and render your video.",
       "copyPromptAction": "Copy agent prompt",
@@ -2563,6 +2575,7 @@
         "hint": "Picked by Fantasmai. Click one to make it your topic.",
         "refresh": "Check for new items",
         "hide": "Hide topics & news",
+        "openSidebar": "Show topics & news",
         "failed": "Couldn't load topics and news.",
         "empty": "Nothing here right now. New topics, news and ideas will show up here.",
         "filter": "Show",

@@ -21,6 +21,7 @@ import { getPluginContributions } from "@workbench/lib/plugins/runtime";
 import { createLayoutViewScope, getSelectedLayout } from "@workbench/lib/plugins/layout";
 import { resolveNavigation } from "@workbench/lib/plugins/navigation";
 import { workspaceBinding } from "@workbench/lib/plugins/registry";
+import { useHostFeatures } from "@workbench/services/host-features";
 import { usePluginStore } from "@workbench/stores/use-plugin-store";
 import { usePluginViewScope } from "@workbench/hooks/use-plugin-view-scope";
 
@@ -107,11 +108,16 @@ export default function UserLayout({ children }: { children: ReactNode }) {
     });
     const mount = useCallback((slot: HTMLDivElement | null) => { if (slot) slot.appendChild(pageRoot); }, [pageRoot]);
     const page = <div ref={mount} className="h-full min-h-0 min-w-0 flex-1 overflow-hidden" />;
+    const RightSidebar = useHostFeatures().rightSidebar;
+    const workspaceRow = <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        {page}
+        {RightSidebar ? <RightSidebar /> : null}
+    </div>;
     const standard = <div className="flex h-full min-h-0 min-w-0">
         {sidebar && isDesktop ? <AppSidebar items={items} brand={brand} collapsed={sidebarCollapsed} onToggle={toggleSidebar} /> : null}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {sidebar && isDesktop ? <AppTopBar actions={actions} title={pathname === "/create/history" ? t("create.history") : items.find((item) => item.active)?.title} /> : sidebar && !isDesktop ? <div>{navigation}</div> : null}
-            {page}
+            {workspaceRow}
         </div>
     </div>;
     return <NavigationCatalogContext.Provider value={entries}>

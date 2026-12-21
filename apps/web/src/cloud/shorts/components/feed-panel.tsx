@@ -24,8 +24,11 @@ export function FeedPanel({ feed, busy, onPick, onHide }: {
     const loading = feed.status === "loading";
 
     return <div className="flex flex-col gap-3 p-4">
-        <div className={`flex items-center gap-1 ${onHide ? "" : "pr-9"}`}>
-            <h2 className="flex-1 text-sm font-medium">{t("cloud.shorts.feed.title")}</h2>
+        <div className={`flex items-center gap-2 ${onHide ? "" : "pr-9"}`}>
+            <span className="grid size-6 shrink-0 place-items-center rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                <Newspaper className="size-3.5" aria-hidden />
+            </span>
+            <h2 className="flex-1 text-sm font-semibold">{t("cloud.shorts.feed.title")}</h2>
             <Button type="button" variant="ghost" size="icon-sm" disabled={loading} aria-label={t("cloud.shorts.feed.refresh")} title={t("cloud.shorts.feed.refresh")} onClick={() => void feed.reload()}>
                 <RefreshCw className={loading && feed.items ? "animate-spin" : undefined} aria-hidden />
             </Button>

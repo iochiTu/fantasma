@@ -17,6 +17,8 @@
       "step2": "ショット",
       "step3": "9:16 動画"
     },
+    "heroHeadline": "TikTok・Reels・Shorts を自動化",
+    "heroSubtitle": "MCP 経由で Codex・Claude に丸ごと任せるか、数タップで 9:16 動画を制作できます。",
     "replaceHint": "編集中のプロンプトをこのシーンに置き換えますか？",
     "title": "何をつくりますか？",
     "image": {
@@ -498,6 +500,11 @@
       "copyPrompt": "AI エージェント用プロンプトをコピー",
       "copyMcpUrl": "MCP URL をコピー",
       "copied": "コピーしました！",
+      "spotlightBadge": "MCP · AI エージェント",
+      "spotlightTitle": "Codex・Claude に動画を自動でつくらせる",
+      "spotlightSubtitle": "MCP リンク入りのプロンプトをコピーして TikTok・Reels・YouTube Shorts を自動化。",
+      "setupMcp": "MCP 設定",
+      "mcpBadge": "MCP",
       "presets": {
         "drama": {
           "label": "30秒ショートドラマ",
@@ -664,6 +671,25 @@
     "copied": "コピーしました",
     "copyFailed": "コピーできませんでした。再試行",
     "madeFrom": "作成元"
+  },
+  "news": {
+    "title": "トピックとニュース",
+    "hint": "最新トレンドや企画アイデア。タップするとそのまま 9:16 ショート動画を作成できます。",
+    "empty": "現在ニュースはありません。新しいトピックやアイデアがここに表示されます。",
+    "failed": "トピックとニュースを読み込めませんでした。",
+    "refresh": "更新",
+    "openFeed": "トピックとニュースを開く",
+    "collapse": "トピックとニュースを折りたたむ",
+    "expand": "トピックとニュースを展開",
+    "useTopic": "ショート作成",
+    "readMore": "詳しく読む",
+    "newBadge": "新着",
+    "kinds": {
+      "trend": "トレンド",
+      "news": "ニュース",
+      "idea": "アイデア",
+      "update": "アップデート"
+    }
   },
   "deviceRender": {
     "makeAnimatic": "このスマホでアニマティックをプレビュー · {{credits}}",

@@ -5,12 +5,12 @@ import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { t } from "@workbench/lib/i18n";
 import type { HostHomeMode } from "@workbench/services/host-features";
-import { ArrowRight, Bot, Check, Clapperboard, Cloud, Copy, Film, Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowRight, Clapperboard, Cloud, Film, Loader2 } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { copyAgentReadyPrompt, openAgentsDialog } from "../agents";
+import { AgentSpotlightCard } from "../agents";
 import { importCloudStoryAsShort, pullStoryFromCloud, useCloudStories } from "../stories/cloud-sync";
 import { QuickTemplateChips } from "./components/commercial-templates";
 import { isShortsOwnKey } from "./pipeline";
@@ -30,14 +30,7 @@ export function HomeShortsTab() {
     const [aspectRatio, setAspectRatio] = useState<AspectRatio>("9:16");
     const [targetSec, setTargetSec] = useState<number>(30);
     const [creating, setCreating] = useState(false);
-    const [copiedPrompt, setCopiedPrompt] = useState(false);
     const [importingCloudId, setImportingCloudId] = useState<string | null>(null);
-
-    useEffect(() => {
-        if (!copiedPrompt) return;
-        const timer = setTimeout(() => setCopiedPrompt(false), 2000);
-        return () => clearTimeout(timer);
-    }, [copiedPrompt]);
 
     const startNew = () => {
         if (creating) return;
@@ -55,7 +48,9 @@ export function HomeShortsTab() {
     const secondsText = (value: number) => formatNumber(i18n.language, value, { style: "unit", unit: "second", unitDisplay: "short" });
 
     return <div className="flex flex-col gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        {!ownKey ? <AgentSpotlightCard /> : null}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <div>
                 <h2 className="text-base font-semibold">{translate("cloud.shorts.home.title")}</h2>
                 <p className="mt-1 text-xs text-muted-foreground">{translate("cloud.shorts.home.subtitle")}</p>
@@ -118,27 +113,6 @@ export function HomeShortsTab() {
             <span className="text-xs font-medium text-muted-foreground">{translate("cloud.shorts.home.templatesLabel")}</span>
             <QuickTemplateChips variant="cards" disabled={creating} onCreated={(createdId) => navigate(`/shorts/${encodeURIComponent(createdId)}`)} />
         </div>
-
-        {!ownKey ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 p-3.5">
-            <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                    <Bot className="size-4" aria-hidden />
-                </span>
-                <div className="min-w-0">
-                    <p className="text-sm font-semibold">{translate("cloud.agents.bannerTitle")}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{translate("cloud.agents.bannerHint")}</p>
-                </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" size="sm" variant="outline" onClick={() => void copyAgentReadyPrompt("drama").then((ok) => { if (ok) setCopiedPrompt(true); })}>
-                    {copiedPrompt ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-                    {translate(copiedPrompt ? "cloud.agents.copied" : "cloud.agents.copyPromptAction")}
-                </Button>
-                <Button type="button" size="sm" onClick={() => openAgentsDialog()}>
-                    {translate("cloud.agents.connectAction")}
-                </Button>
-            </div>
-        </div> : null}
 
         {!ownKey && cloud.stories?.length ? <div className="flex flex-col gap-2.5 border-t border-border pt-4">
             <div className="flex items-center justify-between gap-2">

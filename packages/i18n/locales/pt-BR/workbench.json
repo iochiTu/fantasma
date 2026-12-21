@@ -1162,6 +1162,11 @@
       "backup": "Backup e restauração…",
       "deleteCloudCopy": "Excluir a cópia na nuvem…"
     },
+    "home": {
+      "badge": "Piloto Automático MCP",
+      "headline": "Crie e automatize vídeos sociais com Agentes de IA",
+      "subtitle": "Transforme tendências, roteiros ou uma frase em vídeos 9:16 para TikTok, Instagram Reels e YouTube Shorts — manualmente ou direto pelo Codex, Claude e ChatGPT."
+    },
     "boot": {
       "loading": "Carregando seu espaço de trabalho…"
     },
@@ -1276,6 +1281,13 @@
       "intro": "Deixe um agente de IA como Claude ou ChatGPT criar imagens e vídeos com sua conta. Ele gasta seus créditos, então dê a cada agente a própria chave, com um limite se quiser.",
       "pillLabel": "Agentes IA",
       "pillTooltip": "Use Codex, Claude ou ChatGPT para gerar vídeos",
+      "spotlight": {
+        "badge": "MCP · Piloto Automático de IA",
+        "title": "Automatize TikTok, Reels e YouTube Shorts com seu Agente de IA",
+        "subtitle": "Pule cliques manuais — copie um prompt pronto para Codex, Claude, ChatGPT ou Cursor criar roteiro, narração, legendas e MP4 vertical.",
+        "sidebarTitle": "MCP · Agentes IA",
+        "sidebarSubtitle": "Codex · Claude · ChatGPT"
+      },
       "bannerTitle": "Prefere apenas pedir ao Codex, Claude ou ChatGPT para criar o vídeo?",
       "bannerHint": "Copie um prompt pronto com nosso link MCP e deixe seu agente escrever o roteiro, narrar, legendar e gerar o MP4.",
       "copyPromptAction": "Copiar prompt do agente",
@@ -2563,6 +2575,7 @@
         "hint": "Escolhidos pela Fantasmai. Clique em um para usá-lo como tema.",
         "refresh": "Buscar novidades",
         "hide": "Ocultar temas e notícias",
+        "openSidebar": "Mostrar temas e notícias",
         "failed": "Não foi possível carregar os temas e as notícias.",
         "empty": "Nada por aqui agora. Novos temas, notícias e ideias vão aparecer aqui.",
         "filter": "Mostrar",

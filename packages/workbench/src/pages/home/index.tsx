@@ -49,7 +49,7 @@ export default function HomePage() {
     const openConfigDialog = useConfigStore((state) => state.openConfigDialog);
     const projects = useCanvasStore((state) => state.projects);
     const hydrated = useCanvasStore((state) => state.hydrated);
-    const { homeModes, hiddenCapabilities, defaultHomeMode, homeModesFirst } = useHostFeatures();
+    const { homeHero, homeModes, hiddenCapabilities, defaultHomeMode, homeModesFirst } = useHostFeatures();
     const userPickedModeRef = useRef(false);
     const [mode, setMode] = useState(() => defaultHomeMode ?? "create");
     useEffect(() => {
@@ -150,16 +150,40 @@ export default function HomePage() {
     const activeHostMode = homeModes?.find((item) => item.id === mode);
 
     return <main className="relative isolate h-full overflow-y-auto bg-background text-foreground" onScroll={loadMorePrompts}>
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[300px] overflow-hidden bg-[#112440] sm:h-[clamp(320px,31vw,480px)]">
-            <img src="/studio/sky.webp" alt="" fetchPriority="high" className="h-[185px] w-full object-cover object-[91%_top] sm:h-full sm:object-[65%_top]" />
-            <div className="absolute inset-0 bg-linear-to-r from-[#09152d]/85 via-[#09152d]/40 to-transparent sm:via-transparent" />
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[310px] overflow-hidden bg-[#112440] sm:h-[clamp(330px,31vw,480px)]">
+            <img src="/studio/sky.webp" alt="" fetchPriority="high" className="h-[195px] w-full object-cover object-[91%_top] sm:h-full sm:object-[65%_top]" />
+            <div className={cn("absolute inset-0", homeHero
+                ? "bg-linear-to-br from-[#090d16]/90 via-[#151828]/78 to-[#3a160c]/60"
+                : "bg-linear-to-r from-[#09152d]/85 via-[#09152d]/40 to-transparent sm:via-transparent")} />
             <div className="absolute inset-0 bg-linear-to-t from-background via-transparent via-55% to-transparent" />
         </div>
         <div className="mx-auto w-full max-w-[1280px] px-3 pb-16 sm:px-8 xl:px-12">
-            <header className="mx-auto flex min-h-46 max-w-[1000px] flex-col items-start justify-center gap-4 px-1 text-white sm:min-h-[clamp(200px,17vw,320px)] sm:gap-6">
+            <header className="mx-auto flex min-h-48 max-w-[1000px] flex-col items-start justify-center gap-3.5 px-1 text-white sm:min-h-[clamp(210px,18vw,320px)] sm:gap-5">
+                {homeHero && (homeHero.badge || homeHero.platforms?.length) ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        {homeHero.badge ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-amber-100 backdrop-blur-md">
+                                <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden />
+                                {homeHero.badge()}
+                            </span>
+                        ) : null}
+                        {homeHero.platforms?.map((platform) => (
+                            <span key={platform} className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-medium tracking-wide text-white/95 backdrop-blur-md">
+                                {platform}
+                            </span>
+                        ))}
+                    </div>
+                ) : null}
                 <div className="drop-shadow-md">
                     <p className="mb-1 text-sm font-medium text-white/85 sm:text-base">{t(greetingKey())}</p>
-                    <h1 className="max-w-[6.2em] sm:max-w-[12em] text-balance font-serif text-[clamp(1.85rem,4vw,3.75rem)] leading-[1.06] tracking-[-0.035em]">{t("common:studio.question")}</h1>
+                    <h1 className={cn("text-balance font-serif text-[clamp(1.85rem,4vw,3.5rem)] leading-[1.06] tracking-[-0.035em]", homeHero ? "max-w-[15em]" : "max-w-[6.2em] sm:max-w-[12em]")}>
+                        {homeHero?.headline ? homeHero.headline() : t("common:studio.question")}
+                    </h1>
+                    {homeHero?.subtitle ? (
+                        <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-white/80 sm:text-sm">
+                            {homeHero.subtitle()}
+                        </p>
+                    ) : null}
                 </div>
                 <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-white/20 bg-black/30 p-1 backdrop-blur-md" role="group" aria-label={t("home.modes")}>
                     {modes.map(({ id, label, Icon }) => <button key={id} type="button" aria-pressed={mode === id}

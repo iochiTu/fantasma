@@ -21,6 +21,7 @@ import { BuyCreditsDialog, openBuyCredits } from "./billing";
 import { refreshCredits, useCredits } from "./credits";
 import { DeleteAccountDialog } from "./delete-account";
 import { switchWebMode } from "./mode";
+import { NewsTopBarButton } from "./news-sidebar";
 import { ReferralDialog } from "./referral";
 import { useBrowserStorage } from "./storage";
 import { deleteCloudCopy, useCloudCopy } from "./sync";
@@ -145,17 +146,17 @@ function DeleteCloudCopyDialog({ open, onOpenChange, bytes }: { open: boolean; o
     </Dialog>;
 }
 
-function AgentsPill({ style }: { style?: CSSProperties }) {
+function AgentsPill() {
     const { t } = useTranslation(["workbench"]);
     return (
         <button
             type="button"
             onClick={() => openAgentsDialog()}
-            style={style}
             aria-label={t("cloud.agents.pillTooltip")}
             title={t("cloud.agents.pillTooltip")}
-            className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/70 bg-background/60 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+            className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-linear-to-r from-amber-500 via-orange-500 to-rose-500 px-2.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-110"
         >
+            <span className="size-1.5 shrink-0 rounded-full bg-emerald-300 animate-pulse" aria-hidden />
             <Bot className="size-3.5 shrink-0" aria-hidden />
             <span className="hidden sm:inline">{t("cloud.agents.pillLabel")}</span>
         </button>
@@ -193,7 +194,8 @@ export function registerAccountMenu(email: string, onSignOut: () => Promise<void
                 return [
                     ...items,
                     { id: "builtin:fantasmai-jobs", type: "content", title: t("common:jobs.title"), content: <ActiveJobsIndicator style={style} /> },
-                    { id: "builtin:fantasmai-agents", type: "content", title: t("workbench:cloud.agents.pillLabel"), content: <AgentsPill style={style} /> },
+                    { id: "builtin:fantasmai-news", type: "content", title: t("workbench:cloud.shorts.feed.title"), content: <NewsTopBarButton style={style} /> },
+                    { id: "builtin:fantasmai-agents", type: "content", title: t("workbench:cloud.agents.pillLabel"), content: <AgentsPill /> },
                     { id: "builtin:fantasmai-credits", type: "content", title: t("common:credits.label"), content: <CreditsPill style={style} /> },
                     { id: "builtin:fantasmai-account", type: "content", title: t("workbench:cloud.account.menu"), content: <AccountMenu email={email} onSignOut={onSignOut} onDeleted={onDeleted} style={style} /> },
                 ];

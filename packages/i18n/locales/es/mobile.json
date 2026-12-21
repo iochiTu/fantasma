@@ -17,6 +17,8 @@
       "step2": "Tomas",
       "step3": "Video 9:16"
     },
+    "heroHeadline": "Automatiza TikTok, Reels y Shorts",
+    "heroSubtitle": "Crea minidramas completos con Codex o Claude vía MCP, o haz videos 9:16 en segundos.",
     "replaceHint": "¿Usar esta escena en lugar del prompt que editaste?",
     "title": "¿Qué quieres crear?",
     "image": {
@@ -517,6 +519,11 @@
       "copyPrompt": "Copiar prompt para agente IA",
       "copyMcpUrl": "Copiar URL MCP",
       "copied": "¡Copiado!",
+      "spotlightBadge": "MCP · AGENTES IA",
+      "spotlightTitle": "Deja que Codex o Claude hagan tus videos",
+      "spotlightSubtitle": "Copia un prompt con nuestro enlace MCP para automatizar TikTok, Reels y YouTube Shorts.",
+      "setupMcp": "Configurar MCP",
+      "mcpBadge": "MCP",
       "presets": {
         "drama": {
           "label": "Minidrama de 30 s",
@@ -683,6 +690,25 @@
     "copied": "Copiado",
     "copyFailed": "Error al copiar. Reintentar",
     "madeFrom": "Creado a partir de"
+  },
+  "news": {
+    "title": "Temas y noticias",
+    "hint": "Tendencias e ideas para creadores. Toca cualquier elemento para convertirlo en un video 9:16.",
+    "empty": "Aún no hay novedades. Aquí aparecerán tendencias, noticias e ideas.",
+    "failed": "No se pudieron cargar los temas y noticias.",
+    "refresh": "Actualizar",
+    "openFeed": "Abrir temas y noticias",
+    "collapse": "Contraer temas y noticias",
+    "expand": "Expandir temas y noticias",
+    "useTopic": "Crear short",
+    "readMore": "Leer más",
+    "newBadge": "Nuevo",
+    "kinds": {
+      "trend": "Tendencia",
+      "news": "Noticias",
+      "idea": "Idea",
+      "update": "Novedad"
+    }
   },
   "deviceRender": {
     "makeAnimatic": "Ver el animatic en este teléfono · {{credits}}",

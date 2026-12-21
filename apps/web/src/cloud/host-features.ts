@@ -4,10 +4,11 @@ import { Clapperboard } from "lucide-react";
 import { i18n, t } from "@workbench/lib/i18n";
 import { setHostFeatures, type HostFeatures, type HostHomeMode, type HostModelConstraints, type HostModelOptionMeta } from "@workbench/services/host-features";
 import { decodeGroupModel } from "@workbench/stores/use-config-store";
-import { CloudExternalAgentPanel } from "./agents";
+import { CloudExternalAgentPanel, SidebarAgentSpotlight } from "./agents";
 import { CLOUD_GROUP_ID, catalogEntries, catalogEntry, workbenchCapability } from "./channels";
 import { MAX_IMAGES_PER_JOB } from "./generation-options";
 import { FantasmaiModelsNotice, formatModelPrices } from "./model-settings";
+import { GlobalNewsSidebar } from "./news-sidebar";
 import { shortsHomeMode } from "./shorts/widgets";
 import { HomeStoriesTab, SidebarStoriesSection } from "./stories/widgets";
 
@@ -94,6 +95,13 @@ function cloudModelConstraints(capability: ModelCapability, model: string): Host
     return undefined;
 }
 
+const cloudHomeHero = {
+    badge: () => t("workbench:cloud.home.badge"),
+    headline: () => t("workbench:cloud.home.headline"),
+    subtitle: () => t("workbench:cloud.home.subtitle"),
+    platforms: ["TikTok", "Instagram Reels", "YouTube Shorts"] as const,
+};
+
 /** Registers the full Fantasmai Cloud UI overrides once the catalog and workbench are active. */
 export function registerCloudHostFeatures() {
     const hasAudio = catalogEntries().some((entry) => entry.enabled && workbenchCapability(entry) === "audio");
@@ -106,7 +114,10 @@ export function registerCloudHostFeatures() {
         hiddenCapabilities: hasAudio ? [] : ["audio"],
         describeModel: describeCloudModel,
         modelConstraints: cloudModelConstraints,
+        sidebarTopAction: SidebarAgentSpotlight,
         sidebarSection: SidebarStoriesSection,
+        rightSidebar: GlobalNewsSidebar,
+        homeHero: cloudHomeHero,
         homeModes: [shortsHomeMode, storiesHomeMode],
         defaultHomeMode: "shorts",
         homeModesFirst: true,
@@ -119,6 +130,7 @@ export function registerOwnKeyHostFeatures(hasCloudSession: boolean) {
         ...initialOwnKeyHostFeatures(hasCloudSession),
         channelSetupNotice: FantasmaiModelsNotice,
         sidebarSection: SidebarStoriesSection,
+        homeHero: cloudHomeHero,
         homeModes: [shortsHomeMode, storiesHomeMode],
         defaultHomeMode: "shorts",
         homeModesFirst: true,

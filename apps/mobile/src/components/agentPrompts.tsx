@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { MCP_PATH } from "@fantasmai/contracts";
 import { setStringAsync } from "expo-clipboard";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -11,6 +11,19 @@ import { Card, Chip, PrimaryButton, Row } from "./ui";
 
 const AGENT_PRESET_IDS = ["drama", "season", "storytime", "promo"] as const;
 type AgentPresetId = (typeof AGENT_PRESET_IDS)[number];
+
+let modalOpen = false;
+const modalListeners = new Set<() => void>();
+
+export function openAgentsModal() {
+    modalOpen = true;
+    modalListeners.forEach((listener) => listener());
+}
+
+export function closeAgentsModal() {
+    modalOpen = false;
+    modalListeners.forEach((listener) => listener());
+}
 
 /** Full hosted `/mcp` URL if configured, otherwise empty string. */
 export function useMcpUrl(): string {
@@ -131,5 +144,150 @@ export function AgentPromptsModal({ visible, onClose }: { visible: boolean; onCl
                 </ScrollView>
             </View>
         </Modal>
+    );
+}
+
+/** Global AI Agent modal host mounted once in TabsLayout so header pills open it from any tab. */
+export function GlobalAgentPromptsModal() {
+    const visible = useSyncExternalStore(
+        (listener) => {
+            modalListeners.add(listener);
+            return () => modalListeners.delete(listener);
+        },
+        () => modalOpen,
+    );
+    return <AgentPromptsModal visible={visible} onClose={closeAgentsModal} />;
+}
+
+/** High-contrast dark obsidian + coral-ember MCP & AI Agent spotlight card for the top of Mobile Home. */
+export function AgentSpotlightCard() {
+    const { t } = useTranslation("mobile");
+    const mcpUrl = useMcpUrl();
+    const [preset, setPreset] = useState<AgentPresetId>("drama");
+    const [copied, setCopied] = useState(false);
+
+    useEffect(() => {
+        if (!copied) return;
+        const timer = setTimeout(() => setCopied(false), 2000);
+        return () => clearTimeout(timer);
+    }, [copied]);
+
+    if (!mcpUrl) return null;
+
+    const promptText = t(`profile.agents.presets.${preset}.prompt`, { mcpUrl });
+
+    return (
+        <View style={{
+            backgroundColor: "#0e111a",
+            borderRadius: radius.lg,
+            borderWidth: 1.5,
+            borderColor: "#f97316",
+            padding: space.lg,
+            gap: space.sm,
+        }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.xs }}>
+                <View style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    backgroundColor: "rgba(249,115,22,0.2)",
+                    borderRadius: radius.pill,
+                    paddingHorizontal: space.sm,
+                    paddingVertical: 4,
+                    borderWidth: 1,
+                    borderColor: "rgba(251,146,60,0.45)",
+                }}>
+                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: "#10b981" }} />
+                    <Text style={{ color: "#fdba74", fontSize: 11, fontWeight: "700", letterSpacing: 0.4 }}>
+                        {t("profile.agents.spotlightBadge")}
+                    </Text>
+                </View>
+                <Text numberOfLines={1} style={{ color: "rgba(255,255,255,0.7)", fontSize: 11, fontWeight: "600", flexShrink: 1 }}>
+                    Codex · Claude · ChatGPT
+                </Text>
+            </View>
+
+            <View style={{ gap: 4 }}>
+                <Text style={{ color: "#ffffff", fontSize: 18, fontWeight: "800", letterSpacing: -0.3 }}>
+                    {t("profile.agents.spotlightTitle")}
+                </Text>
+                <Text style={{ color: "rgba(255,255,255,0.76)", fontSize: 13, lineHeight: 18 }}>
+                    {t("profile.agents.spotlightSubtitle")}
+                </Text>
+            </View>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 2 }}>
+                {AGENT_PRESET_IDS.map((id) => {
+                    const active = preset === id;
+                    return (
+                        <Pressable
+                            key={id}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: active }}
+                            onPress={() => setPreset(id)}
+                            style={({ pressed }) => ({
+                                borderRadius: radius.pill,
+                                paddingHorizontal: space.md,
+                                paddingVertical: 7,
+                                backgroundColor: active ? "#f97316" : "rgba(255,255,255,0.08)",
+                                borderWidth: 1,
+                                borderColor: active ? "#f97316" : "rgba(255,255,255,0.16)",
+                                opacity: pressed ? 0.78 : 1,
+                            })}
+                        >
+                            <Text style={{ color: "#ffffff", fontSize: 12, fontWeight: active ? "700" : "500" }}>
+                                {t(`profile.agents.presets.${id}.label`)}
+                            </Text>
+                        </Pressable>
+                    );
+                })}
+            </ScrollView>
+
+            <View style={{ flexDirection: "row", gap: space.sm, paddingTop: 2 }}>
+                <Pressable
+                    accessibilityRole="button"
+                    onPress={() => void setStringAsync(promptText).then((ok) => { if (ok) setCopied(true); })}
+                    style={({ pressed }) => ({
+                        flex: 1,
+                        minHeight: 44,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 6,
+                        borderRadius: radius.md,
+                        backgroundColor: "#f97316",
+                        paddingHorizontal: space.md,
+                        opacity: pressed ? 0.8 : 1,
+                    })}
+                >
+                    <Ionicons name={copied ? "checkmark" : "copy-outline"} size={16} color="#ffffff" />
+                    <Text numberOfLines={1} style={{ color: "#ffffff", fontSize: 14, fontWeight: "700", flexShrink: 1 }}>
+                        {t(copied ? "profile.agents.copied" : "profile.agents.copyPrompt")}
+                    </Text>
+                </Pressable>
+                <Pressable
+                    accessibilityRole="button"
+                    onPress={openAgentsModal}
+                    style={({ pressed }) => ({
+                        minHeight: 44,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 4,
+                        borderRadius: radius.md,
+                        backgroundColor: "rgba(255,255,255,0.1)",
+                        borderWidth: 1,
+                        borderColor: "rgba(255,255,255,0.22)",
+                        paddingHorizontal: space.md,
+                        opacity: pressed ? 0.78 : 1,
+                    })}
+                >
+                    <Ionicons name="sparkles-outline" size={15} color="#fdba74" />
+                    <Text style={{ color: "#ffffff", fontSize: 13, fontWeight: "600" }}>
+                        {t("profile.agents.setupMcp")}
+                    </Text>
+                </Pressable>
+            </View>
+        </View>
     );
 }

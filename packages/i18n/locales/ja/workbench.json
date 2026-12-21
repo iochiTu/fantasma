@@ -1133,6 +1133,11 @@
       "backup": "バックアップと復元…",
       "deleteCloudCopy": "クラウドのコピーを削除…"
     },
+    "home": {
+      "badge": "MCP 自動制作",
+      "headline": "SNS ショート動画を AI エージェントで自動制作",
+      "subtitle": "トレンドや台本、ひとことから 9:16 の TikTok・Instagram Reels・YouTube Shorts を制作。手動でも Codex・Claude・ChatGPT でも完結します。"
+    },
     "boot": {
       "loading": "ワークスペースを読み込み中…"
     },
@@ -1241,6 +1246,13 @@
       "intro": "Claude や ChatGPT などの AI エージェントに、あなたのアカウントで画像や動画をつくらせることができます。エージェントはあなたのクレジットを使うため、エージェントごとに専用のキーを発行し、必要に応じて上限を設定してください。",
       "pillLabel": "AI エージェント",
       "pillTooltip": "Codex・Claude・ChatGPT で動画を生成",
+      "spotlight": {
+        "badge": "MCP · AI エージェント自動操縦",
+        "title": "TikTok・Reels・YouTube Shorts を AI エージェントで自動化",
+        "subtitle": "面倒な操作は不要 — プロンプトをコピーして Codex・Claude・ChatGPT・Cursor に渡すだけで台本・音声・字幕・書き出しまで全自動。",
+        "sidebarTitle": "MCP · AI エージェント",
+        "sidebarSubtitle": "Codex · Claude · ChatGPT"
+      },
       "bannerTitle": "Codex や Claude、ChatGPT に話しかけて動画をつくりたいですか？",
       "bannerHint": "MCP リンク入りのプロンプトを 1 クリックでコピーして貼るだけで、台本・音声・字幕付き動画を生成できます。",
       "copyPromptAction": "エージェント用プロンプトをコピー",
@@ -2503,6 +2515,7 @@
         "hint": "Fantasmai が選んだ話題です。クリックするとトピックになります。",
         "refresh": "新しい項目を確認",
         "hide": "トピックとニュースを隠す",
+        "openSidebar": "トピックとニュースを表示",
         "failed": "トピックとニュースを読み込めませんでした。",
         "empty": "今は何もありません。新しいトピック、ニュース、アイデアはここに表示されます。",
         "filter": "表示",

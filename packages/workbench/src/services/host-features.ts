@@ -25,6 +25,13 @@ export type HostHomeMode = {
     Component: ComponentType;
 };
 
+export type HostHomeHero = {
+    badge?: () => string;
+    headline?: () => string;
+    subtitle?: () => string;
+    platforms?: readonly string[];
+};
+
 /**
  * Declarative UI and feature overrides a host (such as Fantasmai Cloud) can inject without
  * branching on host internals throughout upstream workbench components.
@@ -43,7 +50,10 @@ export type HostFeatures = {
     maxImageCount?: number;
     describeModel?: (model: string) => HostModelOptionMeta | undefined;
     modelConstraints?: (capability: ModelCapability, model: string) => HostModelConstraints | undefined;
+    sidebarTopAction?: ComponentType<{ collapsed: boolean; folded: boolean }>;
     sidebarSection?: ComponentType;
+    rightSidebar?: ComponentType;
+    homeHero?: HostHomeHero;
     homeModes?: readonly HostHomeMode[];
     defaultHomeMode?: string;
     homeModesFirst?: boolean;

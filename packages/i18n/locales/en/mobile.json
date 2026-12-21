@@ -17,6 +17,8 @@
       "step2": "Shots",
       "step3": "9:16 Video"
     },
+    "heroHeadline": "Automate TikTok, Reels & Shorts",
+    "heroSubtitle": "Run full short dramas with Codex/Claude via MCP or craft 9:16 videos in taps.",
     "replaceHint": "Use this scene in place of the prompt you edited?",
     "title": "What do you want to make?",
     "image": {
@@ -517,6 +519,11 @@
       "copyPrompt": "Copy prompt for AI agent",
       "copyMcpUrl": "Copy MCP URL",
       "copied": "Copied!",
+      "spotlightBadge": "MCP · AI AGENTS",
+      "spotlightTitle": "Let Codex or Claude make your videos",
+      "spotlightSubtitle": "Copy a prompt with our MCP link to automate TikTok, Reels & YouTube Shorts.",
+      "setupMcp": "MCP Setup",
+      "mcpBadge": "MCP",
       "presets": {
         "drama": {
           "label": "30s Short Drama",
@@ -683,6 +690,25 @@
     "copied": "Copied",
     "copyFailed": "Copy failed. Retry",
     "madeFrom": "Made from"
+  },
+  "news": {
+    "title": "Topics & news",
+    "hint": "Trending hooks and creator news. Tap any item to turn it into a 9:16 short video.",
+    "empty": "Nothing here right now. New topics, news and ideas will appear here.",
+    "failed": "Couldn't load topics and news.",
+    "refresh": "Refresh",
+    "openFeed": "Open topics & news",
+    "collapse": "Collapse topics & news",
+    "expand": "Expand topics & news",
+    "useTopic": "Make short",
+    "readMore": "Read more",
+    "newBadge": "New",
+    "kinds": {
+      "trend": "Trending",
+      "news": "News",
+      "idea": "Idea",
+      "update": "Update"
+    }
   },
   "deviceRender": {
     "makeAnimatic": "Preview animatic on this phone · {{credits}}",

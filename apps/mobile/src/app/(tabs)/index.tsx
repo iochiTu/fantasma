@@ -6,7 +6,8 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { router } from "expo-router";
 import { FlatList, Keyboard, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { AgentPromptsModal, useMcpUrl } from "../../components/agentPrompts";
+import { AgentSpotlightCard } from "../../components/agentPrompts";
+import { CollapsibleNewsBanner } from "../../components/newsSidebar";
 import { Card, Chip, confirmDestructive, PrimaryButton, Screen, SectionLabel, TextButton, type ScreenScroll } from "../../components/ui";
 import { StudioBanner, StudioScenes } from "../../components/studio";
 import { openStudio, type StudioMode } from "../../studioDraft";
@@ -35,8 +36,6 @@ const HOW_IT_WORKS = ["step1", "step2", "step3"] as const;
 export default function CreateScreen() {
     const { t, i18n } = useTranslation(["mobile", "common"]);
     const theme = useTheme();
-    const mcpUrl = useMcpUrl();
-    const [agentsOpen, setAgentsOpen] = useState(false);
     const { story: short } = useShortStory();
     const latest = useStories().data?.pages[0]?.stories[0];
     const recent = useAssets(undefined, "", true).data?.pages[0]?.assets;
@@ -88,7 +87,8 @@ export default function CreateScreen() {
     return <Screen scrollRef={scroll} contentStyle={{ paddingTop: 0, gap: space.xl }}>
         <View>
             <View style={{ marginHorizontal: -space.lg }}><StudioBanner /></View>
-            <View style={{ marginTop: -36 }}>
+            <View style={{ marginTop: -32, gap: space.md }}>
+                <AgentSpotlightCard />
                 <Card>
                     <View style={{ flexDirection: "row", backgroundColor: theme.surfaceMuted, borderRadius: radius.md, padding: 3, gap: 3 }}>
                         {MODES.map(([key, icon, label]) => {
@@ -157,6 +157,7 @@ export default function CreateScreen() {
                 <Ionicons name="arrow-forward" size={18} color={theme.primary} />
             </View>
         </Card> : null}
+        <CollapsibleNewsBanner />
         <View style={{
             flexDirection: "row",
             gap: space.xs,
@@ -240,20 +241,6 @@ export default function CreateScreen() {
                 })}
             </ScrollView>
         </View>
-        {mcpUrl ? (
-            <Card onPress={() => setAgentsOpen(true)}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-                    <View style={{ width: 38, height: 38, borderRadius: radius.md, backgroundColor: theme.selected, alignItems: "center", justifyContent: "center" }}>
-                        <Ionicons name="sparkles-outline" size={20} color={theme.primary} />
-                    </View>
-                    <View style={{ flex: 1, gap: 2 }}>
-                        <Text numberOfLines={1} style={{ color: theme.text, fontSize: 15, fontWeight: "600" }}>{t("profile.agents.title")}</Text>
-                        <Text numberOfLines={2} style={{ color: theme.textMuted, fontSize: 12, lineHeight: 16 }}>{t("create.agentsHint")}</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
-                </View>
-            </Card>
-        ) : null}
         <StudioScenes onSelect={chooseScene} />
         {recent?.length ? <>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -272,6 +259,5 @@ export default function CreateScreen() {
                     </Pressable>;
                 }} />
         </> : null}
-        <AgentPromptsModal visible={agentsOpen} onClose={() => setAgentsOpen(false)} />
     </Screen>;
 }

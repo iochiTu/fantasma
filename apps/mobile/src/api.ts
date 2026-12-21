@@ -8,6 +8,7 @@ import {
     contentReportResponseSchema,
     creditsResponseSchema,
     deleteAccountResponseSchema,
+    feedResponseSchema,
     generationJobListSchema,
     generationJobResponseSchema,
     meResponseSchema,
@@ -124,6 +125,7 @@ export function errorCode(error: unknown): ApiErrorCode | "NETWORK" {
 export const api = {
     models: () => request("/v1/models", modelListSchema, { public: true }),
     me: () => request("/v1/me", meResponseSchema),
+    feed: () => request("/v1/feed", feedResponseSchema),
     createGeneration: (body: GenerationRequest, idempotencyKey?: string) => request("/v1/generations", generationJobResponseSchema, { method: "POST", body, idempotencyKey }),
     generation: (id: string) => request(`/v1/generations/${encodeURIComponent(id)}`, generationJobResponseSchema),
     /** Currently queued or running jobs across all screens and devices. */

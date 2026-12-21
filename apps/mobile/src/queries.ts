@@ -29,6 +29,7 @@ onAccountChange(() => queryClient.removeQueries({ predicate: (query) => query.qu
 export const queryKeys = {
     models: ["models"] as const,
     me: ["me"] as const,
+    feed: ["feed"] as const,
     referral: ["referral"] as const,
     activeJobs: ["activeJobs"] as const,
     job: (id: string) => ["job", id] as const,
@@ -50,6 +51,10 @@ function useSignedIn() {
 
 export function useMe() {
     return useQuery({ queryKey: queryKeys.me, queryFn: api.me, enabled: useSignedIn() });
+}
+
+export function useFeed() {
+    return useQuery({ queryKey: queryKeys.feed, queryFn: api.feed, enabled: useSignedIn(), staleTime: 5 * 60_000 });
 }
 
 export function useReferral() {

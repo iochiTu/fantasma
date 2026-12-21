@@ -7,7 +7,7 @@ import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
 import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
-import { Bot, Check, Copy, KeyRound, Plug, Trash2 } from "lucide-react";
+import { ArrowRight, Bot, Check, Copy, KeyRound, Plug, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -452,4 +452,155 @@ export function GlobalAgentsDialog() {
         () => agentsDialogOpen,
     );
     return <AgentsDialog open={open} onOpenChange={setAgentsDialogOpen} />;
+}
+
+const AGENT_CLIENT_TAGS = ["Codex", "Claude", "ChatGPT", "Cursor"] as const;
+
+/** Eye-catching top hero centerpiece showcasing MCP & AI agent social video automation. */
+export function AgentSpotlightCard() {
+    const { t } = useTranslation(["workbench"]);
+    const [preset, setPreset] = useState<AgentPromptPreset>("drama");
+    const [copied, setCopied] = useState(false);
+    const { mcpUrl, siteUrl } = agentEndpoints();
+    const promptText = t(`cloud.agents.promptPresets.${preset}.prompt`, { mcpUrl, siteUrl });
+
+    useEffect(() => {
+        if (!copied) return;
+        const timer = setTimeout(() => setCopied(false), 2000);
+        return () => clearTimeout(timer);
+    }, [copied]);
+
+    return (
+        <section
+            aria-label={t("cloud.agents.spotlight.title")}
+            className="relative overflow-hidden rounded-2xl border border-amber-500/40 bg-[#0d1018] p-4 text-white shadow-xl sm:p-6"
+        >
+            <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(249,115,22,0.28),transparent_60%),radial-gradient(ellipse_at_bottom_left,rgba(244,63,94,0.16),transparent_55%)]"
+            />
+            <div className="relative flex flex-col gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/45 bg-amber-500/20 px-3 py-1 text-[11px] font-bold tracking-wider text-amber-200 uppercase">
+                        <span className="size-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden />
+                        {t("cloud.agents.spotlight.badge")}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        {AGENT_CLIENT_TAGS.map((client) => (
+                            <span
+                                key={client}
+                                className="rounded-md border border-white/15 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/90"
+                            >
+                                {client}
+                            </span>
+                        ))}
+                    </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                    <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
+                        {t("cloud.agents.spotlight.title")}
+                    </h2>
+                    <p className="max-w-3xl text-xs leading-relaxed text-white/75 sm:text-sm">
+                        {t("cloud.agents.spotlight.subtitle")}
+                    </p>
+                </div>
+
+                <div className="flex flex-col gap-2.5 rounded-xl border border-white/15 bg-white/5 p-3 backdrop-blur-sm">
+                    <div role="group" aria-label={t("cloud.agents.promptCardTitle")} className="flex flex-wrap gap-1.5">
+                        {AGENT_PROMPT_PRESETS.map((id) => {
+                            const active = preset === id;
+                            return (
+                                <button
+                                    key={id}
+                                    type="button"
+                                    aria-pressed={active}
+                                    onClick={() => setPreset(id)}
+                                    className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-all ${active
+                                        ? "bg-linear-to-r from-amber-500 to-rose-500 text-white shadow-sm"
+                                        : "border border-white/15 bg-white/5 text-white/80 hover:bg-white/10 hover:text-white"}`}
+                                >
+                                    {t(`cloud.agents.promptPresets.${id}.label`)}
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <p className="line-clamp-2 font-mono text-xs leading-relaxed text-white/85 select-all">
+                        {promptText}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <span className="truncate font-mono text-[11px] text-amber-200/90 select-all">
+                            {mcpUrl}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => void copyAgentReadyPrompt(preset).then((ok) => { if (ok) setCopied(true); })}
+                                className="border-0 bg-linear-to-r from-amber-500 via-orange-500 to-rose-500 font-semibold text-white shadow-md hover:brightness-110"
+                            >
+                                {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                                {t(copied ? "cloud.agents.copied" : "cloud.agents.copyPromptAction")}
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openAgentsDialog()}
+                                className="border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                            >
+                                <Bot className="size-3.5" aria-hidden />
+                                {t("cloud.agents.connectAction")}
+                                <ArrowRight className="size-3.5" aria-hidden />
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    );
+}
+
+/** Persistent high-visibility MCP & AI Agents spotlight tile pinned at the top of the left sidebar. */
+export function SidebarAgentSpotlight({ collapsed, folded }: { collapsed: boolean; folded: boolean }) {
+    const { t } = useTranslation(["workbench"]);
+    if (folded) {
+        return (
+            <div className="flex justify-center px-2 pt-2">
+                <button
+                    type="button"
+                    onClick={() => openAgentsDialog()}
+                    aria-label={t("cloud.agents.pillTooltip")}
+                    title={t("cloud.agents.pillTooltip")}
+                    className="relative flex size-9 cursor-pointer items-center justify-center rounded-xl bg-linear-to-br from-amber-500 via-orange-500 to-rose-500 text-white shadow-sm transition hover:brightness-110"
+                >
+                    <Bot className="size-4" aria-hidden />
+                    <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-card bg-emerald-400" aria-hidden />
+                </button>
+            </div>
+        );
+    }
+    return (
+        <div className={`px-3 pt-2 transition-opacity ${collapsed ? "pointer-events-none opacity-0" : "opacity-100"}`}>
+            <button
+                type="button"
+                onClick={() => openAgentsDialog()}
+                className="group relative flex w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border border-amber-500/40 bg-[#10131d] p-2.5 text-left text-white shadow-sm transition hover:border-amber-400/70"
+            >
+                <span className="relative grid size-8 shrink-0 place-items-center rounded-lg bg-linear-to-br from-amber-500 via-orange-500 to-rose-500 text-white">
+                    <Bot className="size-4" aria-hidden />
+                    <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-emerald-400" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-bold tracking-tight text-white">
+                        {t("cloud.agents.spotlight.sidebarTitle")}
+                    </span>
+                    <span className="block truncate text-[10px] text-amber-200/85">
+                        {t("cloud.agents.spotlight.sidebarSubtitle")}
+                    </span>
+                </span>
+                <ArrowRight className="size-3.5 shrink-0 text-amber-300 transition-transform group-hover:translate-x-0.5" aria-hidden />
+            </button>
+        </div>
+    );
 }
