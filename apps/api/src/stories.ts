@@ -278,8 +278,7 @@ export class StoryService {
         this.advancing = (async () => {
             do {
                 this.advanceAgain = false;
-                const batches = await this.deps.store.runningStoryBatches();
-                for (const batch of batches) {
+                for await (const batch of this.deps.store.runningStoryBatches()) {
                     await this.advanceBatch(batch).catch((error) => this.deps.log?.error("[stories] batch advance failed", { batchId: batch.id, error }));
                 }
             } while (this.advanceAgain);
@@ -335,27 +334,31 @@ export class StoryService {
         for (const shot of pending) {
             if (batch.kind === "clip" && shot.transition === "continue") {
                 const prev = continuesFrom(shots, shot);
-                if (prev && !prev.clipAssetId) {
-                    if (failed.has(prev.id) && !shot.keyframeAssetId) {
-                        failed.add(shot.id);
-                        continue;
-                    }
-                    // Previous clip is still running or pending ahead of this shot; wait until it finishes.
-                    if (batch.shotIds.includes(prev.id) || shotClipRunning(prev)) continue;
-                }
+                // Wait while the clip before is being made or still to come. Once it failed (or was deleted), this shot starts
+                // from its own keyframe, and generateClip refuses it if it has none.
+                const toCome = prev && batch.shotIds.includes(prev.id) && !done.has(prev.id) && !failed.has(prev.id);
+                if (prev && !prev.clipAssetId && (toCome || shotClipRunning(prev))) continue;
             }
+            // Names the state this start was decided on: two servers at it at once (a deploy) make one job, while a shot
+            // that got a take meanwhile may still get another.
+            const options: Options = { locale: user.locale, idempotencyKey: `${batch.id}:${shot.id}:${takesOf(shot)[0]?.id ?? "first"}` };
             try {
                 if (batch.kind === "keyframe") {
-                    await this.generateKeyframe(user, story.id, shot.id, { modelId: batch.modelId }, { locale: user.locale });
+                    await this.generateKeyframe(user, story.id, shot.id, { modelId: batch.modelId }, options);
                 } else if (batch.kind === "voice") {
-                    await this.generateVoiceLine(user, story.id, shot.id, { locale: user.locale });
+                    await this.generateVoiceLine(user, story.id, shot.id, options);
                 } else {
-                    await this.generateClip(user, story.id, shot.id, { modelId: batch.modelId }, { locale: user.locale });
+                    await this.generateClip(user, story.id, shot.id, { modelId: batch.modelId }, options);
                 }
                 runningCount++;
             } catch (error) {
                 if (error instanceof ApiError) {
                     if (error.code === "RATE_LIMITED") break; // user concurrency slots full; wait for a running job to finish
+                    // Another server started this shot from a slightly different story: its take shows on the next pass.
+                    if (error.code === "IDEMPOTENCY_KEY_REUSED") {
+                        runningCount++;
+                        continue;
+                    }
                     if (error.code === "INSUFFICIENT_CREDITS" || error.code === "MODEL_UNAVAILABLE" || error.code === "ACCOUNT_SUSPENDED") {
                         fatalError = error.code;
                         break;

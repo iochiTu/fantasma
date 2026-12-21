@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { animaticPlan, apiErrorSchema, clipPrompt, keyframePrompt, keyframeRefs, resolveScript, sheetPrompt, styleLine, storyRenderPlan, assetSchema, generationJobListSchema, generationJobResponseSchema, meResponseSchema, shotVoiceLine, storyBatchResponseSchema, storyDraftResponseSchema, storyListResponseSchema, storyOutlineDraftResponseSchema, storyShotsDraftResponseSchema, storyHasRunningTakes, storyResponseSchema, storySheetResponseSchema, storyTakeResponseSchema, type StoryRecord } from "@fantasmai/contracts";
 import { createMockAdapter, createMockChatProvider, type ChatProvider, type ChatRequest } from "@fantasmai/model-gateway";
-import { parseScript, parseShots, sceneCountFor, shotCountFor } from "../src/stories.ts";
+import { parseScript, parseShots, sceneCountFor, shotCountFor, StoryService } from "../src/stories.ts";
 import type { Renderer, RenderInput } from "../src/render.ts";
-import { fakeAdapter, setup, type Setup } from "./helpers.ts";
+import { fakeAdapter, GatewayError, quietLog, setup, type Setup } from "./helpers.ts";
 
 /** A text provider that answers each request with the next of `replies`. */
 function fakeChat(...replies: string[]): ChatProvider & { requests: ChatRequest[] } {
@@ -1029,4 +1029,104 @@ test("server-side story batches pace jobs, survive disconnect, support Idempoten
     const doneStory = await story(await s.call(`/v1/stories/${created.id}`));
     assert.ok(doneStory.scenes[0].shots.every((shot) => Boolean(shot.keyframeAssetId)), "all shots received keyframes via server batch");
     assert.equal(doneStory.batches[0]?.status, "completed");
+});
+
+/** A story with keyframes for every shot of its first scene; the shots named in `continues` pick up from the one before. */
+async function keyframedStory(s: Setup, continues: number[] = []) {
+    const me = meResponseSchema.parse(await (await s.call("/v1/me")).json());
+    await s.services.store.grantCredits(me.user.id, 5000, "adjustment");
+    const created = await story(await create(s, { targetSec: 60, aspect: "9:16" }));
+    const outlined = (await draft(await s.post(`/v1/stories/${created.id}/script/draft`, { version: created.version }))).story;
+    const shotted = (await draft(await s.post(`/v1/stories/${created.id}/scenes/${outlined.scenes[0].id}/shots/draft`, { version: outlined.version, videoModelId: "minimax-h3" }))).story;
+    await story(await s.call(`/v1/stories/${created.id}/script`, json({ method: "PUT" }, {
+        version: shotted.version,
+        scenes: shotted.scenes.map((scene) => ({
+            id: scene.id, title: scene.title, summary: scene.summary, locationId: scene.locationId,
+            shots: scene.shots.map((shot, index) => ({
+                id: shot.id, description: shot.description, camera: shot.camera, durationSec: shot.durationSec, characterIds: shot.characterIds,
+                transition: scene === shotted.scenes[0] && continues.includes(index) ? "continue" : "cut",
+            })),
+        })),
+    })));
+    await s.post(`/v1/stories/${created.id}/batches`, { kind: "keyframe", notify: false });
+    for (let i = 0; i < 12; i++) await s.advance(1000);
+    const ready = await story(await s.call(`/v1/stories/${created.id}`));
+    assert.ok(ready.scenes[0].shots.length >= 3 && ready.scenes[0].shots.every((shot) => shot.keyframeAssetId), "every shot has a keyframe");
+    return { userId: me.user.id, ready, read: async () => story(await s.call(`/v1/stories/${created.id}`)) };
+}
+
+test("a clip batch goes on from a continue shot's own keyframe when the clip before it failed", async () => {
+    const s = setup({
+        chat: mockChat(),
+        adapters: (now) => ({
+            bfl: createMockAdapter({ provider: "bfl", delayMs: 500, now }),
+            // The first clip fails for good; the others are made.
+            minimax: fakeAdapter("minimax", ["video"], {
+                submit: (_task, n) => {
+                    if (n === 0) throw new GatewayError("MODERATION_BLOCKED", "blocked");
+                    return { n: String(n) };
+                },
+                poll: () => ({ state: "succeeded", output: { url: "data:video/mp4;base64,AAAA", contentType: "video/mp4", durationSec: 5 } }),
+            }),
+        }),
+    });
+    const { ready, read } = await keyframedStory(s, [1]);
+    const [first, second] = ready.scenes[0].shots;
+    assert.equal(second.transition, "continue");
+    const started = await s.post(`/v1/stories/${ready.id}/batches`, { kind: "clip", shotIds: [first.id, second.id], notify: false });
+    assert.ok(started.ok, await started.clone().text());
+    for (let i = 0; i < 12; i++) await s.advance(5000);
+    const after = await read();
+    const batch = after.batches[0];
+    assert.deepEqual([batch.status, batch.failed], ["completed", 1], "the batch ends");
+    assert.ok(after.scenes[0].shots[1].clipAssetId, "the second shot was made from its own keyframe");
+});
+
+test("two API servers advancing the same batch start each shot once", async () => {
+    const s = setup({
+        chat: mockChat(),
+        adapters: (now) => ({ bfl: createMockAdapter({ provider: "bfl", delayMs: 500, now }), minimax: fakeAdapter("minimax", ["video"]) }),
+    });
+    const { userId, ready } = await keyframedStory(s);
+    const shotIds = ready.scenes[0].shots.slice(0, 2).map((shot) => shot.id);
+    const { store, catalog, text, jobs } = s.services;
+    const server = () => new StoryService({ store, catalog, text, jobs, moderator: { checkPrompt: async () => ({ allowed: true }) }, log: quietLog } as unknown as ConstructorParameters<typeof StoryService>[0]);
+    const before = (await store.listJobs(userId, 100)).length;
+    await store.createStoryBatch({ storyId: ready.id, userId, kind: "clip", shotIds, notify: false });
+    await Promise.all([server().advanceBatches(), server().advanceBatches()]);
+    assert.equal((await store.listJobs(userId, 100)).length - before, 2, "one job per shot");
+});
+
+test("a batch gets its turn however many older ones are still waiting for their clips", async () => {
+    const s = setup({
+        chat: mockChat(),
+        adapters: (now) => ({ bfl: createMockAdapter({ provider: "bfl", delayMs: 500, now }), minimax: fakeAdapter("minimax", ["video"]) }),
+    });
+    const { userId, ready, read } = await keyframedStory(s);
+    const [first, second] = ready.scenes[0].shots;
+    for (let i = 0; i < 50; i++) await s.services.store.createStoryBatch({ storyId: ready.id, userId, kind: "clip", shotIds: [first.id], notify: false });
+    await s.services.store.createStoryBatch({ storyId: ready.id, userId, kind: "clip", shotIds: [second.id], notify: false });
+    await s.advance(5000);
+    assert.equal((await read()).scenes[0].shots[1].clipTakes.length, 1);
+});
+
+test("a batch waiting for its clips isn't read again on every pass of the job runner", async () => {
+    const s = setup({
+        chat: mockChat(),
+        adapters: (now) => ({ bfl: createMockAdapter({ provider: "bfl", delayMs: 500, now }), minimax: fakeAdapter("minimax", ["video"]) }),
+    });
+    const { userId, ready } = await keyframedStory(s);
+    const database = s.services.database, query = database.query.bind(database);
+    let queries = 0;
+    database.query = (text, params) => { queries++; return query(text, params); };
+    const passes = async () => {
+        queries = 0;
+        for (let i = 0; i < 20; i++) await s.advance(500);
+        return queries / 20;
+    };
+    const idle = await passes();
+    for (const shot of ready.scenes[0].shots.slice(0, 3)) await s.services.store.createStoryBatch({ storyId: ready.id, userId, kind: "clip", shotIds: [shot.id], notify: false });
+    await s.advance(5000);
+    const waiting = await passes();
+    assert.ok(waiting < idle + 15, `${waiting} queries a pass, ${idle} without batches`);
 });

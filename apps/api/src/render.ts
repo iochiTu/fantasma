@@ -448,17 +448,23 @@ type Tools = { ffmpeg: string; ffprobe: string };
  * name other resources (an HLS or DASH playlist its segments, an SDP file its RTP streams), and older FFmpeg builds read a
  * file as such a format whatever its name (the API image's Debian bookworm ships FFmpeg 5.1), so a crafted "audio" upload
  * could make the server request internal addresses. Each input may only use the file protocol, which the resources it
- * opens inherit.
+ * opens inherit. And a picture above MAX_INPUT_PIXELS isn't decoded: a file's size says nothing about that (a one-color PNG
+ * of 750 KB took 1 GB of memory).
  */
-export function localInputsOnly(args: readonly string[]): string[] {
-    return args.flatMap((arg) => arg === "-i" ? ["-protocol_whitelist", "file", "-i"] : [arg]);
+export function safeInputs(args: readonly string[]): string[] {
+    return args.flatMap((arg) => arg === "-i" ? ["-protocol_whitelist", "file", "-max_pixels", String(MAX_INPUT_PIXELS), "-i"] : [arg]);
 }
 
-/** Runs a tool in `cwd`, its inputs limited to local files (localInputsOnly); rejects with the end of its error output. Aborting kills it. */
+/** 8000 × 8000: more than an 8K frame or a 50-megapixel photo. */
+const MAX_INPUT_PIXELS = 64_000_000;
+/** Previews made at once; more wait their turn, so a burst of uploads can't use up the memory. */
+const MAX_POSTERS = 2;
+
+/** Runs a tool in `cwd`, its inputs limited to local files of a sane size (safeInputs); rejects with the end of its error output. Aborting kills it. */
 function run(command: string, args: string[], { cwd, signal, stdout = false, stderr = false }: { cwd: string; signal: AbortSignal; stdout?: boolean; stderr?: boolean }): Promise<string> {
     return new Promise((resolve, reject) => {
         if (signal.aborted) return reject(new RenderError("aborted"));
-        const child = spawn(command, localInputsOnly(args), { cwd, stdio: ["ignore", stdout ? "pipe" : "ignore", "pipe"] });
+        const child = spawn(command, safeInputs(args), { cwd, stdio: ["ignore", stdout ? "pipe" : "ignore", "pipe"] });
         let out = "", err = "";
         child.stdout?.on("data", (chunk: Buffer) => { out += chunk.toString(); });
         child.stderr!.on("data", (chunk: Buffer) => { err = (err + chunk.toString()).slice(-4000); });
@@ -484,6 +490,8 @@ export class FfmpegRenderer implements Renderer {
     private readonly tools: Tools;
     private readonly font: string;
     private readonly tmpDir: string;
+    private posters = 0;
+    private readonly posterQueue: (() => void)[] = [];
 
     constructor({ ffmpeg, ffprobe, captions, maxConcurrent = 1, font = "Noto Sans CJK SC", tmpDir = os.tmpdir() }: Tools & { captions: boolean; maxConcurrent?: number; font?: string; tmpDir?: string }) {
         this.tools = { ffmpeg, ffprobe };
@@ -528,6 +536,19 @@ export class FfmpegRenderer implements Renderer {
     }
 
     async posterFrame(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<Uint8Array> {
+        // A place is handed on to the next in line, so the count only drops when no one waits.
+        if (this.posters >= MAX_POSTERS) await new Promise<void>((resolve) => this.posterQueue.push(resolve));
+        else this.posters++;
+        try {
+            return await this.makePoster(bytes, contentType, signal);
+        } finally {
+            const next = this.posterQueue.shift();
+            if (next) next();
+            else this.posters--;
+        }
+    }
+
+    private async makePoster(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<Uint8Array> {
         const dir = await mkdtemp(path.join(this.tmpDir, "fantasmai-thumb-"));
         try {
             const file = `in.${CONTENT_TYPE_EXTENSIONS[contentType] ?? "bin"}`;
@@ -609,6 +630,7 @@ export class FfmpegRenderer implements Renderer {
                 const { file, probe } = files.get(clip.assetId)!;
                 const isStill = assets.get(clip.assetId)?.kind === "image";
                 if (!probe.hasVideo || (!isStill && !probe.durationSec)) throw new RenderError(`clip ${index} has no video`);
+                if (isStill && !probe.width) throw new RenderError(`still ${index} is too large to read`);
                 const durationSec = renderClipSeconds(clip, isStill ? undefined : probe.durationSec);
                 if (durationSec === null) throw new RenderError(`still ${index} has no length`);
                 if (durationSec < 0.1) throw new RenderError(`clip ${index} is empty after trimming`);

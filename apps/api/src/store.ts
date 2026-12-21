@@ -555,6 +555,9 @@ function toApiKey(row: Row): ApiKeyRow {
 
 /** How often a key's last_used_at is written (it's for display, not auditing). */
 const KEY_TOUCH_MS = 60_000;
+const RUNNING_PAGE = 50;
+/** How long a text request's hold is kept after it expired, so the request is still charged when it ends (holdCredits). */
+const OPEN_REQUEST_MS = 24 * 60 * 60_000;
 
 function toTask(row: Row): TaskRow {
     return {
@@ -782,7 +785,9 @@ export class Store {
         return this.db.transaction(async (tx): Promise<HoldResult> => {
             await this.lockUser(tx, userId);
             const now = this.now();
-            await this.run(tx, "DELETE FROM credit_holds WHERE user_id = $1 AND expires_at <= $2", userId, now);
+            // An expired render hold can't be charged any more. A text request that is still running is charged when it ends
+            // (settleHold), so its row stays for a day, holding nothing; one that never ended (a crash) goes then.
+            await this.run(tx, "DELETE FROM credit_holds WHERE user_id = $1 AND expires_at <= CASE WHEN metadata IS NULL THEN $2::bigint ELSE $3::bigint END", userId, now - OPEN_REQUEST_MS, now);
             if (idempotencyKey) {
                 const open = await this.one(tx, "SELECT * FROM credit_holds WHERE user_id = $1 AND idempotency_key = $2", userId, idempotencyKey);
                 if (open) {
@@ -1197,10 +1202,6 @@ export class Store {
             const settled = await this.settle(tx, job, "canceled", forfeitCredits);
             return settled ? { job: settled, canceledTasks: submittedTasks } : undefined;
         });
-    }
-
-    async cancelJob(jobId: string, userId: string): Promise<JobRow | undefined> {
-        return (await this.cancelJobWithTasks(jobId, userId))?.job;
     }
 
     /** Charges for the outputs that succeeded (plus any forfeited cancel credits), releases the hold and records the final status. The job row must be locked. */
@@ -1659,8 +1660,19 @@ export class Store {
         return toStoryBatchRow(row!);
     }
 
-    async runningStoryBatches(limit = 50): Promise<StoryBatchRow[]> {
-        return (await this.all(this.db, "SELECT * FROM story_batches WHERE status = 'running' ORDER BY created_at ASC LIMIT $1", limit)).map(toStoryBatchRow);
+    /** Every running batch, oldest first, read RUNNING_PAGE at a time. */
+    async *runningStoryBatches(): AsyncGenerator<StoryBatchRow> {
+        for await (const row of this.runningBatches("story_batches")) yield toStoryBatchRow(row);
+    }
+
+    private async *runningBatches(table: "story_batches" | "short_batches"): AsyncGenerator<Row> {
+        let last: Row | undefined;
+        do {
+            const rows: Row[] = await this.all(this.db, `SELECT * FROM ${table} WHERE status = 'running' ${last ? "AND (created_at, id) > ($2, $3)" : ""} ORDER BY created_at, id LIMIT $1`,
+                RUNNING_PAGE, ...(last ? [last.created_at, last.id] : []));
+            yield* rows;
+            last = rows.length === RUNNING_PAGE ? rows.at(-1) : undefined;
+        } while (last);
     }
 
     async updateStoryBatch(id: string, patch: { completedShotIds: string[]; failedShotIds: string[]; status: StoryBatchStatus; errorCode?: ApiErrorCode }): Promise<StoryBatchRow | undefined> {
@@ -1707,8 +1719,8 @@ export class Store {
         return row ? toShortBatchRow(row) : undefined;
     }
 
-    async runningShortBatches(limit = 50): Promise<ShortBatchRow[]> {
-        return (await this.all(this.db, "SELECT * FROM short_batches WHERE status = 'running' ORDER BY created_at ASC LIMIT $1", limit)).map(toShortBatchRow);
+    async *runningShortBatches(): AsyncGenerator<ShortBatchRow> {
+        for await (const row of this.runningBatches("short_batches")) yield toShortBatchRow(row);
     }
 
     /** Saves a running batch's progress; a batch that was canceled or finished meanwhile is left as it is (undefined). */

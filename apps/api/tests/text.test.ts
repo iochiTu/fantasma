@@ -5,6 +5,7 @@ import { createMockChatProvider, type ChatProvider, type ChatRequest } from "@fa
 import { textModelsFromEnv } from "../src/catalog.ts";
 import { ApiError } from "../src/errors.ts";
 import { createChatModerator } from "../src/moderation.ts";
+import { estimatePromptTokens } from "../src/text.ts";
 import { GatewayError, quietLog, setup } from "./helpers.ts";
 
 /** A text provider that answers from a script and records every request. */
@@ -123,6 +124,46 @@ test("provider failures: before the stream a JSON error and no charge, during it
     const data = await events(await chat(midway, { stream: true }));
     assert.equal(apiErrorSchema.parse(JSON.parse(data.at(-1)!)).error.code, "PROVIDER_FAILED");
     assert.equal((await credits(midway)).balance, 99, "what was generated before the failure is charged (estimated)");
+});
+
+test("a request that outlives its hold is still charged after the user makes another one", async () => {
+    let release!: () => void;
+    let reached!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const atProvider = new Promise<void>((resolve) => { reached = resolve; });
+    const provider = fakeChat({ usage: { prompt_tokens: 10_000, completion_tokens: 2_000 } });
+    const original = provider.complete;
+    let calls = 0;
+    provider.complete = async (request, options) => {
+        if (calls++ === 0) { reached(); await gate; }
+        return original(request, options);
+    };
+    const s = setup({ chat: { openrouter: provider } });
+    const slow = chat(s, {});
+    await atProvider;
+    await s.advance(16 * 60_000);
+    assert.equal((await credits(s)).held, 0, "it no longer holds credits");
+    assert.equal((await chat(s, {})).status, 200);
+    assert.equal((await credits(s)).balance, 94);
+    release();
+    assert.equal((await slow).status, 200);
+    assert.equal((await credits(s)).balance, 88, "both are charged");
+    assert.equal(Number((await s.services.database.query("SELECT COUNT(*) AS n FROM text_requests")).rows[0].n), 2, "and both are in the usage log");
+});
+
+test("the hold counts everything a request sends, not only what isn't called an image", () => {
+    const long = "x".repeat(300_000);
+    const holdFor = (body: Record<string, unknown>) => estimatePromptTokens({ messages: [{ role: "user", content: "hi" }], ...body }).hold;
+    const user = (content: unknown) => ({ messages: [{ role: "user", content }] });
+    assert.ok(holdFor(user([{ type: "image_url", image_url: { url: `data:image/png;base64,${long}` } }])) < 2_000, "an image counts flat, whatever its size");
+    assert.ok(holdFor(user([{ type: "file", file: { file_data: `data:image/png;base64,${long}` } }])) < 2_000, "also when it is sent as a file");
+    assert.ok(holdFor(user(`data: ${long}`)) >= 100_000, "text that starts like a data link is text");
+    assert.ok(holdFor(user([{ type: "text", text: `data:${long}` }])) >= 100_000);
+    assert.ok(holdFor(user([{ type: "file", file: { file_data: `data:application/pdf;base64,${long}` } }])) >= 100_000, "a document counts by its size");
+    assert.ok(holdFor({ response_format: { type: "json_schema", json_schema: { name: "a", schema: { description: long } } } }) >= 100_000);
+    assert.ok(holdFor({ tools: [{ type: "function", function: { name: "a", parameters: { type: "image_url", description: long } } }] }) >= 100_000);
+    // Without the provider's count, a file is charged like an image, as before: its size says little about its tokens.
+    assert.ok(estimatePromptTokens(user([{ type: "file", file: { file_data: `data:application/pdf;base64,${long}` } }])).charge < 2_000);
 });
 
 test("unknown or non-text models are refused", async () => {

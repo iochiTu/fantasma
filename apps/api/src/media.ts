@@ -20,6 +20,28 @@ export async function savePreview(
     }
 }
 
+/** A response's body, or undefined once it turns out longer than `maxBytes` (it needn't say its length up front). */
+export async function readUpTo(response: Response, maxBytes: number): Promise<Uint8Array | undefined> {
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    const reader = response.body?.getReader();
+    for (let part = await reader?.read(); part && !part.done; part = await reader!.read()) {
+        total += part.value.length;
+        if (total > maxBytes) {
+            await reader!.cancel().catch(() => undefined);
+            return undefined;
+        }
+        chunks.push(part.value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.length;
+    }
+    return bytes;
+}
+
 /** Pixel size from a PNG, JPEG or WebP header, without decoding the image. */
 export function imageDimensions(bytes: Uint8Array): { width: number; height: number } | undefined {
     const info = imageInfo(bytes);

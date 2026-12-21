@@ -7,13 +7,14 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { crc32, deflateSync } from "node:zlib";
 import {
     BROWSER_RENDER_HOLD_TTL_MS, BROWSER_RENDER_PROVIDER, RENDER_MODEL_ID, apiErrorSchema, assetSchema, browserRenderSettleResponseSchema,
     assetListSchema, assetResponseSchema, browserRenderStartResponseSchema, createdApiKeySchema, generationJobResponseSchema, meResponseSchema,
     renderRequestSchema, storyResponseSchema,
     type AdminJob, type AdminOverview, type AdminPage, type AdminUsage, type AssetKind, type GenerationJob,
 } from "@fantasmai/contracts";
-import { AI_GENERATED_TAG, FfmpegRenderer, RenderError, assText, captionsToAss, crossfadeArgs, ffmpegRendererFromEnv, finalArgs, localInputsOnly, loudnessGainDb, moderationFrameTimes, parseLoudness, parseProbe, sampleFrameArgs, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
+import { AI_GENERATED_TAG, FfmpegRenderer, RenderError, assText, captionsToAss, crossfadeArgs, ffmpegRendererFromEnv, finalArgs, safeInputs, loudnessGainDb, moderationFrameTimes, parseLoudness, parseProbe, sampleFrameArgs, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
 import { createMockAdapter } from "@fantasmai/model-gateway";
 import { ApiError } from "../src/errors.ts";
 import { imageDimensions } from "../src/media.ts";
@@ -468,8 +469,8 @@ test("ffprobe output: the video track's length wins over the file's", () => {
 });
 
 test("FFmpeg and ffprobe only get local files as inputs, so a crafted upload can't make them fetch a URL", async () => {
-    assert.deepEqual(localInputsOnly(["-y", "-ss", "1", "-i", "a.mp4", "-i", "b.mp3", "out.mp4"]),
-        ["-y", "-ss", "1", "-protocol_whitelist", "file", "-i", "a.mp4", "-protocol_whitelist", "file", "-i", "b.mp3", "out.mp4"]);
+    assert.deepEqual(safeInputs(["-y", "-ss", "1", "-i", "a.mp4", "-i", "b.mp3", "out.mp4"]),
+        ["-y", "-ss", "1", "-protocol_whitelist", "file", "-max_pixels", "64000000", "-i", "a.mp4", "-protocol_whitelist", "file", "-max_pixels", "64000000", "-i", "b.mp3", "out.mp4"]);
     // Every tool the renderer runs goes through it: a stand-in ffprobe records what it was given.
     const dir = mkdtempSync(path.join(tmpdir(), "fantasmai-fake-ffprobe-"));
     try {
@@ -481,7 +482,24 @@ test("FFmpeg and ffprobe only get local files as inputs, so a crafted upload can
         assert.equal(measured?.durationSec, 1.5);
         const args = readFileSync(log, "utf8").trim().split("\n");
         const input = args.indexOf("-i");
-        assert.deepEqual(args.slice(input - 2, input + 2), ["-protocol_whitelist", "file", "-i", "in.mp3"]);
+        assert.deepEqual(args.slice(input - 4, input + 2), ["-protocol_whitelist", "file", "-max_pixels", "64000000", "-i", "in.mp3"]);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test("previews are made two at a time, and a failed one lets the next go", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "fantasmai-fake-ffmpeg-"));
+    try {
+        const log = path.join(dir, "log.txt");
+        const tool = path.join(dir, "ffmpeg");
+        writeFileSync(tool, `#!/bin/sh\necho start >> "${log}"\nsleep 0.1\necho end >> "${log}"\n[ "$(wc -c < in.png)" -gt 1 ] || exit 1\necho poster > thumb.webp\n`, { mode: 0o755 });
+        const renderer = new FfmpegRenderer({ ffmpeg: tool, ffprobe: tool, captions: false, tmpDir: dir });
+        const made = await Promise.allSettled([1, 1, 2, 2, 2, 2, 2].map((size) => renderer.posterFrame(new Uint8Array(size), "image/png", new AbortController().signal)));
+        assert.deepEqual(made.map((result) => result.status), ["rejected", "rejected", ...Array(5).fill("fulfilled")]);
+        let running = 0, most = 0;
+        for (const line of readFileSync(log, "utf8").trim().split("\n")) most = Math.max(most, running += line === "start" ? 1 : -1);
+        assert.equal(most, 2);
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
@@ -667,13 +685,34 @@ test("FFmpeg failures on bad input fail the render rather than retrying it", { s
         (error: unknown) => error instanceof RenderError && !error.retryable);
 });
 
+test("FFmpeg doesn't decode a small file that holds an enormous picture", { skip: !ffmpeg && "FFmpeg is not installed" }, async () => {
+    const chunk = (type: string, data: Buffer) => {
+        const body = Buffer.concat([Buffer.from(type), data]);
+        const out = Buffer.alloc(body.length + 8);
+        out.writeUInt32BE(data.length);
+        body.copy(out, 4);
+        out.writeUInt32BE(crc32(body), body.length + 4);
+        return out;
+    };
+    const size = 9000, header = Buffer.alloc(13);
+    header.writeUInt32BE(size, 0);
+    header.writeUInt32BE(size, 4);
+    header[8] = 1; // One bit a pixel, gray.
+    const bytes = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", deflateSync(Buffer.alloc(size * (size / 8 + 1)))), chunk("IEND", Buffer.alloc(0))]);
+    assert.ok(bytes.length < 50_000, `${bytes.length} bytes`);
+    const assets = new Map([["still", { id: "still", userId: "u", kind: "image", contentType: "image/png", storageKey: "still", bytes: bytes.length, source: "upload", parentAssetIds: [], createdAt: "" } satisfies AssetRow]]);
+    const request = renderRequestSchema.parse({ kind: "render", clips: [{ assetId: "still", durationSec: 1 }] });
+    await assert.rejects(ffmpeg!.renderer.render({ request, assets, read: async () => new Uint8Array(bytes) }, new AbortController().signal),
+        (error: unknown) => error instanceof RenderError && !error.retryable && /too large/.test(error.message));
+});
+
 test("FFmpeg refuses an input it would have to fetch from the network", { skip: !ffmpeg && "FFmpeg is not installed" }, async () => {
     const hits: string[] = [];
     const server = http.createServer((req, res) => { hits.push(req.url ?? ""); res.writeHead(404).end(); });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     try {
         const { port } = server.address() as AddressInfo;
-        const args = localInputsOnly(["-hide_banner", "-nostdin", "-loglevel", "error", "-i", `http://127.0.0.1:${port}/clip.mp4`, "-f", "null", "-"]);
+        const args = safeInputs(["-hide_banner", "-nostdin", "-loglevel", "error", "-i", `http://127.0.0.1:${port}/clip.mp4`, "-f", "null", "-"]);
         const result = await new Promise<{ code: number | null; stderr: string }>((resolve) => {
             const child = spawn("ffmpeg", args, { stdio: ["ignore", "ignore", "pipe"] });
             let stderr = "";

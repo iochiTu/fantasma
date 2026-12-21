@@ -50,17 +50,23 @@ export function postgresDatabase(pool: pg.Pool): Database {
         async transaction(fn) {
             for (let attempt = 1; ; attempt++) {
                 const client = await pool.connect();
+                // The pool only listens to idle connections. Losing this one must fail the transaction (its next query does),
+                // not the process, and the connection isn't used again.
+                let lost: Error | undefined;
+                const onError = (error: Error) => { lost = error; };
+                client.on("error", onError);
                 try {
                     await client.query("BEGIN");
                     const result = await fn(clientSql(client));
                     await client.query("COMMIT");
                     return result;
                 } catch (error) {
-                    await client.query("ROLLBACK").catch(() => undefined);
+                    await client.query("ROLLBACK").catch((failed: Error) => { lost ??= failed; });
                     if (attempt < 3 && RETRYABLE.has((error as { code?: string }).code ?? "")) continue;
                     throw error;
                 } finally {
-                    client.release();
+                    client.off("error", onError);
+                    client.release(lost);
                 }
             }
         },

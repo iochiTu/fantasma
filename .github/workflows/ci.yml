@@ -5,6 +5,10 @@ on:
     branches: ["main"]
   pull_request:
 
+# Only reads the code: a compromised dependency or test can't push or publish with this workflow's token.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true

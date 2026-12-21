@@ -333,7 +333,9 @@ test("the library lists the user's assets newest first, a page at a time", async
     assert.deepEqual(second.assets.map((asset) => asset.prompt), ["one"]);
     assert.equal(second.nextCursor, null);
     assert.equal(assetListSchema.parse(await (await s.call("/v1/assets", { user: "bob0001" })).json()).assets.length, 0);
-    assert.equal((await s.call("/v1/assets?cursor=bad")).status, 422);
+    for (const cursor of ["bad", ...["x|asset_1", "2026-13-45T00:00:00.000Z|asset_1", "1|asset_1", "2026-12-04T10:00:00.000Z|a\0b"].map((text) => Buffer.from(text).toString("base64url"))]) {
+        for (const list of ["assets", "stories", "credits", "billing/purchases"]) assert.equal((await s.call(`/v1/${list}?cursor=${cursor}`)).status, 422, `${list}: ${cursor}`);
+    }
 });
 
 test("job events stream to the signed-in user", async () => {

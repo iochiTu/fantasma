@@ -24,6 +24,7 @@ import { purchaseToContract, WebhookSignatureError } from "./billing";
 import { StoreWebhookError } from "./iap";
 import { BlobTooLargeError, EXTENSION_CONTENT_TYPES, STORAGE_KEY_PATTERN, openBlob, putStream, signFileUrl, verifyFileSignature } from "./blobs";
 import { isAllowedOrigin } from "./config";
+import { decodeCursor, decodeSeqCursor, encodeCursor } from "./cursor";
 import { ApiError, errorBody, validationError } from "./errors";
 import { i18nFor, requestLocale } from "./i18n";
 import { renderLegalPage } from "./legal";
@@ -72,14 +73,6 @@ function syncCondition(ifMatch: string | undefined, ifNoneMatch: string | undefi
 function clampLimit(value: string | undefined, fallback: number, max: number): number {
     const parsed = Number(value);
     return Number.isInteger(parsed) && parsed > 0 ? Math.min(parsed, max) : fallback;
-}
-
-const encodeCursor = (createdAt: string, id: string) => Buffer.from(`${createdAt}|${id}`).toString("base64url");
-function decodeCursor(cursor: string | undefined) {
-    if (!cursor) return undefined;
-    const [createdAt, id] = Buffer.from(cursor, "base64url").toString().split("|");
-    if (!createdAt || !id) throw new ApiError("VALIDATION_FAILED", { cursor: ["invalid"] });
-    return { createdAt, id };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -176,23 +169,20 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         c.set("user", user);
         await next();
     };
-    const rateLimit = async (c: Context<Env>, next: () => Promise<void>) => {
-        if (!config.rateLimits.enabled || c.req.path === "/v1/billing/webhook" || c.req.path === "/v1/billing/store/webhook" || c.req.path.startsWith("/v1/files/")) return next();
+    /** Counts requests against the caller's limit per minute, and refuses them once it is reached. */
+    const countRequests = (c: Context<Env>, kind: "api" | "gen", perMinute: number, count = 1) => {
         const actor = c.get("apiKeyId") ? `key:${c.get("apiKeyId")}`
             : c.get("user") ? `user:${c.get("user").id}`
                 : `ip:${c.req.header("Fly-Client-IP") ?? c.req.header("X-Forwarded-For")?.split(",")[0].trim() ?? "anon"}`;
-        const general = rateLimiter.check(`api:${actor}`, config.rateLimits.apiPerMin, 60_000);
-        if (!general.allowed) {
-            c.header("Retry-After", String(general.retryAfterSec));
-            throw new ApiError("RATE_LIMITED");
-        }
-        if (c.req.method === "POST" && (c.req.path === "/v1/generations" || c.req.path === "/v1/renders" || c.req.path === "/v1/renders/browser")) {
-            const gen = rateLimiter.check(`gen:${actor}`, config.rateLimits.generationPerMin, 60_000);
-            if (!gen.allowed) {
-                c.header("Retry-After", String(gen.retryAfterSec));
-                throw new ApiError("RATE_LIMITED");
-            }
-        }
+        const { allowed, retryAfterSec } = rateLimiter.check(`${kind}:${actor}`, perMinute, 60_000, count);
+        if (allowed) return;
+        c.header("Retry-After", String(retryAfterSec));
+        throw new ApiError("RATE_LIMITED");
+    };
+    const rateLimit = async (c: Context<Env>, next: () => Promise<void>) => {
+        if (!config.rateLimits.enabled || c.req.path === "/v1/billing/webhook" || c.req.path === "/v1/billing/store/webhook" || c.req.path.startsWith("/v1/files/")) return next();
+        countRequests(c, "api", config.rateLimits.apiPerMin);
+        if (c.req.method === "POST" && (c.req.path === "/v1/generations" || c.req.path === "/v1/renders" || c.req.path === "/v1/renders/browser")) countRequests(c, "gen", config.rateLimits.generationPerMin);
         await next();
     };
     app.use("/v1/*", authenticate, rateLimit);
@@ -306,7 +296,16 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
         await server.connect(transport);
         try {
-            return await transport.handleRequest(c.req.raw);
+            const text = await c.req.text();
+            let parsedBody: unknown;
+            try {
+                parsedBody = JSON.parse(text);
+            } catch {
+                // Left undefined: the transport reads the text itself and answers with JSON-RPC's own parse error.
+            }
+            // One request may carry a batch of calls; each counts, as if sent on its own.
+            if (config.rateLimits.enabled && Array.isArray(parsedBody) && parsedBody.length > 1) countRequests(c, "api", config.rateLimits.apiPerMin, parsedBody.length - 1);
+            return await transport.handleRequest(new Request(c.req.url, { method: "POST", headers: c.req.raw.headers, body: text }), { parsedBody });
         } finally {
             void server.close();
         }
@@ -356,14 +355,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     app.get("/v1/credits", async (c) => {
         const user = c.get("user");
         const limit = clampLimit(c.req.query("limit"), 50, 200);
-        const rawCursor = c.req.query("cursor");
-        let cursor: { createdAt: string; seq: number } | undefined;
-        if (rawCursor) {
-            const decoded = decodeCursor(rawCursor);
-            const seq = decoded ? Number(decoded.id) : NaN;
-            if (!decoded || !Number.isInteger(seq) || seq < 0) throw new ApiError("VALIDATION_FAILED", { cursor: ["invalid"] });
-            cursor = { createdAt: decoded.createdAt, seq };
-        }
+        const cursor = decodeSeqCursor(c.req.query("cursor"));
         const { entries, hasMore } = await store.creditEntriesPage(user.id, { limit, cursor });
         const last = hasMore ? entries[entries.length - 1] : undefined;
         return c.json({
@@ -445,9 +437,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
             return c.json({ purchases: (await store.purchasesSince(user.id, since)).map(purchaseToContract) });
         }
         const limit = clampLimit(c.req.query("limit"), 20, 50);
-        const rawCursor = c.req.query("cursor");
-        const cursor = decodeCursor(rawCursor);
-        if (rawCursor && !cursor) throw new ApiError("VALIDATION_FAILED", { cursor: ["invalid"] });
+        const cursor = decodeCursor(c.req.query("cursor"));
         const rows = await store.listPurchases(user.id, { cursor, limit: limit + 1 });
         const hasMore = rows.length > limit;
         const page = hasMore ? rows.slice(0, limit) : rows;

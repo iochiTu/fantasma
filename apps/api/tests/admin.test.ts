@@ -7,7 +7,7 @@ import {
 } from "@fantasmai/contracts";
 import type { ChatProvider } from "@fantasmai/model-gateway";
 import { SpendMonitor } from "../src/spend.ts";
-import { setup } from "./helpers.ts";
+import { fakeAdapter, setup } from "./helpers.ts";
 
 /** A text provider that always reports the same usage. */
 const fakeChat = (usage: { prompt_tokens: number; completion_tokens: number; cost?: number } = { prompt_tokens: 1_000, completion_tokens: 200 }): ChatProvider => ({
@@ -185,6 +185,34 @@ test("staff read the job log with task errors and cancel a running job", async (
     const system = await get<AdminSystem>(s, "/v1/admin/system");
     assert.equal(system.queue.queuedJobs + system.queue.runningJobs, 0);
     assert.ok(system.models.some((model) => model.id === "flux-2-pro" && model.enabled));
+});
+
+test("stopping someone's jobs also stops them at the provider: staff cancel, suspension, account deletion", async () => {
+    const stopped: unknown[] = [];
+    const s = setup({
+        config: { admins: ["dev:boss0001"], signupCredits: 1_000, maxVideoCancelsPerDay: 0 },
+        adapters: () => ({ minimax: { ...fakeAdapter("minimax", ["video"]), async cancel(handle: unknown) { stopped.push(handle); } } }),
+    });
+    const start = async () => {
+        const res = await s.post("/v1/generations", { kind: "video", modelId: "minimax-h3", prompt: "slow push in", durationSec: 6, resolution: "768p" });
+        assert.equal(res.status, 202, await res.clone().text());
+        await s.advance();
+        return generationJobResponseSchema.parse(await res.json()).job;
+    };
+    const alice = await userId(s, "alice01");
+    const first = await start();
+    assert.equal((await send(s, "POST", `/v1/admin/jobs/${first.id}/cancel`, {})).status, 200);
+    assert.deepEqual(stopped, [{ n: "0" }]);
+    assert.equal((await s.services.store.getJob(first.id))!.chargedCredits, 0, "the user's own daily limit on canceled videos isn't used up by staff");
+
+    await start();
+    assert.equal((await send(s, "POST", `/v1/admin/users/${alice}/suspend`, { reason: "Spam" })).status, 200);
+    assert.deepEqual(stopped, [{ n: "0" }, { n: "1" }]);
+    assert.equal((await send(s, "POST", `/v1/admin/users/${alice}/unsuspend`, {})).status, 200);
+
+    await start();
+    assert.equal((await s.call("/v1/me", { method: "DELETE", body: JSON.stringify({ confirm: true }) })).status, 200);
+    assert.deepEqual(stopped, [{ n: "0" }, { n: "1" }, { n: "2" }]);
 });
 
 test("admins turn a configured model off and on, and new requests follow at once", async () => {
