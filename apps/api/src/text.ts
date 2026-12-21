@@ -53,12 +53,18 @@ export const chatCompletionRequestSchema = z.object({
 
 /** Tokens an image in a message counts as, for the hold. Providers charge roughly this for a large image. */
 const IMAGE_TOKENS = 1_600;
+/** Content parts that carry a file other than an image. */
+const FILE_PARTS = new Set(["file", "input_audio", "video_url"]);
 /** A request that outlives this stops holding credits, even if its charge never gets written. */
 const HOLD_TTL_MS = 15 * 60_000;
 
-/** Upper estimate of prompt tokens: ASCII at 3 chars/token, non-ASCII (CJK/emoji) at 1 char/token, images flat. */
-export function estimatePromptTokens(body: Json): number {
-    let ascii = 0, nonAscii = 0, images = 0;
+/**
+ * Upper estimate of prompt tokens: ASCII at 3 chars/token, non-ASCII (CJK/emoji) at 1 char/token, a message's images
+ * flat. Its other files (documents, sound) count by their size in `hold`, so the credits held cover a long one, and like
+ * an image in `charge`, which stands in for the provider's count when there is none: a file's size says little about it.
+ */
+export function estimatePromptTokens(body: Json): { hold: number; charge: number } {
+    let ascii = 0, nonAscii = 0, images = 0, files = 0, fileCharacters = 0;
     const countString = (text: string) => {
         for (let i = 0; i < text.length; i++) {
             if (text.charCodeAt(i) > 0x7f) nonAscii++;
@@ -66,19 +72,33 @@ export function estimatePromptTokens(body: Json): number {
         }
     };
     const visit = (value: unknown): void => {
-        if (typeof value === "string") {
-            if (value.startsWith("data:")) images++;
-            else countString(value);
-        } else if (Array.isArray(value)) value.forEach(visit);
+        if (typeof value === "string") countString(value);
+        else if (Array.isArray(value)) value.forEach(visit);
         else if (value && typeof value === "object") {
-            const object = value as Json;
-            if (object.type === "image_url") { images++; return; }
-            Object.values(object).forEach(visit);
+            for (const [key, item] of Object.entries(value)) {
+                countString(key);
+                visit(item);
+            }
         }
     };
-    visit(body.messages);
+    for (const message of Array.isArray(body.messages) ? body.messages as Json[] : []) {
+        const { content, ...rest } = message;
+        visit(rest);
+        for (const part of Array.isArray(content) ? content : [content]) {
+            const type = part && typeof part === "object" ? (part as Json).type : undefined;
+            // Some clients send a picture as a file.
+            const picture = type === "file" && String(((part as Json).file as Json | undefined)?.file_data).startsWith("data:image/");
+            if (type === "image_url" || picture) images++;
+            else if (FILE_PARTS.has(String(type))) {
+                files++;
+                fileCharacters += JSON.stringify(part).length;
+            } else visit(part);
+        }
+    }
     visit(body.tools);
-    return Math.ceil(ascii / 3) + nonAscii + images * IMAGE_TOKENS;
+    visit(body.response_format);
+    const text = Math.ceil(ascii / 3) + nonAscii + images * IMAGE_TOKENS;
+    return { hold: text + Math.max(files * IMAGE_TOKENS, Math.ceil(fileCharacters / 3)), charge: text + files * IMAGE_TOKENS };
 }
 
 /** Output written so far, for charging when the provider didn't report usage (or the request stopped early). */
@@ -101,6 +121,7 @@ export type PreparedChat = {
     provider: ChatProvider;
     request: ChatRequest;
     holdId: string;
+    /** Prompt tokens to charge when the provider reports none. */
     promptEstimate: number;
     /** When the request started (ms), for the usage log. */
     startedAt: number;
@@ -129,8 +150,8 @@ export class TextService {
 
         const cap = model.maxOutputTokens ?? 4_096;
         const maxTokens = Math.min(body.max_completion_tokens ?? body.max_tokens ?? cap, cap);
-        const promptEstimate = estimatePromptTokens(body);
-        const hold = textCredits(model, { promptTokens: promptEstimate, completionTokens: maxTokens });
+        const promptTokens = estimatePromptTokens(body);
+        const hold = textCredits(model, { promptTokens: promptTokens.hold, completionTokens: maxTokens });
         if (hold === null) throw new ApiError("MODEL_UNAVAILABLE");
         const held = await store.holdCredits({ userId: user.id, credits: hold, maxActive: config.maxActiveTextPerUser, ttlMs: HOLD_TTL_MS, apiKeyId });
         if (!held.ok) throw new ApiError(held.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS" : held.reason === "key_limit" ? "API_KEY_LIMIT_REACHED" : "RATE_LIMITED");
@@ -139,7 +160,7 @@ export class TextService {
         // OpenAI's reasoning models only take max_completion_tokens; everyone else knows max_tokens.
         const limitField = model.provider === "openai" || body.max_completion_tokens !== undefined ? "max_completion_tokens" : "max_tokens";
         const request: ChatRequest = { ...rest, model: model.providerModel, [limitField]: maxTokens, user: user.id };
-        return { userId: user.id, model, provider, request, holdId: held.holdId, promptEstimate, startedAt: this.now(), apiKeyId };
+        return { userId: user.id, model, provider, request, holdId: held.holdId, promptEstimate: promptTokens.charge, startedAt: this.now(), apiKeyId };
     }
 
     /** Releases an unused credit hold (e.g. when prompt moderation rejects the request before calling the model). */

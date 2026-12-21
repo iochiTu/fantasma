@@ -259,13 +259,46 @@ function notify() {
     listeners.forEach((listener) => listener());
 }
 
+/** Changes of this tab that aren't stored yet, counted by project: what is stored is older, so it doesn't replace them. */
+const unsaved = new Map<string, number>();
+
 async function reloadFromDb() {
     const db = await openDb();
     const rows = await done(db.transaction(STORE).objectStore(STORE).getAll() as IDBRequest<ShortProject[]>);
+    const kept = [...unsaved.keys()].map((id) => [id, cache.get(id)] as const);
     cache.clear();
     for (const row of rows) cache.set(row.id, row);
+    for (const [id, project] of kept) {
+        if (project) cache.set(id, project);
+        else cache.delete(id);
+    }
     hydrated = true;
     notify();
+}
+
+/** Projects other tabs changed, until they are read again ("all" from a tab that didn't say which). */
+const changedElsewhere = new Set<string>();
+
+/** Reads what other tabs changed, once this tab's own writes are through; changes heard meanwhile share one read. */
+function catchUp(id: string | undefined) {
+    const waiting = changedElsewhere.size > 0;
+    changedElsewhere.add(id ?? "all");
+    if (waiting) return;
+    const read = async () => {
+        const ids = [...changedElsewhere];
+        changedElsewhere.clear();
+        if (!hydrated || ids.includes("all")) return reloadFromDb();
+        const store = (await openDb()).transaction(STORE).objectStore(STORE);
+        const rows = await Promise.all(ids.map((one) => done(store.get(one) as IDBRequest<ShortProject | undefined>)));
+        ids.forEach((one, index) => {
+            const row = rows[index];
+            if (unsaved.has(one)) return;
+            if (row) cache.set(one, row);
+            else cache.delete(one);
+        });
+        notify();
+    };
+    writeChain = writeChain.then(read, read).catch((error: unknown) => console.error("[shorts] another tab's change couldn't be read", error));
 }
 
 function ensureHydrated(): Promise<void> {
@@ -279,16 +312,20 @@ function ensureHydrated(): Promise<void> {
 function ensureChannel() {
     if (!channel && typeof BroadcastChannel !== "undefined") {
         channel = new BroadcastChannel(CHANNEL);
-        channel.onmessage = () => {
-            void reloadFromDb();
-        };
+        channel.onmessage = (event: MessageEvent<{ id?: string } | undefined>) => catchUp(event.data?.id);
     }
     return channel;
 }
 
-function persistWrite(task: () => Promise<void>) {
-    writeChain = writeChain.then(task, task).then(() => {
-        ensureChannel()?.postMessage({ updatedAt: Date.now() });
+function persistWrite(id: string, task: () => Promise<void>) {
+    unsaved.set(id, (unsaved.get(id) ?? 0) + 1);
+    const written = writeChain.then(task, task).finally(() => {
+        const left = unsaved.get(id)! - 1;
+        if (left) unsaved.set(id, left);
+        else unsaved.delete(id);
+    });
+    writeChain = written.then(() => {
+        ensureChannel()?.postMessage({ id });
     });
     return writeChain;
 }
@@ -308,7 +345,7 @@ export async function saveShortProject(project: ShortProject): Promise<ShortProj
     const next: ShortProject = { ...project, updatedAt: new Date().toISOString() };
     cache.set(next.id, next);
     notify();
-    await persistWrite(async () => {
+    await persistWrite(next.id, async () => {
         const db = await openDb();
         const tx = db.transaction(STORE, "readwrite");
         tx.objectStore(STORE).put(next);
@@ -334,7 +371,7 @@ export async function patchShortProject(id: string, updater: (current: ShortProj
     const next: ShortProject = { ...candidate, updatedAt: new Date().toISOString() };
     cache.set(id, next);
     notify();
-    await persistWrite(async () => {
+    await persistWrite(id, async () => {
         const db = await openDb();
         const tx = db.transaction(STORE, "readwrite");
         tx.objectStore(STORE).put(next);
@@ -348,7 +385,7 @@ export async function deleteShortProject(id: string): Promise<boolean> {
     if (!cache.has(id)) return false;
     cache.delete(id);
     notify();
-    await persistWrite(async () => {
+    await persistWrite(id, async () => {
         const db = await openDb();
         const tx = db.transaction(STORE, "readwrite");
         tx.objectStore(STORE).delete(id);

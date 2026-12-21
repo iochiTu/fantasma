@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
@@ -9,7 +11,7 @@ import {
 import { createMockAdapter, createMockChatProvider } from "@fantasmai/model-gateway";
 import type { Renderer } from "../src/render.ts";
 import { KEY_ROUTES, apiKeyMayUse } from "../src/agents.ts";
-import { fetchPublicUrl, isBlockedAddress } from "../src/remote.ts";
+import { fetchPublicUrl, getOnce, isBlockedAddress } from "../src/remote.ts";
 import { fakeAdapter, setup, type Setup } from "./helpers.ts";
 
 /** A PNG signature and IHDR header: enough to be recognized and measured. */
@@ -201,6 +203,39 @@ test("URL imports refuse private and local addresses", async () => {
             return true;
         });
     }
+});
+
+test("each message of an MCP batch counts toward the rate limit", async () => {
+    const s = setup({ config: { rateLimits: { enabled: true, apiPerMin: 10, generationPerMin: 10, maxSsePerUser: 5 } } });
+    const { secret } = createdApiKeySchema.parse(await (await s.post("/v1/api-keys", { name: "Claude" })).json());
+    const send = (body: unknown) => s.app.request("/mcp", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" } });
+    const list = (id: number) => ({ jsonrpc: "2.0", id, method: "tools/list", params: {} });
+    const batch = await send([1, 2, 3, 4].map(list));
+    assert.equal(batch.status, 200, await batch.clone().text());
+    assert.equal(((await batch.json()) as unknown[]).length, 4);
+    assert.equal((await send("not json")).status, 400);
+    assert.equal((await send([1, 2, 3, 4, 5, 6].map(list))).status, 429, "4 + 1 + 6 is over 10");
+    assert.equal((await send(list(1))).status, 200, "a single one still fits");
+});
+
+test("a URL import that breaks off or redirects nowhere is the URL's fault, not a server error", async () => {
+    const server = createServer((req, res) => {
+        if (req.url === "/redirect") return void res.writeHead(302, { Location: "/next" }).end();
+        if (req.url === "/nowhere") return void res.writeHead(302, { Location: "https://exa mple:99999/" }).end();
+        if (req.url === "/file") return void res.end("bytes");
+        res.writeHead(200, { "Content-Length": "100" });
+        res.write("only the start", () => { if (req.url === "/broken") res.destroy(); });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const at = (path: string) => new URL(path, `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+    const issue = (path: string, ms = 5_000) => getOnce(at(path), 1024, AbortSignal.timeout(ms)).then(() => "ok", (err: { fields?: Record<string, string[]> }) => err.fields?.url?.[0]);
+    assert.equal(await issue("/broken"), "unreachable");
+    assert.equal(await issue("/slow", 100), "timeout");
+    assert.equal(await issue("/nowhere"), "invalid_redirect");
+    assert.equal((await getOnce(at("/redirect"), 1024, AbortSignal.timeout(5_000))).redirect?.pathname, "/next");
+    assert.equal(Buffer.from((await getOnce(at("/file"), 1024, AbortSignal.timeout(5_000))).bytes!).toString(), "bytes");
+    server.closeAllConnections();
+    server.close();
 });
 
 test("the OpenAPI document describes the agent routes and needs no sign-in", async () => {

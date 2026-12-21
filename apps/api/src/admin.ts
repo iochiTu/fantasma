@@ -12,6 +12,7 @@ import { bodyLimit } from "hono/body-limit";
 import { LocalBlobStore, S3BlobStore } from "./blobs";
 import { baseBlobStore } from "./cleanup";
 import type { ApiConfig } from "./config";
+import { decodeCursor, decodeSeqCursor, encodeCursor } from "./cursor";
 import type { Database, Row, Sql } from "./db";
 import { ApiError } from "./errors";
 import { feedStatusSql, saveFeedItem, toAdminFeedItem } from "./feed";
@@ -61,13 +62,7 @@ function decodeSeq(cursor: string | undefined): number | undefined {
     if (!Number.isSafeInteger(value) || value <= 0) throw new ApiError("VALIDATION_FAILED", { cursor: ["invalid"] });
     return value;
 }
-const pairCursor = (createdAt: unknown, id: unknown) => Buffer.from(`${time(createdAt)}|${String(id)}`).toString("base64url");
-function decodePair(cursor: string | undefined): { createdAt: string; id: string } | undefined {
-    if (!cursor) return undefined;
-    const [createdAt, id] = Buffer.from(cursor, "base64url").toString().split("|");
-    if (!createdAt || !id || Number.isNaN(Date.parse(createdAt))) throw new ApiError("VALIDATION_FAILED", { cursor: ["invalid"] });
-    return { createdAt, id };
-}
+const pairCursor = (createdAt: unknown, id: unknown) => encodeCursor(time(createdAt), String(id));
 
 /** A log's date filter: whole days ("2026-12-14") in the staff member's time zone, either end optional. */
 export type Period = { from?: string; to?: string; timeZone: string };
@@ -340,7 +335,7 @@ export class AdminStore {
             const [emails, ids] = this.builtIns();
             where.raw(this.staffSql(where.param(emails), where.param(ids)));
         } else if (status !== undefined) throw new ApiError("VALIDATION_FAILED", { status: ["invalid"] });
-        const after = decodePair(cursor);
+        const after = decodeCursor(cursor);
         if (after) where.raw(`(u.created_at, u.id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
         const rows = await this.all(this.db, `SELECT u.* FROM users u ${where} ORDER BY u.created_at DESC, u.id DESC LIMIT ${where.param(limit + 1)}`, where.params);
         const page = await this.withStats(rows.slice(0, limit));
@@ -439,7 +434,7 @@ export class AdminStore {
 
     async purchases(filter: { sandbox?: boolean; userId?: string; status?: string; period?: Period; cursor?: string; limit: number }): Promise<AdminPage<AdminPurchase>> {
         const where = new Where().add("p.sandbox = ?", filter.sandbox).add("p.user_id = ?", filter.userId).add("p.status = ?", filter.status).period("p.created_at", filter.period);
-        const after = decodePair(filter.cursor);
+        const after = decodeCursor(filter.cursor);
         if (after) where.raw(`(p.created_at, p.id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
         const rows = await this.all(this.db, `SELECT p.*, u.email AS user_email FROM purchases p JOIN users u ON u.id = p.user_id ${where}
             ORDER BY p.created_at DESC, p.id DESC LIMIT ${where.param(filter.limit + 1)}`, where.params);
@@ -457,7 +452,7 @@ export class AdminStore {
 
     async reports(filter: { userId?: string; reason?: string; status?: string; period?: Period; cursor?: string; limit: number }, sign: Signer): Promise<AdminPage<AdminReport>> {
         const where = new Where().add("r.status = ?", filter.status).add("r.reason = ?", filter.reason).add("r.user_id = ?", filter.userId).period("r.created_at", filter.period);
-        const after = decodePair(filter.cursor);
+        const after = decodeCursor(filter.cursor);
         if (after) where.raw(`(r.created_at, r.id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
         const rows = await this.all(this.db, `SELECT r.*, u.email AS user_email, a.kind AS asset_kind, a.storage_key AS asset_key, a.user_id AS asset_owner, owner.email AS owner_email, j.charged_credits
             FROM content_reports r JOIN users u ON u.id = r.user_id LEFT JOIN assets a ON a.id = r.asset_id
@@ -511,7 +506,7 @@ export class AdminStore {
     /** Everything staff published or scheduled, by publish time. */
     async feed(filter: { status?: AdminFeedStatus; id?: string; cursor?: string; limit: number }): Promise<AdminPage<AdminFeedItem>> {
         const where = new Where([iso(this.now())]).add("f.id = ?", filter.id).add(`${feedStatusSql("$1")} = ?`, filter.status);
-        const after = decodePair(filter.cursor);
+        const after = decodeCursor(filter.cursor);
         if (after) where.raw(`(f.publish_at, f.id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
         const rows = await this.all(this.db, `SELECT f.*, ${feedStatusSql("$1")} AS status, u.email AS created_by_email FROM feed_items f JOIN users u ON u.id = f.created_by
             ${where} ORDER BY f.publish_at DESC, f.id DESC LIMIT ${where.param(filter.limit + 1)}`, where.params);
@@ -637,7 +632,7 @@ function oneOf<T extends string>(values: readonly T[], value: string | undefined
 const body = async (c: Context<AdminEnv>) => c.req.json().catch(() => ({}));
 
 export function registerAdminRoutes(app: Hono<any>, services: Services, signerFor: (c: Context<any>) => Signer) {
-    const { config, store, catalog, events, assets, billing, storeBilling, blobs, now, database, providers, providerSettings } = services;
+    const { config, store, catalog, jobs, assets, billing, storeBilling, blobs, now, database, providers, providerSettings } = services;
     const admin = new AdminStore(database, now, config);
     const routes = app as Hono<AdminEnv>;
 
@@ -694,10 +689,7 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
     });
 
     routes.get("/v1/admin/users/:id/ledger", async (c) => {
-        const after = decodePair(c.req.query("cursor"));
-        const { entries, hasMore } = await store.creditEntriesPage(c.req.param("id"), {
-            limit: pageLimit(c), cursor: after && { createdAt: after.createdAt, seq: Number(after.id) },
-        });
+        const { entries, hasMore } = await store.creditEntriesPage(c.req.param("id"), { limit: pageLimit(c), cursor: decodeSeqCursor(c.req.query("cursor")) });
         const { rows } = await database.query("SELECT target_id, details->>'note' AS note FROM admin_actions WHERE action IN ('credits.adjust','report.refund') AND target_id = ANY($1::text[])", [entries.map((e) => e.id)]);
         const notes = new Map(rows.map((r) => [r.target_id, r.note]));
         const last = entries.at(-1);
@@ -707,7 +699,7 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
     routes.get("/v1/admin/users/:id/items", async (c) => {
         const stories = oneOf(["assets", "stories"], c.req.query("kind"), "kind") === "stories";
         const where = new Where().add("user_id = ?", c.req.param("id"));
-        const after = decodePair(c.req.query("cursor"));
+        const after = decodeCursor(c.req.query("cursor"));
         if (after) where.raw(`(created_at, id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
         const limit = pageLimit(c);
         const { rows } = await database.query(`SELECT id, created_at, ${stories ? "title AS label FROM stories" : "kind AS label, job_id FROM assets"}
@@ -750,8 +742,7 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
         let canceled = 0;
         if (input.cancelJobs) {
             for (const jobId of await store.openJobIds(user.id)) {
-                const job = await store.cancelJob(jobId, user.id);
-                if (job) { events.publish(user.id, job.id); canceled++; }
+                if (await jobs.stop(jobId, user.id)) canceled++;
             }
         }
         return c.json({ ok: true, canceledJobs: canceled });
@@ -803,10 +794,9 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
         need(c, "cancel_jobs");
         const found = await store.getJob(c.req.param("id"));
         if (!found) throw new ApiError("NOT_FOUND");
-        const job = await store.cancelJob(found.id, found.userId);
+        const job = await jobs.stop(found.id, found.userId);
         if (!job) throw new ApiError("NOT_FOUND");
         if (found.status === "queued" || found.status === "running") {
-            events.publish(found.userId, job.id);
             await admin.recordAction(c.get("user").id, "job.cancel", { userId: found.userId, id: found.id }, { modelId: found.modelId });
         }
         return c.json({ status: job.status });

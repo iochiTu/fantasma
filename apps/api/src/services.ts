@@ -146,7 +146,7 @@ export function createServices({ config, database, adapters, providers, chat, te
     const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
     const assets = new AssetService({ moderator, store, blobs, cleanup, fetchRemote, renderer, config, now, log });
     const deviceRenders = new DeviceRenderUploads({ store, blobs, cleanup, renderer, moderator, config });
-    const account = new AccountService({ store, cleanup, events, identities, log });
+    const account = new AccountService({ store, cleanup, jobs, identities, log });
     const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
     return { config, database, store, blobs, cleanup, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, billing, storeBilling: iap, assets, deviceRenders, account, push, auth, now };
 }

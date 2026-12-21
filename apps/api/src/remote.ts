@@ -57,21 +57,28 @@ function invalid(issue: string): ApiError {
     return new ApiError("VALIDATION_FAILED", { url: [issue] });
 }
 
-function getOnce(url: URL, maxBytes: number, signal: AbortSignal): Promise<{ redirect?: string; bytes?: Uint8Array }> {
+/** One request, without following a redirect. Anything that goes wrong is the URL's fault, so it always fails as `invalid`. */
+export function getOnce(url: URL, maxBytes: number, signal: AbortSignal): Promise<{ redirect?: URL; bytes?: Uint8Array }> {
     return new Promise((resolve, reject) => {
+        const fail = (error: Error & { code?: string }) => {
+            if (error instanceof BlockedAddressError || error.code === "EBLOCKED") return reject(invalid("blocked_address"));
+            reject(invalid(signal.aborted ? "timeout" : "unreachable"));
+        };
         const client = url.protocol === "https:" ? https : http;
         const request = client.get(url, {
             lookup: safeLookup,
             signal,
             headers: { "User-Agent": "Fantasmai/1.0 (+asset import)", Accept: "image/*, audio/*" },
         }, (response) => {
+            response.on("error", fail);
             const status = response.statusCode ?? 0;
             if (status >= 300 && status < 400 && response.headers.location) {
-                response.resume();
-                return resolve({ redirect: response.headers.location });
+                response.destroy();
+                if (!URL.canParse(response.headers.location, url)) return reject(invalid("invalid_redirect"));
+                return resolve({ redirect: new URL(response.headers.location, url) });
             }
             if (status !== 200) {
-                response.resume();
+                response.destroy();
                 return reject(invalid(`http_${status}`));
             }
             const declared = Number(response.headers["content-length"]);
@@ -91,13 +98,8 @@ function getOnce(url: URL, maxBytes: number, signal: AbortSignal): Promise<{ red
                 chunks.push(chunk);
             });
             response.on("end", () => resolve({ bytes: new Uint8Array(Buffer.concat(chunks)) }));
-            response.on("error", reject);
         });
-        request.on("error", (error: Error & { code?: string }) => {
-            if (error instanceof BlockedAddressError || error.code === "EBLOCKED") return reject(invalid("blocked_address"));
-            if (signal.aborted) return reject(invalid("timeout"));
-            reject(invalid("unreachable"));
-        });
+        request.on("error", fail);
     });
 }
 
@@ -118,7 +120,7 @@ export const fetchPublicUrl: RemoteFetcher = async (input, { maxBytes }) => {
         if (isIP(host) && isBlockedAddress(host)) throw invalid("blocked_address");
         const result = await getOnce(url, maxBytes, signal);
         if (result.bytes) return result.bytes;
-        url = new URL(result.redirect!, url);
+        url = result.redirect!;
     }
     throw invalid("too_many_redirects");
 };

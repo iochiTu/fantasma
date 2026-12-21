@@ -11,7 +11,7 @@ import { DEVICE_WAIT_MS, type DeviceRenderJobs } from "./device-jobs";
 import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
 import type { PushService } from "./push";
-import { decodeDataUri, imageDimensions, savePreview, toDataUri } from "./media";
+import { decodeDataUri, imageDimensions, readUpTo, savePreview, toDataUri } from "./media";
 import { RenderError, moderationFrameTimes, type Probe, type RenderedVideo, type Renderer } from "./render";
 import type { AssetRow, JobRow, NewJob, Store, TakeTarget, TaskRow, UserRow } from "./store";
 
@@ -266,10 +266,15 @@ export class JobService {
         }, options, place === "device" ? DEVICE_WAIT_MS : undefined);
     }
 
-    /** Cancels a job, enforces the daily video cancel cap, and notifies remote providers best-effort. */
+    /** The user stops their own job, within their daily limit of canceled videos. */
     async cancel(jobId: string, userId: string): Promise<JobRow | undefined> {
-        const { store, catalog, config, events } = this.deps;
-        const result = await store.cancelJobWithTasks(jobId, userId, { maxVideoCancelsPerDay: config.maxVideoCancelsPerDay });
+        return this.stop(jobId, userId, { maxVideoCancelsPerDay: this.deps.config.maxVideoCancelsPerDay });
+    }
+
+    /** Stops a job, whoever decided it (staff, or the account is going away), and tells its providers, best effort: they bill us for what they finish. */
+    async stop(jobId: string, userId: string, limits: { maxVideoCancelsPerDay?: number } = {}): Promise<JobRow | undefined> {
+        const { store, catalog, events } = this.deps;
+        const result = await store.cancelJobWithTasks(jobId, userId, limits);
         if (!result) return undefined;
         events.publish(userId, result.job.id);
         for (const task of result.canceledTasks) {
@@ -326,6 +331,9 @@ export class JobService {
     }
 }
 
+/** A pass reads every running batch's story, so it isn't made on every step: a finished job advances its batch at once anyway. */
+const BATCH_PASS_MS = 3000;
+
 /**
  * Moves jobs forward: submits queued tasks (within each provider's concurrency limit), polls running
  * ones, copies finished outputs into storage, and settles credits. All state is in the database, so a
@@ -345,6 +353,7 @@ export class JobRunner {
     /** Renders running on this server, by task id. */
     private readonly renders = new Map<string, { jobId: string; controller: AbortController; done: Promise<void> }>();
     private batchHook?: () => Promise<void>;
+    private nextBatchPass = 0;
 
     constructor(private readonly deps: JobDeps & { moderator?: Moderator; fetch: FetchLike; log: Pick<Console, "info" | "error">; push?: Pick<PushService, "jobFinished" | "checkReceipts">; devices: Pick<DeviceRenderJobs, "watch"> }) {
         // A canceled render stops at once rather than at its next heartbeat. (Other servers' cancels arrive by heartbeat.)
@@ -373,7 +382,7 @@ export class JobRunner {
         this.timer.unref();
     }
 
-    /** Registers a callback invoked on ticks and job completions to advance server-side story batches. */
+    /** Registers a callback that advances server-side batches: when a job finishes here, and every BATCH_PASS_MS for the rest. */
     setBatchAdvancer(hook: () => Promise<void>) {
         this.batchHook = hook;
     }
@@ -451,7 +460,10 @@ export class JobRunner {
         let dispatched = 0;
         // Keys and provider order staff change in the admin portal reach this server's runner too (at most every few seconds).
         await catalog.refresh().catch((error) => this.deps.log.error("[jobs] could not reread the providers", error));
-        if (this.batchHook) await this.batchHook().catch((error) => this.deps.log.error("[jobs] story batch step failed", error));
+        if (this.batchHook && now() >= this.nextBatchPass) {
+            this.nextBatchPass = now() + BATCH_PASS_MS;
+            await this.batchHook().catch((error) => this.deps.log.error("[jobs] story batch step failed", error));
+        }
         if (this.deps.push?.checkReceipts) void this.deps.push.checkReceipts(now()).catch(() => undefined);
         for (const job of await store.overdueJobs(now())) {
             const finished = await store.expireJob(job.id);
@@ -690,8 +702,8 @@ export class JobRunner {
         // 403/404 usually means the signed URL expired; polling again returns a fresh one.
         if (!response.ok) throw new GatewayError("PROVIDER_FAILED", `download HTTP ${response.status}`, { retryable: response.status >= 500 || response.status === 403 || response.status === 404 });
         if (Number(response.headers.get("content-length") ?? 0) > MAX_DOWNLOAD_BYTES) throw new GatewayError("PROVIDER_FAILED", "output too large", { retryable: false });
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        if (bytes.length > MAX_DOWNLOAD_BYTES) throw new GatewayError("PROVIDER_FAILED", "output too large", { retryable: false });
+        const bytes = await readUpTo(response, MAX_DOWNLOAD_BYTES);
+        if (!bytes) throw new GatewayError("PROVIDER_FAILED", "output too large", { retryable: false });
         const header = response.headers.get("content-type")?.split(";")[0].trim() ?? "";
         return { bytes, contentType: CONTENT_TYPE_EXTENSIONS[header] ? header : fallbackType };
     }

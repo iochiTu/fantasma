@@ -1,13 +1,13 @@
 import type { ContentReportRequest } from "@fantasmai/contracts";
 import type { IdentityAdmin } from "./auth";
 import type { BlobCleanup } from "./cleanup";
-import type { JobEvents } from "./events";
+import type { JobService } from "./jobs";
 import type { ContentReportRow, Store, UserRow } from "./store";
 
 type AccountDeps = {
     store: Store;
     cleanup: Pick<BlobCleanup, "removeNow">;
-    events: JobEvents;
+    jobs: Pick<JobService, "stop">;
     /** Deletes the sign-in at the identity provider; null with the dev sign-in or without SUPABASE_SECRET_KEY. */
     identities: IdentityAdmin | null;
     log: Pick<Console, "info" | "error">;
@@ -24,11 +24,8 @@ export class AccountService {
      * recorded for removal in that transaction: any that can't be removed now are retried by the cleanup sweep.
      */
     async delete(user: UserRow): Promise<void> {
-        const { store, cleanup, events, identities, log } = this.deps;
-        for (const jobId of await store.openJobIds(user.id)) {
-            const job = await store.cancelJob(jobId, user.id);
-            if (job) events.publish(user.id, job.id);
-        }
+        const { store, cleanup, jobs, identities, log } = this.deps;
+        for (const jobId of await store.openJobIds(user.id)) await jobs.stop(jobId, user.id);
         const { storageKeys } = await store.deleteAccount(user.id);
         if (identities) {
             await identities.deleteIdentity(user.externalId).catch((error: unknown) => log.error("[api] account deleted, but its sign-in wasn't", { userId: user.id, error }));

@@ -158,7 +158,7 @@ export class ShortBatchService {
         this.advancing = (async () => {
             do {
                 this.advanceAgain = false;
-                for (const batch of await this.deps.store.runningShortBatches()) {
+                for await (const batch of this.deps.store.runningShortBatches()) {
                     await this.advanceBatch(batch).catch((error) => this.deps.log?.error("[shorts] batch advance failed", { batchId: batch.id, error }));
                 }
             } while (this.advanceAgain);
