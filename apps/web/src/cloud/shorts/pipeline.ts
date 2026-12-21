@@ -32,6 +32,7 @@ import {
     mcpCancelGeneration, mcpDraftShort, mcpGenerateImage, mcpGenerateSpeech, mcpGenerateVideo, mcpGetGeneration,
     mcpRenderVideo, mcpUploadAudio,
 } from "./mcp-client";
+import { runPaidJob } from "./paid-jobs";
 import { resolveStyleHint, scriptProblem, shotCharacters, shotSeconds, shotVisualPrompt, shotVoiceId, voiceForShot, type ScriptProblem } from "./script";
 import { recordShotMedia } from "./shot-takes";
 import {
@@ -244,6 +245,8 @@ function isAbortError(error: unknown, signal: AbortSignal): boolean {
     return signal.aborted || (error instanceof DOMException && error.name === "AbortError") || (error instanceof Error && error.name === "AbortError");
 }
 
+const cancelCloudJob = (jobId: string) => void mcpCancelGeneration(jobId).catch(() => undefined);
+
 async function waitCloudJob(jobId: string, signal: AbortSignal): Promise<GenerationJob> {
     for (;;) {
         let job: GenerationJob;
@@ -251,9 +254,7 @@ async function waitCloudJob(jobId: string, signal: AbortSignal): Promise<Generat
             signal.throwIfAborted();
             ({ job } = await mcpGetGeneration(jobId, WAIT_SEC, signal));
         } catch (error) {
-            if (isAbortError(error, signal)) {
-                void mcpCancelGeneration(jobId).catch(() => undefined);
-            }
+            if (isAbortError(error, signal)) cancelCloudJob(jobId);
             throw error;
         }
         if (isFinishedStatus(job.status)) {
@@ -262,6 +263,15 @@ async function waitCloudJob(jobId: string, signal: AbortSignal): Promise<Generat
             return job;
         }
     }
+}
+
+/** A finished job's file, or its error. */
+function resultOf({ job, saved }: Awaited<ReturnType<typeof runPaidJob>>, kind: "image" | "video" | "audio", failed: "PROVIDER_FAILED" | "RENDER_FAILED" = "PROVIDER_FAILED") {
+    const result = job.status === "succeeded" ? job.results.find((asset) => asset.kind === kind) : undefined;
+    if (result) return result;
+    saved();
+    const code = job.errorCode ?? failed;
+    throw new CloudApiError(code, t(`errors:${code}`));
 }
 
 async function fetchBlob(url: string, signal: AbortSignal): Promise<Blob> {
@@ -360,9 +370,16 @@ async function videoBlob(result: Awaited<ReturnType<typeof waitForVideoGeneratio
         : resolved.input instanceof Blob ? resolved.input : readMediaBlob(undefined, resolved.input, { signal });
 }
 
+/**
+ * `saved` in the answer: call it once the result is stored, so asking again makes a new one (runPaidJob).
+ * `target`: the shot or character it is for. `madeFrom`: where a frame cut out for this try came from, which has a new id each time.
+ */
 async function runVisual(
     project: ShortProject,
-    visual: { kind: "image" | "video"; prompt: string; refs: string[]; firstFrame?: string; durationSec?: number; speaking?: boolean },
+    visual: {
+        target: string; kind: "image" | "video"; prompt: string; refs: string[]; firstFrame?: string; durationSec?: number; speaking?: boolean;
+        madeFrom?: { id: string; source: string };
+    },
     plan: ReturnType<typeof cloudVisual>,
     signal: AbortSignal,
     onJob?: (jobId: string) => Promise<unknown>,
@@ -373,6 +390,7 @@ async function runVisual(
     let height: number | undefined;
     let durationSec = kind === "video" ? visual.durationSec : undefined;
     let serverAssetId: string | undefined;
+    let saved = () => {};
 
     if (isShortsOwnKey()) {
         await Promise.all([callScriptsReady, channelWrites.flush()]);
@@ -412,43 +430,49 @@ async function runVisual(
     } else {
         if (!plan) throw new CloudApiError("MODEL_UNAVAILABLE", t("errors:MODEL_UNAVAILABLE"), 503);
         const { request } = plan;
-        const referenceAssetIds: string[] = [];
-        for (const id of refs) {
-            signal.throwIfAborted();
-            referenceAssetIds.push(await uploadTemporary(await uploadableImage(await readFile(id, signal))));
-        }
-        const firstFrameAssetId = firstFrame
-            ? await uploadTemporary(await uploadableImage(await readFile(firstFrame, signal)))
-            : undefined;
-        signal.throwIfAborted();
-        const input = {
-            prompt, modelId: request.modelId, aspectRatio: request.aspectRatio,
-            ...(refs.length ? { referenceAssetIds } : {}),
-            idempotencyKey: crypto.randomUUID(),
-        };
-        const started = request.kind === "image"
-            ? await mcpGenerateImage({ ...input, count: request.count }, signal)
-            : await mcpGenerateVideo({
-                ...input, firstFrameAssetId,
-                durationSec: request.durationSec,
-                resolution: request.resolution,
-                generateAudio: request.generateAudio,
-            }, signal);
-
-        void refreshCredits();
-        void refreshActiveJobs();
-        await onJob?.(started.job.id);
-        const finished = await waitCloudJob(started.job.id, signal);
-        const result = finished.status === "succeeded" ? finished.results.find((asset) => asset.kind === kind) : undefined;
-        if (!result) throw new CloudApiError(finished.errorCode ?? "PROVIDER_FAILED", t(`errors:${finished.errorCode ?? "PROVIDER_FAILED"}`));
+        const source = (id?: string) => (id && id === visual.madeFrom?.id ? visual.madeFrom.source : id);
+        const paid = await runPaidJob({
+            request: [project.id, visual.target, { ...request, prompt, referenceAssetIds: refs.map(source), firstFrameAssetId: source(firstFrame) }],
+            prepare: async () => {
+                const referenceAssetIds: string[] = [];
+                for (const id of refs) {
+                    signal.throwIfAborted();
+                    referenceAssetIds.push(await uploadTemporary(await uploadableImage(await readFile(id, signal))));
+                }
+                return {
+                    prompt, modelId: request.modelId, aspectRatio: request.aspectRatio,
+                    ...(refs.length ? { referenceAssetIds } : {}),
+                    ...(request.kind === "image" ? { count: request.count } : {
+                        firstFrameAssetId: firstFrame ? await uploadTemporary(await uploadableImage(await readFile(firstFrame, signal))) : undefined,
+                        durationSec: request.durationSec,
+                        resolution: request.resolution,
+                        generateAudio: request.generateAudio,
+                    }),
+                };
+            },
+            start: async (input) => (await (request.kind === "image" ? mcpGenerateImage(input) : mcpGenerateVideo(input))).job,
+            wait: async (job) => {
+                void refreshCredits();
+                void refreshActiveJobs();
+                await onJob?.(job.id);
+                return waitCloudJob(job.id, signal);
+            },
+            cancel: cancelCloudJob,
+            signal,
+        });
+        saved = paid.saved;
+        const result = resultOf(paid, kind);
         blob = await fetchBlob(result.url, signal);
         width = result.width;
         height = result.height;
         durationSec = result.durationSec ?? durationSec;
         serverAssetId = result.id;
     }
-    return { blob, width, height, durationSec, serverAssetId };
+    return { blob, width, height, durationSec, serverAssetId, saved };
 }
+
+/** Names a frame by the clip and moment it was cut from (the end when left out). */
+const frameSource = (videoId: string, atSec?: number) => `${videoId}@${atSec ?? "end"}`;
 
 /** A continuation is an editable shot. The source clip, including its out point, stays intact. */
 export async function extendShortClip(project: ShortProject, source: ShortProjectShot, prompt: string, seconds: number, signal: AbortSignal) {
@@ -461,12 +485,16 @@ export async function extendShortClip(project: ShortProject, source: ShortProjec
         prompt, crossfade: false, approvedFrame: { assetId: frameId, durationSec: seconds },
     });
     const plan = isShortsOwnKey() ? null : cloudVisual(project, shot, "animate", cloudShortModels(project));
-    const result = await runVisual(project, { ...visualInput(project, shot, "animate"), durationSec: seconds }, plan, signal);
+    const result = await runVisual(project, {
+        ...visualInput(project, shot, "animate"), durationSec: seconds, target: `${source.id}:extend`,
+        madeFrom: { id: frameId, source: frameSource(source.localAssetId!, source.clipTrim?.endSec) },
+    }, plan, signal);
     signal.throwIfAborted();
     const id = await saveFile(result.blob, {
         kind: "video", title, width: result.width, height: result.height,
         metadata: { shortId: project.id, shotId: shot.id, continuedFrom: source.localAssetId },
     });
+    result.saved();
     return recordShotMedia(shot, {
         ...shot, localAssetId: id, serverAssetId: result.serverAssetId, visualStatus: "done",
         durationSec: fileDurationSec(libraryAsset(id)) ?? result.durationSec ?? seconds,
@@ -606,8 +634,9 @@ export async function editShortVisual(
     }
     const title = project.title || t("workbench:cloud.shorts.defaultTitle");
     let sourceFrameId = shot.localAssetId;
+    const frameAtSec = input.frameAtSec ?? shot.clipTrim?.startSec ?? 0;
     if (shot.visualKind === "video") {
-        const frame = await videoFrameAt(shot.localAssetId, input.frameAtSec ?? shot.clipTrim?.startSec ?? 0);
+        const frame = await videoFrameAt(shot.localAssetId, frameAtSec);
         signal.throwIfAborted();
         sourceFrameId = await saveFile(frame, {
             kind: "image",
@@ -629,7 +658,10 @@ export async function editShortVisual(
             count: 1 as const,
         },
     } : null;
-    const result = await runVisual(project, { kind: "image", prompt: plan.prompt, refs }, cloudPlan, signal);
+    const result = await runVisual(project, {
+        kind: "image", prompt: plan.prompt, refs, target: `${shot.id}:edit`,
+        ...(shot.visualKind === "video" ? { madeFrom: { id: sourceFrameId, source: frameSource(shot.localAssetId, frameAtSec) } } : {}),
+    }, cloudPlan, signal);
     signal.throwIfAborted();
     const assetId = await saveFile(result.blob, {
         kind: "image",
@@ -639,6 +671,7 @@ export async function editShortVisual(
         height: result.height,
         metadata: { shortId: project.id, shotId: shot.id, editedFrom: shot.localAssetId, editMode: input.mode },
     });
+    result.saved();
     return { assetId, serverAssetId: result.serverAssetId, width: result.width, height: result.height, prompt: plan.prompt, sourceFrameId };
 }
 
@@ -658,7 +691,7 @@ export async function animateEditedShortFrame(
     };
     const visual = visualInput(project, tempShot, "animate");
     const plan = isShortsOwnKey() ? null : cloudVisual(project, tempShot, "animate", cloudShortModels(project));
-    const result = await runVisual(project, { ...visual, durationSec: seconds }, plan, signal);
+    const result = await runVisual(project, { ...visual, durationSec: seconds, target: `${shot.id}:edit` }, plan, signal);
     signal.throwIfAborted();
     const assetId = await saveFile(result.blob, {
         kind: "video",
@@ -669,6 +702,7 @@ export async function animateEditedShortFrame(
         durationSec: result.durationSec,
         metadata: { shortId: project.id, shotId: shot.id, animatedFromEdit: edited.assetId },
     });
+    result.saved();
     return {
         assetId,
         serverAssetId: result.serverAssetId,
@@ -700,14 +734,16 @@ export function planCharacterSheet(project: ShortProject, member: ShortCharacter
             await whenFilesLoaded();
             signal.throwIfAborted();
             if (refs.some((id) => libraryAsset(id)?.kind !== "image")) throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
-            const result = await runVisual(settings, { kind: "image", prompt, refs }, model ? { model, request } : null, signal);
+            const result = await runVisual(settings, { kind: "image", prompt, refs, target: member.id }, model ? { model, request } : null, signal);
             signal.throwIfAborted();
-            return saveFile(result.blob, {
+            const assetId = await saveFile(result.blob, {
                 kind: "image", width: result.width, height: result.height,
                 title: `${member.name} · ${t("workbench:cloud.stories.files.character")}`,
                 source: t("workbench:cloud.shorts.source"),
                 metadata: { shortId: project.id, characterId: member.id },
             });
+            result.saved();
+            return assetId;
         },
     };
 }
@@ -729,6 +765,7 @@ export async function generateShotVisual(
     }
 
     let overrideFirstFrame: string | undefined;
+    let madeFrom: { id: string; source: string } | undefined;
     if (action === "generate" && shotContinuesPrev(project, shot)) {
         const prevShot = project.shots[shotIndex - 1];
         if (prevShot?.localAssetId) {
@@ -744,6 +781,7 @@ export async function generateShotVisual(
                     source: t("workbench:cloud.shorts.source"),
                     metadata: { shortId: projectId, continuedFrom: prevShot.localAssetId },
                 });
+                madeFrom = { id: overrideFirstFrame, source: frameSource(prevShot.localAssetId, prevShot.clipTrim?.endSec) };
             } else if (prevAsset?.kind === "image") {
                 overrideFirstFrame = prevShot.localAssetId;
             }
@@ -767,8 +805,8 @@ export async function generateShotVisual(
 
     try {
         const plan = ownKey ? null : cloudVisual(project, shot, action, cloudShortModels(project), overrideFirstFrame);
-        const { blob, width, height, durationSec, serverAssetId } = await runVisual(
-            project, { kind, prompt, refs, firstFrame, durationSec: shot.durationSec, speaking }, plan, signal,
+        const { blob, width, height, durationSec, serverAssetId, saved } = await runVisual(
+            project, { target: shotId, kind, prompt, refs, firstFrame, durationSec: shot.durationSec, speaking, madeFrom }, plan, signal,
             (visualJobId) => patchShortProject(projectId, (current) => updateShotInProject(current, shotId, { visualJobId })),
         );
         const assetId = await saveFile(blob, {
@@ -790,6 +828,7 @@ export async function generateShotVisual(
             visualError: undefined,
             visualJobId: undefined,
         }, prompt));
+        saved();
         return updated ?? project;
     } catch (error) {
         const canceled = isAbortError(error, signal);
@@ -832,6 +871,7 @@ export async function generateShotVoice(
         let blob: Blob;
         let durationSec: number | undefined;
         let serverAssetId: string | undefined;
+        let saved = () => {};
 
         if (ownKey) {
             await Promise.all([callScriptsReady, channelWrites.flush()]);
@@ -850,19 +890,22 @@ export async function generateShotVoice(
             blob = result instanceof Blob ? result : await readMediaBlob(undefined, result, { signal });
         } else {
             const model = requireModel(cloudShortModels(project).speech);
-            const started = await mcpGenerateSpeech({
-                text,
-                voice: voiceUsed.voice,
-                language: voiceUsed.language,
-                modelId: model.id,
-                idempotencyKey: crypto.randomUUID(),
-            }, signal);
-            void refreshCredits();
-            void refreshActiveJobs();
-            await patchShortProject(projectId, (current) => updateShotInProject(current, shotId, { voiceJobId: started.job.id }));
-            const finished = await waitCloudJob(started.job.id, signal);
-            const result = finished.status === "succeeded" ? finished.results.find((asset) => asset.kind === "audio") : undefined;
-            if (!result) throw new CloudApiError(finished.errorCode ?? "PROVIDER_FAILED", t(`errors:${finished.errorCode ?? "PROVIDER_FAILED"}`));
+            const line = { text, voice: voiceUsed.voice, language: voiceUsed.language, modelId: model.id };
+            const paid = await runPaidJob({
+                request: [projectId, `${shotId}:voice`, line],
+                prepare: async () => line,
+                start: async (input) => (await mcpGenerateSpeech(input)).job,
+                wait: async (job) => {
+                    void refreshCredits();
+                    void refreshActiveJobs();
+                    await patchShortProject(projectId, (current) => updateShotInProject(current, shotId, { voiceJobId: job.id }));
+                    return waitCloudJob(job.id, signal);
+                },
+                cancel: cancelCloudJob,
+                signal,
+            });
+            saved = paid.saved;
+            const result = resultOf(paid, "audio");
             blob = await fetchBlob(result.url, signal);
             durationSec = result.durationSec;
             serverAssetId = result.id;
@@ -886,6 +929,7 @@ export async function generateShotVoice(
             voiceError: undefined,
             voiceJobId: undefined,
         }));
+        saved();
         return updated ?? project;
     } catch (error) {
         const canceled = isAbortError(error, signal);
@@ -1022,14 +1066,10 @@ export async function renderProjectVideo(
     if (!readyShots.length) throw new Error(t("workbench:cloud.shorts.errors.noVisuals"));
     const watermark = project.branding?.watermark?.trim() || undefined;
     const hasOutro = Boolean(project.branding?.outroEnabled && clips.length < RENDER_LIMITS.clips);
-    const outro = hasOutro
-        ? await renderOutroCardBlob({
-            aspectRatio,
-            resolution,
-            title: project.branding?.outroTitle?.trim() || defaultOutroTitle(project),
-            subtitle: project.branding?.outroSubtitle?.trim() || watermark,
-        })
+    const outroText = hasOutro
+        ? { title: project.branding?.outroTitle?.trim() || defaultOutroTitle(project), subtitle: project.branding?.outroSubtitle?.trim() || watermark }
         : undefined;
+    const outro = outroText && await renderOutroCardBlob({ aspectRatio, resolution, ...outroText });
     const renderClipsList = outro
         ? [...clips, { assetId: OUTRO_ASSET_ID, durationSec: OUTRO_DURATION_SEC, motion: "none" as const, crossfade: true }]
         : clips;
@@ -1182,41 +1222,47 @@ export async function renderProjectVideo(
         serverAudio.set(id, uploaded.asset.id);
         return uploaded.asset.id;
     }
-    const serverMusicAssetId = request.music && await uploadAudio(request.music.assetId);
-    const serverCues: AudioCue[] = [];
-    for (const cue of audioCues) serverCues.push({ ...cue, assetId: await uploadAudio(cue.assetId) });
+    const paid = await runPaidJob({
+        request: [projectId, "render", request, outroText],
+        prepare: async () => {
+            const serverMusicAssetId = request.music && await uploadAudio(request.music.assetId);
+            const serverCues: AudioCue[] = [];
+            for (const cue of audioCues) serverCues.push({ ...cue, assetId: await uploadAudio(cue.assetId) });
 
-    const serverClips = clips.map((clip, index) => ({
-        ...clip,
-        assetId: readyShots[index]!.serverAssetId!,
-        voiceAssetId: clip.voiceAssetId ? readyShots[index]!.voiceServerAssetId : undefined,
-    }));
-    if (outro) {
-        const serverOutroId = await uploadTemporary(await uploadableImage(outro.blob));
-        serverClips.push({ assetId: serverOutroId, durationSec: OUTRO_DURATION_SEC, motion: "none" as const, crossfade: true, voiceAssetId: undefined });
-    }
-
-    const started = await mcpRenderVideo({
-        clips: serverClips,
-        audioCues: serverCues,
-        title,
-        aspectRatio,
-        frameMode,
-        resolution,
-        captions,
-        ...(project.captionsEnabled ? { captionStyle: project.captionStyle } : {}),
-        ...(watermark ? { watermark } : {}),
-        ...(serverMusicAssetId && request.music ? { music: { ...request.music, assetId: serverMusicAssetId } } : {}),
-        clipAudio: !project.voiceoverEnabled || project.shots.some(shotSpeaksNatively),
-        renderOn: "server",
-        idempotencyKey: crypto.randomUUID(),
-    }, signal);
-    void refreshCredits();
-    void refreshActiveJobs();
-
-    const finished = await waitCloudJob(started.job.id, signal);
-    const result = finished.status === "succeeded" ? finished.results.find((asset) => asset.kind === "video") : undefined;
-    if (!result) throw new CloudApiError(finished.errorCode ?? "RENDER_FAILED", t(`errors:${finished.errorCode ?? "RENDER_FAILED"}`));
+            const serverClips = clips.map((clip, index) => ({
+                ...clip,
+                assetId: readyShots[index]!.serverAssetId!,
+                voiceAssetId: clip.voiceAssetId ? readyShots[index]!.voiceServerAssetId : undefined,
+            }));
+            if (outro) {
+                const serverOutroId = await uploadTemporary(await uploadableImage(outro.blob));
+                serverClips.push({ assetId: serverOutroId, durationSec: OUTRO_DURATION_SEC, motion: "none" as const, crossfade: true, voiceAssetId: undefined });
+            }
+            return {
+                clips: serverClips,
+                audioCues: serverCues,
+                title,
+                aspectRatio,
+                frameMode,
+                resolution,
+                captions,
+                ...(project.captionsEnabled ? { captionStyle: project.captionStyle } : {}),
+                ...(watermark ? { watermark } : {}),
+                ...(serverMusicAssetId && request.music ? { music: { ...request.music, assetId: serverMusicAssetId } } : {}),
+                clipAudio: !project.voiceoverEnabled || project.shots.some(shotSpeaksNatively),
+                renderOn: "server" as const,
+            };
+        },
+        start: async (input) => (await mcpRenderVideo(input)).job,
+        wait: (job) => {
+            void refreshCredits();
+            void refreshActiveJobs();
+            return waitCloudJob(job.id, signal);
+        },
+        cancel: cancelCloudJob,
+        signal,
+    });
+    const result = resultOf(paid, "video", "RENDER_FAILED");
     const blob = await fetchBlob(result.url, signal);
     const assetId = await saveFile(blob, {
         kind: "video",
@@ -1225,7 +1271,7 @@ export async function renderProjectVideo(
         width: result.width,
         height: result.height,
         durationSec: result.durationSec,
-        metadata: { shortId: projectId, jobId: finished.id, aspectRatio, frameMode },
+        metadata: { shortId: projectId, jobId: paid.job.id, aspectRatio, frameMode },
     });
     const size = renderSize(aspectRatio, resolution);
     const record: ShortRenderRecord = {
@@ -1245,6 +1291,7 @@ export async function renderProjectVideo(
         ...current,
         renders: [record, ...current.renders],
     }));
+    paid.saved();
     return { project: updated ?? project, record };
 }
 

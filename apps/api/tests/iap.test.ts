@@ -167,4 +167,7 @@ test("sandbox allowlist permits designated review accounts while refusing genera
     assert.equal((await s.services.store.balance(reviewer.id)).balance, 500);
     await deliver(s, event({ app_user_id: reviewer.id, transaction_id: "sb-allowed", type: "REFUND_REVERSED" }));
     assert.equal((await s.services.store.balance(reviewer.id)).balance, 500, "idempotent reversal");
+    // The store may still refund it for good.
+    await deliver(s, event({ app_user_id: reviewer.id, transaction_id: "sb-allowed", type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT" }));
+    assert.equal((await s.services.store.balance(reviewer.id)).balance, 0);
 });

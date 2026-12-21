@@ -35,7 +35,8 @@ export type BillingResponse = z.infer<typeof billingResponseSchema>;
 /**
  * pending: checkout started, not paid yet (or a slower payment method is still clearing).
  * paid: the credits were added. expired: checkout was abandoned. failed: the payment didn't go through.
- * refunded: the store refunded it and its credits were taken back.
+ * refunded: the payment went back (refunds, or a dispute) and all its credits were taken back. After a partial refund it stays
+ * paid, with refundedCredits.
  */
 export const PURCHASE_STATUSES = ["pending", "paid", "expired", "failed", "refunded"] as const;
 export const purchaseStatusSchema = z.enum(PURCHASE_STATUSES);
@@ -50,6 +51,8 @@ export const purchaseSchema = z.object({
     createdAt: z.string(),
     paidAt: z.string().optional(),
     refundedAt: z.string().optional(),
+    /** Credits taken back so far, in proportion to the money. Left out when there are none. */
+    refundedCredits: z.number().int().positive().optional(),
 });
 export type Purchase = z.infer<typeof purchaseSchema>;
 

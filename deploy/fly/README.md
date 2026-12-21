@@ -176,8 +176,9 @@ the provider's cost: about 1 credit per US$0.01, with margin.
 
 Stripe webhook, in test mode: Workbench → Webhooks → Create an event destination → Your account, payload format
 **Snapshot** (not Thin: the API reads the Checkout Session from the event), events `checkout.session.completed`,
-`checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`,
-destination type Webhook endpoint, URL `https://fantasmai-api-staging.fly.dev/v1/billing/webhook`. Its settings page
+`checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`,
+`charge.refunded`, `charge.dispute.created` and `charge.dispute.closed` (without the last three, refunds and disputes in
+Stripe leave the credits as they are; a restricted key must be able to read disputes), destination type Webhook endpoint, URL `https://fantasmai-api-staging.fly.dev/v1/billing/webhook`. Its settings page
 shows the signing secret (Reveal secret, `whsec_…`): that is `STRIPE_WEBHOOK_SECRET`.
 
 New Stripe accounts have Managed Payments on: Stripe is the merchant of record and handles sales tax, so every

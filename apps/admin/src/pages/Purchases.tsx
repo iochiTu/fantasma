@@ -61,13 +61,19 @@ export function PurchasesPage() {
                                 </td>
                                 <td><UserLink id={purchase.userId} email={purchase.userEmail} /></td>
                                 <td><code>{purchase.packId}</code></td>
-                                <td className="num">{format.n(purchase.credits)}</td>
+                                <td className="num">{format.n(purchase.credits)}
+                                    {purchase.refundedCredits ? <div className="muted">{format.n(-purchase.refundedCredits)}</div> : null}
+                                </td>
                                 <td className="num">{format.money(purchase.amount, purchase.currency)}</td>
                                 <td className="muted">{purchase.provider}<div><code>{purchase.transactionId}</code></div></td>
                                 <td>
                                     <Badge tone={STATUS_TONE[purchase.status]}>{t(`purchases.status.${purchase.status}` as "purchases.status.paid", { defaultValue: purchase.status })}</Badge>
                                     {purchase.refundable && me.permissions.includes("refund") && <ConfirmAction label={t("ops.refund")}
-                                        detail={t("ops.refundInfo", { amount: format.money(purchase.amount, purchase.currency), id: purchase.transactionId, credits: format.n(purchase.credits) })}
+                                        detail={t("ops.refundInfo", {
+                                            // What a partial refund left of it.
+                                            amount: format.money(Math.round(purchase.amount * (1 - (purchase.refundedCredits ?? 0) / purchase.credits)), purchase.currency),
+                                            id: purchase.transactionId, credits: format.n(purchase.credits - (purchase.refundedCredits ?? 0)),
+                                        })}
                                         run={async () => {
                                             const result = await api<{ status: string }>(`/v1/admin/purchases/${purchase.id}/refund`, { method: "POST" });
                                             setPending(result.status === "pending" ? purchase.transactionId : undefined);

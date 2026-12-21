@@ -146,7 +146,7 @@ export class AdminStore {
                 (SELECT COALESCE(SUM(credits), 0) FROM purchases WHERE paid_at >= $1 AND paid_at <= $2 AND status IN ('paid', 'refunded') AND NOT sandbox) AS paid_credits,
                 (SELECT COUNT(*) FROM purchases WHERE refunded_at >= $1 AND refunded_at <= $2 AND NOT sandbox) AS refunded,
                 (SELECT COALESCE(SUM(delta), 0) FROM credit_entries WHERE created_at >= $1 AND created_at <= $2 AND delta > 0
-                    AND reason IN ('signup_grant', 'referral_bonus', 'referral_reward', 'adjustment')) AS granted,
+                    AND purchase_id IS NULL AND reason IN ('signup_grant', 'referral_bonus', 'referral_reward', 'adjustment')) AS granted,
                 (SELECT COUNT(*) FROM users WHERE deleted_at IS NULL AND created_at >= $3 AND created_at <= $4) AS p_signups,
                 (SELECT COUNT(DISTINCT user_id) FROM (SELECT user_id FROM jobs WHERE created_at >= $3 AND created_at <= $4
                     UNION SELECT user_id FROM text_requests WHERE created_at >= $3 AND created_at <= $4) used) AS p_active,
@@ -159,7 +159,8 @@ export class AdminStore {
                 (SELECT COALESCE(SUM(provider_cost_microusd), 0) FROM jobs WHERE created_at >= $3 AND created_at <= $4)
                     + (SELECT COALESCE(SUM(provider_cost_microusd), 0) FROM text_requests WHERE created_at >= $3 AND created_at <= $4) AS p_cost`,
                 [from, to, previous.from, previous.to, emails, ids]),
-            this.all(this.db, `SELECT currency, SUM(amount) AS amount FROM purchases
+            // Less what partial refunds sent back.
+            this.all(this.db, `SELECT currency, SUM(ROUND(amount * (1 - LEAST(credits, refunded_credits + disputed_credits)::numeric / credits))) AS amount FROM purchases
                 WHERE paid_at >= $1 AND paid_at <= $2 AND status = 'paid' AND NOT sandbox GROUP BY currency ORDER BY currency`, [from, to]),
             this.all(this.db, `SELECT ${label("created_at")} AS b, COUNT(*) AS n, COUNT(*) FILTER (WHERE status = 'failed') AS failed,
                     COUNT(*) FILTER (WHERE status = 'succeeded') AS succeeded, COUNT(*) FILTER (WHERE status = 'canceled') AS canceled,
@@ -444,7 +445,8 @@ export class AdminStore {
             items: page.map((row): AdminPurchase => ({
                 id: String(row.id), userId: String(row.user_id), userEmail: opt(row.user_email), packId: String(row.pack_id), credits: num(row.credits),
                 amount: num(row.amount), currency: String(row.currency), provider: String(row.provider), status: String(row.status), sandbox: Boolean(row.sandbox),
-                createdAt: time(row.created_at), paidAt: optTime(row.paid_at), refundedAt: optTime(row.refunded_at), transactionId: opt(row.transaction_id ?? row.payment_intent_id ?? row.checkout_id), refundable: Boolean(row.payment_intent_id && row.status === "paid"),
+                createdAt: time(row.created_at), paidAt: optTime(row.paid_at), refundedAt: optTime(row.refunded_at),
+                refundedCredits: Math.min(num(row.credits), num(row.refunded_credits) + num(row.disputed_credits)) || undefined, transactionId: opt(row.transaction_id ?? row.payment_intent_id ?? row.checkout_id), refundable: Boolean(row.payment_intent_id && row.status === "paid"),
             })),
             nextCursor: rows.length > filter.limit && last ? pairCursor(last.created_at, last.id) : null,
         };
@@ -831,7 +833,7 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
         };
         if (wantsCsv(c)) {
             const items = await allPages((cursor, limit) => admin.purchases({ ...filter, cursor, limit }));
-            return csvResponse(c, "purchases", ["id", "createdAt", "paidAt", "refundedAt", "userId", "packId", "credits", "amount", "currency", "provider",
+            return csvResponse(c, "purchases", ["id", "createdAt", "paidAt", "refundedAt", "userId", "packId", "credits", "refundedCredits", "amount", "currency", "provider",
                 "status", "sandbox", "transactionId"], items);
         }
         const page = await admin.purchases({ ...filter, cursor: c.req.query("cursor"), limit: pageLimit(c) });

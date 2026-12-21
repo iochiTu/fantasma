@@ -146,6 +146,8 @@ export type AdminPurchase = {
     createdAt: string;
     paidAt?: string;
     refundedAt?: string;
+    /** Credits taken back so far (a partial refund leaves the purchase paid). */
+    refundedCredits?: number;
     transactionId?: string;
     refundable?: boolean;
 };

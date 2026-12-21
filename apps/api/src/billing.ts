@@ -18,14 +18,14 @@ export type CheckoutState = {
     id: string;
     /** Our purchase id, as given when the checkout was created. */
     purchaseId?: string;
-    /** Stripe PaymentIntent id, stored to match later charge.refunded / charge.dispute.created webhooks. */
+    /** Stripe PaymentIntent id, stored to match later refund and dispute webhooks. */
     paymentIntentId?: string;
     status: "open" | "complete" | "expired";
     paid: boolean;
     /** A delayed payment method (e.g. a bank debit) reported that the payment failed. */
     failed?: boolean;
-    /** A paid charge was refunded or disputed; take the purchase's credits back once. */
-    refunded?: boolean;
+    /** Money of a paid purchase went back: the share of the payment (0 to 1) refunded so far, or held by a dispute (0: it was won). */
+    returned?: { by: "refund" | "dispute"; share: number };
 };
 
 export type CheckoutInput = {
@@ -69,6 +69,12 @@ const CREDIT_PACK_TAX_CODE = "txcd_10105001";
 
 /** Checkout Session events that change a purchase. */
 const CHECKOUT_EVENTS = new Set(["checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed", "checkout.session.expired"]);
+
+/** A dispute that ended with the money back with us. */
+const DISPUTE_WON = new Set<Stripe.Dispute.Status>(["won", "warning_closed"]);
+
+/** `part` of `whole` as a share from 0 to 1; all of it when that can't be told. */
+const shareOf = (part: number, whole: number) => (whole > 0 && part >= 0 ? Math.min(1, part / whole) : 1);
 
 const paymentIntentIdOf = (value: unknown): string | undefined => typeof value === "string" ? value : (value && typeof value === "object" && typeof (value as { id?: unknown }).id === "string" ? (value as { id: string }).id : undefined);
 
@@ -127,24 +133,29 @@ export function stripePayments({ secretKey, webhookSecret, fetch }: { secretKey:
             if (event.type === "charge.refunded") {
                 const charge = event.data.object as Stripe.Charge;
                 if (!charge.refunded && !(charge.amount_refunded > 0)) return null;
+                // Compared with the charge, not the pack's price: tax may be on top, and the buyer may have paid in another currency.
+                const share = charge.refunded ? 1 : shareOf(charge.amount_refunded, charge.amount);
                 return {
                     id: charge.id,
                     purchaseId: charge.metadata?.purchase_id || undefined,
                     paymentIntentId: paymentIntentIdOf(charge.payment_intent),
                     status: "complete",
                     paid: false,
-                    refunded: true,
+                    returned: { by: "refund", share },
                 };
             }
-            if (event.type === "charge.dispute.created") {
-                const dispute = event.data.object as Stripe.Dispute;
+            if (event.type === "charge.dispute.created" || event.type === "charge.dispute.closed") {
+                // Read again rather than taken from the event: events may arrive out of order, and only the charge says what was paid.
+                const dispute = await stripe.disputes.retrieve((event.data.object as Stripe.Dispute).id, { expand: ["charge"] });
+                const charge = typeof dispute.charge === "string" ? undefined : dispute.charge;
+                const share = charge?.currency === dispute.currency ? shareOf(dispute.amount, charge.amount) : 1;
                 return {
                     id: dispute.id,
-                    purchaseId: dispute.metadata?.purchase_id || undefined,
+                    purchaseId: charge?.metadata?.purchase_id || dispute.metadata?.purchase_id || undefined,
                     paymentIntentId: paymentIntentIdOf(dispute.payment_intent),
                     status: "complete",
                     paid: false,
-                    refunded: true,
+                    returned: { by: "dispute", share: DISPUTE_WON.has(dispute.status) ? 0 : share },
                 };
             }
             return null;
@@ -220,6 +231,7 @@ export function purchaseToContract(row: PurchaseRow): Purchase {
     return {
         id: row.id, packId: row.packId, credits: row.credits, price: { amount: row.amount, currency: row.currency },
         status: row.status, createdAt: row.createdAt, ...(row.paidAt ? { paidAt: row.paidAt } : {}), ...(row.refundedAt ? { refundedAt: row.refundedAt } : {}),
+        ...(row.refundedCredits ? { refundedCredits: row.refundedCredits } : {}),
     };
 }
 
@@ -302,7 +314,7 @@ export class BillingService {
         if (!this.payments) throw new WebhookSignatureError("payments are off");
         const checkout = await this.payments.readWebhook(payload, signature);
         if (!checkout) return;
-        if (checkout.refunded) {
+        if (checkout.returned) {
             let row = checkout.paymentIntentId ? await this.store.purchaseByPaymentIntent(checkout.paymentIntentId) : undefined;
             if (!row && checkout.purchaseId) {
                 const byId = await this.store.getPurchase(checkout.purchaseId);
@@ -312,8 +324,9 @@ export class BillingService {
                 this.log.info("[api] refund/dispute webhook for a purchase we don't have", { eventId: checkout.id, paymentIntentId: checkout.paymentIntentId });
                 return;
             }
-            const refunded = await this.store.refundPurchase(row.id);
-            if (refunded) this.log.info("[api] purchase refunded", { purchaseId: row.id, credits: row.credits });
+            const { by, share } = checkout.returned;
+            const changed = by === "refund" ? await this.store.refundPurchase(row.id, share) : await this.store.disputePurchase(row.id, share);
+            if (changed) this.log.info(`[api] purchase ${by}`, { purchaseId: row.id, credits: row.credits, refundedCredits: changed.refundedCredits });
             return;
         }
         let row = await this.store.purchaseByCheckout(checkout.id);
