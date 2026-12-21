@@ -84,8 +84,8 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   browser, phone, an agent's render a web app makes) and twice that on our server (`serverRenderCredits`); an `auto` render a tab is
   offered holds the server's price and moves its task to it if the server takes over (`requeueDeviceTask`). It runs inside the job runner (`apps/api/src/render.ts`)
   and needs `ffmpeg`/`ffprobe` on PATH (`brew install ffmpeg`; the API image installs it); without them renders are refused
-  and the FFmpeg tests skip. API tests use a fake renderer (`setup({ renderer })`). Media moderation checks a finished render on up to 12
-  JPEG stills taken across it (`moderationFrameTimes`, `Renderer.sampleFrames`) in one request (`Moderator.checkFrames`), not
+  and the FFmpeg tests skip. API tests use a fake renderer (`setup({ renderer })`). Media moderation checks a finished render, and a generated clip (`clipModerationFrameTimes`, one still a second), on up to 12
+  JPEG stills taken across it (renders: `moderationFrameTimes`, one per 5 s; `Renderer.sampleFrames`) in one request (`Moderator.checkFrames`), not
   the whole file; a render no stills can be read from fails. Production won't start without
   `MEDIA_MODERATION_MODEL` (a `provider:model` on a text provider that reads images; staging: `openrouter:deepseek/deepseek-v4.1-flash-1017`).
   `pnpm --filter @fantasmai/api render-bench`

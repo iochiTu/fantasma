@@ -46,7 +46,8 @@ export interface Renderer {
     posterFrame?(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<Uint8Array | null>;
     /**
      * JPEG stills (at most MODERATION_FRAME_SIZE px on the long side) at these seconds of a video, in order: what a
-     * finished render is moderated on (moderationFrameTimes). Times past the end give no still.
+     * finished render (moderationFrameTimes) or a generated clip (clipModerationFrameTimes) is moderated on. Times past
+     * the end give no still.
      */
     sampleFrames?(bytes: Uint8Array, contentType: string, times: number[], signal: AbortSignal): Promise<Uint8Array[]>;
     /**
@@ -59,9 +60,10 @@ export interface Renderer {
 
 export type VideoFileInspection = { probe: Probe; frames: Uint8Array[]; poster: Uint8Array | null };
 
-/** Most stills a finished render is moderated on, and how far apart they are at most until then. */
+/** Most stills a video is moderated on, and how far apart they are at most until then: in a finished render, and in a generated clip. */
 export const MODERATION_FRAMES = 12;
 const MODERATION_FRAME_EVERY_SEC = 5;
+const CLIP_MODERATION_FRAME_EVERY_SEC = 1;
 /** Long side of a moderation still: enough for a vision model to judge, small enough to send twelve in one request. */
 export const MODERATION_FRAME_SIZE = 768;
 
@@ -72,8 +74,17 @@ export const MODERATION_FRAME_SIZE = 768;
  * the render put together; sending the whole file would hold several times its size in memory (base64, JSON).
  */
 export function moderationFrameTimes(durationSec: number): number[] {
+    return spreadFrameTimes(durationSec, MODERATION_FRAME_EVERY_SEC);
+}
+
+/** The same for a clip a provider made: closer together, since nothing in it has been checked before. */
+export function clipModerationFrameTimes(durationSec: number): number[] {
+    return spreadFrameTimes(durationSec, CLIP_MODERATION_FRAME_EVERY_SEC);
+}
+
+function spreadFrameTimes(durationSec: number, everySec: number): number[] {
     const length = Math.max(0, durationSec);
-    const count = Math.min(MODERATION_FRAMES, Math.max(1, Math.ceil(length / MODERATION_FRAME_EVERY_SEC)));
+    const count = Math.min(MODERATION_FRAMES, Math.max(1, Math.ceil(length / everySec)));
     return Array.from({ length: count }, (_, index) => Math.round(((index + 0.5) * length * 1000) / count) / 1000);
 }
 

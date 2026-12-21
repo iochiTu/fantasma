@@ -6,6 +6,7 @@ import path from "node:path";
 import { apiErrorSchema, assetListSchema, creditsResponseSchema, generationJobResponseSchema, meResponseSchema, type GenerationJob } from "@fantasmai/contracts";
 import { createMockAdapter, type FetchLike } from "@fantasmai/model-gateway";
 import { createApp } from "../src/app.ts";
+import { ApiError } from "../src/errors.ts";
 import { testConfig } from "../src/config.ts";
 import type { Probe, Renderer } from "../src/render.ts";
 import { createServices } from "../src/services.ts";
@@ -275,6 +276,66 @@ test("a video records the length of its file, not the length asked for", async (
     const fallback = await run();
     assert.equal(fallback.status, "succeeded", "a failed measurement doesn't fail the job");
     assert.equal(fallback.results[0].durationSec, 6);
+});
+
+test("a generated clip is moderated on stills across its real length, in one request, never as a whole file", async () => {
+    const sampled: number[][] = [];
+    const checked: number[] = [];
+    const whole: string[] = [];
+    let stills: (times: number[]) => Uint8Array[] = (times) => times.map((_, index) => new Uint8Array([index]));
+    let block = false;
+    const renderer: Renderer = {
+        maxConcurrent: 1, captions: false,
+        render: async () => { throw new Error("no renders here"); },
+        measure: async () => ({ durationSec: 4, hasVideo: true, hasAudio: false, width: 144, height: 256 }),
+        sampleFrames: async (_bytes, contentType, times) => {
+            assert.equal(contentType, "video/mp4");
+            sampled.push(times);
+            return stills(times);
+        },
+    };
+    const moderator = {
+        checkPrompt: async () => ({ allowed: true }),
+        checkMedia: async (_user: string, _bytes: Uint8Array, mime: string) => { whole.push(mime); },
+        checkFrames: async (_user: string, frames: Uint8Array[]) => {
+            checked.push(frames.length);
+            if (block) throw new ApiError("MODERATION_BLOCKED");
+        },
+    };
+    const adapters = () => ({
+        minimax: fakeAdapter("minimax", ["video"], {
+            poll: () => ({ state: "succeeded", output: { url: "data:video/mp4;base64,AAAAGGZ0eXBpc29t", durationSec: 6 } }),
+        }),
+    });
+    const run = async (s: Setup) => {
+        const started = await job(await s.post("/v1/generations", { kind: "video", modelId: "minimax-h3", prompt: "slow push in", durationSec: 6, resolution: "768p" }));
+        await s.advance();
+        await s.advance(1000);
+        return getJob(s, started.id);
+    };
+    const s = setup({ config: { signupCredits: 500 }, renderer, moderator, adapters });
+
+    assert.equal((await run(s)).status, "succeeded");
+    assert.deepEqual(sampled, [[0.5, 1.5, 2.5, 3.5]], "one still per second of the 4 s file, not of the 6 s asked for");
+    assert.deepEqual([checked, whole], [[4], []]);
+    assert.equal((await credits(s)).available, 500 - 72);
+
+    block = true;
+    const blocked = await run(s);
+    assert.deepEqual([blocked.status, blocked.errorCode, blocked.chargedCredits, blocked.results.length], ["failed", "MODERATION_BLOCKED", 0, 0]);
+
+    // Nothing to check: refused rather than let through.
+    block = false;
+    stills = () => [];
+    const unreadable = await run(s);
+    assert.deepEqual([unreadable.status, unreadable.errorCode, unreadable.chargedCredits], ["failed", "PROVIDER_FAILED", 0]);
+    assert.deepEqual([checked, whole], [[4, 4], []]);
+    assert.equal((await credits(s)).available, 500 - 72);
+
+    // Without FFmpeg there are no stills to take, so the file itself is checked.
+    const blind = setup({ config: { signupCredits: 500 }, moderator, adapters });
+    assert.equal((await run(blind)).status, "succeeded");
+    assert.deepEqual(whole, ["video/mp4"]);
 });
 
 test("speech without a length from the provider is measured from its file", async () => {
