@@ -238,3 +238,94 @@ test("credits ledger and purchase history paginate cleanly without since", async
     assert.equal(c2.nextCursor, undefined);
     assert.equal(new Set([...c1.entries, ...c2.entries].map((e) => e.id)).size, 4, "1 signup grant + 3 pack purchases");
 });
+
+/** A paid 500-credit purchase of alice's on Stripe, and a way to deliver signed events about it. `disputes`: what Stripe answers when asked for one. */
+async function paidOnStripe() {
+    const secret = "whsec_test_secret";
+    const disputes = new Map<string, Record<string, unknown>>();
+    const fakeStripe: typeof globalThis.fetch = async (input) => {
+        const url = new URL(String(input));
+        const id = url.pathname.match(/^\/v1\/disputes\/(.+)$/)?.[1];
+        const found = id ? disputes.get(id) : { id: "cs_1", object: "checkout.session", url: "https://checkout.stripe.com/c/pay/cs_1", status: "open", payment_status: "unpaid" };
+        return new Response(JSON.stringify(found ?? { error: { type: "api_error", message: "down" } }), { status: found ? 200 : 400, headers: { "Content-Type": "application/json" } });
+    };
+    const s = setup({ payments: stripePayments({ secretKey: "sk_test_123", webhookSecret: secret, fetch: fakeStripe }) });
+    const { purchase: started } = checkoutResponseSchema.parse(await (await checkout(s)).json());
+    const deliver = async (type: string, object: Record<string, unknown>) => {
+        const payload = JSON.stringify({ id: `evt_${type}`, object: "event", type, data: { object } });
+        const signature = await Stripe.webhooks.generateTestHeaderStringAsync({ payload, secret });
+        return (await s.app.request("/v1/billing/webhook", { method: "POST", body: payload, headers: { "Stripe-Signature": signature } })).status;
+    };
+    assert.equal(await deliver("checkout.session.completed", { id: "cs_1", object: "checkout.session", client_reference_id: started.id, payment_intent: "pi_1", status: "complete", payment_status: "paid" }), 200);
+    assert.equal(await balance(s), 600, "100 to start with, and the pack");
+    // Tax came on top of the $5.00 pack.
+    const refund = (amount: number) => deliver("charge.refunded", { id: "ch_1", object: "charge", payment_intent: "pi_1", amount: 550, amount_refunded: amount, refunded: amount === 550 });
+    const dispute = (type: "created" | "closed", current: Record<string, unknown>, event: Record<string, unknown> = current) => {
+        disputes.set("dp_1", { id: "dp_1", object: "dispute", payment_intent: "pi_1", currency: "usd", charge: { id: "ch_1", object: "charge", amount: 550, currency: "usd" }, ...current });
+        return deliver(`charge.dispute.${type}`, { id: "dp_1", object: "dispute", payment_intent: "pi_1", currency: "usd", charge: "ch_1", ...event });
+    };
+    return { s, id: started.id, disputes, deliver, refund, dispute };
+}
+
+test("a partial refund takes back its share of the credits, and later ones only what they add", async () => {
+    const { s, id, refund } = await paidOnStripe();
+    assert.equal(await refund(110), 200);
+    assert.equal(await balance(s), 500, "a fifth of the payment, tax included, is a fifth of the credits");
+    const partly = (await purchase(s, id)).purchase;
+    assert.equal(partly.status, "paid", "the rest is still theirs");
+    assert.equal(partly.refundedCredits, 100);
+    assert.ok(partly.refundedAt);
+
+    assert.equal(await refund(110), 200, "Stripe may send an event twice");
+    assert.equal(await balance(s), 500);
+    assert.equal(await refund(275), 200);
+    assert.equal(await balance(s), 350);
+    assert.equal(await refund(110), 200, "or an older one late");
+    assert.equal(await balance(s), 350);
+
+    assert.equal(await refund(550), 200);
+    assert.equal(await balance(s), 100);
+    const refunded = (await purchase(s, id)).purchase;
+    assert.equal(refunded.status, "refunded");
+    assert.equal(refunded.refundedCredits, 500);
+    const { entries } = creditsResponseSchema.parse(await (await s.call("/v1/credits")).json());
+    assert.deepEqual(entries.filter((entry) => entry.purchaseId === id).map((entry) => [entry.reason, entry.delta]).reverse(),
+        [["purchase", 500], ["purchase_refund", -100], ["purchase_refund", -150], ["purchase_refund", -250]]);
+});
+
+test("a dispute takes its share back, and winning it returns the credits once", async () => {
+    const { s, id, dispute } = await paidOnStripe();
+    assert.equal(await dispute("created", { amount: 550, status: "needs_response" }), 200);
+    assert.equal(await balance(s), 100);
+    assert.equal((await purchase(s, id)).purchase.status, "refunded");
+
+    assert.equal(await dispute("closed", { amount: 550, status: "won" }), 200);
+    assert.equal(await dispute("closed", { amount: 550, status: "won" }), 200);
+    assert.equal(await balance(s), 600);
+    const won = (await purchase(s, id)).purchase;
+    assert.equal(won.status, "paid");
+    assert.equal(won.refundedCredits, undefined);
+    assert.equal(won.refundedAt, undefined);
+
+    // The event says it was just opened, but Stripe already says it was won.
+    assert.equal(await dispute("created", { amount: 550, status: "won" }, { amount: 550, status: "needs_response" }), 200);
+    assert.equal(await balance(s), 600);
+});
+
+test("a lost dispute keeps the credits, and a refund beside a dispute never takes more than the pack", async () => {
+    const { s, id, dispute, refund } = await paidOnStripe();
+    await dispute("created", { amount: 275, status: "needs_response" });
+    assert.equal(await balance(s), 350, "half the payment is disputed");
+    await dispute("closed", { amount: 275, status: "lost" });
+    assert.equal(await balance(s), 350);
+    await refund(550);
+    assert.equal(await balance(s), 100);
+    assert.equal((await purchase(s, id)).purchase.refundedCredits, 500);
+});
+
+test("a dispute Stripe can't tell us about is left for its retry", async () => {
+    const { s, disputes, deliver } = await paidOnStripe();
+    disputes.clear();
+    assert.ok(await deliver("charge.dispute.created", { id: "dp_9", object: "dispute", payment_intent: "pi_1", amount: 550, currency: "usd", status: "needs_response" }) >= 500);
+    assert.equal(await balance(s), 600);
+});

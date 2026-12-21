@@ -108,6 +108,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   quick templates with animated 9:16 preview cards in `components/template-preview.tsx`, built-in royalty-free PCM WAV BGM & SFX (`audio-library.ts`, `components/builtin-audio-picker.tsx`), a toggleable 9:16 TikTok/Reels safe-zone overlay (`components/safe-zone-overlay.tsx`), multi-episode series continuation carrying over cast/style/BGM (`series.ts`, `components/series-controls.tsx`), native dialogue lip-sync speaking mode (`shot.speaking` in `pipeline.ts`), 3-hook A/B opening generator (`components/hook-variants.tsx`), 1-click TikTok draft handoff (`sendToTikTokDraft` in `publish.ts`), and `?autodraft=1` auto-drafting from Home) with a 1-click toggle to the 3-column Pro Studio persisted in
   `localStorage["fantasmai:shorts-studio-mode"]`. A script comes from the AI draft or is written by hand
   (`scriptMode`, `splitScript` in `script.ts`, pure and tested; no text request), and both run the same voice, visual and render steps.
+  Paid Cloud requests there go through `runPaidJob` (`paid-jobs.ts`): what was sent is kept in localStorage with its Idempotency-Key until the
+  result is saved, so trying again after a lost answer picks up the same job. A new paid call needs it too, with a `request` that is the
+  same on every try (local file ids, never the uploads').
   Its sidebar shows what staff publish (table `feed_items`, `apps/api/src/feed.ts`, types in contracts `feed.ts`): `GET /v1/feed` (session only)
   gives the items live now in the reader's language, newest first (at most 50), reread every 5 minutes (`FEED_REFRESH_MS`). Admins
   (permission `feed`; operators only look) write them in the portal's Topics & news page (`/v1/admin/feed`, actions `feed.*`), with an optional
@@ -167,7 +170,10 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   offers 1080p and shows `spentCredits` (every charged take of the story) and the cost per finished minute (`storyMinuteCredits`).
   Credit packs (`/v1/billing/*`) sell through Stripe Checkout with `STRIPE_SECRET_KEY` (use an `sk_test_` key; payments that
   clear later need the webhook: `stripe listen --forward-to localhost:8787/v1/billing/webhook` and its `STRIPE_WEBHOOK_SECRET`);
-  without a key a mock adds the credits without paying.
+  without a key a mock adds the credits without paying. Refunds and disputes take credits back in proportion to the money
+  (`purchases.refunded_credits`, `disputed_credits`; `refundPurchase(id, share)`, `disputePurchase(id, share)`, where a won dispute is
+  share 0 and returns them), so the webhook also needs `charge.refunded`, `charge.dispute.created` and `charge.dispute.closed`. A purchase
+  stays `paid` until all its credits are taken. Signup credits are given once per address, `+tag` ignored (`signup_grants`, `emailHash`).
   In the phone apps the same packs sell as in-app products `credits_<credits>` through RevenueCat (`apps/api/src/iap.ts`,
   mobile `src/purchases.ts`, Profile → Buy credits): credits arrive only by RevenueCat's HMAC-signed webhook
   (`REVENUECAT_WEBHOOK_SECRET`, `POST /v1/billing/store/webhook`), and a refund takes them back. Without the secret, development

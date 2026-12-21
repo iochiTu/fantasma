@@ -33,7 +33,7 @@ export async function recordTextRequest(sql: Sql, userId: string, record: TextRe
 
 export type ContentReportRow = { id: string; userId: string; assetId: string; reason: ReportReason; details: string; createdAt: string };
 
-/** How a deleted account's address is remembered (see the users table): not the address itself. Strips +tag aliases. */
+/** How an address that had its signup credits is remembered (signup_grants), also once its account is deleted: not the address itself. Strips +tag aliases. */
 export function emailHash(email: string): string {
     const cleaned = email.trim().toLowerCase();
     const at = cleaned.lastIndexOf("@");
@@ -190,6 +190,8 @@ export type PurchaseRow = {
     createdAt: string;
     paidAt?: string;
     refundedAt?: string;
+    /** Credits that refunds and a dispute took back so far. */
+    refundedCredits: number;
 };
 
 /** The story fields a write may change (scenes and shots go separately). */
@@ -265,6 +267,7 @@ function toPurchase(row: Row): PurchaseRow {
         id: String(row.id), userId: String(row.user_id), packId: String(row.pack_id), credits: Number(row.credits), amount: Number(row.amount),
         currency: String(row.currency), provider: String(row.provider), checkoutId: opt(row.checkout_id), paymentIntentId: opt(row.payment_intent_id), transactionId: opt(row.transaction_id),
         sandbox: Boolean(row.sandbox), status: row.status as PurchaseStatus, createdAt: time(row.created_at), paidAt: optTime(row.paid_at), refundedAt: optTime(row.refunded_at),
+        refundedCredits: Math.min(Number(row.credits), Number(row.refunded_credits) + Number(row.disputed_credits)),
     };
 }
 
@@ -662,11 +665,15 @@ export class Store {
             const created = await this.one(tx, `INSERT INTO users (id, external_id, email, locale, created_at) VALUES ($1, $2, $3, $4, $5)
                 ON CONFLICT (external_id) DO NOTHING RETURNING *`, `u_${randomUUID()}`, externalId, email ?? null, locale, iso(this.now()));
             if (!created) return toUser((await this.one(tx, "SELECT * FROM users WHERE external_id = $1", externalId))!);
-            // An address whose account was deleted doesn't get the signup grant a second time.
-            const returning = email ? await this.one(tx, "SELECT 1 FROM users WHERE email_hash = $1 LIMIT 1", emailHash(email)) : undefined;
-            if (signupCredits > 0 && !returning) await this.addEntry(tx, String(created.id), signupCredits, "signup_grant");
+            // Once per address: not again under another +tag, nor after its account was deleted.
+            if (signupCredits > 0 && (!email || await this.claimSignupGrant(tx, email))) await this.addEntry(tx, String(created.id), signupCredits, "signup_grant");
             return toUser(created);
         });
+    }
+
+    /** Notes that an address had its signup credits; false if it already had. */
+    private async claimSignupGrant(tx: Sql, email: string): Promise<boolean> {
+        return Boolean(await this.one(tx, "INSERT INTO signup_grants (email_hash, created_at) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING email_hash", emailHash(email), iso(this.now())));
     }
 
     /** Jobs still queued or running, to stop before an account is deleted. */
@@ -691,8 +698,9 @@ export class Store {
                 await this.run(tx, `DELETE FROM ${table} WHERE user_id = $1`, userId);
             }
             await this.run(tx, "DELETE FROM purchases WHERE user_id = $1 AND status NOT IN ('paid', 'refunded')", userId);
-            await this.run(tx, "UPDATE users SET email = NULL, display_name = '', role = NULL, email_hash = $1, deleted_at = $2 WHERE id = $3",
-                user.email ? emailHash(String(user.email)) : null, iso(this.now()), userId);
+            await this.run(tx, "UPDATE users SET email = NULL, display_name = '', role = NULL, deleted_at = $1 WHERE id = $2", iso(this.now()), userId);
+            // The address it has now may not be the one it signed up with.
+            if (user.email) await this.claimSignupGrant(tx, String(user.email));
             const storageKeys = keys.map((row) => String(row.storage_key));
             await this.scheduleBlobDeletions(tx, storageKeys);
             return { storageKeys };
@@ -953,25 +961,41 @@ export class Store {
         return row ? toPurchase(row) : undefined;
     }
 
-    /** Takes a paid purchase's credits back (the balance may go below zero). Once; undefined if it wasn't paid. */
-    async refundPurchase(id: string): Promise<PurchaseRow | undefined> {
-        return this.db.transaction(async (tx) => {
-            const row = await this.one(tx, "SELECT * FROM purchases WHERE id = $1 FOR UPDATE", id);
-            if (!row || row.status !== "paid") return undefined;
-            const refunded = await this.one(tx, "UPDATE purchases SET status = 'refunded', refunded_at = $1 WHERE id = $2 RETURNING *", iso(this.now()), id);
-            await this.addEntry(tx, String(row.user_id), -Number(row.credits), "purchase_refund", undefined, id);
-            return toPurchase(refunded!);
-        });
+    /**
+     * Takes back a paid purchase's credits for refunds (the balance may go below zero). `share`: how much of the payment has
+     * been refunded in all, from 0 to 1. Reports may come twice or out of order, so it never goes down. Undefined if that changes nothing.
+     */
+    async refundPurchase(id: string, share = 1): Promise<PurchaseRow | undefined> {
+        return this.setTakenBack(id, (credits, before) => ({ ...before, refunded: Math.max(before.refunded, Math.round(credits * share)) }));
+    }
+
+    /** A dispute holds this share of the payment (0 to 1); 0 once it is won, which gives the credits back. Undefined if that changes nothing. */
+    async disputePurchase(id: string, share: number): Promise<PurchaseRow | undefined> {
+        return this.setTakenBack(id, (credits, before) => ({ ...before, disputed: Math.round(credits * share) }));
     }
 
     /** Restores credits once if a store reverses a refund (RevenueCat REFUND_REVERSED). */
     async reverseRefundPurchase(id: string): Promise<PurchaseRow | undefined> {
+        return this.setTakenBack(id, (_credits, before) => ({ ...before, refunded: 0 }));
+    }
+
+    /** Sets what refunds and a dispute take of a paid purchase, and brings the ledger in line with it. */
+    private async setTakenBack(id: string, change: (credits: number, before: { refunded: number; disputed: number }) => { refunded: number; disputed: number }): Promise<PurchaseRow | undefined> {
         return this.db.transaction(async (tx) => {
             const row = await this.one(tx, "SELECT * FROM purchases WHERE id = $1 FOR UPDATE", id);
-            if (!row || row.status !== "refunded") return undefined;
-            const restored = await this.one(tx, "UPDATE purchases SET status = 'paid', refunded_at = NULL WHERE id = $1 RETURNING *", id);
-            await this.addEntry(tx, String(row.user_id), Number(row.credits), "adjustment", undefined, id);
-            return toPurchase(restored!);
+            if (!row || (row.status !== "paid" && row.status !== "refunded")) return undefined;
+            const credits = Number(row.credits);
+            const before = { refunded: Number(row.refunded_credits), disputed: Number(row.disputed_credits) };
+            const after = change(credits, before);
+            if (after.refunded === before.refunded && after.disputed === before.disputed) return undefined;
+            const taken = Math.min(credits, after.refunded + after.disputed);
+            const updated = await this.one(tx, "UPDATE purchases SET refunded_credits = $1, disputed_credits = $2, status = $3, refunded_at = $4 WHERE id = $5 RETURNING *",
+                after.refunded, after.disputed, taken === credits ? "refunded" : "paid", taken ? iso(this.now()) : null, id);
+            // What the ledger still has of it decides the entry, so nothing is taken twice. A deleted account has no ledger.
+            const ledger = (await this.one(tx, "SELECT COUNT(*) AS n, COALESCE(SUM(delta), 0) AS credits FROM credit_entries WHERE purchase_id = $1", id))!;
+            const delta = Number(ledger.n) ? credits - taken - Number(ledger.credits) : 0;
+            if (delta) await this.addEntry(tx, String(row.user_id), delta, delta < 0 ? "purchase_refund" : "adjustment", undefined, id);
+            return toPurchase(updated!);
         });
     }
 

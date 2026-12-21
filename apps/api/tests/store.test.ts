@@ -43,6 +43,30 @@ test("a first sign-in on several servers at once makes one account with one sign
     assert.equal((await a.balance(users[0].id)).balance, 100);
 });
 
+test("one address gets the signup credits once, whatever its +tag, even signing up at the same moment", async () => {
+    const [a, b] = servers();
+    const emails = ["ana+1@example.com", "Ana+2@Example.com", "ana@example.com", "ana+a+b@example.com"];
+    const users = await Promise.all(emails.map((email, i) => (i % 2 ? a : b).ensureUser({ externalId: `ext_${email}`, email, locale: "en", signupCredits: 100 })));
+    assert.equal(new Set(users.map((user) => user.id)).size, 4, "each is still an account of its own");
+    const balances = await Promise.all(users.map(async (user) => (await a.balance(user.id)).balance));
+    assert.deepEqual(balances.sort((x, y) => x - y), [0, 0, 0, 100]);
+    for (const email of ["ann@example.com", "ana@example.org", "an.a@example.com"]) {
+        const other = await a.ensureUser({ externalId: `ext_${email}`, email, locale: "en", signupCredits: 100 });
+        assert.equal((await a.balance(other.id)).balance, 100, email);
+    }
+});
+
+test("changing address doesn't free the first one for a second grant, before or after deleting the account", async () => {
+    const [store] = servers();
+    const signUp = (externalId: string, email: string) => store.ensureUser({ externalId, email, locale: "en", signupCredits: 100 });
+    const user = await signUp("ext_1", "ana@example.com");
+    await signUp("ext_1", "bea@example.com");
+    assert.equal((await store.balance((await signUp("ext_2", "ana+x@example.com")).id)).balance, 0);
+    await store.deleteAccount(user.id);
+    assert.equal((await store.balance((await signUp("ext_3", "ana@example.com")).id)).balance, 0);
+    assert.equal((await store.balance((await signUp("ext_4", "bea@example.com")).id)).balance, 0);
+});
+
 test("credit holds and jobs started at once never spend more than the balance", async () => {
     const [a, b] = servers();
     const user = await newUser(a, 100);

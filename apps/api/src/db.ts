@@ -744,4 +744,26 @@ export const MIGRATIONS = [
     );
     ALTER TABLE model_routes ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- Refunds and disputes take back a purchase's credits in proportion to the money: what refunds took so far, and what an
+    -- open or lost dispute takes (0 once it is won). A purchase can have several such ledger entries now, but is still paid once.
+    ALTER TABLE purchases ADD COLUMN refunded_credits INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE purchases ADD COLUMN disputed_credits INTEGER NOT NULL DEFAULT 0;
+    UPDATE purchases SET refunded_credits = credits WHERE status = 'refunded';
+    DROP INDEX credit_entries_purchase;
+    CREATE UNIQUE INDEX credit_entries_purchase ON credit_entries(purchase_id) WHERE reason = 'purchase';
+    CREATE INDEX credit_entries_purchase_id ON credit_entries(purchase_id) WHERE purchase_id IS NOT NULL;
+
+    -- Addresses that had their signup credits, as emailHash in store.ts writes them (SHA-256, without the +tag), so name+1@ and
+    -- name+2@ get them once between them. Replaces users.email_hash, which only knew deleted accounts.
+    CREATE TABLE signup_grants (
+        email_hash TEXT PRIMARY KEY,
+        created_at TIMESTAMPTZ NOT NULL
+    );
+    ALTER TABLE signup_grants ENABLE ROW LEVEL SECURITY;
+    INSERT INTO signup_grants (email_hash, created_at)
+        SELECT COALESCE(email_hash, encode(sha256(convert_to(regexp_replace(lower(trim(email)), '\\+.*(@[^@]*)$', '\\1'), 'UTF8')), 'hex')), created_at
+        FROM users WHERE email IS NOT NULL OR email_hash IS NOT NULL
+        ON CONFLICT DO NOTHING;
+    `,
 ];
