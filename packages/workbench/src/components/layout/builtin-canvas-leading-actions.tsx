@@ -138,7 +138,7 @@ function CanvasProjectTitle({ ctx, canvasScope }: CanvasActionProps) {
             style={{ color: theme.node.text }}
         /> : <button
             type="button"
-            className="max-w-[280px] truncate border-b border-dashed border-transparent text-left text-lg font-semibold tracking-normal transition hover:border-current focus-visible:border-current"
+            className="min-w-0 max-w-[280px] truncate border-b border-dashed border-transparent text-left text-lg font-semibold tracking-normal transition hover:border-current focus-visible:border-current"
             ref={renameRef}
             onClick={() => {
                 if (ctx.signal.aborted) return;
@@ -150,6 +150,6 @@ function CanvasProjectTitle({ ctx, canvasScope }: CanvasActionProps) {
         >
             {project.title || t("sidebar.untitledCanvas")}
         </button>}
-        {saveStatus ? <span role="status" className="shrink-0 text-xs opacity-60">{t(`canvasLeading.saveStatus.${saveStatus}`)}</span> : null}
+        {saveStatus ? <span role="status" className={`shrink-0 text-xs opacity-60${saveStatus === "saved" ? " max-md:sr-only" : ""}`}>{t(`canvasLeading.saveStatus.${saveStatus}`)}</span> : null}
     </div>;
 }

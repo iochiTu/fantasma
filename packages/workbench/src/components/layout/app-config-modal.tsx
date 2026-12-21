@@ -123,13 +123,13 @@ function AppConfigPanel() {
                 </Tabs.List>
             </LayoutGroup>
             {features.hideConfigImportExport ? null : <div className="mt-4 shrink-0 border-t border-(--channel-line) pt-3">
-                <div className="grid grid-cols-2 sm:gap-1">
-                    <Button type="button" variant="ghost" className="h-9 min-w-0 px-1 sm:px-2" title={t("settings.importConfig")} aria-label={t("settings.importConfig")} onClick={() => configInputRef.current?.click()}><Upload aria-hidden className="size-4" /><span className="hidden sm:inline">{t("common:actions.import")}</span></Button>
-                    <Button type="button" variant="ghost" className="h-9 min-w-0 px-1 sm:px-2" title={t("settings.exportConfig")} aria-label={t("settings.exportConfig")} onClick={() => {
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:gap-1">
+                    <Button type="button" variant="ghost" className="h-9 min-w-0 px-1 sm:flex-auto sm:px-2" title={t("settings.importConfig")} aria-label={t("settings.importConfig")} onClick={() => configInputRef.current?.click()}><Upload aria-hidden className="size-4" /><span className="hidden sm:inline">{t("common:actions.import")}</span></Button>
+                    <Button type="button" variant="ghost" className="h-9 min-w-0 px-1 sm:flex-auto sm:px-2" title={t("settings.exportConfig")} aria-label={t("settings.exportConfig")} onClick={() => {
                         void exportAppConfig().catch(() => { if (view && !view.scope.signal.aborted) toast.error(t("settings.exportFailed"), workbenchMessageOptions.error); });
                     }}><Download aria-hidden className="size-4" /><span className="hidden sm:inline">{t("common:actions.export")}</span></Button>
                 </div>
-                <p className="m-0 hidden pt-2 text-center text-xs leading-5 whitespace-nowrap text-(--channel-tertiary) sm:block">{t("settings.containsKeys")}</p>
+                <p className="m-0 hidden pt-2 text-center text-xs leading-5 text-balance text-(--channel-tertiary) sm:block">{t("settings.containsKeys")}</p>
             </div>}
         </div>
         <Tabs.Content key={activeId} value={activeId} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">

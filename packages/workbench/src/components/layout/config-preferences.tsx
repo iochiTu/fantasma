@@ -192,7 +192,7 @@ function OptionCategoryEditor({ label, options, defaultValue, namePlaceholder, v
     return <div className="min-w-0">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span className="min-w-0 truncate text-sm font-medium">{label}<span className="ml-1.5 text-xs font-normal text-(--channel-tertiary)">{enabled}/{options.length}</span></span>
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-1">
                 <Select value={defaultValue} onValueChange={onDefaultChange}>
                     <SelectTrigger size="sm" aria-label={t("preferences.defaultFor", { label })} className="h-7 gap-1 px-2 text-xs">
                         <span className="text-(--channel-tertiary)">{t("preferences.defaultTag")}</span>

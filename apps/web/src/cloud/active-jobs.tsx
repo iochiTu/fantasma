@@ -1,6 +1,7 @@
 import { generationJobListSchema, type GenerationJob } from "@fantasmai/contracts";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@infinite-canvas/plugin-sdk/ui/popover";
+import { formatNumber } from "@fantasmai/i18n";
 import { LoaderCircle, Square } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
@@ -62,7 +63,7 @@ function useActiveJobs(): GenerationJob[] {
 
 /** Compact top-bar indicator visible only while cloud jobs are queued/running, with one-click Stop/Cancel. */
 export function ActiveJobsIndicator({ style }: { style?: CSSProperties }) {
-    const { t } = useTranslation(["common", "story", "workbench"]);
+    const { t, i18n } = useTranslation(["common", "story", "workbench"]);
     const jobs = useActiveJobs();
     const here = useActiveAgentRender();
     const [stopping, setStopping] = useState<string>();
@@ -89,7 +90,8 @@ export function ActiveJobsIndicator({ style }: { style?: CSSProperties }) {
                     className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border/70 bg-background/60 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
                 >
                     <LoaderCircle className="size-3.5 animate-spin text-primary" aria-hidden />
-                    <span className="tabular-nums">{t("jobs.active", { count: jobs.length })}</span>
+                    <span className="hidden tabular-nums sm:inline">{t("jobs.active", { count: jobs.length })}</span>
+                    <span className="tabular-nums sm:hidden">{formatNumber(i18n.language, jobs.length)}</span>
                 </button>
             </PopoverTrigger>
             <PopoverContent align="end" sideOffset={6} className="workbench-dialog z-[1000] w-80 p-3">
