@@ -12,13 +12,13 @@ import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
 import type { PushService } from "./push";
 import { decodeDataUri, imageDimensions, readUpTo, savePreview, toDataUri } from "./media";
-import { RenderError, moderationFrameTimes, type Probe, type RenderedVideo, type Renderer } from "./render";
+import { RenderError, clipModerationFrameTimes, moderationFrameTimes, type Probe, type RenderedVideo, type Renderer } from "./render";
 import type { AssetRow, JobRow, NewJob, Store, TakeTarget, TaskRow, UserRow } from "./store";
 
 /** Checks prompts before any credits are held. */
 export interface Moderator {
     checkMedia?(userId: string, bytes: Uint8Array, mime: string, apiKeyId?: string): Promise<void>;
-    /** Classifies JPEG stills taken in order across one video (a finished render), in one request; blocked like checkMedia. */
+    /** Classifies JPEG stills taken in order across one video (a generated clip or a finished render), in one request; blocked like checkMedia. */
     checkFrames?(userId: string, frames: Uint8Array[], apiKeyId?: string): Promise<void>;
     checkPrompt(prompt: string, userId?: string, apiKeyId?: string): Promise<{ allowed: boolean }>;
 }
@@ -628,11 +628,12 @@ export class JobRunner {
         const extension = CONTENT_TYPE_EXTENSIONS[contentType];
         const assetId = `a_${randomUUID()}`;
         const storageKey = `${job.userId}/${assetId}.${extension}`;
-        if (job.kind !== "audio") await this.deps.moderator?.checkMedia?.(job.userId, bytes, EXTENSION_CONTENT_TYPES[extension], job.apiKeyId);
-        await blobs.put(storageKey, bytes, EXTENSION_CONTENT_TYPES[extension]);
-        const size = job.kind === "image" ? imageDimensions(bytes) : undefined;
         // Videos are always measured (providers report the length asked for); audio when the provider gave no length.
         const measured = job.kind === "video" || (job.kind === "audio" && !output.durationSec) ? await this.measure(job, bytes, contentType, output.durationSec) : null;
+        if (job.kind === "video") await this.moderateClip(job, bytes, EXTENSION_CONTENT_TYPES[extension], measured?.durationSec ?? output.durationSec);
+        else if (job.kind === "image") await this.deps.moderator?.checkMedia?.(job.userId, bytes, EXTENSION_CONTENT_TYPES[extension], job.apiKeyId);
+        await blobs.put(storageKey, bytes, EXTENSION_CONTENT_TYPES[extension]);
+        const size = job.kind === "image" ? imageDimensions(bytes) : undefined;
         const thumbnailKey = await savePreview(this.deps, storageKey, bytes, contentType, AbortSignal.timeout(20_000));
         const stored = await store.completeTask(task, {
             id: assetId,
@@ -753,9 +754,30 @@ export class JobRunner {
     }
 
     /**
-     * Media moderation of a finished render, on stills taken across it (moderationFrameTimes) rather than the whole file:
-     * in one request when the moderator can (checkFrames), else each still as an image. Without stills to check, the
-     * render fails rather than going unchecked.
+     * Media moderation of a clip a provider made, on stills like a render's: the moderation model has to read images, and
+     * many that do refuse video. Only a server that can't take stills (no FFmpeg) sends the whole file. A clip no stills
+     * can be read from fails rather than going unchecked.
+     */
+    private async moderateClip(job: JobRow, bytes: Uint8Array, contentType: string, durationSec: number | undefined) {
+        const { moderator, renderer } = this.deps;
+        if (!moderator || (!moderator.checkFrames && !moderator.checkMedia)) return;
+        if (!renderer?.sampleFrames) return moderator.checkMedia?.(job.userId, bytes, contentType, job.apiKeyId);
+        const asked = job.request.kind === "video" ? job.request.durationSec : 0;
+        const frames = await renderer.sampleFrames(bytes, contentType, clipModerationFrameTimes(durationSec ?? asked), AbortSignal.timeout(60_000));
+        if (!frames.length) throw new GatewayError("PROVIDER_FAILED", "no stills could be read from the clip to moderate it", { retryable: false });
+        await this.checkStills(job, frames);
+    }
+
+    /** Checks a video's stills: in one request when the moderator can (checkFrames), else each still as an image. */
+    private async checkStills(job: JobRow, frames: Uint8Array[]) {
+        const { moderator } = this.deps;
+        if (moderator?.checkFrames) return moderator.checkFrames(job.userId, frames, job.apiKeyId);
+        for (const frame of frames) await moderator?.checkMedia?.(job.userId, frame, "image/jpeg", job.apiKeyId);
+    }
+
+    /**
+     * Media moderation of a finished render, on stills taken across it (moderationFrameTimes) rather than the whole file.
+     * Without stills to check, the render fails rather than going unchecked.
      */
     private async moderateRender(job: JobRow, video: RenderedVideo, renderer: Renderer, signal: AbortSignal) {
         const { moderator } = this.deps;
@@ -763,8 +785,7 @@ export class JobRunner {
         const frames = await renderer.sampleFrames?.(video.bytes, "video/mp4", moderationFrameTimes(video.durationSec), signal) ?? [];
         if (signal.aborted) return;
         if (!frames.length) throw new RenderError("no stills could be read from the finished video to moderate it");
-        if (moderator.checkFrames) return moderator.checkFrames(job.userId, frames, job.apiKeyId);
-        for (const frame of frames) await moderator.checkMedia?.(job.userId, frame, "image/jpeg", job.apiKeyId);
+        await this.checkStills(job, frames);
     }
 
     private async render(job: JobRow, task: TaskRow, renderer: Renderer, signal: AbortSignal) {

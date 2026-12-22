@@ -5,6 +5,7 @@ import { callScriptsReady } from "@workbench/stores/use-call-script-store";
 import { channelWrites, encodeGroupModel, resolveModelRequestConfig, useConfigStore, type AiConfig } from "@workbench/stores/use-config-store";
 import { z } from "zod";
 import { CLOUD_GROUP_ID, catalogEntries } from "../channels";
+import { copyText } from "../clipboard";
 import { readFile } from "../stories/files";
 import { whenFilesLoaded } from "../stories/local-store";
 import { pickOwnKeyModel } from "../stories/own-key";
@@ -263,9 +264,7 @@ export async function sendToPlatformDraft(
     postText: string,
     signal?: AbortSignal,
 ): Promise<"shared" | "opened"> {
-    if (postText && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(postText).catch(() => undefined);
-    }
+    if (postText) await copyText(postText);
     if (canNativeShareFiles()) {
         try {
             if (await shareRenderedVideo(project, render, postText, signal)) return "shared";

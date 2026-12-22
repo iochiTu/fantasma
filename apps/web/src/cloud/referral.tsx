@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { t } from "@workbench/lib/i18n";
 import { CloudApiError, cloudJson } from "./api";
+import { copyText } from "./clipboard";
 import { refreshCredits } from "./credits";
 import { pendingInvite, setPendingInvite } from "./invite-link";
 
@@ -57,7 +58,7 @@ function CopyButton({ value, label, icon: Icon }: { value: string; label: string
         return () => clearTimeout(timer);
     }, [copied]);
     return <Button type="button" variant="outline" onClick={() => {
-        navigator.clipboard.writeText(value).then(() => setCopied(true), () => toast.error(t("common:status.error"), workbenchMessageOptions.error));
+        void copyText(value).then((ok) => { if (ok) setCopied(true); });
     }}>
         {copied ? <Check aria-hidden /> : <Icon aria-hidden />}
         <span aria-live="polite">{copied ? t("common:referral.copied") : label}</span>

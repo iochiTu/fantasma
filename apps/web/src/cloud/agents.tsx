@@ -16,6 +16,7 @@ import { t as translateWorkbench } from "@workbench/lib/i18n";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { agentRenderResolution, setAgentRenders, useAgentRendersOn } from "./agent-renders/state";
 import { cloudFetch, cloudJson } from "./api";
+import { copyText } from "./clipboard";
 import { cloudConfig } from "./config";
 
 /**
@@ -51,15 +52,9 @@ export function buildAgentReadyPrompt(
 
 export async function copyAgentReadyPrompt(preset: AgentPromptPreset = "drama"): Promise<boolean> {
     const { mcpUrl, siteUrl } = agentEndpoints();
-    const prompt = buildAgentReadyPrompt(preset, mcpUrl, siteUrl);
-    try {
-        await navigator.clipboard.writeText(prompt);
-        toast.success(translateWorkbench("workbench:cloud.agents.promptCopied"), workbenchMessageOptions.success);
-        return true;
-    } catch {
-        toast.error(translateWorkbench("common:status.error"), workbenchMessageOptions.error);
-        return false;
-    }
+    const copied = await copyText(buildAgentReadyPrompt(preset, mcpUrl, siteUrl));
+    if (copied) toast.success(translateWorkbench("workbench:cloud.agents.promptCopied"), workbenchMessageOptions.success);
+    return copied;
 }
 
 let agentsDialogOpen = false;
@@ -81,7 +76,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
         return () => clearTimeout(timer);
     }, [copied]);
     return <Button type="button" size="sm" variant="outline" onClick={() => {
-        navigator.clipboard.writeText(value).then(() => setCopied(true), () => toast.error(t("common:status.error"), workbenchMessageOptions.error));
+        void copyText(value).then((ok) => { if (ok) setCopied(true); });
     }}>
         {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
         <span aria-live="polite">{copied ? t("cloud.agents.copied") : label}</span>

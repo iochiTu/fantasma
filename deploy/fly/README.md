@@ -129,7 +129,7 @@ fly secrets set --app fantasmai-api-staging --stage PROVIDER_KEYS_SECRET="$(open
 ```
 
 The API won't start without a model that checks images, videos and renders before they're saved (one call per file;
-a render is checked on up to 12 stills, and a file it can't check is refused). It runs on a text provider, so it also
+videos and renders are checked on up to 12 stills, and a file it can't check is refused). It runs on a text provider, so it also
 needs `OPENROUTER_API_KEY` (below), and the model must read images. Staging uses DeepSeek V4.1 Flash 1017:
 
 ```bash

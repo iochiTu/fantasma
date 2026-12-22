@@ -14,12 +14,13 @@ import {
     renderRequestSchema, storyResponseSchema,
     type AdminJob, type AdminOverview, type AdminPage, type AdminUsage, type AssetKind, type GenerationJob,
 } from "@fantasmai/contracts";
-import { AI_GENERATED_TAG, FfmpegRenderer, RenderError, assText, captionsToAss, crossfadeArgs, ffmpegRendererFromEnv, finalArgs, safeInputs, loudnessGainDb, moderationFrameTimes, parseLoudness, parseProbe, sampleFrameArgs, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
-import { createMockAdapter } from "@fantasmai/model-gateway";
+import { AI_GENERATED_TAG, FfmpegRenderer, RenderError, assText, captionsToAss, clipModerationFrameTimes, crossfadeArgs, ffmpegRendererFromEnv, finalArgs, safeInputs, loudnessGainDb, moderationFrameTimes, parseLoudness, parseProbe, sampleFrameArgs, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
+import { GatewayError, createMockAdapter, type ChatProvider } from "@fantasmai/model-gateway";
 import { ApiError } from "../src/errors.ts";
 import { imageDimensions } from "../src/media.ts";
+import { createChatModerator } from "../src/moderation.ts";
 import type { AssetRow } from "../src/store.ts";
-import { setup, type Setup } from "./helpers.ts";
+import { quietLog, setup, type Setup } from "./helpers.ts";
 
 async function job(res: Response): Promise<GenerationJob> {
     assert.ok(res.status < 300, `HTTP ${res.status}: ${await res.clone().text()}`);
@@ -322,6 +323,9 @@ test("moderation stills: one per 5 s, at most twelve, inside the video; each a s
     assert.equal(long.length, 12);
     assert.ok(long[0]! > 0 && long.at(-1)! < 292 && long.every((time, index) => index === 0 || time > long[index - 1]!));
     assert.deepEqual(moderationFrameTimes(0), [0]);
+    // A clip fresh from a provider is looked at more closely: every second, up to the same number of stills.
+    assert.deepEqual(clipModerationFrameTimes(4), [0.5, 1.5, 2.5, 3.5]);
+    assert.equal(clipModerationFrameTimes(15).length, 12);
     const args = sampleFrameArgs("in.mp4", 12.3456, "frame-0.jpg");
     assert.ok(args.indexOf("-ss") < args.indexOf("-i"), "seeks before opening the input");
     assert.deepEqual(args.slice(args.indexOf("-ss"), args.indexOf("-ss") + 4), ["-ss", "12.346", "-i", "in.mp4"]);
@@ -508,6 +512,34 @@ test("previews are made two at a time, and a failed one lets the next go", async
 // ── A real render (needs FFmpeg) ─────────────────────────────────────────────
 
 const ffmpeg = ffmpegRendererFromEnv(process.env);
+
+test("a generated clip passes a moderation model that reads images but not video", { skip: !ffmpeg && "FFmpeg is not installed" }, async () => {
+    type Part = { type: string; image_url?: { url: string } };
+    const asked: Part[][] = [];
+    const judge: ChatProvider = {
+        provider: "openrouter", mode: "live",
+        async complete(request) {
+            const parts = request.messages.at(-1)!.content as Part[];
+            asked.push(parts);
+            if (parts.some((part) => part.type === "video_url")) throw new GatewayError("INVALID_INPUT", "No endpoints found that support input video", { status: 404 });
+            return { id: "gen-1", object: "chat.completion", model: request.model, choices: [{ index: 0, message: { role: "assistant", content: "ALLOW" }, finish_reason: "stop" }] };
+        },
+        async *stream() { throw new Error("not used"); },
+    };
+    const s = setup({
+        config: { signupCredits: 500 }, renderer: ffmpeg!.renderer,
+        moderator: { ...createChatModerator({ provider: judge, model: "deepseek/deepseek-v4.1-flash-1017", log: quietLog }), checkPrompt: async () => ({ allowed: true }) },
+        adapters: (now) => ({ minimax: createMockAdapter({ provider: "minimax", kinds: ["video"], delayMs: 0, now }) }),
+    });
+    const started = await job(await s.post("/v1/generations", { kind: "video", modelId: "minimax-h3", prompt: "slow push in", durationSec: 6, resolution: "768p" }));
+    await s.advance();
+    await s.advance(1000);
+    assert.equal((await getJob(s, started.id)).status, "succeeded");
+    assert.equal(asked.length, 1);
+    const [parts] = asked;
+    assert.deepEqual(parts!.map((part) => part.type), ["text", "image_url", "image_url"], "two stills of the mock's 2-second clip, no video");
+    assert.match(parts![1]!.image_url!.url, /^data:image\/jpeg;base64,/);
+});
 
 test("FFmpeg measures generated videos: the mock's 2-second clip is stored as 2 s, whatever was asked", { skip: !ffmpeg && "FFmpeg is not installed" }, async () => {
     const s = setup({ config: { signupCredits: 500 }, renderer: ffmpeg!.renderer, adapters: (now) => ({ minimax: createMockAdapter({ provider: "minimax", kinds: ["video"], delayMs: 0, now }) }) });

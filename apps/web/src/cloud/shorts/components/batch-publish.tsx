@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { openBuyCredits } from "../../billing";
+import { copyText } from "../../clipboard";
 import { shortRenderCredits, useShortRenderSupport } from "../render-price";
 import { useCredits } from "../../credits";
 import { formatModelPrices } from "../../model-settings";
@@ -489,10 +490,7 @@ function PublishKitTab({ project, projects, onExportingChange }: {
                     </Button>
                 )}
                 <Button type="button" size="xs" variant="outline" disabled={!postText} onClick={() => {
-                    navigator.clipboard.writeText(postText).then(
-                        () => toast.success(t("workbench:markdown.copied"), workbenchMessageOptions.success),
-                        () => toast.error(t("workbench:copyFailed"), workbenchMessageOptions.error),
-                    );
+                    void copyText(postText).then((ok) => { if (ok) toast.success(t("workbench:markdown.copied"), workbenchMessageOptions.success); });
                 }}>
                     <Copy aria-hidden />{t("cloud.shorts.batch.copyPost")}
                 </Button>

@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { openAgentsDialog } from "../../agents";
 import { openBuyCredits } from "../../billing";
+import { copyText } from "../../clipboard";
 import { useCredits } from "../../credits";
 import { useAsset } from "../../stories/api";
 import { Card } from "../../stories/cards";
@@ -254,14 +255,11 @@ export function EasyStudio({
     };
 
     const copySocialCaption = () => {
-        const text = socialCaptionText();
-        navigator.clipboard.writeText(text).then(
-            () => {
-                setCopiedPost(true);
-                toast.success(t("cloud.shorts.easy.copiedCaption"), workbenchMessageOptions.success);
-            },
-            () => toast.error(t("common:status.error"), workbenchMessageOptions.error),
-        );
+        void copyText(socialCaptionText()).then((ok) => {
+            if (!ok) return;
+            setCopiedPost(true);
+            toast.success(t("cloud.shorts.easy.copiedCaption"), workbenchMessageOptions.success);
+        });
     };
 
     const postToTikTok = async () => {

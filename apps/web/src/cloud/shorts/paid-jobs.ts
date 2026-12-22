@@ -45,6 +45,14 @@ function sentBefore(id: string): Sent | undefined {
     return sent && sent.at > Date.now() - KEEP_MS ? sent : undefined;
 }
 
+/**
+ * Stops a job on the server, then has the page catch up: the credits it held come back with the cancel, not before.
+ * A cancel whose answer is lost may have worked too, so the page asks either way.
+ */
+export function jobCanceler(cancel: (jobId: string) => Promise<unknown>, refresh: () => void) {
+    return (jobId: string) => void cancel(jobId).catch(() => undefined).then(refresh);
+}
+
 /** The job once it has started. A Stop doesn't wait for that: the job is canceled as soon as its id is known. */
 function startedUnlessStopped(starting: Promise<GenerationJob>, signal: AbortSignal, cancel: (jobId: string) => void): Promise<GenerationJob> {
     return new Promise((resolve, reject) => {
