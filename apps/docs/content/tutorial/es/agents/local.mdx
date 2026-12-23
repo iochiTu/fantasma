@@ -12,6 +12,7 @@ El agente local es un pequeño programa que tu asistente inicia en tu equipo. Us
 | Usar tus archivos | `add_local_files`, `list_local_media`, `remove_local_media` |
 | Conseguir videos de internet | `find_free_videos`, `download_media` |
 | Ver el material | `view_local_media` |
+| Escribir lo que se dice, con tiempos | `transcribe_media`, `read_transcript` |
 | Dibujar clips con código o unir fotogramas renderizados | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | Crear el video: recortes, subtítulos, archivos de subtítulos, voces, música y fundidos | `render_local_video`, `get_local_job`, `cancel_local_job` |
 | Usar contenido de IA de tu cuenta (necesita una clave) | `save_to_computer`, `render_local_story`, `upload_local_file` |
@@ -69,11 +70,22 @@ Tu agente puede dibujar con código una parte del video, o todo: títulos animad
 - **Límites:** un clip hecho con código no tiene sonido propio, así que el agente añade voces y música al unir el video. Instala tú mismo Blender, Remotion y herramientas similares; se aplican sus propias licencias.
 - **Seguridad:** las páginas se ejecutan en un navegador aparte y vacío. Pueden cargar archivos públicos, pero nada más de tu equipo o tu red. Aun así, ejecuta solo código escrito por ti o por tu agente.
 
+## Convierte la voz en texto
+
+Pide, por ejemplo: *Transcribe la entrevista de mi carpeta Videos y dime sus tres ideas principales.* El agente escribe lo que se dice, frase por frase, y puede resumirlo, encontrar los mejores momentos o usarlo como subtítulos. También guarda el texto como archivo de subtítulos (.srt) y de texto (.txt).
+
+- **Es gratis y privado:** tu computadora hace el trabajo. El video no se sube, pero el asistente lee el texto.
+- **Dos niveles:** el más rápido va bien con inglés claro. Para otros idiomas, nombres o ruido, pide el más preciso, que tarda dos o tres veces más.
+- **La primera vez** descarga el modelo de voz: unos 95 MB, o 270 MB el más preciso.
+- **Revisa el resultado:** el reconocimiento de voz se equivoca con los nombres y puede inventar palabras cuando hay música.
+
+Sin asistente, abre <UI k="cloud.transcripts.title" /> en la web y elige un video. Allí puedes corregir cada frase, copiar el texto o guardarlo como subtítulos.
+
 ## Conviene saber
 
 - Los videos terminados y las descargas se guardan en la carpeta `Fantasmai` de tu carpeta personal.
 - Cuando el asistente mira un video, ve fotogramas. Esos fotogramas van al asistente que usas.
-- No puede oír lo que se dice. Dale un archivo de subtítulos (.srt o .vtt) o cuéntale qué se dice.
+- Solo entiende la voz al transcribirla, y no percibe la música ni los sonidos. También puedes darle un archivo de subtítulos (.srt o .vtt).
 - Las descargas necesitan un enlace directo a un archivo. Una página de YouTube o TikTok no lo es. Usa solo videos que puedas usar y da el crédito que indique el agente.
 - Un video terminado puede durar hasta 300 segundos, en 720p o 1080p.
 - Funciona en Windows y macOS. Chrome en Linux normalmente no puede crear la pista de sonido.

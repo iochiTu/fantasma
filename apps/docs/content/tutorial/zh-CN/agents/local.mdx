@@ -12,6 +12,7 @@ description: 让 Claude Code、Codex、Claude Desktop 或 Cursor 在你的电脑
 | 使用你的文件 | `add_local_files`, `list_local_media`, `remove_local_media` |
 | 从网上获取视频 | `find_free_videos`, `download_media` |
 | 查看素材画面 | `view_local_media` |
+| 把说的话写成带时间的文字 | `transcribe_media`, `read_transcript` |
 | 用代码绘制片段，或合成渲染好的序列帧 | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | 制作视频：剪裁、字幕、字幕文件、配音、音乐、交叉叠化 | `render_local_video`, `get_local_job`, `cancel_local_job` |
 | 使用账户里的 AI 素材（需要密钥） | `save_to_computer`, `render_local_story`, `upload_local_file` |
@@ -69,11 +70,22 @@ node "$HOME/Downloads/fantasmai-local.mjs" setup --api-url https://YOUR_API_HOST
 - **限制：** 用代码制作的片段本身没有声音，智能体会在合成时添加配音和音乐。Blender、Remotion 等工具需要自行安装，并遵守各自的许可协议。
 - **安全：** 网页在单独的空白浏览器中运行，可以加载公开文件，但不能访问你电脑或网络中的其他内容。即便如此，也请只运行你或智能体编写的代码。
 
+## 把语音转成文字
+
+例如这样说：*把我“视频”文件夹里的采访转成文字，并列出三个要点。* 智能体会逐句写下说话内容，还能总结、找出精彩片段或用作字幕。文字也会保存为字幕文件（.srt）和文本文件（.txt）。
+
+- **免费且私密：** 由你的电脑处理。视频不会上传，但助手会读取文字。
+- **两种精度：** 较快的适合清晰的英语。其他语言、人名或有噪音时，请让它使用更准确的一种，用时是两到三倍。
+- **首次使用**会下载语音模型：约 95 MB，更准确的约 270 MB。
+- **请检查结果：** 语音识别会听错人名，遇到音乐时可能写出没人说过的话。
+
+不用助手时，可在网页应用中打开 <UI k="cloud.transcripts.title" /> 并选择视频。你可以在那里逐句修改、复制文字，或保存为字幕。
+
 ## 须知
 
 - 成片和下载的文件保存在用户主目录的 `Fantasmai` 文件夹中。
 - 助手查看视频时看到的是静态画面，这些画面会发送给你使用的助手。
-- 它听不到人声。请提供字幕文件（.srt 或 .vtt），或告诉它视频里说了什么。
+- 它只有在转写后才知道说了什么，也听不出音乐和音效。你也可以提供字幕文件（.srt 或 .vtt）。
 - 下载需要指向文件的直接链接，YouTube 或 TikTok 页面不行。只使用你有权使用的视频，并按智能体列出的信息署名。
 - 成片最长 300 秒，支持 720p 或 1080p。
 - 支持 Windows 和 macOS。Linux 上的 Chrome 通常无法生成音轨。

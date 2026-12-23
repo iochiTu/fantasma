@@ -6,7 +6,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import type { HostEvent, HostJob } from "./host-protocol";
+import type { HostEvent } from "./host-protocol";
 import { UserError } from "./library";
 
 /** The browser stopped answering for this long: give up. The page says it is alive every 5 s. */
@@ -55,32 +55,44 @@ export function stopBrowsers() {
     for (const child of running) child.kill();
 }
 
-export type HostRun = {
+type PageEvent = { type: string };
+type Done<Event> = Extract<Event, { type: "done" }>;
+export type HostRun<Event extends PageEvent = HostEvent> = {
     page: string;
-    job: HostJob;
+    /** The page's own headers, for one that needs others than the render page. */
+    headers?: Record<string, string>;
+    /** A `HostJob` for the render page, a `SpeechJob` for the speech page. */
+    job: object;
     /** Where each file the job names is. */
     paths: ReadonlyMap<string, string>;
     /** The pictures an "encode" job is made of, in order; each is asked for once. */
     picture?(index: number): Promise<Uint8Array>;
+    /** The page's other files, by their path under it. */
+    extra?(path: string): { type: string; body: string } | { type: string; path: string } | undefined;
+    /** What to tell the user about an error the page reports; undefined for the usual text. */
+    explain?(error: { code: string; message: string }): string | undefined;
     /** Where a render's MP4 goes. */
     outputPath?: string;
     signal?: AbortSignal;
-    onEvent(event: HostEvent): void;
+    /** Everything the page says but errors; "done" comes last. */
+    onEvent(event: Event): void;
 };
+
+const RENDER_HEADERS = { "Content-Security-Policy": "default-src 'self' blob: data:; script-src 'unsafe-inline' blob:; worker-src blob:" };
 
 /**
  * Does one job in the computer's browser, without a window and with an empty profile of its own (none of the user's
  * browsing, sign-ins or extensions). The page and files are served on 127.0.0.1 under a random path, only the files the
  * job names, and only while it runs.
  */
-export async function runInBrowser({ page, job, paths, picture, outputPath, signal, onEvent }: HostRun): Promise<Extract<HostEvent, { type: "done" }>> {
+export async function runInBrowser<Event extends PageEvent = HostEvent>({ page, headers = RENDER_HEADERS, job, paths, picture, extra, explain, outputPath, signal, onEvent }: HostRun<Event>): Promise<Done<Event>> {
     signal?.throwIfAborted();
     const browser = await findBrowser();
     const profile = await mkdtemp(join(tmpdir(), "fantasmai-local-"));
     const output = outputPath ? await open(outputPath, "w") : undefined;
     const token = randomBytes(24).toString("hex");
-    let settle!: { resolve(event: Extract<HostEvent, { type: "done" }>): void; reject(error: unknown): void };
-    const finished = new Promise<Extract<HostEvent, { type: "done" }>>((resolve, reject) => { settle = { resolve, reject }; });
+    let settle!: { resolve(event: Done<Event>): void; reject(error: unknown): void };
+    const finished = new Promise<Done<Event>>((resolve, reject) => { settle = { resolve, reject }; });
     finished.catch(() => undefined);
 
     let timer: NodeJS.Timeout;
@@ -90,26 +102,29 @@ export async function runInBrowser({ page, job, paths, picture, outputPath, sign
     };
     const heard = () => expect(SILENCE_MS, "The browser stopped answering while it worked. Try again, with 720p or fewer clips if it keeps happening.");
 
+    const send = (path: string, res: http.ServerResponse) => {
+        const stream = createReadStream(path);
+        stream.on("data", heard);
+        stream.on("error", () => res.destroy());
+        stream.pipe(res);
+    };
     const server = http.createServer((req, res) => {
         void (async () => {
             const url = new URL(req.url ?? "/", "http://127.0.0.1");
-            const [, given, name, id] = url.pathname.split("/");
+            const [, given, name = "", id] = url.pathname.split("/");
             // The Host check stops a web page from reaching this through a name that resolves to 127.0.0.1.
             if (given !== token || req.headers.host !== `127.0.0.1:${(server.address() as AddressInfo).port}`) return void res.writeHead(404).end();
             res.setHeader("Cache-Control", "no-store");
             heard();
             if (req.method === "GET" && name === "") {
-                res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'self' blob: data:; script-src 'unsafe-inline' blob:; worker-src blob:" }).end(page);
+                res.writeHead(200, { ...headers, "Content-Type": "text/html; charset=utf-8" }).end(page);
             } else if (req.method === "GET" && name === "job") {
                 res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(job));
             } else if (req.method === "GET" && name === "file") {
                 const path = paths.get(decodeURIComponent(id ?? ""));
                 if (!path) return void res.writeHead(404).end();
                 res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": (await stat(path)).size });
-                const stream = createReadStream(path);
-                stream.on("data", heard);
-                stream.on("error", () => res.destroy());
-                stream.pipe(res);
+                send(path, res);
             } else if (req.method === "GET" && name === "picture" && picture) {
                 // Drawing one may take a while: the wait counts as work, not silence.
                 const waiting = setInterval(heard, 5_000);
@@ -124,12 +139,21 @@ export async function runInBrowser({ page, job, paths, picture, outputPath, sign
             } else if (req.method === "POST" && name === "event") {
                 const chunks: Buffer[] = [];
                 for await (const chunk of req as AsyncIterable<Buffer>) chunks.push(chunk);
-                const event = JSON.parse(Buffer.concat(chunks).toString("utf8")) as HostEvent;
+                const event = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Event | { type: "error"; code: string; message: string };
                 res.writeHead(204).end();
-                if (event.type === "done") settle.resolve(event);
-                else if (event.type === "error") {
-                    settle.reject(new UserError(event.code === "unsupported" ? "This computer's browser can't make MP4 videos (it needs H.264 and AAC encoding). Update Chrome or Edge; on Linux, Chrome usually can't." : `The browser couldn't finish: ${event.message}`));
-                } else onEvent(event);
+                if (event.type === "error") {
+                    const error = event as { code: string; message: string };
+                    settle.reject(new UserError(explain?.(error) ?? (error.code === "unsupported" ? "This computer's browser can't make MP4 videos (it needs H.264 and AAC encoding). Update Chrome or Edge; on Linux, Chrome usually can't." : `The browser couldn't finish: ${error.message}`)));
+                } else {
+                    onEvent(event as Event);
+                    if (event.type === "done") settle.resolve(event as Done<Event>);
+                }
+            } else if (req.method === "GET" && extra) {
+                const file = extra(decodeURIComponent(url.pathname.slice(token.length + 2)));
+                if (!file) return void res.writeHead(404).end();
+                res.writeHead(200, { ...headers, "Content-Type": file.type });
+                if ("path" in file) send(file.path, res);
+                else res.end(file.body);
             } else res.writeHead(404).end();
         })().catch((error: unknown) => {
             if (!res.headersSent) res.writeHead(500);

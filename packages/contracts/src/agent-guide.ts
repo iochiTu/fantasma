@@ -25,9 +25,10 @@ const LOCAL_TOOLS = `## Local tools (run on the user's own computer; no account,
 - download_media: save a video, image, audio or subtitle file from a direct public link.
 - preview_code_clip, render_code_clip: turn a web page you write (HTML, CSS, SVG, canvas, three.js, GSAP, React) into a clip.
 - add_frame_sequence: join numbered pictures rendered by Blender, After Effects or Manim into a clip.
+- transcribe_media: write down what is said in a video or sound, sentence by sentence; read_transcript: read or search it.
 - list_local_media, view_local_media (look at frames of a video or an image), remove_local_media.
 - render_local_video: trim and join everything into one MP4 with see-through graphics on top, captions, voiceovers and music, using this computer's Chrome or Edge.
-- get_local_job (follow a download or render), cancel_local_job.`;
+- get_local_job (follow a download, render or transcript), cancel_local_job.`;
 
 const BRIDGE_TOOLS = `## Between the cloud and this computer (need an API key)
 - save_to_computer: bring a generated image, clip or voiceover here.
@@ -55,7 +56,8 @@ The hosted server you are connected to has no local tools. The local agent does:
    - The user's files: add_local_files with full paths or a folder. Files stay where they are and are never changed or uploaded.
    - Online videos: find them with find_free_videos or your own web search, then download_media with a DIRECT file link (.mp4, .webm, .mov…). A page that plays a video (YouTube, TikTok, Instagram) is not a file link and is refused.
    - Rights: use only videos the user owns, that are openly licensed, or that they have permission to use. Pass license, author and pageUrl to download_media so the credit is kept, and give the user the "credits" list from the finished render to put in their post.
-2. Look before you cut: view_local_media shows you frames with their times, so you can pick what to use and write captions that match the picture. You can't hear the sound; ask the user what is said, or use their subtitle file.
+2. Look before you cut: view_local_media shows you frames with their times, so you can pick what to use and write captions that match the picture. You can't hear the sound: transcribe_media writes down what is said, with times.
+   - A long talk, interview or podcast: transcribe_media, read_transcript, choose the best moments (a clear hook, one complete thought, 15-60 s, starting and ending on a sentence), check the picture there, then render each with startSec and endSec and the transcript as that clip's subtitles.
 3. render_local_video with clips in order. Each clip: media (id), startSec/endSec to trim, caption, voice (audio id), sound (keep its own sound), crossfade. Stills need durationSec.
 4. get_local_job with waitSeconds until it is "succeeded". The result has the MP4's path on this computer.
 
@@ -124,13 +126,15 @@ A clip drawn only by code isn't AI-generated media for the label. If the page sh
 - captions: a list of { text, startSec, endSec } on the finished video's timeline.
 ${mode === "hosted" ? "" : `- In render_local_video, a clip's "caption" is shown for exactly that clip, with no time to work out.
 - subtitles: a .srt or .vtt file added with add_local_files or download_media. On a clip ("subtitles") its times follow that clip and its trim; on the whole video its times are the finished video's.
-`}- Fantasmai doesn't transcribe speech. For what a real person says, ask the user, use a subtitle file, or use your own transcription tool if you have one.
+`}${mode === "hosted" ? "- For what a real person says: the user can open Transcripts in the web app, which writes down any video or recording on their computer for free, and paste or attach the text or .srt file here. With the local agent, you do it yourself with transcribe_media."
+        : "- For what a real person says: transcribe_media makes a transcript whose id works as \"subtitles\", on a clip or the whole video. Give the language when you know it; use quality \"accurate\" for anything but clear English. Read it first (read_transcript): names are often misheard, and words over music may be invented. To correct it, edit its .srt file (path in the result)."}
 - watermark: the creator's @handle in the top-left corner.`,
 
     app: () => `# What the user can do in the Fantasmai app
 You can't open or change these screens, but you can tell the user where to go.
 - Home and Shorts Studio: Easy Mode (Idea & Style, Story & Cast, Preview & Export) or Pro Studio (script, storyboard, timeline). AI or handwritten scripts, templates, caption styles, built-in music and sound effects, "Add my video" for their own footage with "Keep original sound", three alternative hooks, lip-sync for speaking shots, and series episodes. Exports are made in their browser.
 - Stories: script, cast and look, storyboard, voice lines, clips, and a timeline with trims, transitions and music. "From your phone" brings in stories kept in the account, including the ones you made.
+- Transcripts: a video or recording becomes text, sentence by sentence, on their computer and for free. They can correct it, copy it, and save it as text or subtitles (.srt).
 - Canvas: an infinite board for images, videos and notes, with its own assistant panel.
 - Create: single images, videos and speech.
 - In a story, a shot also takes the user's own video ("Use my own clip"), such as one you made with code.
@@ -145,7 +149,8 @@ You can't open or change these screens, but you can tell the user where to go.
     limits: (mode) => `# Limits and costs
 - A finished video: up to ${RENDER_LIMITS.maxDurationSec} s, ${RENDER_LIMITS.clips} clips, ${RENDER_LIMITS.captions} captions, 720p or 1080p, 16:9, 9:16 or 1:1, 30 fps MP4.
 ${mode === "hosted" ? "" : `- Clips made with code: up to 300 s, 60 fps, no sound of their own. Overlays: up to 30, only in render_local_video.
-- Local renders and downloads are free. A local file may be up to 2 GB. One render runs at a time.
+- Local renders, transcripts and downloads are free. A local file may be up to 2 GB. One render or transcript runs at a time.
+- Transcripts: the first one downloads a speech model (80 MB, or 252 MB for accurate) and a 14 MB part. An hour of video takes roughly 10-30 minutes with fast, two to three times as long with accurate.
 - Local rendering needs Google Chrome or Microsoft Edge. Windows and macOS work; Chrome on Linux usually can't make the sound track.
 `}${mode === "local" ? "" : `- Generating costs credits: held when a job starts, charged only for what succeeds. Check estimate_cost and tell the user before a large batch.
 - Joining in the cloud costs ${SERVER_RENDER_CREDIT_MULTIPLIER} credits per started ${RENDER_SECONDS_PER_CREDIT} s on the server, or 1 in the user's open web app.

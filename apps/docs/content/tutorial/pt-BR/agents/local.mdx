@@ -12,6 +12,7 @@ O agente local é um pequeno programa que seu assistente inicia no seu computado
 | Usar seus arquivos | `add_local_files`, `list_local_media`, `remove_local_media` |
 | Obter vídeos da internet | `find_free_videos`, `download_media` |
 | Ver o material | `view_local_media` |
+| Escrever o que é dito, com os tempos | `transcribe_media`, `read_transcript` |
 | Desenhar clipes com código ou juntar quadros renderizados | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | Criar o vídeo: cortes, legendas, arquivos de legenda, vozes, música e transições suaves | `render_local_video`, `get_local_job`, `cancel_local_job` |
 | Usar mídia de IA da sua conta (precisa de uma chave) | `save_to_computer`, `render_local_story`, `upload_local_file` |
@@ -69,11 +70,22 @@ Seu agente pode desenhar com código uma parte do vídeo, ou ele todo: títulos 
 - **Limites:** um clipe feito com código não tem som próprio, então o agente adiciona vozes e música ao juntar o vídeo. Instale você mesmo o Blender, o Remotion e ferramentas parecidas; valem as licenças de cada um.
 - **Segurança:** as páginas rodam em um navegador separado e vazio. Elas podem carregar arquivos públicos, mas nada mais do seu computador ou da sua rede. Mesmo assim, execute só código escrito por você ou pelo seu agente.
 
+## Transforme fala em texto
+
+Peça, por exemplo: *Transcreva a entrevista da minha pasta Vídeos e liste os três pontos principais.* O agente escreve o que é dito, frase por frase, e pode resumir, encontrar os melhores momentos ou usar o texto como legenda. Ele também salva um arquivo de legenda (.srt) e um de texto (.txt).
+
+- **É grátis e privado:** seu computador faz o trabalho. O vídeo não é enviado, mas o assistente lê o texto.
+- **Dois níveis:** o mais rápido serve para inglês claro. Para outros idiomas, nomes ou ruído, peça o mais preciso, que leva de duas a três vezes mais tempo.
+- **Na primeira vez,** ele baixa o modelo de fala: cerca de 95 MB, ou 270 MB no mais preciso.
+- **Confira o resultado:** o reconhecimento de fala erra nomes e pode inventar palavras quando há música.
+
+Sem assistente, abra <UI k="cloud.transcripts.title" /> no app web e escolha um vídeo. Lá você pode corrigir cada frase, copiar o texto ou salvá-lo como legenda.
+
 ## Bom saber
 
 - Os vídeos prontos e os downloads ficam na pasta `Fantasmai` da sua pasta pessoal.
 - Quando o assistente olha um vídeo, ele vê quadros parados. Esses quadros vão para o assistente que você usa.
-- Ele não ouve falas. Dê a ele um arquivo de legenda (.srt ou .vtt) ou conte o que é dito.
+- Ele só entende falas ao transcrevê-las e não percebe música nem sons. Você também pode dar a ele um arquivo de legenda (.srt ou .vtt).
 - Os downloads precisam de um link direto para um arquivo. Uma página do YouTube ou do TikTok não serve. Use só vídeos que você pode usar e dê o crédito que o agente indicar.
 - Um vídeo pronto pode ter até 300 segundos, em 720p ou 1080p.
 - Funciona no Windows e no macOS. O Chrome no Linux geralmente não consegue criar a trilha de som.

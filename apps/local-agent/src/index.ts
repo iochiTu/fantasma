@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import page from "../dist/host/host.html";
+import speech from "../dist/host/speech.json";
 import { findBrowser, stopBrowsers } from "./browser";
 import { Cloud } from "./cloud";
 import { LocalJobs } from "./jobs";
@@ -37,7 +38,7 @@ async function serve() {
     const library = await Library.open(process.env.FANTASMAI_HOME || join(homedir(), "Fantasmai"), browserProbe(page));
     const jobs = new LocalJobs();
     const cloud = Cloud.fromEnv(process.env);
-    const server = createLocalServer(localTools({ library, jobs, cloud, page }), cloud);
+    const server = createLocalServer(localTools({ library, jobs, cloud, page, speech }), cloud);
     let stopping = false;
     const stop = () => {
         if (stopping) return;

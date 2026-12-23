@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { AGENT_GUIDE_TOPICS, agentGuide, type CaptionCue } from "@fantasmai/contracts";
+import { toSrt } from "@fantasmai/transcribe";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -21,6 +23,7 @@ import { Library, safeName, type LocalMedia } from "../src/library";
 import { localRenderSchema, planCredits, planLocalRender, type LocalRenderInput } from "../src/plan";
 import { createLocalServer } from "../src/server";
 import { sniffMedia } from "../src/sniff";
+import { fetchSpeechFiles } from "../src/speech";
 import { parseSubtitles } from "../src/subtitles";
 import { localTools } from "../src/tools";
 import { png, wav } from "./fixtures";
@@ -35,6 +38,9 @@ async function library(t: TestContext) {
 const item = (id: string, kind: LocalMedia["kind"], more: Partial<LocalMedia> = {}): LocalMedia => ({ id, kind, name: `${id}.file`, path: `/x/${id}`, contentType: "", bytes: 1, modifiedMs: 0, usable: true, addedAt: "", ...more });
 const plan = (input: Omit<LocalRenderInput, "hasAiMedia"> & { hasAiMedia?: boolean }, files: LocalMedia[], cues: Record<string, CaptionCue[]> = {}) =>
     planLocalRender(localRenderSchema.parse({ hasAiMedia: false, ...input }), new Map(files.map((file) => [file.id, file])), new Map(Object.entries(cues)));
+
+/** The speech page's files; what it needs of them is tested in tests/browser. */
+const speech = { headers: {}, files: {}, runtimeWasm: { url: "https://example.com/runtime.wasm", bytes: 1, sha256: "" } };
 
 test("only media files are recognised, by their bytes", () => {
     const bytes = (text: string) => new Uint8Array(Buffer.from(text, "latin1"));
@@ -116,6 +122,49 @@ test("downloads refuse private addresses, pages and other files, and clean up", 
     assert.deepEqual(await (await import("node:fs/promises")).readdir(lib.downloads), ["cat photo.png"]);
 });
 
+test("the speech model is downloaded once and only as the expected files", async (t) => {
+    const folder = await mkdtemp(join(tmpdir(), "fantasmai-speech-"));
+    t.after(() => rm(folder, { recursive: true, force: true }));
+    const body = Buffer.from("model"), sha256 = createHash("sha256").update(body).digest("hex");
+    let asked = 0;
+    const server = http.createServer((_, res) => { asked++; res.end(body); });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    t.after(() => { server.close(); });
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/model.onnx`, path = join(folder, "onnx", "model.onnx"), { signal } = new AbortController();
+    const shares: number[] = [];
+    await fetchSpeechFiles([{ url, path, bytes: 5, sha256 }], signal, (share) => shares.push(share));
+    await fetchSpeechFiles([{ url, path, bytes: 5, sha256 }], signal, () => undefined);
+    assert.equal(asked, 1);
+    assert.equal(shares.at(-1), 1);
+    assert.equal(await readFile(path, "utf8"), "model");
+    for (const wrong of [{ bytes: 5, sha256: "0".repeat(64) }, { bytes: 4, sha256 }]) {
+        await assert.rejects(fetchSpeechFiles([{ url, path: join(folder, "wrong"), ...wrong }], signal, () => undefined), /couldn't be downloaded from 127\.0\.0\.1/);
+    }
+    assert.deepEqual(await readdir(folder), ["onnx"]);
+});
+
+test("a transcript is read in parts and searched, and deleting it takes its text along", async (t) => {
+    const home = await mkdtemp(join(tmpdir(), "fantasmai-transcript-"));
+    t.after(() => rm(home, { recursive: true, force: true }));
+    const lib = await Library.open(home, async () => new Map());
+    const sentences = Array.from({ length: 450 }, (_, index) => ({ text: index === 420 ? "Our price doubled." : `Sentence ${index}.`, startSec: index * 2, endSec: index * 2 + 2 }));
+    await mkdir(lib.transcripts, { recursive: true });
+    await writeFile(join(lib.transcripts, "talk.srt"), toSrt(sentences));
+    await writeFile(join(lib.transcripts, "talk.txt"), "talk");
+    const { added: [item] } = await lib.add([join(lib.transcripts, "talk.srt")], { owned: true });
+    const read = localTools({ library: lib, jobs: new LocalJobs(), cloud: null, page: "", speech }).find(({ name }) => name === "read_transcript")!;
+    type Part = { lines: { text: string; startSec: number }[]; nextFromSec?: number };
+    const ask = async (args: object) => (await read.run({ transcript: item!.id, ...args } as never)).structuredContent as Part;
+    const first = await ask({});
+    assert.equal(first.lines.length, 400);
+    assert.equal(first.nextFromSec, 800);
+    const rest = await ask({ fromSec: first.nextFromSec });
+    assert.deepEqual([rest.lines.length, rest.lines[0]!.text, rest.nextFromSec], [50, "Sentence 400.", undefined]);
+    assert.deepEqual((await ask({ search: "PRICE" })).lines.map(({ startSec }) => startSec), [840]);
+    await lib.remove(item!.id, true);
+    assert.deepEqual(await readdir(lib.transcripts), []);
+});
+
 test("free videos keep the best copy a browser reads, and whom to credit", () => {
     const [video, ...rest] = readCommons({ query: { pages: [
         { title: "File:B.ogv", index: 2, videoinfo: [{ url: "https://u.org/b.ogv", descriptionurl: "https://c.org/b", mime: "video/ogg", width: 100, height: 100, size: 1 }] },
@@ -190,7 +239,7 @@ test("pictures are handed over a few at a time, and a failure reaches both sides
 
 test("the guide names every local tool, and unknown input is explained", async (t) => {
     const { library: lib } = await library(t);
-    const deps = { library: lib, jobs: new LocalJobs(), page: "" };
+    const deps = { library: lib, jobs: new LocalJobs(), page: "", speech };
     const client = await connect(localTools({ ...deps, cloud: null }), null);
     const names = (await client.listTools()).tools.map((tool) => tool.name);
     assert.ok(!names.includes("save_to_computer"), "account tools need a key");
@@ -225,7 +274,7 @@ test("with a key, the cloud's tools are passed through and its files saved here 
     const env = (key: string) => ({ FANTASMAI_API_KEY: key, FANTASMAI_API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp` });
 
     const cloud = Cloud.fromEnv(env("fm_ok"))!;
-    const client = await connect(localTools({ library: lib, jobs: new LocalJobs(), cloud, page: "" }), cloud);
+    const client = await connect(localTools({ library: lib, jobs: new LocalJobs(), cloud, page: "", speech }), cloud);
     const { tools } = await client.listTools();
     assert.equal(tools.filter((tool) => tool.name === "get_guide").length, 1);
     assert.match(tools.find((tool) => tool.name === "render_video")!.description!, /^Prefer render_local_video/);
@@ -239,7 +288,7 @@ test("with a key, the cloud's tools are passed through and its files saved here 
     assert.equal(downloads, 1);
 
     const refused = Cloud.fromEnv(env("fm_no"))!;
-    const offline = await connect(localTools({ library: lib, jobs: new LocalJobs(), cloud: refused, page: "" }), refused);
+    const offline = await connect(localTools({ library: lib, jobs: new LocalJobs(), cloud: refused, page: "", speech }), refused);
     assert.ok((await offline.listTools()).tools.length > 8, "local tools work without the cloud");
     assert.match(((await offline.callTool({ name: "get_guide" })) as { content: { text: string }[] }).content[0]!.text, /API key was refused/);
     assert.throws(() => Cloud.fromEnv({ FANTASMAI_API_KEY: "k" }), /Set both/);

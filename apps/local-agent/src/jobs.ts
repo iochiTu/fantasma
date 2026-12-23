@@ -3,7 +3,7 @@ import { UserError } from "./library";
 
 export type LocalJob = {
     id: string;
-    kind: "download" | "render";
+    kind: "download" | "render" | "transcript";
     title: string;
     status: "queued" | "running" | "succeeded" | "failed" | "canceled";
     /** 0..1 */
@@ -15,7 +15,7 @@ export type LocalJob = {
 type Entry = { job: LocalJob; controller: AbortController; done: Promise<void> };
 const KEEP = 100;
 
-/** Work that outlasts one tool call. Renders run one at a time (each uses the whole computer); downloads side by side. */
+/** Work that outlasts one tool call. Renders and transcripts run one at a time (each uses the whole computer); downloads side by side. */
 export class LocalJobs {
     private readonly entries = new Map<string, Entry>();
     private renders: Promise<void> = Promise.resolve();
@@ -37,7 +37,7 @@ export class LocalJobs {
                 if (!(error instanceof UserError)) console.error("[fantasmai] job failed", error);
             }
         };
-        const done = kind === "render" ? (this.renders = this.renders.then(run)) : run();
+        const done = kind !== "download" ? (this.renders = this.renders.then(run)) : run();
         this.entries.set(job.id, { job, controller, done });
         for (const [id, entry] of this.entries) {
             if (this.entries.size <= KEEP) break;

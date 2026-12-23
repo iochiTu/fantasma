@@ -30,3 +30,12 @@ test("the app can't be framed and plugins and base tags can't be injected", () =
     assert.equal(directive("base-uri"), "base-uri 'self'");
     assert.match(headers, /X-Frame-Options "DENY"/);
 });
+
+test("the speech page's headers are the same in nginx as in development, and only it may run WebAssembly", async () => {
+    const { SPEECH_HEADERS } = await import("../../../packages/transcribe/build.mjs");
+    const nginx = read("../../../deploy/fly/web-nginx.conf");
+    const location = /location \/speech\/ \{([\s\S]*?)\n {4}\}/.exec(nginx)?.[1] ?? "";
+    for (const [name, value] of Object.entries(SPEECH_HEADERS)) assert.ok(location.includes(`add_header ${name} "${value}"`), name);
+    assert.ok(!policy.includes("wasm-unsafe-eval"));
+    assert.ok(!/unsafe-inline|'unsafe-eval'/.test(location));
+});

@@ -1,0 +1,29 @@
+{
+  "name": "@fantasmai/transcribe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Speech to sentences with times, on the user's own computer: Whisper in a browser page of its own, shared by the web app and the local agent",
+  "exports": {
+    ".": "./src/index.ts",
+    "./frame": "./src/frame.ts",
+    "./build": "./build.mjs"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p page"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "mediabunny": "1.66.5",
+    "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
+    "opencc-js": "1.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.19.0",
+    "typescript": "^5"
+  }
+}

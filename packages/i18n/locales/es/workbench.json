@@ -2644,6 +2644,61 @@
       "failed_other": "No se pudieron eliminar {{count}} archivos. {{reason}}",
       "notice": "A partir del {{date}}, tus archivos en la nube costarían {{credits}} al mes.",
       "noticeAction": "Ver archivos"
+    },
+    "transcripts": {
+      "title": "Transcripciones",
+      "subtitle": "Convierte lo que se dice en un video o una grabación en texto, frase por frase.",
+      "new": "Nueva transcripción",
+      "yours": "Tus transcripciones",
+      "notFound": "Esta transcripción no está en este navegador. Puede que se haya eliminado.",
+      "drop": "Suelta aquí un archivo de video o audio",
+      "choose": "Elegir un archivo",
+      "fromAssets": "Elegir de Recursos",
+      "private": "Gratis. Tu computadora hace el trabajo y el archivo no se sube.",
+      "language": "Idioma hablado",
+      "detect": "Detectar automáticamente",
+      "quality": "Precisión",
+      "qualities": {
+        "fast": "Más rápida",
+        "accurate": "Más precisa"
+      },
+      "qualityHints": {
+        "fast": "Buena para inglés hablado con claridad y videos largos.",
+        "accurate": "Mejor con nombres, acentos, ruido e idiomas distintos del inglés. Tarda al menos el doble."
+      },
+      "modelSize": "La primera vez descarga {{size}} de Hugging Face.",
+      "mediaOnly": "Elige un video o un audio.",
+      "untitled": "Sin título",
+      "preparing": "Preparando…",
+      "downloading": "Descargando el modelo de voz, solo la primera vez: {{percent}}",
+      "writing": "Escribiendo lo que se dice: {{percent}}",
+      "left": "faltan unos {{time}}",
+      "stop": "Detener",
+      "keepOpen": "Mantén abierta esta pestaña. Mientras tanto puedes usar el resto de la app.",
+      "ready": "La transcripción de {{name}} está lista.",
+      "sentences_one": "{{count}} frase",
+      "sentences_many": "{{count}} de frases",
+      "sentences_other": "{{count}} frases",
+      "times": "Incluir tiempos",
+      "text": "Texto",
+      "subtitles": "Subtítulos (SRT)",
+      "copied": "Transcripción copiada",
+      "saveFailed": "No funcionó. Inténtalo de nuevo.",
+      "stoppedAt": "La detuviste en {{time}}, así que falta el resto.",
+      "deleteTitle": "¿Eliminar esta transcripción?",
+      "deleteBody": "El texto de {{name}} se eliminará de este navegador. El video se conserva.",
+      "edit": "Editar esta frase",
+      "playFrom": "Reproducir desde {{time}}",
+      "chooseAgain": "Elige el archivo para reproducirlo aquí",
+      "notStored": "En este navegador solo se guarda el texto, no el archivo.",
+      "check": "El reconocimiento de voz comete errores, sobre todo con nombres, música y personas que hablan a la vez. Haz clic en una frase para corregirla.",
+      "errors": {
+        "unreadable": "Este navegador no puede leer el sonido de {{name}}. Guárdalo como MP4 o MP3 e inténtalo de nuevo.",
+        "no_sound": "{{name}} no tiene sonido.",
+        "download": "No se pudo descargar el modelo de voz. Revisa tu conexión y el espacio libre en disco e inténtalo de nuevo.",
+        "failed": "No se pudo transcribir {{name}}. Cierra otras pestañas o programas para liberar memoria e inténtalo de nuevo.",
+        "empty": "No se encontró voz en {{name}}."
+      }
     }
   },
   "agent": {

@@ -17,7 +17,7 @@ Call `get_guide` first: it lists every function and which tool to use.
 ## Workflow L — The user's own or downloaded videos (local)
 
 1. `add_local_files` with full paths or a folder. For online videos: `find_free_videos`, or your own search, then `download_media` with a direct file link plus its `license`, `author` and `pageUrl`. Only use videos the user may use.
-2. `view_local_media` to see frames, choose the trims and write captions that fit the picture. You can't hear speech: ask what is said, or use an .srt/.vtt file.
+2. `view_local_media` to see frames, choose the trims and write captions that fit the picture. You can't hear speech: `transcribe_media` writes down what is said, sentence by sentence, and `read_transcript` reads or searches it. Its id also works as a clip's `subtitles`. For a long talk, pick the best 15-60 s moments from the transcript.
 3. `render_local_video`: clips in order with `startSec`/`endSec`, `caption` or `subtitles`, `voice`, `sound`, `crossfade`; `aspectRatio: "9:16"`, `captionStyle`, `music`, and an honest `hasAiMedia`.
 4. `get_local_job` until it has succeeded, check the result with `view_local_media`, then give the user the file's path and every line in `credits`.
 

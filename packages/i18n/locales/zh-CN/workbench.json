@@ -2584,6 +2584,59 @@
       "failed_other": "有 {{count}} 个文件无法删除。{{reason}}",
       "notice": "从 {{date}} 起，你的云端文件每月将花费 {{credits}}。",
       "noticeAction": "查看文件"
+    },
+    "transcripts": {
+      "title": "语音转文字",
+      "subtitle": "把视频或录音里说的话逐句转成文字。",
+      "new": "新建转写",
+      "yours": "你的转写",
+      "notFound": "此浏览器中没有这份转写，可能已被删除。",
+      "drop": "把视频或音频文件拖到这里",
+      "choose": "选择文件",
+      "fromAssets": "从资产中选择",
+      "private": "免费。由你的电脑处理，文件不会上传。",
+      "language": "说话的语言",
+      "detect": "自动检测",
+      "quality": "准确度",
+      "qualities": {
+        "fast": "更快",
+        "accurate": "更准确"
+      },
+      "qualityHints": {
+        "fast": "适合清晰的英语语音和较长的视频。",
+        "accurate": "对人名、口音、噪音和英语以外的语言识别更好，用时至少是两倍。"
+      },
+      "modelSize": "首次使用会从 Hugging Face 下载 {{size}}。",
+      "mediaOnly": "请选择视频或音频。",
+      "untitled": "未命名",
+      "preparing": "正在准备…",
+      "downloading": "正在下载语音模型（仅首次）：{{percent}}",
+      "writing": "正在转写：{{percent}}",
+      "left": "大约还需 {{time}}",
+      "stop": "停止",
+      "keepOpen": "请保持此标签页打开。期间可以使用应用的其他功能。",
+      "ready": "{{name}} 的转写已完成。",
+      "sentences_other": "{{count}} 句",
+      "times": "包含时间",
+      "text": "文本",
+      "subtitles": "字幕（SRT）",
+      "copied": "已复制转写内容",
+      "saveFailed": "操作未成功，请重试。",
+      "stoppedAt": "你在 {{time}} 停止了转写，后面的内容不在这里。",
+      "deleteTitle": "删除这份转写？",
+      "deleteBody": "{{name}} 的文字会从此浏览器中删除，视频本身会保留。",
+      "edit": "编辑这句话",
+      "playFrom": "从 {{time}} 开始播放",
+      "chooseAgain": "选择文件以在此播放",
+      "notStored": "此浏览器只保存文字，不保存文件。",
+      "check": "语音识别会出错，尤其是人名、音乐以及多人同时说话时。点击句子即可修改。",
+      "errors": {
+        "unreadable": "此浏览器无法读取 {{name}} 的声音。请另存为 MP4 或 MP3 后重试。",
+        "no_sound": "{{name}} 没有声音。",
+        "download": "无法下载语音模型。请检查网络连接和磁盘剩余空间，然后重试。",
+        "failed": "无法转写 {{name}}。请关闭其他标签页或程序以释放内存，然后重试。",
+        "empty": "在 {{name}} 中没有找到语音。"
+      }
     }
   },
   "agent": {

@@ -2644,6 +2644,60 @@
       "failed_other": "{{count}} files couldn't be deleted. {{reason}}",
       "notice": "From {{date}}, your cloud files would cost {{credits}} a month.",
       "noticeAction": "See files"
+    },
+    "transcripts": {
+      "title": "Transcripts",
+      "subtitle": "Turn what is said in a video or recording into text, sentence by sentence.",
+      "new": "New transcript",
+      "yours": "Your transcripts",
+      "notFound": "This transcript isn't in this browser. It may have been deleted.",
+      "drop": "Drop a video or audio file here",
+      "choose": "Choose a file",
+      "fromAssets": "Choose from Assets",
+      "private": "Free. Your computer does the work, and the file isn't uploaded.",
+      "language": "Spoken language",
+      "detect": "Detect automatically",
+      "quality": "Accuracy",
+      "qualities": {
+        "fast": "Faster",
+        "accurate": "More accurate"
+      },
+      "qualityHints": {
+        "fast": "Good for clear speech in English and long videos.",
+        "accurate": "Better with names, accents, noise and languages other than English. Takes at least twice as long."
+      },
+      "modelSize": "The first time, it downloads {{size}} from Hugging Face.",
+      "mediaOnly": "Choose a video or a sound.",
+      "untitled": "Untitled",
+      "preparing": "Getting ready…",
+      "downloading": "Downloading the speech model, first time only: {{percent}}",
+      "writing": "Writing down the speech: {{percent}}",
+      "left": "about {{time}} left",
+      "stop": "Stop",
+      "keepOpen": "Keep this tab open. You can use the rest of the app meanwhile.",
+      "ready": "The transcript of {{name}} is ready.",
+      "sentences_one": "{{count}} sentence",
+      "sentences_other": "{{count}} sentences",
+      "times": "Include times",
+      "text": "Text",
+      "subtitles": "Subtitles (SRT)",
+      "copied": "Transcript copied",
+      "saveFailed": "That didn't work. Try again.",
+      "stoppedAt": "You stopped it at {{time}}, so the rest isn't here.",
+      "deleteTitle": "Delete this transcript?",
+      "deleteBody": "The text of {{name}} will be deleted from this browser. The video itself stays.",
+      "edit": "Edit this sentence",
+      "playFrom": "Play from {{time}}",
+      "chooseAgain": "Choose the file to play it here",
+      "notStored": "Only the text is kept in this browser, not the file.",
+      "check": "Speech recognition makes mistakes, especially with names, music and people talking at once. Click a sentence to correct it.",
+      "errors": {
+        "unreadable": "This browser can't read the sound in {{name}}. Save it as an MP4 or MP3 and try again.",
+        "no_sound": "{{name}} has no sound.",
+        "download": "The speech model couldn't be downloaded. Check your connection and free disk space, then try again.",
+        "failed": "{{name}} couldn't be transcribed. Close other tabs or programs to free memory, then try again.",
+        "empty": "No speech was found in {{name}}."
+      }
     }
   },
   "agent": {
