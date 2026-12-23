@@ -239,7 +239,7 @@ export type AdminReport = {
     refundableCredits?: number;
 };
 
-export const ADMIN_ACTIONS = ["credits.adjust", "user.suspend", "user.unsuspend", "user.role", "job.cancel", "report.resolve", "report.dismiss", "asset.remove", "key.revoke", "purchase.refund", "report.refund", "model.toggle", "feed.create", "feed.update", "feed.remove", "provider.key", "provider.keyRemove", "model.routes", "model.routesReset"] as const;
+export const ADMIN_ACTIONS = ["credits.adjust", "user.suspend", "user.unsuspend", "user.role", "job.cancel", "report.resolve", "report.dismiss", "asset.remove", "key.revoke", "purchase.refund", "report.refund", "model.toggle", "feed.create", "feed.update", "feed.remove", "feed.discard", "provider.key", "provider.keyRemove", "model.routes", "model.routesReset"] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 
 export type AdminAuditEntry = {

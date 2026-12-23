@@ -114,7 +114,18 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Its sidebar shows what staff publish (table `feed_items`, `apps/api/src/feed.ts`, types in contracts `feed.ts`): `GET /v1/feed` (session only)
   gives the items live now in the reader's language, newest first (at most 50), reread every 5 minutes (`FEED_REFRESH_MS`). Admins
   (permission `feed`; operators only look) write them in the portal's Topics & news page (`/v1/admin/feed`, actions `feed.*`), with an optional
-  publish time, end time and language. Own-key mode has no sidebar and asks for nothing.
+  publish time, end time, language and genre (`FEED_GENRES`, names in `common:feed.genres`; an item has one type and at most one genre). The web
+  sidebar (`news-sidebar.tsx`, `shorts/components/feed-panel.tsx`) and the phone's drawer (`apps/mobile/src/components/newsSidebar.tsx`) have one
+  filter over types and genres, offering only those with items (`feedFilters` in contracts `feed.ts`); a new type or genre also needs its icon and
+  color in `LOOKS` in both. Own-key mode has no sidebar and asks for nothing.
+  Drafts for it come from the feed collector (`pnpm feed:collect`, `apps/api/scripts/collect-feed.ts`, `src/feed-collector.ts`), run on a staff
+  member's computer, never by the API: it reads `FEED_SOURCES`, has the local Claude Code (`claude -p`, no tools or connectors, since feed text is
+  untrusted) pick and write items in every language, saves them under `apps/api/.data/feed-collector` and uploads them to `POST /v1/feed/drafts`, signed with
+  `FEED_UPLOAD_TOKEN` (the same on the API; it can only add drafts) at `FEED_UPLOAD_URL`. Modes: `manual` (default, once now), `review` (save only, then
+  `--upload latest`), `daily` and `weekly` (while the window stays open). Drafts wait in `feed_drafts` (a page is drafted once, even if discarded) until an admin
+  publishes or discards them in Topics & news → Drafts; publishing makes one `feed_items` row per language. Each run also asks for original
+  ideas across genres (`--ideas`, default 6, 0 for none; drafts without a `url`, source "Claude"), since the feeds are mostly about AI. Read a site's terms and robots.txt before
+  adding it to `FEED_SOURCES`: many publishers forbid this use (the ones found so far are listed there).
   Stories (long-form, `apps/api/src/stories.ts`, types in contracts `story.ts`): the server keeps them in `stories` (style, cast and
   locations as JSONB; `POST /v1/stories` and MCP `create_story` also accept `previousStoryId` to inherit cast, locations, aspect ratio, and style into a continuation episode), `story_scenes` and `story_shots` (`GET`/`POST /v1/stories`, `script/draft`, `shots/draft`, `sheets`, and take/render routes are open to
   sessions and agent keys/OAuth apps via `KEY_ROUTES`, while manual edits `PATCH`, `PUT /script`, `DELETE`, `batches`, and `drafts/*` stay session-only). Every change sends the story's `version`; a stale one gets
@@ -221,7 +232,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   seconds. Log routes filter by `from`/`to` (dates in `tz`) and export CSV with `?format=csv` (ids only, at most 5,000 rows).
   Jobs and text requests keep `provider_cost_microusd`; `apps/api/src/spend.ts` logs an error when the last 24 h of it runs above
   `SPEND_ALERT_RATIO` × the 7-day daily average and `SPEND_ALERT_MIN_USD`. Without `VITE_SUPABASE_*` in `apps/admin/.env` the portal uses the dev sign-in; the
-  "api-dev-sign-in" + "admin-dev-sign-in" launch entries run both against a throwaway PGlite with `ADMINS=dev:admin01`.
+  "api-dev-sign-in" + "admin-dev-sign-in" launch entries run both against a throwaway PGlite with `ADMINS=dev:admin01`. "web-dev-sign-in"
+  (port 3103) is the Cloud-mode web against the same API; it has no Supabase to sign in with, so put a session whose `access_token` is
+  `dev_<id>` in `localStorage["fantasmai:auth"]`. "mobile-web-dev-sign-in" (port 8091) is the phone app in a browser against it, signed in by itself.
   Production needs the portal's origin in the API's `CORS_ORIGINS` and `VITE_API_URL` at build time.
 - Local Supabase (Auth only; Docker + `brew install supabase/tap/supabase`): `supabase start` / `supabase stop` from the repo root.
   Its `site_url` is the web dev server (`http://localhost:3100`), where OAuth consent happens. After `supabase link` (staging), the

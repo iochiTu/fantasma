@@ -689,7 +689,9 @@
       "news": "ニュース",
       "idea": "アイデア",
       "update": "アップデート"
-    }
+    },
+    "all": "すべて",
+    "filter": "表示"
   },
   "deviceRender": {
     "makeAnimatic": "このスマホでアニマティックをプレビュー · {{credits}}",

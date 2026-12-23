@@ -166,5 +166,21 @@
     "plushPrompt": "Un monstruito lila con enormes auriculares naranjas, ojos brillantes y dos colmillos. Cada pelo se distingue bajo una luz suave sobre fondo lavanda. Retrato 3D divertido.",
     "rush": "Carrera nocturna",
     "rushPrompt": "Sigue a una moto negra que toma una curva en una calle mojada de noche. Mantén al piloto enfocado mientras las luces verdes dejan estelas. Cámara baja, gotas iluminadas por los faros."
+  },
+  "feed": {
+    "genres": {
+      "ai": "IA",
+      "funny": "Humor",
+      "beauty": "Belleza",
+      "fashion": "Moda",
+      "food": "Comida",
+      "travel": "Viajes",
+      "music": "Música",
+      "gaming": "Videojuegos",
+      "animals": "Animales",
+      "sports": "Deportes",
+      "drama": "Historias",
+      "lifestyle": "Estilo de vida"
+    }
   }
 }

@@ -460,6 +460,7 @@
       "feedCreate": "Published item",
       "feedUpdate": "Changed published item",
       "feedRemove": "Removed published item",
+      "feedDiscard": "Discarded draft",
       "providerKey": "Saved provider key",
       "providerKeyRemove": "Removed provider key",
       "modelRoutes": "Changed model's providers",
@@ -652,7 +653,28 @@
       "publishHint": "Left empty: right away. Times are in {{timeZone}}.",
       "expiresAt": "Ends at (optional)",
       "expireHint": "Left empty: it stays until you remove it."
-    }
+    },
+    "view": {
+      "label": "View",
+      "published": "Published",
+      "drafts": "Drafts"
+    },
+    "drafts": {
+      "subtitle": "Found by the feed collector on a staff computer and written by AI. Nobody sees a draft until it is published.",
+      "empty": "No drafts to review. Run the feed collector to get some.",
+      "source": "Source",
+      "found": "Added",
+      "review": "Review",
+      "reviewTitle": "Review draft",
+      "discard": "Discard",
+      "discardInfo": "“{{title}}” won't be published, and the collector won't suggest it again.",
+      "check": "Written by AI. Check it against the source before you publish:",
+      "skipHint": "Leave the title empty to leave out {{language}}.",
+      "days": "Days it stays up",
+      "checkIdea": "An original idea written by AI. Read it before you publish."
+    },
+    "genre": "Genre (optional)",
+    "noGenre": "None"
   },
   "providers": {
     "title": "Providers",

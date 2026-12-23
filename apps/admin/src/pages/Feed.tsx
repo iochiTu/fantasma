@@ -1,19 +1,36 @@
 import {
-    ADMIN_FEED_STATUSES, FEED_KINDS, FEED_LIMITS, SHORT_LIMITS, feedItemTopic,
-    type AdminFeedItem, type AdminFeedItemInput, type AdminFeedStatus, type AdminPage, type FeedKind,
+    ADMIN_FEED_STATUSES, FEED_GENRES, FEED_KINDS, FEED_LIMITS, SHORT_LIMITS, feedItemTopic,
+    type AdminFeedItem, type AdminFeedItemInput, type AdminFeedStatus, type AdminPage, type FeedGenre, type FeedKind,
 } from "@fantasmai/contracts";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, type Locale } from "@fantasmai/i18n";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useMe } from "../App";
 import { api, query } from "../api";
 import { Badge, ConfirmAction, Dialog, Empty, ErrorNote, PageHead, STATUS_TONE, Segmented, ShowMore, UserLink, When, useParam, usePaged, useTimeZone } from "../ui";
+import { FeedDrafts } from "./FeedDrafts";
 import { useSubmit } from "./User";
 
-/** What the web's Shorts studio shows beside the script: staff write it, schedule it and take it down here. */
+/** What the web's Shorts studio shows beside the script, and the collector's drafts for it. */
 export function FeedPage() {
-    const { t } = useTranslation(["admin", "common"]);
+    const { t } = useTranslation("admin");
     const canEdit = useMe().permissions.includes("feed");
+    const [view, setView] = useParam("view");
+    const tabs = <Segmented<string> label={t("feed.view.label")} value={view} onChange={setView}
+        options={[{ value: "", label: t("feed.view.published") }, { value: "drafts", label: t("feed.view.drafts") }]} />;
+    if (view !== "drafts") return <PublishedFeed canEdit={canEdit} tabs={tabs} />;
+    return (
+        <>
+            <PageHead title={t("feed.title")} subtitle={t("feed.drafts.subtitle")} />
+            <div className="toolbar">{tabs}</div>
+            <FeedDrafts canEdit={canEdit} />
+        </>
+    );
+}
+
+/** What staff published: they write it, schedule it and take it down here. */
+function PublishedFeed({ canEdit, tabs }: { canEdit: boolean; tabs: ReactNode }) {
+    const { t } = useTranslation(["admin", "common"]);
     const [status, setStatus] = useParam("status");
     const [editing, setEditing] = useState<AdminFeedItem | "new" | null>(null);
     const { items, error, loading, hasMore, more, reload } = usePaged((cursor) =>
@@ -25,6 +42,7 @@ export function FeedPage() {
                 {canEdit && <button type="button" className="primary" onClick={() => setEditing("new")}>{t("feed.new")}</button>}
             </PageHead>
             <div className="toolbar">
+                {tabs}
                 <Segmented<AdminFeedStatus | ""> label={t("feed.columns.status")} value={status as AdminFeedStatus | ""} onChange={setStatus}
                     options={[{ value: "", label: t("common.all") }, ...ADMIN_FEED_STATUSES.map((value) => ({ value, label: t(`feed.status.${value}`) }))]} />
             </div>
@@ -56,7 +74,7 @@ export function FeedPage() {
                                             {topic !== item.title && <div className="faint">{topic ? t("feed.topicIs", { topic }) : t("feed.noTopic")}</div>}
                                             {item.url && <a href={item.url} target="_blank" rel="noreferrer noopener">{new URL(item.url).hostname}</a>}
                                         </td>
-                                        <td>{t(`feed.kinds.${item.kind}`)}</td>
+                                        <td>{t(`feed.kinds.${item.kind}`)}{item.genre && <div className="muted">{t(`common:feed.genres.${item.genre}`)}</div>}</td>
                                         <td>{item.locale ? LOCALE_NAMES[item.locale] : t("common.all")}</td>
                                         <td><When value={item.publishAt} /></td>
                                         <td><When value={item.expiresAt} /></td>
@@ -91,7 +109,7 @@ function FeedDialog({ item, onClose, onDone }: { item?: AdminFeedItem; onClose: 
     const timeZone = useTimeZone();
     const { busy, problem, submit } = useSubmit();
     const [form, setForm] = useState({
-        kind: item?.kind ?? "trend" as FeedKind, title: item?.title ?? "", summary: item?.summary ?? "", topic: item?.topic ?? "", url: item?.url ?? "",
+        kind: item?.kind ?? "trend" as FeedKind, genre: item?.genre ?? "" as FeedGenre | "", title: item?.title ?? "", summary: item?.summary ?? "", topic: item?.topic ?? "", url: item?.url ?? "",
         locale: item?.locale ?? "" as Locale | "", publishAt: localTime(item?.publishAt), expiresAt: localTime(item?.expiresAt),
     });
     const bind = <K extends keyof typeof form>(name: K) => ({
@@ -105,7 +123,7 @@ function FeedDialog({ item, onClose, onDone }: { item?: AdminFeedItem; onClose: 
             submitLabel={item ? t("common:actions.save") : t(form.publishAt && new Date(form.publishAt).getTime() > Date.now() ? "feed.schedule" : "feed.publish")}
             onSubmit={() => submit(async () => {
                 const body: AdminFeedItemInput = {
-                    kind: form.kind, title: form.title, summary: form.summary, topic: form.topic, url: form.url.trim() || null, locale: form.locale || null,
+                    kind: form.kind, genre: form.genre || null, title: form.title, summary: form.summary, topic: form.topic, url: form.url.trim() || null, locale: form.locale || null,
                     publishAt: time(form.publishAt, item?.publishAt), expiresAt: time(form.expiresAt, item?.expiresAt),
                 };
                 await api(item ? `/v1/admin/feed/${item.id}` : "/v1/admin/feed", { method: item ? "PUT" : "POST", body });
@@ -113,6 +131,12 @@ function FeedDialog({ item, onClose, onDone }: { item?: AdminFeedItem; onClose: 
             })}>
             <label className="field"><span>{t("feed.columns.kind")}</span>
                 <select {...bind("kind")}>{FEED_KINDS.map((kind) => <option key={kind} value={kind}>{t(`feed.kinds.${kind}`)}</option>)}</select>
+            </label>
+            <label className="field"><span>{t("feed.genre")}</span>
+                <select {...bind("genre")}>
+                    <option value="">{t("feed.noGenre")}</option>
+                    {FEED_GENRES.map((value) => <option key={value} value={value}>{t(`common:feed.genres.${value}`)}</option>)}
+                </select>
             </label>
             <label className="field"><span>{t("feed.form.title")}</span>
                 <input required maxLength={FEED_LIMITS.titleChars} {...bind("title")} />

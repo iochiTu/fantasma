@@ -166,5 +166,21 @@
     "plushPrompt": "A tiny lilac monster with oversized orange headphones, glossy eyes and two little fangs. Render each strand of fur in soft studio light against lavender. Playful 3D character portrait.",
     "rush": "Night rush",
     "rushPrompt": "Follow a black motorcycle leaning into a bend on a rain-slick city street at night. Keep the rider sharply in focus as jade lights streak past. Low tracking shot, spray catching the headlights."
+  },
+  "feed": {
+    "genres": {
+      "ai": "AI",
+      "funny": "Funny",
+      "beauty": "Beauty",
+      "fashion": "Fashion",
+      "food": "Food",
+      "travel": "Travel",
+      "music": "Music",
+      "gaming": "Gaming",
+      "animals": "Animals",
+      "sports": "Sports",
+      "drama": "Drama",
+      "lifestyle": "Lifestyle"
+    }
   }
 }

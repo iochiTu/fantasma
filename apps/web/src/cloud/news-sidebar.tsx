@@ -1,3 +1,4 @@
+import type { FeedFilter } from "@fantasmai/contracts";
 import { Sheet, SheetContent, SheetTitle } from "@workbench/components/ui/sheet";
 import { applicationActionClassName } from "@workbench/components/layout/builtin-application-actions";
 import { Newspaper, PanelRightOpen } from "lucide-react";
@@ -114,6 +115,8 @@ export function GlobalNewsSidebar() {
     const wide = useDesktopNewsLayout();
     const isCanvas = Boolean(useMatch("/canvas/:id"));
     const [creating, setCreating] = useState(false);
+    // Kept here so that collapsing the sidebar doesn't lose it.
+    const [filter, setFilter] = useState<FeedFilter>();
 
     const state = useSyncExternalStore(subscribe, () => `${desktopExpanded}:${mobileDrawerOpen}`);
     const expanded = state.startsWith("true:");
@@ -149,11 +152,13 @@ export function GlobalNewsSidebar() {
             {showInline ? (
                 <aside
                     aria-label={t("cloud.shorts.feed.title")}
-                    className="thin-scrollbar h-full w-76 shrink-0 overflow-y-auto border-l border-border bg-card/95 backdrop-blur-sm"
+                    className="thin-scrollbar h-full w-80 shrink-0 overflow-y-auto border-l border-border bg-card/95 backdrop-blur-sm"
                 >
                     <FeedPanel
                         feed={feed}
                         busy={creating}
+                        filter={filter}
+                        onFilter={setFilter}
                         onPick={handlePick}
                         onHide={() => setDesktopExpanded(false)}
                     />
@@ -192,13 +197,18 @@ export function GlobalNewsSidebar() {
             ) : null}
 
             <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-                <SheetContent aria-describedby={undefined} className="overflow-y-auto">
+                <SheetContent aria-describedby={undefined}>
                     <SheetTitle className="sr-only">{t("cloud.shorts.feed.title")}</SheetTitle>
-                    <FeedPanel
-                        feed={feed}
-                        busy={creating}
-                        onPick={handlePick}
-                    />
+                    {/* The panel scrolls, not the drawer, so its close button stays in place. */}
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                        <FeedPanel
+                            feed={feed}
+                            busy={creating}
+                            filter={filter}
+                            onFilter={setFilter}
+                            onPick={handlePick}
+                        />
+                    </div>
                 </SheetContent>
             </Sheet>
         </>

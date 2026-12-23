@@ -166,5 +166,21 @@
     "plushPrompt": "Monstrinho lilás de fones laranja enormes, olhos brilhantes e dois dentinhos. Cada pelo aparece sob a luz suave de estúdio contra um fundo lavanda. Retrato 3D divertido.",
     "rush": "Corrida noturna",
     "rushPrompt": "Acompanhe uma moto preta fazendo uma curva em uma rua molhada à noite. Mantenha o piloto em foco enquanto luzes verdes deixam rastros. Câmera baixa, gotas iluminadas pelos faróis."
+  },
+  "feed": {
+    "genres": {
+      "ai": "IA",
+      "funny": "Humor",
+      "beauty": "Beleza",
+      "fashion": "Moda",
+      "food": "Comida",
+      "travel": "Viagem",
+      "music": "Música",
+      "gaming": "Games",
+      "animals": "Animais",
+      "sports": "Esportes",
+      "drama": "Histórias",
+      "lifestyle": "Estilo de vida"
+    }
   }
 }

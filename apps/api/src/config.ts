@@ -78,6 +78,11 @@ export type ApiConfig = {
      * Unset in production: keys can't be saved there, and settings' keys are used. Development has a fixed one.
      */
     providerKeysSecret?: string;
+    /**
+     * FEED_UPLOAD_TOKEN (at least 32 characters): what the feed collector on a staff member's computer signs its drafts with
+     * (POST /v1/feed/drafts). It can only add drafts, which an admin then publishes or discards. Unset: the route is off.
+     */
+    feedUploadToken?: string;
 };
 
 export type FileCleanupConfig = {
@@ -136,6 +141,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     if (production && !env.MEDIA_SIGNING_SECRET) throw new Error("[api] Set MEDIA_SIGNING_SECRET in production: it signs file links.");
     // Anyone who reads the database and guesses it has every provider key saved in the admin portal.
     if (env.PROVIDER_KEYS_SECRET && env.PROVIDER_KEYS_SECRET.length < 32) throw new Error("[api] PROVIDER_KEYS_SECRET is too short: use at least 32 random characters (openssl rand -hex 32).");
+    if (env.FEED_UPLOAD_TOKEN && env.FEED_UPLOAD_TOKEN.length < 32) throw new Error("[api] FEED_UPLOAD_TOKEN is too short: use at least 32 random characters (openssl rand -hex 32).");
     // Anyone who guesses it can sign links to every user's files.
     if (production && env.MEDIA_SIGNING_SECRET!.length < 32) throw new Error("[api] MEDIA_SIGNING_SECRET is too short: use at least 32 random characters (openssl rand -hex 32).");
     // Without it, file links and OAuth metadata name whatever Host the request claimed.
@@ -196,6 +202,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         shortClipStartAttempts: Math.max(1, int(env.SHORT_CLIP_START_ATTEMPTS, 5)),
         providerFailover: env.PROVIDER_FAILOVER !== "0",
         providerKeysSecret: env.PROVIDER_KEYS_SECRET || (production ? undefined : DEV_PROVIDER_KEYS_SECRET),
+        ...(env.FEED_UPLOAD_TOKEN ? { feedUploadToken: env.FEED_UPLOAD_TOKEN } : {}),
     };
 }
 

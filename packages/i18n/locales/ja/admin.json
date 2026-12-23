@@ -454,6 +454,7 @@
       "feedCreate": "項目を公開",
       "feedUpdate": "公開項目を変更",
       "feedRemove": "公開項目を削除",
+      "feedDiscard": "下書きを破棄",
       "providerKey": "プロバイダーキーを保存",
       "providerKeyRemove": "プロバイダーキーを削除",
       "modelRoutes": "モデルのプロバイダーを変更",
@@ -644,7 +645,28 @@
       "publishHint": "空欄ならすぐに公開します。時刻は {{timeZone}} です。",
       "expiresAt": "終了日時（任意）",
       "expireHint": "空欄なら削除するまで表示されます。"
-    }
+    },
+    "view": {
+      "label": "表示",
+      "published": "公開した項目",
+      "drafts": "下書き"
+    },
+    "drafts": {
+      "subtitle": "スタッフのパソコンの収集ツールが見つけ、AI が書いた下書きです。公開するまで誰にも表示されません。",
+      "empty": "確認する下書きはありません。収集ツールを実行すると追加されます。",
+      "source": "情報源",
+      "found": "追加",
+      "review": "確認",
+      "reviewTitle": "下書きを確認",
+      "discard": "破棄",
+      "discardInfo": "「{{title}}」は公開されず、収集ツールが再び提案することもありません。",
+      "check": "AI が書いた文章です。公開する前に情報源と照らし合わせてください：",
+      "skipHint": "タイトルを空欄にすると、{{language}}では公開されません。",
+      "days": "表示する日数",
+      "checkIdea": "AI が考えたオリジナルのアイデアです。公開する前に内容を確認してください。"
+    },
+    "genre": "ジャンル（任意）",
+    "noGenre": "なし"
   },
   "providers": {
     "title": "プロバイダー",

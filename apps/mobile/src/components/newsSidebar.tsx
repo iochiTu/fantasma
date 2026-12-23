@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Haptics from "expo-haptics";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { FEED_KINDS, unseenFeedItems, type FeedItem, type FeedKind } from "@fantasmai/contracts";
+import { feedFilters, matchesFeedFilter, unseenFeedItems, type FeedFilter, type FeedItem } from "@fantasmai/contracts";
 import { formatRelativeTime } from "@fantasmai/i18n";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
@@ -14,12 +15,32 @@ import { Card, Chip, Row, TextButton } from "./ui";
 
 const SEEN_STORAGE_KEY = "fantasmai:mobile-feed-seen";
 
-const KIND_ICONS: Record<FeedKind, React.ComponentProps<typeof Ionicons>["name"]> = {
-    trend: "trending-up-outline",
-    news: "newspaper-outline",
-    idea: "bulb-outline",
-    update: "megaphone-outline",
+/** Each type's and genre's icon and color, as on the web (feed-panel.tsx). The colors carry white text in either theme. */
+const LOOKS: Record<FeedFilter, { icon: React.ComponentProps<typeof Ionicons>["name"]; color: string }> = {
+    news: { icon: "newspaper", color: "#0369a1" },
+    trend: { icon: "trending-up", color: "#c2410c" },
+    idea: { icon: "bulb", color: "#6d28d9" },
+    update: { icon: "megaphone", color: "#047857" },
+    ai: { icon: "sparkles", color: "#1d4ed8" },
+    funny: { icon: "happy", color: "#b45309" },
+    beauty: { icon: "color-palette", color: "#be185d" },
+    fashion: { icon: "shirt", color: "#a21caf" },
+    food: { icon: "restaurant", color: "#b91c1c" },
+    travel: { icon: "airplane", color: "#0e7490" },
+    music: { icon: "musical-notes", color: "#7e22ce" },
+    gaming: { icon: "game-controller", color: "#4338ca" },
+    animals: { icon: "paw", color: "#15803d" },
+    sports: { icon: "trophy", color: "#3f6212" },
+    drama: { icon: "film", color: "#881337" },
+    lifestyle: { icon: "cafe", color: "#0f766e" },
 };
+
+const lookOf = (item: FeedItem) => LOOKS[item.genre ?? item.kind];
+
+function useFilterName() {
+    const { t } = useTranslation(["mobile", "common"]);
+    return (value: FeedFilter) => value === "news" || value === "trend" || value === "idea" || value === "update" ? t(`news.kinds.${value}`) : t(`common:feed.genres.${value}`);
+}
 
 let drawerOpen = false;
 let seenPublishedAt = "";
@@ -212,7 +233,7 @@ export function CollapsibleNewsBanner() {
                                     opacity: pressed ? 0.72 : 1,
                                 })}
                             >
-                                <Ionicons name={KIND_ICONS[item.kind]} size={16} color={theme.accentShort} />
+                                <LookTile item={item} size={32} />
                                 <View style={{ flex: 1, gap: 2 }}>
                                     <Text numberOfLines={1} style={{ color: theme.text, fontSize: 13, fontWeight: "600" }}>
                                         {item.title}
@@ -241,23 +262,31 @@ export function CollapsibleNewsBanner() {
 
 /** Global right-side slide-over News & Trends drawer mounted in TabsLayout across all mobile tabs. */
 export function GlobalNewsDrawer() {
-    const { t, i18n } = useTranslation(["mobile", "common"]);
+    const { t } = useTranslation(["mobile", "common"]);
     const theme = useTheme();
     const insets = useSafeAreaInsets();
     const feed = useFeed();
     const seen = useSeenTimestamp();
     const visible = useSyncExternalStore(subscribe, () => drawerOpen);
-    const [kind, setKind] = useState<FeedKind>();
+    const [filter, setFilter] = useState<FeedFilter>();
 
     const items = feed.data?.items ?? [];
     const newest = items[0]?.publishedAt;
 
+    // Seen once the drawer closes (or newer items arrive), so what is new stays marked while it is open.
     useEffect(() => {
-        if (visible && newest) markSeen(newest);
+        if (visible && newest) return () => markSeen(newest);
     }, [visible, newest]);
 
-    const kinds = FEED_KINDS.filter((value) => items.some((item) => item.kind === value));
-    const shown = kind && kinds.includes(kind) ? items.filter((item) => item.kind === kind) : items;
+    // Each visit starts with everything: a filter kept from before could be out of sight in its row.
+    useEffect(() => {
+        if (visible) setFilter(undefined);
+    }, [visible]);
+
+    const filters = feedFilters(items);
+    // A filter whose last item ended shows everything rather than nothing.
+    const active = filters.some(({ value }) => value === filter) ? filter : undefined;
+    const [first, ...rest] = active ? items.filter((item) => matchesFeedFilter(item, active)) : items;
     const unseenIds = new Set(unseenFeedItems(items, seen).map((item) => item.id));
 
     return (
@@ -279,11 +308,11 @@ export function GlobalNewsDrawer() {
                         alignItems: "center",
                         gap: space.sm,
                         paddingHorizontal: space.lg,
-                        paddingBottom: space.md,
-                        borderBottomWidth: 1,
-                        borderBottomColor: theme.border,
+                        paddingBottom: space.sm,
                     }}>
-                        <Ionicons name="newspaper-outline" size={20} color={theme.accentShort} />
+                        <View style={{ width: 32, height: 32, borderRadius: radius.sm, backgroundColor: "#ea580c", alignItems: "center", justifyContent: "center" }}>
+                            <Ionicons name="color-wand" size={18} color="#ffffff" />
+                        </View>
                         <Text accessibilityRole="header" style={{ flex: 1, color: theme.text, fontSize: 18, fontWeight: "700" }}>
                             {t("news.title")}
                         </Text>
@@ -306,24 +335,13 @@ export function GlobalNewsDrawer() {
                         </Pressable>
                     </View>
 
-                    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md }}>
+                    {filters.length > 1 ? <FilterBar filters={filters} total={items.length} active={active} onFilter={setFilter} /> : null}
+                    <View style={{ height: 1, backgroundColor: theme.border }} />
+
+                    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.lg, gap: space.md }}>
                         <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>
                             {t("news.hint")}
                         </Text>
-
-                        {kinds.length > 1 ? (
-                            <Row>
-                                <Chip label={t("common:actions.viewAll")} selected={kind === undefined} onPress={() => setKind(undefined)} />
-                                {kinds.map((value) => (
-                                    <Chip
-                                        key={value}
-                                        label={t(`news.kinds.${value}`)}
-                                        selected={kind === value}
-                                        onPress={() => setKind(value)}
-                                    />
-                                ))}
-                            </Row>
-                        ) : null}
 
                         {feed.isPending && items.length === 0 ? (
                             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.xl }}>
@@ -342,57 +360,171 @@ export function GlobalNewsDrawer() {
                                 </Text>
                             </Card>
                         ) : (
-                            shown.map((item) => (
-                                <Card key={item.id} onPress={item.topic || item.url ? () => pickNewsItem(item) : undefined}>
-                                    <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-                                        <Ionicons name={KIND_ICONS[item.kind]} size={14} color={theme.textMuted} />
-                                        <Text style={{ color: theme.textMuted, fontSize: 12 }}>
-                                            {t(`news.kinds.${item.kind}`)}
-                                        </Text>
-                                        <Text style={{ color: theme.textMuted, fontSize: 12 }}>·</Text>
-                                        <Text style={{ flex: 1, color: theme.textMuted, fontSize: 12 }}>
-                                            {formatRelativeTime(i18n.language, item.publishedAt)}
-                                        </Text>
-                                        {unseenIds.has(item.id) ? (
-                                            <View style={{ backgroundColor: "#f97316", borderRadius: radius.pill, paddingHorizontal: 7, paddingVertical: 2 }}>
-                                                <Text style={{ color: "#ffffff", fontSize: 10, fontWeight: "700" }}>{t("news.newBadge")}</Text>
-                                            </View>
-                                        ) : null}
-                                    </View>
-                                    <Text style={{ color: theme.text, fontSize: 15, fontWeight: "700", lineHeight: 20 }}>
-                                        {item.title}
-                                    </Text>
-                                    {item.summary ? (
-                                        <Text style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>
-                                            {item.summary}
-                                        </Text>
-                                    ) : null}
-                                    {item.topic || item.url ? (
-                                        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 2 }}>
-                                            {item.topic ? (
-                                                <Text style={{ color: theme.primary, fontSize: 13, fontWeight: "600" }}>
-                                                    {t("news.useTopic")}
-                                                </Text>
-                                            ) : <View />}
-                                            {item.url ? (
-                                                <Pressable
-                                                    accessibilityRole="link"
-                                                    onPress={() => void Linking.openURL(item.url!).catch(() => undefined)}
-                                                    style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
-                                                >
-                                                    <Text style={{ color: theme.textMuted, fontSize: 12 }}>{t("news.readMore")}</Text>
-                                                    <Ionicons name="open-outline" size={13} color={theme.textMuted} />
-                                                </Pressable>
-                                            ) : null}
-                                        </View>
-                                    ) : null}
-                                </Card>
-                            ))
+                            <>
+                                {first ? <FeatureCard key={first.id} item={first} fresh={unseenIds.has(first.id)} /> : null}
+                                {rest.map((item) => <NewsCard key={item.id} item={item} fresh={unseenIds.has(item.id)} />)}
+                            </>
                         )}
                     </ScrollView>
                 </View>
             </View>
         </Modal>
+    );
+}
+
+/** One row to swipe through, above the list, so it stays in reach without taking up a small screen. */
+function FilterBar({ filters, total, active, onFilter }: {
+    filters: ReturnType<typeof feedFilters>;
+    total: number;
+    active: FeedFilter | undefined;
+    onFilter: (filter: FeedFilter | undefined) => void;
+}) {
+    const { t } = useTranslation("mobile");
+    const name = useFilterName();
+    return (
+        <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            accessibilityLabel={t("news.filter")}
+            style={{ flexGrow: 0, flexShrink: 0 }}
+            contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.md }}
+        >
+            <FilterChip label={t("news.all")} count={total} selected={!active} onPress={() => onFilter(undefined)} />
+            {filters.map(({ value, count }) => (
+                <FilterChip key={value} label={name(value)} count={count} look={LOOKS[value]} selected={value === active} onPress={() => onFilter(value === active ? undefined : value)} />
+            ))}
+        </ScrollView>
+    );
+}
+
+function FilterChip({ label, count, look, selected, onPress }: { label: string; count: number; look?: typeof LOOKS[FeedFilter]; selected: boolean; onPress: () => void }) {
+    const theme = useTheme();
+    const fill = look?.color ?? theme.text;
+    const color = !selected ? theme.text : look ? "#ffffff" : theme.background;
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${label}, ${count}`}
+            accessibilityState={{ selected }}
+            hitSlop={{ top: 6, bottom: 6 }}
+            onPress={() => {
+                void Haptics.selectionAsync().catch(() => undefined);
+                onPress();
+            }}
+            style={({ pressed }) => ({
+                minHeight: 36,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                paddingHorizontal: space.md,
+                borderRadius: radius.pill,
+                borderWidth: 1,
+                borderColor: selected ? fill : theme.border,
+                backgroundColor: selected ? fill : theme.surface,
+                opacity: pressed ? 0.7 : 1,
+            })}
+        >
+            {look ? <Ionicons name={look.icon} size={15} color={selected ? "#ffffff" : theme.textMuted} /> : null}
+            <Text style={{ color, fontSize: 13, fontWeight: selected ? "700" : "500" }}>{label}</Text>
+            <Text style={{ color: selected ? color : theme.textMuted, fontSize: 12 }}>{count}</Text>
+        </Pressable>
+    );
+}
+
+function LookTile({ item, size }: { item: FeedItem; size: number }) {
+    const { icon, color } = lookOf(item);
+    return (
+        <View style={{ width: size, height: size, borderRadius: radius.sm, backgroundColor: color, alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name={icon} size={size / 2} color="#ffffff" />
+        </View>
+    );
+}
+
+/** Its genre, type and age, on one line. */
+function Meta({ item, color }: { item: FeedItem; color: string }) {
+    const { i18n } = useTranslation();
+    const name = useFilterName();
+    const parts = [...(item.genre ? [name(item.genre)] : []), name(item.kind), formatRelativeTime(i18n.language, item.publishedAt)];
+    return <Text numberOfLines={1} style={{ flex: 1, color, fontSize: 12 }}>{parts.join(" · ")}</Text>;
+}
+
+function ReadMore({ url, color }: { url: string; color: string }) {
+    const { t } = useTranslation("mobile");
+    return (
+        <Pressable
+            accessibilityRole="link"
+            hitSlop={10}
+            onPress={() => void Linking.openURL(url).catch(() => undefined)}
+            style={({ pressed }) => ({ marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: 4, opacity: pressed ? 0.6 : 1 })}
+        >
+            <Text style={{ color, fontSize: 12 }}>{t("news.readMore")}</Text>
+            <Ionicons name="open-outline" size={13} color={color} />
+        </Pressable>
+    );
+}
+
+/** The newest item, as a poster in its genre's color. */
+function FeatureCard({ item, fresh }: { item: FeedItem; fresh: boolean }) {
+    const { t } = useTranslation("mobile");
+    const { icon, color } = lookOf(item);
+    return (
+        <Pressable
+            accessibilityRole="button"
+            disabled={!item.topic && !item.url}
+            onPress={() => pickNewsItem(item)}
+            style={({ pressed }) => ({ minHeight: 190, gap: space.sm, padding: space.lg, borderRadius: radius.lg, backgroundColor: color, overflow: "hidden", opacity: pressed ? 0.85 : 1 })}
+        >
+            <View style={{ position: "absolute", top: -18, right: -18, opacity: 0.16, transform: [{ rotate: "12deg" }] }}>
+                <Ionicons name={icon} size={136} color="#ffffff" />
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, marginBottom: "auto", paddingBottom: space.lg }}>
+                <Meta item={item} color="#ffffff" />
+                {fresh ? (
+                    <View style={{ backgroundColor: "#ffffff", borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 }}>
+                        <Text style={{ color: "#1c1917", fontSize: 11, fontWeight: "700" }}>{t("news.newBadge")}</Text>
+                    </View>
+                ) : null}
+            </View>
+            <Text style={{ color: "#ffffff", fontSize: 18, fontWeight: "700", lineHeight: 24 }}>{item.title}</Text>
+            {item.summary ? <Text numberOfLines={3} style={{ color: "#ffffff", fontSize: 13, lineHeight: 18 }}>{item.summary}</Text> : null}
+            {item.topic || item.url ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.xs }}>
+                    {item.topic ? (
+                        <View style={{ minHeight: 32, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: "#ffffff" }}>
+                            <Ionicons name="color-wand" size={14} color="#1c1917" />
+                            <Text style={{ color: "#1c1917", fontSize: 13, fontWeight: "700" }}>{t("news.useTopic")}</Text>
+                        </View>
+                    ) : null}
+                    {item.url ? <ReadMore url={item.url} color="#ffffff" /> : null}
+                </View>
+            ) : null}
+        </Pressable>
+    );
+}
+
+function NewsCard({ item, fresh }: { item: FeedItem; fresh: boolean }) {
+    const { t } = useTranslation("mobile");
+    const theme = useTheme();
+    return (
+        <Card onPress={item.topic || item.url ? () => pickNewsItem(item) : undefined}>
+            <View style={{ flexDirection: "row", gap: space.md }}>
+                <LookTile item={item} size={40} />
+                <View style={{ flex: 1, gap: space.xs }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+                        <Meta item={item} color={theme.textMuted} />
+                        {fresh ? <View accessible accessibilityLabel={t("news.newBadge")} style={{ width: 8, height: 8, borderRadius: radius.pill, backgroundColor: "#f97316" }} /> : null}
+                    </View>
+                    <Text style={{ color: theme.text, fontSize: 15, fontWeight: "700", lineHeight: 20 }}>{item.title}</Text>
+                    {item.summary ? <Text numberOfLines={3} style={{ color: theme.textMuted, fontSize: 13, lineHeight: 18 }}>{item.summary}</Text> : null}
+                    {item.topic || item.url ? (
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: 2 }}>
+                            {item.topic ? <Text style={{ color: theme.primary, fontSize: 13, fontWeight: "600" }}>{t("news.useTopic")}</Text> : null}
+                            {item.url ? <ReadMore url={item.url} color={theme.textMuted} /> : null}
+                        </View>
+                    ) : null}
+                </View>
+            </View>
+        </Card>
     );
 }
 

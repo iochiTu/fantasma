@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "review-account": "tsx --env-file-if-exists=.env scripts/review-account.ts",
     "restore-check": "tsx --env-file-if-exists=.env scripts/restore-check.ts",
-    "render-bench": "tsx --env-file-if-exists=.env scripts/render-bench.ts"
+    "render-bench": "tsx --env-file-if-exists=.env scripts/render-bench.ts",
+    "feed:collect": "tsx --env-file-if-exists=.env scripts/collect-feed.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",

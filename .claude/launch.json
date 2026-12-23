@@ -84,7 +84,8 @@
         "DATABASE_URL": "",
         "DATA_DIR": ".data/dev-sign-in",
         "PORT": "8788",
-        "ADMINS": "dev:admin01"
+        "ADMINS": "dev:admin01",
+        "FEED_UPLOAD_TOKEN": "dev-only-feed-upload-token-not-for-production"
       },
       "port": 8788
     },
@@ -106,6 +107,29 @@
         "VITE_API_URL": "http://localhost:8788"
       },
       "port": 3201
+    },
+    {
+      "name": "web-dev-sign-in",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@infinite-canvas/web", "exec", "vite", "--port", "3103", "--strictPort"],
+      "env": {
+        "VITE_SUPABASE_URL": "http://127.0.0.1:59999",
+        "VITE_SUPABASE_PUBLISHABLE_KEY": "dev-sign-in-only",
+        "VITE_API_URL": "http://localhost:8788"
+      },
+      "port": 3103
+    },
+    {
+      "name": "mobile-web-dev-sign-in",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@fantasmai/mobile", "exec", "expo", "start", "--web", "--port", "8091"],
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "",
+        "EXPO_PUBLIC_API_URL": "http://localhost:8788",
+        "BROWSER": "none"
+      },
+      "port": 8091
     },
     {
       "name": "docs",

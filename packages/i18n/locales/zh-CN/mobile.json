@@ -689,7 +689,9 @@
       "news": "资讯",
       "idea": "灵感",
       "update": "动态"
-    }
+    },
+    "all": "全部",
+    "filter": "显示"
   },
   "deviceRender": {
     "makeAnimatic": "在本机预览动态分镜 · {{credits}}",
