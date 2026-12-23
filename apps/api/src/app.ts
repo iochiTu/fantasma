@@ -1,7 +1,7 @@
 import { logger } from "./log";
 import { randomUUID } from "node:crypto";
 import {
-    BROWSER_RENDER_HOLD_TTL_MS, IDEMPOTENCY_HEADER, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
+    BROWSER_RENDER_HOLD_TTL_MS, IDEMPOTENCY_HEADER, agentGuide, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
     browserRenderFinishRequestSchema, browserRenderStartRequestSchema, connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema,
     deviceRenderReleaseSchema, deviceRenderRequestSchema, feedDraftUploadSchema, isLegalDocument, renderDeviceQuerySchema,
     pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, renderCredits, updateApiKeySchema, updateProfileSchema, type ReferralSummary,
@@ -44,7 +44,7 @@ type Env = { Variables: { locale: Locale; i18n: I18n; requestId: string; user: U
 /** Routes that don't need a signed-in user. Files are protected by their URL signature instead. */
 /** Where the feed collector uploads its drafts: it signs with FEED_UPLOAD_TOKEN, which the route checks itself, not as a user. */
 const FEED_DRAFTS_PATH = "/v1/feed/drafts";
-const PUBLIC_PATHS = new Set(["/v1/locales", "/v1/models", "/v1/billing/webhook", "/v1/billing/store/webhook", "/v1/openapi.json", FEED_DRAFTS_PATH]);
+const PUBLIC_PATHS = new Set(["/v1/locales", "/v1/models", "/v1/billing/webhook", "/v1/billing/store/webhook", "/v1/openapi.json", "/v1/agent-guide", FEED_DRAFTS_PATH]);
 /** OAuth discovery documents: public, and readable from any web page (browser-based MCP clients fetch them). */
 const WELL_KNOWN = "/.well-known/";
 
@@ -252,6 +252,8 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
 
     /** The agent-facing REST API as OpenAPI 3.1, e.g. for a custom GPT's Actions. */
     app.get("/v1/openapi.json", (c) => c.json(openApiDocument(apiOrigin(c))));
+    // What Fantasmai can do, for agents that read the REST API instead of MCP (custom GPTs, scripts).
+    app.get("/v1/agent-guide", (c) => c.json({ guide: agentGuide("all") }));
 
     // ── Agents: API keys and MCP ─────────────────────────────────────────────
     // Keys are managed from the user's own session only (apiKeyMayUse refuses these routes to keys).

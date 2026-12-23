@@ -1360,7 +1360,19 @@
         "connector": "Añade un conector personalizado (servidor MCP) con esta dirección:",
         "connectorAuth": "Iniciarás sesión en Fantasmai, aprobarás la app y podrás ponerle un límite de créditos. No hace falta clave de API.",
         "codex": "Ejecuta esto en una terminal para conectar Codex por OAuth, o añade una clave en ~/.codex/config.toml:",
-        "codexSkill": "Opcional: instala la skill fantasmai-video de agent-plugins/fantasmai para que Codex use formato 9:16, locución y subtítulos automáticamente."
+        "codexSkill": "Opcional: instala la skill fantasmai-video de agent-plugins/fantasmai para que Codex use formato 9:16, locución y subtítulos automáticamente.",
+        "local": {
+          "tab": "En este equipo",
+          "intro": "Deja que tu agente trabaje en este equipo: usa tus propios videos, descarga los que encuentra en internet, añade subtítulos, voces y música, y crea aquí el video final. Esa parte es gratis y tus videos no se suben.",
+          "download": "1. Descarga el agente local en tu carpeta de descargas (Downloads). Necesita Node.js 22 o posterior, y Chrome o Edge.",
+          "downloadAction": "Descargar el agente local",
+          "run": "2. Conéctalo. Para Claude Code o Codex, ejecuta uno de estos comandos en una terminal (PowerShell en Windows):",
+          "desktop": "Para Claude Desktop o Cursor, ejecuta esto, pega lo que muestre en los ajustes de MCP de la aplicación y reiníciala:",
+          "noKey": "Con la clave, el agente también puede crear imágenes, clips y voces nuevas con IA usando tus créditos. Quita la dirección web y la clave para usar solo las herramientas locales gratuitas.",
+          "try": "3. Pruébalo. Cambia la ruta por la de uno de tus videos:",
+          "example": "Usa fantasmai-local. Toma mi video de C:\\Users\\yo\\Videos\\charla.mp4, míralo, conserva los mejores 20 segundos con su sonido y añade un video gratuito del mar de internet. Pon subtítulos grandes en el centro, hazlo en 9:16 y dime dónde está el archivo final y a quién debo dar crédito.",
+          "browsers": "ChatGPT y claude.ai en el navegador no pueden iniciar programas en tu equipo. Usa las otras pestañas para ellos."
+        }
       },
       "apps": "Apps conectadas",
       "noApps": "No hay apps conectadas. Añade Fantasmai como conector en claude.ai o ChatGPT (más abajo): lo aprobarás aquí, sin necesidad de clave.",
@@ -2413,6 +2425,20 @@
         "createAndDraft": "Crear y redactar Ep. {{number}}",
         "storyNextEpisode": "Siguiente episodio",
         "storyNextIdea": "Episodio {{number}} continuando {{title}} con los mismos personajes y escenarios."
+      },
+      "footage": {
+        "add": "Añadir mi video",
+        "addStart": "Añadir mi video al principio",
+        "addEnd": "Añadir mi video al final",
+        "adding": "Añadiendo tu video…",
+        "badge": "Mi video",
+        "keepSound": "Conservar el sonido original",
+        "soundOn": "Se oye el sonido propio del video. La voz de IA omite esta escena.",
+        "soundOff": "El sonido propio del video está desactivado.",
+        "subtitleLabel": "Subtítulo",
+        "subtitlePlaceholder": "Opcional: texto para mostrar en este video",
+        "kept": "Tus propios videos se conservan.",
+        "unreadable": "Este navegador no puede abrir {{name}}. Guárdalo como MP4 (H.264) e inténtalo de nuevo."
       },
       "lipSync": {
         "toggle": "Personaje habla (Lip-Sync)",

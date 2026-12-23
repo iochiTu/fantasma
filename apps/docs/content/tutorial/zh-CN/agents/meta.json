@@ -1,5 +1,5 @@
 {
   "title": "AI 智能体与 MCP",
   "defaultOpen": true,
-  "pages": ["index", "connect", "tools", "troubleshooting"]
+  "pages": ["index", "connect", "local", "tools", "troubleshooting"]
 }

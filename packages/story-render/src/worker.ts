@@ -13,6 +13,8 @@ export type RenderWorkerStartMessage = {
     request: RenderRequest;
     /** The H.264 codec string to encode with (`pickAvcCodec`); Mediabunny's default when left out. */
     videoCodec?: string;
+    /** The file's `comment` tag. Left out: AI_GENERATED_TAG. Null: none (a video without any AI-generated media). */
+    comment?: string | null;
     /**
      * `"buffer"`: the whole MP4 comes back in `done`, with its index at the front. `"stream"`: the file goes out as
      * `chunk` messages written at their offsets (index at the end), each waiting for `written`, so neither side
@@ -178,7 +180,7 @@ function streamTarget(chunkSize: number): StreamTarget {
     return new StreamTarget(writable, { chunked: true, chunkSize });
 }
 
-async function runRender({ schedule, request, videoCodec, output: outputMode, audio }: RenderWorkerStartMessage): Promise<void> {
+async function runRender({ schedule, request, videoCodec, comment = AI_GENERATED_TAG, output: outputMode, audio }: RenderWorkerStartMessage): Promise<void> {
     const { width, height, fps, totalFrames, durationSec, segments } = schedule;
 
     const canvas = new OffscreenCanvas(width, height);
@@ -194,7 +196,7 @@ async function runRender({ schedule, request, videoCodec, output: outputMode, au
 
     output.setMetadataTags({
         ...(request.title ? { title: request.title } : {}),
-        comment: AI_GENERATED_TAG,
+        ...(comment ? { comment } : {}),
     });
 
     const videoSource = new CanvasSource(canvas, {

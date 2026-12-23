@@ -83,6 +83,8 @@ export const renderClipSchema = z.object({
      * clip ends, so the clip should be at least as long as the line.
      */
     voiceAssetId: assetIdSchema.optional(),
+    /** Whether this clip's own sound is heard. Left out: as `clipAudio` says for the whole render. Videos only. */
+    sound: z.boolean().optional(),
     /** Dissolve from the previous clip into this one, overlapping them by crossfadeSec(). Ignored on the first clip. */
     crossfade: z.boolean().optional(),
 }).refine((clip) => clip.endSec === undefined || clip.endSec > (clip.startSec ?? 0), { message: "END_BEFORE_START", path: ["endSec"] });
@@ -269,7 +271,7 @@ export const renderRequestSchema = z.object({
     frameMode: frameModeSchema.optional(),
     resolution: renderResolutionSchema.default("720p"),
     clips: z.array(renderClipSchema).min(1).max(RENDER_LIMITS.clips),
-    /** Keep each clip's own sound (silence for clips without any). */
+    /** Keep each clip's own sound (silence for clips without any). A clip's `sound` goes before it. */
     clipAudio: z.boolean().default(true),
     captions: z.array(captionCueSchema).max(RENDER_LIMITS.captions).default([]),
     captionStyle: captionStyleSchema.optional(),
@@ -284,6 +286,11 @@ export const renderRequestSchema = z.object({
 });
 export type RenderRequest = z.infer<typeof renderRequestSchema>;
 export type RenderRequestInput = z.input<typeof renderRequestSchema>;
+
+/** Whether a clip's own sound is heard in the render. */
+export function clipSoundOn(request: Pick<RenderRequest, "clipAudio">, clip: Pick<RenderClip, "sound"> | undefined): boolean {
+    return clip?.sound ?? request.clipAudio;
+}
 
 /** Every asset a render reads (clips, then voice lines, then music), without repeats. Becomes the result's lineage. */
 export function renderAssetIds(request: Pick<RenderRequest, "clips" | "music" | "audioCues">): string[] {

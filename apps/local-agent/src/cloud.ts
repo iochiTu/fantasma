@@ -1,0 +1,81 @@
+import { readFile } from "node:fs/promises";
+import { MCP_PATH, assetResponseSchema, type Asset, type StoryRecord } from "@fantasmai/contracts";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
+import { UserError } from "./library";
+
+/** The account's side: the hosted MCP tools passed through, and the few REST routes local work needs. Only with an API key. */
+export class Cloud {
+    private client?: Promise<Client>;
+    private tools?: Tool[];
+    /** Why the cloud tools are missing, for the guide. */
+    problem?: string;
+
+    constructor(private readonly apiUrl: string, private readonly apiKey: string) {
+        const url = new URL(apiUrl);
+        // The key would be readable on the way over plain http, except to this same computer (development).
+        if (url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) throw new Error("FANTASMAI_API_URL must start with https://");
+    }
+
+    static fromEnv(env: NodeJS.ProcessEnv): Cloud | null {
+        const key = env.FANTASMAI_API_KEY?.trim(), url = env.FANTASMAI_API_URL?.trim().replace(/\/+(mcp\/?)?$/, "");
+        if (!key && !url) return null;
+        if (!key || !url) throw new Error(`Set both FANTASMAI_API_KEY and FANTASMAI_API_URL for the cloud tools, or neither (${key ? "FANTASMAI_API_URL" : "FANTASMAI_API_KEY"} is missing).`);
+        return new Cloud(url, key);
+    }
+
+    private connect(): Promise<Client> {
+        this.client ??= (async () => {
+            const client = new Client({ name: "fantasmai-local", version: "1.0.0" });
+            await client.connect(new StreamableHTTPClientTransport(new URL(`${this.apiUrl}${MCP_PATH}`), { requestInit: { headers: { Authorization: `Bearer ${this.apiKey}` } } }));
+            return client;
+        })();
+        this.client.catch(() => { this.client = undefined; });
+        return this.client;
+    }
+
+    /** The hosted tools, or none while the account can't be reached: the local ones go on working. */
+    async listTools(): Promise<Tool[]> {
+        if (this.tools) return this.tools;
+        try {
+            const { tools } = await (await this.connect()).listTools(undefined, { timeout: 10_000 });
+            this.problem = undefined;
+            return this.tools = tools;
+        } catch (error) {
+            this.problem = ((error as { code?: unknown }).code === 401 || /401|unauthor/i.test(String(error))) ? "The API key was refused. It may be wrong, expired or revoked." : `${this.apiUrl} couldn't be reached.`;
+            console.error("[fantasmai] cloud tools unavailable:", this.problem);
+            return [];
+        }
+    }
+
+    async callTool(name: string, args: Record<string, unknown> | undefined): Promise<CallToolResult> {
+        try {
+            // Hosted tools wait up to 50 s for a job.
+            return await (await this.connect()).callTool({ name, arguments: args }, undefined, { timeout: 120_000 }) as CallToolResult;
+        } catch (error) {
+            this.client = undefined;
+            throw new UserError(`Fantasmai's server couldn't be reached (${error instanceof Error ? error.message : String(error)}). A paid call may still have started: check list_generations, or repeat it with the same idempotencyKey.`);
+        }
+    }
+
+    private async rest(path: string, init: RequestInit = {}): Promise<unknown> {
+        const response = await fetch(`${this.apiUrl}${path}`, { ...init, headers: { ...init.headers as Record<string, string>, Authorization: `Bearer ${this.apiKey}` }, signal: AbortSignal.timeout(120_000) })
+            .catch(() => { throw new UserError("Fantasmai's server couldn't be reached."); });
+        const body = await response.json().catch(() => ({})) as { error?: { message?: string } };
+        if (!response.ok) throw new UserError(body.error?.message ?? `Fantasmai's server answered with error ${response.status}.`);
+        return body;
+    }
+
+    async asset(id: string): Promise<Asset> {
+        return assetResponseSchema.parse(await this.rest(`/v1/assets/${encodeURIComponent(id)}`)).asset;
+    }
+
+    async story(id: string): Promise<StoryRecord> {
+        return (await this.rest(`/v1/stories/${encodeURIComponent(id)}`) as { story: StoryRecord }).story;
+    }
+
+    async upload(path: string, contentType: string): Promise<Asset> {
+        return assetResponseSchema.parse(await this.rest("/v1/assets", { method: "POST", body: await readFile(path), headers: { "Content-Type": contentType } })).asset;
+    }
+}

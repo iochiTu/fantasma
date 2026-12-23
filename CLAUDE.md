@@ -7,7 +7,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 ## Layout
 - Upstream (keep diffs small so `git merge upstream/main` stays easy): `apps/web`, `apps/cli`, `apps/desktop`,
   `packages/workbench`, `packages/shared`, `packages/model-runtime`, `packages/server`, `plugins/*`.
-- Fantasmai: `packages/i18n`, `packages/contracts`, `packages/model-gateway`, `packages/story-render`, `apps/api`, `apps/mobile`, `apps/admin`,
+- Fantasmai: `packages/i18n`, `packages/contracts`, `packages/model-gateway`, `packages/story-render`, `apps/api`, `apps/local-agent`, `apps/mobile`, `apps/admin`,
   `apps/web/src/cloud` (web sign-in and sync), and `deploy/` (hosting). Prefer adding new
   folders, plugins and adapters over editing upstream files.
 - `apps/docs` is now ours: the user tutorial (infinite canvas, AI agents & MCP) in every app locale, under
@@ -108,6 +108,11 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   quick templates with animated 9:16 preview cards in `components/template-preview.tsx`, built-in royalty-free PCM WAV BGM & SFX (`audio-library.ts`, `components/builtin-audio-picker.tsx`), a toggleable 9:16 TikTok/Reels safe-zone overlay (`components/safe-zone-overlay.tsx`), multi-episode series continuation carrying over cast/style/BGM (`series.ts`, `components/series-controls.tsx`), native dialogue lip-sync speaking mode (`shot.speaking` in `pipeline.ts`), 3-hook A/B opening generator (`components/hook-variants.tsx`), 1-click TikTok draft handoff (`sendToTikTokDraft` in `publish.ts`), and `?autodraft=1` auto-drafting from Home) with a 1-click toggle to the 3-column Pro Studio persisted in
   `localStorage["fantasmai:shorts-studio-mode"]`. A script comes from the AI draft or is written by hand
   (`scriptMode`, `splitScript` in `script.ts`, pure and tested; no text request), and both run the same voice, visual and render steps.
+  The user's own footage: "Add my video" (both modes, at the start or end, `components/own-footage.tsx`), Upload and Library videos put
+  `footage: {assetId, sound}` on the shot, which counts only while that file is the shot's clip (`footage.ts`, pure and tested; ask it, not
+  `voiceoverEnabled`, whether a clip is heard or the AI voice reads a line). "Keep original sound" is on for them, off when the shot already has a
+  narrated line. AI rewrites (redraft, director, hooks, retention tips) leave such a scene alone (`isOwnScene`). A render clip's `sound` goes
+  before the render's `clipAudio` (`clipSoundOn` in contracts, used by the browser, phone and server renders and `render_video`).
   Paid Cloud requests there go through `runPaidJob` (`paid-jobs.ts`): what was sent is kept in localStorage with its Idempotency-Key until the
   result is saved, so trying again after a lost answer picks up the same job. A new paid call needs it too, with a `request` that is the
   same on every try (local file ids, never the uploads').
@@ -302,6 +307,17 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `apps/web/src/cloud/agents.tsx` leads with the connection guide (OAuth connector, Codex CLI/`config.toml`, Claude Code, Claude Desktop, Cursor,
   ChatGPT, HTTP API, plus a copyable prompt example); `agent-plugins/fantasmai/` ships the Codex plugin and `fantasmai-video` skill for turning
   plain prompts into 9:16 shorts and multi-scene dramas.
+  What Fantasmai can do, for agents, is one text: `agentGuide(topic, mode)` in contracts `agent-guide.ts` (hosted and local `get_guide`,
+  `GET /v1/agent-guide`, the site's `/llms.txt`). Tests check it names every tool, so a new tool or app feature needs a line there.
+  Local agent (`apps/local-agent`): a stdio MCP server the user's assistant starts on their computer, built into one file
+  (`pnpm --filter @fantasmai/local-agent build` → `dist/fantasmai-local.mjs`) that the web build serves at `/fantasmai-local.mjs`
+  (`apps/web/vite.config.ts`) and Agents & API → On this computer explains. It notes the user's files where they are (`library.ts`, media only, by
+  their bytes; `~/Fantasmai` or `FANTASMAI_HOME` holds the list, downloads and videos), downloads direct public links (`download.ts`, the API's address
+  checks in `apps/api/src/public-address.ts`), and renders with `renderMedia` in the computer's Chrome or Edge, headless with an empty profile
+  (`browser.ts`, page in `host/`, served on 127.0.0.1 under a random path). `plan.ts` (pure, tested) turns an agent's edit into a render request.
+  Local renders cost no credits and need no account. With `FANTASMAI_API_KEY` and `FANTASMAI_API_URL` the hosted tools are passed through
+  (`cloud.ts`) and cloud files can be saved and rendered here. Nothing may write to stdout but MCP. `test:browser` runs the built file with
+  the real browser (Windows, macOS; not in CI: Chrome on Linux has no AAC encoder). In commands shown to users quote `"--"`: PowerShell drops a bare one.
   Agents' renders on the user's computer (`AGENT_RENDER_PLAN.md`): with "Render agents' videos in this browser" on (Agents & API; off by
   default, per browser and account), one tab of the web app (`apps/web/src/cloud/agent-renders/`, Web Lock) keeps
   `GET /v1/events?renderDevice=&renderMax=` open, which notes it in `render_devices`. `renderOn` on `/v1/renders` and `render_video` picks the

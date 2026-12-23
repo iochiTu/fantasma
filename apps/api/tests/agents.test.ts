@@ -248,7 +248,7 @@ test("the OpenAPI document describes the agent routes and needs no sign-in", asy
     const operations = Object.values(doc.paths).flatMap((methods) => Object.values(methods).map((op) => op.operationId));
     assert.deepEqual(operations.sort(), [
         "cancelGeneration", "createChatCompletion", "createStory", "deleteAsset", "draftStoryScript", "draftStoryShots",
-        "getAccount", "getAsset", "getGeneration", "getStory", "listAssets", "listCredits", "listGenerations",
+        "getAccount", "getAgentGuide", "getAsset", "getGeneration", "getStory", "listAssets", "listCredits", "listGenerations",
         "listModels", "listStories", "makeStoryClip", "makeStoryKeyframe", "makeStorySheet", "makeStoryVoiceLine",
         "renderStory", "renderStoryAnimatic", "startGeneration", "startRender", "streamEvents", "uploadImage",
     ]);
@@ -297,10 +297,16 @@ test("an agent makes media over MCP with an API key", async () => {
     const tools = (await client.listTools()).tools.map((tool) => tool.name).sort();
     assert.deepEqual(tools, [
         "cancel_generation", "create_story", "delete_asset", "draft_short", "draft_story_script", "draft_story_shots",
-        "estimate_cost", "generate_image", "generate_speech", "generate_video", "get_account", "get_generation", "get_story",
+        "estimate_cost", "generate_image", "generate_speech", "generate_video", "get_account", "get_generation", "get_guide", "get_story",
         "list_generations", "list_models", "list_stories", "make_story_clip", "make_story_keyframe", "make_story_sheet",
         "make_story_voice_line", "render_story", "render_story_animatic", "render_video", "upload_audio", "upload_image",
     ]);
+
+    // The guide names every tool, so agents hear about all of them; the REST side serves the same text without a key.
+    const guide = (await client.callTool({ name: "get_guide" }) as { content: { text: string }[] }).content[0]!.text;
+    for (const tool of tools) if (tool !== "get_guide") assert.match(guide, new RegExp(`\\b${tool}\\b`), `get_guide doesn't name ${tool}`);
+    const served = await (await s.app.request("/v1/agent-guide")).json() as { guide: string };
+    assert.ok(served.guide.startsWith(guide) && served.guide.includes("# Limits and costs"));
 
     const models = (await client.callTool({ name: "list_models" }) as Structured<{ models: { id: string; kind: string }[] }>).structuredContent!.models;
     assert.deepEqual(models.map((model) => [model.id, model.kind]), [["flux-2-pro", "image"], ["minimax-h3", "video"]], "no text models");

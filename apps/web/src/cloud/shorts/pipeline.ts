@@ -27,6 +27,7 @@ import { fileDurationSec, libraryAsset, whenFilesLoaded } from "../stories/local
 import { ownKeySpeechVoice, pickOwnKeyModel } from "../stories/own-key";
 import { BrowserRenderUnsupportedError, acquireWakeLock, checkBrowserRenderSupport, renderInBrowser } from "../stories/render";
 import { OUTRO_ASSET_ID, OUTRO_DURATION_SEC, defaultOutroTitle, renderOutroCardBlob } from "./branding";
+import { clipSoundPlays, keepOwnScenes, shotSpeaksNatively, voiceReads } from "./footage";
 import { shortRenderCredits } from "./render-price";
 import {
     mcpCancelGeneration, mcpDraftShort, mcpGenerateImage, mcpGenerateSpeech, mcpGenerateVideo, mcpGetGeneration,
@@ -113,10 +114,6 @@ function pickAspectRatio(model: ModelCatalogEntry, preferred: AspectRatio): Aspe
     return model.aspectRatios[0]!;
 }
 
-export function shotSpeaksNatively(shot: ShortProjectShot): boolean {
-    return Boolean(shot.speaking && shot.visualKind === "video" && shot.caption.trim());
-}
-
 export function shotContinuesPrev(project: ShortProject, shot: ShortProjectShot): boolean {
     const index = project.shots.findIndex((item) => item.id === shot.id);
     return Boolean(shot.continueFromPrev && shot.visualKind === "video" && !shot.approvedFrame && index > 0);
@@ -181,9 +178,8 @@ export async function checkShotReferences(project: ShortProject, shots: ShortPro
 }
 
 export function needsSpeech(project: ShortProject, shot: ShortProjectShot) {
-    if (shotSpeaksNatively(shot)) return false;
     const id = shotVoiceId(shot, project);
-    return project.voiceoverEnabled && !shot.voiceMuted && Boolean(shot.caption.trim()) && (!id || (useAssetStore.getState().hydrated && !libraryAsset(id)));
+    return voiceReads(project, shot) && Boolean(shot.caption.trim()) && (!id || (useAssetStore.getState().hydrated && !libraryAsset(id)));
 }
 
 export function lineCredits(project: ShortProject, shot: ShortProjectShot, model?: ModelCatalogEntry) {
@@ -202,7 +198,7 @@ export function plannedSeconds(project: ShortProject) {
     const hasOutro = Boolean(project.branding?.outroEnabled && project.shots.length > 0);
     const clips = project.shots.map((shot) => ({ crossfade: shot.crossfade ?? project.crossfadeEnabled }));
     const durations = project.shots.map((shot) => {
-        const voice = project.voiceoverEnabled && !shot.voiceMuted && !shotSpeaksNatively(shot) && shotVoiceId(shot, project);
+        const voice = voiceReads(project, shot) && shotVoiceId(shot, project);
         if (shot.visualKind === "image") return stillSeconds(shot, Boolean(voice && libraryAsset(voice)));
         if (shot.localAssetId) return shotSeconds(shot, fileDurationSec(libraryAsset(shot.localAssetId)));
         return model ? pickVideoDuration(model, shot.durationSec) : snapDuration(shot.durationSec, FALLBACK_CLIP_SECONDS);
@@ -360,7 +356,7 @@ export async function draftProjectScript(
     const updated = await patchShortProject(projectId, (current) => ({
         ...current,
         title: draft.title || current.title,
-        shots: draft.shots.map((shot) => newShortShot(visualKind, shot.durationSec, { prompt: shot.prompt, caption: shot.caption })),
+        shots: keepOwnScenes(current.shots, draft.shots.map((shot) => newShortShot(visualKind, shot.durationSec, { prompt: shot.prompt, caption: shot.caption }))),
     }));
     if (!updated) throw new CloudApiError("NOT_FOUND", t("errors:NOT_FOUND"), 404);
     return updated;
@@ -998,6 +994,10 @@ export async function saveUploadedShortAsset(
     if (!kind || !allowedKinds.includes(kind)) {
         throw new Error(t("workbench:cloud.shorts.errors.unsupportedFileType"));
     }
+    if (kind === "video") {
+        const { canDecodeVideo } = await import("@fantasmai/story-render");
+        if (!await canDecodeVideo(file)) throw new Error(t("workbench:cloud.shorts.footage.unreadable", { name: file.name }));
+    }
     const assetId = await saveFile(file, {
         kind,
         title: file.name || t(`workbench:assetSources.untitled.${kind}`),
@@ -1015,14 +1015,16 @@ export function shortPlayback(project: ShortProject) {
     const captionInput: Parameters<typeof shortTimelineCaptions>[0][number][] = [];
     const audioCues: AudioCue[] = [];
     const voices = new Map<string, string>();
+    const clipAudio = !project.voiceoverEnabled || readyShots.some((shot) => clipSoundPlays(project, shot));
     const clips = readyShots.map((shot, index) => {
         const asset = libraryAsset(shot.localAssetId!)!;
         const isImage = asset.kind === "image";
-        const voice = project.voiceoverEnabled && !shot.voiceMuted && !shotSpeaksNatively(shot) ? shotVoiceId(shot, project) : undefined;
+        const voice = voiceReads(project, shot) ? shotVoiceId(shot, project) : undefined;
         const voiceId = voice && libraryAsset(voice) ? voice : undefined;
         const durationSec = isImage
             ? stillSeconds(shot, Boolean(voiceId))
             : shotSeconds(shot, fileDurationSec(asset));
+        const sound = clipSoundPlays(project, shot);
         const crossfade = index > 0 && (shot.crossfade ?? project.crossfadeEnabled);
         if (voiceId) {
             voices.set(shot.id, voiceId);
@@ -1033,6 +1035,7 @@ export function shortPlayback(project: ShortProject) {
             assetId: shot.localAssetId!,
             ...(isImage ? { durationSec, motion: shot.motion } : shot.clipTrim),
             ...(voiceId && shot.voiceAtSec === undefined ? { voiceAssetId: voiceId } : {}),
+            ...(!isImage && sound !== clipAudio ? { sound } : {}),
             ...(crossfade ? { crossfade } : {}),
         };
     });
@@ -1042,7 +1045,7 @@ export function shortPlayback(project: ShortProject) {
         audioCues.push({ assetId, atSec, volume });
     }
     const captions = project.captionsEnabled ? shortTimelineCaptions(captionInput) : [];
-    return { readyShots, clips, captions, audioCues, voices, timeline };
+    return { readyShots, clips, clipAudio, captions, audioCues, voices, timeline };
 }
 
 export async function renderProjectVideo(
@@ -1096,7 +1099,7 @@ export async function renderProjectVideo(
         resolution,
         clips: renderClipsList,
         audioCues,
-        clipAudio: !project.voiceoverEnabled || project.shots.some(shotSpeaksNatively),
+        clipAudio: playback.clipAudio,
         captions,
         ...(project.captionsEnabled ? { captionStyle: project.captionStyle } : {}),
         ...(watermark ? { watermark } : {}),
@@ -1252,7 +1255,7 @@ export async function renderProjectVideo(
                 ...(project.captionsEnabled ? { captionStyle: project.captionStyle } : {}),
                 ...(watermark ? { watermark } : {}),
                 ...(serverMusicAssetId && request.music ? { music: { ...request.music, assetId: serverMusicAssetId } } : {}),
-                clipAudio: !project.voiceoverEnabled || project.shots.some(shotSpeaksNatively),
+                clipAudio: playback.clipAudio,
                 renderOn: "server" as const,
             };
         },

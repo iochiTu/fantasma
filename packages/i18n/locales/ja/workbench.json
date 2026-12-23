@@ -1322,7 +1322,19 @@
         "connector": "次のアドレスでカスタムコネクタ（MCP サーバー）を追加してください：",
         "connectorAuth": "Fantasmai にサインインしてアプリを承認します。クレジット上限も設定できます。API キーは不要です。",
         "codex": "ターミナルで次を実行して Codex を OAuth 接続するか、~/.codex/config.toml に API キーを設定してください：",
-        "codexSkill": "任意：agent-plugins/fantasmai の fantasmai-video スキルを入れると、Codex が自動で 9:16 構図・音声・字幕を最適化します。"
+        "codexSkill": "任意：agent-plugins/fantasmai の fantasmai-video スキルを入れると、Codex が自動で 9:16 構図・音声・字幕を最適化します。",
+        "local": {
+          "tab": "このパソコン",
+          "intro": "エージェントがこのパソコンで作業します。手持ちの動画を使い、ネットで見つけた動画をダウンロードし、字幕・音声・音楽を付けて、完成動画までここで作ります。この作業は無料で、動画はアップロードされません。",
+          "download": "1. ローカルエージェントを「ダウンロード」フォルダーに保存します。Node.js 22 以降と、Chrome または Edge が必要です。",
+          "downloadAction": "ローカルエージェントをダウンロード",
+          "run": "2. 接続します。Claude Code または Codex の場合は、ターミナル（Windows では PowerShell）でどちらかを実行します。",
+          "desktop": "Claude Desktop または Cursor の場合は、これを実行し、表示された内容をアプリの MCP 設定に貼り付けて、アプリを再起動します。",
+          "noKey": "キーを設定すると、クレジットを使って新しい AI 画像・クリップ・音声も作れます。無料のローカルツールだけを使う場合は、アドレスとキーを省いてください。",
+          "try": "3. 試してみましょう。パスは自分の動画に変更してください。",
+          "example": "fantasmai-local を使ってください。C:\\Users\\me\\Videos\\talk.mp4 の動画を見て、いちばん良い 20 秒を元の音声付きで残し、ネットで無料の海の動画を探して続けてください。中央に太い字幕を入れ、9:16 で作り、完成したファイルの場所とクレジット表記を教えてください。",
+          "browsers": "ブラウザー版の ChatGPT と claude.ai は、パソコンのプログラムを起動できません。ほかのタブの方法で接続してください。"
+        }
       },
       "apps": "接続済みのアプリ",
       "noApps": "接続済みのアプリはありません。claude.ai や ChatGPT で Fantasmai をコネクタとして追加すると（下記参照）、ここで承認できます。キーは不要です。",
@@ -2353,6 +2365,20 @@
         "createAndDraft": "第{{number}}話を作成して台本を書く",
         "storyNextEpisode": "次のエピソード",
         "storyNextIdea": "『{{title}}』の第{{number}}話として、同じ登場人物と舞台で物語を続けます。"
+      },
+      "footage": {
+        "add": "自分の動画を追加",
+        "addStart": "自分の動画を最初に追加",
+        "addEnd": "自分の動画を最後に追加",
+        "adding": "動画を追加しています…",
+        "badge": "自分の動画",
+        "keepSound": "元の音声を残す",
+        "soundOn": "動画の元の音声が流れます。このシーンはAI音声で読み上げません。",
+        "soundOff": "動画の元の音声はオフです。",
+        "subtitleLabel": "字幕",
+        "subtitlePlaceholder": "任意：この動画に表示する文字",
+        "kept": "自分の動画はそのまま残ります。",
+        "unreadable": "このブラウザでは {{name}} を開けません。MP4（H.264）で保存してから、もう一度お試しください。"
       },
       "lipSync": {
         "toggle": "キャラ発話（リップシンク）",

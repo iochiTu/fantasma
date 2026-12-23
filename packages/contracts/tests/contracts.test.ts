@@ -109,6 +109,16 @@ test("requests are checked against what the model supports, and priced", async (
     assert.equal(estimateCredits(flux, clip), null, "an image model can't price a clip");
 });
 
+test("a clip says whether its own sound is heard, else the render does", async () => {
+    const { clipSoundOn, renderRequestSchema } = await import("../src/render.ts");
+    const heard = (clipAudio?: boolean) => {
+        const request = renderRequestSchema.parse({ kind: "render", clipAudio, clips: [{ assetId: "a" }, { assetId: "b", sound: true }, { assetId: "c", sound: false }] });
+        return request.clips.map((clip) => clipSoundOn(request, clip));
+    };
+    assert.deepEqual(heard(), [true, true, false]);
+    assert.deepEqual(heard(false), [false, true, false]);
+});
+
 test("renders: length from trimmed clips, one credit per started 10 s, output sizes", async () => {
     const { nearestAspectRatio, renderAssetIds, renderCredits, renderDurationSec, renderRequestSchema, renderSize } = await import("../src/render.ts");
     const request = renderRequestSchema.parse({

@@ -4,6 +4,8 @@ Let Codex, Claude Code, Claude Desktop, Cursor, or ChatGPT create vertical short
 
 ## Setup
 
+To use your own videos and make videos on your computer for free, open **Account → Agents & API → On this computer** and follow the steps there (`fantasmai-local`). For the hosted server:
+
 In Fantasmai Web, open **Account → Agents & API** to copy your MCP URL (`https://<your-api>/mcp`) or create a personal API key (`fm_…`).
 
 ### Codex CLI

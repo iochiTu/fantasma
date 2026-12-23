@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
-    AI_GENERATED_TAG, LOUDNESS_LUFS, RENDER_FPS, STILL_ZOOM, TRUE_PEAK_DB, captionWordSpans, defaultHighlightColor, loudnessGainDb, nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize,
+    AI_GENERATED_TAG, LOUDNESS_LUFS, RENDER_FPS, STILL_ZOOM, TRUE_PEAK_DB, captionWordSpans, clipSoundOn, defaultHighlightColor, loudnessGainDb, nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize,
     renderTimeline, type CaptionCue, type CaptionPosition, type CaptionSize, type CaptionStyle, type FrameMode, type RenderRequest, type StillMotion,
 } from "@fantasmai/contracts";
 import { CONTENT_TYPE_EXTENSIONS } from "./blobs";
@@ -661,7 +661,7 @@ export class FfmpegRenderer implements Renderer {
             for (const [index, clip] of clips.entries()) {
                 await run(this.tools.ffmpeg, segmentArgs({
                     input: clip.file, startSec: clip.startSec, durationSec: clip.durationSec,
-                    audio: request.clipAudio && clip.probe.hasAudio, width, height, frameMode: request.frameMode, output: `seg-${index}.mp4`, still: clip.still, voice: clip.voice,
+                    audio: clipSoundOn(request, request.clips[index]) && clip.probe.hasAudio, width, height, frameMode: request.frameMode, output: `seg-${index}.mp4`, still: clip.still, voice: clip.voice,
                 }), { cwd: dir, signal });
             }
             // Runs of segments that dissolve into each other become one segment each; cuts join as they are.

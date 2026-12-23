@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { isOwnScene } from "../footage";
 import { isShortsOwnKey, problemMessage } from "../pipeline";
 import { draftHookVariants, resolveShortTextModel, type HookAngle, type HookVariant } from "../publish";
 import { newShortShot, saveShortProject, type ShortProject } from "../store";
@@ -74,6 +75,10 @@ export function HookVariantsDialog({
         onUpdate((current) => {
             if (!current.shots.length) return current;
             const first = current.shots[0]!;
+            // The user's own opening stays: the hook goes before it.
+            if (isOwnScene(first)) {
+                return { ...current, shots: [newShortShot(current.visualSource === "ai-image" ? "image" : "video", 4, { prompt: item.prompt, caption: item.caption }), ...current.shots] };
+            }
             const nextFirst = {
                 ...first,
                 prompt: item.prompt,
@@ -104,7 +109,8 @@ export function HookVariantsDialog({
             const first = project.shots[0]!;
             const angleName = t(angleLabelKey(item.angle));
             const baseTitle = (project.title || project.topic || t("cloud.shorts.defaultTitle")).trim();
-            const clonedHook = newShortShot(first.visualKind, Math.min(first.durationSec, 4), {
+            const ownOpening = isOwnScene(first);
+            const clonedHook = newShortShot(ownOpening ? (project.visualSource === "ai-image" ? "image" : "video") : first.visualKind, Math.min(first.durationSec, 4), {
                 prompt: item.prompt,
                 caption: item.caption,
                 speakerId: first.speakerId,
@@ -118,7 +124,7 @@ export function HookVariantsDialog({
                 renders: [],
                 cloudStoryId: undefined,
                 cloudSyncedAt: undefined,
-                shots: [clonedHook, ...project.shots.slice(1)],
+                shots: [clonedHook, ...(ownOpening ? project.shots : project.shots.slice(1))],
             };
             const saved = await saveShortProject(variantProject);
             toast.success(t("cloud.shorts.hooks.variantToast"), workbenchMessageOptions.success);

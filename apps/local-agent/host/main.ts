@@ -1,0 +1,93 @@
+/**
+ * The local agent's render page. The agent starts the computer's own Chrome or Edge without a window on this page, which
+ * asks for its one job, does it with the web app's renderer (`@fantasmai/story-render`), and sends back what it made.
+ * Everything goes over 127.0.0.1; the page is served under a random path only this browser is told.
+ */
+import { BrowserRenderUnsupportedError, probeMedia, renderMedia, videoStill } from "@fantasmai/story-render";
+import RenderWorker from "@fantasmai/story-render/worker?worker&inline";
+import type { HostEvent, HostFile, HostJob } from "../src/host-protocol";
+
+async function emit(event: HostEvent) {
+    const response = await fetch("event", { method: "POST", body: JSON.stringify(event) });
+    if (!response.ok) throw new Error("The agent has stopped");
+}
+
+async function read(file: HostFile, signal?: AbortSignal): Promise<Blob> {
+    const response = await fetch(`file/${encodeURIComponent(file.id)}`, { signal });
+    if (!response.ok) throw new Error(`Could not read ${file.id}`);
+    const blob = await response.blob();
+    return blob.type === file.contentType ? blob : blob.slice(0, blob.size, file.contentType);
+}
+
+async function toBase64(blob: Blob): Promise<string> {
+    const url = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+    });
+    return url.slice(url.indexOf(",") + 1);
+}
+
+async function frames(job: Extract<HostJob, { type: "frames" }>) {
+    const blob = await read(job.file);
+    const { width, height } = job;
+    if (job.kind === "image") {
+        const bitmap = await createImageBitmap(blob);
+        const canvas = new OffscreenCanvas(width, height);
+        canvas.getContext("2d")!.drawImage(bitmap, 0, 0, width, height);
+        await emit({ type: "frame", atSec: 0, base64: await toBase64(await canvas.convertToBlob({ type: "image/webp", quality: 0.86 })) });
+        return;
+    }
+    for (const atSec of job.times) {
+        // The very last moment of a video may have no frame of its own.
+        const still = await videoStill(blob, { atSec, width, height }).catch(() => videoStill(blob, { atSec: Math.max(0, atSec - 0.5), width, height }));
+        await emit({ type: "frame", atSec, base64: await toBase64(still) });
+    }
+}
+
+async function render(job: Extract<HostJob, { type: "render" }>) {
+    const files = new Map(job.files.map((file) => [file.id, file]));
+    let reported = 0;
+    const result = await renderMedia(job.request, {
+        open: (id, signal) => read(files.get(id)!, signal),
+        describe: (id) => {
+            const kind = files.get(id)?.kind;
+            return kind === "image" || kind === "video" ? { kind } : undefined;
+        },
+        createWorker: () => new RenderWorker(),
+        comment: job.comment,
+        output: {
+            kind: "stream",
+            write: async (position, data) => {
+                const response = await fetch(`output?position=${position}`, { method: "PUT", body: data });
+                if (!response.ok) throw new Error("The video could not be saved to disk");
+            },
+        },
+        signal: new AbortController().signal,
+        onProgress: ({ progress }) => {
+            if (progress - reported < 0.01 && progress < 1) return;
+            reported = progress;
+            void emit({ type: "progress", progress }).catch(() => undefined);
+        },
+    });
+    await emit({ type: "done", width: result.width, height: result.height, durationSec: result.durationSec });
+}
+
+async function main() {
+    // Tells the agent the page is alive while a long step (decoding a file's sound) reports nothing.
+    const alive = setInterval(() => void emit({ type: "alive" }).catch(() => undefined), 5_000);
+    try {
+        const job = await (await fetch("job")).json() as HostJob;
+        if (job.type === "render") return await render(job);
+        if (job.type === "frames") await frames(job);
+        else for (const file of job.files) await emit({ type: "probe", id: file.id, probe: await read(file).then(probeMedia).catch(() => null) });
+        await emit({ type: "done" });
+    } catch (error) {
+        await emit({ type: "error", code: error instanceof BrowserRenderUnsupportedError ? "unsupported" : "failed", message: error instanceof Error ? error.message : String(error) });
+    } finally {
+        clearInterval(alive);
+    }
+}
+
+void main();

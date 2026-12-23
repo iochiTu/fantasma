@@ -1322,7 +1322,19 @@
         "connector": "用这个地址添加自定义连接器（MCP 服务器）：",
         "connectorAuth": "你会登录 Fantasmai 并批准该应用，还可以为它设置积分上限。无需 API 密钥。",
         "codex": "在终端运行此命令通过 OAuth 连接 Codex，或在 ~/.codex/config.toml 中配置 API 密钥：",
-        "codexSkill": "可选：安装 agent-plugins/fantasmai 中的 fantasmai-video 技能，让 Codex 自动采用 9:16 竖屏、配音与字幕。"
+        "codexSkill": "可选：安装 agent-plugins/fantasmai 中的 fantasmai-video 技能，让 Codex 自动采用 9:16 竖屏、配音与字幕。",
+        "local": {
+          "tab": "在这台电脑上",
+          "intro": "让智能体直接在这台电脑上工作：使用你自己的视频，下载它在网上找到的视频，添加字幕、配音和音乐，并在本机生成成片。这部分免费，你的视频不会上传。",
+          "download": "1. 把本地智能体下载到“下载”文件夹。需要 Node.js 22 或更高版本，以及 Chrome 或 Edge。",
+          "downloadAction": "下载本地智能体",
+          "run": "2. 连接。使用 Claude Code 或 Codex 时，在终端（Windows 用 PowerShell）运行其中一条命令：",
+          "desktop": "使用 Claude Desktop 或 Cursor 时，运行下面的命令，把输出内容粘贴到应用的 MCP 设置中，然后重启应用：",
+          "noKey": "填写密钥后，智能体还可以用你的积分生成新的 AI 图片、片段和配音。只想用免费的本地工具时，去掉网址和密钥即可。",
+          "try": "3. 试一试。把路径换成你自己的视频：",
+          "example": "使用 fantasmai-local。查看我的视频 C:\\Users\\me\\Videos\\talk.mp4，保留最精彩的 20 秒和原声，再从网上找一段免费的海洋视频接在后面。在画面中间加上醒目的字幕，做成 9:16，并告诉我成片保存在哪里、需要署名谁。",
+          "browsers": "浏览器里的 ChatGPT 和 claude.ai 无法启动你电脑上的程序，请使用其他标签页的方式连接。"
+        }
       },
       "apps": "已连接的应用",
       "noApps": "还没有连接应用。在 claude.ai 或 ChatGPT 中把 Fantasmai 添加为连接器（见下方），然后在这里批准即可，无需密钥。",
@@ -2353,6 +2365,20 @@
         "createAndDraft": "创建并起草第 {{number}} 集",
         "storyNextEpisode": "续拍下一集",
         "storyNextIdea": "承接《{{title}}》的第 {{number}} 集，保持原有角色与场景继续推进剧情。"
+      },
+      "footage": {
+        "add": "添加我的视频",
+        "addStart": "在开头添加我的视频",
+        "addEnd": "在结尾添加我的视频",
+        "adding": "正在添加视频…",
+        "badge": "我的视频",
+        "keepSound": "保留原声",
+        "soundOn": "播放视频原声，AI 配音会跳过这个镜头。",
+        "soundOff": "视频原声已关闭。",
+        "subtitleLabel": "字幕",
+        "subtitlePlaceholder": "可选：显示在这段视频上的文字",
+        "kept": "你自己的视频会保留。",
+        "unreadable": "此浏览器无法打开 {{name}}。请另存为 MP4（H.264）后重试。"
       },
       "lipSync": {
         "toggle": "人物张嘴对口型（原声）",

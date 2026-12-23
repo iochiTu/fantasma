@@ -3,6 +3,7 @@ import { models } from "@workbench/services/api/models/runtime";
 import { callScriptsReady } from "@workbench/stores/use-call-script-store";
 import { channelWrites, resolveModelRequestConfig, useConfigStore } from "@workbench/stores/use-config-store";
 import { z } from "zod";
+import { isOwnScene } from "./footage";
 import { SHOT_DURATIONS } from "./script";
 import type { ShortProject } from "./store";
 
@@ -44,11 +45,13 @@ export function analyzeShortRetention(project: ShortProject): RetentionReport {
     let score = 100;
     const issues: RetentionIssue[] = [];
 
+    // The user's own video is as long as it is, and its words may only be in its sound: no advice about those.
     const first = project.shots[0]!;
-    if (!first.caption.trim()) {
+    const ownOpening = isOwnScene(first);
+    if (!ownOpening && !first.caption.trim()) {
         score -= 20;
         issues.push({ id: "weakHook", code: "weakHook", severity: "warning", shotIndex: 0 });
-    } else if (first.durationSec > 5) {
+    } else if (!ownOpening && first.durationSec > 5) {
         score -= 10;
         issues.push({ id: "longHook", code: "longHook", severity: "tip", shotIndex: 0 });
     }
@@ -56,6 +59,7 @@ export function analyzeShortRetention(project: ShortProject): RetentionReport {
     let densePenalty = 0;
     let longShotPenalty = 0;
     project.shots.forEach((shot, index) => {
+        if (isOwnScene(shot)) return;
         const spokenSec = estimateSpeechSec(shot.caption);
         if (spokenSec > Math.max(2, shot.durationSec) * 1.18) {
             densePenalty = Math.min(20, densePenalty + 10);
@@ -69,7 +73,7 @@ export function analyzeShortRetention(project: ShortProject): RetentionReport {
     score -= densePenalty + longShotPenalty;
 
     const lastIdx = project.shots.length - 1;
-    if (project.shots.length >= 2 && !project.shots[lastIdx]!.caption.trim() && !project.branding?.outroEnabled) {
+    if (project.shots.length >= 2 && !project.shots[lastIdx]!.caption.trim() && !isOwnScene(project.shots[lastIdx]!) && !project.branding?.outroEnabled) {
         score -= 10;
         issues.push({ id: "missingEnding", code: "missingEnding", severity: "tip", shotIndex: lastIdx });
     }

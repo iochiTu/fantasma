@@ -1360,7 +1360,19 @@
         "connector": "Add a custom connector (MCP server) with this address:",
         "connectorAuth": "You'll sign in to Fantasmai and approve the app, and can set a credit cap for it. No API key needed.",
         "codex": "Run this in a terminal to connect Codex via OAuth, or add an API key to ~/.codex/config.toml:",
-        "codexSkill": "Optional: install the fantasmai-video skill from agent-plugins/fantasmai so Codex automatically uses 9:16 framing, voiceovers, and captions."
+        "codexSkill": "Optional: install the fantasmai-video skill from agent-plugins/fantasmai so Codex automatically uses 9:16 framing, voiceovers, and captions.",
+        "local": {
+          "tab": "On this computer",
+          "intro": "Let your agent work on this computer: it uses your own videos, downloads videos it finds online, adds captions, voices and music, and makes the finished video here. That part is free, and your videos aren't uploaded.",
+          "download": "1. Download the local agent into your Downloads folder. It needs Node.js 22 or newer, and Chrome or Edge.",
+          "downloadAction": "Download local agent",
+          "run": "2. Connect it. For Claude Code or Codex, run one of these in a terminal (PowerShell on Windows):",
+          "desktop": "For Claude Desktop or Cursor, run this, then paste what it prints into the app's MCP settings and restart the app:",
+          "noKey": "The key lets the agent also make new AI images, clips and voices with your credits. Leave out the web address and the key to use only the free local tools.",
+          "try": "3. Try it. Change the path to one of your videos:",
+          "example": "Use fantasmai-local. Take my video at C:\\Users\\me\\Videos\\talk.mp4, look at it, keep the best 20 seconds with its sound, then add a free ocean video from the internet. Put bold captions in the middle, make it 9:16, and tell me where the finished file is and who to credit.",
+          "browsers": "ChatGPT and claude.ai in a browser can't start programs on your computer. Use the other tabs for them."
+        }
       },
       "apps": "Connected apps",
       "noApps": "No apps connected. Add Fantasmai as a connector in claude.ai or ChatGPT (see below): you'll approve it here, no key needed.",
@@ -2413,6 +2425,20 @@
         "createAndDraft": "Create & draft Ep {{number}}",
         "storyNextEpisode": "Next episode",
         "storyNextIdea": "Episode {{number}} continuing {{title}} with the same characters and world."
+      },
+      "footage": {
+        "add": "Add my video",
+        "addStart": "Add my video at the start",
+        "addEnd": "Add my video at the end",
+        "adding": "Adding your video…",
+        "badge": "My video",
+        "keepSound": "Keep original sound",
+        "soundOn": "You hear the video's own sound. The AI voice skips this scene.",
+        "soundOff": "The video's own sound is off.",
+        "subtitleLabel": "Subtitle",
+        "subtitlePlaceholder": "Optional: words to show on this video",
+        "kept": "Your own videos stay.",
+        "unreadable": "This browser can't open {{name}}. Save it as an MP4 (H.264) and try again."
       },
       "lipSync": {
         "toggle": "Character speaks (Lip-Sync)",

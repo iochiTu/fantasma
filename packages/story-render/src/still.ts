@@ -18,6 +18,55 @@ export async function mediaInfo(blob: Blob, kind: "video" | "audio"): Promise<{ 
     }
 }
 
+export type MediaProbe = {
+    kind: "video" | "audio" | "image";
+    durationSec?: number;
+    width?: number;
+    height?: number;
+    /** A video's own sound track. */
+    hasSound?: boolean;
+    /** Whether this browser can decode it, as a render does. */
+    decodable: boolean;
+};
+
+/** What a file is, read from the file itself: a picture, a video or a sound. Null for a file nothing here can read. */
+export async function probeMedia(blob: Blob): Promise<MediaProbe | null> {
+    if (blob.type.startsWith("image/")) {
+        const bitmap = await createImageBitmap(blob).catch(() => null);
+        if (!bitmap) return null;
+        const size = { width: bitmap.width, height: bitmap.height };
+        bitmap.close();
+        return { kind: "image", ...size, decodable: true };
+    }
+    const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
+    try {
+        const [video, audio] = [await input.getPrimaryVideoTrack(), await input.getPrimaryAudioTrack()];
+        const track = video ?? audio;
+        if (!track) return null;
+        const durationSec = await track.getDurationFromMetadata().catch(() => null) || await track.computeDuration();
+        if (!(durationSec > 0)) return null;
+        const decodable = await track.canDecode();
+        if (!video) return { kind: "audio", durationSec, decodable };
+        return { kind: "video", durationSec, width: await video.getDisplayWidth(), height: await video.getDisplayHeight(), hasSound: Boolean(audio), decodable };
+    } catch {
+        return null;
+    } finally {
+        input.dispose();
+    }
+}
+
+/** Whether this browser can decode the video's picture, as an export does. False for a format it can't read at all. */
+export async function canDecodeVideo(blob: Blob): Promise<boolean> {
+    const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
+    try {
+        return await (await input.getPrimaryVideoTrack())?.canDecode() ?? false;
+    } catch {
+        return false;
+    } finally {
+        input.dispose();
+    }
+}
+
 /**
  * A frame of a video as a WebP, decoded with WebCodecs. A `<video>` element would do in a page the user is looking at, but
  * a hidden tab may never load one (Chrome waits until the tab is shown).

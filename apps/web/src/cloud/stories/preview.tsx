@@ -190,7 +190,7 @@ const PREVIEW_SIZE_CLASS = {
 } as const;
 
 export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, musicVolume, musicStartSec = 0, musicAtSec = 0,
-    captions, captionStyle, captionCues, audioCues, controls, clipAudio = true, duck = true, watermark, staticShots, editing }: {
+    captions, captionStyle, captionCues, audioCues, controls, clipAudio = true, soundShots, duck = true, watermark, staticShots, editing }: {
     timeline: StoryTimeline;
     aspect: AspectRatio;
     keyframesByShot: ReadonlyMap<string, string>;
@@ -204,6 +204,8 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
     captions: boolean;
     controls: PreviewControls;
     clipAudio?: boolean;
+    /** The shots whose clips are heard; all of them when left out. */
+    soundShots?: ReadonlySet<string>;
     duck?: boolean;
     watermark?: string;
     staticShots?: ReadonlySet<string>;
@@ -214,6 +216,7 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
     const entries = timeline.entries;
     const displayTime = editing ? timecode : formatDuration;
     const [clipMuted, setClipMuted] = useState(!clipAudio);
+    useEffect(() => setClipMuted(!clipAudio), [clipAudio]);
     const [showSafeZone, setShowSafeZone] = useState(false);
     const [activeShotId, setActiveShotId] = useState<string | undefined>(() => entryAt(entries, getTime())?.shotId);
     const [atStart, setAtStart] = useState(() => getTime() === 0);
@@ -273,8 +276,9 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
             const scale = staticShots?.has(current.shotId) ? 1 : 1 + ZOOM * Math.min(1, offset / Math.max(0.1, current.seconds));
             stillImgRef.current.style.transform = `scale(${scale})`;
         }
+        const clipHeard = !state.clipMuted && Boolean(current && (!soundShots || soundShots.has(current.shotId)));
         if (videoRef.current && state.clipUrl && current?.kind === "clip") {
-            videoRef.current.muted = state.clipMuted;
+            videoRef.current.muted = !clipHeard;
             follow(videoRef.current, (current.trim?.startSec ?? 0) + offset, state.playing, () => setClipMuted(true));
         }
         if (voiceRef.current && state.voiceUrl) {
@@ -309,7 +313,8 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
             captionStateRef.current = { key: "", activeIndex: -1 };
             setLiveCaption(null);
         }
-        let foreground = voiceOn;
+        // The music steps back for the shots picked to be heard, as it does in the export.
+        let foreground = voiceOn || Boolean(soundShots && clipHeard && current?.kind === "clip");
         audioCues?.forEach((cue, index) => {
             const player = players.current.get(index);
             if (!player) return;
@@ -327,7 +332,7 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
             const musicTime = Math.max(0, time - musicAtSec) + musicStartSec;
             follow(musicRef.current, musicRef.current.duration ? musicTime % musicRef.current.duration : musicTime, state.playing && time >= musicAtSec);
         }
-    }, [duck, staticShots, musicStartSec, musicAtSec, displayTime, audioCues, captionCues, captions]);
+    }, [duck, staticShots, soundShots, musicStartSec, musicAtSec, displayTime, audioCues, captionCues, captions]);
 
     // Subscribe to 60fps clock updates without re-rendering React on every tick.
     useEffect(() => {
@@ -350,7 +355,7 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
         <div className={`relative mx-auto w-full overflow-hidden rounded-lg bg-black ${ASPECT_CLASS[aspect]} ${editing || aspect === "16:9" ? "" : "max-h-[60vh] w-auto"}`}
             style={editing ? { maxWidth: `calc(32dvh * ${aspect.replace(":", " / ")})` } : undefined}>
             {posterUrl && clipUrl ? <img src={posterUrl} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-contain opacity-90" /> : null}
-            {clipUrl ? <video ref={videoRef} src={clipUrl} poster={posterUrl} muted={clipMuted} playsInline preload="auto"
+            {clipUrl ? <video ref={videoRef} src={clipUrl} poster={posterUrl} muted={clipMuted || Boolean(soundShots && entry && !soundShots.has(entry.shotId))} playsInline preload="auto"
                 onLoadedMetadata={() => syncMedia(getTime())} className="relative z-10 size-full object-contain" /> : null}
             {stillUrl ? <img ref={stillImgRef} src={stillUrl} alt="" draggable={false} className="size-full object-cover will-change-transform" /> : null}
             {loading ? <div className="absolute inset-0 z-20 flex items-center justify-center text-white/70"><Loader2 className="size-6 animate-spin" aria-hidden /></div> : null}

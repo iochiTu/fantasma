@@ -1,0 +1,63 @@
+---
+title: Trabaja en tu equipo
+description: Deja que Claude Code, Codex, Claude Desktop o Cursor usen tus propios videos, descarguen otros, añadan subtítulos y creen el video final en tu equipo.
+---
+
+El agente local es un pequeño programa que tu asistente inicia en tu equipo. Usa tus videos donde están, descarga los que el asistente encuentra en internet y lo une todo en un MP4 con el Chrome o Edge de tu equipo. No gasta créditos y tus videos no se suben.
+
+## Qué hace
+
+| Tarea | Herramientas |
+| --- | --- |
+| Usar tus archivos | `add_local_files`, `list_local_media`, `remove_local_media` |
+| Conseguir videos de internet | `find_free_videos`, `download_media` |
+| Ver el material | `view_local_media` |
+| Crear el video: recortes, subtítulos, archivos de subtítulos, voces, música y fundidos | `render_local_video`, `get_local_job`, `cancel_local_job` |
+| Usar contenido de IA de tu cuenta (necesita una clave) | `save_to_computer`, `render_local_story`, `upload_local_file` |
+| Saber todo lo que Fantasmai puede hacer | `get_guide` |
+
+Con una clave de API, el agente también recibe todas las [herramientas en la nube](/docs/agents/tools) por la misma conexión. Las imágenes, los clips y las voces nuevas de IA los siguen creando los modelos en la nube y gastan créditos.
+
+## Configúralo
+
+<Steps>
+<Step>
+
+Abre <UI k="cloud.agents.title" />, elige <UI k="cloud.agents.connect.local.tab" /> y haz clic en <UI k="cloud.agents.connect.local.downloadAction" />. Necesitas Node.js 22 o posterior, y Chrome o Edge.
+
+</Step>
+<Step>
+
+Ejecuta el comando de tu asistente en una terminal (PowerShell en Windows). Quita los dos ajustes `--env` para usar solo las herramientas locales gratuitas.
+
+```bash title="Claude Code"
+claude mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --env FANTASMAI_API_KEY=fm_YOUR_KEY "--" node "$HOME/Downloads/fantasmai-local.mjs"
+```
+
+```bash title="Codex"
+codex mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --env FANTASMAI_API_KEY=fm_YOUR_KEY "--" node "$HOME/Downloads/fantasmai-local.mjs"
+```
+
+Para Claude Desktop o Cursor, ejecuta esto, pega lo que muestre en los ajustes de MCP de la aplicación y reiníciala:
+
+```bash title="Claude Desktop, Cursor"
+node "$HOME/Downloads/fantasmai-local.mjs" setup --api-url https://YOUR_API_HOST --api-key fm_YOUR_KEY
+```
+
+</Step>
+<Step>
+
+Pide un video y di dónde está tu archivo. Por ejemplo: *Toma mi video de C:\Users\yo\Videos\charla.mp4, conserva los mejores 20 segundos con su sonido, añade subtítulos grandes y hazlo en 9:16.*
+
+</Step>
+</Steps>
+
+## Conviene saber
+
+- Los videos terminados y las descargas se guardan en la carpeta `Fantasmai` de tu carpeta personal.
+- Cuando el asistente mira un video, ve fotogramas. Esos fotogramas van al asistente que usas.
+- No puede oír lo que se dice. Dale un archivo de subtítulos (.srt o .vtt) o cuéntale qué se dice.
+- Las descargas necesitan un enlace directo a un archivo. Una página de YouTube o TikTok no lo es. Usa solo videos que puedas usar y da el crédito que indique el agente.
+- Un video terminado puede durar hasta 300 segundos, en 720p o 1080p.
+- Funciona en Windows y macOS. Chrome en Linux normalmente no puede crear la pista de sonido.
+- ChatGPT y claude.ai en el navegador no pueden iniciar programas en tu equipo. Usa la [conexión alojada](/docs/agents/connect) para ellos.

@@ -13,6 +13,7 @@ import { catalogEntries, CLOUD_GROUP_ID } from "../../channels";
 import { useCredits } from "../../credits";
 import { formatModelPrices } from "../../model-settings";
 import { pickOwnKeyModel } from "../../stories/own-key";
+import { isOwnScene } from "../footage";
 import { directedShots, proposeDirection, type DirectorTurn } from "../director";
 import { cloudShortModels, estimateShortCredits, isShortsOwnKey, lineCredits, needsSpeech, plannedSeconds, problemMessage, scriptProblemMessage, visualCredits } from "../pipeline";
 import { useShortRenderSupport } from "../render-price";
@@ -52,7 +53,7 @@ export function AiDirector({ project, busy, onGenerate }: DirectorProps) {
 function DirectionSession({ project, busy, onGenerate }: DirectorProps) {
     const { t, i18n } = useTranslation(["workbench", "common", "errors"]);
     const [original] = useState(project);
-    const [scope, setScope] = useState(() => original.shots.filter((shot) => !shot.approvedFrame).map((shot) => shot.id));
+    const [scope, setScope] = useState(() => original.shots.filter((shot) => !shot.approvedFrame && !isOwnScene(shot)).map((shot) => shot.id));
     const [request, setRequest] = useState("");
     const [target, setTarget] = useState("");
     const [turns, setTurns] = useState<DirectorTurn[]>([]);
@@ -169,11 +170,11 @@ function DirectionSession({ project, busy, onGenerate }: DirectorProps) {
             <div className="flex flex-wrap gap-1.5">
                 {original.shots.map((shot, i) => {
                     const active = scope.includes(shot.id);
-                    return <button key={shot.id} type="button" aria-pressed={active} disabled={disabled || Boolean(shot.approvedFrame)}
+                    return <button key={shot.id} type="button" aria-pressed={active} disabled={disabled || Boolean(shot.approvedFrame) || isOwnScene(shot)}
                         aria-label={t("cloud.shorts.shots.shotNumber", { number: i + 1 })} title={shot.prompt || shot.caption}
                         className="flex min-h-8 min-w-10 items-center justify-center gap-1 rounded border border-border px-2 text-xs tabular-nums hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary/10 disabled:opacity-50"
                         onClick={() => setScope(active ? scope.filter((id) => id !== shot.id) : [...scope, shot.id])}>
-                        {shot.approvedFrame && <Lock className="size-3" aria-hidden />}{String(i + 1).padStart(2, "0")}
+                        {(shot.approvedFrame || isOwnScene(shot)) && <Lock className="size-3" aria-hidden />}{String(i + 1).padStart(2, "0")}
                     </button>;
                 })}
             </div>

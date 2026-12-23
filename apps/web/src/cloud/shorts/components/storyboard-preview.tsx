@@ -3,7 +3,8 @@ import { useAssetStore } from "@workbench/stores/use-asset-store";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Preview, usePreview } from "../../stories/preview";
-import { shortPlayback, shotSpeaksNatively } from "../pipeline";
+import { clipSoundPlays } from "../footage";
+import { shortPlayback } from "../pipeline";
 import type { ShortProject } from "../store";
 
 export function useStoryboardPreview(project: ShortProject, editing = false) {
@@ -31,12 +32,13 @@ export function useStoryboardPreview(project: ShortProject, editing = false) {
     const frames = useMemo(() => new Map(project.shots.flatMap((shot) =>
         shot.approvedFrame ? [[shot.id, shot.approvedFrame.assetId] as const] : [])), [project.shots]);
     const staticShots = useMemo(() => new Set(project.shots.filter((shot) => shot.motion === "none").map((shot) => shot.id)), [project.shots]);
+    const soundShots = useMemo(() => new Set(project.shots.filter((shot) => clipSoundPlays(project, shot)).map((shot) => shot.id)), [project]);
     const preview = !playback && loaded ? <p role="alert">{t("cloud.shorts.errors.assetUnavailable")}</p>
         : <Preview timeline={timeline} controls={controls} aspect={project.aspectRatio} keyframesByShot={frames}
             editing={editing} musicStartSec={project.bgm?.startSec} musicAtSec={project.bgm?.atSec}
             audioCues={playback?.audioCues} captionCues={playback?.captions} captionStyle={project.captionStyle}
             musicAssetId={project.bgm?.assetId} musicVolume={project.bgm?.volume ?? 0} duck={project.bgm?.duck}
-            watermark={project.branding?.watermark} clipAudio={!project.voiceoverEnabled || project.shots.some(shotSpeaksNatively)}
+            watermark={project.branding?.watermark} clipAudio={!project.voiceoverEnabled || soundShots.size > 0} soundShots={soundShots}
             captions={project.captionsEnabled} staticShots={staticShots} />;
     return { preview, timeline, controls, voices: playback?.voices };
 }
