@@ -708,7 +708,9 @@
       "news": "News",
       "idea": "Idea",
       "update": "Update"
-    }
+    },
+    "all": "All",
+    "filter": "Show"
   },
   "deviceRender": {
     "makeAnimatic": "Preview animatic on this phone · {{credits}}",

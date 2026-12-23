@@ -20,6 +20,7 @@ const ACTION_KEYS: Record<AdminAction, string> = {
     "feed.create": "feedCreate",
     "feed.update": "feedUpdate",
     "feed.remove": "feedRemove",
+    "feed.discard": "feedDiscard",
     "provider.key": "providerKey",
     "provider.keyRemove": "providerKeyRemove",
     "model.routes": "modelRoutes",

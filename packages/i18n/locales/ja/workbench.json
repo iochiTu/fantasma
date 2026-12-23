@@ -2529,7 +2529,10 @@
         "newCount": "新着 {{count}} 件",
         "use": "トピックに使う",
         "useTitle": "「{{title}}」をトピックに使う",
-        "readMore": "詳しく読む"
+        "readMore": "詳しく読む",
+        "all": "すべて",
+        "moreFilters": "他 {{count}} 件",
+        "fewerFilters": "閉じる"
       }
     }
   },

@@ -2529,7 +2529,10 @@
         "newCount": "{{count}} 条新内容",
         "use": "用作主题",
         "useTitle": "将“{{title}}”用作主题",
-        "readMore": "了解更多"
+        "readMore": "了解更多",
+        "all": "全部",
+        "moreFilters": "另外 {{count}} 项",
+        "fewerFilters": "收起"
       }
     }
   },

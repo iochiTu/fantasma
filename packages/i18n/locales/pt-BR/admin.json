@@ -460,6 +460,7 @@
       "feedCreate": "Publicou um item",
       "feedUpdate": "Alterou um item publicado",
       "feedRemove": "Removeu um item publicado",
+      "feedDiscard": "Descartou um rascunho",
       "providerKey": "Chave de provedor salva",
       "providerKeyRemove": "Chave de provedor removida",
       "modelRoutes": "Provedores do modelo alterados",
@@ -652,7 +653,28 @@
       "publishHint": "Vazio: agora mesmo. Os horários são de {{timeZone}}.",
       "expiresAt": "Termina em (opcional)",
       "expireHint": "Vazio: fica até você remover."
-    }
+    },
+    "view": {
+      "label": "Exibir",
+      "published": "Publicados",
+      "drafts": "Rascunhos"
+    },
+    "drafts": {
+      "subtitle": "Encontrados pelo coletor em um computador da equipe e escritos por IA. Ninguém vê um rascunho até ele ser publicado.",
+      "empty": "Nenhum rascunho para revisar. Execute o coletor para obter alguns.",
+      "source": "Fonte",
+      "found": "Adicionado",
+      "review": "Revisar",
+      "reviewTitle": "Revisar rascunho",
+      "discard": "Descartar",
+      "discardInfo": "“{{title}}” não será publicado, e o coletor não vai sugeri-lo de novo.",
+      "check": "Escrito por IA. Confira com a fonte antes de publicar:",
+      "skipHint": "Deixe o título vazio para não publicar em {{language}}.",
+      "days": "Dias no ar",
+      "checkIdea": "Uma ideia original escrita por IA. Leia antes de publicar."
+    },
+    "genre": "Gênero (opcional)",
+    "noGenre": "Nenhum"
   },
   "providers": {
     "title": "Provedores",

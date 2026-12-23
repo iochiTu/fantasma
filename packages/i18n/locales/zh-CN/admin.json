@@ -454,6 +454,7 @@
       "feedCreate": "发布了内容",
       "feedUpdate": "修改了已发布内容",
       "feedRemove": "移除了已发布内容",
+      "feedDiscard": "放弃了草稿",
       "providerKey": "保存了服务商密钥",
       "providerKeyRemove": "删除了服务商密钥",
       "modelRoutes": "修改了模型的服务商",
@@ -644,7 +645,28 @@
       "publishHint": "留空则立即发布。时间按 {{timeZone}} 计算。",
       "expiresAt": "结束时间（可选）",
       "expireHint": "留空则一直展示，直到你移除。"
-    }
+    },
+    "view": {
+      "label": "查看",
+      "published": "已发布",
+      "drafts": "草稿"
+    },
+    "drafts": {
+      "subtitle": "由员工电脑上的采集工具找到、AI 撰写的草稿。发布之前，任何用户都看不到。",
+      "empty": "没有待审核的草稿。运行采集工具即可获取。",
+      "source": "来源",
+      "found": "添加时间",
+      "review": "审核",
+      "reviewTitle": "审核草稿",
+      "discard": "放弃",
+      "discardInfo": "“{{title}}”将不会发布，采集工具也不会再次推荐。",
+      "check": "内容由 AI 撰写，发布前请与来源核对：",
+      "skipHint": "标题留空则不发布{{language}}版本。",
+      "days": "展示天数",
+      "checkIdea": "由 AI 撰写的原创创意，发布前请先阅读。"
+    },
+    "genre": "类型（可选）",
+    "noGenre": "无"
   },
   "providers": {
     "title": "服务商",

@@ -2589,7 +2589,10 @@
         "newCount": "Novos: {{count}}",
         "use": "Usar como tema",
         "useTitle": "Usar “{{title}}” como tema",
-        "readMore": "Ler mais"
+        "readMore": "Ler mais",
+        "all": "Tudo",
+        "moreFilters": "Mais {{count}}",
+        "fewerFilters": "Menos"
       }
     }
   },

@@ -766,4 +766,29 @@ export const MIGRATIONS = [
         FROM users WHERE email IS NOT NULL OR email_hash IS NOT NULL
         ON CONFLICT DO NOTHING;
     `,
+    `
+    -- Feed items the collector on a staff member's computer wrote (feed.ts), waiting for an admin to publish or discard them.
+    -- texts: {locale: {title, summary, topic}}. Reviewed rows stay, so a page (url) is never drafted twice.
+    CREATE TABLE feed_drafts (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        texts JSONB NOT NULL,
+        source TEXT NOT NULL,
+        url TEXT NOT NULL UNIQUE,
+        expires_in_days INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'published', 'discarded')),
+        created_at TIMESTAMPTZ NOT NULL,
+        reviewed_by TEXT REFERENCES users(id),
+        reviewed_at TIMESTAMPTZ
+    );
+    CREATE INDEX feed_drafts_new ON feed_drafts(created_at DESC, id DESC) WHERE status = 'new';
+    ALTER TABLE feed_drafts ENABLE ROW LEVEL SECURITY;
+    `,
+    `
+    -- What kind of video an item is about (FEED_GENRES), which readers filter by; NULL: none. A draft without a url is an
+    -- original idea rather than about a page.
+    ALTER TABLE feed_items ADD COLUMN genre TEXT;
+    ALTER TABLE feed_drafts ADD COLUMN genre TEXT;
+    ALTER TABLE feed_drafts ALTER COLUMN url DROP NOT NULL;
+    `,
 ];

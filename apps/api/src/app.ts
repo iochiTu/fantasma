@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import {
     BROWSER_RENDER_HOLD_TTL_MS, IDEMPOTENCY_HEADER, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
     browserRenderFinishRequestSchema, browserRenderStartRequestSchema, connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema,
-    deviceRenderReleaseSchema, deviceRenderRequestSchema, isLegalDocument, renderDeviceQuerySchema,
+    deviceRenderReleaseSchema, deviceRenderRequestSchema, feedDraftUploadSchema, isLegalDocument, renderDeviceQuerySchema,
     pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, renderCredits, updateApiKeySchema, updateProfileSchema, type ReferralSummary,
     type StoryRecord,
 } from "@fantasmai/contracts";
@@ -18,7 +18,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { streamSSE } from "hono/streaming";
 import { ZodError } from "zod";
 import { registerAdminRoutes } from "./admin";
-import { publishedFeed } from "./feed";
+import { addFeedDrafts, isFeedUploadToken, publishedFeed } from "./feed";
 import { MAX_IMAGE_BYTES, apiKeyMayUse, apiKeyToContract, hashApiKeySecret, isApiKeyToken, newApiKeySecret, waitForJob } from "./agents";
 import { purchaseToContract, WebhookSignatureError } from "./billing";
 import { StoreWebhookError } from "./iap";
@@ -42,7 +42,9 @@ import { shortBatchToContract, type UserRow } from "./store";
 type Env = { Variables: { locale: Locale; i18n: I18n; requestId: string; user: UserRow; apiKeyId?: string } };
 
 /** Routes that don't need a signed-in user. Files are protected by their URL signature instead. */
-const PUBLIC_PATHS = new Set(["/v1/locales", "/v1/models", "/v1/billing/webhook", "/v1/billing/store/webhook", "/v1/openapi.json"]);
+/** Where the feed collector uploads its drafts: it signs with FEED_UPLOAD_TOKEN, which the route checks itself, not as a user. */
+const FEED_DRAFTS_PATH = "/v1/feed/drafts";
+const PUBLIC_PATHS = new Set(["/v1/locales", "/v1/models", "/v1/billing/webhook", "/v1/billing/store/webhook", "/v1/openapi.json", FEED_DRAFTS_PATH]);
 /** OAuth discovery documents: public, and readable from any web page (browser-based MCP clients fetch them). */
 const WELL_KNOWN = "/.well-known/";
 
@@ -237,6 +239,16 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
 
     /** What staff published for everyone, in the reader's language (session only: apiKeyMayUse doesn't list it). */
     app.get("/v1/feed", async (c) => c.json({ items: await publishedFeed(services.database, services.now(), c.get("locale")) }));
+
+    /** Drafts from the collector (scripts/collect-feed.ts), for an admin to review in the portal. Nothing here is published. */
+    app.post(FEED_DRAFTS_PATH, bodyLimit({ maxSize: 512 * 1024 }), async (c) => {
+        const given = /^Bearer (\S+)$/.exec(c.req.header("Authorization") ?? "")?.[1];
+        if (!given) throw new ApiError("UNAUTHENTICATED");
+        if (!config.feedUploadToken) throw new ApiError("NOT_FOUND");
+        if (!isFeedUploadToken(config.feedUploadToken, given)) throw new ApiError("UNAUTHENTICATED");
+        const { drafts } = feedDraftUploadSchema.parse(await c.req.json().catch(() => null));
+        return c.json(await addFeedDrafts(database, drafts, now()), 201);
+    });
 
     /** The agent-facing REST API as OpenAPI 3.1, e.g. for a custom GPT's Actions. */
     app.get("/v1/openapi.json", (c) => c.json(openApiDocument(apiOrigin(c))));

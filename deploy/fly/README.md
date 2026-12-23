@@ -220,6 +220,10 @@ deploy/fly/deploy.sh web
   fly secrets set --app fantasmai-api-staging ADMINS="alice@example.com,bob@example.com"
   ```
 
+- `FEED_UPLOAD_TOKEN` (optional, an API secret of at least 32 characters) lets the feed collector on a staff member's
+  computer upload Topics & news drafts. Make one with `openssl rand -hex 32`, set it here and in that computer's
+  `apps/api/.env`, with `FEED_UPLOAD_URL=https://fantasmai-api-staging.fly.dev`; then `pnpm feed:collect` there.
+
 ```bash
 deploy/fly/deploy.sh admin
 ```

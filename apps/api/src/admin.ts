@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import {
     ADMIN_ACTIONS, ADMIN_FEED_STATUSES, ADMIN_REPORT_STATUSES, adminFeedItemInputSchema, TEXT_PURPOSES, REPORT_REASONS, ADMIN_USAGE_GROUPS, GENERATION_STATUSES, JOB_KINDS, MAX_ADMIN_RANGE_DAYS, ROLE_PERMISSIONS, adminCreditAdjustmentSchema,
-    adminModelRoutesInputSchema, adminProviderKeyInputSchema, adminReportDecisionSchema, adminRoleSchema, adminSuspendSchema,
+    adminModelRoutesInputSchema, adminProviderKeyInputSchema, adminReportDecisionSchema, adminRoleSchema, adminSuspendSchema, feedDraftReviewSchema,
     type AdminModelRoutes, type AdminProvider, type AdminProviderKey, type AdminProviders,
-    type AdminAction, type AdminApiKey, type AdminAuditEntry, type AdminDay, type AdminFeedItem, type AdminFeedStatus, type AdminJob, type AdminMe, type AdminOverview, type AdminPage, type AdminPermission, type AdminTaskFailover,
+    type AdminAction, type AdminApiKey, type AdminAuditEntry, type AdminDay, type AdminFeedDraft, type AdminFeedItem, type AdminFeedStatus, type AdminJob, type AdminMe, type AdminOverview, type AdminPage, type AdminPermission, type AdminTaskFailover,
     type AdminPurchase, type AdminReport, type AdminSystem, type AdminTextRequest, type AdminUsage, type AdminUsageGroup, type AdminUsageRow, type AdminUserDetail,
     type AdminUserStatus, type AdminUserSummary, type StaffRole,
 } from "@fantasmai/contracts";
@@ -15,7 +15,7 @@ import type { ApiConfig } from "./config";
 import { decodeCursor, decodeSeqCursor, encodeCursor } from "./cursor";
 import type { Database, Row, Sql } from "./db";
 import { ApiError } from "./errors";
-import { feedStatusSql, saveFeedItem, toAdminFeedItem } from "./feed";
+import { feedStatusSql, publishFeedDraft, reviewFeedDraft, saveFeedItem, toAdminFeedDraft, toAdminFeedItem } from "./feed";
 import type { Signer } from "./serialize";
 import type { Services } from "./services";
 import { spendCheck } from "./spend";
@@ -516,6 +516,16 @@ export class AdminStore {
         return { items: page.map(toAdminFeedItem), nextCursor: rows.length > filter.limit && last ? pairCursor(last.publish_at, last.id) : null };
     }
 
+    /** Drafts waiting for review, newest first. */
+    async feedDrafts(filter: { cursor?: string; limit: number }): Promise<AdminPage<AdminFeedDraft>> {
+        const where = new Where().raw("status = 'new'");
+        const after = decodeCursor(filter.cursor);
+        if (after) where.raw(`(created_at, id) < (${where.param(after.createdAt)}::timestamptz, ${where.param(after.id)})`);
+        const rows = await this.all(this.db, `SELECT * FROM feed_drafts ${where} ORDER BY created_at DESC, id DESC LIMIT ${where.param(filter.limit + 1)}`, where.params);
+        const page = rows.slice(0, filter.limit), last = page.at(-1);
+        return { items: page.map(toAdminFeedDraft), nextCursor: rows.length > filter.limit && last ? pairCursor(last.created_at, last.id) : null };
+    }
+
     /** Adds a staff adjustment to the ledger. Refused if it would take the balance below zero. */
     async adjustCredits(actorId: string, userId: string, delta: number, note: string): Promise<"ok" | "exceeds_balance"> {
         return this.db.transaction(async (tx) => {
@@ -941,6 +951,30 @@ export function registerAdminRoutes(app: Hono<any>, services: Services, signerFo
             const [removed] = (await tx.query("DELETE FROM feed_items WHERE id = $1 RETURNING kind, title", [id])).rows;
             if (!removed) throw new ApiError("NOT_FOUND");
             await admin.record(tx, c.get("user").id, "feed.remove", { id }, { kind: removed.kind, title: removed.title });
+        });
+        return c.json({ ok: true });
+    });
+
+    routes.get("/v1/admin/feed/drafts", async (c) => c.json(await admin.feedDrafts({ cursor: c.req.query("cursor"), limit: pageLimit(c) })));
+
+    routes.post("/v1/admin/feed/drafts/:id/publish", bodyLimit({ maxSize: 64 * 1024 }), async (c) => {
+        need(c, "feed");
+        const review = feedDraftReviewSchema.parse(await body(c));
+        const actorId = c.get("user").id;
+        await database.transaction(async (tx) => {
+            for (const { id, title } of await publishFeedDraft(tx, c.req.param("id"), review, { actorId, now: now() })) {
+                await admin.record(tx, actorId, "feed.create", { id }, { kind: review.kind, title });
+            }
+        });
+        return c.json({ ok: true });
+    });
+
+    routes.delete("/v1/admin/feed/drafts/:id", async (c) => {
+        need(c, "feed");
+        const id = c.req.param("id"), actorId = c.get("user").id;
+        await database.transaction(async (tx) => {
+            const draft = await reviewFeedDraft(tx, id, "discarded", { actorId, now: now() });
+            await admin.record(tx, actorId, "feed.discard", { id }, { kind: draft.kind, title: Object.values(draft.texts)[0]?.title });
         });
         return c.json({ ok: true });
     });

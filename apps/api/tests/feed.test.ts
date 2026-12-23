@@ -28,7 +28,7 @@ test("what an admin publishes reaches signed-in people, with the topic it sugges
     assert.deepEqual(await read(s), []);
     await publish(s, { summary: "Everyone is whisking.", url: "https://example.com/matcha" });
     await s.advance(HOUR);
-    await publish(s, { kind: "idea", title: "One-minute recipes", topic: "A one-minute matcha recipe for beginners" });
+    await publish(s, { kind: "idea", genre: "food", title: "One-minute recipes", topic: "A one-minute matcha recipe for beginners" });
     await s.advance(HOUR);
     await publish(s, { kind: "update", title: "Shorts can now be written by hand" });
 
@@ -38,6 +38,7 @@ test("what an admin publishes reaches signed-in people, with the topic it sugges
         ["idea", "One-minute recipes", "A one-minute matcha recipe for beginners"],
         ["trend", "Matcha at home", "Matcha at home"],
     ]);
+    assert.deepEqual(items.map((entry) => entry.genre), [undefined, "food", undefined]);
     assert.deepEqual([items[2].summary, items[2].url], ["Everyone is whisking.", "https://example.com/matcha"]);
 
     assert.equal((await s.app.request("/v1/feed")).status, 401);

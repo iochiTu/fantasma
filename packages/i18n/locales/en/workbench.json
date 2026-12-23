@@ -2589,7 +2589,10 @@
         "newCount": "{{count}} new",
         "use": "Use as topic",
         "useTitle": "Use “{{title}}” as your topic",
-        "readMore": "Read more"
+        "readMore": "Read more",
+        "all": "All",
+        "moreFilters": "{{count}} more",
+        "fewerFilters": "Fewer"
       }
     }
   },
