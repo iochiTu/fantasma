@@ -21,6 +21,10 @@ Call `get_guide` first: it lists every function and which tool to use.
 3. `render_local_video`: clips in order with `startSec`/`endSec`, `caption` or `subtitles`, `voice`, `sound`, `crossfade`; `aspectRatio: "9:16"`, `captionStyle`, `music`, and an honest `hasAiMedia`.
 4. `get_local_job` until it has succeeded, check the result with `view_local_media`, then give the user the file's path and every line in `credits`.
 
+## Cloud storage
+
+Files kept in the account can cost credits past a free amount (`get_account` → `storage.pricing`). Tell the user before `upload_local_file`, `upload_image` or `upload_audio`, and offer to `delete_asset` what is no longer needed. Files on their computer cost nothing.
+
 ## Before You Start (AI media)
 
 1. Call `get_account` to confirm available credits and `list_models` to see enabled video, image, and speech models (with valid `durationsSec`, `resolutions`, and prices).

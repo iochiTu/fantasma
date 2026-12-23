@@ -70,7 +70,8 @@
       "purchase_refund": "Reembolso de compra",
       "adjustment": "Ajuste de cuenta",
       "referral_bonus": "Bono de invitación",
-      "referral_reward": "Recompensa por referir"
+      "referral_reward": "Recompensa por referir",
+      "storage": "Almacenamiento en la nube"
     },
     "purchaseStatus": {
       "pending": "Pendiente",
@@ -182,5 +183,21 @@
       "drama": "Historias",
       "lifestyle": "Estilo de vida"
     }
+  },
+  "storage": {
+    "title": "Almacenamiento en la nube",
+    "used": "{{used}} de {{limit}} usados",
+    "size": {
+      "gb": "{{value}} GB",
+      "mb": "{{value}} MB"
+    },
+    "what": "Archivos guardados en tu cuenta: los que subiste y los que crearon tu teléfono y tus agentes. Los archivos de tus propios dispositivos no cuentan.",
+    "price": "Los primeros {{free}} son gratis. Cada GB adicional cuesta {{credits}} al mes.",
+    "starts": "A partir del {{date}}, los primeros {{free}} seguirán siendo gratis y cada GB adicional costará {{credits}} al mes.",
+    "monthly": "Tus archivos cuestan {{credits}} al mes.",
+    "monthlyFuture": "Los archivos que tienes ahora costarían {{credits}} al mes.",
+    "within": "Tus archivos están dentro de la cantidad gratuita.",
+    "nextCharge": "Próximo cobro el {{date}}: {{credits}} hasta ahora.",
+    "noCredits": "Si te quedas sin créditos, tus archivos se conservan, pero no puedes añadir más por encima de la cantidad gratuita."
   }
 }

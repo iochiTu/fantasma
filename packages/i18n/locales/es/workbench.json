@@ -2620,6 +2620,24 @@
         "moreFilters": "{{count}} más",
         "fewerFilters": "Menos"
       }
+    },
+    "files": {
+      "manage": "Almacenamiento en la nube…",
+      "load": "No se pudieron cargar tus archivos.",
+      "empty": "No hay archivos guardados en tu cuenta.",
+      "more": "Mostrar más",
+      "select": "Seleccionar {{name}}",
+      "selected_one": "{{count}} archivo seleccionado ({{size}})",
+      "selected_other": "{{count}} archivos seleccionados ({{size}})",
+      "delete": "Eliminar seleccionados",
+      "confirm_one": "¿Eliminar {{count}} archivo para siempre? También desaparecerá de la Biblioteca de tu teléfono y de las historias del teléfono que lo usen.",
+      "confirm_other": "¿Eliminar {{count}} archivos para siempre? También desaparecerán de la Biblioteca de tu teléfono y de las historias del teléfono que los usen.",
+      "deleted_one": "{{count}} archivo eliminado.",
+      "deleted_other": "{{count}} archivos eliminados.",
+      "failed_one": "No se pudo eliminar {{count}} archivo. {{reason}}",
+      "failed_other": "No se pudieron eliminar {{count}} archivos. {{reason}}",
+      "notice": "A partir del {{date}}, tus archivos en la nube costarían {{credits}} al mes.",
+      "noticeAction": "Ver archivos"
     }
   },
   "agent": {

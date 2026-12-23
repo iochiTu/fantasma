@@ -210,6 +210,13 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   due keys that no `assets`/`sync_objects` row names, retrying failures with backoff (timings are the `CLEANUP_*` settings in
   `.env.example`); the System page shows the backlog. Any new
   table that stores keys must be added to `referencedBlobKeys`, or the sweep would remove its files. `baseBlobStore()` unwraps the storage.
+  Storage credits (`apps/api/src/storage-billing.ts`, contracts `storage.ts`): files an account keeps past `STORAGE_FREE_MB` (2048) cost
+  `STORAGE_CREDITS_PER_GB_MONTH` (5), off unless `STORAGE_BILLING_STARTS` (an ISO date) is set; before that date the apps only announce it.
+  Hourly, `meterStorage` adds a day's use to `storage_meters` (each file from when it was saved; temporary files never) and every 30 days takes the
+  whole credits (ledger reason `storage`), at most what the account has: the rest isn't owed, and files are never deleted for it. Without credits,
+  new files past the free amount get `STORAGE_NEEDS_CREDITS`. Every route that saves a user's file asks `StorageBilling.checkRoom` first; results of
+  paid jobs are always saved. `GET /v1/storage` gives use, limit and price (web: account menu → Cloud storage, `cloud-files.tsx`, which also deletes
+  files; phone: Profile; agents: `get_account`). The limits (`ASSET_QUOTA_MB`, `ASSET_QUOTA_PAID_MB`) still apply.
   Temporary files: a generation with `keep: false`, or an upload to `POST /v1/assets?keep=false`, gets `assets.expires_at`
   (now + `TEMPORARY_FILE_TTL_HOURS`, default a week). It stays out of `GET /v1/assets` (the Library), its client deletes it once
   it has it, and the sweep deletes any left (`deleteExpiredAssets`, skipping files an unfinished job uses). The web app sends both.

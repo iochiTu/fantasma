@@ -216,13 +216,14 @@ export function localTools({ library, jobs, cloud, page }: Deps): LocalTool[] {
                 return ok({ job: await jobs.get(job.id, wait ?? 25), shotsWithoutKeyframe: plan.skipped, clips: plan.clips });
             });
 
-        tool("upload_local_file", "Send a local file to the account", "Uploads ONE local image or audio file (up to 20 MB) to the user's Fantasmai account and returns its asset id, for tools that need it there: a first frame or reference for generate_video or generate_image. The file leaves this computer, so tell the user first. Not needed for render_local_video. Videos can't be uploaded.",
+        tool("upload_local_file", "Send a local file to the account", "Uploads ONE local image or audio file (up to 20 MB) to the user's Fantasmai account and returns its asset id, for tools that need it there: a first frame or reference for generate_video or generate_image. The file leaves this computer and is kept in the account's cloud storage, which costs credits past a free amount when the account's storage has a price (get_account: storage.pricing). Tell the user both before uploading, and delete it with delete_asset once it isn't needed. Not needed for render_local_video. Videos can't be uploaded.",
             { media: z.string().min(1).describe("The file's id.") }, { ...writes, openWorldHint: true }, async ({ media }) => {
                 const item = await library.get(media);
                 if (item.kind !== "image" && item.kind !== "audio") throw new UserError("Only images and audio can be uploaded. Videos stay on this computer: use them in render_local_video.");
                 if (item.bytes > MAX_UPLOAD_BYTES) throw new UserError(`"${item.name}" is larger than 20 MB.`);
                 const asset = await cloud.upload(item.path, item.contentType);
-                return ok({ asset });
+                const storage = await cloud.storage().catch(() => undefined);
+                return ok({ asset, ...(storage ? { storage } : {}) });
             });
     }
     return tools;

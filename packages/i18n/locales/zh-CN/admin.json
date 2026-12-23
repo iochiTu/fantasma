@@ -229,7 +229,8 @@
       "purchase_refund": "购买退款",
       "adjustment": "员工调整",
       "referral_bonus": "邀请奖励（被邀请人）",
-      "referral_reward": "邀请奖励（邀请人）"
+      "referral_reward": "邀请奖励（邀请人）",
+      "storage": "云端存储"
     },
     "usage": "累计用量",
     "usageFields": {

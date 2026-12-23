@@ -176,13 +176,14 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
 
     server.registerTool("get_account", {
         title: "Account and credits",
-        description: "The signed-in account's credit balance (available and held by running jobs) and, for this API key or connected app, its credit cap and what it has used.",
+        description: "The signed-in account's credit balance (available and held by running jobs), the cloud storage it uses and what that costs a month (storage.pricing, left out while storage is free), and, for this API key or connected app, its credit cap and what it has used.",
         annotations: readOnly,
     }, () => run(async () => {
         const key = apiKeyId ? await store.apiKeyUsage(apiKeyId, user.id) : undefined;
         return {
             user: { id: user.id, email: user.email, displayName: user.displayName },
             credits: await store.balance(user.id),
+            storage: await services.storage.status(user.id),
             ...(key ? { apiKey: { name: key.name, creditLimit: key.creditLimit, creditsUsed: key.creditsUsed } } : {}),
         };
     }));

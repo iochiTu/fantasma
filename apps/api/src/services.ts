@@ -9,6 +9,7 @@ import { StoreBillingService, type StoreBillingConfig } from "./iap";
 import { devAuthenticator, supabaseAuthenticator, supabaseIdentityAdmin, type Authenticator, type IdentityAdmin } from "./auth";
 import { LocalBlobStore, MemoryBlobStore, type BlobStore } from "./blobs";
 import { BlobCleanup } from "./cleanup";
+import { StorageBilling } from "./storage-billing";
 import { DeviceRenderJobs } from "./device-jobs";
 import { DeviceRenderUploads } from "./device-renders";
 import { SpendMonitor } from "./spend";
@@ -33,6 +34,7 @@ export type Services = {
     /** The storage, noting each write in `blob_cleanup` first (cleanup.ts). */
     blobs: BlobStore;
     cleanup: BlobCleanup;
+    storage: StorageBilling;
     catalog: Catalog;
     /** The media providers settings define, and how they're set up again with keys saved in the admin portal. */
     providers: ProviderSetup;
@@ -144,9 +146,10 @@ export function createServices({ config, database, adapters, providers, chat, te
     });
     const billing = new BillingService({ store, payments, packs, config, now, log });
     const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
-    const assets = new AssetService({ moderator, store, blobs, cleanup, fetchRemote, renderer, config, now, log });
-    const deviceRenders = new DeviceRenderUploads({ store, blobs, cleanup, renderer, moderator, config });
+    const storageBilling = new StorageBilling({ store, now, config, log });
+    const assets = new AssetService({ moderator, store, blobs, cleanup, storage: storageBilling, fetchRemote, renderer, config, now, log });
+    const deviceRenders = new DeviceRenderUploads({ store, blobs, cleanup, storage: storageBilling, renderer, moderator });
     const account = new AccountService({ store, cleanup, jobs, identities, log });
     const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
-    return { config, database, store, blobs, cleanup, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, billing, storeBilling: iap, assets, deviceRenders, account, push, auth, now };
+    return { config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, billing, storeBilling: iap, assets, deviceRenders, account, push, auth, now };
 }

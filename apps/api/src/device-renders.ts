@@ -7,10 +7,10 @@ import { Readable } from "node:stream";
 import { BROWSER_RENDER_PROVIDER, DEVICE_RENDER_UPLOAD_MAX_BYTES, RENDER_MODEL_ID, browserRenderStartRequestSchema } from "@fantasmai/contracts";
 import { BlobTooLargeError, putStream, type BlobStore } from "./blobs";
 import type { BlobCleanup } from "./cleanup";
-import type { ApiConfig } from "./config";
 import { ApiError } from "./errors";
 import type { Moderator } from "./jobs";
 import { moderationFrameTimes, type Renderer } from "./render";
+import type { StorageBilling } from "./storage-billing";
 import type { AssetRow, Store } from "./store";
 
 /** How far an uploaded render may run past the length it was paid for (encoders round the last frame up). */
@@ -25,7 +25,7 @@ type Deps = {
     cleanup: Pick<BlobCleanup, "removeNow">;
     renderer?: Renderer | null;
     moderator?: Moderator;
-    config: Pick<ApiConfig, "assetQuotaBytes" | "paidAssetQuotaBytes">;
+    storage: Pick<StorageBilling, "checkRoom">;
     tmpDir?: string;
 };
 
@@ -52,7 +52,7 @@ export class DeviceRenderUploads {
      * render. A story render becomes that story's take.
      */
     async upload(userId: string, renderId: string, body: ReadableStream<Uint8Array> | null, declaredBytes: number): Promise<{ asset: AssetRow; existing: boolean }> {
-        const { store, renderer, config } = this.deps;
+        const { store, renderer } = this.deps;
         const job = await store.getJob(renderId, userId);
         if (!job || job.provider !== BROWSER_RENDER_PROVIDER) throw new ApiError("NOT_FOUND");
         if (job.status !== "succeeded") throw new ApiError("VALIDATION_FAILED", { render: ["not_finished"] });
@@ -63,7 +63,7 @@ export class DeviceRenderUploads {
         if (!meta.success) throw new ApiError("NOT_FOUND");
 
         if (declaredBytes > DEVICE_RENDER_UPLOAD_MAX_BYTES) throw new ApiError("VALIDATION_FAILED", { _: ["too_large"] });
-        const quotaBytes = (await store.hasPaidPurchase(userId)) ? config.paidAssetQuotaBytes : config.assetQuotaBytes;
+        const quotaBytes = await this.deps.storage.checkRoom(userId, Math.max(1, declaredBytes));
         const room = Math.max(0, quotaBytes - (await store.assetUsageBytes(userId)));
         if (declaredBytes > room) throw new ApiError("STORAGE_QUOTA_EXCEEDED");
         const maxBytes = Math.min(DEVICE_RENDER_UPLOAD_MAX_BYTES, room);

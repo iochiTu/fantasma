@@ -167,6 +167,7 @@ export async function uploadLocalRender(userId: string, render: LocalRender, onP
     const { asset } = assetResponseSchema.parse(json);
     await markLocalRenderUploaded(userId, render.id, asset.id);
     void queryClient.invalidateQueries({ queryKey: queryKeys.assets });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.storage });
     if (render.storyId) void queryClient.invalidateQueries({ queryKey: queryKeys.story(render.storyId) });
     return asset;
 }

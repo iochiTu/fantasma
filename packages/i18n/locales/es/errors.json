@@ -22,5 +22,6 @@
   "PAYMENTS_UNAVAILABLE": "La compra de créditos no está disponible en este momento. Inténtalo de nuevo más tarde.",
   "NOT_IMPLEMENTED": "Esta función aún no está disponible.",
   "INTERNAL": "Algo salió mal de nuestro lado. Inténtalo de nuevo.",
-  "NETWORK": "Error de red. Revisa tu conexión e inténtalo de nuevo."
+  "NETWORK": "Error de red. Revisa tu conexión e inténtalo de nuevo.",
+  "STORAGE_NEEDS_CREDITS": "Los archivos por encima del almacenamiento gratuito necesitan créditos y no te queda ninguno. Compra créditos o elimina algunos archivos."
 }

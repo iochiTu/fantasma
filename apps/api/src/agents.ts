@@ -8,6 +8,7 @@ import type { JobEvents } from "./events";
 import { decodeDataUri, imageDimensions, savePreview, sniffAudio, sniffImage } from "./media";
 import type { RemoteFetcher } from "./remote";
 import type { Renderer } from "./render";
+import type { StorageBilling } from "./storage-billing";
 import type { ApiKeyUsageRow, AssetRow, JobRow, Store } from "./store";
 
 // ── API keys ─────────────────────────────────────────────────────────────────
@@ -45,6 +46,7 @@ export const KEY_ROUTES: readonly (readonly [method: string, path: RegExp])[] = 
     ["GET", /^\/v1\/agent-guide$/],
     ["GET", /^\/v1\/me$/],
     ["GET", /^\/v1\/credits$/],
+    ["GET", /^\/v1\/storage$/],
     ["GET", /^\/v1\/models$/],
     ["GET", /^\/v1\/generations$/],
     ["POST", /^\/v1\/generations$/],
@@ -78,7 +80,7 @@ export function apiKeyMayUse(method: string, path: string): boolean {
 /** Largest upload: reference images and first/last frames (PNG, JPEG or WebP), or music for renders. */
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
-type AssetDeps = { moderator?: import("./jobs").Moderator; store: Store; blobs: BlobStore; cleanup: Pick<BlobCleanup, "removeNow">; fetchRemote: RemoteFetcher; renderer?: Renderer | null; config: Pick<ApiConfig, "assetQuotaBytes" | "paidAssetQuotaBytes" | "temporaryFileTtlMs">; now?: () => number; log?: Pick<Console, "info" | "error"> };
+type AssetDeps = { moderator?: import("./jobs").Moderator; store: Store; blobs: BlobStore; cleanup: Pick<BlobCleanup, "removeNow">; fetchRemote: RemoteFetcher; renderer?: Renderer | null; storage: Pick<StorageBilling, "checkRoom">; config: Pick<ApiConfig, "temporaryFileTtlMs">; now?: () => number; log?: Pick<Console, "info" | "error"> };
 type UploadKind = "image" | "audio";
 
 /** Saves files a user (or their agent) sends: images for references or video frames, audio for music beds. */
@@ -97,8 +99,7 @@ export class AssetService {
         if (!type) throw new ApiError("VALIDATION_FAILED", { [field]: ["unsupported_type"] });
         // A raw upload that is too large reads as the whole body being too large, as before JSON imports existed.
         if (bytes.length > MAX_IMAGE_BYTES) throw new ApiError("VALIDATION_FAILED", { [field === "file" ? "_" : field]: ["too_large"] });
-        const quota = (await this.deps.store.hasPaidPurchase(userId)) ? this.deps.config.paidAssetQuotaBytes : this.deps.config.assetQuotaBytes;
-        if ((await this.deps.store.assetUsageBytes(userId)) + bytes.length > quota) throw new ApiError("STORAGE_QUOTA_EXCEEDED");
+        await this.deps.storage.checkRoom(userId, bytes.length, { keep });
         const id = `a_${randomUUID()}`;
         const storageKey = `${userId}/${id}.${type.extension}`;
         if (image) await this.deps.moderator?.checkMedia?.(userId, bytes, type.contentType, apiKeyId);

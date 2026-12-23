@@ -542,7 +542,8 @@
           "prompt": "Connect to Fantasmai MCP ({{mcpUrl}}). Make a crisp 15-second 9:16 vertical promo video showcasing a sleek smart desk lamp transforming a cozy workspace. Generate the shots, add friendly voiceover and clean subtitles, render on the server to MP4, and share the download link and social copy."
         }
       }
-    }
+    },
+    "openLibrary": "Open Library"
   },
   "deleteAccount": {
     "title": "Delete account",

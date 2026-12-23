@@ -229,7 +229,8 @@
       "purchase_refund": "購入の返金",
       "adjustment": "スタッフによる調整",
       "referral_bonus": "招待ボーナス",
-      "referral_reward": "招待特典"
+      "referral_reward": "招待特典",
+      "storage": "クラウドストレージ"
     },
     "usage": "使用量（全期間）",
     "usageFields": {

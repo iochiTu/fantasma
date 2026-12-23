@@ -67,6 +67,9 @@ Fantasmai 提供一个 **MCP 服务器**。MCP 是 AI 助手调用外部工具�
 智能体和应用使用同样的积分、同样的价格。把片段合成视频时，由 Fantasmai 服务器完成每开始 10 秒收 2 积分，由你自己的浏览器完成则收 1 积分
 （见[在哪里渲染](/docs/agents/tools#where-renders-happen)）。给每个智能体单独一个带上限的密钥，可以控制开销。
 
+保存在账号中的文件会占用云端存储，超出免费额度后每月可能消耗积分。在账号菜单的<UI k="cloud.files.manage" plain />中可以查看文件、价格和开始收费的时间，
+也可以删除文件。你电脑上的文件不收费。
+
 <Callout title="在用自己的 API 密钥？">
 托管的 MCP 服务器需要 Fantasmai 账号。在 <UI k="cloud.ownKey.badge" plain /> 模式下不会向 Fantasmai 发送任何内容，所以本章不适用。
 这种情况下，原项目的本地命令行版画布有自己的 MCP 连接方式。

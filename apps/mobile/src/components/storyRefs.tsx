@@ -70,6 +70,7 @@ export function ImagePickerSheet({ selected, max = STORY_LIMITS.maxRefAssets, on
             if (!ids.length) return;
             setPicked((current) => [...current, ...ids.filter((id) => !current.includes(id))].slice(0, max));
             void queryClient.invalidateQueries({ queryKey: queryKeys.assets });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.storage });
         },
     });
     return <Modal visible animationType="slide" presentationStyle="pageSheet" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>

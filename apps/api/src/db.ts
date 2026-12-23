@@ -791,4 +791,15 @@ export const MIGRATIONS = [
     ALTER TABLE feed_drafts ADD COLUMN genre TEXT;
     ALTER TABLE feed_drafts ALTER COLUMN url DROP NOT NULL;
     `,
+    `
+    -- Credits for files kept past the free amount (storage-billing.ts): how far an account's storage has been counted, when its
+    -- 30 days began, and what they add up to so far, in millionths of a credit. No row: nothing to count.
+    CREATE TABLE storage_meters (
+        user_id TEXT PRIMARY KEY REFERENCES users(id),
+        metered_until TIMESTAMPTZ NOT NULL,
+        period_start TIMESTAMPTZ NOT NULL,
+        micro_credits BIGINT NOT NULL DEFAULT 0
+    );
+    ALTER TABLE storage_meters ENABLE ROW LEVEL SECURITY;
+    `,
 ];

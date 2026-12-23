@@ -2560,6 +2560,24 @@
         "moreFilters": "另外 {{count}} 项",
         "fewerFilters": "收起"
       }
+    },
+    "files": {
+      "manage": "云端存储…",
+      "load": "无法加载你的文件。",
+      "empty": "账号中没有保存文件。",
+      "more": "显示更多",
+      "select": "选择 {{name}}",
+      "selected_one": "已选择 {{count}} 个文件（{{size}}）",
+      "selected_other": "已选择 {{count}} 个文件（{{size}}）",
+      "delete": "删除所选文件",
+      "confirm_one": "永久删除 {{count}} 个文件？它也会从手机素材库和使用它的手机故事中消失。",
+      "confirm_other": "永久删除 {{count}} 个文件？它们也会从手机素材库和使用它们的手机故事中消失。",
+      "deleted_one": "已删除 {{count}} 个文件。",
+      "deleted_other": "已删除 {{count}} 个文件。",
+      "failed_one": "有 {{count}} 个文件无法删除。{{reason}}",
+      "failed_other": "有 {{count}} 个文件无法删除。{{reason}}",
+      "notice": "从 {{date}} 起，你的云端文件每月将花费 {{credits}}。",
+      "noticeAction": "查看文件"
     }
   },
   "agent": {

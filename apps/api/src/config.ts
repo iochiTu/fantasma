@@ -38,6 +38,12 @@ export type ApiConfig = {
     /** Space each user's uploaded/generated assets may use (free accounts, and accounts with a paid purchase). */
     assetQuotaBytes: number;
     paidAssetQuotaBytes: number;
+    /**
+     * Credits for files an account keeps past a free amount (storage-billing.ts). STORAGE_BILLING_STARTS (an ISO date, e.g.
+     * 2027-03-01) turns it on: until then the apps announce it and nothing is counted; without it (startsAt null) storage is
+     * free. STORAGE_CREDITS_PER_GB_MONTH (default 5) and STORAGE_FREE_MB (default 2048).
+     */
+    storageBilling: { startsAt: number | null; creditsPerGbMonth: number; freeBytes: number };
     /** Max already-submitted video jobs one user may cancel for a refund per 24 hours. */
     maxVideoCancelsPerDay: number;
     /** Per-instance HTTP and SSE rate limits (disabled in tests unless enabled explicitly). */
@@ -130,6 +136,16 @@ function decimal(value: string | undefined, fallback: number): number {
     return value?.trim() && Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
+function storageBilling(env: NodeJS.ProcessEnv): ApiConfig["storageBilling"] {
+    const starts = env.STORAGE_BILLING_STARTS?.trim();
+    // Only a full date: "1" or "March" would parse to some past day and start charging at once.
+    const startsAt = starts ? (/^\d{4}-\d{2}-\d{2}(T.+)?$/.test(starts) ? Date.parse(starts) : NaN) : null;
+    if (Number.isNaN(startsAt)) throw new Error(`[api] STORAGE_BILLING_STARTS must be a date such as 2027-03-01; got "${starts}".`);
+    const creditsPerGbMonth = decimal(env.STORAGE_CREDITS_PER_GB_MONTH, 5);
+    // A price of 0 is free storage: nothing to announce or count.
+    return { startsAt: creditsPerGbMonth > 0 ? startsAt : null, creditsPerGbMonth, freeBytes: int(env.STORAGE_FREE_MB, 2048) * 1024 * 1024 };
+}
+
 /** Reads the API's settings from the environment, refusing combinations that would be unsafe. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     const production = env.NODE_ENV === "production";
@@ -181,6 +197,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         syncQuotaBytes: int(env.SYNC_QUOTA_MB, 2048) * 1024 * 1024,
         assetQuotaBytes: int(env.ASSET_QUOTA_MB, 2048) * 1024 * 1024,
         paidAssetQuotaBytes: int(env.ASSET_QUOTA_PAID_MB, 20_480) * 1024 * 1024,
+        storageBilling: storageBilling(env),
         maxVideoCancelsPerDay: int(env.MAX_VIDEO_CANCELS_PER_DAY, 5),
         rateLimits: {
             enabled: env.RATE_LIMITS !== "0",
@@ -227,6 +244,7 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
         syncQuotaBytes: 10 * 1024 * 1024,
         assetQuotaBytes: 50 * 1024 * 1024,
         paidAssetQuotaBytes: 500 * 1024 * 1024,
+        storageBilling: { startsAt: null, creditsPerGbMonth: 5, freeBytes: 2 * 1024 * 1024 * 1024 },
         maxVideoCancelsPerDay: 5,
         rateLimits: { enabled: false, apiPerMin: 120, generationPerMin: 20, maxSsePerUser: 5 },
         admins: [],

@@ -2620,6 +2620,24 @@
         "moreFilters": "Mais {{count}}",
         "fewerFilters": "Menos"
       }
+    },
+    "files": {
+      "manage": "Armazenamento na nuvem…",
+      "load": "Não foi possível carregar seus arquivos.",
+      "empty": "Nenhum arquivo guardado na sua conta.",
+      "more": "Mostrar mais",
+      "select": "Selecionar {{name}}",
+      "selected_one": "{{count}} arquivo selecionado ({{size}})",
+      "selected_other": "{{count}} arquivos selecionados ({{size}})",
+      "delete": "Excluir selecionados",
+      "confirm_one": "Excluir {{count}} arquivo para sempre? Ele também some da Biblioteca do seu celular e das histórias do celular que o usam.",
+      "confirm_other": "Excluir {{count}} arquivos para sempre? Eles também somem da Biblioteca do seu celular e das histórias do celular que os usam.",
+      "deleted_one": "{{count}} arquivo excluído.",
+      "deleted_other": "{{count}} arquivos excluídos.",
+      "failed_one": "Não foi possível excluir {{count}} arquivo. {{reason}}",
+      "failed_other": "Não foi possível excluir {{count}} arquivos. {{reason}}",
+      "notice": "A partir de {{date}}, seus arquivos na nuvem custariam {{credits}} por mês.",
+      "noticeAction": "Ver arquivos"
     }
   },
   "agent": {

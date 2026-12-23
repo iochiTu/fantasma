@@ -1,6 +1,6 @@
 import {
     ASSET_KINDS, IDEMPOTENCY_HEADER, MAX_WAIT_SEC, apiErrorSchema, assetImportSchema, assetListSchema, assetSchema, creditBalanceSchema, creditsResponseSchema,
-    generationJobSchema, generationRequestSchema, meResponseSchema, modelCatalogEntrySchema, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, renderRequestSchema,
+    generationJobSchema, generationRequestSchema, meResponseSchema, modelCatalogEntrySchema, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, renderRequestSchema, storageStatusSchema,
     sceneShotsDraftRequestSchema, storyAnimaticRequestSchema, storyClipRequestSchema, storyCreateRequestSchema, storyKeyframeRequestSchema, storyListResponseSchema,
     storyRecordSchema, storyRenderRequestSchema, storyScriptDraftRequestSchema, storySheetRequestSchema,
 } from "@fantasmai/contracts";
@@ -35,6 +35,7 @@ const ZOD_COMPONENTS: Record<string, ZodTypeAny> = {
     Me: meResponseSchema,
     Credits: creditBalanceSchema,
     CreditHistory: creditsResponseSchema,
+    Storage: storageStatusSchema,
     Model: modelCatalogEntrySchema,
     AssetImport: assetImportSchema,
     Asset: assetSchema,
@@ -109,6 +110,9 @@ export function openApiDocument(baseUrl: string) {
                     parameters: [query("limit", { type: "integer", minimum: 1, maximum: 200 }), cursor],
                     responses: { 200: { description: "Balance and entries", ...json(ref("CreditHistory")) }, 401: error, 422: error },
                 },
+            },
+            "/v1/storage": {
+                get: { operationId: "getStorage", summary: "How much the account keeps on the server, its limit, and what that costs in credits a month (pricing is left out while storage is free).", responses: { 200: { description: "Storage", ...json(ref("Storage")) }, 401: error } },
             },
             "/v1/models": {
                 get: {

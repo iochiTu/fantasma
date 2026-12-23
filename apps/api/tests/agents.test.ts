@@ -248,7 +248,7 @@ test("the OpenAPI document describes the agent routes and needs no sign-in", asy
     const operations = Object.values(doc.paths).flatMap((methods) => Object.values(methods).map((op) => op.operationId));
     assert.deepEqual(operations.sort(), [
         "cancelGeneration", "createChatCompletion", "createStory", "deleteAsset", "draftStoryScript", "draftStoryShots",
-        "getAccount", "getAgentGuide", "getAsset", "getGeneration", "getStory", "listAssets", "listCredits", "listGenerations",
+        "getAccount", "getAgentGuide", "getAsset", "getGeneration", "getStorage", "getStory", "listAssets", "listCredits", "listGenerations",
         "listModels", "listStories", "makeStoryClip", "makeStoryKeyframe", "makeStorySheet", "makeStoryVoiceLine",
         "renderStory", "renderStoryAnimatic", "startGeneration", "startRender", "streamEvents", "uploadImage",
     ]);

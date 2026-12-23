@@ -41,7 +41,7 @@ function DeviceRenderFailure({ error }: { error: unknown }) {
     const tooLarge = error instanceof ApiClientError && Boolean(error.fields?._?.includes("too_large"));
     return <View style={{ gap: space.xs }}>
         <ErrorBanner>{tooLarge ? t("deviceRender.errors.tooLarge") : t(`errors:${code}`)}</ErrorBanner>
-        {code === "INSUFFICIENT_CREDITS" || code === "STORAGE_QUOTA_EXCEEDED" ? <BuyCreditsLink /> : null}
+        {code === "INSUFFICIENT_CREDITS" || code === "STORAGE_QUOTA_EXCEEDED" || code === "STORAGE_NEEDS_CREDITS" ? <BuyCreditsLink /> : null}
         {code === "STORAGE_QUOTA_EXCEEDED" ? <Text style={{ color: theme.textMuted, fontSize: 12, textAlign: "center" }}>{t("deviceRender.storageHint")}</Text> : null}
     </View>;
 }
