@@ -3,7 +3,7 @@ import {
     sceneCountFor, sceneShotsDraftRequestSchema, scriptPrompt, shotClipRunning, shotClipSeconds, shotCountFor, shotNeedsKeyframe, shotNeedsVoice,
     shotUpdateRequestSchema, shotVoice, shotVoiceLine, shotsPrompt, snapDuration, storyAnimaticRequestSchema, storyBatchRequestSchema,
     storyClipRequestSchema, storyClipResolution, storyCreateRequestSchema, storyKeyframeRequestSchema, storyImageModel,
-    storyRenderPlan, storyRenderRequestSchema, storySpeechModel, storyVideoModel, storyScriptDraftRequestSchema, storyScriptRequestSchema,
+    storyRenderPlan, storyRenderRequestSchema, useStoryClipRequestSchema, storySpeechModel, storyVideoModel, storyScriptDraftRequestSchema, storyScriptRequestSchema,
     storySheetRequestSchema, storyUpdateRequestSchema, takeIsRunning, textCredits, storyOutlineDraftRequestSchema, storyShotsDraftRequestSchema,
     type ScriptDraft, type ShotsDraft, type StoryDraftContext, type StoryOutlineDraft, type StoryShotsDraft,
     clipPrompt, cutText, keyframePrompt, keyframeRefs, newStoryId, resolveCast, resolveLocations, resolveScript, sheetPrompt, storyAspectFor as aspectFor,
@@ -464,6 +464,25 @@ export class StoryService {
             trim = { assetId, startSec: clipTrim.startSec, endSec };
         } else if (clipTrim === null) trim = null;
         return this.write({ userId: user.id, storyId, version, shotPick: { shotId, keyframeAssetId, clipAssetId, transition, clipTrim: trim, hidden } });
+    }
+
+    /**
+     * Plays one of the user's videos in a shot, or part of it: how an agent puts a clip it made with code in a story. It
+     * names no version, since it changes nothing but this shot's clip.
+     */
+    async useClip(user: UserRow, storyId: string, shotId: string, input: unknown): Promise<StoryRecord> {
+        const { assetId, startSec = 0, endSec } = useStoryClipRequestSchema.parse(input);
+        const [asset] = await this.deps.store.assetsByIds(user.id, [assetId]);
+        const clipTrim = startSec > 0 || endSec !== undefined ? { startSec, endSec: endSec ?? asset?.durationSec ?? startSec + MIN_TRIM_SEC } : null;
+        for (let attempt = 0; ; attempt++) {
+            const { version } = await this.get(user.id, storyId);
+            try {
+                return await this.updateShot(user, storyId, shotId, { version, clipAssetId: assetId, clipTrim });
+            } catch (error) {
+                // Someone changed the story in between: look again.
+                if (!(error instanceof ApiError) || error.code !== "STORY_CHANGED" || attempt >= 2) throw error;
+            }
+        }
     }
 
     /** The image model a sheet or keyframe uses: the one asked for, else storyImageModel's choice. */

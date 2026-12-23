@@ -5,11 +5,15 @@ import {
 import { formatList, formatNumber } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
-import { ChevronDown, ChevronUp, Clapperboard, ImageIcon, Loader2, Mic } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { AssetPickerModal } from "@workbench/components/canvas/asset-picker-modal";
+import { ChevronDown, ChevronUp, Clapperboard, FolderOpen, ImageIcon, Loader2, Mic, Upload } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { storiesApi } from "./api";
 import { ReportContentButton } from "../report";
+import { resolvePickedAsset, saveUploadedShortAsset } from "../shorts/pipeline";
 import { AssetAudio, AssetImage, AssetVideo, TakeTile } from "./media";
 import type { StoryModelOption } from "./own-key";
 
@@ -56,7 +60,7 @@ export function ShotRow({ story, shot, number, previous, models, open, onToggle,
 
     return <li className="@container rounded-lg border border-border bg-card">
         <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-start gap-4 p-3 text-left hover:bg-accent/40">
-            <AssetImage assetId={shot.keyframeAssetId} aspect={story.aspect} running={keyframeRunning} alt={label}
+            <AssetImage assetId={shot.keyframeAssetId ?? shot.clipAssetId} thumb={!shot.keyframeAssetId} aspect={story.aspect} running={keyframeRunning} alt={label}
                 className={story.aspect === "9:16" ? "w-16 shrink-0" : "w-36 shrink-0"} />
             <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="text-xs font-medium text-muted-foreground">{[label, seconds, shot.camera].filter(Boolean).join(" · ")}</span>
@@ -158,7 +162,55 @@ function ClipTakes({ story, shot, label, startable, model, actions }: { story: S
         </> : <p className="text-sm text-muted-foreground">{t("cloud.stories.shot.noClipYet")}</p>}
         {startable ? <MakeTake noteLabel={t("cloud.stories.shot.clipNote")} label={t(shot.clipTakes.length ? "cloud.stories.shot.anotherClip" : "cloud.stories.shot.makeClip")}
             price={amount(model?.catalog ? shotClipCredits(model.catalog, shot) : null)} disabled={!model || shot.clipTakes.some(takeIsRunning)} start={start} /> : null}
+        <OwnClip story={story} shot={shot} actions={actions} />
     </Section>;
+}
+
+/** Plays the user's own video in the shot: footage, or a clip made with code. It needs no keyframe and costs nothing. */
+function OwnClip({ story, shot, actions }: { story: StoryRecord; shot: Shot; actions: ShotActions }) {
+    const { t } = useTranslation("workbench");
+    const input = useRef<HTMLInputElement>(null);
+    const [picking, setPicking] = useState(false);
+    const [adding, setAdding] = useState(false);
+    const use = async (video: () => Promise<string>) => {
+        actions.onFailure(undefined);
+        setAdding(true);
+        try {
+            const clipAssetId = await video();
+            // Read again: the story may have changed while the file was being saved.
+            const { version } = (await storiesApi.get(story.id)).story;
+            actions.onStory((await storiesApi.updateShot(story.id, shot.id, { version, clipAssetId })).story);
+        } catch (error) {
+            actions.onFailure(error);
+        } finally {
+            setAdding(false);
+        }
+    };
+    return <div className="flex flex-col gap-2 border-t border-border pt-3">
+        <span className="text-xs text-muted-foreground">{t("cloud.stories.shot.ownClipHint")}</span>
+        <div className="flex flex-wrap gap-2">
+            <input ref={input} type="file" accept="video/*" className="hidden" onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void use(async () => (await saveUploadedShortAsset(file, ["video"], t("cloud.stories.fileSource"))).assetId);
+            }} />
+            <Button type="button" variant="outline" size="sm" disabled={adding} onClick={() => input.current?.click()}>
+                {adding ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />}{t("cloud.stories.shot.ownClip")}
+            </Button>
+            <Button type="button" variant="outline" size="sm" disabled={adding} onClick={() => setPicking(true)}>
+                <FolderOpen className="size-4" aria-hidden />{t("cloud.stories.shot.ownClipLibrary")}
+            </Button>
+        </div>
+        <AssetPickerModal open={picking} onClose={() => setPicking(false)} onInsert={async (payload) => {
+            const asset = payload.kind === "video" ? resolvePickedAsset(payload) : undefined;
+            if (!asset) {
+                toast.warning(t("cloud.stories.shot.ownClipVideoOnly"), workbenchMessageOptions.warning);
+                return false;
+            }
+            void use(async () => asset.id);
+            return true;
+        }} />
+    </div>;
 }
 
 function VoiceLine({ story, shot, line, model, actions }: { story: StoryRecord; shot: Shot; line: string; model?: StoryModelOption; actions: ShotActions }) {

@@ -411,6 +411,12 @@ export const browserRenderSettleResponseSchema = z.object({
 });
 export type BrowserRenderSettleResponse = z.infer<typeof browserRenderSettleResponseSchema>;
 
+/** Largest MP4 POST /v1/assets/video takes: the user's own, or one an agent made with code. It may be as long as a render (RENDER_LIMITS). */
+export const UPLOAD_VIDEO_MAX_BYTES = 200 * 1024 * 1024;
+
+/** POST /v1/assets/video as JSON: a public link to an MP4 instead of the file itself. */
+export const videoImportSchema = z.object({ url: z.string().url().max(2048), name: z.string().trim().max(200).optional() });
+
 /**
  * Largest video a phone may upload from a render it made (PUT /v1/renders/browser/:id/file): a 300 s 1080p render
  * is about 150–410 MB, depending on the phone's encoder.

@@ -325,6 +325,13 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   Local renders cost no credits and need no account. With `FANTASMAI_API_KEY` and `FANTASMAI_API_URL` the hosted tools are passed through
   (`cloud.ts`) and cloud files can be saved and rendered here. Nothing may write to stdout but MCP. `test:browser` runs the built file with
   the real browser (Windows, macOS; not in CI: Chrome on Linux has no AAC encoder). In commands shown to users quote `"--"`: PowerShell drops a bare one.
+  Clips made with code (`CODE_CLIPS_PLAN.md`): `preview_code_clip`/`render_code_clip` open an agent's web page (served by `content-server.ts`, or a localhost dev server) in a
+  second headless browser driven over a private pipe (`devtools.ts`, `capture.ts`), whose clock is ours (`page-clock.js`: sent to the page as text, so it may import nothing), photograph every frame and hand them
+  (`code-clips.ts`) to the host page's `encode` job (`encodeFrames` in story-render: MP4, or WebM VP9 with alpha when `transparent`). `add_frame_sequence` feeds it numbered pictures. A page may reach public addresses and its own
+  origin only (`mayRequest`, plus a DNS check and a CSP against WebSockets); keep that when changing the capture. `overlays` (`renderMedia` option, `overlays.ts`) are local renders only and not in `renderRequestSchema`, so the server never ignores them silently.
+  `render_local_story` `shotClips` plays local clips in a cloud story's shots. For the account: `POST /v1/assets/video` (streamed MP4 or `{url}`, `DeviceRenderUploads.uploadVideo`, at most `UPLOAD_VIDEO_MAX_BYTES` and a render's length, moderated one still a second, needs FFmpeg)
+  and `PUT /v1/stories/:id/shots/:shotId/clip` (no version), as MCP `upload_video` and `use_story_clip`; both open to keys. A shot with a clip needs no keyframe (`storyTimeline`, `shotNeedsKeyframe`). `agentMade` includes videos agents upload.
+  The web's story shots take the user's own video too (`OwnClip`, `stories/shot.tsx`).
   Agents' renders on the user's computer (`AGENT_RENDER_PLAN.md`): with "Render agents' videos in this browser" on (Agents & API; off by
   default, per browser and account), one tab of the web app (`apps/web/src/cloud/agent-renders/`, Web Lock) keeps
   `GET /v1/events?renderDevice=&renderMax=` open, which notes it in `render_devices`. `renderOn` on `/v1/renders` and `render_video` picks the

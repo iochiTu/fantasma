@@ -348,7 +348,7 @@ function takesByTarget(rows: Row[]): Map<string, TakeList> {
 const withoutTakes = <T extends { takes?: unknown }>(items: T[]) => items.map(({ takes: _takes, ...item }) => item);
 
 /**
- * `live`: the reference images that still exist; a deleted file drops out of the story instead of showing broken.
+ * `live`: the files it names that still exist, with their lengths; a deleted file drops out of the story instead of showing broken.
  * `takes`: from takesByTarget; a take is selected when its image is one of its target's reference images.
  */
 export type StoryBatchRow = {
@@ -467,7 +467,7 @@ export function shortBatchToContract(row: ShortBatchRow): ShortBatch {
     };
 }
 
-function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, takes = new Map<string, TakeList>(), spentCredits = 0, batches: StoryBatch[] = []): StoryRecord {
+function toStory(row: Row, scenes: Row[], shots: Row[], live?: ReadonlyMap<string, number | undefined>, takes = new Map<string, TakeList>(), spentCredits = 0, batches: StoryBatch[] = []): StoryRecord {
     const refs = (ids: string[] | undefined) => (ids ?? []).filter((id) => !live || live.has(id));
     const withTakes = <T extends { id: string; refAssetIds?: string[]; locked?: boolean }>(kind: TakeTarget, item: T) => {
         const refAssetIds = refs(item.refAssetIds);
@@ -520,7 +520,7 @@ function toStory(row: Row, scenes: Row[], shots: Row[], live?: Set<string>, take
                 const clipTakes = takes.get(`clip:${String(shot.id)}`) ?? [];
                 const pickedClip = typeof shot.clip_asset_id === "string" && (!live || live.has(shot.clip_asset_id)) ? shot.clip_asset_id : undefined;
                 const trim = json<{ assetId: string; startSec: number; endSec: number } | null>(shot.clip_trim);
-                const clip = pickedClip ? clipTakes.find((take) => take.assetId === pickedClip) ?? { assetId: pickedClip, durationSec: undefined }
+                const clip = pickedClip ? clipTakes.find((take) => take.assetId === pickedClip) ?? { assetId: pickedClip, durationSec: live?.get(pickedClip) }
                     : keyframeAssetId ? clipTakes.find((take) => take.status === "succeeded" && take.assetId && take.firstFrame === keyframeAssetId) : undefined;
                 return {
                     id: String(shot.id), order: Number(shot.position), description: String(shot.description), camera: String(shot.camera),
@@ -1638,7 +1638,7 @@ export class Store {
         Promise<{ ok: true; asset: AssetRow; existing: boolean } | { ok: false; reason: "quota" }> {
         return this.db.transaction(async (tx) => {
             await this.lockUser(tx, asset.userId);
-            const existing = await this.one(tx, "SELECT * FROM assets WHERE user_id = $1 AND job_id = $2 ORDER BY created_at, id LIMIT 1", asset.userId, asset.jobId);
+            const existing = await this.one(tx, "SELECT * FROM assets WHERE user_id = $1 AND job_id = $2 ORDER BY created_at, id LIMIT 1", asset.userId, asset.jobId ?? null);
             if (existing) return { ok: true as const, asset: toAsset(existing), existing: true };
             const used = Number((await this.one(tx, "SELECT COALESCE(SUM(bytes), 0) AS total FROM assets WHERE user_id = $1", asset.userId))?.total ?? 0);
             if (used + asset.bytes > quotaBytes) return { ok: false as const, reason: "quota" as const };
@@ -1725,7 +1725,7 @@ export class Store {
         const scenes = await this.all(sql, "SELECT * FROM story_scenes WHERE story_id = $1 ORDER BY position, id", storyId);
         const shots = await this.all(sql, "SELECT * FROM story_shots WHERE story_id = $1 ORDER BY position, id", storyId);
         const refs = [...storyRefIds(row), ...shots.flatMap((shot) => [shot.keyframe_asset_id, shot.clip_asset_id].filter((id): id is string => typeof id === "string"))];
-        const live = refs.length ? new Set((await this.all(sql, "SELECT id FROM assets WHERE user_id = $1 AND id = ANY($2::text[])", userId, refs)).map((asset) => String(asset.id))) : undefined;
+        const live = refs.length ? new Map((await this.all(sql, "SELECT id, duration_sec FROM assets WHERE user_id = $1 AND id = ANY($2::text[])", userId, refs)).map((asset) => [String(asset.id), opt<number>(asset.duration_sec)] as const)) : undefined;
         // on_device: a web app claimed it (device-jobs.ts). A phone's render has the same provider, but a take only once its file is uploaded.
         const takes = await this.all(sql, `SELECT t.id, t.target_kind, t.target_id, t.created_at, j.kind, j.status, j.model_id, j.prompt, j.held_credits, j.charged_credits,
                 j.request->>'voice' AS voice, j.request->>'firstFrameAssetId' AS first_frame, a.id AS asset_id, a.duration_sec AS asset_duration_sec,
@@ -2006,7 +2006,7 @@ export class Store {
             where.push("model_id IS DISTINCT FROM 'last-frame'");
             where.push("NOT EXISTS (SELECT 1 FROM story_takes t WHERE t.job_id = assets.job_id AND t.target_kind IN ('voice', 'character', 'location'))");
         }
-        if (agentMade) where.push("api_key_id IS NOT NULL AND source = 'generated'");
+        if (agentMade) where.push("api_key_id IS NOT NULL AND (source = 'generated' OR kind = 'video')");
         if (kind) {
             params.push(kind);
             where.push(`kind = $${params.length}`);

@@ -150,6 +150,8 @@ function ConnectGuide({ secret }: { secret?: string }) {
             <p className={step}>{t("cloud.agents.connect.local.noKey")}</p>
             <p className={step}>{t("cloud.agents.connect.local.try")}</p>
             <Snippet code={t("cloud.agents.connect.local.example")} label={t("cloud.agents.connect.local.try")} />
+            <p className={step}>{t("cloud.agents.connect.local.code")}</p>
+            <Snippet code={t("cloud.agents.connect.local.codeExample")} label={t("cloud.agents.connect.local.code")} />
             <p className={step}>{t("cloud.agents.connect.local.browsers")}</p>
         </TabsContent>
         <TabsContent value="connector" className="flex flex-col gap-2">

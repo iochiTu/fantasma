@@ -1,6 +1,6 @@
 import { logger } from "./log";
 import {
-    AGENT_GUIDE_TOPICS, DEFAULT_SPEECH_VOICE, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, SHEET_TARGETS, SHORT_LIMITS, SPEECH_MAX_CHARS, SPEECH_VOICES, STILL_MOTIONS, STORY_LIMITS,
+    AGENT_GUIDE_TOPICS, DEFAULT_SPEECH_VOICE, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, SHEET_TARGETS, SHORT_LIMITS, SPEECH_MAX_CHARS, SPEECH_VOICES, STILL_MOTIONS, STORY_LIMITS, UPLOAD_VIDEO_MAX_BYTES,
     agentGuide, aspectRatioSchema, audioCueSchema, captionStyleSchema, estimateCredits, frameModeSchema, generationRequestSchema, idempotencyKeySchema, renderPlaceSchema, requestIssues, speechVoiceSchema, storyFormatSchema, type GenerationRequest,
 } from "@fantasmai/contracts";
 import type { I18n } from "@fantasmai/i18n";
@@ -240,6 +240,16 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         return { asset: await assetToContract(row, sign) };
     }));
 
+    server.registerTool("upload_video", {
+        title: "Upload video",
+        description: `Adds an MP4 (up to ${UPLOAD_VIDEO_MAX_BYTES / 1024 ** 2} MB and ${RENDER_LIMITS.maxDurationSec / 60} minutes) from a public http(s) link to the account: a clip made with code (Remotion, three.js, Blender, Manim…) or the user's own footage. Then join it with AI clips in render_video, or put it in a story with use_story_clip. Files on the user's computer are sent by the local agent's upload_local_file instead. It is kept in the account's cloud storage, which can cost credits past a free amount (get_account), so tell the user first. Returns the asset id.`,
+        inputSchema: {
+            url: z.string().url().max(2048).describe("Direct public link to the MP4 file."),
+            name: z.string().trim().min(1).max(200).optional().describe("What to call it."),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    }, (input) => run(async () => ({ asset: await assetToContract(await services.deviceRenders.importVideo(user.id, input, { apiKeyId }), sign) })));
+
     server.registerTool("draft_short", {
         title: "Draft short video script",
         description: "Turns a topic or keyword into a 3–8 shot social short video script (title and shots with English visual prompts, localized captions/narration, and clip durations). Charged like a text request.",
@@ -439,6 +449,16 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         inputSchema: { storyId, shotId, modelId: z.string().optional().describe("A video model id from list_models that starts from a first frame. Default: the story's model."), note: takeNote, idempotencyKey },
         annotations: starts,
     }, ({ storyId: id, shotId: shot, idempotencyKey: key, ...input }) => run(() => take(services.stories.generateClip(user, id, shot, input, options(key)))));
+
+    server.registerTool("use_story_clip", {
+        title: "Use a video in a shot",
+        description: "Plays one of the account's videos in a story's shot instead of an AI clip: one made with code (upload_video, or upload_local_file on the user's computer), the user's footage, or any generated clip. The shot keeps its voice line, caption and transition, and needs no keyframe. Free. Returns the story.",
+        inputSchema: {
+            storyId, shotId, assetId: z.string().min(1).describe("The video's asset id."),
+            startSec: z.number().nonnegative().optional().describe("Play from here in the video."), endSec: z.number().positive().optional().describe("Play up to here."),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, ({ storyId: id, shotId: shot, ...input }) => run(async () => ({ story: await attachStoryAssets(store, user.id, await services.stories.useClip(user, id, shot, input), sign) })));
 
     server.registerTool("render_story_animatic", {
         title: "Render a story's animatic",

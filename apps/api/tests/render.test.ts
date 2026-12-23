@@ -11,7 +11,7 @@ import { crc32, deflateSync } from "node:zlib";
 import {
     BROWSER_RENDER_HOLD_TTL_MS, BROWSER_RENDER_PROVIDER, RENDER_MODEL_ID, apiErrorSchema, assetSchema, browserRenderSettleResponseSchema,
     assetListSchema, assetResponseSchema, browserRenderStartResponseSchema, createdApiKeySchema, generationJobResponseSchema, meResponseSchema,
-    renderRequestSchema, storyResponseSchema,
+    animaticPlan, renderRequestSchema, shotNeedsKeyframe, storyRenderPlan, storyResponseSchema,
     type AdminJob, type AdminOverview, type AdminPage, type AdminUsage, type AssetKind, type GenerationJob,
 } from "@fantasmai/contracts";
 import { AI_GENERATED_TAG, FfmpegRenderer, RenderError, assText, captionsToAss, clipModerationFrameTimes, crossfadeArgs, ffmpegRendererFromEnv, finalArgs, safeInputs, loudnessGainDb, moderationFrameTimes, parseLoudness, parseProbe, sampleFrameArgs, segmentArgs, type Renderer, type RenderInput, type RenderedVideo } from "../src/render.ts";
@@ -955,6 +955,68 @@ test("a phone's render: the hold names its story and files, and its video upload
     const { secret } = createdApiKeySchema.parse(await (await s.post("/v1/api-keys", { name: "Agent" })).json());
     const keyRes = await s.app.request(`/v1/renders/browser/${big}/file`, { method: "PUT", body: mp4Bytes(), headers: { Authorization: `Bearer ${secret}` } });
     assert.equal(keyRes.status, 403);
+});
+
+test("a video made elsewhere uploads, is checked closely, and plays in a story's shot", async () => {
+    const renderer = inspectingRenderer(8);
+    const checked: number[] = [], opened: string[] = [];
+    let block = false;
+    const s = setup({
+        renderer, config: { assetQuotaBytes: 2000, paidAssetQuotaBytes: 2000 },
+        openRemote: async (url) => { opened.push(url); return new Blob([url.endsWith("big.mp4") ? mp4Bytes(1900) : mp4Bytes(200)]).stream(); },
+        moderator: { checkPrompt: async () => ({ allowed: true }), async checkFrames(_user: string, frames: Uint8Array[]) { checked.push(frames.length); if (block) throw new ApiError("MODERATION_BLOCKED"); } },
+    });
+    const { secret } = createdApiKeySchema.parse(await (await s.post("/v1/api-keys", { name: "Agent" })).json());
+    const send = (bytes: Uint8Array<ArrayBuffer>, headers: Record<string, string> = {}) => s.app.request("/v1/assets/video", {
+        method: "POST", body: bytes, headers: { Authorization: `Bearer ${secret}`, "Content-Type": "video/mp4", "Content-Length": String(bytes.length), ...headers },
+    });
+    const link = (body: unknown) => s.app.request("/v1/assets/video", { method: "POST", body: JSON.stringify(body), headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" } });
+
+    const sent = await send(mp4Bytes(300), { "X-File-Name": encodeURIComponent("Títle 标题") });
+    assert.equal(sent.status, 201, await sent.clone().text());
+    const clip = assetResponseSchema.parse(await sent.json()).asset;
+    assert.deepEqual([clip.kind, clip.source, clip.prompt, clip.durationSec, clip.agentMade, clip.modelId], ["video", "upload", "Títle 标题", 8, true, undefined]);
+    assert.deepEqual(checked, [8], "one still a second, like a generated clip");
+    const agentMade = assetListSchema.parse(await (await s.call("/v1/assets?agentMade=true")).json()).assets;
+    assert.deepEqual(agentMade.map((asset) => asset.id), [clip.id], "the web app copies it to the Library");
+
+    const linked = assetResponseSchema.parse(await (await link({ url: "https://example.com/a.mp4", name: "Chart" })).json()).asset;
+    assert.deepEqual([linked.prompt, opened], ["Chart", ["https://example.com/a.mp4"]]);
+
+    // Not an MP4, too long, unsafe, or no room: refused, and nothing is kept.
+    assert.deepEqual((await error(await send(new Uint8Array(64).fill(1)))).fields, { file: ["unsupported_type"] });
+    assert.equal((await error(await link({ url: "https://example.com/big.mp4" }))).code, "STORAGE_QUOTA_EXCEEDED", "a link's size is only known once it arrives");
+    block = true;
+    assert.equal((await error(await send(mp4Bytes()))).code, "MODERATION_BLOCKED");
+    block = false;
+    const long = setup({ renderer: inspectingRenderer(400) });
+    assert.deepEqual((await error(await long.call("/v1/assets/video", { method: "POST", body: mp4Bytes(), headers: { "Content-Type": "video/mp4" } }))).fields, { file: ["too_long"] });
+    assert.equal(assetListSchema.parse(await (await s.call("/v1/assets")).json()).assets.length, 2);
+
+    // In a story: no keyframe, no version, part of it, and the render plays exactly that.
+    let story = storyResponseSchema.parse(await (await s.post("/v1/stories", { idea: "How fast is light" })).json()).story;
+    const shot = { description: "A chart of speeds", camera: "still", durationSec: 5, characterIds: [], transition: "cut" };
+    const saved = await s.call(`/v1/stories/${story.id}/script`, { method: "PUT", body: JSON.stringify({ version: story.version, logline: "", scenes: [{ title: "One", summary: "x", shots: [shot, shot] }] }) });
+    assert.equal(saved.status, 200, await saved.clone().text());
+    story = storyResponseSchema.parse(await saved.json()).story;
+    const [first] = story.scenes[0]!.shots;
+    const use = (body: unknown, shotId = first!.id) => s.app.request(`/v1/stories/${story.id}/shots/${shotId}/clip`, { method: "PUT", body: JSON.stringify(body), headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" } });
+    const used = await use({ assetId: clip.id, startSec: 1, endSec: 4 });
+    assert.equal(used.status, 200, await used.clone().text());
+    story = storyResponseSchema.parse(await used.json()).story;
+    const playing = story.scenes[0]!.shots[0]!;
+    assert.deepEqual([playing.clipAssetId, playing.clipSec, playing.clipTrim, playing.keyframeAssetId], [clip.id, 8, { startSec: 1, endSec: 4 }, undefined]);
+    assert.deepEqual([shotNeedsKeyframe(playing), shotNeedsKeyframe(story.scenes[0]!.shots[1]!)], [false, true], "no paid keyframe for a shot that has its video");
+    const plan = storyRenderPlan(story)!;
+    assert.deepEqual([plan.durationSec, plan.clips, plan.skipped, plan.request.clips], [3, 1, 1, [{ assetId: clip.id, startSec: 1, endSec: 4 }]]);
+    assert.equal(animaticPlan(story), null, "a preview is made of stills");
+    const whole = storyResponseSchema.parse(await (await use({ assetId: linked.id })).json()).story.scenes[0]!.shots[0]!;
+    assert.deepEqual([whole.clipAssetId, whole.clipTrim], [linked.id, undefined], "another video plays whole");
+    const image = await addAsset(s, "image");
+    assert.equal((await use({ assetId: image.id })).status, 422);
+    assert.equal((await use({ assetId: clip.id }, "sh_nope")).status, 404);
+    const bobs = await addAsset(s, "video", { user: "bobby01" });
+    assert.equal((await use({ assetId: bobs.id })).status, 422, "another user's video");
 });
 
 test("without FFmpeg, a phone's render can't be uploaded: it couldn't be checked", async () => {

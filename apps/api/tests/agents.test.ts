@@ -250,7 +250,7 @@ test("the OpenAPI document describes the agent routes and needs no sign-in", asy
         "cancelGeneration", "createChatCompletion", "createStory", "deleteAsset", "draftStoryScript", "draftStoryShots",
         "getAccount", "getAgentGuide", "getAsset", "getGeneration", "getStorage", "getStory", "listAssets", "listCredits", "listGenerations",
         "listModels", "listStories", "makeStoryClip", "makeStoryKeyframe", "makeStorySheet", "makeStoryVoiceLine",
-        "renderStory", "renderStoryAnimatic", "startGeneration", "startRender", "streamEvents", "uploadImage",
+        "renderStory", "renderStoryAnimatic", "startGeneration", "startRender", "streamEvents", "uploadImage", "uploadVideo", "useStoryClip",
     ]);
     assert.ok(doc.components.schemas.GenerationRequest && doc.components.schemas.GenerationJob);
     assert.ok(operations.length <= 30, "GPT Actions take at most 30 operations");
@@ -299,7 +299,7 @@ test("an agent makes media over MCP with an API key", async () => {
         "cancel_generation", "create_story", "delete_asset", "draft_short", "draft_story_script", "draft_story_shots",
         "estimate_cost", "generate_image", "generate_speech", "generate_video", "get_account", "get_generation", "get_guide", "get_story",
         "list_generations", "list_models", "list_stories", "make_story_clip", "make_story_keyframe", "make_story_sheet",
-        "make_story_voice_line", "render_story", "render_story_animatic", "render_video", "upload_audio", "upload_image",
+        "make_story_voice_line", "render_story", "render_story_animatic", "render_video", "upload_audio", "upload_image", "upload_video", "use_story_clip",
     ]);
 
     // The guide names every tool, so agents hear about all of them; the REST side serves the same text without a key.

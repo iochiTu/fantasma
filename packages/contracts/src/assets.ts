@@ -29,7 +29,7 @@ export const assetSchema = z.object({
     jobId: z.string().optional(),
     /** Lineage: the assets this one was made from. */
     parentAssetIds: z.array(z.string()).default([]),
-    /** Set when an agent (an API key or connected app) had it generated; left out for an agent's uploads. */
+    /** Set when an agent (an API key or connected app) had it generated, or uploaded it as a video it made; left out for the images and audio it uploads to work from. */
     agentMade: z.literal(true).optional(),
     createdAt: z.string(),
 });

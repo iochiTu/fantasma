@@ -55,6 +55,7 @@ export const KEY_ROUTES: readonly (readonly [method: string, path: RegExp])[] = 
     ["POST", /^\/v1\/renders$/],
     ["GET", /^\/v1\/assets$/],
     ["POST", /^\/v1\/assets$/],
+    ["POST", /^\/v1\/assets\/video$/],
     ["GET", /^\/v1\/assets\/[^/]+$/],
     ["DELETE", /^\/v1\/assets\/[^/]+$/],
     ["GET", /^\/v1\/events$/],
@@ -66,6 +67,8 @@ export const KEY_ROUTES: readonly (readonly [method: string, path: RegExp])[] = 
     ["POST", /^\/v1\/stories\/[^/]+\/scenes\/[^/]+\/shots\/draft$/],
     ["POST", /^\/v1\/stories\/[^/]+\/sheets$/],
     ["POST", /^\/v1\/stories\/[^/]+\/shots\/[^/]+\/(keyframes|voice|clip)$/],
+    // One of the user's own videos in a shot (a clip the agent made with code): the only edit of a shot open to agents.
+    ["PUT", /^\/v1\/stories\/[^/]+\/shots\/[^/]+\/clip$/],
     ["POST", /^\/v1\/stories\/[^/]+\/(animatic|render)$/],
     ["POST", /^\/v1\/chat\/completions$/],
     ["*", /^\/mcp$/],

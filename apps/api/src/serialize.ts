@@ -26,7 +26,7 @@ export async function assetToContract(row: AssetRow, sign: Signer): Promise<Asse
         modelId: row.modelId,
         jobId: row.jobId,
         parentAssetIds: row.parentAssetIds,
-        ...(row.apiKeyId && row.source === "generated" ? { agentMade: true as const } : {}),
+        ...(row.apiKeyId && (row.source === "generated" || row.kind === "video") ? { agentMade: true as const } : {}),
         createdAt: row.createdAt,
     };
 }

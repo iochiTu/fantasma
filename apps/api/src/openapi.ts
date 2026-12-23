@@ -146,6 +146,20 @@ export function openApiDocument(baseUrl: string) {
                     responses: { 201: { description: "The new asset", ...json({ type: "object", properties: { asset: ref("Asset") }, required: ["asset"] }) }, ...errors },
                 },
             },
+            "/v1/assets/video": {
+                post: {
+                    operationId: "uploadVideo",
+                    summary: "Add an MP4 (≤ 200 MB, ≤ 5 minutes), such as a clip made with code or the user's footage: a public url, or the raw file. Then use it in startRender or useStoryClip.",
+                    requestBody: {
+                        required: true,
+                        content: {
+                            "application/json": { schema: { type: "object", properties: { url: { type: "string", format: "uri" }, name: { type: "string" } }, required: ["url"] } },
+                            "video/mp4": { schema: { type: "string", format: "binary" } },
+                        },
+                    },
+                    responses: { 201: { description: "The new asset", ...json({ type: "object", properties: { asset: ref("Asset") }, required: ["asset"] }) }, ...errors },
+                },
+            },
             "/v1/assets/{id}": {
                 get: {
                     operationId: "getAsset", summary: "One asset, with a fresh download url.", parameters: [idParam],
@@ -265,8 +279,17 @@ export function openApiDocument(baseUrl: string) {
                 "Draw a shot's keyframe from its description, location, cast references and the story's style. Charged like an image job.", [storyIdParam, shotIdParam], "StoryKeyframeRequest"),
             "/v1/stories/{id}/shots/{shotId}/voice": storyTake("makeStoryVoiceLine",
                 "Read a shot's voiceover and dialogue aloud in the story's voice. Charged like speech. Refused for a shot without a line.", [storyIdParam, shotIdParam]),
-            "/v1/stories/{id}/shots/{shotId}/clip": storyTake("makeStoryClip",
-                "Animate a shot from its keyframe at the shot's length, without sound. Charged like a video clip. Needs a keyframe first.", [storyIdParam, shotIdParam], "StoryClipRequest"),
+            "/v1/stories/{id}/shots/{shotId}/clip": {
+                ...storyTake("makeStoryClip",
+                    "Animate a shot from its keyframe at the shot's length, without sound. Charged like a video clip. Needs a keyframe first.", [storyIdParam, shotIdParam], "StoryClipRequest"),
+                put: {
+                    operationId: "useStoryClip",
+                    summary: "Play one of the account's videos in a shot instead of an AI clip (uploadVideo: made with code, or footage). Free; needs no keyframe.",
+                    parameters: [storyIdParam, shotIdParam],
+                    requestBody: { required: true, ...json({ type: "object", properties: { assetId: { type: "string" }, startSec: { type: "number", minimum: 0 }, endSec: { type: "number", exclusiveMinimum: 0 } }, required: ["assetId"] }) },
+                    responses: { 200: { description: "The story", ...json({ type: "object", properties: { story: ref("Story") }, required: ["story"] }) }, 409: error, ...errors },
+                },
+            },
             "/v1/stories/{id}/animatic": storyTake("renderStoryAnimatic",
                 `Render a preview: each keyframe held for its shot with a slow zoom, voice lines and captions. Per started ${RENDER_SECONDS_PER_CREDIT} s: ${SERVER_RENDER_CREDIT_MULTIPLIER} credits on the server, 1 in the user's web app. renderOn works as in startRender.`, [storyIdParam], "StoryAnimaticRequest"),
             "/v1/stories/{id}/render": storyTake("renderStory",

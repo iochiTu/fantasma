@@ -370,7 +370,7 @@ export function Tracks({ shots: sources, captions, musicVolume, musicAtSec = 0, 
                                 title={labels.get(entry.shotId)}
                                 className={`group absolute top-1 bottom-1 cursor-pointer overflow-hidden rounded-md border text-left ${selected === entry.shotId ? "z-10 border-primary ring-2 ring-primary" : "border-border"} ${entry.kind === "clip" ? "bg-primary/15" : "bg-muted"} ${isDropTarget ? "border-l-4 border-l-primary" : ""}`}
                                 style={place(drawStart, drawSeconds)}>
-                                {shot?.keyframeAssetId ? <Thumb assetId={shot.keyframeAssetId} /> : null}
+                                {shot ? <Thumb assetId={shot.keyframeAssetId ?? entry.assetId} /> : null}
                                 <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1 truncate bg-gradient-to-t from-black/70 to-transparent px-1.5 pt-3 text-[10px] text-white">
                                     {entry.kind === "clip" ? <Clapperboard className="size-3 shrink-0" aria-hidden /> : <ImageIcon className="size-3 shrink-0" aria-hidden />}
                                     <span className="truncate">{labels.get(entry.shotId)}</span>

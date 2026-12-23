@@ -25,6 +25,8 @@ export type MediaProbe = {
     height?: number;
     /** A video's own sound track. */
     hasSound?: boolean;
+    /** A video that may have see-through parts. */
+    transparent?: boolean;
     /** Whether this browser can decode it, as a render does. */
     decodable: boolean;
 };
@@ -47,7 +49,7 @@ export async function probeMedia(blob: Blob): Promise<MediaProbe | null> {
         if (!(durationSec > 0)) return null;
         const decodable = await track.canDecode();
         if (!video) return { kind: "audio", durationSec, decodable };
-        return { kind: "video", durationSec, width: await video.getDisplayWidth(), height: await video.getDisplayHeight(), hasSound: Boolean(audio), decodable };
+        return { kind: "video", durationSec, width: await video.getDisplayWidth(), height: await video.getDisplayHeight(), hasSound: Boolean(audio), ...(await video.canBeTransparent() ? { transparent: true } : {}), decodable };
     } catch {
         return null;
     } finally {

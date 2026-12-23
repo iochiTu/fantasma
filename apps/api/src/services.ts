@@ -20,7 +20,7 @@ import { lazyDatabase, memoryDatabase, openDatabase, type Database } from "./db"
 import { JobEvents } from "./events";
 import { JobRunner, JobService, allowAllModerator, type Moderator } from "./jobs";
 import { PushService, expoPushSender, type PushSender } from "./push";
-import { fetchPublicUrl, type RemoteFetcher } from "./remote";
+import { fetchPublicUrl, openPublicUrl, type RemoteFetcher, type RemoteOpener } from "./remote";
 import type { Renderer } from "./render";
 import { ShortBatchService, ShortService } from "./shorts";
 import { StoryService } from "./stories";
@@ -98,6 +98,7 @@ export type ServiceOptions = {
     log?: Pick<Console, "info" | "error">;
     /** Downloads images agents give by URL. Default: public addresses only (fetchPublicUrl). */
     fetchRemote?: RemoteFetcher;
+    openRemote?: RemoteOpener;
     /** Joins clips into a video (FFmpeg, ffmpegRendererFromEnv). Default null: renders are refused. */
     renderer?: Renderer | null;
     /** Sends push notifications. Default: Expo's push service; null sends none. */
@@ -105,7 +106,7 @@ export type ServiceOptions = {
 };
 
 /** Wires the API's parts together. Tests pass fakes for adapters, fetch and the clock. */
-export function createServices({ config, database, adapters, providers, chat, textModels, routes, models, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), storeBilling = null, blobs, log = logger, fetchRemote = fetchPublicUrl, renderer = null, pushSender }: ServiceOptions): Services {
+export function createServices({ config, database, adapters, providers, chat, textModels, routes, models, now = Date.now, fetch = globalThis.fetch, auth, identities, moderator = allowAllModerator, payments = null, packs = parsePacks(DEFAULT_PACKS, "usd"), storeBilling = null, blobs, log = logger, fetchRemote = fetchPublicUrl, openRemote = openPublicUrl, renderer = null, pushSender }: ServiceOptions): Services {
     auth ??= config.auth.mode === "supabase"
         ? supabaseAuthenticator({ url: config.auth.url, publishableKey: config.auth.publishableKey, allowLegacyHs256: Boolean(config.auth.allowLegacyHs256), fetch, now })
         : devAuthenticator;
@@ -148,7 +149,7 @@ export function createServices({ config, database, adapters, providers, chat, te
     const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
     const storageBilling = new StorageBilling({ store, now, config, log });
     const assets = new AssetService({ moderator, store, blobs, cleanup, storage: storageBilling, fetchRemote, renderer, config, now, log });
-    const deviceRenders = new DeviceRenderUploads({ store, blobs, cleanup, storage: storageBilling, renderer, moderator });
+    const deviceRenders = new DeviceRenderUploads({ store, blobs, cleanup, storage: storageBilling, renderer, moderator, openRemote });
     const account = new AccountService({ store, cleanup, jobs, identities, log });
     const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
     return { config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, billing, storeBilling: iap, assets, deviceRenders, account, push, auth, now };

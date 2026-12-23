@@ -26,6 +26,8 @@ export type LocalMedia = {
     width?: number;
     height?: number;
     hasSound?: boolean;
+    /** A video that may have see-through parts, for an overlay. */
+    transparent?: boolean;
     /** False: this computer's browser can't read it, so it can't be used in a render. */
     usable: boolean;
     /** Made by AI, as far as known (Fantasmai's results always are). */
@@ -75,6 +77,9 @@ export class Library {
 
     get downloads() { return join(this.home, "downloads"); }
     get videos() { return join(this.home, "videos"); }
+    /** Clips made from code, and the code sent as text. */
+    get clips() { return join(this.home, "clips"); }
+    get code() { return join(this.home, "code"); }
 
     static async open(home: string, probe: Probe): Promise<Library> {
         const library = new Library(resolve(home), probe);
@@ -159,6 +164,7 @@ export class Library {
                 ...(probe?.durationSec ? { durationSec: Math.round(probe.durationSec * 100) / 100 } : {}),
                 ...(probe?.width && probe.height ? { width: probe.width, height: probe.height } : {}),
                 ...(probe?.hasSound !== undefined ? { hasSound: probe.hasSound } : {}),
+                ...(probe?.transparent ? { transparent: true } : {}),
                 usable: file.kind === "subtitles" || Boolean(probe?.decodable),
                 ...(details.ai ?? before?.ai ? { ai: true as const } : {}),
                 ...(details.source ?? before?.source ? { source: details.source ?? before?.source } : {}),
@@ -176,7 +182,7 @@ export class Library {
     async remove(id: string, deleteFile: boolean): Promise<{ item: LocalMedia; deleted: boolean }> {
         const item = this.items.get(id);
         if (!item) throw new UserError(`There is no local file "${id}".`);
-        const inside = [this.downloads, this.videos].some((folder) => item.path.startsWith(folder + sep));
+        const inside = [this.downloads, this.videos, this.clips].some((folder) => item.path.startsWith(folder + sep));
         if (deleteFile && !(item.owned && inside)) throw new UserError(`"${item.name}" is the user's own file, so it is never deleted here. Call again without deleteFile to only take it off the list.`);
         if (deleteFile) await rm(item.path, { force: true });
         this.items.delete(id);
@@ -199,5 +205,5 @@ export class Library {
 /** What an agent sees of a file. */
 export function describe(item: LocalMedia) {
     const { modifiedMs: _modified, contentType: _type, owned: _owned, ...rest } = item;
-    return item.usable ? rest : { ...rest, problem: "This computer's browser can't read this file's format. Convert it to MP4 (H.264) and add that." };
+    return item.usable ? rest : { ...rest, problem: "This computer's browser can't read this file's format. Convert it to MP4 (H.264), or to WebM (VP9) if parts of it are see-through, and add that." };
 }

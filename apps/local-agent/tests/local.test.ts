@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -10,7 +10,10 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { mayRequest, devServerUrl } from "../src/capture";
 import { Cloud } from "../src/cloud";
+import { Handover, sequenceFiles } from "../src/code-clips";
+import { servedFile } from "../src/content-server";
 import { downloadFile } from "../src/download";
 import { categoryQueries, readCommons } from "../src/free-videos";
 import { LocalJobs } from "../src/jobs";
@@ -130,6 +133,60 @@ async function connect(tools: ReturnType<typeof localTools>, cloud: Cloud | null
     await Promise.all([createLocalServer(tools, cloud).connect(theirs), client.connect(mine)]);
     return client;
 }
+
+test("overlays are timed from their clip and kept inside it", () => {
+    const files = [item("ai", "video", { durationSec: 6 }), item("talk", "video", { durationSec: 4 }), item("title", "video", { durationSec: 3, transparent: true }), item("logo", "image")];
+    const clips = [{ media: "ai" }, { media: "talk", crossfade: true }];
+    const made = plan({ clips, overlays: [{ media: "title", overClip: 2, atSec: 2 }, { media: "title", startSec: 1, atSec: 1, fadeSec: 0.2 }, { media: "logo", box: { x: 0.8, y: 0, width: 0.2, height: 0.1 } }] }, files);
+    assert.deepEqual(made.overlays.map(({ assetId, startSec, endSec, trimStartSec }) => [assetId, startSec, endSec, trimStartSec]), [["title", 7.5, 9.5, undefined], ["title", 1, 3, 1], ["logo", 0, 9.5, undefined]]);
+    assert.deepEqual(made.warnings, []);
+    assert.match(plan({ clips, overlays: [{ media: "talk" }] }, files).warnings[0]!, /covers the whole picture/);
+    assert.match(plan({ clips, overlays: [{ media: "title", atSec: 60 }] }, files).warnings[0]!, /isn't shown/);
+    assert.throws(() => plan({ clips, overlays: [{ media: "title", overClip: 3 }] }, files), /there are 2 clips/);
+    assert.throws(() => plan({ clips, overlays: [{ media: "title", startSec: 9 }] }, files), /is 3 s long/);
+});
+
+test("a page reaches the internet and its own files, nothing else on this computer", async (t) => {
+    const own = "http://127.0.0.1:5000/index.html";
+    for (const url of [own, "http://127.0.0.1:5000/a.js", "https://cdn.jsdelivr.net/x.js", "data:text/plain,x", "blob:http://127.0.0.1:5000/1"]) assert.ok(mayRequest(url, own), url);
+    for (const url of ["http://127.0.0.1:5001/", "http://localhost:5000/", "http://192.168.0.1/", "http://[::1]/", "http://[::ffff:7f00:1]/", "http://2130706433/", "http://printer/", "http://nas.local/", "http://app.localhost/", "http://localhost./", "file:///C:/x", "ftp://example.com/"]) assert.ok(!mayRequest(url, own), url);
+    assert.equal(devServerUrl("http://localhost:5173/a"), "http://localhost:5173/a");
+    for (const url of ["https://example.com/", "file:///C:/x.html", "http://localhost.example.com/"]) assert.throws(() => devServerUrl(url), /on this computer/);
+
+    const { folder } = await library(t);
+    const root = join(await realpath(folder), "page");
+    await mkdir(join(root, "sub"), { recursive: true });
+    await Promise.all([["index.html", "x"], ["sub/index.html", "x"], [".env", "x"], ["key.pem", "x"], ["../outside.js", "x"]].map(([name, text]) => writeFile(join(root, name!), text!)));
+    // A link needs rights Windows may not give.
+    const linked = await symlink(join(root, "..", "outside.js"), join(root, "link.js")).then(() => true, () => false);
+    for (const path of ["/", "/index.html", "/sub/"]) assert.ok(await servedFile(root, path), path);
+    for (const path of ["/.env", "/key.pem", "/../outside.js", "/%2e%2e/outside.js", "/..%5coutside.js", "/C:/Windows/win.ini", "/index.html:stream", "/none.js", "/%E0%A4%A", ...(linked ? ["/link.js"] : [])]) assert.equal(await servedFile(root, path), undefined, path);
+});
+
+test("frame sequences are put in number order, one set at a time", async (t) => {
+    const { folder } = await library(t);
+    const write = (dir: string, names: string[]) => mkdir(join(folder, dir)).then(() => Promise.all(names.map((name) => writeFile(join(folder, dir, name), "x"))));
+    await write("ok", ["s2_f10.png", "s2_f9.png", "s2_f1.png", "notes.txt"]);
+    await write("two", ["a1.png", "a2.png", "b1.png"]);
+    await write("none", ["a1.exr", "a2.exr"]);
+    assert.deepEqual((await sequenceFiles(join(folder, "ok"))).map((file) => file.slice(-7)), ["2_f1.png", "2_f9.png", "_f10.png"].map((name) => name.slice(-7)));
+    await assert.rejects(sequenceFiles(join(folder, "two")), /more than one set/);
+    await assert.rejects(sequenceFiles(join(folder, "none")), /no numbered PNG/);
+});
+
+test("pictures are handed over a few at a time, and a failure reaches both sides", async () => {
+    const hand = new Handover(2);
+    let put = 0;
+    const making = (async () => { for (let i = 0; i < 5; i++) { await hand.put(i, new Uint8Array([i])); put++; } })();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(put, 2);
+    for (let i = 0; i < 5; i++) assert.equal((await hand.take(i))[0], i);
+    await making;
+    const waiting = hand.take(5);
+    hand.fail(new Error("page crashed"));
+    await assert.rejects(waiting, /page crashed/);
+    await assert.rejects(hand.put(6, new Uint8Array()), /page crashed/);
+});
 
 test("the guide names every local tool, and unknown input is explained", async (t) => {
     const { library: lib } = await library(t);

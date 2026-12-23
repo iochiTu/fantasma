@@ -986,6 +986,7 @@ export function resolvePickedAsset(payload: CanvasAssetInput): Asset | undefined
 export async function saveUploadedShortAsset(
     file: File,
     allowedKinds: readonly ("image" | "video" | "audio")[],
+    source = t("workbench:cloud.shorts.source"),
 ): Promise<{ assetId: string; kind: "image" | "video" | "audio"; durationSec?: number }> {
     const kind = file.type.startsWith("image/") ? "image"
         : file.type.startsWith("video/") ? "video"
@@ -1001,7 +1002,7 @@ export async function saveUploadedShortAsset(
     const assetId = await saveFile(file, {
         kind,
         title: file.name || t(`workbench:assetSources.untitled.${kind}`),
-        source: t("workbench:cloud.shorts.source"),
+        source,
     });
     const durationSec = kind === "video" || kind === "audio" ? fileDurationSec(libraryAsset(assetId)) : undefined;
     return { assetId, kind, durationSec };

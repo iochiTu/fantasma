@@ -10,11 +10,11 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 | 类别 | 工具 | 作用 |
 | --- | --- | --- |
 | 账号 | `get_guide`、`get_account`、`list_models`、`estimate_cost` | 余额（可用和冻结）、你能用的模型及其时长、尺寸和价格，以及开始前的请求价格 |
-| 上传 | `upload_image`、`upload_audio` | 从公开链接或文件本身添加图片（PNG、JPEG、WebP）或音乐（MP3、M4A、AAC、WAV、Ogg），最大 20 MB |
+| 上传 | `upload_image`、`upload_audio`、`upload_video` | 从公开链接或文件本身添加图片（PNG、JPEG、WebP）或音乐（MP3、M4A、AAC、WAV、Ogg），最大 20 MB；也可以从公开链接添加 MP4（最大 200 MB、5 分钟），例如用代码制作的片段 |
 | 媒体 | `generate_image`、`generate_video`、`generate_speech` | 1–4 张图片；一个几秒长的片段，可以基于首帧、首尾帧或参考图；用某个音色朗读最多 2,000 个字符 |
 | 短视频 | `draft_short`、`render_video` | 把主题写成 3–8 个镜头的脚本；把片段或静态图合成一个 MP4，支持裁剪、交叉淡化、旁白、字幕和在人声下自动压低的背景音乐 |
 | 故事 | `create_story`、`draft_story_script`、`draft_story_shots`、`make_story_sheet`、`list_stories`、`get_story` | 创建故事或系列中的一集，起草角色、场景地点和场次，再起草每场的镜头；制作角色和场景设定图 |
-| 故事素材 | `make_story_keyframe`、`make_story_voice_line`、`make_story_clip`、`render_story_animatic`、`render_story` | 每个镜头的关键帧、台词配音和片段；用于预览的动态分镜；成片 |
+| 故事素材 | `make_story_keyframe`、`make_story_voice_line`、`make_story_clip`、`use_story_clip`、`render_story_animatic`、`render_story` | 每个镜头的关键帧、台词配音和片段，也可以使用你自己的视频；用于预览的动态分镜；成片 |
 | 任务 | `get_generation`、`list_generations`、`cancel_generation`、`delete_asset` | 跟踪任务（每次调用最多等待 50 秒）、列出最近的任务、停止任务、删除智能体生成的文件 |
 
 生成类工具会立刻返回一个任务；之后助手用 `get_generation` 跟踪，直到带下载链接的结果全部就绪。
