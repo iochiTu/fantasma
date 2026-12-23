@@ -352,7 +352,7 @@ function ShotClip({ story, shot, number, open, previous, onToggle, model, onFail
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onToggle}
             style={({ pressed }) => ({ flexDirection: "row", gap: space.md, alignItems: "center", opacity: pressed ? 0.7 : shot.hidden ? 0.55 : 1 })}>
             <View>
-                <Keyframe assetId={shot.keyframeAssetId} running={false} size={THUMB[story.aspect]} />
+                <Keyframe assetId={shot.keyframeAssetId ?? shot.clipAssetId} running={false} size={THUMB[story.aspect]} />
                 {shot.clipAssetId || running ? <View style={{ position: "absolute", right: 3, bottom: 3, width: 22, height: 22, borderRadius: 11, backgroundColor: "rgba(0, 0, 0, 0.55)", alignItems: "center", justifyContent: "center" }}>
                     {running ? <ActivityIndicator size="small" color="#ffffff" /> : <Ionicons name="play" size={12} color="#ffffff" />}
                 </View> : null}

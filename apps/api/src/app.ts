@@ -4,7 +4,7 @@ import {
     BROWSER_RENDER_HOLD_TTL_MS, IDEMPOTENCY_HEADER, agentGuide, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
     browserRenderFinishRequestSchema, browserRenderStartRequestSchema, connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema,
     deviceRenderReleaseSchema, deviceRenderRequestSchema, feedDraftUploadSchema, isLegalDocument, renderDeviceQuerySchema,
-    pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, renderCredits, updateApiKeySchema, updateProfileSchema, type ReferralSummary,
+    pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, renderCredits, updateApiKeySchema, updateProfileSchema, videoImportSchema, type ReferralSummary,
     type StoryRecord,
 } from "@fantasmai/contracts";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -184,7 +184,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     const rateLimit = async (c: Context<Env>, next: () => Promise<void>) => {
         if (!config.rateLimits.enabled || c.req.path === "/v1/billing/webhook" || c.req.path === "/v1/billing/store/webhook" || c.req.path.startsWith("/v1/files/")) return next();
         countRequests(c, "api", config.rateLimits.apiPerMin);
-        if (c.req.method === "POST" && (c.req.path === "/v1/generations" || c.req.path === "/v1/renders" || c.req.path === "/v1/renders/browser")) countRequests(c, "gen", config.rateLimits.generationPerMin);
+        if (c.req.method === "POST" && (c.req.path === "/v1/generations" || c.req.path === "/v1/renders" || c.req.path === "/v1/renders/browser" || c.req.path === "/v1/assets/video")) countRequests(c, "gen", config.rateLimits.generationPerMin);
         await next();
     };
     app.use("/v1/*", authenticate, rateLimit);
@@ -725,6 +725,12 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         return c.json(await withAssets(c, services.stories.generateClip(c.get("user"), c.req.param("id"), c.req.param("shotId"), body, { locale: c.get("locale"), apiKeyId: c.get("apiKeyId"), idempotencyKey: idempotencyKeyOf(c) })), 202);
     });
 
+    /** Plays one of the user's own videos in a shot: footage, or a clip an agent made with code. No version: it changes only the shot's clip. */
+    app.put("/v1/stories/:id/shots/:shotId/clip", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
+        const body = await c.req.json().catch(() => ({}));
+        return c.json(await withAssets(c, { story: await services.stories.useClip(c.get("user"), c.req.param("id"), c.req.param("shotId"), body) }));
+    });
+
     /** Server-orchestrated background batch for missing keyframes, voice lines, or clips (continues after disconnect). */
     app.post("/v1/stories/:id/batches", bodyLimit({ maxSize: 32 * 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
@@ -889,6 +895,24 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         const row = json
             ? await assets.importFile(userId, assetImportSchema.parse(await c.req.json().catch(() => ({}))), { apiKeyId, keep })
             : await assets.save(userId, new Uint8Array(await c.req.arrayBuffer()), { apiKeyId, keep });
+        return c.json({ asset: await assetToContract(row, signerFor(c)) }, 201);
+    });
+
+    /**
+     * Adds an MP4: the file itself, streamed (named by an URI-encoded X-File-Name), or `{url, name?}`. For the user's own
+     * footage and clips agents made with code (device-renders.ts measures and moderates it).
+     */
+    const isJson = (c: Context<Env>) => /^application\/json\b/i.test(c.req.header("Content-Type") ?? "");
+    const smallJson = bodyLimit({ maxSize: 16 * 1024 });
+    app.post("/v1/assets/video", (c, next) => isJson(c) ? smallJson(c, next) : next(), async (c) => {
+        const userId = c.get("user").id, apiKeyId = c.get("apiKeyId");
+        let row;
+        if (isJson(c)) row = await services.deviceRenders.importVideo(userId, videoImportSchema.parse(await c.req.json().catch(() => ({}))), { apiKeyId });
+        else {
+            let name: string | undefined;
+            try { name = decodeURIComponent(c.req.header("X-File-Name") ?? ""); } catch { /* not encoded: no name */ }
+            row = await services.deviceRenders.uploadVideo(userId, c.req.raw.body, Number(c.req.header("Content-Length")) || 0, { apiKeyId, name });
+        }
         return c.json({ asset: await assetToContract(row, signerFor(c)) }, 201);
     });
 

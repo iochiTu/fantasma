@@ -2,6 +2,7 @@ import {
     RENDER_LIMITS, renderClipSeconds, renderRequestSchema, renderTimeline, captionStyleSchema, audioCueSchema, aspectRatioSchema, frameModeSchema,
     RENDER_RESOLUTIONS, STILL_MOTIONS, type CaptionCue, type RenderRequest,
 } from "@fantasmai/contracts";
+import type { RenderOverlay } from "@fantasmai/story-render";
 import { z } from "zod";
 import { UserError, type LocalMedia } from "./library";
 
@@ -37,12 +38,23 @@ export const localRenderInput = {
         duck: z.boolean().optional().describe("Turn it down while someone speaks. Default true."),
     }).optional().describe("Music under the whole video; it loops if it is shorter."),
     soundEffects: z.array(z.object({ media: media("An audio id."), atSec: audioCueSchema.shape.atSec, volume: z.number().min(0).max(1).optional() })).max(50).optional().describe("Sounds at times in the finished video."),
+    overlays: z.array(z.object({
+        media: media("A video or image id. Best with see-through parts: a transparent clip from render_code_clip or add_frame_sequence, a WebM (VP9 with alpha) or a PNG."),
+        atSec: z.number().nonnegative().optional().describe("When it appears in the finished video. Default 0."),
+        overClip: z.number().int().min(1).max(RENDER_LIMITS.clips).optional().describe("Instead of working out times: the number (1 = first) of the clip it goes over; atSec then counts from that clip's start, and it ends with the clip at the latest."),
+        startSec: z.number().nonnegative().optional().describe("Videos: where in the file to start."),
+        durationSec: z.number().positive().max(RENDER_LIMITS.maxDurationSec).optional().describe("How long it shows. Default: the rest of the video file; for an image, until the end. A video shown longer than it is stays on its last frame."),
+        box: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), width: z.number().positive().max(1), height: z.number().positive().max(1) }).optional()
+            .describe("Where it goes, as fractions of the frame from the top left, e.g. { \"x\": 0.05, \"y\": 0.7, \"width\": 0.5, \"height\": 0.2 }. It is shown whole in the middle of it. Default: the whole frame."),
+        opacity: z.number().min(0).max(1).optional(),
+        fadeSec: z.number().min(0).max(5).optional().describe("Fade in and out over this long. Default 0."),
+    })).max(30).optional().describe("Graphics on top of the clips and under the captions, in drawing order: titles, lower thirds, charts, logos. Their own sound isn't heard."),
     watermark: z.string().trim().max(60).optional().describe("The creator's @handle, top left."),
 };
 export const localRenderSchema = z.object(localRenderInput);
 export type LocalRenderInput = z.infer<typeof localRenderSchema>;
 
-export type LocalRenderPlan = { request: RenderRequest; durationSec: number; ai: boolean; used: LocalMedia[]; warnings: string[] };
+export type LocalRenderPlan = { request: RenderRequest; overlays: RenderOverlay[]; durationSec: number; ai: boolean; used: LocalMedia[]; warnings: string[] };
 
 const LINE_TAIL_SEC = 0.4;
 const DEFAULT_STILL_SEC = 4;
@@ -50,7 +62,7 @@ const DEFAULT_STILL_SEC = 4;
 /** Every file id an edit names. */
 export function planMediaIds(input: LocalRenderInput): string[] {
     return [...new Set([
-        ...input.clips.flatMap((clip) => [clip.media, clip.voice, clip.subtitles]), input.subtitles, input.music?.media, ...(input.soundEffects ?? []).map((cue) => cue.media),
+        ...input.clips.flatMap((clip) => [clip.media, clip.voice, clip.subtitles]), input.subtitles, input.music?.media, ...(input.soundEffects ?? []).map((cue) => cue.media), ...(input.overlays ?? []).map((overlay) => overlay.media),
     ].filter((id): id is string => Boolean(id)))];
 }
 
@@ -92,6 +104,7 @@ export function planLocalRender(input: LocalRenderInput, files: ReadonlyMap<stri
         if (!list.length) warnings.push(`"${item.name}" has no captions in it.`);
         return list;
     };
+    const spans: { startSec: number; endSec: number }[] = [];
     let at = 0;
     clips.forEach((clip, index) => {
         const given = input.clips[index]!;
@@ -100,6 +113,7 @@ export function planLocalRender(input: LocalRenderInput, files: ReadonlyMap<stri
         // During a dissolve the next clip's caption takes over, so two captions never sit on top of each other.
         const endSec = fullEnd - (timeline.overlaps[index + 1] ?? 0);
         at = fullEnd;
+        spans.push({ startSec, endSec: fullEnd });
         if (given.caption) captions.push({ text: given.caption, startSec, endSec });
         if (given.subtitles) {
             const shift = startSec - ("startSec" in clip ? clip.startSec ?? 0 : 0);
@@ -127,10 +141,23 @@ export function planLocalRender(input: LocalRenderInput, files: ReadonlyMap<stri
         music: music && { assetId: music.id, volume: input.music!.volume, startSec: input.music!.startSec, atSec: input.music!.atSec, duck: input.music!.duck ?? true },
         audioCues: input.soundEffects?.map((cue) => ({ assetId: file(cue.media, ["audio"], "a sound effect").id, atSec: cue.atSec, volume: cue.volume ?? 1 })),
     });
+    const overlays = (input.overlays ?? []).flatMap((overlay, index): RenderOverlay[] => {
+        const item = file(overlay.media, ["video", "image"], "an overlay"), name = `Overlay ${index + 1}`;
+        const span = overlay.overClip === undefined ? { startSec: 0, endSec: timeline.durationSec } : spans[overlay.overClip - 1];
+        if (!span) throw new UserError(`${name} goes over clip ${overlay.overClip}, but there are ${clips.length} clips.`);
+        if (item.kind === "image" && overlay.startSec !== undefined) throw new UserError(`${name} is an image, so it has no startSec. Use atSec for when it appears.`);
+        const from = overlay.startSec ?? 0, left = (item.durationSec ?? 0) - from;
+        if (item.kind === "video" && left < 0.05) throw new UserError(`${name} starts at ${from} s, but "${item.name}" is ${item.durationSec} s long.`);
+        const startSec = span.startSec + (overlay.atSec ?? 0), length = overlay.durationSec ?? (item.kind === "video" ? left : Infinity);
+        const endSec = Math.min(startSec + length, span.endSec);
+        if (endSec - startSec < 0.05) { warnings.push(`${name} would appear after ${overlay.overClip === undefined ? "the video" : "its clip"} ends, so it isn't shown.`); return []; }
+        if (item.kind === "video" && !item.transparent && !overlay.box && (overlay.opacity ?? 1) === 1) warnings.push(`${name} ("${item.name}") has no see-through parts and covers the whole picture. Give it a box, or make it transparent.`);
+        return [{ assetId: item.id, startSec: round(startSec), endSec: round(endSec), ...(from ? { trimStartSec: from } : {}), box: overlay.box, opacity: overlay.opacity, fadeSec: overlay.fadeSec }];
+    });
     const used = planMediaIds(input).map((id) => files.get(id)!);
     const ai = input.hasAiMedia || used.some((item) => item.ai);
     if (ai && !input.hasAiMedia) warnings.push("It contains AI-generated media, so the file is labelled as AI-generated.");
-    return { request, durationSec: Math.round(timeline.durationSec * 100) / 100, ai, used, warnings };
+    return { request, overlays, durationSec: Math.round(timeline.durationSec * 100) / 100, ai, used, warnings };
 }
 
 /** The credits to give for the downloaded files a video uses. */

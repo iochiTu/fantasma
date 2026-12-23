@@ -453,8 +453,9 @@ export function storyHasRunningTakes(story: Pick<Story, "cast" | "locations" | "
 // ── Batches: what "Make missing …" still has to start ───────────────────────
 
 /** A shot still to start a keyframe for: it has none, and none is being made. */
-export function shotNeedsKeyframe(shot: Pick<Shot, "keyframeAssetId" | "takes">): boolean {
-    return !shot.keyframeAssetId && !shot.takes.some(takeIsRunning);
+export function shotNeedsKeyframe(shot: Pick<Shot, "keyframeAssetId" | "clipAssetId" | "takes">): boolean {
+    // A shot that plays the user's own video was never drawn, so there is nothing to make for it.
+    return !shot.keyframeAssetId && !shot.clipAssetId && !shot.takes.some(takeIsRunning);
 }
 
 /** A shot whose line still has to be read: it has one, it isn't read as it is now, and no reading is running. */
@@ -629,7 +630,9 @@ export function storyTimeline(story: Pick<Story, "scenes">, { clips: useClips }:
             hidden += 1;
             continue;
         }
-        if (!shot.keyframeAssetId) {
+        const clipAssetId = useClips ? shot.clipAssetId : undefined;
+        // A clip needs no keyframe: the user's own, or one made with code, was never drawn from one.
+        if (!shot.keyframeAssetId && !clipAssetId) {
             skipped += 1;
             continue;
         }
@@ -637,14 +640,14 @@ export function storyTimeline(story: Pick<Story, "scenes">, { clips: useClips }:
         const line = shotVoiceLine(shot);
         const voice: Pick<TimelineEntry, "voiceAssetId" | "voiceSec"> = line && shot.voiceAssetId ? { voiceAssetId: shot.voiceAssetId, ...(shot.voiceSec ? { voiceSec: shot.voiceSec } : {}) } : {};
         let entry: Omit<TimelineEntry, "startSec" | "crossfade" | "overlapSec">;
-        if (useClips && shot.clipAssetId) {
+        if (clipAssetId) {
             // A clip plays at its own length (or its trim's); a voice line longer than it is cut off where it ends.
             const trim = playedTrim(shot);
             const seconds = trim ? trim.endSec - trim.startSec : shot.clipSec ?? shot.durationSec;
-            entry = { shotId: shot.id, kind: "clip", assetId: shot.clipAssetId, seconds: Math.round(seconds * 100) / 100, ...(trim ? { trim } : {}), ...voice };
+            entry = { shotId: shot.id, kind: "clip", assetId: clipAssetId, seconds: Math.round(seconds * 100) / 100, ...(trim ? { trim } : {}), ...voice };
         } else {
             const seconds = Math.min(60, Math.max(shot.durationSec, voice.voiceAssetId && shot.voiceSec ? Math.round((shot.voiceSec + LINE_TAIL_SEC) * 10) / 10 : 0));
-            entry = { shotId: shot.id, kind: "still", assetId: shot.keyframeAssetId, seconds, ...voice };
+            entry = { shotId: shot.id, kind: "still", assetId: shot.keyframeAssetId!, seconds, ...voice };
         }
         // A crossfade overlaps this shot with the one before: it starts that much earlier (a "continue" shot is a cut, its
         // clip starting from the last frame of the one before).
@@ -716,6 +719,13 @@ export function storyRenderPlan(story: PlannedStory, resolution: "720p" | "1080p
 export function storyMinuteCredits(spentCredits: number, durationSec: number): number | null {
     return durationSec > 0 ? Math.round((spentCredits * 60) / durationSec) : null;
 }
+
+/** PUT /v1/stories/:id/shots/:shotId/clip: play one of the user's own videos (made with code, filmed, uploaded) in a shot, or part of it. */
+export const useStoryClipRequestSchema = z.object({
+    assetId: z.string().min(1).max(100),
+    startSec: z.number().finite().nonnegative().optional(),
+    endSec: z.number().finite().positive().optional(),
+}).refine((value) => value.endSec === undefined || value.endSec > (value.startSec ?? 0), { message: "END_BEFORE_START", path: ["endSec"] });
 
 /** POST /v1/stories/:id/render. Like the animatic it reads the saved story and needs no version. */
 export const storyRenderRequestSchema = z.object({

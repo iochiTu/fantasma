@@ -4,13 +4,16 @@ import {
     Quality, StreamTarget, VideoSample, VideoSampleSink, type StreamTargetChunk, type Target,
 } from "mediabunny";
 import { drawCaptions, drawWatermark } from "./captions";
-import { fitRect, layersAt, segmentSampleTimestamps, type RenderSchedule, type ScheduledSegment } from "./schedule";
+import { overlayOpacity, overlayRect, overlaySampleTimes, type RenderOverlay } from "./overlays";
+import { fitRect, layersAt, segmentSampleTimestamps, type RenderSchedule } from "./schedule";
 import { RENDER_AUDIO_BITRATE } from "./support";
 
 export type RenderWorkerStartMessage = {
     type: "start";
     schedule: RenderSchedule;
     request: RenderRequest;
+    /** Drawn over the clips in this order, with what kind of file each is. */
+    overlays?: (RenderOverlay & { kind: "video" | "image" })[];
     /** The H.264 codec string to encode with (`pickAvcCodec`); Mediabunny's default when left out. */
     videoCodec?: string;
     /** The file's `comment` tag. Left out: AI_GENERATED_TAG. Null: none (a video without any AI-generated media). */
@@ -106,18 +109,19 @@ workerSelf.onmessage = (event) => {
     }
 };
 
-async function openSegment(segment: ScheduledSegment, blob: Blob, schedule: RenderSchedule): Promise<ActiveSegment> {
-    if (segment.kind === "image") {
+/** Opens a clip or overlay; a video is then read at `times`, one per frame it is on screen for. */
+async function openFile(kind: "video" | "image", blob: Blob, times: () => number[], name: string): Promise<ActiveSegment> {
+    if (kind === "image") {
         return { kind: "image", bitmap: await createImageBitmap(blob) };
     }
     const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
     const track = await input.getPrimaryVideoTrack();
     if (!track) {
         input.dispose();
-        throw new Error(`Clip ${segment.index} has no video track`);
+        throw new Error(`${name} has no video track`);
     }
     const sink = new VideoSampleSink(track);
-    const iterator = sink.samplesAtTimestamps(segmentSampleTimestamps(schedule, segment.index));
+    const iterator = sink.samplesAtTimestamps(times());
     return { kind: "video", input, sink, iterator, lastSample: null, exhausted: false, checkedFallback: false };
 }
 
@@ -180,7 +184,7 @@ function streamTarget(chunkSize: number): StreamTarget {
     return new StreamTarget(writable, { chunked: true, chunkSize });
 }
 
-async function runRender({ schedule, request, videoCodec, comment = AI_GENERATED_TAG, output: outputMode, audio }: RenderWorkerStartMessage): Promise<void> {
+async function runRender({ schedule, request, overlays = [], videoCodec, comment = AI_GENERATED_TAG, output: outputMode, audio }: RenderWorkerStartMessage): Promise<void> {
     const { width, height, fps, totalFrames, durationSec, segments } = schedule;
 
     const canvas = new OffscreenCanvas(width, height);
@@ -213,6 +217,7 @@ async function runRender({ schedule, request, videoCodec, comment = AI_GENERATED
     output.addAudioTrack(audioSource);
 
     const activeSegments = new Map<number, ActiveSegment>();
+    const activeOverlays = new Map<number, ActiveSegment>();
     const left = new Float32Array(audio.leftBuffer);
     const right = new Float32Array(audio.rightBuffer);
     const audioChunkFrames = audio.sampleRate;
@@ -246,7 +251,7 @@ async function runRender({ schedule, request, videoCodec, comment = AI_GENERATED
                 const idx = layer.segment.index;
                 if (!activeSegments.has(idx)) {
                     const blob = await requestInput(layer.segment.assetId);
-                    activeSegments.set(idx, await openSegment(layer.segment, blob, schedule));
+                    activeSegments.set(idx, await openFile(layer.segment.kind, blob, () => segmentSampleTimestamps(schedule, idx), `Clip ${idx}`));
                 }
             }
 
@@ -266,6 +271,29 @@ async function runRender({ schedule, request, videoCodec, comment = AI_GENERATED
                         const rect = fitRect(sample.displayWidth, sample.displayHeight, width, height, layer.zoomScale, request.frameMode ?? "fit");
                         sample.draw(ctx, rect.x, rect.y, rect.width, rect.height);
                     }
+                }
+            }
+
+            for (const [index, overlay] of overlays.entries()) {
+                const opacity = overlayOpacity(overlay, timeSec), shown = timeSec + 1e-6 >= overlay.startSec && timeSec < overlay.endSec - 1e-6;
+                let active = activeOverlays.get(index);
+                if (!shown) {
+                    if (active) { activeOverlays.delete(index); await closeSegment(active); }
+                    continue;
+                }
+                if (!active) {
+                    active = await openFile(overlay.kind, await requestInput(overlay.assetId), () => overlaySampleTimes(overlay, schedule), `Overlay ${index}`);
+                    activeOverlays.set(index, active);
+                }
+                // Read even while it is fully faded out, so its next frame is the right one.
+                const sample = active.kind === "video" ? await nextVideoSample(active) : null;
+                ctx.globalAlpha = opacity;
+                if (active.kind === "image") {
+                    const rect = overlayRect(overlay, active.bitmap.width, active.bitmap.height, schedule);
+                    ctx.drawImage(active.bitmap, rect.x, rect.y, rect.width, rect.height);
+                } else if (sample) {
+                    const rect = overlayRect(overlay, sample.displayWidth, sample.displayHeight, schedule);
+                    sample.draw(ctx, rect.x, rect.y, rect.width, rect.height);
                 }
             }
             ctx.globalAlpha = 1;
@@ -330,9 +358,10 @@ async function runRender({ schedule, request, videoCodec, comment = AI_GENERATED
         }
         throw error;
     } finally {
-        for (const active of activeSegments.values()) {
+        for (const active of [...activeSegments.values(), ...activeOverlays.values()]) {
             await closeSegment(active).catch(() => undefined);
         }
         activeSegments.clear();
+        activeOverlays.clear();
     }
 }

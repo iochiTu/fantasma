@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -13,7 +15,7 @@ import { png, wav } from "../fixtures";
  * H.264 and AAC encoding (Windows, macOS), so it isn't part of `test`: run `pnpm --filter @fantasmai/local-agent test:browser`.
  */
 type Media = { id: string; path: string; kind: string; durationSec?: number; width?: number; height?: number; hasSound?: boolean; usable: boolean; ai?: true };
-type Job = { id: string; status: string; error?: string; result?: { media: string; path: string; durationSec: number; width: number; height: number; aiLabelled: boolean } };
+type Job = { id: string; status: string; error?: string; result?: { media: string; path: string; durationSec: number; width: number; height: number; aiLabelled: boolean; file?: Media & { transparent?: true }; pageErrors?: string[]; frames?: number } };
 
 let folder: string, client: Client;
 const call = async <T>(name: string, args: Record<string, unknown> = {}) => {
@@ -84,4 +86,102 @@ test("a render can be stopped, and leaves nothing behind", async () => {
     assert.equal(job.status, "running");
     assert.equal((await call<{ job: Job }>("cancel_local_job", { id: job.id })).structuredContent!.job.status, "canceled");
     assert.equal((await readdir(join(folder, "home", "videos"))).length, 2);
+});
+
+/** A moving page: a red bar that CSS slides right, a green square requestAnimationFrame moves down, on nothing. */
+const PAGE = `<!doctype html><style>
+body{margin:0;overflow:hidden} #css{position:absolute;top:0;left:0;width:200px;height:200px;background:#f00;animation:go 2s linear forwards} @keyframes go{to{left:800px}}
+#raf{position:absolute;left:0;top:400px;width:200px;height:200px;background:#0f0}
+</style><div id=css></div><div id=raf></div><script>
+const start = performance.now();
+const draw = (now) => { document.getElementById("raf").style.top = 400 + (now - start) / 2 + "px"; requestAnimationFrame(draw); };
+requestAnimationFrame(draw);
+fetch("http://127.0.0.1:9/private").catch(() => {});
+fetch(".env").then((r) => { if (r.ok) document.body.style.background = "#fff"; });
+</script>`;
+
+/** The colour at a point of a picture, as the browser reads it back: a one-pixel look through view_local_media would be lossy, so a page does it. */
+const colours = async (path: string, points: [number, number][], atSec = 0) => {
+    const dir = await mkdtemp(join(folder, "look-"));
+    await writeFile(join(dir, "video.mp4"), await readFile(path));
+    await writeFile(join(dir, "index.html"), `<video id=v src=video.mp4 muted preload=auto></video><script>window.fantasmaiReady=false;
+        v.onloadeddata=()=>{v.currentTime=${atSec};}; v.onseeked=()=>{const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;const x=c.getContext("2d");x.drawImage(v,0,0);
+        console.error(JSON.stringify(${JSON.stringify(points)}.map(([a,b])=>[...x.getImageData(a,b,1,1).data].slice(0,3))));window.fantasmaiReady=true;};</script>`);
+    const seen = await call("preview_code_clip", { file: dir, times: [0], size: 160 });
+    const { pageErrors } = JSON.parse(seen.content[0]!.text!) as { pageErrors: string[] };
+    return (JSON.parse(pageErrors[0]!) as number[][]).map(([r, g, b]) => [r! > 128, g! > 128, b! > 128].map(Number).join(""));
+};
+
+test("code becomes a clip, a see-through overlay and part of a mixed video", async () => {
+    const dir = join(folder, "page");
+    await mkdir(dir);
+    await writeFile(join(dir, "index.html"), PAGE);
+    await writeFile(join(dir, ".env"), "SECRET=1");
+
+    const seen = await call("preview_code_clip", { file: dir, times: [0, 1] });
+    assert.equal(seen.content.filter((part) => part.type === "image").length, 2);
+    assert.match(seen.content[0]!.text!, /127\.0\.0\.1:9\/private was blocked/);
+    assert.match(seen.content[0]!.text!, /\.env answered 404/);
+
+    const solid = await finish((await call<{ job: Job }>("render_code_clip", { file: dir, durationSec: 1.5, resolution: "720p", name: "Bars" })).structuredContent!.job);
+    assert.deepEqual([solid.file!.width, solid.file!.height, solid.file!.durationSec, solid.file!.hasSound, solid.file!.transparent], [720, 1280, 1.5, false, undefined]);
+    // At 1 s of the clip, in 720p pixels: CSS is 400 px along, the square 500 px further down.
+    assert.deepEqual(await colours(solid.file!.path, [[270 + 60, 60], [200, 60], [60, 600 + 60], [60, 330]], 1), ["100", "111", "010", "111"]);
+
+    const clear = await finish((await call<{ job: Job }>("render_code_clip", { html: PAGE, durationSec: 1, transparent: true, name: "Title" })).structuredContent!.job);
+    assert.match(clear.file!.path, /Title\.webm$/);
+    assert.equal(clear.file!.transparent, true);
+
+    // Numbered pictures, as a 3D program writes them.
+    const frames = join(folder, "frames");
+    await mkdir(frames);
+    for (let i = 1; i <= 12; i++) await writeFile(join(frames, `shot_${i}.png`), png(320, 180, i <= 9 ? [0, 0, 255] : [255, 0, 0]));
+    const sequence = await finish((await call<{ job: Job }>("add_frame_sequence", { folder: frames, fps: 12, name: "Blender shot" })).structuredContent!.job);
+    assert.deepEqual([sequence.frames, sequence.file!.durationSec, sequence.file!.width], [12, 1, 320]);
+    assert.deepEqual(await colours(sequence.file!.path, [[100, 100]], 0.5), ["001"], "frame 10 comes after frame 9, not after frame 1");
+
+    const [blue] = (await call<{ files: Media[] }>("list_local_media", { kind: "image" })).structuredContent!.files.filter((file) => file.path.endsWith("blue.png"));
+    const mixed = await finish((await call<{ job: Job }>("render_local_video", {
+        title: "Code and footage", hasAiMedia: false, aspectRatio: "9:16", resolution: "720p",
+        clips: [{ media: solid.file!.id }, { media: blue!.id, durationSec: 2, motion: "none" }],
+        overlays: [{ media: clear.file!.id, overClip: 2, atSec: 0.5 }, { media: clear.file!.id, atSec: 0, durationSec: 1, box: { x: 0.5, y: 0.5, width: 0.5, height: 0.5 } }],
+    })).structuredContent!.job);
+    assert.equal(mixed.durationSec, 3.5);
+    // Second clip at 2.5 s, half a second into the overlay: its bar over the blue picture, which shows through beside it.
+    assert.deepEqual(await colours(mixed.path, [[133 + 60, 60], [600, 60]], 2.5), ["100", "001"]);
+    assert.deepEqual(await colours(mixed.path, [[600, 60]], 1.7), ["001"], "before the overlay appears");
+});
+
+test("a cloud story plays local clips in its shots, with nothing uploaded", async () => {
+    const [clip] = (await call<{ files: Media[] }>("list_local_media", { kind: "video" })).structuredContent!.files.filter((file) => file.path.endsWith("Bars.mp4"));
+    const requests: string[] = [];
+    const shot = (id: string) => ({ id, order: 0, description: "A chart", camera: "", durationSec: 5, characterIds: [], transition: "cut", takes: [], voiceTakes: [], clipTakes: [], voiceover: "Hello" });
+    const server = http.createServer((req, res) => {
+        requests.push(`${req.method} ${req.url}`);
+        res.writeHead(req.url === "/v1/stories/st_1" ? 200 : 404, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ story: { id: "st_1", title: "Light", idea: "Light", aspect: "9:16", style: {}, cast: [], locations: [], scenes: [{ id: "sc_1", shots: [shot("sh_1"), shot("sh_2")] }] } }));
+    }).listen(0, "127.0.0.1");
+    await new Promise((resolve) => server.once("listening", resolve));
+    const second = new Client({ name: "test", version: "1.0.0" });
+    try {
+        await second.connect(new StdioClientTransport({
+            command: process.execPath, args: [fileURLToPath(new URL("../../dist/fantasmai-local.mjs", import.meta.url))],
+            env: { ...process.env as Record<string, string>, FANTASMAI_HOME: join(folder, "home"), FANTASMAI_API_KEY: "fm_test", FANTASMAI_API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}` },
+        }));
+        const result = await second.callTool({ name: "render_local_story", arguments: { storyId: "st_1", resolution: "720p", shotClips: [{ shotId: "sh_1", media: clip!.id, endSec: 1 }], waitSeconds: 50 } }, undefined, { timeout: 90_000 }) as { content: { text: string }[]; structuredContent?: { job: Job } };
+        const job = result.structuredContent?.job;
+        assert.equal(job?.status, "succeeded", job?.error ?? result.content[0]?.text);
+        assert.deepEqual([job!.result!.durationSec, job!.result!.width], [1, 720]);
+        assert.ok(!requests.some((request) => /assets/.test(request)), requests.join(", "));
+    } finally {
+        await second.close();
+        server.close();
+        server.closeAllConnections();
+    }
+});
+
+test("pages can't be anywhere else on the network", async () => {
+    const refused = await client.callTool({ name: "preview_code_clip", arguments: { url: "http://192.168.1.1/", times: [0] } }) as { isError?: boolean; content: { text: string }[] };
+    assert.ok(refused.isError);
+    assert.match(refused.content[0]!.text, /on this computer/);
 });

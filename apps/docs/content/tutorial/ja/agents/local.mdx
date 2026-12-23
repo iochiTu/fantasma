@@ -12,6 +12,7 @@ description: Claude Code、Codex、Claude Desktop、Cursor が、手持ちの動
 | 手持ちのファイルを使う | `add_local_files`, `list_local_media`, `remove_local_media` |
 | ネットから動画を入手する | `find_free_videos`, `download_media` |
 | 映像の中身を見る | `view_local_media` |
+| コードでクリップを描く、レンダリングした連番画像をつなぐ | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | 動画を作る（カット、字幕、字幕ファイル、音声、音楽、クロスフェード） | `render_local_video`, `get_local_job`, `cancel_local_job` |
 | アカウントの AI 素材を使う（キーが必要） | `save_to_computer`, `render_local_story`, `upload_local_file` |
 | Fantasmai でできることをすべて知る | `get_guide` |
@@ -51,6 +52,22 @@ node "$HOME/Downloads/fantasmai-local.mjs" setup --api-url https://YOUR_API_HOST
 
 </Step>
 </Steps>
+
+## コードで作るクリップ
+
+エージェントは、動画の一部または全部をコードで描けます。動くタイトル、グラフ、地図、3D シーンなどです。AI クリップ（MiniMax H3 など）や自分で撮った映像と組み合わせて、1 本の動画にします。
+
+| エージェントが作るもの | クリップにする方法 |
+| --- | --- |
+| Web ページ（HTML、CSS、SVG、canvas、three.js、GSAP、React） | `preview_code_clip` で見た目を確認し、`render_code_clip` で 1 フレームずつ取り込みます |
+| Blender や After Effects の連番画像 | `add_frame_sequence` |
+| Remotion、HyperFrames、Manim の動画 | `add_local_files` |
+
+- **ほかのクリップに重ねるタイトル:** 背景を透過したクリップを作り、`render_local_video` の `overlays` で重ねます。ほかのツールで作る場合は WebM（アルファ付き VP9）を使います。
+- **ストーリーで使う:** `render_local_story` は、選んだショットでローカルのクリップを再生します。スマホや Web のアプリでも見られるようにするには、エージェントが MP4 をアップロードして `use_story_clip` を呼び出します。ストーリーのページでショットを開き、<UI k="cloud.stories.shot.ownClip" />をクリックする方法もあります。
+- **費用:** 描画と結合は無料です。新しい AI クリップと、無料の容量を超えてアカウントに保存したファイルにはクレジットがかかります。
+- **制限:** コードで作ったクリップには音がありません。音声と音楽は動画をつなぐときに付けます。Blender や Remotion などは自分でインストールし、それぞれのライセンスに従ってください。
+- **安全性:** ページは、別に用意した空のブラウザーで動きます。公開ファイルは読み込めますが、パソコンやネットワークのほかの場所にはアクセスできません。それでも、自分かエージェントが書いたコードだけを実行してください。
 
 ## 知っておきたいこと
 

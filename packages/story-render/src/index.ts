@@ -2,6 +2,7 @@ import type { RenderRequest } from "@fantasmai/contracts";
 import { ALL_FORMATS, BlobSource, Input } from "mediabunny";
 import { mixAudio } from "./audio";
 import type { RenderPhase } from "./host-protocol";
+import type { RenderOverlay } from "./overlays";
 import { buildRenderSchedule, type ResolvedClipAsset } from "./schedule";
 import { BrowserRenderUnsupportedError, checkBrowserRenderSupport, pickAvcCodec } from "./support";
 import type { RenderWorkerIncomingMessage, RenderWorkerOutgoingMessage, RenderWorkerStartMessage } from "./worker";
@@ -10,6 +11,8 @@ export { BrowserRenderUnsupportedError, checkBrowserRenderSupport, pickAvcCodec 
 export { canDecodeVideo, mediaInfo, probeMedia, videoStill, type MediaProbe } from "./still";
 export type { ResolvedClipAsset } from "./schedule";
 export type { RenderPhase } from "./host-protocol";
+export { encodeFrames, type EncodeFramesOptions } from "./encode";
+export type { RenderOverlay } from "./overlays";
 
 export type RenderProgress = {
     phase: RenderPhase;
@@ -33,6 +36,8 @@ export type RenderMediaOptions = {
     open(assetId: string, signal: AbortSignal): Promise<Blob>;
     /** What the host already knows about a clip's file, so it needn't be probed. */
     describe?(assetId: string): Partial<ResolvedClipAsset> | undefined;
+    /** Pictures and videos over the clips and under the captions, in drawing order. Their own sound isn't heard. */
+    overlays?: readonly RenderOverlay[];
     /** Starts the render worker (`worker.ts`), the way the host's bundler loads it. */
     createWorker(): Worker;
     output: RenderOutput;
@@ -116,6 +121,12 @@ export async function renderMedia(request: RenderRequest, options: RenderMediaOp
         resolved.set(clip.assetId, known
             ? { kind: "image", width: hint.width, height: hint.height }
             : await resolveClipAsset(await open(clip.assetId), hint, signal));
+    }
+
+    const overlays: NonNullable<RenderWorkerStartMessage["overlays"]> = [];
+    for (const overlay of options.overlays ?? []) {
+        const kind = options.describe?.(overlay.assetId)?.kind ?? (await resolveClipAsset(await open(overlay.assetId), undefined, signal)).kind;
+        overlays.push({ ...overlay, kind });
     }
 
     const schedule = buildRenderSchedule(request, resolved);
@@ -203,6 +214,7 @@ export async function renderMedia(request: RenderRequest, options: RenderMediaOp
             type: "start",
             schedule,
             request,
+            overlays,
             videoCodec,
             comment: options.comment,
             output: output === "buffer" ? "buffer" : { kind: "stream", chunkSize: output.chunkSize ?? DEFAULT_CHUNK_SIZE },

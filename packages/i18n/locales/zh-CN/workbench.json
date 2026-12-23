@@ -1333,6 +1333,8 @@
           "noKey": "填写密钥后，智能体还可以用你的积分生成新的 AI 图片、片段和配音。只想用免费的本地工具时，去掉网址和密钥即可。",
           "try": "3. 试一试。把路径换成你自己的视频：",
           "example": "使用 fantasmai-local。查看我的视频 C:\\Users\\me\\Videos\\talk.mp4，保留最精彩的 20 秒和原声，再从网上找一段免费的海洋视频接在后面。在画面中间加上醒目的字幕，做成 9:16，并告诉我成片保存在哪里、需要署名谁。",
+          "code": "智能体还可以用代码（three.js、React、HTML）绘制片段，并与 AI 片段混剪。试试：",
+          "codeExample": "使用 fantasmai-local。制作一段 20 秒的 9:16 视频，介绍光速有多快。用代码绘制动态标题和动态图表，用 MiniMax H3 生成一个逼真的太空片段，把标题以透明背景叠加在上面，最后加上字幕合成。使用积分前先告诉我价格。",
           "browsers": "浏览器里的 ChatGPT 和 claude.ai 无法启动你电脑上的程序，请使用其他标签页的方式连接。"
         }
       },
@@ -1542,7 +1544,11 @@
         "clipNotYet": "没有片段",
         "clipWaits": "等待上一个片段",
         "clipNeedsKeyframe": "需要关键帧才能制作片段",
-        "continues": "衔接上一个镜头"
+        "continues": "衔接上一个镜头",
+        "ownClipHint": "也可以在这里播放你自己的视频：实拍素材，或用代码制作的片段（Remotion、three.js、Blender）。免费，也不需要关键帧。",
+        "ownClip": "上传我的片段",
+        "ownClipLibrary": "从素材中选择",
+        "ownClipVideoOnly": "请选择视频。"
       },
       "timeline": {
         "title": "时间线",

@@ -35,6 +35,21 @@ export async function findBrowser(): Promise<string> {
 }
 
 const running = new Set<ChildProcess>();
+/** Notes a browser, so it ends with this server. */
+export const trackBrowser = (child: ChildProcess) => { running.add(child); };
+
+/** Ends a browser and deletes its empty profile. */
+export async function endBrowser(child: ChildProcess | undefined, profile: string) {
+    if (child && child.exitCode === null && child.pid !== undefined) {
+        const exited = new Promise((resolve) => child.once("exit", resolve));
+        child.kill();
+        await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5_000))]);
+    }
+    if (child) running.delete(child);
+    // Windows lets go of the profile's files a moment after the browser ends.
+    await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => undefined);
+}
+
 /** Ends every browser this server started (when it stops). */
 export function stopBrowsers() {
     for (const child of running) child.kill();
@@ -45,6 +60,8 @@ export type HostRun = {
     job: HostJob;
     /** Where each file the job names is. */
     paths: ReadonlyMap<string, string>;
+    /** The pictures an "encode" job is made of, in order; each is asked for once. */
+    picture?(index: number): Promise<Uint8Array>;
     /** Where a render's MP4 goes. */
     outputPath?: string;
     signal?: AbortSignal;
@@ -56,7 +73,7 @@ export type HostRun = {
  * browsing, sign-ins or extensions). The page and files are served on 127.0.0.1 under a random path, only the files the
  * job names, and only while it runs.
  */
-export async function runInBrowser({ page, job, paths, outputPath, signal, onEvent }: HostRun): Promise<Extract<HostEvent, { type: "done" }>> {
+export async function runInBrowser({ page, job, paths, picture, outputPath, signal, onEvent }: HostRun): Promise<Extract<HostEvent, { type: "done" }>> {
     signal?.throwIfAborted();
     const browser = await findBrowser();
     const profile = await mkdtemp(join(tmpdir(), "fantasmai-local-"));
@@ -93,6 +110,10 @@ export async function runInBrowser({ page, job, paths, outputPath, signal, onEve
                 stream.on("data", heard);
                 stream.on("error", () => res.destroy());
                 stream.pipe(res);
+            } else if (req.method === "GET" && name === "picture" && picture) {
+                // Drawing one may take a while: the wait counts as work, not silence.
+                const waiting = setInterval(heard, 5_000);
+                try { res.writeHead(200, { "Content-Type": "application/octet-stream" }).end(await picture(Number(id))); } finally { clearInterval(waiting); }
             } else if (req.method === "PUT" && name === "output" && output) {
                 let position = Number(url.searchParams.get("position"));
                 for await (const chunk of req as AsyncIterable<Buffer>) {
@@ -128,7 +149,7 @@ export async function runInBrowser({ page, job, paths, outputPath, signal, onEve
             "--disable-component-update", "--disable-background-networking", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--mute-audio",
             `http://127.0.0.1:${(server.address() as AddressInfo).port}/${token}/`,
         ], { stdio: "ignore", windowsHide: true });
-        running.add(child);
+        trackBrowser(child);
         child.once("error", (error) => settle.reject(new UserError(`The browser couldn't be started (${error.message}).`)));
         child.once("exit", (code) => settle.reject(new UserError(`The browser closed before it finished (code ${code}).`)));
         return await finished;
@@ -138,13 +159,6 @@ export async function runInBrowser({ page, job, paths, outputPath, signal, onEve
         server.close();
         server.closeAllConnections();
         await output?.close();
-        if (child && child.exitCode === null && child.pid !== undefined) {
-            const exited = new Promise((resolve) => child!.once("exit", resolve));
-            child.kill();
-            await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5_000))]);
-        }
-        if (child) running.delete(child);
-        // Windows lets go of the profile's files a moment after the browser ends.
-        await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => undefined);
+        await endBrowser(child, profile);
     }
 }

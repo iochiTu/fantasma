@@ -1371,6 +1371,8 @@
           "noKey": "The key lets the agent also make new AI images, clips and voices with your credits. Leave out the web address and the key to use only the free local tools.",
           "try": "3. Try it. Change the path to one of your videos:",
           "example": "Use fantasmai-local. Take my video at C:\\Users\\me\\Videos\\talk.mp4, look at it, keep the best 20 seconds with its sound, then add a free ocean video from the internet. Put bold captions in the middle, make it 9:16, and tell me where the finished file is and who to credit.",
+          "code": "Your agent can also draw clips with code (three.js, React, HTML) and mix them with AI clips. Try:",
+          "codeExample": "Use fantasmai-local. Make a 20 second 9:16 video about how fast light travels. Draw an animated title and a moving chart with code, make one realistic space clip with MiniMax H3, put the title over it with a see-through background, and join everything with captions. Tell me the price before you use credits.",
           "browsers": "ChatGPT and claude.ai in a browser can't start programs on your computer. Use the other tabs for them."
         }
       },
@@ -1589,7 +1591,11 @@
         "clipNotYet": "No clip",
         "clipWaits": "Waits for the clip before it",
         "clipNeedsKeyframe": "Needs a keyframe for a clip",
-        "continues": "Continues from the shot before"
+        "continues": "Continues from the shot before",
+        "ownClipHint": "Or play your own video here: footage, or a clip made with code (Remotion, three.js, Blender). It's free and needs no keyframe.",
+        "ownClip": "Upload my clip",
+        "ownClipLibrary": "Choose from Assets",
+        "ownClipVideoOnly": "Choose a video."
       },
       "timeline": {
         "title": "Timeline",

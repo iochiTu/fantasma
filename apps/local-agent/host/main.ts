@@ -3,7 +3,7 @@
  * asks for its one job, does it with the web app's renderer (`@fantasmai/story-render`), and sends back what it made.
  * Everything goes over 127.0.0.1; the page is served under a random path only this browser is told.
  */
-import { BrowserRenderUnsupportedError, probeMedia, renderMedia, videoStill } from "@fantasmai/story-render";
+import { BrowserRenderUnsupportedError, encodeFrames, probeMedia, renderMedia, videoStill } from "@fantasmai/story-render";
 import RenderWorker from "@fantasmai/story-render/worker?worker&inline";
 import type { HostEvent, HostFile, HostJob } from "../src/host-protocol";
 
@@ -46,9 +46,37 @@ async function frames(job: Extract<HostJob, { type: "frames" }>) {
     }
 }
 
+/** Writes a piece of the finished file to its place on disk. */
+async function write(position: number, data: Uint8Array<ArrayBuffer>) {
+    const response = await fetch(`output?position=${position}`, { method: "PUT", body: data });
+    if (!response.ok) throw new Error("The video could not be saved to disk");
+}
+
+function reporter() {
+    let reported = 0;
+    return (progress: number) => {
+        if (progress - reported < 0.01 && progress < 1) return;
+        reported = progress;
+        void emit({ type: "progress", progress }).catch(() => undefined);
+    };
+}
+
+async function encode(job: Extract<HostJob, { type: "encode" }>) {
+    const report = reporter();
+    const result = await encodeFrames({
+        ...job, count: job.frames, write, onProgress: report,
+        frame: async (index) => {
+            const response = await fetch(`picture/${index}`);
+            if (!response.ok) throw new Error(`Picture ${index + 1} could not be read`);
+            return response.blob();
+        },
+    });
+    await emit({ type: "done", ...result });
+}
+
 async function render(job: Extract<HostJob, { type: "render" }>) {
     const files = new Map(job.files.map((file) => [file.id, file]));
-    let reported = 0;
+    const report = reporter();
     const result = await renderMedia(job.request, {
         open: (id, signal) => read(files.get(id)!, signal),
         describe: (id) => {
@@ -57,19 +85,10 @@ async function render(job: Extract<HostJob, { type: "render" }>) {
         },
         createWorker: () => new RenderWorker(),
         comment: job.comment,
-        output: {
-            kind: "stream",
-            write: async (position, data) => {
-                const response = await fetch(`output?position=${position}`, { method: "PUT", body: data });
-                if (!response.ok) throw new Error("The video could not be saved to disk");
-            },
-        },
+        overlays: job.overlays,
+        output: { kind: "stream", write },
         signal: new AbortController().signal,
-        onProgress: ({ progress }) => {
-            if (progress - reported < 0.01 && progress < 1) return;
-            reported = progress;
-            void emit({ type: "progress", progress }).catch(() => undefined);
-        },
+        onProgress: ({ progress }) => report(progress),
     });
     await emit({ type: "done", width: result.width, height: result.height, durationSec: result.durationSec });
 }
@@ -80,6 +99,7 @@ async function main() {
     try {
         const job = await (await fetch("job")).json() as HostJob;
         if (job.type === "render") return await render(job);
+        if (job.type === "encode") return await encode(job);
         if (job.type === "frames") await frames(job);
         else for (const file of job.files) await emit({ type: "probe", id: file.id, probe: await read(file).then(probeMedia).catch(() => null) });
         await emit({ type: "done" });

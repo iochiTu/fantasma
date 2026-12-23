@@ -1371,6 +1371,8 @@
           "noKey": "Con la clave, el agente también puede crear imágenes, clips y voces nuevas con IA usando tus créditos. Quita la dirección web y la clave para usar solo las herramientas locales gratuitas.",
           "try": "3. Pruébalo. Cambia la ruta por la de uno de tus videos:",
           "example": "Usa fantasmai-local. Toma mi video de C:\\Users\\yo\\Videos\\charla.mp4, míralo, conserva los mejores 20 segundos con su sonido y añade un video gratuito del mar de internet. Pon subtítulos grandes en el centro, hazlo en 9:16 y dime dónde está el archivo final y a quién debo dar crédito.",
+          "code": "Tu agente también puede dibujar clips con código (three.js, React, HTML) y mezclarlos con clips de IA. Prueba:",
+          "codeExample": "Usa fantasmai-local. Haz un video de 20 segundos en 9:16 sobre la velocidad de la luz. Dibuja con código un título animado y un gráfico en movimiento, crea un clip realista del espacio con MiniMax H3, pon el título encima con fondo transparente y únelo todo con subtítulos. Dime el precio antes de usar créditos.",
           "browsers": "ChatGPT y claude.ai en el navegador no pueden iniciar programas en tu equipo. Usa las otras pestañas para ellos."
         }
       },
@@ -1589,7 +1591,11 @@
         "clipNotYet": "Sin clip",
         "clipWaits": "Espera al clip anterior",
         "clipNeedsKeyframe": "Necesita un fotograma clave para el clip",
-        "continues": "Continúa desde el plano anterior"
+        "continues": "Continúa desde el plano anterior",
+        "ownClipHint": "O usa aquí tu propio video: una grabación o un clip hecho con código (Remotion, three.js, Blender). Es gratis y no necesita fotograma clave.",
+        "ownClip": "Subir mi clip",
+        "ownClipLibrary": "Elegir de Recursos",
+        "ownClipVideoOnly": "Elige un video."
       },
       "timeline": {
         "title": "Línea de tiempo",

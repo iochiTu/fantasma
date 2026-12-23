@@ -11,11 +11,11 @@ description: Fantasmai の MCP サーバーが提供するツール、エージ�
 | 分類 | ツール | できること |
 | --- | --- | --- |
 | アカウント | `get_guide`、`get_account`、`list_models`、`estimate_cost` | 残高（使用可能分と確保中の分）、使えるモデルとその長さ・サイズ・価格、開始前のリクエストの価格 |
-| アップロード | `upload_image`、`upload_audio` | 画像（PNG、JPEG、WebP）や音楽（MP3、M4A、AAC、WAV、Ogg）を最大 20 MB まで、公開リンクまたはファイルそのものから追加 |
+| アップロード | `upload_image`、`upload_audio`、`upload_video` | 画像（PNG、JPEG、WebP）や音楽（MP3、M4A、AAC、WAV、Ogg）を最大 20 MB まで、公開リンクまたはファイルそのものから追加。コードで作ったクリップなどの MP4（最大 200 MB、5 分）は公開リンクから追加 |
 | メディア | `generate_image`、`generate_video`、`generate_speech` | 画像 1〜4 枚。数秒のクリップ 1 本（最初のフレーム、最初と最後のフレーム、参照画像からも可）。最大 2,000 文字をいずれかの声で読み上げ |
 | ショート動画 | `draft_short`、`render_video` | テーマを 3〜8 ショットの台本にする。クリップや静止画を、トリミング、クロスフェード、ナレーション、字幕、声に合わせて音量を下げる BGM 付きで 1 本の MP4 にまとめる |
 | ストーリー | `create_story`、`draft_story_script`、`draft_story_shots`、`make_story_sheet`、`list_stories`、`get_story` | ストーリーやシリーズの 1 話を作成し、登場人物、場所、シーン、さらに各シーンのショットの下書きを作る。キャラクターや場所の設定画を作る |
-| ストーリーのテイク | `make_story_keyframe`、`make_story_voice_line`、`make_story_clip`、`render_story_animatic`、`render_story` | ショットごとのキーフレーム、セリフ音声、クリップ。確認用のアニマティック。完成動画 |
+| ストーリーのテイク | `make_story_keyframe`、`make_story_voice_line`、`make_story_clip`、`use_story_clip`、`render_story_animatic`、`render_story` | ショットごとのキーフレーム、セリフ音声、クリップ（自分の動画も使用可）。確認用のアニマティック。完成動画 |
 | ジョブ | `get_generation`、`list_generations`、`cancel_generation`、`delete_asset` | ジョブの追跡（1 回の呼び出しで最大 50 秒待機）、最近のジョブの一覧、停止、エージェントが作ったファイルの削除 |
 
 生成系のツールはすぐにジョブを返します。アシスタントはそのあと `get_generation` で追跡し、ダウンロードリンク付きの結果が

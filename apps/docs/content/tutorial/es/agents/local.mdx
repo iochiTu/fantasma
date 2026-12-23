@@ -12,6 +12,7 @@ El agente local es un pequeño programa que tu asistente inicia en tu equipo. Us
 | Usar tus archivos | `add_local_files`, `list_local_media`, `remove_local_media` |
 | Conseguir videos de internet | `find_free_videos`, `download_media` |
 | Ver el material | `view_local_media` |
+| Dibujar clips con código o unir fotogramas renderizados | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | Crear el video: recortes, subtítulos, archivos de subtítulos, voces, música y fundidos | `render_local_video`, `get_local_job`, `cancel_local_job` |
 | Usar contenido de IA de tu cuenta (necesita una clave) | `save_to_computer`, `render_local_story`, `upload_local_file` |
 | Saber todo lo que Fantasmai puede hacer | `get_guide` |
@@ -51,6 +52,22 @@ Pide un video y di dónde está tu archivo. Por ejemplo: *Toma mi video de C:\Us
 
 </Step>
 </Steps>
+
+## Clips hechos con código
+
+Tu agente puede dibujar con código una parte del video, o todo: títulos animados, gráficos, mapas, escenas 3D. Los mezcla con clips de IA (como los de MiniMax H3) y con tus grabaciones en un solo video.
+
+| Lo que crea el agente | Cómo se convierte en clip |
+| --- | --- |
+| Una página web: HTML, CSS, SVG, canvas, three.js, GSAP, React | `preview_code_clip` muestra cómo se ve y `render_code_clip` la captura fotograma a fotograma |
+| Imágenes numeradas de Blender o After Effects | `add_frame_sequence` |
+| Un video de Remotion, HyperFrames o Manim | `add_local_files` |
+
+- **Títulos sobre otros clips:** el agente crea el clip con fondo transparente y lo pone encima con `overlays` en `render_local_video`. Desde otras herramientas, usa WebM (VP9 con alfa).
+- **En una historia:** `render_local_story` reproduce clips locales en los planos que elijas. Para verlos también en las aplicaciones móvil y web, el agente sube el MP4 y llama a `use_story_clip`. También puedes abrir un plano en la página de historias y hacer clic en <UI k="cloud.stories.shot.ownClip" />.
+- **Costo:** dibujar y unir es gratis. Los clips nuevos de IA, y los archivos guardados en tu cuenta por encima de la cantidad gratuita, gastan créditos.
+- **Límites:** un clip hecho con código no tiene sonido propio, así que el agente añade voces y música al unir el video. Instala tú mismo Blender, Remotion y herramientas similares; se aplican sus propias licencias.
+- **Seguridad:** las páginas se ejecutan en un navegador aparte y vacío. Pueden cargar archivos públicos, pero nada más de tu equipo o tu red. Aun así, ejecuta solo código escrito por ti o por tu agente.
 
 ## Conviene saber
 

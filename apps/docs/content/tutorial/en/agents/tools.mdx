@@ -11,11 +11,11 @@ exactly what you want and understand what the assistant is doing.
 | Group | Tools | What they do |
 | --- | --- | --- |
 | Account | `get_guide`, `get_account`, `list_models`, `estimate_cost` | Balance (available and held), the models you can use with their lengths, sizes and prices, and the price of a request before it starts |
-| Uploads | `upload_image`, `upload_audio` | Add a picture (PNG, JPEG, WebP) or music (MP3, M4A, AAC, WAV, Ogg), up to 20 MB, from a public link or the file itself |
+| Uploads | `upload_image`, `upload_audio`, `upload_video` | Add a picture (PNG, JPEG, WebP) or music (MP3, M4A, AAC, WAV, Ogg), up to 20 MB, from a public link or the file itself; or an MP4 (up to 200 MB and 5 minutes), such as a clip made with code, from a public link |
 | Media | `generate_image`, `generate_video`, `generate_speech` | 1–4 images; one clip of a few seconds, optionally from a first frame, first and last frames, or reference images; up to 2,000 characters read aloud in one of the voices |
 | Shorts | `draft_short`, `render_video` | Turn a topic into a 3–8 shot script; join clips or stills into one MP4 with trims, crossfades, voiceovers, captions and a ducked music bed |
 | Stories | `create_story`, `draft_story_script`, `draft_story_shots`, `make_story_sheet`, `list_stories`, `get_story` | Create a story or series episode, draft its cast, locations and scenes, then each scene's shots; make character and location sheets |
-| Story takes | `make_story_keyframe`, `make_story_voice_line`, `make_story_clip`, `render_story_animatic`, `render_story` | A keyframe, voice line and clip per shot; a preview animatic; the finished video |
+| Story takes | `make_story_keyframe`, `make_story_voice_line`, `make_story_clip`, `use_story_clip`, `render_story_animatic`, `render_story` | A keyframe, voice line and clip per shot, or a video of your own in it; a preview animatic; the finished video |
 | Jobs | `get_generation`, `list_generations`, `cancel_generation`, `delete_asset` | Follow a job (waiting up to 50 seconds per call), list recent ones, stop one, delete a file the agent made |
 
 Generation tools return at once with a job; the assistant then follows it with `get_generation` until the results,

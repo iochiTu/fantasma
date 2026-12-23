@@ -1,3 +1,4 @@
+import { openAsBlob } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { MCP_PATH, assetResponseSchema, storageStatusSchema, type Asset, type StorageStatus, type StoryRecord } from "@fantasmai/contracts";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -60,7 +61,7 @@ export class Cloud {
     }
 
     private async rest(path: string, init: RequestInit = {}): Promise<unknown> {
-        const response = await fetch(`${this.apiUrl}${path}`, { ...init, headers: { ...init.headers as Record<string, string>, Authorization: `Bearer ${this.apiKey}` }, signal: AbortSignal.timeout(120_000) })
+        const response = await fetch(`${this.apiUrl}${path}`, { ...init, headers: { ...init.headers as Record<string, string>, Authorization: `Bearer ${this.apiKey}` }, signal: init.signal ?? AbortSignal.timeout(120_000) })
             .catch(() => { throw new UserError("Fantasmai's server couldn't be reached."); });
         const body = await response.json().catch(() => ({})) as { error?: { message?: string } };
         if (!response.ok) throw new UserError(body.error?.message ?? `Fantasmai's server answered with error ${response.status}.`);
@@ -80,7 +81,14 @@ export class Cloud {
         return storageStatusSchema.parse(await this.rest("/v1/storage"));
     }
 
-    async upload(path: string, contentType: string): Promise<Asset> {
+    /** Sends an image or audio file, or an MP4 (read from disk as it goes, with its `name`). */
+    async upload(path: string, contentType: string, name?: string): Promise<Asset> {
+        if (contentType === "video/mp4") {
+            return assetResponseSchema.parse(await this.rest("/v1/assets/video", {
+                method: "POST", body: await openAsBlob(path), signal: AbortSignal.timeout(15 * 60_000),
+                headers: { "Content-Type": contentType, ...(name ? { "X-File-Name": encodeURIComponent(name.slice(0, 200)) } : {}) },
+            })).asset;
+        }
         return assetResponseSchema.parse(await this.rest("/v1/assets", { method: "POST", body: await readFile(path), headers: { "Content-Type": contentType } })).asset;
     }
 }

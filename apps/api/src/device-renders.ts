@@ -4,12 +4,13 @@ import { mkdtemp, open, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { BROWSER_RENDER_PROVIDER, DEVICE_RENDER_UPLOAD_MAX_BYTES, RENDER_MODEL_ID, browserRenderStartRequestSchema } from "@fantasmai/contracts";
+import { BROWSER_RENDER_PROVIDER, DEVICE_RENDER_UPLOAD_MAX_BYTES, RENDER_LIMITS, RENDER_MODEL_ID, UPLOAD_VIDEO_MAX_BYTES, browserRenderStartRequestSchema } from "@fantasmai/contracts";
 import { BlobTooLargeError, putStream, type BlobStore } from "./blobs";
 import type { BlobCleanup } from "./cleanup";
 import { ApiError } from "./errors";
 import type { Moderator } from "./jobs";
-import { moderationFrameTimes, type Renderer } from "./render";
+import type { RemoteOpener } from "./remote";
+import { clipModerationFrameTimes, moderationFrameTimes, type Renderer, type VideoFileInspection } from "./render";
 import type { StorageBilling } from "./storage-billing";
 import type { AssetRow, Store } from "./store";
 
@@ -26,12 +27,24 @@ type Deps = {
     renderer?: Renderer | null;
     moderator?: Moderator;
     storage: Pick<StorageBilling, "checkRoom">;
+    openRemote: RemoteOpener;
     tmpDir?: string;
 };
 
+/** What is known of an uploaded video before its bytes are read, and how it is checked and saved after. */
+type Incoming = {
+    maxBytes: number;
+    maxDurationSec: number;
+    frameTimes(durationSec: number): number[];
+    apiKeyId?: string;
+    /** What the asset says besides its file. */
+    details(): Promise<Pick<AssetRow, "source" | "parentAssetIds"> & Partial<AssetRow>>;
+    storyTake?: { storyId: string; target: "animatic" | "render" };
+};
+
 /**
- * Videos a phone rendered itself (a finished /v1/renders/browser render), uploaded to the Library when the user asks.
- * They count against the account's file quota, and are checked as a server render would be before they are saved.
+ * Videos that reach the account as files: ones a phone rendered itself (a finished /v1/renders/browser render), when the
+ * user asks, and ones the user or their agent made elsewhere (filmed, or drawn with code). They count against the account's file quota, and are checked as a server render would be before they are saved.
  */
 export class DeviceRenderUploads {
     constructor(private readonly deps: Deps) {}
@@ -52,21 +65,52 @@ export class DeviceRenderUploads {
      * render. A story render becomes that story's take.
      */
     async upload(userId: string, renderId: string, body: ReadableStream<Uint8Array> | null, declaredBytes: number): Promise<{ asset: AssetRow; existing: boolean }> {
-        const { store, renderer } = this.deps;
+        const { store } = this.deps;
         const job = await store.getJob(renderId, userId);
         if (!job || job.provider !== BROWSER_RENDER_PROVIDER) throw new ApiError("NOT_FOUND");
         if (job.status !== "succeeded") throw new ApiError("VALIDATION_FAILED", { render: ["not_finished"] });
         const earlier = await store.assetByJob(userId, job.id);
         if (earlier) return { asset: earlier, existing: true };
-        if (!renderer?.inspectVideoFile) throw new ApiError("MODEL_UNAVAILABLE");
         const meta = browserRenderStartRequestSchema.safeParse(job.request);
         if (!meta.success) throw new ApiError("NOT_FOUND");
+        const wanted = meta.data.parentAssetIds ?? [];
+        return this.receive(userId, body, declaredBytes, {
+            maxBytes: DEVICE_RENDER_UPLOAD_MAX_BYTES, maxDurationSec: meta.data.durationSec, frameTimes: moderationFrameTimes, apiKeyId: job.apiKeyId,
+            details: async () => {
+                const live = new Set((await store.assetsByIds(userId, wanted)).map((asset) => asset.id));
+                return { source: "generated", prompt: job.prompt || undefined, modelId: RENDER_MODEL_ID, jobId: job.id, parentAssetIds: [...new Set(wanted)].filter((id) => live.has(id)) };
+            },
+            storyTake: meta.data.storyId ? { storyId: meta.data.storyId, target: meta.data.target } : undefined,
+        });
+    }
 
-        if (declaredBytes > DEVICE_RENDER_UPLOAD_MAX_BYTES) throw new ApiError("VALIDATION_FAILED", { _: ["too_large"] });
+    /**
+     * Saves an MP4 the user has the file of: filmed, or drawn with code by their agent. Unlike a render, nothing in it was
+     * checked before, so it is moderated as closely as a generated clip. At most UPLOAD_VIDEO_MAX_BYTES and as long as a render.
+     */
+    async uploadVideo(userId: string, body: ReadableStream<Uint8Array> | null, declaredBytes: number, { apiKeyId, name }: { apiKeyId?: string; name?: string } = {}): Promise<AssetRow> {
+        const { asset } = await this.receive(userId, body, declaredBytes, {
+            maxBytes: UPLOAD_VIDEO_MAX_BYTES, maxDurationSec: RENDER_LIMITS.maxDurationSec, frameTimes: clipModerationFrameTimes, apiKeyId,
+            details: async () => ({ source: "upload", prompt: name?.trim().slice(0, 200) || undefined, parentAssetIds: [] }),
+        });
+        return asset;
+    }
+
+    /** The same from a public link, streamed through. */
+    async importVideo(userId: string, { url, name }: { url: string; name?: string }, { apiKeyId }: { apiKeyId?: string } = {}): Promise<AssetRow> {
+        // Room for at least something, before anything is downloaded.
+        await this.deps.storage.checkRoom(userId, 1);
+        return this.uploadVideo(userId, await this.deps.openRemote(url, { maxBytes: UPLOAD_VIDEO_MAX_BYTES }), 0, { apiKeyId, name });
+    }
+
+    private async receive(userId: string, body: ReadableStream<Uint8Array> | null, declaredBytes: number, incoming: Incoming): Promise<{ asset: AssetRow; existing: boolean }> {
+        const { store, renderer } = this.deps;
+        if (!renderer?.inspectVideoFile) throw new ApiError("MODEL_UNAVAILABLE");
+        if (declaredBytes > incoming.maxBytes) throw new ApiError("VALIDATION_FAILED", { _: ["too_large"] });
         const quotaBytes = await this.deps.storage.checkRoom(userId, Math.max(1, declaredBytes));
         const room = Math.max(0, quotaBytes - (await store.assetUsageBytes(userId)));
         if (declaredBytes > room) throw new ApiError("STORAGE_QUOTA_EXCEEDED");
-        const maxBytes = Math.min(DEVICE_RENDER_UPLOAD_MAX_BYTES, room);
+        const maxBytes = Math.min(incoming.maxBytes, room);
 
         const dir = await mkdtemp(path.join(this.deps.tmpDir ?? os.tmpdir(), "fantasmai-upload-"));
         const file = path.join(dir, "render.mp4");
@@ -74,13 +118,15 @@ export class DeviceRenderUploads {
         try {
             const bytes = await saveBody(body, file, maxBytes).catch((error: unknown) => {
                 if (!(error instanceof BlobTooLargeError)) throw error;
-                throw maxBytes < DEVICE_RENDER_UPLOAD_MAX_BYTES ? new ApiError("STORAGE_QUOTA_EXCEEDED") : new ApiError("VALIDATION_FAILED", { _: ["too_large"] });
+                throw maxBytes < incoming.maxBytes ? new ApiError("STORAGE_QUOTA_EXCEEDED") : new ApiError("VALIDATION_FAILED", { _: ["too_large"] });
             });
             if (!(await isMp4(file))) throw new ApiError("VALIDATION_FAILED", { file: ["unsupported_type"] });
-            const inspection = await renderer.inspectVideoFile(file, moderationFrameTimes, AbortSignal.timeout(INSPECT_TIMEOUT_MS));
+            // The size wasn't known before: ask again whether what arrived fits and can be paid for.
+            if (bytes > declaredBytes) await this.deps.storage.checkRoom(userId, bytes);
+            const inspection: VideoFileInspection | null = await renderer.inspectVideoFile(file, incoming.frameTimes, AbortSignal.timeout(INSPECT_TIMEOUT_MS));
             if (!inspection) throw new ApiError("VALIDATION_FAILED", { file: ["unsupported_type"] });
-            if (inspection.probe.durationSec > meta.data.durationSec + LENGTH_SLACK_SEC) throw new ApiError("VALIDATION_FAILED", { file: ["too_long"] });
-            await this.moderate(userId, inspection.frames, job.apiKeyId);
+            if (inspection.probe.durationSec > incoming.maxDurationSec + LENGTH_SLACK_SEC) throw new ApiError("VALIDATION_FAILED", { file: ["too_long"] });
+            await this.moderate(userId, inspection.frames, incoming.apiKeyId);
 
             const assetId = `a_${randomUUID()}`;
             const storageKey = `${userId}/${assetId}.mp4`;
@@ -92,14 +138,11 @@ export class DeviceRenderUploads {
                 keys.push(thumbnailKey);
                 await this.deps.blobs.put(thumbnailKey, inspection.poster, "image/webp");
             }
-            const wanted = meta.data.parentAssetIds ?? [];
-            const live = new Set((await store.assetsByIds(userId, wanted)).map((asset) => asset.id));
             const saved = await store.saveRenderUpload({
                 id: assetId, userId, kind: "video", contentType: "video/mp4", storageKey, thumbnailKey, bytes,
                 width: inspection.probe.width, height: inspection.probe.height, durationSec: inspection.probe.durationSec,
-                source: "generated", prompt: job.prompt || undefined, modelId: RENDER_MODEL_ID, jobId: job.id,
-                parentAssetIds: [...new Set(wanted)].filter((id) => live.has(id)), apiKeyId: job.apiKeyId,
-            }, { quotaBytes, storyTake: meta.data.storyId ? { storyId: meta.data.storyId, target: meta.data.target } : undefined });
+                ...await incoming.details(), apiKeyId: incoming.apiKeyId,
+            }, { quotaBytes, storyTake: incoming.storyTake });
             if (!saved.ok) throw new ApiError("STORAGE_QUOTA_EXCEEDED");
             if (saved.existing) await this.deps.cleanup.removeNow(keys).catch(() => undefined);
             keys.length = 0;

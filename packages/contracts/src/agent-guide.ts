@@ -5,7 +5,7 @@ import { CAPTION_ANIMATIONS, RENDER_LIMITS, RENDER_SECONDS_PER_CREDIT, SERVER_RE
  * MCP server's and the local agent's `get_guide` tool, and `GET /v1/agent-guide` for custom GPTs and scripts. English,
  * like the tool descriptions. Tests check that it names every tool, so a new tool needs a line here.
  */
-export const AGENT_GUIDE_TOPICS = ["overview", "local", "shorts", "stories", "captions", "app", "limits"] as const;
+export const AGENT_GUIDE_TOPICS = ["overview", "local", "shorts", "stories", "code", "captions", "app", "limits"] as const;
 export type AgentGuideTopic = (typeof AGENT_GUIDE_TOPICS)[number];
 
 /** `hosted`: only the cloud tools. `local`: the agent on the user's computer, without an account. `both`: that agent with an API key. */
@@ -14,23 +14,25 @@ export type AgentGuideMode = "hosted" | "local" | "both";
 const HOSTED_TOOLS = `## Cloud tools (need a Fantasmai account; they spend its credits)
 - Account: get_account (balance), list_models (models, lengths, sizes, prices), estimate_cost (price before starting).
 - Make media: generate_image, generate_video (one clip of a few seconds), generate_speech (a voiceover).
-- Uploads: upload_image, upload_audio (a public link or base64, up to 20 MB; not video).
+- Uploads: upload_image, upload_audio (a public link or base64, up to 20 MB), upload_video (a public link to an MP4: a clip made with code, or footage).
 - Shorts: draft_short (an idea becomes 3-8 shots), render_video (joins the account's files into one MP4).
-- Stories: create_story, draft_story_script, draft_story_shots, make_story_sheet, list_stories, get_story, make_story_keyframe, make_story_voice_line, make_story_clip, render_story_animatic, render_story.
+- Stories: create_story, draft_story_script, draft_story_shots, make_story_sheet, list_stories, get_story, make_story_keyframe, make_story_voice_line, make_story_clip, use_story_clip (a video of the user's in a shot), render_story_animatic, render_story.
 - Jobs and files: get_generation (follow a job), list_generations, cancel_generation, delete_asset.`;
 
 const LOCAL_TOOLS = `## Local tools (run on the user's own computer; no account, no credits, nothing uploaded)
 - add_local_files: use videos, images, audio or subtitle files that are already on this computer, or a whole folder.
 - find_free_videos: search openly licensed videos (Wikimedia Commons), with their licence and author.
 - download_media: save a video, image, audio or subtitle file from a direct public link.
+- preview_code_clip, render_code_clip: turn a web page you write (HTML, CSS, SVG, canvas, three.js, GSAP, React) into a clip.
+- add_frame_sequence: join numbered pictures rendered by Blender, After Effects or Manim into a clip.
 - list_local_media, view_local_media (look at frames of a video or an image), remove_local_media.
-- render_local_video: trim and join everything into one MP4 with captions, voiceovers and music, using this computer's Chrome or Edge.
+- render_local_video: trim and join everything into one MP4 with see-through graphics on top, captions, voiceovers and music, using this computer's Chrome or Edge.
 - get_local_job (follow a download or render), cancel_local_job.`;
 
 const BRIDGE_TOOLS = `## Between the cloud and this computer (need an API key)
 - save_to_computer: bring a generated image, clip or voiceover here.
-- render_local_story: render a cloud story here instead of on the server.
-- upload_local_file: send ONE local image or audio file to the account, when a cloud model needs it (a first frame, a reference). It leaves the computer, so tell the user first.`;
+- render_local_story: render a cloud story here instead of on the server, with local clips in any shot (shotClips).
+- upload_local_file: send ONE local image, audio file or MP4 to the account, when it is needed there (a first frame, a reference, a clip for use_story_clip, the phone app). It leaves the computer, so tell the user first.`;
 
 const topics: Record<AgentGuideTopic, (mode: AgentGuideMode) => string> = {
     overview: (mode) => `# Fantasmai for agents
@@ -39,9 +41,10 @@ Fantasmai makes images, short clips, narrated shorts and multi-scene stories, an
 ${[...(mode === "hosted" ? [] : [LOCAL_TOOLS]), ...(mode === "local" ? [] : [HOSTED_TOOLS]), ...(mode === "both" ? [BRIDGE_TOOLS] : [])].join("\n\n")}
 
 ## Which to use
-${mode === "hosted" ? `- You are connected to the hosted server, which can't see files on the user's computer or take videos. For their own footage, online videos and free rendering, they can connect the local agent (Fantasmai web app, account menu, Agents & API, "On this computer") in Claude Code, Codex, Claude Desktop or Cursor. In the web app they can also add footage by hand in Shorts ("Add my video").`
+${mode === "hosted" ? `- You are connected to the hosted server, which can't see files on the user's computer. For their own footage, online videos and free rendering, they can connect the local agent (Fantasmai web app, account menu, Agents & API, "On this computer") in Claude Code, Codex, Claude Desktop or Cursor. In the web app they can also add footage by hand in Shorts ("Add my video").`
         : `- Do everything on this computer that can be done here: files, downloads, looking at footage, joining, captions, music and rendering.
 - ${mode === "both" ? "Use the cloud only to generate something new (an image, clip or voice), then save_to_computer and finish with render_local_video. Prefer render_local_video and render_local_story over render_video and render_story, which use the server and cost credits." : "Generating new AI images, clips or voices needs an API key, which isn't set. Tell the user they can create one in the Fantasmai web app (account menu, Agents & API) and put it in this server's FANTASMAI_API_KEY and FANTASMAI_API_URL settings. Everything else works without it."}`}
+- Code or AI? Text, titles, numbers, charts, maps, logos, interfaces and exact motion: write code (topic "code"), it is sharp, correct and free. People, places, animals and anything filmed-looking: generate it or use footage. Mix them freely in one video.
 - Write scripts, hooks and captions yourself when you can; it is free.
 
 More: call get_guide with a topic: ${AGENT_GUIDE_TOPICS.filter((topic) => topic !== "overview").join(", ")}.`,
@@ -81,6 +84,40 @@ Multi-scene stories with a fixed cast are made with the cloud tools, which need 
 5. Next episode: create_story with previousStoryId keeps the cast, places and style.
 get_story shows every shot and which takes are ready. Editing a story's text by hand is done by the user in the apps.`,
 
+    code: (mode) => `# Clips made with code
+Anything that ends up as a video file can be part of the video, next to AI clips (MiniMax H3 and others) and footage.
+${mode === "hosted" ? `You are connected to the hosted server, which doesn't run code. Two ways:
+- Render the clip with your own tools (Remotion, HyperFrames, three.js, Blender, Manim, FFmpeg) to an MP4 (H.264, at most 5 minutes and 200 MB), put it at a public link, and call upload_video. Then use its asset id in render_video's clips, or in a story's shot with use_story_clip.
+- Better on the user's computer: with the local agent (web app, account menu, Agents & API, "On this computer") you write a web page and it becomes a clip, free, with see-through graphics over other clips.
+The server's renders have no overlays: a graphic must be a clip of its own, or already be part of the picture.` : `## Three ways in
+1. A web page: preview_code_clip to see moments of it and its errors, fix it, then render_code_clip. Works with HTML, CSS, SVG, canvas, three.js, WebGL, GSAP, Lottie, D3 and React. Give a file or folder, the html itself, or the address of a dev server on this computer (JSX and TypeScript must be built or served by one).
+2. Numbered pictures: add_frame_sequence for what Blender, After Effects and others render. Blender: blender -b scene.blend -o //frames/frame_#### -F PNG -a (for see-through parts, turn on Film > Transparent and RGBA first).
+3. A video file: add_local_files. Remotion: npx remotion render <id> out.mp4. HyperFrames: npx hyperframes render. Manim: manim -qh scene.py Name.
+Use tools the user has installed; ask before installing one. Run only code you wrote or trust.
+
+## Writing a page for render_code_clip
+- The clock is ours: requestAnimationFrame, performance.now(), Date, timers, CSS animations, the Web Animations API, SVG animation and <video> all move exactly one frame at a time. Start the animation when the page loads; time 0 is the first frame. Slow scenes only take longer.
+- Lay it out for the finished shape: 1080x1920 for 9:16. Keep text inside the middle 80%, at 60 px or more.
+- Load libraries from a public CDN or from files beside the page. Set window.fantasmaiReady = false while you load models or fonts, then true.
+- An engine with its own clock (a Web Worker, a player you seek): define window.fantasmaiSeek = (seconds) => { … } and draw that moment.
+- With WebGL, draw every frame in requestAnimationFrame. Random numbers: use a fixed seed, so the preview and the clip match.
+- There is no sound: add voice, music and soundEffects in render_local_video.
+- A 10 s clip at 1080p takes about a minute, depending on the computer.
+
+## Graphics over other clips
+Render with transparent: true and no page background, then put it in render_local_video's overlays: overClip says which clip it goes over, box where, fadeSec how it comes and goes. From other tools use WebM (VP9 with alpha). Remotion: --codec=vp9 --image-format=png --pixel-format=yuva420p. ProRes and MP4 with alpha can't be read.
+
+Example: an AI clip with a code-made title over it, then a code-made chart, then footage
+  { "aspectRatio": "9:16", "hasAiMedia": true, "clips": [
+    { "media": "m_h3clip", "voice": "m_line1" }, { "media": "m_chart", "voice": "m_line2", "crossfade": true }, { "media": "m_talk", "endSec": 8, "sound": true } ],
+    "overlays": [ { "media": "m_title", "overClip": 1, "atSec": 0.3, "fadeSec": 0.3 } ] }
+${mode === "both" ? `
+## With AI clips and stories
+- Generate with generate_video, then save_to_computer, then join here. A still of your scene (view_local_media shows it; preview or save one) can also be a first frame: upload_local_file, then firstFrameAssetId.
+- AI pictures inside your page: save_to_computer first, then copy the file beside the page.
+- A story: render_local_story with shotClips plays local clips in its shots, nothing uploaded. To keep them in the story for the phone and web apps, upload_local_file then use_story_clip.` : "Generating AI clips needs an API key (topic overview)."}`}
+A clip drawn only by code isn't AI-generated media for the label. If the page shows AI pictures or video, pass aiGenerated: true, and hasAiMedia: true for the finished video.`,
+
     captions: (mode) => `# Captions
 - captionStyle: position (bottom, center, top), size (small, medium, large), color, outlineColor, animation (${CAPTION_ANIMATIONS.join(", ")}) and highlightColor. For social video: { "position": "center", "size": "large", "animation": "pop", "color": "#FFFFFF", "highlightColor": "#FFE600" }.
 - Keep a caption to about 90 characters; "\\n" breaks a line.
@@ -96,6 +133,7 @@ You can't open or change these screens, but you can tell the user where to go.
 - Stories: script, cast and look, storyboard, voice lines, clips, and a timeline with trims, transitions and music. "From your phone" brings in stories kept in the account, including the ones you made.
 - Canvas: an infinite board for images, videos and notes, with its own assistant panel.
 - Create: single images, videos and speech.
+- In a story, a shot also takes the user's own video ("Use my own clip"), such as one you made with code.
 - Assets: their files, kept in that browser. They can drag a video you rendered from its folder into Assets or a short.
 - Topics & news: trends and video ideas in the sidebar, filtered by genre.
 - Cloud storage (account menu): the files the account keeps, their size and cost, and deleting them.
@@ -106,7 +144,8 @@ You can't open or change these screens, but you can tell the user where to go.
 
     limits: (mode) => `# Limits and costs
 - A finished video: up to ${RENDER_LIMITS.maxDurationSec} s, ${RENDER_LIMITS.clips} clips, ${RENDER_LIMITS.captions} captions, 720p or 1080p, 16:9, 9:16 or 1:1, 30 fps MP4.
-${mode === "hosted" ? "" : `- Local renders and downloads are free. A local file may be up to 2 GB. One render runs at a time.
+${mode === "hosted" ? "" : `- Clips made with code: up to 300 s, 60 fps, no sound of their own. Overlays: up to 30, only in render_local_video.
+- Local renders and downloads are free. A local file may be up to 2 GB. One render runs at a time.
 - Local rendering needs Google Chrome or Microsoft Edge. Windows and macOS work; Chrome on Linux usually can't make the sound track.
 `}${mode === "local" ? "" : `- Generating costs credits: held when a job starts, charged only for what succeeds. Check estimate_cost and tell the user before a large batch.
 - Joining in the cloud costs ${SERVER_RENDER_CREDIT_MULTIPLIER} credits per started ${RENDER_SECONDS_PER_CREDIT} s on the server, or 1 in the user's open web app.

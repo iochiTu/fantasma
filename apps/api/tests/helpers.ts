@@ -13,7 +13,7 @@ import { testConfig, type ApiConfig } from "../src/config.ts";
 import { lazyDatabase, memoryDatabase, migrate, postgresDatabase, type Database } from "../src/db.ts";
 import type { Moderator } from "../src/jobs.ts";
 import type { PushSender } from "../src/push.ts";
-import type { RemoteFetcher } from "../src/remote.ts";
+import type { RemoteFetcher, RemoteOpener } from "../src/remote.ts";
 import type { Renderer } from "../src/render.ts";
 import { createServices } from "../src/services.ts";
 
@@ -77,7 +77,7 @@ export { GatewayError };
 
 export type Setup = ReturnType<typeof setup>;
 
-export function setup({ config, adapters, providers, models, fetch, chat, moderator, payments, packs, storeBilling, blobs, fetchRemote, renderer, identities, pushSender }: {
+export function setup({ config, adapters, providers, models, fetch, chat, moderator, payments, packs, storeBilling, blobs, fetchRemote, openRemote, renderer, identities, pushSender }: {
     config?: Partial<ApiConfig>;
     adapters?: (now: () => number) => Partial<Record<string, ProviderAdapter>>;
     /** The providers settings define and how keys saved in the admin portal set them up (providerSetupFromEnv). */
@@ -95,6 +95,8 @@ export function setup({ config, adapters, providers, models, fetch, chat, modera
     blobs?: BlobStore;
     /** Stands in for downloading images agents give by URL. */
     fetchRemote?: RemoteFetcher;
+    /** Stands in for streaming videos agents give by URL. */
+    openRemote?: RemoteOpener;
     /** Joins clips for renders; none by default (renders are refused). */
     renderer?: Renderer;
     /** Deletes sign-ins when accounts are deleted; none by default. */
@@ -120,6 +122,7 @@ export function setup({ config, adapters, providers, models, fetch, chat, modera
         fetch,
         log: quietLog,
         fetchRemote,
+        openRemote,
         renderer,
         identities: identities ?? null,
         pushSender: pushSender ?? null,

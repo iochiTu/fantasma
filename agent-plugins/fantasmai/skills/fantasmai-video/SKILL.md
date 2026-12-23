@@ -1,6 +1,6 @@
 ---
 name: fantasmai-video
-description: Create TikTok, Instagram Reels, YouTube Shorts, and vertical short dramas (短剧) with Fantasmai, from AI media, the user's own local videos, or downloaded videos. Use whenever the user asks to create a short video, mini-drama, commercial reel, or multi-scene story with Fantasmai.
+description: Create TikTok, Instagram Reels, YouTube Shorts, and vertical short dramas (短剧) with Fantasmai, from AI media, clips made with code (three.js, React, HTML, Remotion, Blender), the user's own local videos, or downloaded videos. Use whenever the user asks to create a short video, mini-drama, commercial reel, or multi-scene story with Fantasmai.
 ---
 
 # Fantasmai Video Studio
@@ -12,7 +12,7 @@ Turn plain-language ideas into finished social videos (defaulting to `9:16` vert
 Call `get_guide` first: it lists every function and which tool to use.
 
 - If you have `render_local_video`, you are on the user's computer (**fantasmai-local**). Do everything there that you can: it is free and uploads nothing. Use Workflow L, and finish Workflows A-C with `save_to_computer` + `render_local_video` or `render_local_story` instead of `render_video` and `render_story`.
-- Otherwise you have the hosted server only. It can't take the user's videos; for those, point them to the web app: account menu → Agents & API → On this computer.
+- Otherwise you have the hosted server only. It can't see files on their computer; for those, point them to the web app: account menu → Agents & API → On this computer.
 
 ## Workflow L — The user's own or downloaded videos (local)
 
@@ -21,9 +21,20 @@ Call `get_guide` first: it lists every function and which tool to use.
 3. `render_local_video`: clips in order with `startSec`/`endSec`, `caption` or `subtitles`, `voice`, `sound`, `crossfade`; `aspectRatio: "9:16"`, `captionStyle`, `music`, and an honest `hasAiMedia`.
 4. `get_local_job` until it has succeeded, check the result with `view_local_media`, then give the user the file's path and every line in `credits`.
 
+## Workflow D — Clips made with code, mixed with AI clips
+
+Use code for text, titles, numbers, charts, maps, logos, interfaces and exact motion; generate or film people, places and anything realistic. `get_guide` with topic `code` has the details.
+
+1. Split the script: for each shot decide code, AI (`generate_video`, e.g. MiniMax H3) or footage. Give the price of the AI shots first.
+2. On the user's computer, write a web page per code shot (1080x1920 for 9:16; HTML, CSS, SVG, canvas, three.js, GSAP or a built React app). `preview_code_clip` at a few times, fix what you see and any `pageErrors`, then `render_code_clip`. Use `transparent: true` for a title or graphic that goes over another clip.
+3. Output of other tools: `add_local_files` for videos (Remotion, HyperFrames, Manim), `add_frame_sequence` for numbered pictures (Blender). See-through video must be WebM (VP9 with alpha).
+4. `save_to_computer` for each AI clip and voice, then `render_local_video` with everything in `clips` and the see-through ones in `overlays` (`overClip`, `atSec`, `box`, `fadeSec`). Set `hasAiMedia: true` if any part is AI-generated.
+5. In a story: `render_local_story` with `shotClips`, or `upload_local_file` + `use_story_clip` to keep the clip in the story for the phone and web apps.
+6. With the hosted server only: render an MP4 with your own tools, put it at a public link, then `upload_video` and use its id in `render_video` or `use_story_clip`.
+
 ## Cloud storage
 
-Files kept in the account can cost credits past a free amount (`get_account` → `storage.pricing`). Tell the user before `upload_local_file`, `upload_image` or `upload_audio`, and offer to `delete_asset` what is no longer needed. Files on their computer cost nothing.
+Files kept in the account can cost credits past a free amount (`get_account` → `storage.pricing`). Tell the user before `upload_local_file`, `upload_image`, `upload_audio` or `upload_video`, and offer to `delete_asset` what is no longer needed. Files on their computer cost nothing.
 
 ## Before You Start (AI media)
 
