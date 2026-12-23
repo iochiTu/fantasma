@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { tsImport } from "tsx/esm/api";
 import type { Plugin } from "vite";
+import { SPEECH_HEADERS, buildSpeechPage, speechFileType } from "../../packages/transcribe/build.mjs";
 import { workbenchViteConfig } from "../../packages/workbench/vite";
 
 /**
@@ -36,5 +37,31 @@ function agentFiles(): Plugin {
     };
 }
 
+/** Fantasmai: the page that writes down speech (packages/transcribe), at `/speech/` with headers of its own (deploy/fly/web-nginx.conf has the same). */
+function speechPage(): Plugin {
+    let page: ReturnType<typeof buildSpeechPage> | undefined;
+    return {
+        name: "fantasmai-speech-page",
+        async generateBundle() {
+            const { files } = await buildSpeechPage();
+            for (const [name, source] of Object.entries(files)) this.emitFile({ type: "asset", fileName: `speech/${name}`, source });
+        },
+        configureServer(server) {
+            server.middlewares.use(`${server.config.base}speech/`, (req, res, next) => {
+                void (async () => {
+                    const name = (req.url ?? "").split("?")[0]!.slice(1);
+                    if (name === "index.html") page = undefined;
+                    const body = (await (page ??= buildSpeechPage())).files[name];
+                    if (!body) return next();
+                    for (const [header, value] of Object.entries(SPEECH_HEADERS)) res.setHeader(header, value);
+                    res.setHeader("Content-Type", speechFileType(name));
+                    res.setHeader("Cache-Control", "no-cache");
+                    res.end(body);
+                })().catch(next);
+            });
+        },
+    };
+}
+
 const config = workbenchViteConfig(new URL("./", import.meta.url));
-export default { ...config, plugins: [...config.plugins ?? [], agentFiles()] };
+export default { ...config, plugins: [...config.plugins ?? [], agentFiles(), speechPage()] };

@@ -7,7 +7,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 ## Layout
 - Upstream (keep diffs small so `git merge upstream/main` stays easy): `apps/web`, `apps/cli`, `apps/desktop`,
   `packages/workbench`, `packages/shared`, `packages/model-runtime`, `packages/server`, `plugins/*`.
-- Fantasmai: `packages/i18n`, `packages/contracts`, `packages/model-gateway`, `packages/story-render`, `apps/api`, `apps/local-agent`, `apps/mobile`, `apps/admin`,
+- Fantasmai: `packages/i18n`, `packages/contracts`, `packages/model-gateway`, `packages/story-render`, `packages/transcribe`, `apps/api`, `apps/local-agent`, `apps/mobile`, `apps/admin`,
   `apps/web/src/cloud` (web sign-in and sync), and `deploy/` (hosting). Prefer adding new
   folders, plugins and adapters over editing upstream files.
 - `apps/docs` is now ours: the user tutorial (infinite canvas, AI agents & MCP) in every app locale, under
@@ -332,6 +332,15 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `render_local_story` `shotClips` plays local clips in a cloud story's shots. For the account: `POST /v1/assets/video` (streamed MP4 or `{url}`, `DeviceRenderUploads.uploadVideo`, at most `UPLOAD_VIDEO_MAX_BYTES` and a render's length, moderated one still a second, needs FFmpeg)
   and `PUT /v1/stories/:id/shots/:shotId/clip` (no version), as MCP `upload_video` and `use_story_clip`; both open to keys. A shot with a clip needs no keyframe (`storyTimeline`, `shotNeedsKeyframe`). `agentMade` includes videos agents upload.
   The web's story shots take the user's own video too (`OwnClip`, `stories/shot.tsx`).
+  Transcripts (`packages/transcribe`, the first piece of `CLIPPING_PLAN.md`): speech to sentences with times, on the user's computer, free, nothing uploaded. Whisper base (`fast`)
+  or small (`accurate`) through Transformers.js on the processor (faster than built-in graphics), in a page of its own (`page/`, built by `build.mjs` with esbuild): two workers get pieces of at most 28 s,
+  cut at quiet points. `page/worker.ts` ends a piece as soon as the model repeats itself (music does that) by forcing the end token: Transformers.js ignores stopping criteria when Whisper writes times, and
+  without `max_new_tokens` it hears each piece again and again. `src/transcript.ts` (pure, tested) makes the sentences, SRT and text. Models are exact files with their hashes (`src/models.ts`), from Hugging Face or a
+  copy at `VITE_SPEECH_MODELS_URL` (web build) / `FANTASMAI_SPEECH_MODELS_URL` (agent); a new version needs new hashes.
+  Web: `/transcripts` (`apps/web/src/cloud/transcripts/`, both modes), text only in IndexedDB `fantasmai-transcripts`. The page runs in a hidden frame at `/speech/` with its own headers (`SPEECH_HEADERS`, the same
+  in `deploy/fly/web-nginx.conf`; `csp.test.ts` compares them): only it may run WebAssembly, and `Document-Isolation-Policy` gives it several cores in Chrome and Edge (others work on one per worker, slower).
+  Local agent: `transcribe_media` and `read_transcript` (`speech.ts`), the same page in its headless browser; the model and the 14 MB runtime are downloaded once to `~/Fantasmai/speech`, transcripts go to `~/Fantasmai/transcripts`.
+  `SPEECH_TEST_FILE=<recording>` adds its real test to `test:browser`. The `'-'` overrides in `pnpm-workspace.yaml` keep Transformers.js's Node runtime out.
   Agents' renders on the user's computer (`AGENT_RENDER_PLAN.md`): with "Render agents' videos in this browser" on (Agents & API; off by
   default, per browser and account), one tab of the web app (`apps/web/src/cloud/agent-renders/`, Web Lock) keeps
   `GET /v1/events?renderDevice=&renderMax=` open, which notes it in `render_devices`. `renderOn` on `/v1/renders` and `render_video` picks the

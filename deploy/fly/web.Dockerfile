@@ -16,6 +16,7 @@ ARG VITE_SENTRY_DSN
 ARG VITE_API_URL
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_PUBLISHABLE_KEY
+ARG VITE_SPEECH_MODELS_URL
 RUN test -n "$VITE_API_URL" && test -n "$VITE_SUPABASE_URL" && test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" \
     || { echo "Set the build args VITE_API_URL, VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (deploy/fly/web.toml)." >&2; exit 1; }
 RUN pnpm --filter @infinite-canvas/web build

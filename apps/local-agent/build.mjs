@@ -1,13 +1,21 @@
 // Builds the local agent into one file that needs only Node.js: dist/fantasmai-local.mjs, with the render page inside it.
 // Run with `pnpm --filter @fantasmai/local-agent build`; the web app's build runs it too and serves the file.
 import { execFileSync } from "node:child_process";
+import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { SPEECH_HEADERS, buildSpeechPage, speechFileType } from "../../packages/transcribe/build.mjs";
 import { build as buildScript } from "esbuild";
 import { build as buildPage } from "vite";
 import pageConfig from "./host/vite.config.mjs";
 
 export async function buildLocalAgent() {
     await buildPage(pageConfig);
+    // The speech page goes in as text, but for its 14 MB runtime (src/speech.ts downloads that when it is first needed).
+    const { files, runtimeWasm } = await buildSpeechPage();
+    await writeFile(fileURLToPath(new URL("./dist/host/speech.json", import.meta.url)), JSON.stringify({
+        headers: SPEECH_HEADERS, runtimeWasm,
+        files: Object.fromEntries(Object.entries(files).filter(([name]) => !name.endsWith(".wasm")).map(([name, body]) => [name, { type: speechFileType(name), body: body.toString("utf8") }])),
+    }));
     const outfile = fileURLToPath(new URL("./dist/fantasmai-local.mjs", import.meta.url));
     await buildScript({
         entryPoints: [fileURLToPath(new URL("./src/index.ts", import.meta.url))],

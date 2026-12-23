@@ -180,6 +180,21 @@ test("a cloud story plays local clips in its shots, with nothing uploaded", asyn
     }
 });
 
+/** Set SPEECH_TEST_FILE to a recording of someone speaking. The first run downloads the speech model (about 95 MB). */
+test("speech becomes a transcript that captions a video", { skip: !process.env.SPEECH_TEST_FILE }, async () => {
+    const { files: [talk] } = (await call<{ files: Media[] }>("add_local_files", { paths: [process.env.SPEECH_TEST_FILE] })).structuredContent!;
+    const result = await finish((await call<{ job: Job }>("transcribe_media", { media: talk!.id, endSec: 20, waitSeconds: 50 })).structuredContent!.job) as unknown as { transcript: string; path: string; textPath: string; language: string; sentences: number };
+    assert.ok(result.sentences > 0 && result.language);
+    assert.match(await readFile(result.path, "utf8"), /^1\n00:00:\d\d,\d{3} --> /);
+    assert.match(await readFile(result.textPath, "utf8"), /^\[0:\d\d\] /);
+    const { lines } = (await call<{ lines: { text: string; startSec: number }[] }>("read_transcript", { transcript: result.transcript })).structuredContent!;
+    assert.equal(lines.length, result.sentences);
+    await writeFile(join(folder, "green.png"), png(720, 1280, [30, 160, 60]));
+    const { files: [still] } = (await call<{ files: Media[] }>("add_local_files", { paths: [join(folder, "green.png")] })).structuredContent!;
+    const video = await finish((await call<{ job: Job }>("render_local_video", { hasAiMedia: false, clips: [{ media: still!.id, durationSec: 5 }], subtitles: result.transcript, waitSeconds: 50 })).structuredContent!.job);
+    assert.equal(video.durationSec, 5);
+});
+
 test("pages can't be anywhere else on the network", async () => {
     const refused = await client.callTool({ name: "preview_code_clip", arguments: { url: "http://192.168.1.1/", times: [0] } }) as { isError?: boolean; content: { text: string }[] };
     assert.ok(refused.isError);

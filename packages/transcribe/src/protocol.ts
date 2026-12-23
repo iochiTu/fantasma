@@ -1,0 +1,35 @@
+import type { SpeechLanguage, SpeechQuality } from "./models";
+import type { TranscriptSentence } from "./transcript";
+
+/** What the speech page (page/main.ts) is asked to do. */
+export type SpeechJob = {
+    quality: SpeechQuality;
+    /** Left out: found from the speech itself. */
+    language?: SpeechLanguage;
+    /** Only this part of the file. */
+    startSec?: number;
+    endSec?: number;
+    /** The folder with the model's files, ending in "/". */
+    modelUrl: string;
+};
+
+export type SpeechResult = { language: string; durationSec: number; sentences: TranscriptSentence[] };
+
+/** `unreadable`: the browser can't open the file. `no_sound`: it has no sound track. `download`: the model couldn't be fetched. */
+export type SpeechErrorCode = "unreadable" | "no_sound" | "download" | "failed";
+
+export type SpeechEvent =
+    /** The speech model on its way, the first time only. */
+    | { type: "download"; loaded: number; total: number }
+    | { type: "prepare" }
+    /** `sentences`: everything written so far, from the start. */
+    | { type: "progress"; progress: number; language: string; sentences: TranscriptSentence[] }
+    | { type: "done"; result: SpeechResult }
+    | { type: "error"; code: SpeechErrorCode; message: string };
+
+export class SpeechError extends Error {
+    constructor(readonly code: SpeechErrorCode, message: string) {
+        super(message);
+        this.name = "SpeechError";
+    }
+}

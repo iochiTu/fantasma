@@ -86,7 +86,7 @@ const sharedImports = {
 };
 
 export default [{
-    files: ["apps/{api,admin,mobile}/src/**/*.{ts,tsx}", "apps/mobile/render-host/**/*.ts", "apps/local-agent/{src,host}/**/*.ts", "apps/web/src/cloud/**/*.{ts,tsx}", "packages/story-render/src/**/*.ts"],
+    files: ["apps/{api,admin,mobile}/src/**/*.{ts,tsx}", "apps/mobile/render-host/**/*.ts", "apps/local-agent/{src,host}/**/*.ts", "apps/web/src/cloud/**/*.{ts,tsx}", "packages/story-render/src/**/*.ts", "packages/transcribe/{src,page}/**/*.ts"],
     languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { "react-hooks": hooks },
     rules: {

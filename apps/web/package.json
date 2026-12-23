@@ -16,6 +16,7 @@
     "@fantasmai/contracts": "workspace:*",
     "@fantasmai/i18n": "workspace:*",
     "@fantasmai/story-render": "workspace:*",
+    "@fantasmai/transcribe": "workspace:*",
     "@infinite-canvas/plugin-sdk": "workspace:*",
     "@infinite-canvas/shared": "workspace:*",
     "@infinite-canvas/workbench": "workspace:*",

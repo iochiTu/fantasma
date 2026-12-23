@@ -12,6 +12,7 @@ The local agent is a small program your assistant starts on your computer. It us
 | Use your files | `add_local_files`, `list_local_media`, `remove_local_media` |
 | Get videos from the internet | `find_free_videos`, `download_media` |
 | Look at the footage | `view_local_media` |
+| Write down what is said, with times | `transcribe_media`, `read_transcript` |
 | Draw clips with code, or join rendered frames | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | Make the video: trims, captions, subtitle files, voices, music, crossfades | `render_local_video`, `get_local_job`, `cancel_local_job` |
 | Use AI media from your account (needs a key) | `save_to_computer`, `render_local_story`, `upload_local_file` |
@@ -69,11 +70,22 @@ Your agent can draw part of a video, or all of it, with code: animated titles, c
 - **Limits:** a clip made with code has no sound of its own, so the agent adds voices and music when it joins the video. Install Blender, Remotion and similar tools yourself; their own licences apply.
 - **Safety:** pages run in a separate, empty browser. They can load public files but nothing else on your computer or network. Still, only run code you or your agent wrote.
 
+## Turn speech into text
+
+Ask, for example: *Transcribe the interview in my Videos folder and list its three main points.* The agent writes down what is said, sentence by sentence, and can summarize it, find the best moments or use it as captions. It also saves the text as a subtitle file (.srt) and a text file (.txt).
+
+- **It is free and private:** your computer does the work. The video isn't uploaded, but the assistant reads the text.
+- **Two levels:** the faster one suits clear English. For other languages, names or noise, ask for the more accurate one, which takes two to three times as long.
+- **The first time,** it downloads the speech model: about 95 MB, or 270 MB for the more accurate one.
+- **Check the result:** speech recognition mishears names, and may invent words over music.
+
+Without an assistant, open <UI k="cloud.transcripts.title" /> in the web app and choose a video. You can correct each sentence there, copy the text, or save it as subtitles.
+
 ## Good to know
 
 - Finished videos and downloads are saved in the `Fantasmai` folder in your home folder.
 - The assistant sees still frames of a video when it looks at it. Those frames go to the assistant you use.
-- It can't hear speech. Give it a subtitle file (.srt or .vtt), or tell it what is said.
+- It hears speech only by transcribing it, and it doesn't notice music or sounds. You can also give it a subtitle file (.srt or .vtt).
 - Downloads need a direct link to a file. A YouTube or TikTok page isn't one. Only use videos you may use, and give the credit the agent lists.
 - A finished video can be up to 300 seconds, in 720p or 1080p.
 - Windows and macOS work. Chrome on Linux usually can't make the sound track.

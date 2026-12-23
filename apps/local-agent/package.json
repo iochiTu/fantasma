@@ -16,6 +16,7 @@
   "dependencies": {
     "@fantasmai/contracts": "workspace:*",
     "@fantasmai/story-render": "workspace:*",
+    "@fantasmai/transcribe": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^3.25.76"
   },

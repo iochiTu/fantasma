@@ -2644,6 +2644,61 @@
       "failed_other": "Não foi possível excluir {{count}} arquivos. {{reason}}",
       "notice": "A partir de {{date}}, seus arquivos na nuvem custariam {{credits}} por mês.",
       "noticeAction": "Ver arquivos"
+    },
+    "transcripts": {
+      "title": "Transcrições",
+      "subtitle": "Transforme o que é dito em um vídeo ou gravação em texto, frase por frase.",
+      "new": "Nova transcrição",
+      "yours": "Suas transcrições",
+      "notFound": "Esta transcrição não está neste navegador. Ela pode ter sido excluída.",
+      "drop": "Solte aqui um arquivo de vídeo ou áudio",
+      "choose": "Escolher um arquivo",
+      "fromAssets": "Escolher dos Recursos",
+      "private": "Grátis. Seu computador faz o trabalho, e o arquivo não é enviado.",
+      "language": "Idioma falado",
+      "detect": "Detectar automaticamente",
+      "quality": "Precisão",
+      "qualities": {
+        "fast": "Mais rápida",
+        "accurate": "Mais precisa"
+      },
+      "qualityHints": {
+        "fast": "Boa para inglês falado com clareza e vídeos longos.",
+        "accurate": "Melhor com nomes, sotaques, ruído e idiomas além do inglês. Leva pelo menos o dobro do tempo."
+      },
+      "modelSize": "Na primeira vez, baixa {{size}} do Hugging Face.",
+      "mediaOnly": "Escolha um vídeo ou um áudio.",
+      "untitled": "Sem título",
+      "preparing": "Preparando…",
+      "downloading": "Baixando o modelo de fala, só na primeira vez: {{percent}}",
+      "writing": "Escrevendo o que é dito: {{percent}}",
+      "left": "faltam cerca de {{time}}",
+      "stop": "Parar",
+      "keepOpen": "Mantenha esta aba aberta. Enquanto isso, você pode usar o resto do app.",
+      "ready": "A transcrição de {{name}} está pronta.",
+      "sentences_one": "{{count}} frase",
+      "sentences_many": "{{count}} de frases",
+      "sentences_other": "{{count}} frases",
+      "times": "Incluir tempos",
+      "text": "Texto",
+      "subtitles": "Legendas (SRT)",
+      "copied": "Transcrição copiada",
+      "saveFailed": "Não funcionou. Tente de novo.",
+      "stoppedAt": "Você parou em {{time}}, então o resto não está aqui.",
+      "deleteTitle": "Excluir esta transcrição?",
+      "deleteBody": "O texto de {{name}} será excluído deste navegador. O vídeo continua onde está.",
+      "edit": "Editar esta frase",
+      "playFrom": "Reproduzir a partir de {{time}}",
+      "chooseAgain": "Escolha o arquivo para reproduzir aqui",
+      "notStored": "Só o texto fica neste navegador, não o arquivo.",
+      "check": "O reconhecimento de fala erra, principalmente com nomes, música e pessoas falando ao mesmo tempo. Clique em uma frase para corrigir.",
+      "errors": {
+        "unreadable": "Este navegador não consegue ler o som de {{name}}. Salve como MP4 ou MP3 e tente de novo.",
+        "no_sound": "{{name}} não tem som.",
+        "download": "Não foi possível baixar o modelo de fala. Verifique a conexão e o espaço livre em disco e tente de novo.",
+        "failed": "Não foi possível transcrever {{name}}. Feche outras abas ou programas para liberar memória e tente de novo.",
+        "empty": "Nenhuma fala foi encontrada em {{name}}."
+      }
     }
   },
   "agent": {
