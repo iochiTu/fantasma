@@ -233,7 +233,8 @@
       "purchase_refund": "Compra reembolsada",
       "adjustment": "Ajuste da equipe",
       "referral_bonus": "Bônus de convite",
-      "referral_reward": "Recompensa de convite"
+      "referral_reward": "Recompensa de convite",
+      "storage": "Armazenamento na nuvem"
     },
     "usage": "Uso total",
     "usageFields": {

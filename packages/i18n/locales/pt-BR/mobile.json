@@ -542,7 +542,8 @@
           "prompt": "Conecte-se ao Fantasmai MCP ({{mcpUrl}}). Faça um vídeo promocional vertical 9:16 de 15 segundos destacando uma luminária de mesa inteligente transformando um ambiente aconchegante. Gere as cenas, adicione narração amigável e legendas limpas, renderize no servidor para MP4 e compartilhe o link para baixar e o texto da publicação."
         }
       }
-    }
+    },
+    "openLibrary": "Abrir a Biblioteca"
   },
   "deleteAccount": {
     "title": "Excluir conta",

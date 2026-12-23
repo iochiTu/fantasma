@@ -22,5 +22,6 @@
   "PAYMENTS_UNAVAILABLE": "Buying credits isn't available right now. Please try again later.",
   "NOT_IMPLEMENTED": "This feature isn't available yet.",
   "INTERNAL": "Something went wrong on our side. Please try again.",
-  "NETWORK": "Network error. Check your connection and try again."
+  "NETWORK": "Network error. Check your connection and try again.",
+  "STORAGE_NEEDS_CREDITS": "Files past the free storage amount need credits, and you have none left. Buy credits or delete some files."
 }

@@ -21,7 +21,7 @@ export const LEGAL_DETAILS = {
     email: "support@fantasmai.com",
     minAge: 13,
     /** ISO date shown as "Last updated". */
-    updated: "2026-12-15",
+    updated: "2026-12-23",
 } as const;
 
 /**

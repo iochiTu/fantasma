@@ -379,6 +379,9 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         });
     });
 
+    /** What the account keeps on the server, its limit, and what that costs (storage-billing.ts). */
+    app.get("/v1/storage", async (c) => c.json(await services.storage.status(c.get("user").id)));
+
     // ── Referrals ────────────────────────────────────────────────────────────
 
     /** Accounts created at or before this can no longer redeem a code. */

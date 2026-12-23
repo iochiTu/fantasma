@@ -68,7 +68,8 @@
       "purchase_refund": "購入の返金",
       "adjustment": "アカウントの調整",
       "referral_bonus": "招待特典",
-      "referral_reward": "紹介報酬"
+      "referral_reward": "紹介報酬",
+      "storage": "クラウドストレージ"
     },
     "purchaseStatus": {
       "pending": "処理中",
@@ -177,5 +178,21 @@
       "drama": "ドラマ",
       "lifestyle": "暮らし"
     }
+  },
+  "storage": {
+    "title": "クラウドストレージ",
+    "used": "{{limit}} 中 {{used}} を使用",
+    "size": {
+      "gb": "{{value}} GB",
+      "mb": "{{value}} MB"
+    },
+    "what": "アカウントに保存されているファイルです。アップロードしたものや、スマートフォンとエージェントが作ったものが含まれます。お使いの端末にあるファイルは含まれません。",
+    "price": "{{free}} まで無料です。それを超えると、1 GB につき月 {{credits}}かかります。",
+    "starts": "{{date}} から、{{free}} までは引き続き無料で、それを超えると 1 GB につき月 {{credits}}かかります。",
+    "monthly": "保存中のファイルの費用は月 {{credits}}です。",
+    "monthlyFuture": "現在のファイルの場合、費用は月 {{credits}}になります。",
+    "within": "ファイルは無料の範囲内です。",
+    "nextCharge": "次回の請求日は {{date}} です（現時点で {{credits}}）。",
+    "noCredits": "クレジットがなくなってもファイルは残りますが、無料の範囲を超えて追加することはできません。"
   }
 }

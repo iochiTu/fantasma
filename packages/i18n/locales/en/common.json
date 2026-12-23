@@ -70,7 +70,8 @@
       "purchase_refund": "Purchase refund",
       "adjustment": "Account adjustment",
       "referral_bonus": "Invite bonus",
-      "referral_reward": "Referral reward"
+      "referral_reward": "Referral reward",
+      "storage": "Cloud storage"
     },
     "purchaseStatus": {
       "pending": "Pending",
@@ -182,5 +183,21 @@
       "drama": "Drama",
       "lifestyle": "Lifestyle"
     }
+  },
+  "storage": {
+    "title": "Cloud storage",
+    "used": "{{used}} of {{limit}} used",
+    "size": {
+      "gb": "{{value}} GB",
+      "mb": "{{value}} MB"
+    },
+    "what": "Files kept in your account: uploads, and what your phone and agents made. Files on your own devices don't count.",
+    "price": "The first {{free}} is free. Each GB after that costs {{credits}} a month.",
+    "starts": "From {{date}}, the first {{free}} stays free and each GB after that costs {{credits}} a month.",
+    "monthly": "Your files cost {{credits}} a month.",
+    "monthlyFuture": "The files you have now would cost {{credits}} a month.",
+    "within": "Your files are within the free amount.",
+    "nextCharge": "Next charge on {{date}}: {{credits}} so far.",
+    "noCredits": "If you run out of credits, your files stay, but you can't add more past the free amount."
   }
 }

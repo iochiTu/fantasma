@@ -2620,6 +2620,24 @@
         "moreFilters": "{{count}} more",
         "fewerFilters": "Fewer"
       }
+    },
+    "files": {
+      "manage": "Cloud storage…",
+      "load": "Couldn't load your files.",
+      "empty": "No files are kept in your account.",
+      "more": "Show more",
+      "select": "Select {{name}}",
+      "selected_one": "{{count}} file selected ({{size}})",
+      "selected_other": "{{count}} files selected ({{size}})",
+      "delete": "Delete selected",
+      "confirm_one": "Delete {{count}} file for good? It also disappears from your phone's Library and from phone stories that use it.",
+      "confirm_other": "Delete {{count}} files for good? They also disappear from your phone's Library and from phone stories that use them.",
+      "deleted_one": "{{count}} file deleted.",
+      "deleted_other": "{{count}} files deleted.",
+      "failed_one": "{{count}} file couldn't be deleted. {{reason}}",
+      "failed_other": "{{count}} files couldn't be deleted. {{reason}}",
+      "notice": "From {{date}}, your cloud files would cost {{credits}} a month.",
+      "noticeAction": "See files"
     }
   },
   "agent": {

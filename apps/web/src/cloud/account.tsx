@@ -4,7 +4,7 @@ import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@infinite-canvas/plugin-sdk/ui/dialog";
 import { Bot, CircleAlert, Cloud, CloudOff, Coins, CreditCard, FileText, Gift, HardDrive, KeyRound, LogOut, Settings2, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { applicationActionClassName } from "@workbench/components/layout/builtin-application-actions";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
@@ -16,6 +16,7 @@ import { useThemeStore } from "@workbench/stores/use-theme-store";
 import { ActiveJobsIndicator } from "./active-jobs";
 import { GlobalAgentsDialog, openAgentsDialog } from "./agents";
 import { BackupDialog } from "./backup";
+import { CloudFilesDialog, announceStoragePrice, refreshStorage, sizeText, useStorageStatus } from "./cloud-files";
 import { legalUrl } from "./config";
 import { BuyCreditsDialog, openBuyCredits } from "./billing";
 import { refreshCredits, useCredits } from "./credits";
@@ -42,12 +43,15 @@ function AccountMenu({ email, onSignOut, onDeleted, style }: { email: string; on
     const [signingOut, setSigningOut] = useState(false);
     const [inviting, setInviting] = useState(false);
     const [backingUp, setBackingUp] = useState(false);
+    const cloudStorage = useStorageStatus();
+    const [filesOpen, setFilesOpen] = useState(false);
+    useEffect(() => { void announceStoragePrice(() => setFilesOpen(true)); }, []);
     const [deletingCopy, setDeletingCopy] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const title = t("cloud.account.menu");
     const atRisk = storage.persisted === false;
     return <>
-    <DropdownMenu.Root onOpenChange={(open) => { if (open) { void refreshCredits(); setOpened((value) => value + 1); } }}>
+    <DropdownMenu.Root onOpenChange={(open) => { if (open) { void refreshCredits(); void refreshStorage(); setOpened((value) => value + 1); } }}>
         <DropdownMenu.Trigger asChild>
             <button type="button" className={`${applicationActionClassName} relative`} style={style} aria-label={title} title={title}>
                 <UserRound className="size-4" />
@@ -84,6 +88,10 @@ function AccountMenu({ email, onSignOut, onDeleted, style }: { email: string; on
                 <DropdownMenu.Item className={`${itemClass} ${atRisk ? "font-medium text-amber-700 dark:text-amber-400" : ""}`} onSelect={() => setBackingUp(true)}>
                     <HardDrive className="size-4" aria-hidden />{t("cloud.account.backup")}
                 </DropdownMenu.Item>
+                <DropdownMenu.Item className={itemClass} onSelect={() => setFilesOpen(true)}>
+                    <Cloud className="size-4" aria-hidden />{t("cloud.files.manage")}
+                    {cloudStorage ? <span className="ml-auto text-xs text-muted-foreground">{sizeText(cloudStorage.usedBytes)}</span> : null}
+                </DropdownMenu.Item>
                 {cloudCopy.bytes ? (
                     <DropdownMenu.Item className={itemClass} disabled={cloudCopy.pulling} onSelect={() => setDeletingCopy(true)}>
                         <CloudOff className="size-4" aria-hidden />{t("cloud.account.deleteCloudCopy")}
@@ -116,6 +124,7 @@ function AccountMenu({ email, onSignOut, onDeleted, style }: { email: string; on
     <ReferralDialog open={inviting} onOpenChange={setInviting} />
     <GlobalAgentsDialog />
     <BackupDialog open={backingUp} onOpenChange={setBackingUp} />
+    <CloudFilesDialog open={filesOpen} onOpenChange={setFilesOpen} />
     <DeleteCloudCopyDialog open={deletingCopy} onOpenChange={setDeletingCopy} bytes={cloudCopy.bytes ?? 0} />
     <DeleteAccountDialog open={deleting} onOpenChange={setDeleting} email={email} onDeleted={onDeleted} />
     <BuyCreditsDialog />

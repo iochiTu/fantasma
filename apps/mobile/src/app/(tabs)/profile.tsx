@@ -9,6 +9,7 @@ import { signOut, useAuth } from "../../auth";
 import { AgentPromptsCard, useMcpUrl } from "../../components/agentPrompts";
 import { NotificationsCard } from "../../components/notifications";
 import { ReferralCard } from "../../components/referral";
+import { StorageCard } from "../../components/storage";
 import { Card, PrimaryButton, Screen, SectionLabel, TextButton } from "../../components/ui";
 import { setLocalePreference, useLocalePreference } from "../../i18n";
 import { restorePurchases, storeAvailable, storeName, syncPurchaseIdentity } from "../../purchases";
@@ -72,6 +73,7 @@ export default function ProfileScreen() {
         </Card> : null}
 
         {auth.status === "signedIn" ? <>
+            <StorageCard />
             <ReferralCard />
             <NotificationsCard account={auth.userId} />
             {mcpUrl ? <>

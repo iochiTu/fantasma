@@ -29,6 +29,7 @@ onAccountChange(() => queryClient.removeQueries({ predicate: (query) => query.qu
 export const queryKeys = {
     models: ["models"] as const,
     me: ["me"] as const,
+    storage: ["storage"] as const,
     feed: ["feed"] as const,
     referral: ["referral"] as const,
     activeJobs: ["activeJobs"] as const,
@@ -51,6 +52,10 @@ function useSignedIn() {
 
 export function useMe() {
     return useQuery({ queryKey: queryKeys.me, queryFn: api.me, enabled: useSignedIn() });
+}
+
+export function useStorage() {
+    return useQuery({ queryKey: queryKeys.storage, queryFn: api.storage, enabled: useSignedIn() });
 }
 
 export function useFeed() {
@@ -130,6 +135,7 @@ export function useJobs(ids: string[]): Map<string, GenerationJob> {
         if (!finished) return;
         void queryClient.invalidateQueries({ queryKey: queryKeys.me });
         void queryClient.invalidateQueries({ queryKey: queryKeys.assets });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.storage });
     }, [finished]);
     return jobs;
 }
@@ -162,6 +168,7 @@ export function useGeneration() {
         if (!finished) return;
         void queryClient.invalidateQueries({ queryKey: queryKeys.me });
         void queryClient.invalidateQueries({ queryKey: queryKeys.assets });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.storage });
     }, [finished]);
     const failure = start.error ? errorCode(start.error) : lookup.error ? errorCode(lookup.error)
         : job?.status === "failed" ? job.errorCode ?? "PROVIDER_FAILED"
@@ -260,6 +267,7 @@ export function useStory(id: string) {
         if (wasRunning.current && !running) {
             void queryClient.invalidateQueries({ queryKey: queryKeys.me });
             void queryClient.invalidateQueries({ queryKey: queryKeys.assets });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.storage });
         }
         wasRunning.current = running;
     }, [running]);

@@ -1,5 +1,5 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import { BROWSER_RENDER_PROVIDER, REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, RENDER_MODEL_ID, shotVoice, shotVoiceLine, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type RenderResolution, type PurchaseStatus, type ReportReason, type ShortBatch, type ShortBatchClipStatus, type ShortBatchStatus, type ShotTransition, type StoryBatch, type StoryBatchKind, type StoryBatchStatus, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
+import { BROWSER_RENDER_PROVIDER, REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, RENDER_MODEL_ID, shotVoice, shotVoiceLine, storageCredits, type ApiErrorCode, type AssetKind, type CharacterFields, type LocationFields, type CreditBalance, type CreditEntry, type CreditReason, type GenerationRequest, type GenerationStatus, type JobKind, type RenderRequest, type RenderResolution, type PurchaseStatus, type ReportReason, type ShortBatch, type ShortBatchClipStatus, type ShortBatchStatus, type ShotTransition, type StoryBatch, type StoryBatchKind, type StoryBatchStatus, type StoryRecord, type StorySummary } from "@fantasmai/contracts";
 import type { Locale } from "@fantasmai/i18n";
 import type { StaffRole } from "@fantasmai/contracts";
 import type { Database, Row, Sql } from "./db";
@@ -694,7 +694,7 @@ export class Store {
                 UNION SELECT thumbnail_key AS storage_key FROM assets WHERE user_id = $1 AND thumbnail_key IS NOT NULL
                 UNION SELECT storage_key FROM sync_objects WHERE user_id = $1`, userId);
             await this.run(tx, "DELETE FROM job_tasks WHERE job_id IN (SELECT id FROM jobs WHERE user_id = $1)", userId);
-            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "render_devices", "story_batches", "short_batches", "stories", "text_requests"]) {
+            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "render_devices", "story_batches", "short_batches", "stories", "text_requests", "storage_meters"]) {
                 await this.run(tx, `DELETE FROM ${table} WHERE user_id = $1`, userId);
             }
             await this.run(tx, "DELETE FROM purchases WHERE user_id = $1 AND status NOT IN ('paid', 'refunded')", userId);
@@ -1006,6 +1006,70 @@ export class Store {
     async assetUsageBytes(userId: string): Promise<number> {
         const row = await this.one(this.db, "SELECT COALESCE(SUM(bytes), 0) AS total FROM assets WHERE user_id = $1", userId);
         return Number(row?.total ?? 0);
+    }
+
+    // ── Storage credits (storage-billing.ts) ─────────────────────────────────
+
+    /** Bytes of the files the account keeps: not temporary ones, which their client deletes and nobody pays for. */
+    async keptBytes(userId: string): Promise<number> {
+        const row = await this.one(this.db, "SELECT COALESCE(SUM(bytes), 0) AS total FROM assets WHERE user_id = $1 AND expires_at IS NULL", userId);
+        return Number(row?.total ?? 0);
+    }
+
+    async storageMeter(userId: string): Promise<{ microCredits: number; periodStart: number } | undefined> {
+        const row = await this.one(this.db, "SELECT micro_credits, period_start FROM storage_meters WHERE user_id = $1", userId);
+        return row ? { microCredits: Number(row.micro_credits), periodStart: Date.parse(time(row.period_start)) } : undefined;
+    }
+
+    /** Accounts to count now: past the free amount, or with something still to charge, and not counted for `everyMs`. Suspended ones can't delete files, so they aren't charged. */
+    async storageMetersDue(freeBytes: number, everyMs: number): Promise<string[]> {
+        const rows = await this.all(this.db, `SELECT u.id FROM users u
+            LEFT JOIN storage_meters m ON m.user_id = u.id
+            LEFT JOIN (SELECT user_id FROM assets WHERE expires_at IS NULL GROUP BY user_id HAVING SUM(bytes) > $1) a ON a.user_id = u.id
+            WHERE u.deleted_at IS NULL AND u.suspended_at IS NULL AND (a.user_id IS NOT NULL OR m.micro_credits > 0)
+                AND (m.user_id IS NULL OR m.metered_until <= $2)
+            ORDER BY u.id`, freeBytes, iso(this.now() - everyMs));
+        return rows.map((row) => String(row.id));
+    }
+
+    /**
+     * Adds what one account's files cost since they were last counted and, once its 30 days are over, charges the whole
+     * credits (returned), at most what it has available. An account not counted for over two days (new to this, back under
+     * the free amount, suspended) starts from now, so a gap is never charged for.
+     */
+    async meterStorage(userId: string, { freeBytes, creditsPerGbMonth, startsAt, everyMs, monthMs }: { freeBytes: number; creditsPerGbMonth: number; startsAt: number; everyMs: number; monthMs: number }): Promise<number> {
+        return this.db.transaction(async (tx) => {
+            await this.lockUser(tx, userId);
+            const now = this.now();
+            const meter = await this.one(tx, "SELECT * FROM storage_meters WHERE user_id = $1", userId);
+            if (!meter) {
+                await this.run(tx, "INSERT INTO storage_meters (user_id, metered_until, period_start) VALUES ($1, $2, $2)", userId, iso(now));
+                return 0;
+            }
+            const until = Date.parse(time(meter.metered_until));
+            // Another server counted it since it was listed.
+            if (now - until < everyMs) return 0;
+            const from = now - until > 2 * everyMs ? now : Math.max(until, startsAt);
+            const row = (await this.one(tx, `SELECT COALESCE(SUM(bytes), 0) AS used,
+                COALESCE(SUM(bytes * EXTRACT(EPOCH FROM ($2::timestamptz - GREATEST(created_at, $3::timestamptz)))), 0) AS byte_seconds
+                FROM assets WHERE user_id = $1 AND expires_at IS NULL AND created_at < $2::timestamptz`, userId, iso(now), iso(from)))!;
+            // The average number of bytes kept over that time: a file saved halfway through counts half.
+            const elapsed = now - from;
+            const average = elapsed > 0 ? Number(row.byte_seconds) / (elapsed / 1000) : 0;
+            const added = Math.round(storageCredits(average, { freeBytes, creditsPerGbMonth }) * (elapsed / monthMs) * 1e6);
+            const micro = Number(meter.micro_credits) + added;
+            if (now - Date.parse(time(meter.period_start)) < monthMs) {
+                await this.run(tx, "UPDATE storage_meters SET metered_until = $2, micro_credits = $3 WHERE user_id = $1", userId, iso(now), micro);
+                return 0;
+            }
+            const due = Math.floor(micro / 1e6);
+            const credits = Math.min(due, Math.max(0, (await this.balanceOf(tx, userId)).available));
+            if (credits > 0) await this.addEntry(tx, userId, -credits, "storage");
+            // The fraction goes to the next 30 days, unless the account no longer keeps more than the free amount.
+            if (Number(row.used) > freeBytes) await this.run(tx, "UPDATE storage_meters SET metered_until = $2, period_start = $2, micro_credits = $3 WHERE user_id = $1", userId, iso(now), micro - due * 1e6);
+            else await this.run(tx, "DELETE FROM storage_meters WHERE user_id = $1", userId);
+            return credits;
+        });
     }
 
     /** The user's purchases created since `since` (ms), newest first. */

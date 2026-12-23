@@ -542,7 +542,8 @@
           "prompt": "Conéctate a Fantasmai MCP ({{mcpUrl}}). Crea un video promocional vertical 9:16 de 15 segundos mostrando una lámpara de escritorio inteligente iluminando un espacio acogedor. Genera las tomas, añade locución amigable y subtítulos limpios, renderiza en el servidor a MP4 y comparte el enlace de descarga y el texto del post."
         }
       }
-    }
+    },
+    "openLibrary": "Abrir la Biblioteca"
   },
   "deleteAccount": {
     "title": "Eliminar cuenta",

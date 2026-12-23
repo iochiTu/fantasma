@@ -233,7 +233,8 @@
       "purchase_refund": "Purchase refunded",
       "adjustment": "Staff adjustment",
       "referral_bonus": "Invite bonus",
-      "referral_reward": "Invite reward"
+      "referral_reward": "Invite reward",
+      "storage": "Cloud storage"
     },
     "usage": "Usage, all time",
     "usageFields": {

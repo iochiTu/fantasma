@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { MCP_PATH, assetResponseSchema, type Asset, type StoryRecord } from "@fantasmai/contracts";
+import { MCP_PATH, assetResponseSchema, storageStatusSchema, type Asset, type StorageStatus, type StoryRecord } from "@fantasmai/contracts";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
@@ -73,6 +73,11 @@ export class Cloud {
 
     async story(id: string): Promise<StoryRecord> {
         return (await this.rest(`/v1/stories/${encodeURIComponent(id)}`) as { story: StoryRecord }).story;
+    }
+
+    /** What the account keeps and what that costs; undefined when the server is older than this. */
+    async storage(): Promise<StorageStatus | undefined> {
+        return storageStatusSchema.parse(await this.rest("/v1/storage"));
     }
 
     async upload(path: string, contentType: string): Promise<Asset> {

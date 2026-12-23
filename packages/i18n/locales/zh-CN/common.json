@@ -68,7 +68,8 @@
       "purchase_refund": "充值退款扣回",
       "adjustment": "账户积分调整",
       "referral_bonus": "受邀奖励积分",
-      "referral_reward": "邀请好友奖励"
+      "referral_reward": "邀请好友奖励",
+      "storage": "云端存储"
     },
     "purchaseStatus": {
       "pending": "处理中",
@@ -177,5 +178,21 @@
       "drama": "剧情",
       "lifestyle": "生活"
     }
+  },
+  "storage": {
+    "title": "云端存储",
+    "used": "已用 {{used}}，共 {{limit}}",
+    "size": {
+      "gb": "{{value}} GB",
+      "mb": "{{value}} MB"
+    },
+    "what": "保存在账号中的文件：你上传的，以及手机和智能体生成的。你自己设备上的文件不计算在内。",
+    "price": "前 {{free}} 免费，超出部分每 GB 每月 {{credits}}。",
+    "starts": "从 {{date}} 起，前 {{free}} 仍然免费，超出部分每 GB 每月 {{credits}}。",
+    "monthly": "你的文件每月花费 {{credits}}。",
+    "monthlyFuture": "按你现在的文件计算，每月将花费 {{credits}}。",
+    "within": "你的文件在免费额度内。",
+    "nextCharge": "下次扣费：{{date}}，目前累计 {{credits}}。",
+    "noCredits": "积分用完后，文件会保留，但不能再添加超出免费额度的文件。"
   }
 }
