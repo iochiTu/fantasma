@@ -1,0 +1,29 @@
+{
+  "name": "@fantasmai/local-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fantasmai's MCP server for the user's own computer: local and downloaded videos, captions and renders in the computer's Chrome or Edge, plus the cloud tools with an API key",
+  "exports": {
+    "./plan": "./src/plan.ts"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:browser": "node build.mjs && node --import tsx --test tests/browser/*.test.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p host"
+  },
+  "dependencies": {
+    "@fantasmai/contracts": "workspace:*",
+    "@fantasmai/story-render": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.19.0",
+    "typescript": "^5",
+    "vite": "^7.3.0"
+  }
+}

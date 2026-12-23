@@ -1,0 +1,110 @@
+import { createWriteStream } from "node:fs";
+import { rename, rm, stat } from "node:fs/promises";
+import http from "node:http";
+import https from "node:https";
+import { isIP } from "node:net";
+import { basename, extname } from "node:path";
+import { pipeline } from "node:stream/promises";
+import { Transform } from "node:stream";
+import { isBlockedAddress, safeLookup } from "../../api/src/public-address";
+import { MAX_FILE_BYTES, UserError, safeName, sniffFile, type Library } from "./library";
+
+const MAX_REDIRECTS = 5;
+/** Gives up when nothing arrives for this long. */
+const STALL_MS = 30_000;
+export const USER_AGENT = "FantasmaiLocal/1.0";
+
+const PAGE_REFUSED = "That link opens a web page, not a file. Use a direct link to the video, image or sound file. If the site offers a download and the user may use it, save the file with your own tools or ask the user to, then call add_local_files.";
+
+function checked(input: string | URL, base?: URL): URL {
+    let url: URL;
+    try {
+        url = new URL(input, base);
+    } catch {
+        throw new UserError("That isn't a valid link.");
+    }
+    if (url.protocol !== "https:" && url.protocol !== "http:") throw new UserError("Only http and https links can be downloaded. For a file on this computer, use add_local_files.");
+    if (url.username || url.password) throw new UserError("Links with a password in them can't be used.");
+    const host = url.hostname.replace(/^\[|\]$/g, "");
+    if (isIP(host) && isBlockedAddress(host)) throw new UserError("That link points into a private network, so it can't be used.");
+    return url;
+}
+
+function request(url: URL, signal: AbortSignal, trusted: boolean): Promise<http.IncomingMessage> {
+    return new Promise((resolve, reject) => {
+        const client = url.protocol === "https:" ? https : http;
+        const req = client.get(url, { signal, ...(trusted ? {} : { lookup: safeLookup }), headers: { "User-Agent": USER_AGENT, Accept: "video/*, audio/*, image/*, text/vtt, */*;q=0.5" } }, resolve);
+        req.setTimeout(STALL_MS, () => req.destroy(new Error("stalled")));
+        req.on("error", (error: Error & { code?: string }) => {
+            if (signal.aborted) reject(signal.reason);
+            else if (error.code === "EBLOCKED") reject(new UserError("That link points into a private network, so it can't be used."));
+            else reject(new UserError(`${url.hostname} couldn't be reached (${error.code ?? error.message}).`));
+        });
+    });
+}
+
+function nameFrom(url: URL, response: http.IncomingMessage): string {
+    const header = response.headers["content-disposition"] ?? "";
+    const given = /filename\*=(?:UTF-8|utf-8)''([^;]+)/.exec(header)?.[1] ?? /filename="?([^";]+)"?/.exec(header)?.[1] ?? url.pathname.split("/").pop() ?? "";
+    let name = given;
+    try { name = decodeURIComponent(given); } catch { /* keep it as it is */ }
+    return safeName(basename(name, extname(name)), "download");
+}
+
+/**
+ * Saves a public link's file in the downloads folder: public addresses only (checked again on every redirect, and in
+ * the connection's own DNS lookup), media files only (by their bytes), at most MAX_FILE_BYTES. `trusted`: a link our own
+ * API gave, which may be on this computer in development.
+ */
+export async function downloadFile(library: Library, link: string, { signal, name, trusted = false, onProgress }: {
+    signal: AbortSignal; name?: string; trusted?: boolean; onProgress?: (progress: number) => void;
+}): Promise<string> {
+    let url = trusted ? new URL(link) : checked(link);
+    let response: http.IncomingMessage;
+    for (let hop = 0; ; hop++) {
+        response = await request(url, signal, trusted);
+        const status = response.statusCode ?? 0;
+        if (status >= 300 && status < 400 && response.headers.location) {
+            response.destroy();
+            if (hop >= MAX_REDIRECTS) throw new UserError("That link redirects too many times.");
+            url = trusted ? new URL(response.headers.location, url) : checked(response.headers.location, url);
+            continue;
+        }
+        if (status !== 200) {
+            response.destroy();
+            throw new UserError(`${url.hostname} answered with error ${status}${status === 401 || status === 403 ? ": it doesn't allow this download" : ""}.`);
+        }
+        break;
+    }
+    if (/^(text\/html|application\/xhtml)/i.test(response.headers["content-type"] ?? "")) {
+        response.destroy();
+        throw new UserError(PAGE_REFUSED);
+    }
+    const total = Number(response.headers["content-length"]) || 0;
+    if (total > MAX_FILE_BYTES) {
+        response.destroy();
+        throw new UserError("That file is larger than 2 GB.");
+    }
+    const temporary = await library.freePath(library.downloads, `partial-${process.pid}-${Date.now()}`, "part");
+    let received = 0;
+    const count = new Transform({
+        transform(chunk: Buffer, _encoding, done) {
+            received += chunk.length;
+            if (received > MAX_FILE_BYTES) return done(new UserError("That file is larger than 2 GB."));
+            if (total) onProgress?.(received / total);
+            done(null, chunk);
+        },
+    });
+    try {
+        await pipeline(response, count, createWriteStream(temporary), { signal });
+        const type = await sniffFile(temporary);
+        if (!type) throw new UserError((await stat(temporary)).size ? "That link's file isn't a supported video, image, sound or subtitle file." : "That link's file is empty.");
+        const path = await library.freePath(library.downloads, name ?? nameFrom(url, response), type.extension);
+        await rename(temporary, path);
+        return path;
+    } catch (error) {
+        await rm(temporary, { force: true });
+        if (signal.aborted) throw signal.reason;
+        throw error instanceof UserError ? error : new UserError(`The download stopped (${(error as Error).message}). Try again.`);
+    }
+}

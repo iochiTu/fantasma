@@ -7,7 +7,7 @@ import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
 import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
-import { ArrowRight, Bot, Check, Copy, KeyRound, Plug, Trash2 } from "lucide-react";
+import { ArrowRight, Bot, Check, Copy, Download, KeyRound, Plug, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -26,6 +26,9 @@ import { cloudConfig } from "./config";
  */
 
 const problemText = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
+
+/** The local agent (apps/local-agent), built into the site by vite.config.ts. */
+const LOCAL_AGENT_FILE = "fantasmai-local.mjs";
 
 /** How long Renew keeps an expiring or expired key working. */
 const RENEW_DAYS = 90;
@@ -109,6 +112,9 @@ function ConnectGuide({ secret }: { secret?: string }) {
     const claudeDesktop = JSON.stringify({
         mcpServers: { fantasmai: { command: "npx", args: ["-y", "mcp-remote", mcpUrl, "--header", "Authorization:${FANTASMAI_AUTH}"], env: { FANTASMAI_AUTH: `Bearer ${key}` } } },
     }, null, 2);
+    // $HOME works in PowerShell and in macOS's and Linux's shells, and so does "--"; PowerShell drops a bare -- before an npm-installed CLI sees it. The key goes with it so the local agent also has the cloud tools.
+    const localFile = `"$HOME/Downloads/${LOCAL_AGENT_FILE}"`;
+    const localEnv = `--env FANTASMAI_API_URL=${apiUrl} --env FANTASMAI_API_KEY=${key}`;
     const cursor = JSON.stringify({ mcpServers: { fantasmai: { url: mcpUrl, headers: { Authorization: `Bearer ${key}` } } } }, null, 2);
     const curl = [
         `curl ${apiUrl}/v1/generations \\`,
@@ -119,8 +125,9 @@ function ConnectGuide({ secret }: { secret?: string }) {
         `curl "${apiUrl}/v1/generations/JOB_ID?wait=50" -H "Authorization: Bearer ${key}"`,
     ].join("\n");
     const step = "text-xs text-muted-foreground";
-    return <Tabs defaultValue="connector" className="gap-3">
+    return <Tabs defaultValue="local" className="gap-3">
         <TabsList className="flex w-full flex-wrap group-data-[orientation=horizontal]/tabs:h-auto [&>button]:h-7 [&>button]:flex-none">
+            <TabsTrigger value="local">{t("cloud.agents.connect.local.tab")}</TabsTrigger>
             <TabsTrigger value="connector">{t("cloud.agents.connect.connectorTab")}</TabsTrigger>
             <TabsTrigger value="codex">Codex</TabsTrigger>
             <TabsTrigger value="claude-code">Claude Code</TabsTrigger>
@@ -129,6 +136,22 @@ function ConnectGuide({ secret }: { secret?: string }) {
             <TabsTrigger value="chatgpt">ChatGPT</TabsTrigger>
             <TabsTrigger value="api">{t("cloud.agents.connect.apiTab")}</TabsTrigger>
         </TabsList>
+        <TabsContent value="local" className="flex flex-col gap-2">
+            <p className="text-sm">{t("cloud.agents.connect.local.intro")}</p>
+            <p className={step}>{t("cloud.agents.connect.local.download")}</p>
+            <Button asChild size="sm" className="self-start">
+                <a href={`${import.meta.env.BASE_URL}${LOCAL_AGENT_FILE}`} download={LOCAL_AGENT_FILE}><Download aria-hidden />{t("cloud.agents.connect.local.downloadAction")}</a>
+            </Button>
+            <p className={step}>{t("cloud.agents.connect.local.run")}</p>
+            <Snippet code={`claude mcp add fantasmai-local ${localEnv} "--" node ${localFile}`} label="Claude Code" />
+            <Snippet code={`codex mcp add fantasmai-local ${localEnv} "--" node ${localFile}`} label="Codex CLI" />
+            <p className={step}>{t("cloud.agents.connect.local.desktop")}</p>
+            <Snippet code={`node ${localFile} setup --api-url ${apiUrl} --api-key ${key}`} label="Claude Desktop, Cursor" />
+            <p className={step}>{t("cloud.agents.connect.local.noKey")}</p>
+            <p className={step}>{t("cloud.agents.connect.local.try")}</p>
+            <Snippet code={t("cloud.agents.connect.local.example")} label={t("cloud.agents.connect.local.try")} />
+            <p className={step}>{t("cloud.agents.connect.local.browsers")}</p>
+        </TabsContent>
         <TabsContent value="connector" className="flex flex-col gap-2">
             <p className={step}>{t("cloud.agents.connect.connector")}</p>
             <Snippet code={mcpUrl} label="MCP" />

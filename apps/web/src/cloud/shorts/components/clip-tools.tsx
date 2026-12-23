@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AssetAudio, AssetVideo } from "../../stories/media";
 import { pickOwnKeyModel, useOwnKeyStoryModels } from "../../stories/own-key";
+import { ownFootage } from "../footage";
 import { cloudShortModels, extendShortClip, isShortsOwnKey, lipSyncShortClip, problemMessage, scriptProblemMessage, visualCredits } from "../pipeline";
 import { SHOT_PROMPT_CHARS, scriptProblem, shotVoiceId } from "../script";
 import { patchShortProject, type ShortProject, type ShortProjectShot } from "../store";
@@ -19,7 +20,9 @@ type Operation = "sync" | "extend";
 
 export function ClipTools({ project, shot, busy }: ClipProps & { busy: boolean }) {
     const { t } = useTranslation("workbench");
-    return (["sync", "extend"] as const).map((operation) => <ClipDialog key={operation} project={project} shot={shot}
+    // A video that keeps its own sound already has the right lips.
+    const operations: readonly Operation[] = ownFootage(shot)?.sound ? ["extend"] : ["sync", "extend"];
+    return operations.map((operation) => <ClipDialog key={operation} project={project} shot={shot}
         operation={operation} disabled={busy} label={t(`cloud.shorts.clip.${operation}`)} />);
 }
 

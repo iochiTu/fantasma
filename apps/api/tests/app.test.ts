@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { apiErrorSchema, creditsResponseSchema, meResponseSchema, modelCatalogEntrySchema } from "@fantasmai/contracts";
+import { agentGuide, apiErrorSchema, creditsResponseSchema, meResponseSchema, modelCatalogEntrySchema } from "@fantasmai/contracts";
 import { requestLocale } from "../src/i18n.ts";
 import { setup } from "./helpers.ts";
 
@@ -55,7 +55,7 @@ test("every non-public route refuses a request without sign-in, however its path
     // Hono before 4.13.16 matched `/v1/*` middleware (the sign-in check) against some paths with an encoded line
     // terminator but still routed them (GHSA-h7mg-cq63-vhpq): a route that answers anything but 401 here is reachable without sign-in.
     const { app } = setup({ config: { admins: ["dev:admin01"] } });
-    const PUBLIC = new Set(["/v1/locales", "/v1/models", "/v1/openapi.json", "/v1/billing/webhook", "/v1/billing/store/webhook", "/v1/files/*"]);
+    const PUBLIC = new Set(["/v1/locales", "/v1/models", "/v1/openapi.json", "/v1/agent-guide", "/v1/billing/webhook", "/v1/billing/store/webhook", "/v1/files/*"]);
     const routes = app.routes.filter((route) => route.method !== "ALL" && (route.path.startsWith("/v1/") || route.path === "/mcp") && !PUBLIC.has(route.path));
     assert.ok(routes.length > 60, `only ${routes.length} routes found`);
     const fill = (path: string, value: string) => path.replace(/:[A-Za-z]+/g, value).replace(/\*/g, value);
@@ -72,6 +72,13 @@ test("every non-public route refuses a request without sign-in, however its path
         }
     }
     assert.ok(checked > 500);
+});
+
+test("the agent guide is public and is only the guide's fixed text", async () => {
+    const { app } = setup();
+    const res = await app.request("/v1/agent-guide");
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { guide: agentGuide("all") });
 });
 
 test("a new account gets its signup credits once", async () => {

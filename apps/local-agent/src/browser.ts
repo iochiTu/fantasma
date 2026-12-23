@@ -1,0 +1,150 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { access, mkdtemp, open, rm, stat } from "node:fs/promises";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import type { HostEvent, HostJob } from "./host-protocol";
+import { UserError } from "./library";
+
+/** The browser stopped answering for this long: give up. The page says it is alive every 5 s. */
+const SILENCE_MS = 90_000;
+const START_MS = 45_000;
+
+function candidates(): string[] {
+    const env = process.env;
+    if (process.platform === "win32") {
+        const roots = [env.PROGRAMFILES, env["PROGRAMFILES(X86)"], env.LOCALAPPDATA].filter((root): root is string => Boolean(root));
+        return ["Google\\Chrome\\Application\\chrome.exe", "Microsoft\\Edge\\Application\\msedge.exe"].flatMap((path) => roots.map((root) => join(root, path)));
+    }
+    if (process.platform === "darwin") {
+        return ["Google Chrome", "Microsoft Edge"].flatMap((name) => ["/Applications", join(homedir(), "Applications")].map((root) => `${root}/${name}.app/Contents/MacOS/${name}`));
+    }
+    return ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/microsoft-edge", "/usr/bin/microsoft-edge-stable", "/opt/google/chrome/chrome"];
+}
+
+/** The computer's Chrome or Edge, or the one FANTASMAI_BROWSER names. */
+export async function findBrowser(): Promise<string> {
+    const chosen = process.env.FANTASMAI_BROWSER;
+    for (const path of chosen ? [chosen] : candidates()) {
+        if (await access(path).then(() => true, () => false)) return path;
+    }
+    throw new UserError(chosen ? `There is no browser at ${chosen} (FANTASMAI_BROWSER).` : "Google Chrome or Microsoft Edge is needed on this computer to read and render videos. Install one, or set FANTASMAI_BROWSER to its full path.");
+}
+
+const running = new Set<ChildProcess>();
+/** Ends every browser this server started (when it stops). */
+export function stopBrowsers() {
+    for (const child of running) child.kill();
+}
+
+export type HostRun = {
+    page: string;
+    job: HostJob;
+    /** Where each file the job names is. */
+    paths: ReadonlyMap<string, string>;
+    /** Where a render's MP4 goes. */
+    outputPath?: string;
+    signal?: AbortSignal;
+    onEvent(event: HostEvent): void;
+};
+
+/**
+ * Does one job in the computer's browser, without a window and with an empty profile of its own (none of the user's
+ * browsing, sign-ins or extensions). The page and files are served on 127.0.0.1 under a random path, only the files the
+ * job names, and only while it runs.
+ */
+export async function runInBrowser({ page, job, paths, outputPath, signal, onEvent }: HostRun): Promise<Extract<HostEvent, { type: "done" }>> {
+    signal?.throwIfAborted();
+    const browser = await findBrowser();
+    const profile = await mkdtemp(join(tmpdir(), "fantasmai-local-"));
+    const output = outputPath ? await open(outputPath, "w") : undefined;
+    const token = randomBytes(24).toString("hex");
+    let settle!: { resolve(event: Extract<HostEvent, { type: "done" }>): void; reject(error: unknown): void };
+    const finished = new Promise<Extract<HostEvent, { type: "done" }>>((resolve, reject) => { settle = { resolve, reject }; });
+    finished.catch(() => undefined);
+
+    let timer: NodeJS.Timeout;
+    const expect = (ms: number, message: string) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => settle.reject(new UserError(message)), ms);
+    };
+    const heard = () => expect(SILENCE_MS, "The browser stopped answering while it worked. Try again, with 720p or fewer clips if it keeps happening.");
+
+    const server = http.createServer((req, res) => {
+        void (async () => {
+            const url = new URL(req.url ?? "/", "http://127.0.0.1");
+            const [, given, name, id] = url.pathname.split("/");
+            // The Host check stops a web page from reaching this through a name that resolves to 127.0.0.1.
+            if (given !== token || req.headers.host !== `127.0.0.1:${(server.address() as AddressInfo).port}`) return void res.writeHead(404).end();
+            res.setHeader("Cache-Control", "no-store");
+            heard();
+            if (req.method === "GET" && name === "") {
+                res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'self' blob: data:; script-src 'unsafe-inline' blob:; worker-src blob:" }).end(page);
+            } else if (req.method === "GET" && name === "job") {
+                res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(job));
+            } else if (req.method === "GET" && name === "file") {
+                const path = paths.get(decodeURIComponent(id ?? ""));
+                if (!path) return void res.writeHead(404).end();
+                res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": (await stat(path)).size });
+                const stream = createReadStream(path);
+                stream.on("data", heard);
+                stream.on("error", () => res.destroy());
+                stream.pipe(res);
+            } else if (req.method === "PUT" && name === "output" && output) {
+                let position = Number(url.searchParams.get("position"));
+                for await (const chunk of req as AsyncIterable<Buffer>) {
+                    await output.write(chunk, 0, chunk.length, position);
+                    position += chunk.length;
+                }
+                res.writeHead(204).end();
+            } else if (req.method === "POST" && name === "event") {
+                const chunks: Buffer[] = [];
+                for await (const chunk of req as AsyncIterable<Buffer>) chunks.push(chunk);
+                const event = JSON.parse(Buffer.concat(chunks).toString("utf8")) as HostEvent;
+                res.writeHead(204).end();
+                if (event.type === "done") settle.resolve(event);
+                else if (event.type === "error") {
+                    settle.reject(new UserError(event.code === "unsupported" ? "This computer's browser can't make MP4 videos (it needs H.264 and AAC encoding). Update Chrome or Edge; on Linux, Chrome usually can't." : `The browser couldn't finish: ${event.message}`));
+                } else onEvent(event);
+            } else res.writeHead(404).end();
+        })().catch((error: unknown) => {
+            if (!res.headersSent) res.writeHead(500);
+            res.end();
+            settle.reject(error);
+        });
+    });
+
+    const onAbort = () => settle.reject(signal!.reason);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    let child: ChildProcess | undefined;
+    try {
+        await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
+        expect(START_MS, "The browser didn't start. Close it and try again, or set FANTASMAI_BROWSER to another Chrome or Edge.");
+        child = spawn(browser, [
+            "--headless=new", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
+            "--disable-component-update", "--disable-background-networking", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--mute-audio",
+            `http://127.0.0.1:${(server.address() as AddressInfo).port}/${token}/`,
+        ], { stdio: "ignore", windowsHide: true });
+        running.add(child);
+        child.once("error", (error) => settle.reject(new UserError(`The browser couldn't be started (${error.message}).`)));
+        child.once("exit", (code) => settle.reject(new UserError(`The browser closed before it finished (code ${code}).`)));
+        return await finished;
+    } finally {
+        clearTimeout(timer!);
+        signal?.removeEventListener("abort", onAbort);
+        server.close();
+        server.closeAllConnections();
+        await output?.close();
+        if (child && child.exitCode === null && child.pid !== undefined) {
+            const exited = new Promise((resolve) => child!.once("exit", resolve));
+            child.kill();
+            await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5_000))]);
+        }
+        if (child) running.delete(child);
+        // Windows lets go of the profile's files a moment after the browser ends.
+        await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => undefined);
+    }
+}

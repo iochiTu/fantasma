@@ -94,6 +94,12 @@ export function openApiDocument(baseUrl: string) {
         servers: [{ url: baseUrl }],
         security: [{ apiKey: [] }],
         paths: {
+            "/v1/agent-guide": {
+                get: {
+                    operationId: "getAgentGuide", summary: "Read this first: everything Fantasmai can do, step-by-step workflows, limits and costs, and what the user can do in the app.", security: [],
+                    responses: { 200: { description: "The guide, as Markdown", ...json({ type: "object", properties: { guide: { type: "string" } }, required: ["guide"] }) } },
+                },
+            },
             "/v1/me": {
                 get: { operationId: "getAccount", summary: "The signed-in account and its credit balance.", responses: { 200: { description: "Account", ...json(ref("Me")) }, 401: error } },
             },

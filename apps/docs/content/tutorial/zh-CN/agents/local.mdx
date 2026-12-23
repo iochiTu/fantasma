@@ -1,0 +1,63 @@
+---
+title: 在电脑上本地工作
+description: 让 Claude Code、Codex、Claude Desktop 或 Cursor 在你的电脑上使用你自己的视频、下载其他视频、添加字幕并生成成片。
+---
+
+本地智能体是一个由助手在你电脑上启动的小程序。它直接使用原位置的视频，下载助手在网上找到的视频，并用你电脑上的 Chrome 或 Edge 合成一个 MP4。不消耗积分，你的视频也不会上传。
+
+## 它能做什么
+
+| 任务 | 工具 |
+| --- | --- |
+| 使用你的文件 | `add_local_files`, `list_local_media`, `remove_local_media` |
+| 从网上获取视频 | `find_free_videos`, `download_media` |
+| 查看素材画面 | `view_local_media` |
+| 制作视频：剪裁、字幕、字幕文件、配音、音乐、交叉叠化 | `render_local_video`, `get_local_job`, `cancel_local_job` |
+| 使用账户里的 AI 素材（需要密钥） | `save_to_computer`, `render_local_story`, `upload_local_file` |
+| 了解 Fantasmai 的全部功能 | `get_guide` |
+
+填写 API 密钥后，智能体还能通过同一个连接使用全部[云端工具](/docs/agents/tools)。新的 AI 图片、片段和配音仍由云端模型生成，并消耗积分。
+
+## 设置
+
+<Steps>
+<Step>
+
+打开<UI k="cloud.agents.title" />，选择<UI k="cloud.agents.connect.local.tab" />，点击<UI k="cloud.agents.connect.local.downloadAction" />。需要 Node.js 22 或更高版本，以及 Chrome 或 Edge。
+
+</Step>
+<Step>
+
+在终端（Windows 用 PowerShell）运行对应助手的命令。只想用免费的本地工具时，去掉两个 `--env` 设置。
+
+```bash title="Claude Code"
+claude mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --env FANTASMAI_API_KEY=fm_YOUR_KEY "--" node "$HOME/Downloads/fantasmai-local.mjs"
+```
+
+```bash title="Codex"
+codex mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --env FANTASMAI_API_KEY=fm_YOUR_KEY "--" node "$HOME/Downloads/fantasmai-local.mjs"
+```
+
+使用 Claude Desktop 或 Cursor 时，运行下面的命令，把输出内容粘贴到应用的 MCP 设置中，然后重启应用：
+
+```bash title="Claude Desktop, Cursor"
+node "$HOME/Downloads/fantasmai-local.mjs" setup --api-url https://YOUR_API_HOST --api-key fm_YOUR_KEY
+```
+
+</Step>
+<Step>
+
+告诉助手文件在哪里，然后让它制作视频。例如：*使用我的视频 C:\Users\me\Videos\talk.mp4，保留最精彩的 20 秒和原声，加上醒目的字幕，做成 9:16。*
+
+</Step>
+</Steps>
+
+## 须知
+
+- 成片和下载的文件保存在用户主目录的 `Fantasmai` 文件夹中。
+- 助手查看视频时看到的是静态画面，这些画面会发送给你使用的助手。
+- 它听不到人声。请提供字幕文件（.srt 或 .vtt），或告诉它视频里说了什么。
+- 下载需要指向文件的直接链接，YouTube 或 TikTok 页面不行。只使用你有权使用的视频，并按智能体列出的信息署名。
+- 成片最长 300 秒，支持 720p 或 1080p。
+- 支持 Windows 和 macOS。Linux 上的 Chrome 通常无法生成音轨。
+- 浏览器里的 ChatGPT 和 claude.ai 无法启动你电脑上的程序，请使用[托管连接](/docs/agents/connect)。

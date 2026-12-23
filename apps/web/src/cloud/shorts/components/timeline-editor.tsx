@@ -11,9 +11,11 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fileDurationSec, libraryAsset } from "../../stories/local-store";
 import { Tracks } from "../../stories/timeline";
+import { ownFootage } from "../footage";
 import { SHOT_DURATIONS } from "../script";
 import type { ShortProject, ShortProjectShot } from "../store";
 import { BuiltinSfxStrip } from "./builtin-audio-picker";
+import { KeepSoundSwitch } from "./own-footage";
 import { useStoryboardPreview } from "./storyboard-preview";
 
 const LANES = ["video", "voice", "captions", "music", "effects"] as const;
@@ -245,6 +247,7 @@ function Inspector({ lane, project, index, entry, length, total, getTime, effect
         <Button type="button" size="xs" variant="outline" disabled={shot.subtitle === undefined}
             onClick={() => change({ subtitle: undefined })}>{t("cloud.shorts.tracks.follow")}</Button>
     </>;
+    if (lane === "voice" && ownFootage(shot)?.sound) return <KeepSoundSwitch shot={shot} busy={false} onChange={(updater) => change({ footage: updater(shot).footage })} />;
     if (lane === "voice") {
         const over = recorded ? (entry.voiceSec ?? 0) - (shot.voiceAtSec === undefined ? entry.seconds : total - shot.voiceAtSec) : 0;
         return <>
@@ -274,6 +277,7 @@ function Inspector({ lane, project, index, entry, length, total, getTime, effect
                 {range(t("cloud.stories.timeline.trimEnd"), end, start + MIN_TRIM_SEC, length,
                     (endSec) => change({ clipTrim: { startSec: start, endSec } }, "out"))}
             </>}
+            <KeepSoundSwitch shot={shot} busy={false} onChange={(updater) => change({ footage: updater(shot).footage })} />
         </> : <>
             <p className="text-xs">{t("cloud.shorts.shots.lengthLabel")} · {seconds(entry.seconds)}</p>
             <div className="flex flex-wrap gap-1">

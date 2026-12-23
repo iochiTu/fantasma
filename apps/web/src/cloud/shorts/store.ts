@@ -50,6 +50,8 @@ export type ShortProjectShot = {
     visualJobId?: string;
     /** When true on a video shot, the character speaks its dialogue directly on camera with native audio. */
     speaking?: boolean;
+    /** The user's own video in this shot, and whether its sound is kept. It counts while that file is the shot's clip (footage.ts). */
+    footage?: { assetId: string; sound: boolean };
     /** When true on a video shot (index > 0), starts from the last frame of the previous shot's video. */
     continueFromPrev?: boolean;
     voiceLocalAssetId?: string;

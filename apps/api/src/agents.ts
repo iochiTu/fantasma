@@ -42,6 +42,7 @@ export function apiKeyToContract(row: ApiKeyUsageRow): ApiKey {
  * edit/delete stories manually, or touch the synced workspace.
  */
 export const KEY_ROUTES: readonly (readonly [method: string, path: RegExp])[] = [
+    ["GET", /^\/v1\/agent-guide$/],
     ["GET", /^\/v1\/me$/],
     ["GET", /^\/v1\/credits$/],
     ["GET", /^\/v1\/models$/],

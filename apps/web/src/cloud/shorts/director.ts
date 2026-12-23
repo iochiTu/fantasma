@@ -3,6 +3,7 @@ import { z } from "zod";
 import { models } from "@workbench/services/api/models/runtime";
 import { callScriptsReady } from "@workbench/stores/use-call-script-store";
 import { channelWrites, resolveModelRequestConfig, useConfigStore } from "@workbench/stores/use-config-store";
+import { isOwnScene } from "./footage";
 import { cloudShortModels, estimateShortCredits, isShortsOwnKey, needsSpeech, visualCredits } from "./pipeline";
 import { shortRenderSecondsPerCredit } from "./render-price";
 import { inShot, mentionable, resolveMentions, resolveStyleHint, SHOT_DURATIONS, SHOT_PROMPT_CHARS, shotVoiceId, voiceForShot } from "./script";
@@ -40,7 +41,7 @@ function directorPrompt(project: ShortProject, scope: string[], turns: DirectorT
     const durations = videoLengths(project);
     const cast = project.cast ?? [];
     const shots = project.shots.map((shot, index) => {
-        const editable = !shot.approvedFrame && scope.includes(shot.id);
+        const editable = !shot.approvedFrame && !isOwnScene(shot) && scope.includes(shot.id);
         const { ids } = resolveMentions(shot.prompt, cast);
         const price = (visualKind: ShortProjectShot["visualKind"], durationSec: number) =>
             catalog && visualCredits(project, { ...shot, visualKind, durationSec }, "generate", catalog);

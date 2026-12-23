@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, Gauge, Loader2, Sparkles, Zap } from "luci
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { isOwnScene } from "../footage";
 import { isShortsOwnKey, problemMessage } from "../pipeline";
 import { resolveShortTextModel } from "../publish";
 import { analyzeShortRetention, tightenScriptForTikTok, type RetentionIssue } from "../retention";
@@ -70,7 +71,7 @@ export function RetentionCoach({
                 ...current,
                 shots: current.shots.map((shot, idx) => {
                     const next = byIndex.get(idx);
-                    if (!next) return shot;
+                    if (!next || isOwnScene(shot)) return shot;
                     const lockedTiming = Boolean(shot.localAssetId || shot.approvedFrame);
                     return {
                         ...shot,

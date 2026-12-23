@@ -24,10 +24,11 @@ import { useAsset } from "../../stories/api";
 import { Card } from "../../stories/cards";
 import { AssetVideo } from "../../stories/media";
 import { CONTENT_LOCALES } from "../dubbing";
+import { isOwnScene, ownFootage, voiceReads } from "../footage";
 import { estimateShortCredits, isShortsOwnKey, plannedSeconds, problemMessage, scriptProblemMessage, type PipelinePhase, type PipelineProgress } from "../pipeline";
 import { sendToTikTokDraft } from "../publish";
 import { useShortRenderSupport } from "../render-price";
-import { SHOT_DURATIONS, scriptProblem } from "../script";
+import { SHOT_DURATIONS, scriptProblem, shotSeconds } from "../script";
 import { recordShotMedia } from "../shot-takes";
 import { newShortShot, type ShortProject, type ShortProjectShot, type StylePresetId } from "../store";
 import type { Question } from "./ask-dialog";
@@ -39,6 +40,7 @@ import { QuickTemplateChips } from "./commercial-templates";
 import { CoverDialog } from "./cover-dialog";
 import { DubbingDialog } from "./dubbing-dialog";
 import { HookVariantsDialog } from "./hook-variants";
+import { AddFootageButton, KeepSoundSwitch } from "./own-footage";
 import { RetentionCoach } from "./retention-coach";
 import { downloadFilename } from "./preview-panel";
 import { SafeZoneOverlay, SafeZoneToggleButton } from "./safe-zone-overlay";
@@ -227,13 +229,17 @@ export function EasyStudio({
 
     const handleWriteScript = async () => {
         if (!project.topic.trim() || busy) return;
-        if (!project.shots.length) {
+        const replaced = project.shots.filter((shot) => !isOwnScene(shot)).length;
+        if (!replaced) {
             if (await onDraftScript()) setStep(2);
             return;
         }
         onAsk({
             title: t("cloud.shorts.script.redraftTitle"),
-            body: t("cloud.shorts.script.redraftBody", { count: project.shots.length }),
+            body: [
+                t("cloud.shorts.script.redraftBody", { count: replaced }),
+                replaced < project.shots.length && t("cloud.shorts.footage.kept"),
+            ].filter(Boolean).join(" "),
             actions: [{
                 label: t("cloud.shorts.script.redraftButton"),
                 run: () => void onDraftScript().then((ok) => { if (ok) setStep(2); }),
@@ -530,6 +536,10 @@ export function EasyStudio({
 
             <RetentionCoach project={project} busy={busy} onUpdate={onUpdate} />
 
+            {project.shots.length > 0 ? <div>
+                <AddFootageButton project={project} busy={busy} onUpdate={onUpdate} at="start" />
+            </div> : null}
+
             {!project.shots.length ? <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
                 <p>{t("cloud.shorts.easy.noScenes")}</p>
                 <div className="flex flex-wrap gap-2">
@@ -541,11 +551,13 @@ export function EasyStudio({
                         <Plus className="size-4" aria-hidden />
                         {t("cloud.shorts.easy.addScene")}
                     </Button>
+                    <AddFootageButton project={project} busy={busy} onUpdate={onUpdate} at="end" />
                 </div>
             </div> : <ul className="flex flex-col gap-3">
                 {project.shots.map((shot, index) => {
                     const durations = [...new Set<number>([...SHOT_DURATIONS, shot.durationSec])].sort((a, b) => a - b);
                     const visualRunning = busy && shot.visualStatus === "running";
+                    const footage = ownFootage(shot);
                     const promptOpen = openPrompts[shot.id] ?? !shot.prompt.trim();
                     return <li key={shot.id} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -553,12 +565,12 @@ export function EasyStudio({
                                 <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold">
                                     {t("cloud.shorts.easy.sceneNumber", { number: index + 1 })}
                                 </span>
-                                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${visualRunning ? "bg-primary/10 text-primary" : shot.localAssetId ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-muted/70 text-muted-foreground"}`}>
-                                    {visualRunning ? t("cloud.shorts.easy.sceneRunning") : shot.localAssetId ? t("cloud.shorts.easy.sceneReady") : t("cloud.shorts.easy.sceneDraft")}
+                                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${visualRunning || footage ? "bg-primary/10 text-primary" : shot.localAssetId ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-muted/70 text-muted-foreground"}`}>
+                                    {visualRunning ? t("cloud.shorts.easy.sceneRunning") : footage ? t("cloud.shorts.footage.badge") : shot.localAssetId ? t("cloud.shorts.easy.sceneReady") : t("cloud.shorts.easy.sceneDraft")}
                                 </span>
                             </div>
                             <div className="flex items-center gap-1">
-                                <Select value={String(shot.durationSec)} disabled={busy}
+                                {footage ? <span className="px-2 text-xs tabular-nums text-muted-foreground">{secondsText(shotSeconds(shot))}</span> : <Select value={String(shot.durationSec)} disabled={busy}
                                     onValueChange={(val) => updateShot(shot.id, (current) => ({ ...current, durationSec: Number(val) }))}>
                                     <SelectTrigger className="h-7 w-18 px-2 text-xs" aria-label={t("cloud.shorts.shots.lengthLabel")}>
                                         <SelectValue />
@@ -566,7 +578,7 @@ export function EasyStudio({
                                     <SelectContent>
                                         {durations.map((sec) => <SelectItem key={sec} value={String(sec)}>{secondsText(sec)}</SelectItem>)}
                                     </SelectContent>
-                                </Select>
+                                </Select>}
                                 <Button type="button" size="icon-sm" variant="ghost" disabled={busy || index === 0}
                                     aria-label={t("cloud.shorts.shots.moveUp")} onClick={() => moveShot(index, -1)}>
                                     <ArrowUp className="size-3.5" aria-hidden />
@@ -587,7 +599,7 @@ export function EasyStudio({
                             <div className="flex min-w-0 flex-1 flex-col gap-2">
                                 <label className="flex flex-col gap-1">
                                     <span className="flex justify-between gap-2 text-xs font-medium text-muted-foreground">
-                                        {t("cloud.shorts.easy.spokenLineLabel")}
+                                        {t(footage?.sound ? "cloud.shorts.footage.subtitleLabel" : "cloud.shorts.easy.spokenLineLabel")}
                                         <span className="font-normal tabular-nums" aria-hidden>
                                             {formatNumber(i18n.language, shot.caption.length)}/{formatNumber(i18n.language, SHORT_LIMITS.captionChars)}
                                         </span>
@@ -597,13 +609,15 @@ export function EasyStudio({
                                         disabled={busy}
                                         maxLength={SHORT_LIMITS.captionChars}
                                         value={shot.caption}
-                                        placeholder={t("cloud.shorts.shots.captionPlaceholder")}
+                                        placeholder={t(footage?.sound ? "cloud.shorts.footage.subtitlePlaceholder" : "cloud.shorts.shots.captionPlaceholder")}
                                         onChange={(event) => updateShot(shot.id, (current) => ({ ...current, caption: event.target.value.replace(/\n/g, " ") }))}
                                         className="min-h-12 text-sm"
                                     />
                                 </label>
 
-                                {project.voiceoverEnabled && Boolean(shot.caption.trim()) && (project.cast?.some((item) => item.voiceProfile) || Boolean(shot.voiceProfile)) ? (
+                                <KeepSoundSwitch shot={shot} busy={busy} onChange={(updater) => updateShot(shot.id, updater)} />
+
+                                {voiceReads(project, shot) && Boolean(shot.caption.trim()) && (project.cast?.some((item) => item.voiceProfile) || Boolean(shot.voiceProfile)) ? (
                                     <div className="flex items-center gap-2">
                                         <span className="shrink-0 text-xs text-muted-foreground">{t("cloud.shorts.voiceProfiles.speaker")}</span>
                                         <VoiceProfileSelect cast={project.cast} value={shot.voiceProfile} speakerId={shot.speakerId} disabled={busy}
@@ -611,7 +625,7 @@ export function EasyStudio({
                                     </div>
                                 ) : null}
 
-                                {(shot.visualKind === "video" && (Boolean(shot.caption.trim()) || (index > 0 && !shot.approvedFrame))) ? (
+                                {(!footage && shot.visualKind === "video" && (Boolean(shot.caption.trim()) || (index > 0 && !shot.approvedFrame))) ? (
                                     <div className="flex flex-wrap items-center gap-2">
                                         {Boolean(shot.caption.trim()) ? <>
                                             <button
@@ -652,7 +666,7 @@ export function EasyStudio({
                                     </div>
                                 ) : null}
 
-                                <div>
+                                {footage ? null : <div>
                                     <button type="button" onClick={() => setOpenPrompts((prev) => ({ ...prev, [shot.id]: !promptOpen }))}
                                         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
                                         {promptOpen ? <ChevronDown className="size-3.5" aria-hidden /> : <ChevronRight className="size-3.5" aria-hidden />}
@@ -666,18 +680,19 @@ export function EasyStudio({
                                         onChange={(event) => updateShot(shot.id, (current) => ({ ...current, prompt: event.target.value }))}
                                         className="mt-1.5 min-h-14 text-xs"
                                     /> : null}
-                                </div>
+                                </div>}
                             </div>
                         </div>
                     </li>;
                 })}
             </ul>}
 
-            {project.shots.length > 0 && project.shots.length < RENDER_LIMITS.clips ? <div>
+            {project.shots.length > 0 && project.shots.length < RENDER_LIMITS.clips ? <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" size="sm" disabled={busy} onClick={addShot}>
                     <Plus className="size-4" aria-hidden />
                     {t("cloud.shorts.easy.addScene")}
                 </Button>
+                <AddFootageButton project={project} busy={busy} onUpdate={onUpdate} at="end" />
             </div> : null}
 
             <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background/95 p-3.5 shadow-lg backdrop-blur">

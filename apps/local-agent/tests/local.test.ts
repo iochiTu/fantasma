@@ -1,0 +1,190 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { AGENT_GUIDE_TOPICS, agentGuide, type CaptionCue } from "@fantasmai/contracts";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { Cloud } from "../src/cloud";
+import { downloadFile } from "../src/download";
+import { categoryQueries, readCommons } from "../src/free-videos";
+import { LocalJobs } from "../src/jobs";
+import { Library, safeName, type LocalMedia } from "../src/library";
+import { localRenderSchema, planCredits, planLocalRender, type LocalRenderInput } from "../src/plan";
+import { createLocalServer } from "../src/server";
+import { sniffMedia } from "../src/sniff";
+import { parseSubtitles } from "../src/subtitles";
+import { localTools } from "../src/tools";
+import { png, wav } from "./fixtures";
+
+async function library(t: TestContext) {
+    const folder = await mkdtemp(join(tmpdir(), "fantasmai-local-unit-"));
+    t.after(() => rm(folder, { recursive: true, force: true }));
+    const opened = () => Library.open(join(folder, "home"), async (files) => new Map(files.map((file) => [file.id, file.contentType.startsWith("image/") ? { kind: "image", width: 8, height: 8, decodable: true } : { kind: "audio", durationSec: 2, decodable: true }])));
+    return { folder, opened, library: await opened() };
+}
+
+const item = (id: string, kind: LocalMedia["kind"], more: Partial<LocalMedia> = {}): LocalMedia => ({ id, kind, name: `${id}.file`, path: `/x/${id}`, contentType: "", bytes: 1, modifiedMs: 0, usable: true, addedAt: "", ...more });
+const plan = (input: Omit<LocalRenderInput, "hasAiMedia"> & { hasAiMedia?: boolean }, files: LocalMedia[], cues: Record<string, CaptionCue[]> = {}) =>
+    planLocalRender(localRenderSchema.parse({ hasAiMedia: false, ...input }), new Map(files.map((file) => [file.id, file])), new Map(Object.entries(cues)));
+
+test("only media files are recognised, by their bytes", () => {
+    const bytes = (text: string) => new Uint8Array(Buffer.from(text, "latin1"));
+    assert.equal(sniffMedia(png(2, 2, [0, 0, 0]))?.kind, "image");
+    assert.equal(sniffMedia(wav(0.1, 100))?.kind, "audio");
+    assert.equal(sniffMedia(bytes("\0\0\0\x18ftypqt  "))?.extension, "mov");
+    assert.equal(sniffMedia(bytes("\0\0\0\x18ftypisom"))?.extension, "mp4");
+    assert.equal(sniffMedia(bytes("\x1a\x45\xdf\xa3....webm"))?.extension, "webm");
+    assert.equal(sniffMedia(bytes("WEBVTT\n\n"))?.extension, "vtt");
+    for (const other of ["<!doctype html>", "%PDF-1.7", "-----BEGIN PRIVATE KEY-----", "API_KEY=1", "\0\0\0\x18ftypheic", ""]) assert.equal(sniffMedia(bytes(other)), undefined, other);
+});
+
+test("subtitle files become captions", () => {
+    assert.deepEqual(parseSubtitles("\uFEFF1\r\n00:00:01,500 --> 00:00:03,000\r\n<i>Hi</i> there\r\nyou\r\n\r\n2\r\n01:00:00,000 --> 01:00:01,000\r\n\r\n"), [{ text: "Hi there\nyou", startSec: 1.5, endSec: 3 }]);
+    assert.deepEqual(parseSubtitles("WEBVTT\n\nNOTE no\n\nintro\n00:02.000 --> 00:04.250 align:start\nA &amp; B"), [{ text: "A & B", startSec: 2, endSec: 4.25 }]);
+});
+
+test("a plan times captions, sound and stills from the clips themselves", () => {
+    const files = [item("talk", "video", { durationSec: 40, hasSound: true }), item("ai", "video", { durationSec: 6, ai: true }), item("photo", "image"), item("line", "audio", { durationSec: 3 }), item("srt", "subtitles")];
+    const made = plan({
+        clips: [{ media: "talk", startSec: 10, endSec: 20, subtitles: "srt" }, { media: "ai", voice: "line", caption: "Two", crossfade: true }, { media: "photo", voice: "line", caption: "Three" }],
+        captions: [{ text: "Late", startSec: 18, endSec: 99 }],
+    }, files, { srt: [{ text: "before", startSec: 1, endSec: 9 }, { text: "cut", startSec: 9, endSec: 12 }, { text: "in", startSec: 15, endSec: 16 }] });
+    assert.equal(made.durationSec, 10 + 6 - 0.5 + 3.4);
+    assert.deepEqual(made.request.captions.map(({ text, startSec, endSec }) => [text, startSec, endSec]), [["cut", 0, 2], ["in", 5, 6], ["Two", 9.5, 15.5], ["Three", 15.5, 18.9], ["Late", 18, 18.9]]);
+    assert.deepEqual(made.request.clips.map((clip) => clip.sound), [true, false, undefined], "a voice replaces the clip's own sound unless asked");
+    assert.equal(made.ai, true, "AI media labels the file whatever the agent said");
+    assert.equal(made.warnings.length, 1);
+    assert.equal(made.request.frameMode, "fill");
+});
+
+test("a plan explains what is wrong with an edit", () => {
+    const files = [item("a", "video", { durationSec: 200 }), item("odd", "video", { usable: false }), item("s", "audio", { durationSec: 9 }), item("p", "image")];
+    assert.throws(() => plan({ clips: [{ media: "a" }, { media: "a" }] }, files), /400 s long; the most is 300 s/);
+    assert.throws(() => plan({ clips: [{ media: "odd" }] }, files), /Convert it to MP4/);
+    assert.throws(() => plan({ clips: [{ media: "s" }] }, files), /audio file, so it can't be a clip/);
+    assert.throws(() => plan({ clips: [{ media: "a", startSec: 250 }] }, files), /nothing left to show/);
+    assert.throws(() => plan({ clips: [{ media: "p", endSec: 3 }] }, files), /give it durationSec/);
+    assert.match(plan({ clips: [{ media: "a", endSec: 5, voice: "s" }] }, files).warnings[0]!, /cut off/);
+    assert.deepEqual(planCredits([item("w", "video", { source: { author: "Ana", license: "CC BY 4.0", pageUrl: "https://e.org/w" } }), files[0]!]), ['"w.file" by Ana (CC BY 4.0) https://e.org/w']);
+});
+
+test("the library remembers files, refuses others and never deletes the user's own", async (t) => {
+    const { folder, library: lib, opened } = await library(t);
+    const photo = join(folder, "photo.png"), secret = join(folder, "id_rsa.png");
+    await writeFile(photo, png(8, 8, [1, 2, 3]));
+    await writeFile(secret, "-----BEGIN KEY-----");
+    const { added, refused } = await lib.add([photo, secret, photo]);
+    assert.equal(refused.length, 1);
+    const id = added[0]!.id;
+    assert.equal((await lib.add([photo])).added[0]!.id, id, "the same file keeps its id");
+    assert.equal((await (await opened()).get(id)).name, "photo.png", "kept across restarts");
+    await assert.rejects(lib.remove(id, true), /never deleted here/);
+    await lib.remove(id, false);
+    await stat(photo);
+    await assert.rejects(lib.expand("photo.png"), /full path/);
+    assert.equal(safeName('../a:b\\c*?".mp4 '), ".. a b c .mp4");
+    assert.equal(safeName("CON"), "video");
+});
+
+test("downloads refuse private addresses, pages and other files, and clean up", async (t) => {
+    const { library: lib } = await library(t);
+    const signal = new AbortController().signal;
+    const server = http.createServer((req, res) => {
+        if (req.url === "/page") return void res.writeHead(200, { "Content-Type": "text/html" }).end("<html>");
+        if (req.url === "/doc") return void res.writeHead(200).end("%PDF-1.7");
+        if (req.url === "/to") return void res.writeHead(302, { Location: "/cat%20photo.png" }).end();
+        res.writeHead(200).end(png(4, 4, [9, 9, 9]));
+    }).listen(0, "127.0.0.1");
+    t.after(() => server.close());
+    await new Promise((resolve) => server.once("listening", resolve));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    for (const url of [base, "http://localhost/x", "http://192.168.1.1/x", "http://[::1]/x"]) await assert.rejects(downloadFile(lib, url, { signal }), /private network/, url);
+    await assert.rejects(downloadFile(lib, "file:///etc/passwd", { signal }), /Only http/);
+    await assert.rejects(downloadFile(lib, `${base}/page`, { signal, trusted: true }), /web page, not a file/);
+    await assert.rejects(downloadFile(lib, `${base}/doc`, { signal, trusted: true }), /isn't a supported/);
+    const path = await downloadFile(lib, `${base}/to`, { signal, trusted: true });
+    assert.ok(path.endsWith("cat photo.png"));
+    assert.deepEqual(await (await import("node:fs/promises")).readdir(lib.downloads), ["cat photo.png"]);
+});
+
+test("free videos keep the best copy a browser reads, and whom to credit", () => {
+    const [video, ...rest] = readCommons({ query: { pages: [
+        { title: "File:B.ogv", index: 2, videoinfo: [{ url: "https://u.org/b.ogv", descriptionurl: "https://c.org/b", mime: "video/ogg", width: 100, height: 100, size: 1 }] },
+        { title: "File:Waves.webm", index: 1, videoinfo: [{ url: "https://u.org/w.webm", descriptionurl: "https://c.org/w", mime: "video/webm", width: 3840, height: 2160, size: 1, duration: 12.4, extmetadata: { Artist: { value: "<a href='x'>Ana</a>" }, LicenseShortName: { value: "CC BY 4.0" } },
+            derivatives: [{ src: "https://u.org/w.webm", width: 3840, height: 2160 }, { src: "//u.org/w.1080p.vp9.webm?x=1", width: 1920, height: 1080 }, { src: "https://u.org/w.480p.webm", width: 854, height: 480 }] }] },
+    ] } });
+    assert.deepEqual([video!.title, video!.downloadUrl, video!.author, video!.license, video!.durationSec], ["Waves", "https://u.org/w.1080p.vp9.webm?x=1", "Ana", "CC BY 4.0", 12]);
+    assert.equal(rest.length, 0, "Ogg Theora can't be read by today's browsers");
+    assert.deepEqual(categoryQueries("ocean waves"), ["Videos of ocean waves", "Videos of ocean", "Videos of waves"]);
+});
+
+async function connect(tools: ReturnType<typeof localTools>, cloud: Cloud | null) {
+    const [mine, theirs] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await Promise.all([createLocalServer(tools, cloud).connect(theirs), client.connect(mine)]);
+    return client;
+}
+
+test("the guide names every local tool, and unknown input is explained", async (t) => {
+    const { library: lib } = await library(t);
+    const deps = { library: lib, jobs: new LocalJobs(), page: "" };
+    const client = await connect(localTools({ ...deps, cloud: null }), null);
+    const names = (await client.listTools()).tools.map((tool) => tool.name);
+    assert.ok(!names.includes("save_to_computer"), "account tools need a key");
+    const all = localTools({ ...deps, cloud: new Cloud("https://api.example.com", "k") }).map((tool) => tool.name);
+    for (const [mode, tools] of [["local", names], ["both", all]] as const) for (const name of tools) if (name !== "get_guide") assert.match(agentGuide("overview", mode), new RegExp(`\\b${name}\\b`), `${mode} guide doesn't name ${name}`);
+    for (const topic of AGENT_GUIDE_TOPICS) for (const mode of ["hosted", "local", "both"] as const) assert.ok(agentGuide(topic, mode).length > 100);
+    const wrong = await client.callTool({ name: "render_local_video", arguments: { clips: [{ media: "x", caption: "" }] } }) as { isError: boolean; content: { text: string }[] };
+    assert.ok(wrong.isError && /hasAiMedia/.test(wrong.content[0]!.text));
+    const missing = await client.callTool({ name: "generate_video", arguments: {} }) as { isError: boolean; content: { text: string }[] };
+    assert.match(missing.content[0]!.text, /FANTASMAI_API_KEY/);
+});
+
+test("with a key, the cloud's tools are passed through and its files saved here once", async (t) => {
+    const { library: lib } = await library(t);
+    let downloads = 0;
+    const server = http.createServer((req, res) => void (async () => {
+        if (req.url === "/file") { downloads++; return void res.end(png(4, 4, [1, 1, 1])); }
+        if (req.headers.authorization !== "Bearer fm_ok") return void res.writeHead(401).end("{}");
+        const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+        if (req.url?.startsWith("/v1/assets/")) {
+            return void res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ asset: { id: "a_1", kind: "image", contentType: "image/png", url: `${base}/file`, urlExpiresAt: "", bytes: 1, source: "generated", prompt: "A fox", createdAt: "" } }));
+        }
+        const hosted = new McpServer({ name: "fantasmai", version: "1.0.0" });
+        hosted.registerTool("render_video", { description: "Render." }, () => ({ content: [{ type: "text", text: "cloud render" }] }));
+        hosted.registerTool("get_guide", { description: "Cloud guide." }, () => ({ content: [{ type: "text", text: "cloud guide" }] }));
+        const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+        await hosted.connect(transport);
+        await transport.handleRequest(req, res);
+    })()).listen(0, "127.0.0.1");
+    t.after(() => { server.close(); server.closeAllConnections(); });
+    await new Promise((resolve) => server.once("listening", resolve));
+    const env = (key: string) => ({ FANTASMAI_API_KEY: key, FANTASMAI_API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp` });
+
+    const cloud = Cloud.fromEnv(env("fm_ok"))!;
+    const client = await connect(localTools({ library: lib, jobs: new LocalJobs(), cloud, page: "" }), cloud);
+    const { tools } = await client.listTools();
+    assert.equal(tools.filter((tool) => tool.name === "get_guide").length, 1);
+    assert.match(tools.find((tool) => tool.name === "render_video")!.description!, /^Prefer render_local_video/);
+    assert.deepEqual((await client.callTool({ name: "render_video", arguments: {} })).content, [{ type: "text", text: "cloud render" }]);
+    for (let i = 0; i < 2; i++) {
+        const { job } = (await client.callTool({ name: "save_to_computer", arguments: { assetIds: ["a_1"] } }) as unknown as { structuredContent: { job: { status: string; error?: string; result: { files: LocalMedia[] } } } }).structuredContent;
+        assert.equal(job.status, "succeeded", job.error);
+        assert.deepEqual([job.result.files[0]!.ai, job.result.files[0]!.assetId], [true, "a_1"]);
+        assert.deepEqual(await readFile(job.result.files[0]!.path), png(4, 4, [1, 1, 1]));
+    }
+    assert.equal(downloads, 1);
+
+    const refused = Cloud.fromEnv(env("fm_no"))!;
+    const offline = await connect(localTools({ library: lib, jobs: new LocalJobs(), cloud: refused, page: "" }), refused);
+    assert.ok((await offline.listTools()).tools.length > 8, "local tools work without the cloud");
+    assert.match(((await offline.callTool({ name: "get_guide" })) as { content: { text: string }[] }).content[0]!.text, /API key was refused/);
+    assert.throws(() => Cloud.fromEnv({ FANTASMAI_API_KEY: "k" }), /Set both/);
+    assert.throws(() => Cloud.fromEnv({ FANTASMAI_API_KEY: "k", FANTASMAI_API_URL: "http://api.example.com" }), /https/);
+});

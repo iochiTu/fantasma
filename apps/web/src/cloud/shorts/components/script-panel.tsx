@@ -19,9 +19,11 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useAsset } from "../../stories/api";
 import { Card } from "../../stories/cards";
+import { fileDurationSec } from "../../stories/local-store";
 import { AssetAudio, Frame } from "../../stories/media";
 import { useCredits } from "../../credits";
 import { openBuyCredits } from "../../billing";
+import { isOwnScene, keepOwnScenes, ownFootage, voiceReads, withFootage } from "../footage";
 import { cloudShortModels, isShortsOwnKey, problemMessage, resolvePickedAsset, saveUploadedShortAsset, visualCredits, type VisualAction } from "../pipeline";
 import { SHOT_DURATIONS, projectShots, scriptProblem, shotVoiceId, splitScript } from "../script";
 import { newShortShot, type ScriptMode, type ShortProject, type ShortProjectShot, type StylePresetId } from "../store";
@@ -38,6 +40,7 @@ import { ShotHistory } from "./shot-history";
 import { AiDirector } from "./ai-director";
 import { DubbingDialog } from "./dubbing-dialog";
 import { HookVariantsDialog } from "./hook-variants";
+import { AddFootageButton, KeepSoundSwitch } from "./own-footage";
 import { RetentionCoach } from "./retention-coach";
 import { CONTENT_LOCALES } from "../dubbing";
 
@@ -187,15 +190,19 @@ export function ScriptPanel({
         ...current,
         // Named after its first line when nothing else says what it is, so the list of shorts can be told apart.
         title: current.title || split.title || (current.topic.trim() ? "" : split.shots[0]!.caption.slice(0, 60)),
-        shots: [...(keep ? current.shots : []), ...projectShots(current, split.shots)],
+        shots: keep ? [...current.shots, ...projectShots(current, split.shots)] : keepOwnScenes(current.shots, projectShots(current, split.shots)),
     }));
 
+    // The user's own scenes stay when the script is replaced.
+    const replaced = project.shots.filter((shot) => !isOwnScene(shot)).length;
+    const keptNote = replaced < project.shots.length && t("cloud.shorts.footage.kept");
+
     const handleSplit = () => {
-        if (!project.shots.length) return applySplit(false);
+        if (!replaced) return applySplit(false);
         const fits = project.shots.length + split.shots.length <= RENDER_LIMITS.clips;
         onAsk({
             title: t("cloud.shorts.script.replaceTitle"),
-            body: t("cloud.shorts.script.replaceBody", { count: project.shots.length }),
+            body: [t("cloud.shorts.script.replaceBody", { count: replaced }), keptNote].filter(Boolean).join(" "),
             actions: [
                 ...(fits ? [{ label: t("cloud.shorts.script.appendAction"), secondary: true, run: () => applySplit(true) }] : []),
                 { label: t("cloud.shorts.script.replaceAction"), run: () => applySplit(false) },
@@ -204,13 +211,19 @@ export function ScriptPanel({
     };
 
     const handleDraft = () => {
-        if (!project.shots.length) return onDraftScript();
+        if (!replaced) return onDraftScript();
         onAsk({
             title: t("cloud.shorts.script.redraftTitle"),
-            body: t("cloud.shorts.script.redraftBody", { count: project.shots.length }),
+            body: [t("cloud.shorts.script.redraftBody", { count: replaced }), keptNote].filter(Boolean).join(" "),
             actions: [{ label: t("cloud.shorts.script.redraftButton"), run: onDraftScript }],
         });
     };
+
+    const putInShot = (shotId: string, assetId: string, visualKind: "image" | "video", durationSec?: number) => updateShot(shotId, (shot) => (
+        visualKind === "video" ? withFootage(project, shot, { assetId, durationSec }) : {
+            ...shot, localAssetId: assetId, serverAssetId: undefined, visualKind, visualStatus: "done", visualError: undefined,
+        }
+    ));
 
     const handlePickedAsset = async (payload: CanvasAssetInput): Promise<boolean> => {
         if (!pickerShotId) return true;
@@ -223,18 +236,7 @@ export function ScriptPanel({
             toast.warning(t("cloud.shorts.errors.assetUnavailable"), workbenchMessageOptions.warning);
             return false;
         }
-        const durationSec = asset.kind === "video" && typeof asset.metadata?.durationSec === "number"
-            ? Math.max(1, Math.round(asset.metadata.durationSec * 10) / 10)
-            : undefined;
-        updateShot(pickerShotId, (shot) => ({
-            ...shot,
-            localAssetId: asset.id,
-            serverAssetId: undefined,
-            visualKind: asset.kind === "image" ? "image" : "video",
-            ...(durationSec ? { durationSec } : {}),
-            visualStatus: "done",
-            visualError: undefined,
-        }));
+        putInShot(pickerShotId, asset.id, asset.kind === "image" ? "image" : "video", fileDurationSec(asset));
         return true;
     };
 
@@ -244,15 +246,7 @@ export function ScriptPanel({
         if (!shotId) return;
         try {
             const saved = await saveUploadedShortAsset(file, ["image", "video"]);
-            updateShot(shotId, (shot) => ({
-                ...shot,
-                localAssetId: saved.assetId,
-                serverAssetId: undefined,
-                visualKind: saved.kind === "image" ? "image" : "video",
-                ...(saved.durationSec ? { durationSec: Math.max(1, Math.round(saved.durationSec * 10) / 10) } : {}),
-                visualStatus: "done",
-                visualError: undefined,
-            }));
+            putInShot(shotId, saved.assetId, saved.kind === "image" ? "image" : "video", saved.durationSec);
         } catch (error) {
             toast.error(problemMessage(error, t("common:status.error")), workbenchMessageOptions.error);
         }
@@ -455,6 +449,10 @@ export function ScriptPanel({
 
             <RetentionCoach project={project} busy={busy} onUpdate={onUpdate} />
 
+            {project.shots.length > 0 ? <div>
+                <AddFootageButton project={project} busy={busy} onUpdate={onUpdate} at="start" />
+            </div> : null}
+
             {!project.shots.length ? <div className="rounded-lg border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
                 {t(manual ? "cloud.shorts.shots.emptyManual" : "cloud.shorts.shots.empty")}
             </div> : <ul className="flex flex-col gap-3">
@@ -466,14 +464,18 @@ export function ScriptPanel({
                     const voiceId = shotVoiceId(shot, project);
                     const durations = [...new Set<number>([...SHOT_DURATIONS, shot.durationSec])].sort((a, b) => a - b);
                     const frame = shot.approvedFrame;
+                    const footage = ownFootage(shot);
+                    const ownScene = isOwnScene(shot);
+                    const voiced = voiceReads(project, shot) && canAddCaption;
                     const animated = shot.visualKind === "video";
                     const hasPrompt = Boolean(shot.prompt.trim() || shot.caption.trim());
                     return <li key={shot.id} className={`flex flex-col gap-2.5 rounded-lg border bg-background/50 p-3 ${frame ? "border-primary/50" : "border-border"}`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-muted-foreground">
                                 {t("cloud.shorts.shots.shotNumber", { number: index + 1 })}
+                                {footage && <> · {t("cloud.shorts.footage.badge")}</>}
                                 {shot.clipTrim && <> · {secondsText(shot.clipTrim.endSec - shot.clipTrim.startSec)}</>}
-                                {shot.voiceMuted && <> · {t("cloud.shorts.tracks.muted")}</>}
+                                {!footage?.sound && shot.voiceMuted && <> · {t("cloud.shorts.tracks.muted")}</>}
                             </span>
                             <div className="flex flex-wrap items-center gap-1">
                                 <button type="button" disabled={busy || Boolean(frame)}
@@ -488,7 +490,7 @@ export function ScriptPanel({
                                     {shot.visualKind === "image" ? <ImageIcon className="size-3" aria-hidden /> : <Video className="size-3" aria-hidden />}
                                     {t(`cloud.shorts.shots.kind_${shot.visualKind}`)}
                                 </button>
-                                <Select value={String(shot.durationSec)} disabled={busy}
+                                {footage ? <span className="px-1 text-[11px] tabular-nums text-muted-foreground">{secondsText(shot.durationSec)}</span> : <Select value={String(shot.durationSec)} disabled={busy}
                                     onValueChange={(val) => updateShot(shot.id, (current) => ({ ...current, durationSec: Number(val) }))}>
                                     <SelectTrigger className="h-6 w-16 px-2 text-[11px]" aria-label={t("cloud.shorts.shots.lengthLabel")}>
                                         <SelectValue />
@@ -496,7 +498,7 @@ export function ScriptPanel({
                                     <SelectContent>
                                         {durations.map((sec) => <SelectItem key={sec} value={String(sec)}>{secondsText(sec)}</SelectItem>)}
                                     </SelectContent>
-                                </Select>
+                                </Select>}
                                 {shot.visualKind === "image" ? <Select value={shot.motion} disabled={busy}
                                     onValueChange={(val) => updateShot(shot.id, (current) => ({ ...current, motion: val as StillMotion }))}>
                                     <SelectTrigger className="h-6 w-24 px-2 text-[11px]">
@@ -525,12 +527,12 @@ export function ScriptPanel({
                         <div className="flex items-start gap-3">
                             <ShotThumb shot={shot} aspect={project.aspectRatio} running={visualRunning} />
                             <div className="flex min-w-0 flex-1 flex-col gap-2">
-                                <MentionTextarea value={shot.prompt} disabled={busy}
+                                {footage && !shot.prompt.trim() ? null : <MentionTextarea value={shot.prompt} disabled={busy}
                                     cast={frame || project.visualSource === "library" ? undefined : project.cast ?? []}
-                                    onChange={(prompt) => updateShot(shot.id, (current) => ({ ...current, prompt }))} />
+                                    onChange={(prompt) => updateShot(shot.id, (current) => ({ ...current, prompt }))} />}
                                 <label className="flex flex-col gap-1">
                                     <span className="flex justify-between gap-2 text-[11px] font-medium text-muted-foreground">
-                                        {t("cloud.shorts.shots.captionLabel")}
+                                        {t(footage?.sound ? "cloud.shorts.footage.subtitleLabel" : "cloud.shorts.shots.captionLabel")}
                                         <span className="font-normal tabular-nums" aria-hidden>{formatNumber(i18n.language, shot.caption.length)}/{formatNumber(i18n.language, SHORT_LIMITS.captionChars)}</span>
                                     </span>
                                     <Textarea
@@ -538,7 +540,7 @@ export function ScriptPanel({
                                         disabled={busy}
                                         maxLength={SHORT_LIMITS.captionChars}
                                         value={shot.caption}
-                                        placeholder={t("cloud.shorts.shots.captionPlaceholder")}
+                                        placeholder={t(footage?.sound ? "cloud.shorts.footage.subtitlePlaceholder" : "cloud.shorts.shots.captionPlaceholder")}
                                         onChange={(event) => updateShot(shot.id, (current) => ({ ...current, caption: event.target.value.replace(/\n/g, " ") }))}
                                         className="min-h-[44px] text-xs md:text-xs"
                                     />
@@ -549,12 +551,13 @@ export function ScriptPanel({
                         {shot.subtitle !== undefined && <p className="break-words text-xs text-muted-foreground">
                             {t("cloud.shorts.subtitles.title")} · {shot.subtitle || t("cloud.stories.timeline.captionsOff")}
                         </p>}
-                        {project.voiceoverEnabled && canAddCaption && <div className="flex min-w-0 items-center gap-2">
+                        <KeepSoundSwitch shot={shot} busy={busy} onChange={(updater) => updateShot(shot.id, updater)} />
+                        {voiced && <div className="flex min-w-0 items-center gap-2">
                             <span className="shrink-0 text-xs text-muted-foreground">{t("cloud.shorts.voiceProfiles.speaker")}</span>
                             <VoiceProfileSelect cast={project.cast ?? []} value={shot.voiceProfile} speakerId={shot.speakerId} disabled={busy}
                                 onChange={(voiceProfile, speakerId) => updateShot(shot.id, (current) => ({ ...current, voiceProfile, speakerId }))} />
                         </div>}
-                        {project.visualSource !== "library" && project.cast?.length ? <ShotCast cast={project.cast} shot={shot} busy={busy}
+                        {!footage && project.visualSource !== "library" && project.cast?.length ? <ShotCast cast={project.cast} shot={shot} busy={busy}
                             onToggle={(id, selected) => updateShot(shot.id, (current) => ({
                                 ...current, castOverrides: { ...current.castOverrides, [id]: selected },
                             }))} /> : null}
@@ -566,12 +569,12 @@ export function ScriptPanel({
                             {shot.takes?.length ? <ShotHistory shot={shot} voiceId={voiceId} busy={busy} onAsk={onAsk}
                                 onSelect={(take) => updateShot(shot.id, (current) => selectTake(current, take))} /> : null}
                             {shot.localAssetId && <SelectiveEdit project={project} shot={shot} busy={busy} />}
-                            {shot.visualKind === "video" && canAddCaption && <Button type="button" variant={shot.speaking ? "secondary" : "outline"} size="sm"
+                            {!footage && shot.visualKind === "video" && canAddCaption && <Button type="button" variant={shot.speaking ? "secondary" : "outline"} size="sm"
                                 aria-pressed={Boolean(shot.speaking)} disabled={busy}
                                 onClick={() => updateShot(shot.id, (current) => ({ ...current, speaking: !current.speaking }))}>
                                 <AudioLines aria-hidden />{t("cloud.shorts.lipSync.toggle")}
                             </Button>}
-                            {shot.visualKind === "video" && index > 0 && !frame && <Button type="button" variant={shot.continueFromPrev ? "secondary" : "outline"} size="sm"
+                            {!footage && shot.visualKind === "video" && index > 0 && !frame && <Button type="button" variant={shot.continueFromPrev ? "secondary" : "outline"} size="sm"
                                 aria-pressed={Boolean(shot.continueFromPrev)} disabled={busy}
                                 onClick={() => updateShot(shot.id, (current) => ({
                                     ...current,
@@ -602,7 +605,7 @@ export function ScriptPanel({
                                 onClick={() => review([shot], "animate")}>
                                 <Clapperboard aria-hidden />{t(animated ? "cloud.shorts.board.redo" : "cloud.shorts.board.animate")}
                             </Button> : <span className="text-xs text-muted-foreground">{t("cloud.shorts.board.noModel")}</span>)}
-                            {!frame && project.visualSource !== "library" ? <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs"
+                            {!frame && !ownScene && project.visualSource !== "library" ? <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs"
                                 disabled={busy || !hasPrompt} onClick={() => onGenerateVisual([shot], "generate")}>
                                 <RefreshCw className={`size-3 ${visualRunning ? "animate-spin" : ""}`} aria-hidden />
                                 {t(shot.localAssetId ? "cloud.shorts.shots.regenVisual" : "cloud.shorts.shots.makeVisual")}
@@ -617,28 +620,31 @@ export function ScriptPanel({
                                 <Upload className="size-3" aria-hidden />
                                 {t("cloud.shorts.shots.upload")}
                             </Button>
-                            {project.voiceoverEnabled && !shot.voiceMuted && canAddCaption ? <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs"
+                            {voiced ? <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs"
                                 disabled={busy} onClick={() => onGenerateVoice(shot.id)}>
                                 <Mic className={`size-3 ${voiceRunning ? "animate-spin" : ""}`} aria-hidden />
                                 {t(voiceId ? "cloud.shorts.shots.regenVoice" : "cloud.shorts.shots.makeVoice")}
                             </Button> : null}
                         </div>
 
-                        {models && (frame ? canAnimate : project.visualSource !== "library") && <span className="text-xs tabular-nums text-muted-foreground">
+                        {models && (frame ? canAnimate : !ownScene && project.visualSource !== "library") && <span className="text-xs tabular-nums text-muted-foreground">
                             {t(frame ? "cloud.shorts.board.animate" : shot.localAssetId ? "cloud.shorts.shots.regenVisual" : "cloud.shorts.shots.makeVisual")}
                             {" · "}{priceText(price([shot], frame ? "animate" : "generate"))}
                         </span>}
-                        {voiceId ? <AssetAudio assetId={voiceId} label={t("cloud.shorts.voiceLabel")} /> : null}
+                        {voiceId && voiced ? <AssetAudio assetId={voiceId} label={t("cloud.shorts.voiceLabel")} /> : null}
                         {shot.visualError ? <p className="text-xs text-destructive">{shot.visualError}</p> : null}
                         {shot.voiceError ? <p className="text-xs text-destructive">{shot.voiceError}</p> : null}
                     </li>;
                 })}
             </ul>}
 
-            {project.shots.length < RENDER_LIMITS.clips ? <Button type="button" variant="outline" size="sm" disabled={busy} onClick={addShot}>
-                <Plus className="size-4" aria-hidden />
-                {t("cloud.shorts.shots.add")}
-            </Button> : null}
+            {project.shots.length < RENDER_LIMITS.clips ? <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" size="sm" disabled={busy} onClick={addShot}>
+                    <Plus className="size-4" aria-hidden />
+                    {t("cloud.shorts.shots.add")}
+                </Button>
+                <AddFootageButton project={project} busy={busy} onUpdate={onUpdate} at="end" />
+            </div> : null}
         </Card>
 
         <AssetPickerModal

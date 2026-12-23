@@ -1,7 +1,7 @@
-import { loudnessGainDb, type RenderRequest } from "@fantasmai/contracts";
+import { clipSoundOn, loudnessGainDb, type RenderRequest } from "@fantasmai/contracts";
 import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from "mediabunny";
 import { applyGain, duckingGainPoints, measureLoudness } from "./loudness";
-import type { RenderSchedule } from "./schedule";
+import type { RenderSchedule, ScheduledSegment } from "./schedule";
 import { RENDER_AUDIO_SAMPLE_RATE } from "./support";
 
 export type MixedAudio = {
@@ -12,7 +12,12 @@ export type MixedAudio = {
 const DUCK_RMS_THRESHOLD = 0.015;
 const DUCK_WINDOW_SEC = 0.1;
 
-async function decodeWithMediabunny(decoderCtx: BaseAudioContext, blob: Blob, signal: AbortSignal): Promise<AudioBuffer | null> {
+/** Files above this have only the part a clip plays decoded: a long film's whole sound wouldn't fit in memory. */
+const WHOLE_FILE_MAX_BYTES = 64 * 1024 * 1024;
+
+/** Decodes a file's sound, or only `window` of it (the buffer then starts at the window's start). */
+async function decodeWithMediabunny(decoderCtx: BaseAudioContext, blob: Blob, signal: AbortSignal, window?: { startSec: number; endSec: number }): Promise<AudioBuffer | null> {
+    const from = window?.startSec ?? 0;
     const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
     try {
         const track = await input.getPrimaryAudioTrack();
@@ -22,7 +27,7 @@ async function decodeWithMediabunny(decoderCtx: BaseAudioContext, blob: Blob, si
         let maxEnd = 0;
         let sampleRate = RENDER_AUDIO_SAMPLE_RATE;
         let numberOfChannels = 2;
-        for await (const wrapped of sink.buffers()) {
+        for await (const wrapped of sink.buffers(window?.startSec, window?.endSec)) {
             signal.throwIfAborted();
             buffers.push({ buffer: wrapped.buffer, timestamp: wrapped.timestamp });
             sampleRate = wrapped.buffer.sampleRate;
@@ -30,11 +35,13 @@ async function decodeWithMediabunny(decoderCtx: BaseAudioContext, blob: Blob, si
             maxEnd = Math.max(maxEnd, wrapped.timestamp + wrapped.duration);
         }
         if (!buffers.length || maxEnd <= 0) return null;
-        const out = decoderCtx.createBuffer(numberOfChannels, Math.max(1, Math.ceil(maxEnd * sampleRate)), sampleRate);
+        const out = decoderCtx.createBuffer(numberOfChannels, Math.max(1, Math.ceil((maxEnd - from) * sampleRate)), sampleRate);
         for (const item of buffers) {
-            const offset = Math.max(0, Math.round(item.timestamp * sampleRate));
+            // A window starts inside its first piece: the samples before it are left out.
+            const at = Math.round((item.timestamp - from) * sampleRate);
+            const offset = Math.max(0, at);
             for (let ch = 0; ch < item.buffer.numberOfChannels; ch++) {
-                const src = item.buffer.getChannelData(ch);
+                const src = item.buffer.getChannelData(ch).subarray(at < 0 && window ? -at : 0);
                 const dst = out.getChannelData(ch);
                 const count = Math.min(src.length, dst.length - offset);
                 if (count > 0) dst.set(src.subarray(0, count), offset);
@@ -130,6 +137,21 @@ export async function mixAudio(
         return buf;
     };
 
+    /** A clip's sound, and where in the clip that sound starts (a large file has only its played part decoded). */
+    const loadClipAudio = async (segment: ScheduledSegment): Promise<{ buffer: AudioBuffer; fromSec: number } | null> => {
+        if (!decoded.has(segment.assetId)) {
+            const blob = await open(segment.assetId);
+            if (blob && blob.size > WHOLE_FILE_MAX_BYTES) {
+                const window = { startSec: segment.trimStartSec, endSec: segment.trimStartSec + segment.durationSec };
+                const buffer = await decodeWithMediabunny(ctx, blob, signal, window).catch(() => null);
+                signal.throwIfAborted();
+                return buffer && { buffer, fromSec: segment.trimStartSec };
+            }
+        }
+        const buffer = await loadAudio(segment.assetId, true);
+        return buffer && { buffer, fromSec: 0 };
+    };
+
     const foregroundIntervals: { startSec: number; endSec: number }[] = [];
 
     for (const segment of schedule.segments) {
@@ -149,17 +171,19 @@ export async function mixAudio(
             segGain.gain.linearRampToValueAtTime(0, segment.startSec + segment.durationSec);
         }
 
-        if (request.clipAudio && segment.kind === "video") {
-            const clipBuf = await loadAudio(segment.assetId, true);
-            if (clipBuf && segment.trimStartSec < clipBuf.duration) {
-                const playDuration = Math.min(segment.durationSec, clipBuf.duration - segment.trimStartSec);
+        if (clipSoundOn(request, request.clips[segment.index]) && segment.kind === "video") {
+            const clip = await loadClipAudio(segment);
+            const offsetSec = clip ? segment.trimStartSec - clip.fromSec : 0;
+            if (clip && offsetSec < clip.buffer.duration) {
+                const clipBuf = clip.buffer;
+                const playDuration = Math.min(segment.durationSec, clipBuf.duration - offsetSec);
                 if (playDuration > 0.005) {
                     const source = ctx.createBufferSource();
                     source.buffer = clipBuf;
                     source.connect(segGain);
-                    source.start(segment.startSec, segment.trimStartSec, playDuration);
+                    source.start(segment.startSec, offsetSec, playDuration);
                     if (request.music?.duck) {
-                        foregroundIntervals.push(...activeClipAudioIntervals(clipBuf, segment.startSec, segment.trimStartSec, playDuration));
+                        foregroundIntervals.push(...activeClipAudioIntervals(clipBuf, segment.startSec, offsetSec, playDuration));
                     }
                 }
             }

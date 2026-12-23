@@ -1,13 +1,27 @@
 ---
 name: fantasmai-video
-description: Create TikTok, Instagram Reels, YouTube Shorts, and vertical short dramas (短剧) using Fantasmai's hosted MCP tools. Use whenever the user asks to create a short video, mini-drama, commercial reel, or multi-scene story with Fantasmai.
+description: Create TikTok, Instagram Reels, YouTube Shorts, and vertical short dramas (短剧) with Fantasmai, from AI media, the user's own local videos, or downloaded videos. Use whenever the user asks to create a short video, mini-drama, commercial reel, or multi-scene story with Fantasmai.
 ---
 
 # Fantasmai Video Studio
 
 Turn plain-language ideas into finished social videos (defaulting to `9:16` vertical for TikTok, Instagram Reels, and Shorts) using the Fantasmai MCP server. Never ask the user to manually copy JSON, API URLs, or model IDs when you can inspect them directly.
 
-## Before You Start
+## Which connection you have
+
+Call `get_guide` first: it lists every function and which tool to use.
+
+- If you have `render_local_video`, you are on the user's computer (**fantasmai-local**). Do everything there that you can: it is free and uploads nothing. Use Workflow L, and finish Workflows A-C with `save_to_computer` + `render_local_video` or `render_local_story` instead of `render_video` and `render_story`.
+- Otherwise you have the hosted server only. It can't take the user's videos; for those, point them to the web app: account menu → Agents & API → On this computer.
+
+## Workflow L — The user's own or downloaded videos (local)
+
+1. `add_local_files` with full paths or a folder. For online videos: `find_free_videos`, or your own search, then `download_media` with a direct file link plus its `license`, `author` and `pageUrl`. Only use videos the user may use.
+2. `view_local_media` to see frames, choose the trims and write captions that fit the picture. You can't hear speech: ask what is said, or use an .srt/.vtt file.
+3. `render_local_video`: clips in order with `startSec`/`endSec`, `caption` or `subtitles`, `voice`, `sound`, `crossfade`; `aspectRatio: "9:16"`, `captionStyle`, `music`, and an honest `hasAiMedia`.
+4. `get_local_job` until it has succeeded, check the result with `view_local_media`, then give the user the file's path and every line in `credits`.
+
+## Before You Start (AI media)
 
 1. Call `get_account` to confirm available credits and `list_models` to see enabled video, image, and speech models (with valid `durationsSec`, `resolutions`, and prices).
 2. Confirm the user's target language (`contentLocale`, matching the prompt language unless asked otherwise) and aspect ratio (`"9:16"` by default for TikTok/Reels/Shorts/短剧).

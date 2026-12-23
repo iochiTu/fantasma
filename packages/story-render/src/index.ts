@@ -7,7 +7,7 @@ import { BrowserRenderUnsupportedError, checkBrowserRenderSupport, pickAvcCodec 
 import type { RenderWorkerIncomingMessage, RenderWorkerOutgoingMessage, RenderWorkerStartMessage } from "./worker";
 
 export { BrowserRenderUnsupportedError, checkBrowserRenderSupport, pickAvcCodec } from "./support";
-export { mediaInfo, videoStill } from "./still";
+export { canDecodeVideo, mediaInfo, probeMedia, videoStill, type MediaProbe } from "./still";
 export type { ResolvedClipAsset } from "./schedule";
 export type { RenderPhase } from "./host-protocol";
 
@@ -36,6 +36,8 @@ export type RenderMediaOptions = {
     /** Starts the render worker (`worker.ts`), the way the host's bundler loads it. */
     createWorker(): Worker;
     output: RenderOutput;
+    /** The file's `comment` tag. Left out: AI_GENERATED_TAG. Null: none (a video without any AI-generated media). */
+    comment?: string | null;
     signal: AbortSignal;
     onProgress?: (state: RenderProgress) => void;
 };
@@ -202,6 +204,7 @@ export async function renderMedia(request: RenderRequest, options: RenderMediaOp
             schedule,
             request,
             videoCodec,
+            comment: options.comment,
             output: output === "buffer" ? "buffer" : { kind: "stream", chunkSize: output.chunkSize ?? DEFAULT_CHUNK_SIZE },
             audio: { sampleRate: mixed.sampleRate, leftBuffer, rightBuffer, frameCount },
         };

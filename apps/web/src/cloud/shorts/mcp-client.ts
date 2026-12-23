@@ -154,6 +154,7 @@ export function mcpRenderVideo(
             durationSec?: number;
             motion?: StillMotion;
             voiceAssetId?: string;
+            sound?: boolean;
             crossfade?: boolean;
         }>;
         title?: string;

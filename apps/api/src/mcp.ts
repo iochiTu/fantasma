@@ -1,7 +1,7 @@
 import { logger } from "./log";
 import {
-    DEFAULT_SPEECH_VOICE, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, SHEET_TARGETS, SHORT_LIMITS, SPEECH_MAX_CHARS, SPEECH_VOICES, STILL_MOTIONS, STORY_LIMITS,
-    aspectRatioSchema, audioCueSchema, captionStyleSchema, estimateCredits, frameModeSchema, generationRequestSchema, idempotencyKeySchema, renderPlaceSchema, requestIssues, speechVoiceSchema, storyFormatSchema, type GenerationRequest,
+    AGENT_GUIDE_TOPICS, DEFAULT_SPEECH_VOICE, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, SHEET_TARGETS, SHORT_LIMITS, SPEECH_MAX_CHARS, SPEECH_VOICES, STILL_MOTIONS, STORY_LIMITS,
+    agentGuide, aspectRatioSchema, audioCueSchema, captionStyleSchema, estimateCredits, frameModeSchema, generationRequestSchema, idempotencyKeySchema, renderPlaceSchema, requestIssues, speechVoiceSchema, storyFormatSchema, type GenerationRequest,
 } from "@fantasmai/contracts";
 import type { I18n } from "@fantasmai/i18n";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -21,6 +21,8 @@ import type { UserRow } from "./store";
  */
 
 const INSTRUCTIONS = `Fantasmai generates images, short video clips and speech for the signed-in account, joins clips into finished videos, and charges its credits.
+
+Call get_guide first: it lists everything Fantasmai can do, which tool to use, and what only the user can do in the app.
 
 Typical flow for a quick social video (TikTok, Instagram Reels, YouTube Shorts):
 1. list_models to see models, durations, resolutions and prices; get_account for the credit balance.
@@ -165,6 +167,13 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
 
     const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
+    server.registerTool("get_guide", {
+        title: "How to use Fantasmai",
+        description: "Read this first. Everything Fantasmai can do, which tool to use for what, step-by-step workflows, limits and costs, and what the user can do in the app itself. Free.",
+        inputSchema: { topic: z.enum([...AGENT_GUIDE_TOPICS, "all"]).optional().describe("Default overview.") },
+        annotations: readOnly,
+    }, ({ topic }) => ({ content: [{ type: "text" as const, text: agentGuide(topic) }] }));
+
     server.registerTool("get_account", {
         title: "Account and credits",
         description: "The signed-in account's credit balance (available and held by running jobs) and, for this API key or connected app, its credit cap and what it has used.",
@@ -257,6 +266,7 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
                 durationSec: z.number().finite().positive().max(60).optional().describe("How long a still image is shown (required for images, omit for videos)."),
                 motion: z.enum(STILL_MOTIONS).optional().describe("How a still image moves: \"zoom_in\" (slow push-in, default) or \"none\"."),
                 voiceAssetId: assetId.optional().describe("Audio asset (from generate_speech or upload_audio) played over this clip."),
+                sound: z.boolean().optional().describe("Whether this video's own sound is heard, whatever clipAudio says (e.g. keep a filmed clip's voice among silent ones)."),
                 crossfade: z.boolean().optional().describe("Dissolve from the previous clip into this one."),
             })).min(1).max(RENDER_LIMITS.clips).describe("Video or image assets (e.g. generate_video or generate_image results) in playing order."),
             title: z.string().max(200).optional().describe("Name shown in the library."),

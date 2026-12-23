@@ -1,0 +1,63 @@
+---
+title: パソコン上で作業する
+description: Claude Code、Codex、Claude Desktop、Cursor が、手持ちの動画の利用、動画のダウンロード、字幕付け、完成動画の作成までをパソコン上で行えるようにします。
+---
+
+ローカルエージェントは、アシスタントがパソコン上で起動する小さなプログラムです。動画を元の場所のまま使い、アシスタントがネットで見つけた動画をダウンロードし、パソコンの Chrome または Edge で 1 本の MP4 にまとめます。クレジットは使わず、動画もアップロードされません。
+
+## できること
+
+| 作業 | ツール |
+| --- | --- |
+| 手持ちのファイルを使う | `add_local_files`, `list_local_media`, `remove_local_media` |
+| ネットから動画を入手する | `find_free_videos`, `download_media` |
+| 映像の中身を見る | `view_local_media` |
+| 動画を作る（カット、字幕、字幕ファイル、音声、音楽、クロスフェード） | `render_local_video`, `get_local_job`, `cancel_local_job` |
+| アカウントの AI 素材を使う（キーが必要） | `save_to_computer`, `render_local_story`, `upload_local_file` |
+| Fantasmai でできることをすべて知る | `get_guide` |
+
+API キーがあれば、同じ接続ですべての[クラウドツール](/docs/agents/tools)も使えます。新しい AI 画像・クリップ・音声は引き続きクラウドのモデルが作り、クレジットを使います。
+
+## 設定する
+
+<Steps>
+<Step>
+
+<UI k="cloud.agents.title" />を開き、<UI k="cloud.agents.connect.local.tab" />を選んで<UI k="cloud.agents.connect.local.downloadAction" />をクリックします。Node.js 22 以降と、Chrome または Edge が必要です。
+
+</Step>
+<Step>
+
+使っているアシスタントのコマンドをターミナル（Windows では PowerShell）で実行します。無料のローカルツールだけを使う場合は、2 つの `--env` 設定を省きます。
+
+```bash title="Claude Code"
+claude mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --env FANTASMAI_API_KEY=fm_YOUR_KEY "--" node "$HOME/Downloads/fantasmai-local.mjs"
+```
+
+```bash title="Codex"
+codex mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --env FANTASMAI_API_KEY=fm_YOUR_KEY "--" node "$HOME/Downloads/fantasmai-local.mjs"
+```
+
+Claude Desktop または Cursor の場合は、これを実行し、表示された内容をアプリの MCP 設定に貼り付けて、アプリを再起動します。
+
+```bash title="Claude Desktop, Cursor"
+node "$HOME/Downloads/fantasmai-local.mjs" setup --api-url https://YOUR_API_HOST --api-key fm_YOUR_KEY
+```
+
+</Step>
+<Step>
+
+ファイルの場所を伝えて動画を頼みます。例: *C:\Users\me\Videos\talk.mp4 の動画から、いちばん良い 20 秒を元の音声付きで残し、太い字幕を付けて 9:16 で作ってください。*
+
+</Step>
+</Steps>
+
+## 知っておきたいこと
+
+- 完成した動画とダウンロードしたファイルは、ホームフォルダーの `Fantasmai` フォルダーに保存されます。
+- アシスタントが動画を見るときは、静止フレームを見ます。フレームは、使っているアシスタントに送られます。
+- 話し声は聞き取れません。字幕ファイル（.srt または .vtt）を渡すか、話している内容を伝えてください。
+- ダウンロードには、ファイルへの直接リンクが必要です。YouTube や TikTok のページは使えません。使ってよい動画だけを使い、エージェントが示すクレジットを表記してください。
+- 完成動画は最長 300 秒、720p または 1080p です。
+- Windows と macOS で動作します。Linux の Chrome では、通常は音声トラックを作れません。
+- ブラウザー版の ChatGPT と claude.ai は、パソコンのプログラムを起動できません。[ホスト型の接続](/docs/agents/connect)を使ってください。
