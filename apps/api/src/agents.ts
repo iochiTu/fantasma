@@ -94,8 +94,9 @@ export class AssetService {
      * Stores the bytes as the user's image or audio file, checking the type from the bytes themselves. `apiKeyId`:
      * the key or connected app uploading it, which may then delete it. `keep: false`: the client keeps the file itself,
      * so it stays out of the Library and is removed after `temporaryFileTtlMs` unless the client deletes it first.
+     * `about`: what is already known of a file the server made itself.
      */
-    async save(userId: string, bytes: Uint8Array, { field = "file", kinds = ["image", "audio"], apiKeyId, keep = true }: { field?: string; kinds?: UploadKind[]; apiKeyId?: string; keep?: boolean } = {}): Promise<AssetRow> {
+    async save(userId: string, bytes: Uint8Array, { field = "file", kinds = ["image", "audio"], apiKeyId, keep = true, about }: { field?: string; kinds?: UploadKind[]; apiKeyId?: string; keep?: boolean; about?: Pick<AssetRow, "modelId" | "prompt" | "durationSec"> } = {}): Promise<AssetRow> {
         const image = kinds.includes("image") ? sniffImage(bytes) : undefined;
         const audio = !image && kinds.includes("audio") ? sniffAudio(bytes) : undefined;
         const type = image ?? audio;
@@ -115,6 +116,7 @@ export class AssetService {
         return this.deps.store.createAsset({
             id, userId, kind: image ? "image" : "audio", contentType: type.contentType, storageKey, thumbnailKey, bytes: bytes.length,
             width: size?.width, height: size?.height, durationSec, source: "upload", parentAssetIds: [], apiKeyId,
+            ...about,
             expiresAt: keep ? undefined : new Date((this.deps.now ?? Date.now)() + this.deps.config.temporaryFileTtlMs).toISOString(),
         });
     }

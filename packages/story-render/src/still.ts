@@ -70,10 +70,10 @@ export async function canDecodeVideo(blob: Blob): Promise<boolean> {
 }
 
 /**
- * A frame of a video as a WebP, decoded with WebCodecs. A `<video>` element would do in a page the user is looking at, but
+ * A frame of a video as a WebP (or `type`), decoded with WebCodecs. A `<video>` element would do in a page the user is looking at, but
  * a hidden tab may never load one (Chrome waits until the tab is shown).
  */
-export async function videoStill(blob: Blob, { atSec, width, height }: { atSec: number; width: number; height: number }): Promise<Blob> {
+export async function videoStill(blob: Blob, { atSec, width, height, type = "image/webp", quality = 0.86 }: { atSec: number; width: number; height: number; type?: string; quality?: number }): Promise<Blob> {
     const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
     try {
         const track = await input.getPrimaryVideoTrack();
@@ -82,7 +82,7 @@ export async function videoStill(blob: Blob, { atSec, width, height }: { atSec: 
         try {
             const canvas = new OffscreenCanvas(width, height);
             sample.draw(canvas.getContext("2d")!, 0, 0, width, height);
-            return await canvas.convertToBlob({ type: "image/webp", quality: 0.86 });
+            return await canvas.convertToBlob({ type, quality });
         } finally {
             sample.close();
         }

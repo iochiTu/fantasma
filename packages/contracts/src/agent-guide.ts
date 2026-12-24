@@ -1,23 +1,27 @@
-import { CAPTION_ANIMATIONS, RENDER_LIMITS, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER } from "./render";
+import { BUILTIN_BGM_IDS, BUILTIN_SFX_IDS } from "./builtin-audio";
+import { SPEECH_VOICES } from "./catalog";
+import { CAPTION_ANIMATIONS, CAPTION_LOOKS, RENDER_LIMITS, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER } from "./render";
 
 /**
  * What Fantasmai can do, written for AI agents (Claude, ChatGPT, Codex, Cursor…). One text for every way in: the hosted
  * MCP server's and the local agent's `get_guide` tool, and `GET /v1/agent-guide` for custom GPTs and scripts. English,
  * like the tool descriptions. Tests check that it names every tool, so a new tool needs a line here.
  */
-export const AGENT_GUIDE_TOPICS = ["overview", "local", "clipping", "shorts", "stories", "code", "captions", "app", "limits"] as const;
+export const AGENT_GUIDE_TOPICS = ["overview", "shorts", "stories", "recipes", "captions", "local", "clipping", "code", "app", "limits"] as const;
 export type AgentGuideTopic = (typeof AGENT_GUIDE_TOPICS)[number];
 
 /** `hosted`: only the cloud tools. `local`: the agent on the user's computer, without an account. `both`: that agent with an API key. */
 export type AgentGuideMode = "hosted" | "local" | "both";
 
 const HOSTED_TOOLS = `## Cloud tools (need a Fantasmai account; they spend its credits)
-- Account: get_account (balance), list_models (models, lengths, sizes, prices), estimate_cost (price before starting).
-- Make media: generate_image, generate_video (one clip of a few seconds), generate_speech (a voiceover).
-- Uploads: upload_image, upload_audio (a public link or base64, up to 20 MB), upload_video (a public link to an MP4: a clip made with code, or footage).
-- Shorts: draft_short (an idea becomes 3-8 shots), render_video (joins the account's files into one MP4).
-- Stories: create_story, draft_story_script, draft_story_shots, make_story_sheet, list_stories, get_story, make_story_keyframe, make_story_voice_line, make_story_clip, use_story_clip (a video of the user's in a shot), render_story_animatic, render_story.
-- Jobs and files: get_generation (follow a job), list_generations, cancel_generation, delete_asset.`;
+- Find out: get_account (balance), list_models (models, lengths, sizes, prices), estimate_cost (price before starting), get_topics (trends, news and video ideas).
+- Make media: generate_image (also edits images), generate_video (one clip of a few seconds), generate_speech (a voiceover).
+- Shorts: draft_short (a text model writes 3-8 shots), render_video (joins files into one MP4 with captions, voices and music).
+- Write a story: create_story, save_story_script (your own script, free), draft_story_script and draft_story_shots (a text model writes), update_story (look, voice, music, captions), update_story_cast (characters and places), update_story_shot.
+- Make a story: make_story_sheet (how a character or place looks), make_story_takes (all missing keyframes, voice lines or clips at once), make_story_keyframe, make_story_voice_line and make_story_clip (one shot again), use_story_clip (any video in a shot), render_story_animatic (preview), render_story.
+- Read: list_stories, get_story (with what to do next), list_files, view_files (see pictures and stills of videos), list_generations.
+- Files: upload_image, upload_audio, upload_video (public links; images and audio also as base64), add_music (free music and sound effects), delete_asset.
+- Jobs: get_generation (wait for a job or batch), cancel_generation.`;
 
 const LOCAL_TOOLS = `## Local tools (run on the user's own computer; no account, no credits, nothing uploaded)
 - add_local_files: use videos, images, audio or subtitle files that are already on this computer, or a whole folder.
@@ -27,6 +31,8 @@ const LOCAL_TOOLS = `## Local tools (run on the user's own computer; no account,
 - add_frame_sequence: join numbered pictures rendered by Blender, After Effects or Manim into a clip.
 - transcribe_media: write down what is said in a video or sound, sentence by sentence; read_transcript: read or search it.
 - make_clips: turn the best moments of a long video into short vertical videos with captions (topic "clipping").
+- add_local_music: free music beds and sound effects.
+- save_local_image: save a video's frame, or a moment of a page you wrote, as a picture: a cover, a thumbnail, a first frame for an AI clip.
 - list_local_media, view_local_media (look at frames of a video or an image), remove_local_media.
 - render_local_video: trim and join everything into one MP4 with see-through graphics on top, captions, voiceovers and music, using this computer's Chrome or Edge.
 - get_local_job (follow a download, render or transcript), cancel_local_job.`;
@@ -47,7 +53,13 @@ ${mode === "hosted" ? `- You are connected to the hosted server, which can't see
         : `- Do everything on this computer that can be done here: files, downloads, looking at footage, joining, captions, music and rendering.
 - ${mode === "both" ? "Use the cloud only to generate something new (an image, clip or voice), then save_to_computer and finish with render_local_video. Prefer render_local_video and render_local_story over render_video and render_story, which use the server and cost credits." : "Generating new AI images, clips or voices needs an API key, which isn't set. Tell the user they can create one in the Fantasmai web app (account menu, Agents & API) and put it in this server's FANTASMAI_API_KEY and FANTASMAI_API_URL settings. Everything else works without it."}`}
 - Code or AI? Text, titles, numbers, charts, maps, logos, interfaces and exact motion: write code (topic "code"), it is sharp, correct and free. People, places, animals and anything filmed-looking: generate it or use footage. Mix them freely in one video.
-- Write scripts, hooks and captions yourself when you can; it is free.
+- Write scripts, hooks and captions yourself; it is free, and you know what the user wants.
+${mode === "local" ? "" : `- One video under a minute, also with one person in it: topic "shorts". A drama, a series, several recurring characters, or a minute or longer: a story (topic "stories"), whose tools keep the cast consistent and pace the work.
+`}
+## Working well with the user
+- Before spending credits on more than a picture or two, show the script and the price, and wait for a yes. Then work through to the finished video without asking at every step.
+- Look at what was made (${mode === "local" ? "view_local_media" : mode === "both" ? "view_files, view_local_media" : "view_files"}) before you build on it or hand it over. Say plainly when something didn't turn out well, and offer to redo that part.
+- Speak and write in the user's language. Prompts for pictures work best in English; spoken lines and captions are in the video's language.
 
 More: call get_guide with a topic: ${AGENT_GUIDE_TOPICS.filter((topic) => topic !== "overview").join(", ")}.`,
 
@@ -56,7 +68,7 @@ The hosted server you are connected to has no local tools. The local agent does:
 1. Get the material.
    - The user's files: add_local_files with full paths or a folder. Files stay where they are and are never changed or uploaded.
    - Online videos: find them with find_free_videos or your own web search, then download_media with a DIRECT file link (.mp4, .webm, .mov…). A page that plays a video (YouTube, TikTok, Instagram) is not a file link and is refused.
-   - Rights: use only videos the user owns, that are openly licensed, or that they have permission to use. Pass license, author and pageUrl to download_media so the credit is kept, and give the user the "credits" list from the finished render to put in their post.
+   - Rights: use only videos the user owns, that are openly licensed, or that they have permission to use. Pass license, author and pageUrl to download_media so the credit is kept, and give the user the "attribution" list from the finished render to put in their post.
 2. Look before you cut: view_local_media shows you frames with their times, so you can pick what to use and write captions that match the picture. You can't hear the sound: transcribe_media writes down what is said, with times.
    - A long talk, interview or podcast: transcribe_media, read_transcript, choose the best moments, then make_clips. See topic "clipping".
 3. render_local_video with clips in order. Each clip: media (id), startSec/endSec to trim, caption, voice (audio id), sound (keep its own sound), crossfade. Stills need durationSec.
@@ -86,24 +98,69 @@ Example
     { "startSec": 754.2, "endSec": 791.0, "title": "Why cheap prices scare customers away", "speakerX": 0.35 } ] }
 To add music, a title, AI clips or code clips to a finished clip, use its id in render_local_video.`,
 
-    shorts: (mode) => `# Short videos (TikTok, Reels, Shorts)
-- Shape: 9:16, 15-60 s, 3-8 shots of 3-6 s. Hook in the first 2 seconds, one idea, end with a question or a loop.
-- Write the shots yourself${mode === "local" ? "." : ", or draft_short turns an idea into shots with prompts, captions and lengths."}
-${mode === "local" ? "- Pictures: the user's footage, free videos and images. Voice: an audio file the user recorded.\n- render_local_video joins it all." : `- Pictures: generate_video with aspectRatio "9:16" (check durationsSec and resolutions in list_models), or generate_image for cheaper stills that slowly zoom. Start the shots at the same time, each with its own idempotencyKey.
-- Consistency: make one image first and pass it as firstFrameAssetId or in referenceAssetIds.
-- Voice: generate_speech for each line, and make the shot at least as long as its line.
-- Follow each job with get_generation and waitSeconds.
-- Join: ${mode === "both" ? "save_to_computer for each result, then render_local_video (free, stays here)." : "render_video with clips in order, each with its voiceAssetId, then captions, captionStyle and music. Pass renderOn \"server\" when you need a download link."}`}
-- Finish by giving the user the video, a post caption, 4-6 hashtags${mode === "local" ? "" : " and the credits spent"}.`,
+    shorts: (mode) => `# Short videos (TikTok, Reels, Shorts), step by step
+1. Script. 9:16, 15-60 s, 3-8 shots of 4-6 s${mode === "local" ? "" : " (AI clips come in fixed lengths, usually 4, 6, 8, 10 or 15 s; list_models says)"}. Write for each shot: what the picture shows, the spoken line, and the caption (usually the same words). The first line is the hook, said within 2 seconds: a question, a number, a surprising claim. One idea. The last line asks something or leads back to the start. People say about 3 words a second (about 5 characters in Chinese or Japanese), so a 6 s shot holds about 16 words.${mode === "local" ? "" : " draft_short can write a first version."}
+${mode === "local" ? `2. Pictures: the user's footage, free videos and images, and clips made with code. Voice: a file the user recorded. Music: add_local_music.
+3. render_local_video with clips in order, each with its caption and voice.
+4. Look at the result with view_local_media.` : `2. Price: estimate_cost for one clip and one image (it needs no prompt), times the shots. Show script and price to the user.
+3. Look: make the first shot's still with generate_image (9:16). Check it with view_files. Make the other stills with that one in referenceAssetIds, so people and style match; they take its shape too. Stills alone, slowly zooming, already make a cheap video.
+4. Voices: generate_speech for each line. results[].durationSec says how long it is; the shot must be at least that long.
+5. Clips: generate_video for each still as firstFrameAssetId, durationSec from the model's list, at or above the line's length. Start up to 4 jobs, wait for one with get_generation, start the next.
+6. Music: ${mode === "both" ? "add_local_music (or add_music in the account)" : "add_music"}.
+7. Join: ${mode === "both" ? "save_to_computer for each result, then render_local_video: free, and it stays here." : `render_video, for example
+   { "aspectRatio": "9:16", "captionLook": "viral", "clipAudio": false, "music": { "assetId": "a_music", "volume": 0.2, "duck": true }, "idempotencyKey": "short-1-render",
+     "clips": [ { "assetId": "a_clip1", "voiceAssetId": "a_line1", "caption": "Nobody told me this about coffee" },
+                { "assetId": "a_still2", "durationSec": 4.5, "voiceAssetId": "a_line2", "caption": "It was never about the beans", "crossfade": true } ] }`}
+8. Look at the finished video at several times. Is the hook readable at once? Is a line cut off ("warnings" says so)? Fix that part and join again.
+A short that should go on as a story: create_story, then put its best still in the character's refAssetIds (topic "stories", step 4).`}
+Finish by giving the user the video, a post caption, 4-6 hashtags${mode === "local" ? "" : " and the credits spent"}.
+Kinds that work: product ad (problem, product, proof, price, where to buy), story time (hook, trouble, turn, ending), explainer (question, three points, recap), news (what happened, why it matters, what next), listing or tour (best room first), before and after. More techniques: topic "recipes".`,
 
     stories: (mode) => mode === "local" ? `# Stories
-Multi-scene stories with a fixed cast are made with the cloud tools, which need an API key. Without one, build the story from local files with render_local_video.` : `# Stories and series (several scenes, recurring characters)
-1. create_story (9:16 unless told otherwise), then draft_story_script (logline, cast, locations, scenes), then draft_story_shots for each scene.
-2. make_story_sheet for the main characters and places, so they look the same in every shot.
-3. For each shot: make_story_keyframe, make_story_voice_line (if it has a line), then make_story_clip once the keyframe is done. A "continue" shot starts from the end of the clip before it, so make that one first.
-4. render_story_animatic is a quick preview from stills. ${mode === "both" ? "render_local_story renders the preview or the finished story on this computer, free." : "render_story makes the finished video."}
-5. Next episode: create_story with previousStoryId keeps the cast, places and style.
-get_story shows every shot and which takes are ready. Editing a story's text by hand is done by the user in the apps.`,
+Multi-scene stories with a fixed cast are made with the cloud tools, which need an API key. Without one, build the story from local files with render_local_video.` : `# Stories and series, step by step
+get_story shows a story and its "next" field always says what to do now.
+1. create_story (9:16 unless told otherwise). For the next episode give previousStoryId: cast, places and style carry over, so skip steps 3 and 4.
+2. save_story_script with your own script (free). Example:
+   { "storyId": "st_…", "mode": "replace_all", "title": "The Last Letter",
+     "cast": [ { "name": "Mia", "description": "woman, 28, short black hair, green raincoat, tired eyes", "voice": "calm-woman" } ],
+     "locations": [ { "name": "Post office", "description": "1950s post office, brass counters, rain on tall windows, night" } ],
+     "scenes": [ { "title": "The letter arrives", "location": "Post office", "shots": [
+       { "description": "Mia pushes the door open, soaked, a letter in her hand", "camera": "wide, slow push in", "durationSec": 6, "characters": ["Mia"], "voiceover": "The letter was addressed to someone who died in 1962." },
+       { "description": "Close-up: Mia turns the envelope over, her hands shaking", "camera": "close-up", "durationSec": 4, "characters": ["Mia"], "dialogue": "Mia: This is my name." } ] } ] }
+   (voices: ${SPEECH_VOICES.join(", ")}; without one, the story's voice is used). One speaker per shot: everything said in a shot is read in one voice, so a conversation is one shot per line. Every shot needs a line or a reason to be silent. End an episode on a question. Show the user the script and the price of all of it (missingCredits in the result) and get a yes.
+3. update_story before any picture is made: stylePreset, palette, lighting, lens, avoid, the narrator's voice, musicAssetId (add_music), musicVolume about 0.2, and captions "drama", or "viral" when no face sits in the middle.
+4. make_story_sheet for each main character (and important places). When done, view_files, then update_story_cast with refAssetIds: [the sheet's asset id]. Without that last step shots don't follow the sheet. To start from a photo (upload_image) or a picture you already made, put it in refAssetIds first: the sheet follows it.
+5. make_story_takes kind "keyframe" (estimateOnly: true first; sceneId for one scene), wait with get_generation on batch.id, then view_files on what it made. Redo weak ones with make_story_keyframe and a note, or fix the shot's text with update_story_shot.
+6. make_story_takes kind "voice". If a line is longer than its shot, shorten it or lengthen the shot (update_story_shot); get_story marks such shots with "problem".
+7. ${mode === "both" ? "render_local_story with preview: true" : "render_story_animatic"} shows the whole story from stills. Agree on it with the user: clips cost the most.
+8. make_story_takes kind "clip" (estimateOnly first). use_story_clip puts any other video in a shot: footage, or a clip made with code. Shots without a clip show their still.
+9. ${mode === "both" ? "render_local_story makes the finished video on this computer, free." : "render_story, wait, view_files, and give the user the url."}
+Title card, end card: ${mode === "both" ? "intro and outro in render_local_story, a clip made with code (topic \"code\") or a picture. They aren't shots, so nothing is drawn for them." : "a shot of its own that plays your video (upload_video, use_story_clip), left out of make_story_takes with shotIds."}
+Sound effects: stories have none; ${mode === "both" ? "put the finished file in render_local_video with soundEffects" : "join the finished video once more in render_video with audioCues"}.
+Transitions: "continue" makes a shot's clip start where the clip before ends (one unbroken action), so it needs no keyframe except for the preview; "crossfade" for time passing; else "cut".
+Changes later: save_story_script with mode "add_or_change", or update_story_shot. Shots named by id keep what was made. The user sees the same story in the phone app and can bring it into the web app ("From your phone"). Deleting a story is theirs too: phone app, Stories, open it, Delete story.`,
+
+    recipes: (mode) => mode === "local" ? `# Techniques
+- Three hooks: write three different first lines, make three versions of only the first clip, and render each. The user posts the best or tests them.
+- A cover: save_local_image from the strongest moment, or from a page you wrote with a big title.
+- Dubbing: transcribe_media, translate each line to about the same length, and use voice files the user recorded; sound: false on the clips and the translated .srt as subtitles.
+- Music and effects: add_local_music; whoosh on a cut, boom on a reveal, ding on a tip.` : `# Techniques
+- Three hooks: write three different first lines (a question, a bold claim, a scene already under way), make only the first shot three times, and join three versions. The rest is reused, so it costs little.
+- A character who talks on camera: generate_video from a still of the person's face, generateAudio: true, and in the prompt: Speaking directly on camera with natural synchronized lip movement saying: "…". Keep the line short enough for the clip, and give that clip sound: true and no voiceAssetId. Only invented people, or people who agreed to it.
+- The same person or product everywhere: one good image of it, in referenceAssetIds of every generate_image (list_models says how many a model takes). For several scenes use a story: sheets do this for you.
+- Change part of a picture: generate_image with the picture as the first of referenceAssetIds: "Change only the jacket to red. Keep the face, pose, light and everything else exactly the same."
+- One long movement: ${mode === "both" ? "save the last frame of a clip (save_local_image), send it with upload_local_file, and make it the next clip's firstFrameAssetId; in a story, transition \"continue\" does it" : "use a story, where a shot with transition \"continue\" starts from the last frame of the clip before"}.
+- From here to there: firstFrameAssetId and lastFrameAssetId (before and after, day to night, empty to furnished).
+- Dubbing into another language: translate each line to about the same length, generate_speech with language, join again with the new voices and captions. The pictures are reused, so only the voices cost.
+- A cover: generate_image in the video's shape with the video's character as reference, an expressive face, and room for a title${mode === "both" ? "; or a frame with save_local_image, or a page with the title drawn by code" : ". Models misspell long text, so keep words in the picture short or leave them out"}.
+- A series: the same hook style, voice, captions and music each time; stories with previousStoryId. End each part on an open question.
+- Real footage next to AI: ${mode === "both" ? "local files in render_local_video" : "upload_video, then use it like any clip"}, with sound: true so the person is heard and no voiceAssetId on that clip.
+- Sound: ${mode === "both" ? "add_local_music or add_music" : "add_music"} has music (${BUILTIN_BGM_IDS.join(", ")}) and effects (${BUILTIN_SFX_IDS.join(", ")}). Whoosh on a cut, boom on a reveal, ding on a tip; two or three in a short are enough${mode === "both" ? "" : " (render_video's audioCues)"}.
+
+## Before you hand over a short
+- The first line is in the first shot and that shot is 6 s or less. No shot longer than 8 s without something new in it.
+- No line is cut off, and no caption covers a face or sits at the very bottom or right edge, where the apps put their buttons.
+- It has captions, music under the voice, and a last line that asks for something.`,
 
     code: (mode) => `# Clips made with code
 Anything that ends up as a video file can be part of the video, next to AI clips (MiniMax H3 and others) and footage.
@@ -136,35 +193,37 @@ ${mode === "both" ? `
 ## With AI clips and stories
 - Generate with generate_video, then save_to_computer, then join here. A still of your scene (view_local_media shows it; preview or save one) can also be a first frame: upload_local_file, then firstFrameAssetId.
 - AI pictures inside your page: save_to_computer first, then copy the file beside the page.
-- A story: render_local_story with shotClips plays local clips in its shots, nothing uploaded. To keep them in the story for the phone and web apps, upload_local_file then use_story_clip.` : "Generating AI clips needs an API key (topic overview)."}`}
+- A story: render_local_story plays local clips in its shots (shotClips) and before or after them (intro, outro), nothing uploaded. To keep them in the story for the phone and web apps, upload_local_file then use_story_clip.` : "Generating AI clips needs an API key (topic overview)."}`}
 A clip drawn only by code isn't AI-generated media for the label. If the page shows AI pictures or video, pass aiGenerated: true, and hasAiMedia: true for the finished video.`,
 
     captions: (mode) => `# Captions
-- captionStyle: position (bottom, center, top), size (small, medium, large), color, outlineColor, animation (${CAPTION_ANIMATIONS.join(", ")}) and highlightColor. For social video: { "position": "center", "size": "large", "animation": "pop", "color": "#FFFFFF", "highlightColor": "#FFE600" }.
+- Looks: ${Object.keys(CAPTION_LOOKS).join(", ")}. viral (big, centered, word by word) suits shorts, drama (at the bottom) suits stories and close-ups, where words in the middle would cover the face, minimal suits interviews and business. With a voice, the lit word follows it. ${mode === "local" ? "captionLook in render_local_video." : `captionLook in ${mode === "hosted" ? "render_video" : "render_video and render_local_video"}; captions in update_story.`}
+- Your own look, captionStyle: position (bottom, center, top), size (small, medium, large), color, outlineColor, animation (${CAPTION_ANIMATIONS.join(", ")}) and highlightColor. For social video without a face in the middle: { "position": "center", "size": "large", "animation": "pop", "color": "#FFFFFF", "highlightColor": "#FFE600" }.
 - Keep a caption to about 90 characters; "\\n" breaks a line.
-- captions: a list of { text, startSec, endSec } on the finished video's timeline.
-${mode === "hosted" ? "" : `- In render_local_video, a clip's "caption" is shown for exactly that clip, with no time to work out.
-- subtitles: a .srt or .vtt file added with add_local_files or download_media. On a clip ("subtitles") its times follow that clip and its trim; on the whole video its times are the finished video's.
+- A clip's "caption" is shown for exactly as long as that clip plays, with no time to work out. Put the clip's spoken line there.
+- captions: a list of { text, startSec, endSec } on the finished video's timeline, for anything else.
+- Stories caption their voice lines by themselves.
+${mode === "hosted" ? "" : `- subtitles: a .srt or .vtt file added with add_local_files or download_media. On a clip ("subtitles") its times follow that clip and its trim; on the whole video its times are the finished video's.
 `}${mode === "hosted" ? "- For what a real person says: the user can open Transcripts in the web app, which writes down any video or recording on their computer for free, and paste or attach the text or .srt file here. With the local agent, you do it yourself with transcribe_media."
         : "- For what a real person says: transcribe_media makes a transcript whose id works as \"subtitles\", on a clip or the whole video. Give the language when you know it; use quality \"accurate\" for anything but clear English. Read it first (read_transcript): names are often misheard, and words over music may be invented. To correct it, edit its .srt file (path in the result)."}
 - watermark: the creator's @handle in the top-left corner.`,
 
-    app: () => `# What the user can do in the Fantasmai app
-You can't open or change these screens, but you can tell the user where to go.
+    app: (mode) => `# What the user can do in the Fantasmai app
+Everything they make there can also be made with your tools${mode === "hosted" ? ", except Clipping and Transcripts, which work with files on their computer and need the local agent" : mode === "local" ? "; the AI parts need an API key" : ""}. You can't open or change these screens, but you can tell the user where to go.
 - Home and Shorts Studio: Easy Mode (Idea & Style, Story & Cast, Preview & Export) or Pro Studio (script, storyboard, timeline). AI or handwritten scripts, templates, caption styles, built-in music and sound effects, "Add my video" for their own footage with "Keep original sound", three alternative hooks, lip-sync for speaking shots, and series episodes. Exports are made in their browser.
-- Stories: script, cast and look, storyboard, voice lines, clips, and a timeline with trims, transitions and music. "From your phone" brings in stories kept in the account, including the ones you made.
+- Stories: script, cast and look, storyboard, voice lines, clips, and a timeline with trims, transitions and music. "From your phone" brings in stories kept in the account, including the ones you made; the web app's own stories stay in that browser, so you can't see those.
 - Clipping: a long video becomes short vertical clips with captions. It writes down what is said, a text model suggests the best moments from the text, and the user changes them, moves the crop, corrects captions and exports. The video stays in their browser; the clips land in Assets.
 - Transcripts: a video or recording becomes text, sentence by sentence, on their computer and for free. They can correct it, copy it, and save it as text or subtitles (.srt).
 - Canvas: an infinite board for images, videos and notes, with its own assistant panel.
 - Create: single images, videos and speech.
 - In a story, a shot also takes the user's own video ("Use my own clip"), such as one you made with code.
 - Assets: their files, kept in that browser. They can drag a video you rendered from its folder into Assets or a short.
-- Topics & news: trends and video ideas in the sidebar, filtered by genre.
+- Topics & news: trends and video ideas in the sidebar, filtered by genre${mode === "local" ? "" : " (get_topics gives you the same)"}.
 - Cloud storage (account menu): the files the account keeps, their size and cost, and deleting them.
 - Agents & API (account menu): API keys with credit caps, connected apps, this agent's setup, and "Render agents' videos in this browser".
 - Use your own API keys: canvas, Create and Stories on the user's own providers, without Fantasmai credits.
 - Phone app: Quick Clip, Short Story, Stories, Image Studio and the account's Library.
-- Buying credits, deleting the account, and backups are done by the user in the app. Posting to social networks is done by the user or your own tools.`,
+- Only the user can: buy credits, raise your key's credit cap, delete a story (phone app, Stories, open it, Delete story), delete files you didn't make (web app, account menu, Cloud storage), delete the account, and make backups. Posting to social networks is done by the user or your own tools.`,
 
     limits: (mode) => `# Limits and costs
 - A finished video: up to ${RENDER_LIMITS.maxDurationSec} s, ${RENDER_LIMITS.clips} clips, ${RENDER_LIMITS.captions} captions, 720p or 1080p, 16:9, 9:16 or 1:1, 30 fps MP4.
@@ -175,7 +234,9 @@ ${mode === "hosted" ? "" : `- Clips made with code: up to 300 s, 60 fps, no soun
 `}${mode === "local" ? "" : `- Generating costs credits: held when a job starts, charged only for what succeeds. Check estimate_cost and tell the user before a large batch.
 - Joining in the cloud costs ${SERVER_RENDER_CREDIT_MULTIPLIER} credits per started ${RENDER_SECONDS_PER_CREDIT} s on the server, or 1 in the user's open web app.
 - Files kept in the account use its cloud storage. Past a free amount they can cost credits every 30 days: get_account shows storage.usedBytes and, when storage has a price, storage.pricing. Tell the user before uploading files there, and offer to delete_asset the ones they no longer need. Files on their computer cost nothing.
-- Pass an idempotencyKey to every paid call, so trying again never pays twice.
+- An account runs about 4 jobs at a time. RATE_LIMITED means wait for one; make_story_takes paces itself.
+- Pass an idempotencyKey to every paid call that has one, so trying again never pays twice.
+- Links to files stop working after some hours; list_files with ids gives new ones.
 - Prompts and generated media are checked for safety. If something is refused, change the request; don't look for a way around it.
 `}- Never put real people into made-up situations, or use footage, music or voices the user has no right to.
 - Finished videos that contain AI-generated media are labelled as AI-generated in the file. Also tell the user to use the platform's AI label when they post.`,

@@ -1,121 +1,86 @@
-import { logger } from "./log";
 import {
-    AGENT_GUIDE_TOPICS, DEFAULT_SPEECH_VOICE, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, SHEET_TARGETS, SHORT_LIMITS, SPEECH_MAX_CHARS, SPEECH_VOICES, STILL_MOTIONS, STORY_LIMITS, UPLOAD_VIDEO_MAX_BYTES,
-    agentGuide, aspectRatioSchema, audioCueSchema, captionStyleSchema, estimateCredits, frameModeSchema, generationRequestSchema, idempotencyKeySchema, renderPlaceSchema, requestIssues, speechVoiceSchema, storyFormatSchema, type GenerationRequest,
+    AGENT_GUIDE_TOPICS, CAPTION_LOOKS, DEFAULT_SPEECH_VOICE, FEED_GENRES, FEED_KINDS, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, SHORT_LIMITS, SPEECH_MAX_CHARS, SPEECH_VOICES, STILL_MOTIONS,
+    agentGuide, agentPrompts, aspectRatioSchema, audioCueSchema, captionStyleSchema, estimateCredits, frameModeSchema, generationRequestSchema, renderClipSeconds, renderCredits, renderTimeline, requestIssues, serverRenderCredits, speechVoiceSchema,
+    type AspectRatio, type GenerationRequest,
 } from "@fantasmai/contracts";
-import type { I18n } from "@fantasmai/i18n";
+import { SUPPORTED_LOCALES, isLocale } from "@fantasmai/i18n";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { ZodError, z } from "zod";
+import { z } from "zod";
 import { waitForJob } from "./agents";
-import { ApiError, errorBody, validationError } from "./errors";
-import { assetToContract, attachStoryAssets, attachStoryCovers, jobToContract, jobsToContract, type Signer } from "./serialize";
-import type { Services } from "./services";
-import type { UserRow } from "./store";
+import { ApiError } from "./errors";
+import { publishedFeed } from "./feed";
+import { ADDS, DEVICE_NOTE, READS, RENDER_PRICE, STARTS, agentJob, assetId, idempotencyKey, renderOn, toolsFor, type AgentContext } from "./mcp-common";
+import { registerFileTools } from "./mcp-files";
+import { batchResult, registerStoryTools } from "./mcp-stories";
+import { jobsToContract } from "./serialize";
+import type { StoryBatchRow } from "./store";
 
 /**
  * Fantasmai's MCP server, for agents (Claude, ChatGPT, Cursor…) signed in with an API key or connected through
- * OAuth (the user approves the app on the web app's consent screen). It only makes
- * media: the agent plans the video, sends prompts and images, waits for the clips, downloads them and
- * does the rest (editing, posting) with its own tools. Every call runs as the key's (or app's) user, with the
- * same moderation, credit holds and key or app cap as the REST API.
+ * OAuth (the user approves the app on the web app's consent screen). An agent can make everything the apps make: it
+ * plans and writes, and these tools make, keep and join the media. Every call runs as the key's (or app's) user, with the
+ * same moderation, credit holds and key or app cap as the REST API. Files: mcp-files.ts; stories: mcp-stories.ts.
+ *
+ * Clients cut long texts (Claude Code: server instructions and descriptions at about 4,000 characters), so what matters
+ * most comes first and tests keep each under that. Details live in the guide (contracts agent-guide.ts).
  */
 
-const INSTRUCTIONS = `Fantasmai generates images, short video clips and speech for the signed-in account, joins clips into finished videos, and charges its credits.
+const INSTRUCTIONS = `Fantasmai makes images, video clips, voiceovers, captioned short videos (TikTok, Reels, Shorts) and multi-scene stories in the user's account. Use it whenever the user wants a picture, clip, voiceover, short, ad, drama or series made, or wants to go on with something they made in Fantasmai.
 
-Call get_guide first: it lists everything Fantasmai can do, which tool to use, and what only the user can do in the app.
+Start with get_guide (topic "shorts" or "stories" for step-by-step recipes). You do the thinking and writing; the tools make the media.
 
-Typical flow for a quick social video (TikTok, Instagram Reels, YouTube Shorts):
-1. list_models to see models, durations, resolutions and prices; get_account for the credit balance.
-2. Optional: draft_short turns a topic or keyword into a 3-8 shot social short video script (title + shots with visual prompts, captions and durations).
-3. Optional: upload_image for reference images or a first/last frame (a public URL or base64), or generate_image to make a keyframe or still visual.
-4. estimate_cost, then generate_video (one clip of a few seconds; use aspectRatio "9:16" for TikTok, Reels and Shorts). Pass an idempotencyKey so a retry never pays twice.
-5. get_generation with waitSeconds (up to ${MAX_WAIT_SEC}) until status is "succeeded", "failed" or "canceled". Video usually takes a few minutes, so call it again while it is still running.
-6. Download each result's url (an MP4, valid for at least 6 hours) and use it with your own tools.
-7. For a longer video, make several clips or still images (use a clip's ending image as the next clip's firstFrameAssetId for continuity) and optional per-shot voiceovers (generate_speech), then render_video joins them in order with optional Ken Burns zoom on stills, crossfades, per-clip voiceAssetId, styled burned-in captions (captionStyle), and a music bed with optional ducking (upload_audio first). Follow it with get_generation like any job. If the user lets their open Fantasmai web app render for agents, it may make the video there (render.on is "device"): the finished video is then on that computer (Assets in the web app) and has no url. Pass renderOn "server" whenever you need to download the video yourself.
+Which way:
+- One picture, clip or voiceover: generate_image, generate_video, generate_speech.
+- One short under a minute, also with one person in it: write the shots yourself (or draft_short), make them, then render_video joins them with voices, captions and music.
+- A drama, a series, several recurring characters, or a minute or longer: create_story, save_story_script, make_story_sheet + update_story_cast, make_story_takes, render_story. get_story always says what to do next.
+- Something they made before: list_files, list_stories. Ideas and trends: get_topics.
 
-generate_speech reads text aloud (a voiceover) as an audio file, for example as a clip's voiceAssetId or in render_video's music.
-
-Multi-scene stories and vertical short dramas (mini-dramas):
-- Use create_story (defaults to 9:16 vertical; pass previousStoryId to continue an existing series carrying over cast, locations, and visual style) -> draft_story_script -> draft_story_shots for each scene, or list_stories and get_story to read existing stories.
-- Use make_story_sheet for character/location reference sheets, then make_story_keyframe, make_story_voice_line, and make_story_clip for each shot.
-- Use render_story_animatic for a quick preview or render_story for the finished video (render.on). Each returns a job to follow with get_generation.
-
-Credits are held when a job starts and only outputs that succeed are charged; failures and cancellations are refunded.`;
+Rules:
+1. Making media spends the user's credits. Say what you will make and its price (estimate_cost, or make_story_takes with estimateOnly) and get a yes before anything large; clips cost far more than stills. Writing, reading, editing stories and add_music are free.
+2. Paid tools return a job at once. Call get_generation with waitSeconds ${MAX_WAIT_SEC} until status is succeeded, failed or canceled (completed, for a batch from make_story_takes); clips take minutes. A few jobs run at a time, and RATE_LIMITED means wait for one.
+3. Send a new idempotencyKey with each paid request, and the same one when you repeat it (make_story_takes needs none: it makes only what is missing).
+4. Look at pictures with view_files before animating them, and at the finished video before handing it over.
+5. Results carry "next" (what to do now) and errors carry "hint" (how to fix it): follow them.
+6. Give the user the finished video's url. You can't post to social networks, buy credits or delete stories here; the user does that.`;
 
 const aspectRatio = aspectRatioSchema.describe("16:9 landscape, 9:16 portrait (TikTok, Reels, Shorts) or 1:1 square.");
-const assetId = z.string().min(1);
-// The same key rules as the REST API's Idempotency-Key header (printable ASCII, up to 255 characters).
-const idempotencyKey = idempotencyKeySchema.optional()
-    .describe("Any unique string for this request (e.g. a UUID). Repeating the call with the same key returns the same job instead of starting and paying for another.");
 
 const videoInput = {
-    prompt: z.string().min(1).max(4000).describe("What happens in the clip: subject, action, camera, style."),
+    prompt: z.string().min(1).max(4000).describe("What happens in the clip: subject, one clear action, setting, camera movement, light, style. For speech in the clip, set generateAudio and write the words in quotes."),
     modelId: z.string().optional().describe("A video model id from list_models. Default: the first video model."),
-    durationSec: z.number().int().positive().optional().describe("Clip length in seconds; one of the model's durationsSec. Default 6 (or the model's first)."),
-    resolution: z.string().optional().describe("One of the model's resolutions, e.g. \"768p\" (draft) or \"2k\". Default: the model's first."),
-    aspectRatio: aspectRatio.optional(),
-    firstFrameAssetId: assetId.optional().describe("Image asset to start the clip from (image to video)."),
-    lastFrameAssetId: assetId.optional().describe("Image asset to end on; needs firstFrameAssetId."),
-    referenceAssetIds: z.array(assetId).max(9).optional().describe("Character or style reference images. Not together with firstFrameAssetId."),
-    generateAudio: z.boolean().optional().describe("Also generate sound for the clip, where the model supports it."),
+    durationSec: z.number().int().positive().optional().describe("Length in seconds, one of the model's durationsSec. Default 6 (or the model's first)."),
+    resolution: z.string().optional().describe("One of the model's resolutions, e.g. \"768p\" (draft) or \"2k\". Default: the model's first, usually its cheapest."),
+    aspectRatio: aspectRatioSchema.optional().describe("16:9 landscape, 9:16 portrait (TikTok, Reels, Shorts) or 1:1. Default: the shape of the first frame or first reference, else 16:9."),
+    firstFrameAssetId: assetId.optional().describe("Image the clip starts from. The surest way to control what it looks like: make and check a still first."),
+    lastFrameAssetId: assetId.optional().describe("Image it ends on; needs firstFrameAssetId."),
+    referenceAssetIds: z.array(assetId).max(9).optional().describe("Images of the character or style to follow. Not together with firstFrameAssetId."),
+    generateAudio: z.boolean().optional().describe("Also make sound (speech, ambience), where the model can."),
 };
 
 const imageInput = {
-    prompt: z.string().min(1).max(4000).describe("What the image shows."),
+    prompt: z.string().min(1).max(4000).describe("What the image shows: subject, setting, framing, light, style. To change an existing image, give it in referenceAssetIds and say what to change and what to keep."),
     modelId: z.string().optional().describe("An image model id from list_models. Default: the first image model."),
-    aspectRatio: aspectRatio.optional(),
-    count: z.number().int().min(1).max(4).optional().describe("How many images to make (1-4). Default 1."),
-    referenceAssetIds: z.array(assetId).max(10).optional().describe("Reference images to edit or combine."),
+    aspectRatio: aspectRatioSchema.optional().describe("16:9 landscape, 9:16 portrait (TikTok, Reels, Shorts) or 1:1. Default: the shape of the first reference image, else 1:1."),
+    count: z.number().int().min(1).max(4).optional().describe("How many versions to make (1-4), each charged. Default 1."),
+    referenceAssetIds: z.array(assetId).max(10).optional().describe("Images to edit, combine or stay consistent with (the same person, product or style)."),
     seed: z.number().int().optional(),
 };
 
 const speechInput = {
-    text: z.string().min(1).max(SPEECH_MAX_CHARS).describe("What to read aloud."),
+    text: z.string().min(1).max(SPEECH_MAX_CHARS).describe("What to read aloud, only the words. About 3 words a second."),
     voice: speechVoiceSchema.optional().describe(`One of ${SPEECH_VOICES.join(", ")}. Default ${DEFAULT_SPEECH_VOICE}.`),
-    language: z.string().min(2).max(20).optional().describe("BCP-47 language of the text, e.g. \"en\", \"es\" or \"pt-BR\", so it is read with that language's sounds."),
+    language: z.string().min(2).max(20).optional().describe("BCP-47 language of the text, e.g. \"en\", \"es\" or \"pt-BR\", so it is pronounced right."),
     modelId: z.string().optional().describe("A speech model id from list_models (kind \"audio\"). Default: the first speech model."),
 };
 
-const renderOn = renderPlaceSchema.optional().describe("Where to render. \"auto\" (default): the user's open web app if they turned that on, else the server. "
-    + "\"server\": always the server; use it when you need a download url. \"device\": only the user's web app, waiting up to 2 hours for them to open it.");
-const RENDER_PRICE = `Costs ${SERVER_RENDER_CREDIT_MULTIPLIER} credits per started ${RENDER_SECONDS_PER_CREDIT} s of output on the server, `
-    + `1 when the user's web app makes it (an "auto" render holds the server's price until then).`;
-const DEVICE_NOTE = "A job whose render.on is \"device\" is made by the user's own open web app: once it succeeds, the video is on that computer (Assets in the web app) and results is empty.";
+const captionLooks = Object.keys(CAPTION_LOOKS) as [keyof typeof CAPTION_LOOKS, ...(keyof typeof CAPTION_LOOKS)[]];
 
-const storyId = z.string().min(1).describe("The story id from list_stories.");
-const shotId = z.string().min(1).describe("A shot id from get_story (scenes[].shots[].id).");
-const takeNote = z.string().max(STORY_LIMITS.noteChars).optional().describe("Extra direction for this take only, e.g. \"closer, warmer light\".");
-const storyResolution = z.enum(["720p", "1080p"]).optional().describe("Default 720p.");
-
-type Context = {
-    services: Services;
-    user: UserRow;
-    apiKeyId?: string;
-    sign: Signer;
-    i18n: I18n;
-    requestId?: string;
-};
-
-type ToolResult = { content: { type: "text"; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
-
-function ok(result: Record<string, unknown>): ToolResult {
-    return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
-}
-
-export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, requestId }: Context): McpServer {
-    const { catalog, store, jobs, assets } = services;
-    const server = new McpServer({ name: "fantasmai", version: "1.0.0" }, { capabilities: { tools: {} }, instructions: INSTRUCTIONS });
-
-    /** Runs a tool body; API errors come back to the agent as a code and a message in the user's language. */
-    const run = async (body: () => Promise<Record<string, unknown>>): Promise<ToolResult> => {
-        try {
-            return ok(await body());
-        } catch (error) {
-            const apiError = error instanceof ApiError ? error : error instanceof ZodError ? validationError(error) : null;
-            if (!apiError) logger.error("[api] MCP tool failed", { requestId, error });
-            return { isError: true, content: [{ type: "text", text: JSON.stringify(errorBody(apiError ?? new ApiError("INTERNAL"), i18n, requestId)) }] };
-        }
-    };
+export function createAgentMcpServer(context: AgentContext): McpServer {
+    const { services, user, apiKeyId, sign, i18n } = context;
+    const { catalog, store, jobs } = services;
+    const server = new McpServer({ name: "fantasmai", version: "1.1.0" }, { capabilities: { tools: {}, prompts: {} }, instructions: INSTRUCTIONS });
+    const tools = toolsFor(context, server);
+    const { run, jobResult, start } = tools;
 
     const mediaModels = () => catalog.publicEntries().filter((entry) => entry.enabled && catalog.get(entry.id)?.kind !== "text");
     /** The model a request names, else the first enabled one of its kind. None at all: the agent is told no model is available. */
@@ -125,7 +90,13 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         return { id: resolved, model: catalog.get(resolved) };
     };
 
-    const videoRequest = (input: z.infer<z.ZodObject<typeof videoInput>>): GenerationRequest => {
+    /** The shape a request leaves out: that of the picture it starts from, so an edit or a clip of a portrait stays a portrait. */
+    const shapeOf = async (id: string | undefined, offered: readonly AspectRatio[] = aspectRatioSchema.options): Promise<AspectRatio | undefined> => {
+        const [asset] = id ? await store.assetsByIds(user.id, [id]) : [];
+        return asset?.width && asset.height ? nearestShape(asset.width / asset.height, offered) : undefined;
+    };
+
+    const videoRequest = async (input: z.infer<z.ZodObject<typeof videoInput>>): Promise<GenerationRequest> => {
         const { id, model } = modelFor("video", input.modelId);
         const durations = model?.durationsSec ?? [];
         return generationRequestSchema.parse({
@@ -134,7 +105,7 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
             prompt: input.prompt,
             durationSec: input.durationSec ?? (durations.includes(6) ? 6 : durations[0] ?? 6),
             resolution: input.resolution ?? model?.resolutions?.[0] ?? "768p",
-            aspectRatio: input.aspectRatio,
+            aspectRatio: input.aspectRatio ?? await shapeOf(input.firstFrameAssetId ?? input.referenceAssetIds?.[0], model?.aspectRatios),
             firstFrameAssetId: input.firstFrameAssetId,
             lastFrameAssetId: input.lastFrameAssetId,
             referenceAssetIds: input.referenceAssetIds,
@@ -142,15 +113,18 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         });
     };
 
-    const imageRequest = (input: z.infer<z.ZodObject<typeof imageInput>>): GenerationRequest => generationRequestSchema.parse({
-        kind: "image",
-        modelId: modelFor("image", input.modelId).id,
-        prompt: input.prompt,
-        aspectRatio: input.aspectRatio,
-        count: input.count,
-        referenceAssetIds: input.referenceAssetIds,
-        seed: input.seed,
-    });
+    const imageRequest = async (input: z.infer<z.ZodObject<typeof imageInput>>): Promise<GenerationRequest> => {
+        const { id, model } = modelFor("image", input.modelId);
+        return generationRequestSchema.parse({
+            kind: "image",
+            modelId: id,
+            prompt: input.prompt,
+            aspectRatio: input.aspectRatio ?? await shapeOf(input.referenceAssetIds?.[0], model?.aspectRatios),
+            count: input.count,
+            referenceAssetIds: input.referenceAssetIds,
+            seed: input.seed,
+        });
+    };
 
     const speechRequest = (input: z.infer<z.ZodObject<typeof speechInput>>): GenerationRequest => generationRequestSchema.parse({
         kind: "audio",
@@ -160,24 +134,19 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
         language: input.language,
     });
 
-    const start = async (request: GenerationRequest, key?: string) => {
-        const { job, existing } = await jobs.create(user, request, { apiKeyId, idempotencyKey: key });
-        return { job: await jobToContract(store, job, sign), ...(existing ? { existing: true } : {}) };
-    };
-
-    const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+    // ── Finding out ──
 
     server.registerTool("get_guide", {
         title: "How to use Fantasmai",
-        description: "Read this first. Everything Fantasmai can do, which tool to use for what, step-by-step workflows, limits and costs, and what the user can do in the app itself. Free.",
-        inputSchema: { topic: z.enum([...AGENT_GUIDE_TOPICS, "all"]).optional().describe("Default overview.") },
-        annotations: readOnly,
+        description: "Read this first. What Fantasmai can do and which tool does it, recipes for shorts, stories, dubbing, talking characters, series and captions, limits and costs, and what only the user can do in the app. Free.",
+        inputSchema: { topic: z.enum([...AGENT_GUIDE_TOPICS, "all"]).optional().describe("Default overview, which lists the others.") },
+        annotations: READS,
     }, ({ topic }) => ({ content: [{ type: "text" as const, text: agentGuide(topic) }] }));
 
     server.registerTool("get_account", {
         title: "Account and credits",
-        description: "The signed-in account's credit balance (available and held by running jobs), the cloud storage it uses and what that costs a month (storage.pricing, left out while storage is free), and, for this API key or connected app, its credit cap and what it has used.",
-        annotations: readOnly,
+        description: "The account's credit balance (available, and held by running jobs), the cloud storage it uses and what that costs, and the credit cap of this key or connected app. Check it before large work. Free.",
+        annotations: READS,
     }, () => run(async () => {
         const key = apiKeyId ? await store.apiKeyUsage(apiKeyId, user.id) : undefined;
         return {
@@ -190,331 +159,254 @@ export function createAgentMcpServer({ services, user, apiKeyId, sign, i18n, req
 
     server.registerTool("list_models", {
         title: "List models",
-        description: "Image, video and speech models available to this account, with capabilities, allowed durations, resolutions, aspect ratios, reference image limits and credit prices.",
-        annotations: readOnly,
+        description: "The image, video and speech models this account can use now, with what each can do (start from a frame, follow references, make sound), its lengths, resolutions, shapes and prices in credits. Free.",
+        annotations: READS,
     }, () => run(async () => ({ models: mediaModels().map(({ enabled: _enabled, ...entry }) => ({ ...entry, kind: catalog.get(entry.id)?.kind })) })));
 
     server.registerTool("estimate_cost", {
         title: "Estimate cost",
-        description: "Checks a video (kind \"video\"), image (kind \"image\") or speech (kind \"audio\", with text) request against its model and returns the credits it would hold, without starting anything.",
+        description: "The credits a request would cost, and whether its model takes it, without starting anything: kind \"video\" or \"image\" (the fields of generate_video or generate_image that matter for the price; no prompt needed), \"audio\" (text), or \"render\" (durationSec, the finished video's length). It prices one request: multiply for several shots. For a story, get_story's missingCredits has the price of everything still to make. Free.",
         inputSchema: {
-            kind: z.enum(["video", "image", "audio"]), ...videoInput, prompt: videoInput.prompt.optional().describe("For video and image: what to make."),
+            kind: z.enum(["video", "image", "audio", "render"]), ...videoInput, prompt: videoInput.prompt.optional().describe("Not needed for a price."),
+            durationSec: z.number().positive().max(RENDER_LIMITS.maxDurationSec).optional().describe("For video: the clip's length, one of the model's durationsSec. For render: the finished video's length."),
             count: imageInput.count, seed: imageInput.seed,
-            text: speechInput.text.optional().describe("For speech: what to read aloud."), voice: speechInput.voice, language: speechInput.language,
+            text: speechInput.text.optional().describe("For audio: what to read aloud."), voice: speechInput.voice, language: speechInput.language,
         },
-        annotations: readOnly,
+        annotations: READS,
     }, (input) => run(async () => {
-        const request = input.kind === "audio" ? speechRequest({ ...input, text: input.text ?? "" })
-            : input.kind === "video" ? videoRequest({ ...input, prompt: input.prompt ?? "" }) : imageRequest({ ...input, prompt: input.prompt ?? "" });
+        const balance = await store.balance(user.id);
+        if (input.kind === "render") {
+            if (input.durationSec === undefined) throw new ApiError("VALIDATION_FAILED", { durationSec: ["required"] });
+            return {
+                credits: serverRenderCredits(input.durationSec), creditsInUsersWebApp: renderCredits(input.durationSec), balance,
+                ...(services.renderer ? {} : { note: "This server can't join videos at the moment. The user's open web app (renderOn \"device\") or the local agent can." }),
+            };
+        }
+        if (input.kind === "audio" && !input.text) throw new ApiError("VALIDATION_FAILED", { text: ["required"] });
+        const priced = { ...input, prompt: input.prompt ?? "Price only" };
+        const request = input.kind === "audio" ? speechRequest({ ...input, text: input.text! }) : await (input.kind === "video" ? videoRequest(priced) : imageRequest(priced));
         const model = catalog.get(request.modelId);
         if (!model?.enabled || model.kind !== request.kind) throw new ApiError("MODEL_UNAVAILABLE");
         const issues = requestIssues(model, request);
-        return { request, credits: estimateCredits(model, request), issues, balance: await store.balance(user.id) };
+        const { durationsSec, resolutions, aspectRatios, maxReferenceImages, capabilities } = model;
+        return {
+            modelId: model.id, credits: estimateCredits(model, request),
+            ...(request.kind === "audio" ? {} : { aspectRatio: request.aspectRatio }),
+            ...(request.kind === "video" ? { durationSec: request.durationSec, resolution: request.resolution } : request.kind === "image" ? { count: request.count } : {}),
+            // As asked for, the model would refuse it: say what it takes instead.
+            ...(Object.keys(issues).length ? { issues, allowed: { durationsSec, resolutions, aspectRatios, maxReferenceImages, capabilities } } : {}),
+            balance,
+        };
     }));
 
-    server.registerTool("upload_image", {
-        title: "Upload image",
-        description: "Adds a PNG, JPEG or WebP image (up to 20 MB) to the account, for use as a reference image or a video's first/last frame. Give either a public http(s) url or base64 data. Returns the asset id.",
+    server.registerTool("get_topics", {
+        title: "Trends and video ideas",
+        description: "Current trends, news, app updates and ready video ideas that Fantasmai's team publishes for creators, newest first, each with a short summary, a topic line to build a video on, and a link. Use it when the user asks what to make or what is trending. Check a story at its link before stating it as fact. Free.",
         inputSchema: {
-            url: z.string().url().max(2048).optional().describe("Public link to the image."),
-            data: z.string().optional().describe("The image as base64, or a data: URI."),
+            kind: z.enum(FEED_KINDS).optional(),
+            genre: z.enum(FEED_GENRES).optional(),
+            language: z.enum(SUPPORTED_LOCALES).optional().describe("Default: the user's."),
+            limit: z.number().int().min(1).max(50).optional().describe("Default 15."),
         },
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-    }, (input) => run(async () => {
-        if (!input.url === !input.data) throw new ApiError("VALIDATION_FAILED", { _: ["url_or_data_required"] });
-        const row = await assets.importFile(user.id, input.url ? { url: input.url } : { data: input.data! }, { kinds: ["image"], apiKeyId });
-        return { asset: await assetToContract(row, sign) };
+        annotations: READS,
+    }, ({ kind, genre, language, limit = 15 }) => run(async () => {
+        const all = await publishedFeed(services.database, services.now(), language ?? (isLocale(i18n.language) ? i18n.language : "en"));
+        const topics = all.filter((item) => (!kind || item.kind === kind) && (!genre || item.genre === genre));
+        return {
+            topics: topics.slice(0, limit).map(({ id: _id, topic, ...item }) => ({ ...item, ...(topic && topic !== item.title ? { topic } : {}) })),
+            ...(topics.length ? {} : { next: all.length ? "Nothing matches that filter now; try without it." : "Nothing is published at the moment. Use your own web search if you have one, or ask the user." }),
+        };
     }));
 
-    server.registerTool("upload_audio", {
-        title: "Upload audio",
-        description: "Adds an MP3, M4A, AAC, WAV or Ogg file (up to 20 MB) to the account, for use as a render's music bed. Give either a public http(s) url or base64 data. Use only music the user has the rights to. Returns the asset id.",
-        inputSchema: {
-            url: z.string().url().max(2048).optional().describe("Public link to the audio file."),
-            data: z.string().optional().describe("The file as base64, or a data: URI."),
-        },
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-    }, (input) => run(async () => {
-        if (!input.url === !input.data) throw new ApiError("VALIDATION_FAILED", { _: ["url_or_data_required"] });
-        const row = await assets.importFile(user.id, input.url ? { url: input.url } : { data: input.data! }, { kinds: ["audio"], apiKeyId });
-        return { asset: await assetToContract(row, sign) };
-    }));
+    // ── Making ──
 
-    server.registerTool("upload_video", {
-        title: "Upload video",
-        description: `Adds an MP4 (up to ${UPLOAD_VIDEO_MAX_BYTES / 1024 ** 2} MB and ${RENDER_LIMITS.maxDurationSec / 60} minutes) from a public http(s) link to the account: a clip made with code (Remotion, three.js, Blender, Manim…) or the user's own footage. Then join it with AI clips in render_video, or put it in a story with use_story_clip. Files on the user's computer are sent by the local agent's upload_local_file instead. It is kept in the account's cloud storage, which can cost credits past a free amount (get_account), so tell the user first. Returns the asset id.`,
-        inputSchema: {
-            url: z.string().url().max(2048).describe("Direct public link to the MP4 file."),
-            name: z.string().trim().min(1).max(200).optional().describe("What to call it."),
-        },
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-    }, (input) => run(async () => ({ asset: await assetToContract(await services.deviceRenders.importVideo(user.id, input, { apiKeyId }), sign) })));
+    server.registerTool("generate_image", {
+        title: "Generate or edit an image",
+        description: "Makes 1-4 images from a prompt: pictures, product shots, thumbnails and covers, stills for a video, or the first frame of a clip. With referenceAssetIds it edits or combines images and keeps a person or product the same. Costs credits. Returns a job to follow with get_generation, usually done in under a minute.",
+        inputSchema: { ...imageInput, idempotencyKey },
+        annotations: STARTS,
+    }, ({ idempotencyKey: key, ...input }) => run(async () => start(await imageRequest(input), key)));
+
+    server.registerTool("generate_video", {
+        title: "Generate a video clip",
+        description: "Makes one AI video clip of a few seconds from a prompt, best from a first frame you made and checked (generate_image, view_files), or following reference images. Longer videos are several clips joined with render_video. The costliest tool: tell the user the price first (estimate_cost). Returns a job to follow with get_generation; it takes minutes.",
+        inputSchema: { ...videoInput, idempotencyKey },
+        annotations: STARTS,
+    }, ({ idempotencyKey: key, ...input }) => run(async () => start(await videoRequest(input), key)));
+
+    server.registerTool("generate_speech", {
+        title: "Generate a voiceover",
+        description: `Reads up to ${SPEECH_MAX_CHARS} characters aloud as an audio file: one line per shot works best, so each fits its clip. Use the result as a clip's voiceAssetId in render_video. Works in many languages, also for dubbing. Costs credits by length. Returns a job to follow with get_generation.`,
+        inputSchema: { ...speechInput, idempotencyKey },
+        annotations: STARTS,
+    }, ({ idempotencyKey: key, ...input }) => run(() => start(speechRequest(input), key)));
 
     server.registerTool("draft_short", {
-        title: "Draft short video script",
-        description: "Turns a topic or keyword into a 3–8 shot social short video script (title and shots with English visual prompts, localized captions/narration, and clip durations). Charged like a text request.",
+        title: "Have a short's script drafted",
+        description: "A text model turns an idea into a short's script: a title and 3-8 shots, each with a picture prompt, a spoken line or caption, and a length. Costs a few credits. You can also write the shots yourself for free, which suits the user's wishes better. Nothing is saved or made: show it to the user, then make the shots.",
         inputSchema: {
-            idea: z.string().min(1).max(SHORT_LIMITS.ideaChars).describe("Topic, keyword or brief for the short video."),
-            targetSec: z.number().int().min(10).max(RENDER_LIMITS.maxDurationSec).optional().describe("Target length in seconds (default 30)."),
+            idea: z.string().min(1).max(SHORT_LIMITS.ideaChars).describe("Topic, keyword or brief."),
+            targetSec: z.number().int().min(10).max(RENDER_LIMITS.maxDurationSec).optional().describe("Length in seconds. Default 30."),
             aspectRatio: aspectRatio.optional(),
-            contentLocale: z.string().min(2).max(35).optional().describe("BCP-47 language for the title and captions/narration."),
-            videoModelId: z.string().min(1).optional().describe("Video model id whose supported durations guide shot lengths."),
-            style: z.string().max(200).optional().describe("Optional visual or narrative style direction."),
+            contentLocale: z.string().min(2).max(35).optional().describe("BCP-47 language of the title and spoken lines."),
+            videoModelId: z.string().min(1).optional().describe("The video model the shots will use; their lengths then fit it."),
+            style: z.string().max(200).optional().describe("Visual or narrative style."),
         },
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+        annotations: ADDS,
     }, (input) => run(() => services.shorts.draft(user, input, { locale: i18n.language, apiKeyId })));
 
     server.registerTool("render_video", {
-        title: "Render video",
-        description: `Joins the account's video clips or still images, in order, into one MP4 (up to ${RENDER_LIMITS.maxDurationSec} s), with optional trims, still motion, crossfades, per-clip voiceovers, styled burned-in captions and a ducked music bed. `
-            + `${RENDER_PRICE} Returns the job right away; follow it with get_generation. The result's parentAssetIds are the clips, voiceovers and music it used. `
-            + DEVICE_NOTE,
+        title: "Join clips into a finished video",
+        description: `Joins the account's videos and images, in order, into one captioned MP4 (up to ${RENDER_LIMITS.maxDurationSec} s): trims, stills that slowly zoom, crossfades, a voiceover per clip, captions, music and sound effects. Give each clip its caption and voiceAssetId and the times work out by themselves. ${RENDER_PRICE} Returns a job to follow with get_generation; check the result with view_files, then give the user its url. ${DEVICE_NOTE}`,
         inputSchema: {
             clips: z.array(z.object({
-                assetId,
-                startSec: z.number().nonnegative().optional().describe("Trim: where in the clip to start (videos only)."),
-                endSec: z.number().positive().optional().describe("Trim: where in the clip to stop (videos only)."),
-                durationSec: z.number().finite().positive().max(60).optional().describe("How long a still image is shown (required for images, omit for videos)."),
-                motion: z.enum(STILL_MOTIONS).optional().describe("How a still image moves: \"zoom_in\" (slow push-in, default) or \"none\"."),
-                voiceAssetId: assetId.optional().describe("Audio asset (from generate_speech or upload_audio) played over this clip."),
-                sound: z.boolean().optional().describe("Whether this video's own sound is heard, whatever clipAudio says (e.g. keep a filmed clip's voice among silent ones)."),
-                crossfade: z.boolean().optional().describe("Dissolve from the previous clip into this one."),
-            })).min(1).max(RENDER_LIMITS.clips).describe("Video or image assets (e.g. generate_video or generate_image results) in playing order."),
-            title: z.string().max(200).optional().describe("Name shown in the library."),
-            aspectRatio: aspectRatio.optional().describe("Output frame; clips of another shape get black bars. Default: the first clip's shape."),
-            frameMode: frameModeSchema.optional().describe("How clips of another aspect ratio fit the frame: \"fit\" (black bars, default) or \"fill\" (center crop)."),
+                assetId: assetId.describe("A video or an image."),
+                startSec: z.number().nonnegative().optional().describe("Videos: play from here."),
+                endSec: z.number().positive().optional().describe("Videos: play up to here."),
+                durationSec: z.number().finite().positive().max(60).optional().describe("Images: how long it is shown (required). Make it at least as long as its voiceover."),
+                motion: z.enum(STILL_MOTIONS).optional().describe("Images: \"zoom_in\" (slow push in, default) or \"none\"."),
+                caption: z.string().trim().min(1).max(300).optional().describe("Text shown while this clip plays, usually its spoken line."),
+                voiceAssetId: assetId.optional().describe("A voiceover (generate_speech) that starts with the clip. It is cut off where the clip ends, so the clip must be as long as the voiceover."),
+                sound: z.boolean().optional().describe("Whether this video's own sound is heard. Default: clipAudio."),
+                crossfade: z.boolean().optional().describe("Dissolve from the clip before into this one."),
+            }).strict()).min(1).max(RENDER_LIMITS.clips).describe("What to show, in order."),
+            title: z.string().max(200).optional().describe("Its name in the user's Library."),
+            aspectRatio: aspectRatio.optional().describe("Shape of the finished video. Default: the first clip's."),
+            frameMode: frameModeSchema.optional().describe("Clips of another shape: \"fit\" (black bars, default) or \"fill\" (cropped to the middle)."),
             resolution: z.enum(RENDER_RESOLUTIONS).optional().describe("Default 720p."),
+            captionLook: z.enum(captionLooks).optional().describe("How captions look: \"viral\" (big, centered, word by word; best for shorts), \"karaoke\", \"drama\" (bottom, spoken word highlighted) or \"minimal\". Default plain white at the bottom."),
+            captionStyle: captionStyleSchema.optional().describe("A caption look of your own instead: position, size, colors and word animation."),
             captions: z.array(z.object({
                 text: z.string().min(1).max(300),
                 startSec: z.number().nonnegative(),
                 endSec: z.number().positive(),
-            })).max(RENDER_LIMITS.captions).optional().describe("Captions on the finished video's timeline (seconds from its start). \\n breaks a line."),
-            captionStyle: captionStyleSchema.optional().describe("Subtitle styling: position (bottom, center, top), size (small, medium, large), text color, outlineColor, animation (none, karaoke, pop, highlight), and highlightColor (#RRGGBB)."),
-            watermark: z.string().trim().max(60).optional().describe("Optional handle/watermark burned into the top-left safe zone (e.g. @yourhandle)."),
-            audioCues: z.array(audioCueSchema).optional().describe("Audio assets at absolute times in the finished video. Each plays once."),
+            })).max(RENDER_LIMITS.captions).optional().describe("Extra captions at times in the finished video; usually a clip's caption is enough. \\n breaks a line."),
+            watermark: z.string().trim().max(60).optional().describe("The creator's @handle, in the top left corner."),
             music: z.object({
-                assetId: assetId.describe("An audio asset from upload_audio."),
-                volume: z.number().min(0).max(1).optional().describe("Music level under the clips' sound, 0-1. Default 0.25."),
+                assetId: assetId.describe("An audio file: add_music, or the user's from upload_audio."),
+                volume: z.number().min(0).max(1).optional().describe("0-1. Default 0.25."),
                 startSec: z.number().nonnegative().optional().describe("Where in the track to start."),
-                atSec: z.number().nonnegative().optional().describe("Where on the video timeline to start the music."),
-                duck: z.boolean().optional().describe("Lower the music automatically while clips' voiceovers or sound play."),
-            }).optional(),
-            clipAudio: z.boolean().optional().describe("Keep each clip's own sound. Default true."),
+                atSec: z.number().nonnegative().optional().describe("When in the video it starts."),
+                duck: z.boolean().optional().describe("Quieter while someone speaks. Use true with voiceovers."),
+            }).optional().describe("Music under the whole video, repeated as needed."),
+            audioCues: z.array(audioCueSchema).optional().describe("Sound effects or other audio at times in the finished video, each played once (add_music has effects)."),
+            clipAudio: z.boolean().optional().describe("Whether videos keep their own sound. Default true; use false when voiceovers tell the story."),
             renderOn,
             idempotencyKey,
         },
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    }, ({ idempotencyKey: key, ...input }) => run(async () => {
-        const { job, existing } = await jobs.createRender(user, { kind: "render", ...input }, { apiKeyId, idempotencyKey: key });
-        return { job: await jobToContract(store, job, sign), ...(existing ? { existing: true } : {}) };
+        annotations: STARTS,
+    }, ({ idempotencyKey: key, clips, captions = [], captionLook, captionStyle, ...input }) => run(async () => {
+        const named = clips.flatMap((clip) => [clip.assetId, ...(clip.voiceAssetId ? [clip.voiceAssetId] : [])]);
+        const durations = new Map((await store.assetsByIds(user.id, named)).map((asset) => [asset.id, asset.durationSec]));
+        const warnings = clips.flatMap((clip, index) => {
+            const seconds = renderClipSeconds(clip, durations.get(clip.assetId)), voice = durations.get(clip.voiceAssetId ?? "");
+            return seconds && voice && voice > seconds + 0.2 ? [`Clip ${index + 1}'s voiceover is ${voice} s but the clip plays ${Math.round(seconds * 10) / 10} s, so its end is cut off.`] : [];
+        });
+        const { job, existing } = await jobs.createRender(user, {
+            kind: "render", ...input, clips: clips.map(({ caption: _caption, ...clip }) => clip),
+            captions: [...clipCaptions(clips, durations), ...captions].sort((a, b) => a.startSec - b.startSec),
+            captionStyle: captionStyle ?? (captionLook && CAPTION_LOOKS[captionLook]),
+        }, { apiKeyId, idempotencyKey: key });
+        return { ...await jobResult(job), ...(warnings.length ? { warnings } : {}), ...(existing ? { existing: true } : {}) };
     }));
 
-    server.registerTool("generate_video", {
-        title: "Generate video clip",
-        description: "Starts one video clip (a few seconds) from a prompt, optionally from a first frame, first+last frames or reference images. Holds its credits and returns the job right away; follow it with get_generation.",
-        inputSchema: { ...videoInput, idempotencyKey },
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    }, ({ idempotencyKey: key, ...input }) => run(() => start(videoRequest(input), key)));
+    registerStoryTools(tools);
+    registerFileTools(tools);
 
-    server.registerTool("generate_image", {
-        title: "Generate image",
-        description: "Starts 1-4 images from a prompt, optionally with reference images (e.g. a keyframe for a video clip). Returns the job right away; follow it with get_generation.",
-        inputSchema: { ...imageInput, idempotencyKey },
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    }, ({ idempotencyKey: key, ...input }) => run(() => start(imageRequest(input), key)));
-
-    server.registerTool("generate_speech", {
-        title: "Generate speech",
-        description: `Reads up to ${SPEECH_MAX_CHARS} characters aloud in one of the voices, as an audio file (a voiceover). Charged per character (estimate_cost with kind "audio"). Returns the job right away; follow it with get_generation.`,
-        inputSchema: { ...speechInput, idempotencyKey },
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    }, ({ idempotencyKey: key, ...input }) => run(() => start(speechRequest(input), key)));
-
-    // ── Stories: create, draft, read and make sheets/takes ──
-
-    const options = (key?: string) => ({ locale: i18n.language, apiKeyId, idempotencyKey: key });
-    const take = async (result: Promise<{ takeId: string; jobId: string }>) => {
-        const { takeId, jobId } = await result;
-        const job = await store.getJob(jobId, user.id);
-        if (!job) throw new ApiError("NOT_FOUND");
-        return { takeId, job: await jobToContract(store, job, sign) };
-    };
-    const starts = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-
-    server.registerTool("create_story", {
-        title: "Create story",
-        description: "Creates a new multi-scene story or vertical short drama (default 9:16), returning it with its id and version. Pass previousStoryId to continue a multi-episode series with the same cast, locations, and style. Next call draft_story_script.",
-        inputSchema: {
-            idea: z.string().min(1).max(STORY_LIMITS.ideaChars).describe("Premise, plot or topic for the story."),
-            title: z.string().max(STORY_LIMITS.titleChars).optional(),
-            aspect: aspectRatio.optional().describe("Default 9:16 (vertical TikTok, Reels, Shorts), or inherited from previousStoryId."),
-            targetSec: z.number().int().min(STORY_LIMITS.minTargetSec).max(STORY_LIMITS.maxTargetSec).optional().describe("Target duration in seconds (default 180; 60-90 recommended for short dramas)."),
-            format: storyFormatSchema.optional(),
-            contentLocale: z.string().min(2).max(35).optional().describe("BCP-47 language for dialogue, voiceover and titles."),
-            stylePreset: z.string().max(100).optional().describe("Visual style preset, e.g. \"cinematic\", \"anime\", \"3d animation\", \"documentary\"."),
-            previousStoryId: z.string().min(1).max(100).optional().describe("Optional previous episode story id to carry over cast, locations, aspect ratio, and visual style into the next episode."),
-        },
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    }, ({ stylePreset, aspect, ...input }) => run(async () => {
-        const story = await services.stories.create(user, {
-            ...input,
-            ...(aspect !== undefined || !input.previousStoryId ? { aspect: aspect ?? "9:16" } : {}),
-            ...(stylePreset ? { style: { preset: stylePreset } } : {}),
-        }, { locale: i18n.language });
-        return { story: await attachStoryAssets(store, user.id, story, sign) };
-    }));
-
-    server.registerTool("draft_story_script", {
-        title: "Draft story script",
-        description: "Drafts the story's title, logline, cast, locations and scenes from its idea. Charged like a text request.",
-        inputSchema: {
-            storyId,
-            version: z.number().int().min(1).optional().describe("Story version; defaults to the current saved version."),
-        },
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    }, ({ storyId: id, version }) => run(async () => {
-        const resolvedVersion = version ?? (await services.stories.get(user.id, id)).version;
-        const result = await services.stories.draftScript(user, id, { version: resolvedVersion }, { locale: i18n.language, apiKeyId });
-        return { story: await attachStoryAssets(store, user.id, result.story, sign), credits: result.credits };
-    }));
-
-    server.registerTool("draft_story_shots", {
-        title: "Draft scene shots",
-        description: "Drafts shots (visual description, camera, duration, dialogue, voiceover) for one scene of a story. Charged like a text request.",
-        inputSchema: {
-            storyId,
-            sceneId: z.string().min(1).describe("A scene id from get_story or draft_story_script (scenes[].id)."),
-            version: z.number().int().min(1).optional().describe("Story version; defaults to the current saved version."),
-            note: takeNote,
-            videoModelId: z.string().min(1).optional().describe("Video model id whose supported durations guide shot lengths."),
-        },
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    }, ({ storyId: id, sceneId, version, note, videoModelId }) => run(async () => {
-        const resolvedVersion = version ?? (await services.stories.get(user.id, id)).version;
-        const result = await services.stories.draftSceneShots(user, id, sceneId, { version: resolvedVersion, note, videoModelId }, { locale: i18n.language, apiKeyId });
-        return { story: await attachStoryAssets(store, user.id, result.story, sign), credits: result.credits };
-    }));
-
-    server.registerTool("make_story_sheet", {
-        title: "Make a character or location sheet",
-        description: "Generates a reference sheet for a character (front/side/back views) or location in a story, charged like generate_image. Returns the take id and its job; follow it with get_generation.",
-        inputSchema: {
-            storyId,
-            target: z.enum(SHEET_TARGETS),
-            targetId: z.string().min(1).max(100).describe("A character or location id from the story's cast[] or locations[]."),
-            modelId: z.string().optional().describe("An image model id from list_models. Default: the story's model."),
-            note: takeNote,
-            idempotencyKey,
-        },
-        annotations: starts,
-    }, ({ storyId: id, idempotencyKey: key, ...input }) => run(() => take(services.stories.generateSheet(user, id, input, options(key)))));
-
-    server.registerTool("list_stories", {
-        title: "List stories",
-        description: "The user's long-form stories, most recently changed first: title, idea, format, aspect ratio, which step it is at, how many scenes and shots, its length and a cover image.",
-        inputSchema: {
-            query: z.string().max(200).optional().describe("Only stories whose title or idea contains this."),
-            limit: z.number().int().min(1).max(50).optional(),
-        },
-        annotations: readOnly,
-    }, ({ query, limit }) => run(async () => {
-        const rows = await services.stories.list(user.id, limit ?? 20, undefined, query?.trim() || undefined);
-        return { stories: await attachStoryCovers(store, user.id, rows, sign) };
-    }));
-
-    server.registerTool("get_story", {
-        title: "Get story",
-        description: "One story in full: its style, cast and locations, scenes with their shots (description, camera, length, dialogue, voiceover), each shot's keyframe, voice line and clip with download urls, the takes made so far, the animatic and the render (renderedOn \"device\": that video is on the user's computer, without a url).",
-        inputSchema: { id: storyId },
-        annotations: readOnly,
-    }, ({ id }) => run(async () => ({ story: await attachStoryAssets(store, user.id, await services.stories.get(user.id, id), sign) })));
-
-    server.registerTool("make_story_keyframe", {
-        title: "Make a shot's keyframe",
-        description: "Draws a keyframe for one shot of a story from its description, its scene's location, its characters' reference images and the story's style, charged like generate_image. Returns the take id and its job; follow it with get_generation.",
-        inputSchema: { storyId, shotId, modelId: z.string().optional().describe("An image model id from list_models. Default: the story's model."), note: takeNote, idempotencyKey },
-        annotations: starts,
-    }, ({ storyId: id, shotId: shot, idempotencyKey: key, ...input }) => run(() => take(services.stories.generateKeyframe(user, id, shot, input, options(key)))));
-
-    server.registerTool("make_story_voice_line", {
-        title: "Make a shot's voice line",
-        description: "Reads one shot's voiceover and dialogue aloud in the story's voice and language, charged like generate_speech. Refused for a shot with no line. Returns the take id and its job; follow it with get_generation.",
-        inputSchema: { storyId, shotId, idempotencyKey },
-        annotations: starts,
-    }, ({ storyId: id, shotId: shot, idempotencyKey: key }) => run(() => take(services.stories.generateVoiceLine(user, id, shot, options(key)))));
-
-    server.registerTool("make_story_clip", {
-        title: "Make a shot's clip",
-        description: "Animates one shot from its keyframe at the shot's length, without sound, charged like generate_video. Needs a keyframe first (make_story_keyframe); a shot that continues the one before starts from that clip's last frame. Returns the take id and its job.",
-        inputSchema: { storyId, shotId, modelId: z.string().optional().describe("A video model id from list_models that starts from a first frame. Default: the story's model."), note: takeNote, idempotencyKey },
-        annotations: starts,
-    }, ({ storyId: id, shotId: shot, idempotencyKey: key, ...input }) => run(() => take(services.stories.generateClip(user, id, shot, input, options(key)))));
-
-    server.registerTool("use_story_clip", {
-        title: "Use a video in a shot",
-        description: "Plays one of the account's videos in a story's shot instead of an AI clip: one made with code (upload_video, or upload_local_file on the user's computer), the user's footage, or any generated clip. The shot keeps its voice line, caption and transition, and needs no keyframe. Free. Returns the story.",
-        inputSchema: {
-            storyId, shotId, assetId: z.string().min(1).describe("The video's asset id."),
-            startSec: z.number().nonnegative().optional().describe("Play from here in the video."), endSec: z.number().positive().optional().describe("Play up to here."),
-        },
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    }, ({ storyId: id, shotId: shot, ...input }) => run(async () => ({ story: await attachStoryAssets(store, user.id, await services.stories.useClip(user, id, shot, input), sign) })));
-
-    server.registerTool("render_story_animatic", {
-        title: "Render a story's animatic",
-        description: `A preview of the story: each shot's keyframe held for its length with a slow zoom, its voice line and captions. Shots without a keyframe are left out. ${RENDER_PRICE} Returns the take id and its job. ${DEVICE_NOTE}`,
-        inputSchema: { storyId, resolution: storyResolution, renderOn, idempotencyKey },
-        annotations: starts,
-    }, ({ storyId: id, idempotencyKey: key, ...input }) => run(() => take(services.stories.renderAnimatic(user, id, input, options(key)))));
-
-    server.registerTool("render_story", {
-        title: "Render a story",
-        description: `The finished story: each shot's clip (or its held keyframe while it has none) with its voice line, captions, transitions and the story's music. ${RENDER_PRICE} Returns the take id and its job. ${DEVICE_NOTE}`,
-        inputSchema: { storyId, resolution: storyResolution, renderOn, idempotencyKey },
-        annotations: starts,
-    }, ({ storyId: id, idempotencyKey: key, ...input }) => run(() => take(services.stories.renderStory(user, id, input, options(key)))));
+    // ── Jobs ──
 
     server.registerTool("get_generation", {
-        title: "Get generation",
-        description: `A job's status, progress and results (each with a download url). With waitSeconds (up to ${MAX_WAIT_SEC}) it waits for the job to finish first, returning early when it does.`,
+        title: "Wait for a job",
+        description: `Where a job is: status, progress, results (files with ids and download urls) and what to do next. With waitSeconds (up to ${MAX_WAIT_SEC}) it waits and returns as soon as the job finishes; call it again while status is queued or running. Also takes a batch id from make_story_takes. Free.`,
         inputSchema: {
-            id: z.string().min(1).describe("The job id from generate_video, generate_image, generate_speech, render_video or a story tool."),
-            waitSeconds: z.number().int().min(0).max(MAX_WAIT_SEC).optional(),
+            id: z.string().min(1).max(100).describe("The job.id a paid tool returned, or batch.id from make_story_takes."),
+            waitSeconds: z.number().int().min(0).max(MAX_WAIT_SEC).optional().describe(`Use ${MAX_WAIT_SEC} rather than asking again and again.`),
         },
-        annotations: readOnly,
-    }, ({ id, waitSeconds }, extra) => run(async () => {
+        annotations: READS,
+    }, ({ id, waitSeconds = 0 }, extra) => run(async () => {
+        if (id.startsWith("sb_")) {
+            const batch = await waitForBatch(() => store.getStoryBatch(user.id, id), waitSeconds * 1000, extra.signal);
+            return batchResult(batch, batch.status === "running" ? undefined : await services.stories.get(user.id, batch.storyId));
+        }
         const job = waitSeconds ? await waitForJob(services, user.id, id, waitSeconds * 1000, extra.signal) : await store.getJob(id, user.id);
         if (!job) throw new ApiError("NOT_FOUND");
-        return { job: await jobToContract(store, job, sign) };
+        return jobResult(job);
     }));
 
     server.registerTool("list_generations", {
-        title: "List generations",
-        description: "The account's most recent jobs, newest first, with their status and results.",
-        inputSchema: { limit: z.number().int().min(1).max(50).optional() },
-        annotations: readOnly,
-    }, ({ limit }) => run(async () => ({ jobs: await jobsToContract(store, await store.listJobs(user.id, limit ?? 10), sign) })));
-
-    server.registerTool("delete_asset", {
-        title: "Delete file",
-        description: "Deletes a file this API key or connected app made (an upload, or a generation's or render's result) for good: it leaves the account and its links stop working. Files the user made in the apps can't be deleted here. Refused while an unfinished job uses the file.",
-        inputSchema: { id: z.string().min(1).describe("The asset id.") },
-        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    }, ({ id }) => run(async () => {
-        await assets.delete(user.id, id, apiKeyId);
-        return { deleted: true, id };
-    }));
+        title: "List recent jobs",
+        description: "The account's latest jobs, newest first, with status, results and credits: to pick up work after a break, or to check whether a paid call started before repeating it. For finished files use list_files. Free.",
+        inputSchema: { limit: z.number().int().min(1).max(50).optional().describe("Default 10.") },
+        annotations: READS,
+    }, ({ limit }) => run(async () => ({
+        jobs: (await jobsToContract(store, await store.listJobs(user.id, limit ?? 10), sign)).map((job) => ({
+            ...agentJob(job), prompt: job.prompt.length > 160 ? `${job.prompt.slice(0, 159)}…` : job.prompt, createdAt: job.createdAt,
+        })),
+    })));
 
     server.registerTool("cancel_generation", {
-        title: "Cancel generation",
-        description: "Stops a running job. Outputs that already finished are kept and charged; the rest of the held credits are returned.",
-        inputSchema: { id: z.string().min(1) },
-        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+        title: "Stop a job",
+        description: "Stops a job, or a batch from make_story_takes (shots already being made then finish). What already finished is kept and charged; the rest of the credits come back.",
+        inputSchema: { id: z.string().min(1).max(100).describe("The job.id or batch.id.") },
+        annotations: { ...STARTS, destructiveHint: true },
     }, ({ id }) => run(async () => {
-        const job = await services.jobs.cancel(id, user.id);
+        if (id.startsWith("sb_")) {
+            const batch = await store.getStoryBatch(user.id, id);
+            if (!batch) throw new ApiError("NOT_FOUND");
+            return batchResult((await store.cancelStoryBatch(user.id, batch.storyId, id))!);
+        }
+        const job = await jobs.cancel(id, user.id);
         if (!job) throw new ApiError("NOT_FOUND");
-        return { job: await jobToContract(store, job, sign) };
+        return jobResult(job);
     }));
 
+    for (const prompt of agentPrompts({ cloud: true, local: false })) {
+        server.registerPrompt(prompt.name, {
+            title: prompt.title, description: prompt.description,
+            argsSchema: Object.fromEntries(prompt.args.map((arg) => [arg.name, arg.required ? z.string().describe(arg.description) : z.string().optional().describe(arg.description)])),
+        }, (args) => ({ messages: [{ role: "user" as const, content: { type: "text" as const, text: prompt.text(args as Record<string, string | undefined>, false) } }] }));
+    }
+
     return server;
+}
+
+/** The offered shape closest to a picture's width over height, by ratio (a 4:5 photo is nearer to 1:1 than to 9:16). */
+export function nearestShape(ratio: number, offered: readonly AspectRatio[]): AspectRatio | undefined {
+    const away = (shape: AspectRatio) => {
+        const [width, height] = shape.split(":").map(Number) as [number, number];
+        return Math.abs(Math.log(ratio * height / width));
+    };
+    return [...offered].sort((a, b) => away(a) - away(b))[0];
+}
+
+type CaptionedClip = Parameters<typeof renderClipSeconds>[0] & { caption?: string; voiceAssetId?: string };
+
+/**
+ * Each clip's caption at the time its clip plays, its words at the pace of its voiceover. During a dissolve the next clip's
+ * takes over, so two never overlap. `durations`: how long the clips' and voiceovers' files are, by id.
+ */
+export function clipCaptions(clips: CaptionedClip[], durations: ReadonlyMap<string, number | undefined>) {
+    const seconds = clips.map((clip) => renderClipSeconds(clip, durations.get(clip.assetId)));
+    // An unknown length is refused by the render itself, with the clip's field.
+    if (seconds.includes(null)) return [];
+    const { overlaps } = renderTimeline(clips, seconds as number[]);
+    let at = 0;
+    return clips.flatMap(({ caption, voiceAssetId }, index) => {
+        const startSec = at - overlaps[index]!;
+        at = startSec + seconds[index]!;
+        const endSec = at - (overlaps[index + 1] ?? 0), spokenSec = durations.get(voiceAssetId ?? "");
+        return caption && endSec > startSec ? [{ text: caption, startSec: Math.round(startSec * 1000) / 1000, endSec: Math.round(endSec * 1000) / 1000, ...(spokenSec ? { spokenSec } : {}) }] : [];
+    });
+}
+
+/** Resolves with the batch once it stops running, or as it stands when `ms` runs out. */
+async function waitForBatch(read: () => Promise<StoryBatchRow | undefined>, ms: number, signal?: AbortSignal): Promise<StoryBatchRow> {
+    const deadline = Date.now() + ms;
+    for (;;) {
+        const batch = await read();
+        if (!batch) throw new ApiError("NOT_FOUND");
+        const left = deadline - Date.now();
+        if (batch.status !== "running" || left <= 0 || signal?.aborted) return batch;
+        await new Promise((resolve) => setTimeout(resolve, Math.min(left, 2_000)));
+    }
 }

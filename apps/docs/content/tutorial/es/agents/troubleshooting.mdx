@@ -13,7 +13,7 @@ Cuando algo sale mal, el agente recibe un código de error y un mensaje en tu id
 | `API_KEY_EXPIRED` | <UI k="errors:API_KEY_EXPIRED" plain /> | Renueva la clave en <UI k="cloud.agents.title" /> o crea una nueva. |
 | `API_KEY_LIMIT_REACHED` | <UI k="errors:API_KEY_LIMIT_REACHED" plain /> | Sube el límite de la clave o da al agente otra clave. |
 | `INSUFFICIENT_CREDITS` | <UI k="errors:INSUFFICIENT_CREDITS" plain /> | <UI k="cloud.billing.title" plain /> desde el menú de la cuenta. |
-| `RATE_LIMITED` | <UI k="errors:RATE_LIMITED" plain /> | Demasiados trabajos a la vez. Los agentes deberían esperar y reintentar; pide al tuyo que inicie menos planos a la vez. |
+| `RATE_LIMITED` | <UI k="errors:RATE_LIMITED" plain /> | Demasiados trabajos a la vez. El agente debería esperar a que termine uno e intentarlo de nuevo. En una historia puede usar `make_story_takes`, que regula el ritmo por sí sola. |
 | `MODERATION_BLOCKED` | <UI k="errors:MODERATION_BLOCKED" plain /> | Reformula la solicitud o cambia la referencia que se marcó. |
 | `MODEL_UNAVAILABLE` | <UI k="errors:MODEL_UNAVAILABLE" plain /> | Pide al agente que llame a `list_models` y elija otro modelo. |
 | `PROVIDER_FAILED` | <UI k="errors:PROVIDER_FAILED" plain /> | Vuelve a intentarlo; los créditos reservados ya están de vuelta en tu saldo. |

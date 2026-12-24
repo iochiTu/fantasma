@@ -15,6 +15,7 @@ description: Claude Code、Codex、Claude Desktop、Cursor が、手持ちの動
 | 話している内容を時刻付きで書き起こす | `transcribe_media`, `read_transcript` |
 | 長い動画を字幕付きの短いクリップにする | `make_clips` |
 | コードでクリップを描く、レンダリングした連番画像をつなぐ | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
+| 無料の音楽や効果音を追加する、フレームやページをカバー画像として保存する | `add_local_music`, `save_local_image` |
 | 動画を作る（カット、字幕、字幕ファイル、音声、音楽、クロスフェード） | `render_local_video`, `get_local_job`, `cancel_local_job` |
 | アカウントの AI 素材を使う（キーが必要） | `save_to_computer`, `render_local_story`, `upload_local_file` |
 | Fantasmai でできることをすべて知る | `get_guide` |
@@ -66,7 +67,7 @@ node "$HOME/Downloads/fantasmai-local.mjs" setup --api-url https://YOUR_API_HOST
 | Remotion、HyperFrames、Manim の動画 | `add_local_files` |
 
 - **ほかのクリップに重ねるタイトル:** 背景を透過したクリップを作り、`render_local_video` の `overlays` で重ねます。ほかのツールで作る場合は WebM（アルファ付き VP9）を使います。
-- **ストーリーで使う:** `render_local_story` は、選んだショットでローカルのクリップを再生します。スマホや Web のアプリでも見られるようにするには、エージェントが MP4 をアップロードして `use_story_clip` を呼び出します。ストーリーのページでショットを開き、<UI k="cloud.stories.shot.ownClip" />をクリックする方法もあります。
+- **ストーリーで使う:** `render_local_story` は、選んだショットでローカルのクリップを再生します。ストーリーの前後に、タイトルカードやエンドカードとして入れることもできます。スマホや Web のアプリでも見られるようにするには、エージェントが MP4 をアップロードして `use_story_clip` を呼び出します。ストーリーのページでショットを開き、<UI k="cloud.stories.shot.ownClip" />をクリックする方法もあります。
 - **費用:** 描画と結合は無料です。新しい AI クリップと、無料の容量を超えてアカウントに保存したファイルにはクレジットがかかります。
 - **制限:** コードで作ったクリップには音がありません。音声と音楽は動画をつなぐときに付けます。Blender や Remotion などは自分でインストールし、それぞれのライセンスに従ってください。
 - **安全性:** ページは、別に用意した空のブラウザーで動きます。公開ファイルは読み込めますが、パソコンやネットワークのほかの場所にはアクセスできません。それでも、自分かエージェントが書いたコードだけを実行してください。

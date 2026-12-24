@@ -15,6 +15,7 @@ The local agent is a small program your assistant starts on your computer. It us
 | Write down what is said, with times | `transcribe_media`, `read_transcript` |
 | Turn a long video into short clips with captions | `make_clips` |
 | Draw clips with code, or join rendered frames | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
+| Add free music and sound effects, save a frame or page as a cover | `add_local_music`, `save_local_image` |
 | Make the video: trims, captions, subtitle files, voices, music, crossfades | `render_local_video`, `get_local_job`, `cancel_local_job` |
 | Use AI media from your account (needs a key) | `save_to_computer`, `render_local_story`, `upload_local_file` |
 | Learn everything Fantasmai can do | `get_guide` |
@@ -66,7 +67,7 @@ Your agent can draw part of a video, or all of it, with code: animated titles, c
 | A video from Remotion, HyperFrames or Manim | `add_local_files` |
 
 - **Titles over other clips:** the agent makes the clip with a see-through background and lays it on top with `overlays` in `render_local_video`. From other tools, use WebM (VP9 with alpha).
-- **In a story:** `render_local_story` plays local clips in the shots you choose. To see them in the phone and web apps too, the agent uploads the MP4 and calls `use_story_clip`. You can also open a shot on the Stories page and click <UI k="cloud.stories.shot.ownClip" />.
+- **In a story:** `render_local_story` plays local clips in the shots you choose, or before and after the story as a title card and end card. To see them in the phone and web apps too, the agent uploads the MP4 and calls `use_story_clip`. You can also open a shot on the Stories page and click <UI k="cloud.stories.shot.ownClip" />.
 - **Cost:** drawing and joining are free. New AI clips, and files kept in your account past the free amount, cost credits.
 - **Limits:** a clip made with code has no sound of its own, so the agent adds voices and music when it joins the video. Install Blender, Remotion and similar tools yourself; their own licences apply.
 - **Safety:** pages run in a separate, empty browser. They can load public files but nothing else on your computer or network. Still, only run code you or your agent wrote.

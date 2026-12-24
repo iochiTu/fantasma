@@ -5,7 +5,7 @@ import type { MediaProbe, RenderOverlay } from "@fantasmai/story-render";
 export type HostFile = { id: string; contentType: string };
 export type HostJob =
     | { type: "probe"; files: HostFile[] }
-    | { type: "frames"; file: HostFile; kind: "video" | "image"; durationSec: number; times: number[]; width: number; height: number }
+    | { type: "frames"; file: HostFile; kind: "video" | "image"; durationSec: number; times: number[]; width: number; height: number; /** Pictures to keep, not only to look at. */ jpeg?: boolean }
     | { type: "render"; request: RenderRequest; files: (HostFile & { kind: "video" | "image" | "audio" })[]; overlays?: RenderOverlay[]; cropX?: number; comment: string | null }
     /** Pictures (`picture/<index>`) into a clip: an MP4, or with `transparent` a WebM that keeps what is see-through. Left out, the size is the first picture's. */
     | { type: "encode"; frames: number; fps: number; transparent: boolean; width?: number; height?: number };

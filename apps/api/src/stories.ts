@@ -1,7 +1,7 @@
 import {
     FALLBACK_CLIP_SECONDS, MIN_TRIM_SEC, STORY_LIMITS, animaticPlan, buildOutlineDraft, clippableShots, continuesFrom, parseScript, parseShots,
-    sceneCountFor, sceneShotsDraftRequestSchema, scriptPrompt, shotClipRunning, shotClipSeconds, shotCountFor, shotNeedsKeyframe, shotNeedsVoice,
-    shotUpdateRequestSchema, shotVoice, shotVoiceLine, shotsPrompt, snapDuration, storyAnimaticRequestSchema, storyBatchRequestSchema,
+    sceneCountFor, sceneShotsDraftRequestSchema, scriptPrompt, shotClipCredits, shotClipRunning, shotClipSeconds, shotCountFor, shotNeedsKeyframe, shotNeedsVoice,
+    shotUpdateRequestSchema, shotVoice, shotVoiceLine, shotsPrompt, snapDuration, speechCredits, storyAnimaticRequestSchema, storyBatchRequestSchema,
     storyClipRequestSchema, storyClipResolution, storyCreateRequestSchema, storyKeyframeRequestSchema, storyImageModel,
     storyRenderPlan, storyRenderRequestSchema, useStoryClipRequestSchema, storySpeechModel, storyVideoModel, storyScriptDraftRequestSchema, storyScriptRequestSchema,
     storySheetRequestSchema, storyUpdateRequestSchema, takeIsRunning, textCredits, storyOutlineDraftRequestSchema, storyShotsDraftRequestSchema,
@@ -14,6 +14,7 @@ import { chatUsage } from "@fantasmai/model-gateway";
 import type { Catalog } from "./catalog";
 import { ApiError } from "./errors";
 import type { JobService, Moderator } from "./jobs";
+import { missingShots, shotNeedsClip } from "./story-view";
 import type { PushService } from "./push";
 import { CAMERAS } from "./shorts";
 import { storyBatchToContract, type SceneWrite, type ShotWrite, type Store, type StoryBatchRow, type StoryWrite, type UserRow } from "./store";
@@ -207,7 +208,7 @@ export class StoryService {
      * Starts a shot's clip: a video job (charged like any other) that animates the shot from its keyframe, following its
      * description and camera, at the shot's length snapped to the model's, recorded atomically as one of the shot's clip takes.
      */
-    async generateClip(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
+    async generateClip(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string; notContinued?: true }> {
         const { catalog, jobs } = this.deps;
         const request = storyClipRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
@@ -216,20 +217,38 @@ export class StoryService {
         if (!scene || !shot) throw new ApiError("NOT_FOUND");
         const model = catalog.get(request.modelId ?? storyVideoModel(catalog.publicEntries())?.id ?? "");
         if (!model?.enabled || model.kind !== "video" || !model.capabilities.includes("image_to_video_first")) throw new ApiError("MODEL_UNAVAILABLE");
-        const firstFrame = await this.continueFrame(user, story, shot) ?? shot.keyframeAssetId;
+        const continued = await this.continueFrame(user, story, shot);
+        const firstFrame = continued ?? shot.keyframeAssetId;
         if (!firstFrame) throw new ApiError("VALIDATION_FAILED", { shotId: ["no_keyframe"] });
         const { job, takeId } = await jobs.create(user, {
             kind: "video", modelId: model.id, prompt: clipPrompt(story, scene, shot, { note: request.note }), firstFrameAssetId: firstFrame,
             aspectRatio: aspectFor(model, story.aspect), durationSec: shotClipSeconds(model, shot), resolution: storyClipResolution(model), generateAudio: false,
         }, { apiKeyId, idempotencyKey, storyTake: { storyId, target: "clip", targetId: shot.id } });
-        return { story: await this.get(user.id, storyId), takeId: takeId!, jobId: job.id };
+        return { story: await this.get(user.id, storyId), takeId: takeId!, jobId: job.id, ...(shot.transition === "continue" && !continued ? { notContinued: true as const } : {}) };
     }
 
     /**
      * Starts a server-driven background batch (missing keyframes, voice lines, or clips — including `continue` chaining).
      * Clients submit once and can safely close or lock their screen while the server paces jobs and sends a push on finish.
      */
-    async startBatch(user: UserRow, storyId: string, input: unknown, _options: Options): Promise<{ story: StoryRecord; batch: StoryBatch }> {
+    async startBatch(user: UserRow, storyId: string, input: unknown, { apiKeyId }: Options): Promise<{ story: StoryRecord; batch: StoryBatch }> {
+        const request = storyBatchRequestSchema.parse(input);
+        const { shotIds } = await this.planBatch(user, storyId, input);
+        const batch = await this.deps.store.createStoryBatch({
+            storyId, userId: user.id, kind: request.kind, modelId: request.modelId, shotIds, notify: request.notify, apiKeyId,
+        });
+        await this.advanceBatches();
+        const refreshed = await this.get(user.id, storyId);
+        const current = refreshed.batches.find((item) => item.id === batch.id) ?? storyBatchToContract(batch);
+        return { story: refreshed, batch: current };
+    }
+
+    /**
+     * What a batch would make, without starting it: the shots that still need it, the model, and the credits it would cost
+     * (null when a model can't price them). Refused like the batch itself when there is nothing to make or no model for it.
+     * `ahead` only asks for the price, so clips count before their keyframes exist and nothing to make costs 0.
+     */
+    async planBatch(user: UserRow, storyId: string, input: unknown, { ahead = false }: { ahead?: boolean } = {}): Promise<{ shotIds: string[]; modelId?: string; credits: number | null }> {
         const request = storyBatchRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
         const shots = storyShots(story);
@@ -237,27 +256,46 @@ export class StoryService {
         const clippable = clippableShots(shots);
         const eligible = (shot: Shot) => request.kind === "keyframe" ? shotNeedsKeyframe(shot)
             : request.kind === "voice" ? shotNeedsVoice(shot)
-                : clippable.has(shot.id) && !shot.clipAssetId && !shotClipRunning(shot);
+                : shotNeedsClip(shot) && (ahead || clippable.has(shot.id));
         const shotIds = request.shotIds?.length
             ? [...new Set(request.shotIds)].filter((id) => { const shot = byId.get(id); return Boolean(shot && eligible(shot)); })
             : shots.filter(eligible).map((shot) => shot.id);
+        if (!shotIds.length && ahead) return { shotIds, credits: 0 };
         if (!shotIds.length) throw new ApiError("VALIDATION_FAILED", { shotIds: ["empty"] });
         // Verify model availability up front so callers fail fast instead of queueing an impossible batch.
-        if (request.kind === "keyframe") this.imageModel(request.modelId);
-        else if (request.kind === "voice") {
-            const speech = this.deps.catalog.get(storySpeechModel(this.deps.catalog.publicEntries())?.id ?? "");
-            if (!speech?.enabled || speech.kind !== "audio") throw new ApiError("MODEL_UNAVAILABLE");
-        } else {
-            const video = this.deps.catalog.get(request.modelId ?? storyVideoModel(this.deps.catalog.publicEntries())?.id ?? "");
-            if (!video?.enabled || video.kind !== "video" || !video.capabilities.includes("image_to_video_first")) throw new ApiError("MODEL_UNAVAILABLE");
+        return { shotIds, ...this.priced(request.kind, shotIds.map((id) => byId.get(id)!), request.modelId) };
+    }
+
+    /** What making these shots' takes of one kind costs, on the model asked for or the story's own. */
+    private priced(kind: StoryBatch["kind"], shots: Shot[], modelId?: string): { modelId: string; credits: number | null } {
+        const { catalog } = this.deps;
+        const total = (prices: (number | null)[]) => prices.includes(null) ? null : prices.reduce<number>((sum, price) => sum + price!, 0);
+        if (kind === "keyframe") {
+            const image = this.imageModel(modelId);
+            return { modelId: image.id, credits: total(shots.map(() => image.pricing.unit === "image" ? Math.ceil(image.pricing.credits) : null)) };
         }
-        const batch = await this.deps.store.createStoryBatch({
-            storyId, userId: user.id, kind: request.kind, modelId: request.modelId, shotIds, notify: request.notify,
-        });
-        await this.advanceBatches();
-        const refreshed = await this.get(user.id, storyId);
-        const current = refreshed.batches.find((item) => item.id === batch.id) ?? storyBatchToContract(batch);
-        return { story: refreshed, batch: current };
+        if (kind === "voice") {
+            const speech = catalog.get(storySpeechModel(catalog.publicEntries())?.id ?? "");
+            if (!speech?.enabled || speech.kind !== "audio") throw new ApiError("MODEL_UNAVAILABLE");
+            return { modelId: speech.id, credits: total(shots.map((shot) => speechCredits(speech, shotVoiceLine(shot)))) };
+        }
+        const video = catalog.get(modelId ?? storyVideoModel(catalog.publicEntries())?.id ?? "");
+        if (!video?.enabled || video.kind !== "video" || !video.capabilities.includes("image_to_video_first")) throw new ApiError("MODEL_UNAVAILABLE");
+        return { modelId: video.id, credits: total(shots.map((shot) => shotClipCredits(video, shot))) };
+    }
+
+    /** What everything a story still misses would cost, by kind: null where no model is on for it, or it has no price. */
+    missingCredits(story: StoryRecord): Record<keyof ReturnType<typeof missingShots>, number | null> {
+        const missing = missingShots(story);
+        const price = (kind: StoryBatch["kind"], shots: Shot[]) => {
+            try {
+                return shots.length ? this.priced(kind, shots).credits : 0;
+            } catch (error) {
+                if (error instanceof ApiError) return null;
+                throw error;
+            }
+        };
+        return { keyframes: price("keyframe", missing.keyframes), voiceLines: price("voice", missing.voiceLines), clips: price("clip", missing.clips) };
     }
 
     async cancelBatch(user: UserRow, storyId: string, batchId: string): Promise<{ story: StoryRecord; batch: StoryBatch }> {
@@ -296,7 +334,8 @@ export class StoryService {
             return;
         }
         const story = await store.getStory(batch.userId, batch.storyId);
-        if (!story) {
+        // A key or app the user has disconnected starts nothing more (what it already started finishes).
+        if (!story || (batch.apiKeyId && !(await store.apiKeyUsage(batch.apiKeyId, batch.userId)))) {
             await store.updateStoryBatch(batch.id, { completedShotIds: batch.completedShotIds, failedShotIds: batch.failedShotIds, status: "canceled" });
             return;
         }
@@ -341,7 +380,7 @@ export class StoryService {
             }
             // Names the state this start was decided on: two servers at it at once (a deploy) make one job, while a shot
             // that got a take meanwhile may still get another.
-            const options: Options = { locale: user.locale, idempotencyKey: `${batch.id}:${shot.id}:${takesOf(shot)[0]?.id ?? "first"}` };
+            const options: Options = { locale: user.locale, apiKeyId: batch.apiKeyId, idempotencyKey: `${batch.id}:${shot.id}:${takesOf(shot)[0]?.id ?? "first"}` };
             try {
                 if (batch.kind === "keyframe") {
                     await this.generateKeyframe(user, story.id, shot.id, { modelId: batch.modelId }, options);
@@ -359,7 +398,7 @@ export class StoryService {
                         runningCount++;
                         continue;
                     }
-                    if (error.code === "INSUFFICIENT_CREDITS" || error.code === "MODEL_UNAVAILABLE" || error.code === "ACCOUNT_SUSPENDED") {
+                    if (error.code === "INSUFFICIENT_CREDITS" || error.code === "MODEL_UNAVAILABLE" || error.code === "ACCOUNT_SUSPENDED" || error.code === "API_KEY_LIMIT_REACHED") {
                         fatalError = error.code;
                         break;
                     }
@@ -474,10 +513,15 @@ export class StoryService {
         const { assetId, startSec = 0, endSec } = useStoryClipRequestSchema.parse(input);
         const [asset] = await this.deps.store.assetsByIds(user.id, [assetId]);
         const clipTrim = startSec > 0 || endSec !== undefined ? { startSec, endSec: endSec ?? asset?.durationSec ?? startSec + MIN_TRIM_SEC } : null;
+        return this.edit(user.id, storyId, ({ version }) => this.updateShot(user, storyId, shotId, { version, clipAssetId: assetId, clipTrim }));
+    }
+
+    /** Makes a change that names no version (an agent's) on the story as it is now, again if someone else changed it in between. */
+    async edit(userId: string, storyId: string, change: (story: StoryRecord) => Promise<StoryRecord>): Promise<StoryRecord> {
         for (let attempt = 0; ; attempt++) {
-            const { version } = await this.get(user.id, storyId);
+            const story = await this.get(userId, storyId);
             try {
-                return await this.updateShot(user, storyId, shotId, { version, clipAssetId: assetId, clipTrim });
+                return await change(story);
             } catch (error) {
                 // Someone changed the story in between: look again.
                 if (!(error instanceof ApiError) || error.code !== "STORY_CHANGED" || attempt >= 2) throw error;

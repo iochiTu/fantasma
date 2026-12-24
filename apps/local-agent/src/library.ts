@@ -80,6 +80,9 @@ export class Library {
     /** Clips made from code, and the code sent as text. */
     get clips() { return join(this.home, "clips"); }
     get code() { return join(this.home, "code"); }
+    /** Frames and covers saved as pictures, and Fantasmai's own music. */
+    get images() { return join(this.home, "images"); }
+    get sounds() { return join(this.home, "sounds"); }
     get transcripts() { return join(this.home, "transcripts"); }
     /** The speech model, kept for the next time. */
     get speech() { return join(this.home, "speech"); }
@@ -185,7 +188,7 @@ export class Library {
     async remove(id: string, deleteFile: boolean): Promise<{ item: LocalMedia; deleted: boolean }> {
         const item = this.items.get(id);
         if (!item) throw new UserError(`There is no local file "${id}".`);
-        const inside = [this.downloads, this.videos, this.clips, this.transcripts].some((folder) => item.path.startsWith(folder + sep));
+        const inside = [this.downloads, this.videos, this.clips, this.transcripts, this.images, this.sounds].some((folder) => item.path.startsWith(folder + sep));
         if (deleteFile && !(item.owned && inside)) throw new UserError(`"${item.name}" is the user's own file, so it is never deleted here. Call again without deleteFile to only take it off the list.`);
         if (deleteFile) await rm(item.path, { force: true });
         // A transcript is saved as text too.

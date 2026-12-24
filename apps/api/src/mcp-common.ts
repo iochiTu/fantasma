@@ -1,0 +1,195 @@
+import {
+    MAX_WAIT_SEC, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, idempotencyKeySchema, renderPlaceSchema,
+    type ApiErrorCode, type Asset, type GenerationJob, type GenerationRequest,
+} from "@fantasmai/contracts";
+import type { I18n } from "@fantasmai/i18n";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { ZodError, z } from "zod";
+import { ApiError, errorBody, validationError } from "./errors";
+import { logger } from "./log";
+import { jobToContract, type Signer } from "./serialize";
+import type { Services } from "./services";
+import type { JobRow, UserRow } from "./store";
+
+/** What the hosted MCP server's tools share (mcp.ts, mcp-stories.ts, mcp-files.ts). */
+
+export type AgentContext = {
+    services: Services;
+    user: UserRow;
+    apiKeyId?: string;
+    sign: Signer;
+    i18n: I18n;
+    requestId?: string;
+};
+
+type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
+export type ToolResult = { content: Content[]; structuredContent?: Record<string, unknown>; isError?: boolean };
+
+/** What an agent should do about an error, beside the message its user reads. */
+const CODE_HINTS: Partial<Record<ApiErrorCode, string>> = {
+    INSUFFICIENT_CREDITS: "The account has too few credits, so nothing started. Tell the user the price (estimate_cost) and the balance (get_account). Only they can buy credits: Fantasmai app, account menu, Buy credits. Cheaper ways: fewer or shorter clips, still images instead of clips, the lowest resolution.",
+    API_KEY_LIMIT_REACHED: "This key or connected app has spent the credits its user allowed it. Only they can raise the cap: Fantasmai web app, account menu, Agents & API.",
+    MODERATION_BLOCKED: "The safety check refused this. Change what it asks for, or ask the user; don't reword it to get around the check.",
+    MODEL_UNAVAILABLE: "No such model, or it is switched off now. Leave modelId out, or take an id from list_models.",
+    NOT_FOUND: "This account has nothing with that id. Look it up with list_files, list_stories, get_story or list_generations.",
+    IDEMPOTENCY_KEY_REUSED: "This idempotencyKey belongs to an earlier, different request. Use a new one for new work.",
+    STORY_CHANGED: "The story was changed at the same moment, perhaps on the user's phone. Read it again with get_story, then repeat.",
+    ASSET_IN_USE: "An unfinished job uses this file. Wait for it, or stop it with cancel_generation.",
+    STORAGE_QUOTA_EXCEEDED: "The account's cloud storage is full. Offer the user to delete files they no longer need (list_files, delete_asset).",
+    STORAGE_NEEDS_CREDITS: "The account keeps more than the free amount and has no credits for it. The user can buy credits or delete files (list_files, delete_asset).",
+    PROVIDER_FAILED: "The model's provider failed; it isn't your request. Try again, and if it fails again use another model.",
+    INTERNAL: "Fantasmai failed; it isn't your request. Check list_generations before repeating a paid call, and repeat it with the same idempotencyKey.",
+};
+
+/** What the issue codes in an error's `fields` mean. */
+const ISSUE_HINTS: Record<string, string> = {
+    // What zod calls a value of the wrong kind or size.
+    too_small: "It is missing, empty or too small.",
+    too_big: "It is too long or too large.",
+    invalid_type: "It is missing or of the wrong type.",
+    invalid_value: "It isn't one of the allowed values.",
+    invalid_format: "It isn't written the way this field needs.",
+    unrecognized_keys: "There is no such field; check the names.",
+    END_BEFORE_START: "The end has to be after the start.",
+    no_renderer: "This isn't about a model: this server can't join videos now. Everything already made is safe in the account. Try again later; or, if the user turns on \"Render agents' videos in this browser\" (web app, account menu, Agents & API) and keeps it open, use renderOn \"device\"; or the local agent joins it on their computer for free.",
+    story_not_file: "That is a story, not a file. Only the user can delete one: phone app, Stories, open it, Delete story.",
+    url_or_data_required: "Give either url or data, not both.",
+    unsupported_type: "The file isn't a type this tool takes. The link must lead to the file itself, not to a page about it.",
+    too_large: "The file is too large.",
+    too_long: "The result would be longer than a video may be.",
+    unsupported: "The model doesn't offer that value (list_models shows its durationsSec, resolutions, aspectRatios and capabilities). For captions: this server can't burn them in.",
+    conflict: "Use referenceAssetIds or firstFrameAssetId, not both.",
+    not_found: "No such id in this account.",
+    not_video: "It must be a video or an image.",
+    not_audio: "It must be an audio file.",
+    no_duration: "That video's length is unknown, so it can't be joined.",
+    not_for_images: "Images have no startSec or endSec; give durationSec.",
+    only_for_images: "durationSec and motion are for images; trim a video with startSec and endSec.",
+    no_keyframe: "The shot has no picture to start from: make_story_keyframe first.",
+    no_keyframes: "No shot has a picture or a clip yet, so there is nothing to show.",
+    no_line: "The shot has no voiceover or dialogue: add one with update_story_shot.",
+    empty: "Nothing is left to make: every shot has it, it is being made, or (for clips) the shot has no keyframe yet.",
+    locked: "The user marked it as final. Ask them, then send locked: false with the change.",
+    not_in_cast: "No character has that name or id. Add them in cast, or fix the name.",
+    not_in_locations: "No place has that name or id. Add it in locations, or fix the name.",
+    would_remove_made_shots: "These shots already have pictures, voices or clips. Name them (by id) to keep them, or pass removeMadeShots: true if the user agrees.",
+    has_made_shots: "This would replace scenes whose shots already have pictures, voices or clips. Use save_story_script or update_story_shot to change parts, or pass replaceMadeShots: true if the user agrees.",
+    only_for_characters: "Places have no voice.",
+    no_clip: "The shot has no clip to trim.",
+    past_end: "The part starts too close to the clip's end.",
+    required: "This is required here.",
+    LAST_FRAME_NEEDS_FIRST_FRAME: "lastFrameAssetId needs a firstFrameAssetId.",
+};
+
+export function errorHint(error: ApiError, maxJobs: number): string | undefined {
+    if (error.code === "RATE_LIMITED") return `Too much at once: an account runs ${maxJobs} jobs at a time. Wait for one with get_generation (waitSeconds ${MAX_WAIT_SEC}), then repeat this. For a story, make_story_takes makes every shot and waits by itself.`;
+    // Some issues name what they are about after a colon ("not_in_cast: Mia"). They say more than the code does.
+    const issues = [...new Set(Object.values(error.fields ?? {}).flat().flatMap((issue) => ISSUE_HINTS[issue.split(":")[0]!] ?? []))];
+    return issues.join(" ") || CODE_HINTS[error.code];
+}
+
+const text = (value: unknown): Content => ({ type: "text", text: JSON.stringify(value) });
+
+export function ok(result: Record<string, unknown>): ToolResult {
+    return { content: [text(result)], structuredContent: result };
+}
+
+/** A file as tools show it: what an agent needs to use it or give it to the user. */
+export function agentFile({ id, kind, url, width, height, durationSec }: Asset) {
+    return { id, kind, url, ...(width && height ? { width, height } : {}), ...(durationSec === undefined ? {} : { durationSec }) };
+}
+
+/** A job as agents get it. The API's own names every file it was made from and repeats its prompt in each result. */
+export function agentJob({ id, kind, status, modelId, progress, heldCredits, chargedCredits, errorCode, render, results }: GenerationJob) {
+    const finished = status !== "queued" && status !== "running";
+    return {
+        id, kind, status, ...(kind === "render" ? {} : { modelId }),
+        // While it runs this is what it may cost; afterwards, what it did.
+        ...(finished ? { chargedCredits: chargedCredits ?? 0 } : { heldCredits, ...(progress.total > 1 ? { progress } : {}) }),
+        ...(errorCode ? { errorCode } : {}), ...(render ? { render } : {}),
+        results: results.map(agentFile),
+    };
+}
+export type AgentJob = ReturnType<typeof agentJob>;
+
+type StoryTarget = { storyId: string; target: string; targetId: string };
+
+/** What a job needs from the agent now, in words. */
+export function jobNext(job: GenerationJob, story?: StoryTarget): string | undefined {
+    if (job.status === "queued" || job.status === "running") {
+        const usual = job.kind === "video" ? "A clip usually takes a few minutes" : job.kind === "render" ? job.render?.on === "device" ? "The user's open web app makes it" : "A render takes about as long as the video, or less" : "It usually takes under a minute";
+        return `${usual}. Call get_generation with this id and waitSeconds ${MAX_WAIT_SEC} until status is succeeded, failed or canceled.`;
+    }
+    if (job.status === "failed") return `${(job.errorCode && CODE_HINTS[job.errorCode]) ?? "It failed."} What didn't succeed wasn't charged.`;
+    if (job.status === "canceled") return undefined;
+    if (job.kind === "render" && job.render?.on === "device") return "The video is on the user's computer, in the web app's Assets. It has no link here.";
+    if (story?.target === "character" || story?.target === "location") {
+        return `Look at it with view_files. If it is right, pick it: update_story_cast with kind "${story.target}", id "${story.targetId}" and refAssetIds ["${job.results[0]?.id}"] (add ids already in the list that you want to keep). Until then no shot follows it.`;
+    }
+    if (story && job.kind !== "render") return `${job.kind === "audio" ? "" : "Look at it with view_files. "}The shot uses it now; get_story says what comes next.`;
+    const see = job.kind === "image" ? "Look at it with view_files before building on it. " : job.kind === "video" || job.kind === "render" ? "Check it with view_files. " : "";
+    return `${see}Use results[].id in other tools; results[].url downloads the file (the link expires, list_files gives a new one).`;
+}
+
+export type Tools = AgentContext & {
+    server: McpServer;
+    /** Runs a tool body; API errors come back to the agent as a code, a message in the user's language and a hint of what to do. */
+    run(body: () => Promise<Record<string, unknown>>): Promise<ToolResult>;
+    runWithImages(body: () => Promise<{ result: Record<string, unknown>; images: { data: string; mimeType: string; label: string }[] }>): Promise<ToolResult>;
+    /** A job as agents get it, with what to do next. */
+    jobResult(job: JobRow): Promise<{ job: AgentJob; next?: string }>;
+    start(request: GenerationRequest, key?: string): Promise<Record<string, unknown>>;
+};
+
+export function toolsFor(context: AgentContext, server: McpServer): Tools {
+    const { services, user, apiKeyId, sign, i18n, requestId } = context;
+    const guard = async (body: () => Promise<ToolResult>): Promise<ToolResult> => {
+        try {
+            return await body();
+        } catch (error) {
+            const known = error instanceof ApiError ? error : error instanceof ZodError ? validationError(error) : null;
+            if (!known) logger.error("[api] MCP tool failed", { requestId, error });
+            const apiError = known ?? new ApiError("INTERNAL");
+            const hint = errorHint(apiError, services.config.maxActiveJobsPerUser);
+            return { isError: true, content: [text({ ...errorBody(apiError, i18n, requestId), ...(hint ? { hint } : {}) })] };
+        }
+    };
+    const jobResult = async (row: JobRow) => {
+        const job = await jobToContract(services.store, row, sign);
+        const next = jobNext(job, job.status === "succeeded" ? await services.store.storyTargetOfJob(row.id) : undefined);
+        return { job: agentJob(job), ...(next ? { next } : {}) };
+    };
+    return {
+        ...context, server, jobResult,
+        run: (body) => guard(async () => ok(await body())),
+        runWithImages: (body) => guard(async () => {
+            const { result, images } = await body();
+            // Only as content: a client that reads structuredContent instead would drop the pictures.
+            return { content: [text(result), ...images.flatMap(({ label, ...image }): Content[] => [{ type: "text", text: label }, { type: "image", ...image }])] };
+        }),
+        async start(request, key) {
+            const { job, existing } = await services.jobs.create(user, request, { apiKeyId, idempotencyKey: key });
+            return { ...await jobResult(job), ...(existing ? { existing: true } : {}) };
+        },
+    };
+}
+
+// ── Inputs and annotations several tools share ───────────────────────────────
+
+export const assetId = z.string().min(1).max(100);
+// The same key rules as the REST API's Idempotency-Key header (printable ASCII, up to 255 characters).
+export const idempotencyKey = idempotencyKeySchema.optional()
+    .describe("Any string that is new for each piece of work, e.g. a UUID. Repeating a call with the same one returns the first job instead of paying again, so always send it.");
+export const renderOn = renderPlaceSchema.optional().describe("Where it is made. \"auto\" (default): the user's open web app if they turned that on, else the server. "
+    + "\"server\": when you need a download link. \"device\": only the user's web app, waiting up to 2 hours for them to open it.");
+export const RENDER_PRICE = `Costs ${SERVER_RENDER_CREDIT_MULTIPLIER} credits per started ${RENDER_SECONDS_PER_CREDIT} s of video on the server, 1 when the user's web app makes it.`;
+export const DEVICE_NOTE = "If render.on is \"device\", the finished video is only on the user's computer (Assets in the web app): results stays empty.";
+
+/** For tools' `annotations`: what a call can do, so clients know when to ask their user. */
+export const READS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+/** Starts a paid job; with its idempotencyKey a repeat changes nothing. */
+export const STARTS = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+export const ADDS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+export const CHANGES = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
+/** Fetches a link the agent gives. */
+export const FETCHES = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };

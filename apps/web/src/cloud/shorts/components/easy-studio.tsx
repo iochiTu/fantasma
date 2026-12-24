@@ -1,5 +1,5 @@
 import {
-    ASPECT_RATIO_KEYS, RENDER_LIMITS, SHORT_LIMITS, SPEECH_VOICES, defaultHighlightColor,
+    ASPECT_RATIO_KEYS, CAPTION_LOOKS, RENDER_LIMITS, SHORT_LIMITS, SPEECH_VOICES, defaultHighlightColor,
     type AspectRatio, type CaptionStyle, type SpeechVoice,
 } from "@fantasmai/contracts";
 import { formatDuration, formatNumber } from "@fantasmai/i18n";
@@ -53,10 +53,10 @@ import { VOICE_KEYS, VoiceProfileSelect } from "./voice-profiles";
 export type CaptionPresetId = "viral" | "karaoke" | "drama" | "minimal" | "off";
 
 export const CAPTION_PRESETS: Record<CaptionPresetId, { enabled: true; style: CaptionStyle } | { enabled: false }> = {
-    viral: { enabled: true, style: { position: "center", size: "large", color: "#FFFFFF", outlineColor: "#101010", animation: "pop", highlightColor: "#FFE600" } },
-    karaoke: { enabled: true, style: { position: "bottom", size: "large", color: "#FFFFFF", outlineColor: "#101010", animation: "karaoke", highlightColor: "#38BDF8" } },
-    drama: { enabled: true, style: { position: "bottom", size: "medium", color: "#FFFFFF", outlineColor: "#101010", animation: "highlight", highlightColor: "#FFE600" } },
-    minimal: { enabled: true, style: { position: "bottom", size: "small", color: "#FFFFFF", outlineColor: "#1E293B", animation: "none" } },
+    viral: { enabled: true, style: CAPTION_LOOKS.viral },
+    karaoke: { enabled: true, style: CAPTION_LOOKS.karaoke },
+    drama: { enabled: true, style: CAPTION_LOOKS.drama },
+    minimal: { enabled: true, style: CAPTION_LOOKS.minimal },
     off: { enabled: false },
 };
 

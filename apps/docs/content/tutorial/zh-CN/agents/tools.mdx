@@ -9,29 +9,33 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 
 | 类别 | 工具 | 作用 |
 | --- | --- | --- |
-| 账号 | `get_guide`、`get_account`、`list_models`、`estimate_cost` | 余额（可用和冻结）、你能用的模型及其时长、尺寸和价格，以及开始前的请求价格 |
+| 查询信息 | `get_guide`、`get_account`、`list_models`、`estimate_cost`、`get_topics` | 包含所有做法的指南、你的余额、能用的模型及其时长、尺寸和价格、开始前的请求价格，以及当前的热点和视频创意 |
 | 上传 | `upload_image`、`upload_audio`、`upload_video` | 从公开链接或文件本身添加图片（PNG、JPEG、WebP）或音乐（MP3、M4A、AAC、WAV、Ogg），最大 20 MB；也可以从公开链接添加 MP4（最大 200 MB、5 分钟），例如用代码制作的片段 |
+| 文件 | `list_files`、`view_files`、`add_music`、`delete_asset` | 查找你以前做的内容、查看图片和视频截图、添加免费的音乐和音效、删除智能体生成的文件 |
 | 媒体 | `generate_image`、`generate_video`、`generate_speech` | 1–4 张图片；一个几秒长的片段，可以基于首帧、首尾帧或参考图；用某个音色朗读最多 2,000 个字符 |
-| 短视频 | `draft_short`、`render_video` | 把主题写成 3–8 个镜头的脚本；把片段或静态图合成一个 MP4，支持裁剪、交叉淡化、旁白、字幕和在人声下自动压低的背景音乐 |
-| 故事 | `create_story`、`draft_story_script`、`draft_story_shots`、`make_story_sheet`、`list_stories`、`get_story` | 创建故事或系列中的一集，起草角色、场景地点和场次，再起草每场的镜头；制作角色和场景设定图 |
-| 故事素材 | `make_story_keyframe`、`make_story_voice_line`、`make_story_clip`、`use_story_clip`、`render_story_animatic`、`render_story` | 每个镜头的关键帧、台词配音和片段，也可以使用你自己的视频；用于预览的动态分镜；成片 |
-| 任务 | `get_generation`、`list_generations`、`cancel_generation`、`delete_asset` | 跟踪任务（每次调用最多等待 50 秒）、列出最近的任务、停止任务、删除智能体生成的文件 |
+| 短视频 | `draft_short`、`render_video` | 把主题写成 3–8 个镜头的脚本；把片段或静态图合成一个 MP4，支持裁剪、交叉淡化、旁白、字幕、音乐和音效 |
+| 编写故事 | `create_story`、`save_story_script`、`draft_story_script`、`draft_story_shots`、`update_story`、`update_story_cast`、`update_story_shot`、`list_stories`、`get_story` | 创建故事或系列中的一集，写出角色、地点、场次和镜头（也可以让模型起草），之后还能修改任何部分：角色、台词、画面风格、音乐或顺序 |
+| 故事素材 | `make_story_sheet`、`make_story_takes`、`make_story_keyframe`、`make_story_voice_line`、`make_story_clip`、`use_story_clip`、`render_story_animatic`、`render_story` | 角色和场景设定图；一次做完所有缺少的关键帧、台词配音或片段，或只重做一个；在镜头里使用你自己的视频；用于预览的动态分镜；成片 |
+| 任务 | `get_generation`、`list_generations`、`cancel_generation` | 跟踪任务（每次调用最多等待 50 秒）、列出最近的任务、停止任务 |
 
 生成类工具会立刻返回一个任务；之后助手用 `get_generation` 跟踪，直到带下载链接的结果全部就绪。
 
 ## 智能体如何做短视频
 
-1. `draft_short` 把你的主题拆成镜头，每个镜头有画面提示词、旁白和时长。
-2. `generate_video`（静态图则用 `generate_image`）生成每个镜头；`generate_speech` 朗读每一句旁白。
-3. `render_video` 按顺序把它们合成，加上你要求风格的字幕、旁白，以及你上传的音乐（如果有），返回成品 MP4。
+1. 智能体写出 3–8 个镜头，每个镜头有画面、台词和字幕（也可以交给 `draft_short`），并告诉你价格。
+2. `generate_image` 生成静态图，`view_files` 检查效果；`generate_video` 让它们动起来；`generate_speech` 朗读每一句台词。
+3. `render_video` 按顺序把它们合成，加上旁白、你要求风格的字幕，以及 `add_music` 的音乐或你自己的音乐，返回成品 MP4。
 
 ## 智能体如何做故事或系列
 
 1. 调用 `create_story`，传入想法、形式和画面比例（如果你不指定，就是 9:16）。
-2. `draft_story_script` 写出一句话梗概、角色、场景地点和场次；`draft_story_shots` 写出每场的镜头。
-3. `make_story_sheet` 绘制设定图，让角色和地点保持一致。
-4. 每个镜头依次调用 `make_story_keyframe`、`make_story_voice_line`，再用 `make_story_clip` 让关键帧动起来。
+2. `save_story_script` 保存智能体写好的脚本：角色、地点、场次和镜头。这一步免费。也可以用 `draft_story_script` 和
+   `draft_story_shots` 让文本模型来写。
+3. `make_story_sheet` 绘制设定图，再用 `update_story_cast` 选定一张，让角色在每个镜头里都保持一致。
+4. `make_story_takes` 先一次做完所有缺少的关键帧，再做台词配音，最后做片段，并会先告诉你价格。
 5. 用 `render_story_animatic` 快速预览，用 `render_story` 输出成片。
+
+你随时可以要求修改，例如“改一下最后一句台词”“把两场戏对调”“第 3 个镜头拉近一点”。没有改动的镜头会保留原来的图片、配音和片段。
 
 做系列时，下一集用 `previousStoryId` 指向上一集来创建，这样会沿用同样的角色、地点、画面比例和风格。这些故事保存在你的账号里：
 手机应用可以打开它们，网页版的 <UI k="cloud.stories.title" /> 页面也可以把它们导入进来继续编辑。
@@ -57,6 +61,9 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 - <UI k="cloud.agents.promptPresets.season.label" plain />
 - <UI k="cloud.agents.promptPresets.storytime.label" plain />
 - <UI k="cloud.agents.promptPresets.promo.label" plain />
+
+在 Claude Code 等会显示 MCP 提示词的助手里，服务器还自带现成的命令：`make_short`、`make_story` 和 `video_ideas`；使用
+[本地智能体](/docs/agents/local)时还有 `clip_long_video` 和 `edit_my_footage`。在 Claude Code 里输入 `/`，再查找 *fantasmai*。
 
 也可以自己写。好的提示词会说明：
 

@@ -152,6 +152,17 @@ test("code becomes a clip, a see-through overlay and part of a mixed video", asy
     assert.deepEqual(await colours(mixed.path, [[600, 60]], 1.7), ["001"], "before the overlay appears");
 });
 
+test("a video's frame and a page's moment are saved as pictures", async () => {
+    const [clip] = (await call<{ files: Media[] }>("list_local_media", { kind: "video" })).structuredContent!.files.filter((file) => file.path.endsWith("Bars.mp4"));
+    const { file: frame } = (await call<{ file: Media }>("save_local_image", { media: clip!.id, atSec: 99, name: "Last frame" })).structuredContent!;
+    assert.deepEqual([frame.kind, frame.width, frame.height], ["image", 720, 1280]);
+    assert.equal((await readFile(frame.path)).readUInt16BE(0), 0xffd8, "a JPEG, which every site takes");
+    const { file: cover } = (await call<{ file: Media }>("save_local_image", { html: PAGE, atSec: 1, name: "Cover" })).structuredContent!;
+    assert.deepEqual([cover.kind, cover.width, cover.height], ["image", 1080, 1920]);
+    assert.match(cover.path, /images[\\/]Cover\.png$/);
+    assert.match(JSON.stringify((await client.callTool({ name: "save_local_image", arguments: { media: clip!.id, html: PAGE } })).content), /Give either media/);
+});
+
 test("a cloud story plays local clips in its shots, with nothing uploaded", async () => {
     const [clip] = (await call<{ files: Media[] }>("list_local_media", { kind: "video" })).structuredContent!.files.filter((file) => file.path.endsWith("Bars.mp4"));
     const requests: string[] = [];
@@ -168,10 +179,14 @@ test("a cloud story plays local clips in its shots, with nothing uploaded", asyn
             command: process.execPath, args: [fileURLToPath(new URL("../../dist/fantasmai-local.mjs", import.meta.url))],
             env: { ...process.env as Record<string, string>, FANTASMAI_HOME: join(folder, "home"), FANTASMAI_API_KEY: "fm_test", FANTASMAI_API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}` },
         }));
-        const result = await second.callTool({ name: "render_local_story", arguments: { storyId: "st_1", resolution: "720p", shotClips: [{ shotId: "sh_1", media: clip!.id, endSec: 1 }], waitSeconds: 50 } }, undefined, { timeout: 90_000 }) as { content: { text: string }[]; structuredContent?: { job: Job } };
+        const result = await second.callTool({ name: "render_local_story", arguments: { storyId: "st_1", resolution: "720p", preview: true, shotClips: [{ shotId: "sh_1", media: clip!.id, endSec: 1 }], intro: { media: clip!.id, endSec: 0.5 }, waitSeconds: 50 } }, undefined, { timeout: 90_000 }) as { content: { text: string }[]; structuredContent?: { job: Job; next?: string; warnings?: string[]; shots: Record<string, number> } };
         const job = result.structuredContent?.job;
         assert.equal(job?.status, "succeeded", job?.error ?? result.content[0]?.text);
-        assert.deepEqual([job!.result!.durationSec, job!.result!.width], [1, 720]);
+        assert.deepEqual([job!.result!.durationSec, job!.result!.width], [1.5, 720]);
+        assert.match(String(job!.result!.path), /Light preview\.mp4$/);
+        assert.match(result.structuredContent!.next!, /view_local_media/);
+        assert.match(result.structuredContent!.warnings!.join(), /No voice in sh_1/);
+        assert.deepEqual(result.structuredContent!.shots, { clips: 1, stills: 0, leftOutWithoutPicture: 1 });
         assert.ok(!requests.some((request) => /assets/.test(request)), requests.join(", "));
     } finally {
         await second.close();

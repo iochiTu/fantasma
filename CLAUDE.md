@@ -133,7 +133,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   adding it to `FEED_SOURCES`: many publishers forbid this use (the ones found so far are listed there).
   Stories (long-form, `apps/api/src/stories.ts`, types in contracts `story.ts`): the server keeps them in `stories` (style, cast and
   locations as JSONB; `POST /v1/stories` and MCP `create_story` also accept `previousStoryId` to inherit cast, locations, aspect ratio, and style into a continuation episode), `story_scenes` and `story_shots` (`GET`/`POST /v1/stories`, `script/draft`, `shots/draft`, `sheets`, and take/render routes are open to
-  sessions and agent keys/OAuth apps via `KEY_ROUTES`, while manual edits `PATCH`, `PUT /script`, `DELETE`, `batches`, and `drafts/*` stay session-only). Every change sends the story's `version`; a stale one gets
+  sessions and agent keys/OAuth apps via `KEY_ROUTES`, while the REST edits `PATCH`, `PUT /script`, `DELETE`, `batches`, and `drafts/*` stay session-only; agents edit through MCP tools instead, below). Every change sends the story's `version`; a stale one gets
   `STORY_CHANGED` (409). `text-quality` drafts in two steps so each call stays small: `POST /v1/stories/:id/script/draft` writes the
   logline, cast and scenes (replacing the scenes, keeping an existing cast), and `POST /v1/stories/:id/scenes/:sceneId/shots/draft`
   writes one scene's shots; `PUT /v1/stories/:id/script` saves the edited script, keeping the scene and shot ids it names.
@@ -305,9 +305,20 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   1–365; none when left out, while the web form preselects 90; `API_KEY_EXPIRED` after it, and a PATCH renews it). A key reaches
   only the agent routes (`KEY_ROUTES`/`apiKeyMayUse` in `apps/api/src/agents.ts`): agents can make media/speech/renders, create and draft
   stories (`POST /v1/stories`, `script/draft`, `shots/draft`), generate character/location sheets (`sheets`), and start takes (keyframes, voice
-  lines, clips, animatic, render), while manual edits/deletes (`PATCH`, `PUT /script`, `DELETE`, `batches`) stay session-only. The MCP
-  server is `POST /mcp` (stateless Streamable HTTP, tools in `apps/api/src/mcp.ts`, including `draft_short`, `render_video`, `create_story` defaulting
-  to `9:16`, `draft_story_script`, `draft_story_shots`, `make_story_sheet`, and story take/render tools);
+  lines, clips, animatic, render), while the REST edits/deletes (`PATCH`, `PUT /script`, `DELETE`, `batches`) stay session-only. The MCP
+  server is `POST /mcp` (stateless Streamable HTTP): `apps/api/src/mcp.ts` (instructions, account, generation, shorts, render, jobs, prompts),
+  `mcp-files.ts` (find, look at and add files) and `mcp-stories.ts` (everything a story needs), over `mcp-common.ts`: every result says what to do
+  `next` and every refusal carries a `hint` (`errorHint`), so add both to a new tool. Agents can do in MCP what people do in the Stories pages, except delete a story:
+  `save_story_script`, `update_story`, `update_story_cast` and `update_story_shot` go through `StoryEdits` (`story-edits.ts`), which reads the story, applies the change and
+  tries again if someone else changed it meanwhile (so agents never handle `version`), keeping the ids, and so the takes, of what isn't named; removing or
+  changing something locked needs `locked: false`. `make_story_takes` makes all missing takes of one kind as an ordinary story batch, charged to the key
+  (`story_batches.api_key_id`), and `get_generation`/`cancel_generation` take its `sb_…` id. A sheet counts only once `update_story_cast` puts it in `refAssetIds`.
+  `get_story` answers a compact view (`story-view.ts`) with what is missing, its price (`missingCredits`), what is wrong with a shot (`problem`) and the next step; changes to one shot
+  or person answer only that (`viewChange`), and jobs only what an agent needs (`agentJob`). `storyRenderWarnings` (contracts) names lines without a voice or cut off.
+  A caption's `spokenSec` is how long its voice takes, so the lit word follows the voice in browser, server and phone renders alike. New tools are MCP-only where they can be: GPT Actions allow 30 REST operations.
+  Shared with the apps, in contracts: `CAPTION_LOOKS` (named caption styles) and `builtin-audio.ts` (the built-in music and sound effects, synthesized; `add_music`, `add_local_music`,
+  the web's Shorts). `agent-prompts.ts` holds the MCP prompts (`make_short`, `make_story`, `clip_long_video`…), which some assistants show as commands.
+  Tests keep instructions under 4,000 characters and descriptions under 2,000 (clients cut them), and check that prompts and the guide name only tools that exist where they are read.
   `GET /v1/openapi.json` describes the REST side for GPT Actions, and a test keeps its operations equal to `KEY_ROUTES`. `POST /v1/generations` takes an
   `Idempotency-Key`, `GET /v1/generations/:id?wait=50` long-polls, and `POST /v1/assets` also takes JSON `{url}` (public
   addresses only, `remote.ts`) or `{data}` (base64). The platform only makes media; agents post to social networks themselves.

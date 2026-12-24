@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { AGENT_GUIDE_TOPICS, agentGuide, type CaptionCue } from "@fantasmai/contracts";
+import { AGENT_GUIDE_TOPICS, CAPTION_LOOKS, agentGuide, agentPrompts, type CaptionCue } from "@fantasmai/contracts";
 import { toSrt } from "@fantasmai/transcribe";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -21,7 +21,7 @@ import { categoryQueries, readCommons } from "../src/free-videos";
 import { LocalJobs } from "../src/jobs";
 import { clipRequest, makeClipsSchema, planClips } from "../src/make-clips";
 import { Library, safeName, type LocalMedia } from "../src/library";
-import { localRenderSchema, planCredits, planLocalRender, type LocalRenderInput } from "../src/plan";
+import { localRenderSchema, planAttribution, planLocalRender, withStoryEnds, type LocalRenderInput } from "../src/plan";
 import { createLocalServer } from "../src/server";
 import { sniffMedia } from "../src/sniff";
 import { fetchSpeechFiles } from "../src/speech";
@@ -54,6 +54,19 @@ test("only media files are recognised, by their bytes", () => {
     for (const other of ["<!doctype html>", "%PDF-1.7", "-----BEGIN PRIVATE KEY-----", "API_KEY=1", "\0\0\0\x18ftypheic", ""]) assert.equal(sniffMedia(bytes(other)), undefined, other);
 });
 
+test("captions keep pace with a voiceover, and a story moves over for a title card", () => {
+    const talk = item("talk", "video", { durationSec: 6 }), line = item("line", "audio", { durationSec: 2.5 }), card = item("card", "image");
+    const { request } = plan({ clips: [{ media: "talk", caption: "One two three", voice: "line" }, { media: "talk", caption: "No voice" }] }, [talk, line]);
+    assert.deepEqual(request.captions.map((cue) => cue.spokenSec), [2.5, undefined]);
+
+    const files = new Map([talk, card].map((file) => [file.id, file]));
+    const moved = withStoryEnds(request, { intro: { media: "talk", startSec: 1, endSec: 3 }, outro: { media: "card" } }, files);
+    assert.deepEqual(moved.clips.map((clip) => clip.assetId), ["talk", "talk", "talk", "card"]);
+    assert.deepEqual(moved.captions.map((cue) => [cue.startSec, cue.endSec]), request.captions.map((cue) => [cue.startSec + 2, cue.endSec + 2]));
+    assert.throws(() => withStoryEnds(request, { intro: { media: "talk", startSec: 9 } }, files), /6 s long/);
+    assert.throws(() => withStoryEnds(request, { outro: { media: "line" } }, new Map([["line", line]])), /isn't a video or image/);
+});
+
 test("subtitle files become captions", () => {
     assert.deepEqual(parseSubtitles("\uFEFF1\r\n00:00:01,500 --> 00:00:03,000\r\n<i>Hi</i> there\r\nyou\r\n\r\n2\r\n01:00:00,000 --> 01:00:01,000\r\n\r\n"), [{ text: "Hi there\nyou", startSec: 1.5, endSec: 3 }]);
     assert.deepEqual(parseSubtitles("WEBVTT\n\nNOTE no\n\nintro\n00:02.000 --> 00:04.250 align:start\nA &amp; B"), [{ text: "A & B", startSec: 2, endSec: 4.25 }]);
@@ -81,7 +94,7 @@ test("a plan explains what is wrong with an edit", () => {
     assert.throws(() => plan({ clips: [{ media: "a", startSec: 250 }] }, files), /nothing left to show/);
     assert.throws(() => plan({ clips: [{ media: "p", endSec: 3 }] }, files), /give it durationSec/);
     assert.match(plan({ clips: [{ media: "a", endSec: 5, voice: "s" }] }, files).warnings[0]!, /cut off/);
-    assert.deepEqual(planCredits([item("w", "video", { source: { author: "Ana", license: "CC BY 4.0", pageUrl: "https://e.org/w" } }), files[0]!]), ['"w.file" by Ana (CC BY 4.0) https://e.org/w']);
+    assert.deepEqual(planAttribution([item("w", "video", { source: { author: "Ana", license: "CC BY 4.0", pageUrl: "https://e.org/w" } }), files[0]!]), ['"w.file" by Ana (CC BY 4.0) https://e.org/w']);
 });
 
 test("the library remembers files, refuses others and never deletes the user's own", async (t) => {
@@ -247,10 +260,47 @@ test("the guide names every local tool, and unknown input is explained", async (
     const all = localTools({ ...deps, cloud: new Cloud("https://api.example.com", "k") }).map((tool) => tool.name);
     for (const [mode, tools] of [["local", names], ["both", all]] as const) for (const name of tools) if (name !== "get_guide") assert.match(agentGuide("overview", mode), new RegExp(`\\b${name}\\b`), `${mode} guide doesn't name ${name}`);
     for (const topic of AGENT_GUIDE_TOPICS) for (const mode of ["hosted", "local", "both"] as const) assert.ok(agentGuide(topic, mode).length > 100);
+
+    // Without a key, nothing may send the assistant to a tool it doesn't have, and clients cut long texts off.
+    const words = (text: string) => [...text.matchAll(/\b(?:get|list|make|render|update|save|draft|use|upload|add|view|generate|create|cancel|delete|estimate|transcribe|read|find|download|preview|remove)_[a-z_]+\b/g)].map((match) => match[0]);
+    for (const topic of AGENT_GUIDE_TOPICS) for (const line of agentGuide(topic, "local").split("\n")) {
+        for (const word of words(line)) assert.ok(names.includes(word) || /API key/.test(line), `the local guide's "${topic}" names ${word}`);
+    }
+    for (const prompt of agentPrompts({ cloud: false, local: true })) for (const word of words(prompt.text({ video: "v", files: "f" }, true))) assert.ok(names.includes(word), `${prompt.name} names ${word}`);
+    const texts = [client.getInstructions()!, (await connect(localTools({ ...deps, cloud: null }), new Cloud("https://api.example.com", "k"))).getInstructions()!];
+    for (const text of texts) assert.ok(text.length < 4000 && /get_guide/.test(text));
+    for (const tool of (await client.listTools()).tools) assert.ok(tool.description!.length < 2000, tool.name);
     const wrong = await client.callTool({ name: "render_local_video", arguments: { clips: [{ media: "x", caption: "" }] } }) as { isError: boolean; content: { text: string }[] };
     assert.ok(wrong.isError && /hasAiMedia/.test(wrong.content[0]!.text));
     const missing = await client.callTool({ name: "generate_video", arguments: {} }) as { isError: boolean; content: { text: string }[] };
     assert.match(missing.content[0]!.text, /FANTASMAI_API_KEY/);
+});
+
+test("ready-made requests are offered as prompts, for what this server can do", async (t) => {
+    const { library: lib } = await library(t);
+    const deps = { library: lib, jobs: new LocalJobs(), page: "", speech };
+    const alone = await connect(localTools({ ...deps, cloud: null }), null);
+    assert.deepEqual((await alone.listPrompts()).prompts.map((prompt) => prompt.name), ["clip_long_video", "edit_my_footage"]);
+    const { messages } = await alone.getPrompt({ name: "clip_long_video", arguments: { video: "C:\\talks\\a.mp4", clips: "3" } });
+    assert.match((messages[0]!.content as { text: string }).text, /about 3 short vertical clips.*a\.mp4/s);
+    await assert.rejects(alone.getPrompt({ name: "clip_long_video", arguments: {} }), /"video" is needed/);
+    await assert.rejects(alone.getPrompt({ name: "make_short", arguments: { idea: "x" } }), /no prompt/);
+});
+
+test("music is saved here once, and a caption look is a caption style", async (t) => {
+    const { library: lib } = await library(t);
+    const client = await connect(localTools({ library: lib, jobs: new LocalJobs(), page: "", speech, cloud: null }), null);
+    const add = async () => (await client.callTool({ name: "add_local_music", arguments: { sound: "upbeat" } }) as unknown as { structuredContent: { file: { id: string; kind: string; path: string }; suggestedVolume: number } }).structuredContent;
+    const [first, again] = [await add(), await add()];
+    assert.deepEqual([again.file.id, first.file.kind], [first.file.id, "audio"]);
+    assert.equal((await readFile(first.file.path)).subarray(0, 4).toString("latin1"), "RIFF");
+    await client.callTool({ name: "remove_local_media", arguments: { id: first.file.id, deleteFile: true } });
+    await assert.rejects(stat(first.file.path));
+
+    const files = [item("a", "video", { durationSec: 5 })];
+    assert.deepEqual(plan({ clips: [{ media: "a", caption: "Hi" }], captionLook: "drama" }, files).request.captionStyle, CAPTION_LOOKS.drama);
+    const own = { position: "top", size: "small", color: "#FFFFFF", outlineColor: "#000000" } as const;
+    assert.equal(plan({ clips: [{ media: "a", caption: "Hi" }], captionLook: "drama", captionStyle: own }, files).request.captionStyle?.position, "top", "a style of one's own wins");
 });
 
 test("with a key, the cloud's tools are passed through and its files saved here once", async (t) => {

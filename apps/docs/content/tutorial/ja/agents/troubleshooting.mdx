@@ -13,7 +13,7 @@ description: エージェントが報告するエラーの意味と、接続や�
 | `API_KEY_EXPIRED` | <UI k="errors:API_KEY_EXPIRED" plain /> | <UI k="cloud.agents.title" /> でキーを更新するか、新しいキーを作ってください。 |
 | `API_KEY_LIMIT_REACHED` | <UI k="errors:API_KEY_LIMIT_REACHED" plain /> | キーの上限を上げるか、エージェントに別のキーを渡してください。 |
 | `INSUFFICIENT_CREDITS` | <UI k="errors:INSUFFICIENT_CREDITS" plain /> | アカウントメニューの <UI k="cloud.billing.title" /> から購入してください。 |
-| `RATE_LIMITED` | <UI k="errors:RATE_LIMITED" plain /> | 同時に実行しているジョブが多すぎます。エージェントは待ってから再試行するはずです。一度に始めるショットを減らすよう頼んでください。 |
+| `RATE_LIMITED` | <UI k="errors:RATE_LIMITED" plain /> | 同時に実行しているジョブが多すぎます。エージェントは 1 つ終わるのを待ってから再試行するはずです。ストーリーなら、自動でペースを調整する `make_story_takes` が使えます。 |
 | `MODERATION_BLOCKED` | <UI k="errors:MODERATION_BLOCKED" plain /> | 依頼の言い方を変えるか、引っかかった参照を差し替えてください。 |
 | `MODEL_UNAVAILABLE` | <UI k="errors:MODEL_UNAVAILABLE" plain /> | エージェントに `list_models` を呼び出して別のモデルを選ぶよう頼んでください。 |
 | `PROVIDER_FAILED` | <UI k="errors:PROVIDER_FAILED" plain /> | もう一度試してください。確保されていたクレジットは残高に戻っています。 |

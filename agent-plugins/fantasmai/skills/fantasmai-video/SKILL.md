@@ -9,7 +9,7 @@ Turn plain-language ideas into finished social videos (defaulting to `9:16` vert
 
 ## Which connection you have
 
-Call `get_guide` first: it lists every function and which tool to use.
+Call `get_guide` first: it lists every function and which tool to use, and its topics (`shorts`, `stories`, `recipes`, `captions`, `clipping`, `code`…) are the up-to-date recipes. This skill is the short version; where they differ, the guide is right. Results carry `next` (what to do now) and errors carry `hint` (how to fix it): follow them.
 
 - If you have `render_local_video`, you are on the user's computer (**fantasmai-local**). Do everything there that you can: it is free and uploads nothing. Use Workflow L, and finish Workflows A-C with `save_to_computer` + `render_local_video` or `render_local_story` instead of `render_video` and `render_story`.
 - Otherwise you have the hosted server only. It can't see files on their computer; for those, point them to the web app: account menu → Agents & API → On this computer.
@@ -18,7 +18,7 @@ Call `get_guide` first: it lists every function and which tool to use.
 
 1. `add_local_files` with full paths or a folder. For online videos: `find_free_videos`, or your own search, then `download_media` with a direct file link plus its `license`, `author` and `pageUrl`. Only use videos the user may use.
 2. `view_local_media` to see frames, choose the trims and write captions that fit the picture. You can't hear speech: `transcribe_media` writes down what is said, sentence by sentence, and `read_transcript` reads or searches it. Its id also works as a clip's `subtitles`. For a long talk, use Workflow K.
-3. `render_local_video`: clips in order with `startSec`/`endSec`, `caption` or `subtitles`, `voice`, `sound`, `crossfade`; `aspectRatio: "9:16"`, `captionStyle`, `music`, and an honest `hasAiMedia`.
+3. `render_local_video`: clips in order with `startSec`/`endSec`, `caption` or `subtitles`, `voice`, `sound`, `crossfade`; `aspectRatio: "9:16"`, `captionLook: "viral"`, `music` (`add_local_music` has free tracks and sound effects), and an honest `hasAiMedia`. `save_local_image` saves a frame, or a page you wrote, as a cover.
 4. `get_local_job` until it has succeeded, check the result with `view_local_media`, then give the user the file's path and every line in `credits`.
 
 ## Workflow K — One long video into short clips (local)
@@ -41,71 +41,56 @@ Use code for text, titles, numbers, charts, maps, logos, interfaces and exact mo
 2. On the user's computer, write a web page per code shot (1080x1920 for 9:16; HTML, CSS, SVG, canvas, three.js, GSAP or a built React app). `preview_code_clip` at a few times, fix what you see and any `pageErrors`, then `render_code_clip`. Use `transparent: true` for a title or graphic that goes over another clip.
 3. Output of other tools: `add_local_files` for videos (Remotion, HyperFrames, Manim), `add_frame_sequence` for numbered pictures (Blender). See-through video must be WebM (VP9 with alpha).
 4. `save_to_computer` for each AI clip and voice, then `render_local_video` with everything in `clips` and the see-through ones in `overlays` (`overClip`, `atSec`, `box`, `fadeSec`). Set `hasAiMedia: true` if any part is AI-generated.
-5. In a story: `render_local_story` with `shotClips`, or `upload_local_file` + `use_story_clip` to keep the clip in the story for the phone and web apps.
+5. In a story: `render_local_story` with `shotClips` (in shots) or `intro` and `outro` (title and end cards), or `upload_local_file` + `use_story_clip` to keep the clip in the story for the phone and web apps.
 6. With the hosted server only: render an MP4 with your own tools, put it at a public link, then `upload_video` and use its id in `render_video` or `use_story_clip`.
 
 ## Cloud storage
 
 Files kept in the account can cost credits past a free amount (`get_account` → `storage.pricing`). Tell the user before `upload_local_file`, `upload_image`, `upload_audio` or `upload_video`, and offer to `delete_asset` what is no longer needed. Files on their computer cost nothing.
 
-## Before You Start (AI media)
+## Before you start (AI media)
 
-1. Call `get_account` to confirm available credits and `list_models` to see enabled video, image, and speech models (with valid `durationsSec`, `resolutions`, and prices).
-2. Confirm the user's target language (`contentLocale`, matching the prompt language unless asked otherwise) and aspect ratio (`"9:16"` by default for TikTok/Reels/Shorts/短剧).
-3. Tell the user the estimated credit cost (`estimate_cost`) before launching a multi-clip batch if credits are tight, and always pass a unique `idempotencyKey` (e.g., a UUID per shot/render) so retries never double-charge.
+1. `get_account` for the credits, `list_models` for lengths, sizes and prices.
+2. Language and shape: the user's language and `9:16` unless they say otherwise.
+3. Write the script yourself, show it with its price (`estimate_cost`, or `make_story_takes` with `estimateOnly`), and wait for a yes before anything large. Clips cost far more than stills.
+4. A new `idempotencyKey` for each paid call that takes one, the same one when you repeat it. An account runs about 4 jobs at a time: `RATE_LIMITED` means wait for one with `get_generation` (`waitSeconds: 50`).
 
-## Workflow A — 15–60s TikTok / Instagram Reels Short
+Which way: one video under a minute, also with one person in it → Workflow A. A drama, a series, several recurring characters, or a minute or longer → Workflow B. No idea yet → `get_topics` for trends and ideas. Something they made before → `list_files`, `list_stories`.
 
-Best for quick single-idea social videos, promos, explainers, and 3–8 shot micro-stories.
+## Workflow A — 15-60 s short
 
-1. **Draft the script**: Call `draft_short` with `idea`, `targetSec` (default `30`), `aspectRatio: "9:16"`, `contentLocale`, and `videoModelId` (pick a fast enabled video model from `list_models`).
-2. **Generate shots & voiceovers in parallel**:
-   - For each shot, call `generate_video` (with `aspectRatio: "9:16"`, valid `durationSec` and `resolution`, and `generateAudio: false` if adding a voiceover) OR `generate_image` when using animated stills.
-   - For continuity across consecutive shots without starting from scratch, wait for shot `N`, or generate a consistent character/style reference first with `generate_image` and pass `referenceAssetIds` / `firstFrameAssetId`.
-   - For each shot's spoken line/caption, call `generate_speech` with an expressive voice from `SPEECH_VOICES` (`calm-woman`, `wise-woman`, `friendly-man`, `deep-man`, `patient-man`) and the matching `language` (BCP-47).
-3. **Wait for assets**: Call `get_generation` with `waitSeconds: 50` (repeating while `status` is `"queued"` or `"running"`).
-4. **Assemble & burn captions**: Call `render_video` with:
-   - `clips`: ordered array of `{ assetId, voiceAssetId, crossfade: true }` (and `durationSec`, `motion: "zoom_in"` for still images),
-   - `aspectRatio: "9:16"`, `frameMode: "fill"`,
-   - `captions`: timed subtitle segments matching each clip's start/end on the final timeline,
-   - `captionStyle`: readable social styling, e.g. `{ position: "center", size: "large", color: "#FFE600", outlineColor: "#101010" }` (or `position: "bottom"`, `color: "#FFFFFF"` for cinematic drama),
-   - `music` (optional uploaded track via `upload_audio` with `duck: true`),
-   - `renderOn: "server"` whenever the user wants a direct MP4 download link in chat.
-5. **Follow render to completion**: Poll `get_generation` on the render job until `"succeeded"`.
+1. **Script**: 3-8 shots of 4-6 s (AI clips come in fixed lengths: `list_models`), each with a picture, a spoken line and a caption. The hook is said in the first 2 seconds. About 3 words a second. (`draft_short` writes one for a few credits.)
+2. **Look**: the first still with `generate_image`, checked with `view_files`; the others with that one in `referenceAssetIds`, so people and style match.
+3. **Voices**: `generate_speech` for each line; a shot must last at least as long as its line.
+4. **Clips**: `generate_video` from each still (`firstFrameAssetId`), at or above the line's length. Stills alone also work, slowly zooming, and cost little.
+5. **Join**: `render_video` with `clips` in order, each with its `caption` and `voiceAssetId`, plus `captionLook: "viral"`, `clipAudio: false` and `music` (`add_music`, volume 0.2, `duck: true`). `renderOn: "server"` when the user wants a link. On the user's computer: `save_to_computer`, then `render_local_video`.
+6. `view_files` on the finished video before you hand it over.
 
-## Workflow B — Multi-Scene Vertical Drama (短剧 / Story)
+## Workflow B — Story or vertical drama (短剧)
 
-Best for multi-scene narratives with recurring characters, locations, dialogue, and continuity.
+`get_story` always says what to do `next`.
 
-1. **Create & draft**:
-   - Call `create_story` (`idea`, `aspect: "9:16"`, `targetSec: 60` or `90`, `contentLocale`, `stylePreset`).
-   - Call `draft_story_script` (`storyId`) to create the cast, locations, logline, and scenes.
-   - For each scene in `story.scenes`, call `draft_story_shots` (`storyId`, `sceneId`, `videoModelId`).
-2. **Character & location consistency (recommended for drama)**:
-   - Call `make_story_sheet` for main characters/locations (`target: "character"` or `"location"`), poll `get_generation` to wait for the sheets, and note that `get_story` tracks them.
-3. **Generate keyframes, voice lines, and clips**:
-   - Call `make_story_keyframe` and `make_story_voice_line` (for shots with dialogue/voiceover) across shots, waiting via `get_generation`.
-   - Call `make_story_clip` once each shot's keyframe is ready (note: shots with `transition: "continue"` automatically use the previous shot's ending frame once that clip succeeds).
-4. **Render preview or final MP4**:
-   - Call `render_story_animatic` for a quick rough cut or `render_story` (with `resolution: "1080p"` or `"720p"`, and `renderOn: "server"` for a downloadable link), then poll `get_generation`.
+1. `create_story`, then `save_story_script` with your own cast, places, scenes and shots (free; one speaker per shot, because each shot is read in one voice). Show the script with the price of everything (`missingCredits`). `draft_story_script` and `draft_story_shots` have a text model write it instead.
+2. `update_story` for the look (preset, palette, lighting), the narrator's voice, `musicAssetId` (`add_music`) and `captions` (`"drama"`, or `"viral"` when no face sits in the middle), before any picture is made.
+3. `make_story_sheet` for each main character (a photo or earlier picture goes in `refAssetIds` first, and the sheet follows it), `view_files`, then `update_story_cast` with `refAssetIds: [the sheet]`. **Without that last step shots don't follow the sheet.**
+4. `make_story_takes` with `kind: "keyframe"`, then `"voice"`; follow `batch.id` with `get_generation`. Redo a weak one with `make_story_keyframe` and a `note`.
+5. `render_story_animatic` (or `render_local_story` with `preview: true`) and agree on it with the user, because clips cost the most.
+6. `make_story_takes` with `kind: "clip"`. `use_story_clip` puts footage or a clip made with code in a shot.
+7. `render_story`, or `render_local_story` on the user's computer. `warnings` name lines that are cut off or have no voice: fix those first.
 
-## Workflow C — Multi-Episode Mini-Drama Season (Ep 1 → Ep N)
+Changes: `update_story_shot` for one shot, `save_story_script` with `mode: "add_or_change"` for more. Shots named by `id` keep their pictures, voices and clips.
 
-Best when the user asks to adapt a story, novel excerpt, or premise into a recurring 3+ episode vertical series with consistent cast & locations.
+## Workflow C — Series (episode 1 → N)
 
-1. **Episode 1 foundation**:
-   - Run Workflow B (`create_story` with `aspect: "9:16"`, `draft_story_script`, `draft_story_shots`, `make_story_sheet` for key cast/locations) so every recurring character and set has a locked reference sheet before generating keyframes/clips.
-2. **Continue to Episode N+1**:
-   - Call `create_story` with `previousStoryId` set to the previous episode's ID and an `idea` describing the next episode's hook, twist, and cliffhanger.
-   - `previousStoryId` automatically inherits `cast`, `locations`, `aspect`, `format`, `contentLocale`, and visual style while clearing old scene takes.
-   - Run `draft_story_script`, `draft_story_shots`, `make_story_keyframe`, `make_story_voice_line`, `make_story_clip`, and `render_story`.
-3. **Retention & branding polish** (when calling `render_video`):
-   - Set `captionStyle: { position: "center", size: "large", animation: "pop", highlightColor: "#FFE600", outlineColor: "#101010" }` (or `"karaoke"` / `"highlight"`).
-   - Optionally set `watermark: "@yourhandle"` to burn the creator handle cleanly into the top-left safe zone.
+1. Episode 1 with Workflow B, with a sheet picked for every recurring character and place. End on an open question.
+2. The next episode: `create_story` with `previousStoryId`, which keeps the cast, places, shape, language and style. Then step 1's script and steps 4-7.
+3. Keep the same hook style, voice, music and captions; `watermark: "@handle"` in `render_video` or `render_local_video`.
 
 ## Final Delivery
 
 Always give the user:
-1. The direct MP4 download link (or note that it is saved in their Fantasmai Assets if `render.on === "device"`).
+1. The finished video: its download link, its path on their computer, or, if `render.on` is `"device"`, that it is in the web app's Assets.
 2. Ready-to-paste social copy: a hook title, caption, and 4–6 relevant hashtags for TikTok / Instagram Reels.
-3. A quick summary of credits used and remaining balance (`get_account`).
+3. The credits used and what is left (`get_account`).
+
+Only the user can post to social networks, buy credits, or delete stories.

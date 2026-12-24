@@ -10,34 +10,36 @@ exactamente lo que quieres y a entender qué está haciendo el asistente.
 
 | Grupo | Herramientas | Qué hacen |
 | --- | --- | --- |
-| Cuenta | `get_guide`, `get_account`, `list_models`, `estimate_cost` | El saldo (disponible y reservado), los modelos que puedes usar con sus duraciones, tamaños y precios, y el precio de una solicitud antes de empezar |
+| Consultas | `get_guide`, `get_account`, `list_models`, `estimate_cost`, `get_topics` | La guía con todas las recetas, tu saldo, los modelos que puedes usar con sus duraciones, tamaños y precios, el precio de una solicitud antes de empezar, y tendencias e ideas de videos actuales |
 | Subidas | `upload_image`, `upload_audio`, `upload_video` | Añadir una imagen (PNG, JPEG, WebP) o música (MP3, M4A, AAC, WAV, Ogg), de hasta 20 MB, desde un enlace público o el propio archivo; o un MP4 (de hasta 200 MB y 5 minutos), como un clip hecho con código, desde un enlace público |
+| Archivos | `list_files`, `view_files`, `add_music`, `delete_asset` | Encontrar lo que hiciste antes, ver imágenes y fotogramas de videos, añadir música y efectos de sonido gratis, y eliminar un archivo que hizo el agente |
 | Multimedia | `generate_image`, `generate_video`, `generate_speech` | De 1 a 4 imágenes; un clip de unos segundos, opcionalmente a partir de un primer fotograma, del primero y el último, o de imágenes de referencia; hasta 2000 caracteres leídos en voz alta con una de las voces |
-| Cortos | `draft_short`, `render_video` | Convertir un tema en un guion de 3 a 8 planos; unir clips o imágenes fijas en un MP4 con recortes, fundidos, voces en off, subtítulos y música que baja bajo la voz |
-| Historias | `create_story`, `draft_story_script`, `draft_story_shots`, `make_story_sheet`, `list_stories`, `get_story` | Crear una historia o un episodio de una serie, esbozar su reparto, lugares y escenas, y luego los planos de cada escena; hacer hojas de personajes y lugares |
-| Tomas de la historia | `make_story_keyframe`, `make_story_voice_line`, `make_story_clip`, `use_story_clip`, `render_story_animatic`, `render_story` | Un fotograma clave, una línea de voz y un clip por plano, o un video tuyo en él; un animatic de vista previa; el video terminado |
-| Trabajos | `get_generation`, `list_generations`, `cancel_generation`, `delete_asset` | Seguir un trabajo (esperando hasta 50 segundos por llamada), listar los recientes, detener uno, eliminar un archivo que hizo el agente |
+| Cortos | `draft_short`, `render_video` | Convertir un tema en un guion de 3 a 8 planos; unir clips o imágenes fijas en un MP4 con recortes, fundidos, voces en off, subtítulos, música y efectos de sonido |
+| Escribir historias | `create_story`, `save_story_script`, `draft_story_script`, `draft_story_shots`, `update_story`, `update_story_cast`, `update_story_shot`, `list_stories`, `get_story` | Crear una historia o un episodio de una serie, escribir su reparto, lugares, escenas y planos (o pedir un borrador) y cambiar cualquier cosa después: un personaje, una línea, el estilo, la música o el orden |
+| Tomas de la historia | `make_story_sheet`, `make_story_takes`, `make_story_keyframe`, `make_story_voice_line`, `make_story_clip`, `use_story_clip`, `render_story_animatic`, `render_story` | Hojas de personajes y lugares; todos los fotogramas clave, líneas de voz o clips que faltan de una vez, o uno de nuevo; un video tuyo en un plano; un animatic de vista previa; el video terminado |
+| Trabajos | `get_generation`, `list_generations`, `cancel_generation` | Seguir un trabajo (esperando hasta 50 segundos por llamada), listar los recientes, detener uno |
 
 Las herramientas de generación responden enseguida con un trabajo; luego el asistente lo sigue con `get_generation`
 hasta que los resultados, cada uno con su enlace de descarga, están listos.
 
 ## Cómo arma un agente un corto
 
-1. `draft_short` convierte tu tema en planos con prompts visuales, narración y duraciones.
-2. `generate_video` (o `generate_image` para imágenes fijas) crea cada plano; `generate_speech` lee cada línea de la
-   narración.
-3. `render_video` los une en orden con subtítulos en el estilo que pediste, las voces en off y la música si subiste
-   alguna, y devuelve el MP4 terminado.
+1. El agente escribe de 3 a 8 planos, cada uno con una imagen, una línea y un subtítulo (o lo hace `draft_short`), y te dice el precio.
+2. `generate_image` crea las imágenes fijas y `view_files` las revisa; `generate_video` les da vida; `generate_speech` lee cada línea.
+3. `render_video` los une en orden con las voces en off, los subtítulos en el estilo que pediste y música de `add_music`
+   o tuya, y devuelve el MP4 terminado.
 
 ## Cómo arma un agente una historia o una serie
 
 1. `create_story` con la idea, el formato y la proporción (9:16 salvo que digas otra cosa).
-2. `draft_story_script` escribe la sinopsis, el reparto, los lugares y las escenas; `draft_story_shots` escribe los
-   planos de cada escena.
-3. `make_story_sheet` dibuja hojas de referencia para que personajes y lugares se mantengan coherentes.
-4. Para cada plano: `make_story_keyframe`, `make_story_voice_line` y luego `make_story_clip`, que anima el fotograma
-   clave.
+2. `save_story_script` guarda el guion que escribió el agente: reparto, lugares, escenas y planos. Es gratis. Con
+   `draft_story_script` y `draft_story_shots` lo escribe en cambio un modelo de texto.
+3. `make_story_sheet` dibuja hojas de referencia y `update_story_cast` elige una, para que cada personaje se vea igual en todos los planos.
+4. `make_story_takes` crea todos los fotogramas clave que faltan, luego las líneas de voz y luego los clips, y antes te dice el precio.
 5. `render_story_animatic` para una vista previa rápida, `render_story` para el episodio terminado.
+
+Puedes pedir cambios en cualquier momento: *cambia la última línea*, *intercambia las dos escenas*, *acerca más el plano 3*.
+Los planos que no cambian conservan sus imágenes, voces y clips.
 
 En una serie, el siguiente episodio se crea con `previousStoryId` apuntando al anterior, así conserva el mismo reparto,
 los lugares, la proporción y el estilo. Estas historias se guardan en tu cuenta: la app del teléfono las abre, y la
@@ -67,6 +69,10 @@ cual:
 - <UI k="cloud.agents.promptPresets.season.label" plain />
 - <UI k="cloud.agents.promptPresets.storytime.label" plain />
 - <UI k="cloud.agents.promptPresets.promo.label" plain />
+
+En Claude Code y otros asistentes que muestran prompts de MCP, el servidor también trae comandos listos: `make_short`, `make_story`
+y `video_ideas`, además de `clip_long_video` y `edit_my_footage` con el [agente local](/docs/agents/local). En Claude Code, escribe
+`/` y busca *fantasmai*.
 
 O escribe el tuyo. Un buen prompt indica:
 
