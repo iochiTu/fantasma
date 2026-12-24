@@ -5,6 +5,25 @@ import { useEffect, useState } from "react";
 export const TRANSCRIPTS_DATABASE = "fantasmai-transcripts";
 const STORE = "transcripts";
 
+/** A short clip of the video, for the Clipping section. Its captions are the transcript's sentences between its times. */
+export type Clip = {
+    id: string;
+    startSec: number;
+    endSec: number;
+    title: string;
+    /** Why the model picked it, and how strong it thinks it is (0-100). */
+    reason?: string;
+    score?: number;
+    /** Picked by the model and not touched since: looking again may replace it. */
+    suggested?: boolean;
+    /** Its words were heard again with the accurate model. */
+    rechecked?: boolean;
+    /** What part of a wide picture to keep: 0 its left edge, 1 its right. Left out: the middle. */
+    cropX?: number;
+    /** The finished video in the Library. Forgotten when the clip changes, since the video no longer shows it. */
+    assetId?: string;
+};
+
 /** What was said in one file. Only the text is kept: the file stays where the user has it. */
 export type Transcript = {
     id: string;
@@ -18,6 +37,7 @@ export type Transcript = {
     sentences: TranscriptSentence[];
     /** The user stopped it: the text ends here. */
     stoppedAtSec?: number;
+    clips?: Clip[];
     createdAt: string;
     updatedAt: string;
 };
@@ -82,6 +102,15 @@ export async function saveTranscript(transcript: Transcript): Promise<void> {
     show([next, ...all!.filter(({ id }) => id !== next.id)]);
     await write((store) => store.put(next));
 }
+
+/** Changes a transcript as it is now, however long ago the caller read it. Nothing happens if it was deleted. */
+export async function patchTranscript(id: string, change: (current: Transcript) => Transcript): Promise<void> {
+    if (!all) await load();
+    const current = all!.find((transcript) => transcript.id === id);
+    if (current) await saveTranscript(change(current));
+}
+
+export const patchClips = (id: string, change: (clips: Clip[]) => Clip[]) => patchTranscript(id, (current) => ({ ...current, clips: change(current.clips ?? []) }));
 
 export async function deleteTranscript(id: string): Promise<void> {
     show((all ?? []).filter((transcript) => transcript.id !== id));

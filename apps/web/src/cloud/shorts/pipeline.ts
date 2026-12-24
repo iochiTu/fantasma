@@ -944,7 +944,7 @@ export async function generateShotVoice(
     }
 }
 
-async function finishBrowserHold(holdId: string, durationSec: number) {
+export async function finishBrowserHold(holdId: string, durationSec: number) {
     const path = `/v1/renders/browser/${encodeURIComponent(holdId)}/finish`;
     for (let attempt = 0; ; attempt++) {
         try {
@@ -963,7 +963,7 @@ async function finishBrowserHold(holdId: string, durationSec: number) {
     }
 }
 
-async function cancelBrowserHold(holdId: string) {
+export async function cancelBrowserHold(holdId: string) {
     await cloudJson(`/v1/renders/browser/${encodeURIComponent(holdId)}/cancel`, browserRenderSettleResponseSchema, {
         method: "POST",
     }).catch(() => undefined);

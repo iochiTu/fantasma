@@ -153,13 +153,14 @@ function toLayer(segment: ScheduledSegment, alpha: number, timeSec: number): Fra
  * Fits a source frame inside `dstWidth × dstHeight`, scaled by `zoom` centered in the output frame.
  * `"fit"` preserves the whole picture with black bars; `"fill"` covers the frame by center-cropping.
  */
-export function fitRect(srcWidth: number, srcHeight: number, dstWidth: number, dstHeight: number, zoom = 1, mode: FrameMode = "fit"): DrawRect {
+export function fitRect(srcWidth: number, srcHeight: number, dstWidth: number, dstHeight: number, zoom = 1, mode: FrameMode = "fit", cropX = 0.5): DrawRect {
     if (srcWidth <= 0 || srcHeight <= 0) return { x: 0, y: 0, width: dstWidth, height: dstHeight };
     const scale = (mode === "fill" ? Math.max(dstWidth / srcWidth, dstHeight / srcHeight) : Math.min(dstWidth / srcWidth, dstHeight / srcHeight)) * zoom;
     const width = srcWidth * scale;
     const height = srcHeight * scale;
     return {
-        x: (dstWidth - width) / 2,
+        // Like CSS object-position, so a page can show the same crop.
+        x: (dstWidth - width) * (width > dstWidth ? cropX : 0.5),
         y: (dstHeight - height) / 2,
         width,
         height,

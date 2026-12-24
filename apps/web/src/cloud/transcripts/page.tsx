@@ -8,7 +8,7 @@ import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import { AssetPickerModal } from "@workbench/components/canvas/asset-picker-modal";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
-import { Captions, Copy, Download, FileText, FolderOpen, Loader2, Plus, Square, Trash2, Upload } from "lucide-react";
+import { Captions, Copy, Download, FileText, FolderOpen, Loader2, Plus, Scissors, Square, Trash2, Upload } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -19,12 +19,13 @@ import { readFile, useFile } from "../stories/files";
 import { keepFile, startRun, stopRun, useChosenFile, useRun, type Run, type Source } from "./run";
 import { deleteTranscript, saveTranscript, useTranscripts, type Transcript } from "./store";
 
-const MEDIA = "video/*,audio/*,.mkv,.mov,.m4a,.mp3,.wav,.ogg,.webm";
+const VIDEO = "video/*,.mkv,.mov,.webm";
+const MEDIA = `${VIDEO},audio/*,.m4a,.mp3,.wav,.ogg`;
 const AUDIO_NAME = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|weba)$/i;
 const kindOf = (file: File) => (file.type.startsWith("audio/") || AUDIO_NAME.test(file.name) ? "audio" as const : "video" as const);
 const QUALITY_KEY = "fantasmai:transcripts-quality";
 
-function useLanguageName() {
+export function useLanguageName() {
     const { i18n } = useTranslation();
     return useMemo(() => {
         const names = new Intl.DisplayNames([i18n.language], { type: "language" });
@@ -74,12 +75,13 @@ export function TranscriptsRoute() {
     </div>;
 }
 
-function Loading() {
+export function Loading() {
     const { t } = useTranslation("common");
     return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden />{t("status.loading")}</p>;
 }
 
-function NewTranscript() {
+/** Adds a file and writes down what is said in it, then opens it under `base`. */
+export function NewTranscript({ base = "/transcripts", videoOnly = false }: { base?: string; videoOnly?: boolean }) {
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const languageName = useLanguageName(), navigate = useNavigate();
     const input = useRef<HTMLInputElement>(null);
@@ -101,14 +103,18 @@ function NewTranscript() {
             toast.error(t(`cloud.transcripts.errors.${outcome.error}`, { name: source.title }), workbenchMessageOptions.error);
         } else if (outcome.empty) {
             toast.warning(t("cloud.transcripts.errors.empty", { name: source.title }), workbenchMessageOptions.warning);
-        } else if (alive.current || location.pathname.endsWith("/transcripts")) {
-            navigate(`/transcripts/${encodeURIComponent(outcome.id)}`);
+        } else if (alive.current || location.pathname.endsWith(base)) {
+            navigate(`${base}/${encodeURIComponent(outcome.id)}`);
         } else {
             toast.success(t("cloud.transcripts.ready", { name: source.title }), workbenchMessageOptions.success);
         }
     };
     const problem = (error: unknown) => { console.error("[transcripts]", error); toast.error(t("common:status.error"), workbenchMessageOptions.error); };
-    const take = (file: File | undefined) => { if (file) void start({ file, title: file.name.replace(/\.[^.]+$/, "") || file.name, kind: kindOf(file) }).catch(problem); };
+    const take = (file: File | undefined) => {
+        if (!file) return;
+        if (videoOnly && kindOf(file) !== "video") { toast.warning(t("cloud.clipping.videoOnly"), workbenchMessageOptions.warning); return; }
+        void start({ file, title: file.name.replace(/\.[^.]+$/, "") || file.name, kind: kindOf(file) }).catch(problem);
+    };
 
     return <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:p-6">
         <div className={cn("flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-4 py-10 text-center transition-colors", dragging && "border-primary bg-muted")}
@@ -116,8 +122,8 @@ function NewTranscript() {
             onDragLeave={() => setDragging(false)}
             onDrop={(event) => { event.preventDefault(); setDragging(false); take(event.dataTransfer.files[0]); }}>
             <Captions className="size-8 text-muted-foreground" aria-hidden />
-            <p className="text-sm">{t("cloud.transcripts.drop")}</p>
-            <input ref={input} type="file" accept={MEDIA} className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; take(file); }} />
+            <p className="text-sm">{t(videoOnly ? "cloud.clipping.drop" : "cloud.transcripts.drop")}</p>
+            <input ref={input} type="file" accept={videoOnly ? VIDEO : MEDIA} className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; take(file); }} />
             <div className="flex flex-wrap justify-center gap-2">
                 <Button type="button" onClick={() => input.current?.click()}><Upload className="size-4" aria-hidden />{t("cloud.transcripts.choose")}</Button>
                 <Button type="button" variant="outline" onClick={() => setPicking(true)}><FolderOpen className="size-4" aria-hidden />{t("cloud.transcripts.fromAssets")}</Button>
@@ -147,9 +153,9 @@ function NewTranscript() {
             </div>
         </div>
         <AssetPickerModal open={picking} onClose={() => setPicking(false)} onInsert={async (payload) => {
-            const asset = payload.kind === "video" || payload.kind === "audio" ? resolvePickedAsset(payload) : undefined;
+            const asset = payload.kind === "video" || (payload.kind === "audio" && !videoOnly) ? resolvePickedAsset(payload) : undefined;
             if (!asset || (asset.kind !== "video" && asset.kind !== "audio")) {
-                toast.warning(t("cloud.transcripts.mediaOnly"), workbenchMessageOptions.warning);
+                toast.warning(t(videoOnly ? "cloud.clipping.videoOnly" : "cloud.transcripts.mediaOnly"), workbenchMessageOptions.warning);
                 return false;
             }
             const { id: assetId, kind, title } = asset;
@@ -159,7 +165,7 @@ function NewTranscript() {
     </section>;
 }
 
-function Progress({ run }: { run: Run }) {
+export function Progress({ run }: { run: Run }) {
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const { event } = run;
     const started = useRef<number | null>(null);
@@ -237,6 +243,7 @@ function Editor({ transcript }: { transcript: Transcript }) {
             </div>
             <div className="flex flex-wrap items-center gap-2">
                 <label className="flex items-center gap-2 text-xs font-medium"><Switch size="sm" checked={times} onCheckedChange={setTimes} />{t("cloud.transcripts.times")}</label>
+                {transcript.kind === "video" ? <Button size="sm" asChild><Link to={`/clipping/${encodeURIComponent(transcript.id)}`}><Scissors className="size-4" aria-hidden />{t("cloud.clipping.open")}</Link></Button> : null}
                 <Button type="button" variant="outline" size="sm" onClick={() => void copy()}><Copy className="size-4" aria-hidden />{t("common:actions.copy")}</Button>
                 <Button type="button" variant="outline" size="sm" onClick={() => saveText(toPlainText(sentences, { times }), `${fileName}.txt`, "text/plain")}><Download className="size-4" aria-hidden />{t("cloud.transcripts.text")}</Button>
                 <Button type="button" variant="outline" size="sm" onClick={() => saveText(toSrt(sentences), `${fileName}.srt`, "application/x-subrip")}><Download className="size-4" aria-hidden />{t("cloud.transcripts.subtitles")}</Button>
@@ -256,7 +263,7 @@ function Editor({ transcript }: { transcript: Transcript }) {
     </div>;
 }
 
-const Row = memo(function Row({ sentence, index, active, onPlay, onChange }: { sentence: TranscriptSentence; index: number; active: boolean; onPlay: (sec: number) => void; onChange: (index: number, text: string) => void }) {
+export const Row = memo(function Row({ sentence, index, active, onPlay, onChange }: { sentence: TranscriptSentence; index: number; active: boolean; onPlay: (sec: number) => void; onChange: (index: number, text: string) => void }) {
     const { t } = useTranslation("workbench");
     const [draft, setDraft] = useState<string | null>(null);
     const time = shortClock(sentence.startSec);
@@ -279,10 +286,8 @@ const Row = memo(function Row({ sentence, index, active, onPlay, onChange }: { s
     </li>;
 });
 
-/** The file next to its text: from the Library, or as the user chose it in this visit. */
-function Player({ transcript, player, onTime }: { transcript: Transcript; player: React.RefObject<HTMLVideoElement | null>; onTime: (sec: number) => void }) {
-    const { t } = useTranslation("workbench");
-    const input = useRef<HTMLInputElement>(null);
+/** A link to play a transcript's file: from the Library, or as the user chose it in this visit. */
+export function useSourceUrl(transcript: Pick<Transcript, "id" | "assetId">): string | undefined {
     const chosen = useChosenFile(transcript.id), saved = useFile(chosen ? undefined : transcript.assetId);
     const [url, setUrl] = useState<string>();
     useEffect(() => {
@@ -291,14 +296,23 @@ function Player({ transcript, player, onTime }: { transcript: Transcript; player
         setUrl(next);
         return () => URL.revokeObjectURL(next);
     }, [chosen]);
-    const source = url ?? saved?.url;
-    if (!source) {
-        return <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-            <input ref={input} type="file" accept={MEDIA} className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) keepFile(transcript.id, file); }} />
-            <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}><Upload className="size-4" aria-hidden />{t("cloud.transcripts.chooseAgain")}</Button>
-            {t("cloud.transcripts.notStored")}
-        </div>;
-    }
+    return url ?? saved?.url;
+}
+
+export function ChooseAgain({ id }: { id: string }) {
+    const { t } = useTranslation("workbench");
+    const input = useRef<HTMLInputElement>(null);
+    return <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+        <input ref={input} type="file" accept={MEDIA} className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) keepFile(id, file); }} />
+        <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}><Upload className="size-4" aria-hidden />{t("cloud.transcripts.chooseAgain")}</Button>
+        {t("cloud.transcripts.notStored")}
+    </div>;
+}
+
+/** The file next to its text. */
+function Player({ transcript, player, onTime }: { transcript: Transcript; player: React.RefObject<HTMLVideoElement | null>; onTime: (sec: number) => void }) {
+    const source = useSourceUrl(transcript);
+    if (!source) return <ChooseAgain id={transcript.id} />;
     return <video ref={player} src={source} controls playsInline className={cn("sticky top-0 z-10 w-full rounded-xl bg-black", transcript.kind === "audio" ? "h-14" : "max-h-[38vh]")}
         onTimeUpdate={(event) => onTime(event.currentTarget.currentTime)} />;
 }

@@ -86,6 +86,7 @@ async function render(job: Extract<HostJob, { type: "render" }>) {
         createWorker: () => new RenderWorker(),
         comment: job.comment,
         overlays: job.overlays,
+        cropX: job.cropX,
         output: { kind: "stream", write },
         signal: new AbortController().signal,
         onProgress: ({ progress }) => report(progress),

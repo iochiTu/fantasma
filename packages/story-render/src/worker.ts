@@ -16,6 +16,8 @@ export type RenderWorkerStartMessage = {
     overlays?: (RenderOverlay & { kind: "video" | "image" })[];
     /** The H.264 codec string to encode with (`pickAvcCodec`); Mediabunny's default when left out. */
     videoCodec?: string;
+    /** What part of a picture wider than the frame "fill" keeps: 0 its left edge, 1 its right. Left out: the middle. */
+    cropX?: number;
     /** The file's `comment` tag. Left out: AI_GENERATED_TAG. Null: none (a video without any AI-generated media). */
     comment?: string | null;
     /**
@@ -184,7 +186,7 @@ function streamTarget(chunkSize: number): StreamTarget {
     return new StreamTarget(writable, { chunked: true, chunkSize });
 }
 
-async function runRender({ schedule, request, overlays = [], videoCodec, comment = AI_GENERATED_TAG, output: outputMode, audio }: RenderWorkerStartMessage): Promise<void> {
+async function runRender({ schedule, request, overlays = [], videoCodec, cropX, comment = AI_GENERATED_TAG, output: outputMode, audio }: RenderWorkerStartMessage): Promise<void> {
     const { width, height, fps, totalFrames, durationSec, segments } = schedule;
 
     const canvas = new OffscreenCanvas(width, height);
@@ -263,12 +265,12 @@ async function runRender({ schedule, request, overlays = [], videoCodec, comment
                 const active = activeSegments.get(layer.segment.index)!;
                 ctx.globalAlpha = layer.alpha;
                 if (active.kind === "image") {
-                    const rect = fitRect(active.bitmap.width, active.bitmap.height, width, height, layer.zoomScale, request.frameMode ?? "fit");
+                    const rect = fitRect(active.bitmap.width, active.bitmap.height, width, height, layer.zoomScale, request.frameMode ?? "fit", cropX);
                     ctx.drawImage(active.bitmap, rect.x, rect.y, rect.width, rect.height);
                 } else {
                     const sample = await nextVideoSample(active);
                     if (sample) {
-                        const rect = fitRect(sample.displayWidth, sample.displayHeight, width, height, layer.zoomScale, request.frameMode ?? "fit");
+                        const rect = fitRect(sample.displayWidth, sample.displayHeight, width, height, layer.zoomScale, request.frameMode ?? "fit", cropX);
                         sample.draw(ctx, rect.x, rect.y, rect.width, rect.height);
                     }
                 }

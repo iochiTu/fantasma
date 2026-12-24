@@ -1,0 +1,106 @@
+import { browserRenderStartResponseSchema, renderRequestSchema, renderSize, type AspectRatio, type CaptionStyle, type FrameMode, type RenderResolution } from "@fantasmai/contracts";
+import { clipCaptions } from "@fantasmai/transcribe";
+import { t } from "@workbench/lib/i18n";
+import { useSyncExternalStore } from "react";
+import { cloudJson } from "../api";
+import { refreshCredits } from "../credits";
+import { cancelBrowserHold, finishBrowserHold, isShortsOwnKey } from "../shorts/pipeline";
+import { readFile, saveFile } from "../stories/files";
+import { BrowserRenderUnsupportedError, acquireWakeLock, checkBrowserRenderSupport, renderInBrowser } from "../stories/render";
+import { chosenFile } from "../transcripts/run";
+import { patchClips, type Clip, type Transcript } from "../transcripts/store";
+
+export type ExportOptions = {
+    aspectRatio: AspectRatio;
+    frameMode: FrameMode;
+    resolution: RenderResolution;
+    /** Null: no captions. */
+    captionStyle: CaptionStyle | null;
+    /** The video has AI-generated pictures or sound, so the file says so. */
+    hasAiMedia: boolean;
+};
+
+export type ExportRun = { transcriptId: string; clipId: string; done: number; total: number; progress: number };
+/** One batch at a time, apart from the page, so it goes on while the user is elsewhere in the app. */
+let current: (ExportRun & { controller: AbortController }) | null = null;
+const listeners = new Set<() => void>();
+const set = (next: typeof current) => { current = next; for (const listener of listeners) listener(); };
+export const useExportRun = (): ExportRun | null => useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => current);
+export const stopExport = () => current?.controller.abort();
+
+const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+
+export class MissingFileError extends Error {}
+
+/** The video itself: chosen in this visit, or in the Library. */
+export async function sourceFile({ id, assetId }: Transcript, signal: AbortSignal): Promise<Blob> {
+    const chosen = chosenFile(id);
+    if (chosen) return chosen;
+    if (!assetId) throw new MissingFileError();
+    return readFile(assetId, signal);
+}
+
+/** Makes each clip into a video in this browser and saves it to the Library. Answers how many were made; the rest were stopped. */
+export async function exportClips(transcript: Transcript, clips: readonly Clip[], options: ExportOptions, onMade: (clipId: string) => void): Promise<number> {
+    if (current) throw new Error("[clipping] an export is already running");
+    const controller = new AbortController(), { signal } = controller;
+    let done = 0;
+    set({ transcriptId: transcript.id, clipId: clips[0]!.id, done, total: clips.length, progress: 0, controller });
+    window.addEventListener("beforeunload", warn);
+    const releaseLock = await acquireWakeLock(signal);
+    try {
+        const file = await sourceFile(transcript, signal);
+        if (!(await checkBrowserRenderSupport(renderSize(options.aspectRatio, options.resolution)))) throw new BrowserRenderUnsupportedError();
+        for (const clip of clips) {
+            set({ ...current!, clipId: clip.id, done, progress: 0 });
+            const assetId = await exportClip(transcript, clip, file, options, signal);
+            await patchClips(transcript.id, (all) => all.map((item) => (item.id === clip.id ? { ...item, assetId, suggested: undefined } : item)));
+            onMade(clip.id);
+            done++;
+        }
+        return done;
+    } catch (error) {
+        if (signal.aborted) return done;
+        throw error;
+    } finally {
+        releaseLock();
+        window.removeEventListener("beforeunload", warn);
+        set(null);
+    }
+}
+
+async function exportClip(transcript: Transcript, clip: Clip, file: Blob, options: ExportOptions, signal: AbortSignal): Promise<string> {
+    const title = (clip.title.trim() || transcript.title).slice(0, 200), durationSec = clip.endSec - clip.startSec;
+    const request = renderRequestSchema.parse({
+        kind: "render", title, aspectRatio: options.aspectRatio, frameMode: options.frameMode, resolution: options.resolution,
+        clips: [{ assetId: "source", startSec: clip.startSec, endSec: clip.endSec }],
+        ...(options.captionStyle ? { captions: clipCaptions(transcript.sentences, clip), captionStyle: options.captionStyle } : {}),
+    });
+    let holdId: string | undefined;
+    if (!isShortsOwnKey()) {
+        const { render } = await cloudJson("/v1/renders/browser", browserRenderStartResponseSchema, {
+            method: "POST", signal, headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+            body: JSON.stringify({ durationSec, resolution: options.resolution, title, target: "render", client: "web" }),
+        });
+        holdId = render.id;
+        void refreshCredits();
+    }
+    try {
+        const result = await renderInBrowser(request, {
+            signal, cropX: clip.cropX, ...(options.hasAiMedia ? {} : { comment: null }),
+            files: { open: async () => file, describe: () => ({ kind: "video" }) },
+            onProgress: ({ progress }) => { if (current) set({ ...current, progress }); },
+        });
+        const assetId = await saveFile(result.blob, {
+            kind: "video", title, source: t("workbench:cloud.clipping.title"), width: result.width, height: result.height, durationSec: result.durationSec,
+            metadata: { transcriptId: transcript.id, clipId: clip.id, startSec: clip.startSec, endSec: clip.endSec, hasAiMedia: options.hasAiMedia },
+        });
+        if (holdId) await finishBrowserHold(holdId, result.durationSec);
+        return assetId;
+    } catch (error) {
+        if (holdId) await cancelBrowserHold(holdId);
+        throw error;
+    } finally {
+        if (holdId) void refreshCredits();
+    }
+}

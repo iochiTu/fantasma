@@ -13,6 +13,7 @@ O agente local é um pequeno programa que seu assistente inicia no seu computado
 | Obter vídeos da internet | `find_free_videos`, `download_media` |
 | Ver o material | `view_local_media` |
 | Escrever o que é dito, com os tempos | `transcribe_media`, `read_transcript` |
+| Transformar um vídeo longo em clipes curtos com legendas | `make_clips` |
 | Desenhar clipes com código ou juntar quadros renderizados | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | Criar o vídeo: cortes, legendas, arquivos de legenda, vozes, música e transições suaves | `render_local_video`, `get_local_job`, `cancel_local_job` |
 | Usar mídia de IA da sua conta (precisa de uma chave) | `save_to_computer`, `render_local_story`, `upload_local_file` |
@@ -80,6 +81,18 @@ Peça, por exemplo: *Transcreva a entrevista da minha pasta Vídeos e liste os t
 - **Confira o resultado:** o reconhecimento de fala erra nomes e pode inventar palavras quando há música.
 
 Sem assistente, abra <UI k="cloud.transcripts.title" /> no app web e escolha um vídeo. Lá você pode corrigir cada frase, copiar o texto ou salvá-lo como legenda.
+
+## Transforme um vídeo longo em clipes curtos
+
+Peça, por exemplo: *Faça cinco clipes verticais do podcast na minha pasta Vídeos.* O agente transcreve o vídeo, lê o texto, escolhe os momentos que fazem sentido sozinhos e transforma cada um em um vídeo 9:16 com legendas.
+
+- **É grátis e privado:** seu computador faz o trabalho e o vídeo não é enviado. O assistente lê o texto e vê alguns quadros parados.
+- **Cortes limpos:** os clipes começam e terminam em frases completas. Diga ao agente se você quer clipes mais longos, mais curtos ou sobre um tema.
+- **Enquadramento:** uma imagem larga é cortada em volta de quem fala, e o corte fica parado durante o clipe. Se duas pessoas estiverem muito afastadas, peça a imagem inteira.
+- **Legendas melhores:** peça ao agente para conferir as legendas, e ele ouve de novo os clipes escolhidos com o nível mais preciso.
+- **Assista a cada clipe antes de publicar.** As legendas podem ter erros, e um corte curto pode mudar o que alguém parece dizer.
+
+Sem assistente, abra <UI k="cloud.clipping.title" /> no app web e adicione um vídeo. <UI k="cloud.clipping.find" /> sugere clipes com seu modelo de texto, que lê só o texto. Você também pode adicionar clipes, mover o início e o fim, corrigir as legendas e exportá-los para seus recursos.
 
 ## Bom saber
 

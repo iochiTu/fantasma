@@ -1,8 +1,8 @@
-import { SpeechError, modelUrl, type SpeechErrorCode, type SpeechEvent, type SpeechLanguage, type SpeechQuality } from "@fantasmai/transcribe";
+import { SpeechError, hearAround, heardInside, isSpeechLanguage, modelUrl, replaceSentences, type SpeechJob, type SpeechErrorCode, type SpeechEvent, type SpeechLanguage, type SpeechQuality } from "@fantasmai/transcribe";
 import { transcribeFile } from "@fantasmai/transcribe/frame";
 import { useSyncExternalStore } from "react";
 import { acquireWakeLock } from "../stories/render";
-import { saveTranscript, type Transcript } from "./store";
+import { patchTranscript, saveTranscript, type Clip, type Transcript } from "./store";
 
 export type Source = { file: Blob; title: string; kind: "video" | "audio"; assetId?: string };
 export type Run = { id: string; title: string; event?: Exclude<SpeechEvent, { type: "done" | "error" }>; startedAt: number };
@@ -26,6 +26,53 @@ const warn = (event: BeforeUnloadEvent) => event.preventDefault();
 /** What went wrong, for the page to explain; null when it was stopped before anything was written. */
 export type Outcome = { id: string; empty: boolean } | { error: SpeechErrorCode } | null;
 
+/** Runs the speech page on a file and shows how far it is. */
+const listen = (file: Blob, job: Omit<SpeechJob, "modelUrl">, signal: AbortSignal) =>
+    transcribeFile(file, { ...job, modelUrl: modelUrl(job.quality, import.meta.env.VITE_SPEECH_MODELS_URL) }, {
+        pageUrl: `${import.meta.env.BASE_URL}speech/index.html`,
+        signal,
+        onEvent: (event) => {
+            if (event.type === "done" || event.type === "error" || !current) return;
+            current = { ...current, event };
+            notify();
+        },
+    });
+
+/** Hears the given clips again with the accurate model and puts the better words in the transcript. Answers how many were done, or what went wrong. */
+export async function recheckClips(transcript: Transcript, clips: readonly Clip[], file: Blob): Promise<number | { error: SpeechErrorCode }> {
+    if (current) throw new Error("[transcripts] one is already running");
+    const controller = new AbortController(), { signal } = controller, language = transcript.language;
+    let done = 0;
+    window.addEventListener("beforeunload", warn);
+    // Set before anything is awaited, so a second click can't start another.
+    current = { id: transcript.id, title: clips[0]!.title, startedAt: Date.now(), controller };
+    notify();
+    const releaseLock = await acquireWakeLock(signal);
+    try {
+        for (const clip of clips) {
+            current = { id: transcript.id, title: clip.title, startedAt: Date.now(), controller };
+            notify();
+            const { sentences } = await listen(file, { quality: "accurate", ...(isSpeechLanguage(language) ? { language } : {}), ...hearAround(clip, transcript.durationSec) }, signal);
+            const heard = heardInside(sentences, clip, transcript.sentences, transcript.durationSec);
+            await patchTranscript(transcript.id, (now) => ({
+                ...now, sentences: heard ? replaceSentences(now.sentences, clip, heard.sentences) : now.sentences,
+                clips: now.clips?.map((item) => (item.id === clip.id && item.startSec === clip.startSec && item.endSec === clip.endSec ? { ...item, ...heard?.range, rechecked: true, suggested: undefined, assetId: undefined } : item)),
+            }));
+            done++;
+        }
+        return done;
+    } catch (error) {
+        if (signal.aborted) return done;
+        console.warn("[transcripts]", error);
+        return { error: error instanceof SpeechError ? error.code : "failed" };
+    } finally {
+        releaseLock();
+        window.removeEventListener("beforeunload", warn);
+        current = null;
+        notify();
+    }
+}
+
 export async function startRun(source: Source, { quality, language }: { quality: SpeechQuality; language?: SpeechLanguage }): Promise<Outcome> {
     if (current) throw new Error("[transcripts] one is already running");
     const controller = new AbortController(), id = crypto.randomUUID(), now = new Date().toISOString();
@@ -38,15 +85,7 @@ export async function startRun(source: Source, { quality, language }: { quality:
     };
     const releaseLock = await acquireWakeLock(controller.signal);
     try {
-        const result = await transcribeFile(source.file, { quality, ...(language ? { language } : {}), modelUrl: modelUrl(quality, import.meta.env.VITE_SPEECH_MODELS_URL) }, {
-            pageUrl: `${import.meta.env.BASE_URL}speech/index.html`,
-            signal: controller.signal,
-            onEvent: (event) => {
-                if (event.type === "done" || event.type === "error" || !current) return;
-                current = { ...current, event };
-                notify();
-            },
-        });
+        const result = await listen(source.file, { quality, ...(language ? { language } : {}) }, controller.signal);
         if (!result.sentences.length) return { id, empty: true };
         await save(result);
         return { id, empty: false };

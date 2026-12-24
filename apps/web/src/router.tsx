@@ -27,6 +27,7 @@ export const router = createBrowserRouter([
             { path: "/create/history", element: <CreateHistoryPage /> },
             { path: "/create", element: <CreatePage /> },
             { path: "/shorts/:id?", lazy: async () => ({ Component: (await import("@/cloud/shorts/page")).ShortsRoute }) },
+            { path: "/clipping/:id?", lazy: async () => ({ Component: (await import("@/cloud/clipping/page")).ClippingRoute }) },
             { path: "/transcripts/:id?", lazy: async () => ({ Component: (await import("@/cloud/transcripts/page")).TranscriptsRoute }) },
             { path: "/assets", element: <AssetsPage /> },
             { path: "/prompts", element: <PromptsPage /> },

@@ -38,6 +38,8 @@ export type RenderMediaOptions = {
     describe?(assetId: string): Partial<ResolvedClipAsset> | undefined;
     /** Pictures and videos over the clips and under the captions, in drawing order. Their own sound isn't heard. */
     overlays?: readonly RenderOverlay[];
+    /** What part of a picture wider than the frame `frameMode: "fill"` keeps: 0 its left edge, 1 its right. Left out: the middle. */
+    cropX?: number;
     /** Starts the render worker (`worker.ts`), the way the host's bundler loads it. */
     createWorker(): Worker;
     output: RenderOutput;
@@ -216,6 +218,7 @@ export async function renderMedia(request: RenderRequest, options: RenderMediaOp
             request,
             overlays,
             videoCodec,
+            cropX: options.cropX,
             comment: options.comment,
             output: output === "buffer" ? "buffer" : { kind: "stream", chunkSize: output.chunkSize ?? DEFAULT_CHUNK_SIZE },
             audio: { sampleRate: mixed.sampleRate, leftBuffer, rightBuffer, frameCount },
