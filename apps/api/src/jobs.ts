@@ -208,7 +208,7 @@ export class JobService {
         }
         const place = request.renderOn ?? (options.apiKeyId ? "auto" : "server");
         const onDevice = place === "device" || (place === "auto" && await this.deps.devices.available(user.id, request.resolution));
-        if (!onDevice && !renderer) throw new ApiError("MODEL_UNAVAILABLE");
+        if (!onDevice && !renderer) throw new ApiError("MODEL_UNAVAILABLE", { renderOn: ["no_renderer"] });
 
         const found = new Map((await store.assetsByIds(user.id, renderAssetIds(request))).map((asset) => [asset.id, asset]));
         const fields: Record<string, string[]> = {};

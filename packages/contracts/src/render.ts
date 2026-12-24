@@ -95,6 +95,8 @@ export const captionCueSchema = z.object({
     text: z.string().trim().min(1).max(300),
     startSec: seconds,
     endSec: seconds,
+    /** How long its words take to say, when a voice reads them: animated captions follow it instead of the time on screen. */
+    spokenSec: z.number().finite().positive().optional(),
 }).refine((cue) => cue.endSec > cue.startSec, { message: "END_BEFORE_START", path: ["endSec"] });
 export type CaptionCue = z.infer<typeof captionCueSchema>;
 
@@ -128,6 +130,14 @@ export const captionStyleSchema = z.object({
 export type CaptionStyle = z.infer<typeof captionStyleSchema>;
 export type CaptionStyleInput = z.input<typeof captionStyleSchema>;
 
+/** The caption looks the web's Shorts studio offers and the agents' guide names. */
+export const CAPTION_LOOKS = {
+    viral: { position: "center", size: "large", color: "#FFFFFF", outlineColor: "#101010", animation: "pop", highlightColor: "#FFE600" },
+    karaoke: { position: "bottom", size: "large", color: "#FFFFFF", outlineColor: "#101010", animation: "karaoke", highlightColor: "#38BDF8" },
+    drama: { position: "bottom", size: "medium", color: "#FFFFFF", outlineColor: "#101010", animation: "highlight", highlightColor: "#FFE600" },
+    minimal: { position: "bottom", size: "small", color: "#FFFFFF", outlineColor: "#1E293B", animation: "none" },
+} as const satisfies Record<string, CaptionStyle>;
+
 export type CaptionWordSpan = {
     text: string;
     startSec: number;
@@ -142,8 +152,11 @@ const END_PAUSE_PUNCT = /[.!?。！？]$/;
 const MID_PAUSE_PUNCT = /[,;:，、；：]$/;
 const STRIP_PUNCT = /[.,!?;:，。！？、；：…"'()（）]/g;
 
-/** Splits a timed caption cue into rhythmic word/beat spans for karaoke, pop, and highlight rendering. */
-export function captionWordSpans(cue: Pick<CaptionCue, "text" | "startSec" | "endSec">): CaptionWordSpan[] {
+/**
+ * Splits a timed caption cue into rhythmic word/beat spans for karaoke, pop, and highlight rendering. With `spokenSec` the
+ * words keep pace with the voice: the last one stays lit until the caption goes, and words a cut-off voice never reaches stay unlit.
+ */
+export function captionWordSpans(cue: Pick<CaptionCue, "text" | "startSec" | "endSec" | "spokenSec">): CaptionWordSpan[] {
     const lines = cue.text.trim().replace(/\r\n?|\n/g, "\n").split("\n").map((line) => line.trim()).filter(Boolean);
     if (!lines.length) return [];
 
@@ -218,12 +231,12 @@ export function captionWordSpans(cue: Pick<CaptionCue, "text" | "startSec" | "en
         return Math.max(1, spokenLen) + pause;
     });
     const totalWeight = weights.reduce((sum, w) => sum + w, 0);
-    const totalSec = Math.max(0.01, cue.endSec - cue.startSec);
+    const totalSec = Math.max(0.01, cue.spokenSec ?? cue.endSec - cue.startSec);
     let cursor = cue.startSec;
 
     return raw.map((token, idx) => {
         const startSec = idx === 0 ? cue.startSec : cursor;
-        const endSec = idx === raw.length - 1 ? cue.endSec : startSec + (totalSec * weights[idx]!) / totalWeight;
+        const endSec = idx === raw.length - 1 ? cue.endSec : Math.min(cue.endSec, startSec + (totalSec * weights[idx]!) / totalWeight);
         cursor = endSec;
         return { ...token, startSec, endSec };
     });

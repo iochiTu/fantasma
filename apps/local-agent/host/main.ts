@@ -31,7 +31,7 @@ async function toBase64(blob: Blob): Promise<string> {
 
 async function frames(job: Extract<HostJob, { type: "frames" }>) {
     const blob = await read(job.file);
-    const { width, height } = job;
+    const { width, height } = job, format = job.jpeg ? { type: "image/jpeg", quality: 0.93 } : {};
     if (job.kind === "image") {
         const bitmap = await createImageBitmap(blob);
         const canvas = new OffscreenCanvas(width, height);
@@ -41,7 +41,7 @@ async function frames(job: Extract<HostJob, { type: "frames" }>) {
     }
     for (const atSec of job.times) {
         // The very last moment of a video may have no frame of its own.
-        const still = await videoStill(blob, { atSec, width, height }).catch(() => videoStill(blob, { atSec: Math.max(0, atSec - 0.5), width, height }));
+        const still = await videoStill(blob, { atSec, width, height, ...format }).catch(() => videoStill(blob, { atSec: Math.max(0, atSec - 0.5), width, height, ...format }));
         await emit({ type: "frame", atSec, base64: await toBase64(still) });
     }
 }

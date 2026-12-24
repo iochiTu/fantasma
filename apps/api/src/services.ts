@@ -23,6 +23,7 @@ import { PushService, expoPushSender, type PushSender } from "./push";
 import { fetchPublicUrl, openPublicUrl, type RemoteFetcher, type RemoteOpener } from "./remote";
 import type { Renderer } from "./render";
 import { ShortBatchService, ShortService } from "./shorts";
+import { StoryEdits } from "./story-edits";
 import { StoryService } from "./stories";
 import { Store } from "./store";
 import { TextService } from "./text";
@@ -56,6 +57,10 @@ export type Services = {
     assets: AssetService;
     /** Videos the phone rendered itself, uploaded to the Library when the user asks. */
     deviceRenders: DeviceRenderUploads;
+    /** Makes videos and takes stills from them; none without FFmpeg. */
+    renderer?: Renderer | null;
+    /** Agents' changes to stories. */
+    storyEdits: StoryEdits;
     account: AccountService;
     push: PushService;
     auth: Authenticator;
@@ -152,5 +157,5 @@ export function createServices({ config, database, adapters, providers, chat, te
     const deviceRenders = new DeviceRenderUploads({ store, blobs, cleanup, storage: storageBilling, renderer, moderator, openRemote });
     const account = new AccountService({ store, cleanup, jobs, identities, log });
     const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
-    return { config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, billing, storeBilling: iap, assets, deviceRenders, account, push, auth, now };
+    return { config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, storyEdits: new StoryEdits({ stories, catalog }), billing, storeBilling: iap, assets, deviceRenders, renderer, account, push, auth, now };
 }

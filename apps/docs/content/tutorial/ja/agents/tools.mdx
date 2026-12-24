@@ -10,31 +10,36 @@ description: Fantasmai の MCP サーバーが提供するツール、エージ�
 
 | 分類 | ツール | できること |
 | --- | --- | --- |
-| アカウント | `get_guide`、`get_account`、`list_models`、`estimate_cost` | 残高（使用可能分と確保中の分）、使えるモデルとその長さ・サイズ・価格、開始前のリクエストの価格 |
+| 情報を調べる | `get_guide`、`get_account`、`list_models`、`estimate_cost`、`get_topics` | すべての手順が載ったガイド、残高、使えるモデルとその長さ・サイズ・価格、開始前のリクエストの価格、いまのトレンドや動画のアイデア |
 | アップロード | `upload_image`、`upload_audio`、`upload_video` | 画像（PNG、JPEG、WebP）や音楽（MP3、M4A、AAC、WAV、Ogg）を最大 20 MB まで、公開リンクまたはファイルそのものから追加。コードで作ったクリップなどの MP4（最大 200 MB、5 分）は公開リンクから追加 |
+| ファイル | `list_files`、`view_files`、`add_music`、`delete_asset` | 以前作ったものを探す、画像や動画の静止画を見る、無料の音楽や効果音を追加する、エージェントが作ったファイルを削除する |
 | メディア | `generate_image`、`generate_video`、`generate_speech` | 画像 1〜4 枚。数秒のクリップ 1 本（最初のフレーム、最初と最後のフレーム、参照画像からも可）。最大 2,000 文字をいずれかの声で読み上げ |
-| ショート動画 | `draft_short`、`render_video` | テーマを 3〜8 ショットの台本にする。クリップや静止画を、トリミング、クロスフェード、ナレーション、字幕、声に合わせて音量を下げる BGM 付きで 1 本の MP4 にまとめる |
-| ストーリー | `create_story`、`draft_story_script`、`draft_story_shots`、`make_story_sheet`、`list_stories`、`get_story` | ストーリーやシリーズの 1 話を作成し、登場人物、場所、シーン、さらに各シーンのショットの下書きを作る。キャラクターや場所の設定画を作る |
-| ストーリーのテイク | `make_story_keyframe`、`make_story_voice_line`、`make_story_clip`、`use_story_clip`、`render_story_animatic`、`render_story` | ショットごとのキーフレーム、セリフ音声、クリップ（自分の動画も使用可）。確認用のアニマティック。完成動画 |
-| ジョブ | `get_generation`、`list_generations`、`cancel_generation`、`delete_asset` | ジョブの追跡（1 回の呼び出しで最大 50 秒待機）、最近のジョブの一覧、停止、エージェントが作ったファイルの削除 |
+| ショート動画 | `draft_short`、`render_video` | テーマを 3〜8 ショットの台本にする。クリップや静止画を、トリミング、クロスフェード、ナレーション、字幕、音楽、効果音付きで 1 本の MP4 にまとめる |
+| ストーリーを書く | `create_story`、`save_story_script`、`draft_story_script`、`draft_story_shots`、`update_story`、`update_story_cast`、`update_story_shot`、`list_stories`、`get_story` | ストーリーやシリーズの 1 話を作成し、登場人物、場所、シーン、ショットを書く（下書きを任せることも可能）。あとからキャラクター、セリフ、見た目、音楽、順番を変える |
+| ストーリーのテイク | `make_story_sheet`、`make_story_takes`、`make_story_keyframe`、`make_story_voice_line`、`make_story_clip`、`use_story_clip`、`render_story_animatic`、`render_story` | キャラクターや場所の設定画。足りないキーフレーム、セリフ音声、クリップをまとめて作成、または 1 つだけ作り直し。ショットに自分の動画を使用。確認用のアニマティック。完成動画 |
+| ジョブ | `get_generation`、`list_generations`、`cancel_generation` | ジョブの追跡（1 回の呼び出しで最大 50 秒待機）、最近のジョブの一覧、停止 |
 
 生成系のツールはすぐにジョブを返します。アシスタントはそのあと `get_generation` で追跡し、ダウンロードリンク付きの結果が
 そろうのを待ちます。
 
 ## エージェントがショート動画を作る流れ
 
-1. `draft_short` がテーマを、映像プロンプト、ナレーション、長さを持つショットに分けます。
-2. `generate_video`（静止画なら `generate_image`）が各ショットを作り、`generate_speech` がナレーションを 1 行ずつ読み上げます。
-3. `render_video` が、指定したスタイルの字幕、ナレーション、アップロードしていれば音楽と一緒に順番どおりにつなぎ、
+1. エージェントが、映像、セリフ、字幕を持つショットを 3〜8 個書き（`draft_short` に任せることも可能）、価格を伝えます。
+2. `generate_image` が静止画を作り、`view_files` で確認します。`generate_video` がそれを動かし、`generate_speech` がセリフを 1 行ずつ読み上げます。
+3. `render_video` が、ナレーション、指定したスタイルの字幕、`add_music` の音楽または自分の音楽と一緒に順番どおりにつなぎ、
    完成した MP4 を返します。
 
 ## エージェントがストーリーやシリーズを作る流れ
 
 1. `create_story` にアイデア、形式、アスペクト比（指定しなければ 9:16）を渡します。
-2. `draft_story_script` がログライン、登場人物、場所、シーンを書き、`draft_story_shots` が各シーンのショットを書きます。
-3. `make_story_sheet` が設定画を描き、キャラクターや場所の見た目をそろえます。
-4. ショットごとに `make_story_keyframe`、`make_story_voice_line`、そしてキーフレームを動かす `make_story_clip`。
+2. `save_story_script` が、エージェントの書いた台本（登場人物、場所、シーン、ショット）を保存します。これは無料です。
+   `draft_story_script` と `draft_story_shots` なら、代わりにテキストモデルが書きます。
+3. `make_story_sheet` が設定画を描き、`update_story_cast` で 1 枚を選ぶと、どのショットでもキャラクターの見た目がそろいます。
+4. `make_story_takes` が、足りないキーフレーム、次にセリフ音声、最後にクリップをまとめて作ります。価格は先に伝えます。
 5. 手早く確認するなら `render_story_animatic`、完成版のエピソードは `render_story`。
+
+変更はいつでも頼めます。たとえば「最後のセリフを変えて」「2 つのシーンを入れ替えて」「ショット 3 をもっと寄りにして」。
+変わらないショットの画像、音声、クリップはそのまま残ります。
 
 シリーズでは、次のエピソードを `previousStoryId` に前のエピソードを指定して作るので、登場人物、場所、アスペクト比、
 スタイルが引き継がれます。これらのストーリーはアカウントに保存されます。スマートフォンのアプリで開けるほか、Web アプリの
@@ -63,6 +68,10 @@ description: Fantasmai の MCP サーバーが提供するツール、エージ�
 - <UI k="cloud.agents.promptPresets.season.label" plain />
 - <UI k="cloud.agents.promptPresets.storytime.label" plain />
 - <UI k="cloud.agents.promptPresets.promo.label" plain />
+
+Claude Code など、MCP プロンプトを表示するアシスタントでは、すぐに使えるコマンドも利用できます。`make_short`、`make_story`、
+`video_ideas` があり、[ローカルエージェント](/docs/agents/local)では `clip_long_video` と `edit_my_footage` も加わります。Claude Code では
+`/` を入力して *fantasmai* を探してください。
 
 自分で書くこともできます。よいプロンプトには次のことが書かれています。
 

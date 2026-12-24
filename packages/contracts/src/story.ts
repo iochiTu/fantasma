@@ -676,7 +676,7 @@ function storyPlan(story: PlannedStory, resolution: "720p" | "1080p", useClips: 
     }));
     const captions = storyCaptions(story)
         ? timeline.entries.filter((entry) => entry.line).slice(0, RENDER_LIMITS.captions)
-            .map((entry) => ({ text: entry.line!.slice(0, 300), startSec: entry.startSec, endSec: entry.startSec + entry.seconds }))
+            .map((entry) => ({ text: entry.line!.slice(0, 300), startSec: entry.startSec, endSec: entry.startSec + entry.seconds, ...(entry.voiceSec ? { spokenSec: entry.voiceSec } : {}) }))
         : [];
     const music = story.style?.musicAssetId;
     const { durationSec } = timeline;
@@ -713,6 +713,21 @@ export function animaticPlan(story: PlannedStory, resolution: "720p" | "1080p" =
  */
 export function storyRenderPlan(story: PlannedStory, resolution: "720p" | "1080p" = "720p"): StoryRenderPlan | null {
     return storyPlan(story, resolution, true);
+}
+
+/**
+ * What would sound wrong in a story's video although it can be made: lines with no voice yet, and voices longer than the clip
+ * they play over. For whoever starts the render (agents, mcp-stories.ts and the local agent).
+ */
+export function storyRenderWarnings(story: Pick<Story, "scenes">, options: { clips: boolean }): string[] {
+    const { entries } = storyTimeline(story, options);
+    const unread = entries.filter((entry) => entry.line && !entry.voiceAssetId);
+    const cutOff = entries.filter((entry) => entry.kind === "clip" && entry.voiceSec !== undefined && entry.voiceSec > entry.seconds + 0.2);
+    const named = (list: TimelineEntry[]) => list.map((entry) => entry.shotId).join(", ");
+    return [
+        ...(unread.length ? [`No voice in ${named(unread)}: the line is only captioned, because it isn't read yet (make_story_takes kind "voice").`] : []),
+        ...(cutOff.length ? [`The end of the line is cut off in ${named(cutOff)}: the voice is longer than the clip.`] : []),
+    ];
 }
 
 /** Credits a story costs per finished minute: what it has cost so far over its length. Null for a story with no length. */

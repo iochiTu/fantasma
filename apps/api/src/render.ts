@@ -374,12 +374,13 @@ export function captionsToAss(cues: CaptionCue[], { width, height, font, duratio
             lines.push(`Dialogue: 0,${assTime(cue.startSec)},${assTime(cueEnd)},Default,,0,0,0,,${assText(cue.text)}`);
             continue;
         }
-        const spans = captionWordSpans({ text: cue.text, startSec: cue.startSec, endSec: cueEnd });
+        const spans = captionWordSpans({ ...cue, endSec: cueEnd });
         if (!spans.length) continue;
         if (animation === "karaoke") {
+            const spokenEnd = cue.startSec + (cue.spokenSec ?? Infinity);
             const kText = spans.map((span) => {
                 const prefix = span.lineBreakBefore ? "\\N" : span.leadingSpace ? " " : "";
-                const cs = Math.max(1, Math.round((span.endSec - span.startSec) * 100));
+                const cs = Math.max(1, Math.round((Math.min(span.endSec, spokenEnd) - span.startSec) * 100));
                 return `${prefix}{\\kf${cs}}${assText(span.text)}`;
             }).join("");
             lines.push(`Dialogue: 0,${assTime(cue.startSec)},${assTime(cueEnd)},Default,,0,0,0,,${kText}`);

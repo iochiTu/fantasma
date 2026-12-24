@@ -1,7 +1,8 @@
-import { aspectRatioSchema, captionStyleSchema, frameModeSchema, renderRequestSchema, renderSize, RENDER_LIMITS, RENDER_RESOLUTIONS, type RenderRequest } from "@fantasmai/contracts";
+import { CAPTION_LOOKS, aspectRatioSchema, captionStyleSchema, frameModeSchema, renderRequestSchema, renderSize, RENDER_LIMITS, RENDER_RESOLUTIONS, type RenderRequest } from "@fantasmai/contracts";
 import { MAX_CLIP_SEC, clipCaptions, cropAround, sentenceRange, sentencesInside, type ClipRange, type TranscriptSentence } from "@fantasmai/transcribe";
 import { z } from "zod";
 import { UserError, type LocalMedia } from "./library";
+import { captionLook } from "./plan";
 
 /** The Clipping section's work for agents: moments of one long video, each its own captioned video. */
 export const makeClipsInput = {
@@ -18,7 +19,8 @@ export const makeClipsInput = {
     frameMode: frameModeSchema.optional().describe("\"fill\" crops a wide picture around the speaker (default), \"fit\" shows all of it with black bars."),
     resolution: z.enum(RENDER_RESOLUTIONS).optional().describe("Default 1080p."),
     captions: z.boolean().optional().describe("What is said, a few words at a time on screen. Default true."),
-    captionStyle: captionStyleSchema.optional().describe("position (bottom, center, top), size (small, medium, large), color, outlineColor, animation (none, karaoke, pop, highlight), highlightColor (#RRGGBB). Default: large, popping words in the middle."),
+    captionLook,
+    captionStyle: captionStyleSchema.optional().describe("A look of your own instead: position (bottom, center, top), size (small, medium, large), color, outlineColor, animation (none, karaoke, pop, highlight), highlightColor (#RRGGBB). Default: large, popping words in the middle."),
     exactTimes: z.boolean().optional().describe("Cut exactly at startSec and endSec. Default false: cuts move to the nearest whole sentences."),
     recheckCaptions: z.boolean().optional().describe("Listen to each clip again with the accurate model before captioning it. Better words, and cuts that miss fewer of them, when the transcript was made with fast; takes about as long as the clips play. Corrections made to the subtitle file aren't used then."),
 };
@@ -55,6 +57,6 @@ export function clipRequest(input: MakeClipsInput, item: LocalMedia, clip: Plann
     return renderRequestSchema.parse({
         kind: "render", title: clip.title, aspectRatio: input.aspectRatio ?? "9:16", frameMode: input.frameMode ?? "fill", resolution: input.resolution ?? "1080p",
         clips: [{ assetId: item.id, startSec: clip.startSec, endSec: clip.endSec }],
-        ...(input.captions === false ? {} : { captions: clipCaptions(sentences, clip).slice(0, RENDER_LIMITS.captions), captionStyle: input.captionStyle ?? DEFAULT_STYLE }),
+        ...(input.captions === false ? {} : { captions: clipCaptions(sentences, clip).slice(0, RENDER_LIMITS.captions), captionStyle: input.captionStyle ?? (input.captionLook ? CAPTION_LOOKS[input.captionLook] : DEFAULT_STYLE) }),
     });
 }

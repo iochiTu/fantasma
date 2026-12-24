@@ -802,4 +802,8 @@ export const MIGRATIONS = [
     );
     ALTER TABLE storage_meters ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- The key or connected app that asked for a batch: what the batch starts is charged to it and counts towards its cap. NULL: the user's own session.
+    ALTER TABLE story_batches ADD COLUMN api_key_id TEXT;
+    `,
 ];

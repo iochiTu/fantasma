@@ -1,11 +1,13 @@
 import {
-    RENDER_LIMITS, renderClipSeconds, renderRequestSchema, renderTimeline, captionStyleSchema, audioCueSchema, aspectRatioSchema, frameModeSchema,
+    CAPTION_LOOKS, RENDER_LIMITS, renderClipSeconds, renderRequestSchema, renderTimeline, captionStyleSchema, audioCueSchema, aspectRatioSchema, frameModeSchema,
     RENDER_RESOLUTIONS, STILL_MOTIONS, type CaptionCue, type RenderRequest,
 } from "@fantasmai/contracts";
 import type { RenderOverlay } from "@fantasmai/story-render";
 import { z } from "zod";
 import { UserError, type LocalMedia } from "./library";
 
+export const captionLook = z.enum(Object.keys(CAPTION_LOOKS) as [keyof typeof CAPTION_LOOKS, ...(keyof typeof CAPTION_LOOKS)[]]).optional()
+    .describe("How captions look: \"viral\" (big, centered, word by word; best for shorts), \"karaoke\", \"drama\" (bottom, spoken word highlighted) or \"minimal\".");
 const media = (what: string) => z.string().min(1).describe(what);
 
 export const localRenderInput = {
@@ -29,7 +31,8 @@ export const localRenderInput = {
     captions: z.array(z.object({ text: z.string().trim().min(1).max(300), startSec: z.number().nonnegative(), endSec: z.number().positive() })).max(RENDER_LIMITS.captions).optional()
         .describe("Extra captions at times in the finished video. \\n breaks a line."),
     subtitles: media("A subtitle file's id timed to the finished video.").optional(),
-    captionStyle: captionStyleSchema.optional().describe("position (bottom, center, top), size (small, medium, large), color, outlineColor, animation (none, karaoke, pop, highlight), highlightColor (#RRGGBB)."),
+    captionLook,
+    captionStyle: captionStyleSchema.optional().describe("A look of your own instead: position (bottom, center, top), size (small, medium, large), color, outlineColor, animation (none, karaoke, pop, highlight), highlightColor (#RRGGBB)."),
     music: z.object({
         media: media("An audio id."),
         volume: z.number().min(0).max(1).optional().describe("0-1. Default 0.25."),
@@ -114,7 +117,8 @@ export function planLocalRender(input: LocalRenderInput, files: ReadonlyMap<stri
         const endSec = fullEnd - (timeline.overlaps[index + 1] ?? 0);
         at = fullEnd;
         spans.push({ startSec, endSec: fullEnd });
-        if (given.caption) captions.push({ text: given.caption, startSec, endSec });
+        const voice = given.voice ? files.get(given.voice) : undefined;
+        if (given.caption) captions.push({ text: given.caption, startSec, endSec, spokenSec: voice?.durationSec });
         if (given.subtitles) {
             const shift = startSec - ("startSec" in clip ? clip.startSec ?? 0 : 0);
             for (const cue of subtitleCues(given.subtitles)) {
@@ -122,7 +126,6 @@ export function planLocalRender(input: LocalRenderInput, files: ReadonlyMap<stri
                 if (to - from > 0.05) captions.push({ text: cue.text, startSec: from, endSec: to });
             }
         }
-        const voice = given.voice ? files.get(given.voice) : undefined;
         if (voice?.durationSec && voice.durationSec > seconds[index]! + 0.2) warnings.push(`Clip ${index + 1}'s voice line is ${voice.durationSec} s but the clip plays ${Math.round(seconds[index]! * 10) / 10} s, so its end is cut off.`);
     });
     for (const cue of [...(input.captions ?? []), ...(input.subtitles ? subtitleCues(input.subtitles) : [])]) {
@@ -136,8 +139,8 @@ export function planLocalRender(input: LocalRenderInput, files: ReadonlyMap<stri
     const music = input.music && file(input.music.media, ["audio"], "music");
     const request = renderRequestSchema.parse({
         kind: "render", title: input.title, aspectRatio: input.aspectRatio, frameMode: input.frameMode ?? "fill", resolution: input.resolution ?? "1080p", clips,
-        captions: captions.map((cue) => ({ text: cue.text, startSec: round(cue.startSec), endSec: round(cue.endSec) })),
-        captionStyle: input.captionStyle, watermark: input.watermark || undefined,
+        captions: captions.map((cue) => ({ text: cue.text, startSec: round(cue.startSec), endSec: round(cue.endSec), ...(cue.spokenSec ? { spokenSec: cue.spokenSec } : {}) })),
+        captionStyle: input.captionStyle ?? (input.captionLook && CAPTION_LOOKS[input.captionLook]), watermark: input.watermark || undefined,
         music: music && { assetId: music.id, volume: input.music!.volume, startSec: input.music!.startSec, atSec: input.music!.atSec, duck: input.music!.duck ?? true },
         audioCues: input.soundEffects?.map((cue) => ({ assetId: file(cue.media, ["audio"], "a sound effect").id, atSec: cue.atSec, volume: cue.volume ?? 1 })),
     });
@@ -160,8 +163,35 @@ export function planLocalRender(input: LocalRenderInput, files: ReadonlyMap<stri
     return { request, overlays, durationSec: Math.round(timeline.durationSec * 100) / 100, ai, used, warnings };
 }
 
-/** The credits to give for the downloaded files a video uses. */
-export function planCredits(used: LocalMedia[]): string[] {
+export const storyEndInput = z.object({
+    media: media("A local video or image id: a title card, a logo, an end card."),
+    startSec: z.number().nonnegative().optional().describe("Videos: play from here."),
+    endSec: z.number().positive().optional().describe("Videos: play up to here."),
+    durationSec: z.number().positive().max(60).optional().describe("Images: how long to show it. Default 3."),
+});
+
+/** A story's render with a clip of the user's own before or after it. The story's captions move along with it. */
+export function withStoryEnds(request: RenderRequest, ends: { intro?: z.infer<typeof storyEndInput>; outro?: z.infer<typeof storyEndInput> }, files: ReadonlyMap<string, LocalMedia>): RenderRequest {
+    const clipOf = ({ media: id, startSec, endSec, durationSec }: z.infer<typeof storyEndInput>) => {
+        const item = files.get(id);
+        if (!item || !item.usable || (item.kind !== "video" && item.kind !== "image")) throw new UserError(`"${item?.name ?? id}" isn't a video or image this computer can read.`);
+        if (item.kind === "image") return { clip: { assetId: item.id, durationSec: durationSec ?? 3, motion: "none" as const }, seconds: durationSec ?? 3 };
+        const from = startSec ?? 0, to = Math.min(endSec ?? Infinity, item.durationSec ?? 0);
+        if (to - from < 0.1) throw new UserError(`"${item.name}" is ${item.durationSec ?? 0} s long: choose a part inside it.`);
+        return { clip: { assetId: item.id, startSec: from, endSec: to }, seconds: to - from };
+    };
+    const intro = ends.intro && clipOf(ends.intro), outro = ends.outro && clipOf(ends.outro);
+    const later = intro?.seconds ?? 0, round = (value: number) => Math.round(value * 1000) / 1000;
+    return {
+        ...request,
+        clips: [...(intro ? [intro.clip] : []), ...request.clips, ...(outro ? [outro.clip] : [])],
+        captions: request.captions.map((cue) => ({ ...cue, startSec: round(cue.startSec + later), endSec: round(cue.endSec + later) })),
+        ...(request.audioCues ? { audioCues: request.audioCues.map((cue) => ({ ...cue, atSec: round(cue.atSec + later) })) } : {}),
+    };
+}
+
+/** Who to name for the downloaded files a video uses: author, licence and page. */
+export function planAttribution(used: LocalMedia[]): string[] {
     return used.filter((item) => item.source).map(({ name, source }) => [
         `"${name}"`, source!.author && `by ${source!.author}`, source!.license && `(${source!.license})`, source!.pageUrl ?? source!.url,
     ].filter(Boolean).join(" "));

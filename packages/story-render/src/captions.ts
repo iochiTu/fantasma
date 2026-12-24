@@ -202,7 +202,7 @@ function drawAnimatedCaptions(
     const measure = (text: string) => ctx.measureText(text).width;
     const lines = active.flatMap((cue) => {
         const clippedEnd = Math.min(cue.endSec, durationSec);
-        return wrapTimedLines(captionWordSpans({ text: cue.text, startSec: cue.startSec, endSec: clippedEnd }), metrics.maxWidth, measure);
+        return wrapTimedLines(captionWordSpans({ ...cue, endSec: clippedEnd }), metrics.maxWidth, measure);
     });
     if (!lines.length) {
         ctx.restore();

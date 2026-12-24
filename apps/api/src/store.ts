@@ -363,6 +363,8 @@ export type StoryBatchRow = {
     status: StoryBatchStatus;
     errorCode?: ApiErrorCode;
     notify: boolean;
+    /** The key or connected app that started it, if an agent did. */
+    apiKeyId?: string;
     createdAt: string;
     updatedAt: string;
     finishedAt?: string;
@@ -381,6 +383,7 @@ function toStoryBatchRow(row: Row): StoryBatchRow {
         status: row.status as StoryBatchStatus,
         errorCode: opt(row.error_code),
         notify: Boolean(row.notify),
+        apiKeyId: opt(row.api_key_id),
         createdAt: time(row.created_at),
         updatedAt: time(row.updated_at),
         finishedAt: optTime(row.finished_at),
@@ -1164,6 +1167,12 @@ export class Store {
         return row ? String(row.story_id) : undefined;
     }
 
+    /** What a story's job was made for: a sheet of a character, say, or a shot's clip. */
+    async storyTargetOfJob(jobId: string): Promise<{ storyId: string; target: string; targetId: string } | undefined> {
+        const row = await this.one(this.db, "SELECT story_id, target_kind, target_id FROM story_takes WHERE job_id = $1 LIMIT 1", jobId);
+        return row ? { storyId: String(row.story_id), target: String(row.target_kind), targetId: String(row.target_id) } : undefined;
+    }
+
     async storyTakeForJob(jobId: string): Promise<string | undefined> {
         const row = await this.one(this.db, "SELECT id FROM story_takes WHERE job_id = $1 LIMIT 1", jobId);
         return row ? String(row.id) : undefined;
@@ -1693,6 +1702,12 @@ export class Store {
 
     /** The user's assets among `ids` (others' assets are simply not returned). */
     /** The user's file made from `parentId` by `modelId` (a step the server runs itself, such as a video's last frame), if any. */
+    /** The user's copy of one of Fantasmai's own sounds (add_music), so each is saved once per account. */
+    async builtinAsset(userId: string, modelId: string): Promise<AssetRow | undefined> {
+        const row = await this.one(this.db, "SELECT * FROM assets WHERE user_id = $1 AND model_id = $2 AND expires_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 1", userId, modelId);
+        return row ? toAsset(row) : undefined;
+    }
+
     async derivedAsset(userId: string, parentId: string, modelId: string): Promise<AssetRow | undefined> {
         const row = await this.one(this.db, `SELECT * FROM assets WHERE user_id = $1 AND model_id = $2 AND job_id IS NULL AND parent_asset_ids = $3::jsonb
             ORDER BY created_at DESC, id DESC LIMIT 1`, userId, modelId, JSON.stringify([parentId]));
@@ -1739,13 +1754,18 @@ export class Store {
         return toStory(row, scenes, shots, live, takesByTarget(takes), spent, batchRows.map((batch) => storyBatchToContract(toStoryBatchRow(batch))));
     }
 
-    async createStoryBatch(input: { storyId: string; userId: string; kind: StoryBatchKind; modelId?: string; shotIds: string[]; notify: boolean }): Promise<StoryBatchRow> {
+    async createStoryBatch(input: { storyId: string; userId: string; kind: StoryBatchKind; modelId?: string; shotIds: string[]; notify: boolean; apiKeyId?: string }): Promise<StoryBatchRow> {
         const id = `sb_${randomUUID()}`;
         const at = iso(this.now());
-        const row = await this.one(this.db, `INSERT INTO story_batches (id, story_id, user_id, kind, model_id, shot_ids, completed_shot_ids, failed_shot_ids, status, notify, created_at, updated_at)
-            VALUES ($1, $2, $3, $4, $5, $6::jsonb, '[]'::jsonb, '[]'::jsonb, 'running', $7, $8, $8) RETURNING *`,
-        id, input.storyId, input.userId, input.kind, input.modelId ?? null, JSON.stringify(input.shotIds), input.notify, at);
+        const row = await this.one(this.db, `INSERT INTO story_batches (id, story_id, user_id, kind, model_id, shot_ids, completed_shot_ids, failed_shot_ids, status, notify, created_at, updated_at, api_key_id)
+            VALUES ($1, $2, $3, $4, $5, $6::jsonb, '[]'::jsonb, '[]'::jsonb, 'running', $7, $8, $8, $9) RETURNING *`,
+        id, input.storyId, input.userId, input.kind, input.modelId ?? null, JSON.stringify(input.shotIds), input.notify, at, input.apiKeyId ?? null);
         return toStoryBatchRow(row!);
+    }
+
+    async getStoryBatch(userId: string, batchId: string): Promise<StoryBatchRow | undefined> {
+        const row = await this.one(this.db, "SELECT * FROM story_batches WHERE id = $1 AND user_id = $2", batchId, userId);
+        return row ? toStoryBatchRow(row) : undefined;
     }
 
     /** Every running batch, oldest first, read RUNNING_PAGE at a time. */
@@ -1998,8 +2018,9 @@ export class Store {
         const params: unknown[] = [userId];
         // Temporary files belong to a client that keeps them itself (the web app), not to the Library.
         const where = ["user_id = $1", "expires_at IS NULL"];
-        if (search) {
-            params.push(search);
+        // Every word has to be in it, in any order: people and agents remember a file's words, not its whole prompt.
+        for (const word of search?.split(/\s+/).filter(Boolean).slice(0, 12) ?? []) {
+            params.push(word);
             where.push(`strpos(lower(prompt), lower($${params.length})) > 0`);
         }
         if (hideIntermediates) {

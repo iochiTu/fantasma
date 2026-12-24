@@ -1,4 +1,4 @@
-import { SHORT_LIMITS, SPEECH_VOICES, type SpeechVoice } from "@fantasmai/contracts";
+import { SHORT_LIMITS, SPEECH_VOICES, type BuiltinBgmId, type SpeechVoice } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@infinite-canvas/plugin-sdk/ui/dialog";
@@ -15,7 +15,7 @@ import { saveShortProject, makeShortProject, type ShortCharacter, type ShortProj
 import { composeTemplate, createTemplateProject, QUICK_TEMPLATE_IDS, templateDraft, templates, visibleRole, type TemplateId, type TemplateText } from "../templates";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
-import { ensureBuiltinAudioAsset, recommendedBgmForTemplate, stopAudioPreview, type BuiltinBgmId } from "../audio-library";
+import { ensureBuiltinAudioAsset, recommendedBgmForTemplate, stopAudioPreview } from "../audio-library";
 import { bgmLabelKey } from "./builtin-audio-picker";
 import { readReferenceLibrary } from "./reference-library";
 import { TemplatePreviewCard } from "./template-preview";

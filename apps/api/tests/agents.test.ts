@@ -6,7 +6,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
     apiErrorSchema, apiKeyListSchema, apiKeyResponseSchema, assetListSchema, assetSchema, createdApiKeySchema, generationJobResponseSchema, meResponseSchema, storyDraftResponseSchema,
-    storyListResponseSchema, storyResponseSchema, type GenerationJob, type StoryRecord,
+    storyListResponseSchema, storyResponseSchema, type GenerationJob,
 } from "@fantasmai/contracts";
 import { createMockAdapter, createMockChatProvider } from "@fantasmai/model-gateway";
 import type { Renderer } from "../src/render.ts";
@@ -283,6 +283,7 @@ async function mcpClient(s: Setup, secret: string) {
     return client;
 }
 
+type StoryView = { id: string; aspectRatio: string; cast: { id: string }[]; scenes: { id: string; shots: { id: string; keyframeAssetId?: string; voiceAssetId?: string }[] }[] };
 type Structured<T> = { structuredContent?: T; isError?: boolean; content: unknown };
 
 test("an agent makes media over MCP with an API key", async () => {
@@ -294,12 +295,20 @@ test("an agent makes media over MCP with an API key", async () => {
     const client = await mcpClient(s, secret);
     assert.match(client.getInstructions() ?? "", /generate_video/);
 
-    const tools = (await client.listTools()).tools.map((tool) => tool.name).sort();
+    const listing = (await client.listTools()).tools;
+    // Clients cut longer texts off (Claude Code at about 4,000 characters), and these are kept well under it.
+    assert.ok(client.getInstructions()!.length < 4000, `instructions are ${client.getInstructions()!.length} characters`);
+    for (const tool of listing) {
+        assert.ok(tool.description!.length > 60 && tool.description!.length < 2000, `${tool.name}'s description is ${tool.description!.length} characters`);
+        assert.ok(tool.title && tool.annotations, tool.name);
+    }
+    const tools = listing.map((tool) => tool.name).sort();
     assert.deepEqual(tools, [
-        "cancel_generation", "create_story", "delete_asset", "draft_short", "draft_story_script", "draft_story_shots",
-        "estimate_cost", "generate_image", "generate_speech", "generate_video", "get_account", "get_generation", "get_guide", "get_story",
-        "list_generations", "list_models", "list_stories", "make_story_clip", "make_story_keyframe", "make_story_sheet",
-        "make_story_voice_line", "render_story", "render_story_animatic", "render_video", "upload_audio", "upload_image", "upload_video", "use_story_clip",
+        "add_music", "cancel_generation", "create_story", "delete_asset", "draft_short", "draft_story_script", "draft_story_shots",
+        "estimate_cost", "generate_image", "generate_speech", "generate_video", "get_account", "get_generation", "get_guide", "get_story", "get_topics",
+        "list_files", "list_generations", "list_models", "list_stories", "make_story_clip", "make_story_keyframe", "make_story_sheet", "make_story_takes",
+        "make_story_voice_line", "render_story", "render_story_animatic", "render_video", "save_story_script", "update_story", "update_story_cast", "update_story_shot",
+        "upload_audio", "upload_image", "upload_video", "use_story_clip", "view_files",
     ]);
 
     // The guide names every tool, so agents hear about all of them; the REST side serves the same text without a key.
@@ -314,8 +323,8 @@ test("an agent makes media over MCP with an API key", async () => {
     const frame = (await client.callTool({ name: "upload_image", arguments: { url: "https://example.com/first.png" } }) as Structured<{ asset: { id: string; width: number } }>).structuredContent!.asset;
     assert.equal(frame.width, 1280);
 
-    const estimate = (await client.callTool({ name: "estimate_cost", arguments: { kind: "video", prompt: "the fox runs", firstFrameAssetId: frame.id, aspectRatio: "9:16" } }) as Structured<{ credits: number; request: { durationSec: number; resolution: string } }>).structuredContent!;
-    assert.deepEqual([estimate.credits, estimate.request.durationSec, estimate.request.resolution], [72, 6, "768p"]);
+    const estimate = (await client.callTool({ name: "estimate_cost", arguments: { kind: "video", prompt: "the fox runs", firstFrameAssetId: frame.id, aspectRatio: "9:16" } }) as Structured<{ credits: number; durationSec: number; resolution: string }>).structuredContent!;
+    assert.deepEqual([estimate.credits, estimate.durationSec, estimate.resolution], [72, 6, "768p"]);
 
     const video = await client.callTool({ name: "generate_video", arguments: { prompt: "the fox runs", firstFrameAssetId: frame.id, aspectRatio: "9:16", idempotencyKey: "clip-1" } }) as Structured<{ job: GenerationJob }>;
     assert.equal(video.structuredContent!.job.heldCredits, 72);
@@ -331,6 +340,7 @@ test("an agent makes media over MCP with an API key", async () => {
     const capped = await client.callTool({ name: "generate_image", arguments: { prompt: "another", count: 2 } }) as Structured<never> & { content: { text: string }[] };
     assert.equal(capped.isError, true);
     assert.equal(JSON.parse(capped.content[0].text).error.code, "API_KEY_LIMIT_REACHED");
+    assert.match(JSON.parse(capped.content[0].text).hint, /Agents & API/, "errors say what to do about them");
 
     const waiting = client.callTool({ name: "get_generation", arguments: { id: picture.id, waitSeconds: 20 } });
     await s.advance();
@@ -428,18 +438,18 @@ test("an agent creates, drafts, and makes takes for stories over MCP and REST, w
     const listed = await call<{ stories: { id: string; shotCount: number }[] }>("list_stories", { query: "fox" });
     assert.deepEqual(listed.stories.map((entry) => entry.id), [created.id]);
     assert.equal((await call<{ stories: unknown[] }>("list_stories", { query: "whale" })).stories.length, 0);
-    const read = async () => (await call<{ story: StoryRecord }>("get_story", { id: created.id })).story;
+    const read = async () => (await call<{ story: StoryView }>("get_story", { id: created.id })).story;
     assert.equal((await read()).scenes[0].shots[0].id, shotId);
 
-    const keyframe = await call<{ takeId: string; job: GenerationJob }>("make_story_keyframe", { storyId: created.id, shotId, note: "warm light", idempotencyKey: "kf-1" });
+    const keyframe = await call<{ job: GenerationJob }>("make_story_keyframe", { storyId: created.id, shotId, note: "warm light", idempotencyKey: "kf-1" });
     assert.equal(keyframe.job.kind, "image");
-    const again = await call<{ takeId: string; job: GenerationJob }>("make_story_keyframe", { storyId: created.id, shotId, note: "warm light", idempotencyKey: "kf-1" });
-    assert.deepEqual([again.takeId, again.job.id], [keyframe.takeId, keyframe.job.id], "a retry returns the same take");
+    const again = await call<{ job: GenerationJob }>("make_story_keyframe", { storyId: created.id, shotId, note: "warm light", idempotencyKey: "kf-1" });
+    assert.equal(again.job.id, keyframe.job.id, "a retry returns the same take");
     const line = await call<{ job: GenerationJob }>("make_story_voice_line", { storyId: created.id, shotId });
     assert.equal(line.job.kind, "audio");
     await settle();
     const keyed = (await read()).scenes[0].shots[0];
-    assert.equal(keyed.takes[0]!.id, keyframe.takeId);
+    assert.equal(keyed.keyframeAssetId, (await job(await s.call(`/v1/generations/${keyframe.job.id}`))).results[0]!.id);
     assert.ok(keyed.keyframeAssetId && keyed.voiceAssetId);
 
     const clip = await call<{ job: GenerationJob }>("make_story_clip", { storyId: created.id, shotId });
@@ -468,7 +478,7 @@ test("an agent creates, drafts, and makes takes for stories over MCP and REST, w
     const keyUsage = apiKeyListSchema.parse(await (await s.call("/v1/api-keys")).json()).keys.find((entry) => entry.id === key.id)!;
     assert.ok(account.apiKey.creditsUsed > 0);
     assert.equal(keyUsage.creditsUsed, account.apiKey.creditsUsed);
-    assert.equal((await read()).version, lined.version);
+    assert.equal(storyResponseSchema.parse(await (await s.call(`/v1/stories/${created.id}`)).json()).story.version, lined.version);
     const missing = await client.callTool({ name: "make_story_clip", arguments: { storyId: created.id, shotId: "sh_nope" } }) as Call<never>;
     assert.equal(JSON.parse(missing.content[0].text).error.code, "NOT_FOUND");
 
@@ -503,17 +513,16 @@ test("an agent creates, drafts, and makes takes for stories over MCP and REST, w
     assert.ok((directJson.result?.structuredContent?.draft?.shots?.length ?? 0) >= 3);
 
     // Agent creates and drafts a vertical short-drama story and starts a character sheet take over MCP.
-    const agentStory = (await call<{ story: StoryRecord }>("create_story", { idea: "CEO returns undercover to a café", targetSec: 60, stylePreset: "cinematic" })).story;
-    assert.equal(agentStory.aspect, "9:16");
-    const draftedOutline = await call<{ story: StoryRecord; credits: number }>("draft_story_script", { storyId: agentStory.id });
+    const agentStory = (await call<{ story: StoryView }>("create_story", { idea: "CEO returns undercover to a café", targetSec: 60, stylePreset: "cinematic" })).story;
+    assert.equal(agentStory.aspectRatio, "9:16");
+    const draftedOutline = await call<{ story: StoryView; credits: number }>("draft_story_script", { storyId: agentStory.id });
     assert.ok(draftedOutline.story.scenes.length >= 1 && draftedOutline.story.cast.length >= 1);
-    const draftedShots = await call<{ story: StoryRecord; credits: number }>("draft_story_shots", { storyId: agentStory.id, sceneId: draftedOutline.story.scenes[0]!.id, videoModelId: "minimax-h3" });
+    const draftedShots = await call<{ story: StoryView; credits: number }>("draft_story_shots", { storyId: agentStory.id, sceneId: draftedOutline.story.scenes[0]!.id, videoModelId: "minimax-h3" });
     assert.ok(draftedShots.story.scenes[0]!.shots.length >= 1);
-    const sheetTake = await call<{ takeId: string; job: GenerationJob }>("make_story_sheet", {
+    const sheetTake = await call<{ job: GenerationJob }>("make_story_sheet", {
         storyId: agentStory.id, target: "character", targetId: draftedOutline.story.cast[0]!.id, note: "modern trench coat", idempotencyKey: "sheet-1",
     });
     assert.equal(sheetTake.job.kind, "image");
-    assert.ok(sheetTake.takeId);
     await settle();
     const afterAgentStory = await call<{ apiKey: { creditsUsed: number } }>("get_account");
     assert.ok(afterAgentStory.apiKey.creditsUsed > account.apiKey.creditsUsed);

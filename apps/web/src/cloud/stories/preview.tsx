@@ -288,7 +288,7 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
             const matched = captionCues
                 ? captionCues.filter((cue) => time >= cue.startSec && time < cue.endSec)
                 : current?.line
-                    ? [{ text: current.line, startSec: current.startSec, endSec: current.startSec + current.seconds }]
+                    ? [{ text: current.line, startSec: current.startSec, endSec: current.startSec + current.seconds, spokenSec: current.voiceSec }]
                     : [];
             const nextKey = matched.map((cue) => `${cue.startSec}:${cue.text}`).join("|");
             if (!nextKey) {

@@ -10,33 +10,36 @@ exatamente o que você quer e a entender o que o assistente está fazendo.
 
 | Grupo | Ferramentas | O que fazem |
 | --- | --- | --- |
-| Conta | `get_guide`, `get_account`, `list_models`, `estimate_cost` | O saldo (disponível e reservado), os modelos que você pode usar com durações, tamanhos e preços, e o preço de um pedido antes de começar |
+| Consultas | `get_guide`, `get_account`, `list_models`, `estimate_cost`, `get_topics` | O guia com todas as receitas, seu saldo, os modelos que você pode usar com durações, tamanhos e preços, o preço de um pedido antes de começar, e tendências e ideias de vídeos atuais |
 | Envios | `upload_image`, `upload_audio`, `upload_video` | Adicionar uma imagem (PNG, JPEG, WebP) ou música (MP3, M4A, AAC, WAV, Ogg), de até 20 MB, a partir de um link público ou do próprio arquivo; ou um MP4 (de até 200 MB e 5 minutos), como um clipe feito com código, a partir de um link público |
+| Arquivos | `list_files`, `view_files`, `add_music`, `delete_asset` | Encontrar o que você fez antes, ver imagens e quadros de vídeos, adicionar música e efeitos sonoros grátis, e excluir um arquivo que o agente fez |
 | Mídia | `generate_image`, `generate_video`, `generate_speech` | De 1 a 4 imagens; um clipe de poucos segundos, opcionalmente a partir de um primeiro quadro, do primeiro e do último, ou de imagens de referência; até 2.000 caracteres lidos em voz alta em uma das vozes |
-| Shorts | `draft_short`, `render_video` | Transformar um tema em um roteiro de 3 a 8 tomadas; juntar clipes ou imagens paradas em um MP4 com cortes, transições suaves, narrações, legendas e música que abaixa sob a voz |
-| Histórias | `create_story`, `draft_story_script`, `draft_story_shots`, `make_story_sheet`, `list_stories`, `get_story` | Criar uma história ou um episódio de série, esboçar elenco, locais e cenas, e depois as tomadas de cada cena; fazer fichas de personagens e locais |
-| Takes da história | `make_story_keyframe`, `make_story_voice_line`, `make_story_clip`, `use_story_clip`, `render_story_animatic`, `render_story` | Um quadro-chave, uma fala e um clipe por tomada, ou um vídeo seu nela; um animatic de prévia; o vídeo final |
-| Tarefas | `get_generation`, `list_generations`, `cancel_generation`, `delete_asset` | Acompanhar uma tarefa (esperando até 50 segundos por chamada), listar as recentes, parar uma, excluir um arquivo que o agente fez |
+| Shorts | `draft_short`, `render_video` | Transformar um tema em um roteiro de 3 a 8 tomadas; juntar clipes ou imagens paradas em um MP4 com cortes, transições suaves, narrações, legendas, música e efeitos sonoros |
+| Escrever histórias | `create_story`, `save_story_script`, `draft_story_script`, `draft_story_shots`, `update_story`, `update_story_cast`, `update_story_shot`, `list_stories`, `get_story` | Criar uma história ou um episódio de série, escrever elenco, locais, cenas e tomadas (ou pedir um rascunho) e mudar qualquer coisa depois: um personagem, uma fala, o visual, a música ou a ordem |
+| Takes da história | `make_story_sheet`, `make_story_takes`, `make_story_keyframe`, `make_story_voice_line`, `make_story_clip`, `use_story_clip`, `render_story_animatic`, `render_story` | Fichas de personagens e locais; todos os quadros-chave, falas ou clipes que faltam de uma vez, ou um de novo; um vídeo seu em uma tomada; um animatic de prévia; o vídeo final |
+| Tarefas | `get_generation`, `list_generations`, `cancel_generation` | Acompanhar uma tarefa (esperando até 50 segundos por chamada), listar as recentes, parar uma |
 
 As ferramentas de geração respondem na hora com uma tarefa; depois o assistente a acompanha com `get_generation` até que
 os resultados, cada um com link para baixar, fiquem prontos.
 
 ## Como os agentes montam um short
 
-1. `draft_short` transforma o seu tema em tomadas com prompts visuais, narração e durações.
-2. `generate_video` (ou `generate_image` para imagens paradas) faz cada tomada; `generate_speech` lê cada linha da
-   narração.
-3. `render_video` junta tudo em ordem com legendas no estilo que você pediu, as narrações e a música, se você enviou
-   alguma, e devolve o MP4 pronto.
+1. O agente escreve de 3 a 8 tomadas, cada uma com uma imagem, uma fala e uma legenda (ou `draft_short` faz isso), e diz o preço.
+2. `generate_image` faz as imagens paradas e `view_files` as confere; `generate_video` dá vida a elas; `generate_speech` lê cada fala.
+3. `render_video` junta tudo em ordem com as narrações, as legendas no estilo que você pediu e música de `add_music` ou
+   sua, e devolve o MP4 pronto.
 
 ## Como os agentes montam uma história ou série
 
 1. `create_story` com a ideia, o formato e a proporção (9:16, a menos que você diga outra coisa).
-2. `draft_story_script` escreve a sinopse, o elenco, os locais e as cenas; `draft_story_shots` escreve as tomadas de cada
-   cena.
-3. `make_story_sheet` desenha fichas de referência para que personagens e locais continuem consistentes.
-4. Para cada tomada: `make_story_keyframe`, `make_story_voice_line` e depois `make_story_clip`, que anima o quadro-chave.
+2. `save_story_script` salva o roteiro que o agente escreveu: elenco, locais, cenas e tomadas. É grátis. Com
+   `draft_story_script` e `draft_story_shots`, quem escreve é um modelo de texto.
+3. `make_story_sheet` desenha fichas de referência e `update_story_cast` escolhe uma, para cada personagem ficar igual em todas as tomadas.
+4. `make_story_takes` faz todos os quadros-chave que faltam, depois as falas e depois os clipes, e antes diz o preço.
 5. `render_story_animatic` para uma prévia rápida, `render_story` para o episódio pronto.
+
+Você pode pedir mudanças a qualquer momento: *mude a última fala*, *troque as duas cenas de lugar*, *aproxime mais a tomada 3*.
+As tomadas que não mudam mantêm suas imagens, vozes e clipes.
 
 Numa série, o próximo episódio é criado com `previousStoryId` apontando para o anterior, assim mantém o mesmo elenco,
 locais, proporção e estilo. Essas histórias ficam na sua conta: o app do celular as abre, e a página
@@ -65,6 +68,10 @@ como estão:
 - <UI k="cloud.agents.promptPresets.season.label" plain />
 - <UI k="cloud.agents.promptPresets.storytime.label" plain />
 - <UI k="cloud.agents.promptPresets.promo.label" plain />
+
+No Claude Code e em outros assistentes que mostram prompts de MCP, o servidor também traz comandos prontos: `make_short`, `make_story`
+e `video_ideas`, além de `clip_long_video` e `edit_my_footage` com o [agente local](/docs/agents/local). No Claude Code, digite
+`/` e procure por *fantasmai*.
 
 Ou escreva o seu. Bons prompts dizem:
 

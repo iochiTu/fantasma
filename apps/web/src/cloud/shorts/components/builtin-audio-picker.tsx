@@ -3,10 +3,8 @@ import { Check, Loader2, Music, Play, Plus, Square } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import {
-    BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, ensureBuiltinAudioAsset, useAudioPreview,
-    type BuiltinAudioId, type BuiltinBgmId, type BuiltinSfxId,
-} from "../audio-library";
+import { BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, type BuiltinAudioId, type BuiltinBgmId, type BuiltinSfxId } from "@fantasmai/contracts";
+import { ensureBuiltinAudioAsset, useAudioPreview } from "../audio-library";
 
 type BGMKey = `cloud.shorts.audioLibrary.bgm_${BuiltinBgmId}`;
 type SFXKey = `cloud.shorts.audioLibrary.sfx_${BuiltinSfxId}`;

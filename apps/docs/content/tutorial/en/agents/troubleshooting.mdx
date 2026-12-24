@@ -13,7 +13,7 @@ When something goes wrong, the agent receives an error code and a message in you
 | `API_KEY_EXPIRED` | <UI k="errors:API_KEY_EXPIRED" plain /> | Renew the key in <UI k="cloud.agents.title" />, or create a new one. |
 | `API_KEY_LIMIT_REACHED` | <UI k="errors:API_KEY_LIMIT_REACHED" plain /> | Raise the key's cap, or give the agent another key. |
 | `INSUFFICIENT_CREDITS` | <UI k="errors:INSUFFICIENT_CREDITS" plain /> | <UI k="cloud.billing.title" plain /> from the account menu. |
-| `RATE_LIMITED` | <UI k="errors:RATE_LIMITED" plain /> | Too many jobs at once. Agents should wait and retry; ask yours to start fewer shots at a time. |
+| `RATE_LIMITED` | <UI k="errors:RATE_LIMITED" plain /> | Too many jobs at once. The agent should wait for one and try again. For a story, it can use `make_story_takes`, which paces itself. |
 | `MODERATION_BLOCKED` | <UI k="errors:MODERATION_BLOCKED" plain /> | Rephrase the request, or change the reference that was flagged. |
 | `MODEL_UNAVAILABLE` | <UI k="errors:MODEL_UNAVAILABLE" plain /> | Ask the agent to call `list_models` and pick another model. |
 | `PROVIDER_FAILED` | <UI k="errors:PROVIDER_FAILED" plain /> | Try again; the credits held for it are back in your balance. |

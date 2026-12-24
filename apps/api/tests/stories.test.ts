@@ -620,7 +620,7 @@ test("voice lines and the animatic: each shot's line read aloud, then keyframes 
         { assetId: two.keyframeAssetId, durationSec: two.durationSec, motion: "zoom_in" },
     ]);
     assert.equal(request?.clips.length, 2, `${plan.skipped} shots without keyframes are left out`);
-    assert.deepEqual(request?.captions, [{ text: "La noche cae. ¡Mira!", startSec: 0, endSec: one.durationSec }]);
+    assert.deepEqual(request?.captions, [{ text: "La noche cae. ¡Mira!", startSec: 0, endSec: one.durationSec, spokenSec: 1.3 }]);
     assert.equal(request?.aspectRatio, ready.aspect);
 
     await s.advance();
@@ -947,7 +947,7 @@ test("story render plans: a clip plays at its own length", () => {
     ] }];
     const plan = storyRenderPlan({ title: "Fox", idea: "", aspect: "16:9", scenes })!;
     assert.deepEqual(plan.request.clips, [{ assetId: "c1", voiceAssetId: "v1" }, { assetId: "k2", durationSec: 6, motion: "zoom_in" }]);
-    assert.deepEqual(plan.request.captions, [{ text: "Look", startSec: 0, endSec: 6.04 }, { text: "Still", startSec: 6.04, endSec: 12.04 }]);
+    assert.deepEqual(plan.request.captions, [{ text: "Look", startSec: 0, endSec: 6.04, spokenSec: 9 }, { text: "Still", startSec: 6.04, endSec: 12.04 }]);
     assert.deepEqual([plan.durationSec, plan.clips, plan.voiced], [12, 1, 1]);
     assert.deepEqual(animaticPlan({ title: "Fox", idea: "", aspect: "16:9", scenes })!.request.clips[0], { assetId: "k1", durationSec: 9.3, motion: "zoom_in", voiceAssetId: "v1" });
     const prompt = clipPrompt({ style: { preset: "anime", palette: "", lighting: "", lens: "", negative: "fog", refAssetIds: [] }, cast: [], locations: [] } as unknown as StoryRecord,
@@ -969,7 +969,7 @@ test("animatic plans: a line that runs over the shot holds the keyframe longer",
         { assetId: "k1", durationSec: 5.5, motion: "zoom_in", voiceAssetId: "v1" },
         { assetId: "k3", durationSec: 4, motion: "zoom_in", voiceAssetId: "v3" },
     ]);
-    assert.deepEqual(plan.request.captions, [{ text: "Long line", startSec: 0, endSec: 5.5 }, { text: "Hi Hey", startSec: 5.5, endSec: 9.5 }]);
+    assert.deepEqual(plan.request.captions, [{ text: "Long line", startSec: 0, endSec: 5.5, spokenSec: 5.2 }, { text: "Hi Hey", startSec: 5.5, endSec: 9.5 }]);
     assert.deepEqual([plan.durationSec, plan.credits, plan.skipped, plan.voiced, plan.request.title], [9.5, 1, 1, 2, "A fox"]);
     assert.equal(shotVoiceLine({ dialogue: "Wait" }), "Wait");
     assert.equal(shotVoiceLine({ voiceover: "  ", dialogue: "旁白：你好" }), "你好");

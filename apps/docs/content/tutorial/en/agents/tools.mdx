@@ -10,31 +10,36 @@ exactly what you want and understand what the assistant is doing.
 
 | Group | Tools | What they do |
 | --- | --- | --- |
-| Account | `get_guide`, `get_account`, `list_models`, `estimate_cost` | Balance (available and held), the models you can use with their lengths, sizes and prices, and the price of a request before it starts |
+| Finding out | `get_guide`, `get_account`, `list_models`, `estimate_cost`, `get_topics` | The guide with every recipe, your balance, the models you can use with their lengths, sizes and prices, the price of a request before it starts, and current trends and video ideas |
 | Uploads | `upload_image`, `upload_audio`, `upload_video` | Add a picture (PNG, JPEG, WebP) or music (MP3, M4A, AAC, WAV, Ogg), up to 20 MB, from a public link or the file itself; or an MP4 (up to 200 MB and 5 minutes), such as a clip made with code, from a public link |
+| Files | `list_files`, `view_files`, `add_music`, `delete_asset` | Find what you made earlier, look at pictures and stills of videos, add free music and sound effects, and delete a file the agent made |
 | Media | `generate_image`, `generate_video`, `generate_speech` | 1–4 images; one clip of a few seconds, optionally from a first frame, first and last frames, or reference images; up to 2,000 characters read aloud in one of the voices |
-| Shorts | `draft_short`, `render_video` | Turn a topic into a 3–8 shot script; join clips or stills into one MP4 with trims, crossfades, voiceovers, captions and a ducked music bed |
-| Stories | `create_story`, `draft_story_script`, `draft_story_shots`, `make_story_sheet`, `list_stories`, `get_story` | Create a story or series episode, draft its cast, locations and scenes, then each scene's shots; make character and location sheets |
-| Story takes | `make_story_keyframe`, `make_story_voice_line`, `make_story_clip`, `use_story_clip`, `render_story_animatic`, `render_story` | A keyframe, voice line and clip per shot, or a video of your own in it; a preview animatic; the finished video |
-| Jobs | `get_generation`, `list_generations`, `cancel_generation`, `delete_asset` | Follow a job (waiting up to 50 seconds per call), list recent ones, stop one, delete a file the agent made |
+| Shorts | `draft_short`, `render_video` | Turn a topic into a 3–8 shot script; join clips or stills into one MP4 with trims, crossfades, voiceovers, captions, music and sound effects |
+| Writing stories | `create_story`, `save_story_script`, `draft_story_script`, `draft_story_shots`, `update_story`, `update_story_cast`, `update_story_shot`, `list_stories`, `get_story` | Create a story or series episode, write its cast, places, scenes and shots (or have them drafted), and change any of it later: a character, a line, the look, the music or the order |
+| Story takes | `make_story_sheet`, `make_story_takes`, `make_story_keyframe`, `make_story_voice_line`, `make_story_clip`, `use_story_clip`, `render_story_animatic`, `render_story` | Character and place sheets; all missing keyframes, voice lines or clips at once, or one again; a video of your own in a shot; a preview animatic; the finished video |
+| Jobs | `get_generation`, `list_generations`, `cancel_generation` | Follow a job (waiting up to 50 seconds per call), list recent ones, stop one |
 
 Generation tools return at once with a job; the assistant then follows it with `get_generation` until the results,
 each with a download link, are ready.
 
 ## How agents build a short
 
-1. `draft_short` turns your topic into shots with visual prompts, narration and lengths.
-2. `generate_video` (or `generate_image` for stills) makes each shot; `generate_speech` reads each narration line.
-3. `render_video` joins them in order with captions in the style you asked for, the voiceovers, and music if you
-   uploaded some, and returns the finished MP4.
+1. The agent writes 3–8 shots with a picture, a line and a caption each (or `draft_short` does), and tells you the price.
+2. `generate_image` makes the stills and `view_files` checks them; `generate_video` brings them to life; `generate_speech` reads each line.
+3. `render_video` joins them in order with the voiceovers, captions in the style you asked for, and music from
+   `add_music` or your own, and returns the finished MP4.
 
 ## How agents build a story or series
 
 1. `create_story` with the idea, the format and the aspect ratio (9:16 unless you say otherwise).
-2. `draft_story_script` writes the logline, cast, locations and scenes; `draft_story_shots` writes each scene's shots.
-3. `make_story_sheet` draws reference sheets so characters and places stay consistent.
-4. Per shot: `make_story_keyframe`, `make_story_voice_line`, then `make_story_clip`, which animates the keyframe.
+2. `save_story_script` saves the script the agent wrote: cast, places, scenes and shots. This is free. `draft_story_script`
+   and `draft_story_shots` have a text model write it instead.
+3. `make_story_sheet` draws reference sheets, and `update_story_cast` picks one, so each character looks the same in every shot.
+4. `make_story_takes` makes all missing keyframes, then the voice lines, then the clips, and says the price first.
 5. `render_story_animatic` for a quick preview, `render_story` for the finished episode.
+
+You can ask for changes at any point: *change the last line*, *swap the two scenes*, *make shot 3 closer*. Shots that
+don't change keep their pictures, voices and clips.
 
 For a series, the next episode is created with `previousStoryId` set to the previous one, so it keeps the same cast,
 locations, aspect ratio and style. These stories are kept in your account: the phone app opens them, and the web app's
@@ -62,6 +67,10 @@ are:
 - <UI k="cloud.agents.promptPresets.season.label" plain />
 - <UI k="cloud.agents.promptPresets.storytime.label" plain />
 - <UI k="cloud.agents.promptPresets.promo.label" plain />
+
+In Claude Code and other assistants that show MCP prompts, the server also brings ready-made commands: `make_short`, `make_story`
+and `video_ideas`, plus `clip_long_video` and `edit_my_footage` with the [local agent](/docs/agents/local). In Claude Code, type
+`/` and look for *fantasmai*.
 
 Or write your own. Good prompts say:
 

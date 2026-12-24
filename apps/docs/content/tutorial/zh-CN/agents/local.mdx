@@ -15,6 +15,7 @@ description: 让 Claude Code、Codex、Claude Desktop 或 Cursor 在你的电脑
 | 把说的话写成带时间的文字 | `transcribe_media`, `read_transcript` |
 | 把长视频变成带字幕的短片段 | `make_clips` |
 | 用代码绘制片段，或合成渲染好的序列帧 | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
+| 添加免费的音乐和音效，把某一帧或某个页面保存为封面 | `add_local_music`, `save_local_image` |
 | 制作视频：剪裁、字幕、字幕文件、配音、音乐、交叉叠化 | `render_local_video`, `get_local_job`, `cancel_local_job` |
 | 使用账户里的 AI 素材（需要密钥） | `save_to_computer`, `render_local_story`, `upload_local_file` |
 | 了解 Fantasmai 的全部功能 | `get_guide` |
@@ -66,7 +67,7 @@ node "$HOME/Downloads/fantasmai-local.mjs" setup --api-url https://YOUR_API_HOST
 | Remotion、HyperFrames 或 Manim 输出的视频 | `add_local_files` |
 
 - **叠加在其他片段上的标题：** 智能体制作透明背景的片段，再通过 `render_local_video` 的 `overlays` 叠加。使用其他工具时，请输出 WebM（带透明通道的 VP9）。
-- **用在故事里：** `render_local_story` 可以在指定镜头播放本地片段。想在手机和网页应用中也看到，智能体会上传 MP4 并调用 `use_story_clip`。你也可以在故事页面打开一个镜头，点击<UI k="cloud.stories.shot.ownClip" />。
+- **用在故事里：** `render_local_story` 可以在指定镜头播放本地片段，也可以把它们放在故事前后，作为片头和片尾。想在手机和网页应用中也看到，智能体会上传 MP4 并调用 `use_story_clip`。你也可以在故事页面打开一个镜头，点击<UI k="cloud.stories.shot.ownClip" />。
 - **费用：** 绘制和合成免费。新的 AI 片段，以及账户中超出免费额度的文件，会消耗积分。
 - **限制：** 用代码制作的片段本身没有声音，智能体会在合成时添加配音和音乐。Blender、Remotion 等工具需要自行安装，并遵守各自的许可协议。
 - **安全：** 网页在单独的空白浏览器中运行，可以加载公开文件，但不能访问你电脑或网络中的其他内容。即便如此，也请只运行你或智能体编写的代码。

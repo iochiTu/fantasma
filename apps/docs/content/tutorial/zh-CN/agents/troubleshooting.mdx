@@ -13,7 +13,7 @@ description: 智能体报告的错误是什么意思，以及常见连接和渲�
 | `API_KEY_EXPIRED` | <UI k="errors:API_KEY_EXPIRED" plain /> | 在 <UI k="cloud.agents.title" /> 中为密钥续期，或新建一个。 |
 | `API_KEY_LIMIT_REACHED` | <UI k="errors:API_KEY_LIMIT_REACHED" plain /> | 提高密钥的上限，或给智能体换一个密钥。 |
 | `INSUFFICIENT_CREDITS` | <UI k="errors:INSUFFICIENT_CREDITS" plain /> | 在账号菜单中点击 <UI k="cloud.billing.title" />。 |
-| `RATE_LIMITED` | <UI k="errors:RATE_LIMITED" plain /> | 同时进行的任务太多。智能体应等待后重试；可以让它每次少开始几个镜头。 |
+| `RATE_LIMITED` | <UI k="errors:RATE_LIMITED" plain /> | 同时进行的任务太多。智能体应等一个任务完成后再试。做故事时可以用 `make_story_takes`，它会自动控制节奏。 |
 | `MODERATION_BLOCKED` | <UI k="errors:MODERATION_BLOCKED" plain /> | 换个说法，或替换被标记的参考内容。 |
 | `MODEL_UNAVAILABLE` | <UI k="errors:MODEL_UNAVAILABLE" plain /> | 让智能体调用 `list_models` 换一个模型。 |
 | `PROVIDER_FAILED` | <UI k="errors:PROVIDER_FAILED" plain /> | 再试一次；为它冻结的积分已经退回余额。 |
