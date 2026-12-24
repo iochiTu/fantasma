@@ -13,6 +13,7 @@ description: 让 Claude Code、Codex、Claude Desktop 或 Cursor 在你的电脑
 | 从网上获取视频 | `find_free_videos`, `download_media` |
 | 查看素材画面 | `view_local_media` |
 | 把说的话写成带时间的文字 | `transcribe_media`, `read_transcript` |
+| 把长视频变成带字幕的短片段 | `make_clips` |
 | 用代码绘制片段，或合成渲染好的序列帧 | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | 制作视频：剪裁、字幕、字幕文件、配音、音乐、交叉叠化 | `render_local_video`, `get_local_job`, `cancel_local_job` |
 | 使用账户里的 AI 素材（需要密钥） | `save_to_computer`, `render_local_story`, `upload_local_file` |
@@ -80,6 +81,18 @@ node "$HOME/Downloads/fantasmai-local.mjs" setup --api-url https://YOUR_API_HOST
 - **请检查结果：** 语音识别会听错人名，遇到音乐时可能写出没人说过的话。
 
 不用助手时，可在网页应用中打开 <UI k="cloud.transcripts.title" /> 并选择视频。你可以在那里逐句修改、复制文字，或保存为字幕。
+
+## 把长视频变成短片段
+
+例如这样说：*用我“视频”文件夹里的播客做五个竖屏片段。* 智能体会把视频转成文字并阅读，挑出单独看也能明白的时刻，再把每一个做成带字幕的 9:16 视频。
+
+- **免费且私密：** 由你的电脑处理，视频不会上传。助手会读取文字，并查看几张静态画面。
+- **干净的剪切：** 片段从完整的句子开始，到完整的句子结束。想要更长、更短或某个主题的片段，直接告诉智能体。
+- **画面裁剪：** 宽画面会围绕说话的人裁剪，裁剪位置在整个片段中保持不变。如果两个人坐得很远，可以要求保留完整画面。
+- **更准确的字幕：** 让智能体重新核对字幕，它会用更准确的一种再听一遍所选片段。
+- **发布前请看一遍每个片段。** 字幕可能有误，截取得太短也可能让人误解说话者的意思。
+
+不用助手时，可在网页应用中打开 <UI k="cloud.clipping.title" /> 并添加视频。点击 <UI k="cloud.clipping.find" />，你的文本模型会只根据文字推荐片段。你也可以自己添加片段、调整开头和结尾、修改字幕，然后导出到资产。
 
 ## 须知
 

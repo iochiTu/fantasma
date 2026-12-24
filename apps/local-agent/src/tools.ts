@@ -3,7 +3,7 @@ import {
     AGENT_GUIDE_TOPICS, AI_GENERATED_TAG, RENDER_LIMITS, RENDER_RESOLUTIONS, UPLOAD_VIDEO_MAX_BYTES, agentGuide, animaticPlan, aspectRatioSchema, renderAssetIds, renderRequestSchema, renderSize, storyRenderPlan, storyShots,
     type AgentGuideMode, type CaptionCue, type RenderRequest,
 } from "@fantasmai/contracts";
-import { SPEECH_LANGUAGES, SPEECH_QUALITIES, isSpeechLanguage, modelBytes, shortClock, toPlainText, toSrt } from "@fantasmai/transcribe";
+import { SPEECH_LANGUAGES, SPEECH_QUALITIES, hearAround, heardInside, isSpeechLanguage, modelBytes, shortClock, toPlainText, toSrt } from "@fantasmai/transcribe";
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z, type ZodRawShape } from "zod";
 import { runInBrowser } from "./browser";
@@ -15,6 +15,7 @@ import { findFreeVideos } from "./free-videos";
 import type { RenderOverlay } from "@fantasmai/story-render";
 import type { LocalJob, LocalJobs } from "./jobs";
 import { UserError, describe, type Library, type LocalMedia } from "./library";
+import { clipRequest, makeClipsInput, planClips } from "./make-clips";
 import { localRenderInput, planCredits, planLocalRender, planMediaIds } from "./plan";
 import { transcribeMedia, type SpeechPage } from "./speech";
 import { parseSubtitles } from "./subtitles";
@@ -86,7 +87,7 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
         return item;
     };
 
-    const render = (request: RenderRequest, files: LocalMedia[], details: { title: string; ai: boolean; used: LocalMedia[]; overlays?: RenderOverlay[] }) =>
+    const render = (request: RenderRequest, files: LocalMedia[], details: { title: string; ai: boolean; used: LocalMedia[]; overlays?: RenderOverlay[]; cropX?: number }) =>
         async (signal: AbortSignal, onProgress: (progress: number) => void): Promise<Record<string, unknown>> => {
             // "music" and "voice" ids may repeat clips': each file is sent once.
             const unique = [...new Map(files.map((file) => [file.id, file])).values()];
@@ -94,7 +95,7 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
             try {
                 const done = await runInBrowser({
                     page, signal, outputPath: temporary, paths: new Map(unique.map((file) => [file.id, file.path])),
-                    job: { type: "render", request, overlays: details.overlays, files: unique.map((file) => ({ id: file.id, contentType: file.contentType, kind: file.kind as "video" | "image" | "audio" })), comment: details.ai ? AI_GENERATED_TAG : null },
+                    job: { type: "render", request, overlays: details.overlays, cropX: details.cropX, files: unique.map((file) => ({ id: file.id, contentType: file.contentType, kind: file.kind as "video" | "image" | "audio" })), comment: details.ai ? AI_GENERATED_TAG : null },
                     onEvent: (event) => { if (event.type === "progress") onProgress(event.progress); },
                 });
                 const path = await library.freePath(library.videos, details.title || "Fantasmai video", "mp4");
@@ -307,6 +308,35 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
             const media = [...renderAssetIds(plan.request), ...plan.overlays.map((overlay) => overlay.assetId)].map((id) => files.get(id)!);
             const job = jobs.start("render", input.title ?? "Fantasmai video", render(plan.request, media, { title: input.title ?? "", ai: plan.ai, used: plan.used, overlays: plan.overlays }));
             return ok({ job: await jobs.get(job.id, wait ?? 25), plannedDurationSec: plan.durationSec, ...(plan.warnings.length ? { warnings: plan.warnings } : {}) });
+        });
+
+    tool("make_clips", "Turn a long video into clips", "Makes short captioned videos out of the best moments of ONE long local video (a talk, podcast, interview, stream or lesson), each saved as its own MP4 on this computer. First transcribe_media, then read_transcript and choose the moments yourself: each opens with a hook, holds one complete thought and ends on its payoff, usually 20-60 s. Cuts land on whole sentences, a wide picture is cropped to 9:16 around the speaker, and the words appear on screen as they are said. Free, and nothing is uploaded. Returns one job; its result lists every clip. To join parts of several videos, or add music or titles, use render_local_video.",
+        { ...makeClipsInput, waitSeconds }, writes, async ({ waitSeconds: wait, ...input }) => {
+            const item = await library.get(input.media), text = await library.get(input.transcript);
+            if (text.kind !== "subtitles") throw new UserError(`"${text.name}" isn't a transcript. Call transcribe_media with the video first.`);
+            const sentences = parseSubtitles(await readFile(text.path, "utf8"));
+            const { clips, warnings } = planClips(input, item, sentences);
+            const ai = input.hasAiMedia || item.ai === true;
+            const job = jobs.start("render", `${clips.length} clip${clips.length === 1 ? "" : "s"} from ${item.name}`, async (signal, onProgress) => {
+                const made: Record<string, unknown>[] = [];
+                for (const [index, clip] of clips.entries()) {
+                    const progress = (from: number, to: number) => (share: number) => onProgress((index + from + (to - from) * share) / clips.length);
+                    const listen = input.recheckCaptions && input.captions !== false && item.hasSound !== false;
+                    try {
+                        const heard = listen ? (await transcribeMedia({ speech, folder: library.speech, item, job: { quality: "accurate", ...hearAround(clip, item.durationSec) }, signal, onProgress: progress(0, 0.5) })).sentences : [];
+                        const better = heardInside(heard, clip, sentences, item.durationSec);
+                        if (better && !input.exactTimes) Object.assign(clip, better.range);
+                        const result = await render(clipRequest(input, item, clip, better?.sentences ?? sentences), [item], { title: clip.title, ai, used: [item], cropX: clip.cropX })(signal, progress(listen ? 0.5 : 0, 1));
+                        made.push({ title: clip.title, startSec: clip.startSec, endSec: clip.endSec, ...result });
+                    } catch (error) {
+                        if (signal.aborted || !made.length) throw error;
+                        // The clips already made are kept and named.
+                        return { clips: made, failed: { clip: index + 1, title: clip.title, error: error instanceof Error ? error.message : String(error) }, notMade: clips.length - made.length };
+                    }
+                }
+                return { clips: made };
+            });
+            return ok({ job: await jobs.get(job.id, wait ?? 25), ...(warnings.length ? { warnings } : {}) });
         });
 
     tool("get_local_job", "Follow a local job", `A download's or render's status, progress and result. With waitSeconds (up to ${MAX_WAIT_SEC}) it waits for it to finish first; call again while it is still running.`,

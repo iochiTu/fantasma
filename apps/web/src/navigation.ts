@@ -1,4 +1,4 @@
-import { Captions, Clapperboard, FileText, Film, Images, Maximize2, MessageSquare } from "lucide-react";
+import { Captions, Clapperboard, FileText, Film, Images, Maximize2, MessageSquare, Scissors } from "lucide-react";
 import { cloudEnabled } from "./cloud/config";
 
 export const navigationTools = [
@@ -14,6 +14,12 @@ export const navigationTools = [
         labelKey: "cloud.stories.title",
         icon: Clapperboard,
     }] as const : []),
+    {
+        slug: "clipping",
+        label: "Clipping",
+        labelKey: "cloud.clipping.title",
+        icon: Scissors,
+    },
     {
         slug: "transcripts",
         label: "Transcripts",

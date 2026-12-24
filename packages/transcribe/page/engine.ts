@@ -104,9 +104,14 @@ async function writePiece(recognizer: Recognizer, pcm: Float32Array<ArrayBuffer>
         return [...await writePiece(recognizer, pcm.slice(0, cut), language, depth + 1), ...shifted(await writePiece(recognizer, pcm.slice(cut), language, depth + 1), cut / RATE)];
     }
     for (const [index, segment] of segments.entries()) segments[index] = trimPause(pcm, segment);
-    const end = Math.round((segments.at(-1)?.endSec ?? 0) * RATE);
-    if (segments.length && depth < 2 && pcm.length - end > 3 * RATE && loudness(pcm.subarray(end)) > loudness(pcm.subarray(0, end)) * 0.4) {
-        segments.push(...shifted(await writePiece(recognizer, pcm.slice(end), language, depth + 1), end / RATE));
+    const last = segments.at(-1), end = Math.round((last?.endSec ?? 0) * RATE), left = (pcm.length - end) / RATE;
+    if (last && depth < 2 && left > 1 && loudness(pcm.subarray(end)) > loudness(pcm.subarray(0, end)) * 0.4) {
+        if (left > 3) segments.push(...shifted(await writePiece(recognizer, pcm.slice(end), language, depth + 1), end / RATE));
+        else if (segments.length > 1) {
+            // So little sound alone is often misheard: its last sentence is heard again with it.
+            const from = Math.round(last.startSec * RATE), again = shifted(await writePiece(recognizer, pcm.slice(from), language, depth + 1), from / RATE);
+            if (again.map(({ text }) => text).join("").length > last.text.length) segments.splice(-1, 1, ...again);
+        }
     }
     return segments;
 }

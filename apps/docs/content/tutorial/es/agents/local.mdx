@@ -13,6 +13,7 @@ El agente local es un pequeño programa que tu asistente inicia en tu equipo. Us
 | Conseguir videos de internet | `find_free_videos`, `download_media` |
 | Ver el material | `view_local_media` |
 | Escribir lo que se dice, con tiempos | `transcribe_media`, `read_transcript` |
+| Convertir un video largo en clips cortos con subtítulos | `make_clips` |
 | Dibujar clips con código o unir fotogramas renderizados | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | Crear el video: recortes, subtítulos, archivos de subtítulos, voces, música y fundidos | `render_local_video`, `get_local_job`, `cancel_local_job` |
 | Usar contenido de IA de tu cuenta (necesita una clave) | `save_to_computer`, `render_local_story`, `upload_local_file` |
@@ -80,6 +81,18 @@ Pide, por ejemplo: *Transcribe la entrevista de mi carpeta Videos y dime sus tre
 - **Revisa el resultado:** el reconocimiento de voz se equivoca con los nombres y puede inventar palabras cuando hay música.
 
 Sin asistente, abre <UI k="cloud.transcripts.title" /> en la web y elige un video. Allí puedes corregir cada frase, copiar el texto o guardarlo como subtítulos.
+
+## Convierte un video largo en clips cortos
+
+Pide, por ejemplo: *Haz cinco clips verticales con el pódcast de mi carpeta Videos.* El agente transcribe el video, lee el texto, elige los momentos que se entienden solos y convierte cada uno en un video 9:16 con subtítulos.
+
+- **Es gratis y privado:** tu computadora hace el trabajo y el video no se sube. El asistente lee el texto y ve algunos fotogramas.
+- **Cortes limpios:** los clips empiezan y terminan en frases completas. Dile al agente si los quieres más largos, más cortos o sobre un tema.
+- **Encuadre:** una imagen ancha se recorta alrededor de quien habla, y el recorte no se mueve durante el clip. Si hay dos personas muy separadas, pide la imagen completa.
+- **Mejores subtítulos:** pide al agente que revise los subtítulos y volverá a escuchar los clips elegidos con el nivel más preciso.
+- **Mira cada clip antes de publicarlo.** Los subtítulos pueden tener errores, y un corte breve puede cambiar lo que alguien parece decir.
+
+Sin asistente, abre <UI k="cloud.clipping.title" /> en la web y añade un video. <UI k="cloud.clipping.find" /> sugiere clips con tu modelo de texto, que solo lee el texto. También puedes añadir clips tú mismo, mover su inicio y su final, corregir los subtítulos y exportarlos a tus recursos.
 
 ## Conviene saber
 

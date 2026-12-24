@@ -59,9 +59,10 @@ const libraryFiles: RenderFiles = { open: (assetId, signal) => readFile(assetId,
 /** Renders a video in this browser (`renderMedia`), from the Library's files unless told otherwise. */
 export async function renderInBrowser(
     request: RenderRequest,
-    { signal, onProgress, files = libraryFiles }: { signal: AbortSignal; onProgress?: (state: BrowserRenderProgress) => void; files?: RenderFiles },
+    { signal, onProgress, files = libraryFiles, ...options }: { signal: AbortSignal; onProgress?: (state: BrowserRenderProgress) => void; files?: RenderFiles } & Pick<RenderMediaOptions, "comment" | "cropX">,
 ): Promise<BrowserRenderResult> {
     const result = await renderMedia(request, {
+        ...options,
         ...files,
         createWorker: () => new RenderWorker(),
         output: "buffer",

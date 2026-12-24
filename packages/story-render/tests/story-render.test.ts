@@ -69,6 +69,10 @@ test("render schedule computes clip timings, crossfade overlaps, alpha layers, K
     const zoomed = fitRect(1024, 1024, 1280, 720, 1.1);
     assert.ok(Math.abs(zoomed.x - 244) < 1e-9 && Math.abs(zoomed.y + 36) < 1e-9 && Math.abs(zoomed.width - 792) < 1e-9 && Math.abs(zoomed.height - 792) < 1e-9);
 
+    // A wide picture filling a tall frame: the middle, its left edge or its right one.
+    assert.deepEqual([undefined, 0, 1].map((cropX) => Math.round(fitRect(1920, 1080, 720, 1280, 1, "fill", cropX).x) + 0), [-778, 0, -1556]);
+    assert.equal(fitRect(1080, 1920, 1280, 720, 1, "fit", 0).x, 437.5);
+
     // Video sample timestamps for clip1 stay monotonic across [0..3) at 30fps -> 90 frames from 1.000s to 3.967s
     const stamps = segmentSampleTimestamps(schedule, 0);
     assert.equal(stamps.length, 90);

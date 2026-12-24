@@ -1,6 +1,6 @@
 # Clipping: long videos into short clips
 
-**Draft of 2026-12-23. Part 0 (the test) is done: go ahead, with the changes under "Part 0 result". Nothing is built.**
+**Draft of 2026-12-23. Part 0 (the test) is done: go ahead, with the changes under "Part 0 result". Transcripts, clip finding and export are built (see "Built first" under it).**
 
 A new section beside Shorts and Stories. The user adds a long video (podcast, interview, stream, lesson), and gets short vertical
 clips with captions, framed on whoever is speaking. An agent can do every step the user can.
@@ -188,6 +188,12 @@ Each part is its own pull request and useful by itself. API, web, phone and docs
 **Built first, from part 1 (2026-12-23):** transcripts, sentence by sentence, useful by themselves. The web app has a Transcripts page, the local agent has
 `transcribe_media` and `read_transcript`, and both share `packages/transcribe`. Still to do in part 1: word times, moments, clips, projects in the account, and the paid
 option for phones. The hidden page for speech is isolated on its own, so several cores work without touching the sign-in pop-ups.
+
+**Built next (2026-12-24):** finding moments and exporting clips. The web app has a Clipping page (suggestions from the text model, sentence-by-sentence cuts, one crop position for each clip, captions, export) and the
+local agent has `make_clips`; both share `packages/transcribe/src/clips.ts`. As part 0 advised, the accurate model can hear just the chosen clips again. Measured on the 66-minute talk: 4% of sentences start more than 0.3 s
+late with the fast model and 13% end more than 0.3 s early, so a cut can lose a word; hearing a clip again corrects it, while moving cuts to quiet dips made them worse. Word times
+would fix it for every clip. Projects live in the browser or on the computer, not in the
+account (decision 2 is still open), so online agents and the phone can't reach them. Still to do in part 1: word times, projects in the account with their tools, search across transcripts, and the paid option for phones.
 
 ## Part 0 result
 

@@ -19,6 +19,7 @@ import { servedFile } from "../src/content-server";
 import { downloadFile } from "../src/download";
 import { categoryQueries, readCommons } from "../src/free-videos";
 import { LocalJobs } from "../src/jobs";
+import { clipRequest, makeClipsSchema, planClips } from "../src/make-clips";
 import { Library, safeName, type LocalMedia } from "../src/library";
 import { localRenderSchema, planCredits, planLocalRender, type LocalRenderInput } from "../src/plan";
 import { createLocalServer } from "../src/server";
@@ -293,4 +294,21 @@ test("with a key, the cloud's tools are passed through and its files saved here 
     assert.match(((await offline.callTool({ name: "get_guide" })) as { content: { text: string }[] }).content[0]!.text, /API key was refused/);
     assert.throws(() => Cloud.fromEnv({ FANTASMAI_API_KEY: "k" }), /Set both/);
     assert.throws(() => Cloud.fromEnv({ FANTASMAI_API_KEY: "k", FANTASMAI_API_URL: "http://api.example.com" }), /https/);
+});
+
+test("clips land on whole sentences, crop around the speaker and carry their own captions", () => {
+    const talk = item("talk", "video", { durationSec: 60, width: 1920, height: 1080 });
+    const sentences = [{ text: "Hello there.", startSec: 0.5, endSec: 3 }, { text: "Cheap prices scare people.", startSec: 4, endSec: 9 }, { text: "They think it is bad.", startSec: 9.2, endSec: 14 }, { text: "Next topic.", startSec: 16, endSec: 20 }];
+    const input = makeClipsSchema.parse({ media: "talk", transcript: "srt", hasAiMedia: false, clips: [{ startSec: 4.6, endSec: 13.1, title: "Prices", speakerX: 0 }, { startSec: 30, endSec: 40, title: "Quiet" }] });
+    const { clips, warnings } = planClips(input, talk, sentences);
+    assert.deepEqual(clips[0], { startSec: 3.85, endSec: 14.35, title: "Prices", cropX: 0 });
+    assert.deepEqual([clips[1]!.startSec, clips[1]!.endSec, clips[1]!.cropX], [30, 40, 0.5]);
+    assert.match(warnings.join(), /Clip 2 has no sentence/);
+    const request = clipRequest(input, talk, clips[0]!, sentences);
+    assert.equal(request.aspectRatio, "9:16");
+    assert.deepEqual(request.captions?.map(({ text }) => text), ["Cheap prices scare people.", "They think it is bad."]);
+    assert.ok(!clipRequest({ ...input, captions: false }, talk, clips[0]!, sentences).captions?.length);
+    assert.equal(planClips({ ...input, exactTimes: true }, talk, sentences).clips[0]!.startSec, 4.6);
+    assert.throws(() => planClips({ ...input, clips: [{ startSec: 70, endSec: 80, title: "x" }] }, talk, sentences), /60 s long/);
+    assert.throws(() => planClips(input, item("s", "audio"), sentences), /isn't a video/);
 });

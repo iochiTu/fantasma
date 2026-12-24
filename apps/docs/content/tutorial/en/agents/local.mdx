@@ -13,6 +13,7 @@ The local agent is a small program your assistant starts on your computer. It us
 | Get videos from the internet | `find_free_videos`, `download_media` |
 | Look at the footage | `view_local_media` |
 | Write down what is said, with times | `transcribe_media`, `read_transcript` |
+| Turn a long video into short clips with captions | `make_clips` |
 | Draw clips with code, or join rendered frames | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | Make the video: trims, captions, subtitle files, voices, music, crossfades | `render_local_video`, `get_local_job`, `cancel_local_job` |
 | Use AI media from your account (needs a key) | `save_to_computer`, `render_local_story`, `upload_local_file` |
@@ -80,6 +81,18 @@ Ask, for example: *Transcribe the interview in my Videos folder and list its thr
 - **Check the result:** speech recognition mishears names, and may invent words over music.
 
 Without an assistant, open <UI k="cloud.transcripts.title" /> in the web app and choose a video. You can correct each sentence there, copy the text, or save it as subtitles.
+
+## Turn a long video into short clips
+
+Ask, for example: *Make five vertical clips from the podcast in my Videos folder.* The agent transcribes the video, reads the text, picks the moments that work on their own, and makes each one a 9:16 video with captions.
+
+- **It is free and private:** your computer does the work, and the video isn't uploaded. The assistant reads the text and sees a few still frames.
+- **Clean cuts:** clips start and end on whole sentences. Tell the agent if you want them longer, shorter or about one topic.
+- **Framing:** a wide picture is cropped around the speaker, and the crop stays still for the whole clip. When two people sit far apart, ask for the whole picture instead.
+- **Better captions:** ask the agent to recheck the captions, and it listens to the chosen clips again with the more accurate level.
+- **Watch each clip before you post it.** Captions can be wrong, and a short cut can change what someone seems to say.
+
+Without an assistant, open <UI k="cloud.clipping.title" /> in the web app and add a video. <UI k="cloud.clipping.find" /> suggests clips with your text model, which reads only the text. You can also add clips yourself, move their start and end, correct the captions and export them to your assets.
 
 ## Good to know
 
