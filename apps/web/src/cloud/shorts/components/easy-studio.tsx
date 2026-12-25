@@ -168,8 +168,10 @@ export function EasyStudio({
             setOpenPrompts({});
             return;
         }
-        // Auto-advance from Step 1 to Step 2 once a freshly drafted script populates shots.
-        if (prevShotsLenRef.current === 0 && project.shots.length > 0 && step === 1 && !busy) {
+        // Auto-advance from Step 1 to Step 2 once a freshly drafted script populates shots. They arrive while the draft is
+        // still busy, so the count from before it is kept until it's done.
+        if (busy) return;
+        if (prevShotsLenRef.current === 0 && project.shots.length > 0 && step === 1) {
             setStep(2);
         }
         prevShotsLenRef.current = project.shots.length;
