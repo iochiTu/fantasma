@@ -1145,6 +1145,213 @@
       },
       "agreement": "By continuing, you agree to the <terms>Terms of Use</terms> and confirm you have read the <privacy>Privacy Policy</privacy>."
     },
+    "landing": {
+      "pageTitle": "Fantasmai: social videos that make themselves",
+      "start": "Start free",
+      "savedIdea": "Your idea is saved. Sign in and we'll start on it:",
+      "nav": {
+        "label": "Page sections",
+        "how": "How it works",
+        "assistants": "ChatGPT & Claude",
+        "features": "Features",
+        "earn": "Earn",
+        "faq": "Questions"
+      },
+      "hero": {
+        "title": "Social videos that make themselves",
+        "subtitle": "Type one sentence. AI writes the script, makes the pictures, reads it aloud and adds captions and music. You post it, grow a following and earn from it.",
+        "ideaLabel": "What should your video be about?",
+        "placeholder": "What should your video be about?",
+        "make": "Make my video",
+        "note": "Free credits when you join. No card, no camera, no editing.",
+        "examplesLabel": "Example ideas",
+        "examples": {
+          "cat": "A cat who runs a night market",
+          "coffee": "3 coffee mistakes everyone makes",
+          "candle": "An ad for my candle shop"
+        },
+        "gallery": "Kinds of videos you can make"
+      },
+      "phones": {
+        "ad": {
+          "label": "Product ad",
+          "line": "One spray. Still there at midnight."
+        },
+        "drama": {
+          "label": "Short drama",
+          "line": "She had nine minutes to cross the city."
+        },
+        "story": {
+          "label": "Story time",
+          "line": "I walked for six days before I saw the footprints."
+        },
+        "character": {
+          "label": "Character",
+          "line": "Nobody told me humans pay to be scared."
+        },
+        "tips": {
+          "label": "Faceless tips",
+          "line": "Three rules before you drive this road."
+        }
+      },
+      "how": {
+        "title": "One sentence in. A finished video out.",
+        "intro": "There's nothing to learn and no blank page to stare at. You bring the idea, and all of this is done for you:",
+        "script": {
+          "title": "The script",
+          "body": "A hook, a story and an ending, written for you."
+        },
+        "visuals": {
+          "title": "The pictures",
+          "body": "AI images and video clips for every scene. No camera."
+        },
+        "voice": {
+          "title": "The voice",
+          "body": "A natural voiceover in the voice you pick. No microphone."
+        },
+        "captions": {
+          "title": "The captions",
+          "body": "Word by word, in time with the voice.",
+          "sample": "Watch it with the sound off"
+        },
+        "music": {
+          "title": "The music",
+          "body": "Free tracks and sound effects, mixed under the voice."
+        },
+        "post": {
+          "title": "The post",
+          "body": "A title, caption and hashtags, copied and ready to paste.",
+          "sample": "Day 1 of rating human music",
+          "tags": "#music #comedy #monster"
+        }
+      },
+      "assistants": {
+        "title": "ChatGPT and Claude plan it. Fantasmai makes it.",
+        "intro": "Connect Fantasmai to ChatGPT or Claude, two of the most powerful AI assistants in the world, and ask for a video the way you'd ask a friend. Your assistant finds the angle, writes the script and runs the job. Fantasmai turns it into a finished video.",
+        "connect": {
+          "title": "Connect once",
+          "body": "Sign in, approve, done. No code."
+        },
+        "plan": {
+          "title": "Ask for a whole week",
+          "body": "“Make me five videos about coffee” is enough to get going."
+        },
+        "control": {
+          "title": "Set the limit",
+          "body": "You decide how many credits your assistant may spend."
+        },
+        "others": "Also works with Codex, Cursor and other AI agents. Don't use any of them? Fantasmai has AI for writing, pictures, video and voice built in.",
+        "chat": {
+          "label": "Example of a chat with an AI assistant that uses Fantasmai",
+          "assistant": "Your AI assistant",
+          "user": "Make a 30-second TikTok: a fluffy monster who rates human music. Make it funny.",
+          "script": "Wrote a script with 6 scenes",
+          "visuals": "Made the pictures and clips",
+          "voice": "Recorded the voice",
+          "captions": "Added captions and music",
+          "reply": "Your video is ready. I also wrote a caption and hashtags for the post."
+        }
+      },
+      "features": {
+        "title": "Everything your channel needs",
+        "series": {
+          "title": "Series people come back for",
+          "body": "Keep the same characters, places and look in every episode, and end each one on a cliffhanger.",
+          "episode": "Episode {{number}}"
+        },
+        "clipping": {
+          "title": "Long video in, short clips out",
+          "body": "Drop in a podcast, stream or interview. AI finds the best moments and cuts them into vertical clips with captions."
+        },
+        "hooks": {
+          "title": "Three openings to test",
+          "body": "Get three versions of the first seconds and post the one that stops the scroll.",
+          "one": "Everyone drinks coffee wrong.",
+          "two": "What if your coffee is lying to you?",
+          "three": "I quit coffee for 30 days."
+        },
+        "dubbing": {
+          "title": "One video, {{count}} languages",
+          "body": "Translate and re-voice a finished video for a new audience."
+        },
+        "studio": {
+          "title": "Full control when you want it",
+          "body": "Open the editor and change any scene, word or sound, or mix in your own footage."
+        }
+      },
+      "earn": {
+        "title": "Turn views into influence and income",
+        "intro": "Making a new video every day is the slow part of growing an account. Hand that part over and spend your time on the part that pays.",
+        "payouts": {
+          "title": "Platform payouts",
+          "body": "TikTok and YouTube share money with creators who qualify. Keep posting without burning out."
+        },
+        "brands": {
+          "title": "Brand deals",
+          "body": "Pick a topic, build a following around it, and brands pay to reach them."
+        },
+        "products": {
+          "title": "Your own products",
+          "body": "Turn one product into a stack of ads, each with a different opening."
+        },
+        "clients": {
+          "title": "Paying clients",
+          "body": "Shops, estate agents and podcasters need videos every week. Make theirs and charge for it."
+        },
+        "note": "Fantasmai makes the videos. What you earn depends on your content, your audience and each platform's rules, so we can't promise views or income."
+      },
+      "price": {
+        "title": "Start free. Pay for what you make.",
+        "free": {
+          "title": "Free credits to start",
+          "body": "Join with your email and try it before you spend anything."
+        },
+        "packs": {
+          "title": "No subscription",
+          "body": "Buy credits once, when you need them. You see the cost before anything starts."
+        },
+        "refund": {
+          "title": "Failed? Credits back.",
+          "body": "If a generation fails or you stop it, its credits come back automatically."
+        },
+        "ownKeys": "Have API keys from an AI provider? Use Fantasmai with them, without an account or credits."
+      },
+      "faq": {
+        "title": "Good questions",
+        "edit": {
+          "question": "Do I need to know how to edit video?",
+          "answer": "No. You type an idea, look over the script and press a button. If you like editing, the full studio is there too."
+        },
+        "face": {
+          "question": "Do I have to show my face or use my voice?",
+          "answer": "No. AI makes the pictures and reads the script in the voice you pick. You can add your own videos if you want to."
+        },
+        "post": {
+          "question": "Does it post for me?",
+          "answer": "It takes you to the last tap. Fantasmai writes the caption and hashtags, copies them and opens the upload page of TikTok, YouTube, Instagram or X. You press post, so nothing goes out without you."
+        },
+        "assistant": {
+          "question": "How does it work with ChatGPT and Claude?",
+          "answer": "Add Fantasmai as a custom connector in ChatGPT or Claude, sign in and approve it. Then ask for a video in the chat. Some of their plans don't include custom connectors. Fantasmai also works on its own."
+        },
+        "money": {
+          "question": "Can I really make money with this?",
+          "answer": "People earn on social media from platform payouts, brand deals, their own products and client work, and all of that takes a steady supply of videos. Fantasmai gives you the videos. What you earn depends on your content and your audience, and nobody can promise it."
+        },
+        "own": {
+          "question": "Are the videos mine?",
+          "answer": "Yes. As between you and us, you own what Fantasmai makes for you, as far as the law allows. Platforms may ask you to label AI-made videos, and Fantasmai can add that note to your post."
+        }
+      },
+      "final": {
+        "title": "Your next video is one sentence away"
+      },
+      "footer": {
+        "terms": "Terms of Use",
+        "privacy": "Privacy Policy",
+        "trademarks": "ChatGPT and Codex are trademarks of OpenAI, and Claude is a trademark of Anthropic. Cursor, TikTok, YouTube, Instagram and X are trademarks of their owners. Fantasmai isn't affiliated with or endorsed by any of them. The videos on this page are illustrations."
+      }
+    },
     "account": {
       "menu": "Account",
       "signedInAs": "Signed in as",
