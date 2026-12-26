@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { SHORT_LIMITS } from "@fantasmai/contracts";
+import { SHORT_LIMITS, agentGuide } from "@fantasmai/contracts";
+import { DEMOS } from "../src/cloud/landing/demo";
 import { cleanIdea, ideaPath, ideaProject, openPendingIdea, pendingIdea, setPendingIdea } from "../src/cloud/landing/idea";
 import { projectShots } from "../src/cloud/shorts/script";
 import { makeShortProject } from "../src/cloud/shorts/store";
@@ -48,4 +49,12 @@ test("an idea is used once, and never pulls someone away from the page they open
     setPendingIdea("An ad for my candle shop");
     await openPendingIdea("cloud");
     assert.equal(pendingIdea(), "");
+});
+
+test("the landing page's assistant examples name tools that exist, and only local ones for files on the user's computer", () => {
+    for (const { id, tools } of DEMOS) {
+        assert.equal(tools.length, 4, `${id} has a text for four steps`);
+        const guide = agentGuide("overview", id === "clips" ? "local" : "hosted");
+        for (const tool of tools) assert.match(guide, new RegExp(`\\b${tool}\\b`), `${id}: ${tool}`);
+    }
 });

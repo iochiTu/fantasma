@@ -1,15 +1,22 @@
-/* The page people see before they sign in (landing.tsx). Ink and sun come from the sky painting it opens with. */
+/* The page people see before they sign in (landing.tsx): near-black studio surfaces, amber for what you press, mint for done. */
 .landing {
-    --ink: #0b1226;
-    --sun: #ffa463;
-    --sun-hover: #ffb680;
-    --sun-text: #c2510a;
+    --ink: #070a12;
+    --ink-elevated: #0e1320;
+    --sun: #f5a642;
+    --sun-hover: #ffba5e;
+    --sun-text: #b85609;
+    --mint: #34d399;
+    --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Songti SC", "Hiragino Mincho ProN", serif;
     font-size: 1rem;
     line-height: 1.6;
 }
 
 .dark .landing {
-    --sun-text: #ffa463;
+    --sun-text: #f5b254;
+}
+
+.landing-display {
+    font-family: var(--font-display);
 }
 
 /* Japanese and Chinese have no spaces, so headlines would break inside words: break at punctuation, and in Japanese
@@ -25,6 +32,27 @@
     }
 }
 
+/* Faint grid behind the assistant example. */
+.landing-grid {
+    background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse 90% 80% at 50% 45%, black 20%, transparent 100%);
+}
+
+/* The hero reels and the example's steps rise into place. Text that says what the page is about never waits for this. */
+.landing-rise {
+    animation: landing-rise 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes landing-rise {
+    from {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+}
+
 .landing-word {
     display: inline-block;
     transition: scale 120ms ease-out;
@@ -32,17 +60,17 @@
 
 /* Outlined like the captions the app burns into videos. */
 .landing-caption {
-    -webkit-text-stroke: 0.22em #101010;
+    -webkit-text-stroke: 0.22em #0d0d10;
     paint-order: stroke fill;
 }
 
 .landing-drift {
-    animation: landing-drift 14s ease-in-out infinite alternate;
+    animation: landing-drift 15s ease-in-out infinite alternate;
 }
 
 @keyframes landing-drift {
     from { transform: scale(1.02); }
-    to { transform: scale(1.16) translateY(-2%); }
+    to { transform: scale(1.13) translateY(-1.8%); }
 }
 
 .landing-wave > span {
@@ -51,7 +79,7 @@
 }
 
 @keyframes landing-wave {
-    from { transform: scaleY(0.45); }
+    from { transform: scaleY(0.42); }
     to { transform: scaleY(1); }
 }
 
@@ -64,6 +92,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .landing-rise,
     .landing-drift,
     .landing-wave > span {
         animation: none;

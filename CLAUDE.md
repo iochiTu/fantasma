@@ -267,7 +267,8 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   (`LandingThenSignIn` in `sign-in.tsx`); every other address goes straight to sign-in. An idea typed there waits in sessionStorage and opens as a new
   Short after sign-in (`openPendingIdea`, with `?autodraft=1` in Cloud mode), made of zooming still pictures (`ideaProject`) so that the free signup
   credits pay for it; Home's stay AI video. The page runs before the workbench starts, so it may import no stores but the theme's. Keep its claims
-  true: no invented numbers or reviews, no posting by itself (the app opens the upload page), no promised income.
+  true: no invented numbers or reviews, no posting by itself (the app opens the upload page), no promised income. The assistant examples
+  (`landing/demo.ts`) name the MCP tools really called, tested against the agent guide; clipping runs only on the user's computer.
   The workspace stays in the browser (upstream's IndexedDB), the only copy: nothing syncs to the account. Generations and
   reference uploads are temporary on the server (`keep: false`), and `models.ts` deletes each result's server copy once
   downloaded. Signing out keeps the work; another account signing in is asked to sign in as its owner or remove it

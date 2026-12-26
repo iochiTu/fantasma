@@ -1146,20 +1146,23 @@
       "agreement": "Al continuar, aceptas los <terms>Términos de uso</terms> y confirmas que has leído la <privacy>Política de privacidad</privacy>."
     },
     "landing": {
-      "pageTitle": "Fantasmai: videos para redes que se hacen solos",
+      "pageTitle": "Fantasmai: agentes de IA que hacen tus videos",
       "start": "Empieza gratis",
       "savedIdea": "Tu idea está guardada. Inicia sesión y empezamos con ella:",
       "nav": {
         "label": "Secciones de la página",
         "how": "Cómo funciona",
-        "assistants": "ChatGPT y Claude",
+        "assistants": "Agentes IA",
         "features": "Funciones",
         "earn": "Ingresos",
+        "price": "Precios",
         "faq": "Preguntas"
       },
       "hero": {
-        "title": "Videos para redes que se hacen solos",
-        "subtitle": "Escribe una frase. La IA escribe el guion, crea las imágenes, lo narra y agrega subtítulos y música. Tú lo publicas, ganas seguidores y generas ingresos.",
+        "titleAgents": "Los agentes de IA hacen los videos.",
+        "titleYou": "Tú construyes los ingresos.",
+        "subtitle": "Escribe una frase o pídeselo a ChatGPT, Claude o Codex. Fantasmai escribe el guion, crea las imágenes, añade voz, subtítulos y música, y te entrega un video vertical listo para publicar.",
+        "connect": "¿Usas ChatGPT, Claude, Codex o Cursor? Mira cómo funcionan juntos",
         "ideaLabel": "¿De qué quieres que trate tu video?",
         "placeholder": "¿De qué quieres que trate tu video?",
         "make": "Crear mi video",
@@ -1199,7 +1202,12 @@
         "intro": "No hay nada que aprender ni página en blanco que te frene. Tú pones la idea y todo esto se hace por ti:",
         "script": {
           "title": "El guion",
-          "body": "Gancho, historia y final, ya escritos."
+          "body": "Gancho, historia y final, ya escritos.",
+          "hook": "Gancho",
+          "story": "Historia",
+          "storyLine": "Así que abrí una casa embrujada.",
+          "ending": "Final",
+          "endingLine": "Primer día. Yo grité primero."
         },
         "visuals": {
           "title": "Las imágenes",
@@ -1226,30 +1234,57 @@
         }
       },
       "assistants": {
-        "title": "ChatGPT y Claude lo planean. Fantasmai lo crea.",
-        "intro": "Conecta Fantasmai con ChatGPT o Claude, dos de los asistentes de IA más potentes del mundo, y pide un video como se lo pedirías a un amigo. Tu asistente encuentra el enfoque, escribe el guion y dirige el trabajo. Fantasmai lo convierte en un video terminado.",
+        "title": "Pídele a tu asistente de IA los videos de la semana",
+        "intro": "Conecta Fantasmai una sola vez a ChatGPT, Claude, Codex o Cursor y pide lo que quieras con tus palabras. Tu asistente escribe los guiones, crea cada escena y te entrega videos 9:16 terminados.",
         "connect": {
           "title": "Conéctalo una vez",
-          "body": "Inicia sesión, aprueba y listo. Sin código."
+          "body": "Agrega el conector, inicia sesión y apruébalo. No hay que programar nada."
         },
         "plan": {
-          "title": "Pide toda una semana",
-          "body": "Con «Hazme cinco videos sobre café» ya puedes empezar."
+          "title": "Pide un video o toda una serie",
+          "body": "«Haz cinco episodios con el mismo personaje y la misma voz» basta para empezar."
         },
         "control": {
-          "title": "Pon el límite",
-          "body": "Tú decides cuántos créditos puede gastar tu asistente."
+          "title": "Tú pones el límite",
+          "body": "Dale a cada asistente un tope de créditos y desconéctalo cuando quieras."
         },
-        "others": "También funciona con Codex, Cursor y otros agentes de IA. ¿No usas ninguno? Fantasmai ya incluye IA para escribir y para crear imágenes, video y voz.",
+        "others": "Funciona con cualquier asistente compatible con MCP. ¿No usas ninguno? Escribe tu idea en Fantasmai y hace el mismo trabajo.",
+        "presetsLabel": "Ejemplos de lo que puedes pedir",
         "chat": {
-          "label": "Ejemplo de chat con un asistente de IA que usa Fantasmai",
-          "assistant": "Tu asistente de IA",
-          "user": "Haz un TikTok de 30 segundos: un monstruo peludo que califica la música humana. Que sea gracioso.",
-          "script": "Escribió un guion de 6 escenas",
-          "visuals": "Creó las imágenes y los clips",
-          "voice": "Grabó la voz",
-          "captions": "Agregó subtítulos y música",
-          "reply": "Tu video está listo. También escribí el texto y los hashtags para publicarlo."
+          "label": "Ejemplo de un asistente de IA que hace videos con Fantasmai",
+          "assistant": "Tu asistente"
+        },
+        "demos": {
+          "series": {
+            "tab": "Una serie",
+            "user": "Haz los cinco episodios de esta semana: un monstruo peludo de estudio que califica música humana. El mismo monstruo, la misma voz y con humor.",
+            "step1": "Escribió cinco guiones y te mostró el precio",
+            "step2": "Dibujó al monstruo una vez, para todos",
+            "step3": "Creó las imágenes, las voces y los clips",
+            "step4": "Renderizó cinco videos con subtítulos",
+            "reply": "Los cinco episodios están listos, cada uno con título, texto y hashtags para pegar.",
+            "where": "Funciona en ChatGPT, Claude, Codex, Cursor y otros asistentes con MCP."
+          },
+          "ad": {
+            "tab": "Un anuncio",
+            "user": "Haz tres versiones de un anuncio para nuestro perfume de ámbar, cada una con un inicio distinto.",
+            "step1": "Escribió tres inicios y te mostró el precio",
+            "step2": "Creó las tomas del producto para los tres",
+            "step3": "Grabó la voz",
+            "step4": "Renderizó tres anuncios con subtítulos",
+            "reply": "Los tres anuncios están listos. Publícalos y quédate con el inicio que mejor funcione.",
+            "where": "Funciona en ChatGPT, Claude, Codex, Cursor y otros asistentes con MCP."
+          },
+          "clips": {
+            "tab": "Clips",
+            "user": "Este es el pódcast de 45 minutos de un cliente. Corta los cuatro mejores momentos en clips verticales.",
+            "step1": "Transcribió todo lo que se dice",
+            "step2": "Lo leyó y eligió cuatro momentos",
+            "step3": "Comprobó quién habla y dónde está",
+            "step4": "Cortó cuatro clips verticales con subtítulos",
+            "reply": "Los cuatro clips están en tu computadora, cada uno con título y texto para publicar.",
+            "where": "Funciona en tu propia computadora con Claude Code, Codex, Claude Desktop o Cursor. La grabación no se sube."
+          }
         }
       },
       "features": {
@@ -1257,18 +1292,22 @@
         "series": {
           "title": "Series que hacen volver a la gente",
           "body": "Mantén los mismos personajes, lugares y estilo en cada episodio, y termina cada uno con suspenso.",
-          "episode": "Episodio {{number}}"
+          "episode": "Episodio {{number}}",
+          "locked": "Mismo elenco, mismo estilo"
         },
         "clipping": {
           "title": "Entra un video largo, salen clips cortos",
-          "body": "Sube un pódcast, un directo o una entrevista. La IA encuentra los mejores momentos y los corta en clips verticales con subtítulos."
+          "body": "Sube un pódcast, un directo o una entrevista. La IA encuentra los mejores momentos y los corta en clips verticales con subtítulos.",
+          "lineOne": "Al principio nadie nos creyó.",
+          "lineTwo": "Ahí supe que iba a funcionar."
         },
         "hooks": {
           "title": "Tres inicios para probar",
           "body": "Recibe tres versiones de los primeros segundos y publica la que detenga el scroll.",
           "one": "Todos toman mal el café.",
           "two": "¿Y si tu café te está mintiendo?",
-          "three": "Dejé el café durante 30 días."
+          "three": "Dejé el café durante 30 días.",
+          "pick": "Tu elección"
         },
         "dubbing": {
           "title": "Un video, {{count}} idiomas",
@@ -1280,23 +1319,31 @@
         }
       },
       "earn": {
-        "title": "Convierte las vistas en influencia e ingresos",
-        "intro": "Hacer un video nuevo cada día es la parte lenta de hacer crecer una cuenta. Delégala y dedica tu tiempo a la parte que da dinero.",
+        "title": "Cuatro formas de ganar dinero con videos cortos",
+        "intro": "Las cuatro necesitan lo mismo: buenos videos de forma constante. De eso se encarga Fantasmai, y tú dedicas tu tiempo a la idea, al público y a los acuerdos.",
         "payouts": {
+          "tag": "Canales sin rostro",
           "title": "Pagos de las plataformas",
-          "body": "TikTok y YouTube comparten dinero con los creadores que cumplen los requisitos. Sigue publicando sin agotarte."
-        },
-        "brands": {
-          "title": "Acuerdos con marcas",
-          "body": "Elige un tema, reúne seguidores a su alrededor y las marcas pagarán por llegar a ellos."
-        },
-        "products": {
-          "title": "Tus propios productos",
-          "body": "Convierte un producto en muchos anuncios, cada uno con un inicio distinto."
+          "body": "Algunas plataformas reparten dinero con los canales que cumplen sus requisitos. Publica seguido sin grabarte y revisa sus reglas sobre videos hechos con IA.",
+          "agentRole": "Pide una semana de episodios con guion, voz y subtítulos."
         },
         "clients": {
+          "tag": "Trabajo freelance y de agencia",
           "title": "Clientes que pagan",
-          "body": "Tiendas, inmobiliarias y pódcasts necesitan videos cada semana. Hazlos tú y cobra por ellos."
+          "body": "Tiendas, inmobiliarias y pódcasts necesitan videos y rara vez tienen tiempo de hacerlos. Haz los suyos y cobra por ello.",
+          "agentRole": "Convierte una grabación larga en varios clips verticales con subtítulos."
+        },
+        "products": {
+          "tag": "Tiendas y afiliados",
+          "title": "Tus propios productos",
+          "body": "Anuncia lo que vendes con varios anuncios que empiecen distinto y quédate con el que funcione.",
+          "agentRole": "Obtén tres inicios para un anuncio y versiones en {{count}} idiomas."
+        },
+        "brands": {
+          "tag": "Personajes y series",
+          "title": "Acuerdos con marcas",
+          "body": "Crea un personaje o una miniserie sobre un tema. Cuando la gente la siga, puede que las marcas paguen por llegar a ella.",
+          "agentRole": "Mantén el mismo elenco, las voces y los lugares en cada episodio."
         },
         "note": "Fantasmai hace los videos. Lo que ganes depende de tu contenido, tu público y las reglas de cada plataforma, así que no podemos prometer vistas ni ingresos."
       },
@@ -1344,7 +1391,7 @@
         }
       },
       "final": {
-        "title": "Tu próximo video está a una frase"
+        "title": "¿Qué vas a crear primero?"
       },
       "footer": {
         "terms": "Términos de uso",
