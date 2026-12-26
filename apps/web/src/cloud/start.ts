@@ -2,6 +2,7 @@ import { OAUTH_CONSENT_PATH } from "@fantasmai/contracts";
 import { startBrowser } from "@infinite-canvas/workbench/startup/browser";
 import { t } from "@infinite-canvas/workbench/lib/i18n";
 import { captureInviteFromUrl } from "./invite-link";
+import { openPendingIdea } from "./landing/idea";
 import { claimLocalData, clearLocalDataIfRequested, replaceLocalData } from "./local-data";
 import { getStoredMode, readStoredCloudSession, setActiveMode, setStoredMode } from "./mode";
 import { capturePurchaseFromUrl } from "./purchase-link";
@@ -43,11 +44,12 @@ async function startOwnKey() {
     });
     const { connectOwnKey } = await import("./connect");
     connectOwnKey(storedSession);
+    await openPendingIdea("own-key");
 }
 
 /**
  * Fantasmai Cloud / Own-key startup: boots directly into Own-key mode when selected (zero network calls to
- * Fantasmai or Supabase), or signs into Fantasmai Cloud, ensures the local workspace belongs to that account, and
+ * Fantasmai or Supabase), or shows the landing page and signs into Fantasmai Cloud, ensures the local workspace belongs to that account, and
  * starts the Cloud workbench.
  *
  * Only modules that don't touch workbench storage are imported up front. Workbench stores read storage
@@ -77,7 +79,7 @@ export async function startCloud() {
     const { currentSession, supabase } = await import("./auth");
     let session = await currentSession();
     if (!session) {
-        const choice = await (await import("./sign-in")).showSignIn({ invited, allowOwnKey: true });
+        const choice = await (await import("./sign-in")).showSignIn({ invited, allowOwnKey: true, landing: location.pathname === "/" });
         if (choice.kind === "own-key") {
             setStoredMode("own-key");
             await startOwnKey();
@@ -116,4 +118,5 @@ export async function startCloud() {
     });
     const { connectCloud } = await import("./connect");
     connectCloud(session);
+    await openPendingIdea("cloud");
 }

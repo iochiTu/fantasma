@@ -8,6 +8,7 @@
 + [Added] Invite friends with your referral code; you both get credits when they join.
 + [Added] The interface is available in English, Spanish, Japanese, Brazilian Portuguese and Simplified Chinese. It follows your browser's language until you pick one in Settings → Preferences or the language menu.
 + [Added] A Fantasmai mobile app for Android and iOS that uses the same account and credits.
++ [Added] The website now shows what Fantasmai does before you sign in, how it works with ChatGPT and Claude, and a box for your first idea, which opens as a new video once you have signed in.
 + [Changed] The canvas assistant and the Create agent reply in your language.
 + [Changed] The prompt library shows prompts in your language, with translated titles and tags.
 + [Changed] Plugins come from the Fantasmai plugin source and show their names, guides and settings in your language.

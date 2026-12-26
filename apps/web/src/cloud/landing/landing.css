@@ -1,0 +1,75 @@
+/* The page people see before they sign in (landing.tsx). Ink and sun come from the sky painting it opens with. */
+.landing {
+    --ink: #0b1226;
+    --sun: #ffa463;
+    --sun-hover: #ffb680;
+    --sun-text: #c2510a;
+    font-size: 1rem;
+    line-height: 1.6;
+}
+
+.dark .landing {
+    --sun-text: #ffa463;
+}
+
+/* Japanese and Chinese have no spaces, so headlines would break inside words: break at punctuation, and in Japanese
+   between phrases where the browser can. */
+.landing :is(h1, h2, h3, dt):is(:lang(ja), :lang(zh)) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+@supports (word-break: auto-phrase) {
+    .landing :is(h1, h2, h3, dt):lang(ja) {
+        word-break: auto-phrase;
+    }
+}
+
+.landing-word {
+    display: inline-block;
+    transition: scale 120ms ease-out;
+}
+
+/* Outlined like the captions the app burns into videos. */
+.landing-caption {
+    -webkit-text-stroke: 0.22em #101010;
+    paint-order: stroke fill;
+}
+
+.landing-drift {
+    animation: landing-drift 14s ease-in-out infinite alternate;
+}
+
+@keyframes landing-drift {
+    from { transform: scale(1.02); }
+    to { transform: scale(1.16) translateY(-2%); }
+}
+
+.landing-wave > span {
+    animation: landing-wave 1.5s ease-in-out infinite alternate;
+    transform-origin: center;
+}
+
+@keyframes landing-wave {
+    from { transform: scaleY(0.45); }
+    to { transform: scaleY(1); }
+}
+
+.landing details > summary {
+    list-style: none;
+}
+
+.landing details > summary::-webkit-details-marker {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .landing-drift,
+    .landing-wave > span {
+        animation: none;
+    }
+
+    .landing-word {
+        transition: none;
+    }
+}

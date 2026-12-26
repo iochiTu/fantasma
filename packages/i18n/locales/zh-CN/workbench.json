@@ -1116,6 +1116,213 @@
       },
       "agreement": "继续即表示你同意<terms>使用条款</terms>，并确认已阅读<privacy>隐私政策</privacy>。"
     },
+    "landing": {
+      "pageTitle": "Fantasmai：一句话，自动做好社媒视频",
+      "start": "免费开始",
+      "savedIdea": "你的创意已保存，登录后马上开始制作：",
+      "nav": {
+        "label": "页面栏目",
+        "how": "怎么用",
+        "assistants": "ChatGPT 与 Claude",
+        "features": "功能",
+        "earn": "变现",
+        "faq": "常见问题"
+      },
+      "hero": {
+        "title": "一句话，自动做好社媒视频",
+        "subtitle": "写一句话就行。AI 写脚本、做画面、配音，再加上字幕和音乐。你只管发布、涨粉、变现。",
+        "ideaLabel": "你想做一条什么视频？",
+        "placeholder": "你想做一条什么视频？",
+        "make": "生成我的视频",
+        "note": "注册即送积分。不用绑卡，不用拍摄，不用剪辑。",
+        "examplesLabel": "创意示例",
+        "examples": {
+          "cat": "一只经营夜市的猫",
+          "coffee": "人人都会犯的 3 个咖啡错误",
+          "candle": "给我的蜡烛店做条广告"
+        },
+        "gallery": "你可以制作的视频类型"
+      },
+      "phones": {
+        "ad": {
+          "label": "产品广告",
+          "line": "轻轻一喷，午夜仍有余香。"
+        },
+        "drama": {
+          "label": "短剧",
+          "line": "她只有九分钟穿过整座城。"
+        },
+        "story": {
+          "label": "讲故事",
+          "line": "走了六天，我才看见那串脚印。"
+        },
+        "character": {
+          "label": "角色号",
+          "line": "没人告诉我，人类会花钱找吓。"
+        },
+        "tips": {
+          "label": "不露脸知识号",
+          "line": "开上这条路前，记住三件事。"
+        }
+      },
+      "how": {
+        "title": "进去一句话，出来一条成片。",
+        "intro": "不用学软件，也不用对着空白页发愁。你出创意，下面这些全都替你做好：",
+        "script": {
+          "title": "脚本",
+          "body": "开头钩子、故事、结尾，全部写好。"
+        },
+        "visuals": {
+          "title": "画面",
+          "body": "每个镜头都有 AI 图片和视频，不用相机。"
+        },
+        "voice": {
+          "title": "配音",
+          "body": "用你选的声音自然朗读，不用麦克风。"
+        },
+        "captions": {
+          "title": "字幕",
+          "body": "逐字跳动，跟着配音走。",
+          "sample": "静音也能看懂"
+        },
+        "music": {
+          "title": "音乐",
+          "body": "免费配乐和音效，自动压在人声之下。"
+        },
+        "post": {
+          "title": "发布文案",
+          "body": "标题、文案和话题标签都已复制好，粘贴就能发。",
+          "sample": "给人类音乐打分的第 1 天",
+          "tags": "#音乐 #搞笑 #小怪兽"
+        }
+      },
+      "assistants": {
+        "title": "ChatGPT 和 Claude 来策划，Fantasmai 来制作。",
+        "intro": "把 Fantasmai 接入 ChatGPT 或 Claude 这两款全球顶尖的 AI 助手，然后像拜托朋友一样要一条视频。助手负责找角度、写脚本、推进制作，Fantasmai 把它变成完整的成片。",
+        "connect": {
+          "title": "只需连接一次",
+          "body": "登录、授权，就好了。不用写代码。"
+        },
+        "plan": {
+          "title": "一次要够一周的量",
+          "body": "说一句“帮我做五条关于咖啡的视频”就能开工。"
+        },
+        "control": {
+          "title": "上限由你定",
+          "body": "助手最多能花多少积分，你说了算。"
+        },
+        "others": "也支持 Codex、Cursor 等其他 AI 智能体。这些都没用过？没关系，Fantasmai 自带写作、图片、视频和配音 AI。",
+        "chat": {
+          "label": "与使用 Fantasmai 的 AI 助手对话的示例",
+          "assistant": "你的 AI 助手",
+          "user": "做一条 30 秒的 TikTok：一只毛茸茸的小怪兽给人类音乐打分，要搞笑。",
+          "script": "写好了 6 个镜头的脚本",
+          "visuals": "做好了图片和视频片段",
+          "voice": "录好了配音",
+          "captions": "加上了字幕和音乐",
+          "reply": "视频做好了。发布文案和话题标签我也写好了。"
+        }
+      },
+      "features": {
+        "title": "做账号需要的，这里都有",
+        "series": {
+          "title": "让人追更的连续剧",
+          "body": "每一集都保持同样的角色、场景和画风，并在结尾留下悬念。",
+          "episode": "第 {{number}} 集"
+        },
+        "clipping": {
+          "title": "长视频进，短视频出",
+          "body": "放入播客、直播或访谈，AI 找出精彩片段，剪成带字幕的竖屏短片。"
+        },
+        "hooks": {
+          "title": "三个开头任你试",
+          "body": "开头几秒给你三个版本，挑最能留住人的那条发布。",
+          "one": "大家喝咖啡的方式都错了。",
+          "two": "你的咖啡可能在骗你？",
+          "three": "我戒了 30 天咖啡。"
+        },
+        "dubbing": {
+          "title": "一条视频，{{count}} 种语言",
+          "body": "把成片翻译并重新配音，触达新的观众。"
+        },
+        "studio": {
+          "title": "想细调，随时可以",
+          "body": "打开编辑器，修改任何镜头、文字或声音，也能加入自己拍的素材。"
+        }
+      },
+      "earn": {
+        "title": "让播放量，变成影响力和收入",
+        "intro": "做账号最耗时间的，就是每天都要出新视频。把这部分交出去，把时间花在能赚钱的地方。",
+        "payouts": {
+          "title": "平台分成",
+          "body": "TikTok 和 YouTube 会与符合条件的创作者分享收益。轻松保持更新，不必透支自己。"
+        },
+        "brands": {
+          "title": "品牌合作",
+          "body": "选定一个主题，积累粉丝，品牌会为触达他们付费。"
+        },
+        "products": {
+          "title": "卖自己的产品",
+          "body": "一款产品做出一批广告，每条都用不同的开头。"
+        },
+        "clients": {
+          "title": "接单赚钱",
+          "body": "店铺、房产中介和播客主每周都需要视频。替他们制作，按单收费。"
+        },
+        "note": "Fantasmai 负责制作视频。收入取决于你的内容、受众和各平台的规则，我们无法承诺播放量或收入。"
+      },
+      "price": {
+        "title": "免费开始，做多少付多少。",
+        "free": {
+          "title": "注册送积分",
+          "body": "用邮箱注册，先试用，再决定要不要花钱。"
+        },
+        "packs": {
+          "title": "没有订阅",
+          "body": "需要时一次性购买积分。开始之前就能看到费用。"
+        },
+        "refund": {
+          "title": "失败就退积分",
+          "body": "生成失败或中途停止，积分会自动退回。"
+        },
+        "ownKeys": "有 AI 服务商的 API 密钥？直接用它们使用 Fantasmai，无需账户和积分。"
+      },
+      "faq": {
+        "title": "常见问题",
+        "edit": {
+          "question": "我需要会剪辑吗？",
+          "answer": "不需要。写下创意，看一眼脚本，点一下按钮就行。如果你喜欢剪辑，也有完整的工作室可用。"
+        },
+        "face": {
+          "question": "需要露脸或用自己的声音吗？",
+          "answer": "不需要。画面由 AI 制作，脚本用你选的声音朗读。想加入自己拍的视频也可以。"
+        },
+        "post": {
+          "question": "它会替我发布吗？",
+          "answer": "它会帮你走到最后一步。Fantasmai 写好文案和话题标签并复制好，再打开 TikTok、YouTube、Instagram 或 X 的上传页面。发布键由你来按，没有你的同意，什么都不会发出去。"
+        },
+        "assistant": {
+          "question": "怎么和 ChatGPT、Claude 配合使用？",
+          "answer": "在 ChatGPT 或 Claude 中把 Fantasmai 添加为自定义连接器，登录并授权，然后在对话里说出你想要的视频。它们的部分套餐不支持自定义连接器。Fantasmai 也可以单独使用。"
+        },
+        "money": {
+          "question": "真的能靠它赚钱吗？",
+          "answer": "人们在社交媒体上的收入来自平台分成、品牌合作、自有产品和接单，而这些都需要持续产出视频。Fantasmai 为你提供视频。能赚多少取决于你的内容和受众，没有人能作出保证。"
+        },
+        "own": {
+          "question": "视频归我所有吗？",
+          "answer": "是的。在你与我们之间，在法律允许的范围内，Fantasmai 为你制作的内容归你所有。平台可能要求标注 AI 制作的视频，Fantasmai 可以把这句说明加进你的发布文案。"
+        }
+      },
+      "final": {
+        "title": "下一条视频，只差一句话"
+      },
+      "footer": {
+        "terms": "使用条款",
+        "privacy": "隐私政策",
+        "trademarks": "ChatGPT 和 Codex 是 OpenAI 的商标，Claude 是 Anthropic 的商标。Cursor、TikTok、YouTube、Instagram 和 X 是其各自所有者的商标。Fantasmai 与它们没有关联，也未获得其认可。本页的视频为示意图。"
+      }
+    },
     "account": {
       "menu": "账号",
       "signedInAs": "当前登录",

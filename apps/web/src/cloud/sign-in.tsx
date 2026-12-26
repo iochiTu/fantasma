@@ -1,16 +1,18 @@
 import "@infinite-canvas/workbench/styles/app.css";
 import type { Session } from "@supabase/supabase-js";
-import { KeyRound, Moon, Sun } from "lucide-react";
+import { ArrowLeft, KeyRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Trans, useTranslation } from "react-i18next";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
-import { LanguageSwitcher } from "@workbench/components/layout/language-switcher";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import { authProblem, oauthProviders, sendCode, signInWithOAuth, verifyCode, type AuthProblem, type OAuthProvider } from "./auth";
 import { legalUrl } from "./config";
+import { PageControls } from "./landing/controls";
+import { pendingIdea, setPendingIdea } from "./landing/idea";
+import { LandingPage } from "./landing/landing";
 
 const OAUTH_LABELS: Record<OAuthProvider, string> = { google: "Google", apple: "Apple" };
 
@@ -19,8 +21,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const iconButton = "inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-4";
 const RESEND_AFTER_SEC = 60;
 
-/** Email sign-in with a one-time code, shown before the workbench starts. */
-function SignInScreen({ invited, onSignedIn, onOwnKey }: { invited: boolean; onSignedIn: (session: Session) => void; onOwnKey?: () => void }) {
+/** Email sign-in with a one-time code, shown before the workbench starts. `idea` is what they typed on the landing page. */
+function SignInScreen({ invited, idea, onSignedIn, onOwnKey, onBack }: { invited: boolean; idea?: string; onSignedIn: (session: Session) => void; onOwnKey?: () => void; onBack?: () => void }) {
     const { t, i18n } = useTranslation(["workbench", "common", "errors"]);
     const [step, setStep] = useState<"email" | "code">("email");
     const [email, setEmail] = useState("");
@@ -69,15 +71,6 @@ function SignInScreen({ invited, onSignedIn, onOwnKey }: { invited: boolean; onS
     };
     const waitSec = Math.max(0, Math.ceil((resendAt - now) / 1000));
 
-    const baseTheme = useThemeStore((state) => state.baseTheme);
-    const setTheme = useThemeStore((state) => state.setTheme);
-    const toggleTheme = () => {
-        const next = baseTheme === "dark" ? "light" : "dark";
-        setTheme(next);
-        document.documentElement.classList.toggle("dark", next === "dark");
-        document.documentElement.style.colorScheme = next;
-    };
-
     return <div className="relative grid h-dvh overflow-y-auto bg-background text-foreground lg:grid-cols-2">
         <div className="relative isolate flex min-h-36 flex-col justify-end overflow-hidden bg-[#09152d] p-6 text-white lg:sticky lg:top-3 lg:my-3 lg:ml-3 lg:h-[calc(100dvh-1.5rem)] lg:rounded-2xl lg:p-12">
             <img src="/studio/sky.webp" alt="" className="absolute inset-0 -z-10 size-full object-cover object-[83%_center] lg:object-[76%_center]" />
@@ -88,12 +81,16 @@ function SignInScreen({ invited, onSignedIn, onOwnKey }: { invited: boolean; onS
             <p className="mt-5 hidden max-w-md text-balance font-serif text-3xl leading-tight text-white/90 lg:block">{t("common:app.tagline")}</p>
         </div>
         <div className="absolute top-3 left-3 flex items-center gap-1 rounded-xl bg-background/95 p-0.5 lg:right-3 lg:left-auto">
-            <button type="button" className={iconButton} onClick={toggleTheme} aria-label={t(baseTheme === "dark" ? "common:theme.toLight" : "common:theme.toDark")} title={t(baseTheme === "dark" ? "common:theme.toLight" : "common:theme.toDark")}>
-                {baseTheme === "dark" ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
-            </button>
-            <LanguageSwitcher className={iconButton} />
+            <PageControls buttonClassName={iconButton} />
         </div>
         <main className="mx-auto my-auto w-full max-w-md px-6 py-8 sm:px-8 lg:pt-16">
+            {onBack ? <button type="button" onClick={onBack} className="mb-6 -ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded px-1 text-sm text-muted-foreground hover:text-foreground">
+                <ArrowLeft className="size-4" aria-hidden />{t("common:actions.back")}
+            </button> : null}
+            {idea ? <div className="mb-6 border-l-2 border-primary pl-4 text-sm">
+                <p className="text-muted-foreground">{t("cloud.landing.savedIdea")}</p>
+                <p className="mt-1 line-clamp-3 text-base">{idea}</p>
+            </div> : null}
             {invited ? <p className="mb-4 rounded-md bg-muted px-3 py-2 text-sm">{t("common:referral.invitedNote")}</p> : null}
             <h1 className="text-3xl font-semibold tracking-tight">{t("cloud.signIn.title")}</h1>
             <p className="mt-2 text-sm text-muted-foreground">{step === "email" ? t("cloud.signIn.intro") : t("cloud.signIn.codeSent", { email: trimmed })}</p>
@@ -150,8 +147,30 @@ function SignInScreen({ invited, onSignedIn, onOwnKey }: { invited: boolean; onS
 
 export type SignInChoice = { kind: "cloud"; session: Session } | { kind: "own-key" };
 
-/** Shows the sign-in screen in place of the app and resolves once the user signs in or chooses Own-key mode. */
-export function showSignIn({ invited = false, allowOwnKey = true }: { invited?: boolean; allowOwnKey?: boolean } = {}): Promise<SignInChoice> {
+/** Marks the sign-in screen's entry in the browser history, so Back returns to the landing page and a reload stays on sign-in. */
+const SIGN_IN_ENTRY = "fantasmaiSignIn";
+const onSignInEntry = () => Boolean((history.state as Record<string, unknown> | null)?.[SIGN_IN_ENTRY]);
+
+/** The landing page (./landing/landing), with sign-in one step behind it. */
+function LandingThenSignIn({ invited, onSignedIn, onOwnKey }: { invited: boolean; onSignedIn: (session: Session) => void; onOwnKey?: () => void }) {
+    const [signingIn, setSigningIn] = useState(onSignInEntry);
+    useEffect(() => {
+        const follow = () => setSigningIn(onSignInEntry());
+        window.addEventListener("popstate", follow);
+        return () => window.removeEventListener("popstate", follow);
+    }, []);
+    const signIn = (idea: string) => {
+        setPendingIdea(idea);
+        history.pushState({ [SIGN_IN_ENTRY]: true }, "", location.href);
+        setSigningIn(true);
+    };
+    if (signingIn) return <SignInScreen invited={invited} idea={pendingIdea()} onSignedIn={onSignedIn} onOwnKey={onOwnKey} onBack={() => history.back()} />;
+    return <LandingPage invited={invited} onStart={signIn} onSignIn={() => signIn("")}
+        onOwnKey={onOwnKey ? (idea) => { setPendingIdea(idea); onOwnKey(); } : undefined} />;
+}
+
+/** Shows the sign-in screen (behind the landing page with `landing`) in place of the app and resolves once the user signs in or chooses Own-key mode. */
+export function showSignIn({ invited = false, allowOwnKey = true, landing = false }: { invited?: boolean; allowOwnKey?: boolean; landing?: boolean } = {}): Promise<SignInChoice> {
     const initialTheme = useThemeStore.getState().baseTheme;
     document.documentElement.classList.toggle("dark", initialTheme === "dark");
     document.documentElement.style.colorScheme = initialTheme;
@@ -159,9 +178,11 @@ export function showSignIn({ invited = false, allowOwnKey = true }: { invited?: 
     return new Promise((resolve) => {
         const done = (choice: SignInChoice) => {
             root.unmount();
+            if (onSignInEntry()) history.replaceState(null, "", location.href);
             resolve(choice);
         };
-        root.render(<SignInScreen
+        const Screen = landing ? LandingThenSignIn : SignInScreen;
+        root.render(<Screen
             invited={invited}
             onSignedIn={(session) => done({ kind: "cloud", session })}
             onOwnKey={allowOwnKey ? () => done({ kind: "own-key" }) : undefined}
