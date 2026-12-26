@@ -77,7 +77,12 @@ export function ShortsRoute() {
         localStorage.setItem(STUDIO_MODE_KEY, next);
     };
 
-    useEffect(() => () => runAbortRef.current?.abort(), []);
+    // Leaving the page stops its run. In development StrictMode leaves and comes back at once, so the automatic draft
+    // has to be able to start again.
+    useEffect(() => () => {
+        runAbortRef.current?.abort();
+        autoDraftRef.current = null;
+    }, []);
 
     useEffect(() => {
         if (id || listLoading || !projects) return;
@@ -112,7 +117,8 @@ export function ShortsRoute() {
                 || (error instanceof DOMException && error.name === "AbortError")
                 || (error instanceof Error && error.name === "AbortError");
             if (canceled) {
-                setProgress({ phase: "canceled", stepLabel: t("cloud.shorts.preview.canceled"), progress: 0 });
+                // Not when a newer run has taken over: the page shows that one.
+                if (runAbortRef.current === controller) setProgress({ phase: "canceled", stepLabel: t("cloud.shorts.preview.canceled"), progress: 0 });
             } else {
                 const message = problemMessage(error, t("common:status.error"));
                 setProgress({ phase: "failed", stepLabel: t("common:status.error"), error: message, progress: 0 });
@@ -120,8 +126,10 @@ export function ShortsRoute() {
             }
             return false;
         } finally {
-            if (runAbortRef.current === controller) runAbortRef.current = null;
-            setBusy(false);
+            if (runAbortRef.current === controller) {
+                runAbortRef.current = null;
+                setBusy(false);
+            }
         }
     }, [busy, batchBusy, t]);
 
