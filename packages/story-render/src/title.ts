@@ -5,20 +5,27 @@ export const HOOK_TITLE_SEC = 5;
 const FADE_SEC = 0.3;
 /** `top`: below what TikTok and Reels put at the top. `low`: above two lines of large captions at the bottom of a clip. */
 export type HookTitlePlace = "top" | "low";
-export type HookTitle = { text: string; place: HookTitlePlace };
-/** Letter sizes as a share of the frame's shorter side: the largest that fits in `MAX_LINES`, or the smallest. */
+/** `between`: above captions in the middle, under the upper one of two people. Used while a frame is split, whatever was chosen. */
+export type HookTitle = { text: string; place: HookTitlePlace | "between" };
+/** Letter sizes as a share of the frame's shorter side: the largest that fits in the lines its place allows, or the smallest. */
 const SIZES = [0.068, 0.058, 0.05, 0.043];
-const MAX_LINES = 3;
+const MAX_LINES = { top: 3, low: 3, /** The chin of the upper one of two people is right above it. */ between: 2 };
 /** Marks that don't belong at the start of a line, where text without spaces could put them. */
 const CLOSING = /^[\p{Pe}\p{Pf}、。，．,.!?！？:;：；…ー々]/u;
 
 type Frame = { width: number; height: number };
 const LINE = 1.22, PADDING = 0.7;
 const boxHeight = (lines: number, fontSize: number) => lines * Math.round(fontSize * LINE) + Math.round(fontSize * PADDING);
-const boxTop = (place: HookTitlePlace, { width, height }: Frame, high: number) => Math.round(height * (place === "top" ? (height > width ? 0.12 : 0.06) : height > width ? 0.645 : 0.71)) - (place === "top" ? 0 : high);
+const EDGES = { top: { portrait: 0.12, other: 0.06 }, low: { portrait: 0.645, other: 0.71 } };
+/** Half of two lines of large captions, with a little air, as a share of the shorter side. */
+const HALF_CAPTIONS = 0.105;
+const boxTop = (place: HookTitle["place"], { width, height }: Frame, high: number) => {
+    if (place === "between") return Math.round(height / 2 - Math.min(width, height) * HALF_CAPTIONS) - high;
+    return Math.round(height * EDGES[place][height > width ? "portrait" : "other"]) - (place === "top" ? 0 : high);
+};
 
 /** What a title of two lines covers of the frame's height, as shares of it. */
-export function hookTitleBand(place: HookTitlePlace, frame: Frame): { from: number; to: number } {
+export function hookTitleBand(place: HookTitle["place"], frame: Frame): { from: number; to: number } {
     const high = boxHeight(2, Math.min(frame.width, frame.height) * SIZES[0]!), top = boxTop(place, frame, high);
     return { from: top / frame.height, to: (top + high) / frame.height };
 }
@@ -41,7 +48,7 @@ export function layoutHookTitle({ text, place }: HookTitle, frame: Frame, measur
             if (!narrower.some((line) => CLOSING.test(line)) || lines.some((line) => CLOSING.test(line))) lines = narrower;
         }
         found = { lines, fontSize };
-        if (lines.length <= MAX_LINES) break;
+        if (lines.length <= MAX_LINES[place]) break;
     }
     const { lines, fontSize } = found!, lineHeight = Math.round(fontSize * LINE);
     const high = boxHeight(lines.length, fontSize), boxWidth = Math.round(Math.max(...lines.map((line) => measure(line, fontSize))) + fontSize * 1.2);

@@ -2963,10 +2963,26 @@
         "fit": "黑边"
       },
       "followHint": "让说话的人始终在画面里。没有人脸的镜头会显示完整画面。人脸只在这台电脑上查找，不会上传任何内容。",
+      "twoPeople": "画面里有两个人时",
+      "bothPeople": {
+        "turns": "轮流说话时同时显示两人",
+        "always": "始终同时显示两人",
+        "never": "只显示说话的人"
+      },
       "following": "正在查找说话的人：{{percent}}",
       "followFailed": "无法查找说话的人。请检查网络连接后重试，或选择其他取景方式。",
       "part": "{{from}} 至 {{to}} 的取景",
-      "wholeHere": "此处显示完整画面",
+      "inPart": {
+        "speaker": "说话的人",
+        "both": "两个人各占一半",
+        "whole": "完整画面"
+      },
+      "cropOf": {
+        "upper": "上面的人",
+        "lower": "下面的人",
+        "left": "左边的人",
+        "right": "右边的人"
+      },
       "followAgain": "撤销我对取景的修改",
       "position": "片段内位置",
       "play": "播放",

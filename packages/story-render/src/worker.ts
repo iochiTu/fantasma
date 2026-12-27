@@ -4,7 +4,7 @@ import {
     Quality, StreamTarget, VideoSample, VideoSampleSink, type StreamTargetChunk, type Target,
 } from "mediabunny";
 import { drawCaptions, drawWatermark } from "./captions";
-import { createBackdrop, cropAround, framingAt, type FramingPart } from "./framing";
+import { createBackdrop, cropAround, framingAt, isStacked, splitViews, type FramingPart } from "./framing";
 import { overlayOpacity, overlayRect, overlaySampleTimes, type RenderOverlay } from "./overlays";
 import { fitRect, layersAt, segmentSampleTimestamps, type RenderSchedule } from "./schedule";
 import { RENDER_AUDIO_BITRATE } from "./support";
@@ -270,6 +270,8 @@ async function runRender({ schedule, request, overlays = [], videoCodec, cropX, 
             ctx.fillStyle = "#000000";
             ctx.fillRect(0, 0, width, height);
 
+            // Two people one above the other: the words go between them, since both other places cover a face.
+            let between = false;
             for (const layer of layers) {
                 const active = activeSegments.get(layer.segment.index)!;
                 ctx.globalAlpha = layer.alpha;
@@ -281,6 +283,11 @@ async function runRender({ schedule, request, overlays = [], videoCodec, cropX, 
                     if (sample) {
                         const picture = { width: sample.displayWidth, height: sample.displayHeight };
                         const at = framing && framingAt(framing, layer.segment.trimStartSec + layer.localTimeSec);
+                        between = Boolean(at?.split) && isStacked({ width, height });
+                        if (at?.split) {
+                            for (const { from, to } of splitViews(at.split, picture, { width, height })) sample.draw(ctx, from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height);
+                            continue;
+                        }
                         if (at?.whole) backdrop?.(ctx, picture, (context, x, y, wide, high) => sample.draw(context, x, y, wide, high));
                         const mode = at ? at.whole ? "fit" : "fill" : request.frameMode ?? "fit";
                         const rect = fitRect(picture.width, picture.height, width, height, layer.zoomScale, mode, at ? cropAround(at.x, picture, width / height) : cropX);
@@ -314,9 +321,9 @@ async function runRender({ schedule, request, overlays = [], videoCodec, cropX, 
             ctx.globalAlpha = 1;
 
             if (request.captions.length) {
-                drawCaptions(ctx, request.captions, timeSec, { width, height, durationSec, style: request.captionStyle, bottom: captionBottom });
+                drawCaptions(ctx, request.captions, timeSec, { width, height, durationSec, style: between ? { ...request.captionStyle, position: "center" } : request.captionStyle, bottom: captionBottom });
             }
-            if (hookTitle) drawHookTitle(ctx, hookTitle, timeSec, { width, height });
+            if (hookTitle) drawHookTitle(ctx, between ? { ...hookTitle, place: "between" } : hookTitle, timeSec, { width, height });
             if (request.watermark) {
                 drawWatermark(ctx, request.watermark, { width, height });
             }

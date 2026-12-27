@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { captionMetrics } from "../src/captions";
-import { HOOK_TITLE_SEC, hookTitleBand, hookTitleOpacity, layoutHookTitle, type HookTitlePlace } from "../src/title";
+import { HOOK_TITLE_SEC, hookTitleBand, hookTitleOpacity, layoutHookTitle, type HookTitle } from "../src/title";
 
 /** Letters half as wide as they are high; Chinese and Japanese ones as wide as high. */
 const measure = (line: string, fontSize: number) => [...line].reduce((sum, letter) => sum + (letter > "\u2e80" ? 1 : 0.5), 0) * fontSize;
 const portrait = { width: 1080, height: 1920 };
-const layout = (text: string, frame = portrait, place: HookTitlePlace = "top") => layoutHookTitle({ text, place }, frame, measure);
+const layout = (text: string, frame = portrait, place: HookTitle["place"] = "top") => layoutHookTitle({ text, place }, frame, measure);
 
 test("a hook title is as large as fits, in lines of about the same length, inside the frame", () => {
     const short = layout("Why cheap prices scare customers away")!;
@@ -38,6 +38,17 @@ test("the lower place ends above two lines of large captions, however long the t
     }
     const { box } = layout("Why cheap prices scare customers away", portrait, "low")!, band = hookTitleBand("low", portrait);
     assert.ok(Math.abs(band.from - box.y / 1920) < 0.01 && Math.abs(band.to - (box.y + box.height) / 1920) < 0.01);
+});
+
+test("between two people, the title ends above two lines of large captions in the middle", () => {
+    for (const frame of [portrait, { width: 720, height: 1280 }, { width: 1080, height: 1350 }]) {
+        const { lineHeight } = captionMetrics(frame.width, frame.height, { size: "large", position: "center" });
+        for (const text of ["Hi", "word ".repeat(12)]) {
+            const { box, lines } = layout(text, frame, "between")!;
+            assert.ok(lines.length <= 2);
+            assert.ok(box.y > frame.height * 0.15 && box.y + box.height < frame.height / 2 - lineHeight, `${text.length} letters in ${frame.width}x${frame.height}`);
+        }
+    }
 });
 
 test("no line of a Chinese or Japanese title starts with a closing mark", () => {

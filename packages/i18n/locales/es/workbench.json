@@ -3027,10 +3027,26 @@
         "fit": "Barras negras"
       },
       "followHint": "Mantiene en la imagen a quien habla. Las tomas sin caras se muestran completas. Las caras se buscan en este ordenador y no se sube nada.",
+      "twoPeople": "Cuando hay dos personas en la imagen",
+      "bothPeople": {
+        "turns": "Mostrar a las dos mientras se turnan",
+        "always": "Mostrar siempre a las dos",
+        "never": "Mostrar solo a quien habla"
+      },
       "following": "Buscando a quien habla: {{percent}}",
       "followFailed": "No se pudo buscar a quien habla. Comprueba tu conexión a internet e inténtalo de nuevo, o elige otro encuadre.",
       "part": "Encuadre de {{from}} a {{to}}",
-      "wholeHere": "Mostrar aquí la imagen completa",
+      "inPart": {
+        "speaker": "Quien habla",
+        "both": "Las dos personas, mitad y mitad",
+        "whole": "La imagen completa"
+      },
+      "cropOf": {
+        "upper": "Persona de arriba",
+        "lower": "Persona de abajo",
+        "left": "Persona de la izquierda",
+        "right": "Persona de la derecha"
+      },
       "followAgain": "Deshacer mis cambios de encuadre",
       "position": "Posición en el clip",
       "play": "Reproducir",

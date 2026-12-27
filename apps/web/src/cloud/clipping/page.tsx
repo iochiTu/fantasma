@@ -1,8 +1,8 @@
 import { renderCredits, renderSize } from "@fantasmai/contracts";
 import { formatDate, formatDuration, formatNumber } from "@fantasmai/i18n";
-import { CLIP_CAPTION_BOTTOM, MAX_CLIP_SEC, changeFraming, clipCaptions, clipName, clipTime, framingCovers, modelBytes, partsSeconds, retimed, sentenceRange, sentencesInside, shortClock, type TranscriptSentence } from "@fantasmai/transcribe";
+import { CLIP_CAPTION_BOTTOM, MAX_CLIP_SEC, changeFraming, clipCaptions, clipName, clipTime, framingCovers, modelBytes, partsSeconds, retimed, sentenceRange, sentencesInside, shortClock, shownParts, type FramingChange, type TranscriptSentence } from "@fantasmai/transcribe";
 import { drawCaptions } from "@fantasmai/story-render/captions";
-import { WHOLE_PICTURE, createBackdrop, cropAround, framingAt, framingPartAt } from "@fantasmai/story-render/framing";
+import { WHOLE_PICTURE, createBackdrop, cropAround, framingAt, framingPartAt, isStacked, splitViews, type FramingPart } from "@fantasmai/story-render/framing";
 import { drawHookTitle } from "@fantasmai/story-render/title";
 import { Badge } from "@infinite-canvas/plugin-sdk/ui/badge";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
@@ -32,7 +32,7 @@ import { makeMyClips, tellProblem, useAutoRun } from "./auto-run";
 import { MissingFileError, clipParts, exportClips, sourceFile, stopExport, useExportRun } from "./exports";
 import { clipModel, suggestClips } from "./find";
 import { hookTitlePlace, useSpeakerSearch } from "./framing";
-import { LookFields, WishFields, exportOptions, styleOf, useLook, useWish, type Look } from "./look";
+import { Choice, LookFields, WishFields, exportOptions, styleOf, useLook, useWish, type Look } from "./look";
 import { AutoProgress, NewClips } from "./new-clips";
 import { clipPublishItem } from "./post";
 
@@ -245,9 +245,8 @@ function Preview({ video, clip, url, look, onChange, onAdd }: { video: Transcrip
     const search = useSpeakerSearch(video.id, clip, { wanted: following && Boolean(url) && !busy, frameAspect, open });
     const framing = following && clip && framingCovers(clip.framing, clip) ? clip.framing : undefined;
     const hookPlace = look.hookTitle === "off" ? "top" : hookTitlePlace(look.hookTitle, framing);
-    const frame = look.framing === "whole" ? WHOLE_PICTURE : framing?.parts, backdrop = useMemo(() => createBackdrop(size), [size]);
-    /** A place in the picture as the crop's own position, from 0 to 1, and back. */
-    const cropOf = (x: number) => cropAround(x, { width: shape, height: 1 }, frameAspect), placeOf = (crop: number) => { const kept = frameAspect / shape; return kept / 2 + crop * (1 - kept); };
+    const followed = useMemo(() => framing && shownParts(framing, look.twoPeople), [framing, look.twoPeople]);
+    const frame = look.framing === "whole" ? WHOLE_PICTURE : followed, backdrop = useMemo(() => createBackdrop(size), [size]);
 
     const draw = useCallback(() => {
         const context = canvas.current?.getContext("2d"), element = player.current, below = behind.current?.getContext("2d");
@@ -260,8 +259,11 @@ function Preview({ video, clip, url, look, onChange, onAdd }: { video: Transcrip
         if (now?.whole && picture.width) backdrop(below, picture, (target, x, y, width, height) => target.drawImage(element, x, y, width, height));
         else below.clearRect(0, 0, size.width, size.height);
         context.clearRect(0, 0, size.width, size.height);
-        if (style) drawCaptions(context, cues, clipTime(parts, clock), { ...size, durationSec: partsSeconds(parts), style, bottom: CLIP_CAPTION_BOTTOM });
-        if (hookText) drawHookTitle(context, { text: hookText, place: hookPlace }, clipTime(parts, clock), size);
+        if (now?.split && picture.width) for (const { from, to } of splitViews(now.split, picture, size)) context.drawImage(element, from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height);
+        // As the renderer has it: between two people one above the other.
+        const between = Boolean(now?.split) && isStacked(size);
+        if (style) drawCaptions(context, cues, clipTime(parts, clock), { ...size, durationSec: partsSeconds(parts), style: between ? { ...style, position: "center" } : style, bottom: CLIP_CAPTION_BOTTOM });
+        if (hookText) drawHookTitle(context, { text: hookText, place: between ? "between" : hookPlace }, clipTime(parts, clock), size);
     }, [cues, style, hookText, hookPlace, parts, size, frame, backdrop, look.framing, clip?.cropX]);
 
     // Another clip, or its start moved: show its first picture.
@@ -296,7 +298,7 @@ function Preview({ video, clip, url, look, onChange, onAdd }: { video: Transcrip
         void element.play().catch(() => undefined);
     };
     if (!url) return <div className="flex items-center justify-center rounded-xl border border-dashed border-border bg-card p-6 text-center text-xs text-muted-foreground" style={{ aspectRatio: `${size.width} / ${size.height}`, maxHeight: "60vh" }}>{t("cloud.clipping.noFile")}</div>;
-    const shown = framing && framingPartAt(framing.parts, at), partEnd = shown && Math.min(endSec, framing.parts[framing.parts.indexOf(shown) + 1]?.startSec ?? endSec);
+    const shown = followed && framingPartAt(followed, at);
     return <div className="flex flex-col gap-2">
         <div className="relative mx-auto max-w-full overflow-hidden rounded-xl bg-black" style={{ aspectRatio: `${size.width} / ${size.height}`, height: `min(60vh, ${Math.round(340 * size.height / size.width)}px)` }}>
             <canvas ref={behind} width={size.width} height={size.height} className="absolute inset-0 size-full" aria-hidden />
@@ -315,20 +317,35 @@ function Preview({ video, clip, url, look, onChange, onAdd }: { video: Transcrip
             {search.failed ? <><p className="min-w-0 flex-1">{t("cloud.clipping.followFailed")}</p><Button type="button" variant="outline" size="sm" onClick={search.retry}>{t("common:actions.retry")}</Button></>
                 : <><Loader2 className="size-4 shrink-0 animate-spin" aria-hidden /><p>{t("cloud.clipping.following", { percent: formatNumber(i18n.language, search.progress ?? 0, { style: "percent", maximumFractionDigits: 0 }) })}</p></>}
         </div> : null}
-        {framing && shown ? <div role="group" aria-label={t("cloud.clipping.part", { from: shortClock(Math.max(startSec, shown.startSec)), to: shortClock(partEnd ?? endSec) })} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 text-xs">
-            <p className="text-muted-foreground">{t("cloud.clipping.part", { from: shortClock(Math.max(startSec, shown.startSec)), to: shortClock(partEnd ?? endSec) })}</p>
-            {shown.whole ? null : <CropSlider value={cropOf(framingAt(framing.parts, at).x)} onChange={(crop) => onChange({ framing: changeFraming(framing, at, { x: placeOf(crop) }) })} />}
-            <label className="flex items-center gap-2 font-medium"><Switch size="sm" checked={Boolean(shown.whole)} onCheckedChange={(whole) => onChange({ framing: changeFraming(framing, at, { whole }) })} />{t("cloud.clipping.wholeHere")}</label>
-            {framing.parts.some(({ byHand }) => byHand) ? <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => onChange({ framing: undefined })}>{t("cloud.clipping.followAgain")}</Button> : null}
-        </div> : null}
+        {framing && followed && shown ? <PartFraming parts={followed} part={shown} at={at} startSec={startSec} endSec={endSec} shape={shape} frame={size} byHand={framing.parts.some(({ byHand }) => byHand)}
+            onChange={(change) => onChange({ framing: change && changeFraming(framing, at, change, look.twoPeople) })} /> : null}
         <Button type="button" variant="outline" size="sm" onClick={() => onAdd(player.current?.currentTime ?? 0)}><Plus className="size-4" aria-hidden />{t("cloud.clipping.addAt", { time: shortClock(at) })}</Button>
     </div>;
 }
 
-function CropSlider({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+const SHOWN = ["speaker", "both", "whole"] as const;
+/** What the frame shows of the part of the clip on screen. Without a change: what was found, everywhere. */
+function PartFraming({ parts, part, at, startSec, endSec, shape, frame, byHand, onChange }: {
+    parts: FramingPart[]; part: FramingPart; at: number; startSec: number; endSec: number; shape: number; frame: { width: number; height: number }; byHand: boolean; onChange: (change: FramingChange | undefined) => void;
+}) {
+    const { t } = useTranslation("workbench");
+    const now = framingAt(parts, at), picture = { width: shape, height: 1 }, sides = isStacked(frame) ? ["upper", "lower"] as const : ["left", "right"] as const;
+    const label = t("cloud.clipping.part", { from: shortClock(Math.max(startSec, part.startSec)), to: shortClock(Math.min(endSec, parts[parts.indexOf(part) + 1]?.startSec ?? endSec)) });
+    /** The crop's own position, from 0 to 1, for one that shows `kept` of the picture's width. */
+    const slider = (x: number, kept: number, change: (x: number) => FramingChange, name?: string) =>
+        <CropSlider key={name} label={name} value={kept >= 1 ? 0.5 : Math.min(1, Math.max(0, (x - kept / 2) / (1 - kept)))} onChange={(crop) => onChange(change(kept / 2 + crop * (1 - kept)))} />;
+    return <div role="group" aria-label={label} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 text-xs">
+        <Choice id="clip-part" label={label} value={now.split ? "both" : now.whole ? "whole" : "speaker"} onChange={(value) => onChange({ show: value as (typeof SHOWN)[number] })} options={SHOWN.map((value) => [value, t(`cloud.clipping.inPart.${value}`)])} />
+        {now.split ? splitViews(now.split, picture, frame).map(({ from }, index) => slider(now.split![index]!.x, from.width / shape, (x) => ({ x, half: index as 0 | 1 }), t(`cloud.clipping.cropOf.${sides[index]!}`)))
+            : now.whole ? null : slider(now.x, frame.width / frame.height / shape, (x) => ({ x }))}
+        {byHand ? <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => onChange(undefined)}>{t("cloud.clipping.followAgain")}</Button> : null}
+    </div>;
+}
+
+function CropSlider({ label, value, onChange }: { label?: string; value: number; onChange: (value: number) => void }) {
     const { t } = useTranslation("workbench");
     return <label className="flex items-center gap-3">
-        <span className="shrink-0 text-xs font-medium">{t("cloud.clipping.crop")}</span>
+        <span className="shrink-0 text-xs font-medium">{label ?? t("cloud.clipping.crop")}</span>
         <input type="range" className="min-w-0 flex-1 accent-primary" min={0} max={1} step={0.01} value={value} onChange={(event) => onChange(Number(event.target.value))} />
     </label>;
 }

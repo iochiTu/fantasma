@@ -1,5 +1,5 @@
 import { RENDER_RESOLUTIONS, type AspectRatio, type CaptionStyle, type RenderResolution } from "@fantasmai/contracts";
-import { CLIP_LENGTHS, type ClipLength } from "@fantasmai/transcribe";
+import { CLIP_LENGTHS, TWO_PEOPLE, type ClipLength, type TwoPeople } from "@fantasmai/transcribe";
 import { HOOK_TITLE_SEC } from "@fantasmai/story-render/title";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
@@ -19,9 +19,9 @@ const COUNTS: readonly number[] = [3, 5, 10, 20];
 const LENGTHS = Object.keys(CLIP_LENGTHS) as ClipLength[];
 const OPTIONS_KEY = "fantasmai:clipping-options";
 
-export type Look = { aspectRatio: AspectRatio; framing: FramingChoice; resolution: RenderResolution; preset: keyof typeof CAPTION_PRESETS; hookTitle: HookTitleChoice; removePauses: boolean };
+export type Look = { aspectRatio: AspectRatio; framing: FramingChoice; /** When a frame that follows the speaker shows two people. */ twoPeople: TwoPeople; resolution: RenderResolution; preset: keyof typeof CAPTION_PRESETS; hookTitle: HookTitleChoice; removePauses: boolean };
 export type Wish = { count: number; length: ClipLength; /** What to look for; asked anew for each video. */ focus: string };
-const DEFAULT_LOOK: Look = { aspectRatio: "9:16", framing: "follow", resolution: "1080p", preset: "viral", hookTitle: "auto", removePauses: false };
+const DEFAULT_LOOK: Look = { aspectRatio: "9:16", framing: "follow", twoPeople: "turns", resolution: "1080p", preset: "viral", hookTitle: "auto", removePauses: false };
 
 /** What was chosen last time in this browser. */
 type Saved = Partial<Look & Pick<Wish, "count" | "length">> & { frameMode?: string };
@@ -37,6 +37,7 @@ function readLook(): Look {
         aspectRatio: known(ASPECT_RATIOS, last.aspectRatio, DEFAULT_LOOK.aspectRatio),
         // Saved before there was more to choose: only the black bars were surely chosen.
         framing: known(FRAMINGS, last.framing ?? (last.frameMode === "fit" ? "fit" : undefined), DEFAULT_LOOK.framing),
+        twoPeople: known(TWO_PEOPLE, last.twoPeople, DEFAULT_LOOK.twoPeople),
         resolution: known(RENDER_RESOLUTIONS, last.resolution, DEFAULT_LOOK.resolution), preset: known(PRESETS, last.preset, DEFAULT_LOOK.preset), hookTitle: known(HOOK_TITLES, last.hookTitle, DEFAULT_LOOK.hookTitle), removePauses: last.removePauses === true,
     };
 }
@@ -53,7 +54,7 @@ export function useWish(): [Wish, (wish: Wish) => void] {
 }
 
 export const exportOptions = (look: Look, hasAiMedia: boolean): ExportOptions =>
-    ({ aspectRatio: look.aspectRatio, framing: look.framing, resolution: look.resolution, captionStyle: styleOf(look.preset), hookTitle: look.hookTitle, removePauses: look.removePauses, hasAiMedia });
+    ({ aspectRatio: look.aspectRatio, framing: look.framing, twoPeople: look.twoPeople, resolution: look.resolution, captionStyle: styleOf(look.preset), hookTitle: look.hookTitle, removePauses: look.removePauses, hasAiMedia });
 
 export function WishFields({ wish, onChange }: { wish: Wish; onChange: (wish: Wish) => void }) {
     const { t } = useTranslation("workbench");
@@ -87,7 +88,10 @@ export function LookFields({ look, knowsPauses, onChange }: { look: Look; knowsP
         <Choice id="clip-frame" label={t("cloud.shorts.export.framingLabel")} value={look.framing} onChange={(value) => onChange({ framing: value as FramingChoice })} options={FRAMINGS.map((framing) => [framing, t(`cloud.clipping.framing.${framing}`)])} />
         <Choice id="clip-captions" label={t("cloud.clipping.captions")} value={look.preset} onChange={(value) => onChange({ preset: value as Look["preset"] })} options={PRESETS.map((preset) => [preset, t(`cloud.shorts.easy.caption_${preset}`)])} />
         <Choice id="clip-resolution" label={t("cloud.clipping.resolution")} value={look.resolution} onChange={(value) => onChange({ resolution: value as RenderResolution })} options={RENDER_RESOLUTIONS.map((value) => [value, value])} />
-        {look.framing === "follow" && look.aspectRatio !== "16:9" ? <p className="col-span-2 text-xs text-muted-foreground">{t("cloud.clipping.followHint")}</p> : null}
+        {look.framing === "follow" && look.aspectRatio !== "16:9" ? <div className="col-span-2 flex flex-col gap-3">
+            <p className="text-xs text-muted-foreground">{t("cloud.clipping.followHint")}</p>
+            <Choice id="clip-two-people" label={t("cloud.clipping.twoPeople")} value={look.twoPeople} onChange={(value) => onChange({ twoPeople: value as TwoPeople })} options={TWO_PEOPLE.map((value) => [value, t(`cloud.clipping.bothPeople.${value}`)])} />
+        </div> : null}
         <div className="col-span-2 flex flex-col gap-1.5">
             <Choice id="clip-hook" label={t("cloud.clipping.hookTitle")} value={look.hookTitle} onChange={(value) => onChange({ hookTitle: value as HookTitleChoice })} options={HOOK_TITLES.map((value) => [value, t(`cloud.clipping.hookPlace.${value}`)])} />
             {look.hookTitle === "off" ? null : <p className="text-xs text-muted-foreground">{t("cloud.clipping.hookTitleHint", { seconds: HOOK_TITLE_SEC })}</p>}
