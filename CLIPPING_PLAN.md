@@ -207,6 +207,10 @@ under "Framing": the landmarker lost faces seen from the side, which is how peop
 listener laughing, one with both talking). It takes about 13 s for 60 s of video on an Apple M2 Pro. The user can move the crop or show the whole picture for each part, and looking again keeps that. Not built: a
 split view with two people one above the other. Not tried yet: 1080p and 4K sources, screen recordings with a corner camera, Safari, and Windows.
 
+**Built next (2026-12-27):** the one button, "Make my clips", in the web app only. It listens, finds the moments, optionally hears the clips again with the accurate model, and makes them, one step after another, with one Stop.
+The most it can cost is shown before it starts (a clip's longest length times their number, never more than the whole video), and it makes the strongest clips the credits cover. Everything can still be changed afterwards.
+The `auto_clip` tool isn't built: with the local agent the assistant itself picks the moments, so `transcribe_media`, `read_transcript` and `make_clips` stay three calls. Not tried yet: a real text model, videos over an hour, Safari, and Windows.
+
 ## Part 0 result
 
 Run on 2026-12-23 in Chrome without a window, started the way the local agent does. The PC is an ordinary one: Core i5-14400, 16 GB of memory, built-in graphics

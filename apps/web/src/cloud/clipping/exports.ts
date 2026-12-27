@@ -8,8 +8,9 @@ import { refreshCredits } from "../credits";
 import { cancelBrowserHold, finishBrowserHold, isShortsOwnKey } from "../shorts/pipeline";
 import { readFile, saveFile } from "../stories/files";
 import { BrowserRenderUnsupportedError, acquireWakeLock, checkBrowserRenderSupport, renderInBrowser } from "../stories/render";
-import { chosenFile } from "../transcripts/run";
-import { patchClips, type Clip, type Transcript } from "../transcripts/store";
+import { chosenFile, idle } from "../transcripts/run";
+import { onDeleted, patchClips, readTranscript, type Clip, type Transcript } from "../transcripts/store";
+import { sameVideo } from "./auto";
 import { findSpeaker, hookTitlePlace, type FramingChoice, type HookTitleChoice } from "./framing";
 
 export type ExportOptions = {
@@ -31,7 +32,10 @@ export type ExportRun = { transcriptId: string; clipId: string; done: number; to
 let current: (ExportRun & { controller: AbortController }) | null = null;
 const listeners = new Set<() => void>();
 const set = (next: typeof current) => { current = next; for (const listener of listeners) listener(); };
-export const useExportRun = (): ExportRun | null => useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => current);
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+export const useExportRun = (): ExportRun | null => useSyncExternalStore(subscribe, () => current);
+/** Resolves when no clips are being made. */
+export const exportIdle = (signal: AbortSignal) => idle(subscribe, () => !current, signal);
 export const stopExport = () => current?.controller.abort();
 
 const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -54,12 +58,19 @@ export async function sourceFile({ id, assetId }: Transcript, signal: AbortSigna
     return readFile(assetId, signal);
 }
 
-/** Makes each clip into a video in this browser and saves it to the Library. Answers how many were made; the rest were stopped. */
-export async function exportClips(transcript: Transcript, clips: readonly Clip[], options: ExportOptions, onMade: (clipId: string) => void): Promise<number> {
+/**
+ * Makes each clip into a video in this browser and saves it to the Library, each as it is when its turn comes: the user may go on
+ * working on them. Answers how many were made; the rest were stopped, or removed meanwhile.
+ */
+export async function exportClips(transcript: Transcript, clips: readonly Clip[], options: ExportOptions, onMade: (clipId: string) => void, stop?: AbortSignal): Promise<number> {
     if (current) throw new Error("[clipping] an export is already running");
     const controller = new AbortController(), { signal } = controller;
     let done = 0;
     set({ transcriptId: transcript.id, clipId: clips[0]!.id, done, total: clips.length, progress: 0, controller });
+    const stopToo = () => controller.abort();
+    stop?.addEventListener("abort", stopToo);
+    if (stop?.aborted) stopToo();
+    const leave = onDeleted(transcript.id, stopToo);
     window.addEventListener("beforeunload", warn);
     const releaseLock = await acquireWakeLock(signal);
     try {
@@ -67,12 +78,18 @@ export async function exportClips(transcript: Transcript, clips: readonly Clip[]
         const frame = renderSize(options.aspectRatio, options.resolution), picture = await mediaInfo(file, "video");
         if (!(await checkBrowserRenderSupport(frame))) throw new BrowserRenderUnsupportedError();
         const wide = (picture.width ?? 0) / (picture.height ?? 1) > frame.width / frame.height + 0.01;
-        for (const clip of clips) {
-            set({ ...current!, clipId: clip.id, done, progress: 0 });
-            const assetId = await exportClip(transcript, clip, file, wide ? options : { ...options, framing: options.framing === "follow" ? "fill" : options.framing }, signal);
-            // With a title changed meanwhile, the video shows the old one: the clip still has to be made.
-            await patchClips(transcript.id, (all) => all.map((item) => (item.id === clip.id && (options.hookTitle === "off" || item.title === clip.title) ? { ...item, assetId, suggested: undefined } : item)));
-            onMade(clip.id);
+        const fitted: ExportOptions = wide ? options : { ...options, framing: options.framing === "follow" ? "fill" : options.framing };
+        for (const [index, { id }] of clips.entries()) {
+            signal.throwIfAborted();
+            const now = await readTranscript(transcript.id), clip = now?.clips?.find((item) => item.id === id);
+            if (!now || !clip) continue;
+            set({ ...current!, clipId: id, done: index, progress: 0 });
+            const { assetId, speaker } = await exportClip(now, clip, file, fitted, signal), follows = fitted.framing === "follow";
+            const after = await readTranscript(transcript.id), made = { clip, sentences: now.sentences, framing: speaker };
+            // Changed meanwhile, the video shows it as it was: the clip still has to be made.
+            const shown = (item: Clip) => sameVideo(made, { clip: item, sentences: after!.sentences, framing: follows ? item.framing : undefined }, { hookTitle: options.hookTitle !== "off", captions: options.captionStyle !== null });
+            await patchClips(transcript.id, (all) => all.map((item) => (item.id === id && after && shown(item) ? { ...item, assetId, suggested: undefined } : item)));
+            onMade(id);
             done++;
         }
         return done;
@@ -81,6 +98,8 @@ export async function exportClips(transcript: Transcript, clips: readonly Clip[]
         throw error;
     } finally {
         releaseLock();
+        leave();
+        stop?.removeEventListener("abort", stopToo);
         window.removeEventListener("beforeunload", warn);
         set(null);
     }
@@ -100,7 +119,7 @@ async function speakerIn(transcript: Transcript, clip: Clip, file: Blob, { frami
     }
 }
 
-async function exportClip(transcript: Transcript, clip: Clip, file: Blob, options: ExportOptions, signal: AbortSignal): Promise<string> {
+async function exportClip(transcript: Transcript, clip: Clip, file: Blob, options: ExportOptions, signal: AbortSignal): Promise<{ assetId: string; speaker: Framing | undefined }> {
     const title = (clipName(clip, transcript.sentences) || transcript.title).slice(0, 200), parts = clipParts(transcript, clip, options.removePauses), durationSec = partsSeconds(parts);
     const request = renderRequestSchema.parse({
         kind: "render", title, aspectRatio: options.aspectRatio, frameMode: options.framing === "fit" ? "fit" : "fill", resolution: options.resolution,
@@ -130,7 +149,7 @@ async function exportClip(transcript: Transcript, clip: Clip, file: Blob, option
             metadata: { transcriptId: transcript.id, clipId: clip.id, startSec: clip.startSec, endSec: clip.endSec, parts, hasAiMedia: options.hasAiMedia },
         });
         if (holdId) await finishBrowserHold(holdId, result.durationSec);
-        return assetId;
+        return { assetId, speaker };
     } catch (error) {
         if (holdId) await cancelBrowserHold(holdId);
         throw error;

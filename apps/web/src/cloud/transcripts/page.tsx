@@ -80,43 +80,60 @@ export function Loading() {
     return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden />{t("status.loading")}</p>;
 }
 
-/** Adds a file and writes down what is said in it, then opens it under `base`. */
-export function NewTranscript({ base = "/transcripts", videoOnly = false }: { base?: string; videoOnly?: boolean }) {
-    const { t, i18n } = useTranslation(["workbench", "common"]);
-    const languageName = useLanguageName(), navigate = useNavigate();
+/** How to listen: the language, when the user names it, and which model. */
+export type Speech = { quality: SpeechQuality; language?: SpeechLanguage };
+export function useSpeech() {
+    return useState<Speech>(() => ({ quality: localStorage.getItem(QUALITY_KEY) === "accurate" ? "accurate" : "fast" }));
+}
+
+/** Writes down what is said in a file and opens it under `base`, or says why it couldn't. */
+export function useTranscribe(base: string) {
+    const { t } = useTranslation(["workbench", "common"]), navigate = useNavigate();
+    const alive = useRef(true);
+    useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+    return async (source: Source, speech: Speech) => {
+        try {
+            const outcome = await startRun(source, speech);
+            if (!outcome) return;
+            if ("error" in outcome) {
+                toast.error(t(`cloud.transcripts.errors.${outcome.error}`, { name: source.title }), workbenchMessageOptions.error);
+            } else if (outcome.empty) {
+                toast.warning(t("cloud.transcripts.errors.empty", { name: source.title }), workbenchMessageOptions.warning);
+            } else if (alive.current || location.pathname.endsWith(base)) {
+                navigate(`${base}/${encodeURIComponent(outcome.id)}`);
+            } else {
+                toast.success(t("cloud.transcripts.ready", { name: source.title }), workbenchMessageOptions.success);
+            }
+        } catch (error) {
+            console.error("[transcripts]", error);
+            toast.error(t("common:status.error"), workbenchMessageOptions.error);
+        }
+    };
+}
+
+/** Adds a file and writes down what is said in it. */
+function NewTranscript() {
+    const [speech, setSpeech] = useSpeech(), transcribe = useTranscribe("/transcripts");
+    return <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:p-6">
+        <SourcePicker onTake={(source) => void transcribe(source, speech)} />
+        <SpeechFields speech={speech} onChange={setSpeech} />
+    </section>;
+}
+
+/** A place to drop a file, or to choose one from the computer or the Library. */
+export function SourcePicker({ videoOnly = false, onTake }: { videoOnly?: boolean; onTake: (source: Source) => void }) {
+    const { t } = useTranslation(["workbench", "common"]);
     const input = useRef<HTMLInputElement>(null);
     const [picking, setPicking] = useState(false);
     const [dragging, setDragging] = useState(false);
-    const [language, setLanguage] = useState<SpeechLanguage | "auto">("auto");
-    const [quality, setQuality] = useState<SpeechQuality>(() => (localStorage.getItem(QUALITY_KEY) === "accurate" ? "accurate" : "fast"));
-    const alive = useRef(true);
-    useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-    const languages = useMemo(() => {
-        const [common, others] = [SPEECH_LANGUAGES.slice(0, 6), SPEECH_LANGUAGES.slice(6)];
-        return [...common, ...others.sort((a, b) => languageName(a).localeCompare(languageName(b), i18n.language))];
-    }, [languageName, i18n.language]);
-
-    const start = async (source: Source) => {
-        const outcome = await startRun(source, { quality, ...(language === "auto" ? {} : { language }) });
-        if (!outcome) return;
-        if ("error" in outcome) {
-            toast.error(t(`cloud.transcripts.errors.${outcome.error}`, { name: source.title }), workbenchMessageOptions.error);
-        } else if (outcome.empty) {
-            toast.warning(t("cloud.transcripts.errors.empty", { name: source.title }), workbenchMessageOptions.warning);
-        } else if (alive.current || location.pathname.endsWith(base)) {
-            navigate(`${base}/${encodeURIComponent(outcome.id)}`);
-        } else {
-            toast.success(t("cloud.transcripts.ready", { name: source.title }), workbenchMessageOptions.success);
-        }
-    };
     const problem = (error: unknown) => { console.error("[transcripts]", error); toast.error(t("common:status.error"), workbenchMessageOptions.error); };
     const take = (file: File | undefined) => {
         if (!file) return;
         if (videoOnly && kindOf(file) !== "video") { toast.warning(t("cloud.clipping.videoOnly"), workbenchMessageOptions.warning); return; }
-        void start({ file, title: file.name.replace(/\.[^.]+$/, "") || file.name, kind: kindOf(file) }).catch(problem);
+        onTake({ file, title: file.name.replace(/\.[^.]+$/, "") || file.name, kind: kindOf(file) });
     };
 
-    return <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:p-6">
+    return <>
         <div className={cn("flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-4 py-10 text-center transition-colors", dragging && "border-primary bg-muted")}
             onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
@@ -128,29 +145,7 @@ export function NewTranscript({ base = "/transcripts", videoOnly = false }: { ba
                 <Button type="button" onClick={() => input.current?.click()}><Upload className="size-4" aria-hidden />{t("cloud.transcripts.choose")}</Button>
                 <Button type="button" variant="outline" onClick={() => setPicking(true)}><FolderOpen className="size-4" aria-hidden />{t("cloud.transcripts.fromAssets")}</Button>
             </div>
-            <p className="text-xs text-muted-foreground">{t("cloud.transcripts.private")}</p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-                <Label htmlFor="transcript-language">{t("cloud.transcripts.language")}</Label>
-                <Select value={language} onValueChange={(value) => setLanguage(value as SpeechLanguage | "auto")}>
-                    <SelectTrigger id="transcript-language" className="w-full"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="auto">{t("cloud.transcripts.detect")}</SelectItem>
-                        {languages.map((code) => <SelectItem key={code} value={code}>{languageName(code)}</SelectItem>)}
-                    </SelectContent>
-                </Select>
-            </div>
-            <div className="flex flex-col gap-1.5">
-                <Label htmlFor="transcript-quality">{t("cloud.transcripts.quality")}</Label>
-                <Select value={quality} onValueChange={(value) => { setQuality(value as SpeechQuality); localStorage.setItem(QUALITY_KEY, value); }}>
-                    <SelectTrigger id="transcript-quality" className="w-full"><SelectValue /></SelectTrigger>
-                    <SelectContent>{SPEECH_QUALITIES.map((value) => <SelectItem key={value} value={value}>{t(`cloud.transcripts.qualities.${value}`)}</SelectItem>)}</SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">
-                    {t(`cloud.transcripts.qualityHints.${quality}`)} {t("cloud.transcripts.modelSize", { size: formatNumber(i18n.language, Math.round(modelBytes(quality) / 1e6), { style: "unit", unit: "megabyte" }) })}
-                </p>
-            </div>
+            <p className="text-xs text-muted-foreground">{t(videoOnly ? "cloud.clipping.private" : "cloud.transcripts.private")}</p>
         </div>
         <AssetPickerModal open={picking} onClose={() => setPicking(false)} onInsert={async (payload) => {
             const asset = payload.kind === "video" || (payload.kind === "audio" && !videoOnly) ? resolvePickedAsset(payload) : undefined;
@@ -159,37 +154,82 @@ export function NewTranscript({ base = "/transcripts", videoOnly = false }: { ba
                 return false;
             }
             const { id: assetId, kind, title } = asset;
-            void readFile(assetId).then((file) => start({ file, title: title || t("cloud.transcripts.untitled"), kind, assetId })).catch(problem);
+            void readFile(assetId).then((file) => onTake({ file, title: title || t("cloud.transcripts.untitled"), kind, assetId })).catch(problem);
             return true;
         }} />
-    </section>;
+    </>;
 }
 
-export function Progress({ run }: { run: Run }) {
+export function SpeechFields({ speech, onChange }: { speech: Speech; onChange: (speech: Speech) => void }) {
     const { t, i18n } = useTranslation(["workbench", "common"]);
-    const { event } = run;
+    const languageName = useLanguageName(), { language, quality } = speech;
+    const languages = useMemo(() => {
+        const [common, others] = [SPEECH_LANGUAGES.slice(0, 6), SPEECH_LANGUAGES.slice(6)];
+        return [...common, ...others.sort((a, b) => languageName(a).localeCompare(languageName(b), i18n.language))];
+    }, [languageName, i18n.language]);
+    return <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-1.5">
+            <Label htmlFor="transcript-language">{t("cloud.transcripts.language")}</Label>
+            <Select value={language ?? "auto"} onValueChange={(value) => onChange({ quality, ...(value === "auto" ? {} : { language: value as SpeechLanguage }) })}>
+                <SelectTrigger id="transcript-language" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="auto">{t("cloud.transcripts.detect")}</SelectItem>
+                    {languages.map((code) => <SelectItem key={code} value={code}>{languageName(code)}</SelectItem>)}
+                </SelectContent>
+            </Select>
+        </div>
+        <div className="flex flex-col gap-1.5">
+            <Label htmlFor="transcript-quality">{t("cloud.transcripts.quality")}</Label>
+            <Select value={quality} onValueChange={(value) => { onChange({ ...speech, quality: value as SpeechQuality }); localStorage.setItem(QUALITY_KEY, value); }}>
+                <SelectTrigger id="transcript-quality" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>{SPEECH_QUALITIES.map((value) => <SelectItem key={value} value={value}>{t(`cloud.transcripts.qualities.${value}`)}</SelectItem>)}</SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+                {t(`cloud.transcripts.qualityHints.${quality}`)} {t("cloud.transcripts.modelSize", { size: formatNumber(i18n.language, Math.round(modelBytes(quality) / 1e6), { style: "unit", unit: "megabyte" }) })}
+            </p>
+        </div>
+    </div>;
+}
+
+/** How far the listening is, in words and as a share (undefined while that isn't known). */
+export function useSpeechProgress(run: Run | null): { text: string; share: number | undefined } {
+    const { t, i18n } = useTranslation("workbench");
+    const event = run?.event;
     const started = useRef<number | null>(null);
     if (event?.type === "prepare") started.current ??= Date.now();
     const share = event?.type === "download" ? event.loaded / event.total : event?.type === "progress" ? event.progress : undefined;
     const left = event?.type === "progress" && share! > 0.02 && share! < 1 && started.current ? (Date.now() - started.current) / 1000 * (1 - share!) / share! : undefined;
     const percent = share === undefined ? "" : formatNumber(i18n.language, share, { style: "percent", maximumFractionDigits: 0 });
+    return {
+        share,
+        text: event?.type === "download" ? t("cloud.transcripts.downloading", { percent })
+            : event?.type === "progress" ? `${t("cloud.transcripts.writing", { percent })}${left ? ` · ${t("cloud.transcripts.left", { time: formatDuration(left) })}` : ""}`
+                : t("cloud.transcripts.preparing"),
+    };
+}
+
+export function ProgressBar({ share, label }: { share: number | undefined; label: string }) {
+    return <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={share === undefined ? undefined : Math.round(share * 100)}>
+        <div className="h-full bg-primary transition-[width]" style={{ width: `${(share ?? 0) * 100}%` }} />
+    </div>;
+}
+
+export const lastWords = ({ event }: Run): string => (event?.type === "progress" ? event.sentences.slice(-2).map(({ text }) => text).join(" ") : "");
+
+export function Progress({ run }: { run: Run }) {
+    const { t } = useTranslation("workbench");
+    const { text, share } = useSpeechProgress(run), heard = lastWords(run);
     return <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4" aria-live="polite">
         <div className="flex items-center gap-3">
             <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden />
             <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{run.title}</p>
-                <p className="text-xs text-muted-foreground">
-                    {event?.type === "download" ? t("cloud.transcripts.downloading", { percent })
-                        : event?.type === "progress" ? `${t("cloud.transcripts.writing", { percent })}${left ? ` · ${t("cloud.transcripts.left", { time: formatDuration(left) })}` : ""}`
-                            : t("cloud.transcripts.preparing")}
-                </p>
+                <p className="text-xs text-muted-foreground">{text}</p>
             </div>
             <Button type="button" variant="outline" size="sm" onClick={stopRun}><Square className="size-3.5" aria-hidden />{t("cloud.transcripts.stop")}</Button>
         </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={run.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={share === undefined ? undefined : Math.round(share * 100)}>
-            <div className="h-full bg-primary transition-[width]" style={{ width: `${(share ?? 0) * 100}%` }} />
-        </div>
-        {event?.type === "progress" && event.sentences.length ? <p className="line-clamp-2 text-sm text-muted-foreground">{event.sentences.slice(-2).map(({ text }) => text).join(" ")}</p> : null}
+        <ProgressBar share={share} label={run.title} />
+        {heard ? <p className="line-clamp-2 text-sm text-muted-foreground">{heard}</p> : null}
         <p className="text-xs text-muted-foreground">{t("cloud.transcripts.keepOpen")}</p>
     </section>;
 }

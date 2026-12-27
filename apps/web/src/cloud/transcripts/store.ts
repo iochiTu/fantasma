@@ -110,10 +110,15 @@ export async function saveTranscript(transcript: Transcript): Promise<void> {
     await write((store) => store.put(next));
 }
 
+/** A transcript as it is now. */
+export async function readTranscript(id: string): Promise<Transcript | undefined> {
+    if (!all) await load();
+    return all!.find((transcript) => transcript.id === id);
+}
+
 /** Changes a transcript as it is now, however long ago the caller read it. Nothing happens if it was deleted. */
 export async function patchTranscript(id: string, change: (current: Transcript) => Transcript): Promise<void> {
-    if (!all) await load();
-    const current = all!.find((transcript) => transcript.id === id);
+    const current = all ? all.find((transcript) => transcript.id === id) : await readTranscript(id);
     if (current) await saveTranscript(change(current));
 }
 
@@ -122,6 +127,14 @@ export const patchClips = (id: string, change: (clips: Clip[]) => Clip[]) => pat
 export async function deleteTranscript(id: string): Promise<void> {
     show((all ?? []).filter((transcript) => transcript.id !== id));
     await write((store) => store.delete(id));
+}
+
+/** Tells once when a transcript is deleted, here or in another tab, so that work on it can stop. Answers how to stop waiting for it. */
+export function onDeleted(id: string, tell: () => void): () => void {
+    const stop = () => { listeners.delete(check); };
+    const check = () => { if (all && !all.some((transcript) => transcript.id === id)) { stop(); tell(); } };
+    listeners.add(check);
+    return stop;
 }
 
 /** Every transcript in this browser, newest first; undefined while they load. */
