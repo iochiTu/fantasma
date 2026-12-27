@@ -1,4 +1,5 @@
 import type { SpeechLanguage, SpeechQuality } from "./models";
+import type { TimeRange } from "./pauses";
 import type { TranscriptSentence } from "./transcript";
 
 /** What the speech page (page/main.ts) is asked to do. */
@@ -13,7 +14,8 @@ export type SpeechJob = {
     modelUrl: string;
 };
 
-export type SpeechResult = { language: string; durationSec: number; sentences: TranscriptSentence[] };
+/** `pauses`: where nobody speaks and nothing else is heard, found in the sound itself. */
+export type SpeechResult = { language: string; durationSec: number; sentences: TranscriptSentence[]; pauses: TimeRange[] };
 
 /** `unreadable`: the browser can't open the file. `no_sound`: it has no sound track. `download`: the model couldn't be fetched. */
 export type SpeechErrorCode = "unreadable" | "no_sound" | "download" | "failed";
@@ -22,8 +24,8 @@ export type SpeechEvent =
     /** The speech model on its way, the first time only. */
     | { type: "download"; loaded: number; total: number }
     | { type: "prepare" }
-    /** `sentences`: everything written so far, from the start. */
-    | { type: "progress"; progress: number; language: string; sentences: TranscriptSentence[] }
+    /** `sentences` and `pauses`: everything written so far, from the start. */
+    | { type: "progress"; progress: number; language: string; sentences: TranscriptSentence[]; pauses: TimeRange[] }
     | { type: "done"; result: SpeechResult }
     | { type: "error"; code: SpeechErrorCode; message: string };
 

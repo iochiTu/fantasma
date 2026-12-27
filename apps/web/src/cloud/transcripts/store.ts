@@ -1,4 +1,4 @@
-import type { SpeechLanguage, SpeechQuality, TranscriptSentence } from "@fantasmai/transcribe";
+import type { SpeechLanguage, SpeechQuality, TimeRange, TranscriptSentence } from "@fantasmai/transcribe";
 import { useEffect, useState } from "react";
 
 /** Also in local-data.ts, which removes another account's work. */
@@ -35,6 +35,8 @@ export type Transcript = {
     language: SpeechLanguage | string;
     quality: SpeechQuality;
     sentences: TranscriptSentence[];
+    /** Where nobody speaks. Left out in transcripts made before they were noted. */
+    pauses?: TimeRange[];
     /** The user stopped it: the text ends here. */
     stoppedAtSec?: number;
     clips?: Clip[];

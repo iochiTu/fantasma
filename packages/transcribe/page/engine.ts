@@ -5,6 +5,7 @@ import simplifiedToTraditional from "opencc-js/dict/STCharacters";
 import traditionalToSimplified from "opencc-js/dict/TSCharacters";
 import traditionalPhrases from "opencc-js/dict/TSPhrases";
 import { SPEECH_MODELS } from "../src/models";
+import { joinPauses, placeWords, quietRanges, type TimeRange } from "../src/pauses";
 import { SpeechError, type SpeechEvent, type SpeechJob, type SpeechResult } from "../src/protocol";
 import { baseLanguage, toSentences, type SpeechSegment } from "../src/transcript";
 import { fetchModel } from "./cache";
@@ -92,7 +93,8 @@ export function trimPause(pcm: Float32Array, segment: SpeechSegment): SpeechSegm
 }
 
 type Piece = { index: number; startSec: number; pcm: Float32Array<ArrayBuffer> };
-const shifted = (segments: SpeechSegment[], by: number) => segments.map((segment) => ({ text: segment.text, startSec: segment.startSec + by, endSec: segment.endSec + by }));
+const later = <T extends { startSec: number; endSec: number }>(times: T, by: number): T => ({ ...times, startSec: times.startSec + by, endSec: times.endSec + by });
+const shifted = (segments: SpeechSegment[], by: number) => segments.map((segment) => ({ ...later(segment, by), ...(segment.words ? { words: segment.words.map((word) => later(word, by)) } : {}) }));
 
 /** One piece, again in halves where recognition got stuck (music before someone speaks), and going on where it stopped early. */
 async function writePiece(recognizer: Recognizer, pcm: Float32Array<ArrayBuffer>, language: string, depth = 0): Promise<SpeechSegment[]> {
@@ -175,22 +177,33 @@ export async function transcribe(file: Blob, job: SpeechJob, emit: (event: Speec
             return piece;
         };
 
-        const written: (SpeechSegment[] | undefined)[] = [];
+        const written: ({ segments: SpeechSegment[]; pauses: TimeRange[] } | undefined)[] = [];
         let doneSec = 0;
-        const sentences = () => {
-            const gap = written.findIndex((segments) => !segments);
-            return toSentences((gap < 0 ? written : written.slice(0, gap)).flatMap((segments) => segments!), language);
+        /** Everything written so far, up to the first piece that isn't done. */
+        const soFar = () => {
+            const gap = written.findIndex((piece) => !piece), done = (gap < 0 ? written : written.slice(0, gap)).map((piece) => piece!);
+            return {
+                sentences: toSentences(done.flatMap(({ segments }) => segments), language),
+                pauses: joinPauses(done.flatMap(({ pauses }) => pauses)).map(({ startSec, endSec }) => ({ startSec: Math.round(startSec * 100) / 100, endSec: Math.round(endSec * 100) / 100 })),
+            };
         };
         await Promise.all(recognizers.map(async (recognizer) => {
             for (let piece = await nextPiece(); piece; piece = await nextPiece()) {
                 written[piece.index] ??= undefined;
-                const segments = await writePiece(recognizer, piece.pcm, spoken);
-                written[piece.index] = shifted(segments, piece.startSec).map((segment) => ({ ...segment, text: script(segment.text) }));
+                const { segments, pauses } = placeWords(await writePiece(recognizer, piece.pcm, spoken), quietRanges(piece.pcm, RATE));
+                written[piece.index] = {
+                    segments: shifted(segments, piece.startSec).map((segment) => {
+                        const text = script(segment.text);
+                        // The other script nearly always has as many letters, so the words stay in their places.
+                        return { ...segment, text, ...(text.length === segment.text.length ? {} : { words: undefined }) };
+                    }),
+                    pauses: pauses.map((pause) => later(pause, piece.startSec)),
+                };
                 doneSec += piece.pcm.length / RATE;
-                emit({ type: "progress", progress: Math.min(1, doneSec / Math.max(0.1, end - from)), language, sentences: sentences() });
+                emit({ type: "progress", progress: Math.min(1, doneSec / Math.max(0.1, end - from)), language, ...soFar() });
             }
         }));
-        return { language, durationSec: Math.round(sound.durationSec * 100) / 100, sentences: sentences() };
+        return { language, durationSec: Math.round(sound.durationSec * 100) / 100, ...soFar() };
     } finally {
         for (const recognizer of recognizers) recognizer.stop();
         sound.close();

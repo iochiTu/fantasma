@@ -11,6 +11,11 @@ export type MixedAudio = {
 
 const DUCK_RMS_THRESHOLD = 0.015;
 const DUCK_WINDOW_SEC = 0.1;
+/** Where a part of a recording was taken out, its room noise jumps, which clicks unless it fades this briefly. */
+const JOIN_FADE_SEC = 0.008;
+/** Whether one recording goes on from another place in `after` than where `before` stops. */
+const isJumpCut = (before?: ScheduledSegment, after?: ScheduledSegment) => Boolean(before && after && before.kind === "video" && before.assetId === after.assetId
+    && Math.min(before.durationSec, after.durationSec) > JOIN_FADE_SEC * 4 && Math.abs(before.trimStartSec + before.durationSec - after.trimStartSec) > 0.001);
 
 /** Files above this have only the part a clip plays decoded: a long film's whole sound wouldn't fit in memory. */
 const WHOLE_FILE_MAX_BYTES = 64 * 1024 * 1024;
@@ -154,7 +159,7 @@ export async function mixAudio(
 
     const foregroundIntervals: { startSec: number; endSec: number }[] = [];
 
-    for (const segment of schedule.segments) {
+    for (const [index, segment] of schedule.segments.entries()) {
         signal.throwIfAborted();
         const segGain = ctx.createGain();
         segGain.connect(ctx.destination);
@@ -162,12 +167,18 @@ export async function mixAudio(
         if (segment.overlapInSec > 0) {
             segGain.gain.setValueAtTime(0, segment.startSec);
             segGain.gain.linearRampToValueAtTime(1, segment.startSec + segment.overlapInSec);
+        } else if (isJumpCut(schedule.segments[index - 1], segment)) {
+            segGain.gain.setValueAtTime(0, segment.startSec);
+            segGain.gain.linearRampToValueAtTime(1, segment.startSec + JOIN_FADE_SEC);
         } else {
             segGain.gain.setValueAtTime(1, segment.startSec);
         }
         if (segment.overlapOutSec > 0) {
             const fadeOutStart = Math.max(segment.startSec, segment.startSec + segment.durationSec - segment.overlapOutSec);
             segGain.gain.setValueAtTime(1, fadeOutStart);
+            segGain.gain.linearRampToValueAtTime(0, segment.startSec + segment.durationSec);
+        } else if (isJumpCut(segment, schedule.segments[index + 1])) {
+            segGain.gain.setValueAtTime(1, segment.startSec + segment.durationSec - JOIN_FADE_SEC);
             segGain.gain.linearRampToValueAtTime(0, segment.startSec + segment.durationSec);
         }
 

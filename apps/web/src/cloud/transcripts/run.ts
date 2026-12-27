@@ -1,4 +1,4 @@
-import { SpeechError, hearAround, heardInside, isSpeechLanguage, modelUrl, replaceSentences, type SpeechJob, type SpeechErrorCode, type SpeechEvent, type SpeechLanguage, type SpeechQuality } from "@fantasmai/transcribe";
+import { SpeechError, hearAround, heardInside, isSpeechLanguage, modelUrl, replacePauses, replaceSentences, type SpeechJob, type SpeechErrorCode, type SpeechEvent, type SpeechLanguage, type SpeechQuality } from "@fantasmai/transcribe";
 import { transcribeFile } from "@fantasmai/transcribe/frame";
 import { useSyncExternalStore } from "react";
 import { acquireWakeLock } from "../stories/render";
@@ -52,10 +52,12 @@ export async function recheckClips(transcript: Transcript, clips: readonly Clip[
         for (const clip of clips) {
             current = { id: transcript.id, title: clip.title, startedAt: Date.now(), controller };
             notify();
-            const { sentences } = await listen(file, { quality: "accurate", ...(isSpeechLanguage(language) ? { language } : {}), ...hearAround(clip, transcript.durationSec) }, signal);
+            const around = hearAround(clip, transcript.durationSec);
+            const { sentences, pauses } = await listen(file, { quality: "accurate", ...(isSpeechLanguage(language) ? { language } : {}), ...around }, signal);
             const heard = heardInside(sentences, clip, transcript.sentences, transcript.durationSec);
             await patchTranscript(transcript.id, (now) => ({
                 ...now, sentences: heard ? replaceSentences(now.sentences, clip, heard.sentences) : now.sentences,
+                ...(heard && now.pauses ? { pauses: replacePauses(now.pauses, around, pauses) } : {}),
                 clips: now.clips?.map((item) => (item.id === clip.id && item.startSec === clip.startSec && item.endSec === clip.endSec ? { ...item, ...heard?.range, rechecked: true, suggested: undefined, assetId: undefined } : item)),
             }));
             done++;
@@ -79,7 +81,7 @@ export async function startRun(source: Source, { quality, language }: { quality:
     current = { id, title: source.title, startedAt: Date.now(), controller };
     notify();
     window.addEventListener("beforeunload", warn);
-    const save = (rest: Pick<Transcript, "language" | "durationSec" | "sentences" | "stoppedAtSec">) => {
+    const save = (rest: Pick<Transcript, "language" | "durationSec" | "sentences" | "pauses" | "stoppedAtSec">) => {
         chosen.set(id, source.file);
         return saveTranscript({ id, title: source.title, kind: source.kind, ...(source.assetId ? { assetId: source.assetId } : {}), quality, createdAt: now, updatedAt: now, ...rest });
     };
@@ -95,7 +97,7 @@ export async function startRun(source: Source, { quality, language }: { quality:
             const event = (current as Run | null)?.event;
             if (event?.type !== "progress" || !event.sentences.length) return null;
             const stoppedAtSec = event.sentences.at(-1)!.endSec;
-            await save({ language: event.language, durationSec: stoppedAtSec, sentences: event.sentences, stoppedAtSec });
+            await save({ language: event.language, durationSec: stoppedAtSec, sentences: event.sentences, pauses: event.pauses, stoppedAtSec });
             return { id, empty: false };
         }
         console.warn("[transcripts]", error);

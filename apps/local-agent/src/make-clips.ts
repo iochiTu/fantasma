@@ -1,5 +1,5 @@
 import { CAPTION_LOOKS, aspectRatioSchema, captionStyleSchema, frameModeSchema, renderRequestSchema, renderSize, RENDER_LIMITS, RENDER_RESOLUTIONS, type RenderRequest } from "@fantasmai/contracts";
-import { MAX_CLIP_SEC, clipCaptions, cropAround, sentenceRange, sentencesInside, type ClipRange, type TranscriptSentence } from "@fantasmai/transcribe";
+import { MAX_CLIP_SEC, clipCaptions, cropAround, keptParts, sentenceRange, sentencesInside, type ClipRange, type TimeRange, type TranscriptSentence } from "@fantasmai/transcribe";
 import { z } from "zod";
 import { UserError, type LocalMedia } from "./library";
 import { captionLook } from "./plan";
@@ -22,6 +22,7 @@ export const makeClipsInput = {
     captionLook,
     captionStyle: captionStyleSchema.optional().describe("A look of your own instead: position (bottom, center, top), size (small, medium, large), color, outlineColor, animation (none, karaoke, pop, highlight), highlightColor (#RRGGBB). Default: large, popping words in the middle."),
     exactTimes: z.boolean().optional().describe("Cut exactly at startSec and endSec. Default false: cuts move to the nearest whole sentences."),
+    removePauses: z.boolean().optional().describe("Take out pauses longer than half a second, leaving a short breath, so the clip is tighter. Good for people talking to the camera; leave it out when something is shown in silence. The picture jumps where a pause was. Default false."),
     recheckCaptions: z.boolean().optional().describe("Listen to each clip again with the accurate model before captioning it. Better words, and cuts that miss fewer of them, when the transcript was made with fast; takes about as long as the clips play. Corrections made to the subtitle file aren't used then."),
 };
 export const makeClipsSchema = z.object(makeClipsInput);
@@ -53,10 +54,15 @@ export function planClips(input: MakeClipsInput, item: LocalMedia, sentences: re
     return { clips, warnings };
 }
 
-export function clipRequest(input: MakeClipsInput, item: LocalMedia, clip: PlannedClip, sentences: readonly TranscriptSentence[]): RenderRequest {
+/** What a clip plays of its video, one part after another. */
+export const clipParts = (input: MakeClipsInput, { startSec, endSec }: ClipRange, pauses?: readonly TimeRange[]): ClipRange[] =>
+    (input.removePauses && pauses ? keptParts({ startSec, endSec }, pauses) : [{ startSec, endSec }]);
+
+export function clipRequest(input: MakeClipsInput, item: LocalMedia, clip: PlannedClip, sentences: readonly TranscriptSentence[], pauses?: readonly TimeRange[]): RenderRequest {
+    const parts = clipParts(input, clip, pauses);
     return renderRequestSchema.parse({
         kind: "render", title: clip.title, aspectRatio: input.aspectRatio ?? "9:16", frameMode: input.frameMode ?? "fill", resolution: input.resolution ?? "1080p",
-        clips: [{ assetId: item.id, startSec: clip.startSec, endSec: clip.endSec }],
-        ...(input.captions === false ? {} : { captions: clipCaptions(sentences, clip).slice(0, RENDER_LIMITS.captions), captionStyle: input.captionStyle ?? (input.captionLook ? CAPTION_LOOKS[input.captionLook] : DEFAULT_STYLE) }),
+        clips: parts.map((part) => ({ assetId: item.id, ...part })),
+        ...(input.captions === false ? {} : { captions: clipCaptions(sentences, clip, parts).slice(0, RENDER_LIMITS.captions), captionStyle: input.captionStyle ?? (input.captionLook ? CAPTION_LOOKS[input.captionLook] : DEFAULT_STYLE) }),
     });
 }

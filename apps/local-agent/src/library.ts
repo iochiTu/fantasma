@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, resolve, sep } from "node:path";
 import type { MediaProbe } from "@fantasmai/story-render";
 import { sniffMedia, type LocalKind, type SniffedType } from "./sniff";
+import { besideTranscript } from "./transcripts";
 
 /** Largest file it works with: the browser that renders reads each one whole. */
 export const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024;
@@ -191,8 +192,8 @@ export class Library {
         const inside = [this.downloads, this.videos, this.clips, this.transcripts, this.images, this.sounds].some((folder) => item.path.startsWith(folder + sep));
         if (deleteFile && !(item.owned && inside)) throw new UserError(`"${item.name}" is the user's own file, so it is never deleted here. Call again without deleteFile to only take it off the list.`);
         if (deleteFile) await rm(item.path, { force: true });
-        // A transcript is saved as text too.
-        if (deleteFile && item.path.startsWith(this.transcripts + sep)) await rm(item.path.replace(/\.srt$/, ".txt"), { force: true });
+        // What is saved beside a transcript goes too.
+        if (deleteFile && item.path.startsWith(this.transcripts + sep) && item.path.endsWith(".srt")) for (const path of Object.values(besideTranscript(item.path))) await rm(path, { force: true });
         this.items.delete(id);
         await this.save();
         return { item, deleted: deleteFile };

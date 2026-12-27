@@ -97,6 +97,8 @@ export const captionCueSchema = z.object({
     endSec: seconds,
     /** How long its words take to say, when a voice reads them: animated captions follow it instead of the time on screen. */
     spokenSec: z.number().finite().positive().optional(),
+    /** When each word is really said, for captions of recorded speech. `at` is where the word starts in `text`. Animated captions follow it. */
+    words: z.array(z.object({ at: z.number().int().nonnegative(), startSec: seconds, endSec: seconds })).max(300).optional(),
 }).refine((cue) => cue.endSec > cue.startSec, { message: "END_BEFORE_START", path: ["endSec"] });
 export type CaptionCue = z.infer<typeof captionCueSchema>;
 
@@ -155,8 +157,9 @@ const STRIP_PUNCT = /[.,!?;:，。！？、；：…"'()（）]/g;
 /**
  * Splits a timed caption cue into rhythmic word/beat spans for karaoke, pop, and highlight rendering. With `spokenSec` the
  * words keep pace with the voice: the last one stays lit until the caption goes, and words a cut-off voice never reaches stay unlit.
+ * With `words` each is lit when it is really said.
  */
-export function captionWordSpans(cue: Pick<CaptionCue, "text" | "startSec" | "endSec" | "spokenSec">): CaptionWordSpan[] {
+export function captionWordSpans(cue: Pick<CaptionCue, "text" | "startSec" | "endSec" | "spokenSec" | "words">): CaptionWordSpan[] {
     const lines = cue.text.trim().replace(/\r\n?|\n/g, "\n").split("\n").map((line) => line.trim()).filter(Boolean);
     if (!lines.length) return [];
 
@@ -225,6 +228,19 @@ export function captionWordSpans(cue: Pick<CaptionCue, "text" | "startSec" | "en
     }
 
     if (!raw.length) return [];
+    if (cue.words?.length) {
+        const { text, words } = cue;
+        let place = 0, earliest = cue.startSec;
+        const starts = raw.map((token, idx) => {
+            const at = Math.max(place, text.indexOf(token.text, place)), index = Math.max(0, words.filter((word) => word.at <= at).length - 1);
+            place = at + token.text.length;
+            const word = words[index]!, next = words[index + 1]?.at ?? text.length;
+            // Two letters lit together may start in the middle of a word.
+            const said = word.startSec + (word.endSec - word.startSec) * Math.min(1, Math.max(0, at - word.at) / Math.max(1, next - word.at));
+            return earliest = idx === 0 ? cue.startSec : Math.min(cue.endSec, Math.max(earliest, said));
+        });
+        return raw.map((token, idx) => ({ ...token, startSec: starts[idx]!, endSec: starts[idx + 1] ?? cue.endSec }));
+    }
     const weights = raw.map((token) => {
         const spokenLen = [...token.text.replace(STRIP_PUNCT, "")].length;
         const pause = END_PAUSE_PUNCT.test(token.text) ? 0.8 : MID_PAUSE_PUNCT.test(token.text) ? 0.4 : 0;

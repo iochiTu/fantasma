@@ -4,7 +4,7 @@ import {
     AGENT_GUIDE_TOPICS, AI_GENERATED_TAG, BUILTIN_AUDIO_NOTES, BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, RENDER_LIMITS, RENDER_RESOLUTIONS, UPLOAD_VIDEO_MAX_BYTES, agentGuide, aspectRatioSchema, builtinAudioTrack, renderAssetIds, renderRequestSchema, renderSize, storyRenderPlan, storyRenderWarnings, storyShots, synthesizeBuiltinAudio,
     type AgentGuideMode, type CaptionCue, type RenderRequest,
 } from "@fantasmai/contracts";
-import { SPEECH_LANGUAGES, SPEECH_QUALITIES, hearAround, heardInside, isSpeechLanguage, modelBytes, shortClock, toPlainText, toSrt } from "@fantasmai/transcribe";
+import { SPEECH_LANGUAGES, SPEECH_QUALITIES, hearAround, heardInside, isSpeechLanguage, modelBytes, partsSeconds, replacePauses, shortClock, toPlainText } from "@fantasmai/transcribe";
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z, type ZodRawShape } from "zod";
 import { runInBrowser } from "./browser";
@@ -16,10 +16,11 @@ import { findFreeVideos } from "./free-videos";
 import type { RenderOverlay } from "@fantasmai/story-render";
 import type { LocalJob, LocalJobs } from "./jobs";
 import { UserError, describe, type Library, type LocalMedia } from "./library";
-import { clipRequest, makeClipsInput, planClips } from "./make-clips";
+import { clipParts, clipRequest, makeClipsInput, planClips } from "./make-clips";
 import { localRenderInput, planAttribution, planLocalRender, planMediaIds, storyEndInput, withStoryEnds } from "./plan";
 import { transcribeMedia, type SpeechPage } from "./speech";
 import { parseSubtitles } from "./subtitles";
+import { besideTranscript, readTranscript, saveTranscript } from "./transcripts";
 
 const MAX_WAIT_SEC = 50;
 /** Largest image or sound the account takes (as the hosted upload tools). */
@@ -282,9 +283,8 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
             return followed(jobs.start("transcript", item.name, async (signal, onProgress) => {
                 const result = await transcribeMedia({ speech, folder: library.speech, item, job: { quality, ...(language ? { language: language as (typeof SPEECH_LANGUAGES)[number] } : {}), startSec, endSec }, signal, onProgress });
                 if (!result.sentences.length) return { sentences: 0, language: result.language, note: "No speech was found." };
-                const path = await library.freePath(library.transcripts, item.name.replace(/\.[^.]+$/, ""), "srt"), textPath = path.replace(/\.srt$/, ".txt");
-                await writeFile(path, toSrt(result.sentences));
-                await writeFile(textPath, toPlainText(result.sentences));
+                const path = await library.freePath(library.transcripts, item.name.replace(/\.[^.]+$/, ""), "srt"), textPath = besideTranscript(path).text;
+                await saveTranscript(path, result);
                 const { added: [saved] } = await library.add([path], { owned: true });
                 return { transcript: saved?.id, path, textPath, language: result.language, sentences: result.sentences.length, start: toPlainText(result.sentences.slice(0, 5)) };
             }), wait);
@@ -375,20 +375,23 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
         { ...makeClipsInput, waitSeconds }, writes, async ({ waitSeconds: wait, ...input }) => {
             const item = await library.get(input.media), text = await library.get(input.transcript);
             if (text.kind !== "subtitles") throw new UserError(`"${text.name}" isn't a transcript. Call transcribe_media with the video first.`);
-            const sentences = parseSubtitles(await readFile(text.path, "utf8"));
+            const { sentences, pauses } = await readTranscript(text);
             const { clips, warnings } = planClips(input, item, sentences);
+            const listen = input.recheckCaptions && input.captions !== false && item.hasSound !== false;
+            if (input.removePauses && !pauses && !listen) warnings.push(`"${text.name}" doesn't say where the pauses are, so none are taken out. Call transcribe_media with the video and use that transcript, or set recheckCaptions: true.`);
             const ai = input.hasAiMedia || item.ai === true;
             const job = jobs.start("render", `${clips.length} clip${clips.length === 1 ? "" : "s"} from ${item.name}`, async (signal, onProgress) => {
                 const made: Record<string, unknown>[] = [];
                 for (const [index, clip] of clips.entries()) {
                     const progress = (from: number, to: number) => (share: number) => onProgress((index + from + (to - from) * share) / clips.length);
-                    const listen = input.recheckCaptions && input.captions !== false && item.hasSound !== false;
                     try {
-                        const heard = listen ? (await transcribeMedia({ speech, folder: library.speech, item, job: { quality: "accurate", ...hearAround(clip, item.durationSec) }, signal, onProgress: progress(0, 0.5) })).sentences : [];
-                        const better = heardInside(heard, clip, sentences, item.durationSec);
+                        const around = hearAround(clip, item.durationSec);
+                        const heard = listen ? await transcribeMedia({ speech, folder: library.speech, item, job: { quality: "accurate", ...around }, signal, onProgress: progress(0, 0.5) }) : null;
+                        const better = heard && heardInside(heard.sentences, clip, sentences, item.durationSec), quiet = heard ? replacePauses(pauses ?? [], around, heard.pauses) : pauses;
                         if (better && !input.exactTimes) Object.assign(clip, better.range);
-                        const result = await render(clipRequest(input, item, clip, better?.sentences ?? sentences), [item], { title: clip.title, ai, used: [item], cropX: clip.cropX })(signal, progress(listen ? 0.5 : 0, 1));
-                        made.push({ title: clip.title, startSec: clip.startSec, endSec: clip.endSec, ...result });
+                        const result = await render(clipRequest(input, item, clip, better?.sentences ?? sentences, quiet), [item], { title: clip.title, ai, used: [item], cropX: clip.cropX })(signal, progress(listen ? 0.5 : 0, 1));
+                        const pausesRemovedSec = Math.round((clip.endSec - clip.startSec - partsSeconds(clipParts(input, clip, quiet))) * 10) / 10;
+                        made.push({ title: clip.title, startSec: clip.startSec, endSec: clip.endSec, ...(pausesRemovedSec ? { pausesRemovedSec } : {}), ...result });
                     } catch (error) {
                         if (signal.aborted || !made.length) throw error;
                         // The clips already made are kept and named.

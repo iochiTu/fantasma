@@ -1,5 +1,5 @@
 import { browserRenderStartResponseSchema, renderRequestSchema, renderSize, type AspectRatio, type CaptionStyle, type FrameMode, type RenderResolution } from "@fantasmai/contracts";
-import { clipCaptions } from "@fantasmai/transcribe";
+import { clipCaptions, keptParts, partsSeconds, type ClipRange } from "@fantasmai/transcribe";
 import { t } from "@workbench/lib/i18n";
 import { useSyncExternalStore } from "react";
 import { cloudJson } from "../api";
@@ -16,6 +16,8 @@ export type ExportOptions = {
     resolution: RenderResolution;
     /** Null: no captions. */
     captionStyle: CaptionStyle | null;
+    /** Take out the long pauses, where the transcript knows them. */
+    removePauses: boolean;
     /** The video has AI-generated pictures or sound, so the file says so. */
     hasAiMedia: boolean;
 };
@@ -31,6 +33,10 @@ export const stopExport = () => current?.controller.abort();
 const warn = (event: BeforeUnloadEvent) => event.preventDefault();
 
 export class MissingFileError extends Error {}
+
+/** What a clip plays of its video, one part after another. */
+export const clipParts = ({ pauses }: Pick<Transcript, "pauses">, { startSec, endSec }: ClipRange, removePauses: boolean): ClipRange[] =>
+    (removePauses && pauses ? keptParts({ startSec, endSec }, pauses) : [{ startSec, endSec }]);
 
 /** The video itself: chosen in this visit, or in the Library. */
 export async function sourceFile({ id, assetId }: Transcript, signal: AbortSignal): Promise<Blob> {
@@ -70,11 +76,11 @@ export async function exportClips(transcript: Transcript, clips: readonly Clip[]
 }
 
 async function exportClip(transcript: Transcript, clip: Clip, file: Blob, options: ExportOptions, signal: AbortSignal): Promise<string> {
-    const title = (clip.title.trim() || transcript.title).slice(0, 200), durationSec = clip.endSec - clip.startSec;
+    const title = (clip.title.trim() || transcript.title).slice(0, 200), parts = clipParts(transcript, clip, options.removePauses), durationSec = partsSeconds(parts);
     const request = renderRequestSchema.parse({
         kind: "render", title, aspectRatio: options.aspectRatio, frameMode: options.frameMode, resolution: options.resolution,
-        clips: [{ assetId: "source", startSec: clip.startSec, endSec: clip.endSec }],
-        ...(options.captionStyle ? { captions: clipCaptions(transcript.sentences, clip), captionStyle: options.captionStyle } : {}),
+        clips: parts.map((part) => ({ assetId: "source", ...part })),
+        ...(options.captionStyle ? { captions: clipCaptions(transcript.sentences, clip, parts), captionStyle: options.captionStyle } : {}),
     });
     let holdId: string | undefined;
     if (!isShortsOwnKey()) {
