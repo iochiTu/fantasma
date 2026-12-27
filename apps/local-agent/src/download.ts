@@ -1,5 +1,5 @@
 import { createWriteStream } from "node:fs";
-import { rename, rm, stat } from "node:fs/promises";
+import { rename, rm, stat, statfs } from "node:fs/promises";
 import http from "node:http";
 import https from "node:https";
 import { isIP } from "node:net";
@@ -7,9 +7,13 @@ import { basename, extname } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
 import { isBlockedAddress, safeLookup } from "../../api/src/public-address";
-import { MAX_FILE_BYTES, UserError, safeName, sniffFile, type Library } from "./library";
+import { UserError, safeName, sniffFile, type Library } from "./library";
 
 const MAX_REDIRECTS = 5;
+export const MAX_DOWNLOAD_BYTES = 10 * 1024 ** 3;
+/** Left free on the disk. */
+const LEAST_FREE_BYTES = 1024 ** 3;
+const TOO_LARGE = "That file is larger than 10 GB.";
 /** Gives up when nothing arrives for this long. */
 const STALL_MS = 30_000;
 export const USER_AGENT = "FantasmaiLocal/1.0";
@@ -53,7 +57,7 @@ function nameFrom(url: URL, response: http.IncomingMessage): string {
 
 /**
  * Saves a public link's file in the downloads folder: public addresses only (checked again on every redirect, and in
- * the connection's own DNS lookup), media files only (by their bytes), at most MAX_FILE_BYTES. `trusted`: a link our own
+ * the connection's own DNS lookup), media files only (by their bytes), at most MAX_DOWNLOAD_BYTES and what the disk has room for. `trusted`: a link our own
  * API gave, which may be on this computer in development.
  */
 export async function downloadFile(library: Library, link: string, { signal, name, trusted = false, onProgress }: {
@@ -81,16 +85,16 @@ export async function downloadFile(library: Library, link: string, { signal, nam
         throw new UserError(PAGE_REFUSED);
     }
     const total = Number(response.headers["content-length"]) || 0;
-    if (total > MAX_FILE_BYTES) {
-        response.destroy();
-        throw new UserError("That file is larger than 2 GB.");
-    }
+    const refuse = (message: string) => { response.destroy(); throw new UserError(message); };
+    if (total > MAX_DOWNLOAD_BYTES) refuse(TOO_LARGE);
+    const disk = await statfs(library.downloads).catch(() => undefined);
+    if (disk && total + LEAST_FREE_BYTES > disk.bavail * disk.bsize) refuse(`There isn't enough room on this computer's disk for that file (${Math.ceil(total / 1e6)} MB).`);
     const temporary = await library.freePath(library.downloads, `partial-${process.pid}-${Date.now()}`, "part");
     let received = 0;
     const count = new Transform({
         transform(chunk: Buffer, _encoding, done) {
             received += chunk.length;
-            if (received > MAX_FILE_BYTES) return done(new UserError("That file is larger than 2 GB."));
+            if (received > MAX_DOWNLOAD_BYTES) return done(new UserError(TOO_LARGE));
             if (total) onProgress?.(received / total);
             done(null, chunk);
         },

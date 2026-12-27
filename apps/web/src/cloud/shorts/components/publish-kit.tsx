@@ -7,7 +7,7 @@ import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { modelOptionLabel, useConfigStore } from "@workbench/stores/use-config-store";
-import { Calendar, Copy, Download, ExternalLink, FileArchive, Loader2, Share2, Sparkles, Subtitles } from "lucide-react";
+import { Calendar, Copy, Download, ExternalLink, FileArchive, Loader2, Send, Share2, Sparkles, Subtitles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -18,6 +18,8 @@ import {
     PLATFORM_PRESETS, buildPublishBundle, buildReleaseScheduleIcs, canNativeShareFiles, draftPublishCopy, formatPublishText, formatSrt, resolveShortTextModel, safeSlug,
     sendToPlatformDraft, shareRenderedVideo, triggerBlobDownload, type PublishItem, type PublishVideo,
 } from "../publish";
+import { useSocial } from "../../social";
+import { PostDialog } from "./post-dialog";
 import { PUBLISH_PLATFORMS, type PublishPlatform, type ShortPublishDraft } from "../store";
 
 const CADENCE_DAYS = [1, 2, 7] as const;
@@ -34,7 +36,7 @@ const PLATFORM_LABELS: Record<PublishPlatform, string> = {
     x: "X",
 };
 
-/** The posting tools for one item: its text, sending it to a platform, a .zip of finished videos and reminders to post. Nothing is posted by itself. */
+/** The posting tools for one item: its text, sending it to a platform, a .zip of finished videos and reminders to post. Nothing is posted unless the user does it: on the platform, or with Post in post-dialog.tsx. */
 export function PublishKit({ item, items, schedule, textModelId, bundle, copyTitle, scheduleHint, onDraft, onExported, onExportingChange }: {
     item: PublishItem;
     /** Whose videos the .zip may hold. */
@@ -53,6 +55,8 @@ export function PublishKit({ item, items, schedule, textModelId, bundle, copyTit
     const { t, i18n } = useTranslation(["workbench", "common", "errors"]);
     const config = useConfigStore((state) => state.config);
     const ownKey = isShortsOwnKey();
+    // Posting from here, where the operator has set it up; else the upload page, below.
+    const social = useSocial(!ownKey), direct = social?.platforms.find((platform) => platform === item.draft.platform), [posting, setPosting] = useState(false);
     const { hostedText, textModel } = resolveShortTextModel(config, ownKey, textModelId);
 
     const { draft } = item;
@@ -171,6 +175,7 @@ export function PublishKit({ item, items, schedule, textModelId, bundle, copyTit
         `inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs transition-colors disabled:opacity-60 ${selected ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-accent"}`;
 
     return <div className="flex min-w-0 flex-col gap-4">
+        {direct && currentVideo ? <PostDialog key={`${item.id} ${direct}`} platform={direct} item={item} video={currentVideo} connected={social?.accounts.find(({ platform }) => platform === direct)?.connectedAt} open={posting} onClose={() => setPosting(false)} /> : null}
         <section className="space-y-3 rounded-lg border border-border p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold">{copyTitle}</span>
@@ -216,6 +221,11 @@ export function PublishKit({ item, items, schedule, textModelId, bundle, copyTit
                         <Share2 aria-hidden />{t("cloud.shorts.batch.shareVideo")}
                     </Button>
                 )}
+                {currentVideo && direct && (
+                    <Button type="button" size="xs" disabled={exporting} onClick={() => setPosting(true)}>
+                        <Send aria-hidden />{t("cloud.social.open", { platform: PLATFORM_LABELS[direct] })}
+                    </Button>
+                )}
                 {currentVideo && (
                     <Button type="button" size="xs" variant="secondary" disabled={exporting} onClick={() => {
                         void sendToPlatformDraft(item, currentVideo, draft.platform, postText).then(
@@ -226,7 +236,7 @@ export function PublishKit({ item, items, schedule, textModelId, bundle, copyTit
                             shareFailed,
                         );
                     }}>
-                        <ExternalLink aria-hidden />{t("cloud.shorts.batch.postToPlatform", { platform: PLATFORM_LABELS[draft.platform] })}
+                        <ExternalLink aria-hidden />{direct ? t("cloud.social.yourself") : t("cloud.shorts.batch.postToPlatform", { platform: PLATFORM_LABELS[draft.platform] })}
                     </Button>
                 )}
                 <a href={preset.uploadUrl} target="_blank" rel="noopener noreferrer"

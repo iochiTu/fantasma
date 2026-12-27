@@ -11,6 +11,7 @@ import { BrowserRenderUnsupportedError, acquireWakeLock, checkBrowserRenderSuppo
 import { chosenFile, idle } from "../transcripts/run";
 import { onDeleted, patchClips, readTranscript, type Clip, type Transcript } from "../transcripts/store";
 import { sameVideo } from "./auto";
+import { cutawayOverlays } from "./cutaways";
 import { findSpeaker, hookTitlePlace, type FramingChoice, type HookTitleChoice } from "./framing";
 
 export type ExportOptions = {
@@ -130,6 +131,7 @@ async function exportClip(transcript: Transcript, clip: Clip, file: Blob, option
     // Before any credits are held.
     const speaker = await speakerIn(transcript, clip, file, options, signal), before = current?.progress ?? 0;
     const text = clip.title.trim(), hookTitle: HookTitle | undefined = text && options.hookTitle !== "off" ? { text, place: hookTitlePlace(options.hookTitle, speaker) } : undefined;
+    const covers = await cutawayOverlays(clip, parts), hasAiMedia = options.hasAiMedia || covers.some(({ ai }) => ai);
     let holdId: string | undefined;
     if (!isShortsOwnKey()) {
         const { render } = await cloudJson("/v1/renders/browser", browserRenderStartResponseSchema, {
@@ -141,13 +143,13 @@ async function exportClip(transcript: Transcript, clip: Clip, file: Blob, option
     }
     try {
         const result = await renderInBrowser(request, {
-            signal, cropX: clip.cropX, framing: options.framing === "whole" ? WHOLE_PICTURE : speaker && shownParts(speaker, options.twoPeople), captionBottom: CLIP_CAPTION_BOTTOM, hookTitle, ...(options.hasAiMedia ? {} : { comment: null }),
-            files: { open: async () => file, describe: () => ({ kind: "video" }) },
+            signal, cropX: clip.cropX, framing: options.framing === "whole" ? WHOLE_PICTURE : speaker && shownParts(speaker, options.twoPeople), captionBottom: CLIP_CAPTION_BOTTOM, hookTitle, overlays: covers.map(({ overlay }) => overlay), ...(hasAiMedia ? {} : { comment: null }),
+            files: { open: async (id, reading) => (id === "source" ? file : readFile(id, reading)), describe: (id) => ({ kind: covers.find(({ overlay }) => overlay.assetId === id)?.kind ?? "video" }) },
             onProgress: ({ progress }) => { if (current) set({ ...current, progress: before + progress * (1 - before) }); },
         });
         const assetId = await saveFile(result.blob, {
             kind: "video", title, source: t("workbench:cloud.clipping.title"), width: result.width, height: result.height, durationSec: result.durationSec,
-            metadata: { transcriptId: transcript.id, clipId: clip.id, startSec: clip.startSec, endSec: clip.endSec, parts, hasAiMedia: options.hasAiMedia },
+            metadata: { transcriptId: transcript.id, clipId: clip.id, startSec: clip.startSec, endSec: clip.endSec, parts, hasAiMedia },
         });
         if (holdId) await finishBrowserHold(holdId, result.durationSec);
         return { assetId, speaker };

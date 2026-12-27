@@ -806,4 +806,17 @@ export const MIGRATIONS = [
     -- The key or connected app that asked for a batch: what the batch starts is charged to it and counts towards its cap. NULL: the user's own session.
     ALTER TABLE story_batches ADD COLUMN api_key_id TEXT;
     `,
+    `
+    -- TikTok and YouTube accounts users connected to post finished videos to (social.ts). tokens: what the platform gave to act for
+    -- them, encrypted (AES-256-GCM under PROVIDER_KEYS_SECRET). Gone when the user disconnects, or the platform says they did.
+    CREATE TABLE social_accounts (
+        user_id TEXT NOT NULL REFERENCES users(id),
+        platform TEXT NOT NULL,
+        name TEXT NOT NULL,
+        tokens TEXT NOT NULL,
+        connected_at TIMESTAMPTZ NOT NULL,
+        PRIMARY KEY (user_id, platform)
+    );
+    ALTER TABLE social_accounts ENABLE ROW LEVEL SECURITY;
+    `,
 ];

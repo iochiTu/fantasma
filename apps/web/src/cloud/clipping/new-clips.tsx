@@ -17,7 +17,7 @@ import { useRun, type Source } from "../transcripts/run";
 import { mostCredits } from "./auto";
 import { makeMyClips, stopAuto, type AutoRun } from "./auto-run";
 import { useExportRun } from "./exports";
-import { clipModel } from "./find";
+import { clipModel, needsModel } from "./find";
 import { LookFields, WishFields, exportOptions, useLook, useWish } from "./look";
 
 /** Adds a long video. One button makes the clips; the other only writes down what is said, for users who pick the moments themselves. */
@@ -45,14 +45,14 @@ export function NewClips() {
 
     if (!source) return <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:p-6"><SourcePicker videoOnly onTake={take} /></section>;
 
-    const finding = model?.guess?.(durationSec ?? 0) ?? 0, most = isShortsOwnKey() ? 0 : finding + mostCredits(wish, durationSec);
+    const needed = needsModel(wish), finding = !needed ? 0 : (wish.by === "speech" ? model?.guess?.(durationSec ?? 0) : model?.look?.(wish.count)) ?? 0, most = isShortsOwnKey() ? 0 : finding + mostCredits(wish, durationSec);
     // Enough to find the moments and make one clip.
     const poor = most > 0 && balance !== undefined && balance.available <= finding, short = most > 0 && balance !== undefined && balance.available < most;
     const amount = (count: number) => t("common:credits.amount", { count });
     const make = () => {
-        if (!model) return;
+        if (needed && !model) return;
         void makeMyClips({ source, speech }, {
-            request: { count: wish.count, length: wish.length, focus: wish.focus.trim(), language: languageName(i18n.language) }, model: model.id,
+            request: { ...wish, focus: wish.focus.trim(), language: languageName(i18n.language) }, model: model?.id,
             options: exportOptions(look, hasAiMedia), improve: improve && speech.quality === "fast",
         }, (id) => { if (location.pathname.endsWith("/clipping")) navigate(`/clipping/${encodeURIComponent(id)}`); });
     };
@@ -81,14 +81,14 @@ export function NewClips() {
         </details>
         <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-3">
-                <Button type="button" disabled={!model || poor} onClick={make}><WandSparkles className="size-4" aria-hidden />{t("cloud.clipping.make")}</Button>
+                <Button type="button" disabled={(needed && !model) || poor} onClick={make}><WandSparkles className="size-4" aria-hidden />{t("cloud.clipping.make")}</Button>
                 <Button type="button" variant="outline" onClick={() => void transcribe(source, speech)}>{t("cloud.clipping.myself")}</Button>
                 {poor ? <Button type="button" variant="outline" size="sm" onClick={() => openBuyCredits()}>{t("cloud.clipping.buyCredits")}</Button> : null}
             </div>
             <p className="text-xs text-muted-foreground">
-                {!model ? t("cloud.clipping.noModel") : <>
+                {needed && !model ? t(wish.by === "speech" ? "cloud.clipping.noModel" : "cloud.clipping.noPictureModel") : <>
                     {most ? <>{t("cloud.clipping.most", { credits: amount(most) })}{" "}</> : null}
-                    {short && !poor ? <>{t("cloud.clipping.short", { credits: amount(balance.available) })}{" "}</> : null}{t("cloud.clipping.sendsText")}
+                    {short && !poor ? <>{t("cloud.clipping.short", { credits: amount(balance.available) })}{" "}</> : null}{t(!needed ? "cloud.clipping.sendsNothing" : wish.by === "speech" ? "cloud.clipping.sendsText" : "cloud.clipping.sendsPictures")}
                 </>}
             </p>
         </div>

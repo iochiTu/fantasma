@@ -1,16 +1,19 @@
 /**
- * The speech page. It does one job, writing down what is said or finding the faces, and sends back the result, in either of two homes:
+ * The speech page. It does one job, writing down what is said, finding the faces or listening for sounds, and sends back the result, in either of two homes:
  * - in the web app, inside a hidden frame of the same site (../src/frame.ts), which posts it a file;
- * - in the local agent's own browser, where it asks for `job` and `file/<id>` over 127.0.0.1 and reports to `event`.
+ * - in the local agent's own browser, where it asks for `job` and its file over 127.0.0.1 and reports to `event`.
  * It is a page of its own because only this one may run WebAssembly and use several cores (its headers say so).
  */
 import type { FacesJob } from "../src/faces";
-import { SpeechError, type FacesEvent, type SpeechEvent, type SpeechJob } from "../src/protocol";
+import { localFiles } from "../src/local-files";
+import { SpeechError, type FacesEvent, type SoundsEvent, type SpeechEvent, type SpeechJob } from "../src/protocol";
+import type { SoundsJob } from "../src/sounds";
 import { transcribe } from "./engine";
 import { findFaces } from "./find-faces";
+import { findSounds } from "./find-sounds";
 
-type Job = SpeechJob | FacesJob;
-type Event = SpeechEvent | FacesEvent;
+type Job = SpeechJob | FacesJob | SoundsJob;
+type Event = SpeechEvent | FacesEvent | SoundsEvent;
 
 async function run(file: () => Promise<Blob>, job: Job, emit: (event: Event) => void | Promise<void>) {
     // In order: the last event ends the job.
@@ -18,7 +21,10 @@ async function run(file: () => Promise<Blob>, job: Job, emit: (event: Event) => 
     const send = (event: Event) => { sent = sent.then(() => emit(event)); return sent; };
     const tell = (event: Event) => void send(event).catch(() => undefined);
     try {
-        await send("find" in job ? { type: "done", result: await findFaces(await file(), job, tell) } : { type: "done", result: await transcribe(await file(), job, tell) });
+        const media = await file();
+        if (!("find" in job)) await send({ type: "done", result: await transcribe(media, job, tell) });
+        else if (job.find === "faces") await send({ type: "done", result: await findFaces(media, job, tell) });
+        else await send({ type: "done", result: await findSounds(media, job, tell) });
     } catch (error) {
         await send({ type: "error", code: error instanceof SpeechError ? error.code : "failed", message: error instanceof Error ? error.message : String(error) });
     }
@@ -37,9 +43,5 @@ if (window.parent !== window) {
     };
     setInterval(() => void post({ type: "alive" }).catch(() => undefined), 5_000);
     const { file, ...job } = await (await fetch("job")).json() as Job & { file: string };
-    await run(async () => {
-        const response = await fetch(`file/${encodeURIComponent(file)}`);
-        if (!response.ok) throw new SpeechError("unreadable", "The file couldn't be read");
-        return response.blob();
-    }, { ...job, modelUrl: new URL(job.modelUrl, location.href).href }, post);
+    await run(() => localFiles()(file).catch(() => { throw new SpeechError("unreadable", "The file couldn't be read"); }), { ...job, modelUrl: new URL(job.modelUrl, location.href).href }, post);
 }

@@ -5,7 +5,7 @@ import { cloudConfig } from "./config";
 
 /** An API error, with its message already in the user's language. NETWORK: the API couldn't be reached. */
 export class CloudApiError extends Error {
-    constructor(readonly code: ApiErrorCode | "NETWORK", message: string, readonly status?: number) {
+    constructor(readonly code: ApiErrorCode | "NETWORK", message: string, readonly status?: number, /** What was wrong, as codes. */ readonly fields?: Record<string, string[]>) {
         super(message);
         this.name = "CloudApiError";
     }
@@ -26,7 +26,7 @@ export async function cloudFetch(path: string, init: RequestInit = {}): Promise<
     }
     if (response.ok) return response;
     const body = apiErrorSchema.safeParse(await response.json().catch(() => null));
-    if (body.success) throw new CloudApiError(body.data.error.code, body.data.error.message, response.status);
+    if (body.success) throw new CloudApiError(body.data.error.code, body.data.error.message, response.status, body.data.error.fields);
     throw new CloudApiError("INTERNAL", t("errors:INTERNAL"), response.status);
 }
 

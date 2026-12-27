@@ -217,6 +217,14 @@ between them, so in a call neither half shows the other one's picture. Captions 
 test interview, false turns appear only at 0.2 and below. Tried on that interview (26 shots of two people, all placed well) and on a call put together from it, since one man speaks through each of its wide shots.
 Not built: three or more people at once, and a person beside a screen. Not tried yet: a real call, Safari, and Windows.
 
+**Built next (2026-12-27):** what was left from the comparison with OpusClip.
+- **Files of any size** in the local agent, which refused them past 2 GB: they go into a file field of its page, so the browser reads only the parts it needs.
+- **Pictures over a line** (`cutaways`): an AI video, a picture that moves closer, or the user's own file, while the speaker is still heard. In the web app and in `make_clips`.
+- **Moments by sound and picture**, for games, sports and vlogs. YAMNet (4.1 MB, Apache-2.0) hears laughter, applause, cheering, shouting and loud action: 1.9 s for a 4.5-minute game in the local agent. On that game it finds the fireworks and all touchdowns. Four small frames
+  of each moment go to the text model only when the user allows it. The same listening drops lines the speech model invents over a crowd ("Thank you."): invented ones score 0.08 or less for a voice, real ones 0.26 or more. In fast footage the search for faces looked at every frame; it now takes a quarter of the time with the same cuts.
+- **Direct posting** to TikTok and YouTube, switched off until the app is registered and its keys are set. Tried only against stand-ins. Both platforms want a review before the public can use it.
+Not tried yet: real footage of video games, a real model that sees the pictures, real accounts to post to, Safari, Windows and Linux.
+
 ## Part 0 result
 
 Run on 2026-12-23 in Chrome without a window, started the way the local agent does. The PC is an ordinary one: Core i5-14400, 16 GB of memory, built-in graphics

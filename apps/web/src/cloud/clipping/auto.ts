@@ -58,11 +58,11 @@ export function mostCredits({ count, length }: { count: number; length: ClipLeng
     return Number.isFinite(durationSec) ? Math.min(each, renderCredits(durationSec + count) + count - 1) : each;
 }
 
-type Shown = { clip: ClipRange & Pick<Clip, "title" | "cropX">; sentences: readonly TranscriptSentence[]; framing: Framing | undefined };
+type Shown = { clip: ClipRange & Pick<Clip, "title" | "cropX" | "cutaways">; sentences: readonly TranscriptSentence[]; framing: Framing | undefined };
 /** Whether a video made from `before` still shows the clip as it is `now`. */
 export function sameVideo(before: Shown, now: Shown, { hookTitle, captions }: { hookTitle: boolean; captions: boolean }): boolean {
     const shown = ({ clip, sentences, framing }: Shown) => JSON.stringify([
-        clip.startSec, clip.endSec, clip.cropX ?? null, hookTitle ? clip.title.trim() : null, captions ? clipCaptions(sentences, clip) : null, framing?.parts ?? null,
+        clip.startSec, clip.endSec, clip.cropX ?? null, clip.cutaways ?? null, hookTitle ? clip.title.trim() : null, captions ? clipCaptions(sentences, clip) : null, framing?.parts ?? null,
     ]);
     return shown(before) === shown(now);
 }

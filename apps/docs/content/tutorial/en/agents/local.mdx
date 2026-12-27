@@ -13,6 +13,7 @@ The local agent is a small program your assistant starts on your computer. It us
 | Get videos from the internet | `find_free_videos`, `download_media` |
 | Look at the footage | `view_local_media` |
 | Write down what is said, with times | `transcribe_media`, `read_transcript` |
+| Find laughter, applause, cheering and loud action by their sound | `find_reactions` |
 | Turn a long video into short clips with captions | `make_clips` |
 | Draw clips with code, or join rendered frames | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | Add free music and sound effects, save a frame or page as a cover | `add_local_music`, `save_local_image` |
@@ -93,16 +94,19 @@ Ask, for example: *Make five vertical clips from the podcast in my Videos folder
 - **Hook title:** each clip's title shows for its first 5 seconds, at the top or above the captions, wherever it covers less of the faces. Ask for other titles or another place, or for clips without them.
 - **Tighter clips:** ask for the pauses to be removed, and silences longer than half a second are cut out. The picture jumps a little where a pause was.
 - **Better captions:** ask the agent to recheck the captions, and it listens to the chosen clips again with the more accurate level.
+- **Games, sports and vlogs:** ask for the reactions, and the agent listens for laughter, applause, cheering, shouting and loud action, then makes clips around them. A video in which nobody speaks works too.
+- **Pictures over a line:** name a picture or video, and the clip shows it while the speaker is still heard. The agent can make one with AI first, which costs credits.
 - **Watch each clip before you post it.** Captions can be wrong, and a short cut can change what someone seems to say.
 
-Without an assistant, open <UI k="cloud.clipping.title" /> in the web app and add a video. <UI k="cloud.clipping.make" /> does everything in one go: it writes down what is said, finds the best moments with your text model, which reads only the text, and saves the finished clips to your assets. The most it can cost is shown first, and you can stop it at any time. To decide more yourself, press <UI k="cloud.clipping.myself" />: <UI k="cloud.clipping.find" /> then only suggests clips, and you export the ones you want. Either way you can add clips yourself, move their start and end, correct the captions, write each clip's <UI k="cloud.clipping.hookTitle" />, turn on <UI k="cloud.clipping.removePauses" /> and export them to your assets. In an interview or a call, <UI k="cloud.clipping.twoPeople" /> says whether they share the picture, half each, and under the preview you can change it for one part of the clip. <UI k="cloud.clipping.post" /> on a finished clip opens the posting tools: <UI k="cloud.shorts.batch.draftCopy" /> writes a title, description and hashtags, and one more button copies them, downloads the video and opens the upload page of TikTok, YouTube, Instagram or X. You press post there yourself.
+Without an assistant, open <UI k="cloud.clipping.title" /> in the web app and add a video. <UI k="cloud.clipping.make" /> does everything in one go: it writes down what is said, finds the best moments with your text model, and saves the finished clips to your assets. The model reads the text, not the video. For games, sports and vlogs, set <UI k="cloud.clipping.findBy" /> to <UI k="cloud.clipping.by.reactions" />: the clips are then found by their sound, on your computer, and the model sees small pictures of them only if you turn on <UI k="cloud.clipping.pictures" />. The most it can cost is shown first, and you can stop it at any time. To decide more yourself, press <UI k="cloud.clipping.myself" />: <UI k="cloud.clipping.find" /> then only suggests clips, and you export the ones you want. Either way you can add clips yourself, move their start and end, correct the captions, write each clip's <UI k="cloud.clipping.hookTitle" />, turn on <UI k="cloud.clipping.removePauses" /> and export them to your assets. Beside each line of a clip, <UI k="cloud.clipping.cutaway.add" /> covers it with an AI video, a picture or a file from your assets while the speaker is still heard. In an interview or a call, <UI k="cloud.clipping.twoPeople" /> says whether they share the picture, half each, and under the preview you can change it for one part of the clip. <UI k="cloud.clipping.post" /> on a finished clip opens the posting tools: <UI k="cloud.shorts.batch.draftCopy" /> writes a title, description and hashtags, and one more button copies them, downloads the video and opens the upload page of TikTok, YouTube, Instagram or X. You press post there yourself. Where direct posting is available, you can also connect your TikTok or YouTube account and post from this window, after choosing who can see the video.
 
 ## Good to know
 
 - Finished videos and downloads are saved in the `Fantasmai` folder in your home folder.
 - The assistant sees still frames of a video when it looks at it. Those frames go to the assistant you use.
-- It hears speech only by transcribing it, and it doesn't notice music or sounds. You can also give it a subtitle file (.srt or .vtt).
+- It hears speech only by transcribing it, and of other sounds it notices only reactions and loud action, not music. You can also give it a subtitle file (.srt or .vtt).
 - Downloads need a direct link to a file. A YouTube or TikTok page isn't one. Only use videos you may use, and give the credit the agent lists.
+- Your own files can be of any size: they are read piece by piece where they are.
 - A finished video can be up to 300 seconds, in 720p or 1080p.
 - Windows and macOS work. Chrome on Linux usually can't make the sound track.
 - ChatGPT and claude.ai in a browser can't start programs on your computer. Use the [hosted connection](/docs/agents/connect) for them.

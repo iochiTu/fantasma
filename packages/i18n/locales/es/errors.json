@@ -23,5 +23,8 @@
   "NOT_IMPLEMENTED": "Esta función aún no está disponible.",
   "INTERNAL": "Algo salió mal de nuestro lado. Inténtalo de nuevo.",
   "NETWORK": "Error de red. Revisa tu conexión e inténtalo de nuevo.",
-  "STORAGE_NEEDS_CREDITS": "Los archivos por encima del almacenamiento gratuito necesitan créditos y no te queda ninguno. Compra créditos o elimina algunos archivos."
+  "STORAGE_NEEDS_CREDITS": "Los archivos por encima del almacenamiento gratuito necesitan créditos y no te queda ninguno. Compra créditos o elimina algunos archivos.",
+  "SOCIAL_NOT_CONNECTED": "Conecta primero tu cuenta.",
+  "SOCIAL_REFUSED": "La plataforma lo ha rechazado. Revisa allí tu cuenta e inténtalo de nuevo.",
+  "SOCIAL_UNAVAILABLE": "La plataforma no respondió. Inténtalo de nuevo en unos minutos."
 }

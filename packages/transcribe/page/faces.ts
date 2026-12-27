@@ -1,7 +1,7 @@
 /** Finds the faces in a part of a video and where its shots change. A worker, so the page stays free. */
 import { FaceDetector } from "@mediapipe/tasks-vision";
 import { ALL_FORMATS, BlobSource, Input, VideoSampleSink, type VideoSample } from "mediabunny";
-import { LOOKS_PER_SEC, MAY_BE_CUT, MOUTH, findCuts, mouthChange, type Face, type FaceLook, type FacesResult, type FrameChange } from "../src/faces";
+import { LOOKS_PER_SEC, MOUTH, findCuts, mayBeCut, mouthChange, type Face, type FaceLook, type FacesResult, type FrameChange } from "../src/faces";
 import { FACE_MODEL } from "../src/models";
 import { cachedFile } from "./cache";
 
@@ -127,8 +127,9 @@ async function findFaces({ file, startSec, endSec, modelUrl }: FacesRequest): Pr
                     const change = sum / (SMALL.width * SMALL.height * 3 * 255);
                     changes.push({ atSec, change });
                     // At a steady pace, and at once where a new shot may begin.
-                    if (atSec >= next || change > MAY_BE_CUT) {
-                        looks.push({ atSec, faces: look(sample, change > MAY_BE_CUT) });
+                    const newShot = mayBeCut(changes);
+                    if (atSec >= next || newShot) {
+                        looks.push({ atSec, faces: look(sample, newShot) });
                         next = atSec + 1 / LOOKS_PER_SEC - 0.005;
                     }
                     const progress = (atSec - startSec) / (endSec - startSec);

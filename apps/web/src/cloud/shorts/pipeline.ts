@@ -70,8 +70,10 @@ export function scriptProblemMessage(problem: ScriptProblem): string {
     return t("workbench:cloud.shorts.errors.noShots");
 }
 
+type VisualSettings = Pick<ShortProject, "id" | "aspectRatio" | "resolution" | "voiceoverEnabled" | "imageModelId" | "videoModelId" | "animationModelId">;
+
 /** Keep the model shown in Settings, the estimate and the submitted request in sync. */
-export function cloudShortModels(project: ShortProject) {
+export function cloudShortModels(project: Pick<ShortProject, "imageModelId" | "videoModelId" | "animationModelId" | "speechModelId">) {
     const catalog = catalogEntries().filter((entry) => entry.enabled);
     const videoModels = catalog.filter((entry) => entry.capabilities.includes("text_to_video"));
     const animationModels = catalog.filter((entry) => entry.capabilities.includes("image_to_video_first"));
@@ -374,7 +376,7 @@ async function videoBlob(result: Awaited<ReturnType<typeof waitForVideoGeneratio
  * `target`: the shot or character it is for. `madeFrom`: where a frame cut out for this try came from, which has a new id each time.
  */
 async function runVisual(
-    project: ShortProject,
+    project: VisualSettings,
     visual: {
         target: string; kind: "image" | "video"; prompt: string; refs: string[]; firstFrame?: string; durationSec?: number; speaking?: boolean;
         madeFrom?: { id: string; source: string };
@@ -746,6 +748,29 @@ export function planCharacterSheet(project: ShortProject, member: ShortCharacter
         },
     };
 }
+
+/** A picture or a silent video from words alone, for something that isn't a Short. */
+export type PictureOrder = { kind: "image" | "video"; prompt: string; aspectRatio: AspectRatio; resolution: RenderResolution; durationSec: number };
+
+function picturePlan({ kind, prompt, aspectRatio, resolution, durationSec }: PictureOrder): ReturnType<typeof cloudVisual> {
+    const { image, video } = cloudShortModels({}), model = kind === "image" ? image : video;
+    if (!model) return null;
+    const base = { modelId: model.id, prompt, aspectRatio: pickAspectRatio(model, aspectRatio), referenceAssetIds: [] };
+    return { model, request: kind === "image" ? { ...base, kind, count: 1 } : { ...base, kind, firstFrameAssetId: undefined, durationSec: pickVideoDuration(model, durationSec), resolution: pickVideoResolution(model, resolution), generateAudio: false } };
+}
+
+/** Null when no model can make it. In own-key mode nothing is charged here. */
+export function pictureCredits(order: PictureOrder): number | null {
+    if (isShortsOwnKey()) return pickOwnKeyModel(useConfigStore.getState().config, order.kind) ? 0 : null;
+    const plan = picturePlan(order);
+    return plan && estimateCredits(plan.model, plan.request);
+}
+
+/** Asking again for the same `target` of the same `owner` picks up a job whose answer was lost. Call `saved` once the file is stored. */
+export const makePicture = (owner: string, target: string, order: PictureOrder, signal: AbortSignal) => runVisual(
+    { id: owner, aspectRatio: order.aspectRatio, resolution: order.resolution, voiceoverEnabled: true },
+    { target, kind: order.kind, prompt: order.prompt, refs: [], durationSec: order.durationSec }, isShortsOwnKey() ? null : picturePlan(order), signal,
+);
 
 export async function generateShotVisual(
     projectId: string,

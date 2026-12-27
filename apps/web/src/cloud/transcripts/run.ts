@@ -1,4 +1,4 @@
-import { SpeechError, clipName, hearAround, heardInside, isSpeechLanguage, modelUrl, replacePauses, replaceSentences, type SpeechJob, type SpeechErrorCode, type SpeechEvent, type SpeechLanguage, type SpeechQuality } from "@fantasmai/transcribe";
+import { SpeechError, clipName, hearAround, heardInside, isSpeechLanguage, modelUrl, reallySaid, replacePauses, replaceSentences, type SpeechJob, type SpeechErrorCode, type SpeechEvent, type SpeechLanguage, type SpeechQuality } from "@fantasmai/transcribe";
 import { transcribeFile } from "@fantasmai/transcribe/frame";
 import { useSyncExternalStore } from "react";
 import { acquireWakeLock } from "../stories/render";
@@ -79,9 +79,9 @@ export async function recheckClips(transcript: Transcript, clips: readonly Clip[
             const { sentences, pauses } = await listen(file, { quality: "accurate", ...(isSpeechLanguage(language) ? { language } : {}), ...around }, signal);
             const heard = heardInside(sentences, clip, transcript.sentences, transcript.durationSec);
             await patchTranscript(transcript.id, (now) => ({
-                ...now, sentences: heard ? replaceSentences(now.sentences, clip, heard.sentences) : now.sentences,
+                ...now, sentences: heard ? replaceSentences(now.sentences, clip, now.corrected ? heard.sentences : reallySaid(heard.sentences, now.silent)) : now.sentences,
                 ...(heard && now.pauses ? { pauses: replacePauses(now.pauses, around, pauses) } : {}),
-                clips: now.clips?.map((item) => (item.id === clip.id && item.startSec === clip.startSec && item.endSec === clip.endSec ? { ...item, ...heard?.range, rechecked: true, suggested: undefined, assetId: undefined } : item)),
+                clips: now.clips?.map((item) => (item.id === clip.id && item.startSec === clip.startSec && item.endSec === clip.endSec ? { ...item, ...(item.heard ? {} : heard?.range), rechecked: true, suggested: undefined, assetId: undefined } : item)),
             }));
             done++;
         }
@@ -98,7 +98,7 @@ export async function recheckClips(transcript: Transcript, clips: readonly Clip[
     }
 }
 
-export async function startRun(source: Source, { quality, language }: { quality: SpeechQuality; language?: SpeechLanguage }, stop?: AbortSignal): Promise<Outcome> {
+export async function startRun(source: Source, { quality, language }: { quality: SpeechQuality; language?: SpeechLanguage }, stop?: AbortSignal, /** A video in which nobody speaks is still good for clips. */ keepSilent = false): Promise<Outcome> {
     if (current) throw new Error("[transcripts] one is already running");
     const controller = linked(stop), id = crypto.randomUUID(), now = new Date().toISOString();
     current = { id, title: source.title, startedAt: Date.now(), controller };
@@ -111,7 +111,7 @@ export async function startRun(source: Source, { quality, language }: { quality:
     const releaseLock = await acquireWakeLock(controller.signal);
     try {
         const result = await listen(source.file, { quality, ...(language ? { language } : {}) }, controller.signal);
-        if (!result.sentences.length) return { id, empty: true };
+        if (!result.sentences.length && !keepSilent) return { id, empty: true };
         await save(result);
         return { id, empty: false };
     } catch (error) {

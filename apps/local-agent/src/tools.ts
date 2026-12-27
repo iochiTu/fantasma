@@ -4,7 +4,7 @@ import {
     AGENT_GUIDE_TOPICS, AI_GENERATED_TAG, BUILTIN_AUDIO_NOTES, BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, RENDER_LIMITS, RENDER_RESOLUTIONS, UPLOAD_VIDEO_MAX_BYTES, agentGuide, aspectRatioSchema, builtinAudioTrack, renderAssetIds, renderRequestSchema, renderSize, storyRenderPlan, storyRenderWarnings, storyShots, synthesizeBuiltinAudio,
     type AgentGuideMode, type CaptionCue, type RenderRequest,
 } from "@fantasmai/contracts";
-import { CLIP_CAPTION_BOTTOM, SPEECH_LANGUAGES, SPEECH_QUALITIES, hearAround, heardInside, isSpeechLanguage, modelBytes, partsSeconds, replacePauses, shortClock, toPlainText } from "@fantasmai/transcribe";
+import { CLIP_CAPTION_BOTTOM, CLIP_LENGTHS, SPEECH_LANGUAGES, SPEECH_QUALITIES, findReactions, hearAround, heardInside, isSpeechLanguage, modelBytes, partsSeconds, reactionClips, reallySaid, replacePauses, shortClock, toPlainText, withoutVoice, type ClipLength } from "@fantasmai/transcribe";
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z, type ZodRawShape } from "zod";
 import { runInBrowser } from "./browser";
@@ -16,9 +16,9 @@ import { findFreeVideos } from "./free-videos";
 import type { FramingPart, HookTitle, RenderOverlay } from "@fantasmai/story-render";
 import type { LocalJob, LocalJobs } from "./jobs";
 import { UserError, describe, type Library, type LocalMedia } from "./library";
-import { clipFraming, clipHookTitle, clipParts, clipRequest, makeClipsInput, planClips, secondsShown } from "./make-clips";
+import { clipCutaways, clipFraming, clipHookTitle, clipParts, clipRequest, makeClipsInput, planClips, secondsShown } from "./make-clips";
 import { localRenderInput, planAttribution, planLocalRender, planMediaIds, storyEndInput, withStoryEnds } from "./plan";
-import { findFaces, transcribeMedia, type SpeechPage } from "./speech";
+import { findFaces, findSounds, transcribeMedia, type SpeechPage } from "./speech";
 import { parseSubtitles } from "./subtitles";
 import { besideTranscript, readTranscript, saveTranscript } from "./transcripts";
 
@@ -163,7 +163,7 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
         { query: z.string().trim().min(1).max(200).describe("A few plain words in English, e.g. \"ocean waves\"."), limit: z.number().int().min(1).max(20).optional().describe("Default 8.") },
         { ...reads, openWorldHint: true }, async ({ query, limit }) => ok({ videos: await findFreeVideos(query, limit ?? 8), note: "Most licences ask for credit: name the author and licence when the video is published." }));
 
-    tool("download_media", "Download a video or other media", "Saves a video, image, audio or subtitle file from a direct public link to this computer (up to 2 GB), ready to use in a render. A web page that only plays a video isn't a direct link. Only download what the user may use; pass its licence and author so the credit is kept.",
+    tool("download_media", "Download a video or other media", "Saves a video, image, audio or subtitle file from a direct public link to this computer (up to 10 GB), ready to use in a render. A web page that only plays a video isn't a direct link. Only download what the user may use; pass its licence and author so the credit is kept.",
         {
             url: z.string().url().max(4000).describe("Direct link to the file."),
             name: z.string().trim().min(1).max(80).optional().describe("What to call it."),
@@ -372,15 +372,47 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
             return followed(job, wait, { plannedDurationSec: plan.durationSec, ...(plan.warnings.length ? { warnings: plan.warnings } : {}) });
         });
 
+    tool("find_reactions", "Find reactions and action", "Listens to a local video for laughter, applause, cheering, shouting and loud action (crashes, shots, fireworks), and answers when they are, strongest first, each with a clip around it that shows mostly what came before. For sports, games, vlogs and shows, where what happens matters more than what is said; in a talk it tells where the audience laughed or clapped. Runs on this computer, free, nothing is uploaded, and an hour takes under a minute. It hears, but doesn't see: look at each with view_local_media before you use it, and leave out the weak ones.",
+        {
+            media: z.string().min(1).describe("The video's or sound's id."),
+            transcript: z.string().min(1).optional().describe("Its transcript's id, if there is one: the clips then start and end with a sentence."),
+            count: z.number().int().min(1).max(30).optional().describe("How many at most. Default 10."),
+            length: z.enum(Object.keys(CLIP_LENGTHS) as [ClipLength, ...ClipLength[]]).optional().describe(`How long the clips are: ${Object.entries(CLIP_LENGTHS).map(([name, { min, max }]) => `${name} ${min}-${max} s`).join(", ")}. Default short.`),
+            waitSeconds,
+        }, { ...reads, openWorldHint: true }, async ({ media, transcript, count = 10, length = "short", waitSeconds: wait }) => {
+            const item = await library.get(media), text = transcript === undefined ? null : await library.get(transcript);
+            if (item.kind !== "video" && item.kind !== "audio") throw new UserError(`"${item.name}" isn't a video or a sound.`);
+            if (item.hasSound === false) throw new UserError(`"${item.name}" has no sound.`);
+            if (text && text.kind !== "subtitles") throw new UserError(`"${text.name}" isn't a transcript.`);
+            const sentences = text ? (await readTranscript(text)).sentences : [];
+            return followed(jobs.start("transcript", item.name, async (signal, onProgress) => {
+                const heard = await findSounds({ speech, folder: library.speech, item, job: {}, signal, onProgress }), reactions = findReactions(heard);
+                const clips = reactionClips(reactions, sentences, { count, length }, heard.durationSec).map(({ score, kind, ...clip }) => ({ ...clip, sound: kind, strength: score }));
+                const real = new Set(reallySaid(sentences, withoutVoice(heard))), madeUp = sentences.filter((sentence) => !real.has(sentence)).map(({ text: line, startSec }) => ({ startSec, text: line }));
+                return {
+                    found: reactions.length, clips, note: clips.length ? "Strength (0-100) compares them within this video. Look at each one before make_clips." : "Nobody was heard to laugh, clap, cheer or shout, and nothing loud happens.",
+                    ...(madeUp.length ? { madeUpLines: madeUp.slice(0, 50), madeUpNote: "Nobody is heard to speak at these lines of the transcript, so they were probably made up over the noise. Take them out of the .srt file before make_clips, or they become captions." } : {}),
+                };
+            }), wait);
+        });
+
     tool("make_clips", "Turn a long video into clips", "Makes short captioned videos out of the best moments of ONE long local video (a talk, podcast, interview, stream or lesson), each saved as its own MP4 on this computer. First transcribe_media, then read_transcript and choose the moments yourself: each opens with a hook, holds one complete thought and ends on its payoff, usually 20-60 s. Cuts land on whole sentences, a wide picture is cropped to 9:16 around whoever speaks (found by their face, on this computer) or shows both people of a quick exchange, the words appear on screen as they are said, and the title is shown as it starts, away from the faces. Free, and nothing is uploaded. Returns one job; its result lists every clip (noFaceSec: for how long no face was found, so the whole picture is shown; bothPeopleSec: for how long two people share the frame). To join parts of several videos, or add music or graphics, use render_local_video.",
         { ...makeClipsInput, waitSeconds }, writes, async ({ waitSeconds: wait, ...input }) => {
-            const item = await library.get(input.media), text = await library.get(input.transcript);
-            if (text.kind !== "subtitles") throw new UserError(`"${text.name}" isn't a transcript. Call transcribe_media with the video first.`);
-            const { sentences, pauses } = await readTranscript(text);
+            const item = await library.get(input.media), text = input.transcript === undefined ? null : await library.get(input.transcript);
+            if (text && text.kind !== "subtitles") throw new UserError(`"${text.name}" isn't a transcript. Call transcribe_media with the video first.`);
+            const { sentences, pauses } = text ? await readTranscript(text) : { sentences: [] };
+            if (!text) input.exactTimes = true;
             const { clips, warnings } = planClips(input, item, sentences);
             const listen = input.recheckCaptions && input.captions !== false && item.hasSound !== false;
-            if (input.removePauses && !pauses && !listen) warnings.push(`"${text.name}" doesn't say where the pauses are, so none are taken out. Call transcribe_media with the video and use that transcript, or set recheckCaptions: true.`);
-            const ai = input.hasAiMedia || item.ai === true;
+            if (input.removePauses && !text) warnings.push("Pauses are only taken out with a transcript, so none are.");
+            else if (input.removePauses && text && !pauses && !listen) warnings.push(`"${text.name}" doesn't say where the pauses are, so none are taken out. Call transcribe_media with the video and use that transcript, or set recheckCaptions: true.`);
+            const covers = new Map<string, LocalMedia>();
+            for (const id of new Set(input.clips.flatMap((clip) => clip.cutaways ?? []).map(({ media }) => media))) {
+                const file = await library.get(id);
+                if (!file.usable || (file.kind !== "video" && file.kind !== "image")) throw new UserError(`"${file.name}" can't be a cutaway: it isn't a picture or video this computer's browser can read.`);
+                covers.set(id, file);
+            }
+            for (const [index, clip] of clips.entries()) if (clip.cutaways) warnings.push(...clipCutaways(clip.cutaways, clipParts(input, clip, pauses), covers, `Clip ${index + 1}`).warnings);
             const job = jobs.start("render", `${clips.length} clip${clips.length === 1 ? "" : "s"} from ${item.name}`, async (signal, onProgress) => {
                 const made: Record<string, unknown>[] = [];
                 for (const [index, clip] of clips.entries()) {
@@ -393,7 +425,8 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
                         if (better && !input.exactTimes) Object.assign(clip, better.range);
                         const faces = clip.follow ? await findFaces({ speech, folder: library.speech, item, job: { startSec: clip.startSec, endSec: clip.endSec }, signal, onProgress: progress(listened, looked) }) : null;
                         const framing = clipFraming(input, clip, faces), played = clipParts(input, clip, quiet);
-                        const result = await render(clipRequest(input, item, clip, better?.sentences ?? sentences, quiet), [item], { title: clip.title, ai, used: [item], cropX: clip.cropX, framing, captionBottom: CLIP_CAPTION_BOTTOM, hookTitle: clipHookTitle(input, clip, faces) })(signal, progress(looked, 1));
+                        const { overlays } = clipCutaways(clip.cutaways ?? [], played, covers, clip.title), used = [item, ...new Set(overlays.map(({ assetId }) => covers.get(assetId)!))];
+                        const result = await render(clipRequest(input, item, clip, better?.sentences ?? sentences, quiet), used, { title: clip.title, ai: input.hasAiMedia || used.some((file) => file.ai), used, overlays, cropX: clip.cropX, framing, captionBottom: CLIP_CAPTION_BOTTOM, hookTitle: clipHookTitle(input, clip, faces) })(signal, progress(looked, 1));
                         const pausesRemovedSec = tenths(clip.endSec - clip.startSec - partsSeconds(played)), shownSec = (what: "whole" | "split") => (faces && framing ? tenths(secondsShown(what, framing, played)) : 0), noFaceSec = shownSec("whole"), bothPeopleSec = shownSec("split");
                         made.push({ title: clip.title, startSec: clip.startSec, endSec: clip.endSec, ...(pausesRemovedSec ? { pausesRemovedSec } : {}), ...(noFaceSec ? { noFaceSec } : {}), ...(bothPeopleSec ? { bothPeopleSec } : {}), ...result });
                     } catch (error) {

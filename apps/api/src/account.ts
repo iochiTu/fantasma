@@ -8,6 +8,8 @@ type AccountDeps = {
     store: Store;
     cleanup: Pick<BlobCleanup, "removeNow">;
     jobs: Pick<JobService, "stop">;
+    /** Takes back the permission to post to the user's TikTok and YouTube accounts. */
+    social: { forget(userId: string): Promise<void> };
     /** Deletes the sign-in at the identity provider; null with the dev sign-in or without SUPABASE_SECRET_KEY. */
     identities: IdentityAdmin | null;
     log: Pick<Console, "info" | "error">;
@@ -24,7 +26,8 @@ export class AccountService {
      * recorded for removal in that transaction: any that can't be removed now are retried by the cleanup sweep.
      */
     async delete(user: UserRow): Promise<void> {
-        const { store, cleanup, jobs, identities, log } = this.deps;
+        const { store, cleanup, jobs, identities, social, log } = this.deps;
+        await social.forget(user.id).catch((error: unknown) => log.error("[api] an account is being deleted, but its connected accounts weren't told", { userId: user.id, error }));
         for (const jobId of await store.openJobIds(user.id)) await jobs.stop(jobId, user.id);
         const { storageKeys } = await store.deleteAccount(user.id);
         if (identities) {

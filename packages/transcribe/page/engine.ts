@@ -11,7 +11,7 @@ import { baseLanguage, toSentences, type SpeechSegment } from "../src/transcript
 import { fetchModel } from "./cache";
 import type { WorkerReply, WorkerRequest } from "./worker";
 
-const RATE = 16_000;
+export const RATE = 16_000;
 const READ_SEC = 60;
 /** Whisper hears 30 s at once. */
 const PIECE_SEC = 28;
@@ -39,7 +39,7 @@ class Recognizer {
     stop = () => this.worker.terminate();
 }
 
-async function openSound(file: Blob) {
+export async function openSound(file: Blob) {
     const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
     const track = await input.getPrimaryAudioTrack().catch((error: unknown) => { throw new SpeechError("unreadable", error instanceof Error ? error.message : String(error)); });
     if (!track) throw new SpeechError("no_sound", "The file has no sound");
