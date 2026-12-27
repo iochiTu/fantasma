@@ -32,7 +32,8 @@ function modelError(error: unknown, signal?: AbortSignal): never {
     if (error instanceof ModelExecutionError) throw error;
     if (error instanceof CloudApiError) {
         if (error.code === "INSUFFICIENT_CREDITS") toast.error(error.message, { ...workbenchMessageOptions.error, ...buyCreditsAction() });
-        throw new ModelExecutionError("MODEL_FAILED", error.message);
+        // With the API's own answer, for callers that need its code.
+        throw Object.assign(new ModelExecutionError("MODEL_FAILED", error.message), { cause: error });
     }
     if (error instanceof Error && error.name === "AbortError") throw error;
     console.error("[cloud] generation failed", error);

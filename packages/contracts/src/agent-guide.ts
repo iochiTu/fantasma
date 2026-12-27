@@ -82,7 +82,7 @@ Example: a 30 s real clip, then two AI clips
 
     clipping: (mode) => mode === "hosted" ? `# Long video to short clips
 The hosted server you are connected to can't do this: the video stays on the user's computer. Two ways:
-- In the Fantasmai web app, "Clipping" writes down what is said, suggests the best moments, exports vertical clips with captions and a hook title, and writes the text to post with each one.
+- In the Fantasmai web app, "Clipping" does it with one button, "Make my clips": it writes down what is said, finds the best moments and makes vertical clips with captions and a hook title. The user can also choose the moments, and it writes the text to post with each clip.
 - With the local agent (web app, account menu, Agents & API, "On this computer"), Claude Code, Codex, Claude Desktop or Cursor does all of it with make_clips, free.
 If the user gives you a transcript, you can still pick the moments and write the titles and post captions.` : `# Long video to short clips
 For a talk, podcast, interview, stream or lesson. All on this computer, free.

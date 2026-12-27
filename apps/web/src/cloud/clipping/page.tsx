@@ -1,21 +1,19 @@
-import { RENDER_RESOLUTIONS, renderCredits, renderSize, type AspectRatio, type CaptionStyle, type RenderResolution } from "@fantasmai/contracts";
+import { renderCredits, renderSize } from "@fantasmai/contracts";
 import { formatDate, formatDuration, formatNumber } from "@fantasmai/i18n";
-import { CLIP_LENGTHS, CLIP_CAPTION_BOTTOM, MAX_CLIP_SEC, changeFraming, clipCaptions, clipName, clipTime, framingCovers, modelBytes, partsSeconds, retimed, sentenceRange, sentencesInside, shortClock, type ClipLength, type TranscriptSentence } from "@fantasmai/transcribe";
+import { CLIP_CAPTION_BOTTOM, MAX_CLIP_SEC, changeFraming, clipCaptions, clipName, clipTime, framingCovers, modelBytes, partsSeconds, retimed, sentenceRange, sentencesInside, shortClock, type TranscriptSentence } from "@fantasmai/transcribe";
 import { drawCaptions } from "@fantasmai/story-render/captions";
 import { WHOLE_PICTURE, createBackdrop, cropAround, framingAt, framingPartAt } from "@fantasmai/story-render/framing";
-import { HOOK_TITLE_SEC, drawHookTitle } from "@fantasmai/story-render/title";
+import { drawHookTitle } from "@fantasmai/story-render/title";
 import { Badge } from "@infinite-canvas/plugin-sdk/ui/badge";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@infinite-canvas/plugin-sdk/ui/dialog";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
-import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { useConfigStore } from "@workbench/stores/use-config-store";
 import { useAssetStore } from "@workbench/stores/use-asset-store";
-import { AudioLines, ChevronLeft, ChevronRight, Clapperboard, Download, FileText, FolderOpen, Loader2, Pause, Play, Plus, Scissors, Search, Send, Square, Trash2 } from "lucide-react";
+import { AudioLines, ChevronLeft, ChevronRight, Clapperboard, Download, FileText, FolderOpen, Loader2, Pause, Play, Plus, Scissors, Search, Send, Square, Trash2, WandSparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -23,48 +21,29 @@ import { toast } from "sonner";
 import { openBuyCredits } from "../billing";
 import { useCredits } from "../credits";
 import { AskDialog, type Question } from "../shorts/components/ask-dialog";
-import { CAPTION_PRESETS } from "../shorts/components/easy-studio";
 import { PublishKit } from "../shorts/components/publish-kit";
-import { isShortsOwnKey, problemMessage } from "../shorts/pipeline";
+import { isShortsOwnKey } from "../shorts/pipeline";
 import { useFile } from "../stories/files";
-import { ChooseAgain, Loading, NewTranscript, Progress, Row, useLanguageName, useSourceUrl } from "../transcripts/page";
+import { ChooseAgain, Loading, Progress, Row, useLanguageName, useSourceUrl } from "../transcripts/page";
 import { recheckClips, useRun } from "../transcripts/run";
 import { deleteTranscript, patchClips, patchTranscript, useTranscripts, type Clip, type Transcript } from "../transcripts/store";
-import { FramingError, MissingFileError, clipParts, exportClips, sourceFile, stopExport, useExportRun, type ExportOptions } from "./exports";
-import { NoAnswerError, clipModel, findMoments } from "./find";
-import { FRAMINGS, HOOK_TITLES, hookTitlePlace, useSpeakerSearch, type FramingChoice, type HookTitleChoice } from "./framing";
+import { mostCredits } from "./auto";
+import { makeMyClips, tellProblem, useAutoRun } from "./auto-run";
+import { MissingFileError, clipParts, exportClips, sourceFile, stopExport, useExportRun } from "./exports";
+import { clipModel, suggestClips } from "./find";
+import { hookTitlePlace, useSpeakerSearch } from "./framing";
+import { LookFields, WishFields, exportOptions, styleOf, useLook, useWish, type Look } from "./look";
+import { AutoProgress, NewClips } from "./new-clips";
 import { clipPublishItem } from "./post";
 
-const PRESETS = Object.keys(CAPTION_PRESETS) as (keyof typeof CAPTION_PRESETS)[];
-const ASPECT_RATIOS: readonly AspectRatio[] = ["9:16", "1:1", "16:9"];
-const COUNTS = [3, 5, 10, 20] as const;
-const OPTIONS_KEY = "fantasmai:clipping-options";
 /** A clip added by hand starts out about this long. */
 const NEW_CLIP_SEC = 30;
-
-type Look = { aspectRatio: AspectRatio; framing: FramingChoice; resolution: RenderResolution; preset: keyof typeof CAPTION_PRESETS; hookTitle: HookTitleChoice; removePauses: boolean };
-const DEFAULT_LOOK: Look = { aspectRatio: "9:16", framing: "follow", resolution: "1080p", preset: "viral", hookTitle: "auto", removePauses: false };
-
-function readLook(): Look {
-    try {
-        const saved = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? "{}") as Partial<Look> & { frameMode?: string };
-        const known = <T,>(list: readonly T[], value: unknown, fallback: T) => (list.includes(value as T) ? value as T : fallback);
-        return {
-            aspectRatio: known(ASPECT_RATIOS, saved.aspectRatio, DEFAULT_LOOK.aspectRatio),
-            // Saved before there was more to choose: only the black bars were surely chosen.
-            framing: known(FRAMINGS, saved.framing ?? (saved.frameMode === "fit" ? "fit" : undefined), DEFAULT_LOOK.framing),
-            resolution: known(RENDER_RESOLUTIONS, saved.resolution, DEFAULT_LOOK.resolution), preset: known(PRESETS, saved.preset, DEFAULT_LOOK.preset), hookTitle: known(HOOK_TITLES, saved.hookTitle, DEFAULT_LOOK.hookTitle), removePauses: saved.removePauses === true,
-        };
-    } catch { return DEFAULT_LOOK; }
-}
-/** The looks of the Shorts studio, but always under the speaker: their face is in the middle. */
-const styleOf = (preset: Look["preset"]): CaptionStyle | null => { const entry = CAPTION_PRESETS[preset]; return entry.enabled ? { ...entry.style, position: "bottom" } : null; };
 
 export function ClippingRoute() {
     const { id } = useParams<{ id?: string }>();
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const languageName = useLanguageName();
-    const transcripts = useTranscripts(), run = useRun();
+    const transcripts = useTranscripts(), run = useRun(), auto = useAutoRun();
     const videos = transcripts?.filter(({ kind }) => kind === "video");
     const open = id ? videos?.find((video) => video.id === id) : undefined;
 
@@ -77,10 +56,11 @@ export function ClippingRoute() {
                 </div>
                 {id ? <Button variant="outline" size="sm" asChild><Link to="/clipping"><Plus className="size-4" aria-hidden />{t("cloud.clipping.new")}</Link></Button> : null}
             </header>
-            {run ? <Progress run={run} /> : null}
+            {auto ? <AutoProgress run={auto} /> : run ? <Progress run={run} /> : null}
             {id ? videos && !open ? <p className="text-sm text-muted-foreground">{t("cloud.clipping.notFound")}</p>
                 : open ? <Studio key={open.id} video={open} /> : <Loading />
-                : run ? null : <NewTranscript base="/clipping" videoOnly />}
+                // Hidden, not gone: when it is stopped or fails, what was chosen is still there.
+                : <div hidden={Boolean(auto ?? run)}><NewClips /></div>}
             {!id && videos?.length ? <section className="flex flex-col gap-2">
                 <h2 className="text-sm font-medium">{t("cloud.clipping.yours")}</h2>
                 <ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
@@ -109,11 +89,10 @@ function Studio({ video }: { video: Transcript }) {
     const clips = useMemo(() => video.clips ?? [], [video.clips]);
     const [selectedId, setSelectedId] = useState<string>();
     const selected = clips.find(({ id }) => id === selectedId) ?? clips[0];
-    const [look, setLook] = useState(readLook);
+    const [look, changeLook] = useLook(), auto = useAutoRun()?.id === video.id;
     const [question, setQuestion] = useState<Question | null>(null);
     const [postingId, setPostingId] = useState<string>();
     const url = useSourceUrl(video);
-    const changeLook = (change: Partial<Look>) => setLook((before) => { const next = { ...before, ...change }; localStorage.setItem(OPTIONS_KEY, JSON.stringify(next)); return next; });
     const failed = useCallback((error: unknown) => { console.error("[clipping]", error); toast.error(t("cloud.transcripts.saveFailed"), workbenchMessageOptions.error); }, [t]);
 
     const changeClip = useCallback((id: string, change: Partial<Clip>) => { void patchClips(video.id, (all) => all.map((clip) => (clip.id === id ? { ...clip, suggested: undefined, ...change } : clip))).catch(failed); }, [video.id, failed]);
@@ -150,14 +129,14 @@ function Studio({ video }: { video: Transcript }) {
                 <LookFields look={look} knowsPauses={Boolean(video.pauses)} onChange={changeLook} />
             </div>
             <div className="flex min-w-0 flex-col gap-4">
-                <Finder video={video} onAsk={setQuestion} onFound={setSelectedId} />
+                {auto ? null : <Finder video={video} look={look} hasFile={Boolean(url)} onAsk={setQuestion} onFound={setSelectedId} />}
                 {clips.length ? <>
-                    <Exporter video={video} clips={clips} look={look} hasFile={Boolean(url)} />
+                    {auto ? null : <Exporter video={video} clips={clips} look={look} hasFile={Boolean(url)} />}
                     <ol className="flex flex-col gap-3">
                         {clips.map((clip) => <ClipCard key={clip.id} clip={clip} video={video} hookTitle={look.hookTitle !== "off"} removePauses={look.removePauses} selected={clip.id === selected?.id} onSelect={setSelectedId} onChange={changeClip} onRemove={removeClip} onPost={setPostingId} onFailed={failed} />)}
                     </ol>
                     <p className="text-xs text-muted-foreground">{t("cloud.clipping.check")}</p>
-                </> : <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{t("cloud.clipping.empty")}</p>}
+                </> : auto ? null : <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{t("cloud.clipping.empty")}</p>}
             </div>
         </div>
         <AskDialog question={question} onClose={() => setQuestion(null)} />
@@ -190,42 +169,33 @@ function PostDialog({ video, clips, clipId, onClose, onFailed }: { video: Transc
     </Dialog>;
 }
 
-/** Looks for the best moments with a text model. */
-function Finder({ video, onAsk, onFound }: { video: Transcript; onAsk: (question: Question) => void; onFound: (id: string | undefined) => void }) {
+/** Looks for the best moments with a text model. While there are no clips yet, it can make them as well. */
+function Finder({ video, look, hasFile, onAsk, onFound }: { video: Transcript; look: Look; hasFile: boolean; onAsk: (question: Question) => void; onFound: (id: string | undefined) => void }) {
     const { t, i18n } = useTranslation(["workbench", "common", "errors"]);
-    const [count, setCount] = useState<number>(5);
-    const [length, setLength] = useState<ClipLength>("medium");
-    const [focus, setFocus] = useState("");
+    const [wish, setWish] = useWish();
     const [share, setShare] = useState<number | null>(null);
+    const [hasAiMedia, setHasAiMedia] = useState(Boolean(video.assetId));
     const controller = useRef<AbortController | null>(null);
     useEffect(() => () => controller.current?.abort(), []);
     const config = useConfigStore((state) => state.config);
-    const model = clipModel(config), balance = useCredits();
+    const model = clipModel(config), balance = useCredits(), auto = useAutoRun();
     const credits = model?.credits?.(video);
     const languageName = useLanguageName();
     const replaced = (video.clips ?? []).filter(({ suggested }) => suggested).length;
+    const request = { count: wish.count, length: wish.length, focus: wish.focus.trim(), language: languageName(i18n.language) };
+    const both = !video.clips?.length && hasFile, most = isShortsOwnKey() ? 0 : (credits ?? 0) + mostCredits(wish, video.durationSec);
 
     const find = async () => {
         if (!model) return;
         const { signal } = controller.current = new AbortController();
         setShare(0);
         try {
-            const found = await findMoments(video, { count, length, focus: focus.trim(), language: languageName(i18n.language) }, model.id, { signal, onProgress: setShare });
-            let first: string | undefined;
-            await patchClips(video.id, (all) => {
-                const kept = all.filter(({ suggested }) => !suggested);
-                // Not the same moment twice, beside one the user has already worked on.
-                const next = found.filter((moment) => !kept.some((clip) => Math.min(clip.endSec, moment.endSec) - Math.max(clip.startSec, moment.startSec) > (moment.endSec - moment.startSec) / 2))
-                    .map((moment): Clip => ({ id: crypto.randomUUID(), ...moment, suggested: true }));
-                first = next[0]?.id;
-                return next.length ? [...next, ...kept] : all;
-            });
+            const [first] = await suggestClips(video, request, model.id, { signal, onProgress: setShare });
             if (first) onFound(first);
             else toast.warning(t("cloud.clipping.noneFound"), workbenchMessageOptions.warning);
         } catch (error) {
             if (signal.aborted) return;
-            console.warn("[clipping]", error);
-            toast.error(error instanceof NoAnswerError ? t("cloud.clipping.findFailed") : problemMessage(error, t("cloud.clipping.findFailed")), workbenchMessageOptions.error);
+            tellProblem(error, "findFailed");
         } finally {
             controller.current = null;
             setShare(null);
@@ -238,56 +208,21 @@ function Finder({ video, onAsk, onFound }: { video: Transcript; onAsk: (question
     const poor = credits != null && balance !== undefined && balance.available < credits;
 
     return <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-            <Choice id="clip-count" label={t("cloud.clipping.count")} value={String(count)} onChange={(value) => setCount(Number(value))} options={COUNTS.map((value) => [String(value), t("cloud.clipping.upTo", { count: value })])} />
-            <Choice id="clip-length" label={t("cloud.clipping.length")} value={length} onChange={(value) => setLength(value as ClipLength)}
-                options={(Object.keys(CLIP_LENGTHS) as ClipLength[]).map((value) => [value, t("cloud.clipping.seconds", { ...CLIP_LENGTHS[value] })])} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-            <Label htmlFor="clip-focus">{t("cloud.clipping.focus")}</Label>
-            <Input id="clip-focus" value={focus} maxLength={300} placeholder={t("cloud.clipping.focusHint")} onChange={(event) => setFocus(event.target.value)} />
-        </div>
+        <WishFields wish={wish} onChange={setWish} />
+        {both ? <label className="flex items-center gap-2 text-xs"><Switch size="sm" checked={hasAiMedia} onCheckedChange={setHasAiMedia} />{t("cloud.clipping.aiMedia")}</label> : null}
         <div className="flex flex-wrap items-center gap-3">
+            {both && share === null ? <Button type="button" disabled={!model || poor || Boolean(auto)} onClick={() => void makeMyClips({ transcript: video }, { request, model: model!.id, options: exportOptions(look, hasAiMedia), improve: false })}><WandSparkles className="size-4" aria-hidden />{t("cloud.clipping.make")}</Button> : null}
             {share === null
-                ? <Button type="button" disabled={!model || poor} onClick={start}><Search className="size-4" aria-hidden />{t("cloud.clipping.find")}</Button>
+                ? <Button type="button" variant={both ? "outline" : "default"} disabled={!model || poor} onClick={start}><Search className="size-4" aria-hidden />{t("cloud.clipping.find")}</Button>
                 : <Button type="button" variant="outline" onClick={() => controller.current?.abort()}><Loader2 className="size-4 animate-spin" aria-hidden />{t("cloud.transcripts.stop")}</Button>}
             <p className="min-w-48 flex-1 text-xs text-muted-foreground" aria-live="polite">
                 {share !== null ? t("cloud.clipping.finding", { percent: formatNumber(i18n.language, share, { style: "percent", maximumFractionDigits: 0 }) })
                     : !model ? t("cloud.clipping.noModel")
-                        : <>{credits ? `${t("cloud.clipping.about", { credits: t("common:credits.amount", { count: credits }) })} ` : ""}{t("cloud.clipping.sendsText")}</>}
+                        : <>{both && most ? `${t("cloud.clipping.most", { credits: t("common:credits.amount", { count: most }) })} ` : ""}{credits ? `${t(both ? "cloud.clipping.aboutFinding" : "cloud.clipping.about", { credits: t("common:credits.amount", { count: credits }) })} ` : ""}{t("cloud.clipping.sendsText")}</>}
             </p>
             {poor ? <Button type="button" variant="outline" size="sm" onClick={() => openBuyCredits()}>{t("cloud.clipping.buyCredits")}</Button> : null}
         </div>
     </section>;
-}
-
-function Choice({ id, label, value, options, onChange }: { id: string; label: string; value: string; options: [string, string][]; onChange: (value: string) => void }) {
-    return <div className="flex min-w-0 flex-col gap-1.5">
-        <Label htmlFor={id}>{label}</Label>
-        <Select value={value} onValueChange={onChange}>
-            <SelectTrigger id={id} className="w-full"><SelectValue /></SelectTrigger>
-            <SelectContent>{options.map(([key, text]) => <SelectItem key={key} value={key}>{text}</SelectItem>)}</SelectContent>
-        </Select>
-    </div>;
-}
-
-function LookFields({ look, knowsPauses, onChange }: { look: Look; knowsPauses: boolean; onChange: (change: Partial<Look>) => void }) {
-    const { t } = useTranslation("workbench");
-    return <div className="grid grid-cols-2 gap-3">
-        <Choice id="clip-shape" label={t("cloud.clipping.shape")} value={look.aspectRatio} onChange={(value) => onChange({ aspectRatio: value as AspectRatio })} options={ASPECT_RATIOS.map((ratio) => [ratio, ratio])} />
-        <Choice id="clip-frame" label={t("cloud.shorts.export.framingLabel")} value={look.framing} onChange={(value) => onChange({ framing: value as FramingChoice })} options={FRAMINGS.map((framing) => [framing, t(`cloud.clipping.framing.${framing}`)])} />
-        <Choice id="clip-captions" label={t("cloud.clipping.captions")} value={look.preset} onChange={(value) => onChange({ preset: value as Look["preset"] })} options={PRESETS.map((preset) => [preset, t(`cloud.shorts.easy.caption_${preset}`)])} />
-        <Choice id="clip-resolution" label={t("cloud.clipping.resolution")} value={look.resolution} onChange={(value) => onChange({ resolution: value as RenderResolution })} options={RENDER_RESOLUTIONS.map((value) => [value, value])} />
-        {look.framing === "follow" && look.aspectRatio !== "16:9" ? <p className="col-span-2 text-xs text-muted-foreground">{t("cloud.clipping.followHint")}</p> : null}
-        <div className="col-span-2 flex flex-col gap-1.5">
-            <Choice id="clip-hook" label={t("cloud.clipping.hookTitle")} value={look.hookTitle} onChange={(value) => onChange({ hookTitle: value as HookTitleChoice })} options={HOOK_TITLES.map((value) => [value, t(`cloud.clipping.hookPlace.${value}`)])} />
-            {look.hookTitle === "off" ? null : <p className="text-xs text-muted-foreground">{t("cloud.clipping.hookTitleHint", { seconds: HOOK_TITLE_SEC })}</p>}
-        </div>
-        <div className="col-span-2 flex flex-col gap-1">
-            <label className="flex items-center gap-2 text-sm font-medium"><Switch size="sm" checked={look.removePauses && knowsPauses} disabled={!knowsPauses} aria-describedby="clip-pauses-hint" onCheckedChange={(removePauses) => onChange({ removePauses })} />{t("cloud.clipping.removePauses")}</label>
-            <p id="clip-pauses-hint" className="text-xs text-muted-foreground">{t(knowsPauses ? "cloud.clipping.removePausesHint" : "cloud.clipping.pausesUnknown")}</p>
-        </div>
-    </div>;
 }
 
 /** The clip as it will look: the same crop, and captions drawn by the renderer's own code. */
@@ -477,13 +412,12 @@ function Exporter({ video, clips, look, hasFile }: { video: Transcript; clips: C
     const credits = isShortsOwnKey() ? 0 : chosen.reduce((sum, clip) => sum + renderCredits(partsSeconds(clipParts(video, clip, look.removePauses))), 0);
     const poor = credits > 0 && balance !== undefined && balance.available < credits;
     const start = async () => {
-        const options: ExportOptions = { aspectRatio: look.aspectRatio, framing: look.framing, resolution: look.resolution, captionStyle: styleOf(look.preset), hookTitle: look.hookTitle, removePauses: look.removePauses, hasAiMedia };
+        const options = exportOptions(look, hasAiMedia);
         try {
             const count = await exportClips(video, chosen, options, (id) => setPicked(({ [id]: _, ...rest }) => rest));
             if (count) toast.success(t("cloud.clipping.exported", { count }), workbenchMessageOptions.success);
         } catch (error) {
-            console.warn("[clipping]", error);
-            toast.error(error instanceof MissingFileError ? t("cloud.clipping.noFile") : error instanceof FramingError ? t("cloud.clipping.followFailed") : problemMessage(error, t("cloud.clipping.exportFailed")), workbenchMessageOptions.error);
+            tellProblem(error, "exportFailed");
         }
     };
     const unclear = video.quality === "fast" ? chosen.filter(({ rechecked }) => !rechecked) : [];

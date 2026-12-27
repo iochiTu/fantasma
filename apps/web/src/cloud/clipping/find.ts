@@ -6,10 +6,10 @@ import { channelWrites, encodeGroupModel, resolveModelRequestConfig, useConfigSt
 import { catalogEntries, CLOUD_GROUP_ID } from "../channels";
 import { isShortsOwnKey } from "../shorts/pipeline";
 import { pickOwnKeyModel } from "../stories/own-key";
-import type { Transcript } from "../transcripts/store";
+import { patchClips, type Clip, type Transcript } from "../transcripts/store";
 
 /** The text model that picks: the user's own in own-key mode, else the one chosen in settings or the better hosted one. */
-export function clipModel(config: AiConfig): { id: string; credits?: (transcript: Transcript) => number | null } | undefined {
+export function clipModel(config: AiConfig): { id: string; credits?: (transcript: Transcript) => number | null; /** Before it is known what is said. */ guess?: (durationSec: number) => number | null } | undefined {
     if (isShortsOwnKey()) {
         const id = pickOwnKeyModel(config, "text");
         return id ? { id } : undefined;
@@ -17,7 +17,7 @@ export function clipModel(config: AiConfig): { id: string; credits?: (transcript
     const entries = catalogEntries().filter((entry) => entry.enabled && entry.capabilities.includes("llm"));
     const entry = entries.find(({ id }) => encodeGroupModel(CLOUD_GROUP_ID, id) === config.textModel) ?? entries.find(({ id }) => id === "text-quality") ?? entries[0];
     if (!entry) return undefined;
-    return { id: encodeGroupModel(CLOUD_GROUP_ID, entry.id), credits: (transcript) => estimate(entry, transcript) };
+    return { id: encodeGroupModel(CLOUD_GROUP_ID, entry.id), credits: (transcript) => estimate(entry, transcript), guess: (durationSec) => guess(entry, durationSec) };
 }
 
 /** About what finding costs: the transcript's letters as tokens, and what an answer usually takes. */
@@ -31,6 +31,13 @@ function estimate(entry: Parameters<typeof textCredits>[0], { sentences }: Trans
         total += credits;
     }
     return total;
+}
+
+/** The same for a video whose words aren't known yet, spoken without a break. */
+function guess(entry: Parameters<typeof textCredits>[0], durationSec: number): number | null {
+    // Windows are 10 minutes and overlap by 90 seconds.
+    const windows = Math.max(1, Math.ceil((durationSec - 90) / 510)), credits = textCredits(entry, { promptTokens: Math.round(durationSec / windows + 90) * 6 + 450, completionTokens: 600 });
+    return credits === null ? null : credits * windows;
 }
 
 export class NoAnswerError extends Error {}
@@ -53,4 +60,19 @@ export async function findMoments(transcript: Transcript, request: MomentRequest
     signal.throwIfAborted();
     if (!answered) throw new NoAnswerError();
     return chooseMoments(picks, sentences, request, transcript.durationSec);
+}
+
+/** Finds the best moments and notes them as clips, in place of the suggestions the user hasn't touched. The new ones' ids, strongest first. */
+export async function suggestClips(transcript: Transcript, request: MomentRequest, model: string, options: Parameters<typeof findMoments>[3]): Promise<string[]> {
+    const found = await findMoments(transcript, request, model, options);
+    let ids: string[] = [];
+    await patchClips(transcript.id, (all) => {
+        const kept = all.filter(({ suggested }) => !suggested);
+        // Not the same moment twice, beside one the user has already worked on.
+        const next = found.filter((moment) => !kept.some((clip) => Math.min(clip.endSec, moment.endSec) - Math.max(clip.startSec, moment.startSec) > (moment.endSec - moment.startSec) / 2))
+            .map((moment): Clip => ({ id: crypto.randomUUID(), ...moment, suggested: true }));
+        ids = next.map(({ id }) => id);
+        return next.length ? [...next, ...kept] : all;
+    });
+    return ids;
 }
