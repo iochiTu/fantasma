@@ -2987,6 +2987,15 @@
       "shape": "Shape",
       "captions": "Captions",
       "resolution": "Quality",
+      "hookTitle": "Hook title",
+      "hookTitleHint": "Shows each clip's title for its first {{seconds}} seconds. Edit the title on the clip.",
+      "hookPlace": {
+        "auto": "Automatic, away from faces",
+        "top": "At the top",
+        "low": "Above the captions",
+        "off": "Off"
+      },
+      "titlePlaceholder": "Write a hook title",
       "removePauses": "Remove long pauses",
       "removePausesHint": "Cuts silences longer than half a second. The preview skips them too.",
       "pausesUnknown": "Transcribe this video again to use this. Its pauses weren't noted.",

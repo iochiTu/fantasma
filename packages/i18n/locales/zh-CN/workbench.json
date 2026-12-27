@@ -2925,6 +2925,15 @@
       "shape": "画面比例",
       "captions": "字幕",
       "resolution": "清晰度",
+      "hookTitle": "开场标题",
+      "hookTitleHint": "在每个片段开头的 {{seconds}} 秒里显示标题。可在片段上修改标题。",
+      "hookPlace": {
+        "auto": "自动避开人脸",
+        "top": "画面上方",
+        "low": "字幕上方",
+        "off": "关闭"
+      },
+      "titlePlaceholder": "写一个开场标题",
       "removePauses": "去掉长停顿",
       "removePausesHint": "剪掉超过半秒的静音，预览时也会跳过。",
       "pausesUnknown": "请重新转写这个视频后再使用：它的停顿没有被记录。",

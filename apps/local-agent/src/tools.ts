@@ -13,10 +13,10 @@ import type { Cloud } from "./cloud";
 import { captureClip, sequenceClip, sequenceFiles, withCode } from "./code-clips";
 import { downloadFile } from "./download";
 import { findFreeVideos } from "./free-videos";
-import type { FramingPart, RenderOverlay } from "@fantasmai/story-render";
+import type { FramingPart, HookTitle, RenderOverlay } from "@fantasmai/story-render";
 import type { LocalJob, LocalJobs } from "./jobs";
 import { UserError, describe, type Library, type LocalMedia } from "./library";
-import { clipFraming, clipParts, clipRequest, makeClipsInput, planClips, secondsWhole } from "./make-clips";
+import { clipFraming, clipHookTitle, clipParts, clipRequest, makeClipsInput, planClips, secondsWhole } from "./make-clips";
 import { localRenderInput, planAttribution, planLocalRender, planMediaIds, storyEndInput, withStoryEnds } from "./plan";
 import { findFaces, transcribeMedia, type SpeechPage } from "./speech";
 import { parseSubtitles } from "./subtitles";
@@ -96,7 +96,7 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
         return item;
     };
 
-    const render = (request: RenderRequest, files: LocalMedia[], details: { title: string; ai: boolean; used: LocalMedia[]; overlays?: RenderOverlay[]; cropX?: number; framing?: readonly FramingPart[]; captionBottom?: number }) =>
+    const render = (request: RenderRequest, files: LocalMedia[], details: { title: string; ai: boolean; used: LocalMedia[]; overlays?: RenderOverlay[]; cropX?: number; framing?: readonly FramingPart[]; captionBottom?: number; hookTitle?: HookTitle }) =>
         async (signal: AbortSignal, onProgress: (progress: number) => void): Promise<Record<string, unknown>> => {
             // "music" and "voice" ids may repeat clips': each file is sent once.
             const unique = [...new Map(files.map((file) => [file.id, file])).values()];
@@ -104,7 +104,7 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
             try {
                 const done = await runInBrowser({
                     page, signal, outputPath: temporary, paths: new Map(unique.map((file) => [file.id, file.path])),
-                    job: { type: "render", request, overlays: details.overlays, cropX: details.cropX, framing: details.framing, captionBottom: details.captionBottom, files: unique.map((file) => ({ id: file.id, contentType: file.contentType, kind: file.kind as "video" | "image" | "audio" })), comment: details.ai ? AI_GENERATED_TAG : null },
+                    job: { type: "render", request, overlays: details.overlays, cropX: details.cropX, framing: details.framing, captionBottom: details.captionBottom, hookTitle: details.hookTitle, files: unique.map((file) => ({ id: file.id, contentType: file.contentType, kind: file.kind as "video" | "image" | "audio" })), comment: details.ai ? AI_GENERATED_TAG : null },
                     onEvent: (event) => { if (event.type === "progress") onProgress(event.progress); },
                 });
                 const path = await library.freePath(library.videos, details.title || "Fantasmai video", "mp4");
@@ -372,7 +372,7 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
             return followed(job, wait, { plannedDurationSec: plan.durationSec, ...(plan.warnings.length ? { warnings: plan.warnings } : {}) });
         });
 
-    tool("make_clips", "Turn a long video into clips", "Makes short captioned videos out of the best moments of ONE long local video (a talk, podcast, interview, stream or lesson), each saved as its own MP4 on this computer. First transcribe_media, then read_transcript and choose the moments yourself: each opens with a hook, holds one complete thought and ends on its payoff, usually 20-60 s. Cuts land on whole sentences, a wide picture is cropped to 9:16 around whoever speaks (found by their face, on this computer), and the words appear on screen as they are said. Free, and nothing is uploaded. Returns one job; its result lists every clip (noFaceSec: for how long no face was found, so the whole picture is shown). To join parts of several videos, or add music or titles, use render_local_video.",
+    tool("make_clips", "Turn a long video into clips", "Makes short captioned videos out of the best moments of ONE long local video (a talk, podcast, interview, stream or lesson), each saved as its own MP4 on this computer. First transcribe_media, then read_transcript and choose the moments yourself: each opens with a hook, holds one complete thought and ends on its payoff, usually 20-60 s. Cuts land on whole sentences, a wide picture is cropped to 9:16 around whoever speaks (found by their face, on this computer), the words appear on screen as they are said, and the title is shown as it starts, away from the faces. Free, and nothing is uploaded. Returns one job; its result lists every clip (noFaceSec: for how long no face was found, so the whole picture is shown). To join parts of several videos, or add music or graphics, use render_local_video.",
         { ...makeClipsInput, waitSeconds }, writes, async ({ waitSeconds: wait, ...input }) => {
             const item = await library.get(input.media), text = await library.get(input.transcript);
             if (text.kind !== "subtitles") throw new UserError(`"${text.name}" isn't a transcript. Call transcribe_media with the video first.`);
@@ -393,7 +393,7 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
                         if (better && !input.exactTimes) Object.assign(clip, better.range);
                         const faces = clip.follow ? await findFaces({ speech, folder: library.speech, item, job: { startSec: clip.startSec, endSec: clip.endSec }, signal, onProgress: progress(listened, looked) }) : null;
                         const framing = clipFraming(input, clip, faces), played = clipParts(input, clip, quiet);
-                        const result = await render(clipRequest(input, item, clip, better?.sentences ?? sentences, quiet), [item], { title: clip.title, ai, used: [item], cropX: clip.cropX, framing, captionBottom: CLIP_CAPTION_BOTTOM })(signal, progress(looked, 1));
+                        const result = await render(clipRequest(input, item, clip, better?.sentences ?? sentences, quiet), [item], { title: clip.title, ai, used: [item], cropX: clip.cropX, framing, captionBottom: CLIP_CAPTION_BOTTOM, hookTitle: clipHookTitle(input, clip, faces) })(signal, progress(looked, 1));
                         const pausesRemovedSec = tenths(clip.endSec - clip.startSec - partsSeconds(played)), noFaceSec = faces && framing ? tenths(secondsWhole(framing, played)) : 0;
                         made.push({ title: clip.title, startSec: clip.startSec, endSec: clip.endSec, ...(pausesRemovedSec ? { pausesRemovedSec } : {}), ...(noFaceSec ? { noFaceSec } : {}), ...result });
                     } catch (error) {

@@ -1,4 +1,5 @@
 import { framingAt, framingPartAt, type FramingPart } from "@fantasmai/story-render/framing";
+import { HOOK_TITLE_SEC, hookTitleBand, type HookTitlePlace } from "@fantasmai/story-render/title";
 import { LOOKS_PER_SEC, type Face, type FaceLook, type FacesResult } from "./faces";
 
 /** One person in one shot: where they are at each look, if they were found. */
@@ -186,8 +187,25 @@ export function followSpeaker(found: FacesResult, { startSec, endSec }: { startS
     return parts;
 }
 
-/** The framing of a part of the file. */
-export type Framing = { startSec: number; endSec: number; parts: FramingPart[] };
+/** Where a clip's hook title covers less of the faces in the frame while it is shown. A whole face hidden for a moment is worse than a chin for longer. */
+export function titlePlace(found: FacesResult, startSec: number, frameAspect: number, parts: readonly FramingPart[]): HookTitlePlace {
+    const kept = Math.min(1, frameAspect * found.height / found.width), frame = { width: 1000, height: Math.round(1000 / frameAspect) };
+    const covered = (place: HookTitlePlace) => {
+        const band = hookTitleBand(place, frame);
+        return found.looks.filter(({ atSec }) => atSec >= startSec && atSec < startSec + HOOK_TITLE_SEC).reduce((sum, { atSec, faces }) => {
+            const { x, whole } = framingAt(parts, atSec), middle = Math.min(1 - kept / 2, Math.max(kept / 2, x)), scale = whole ? kept : 1;
+            return faces.reduce((all, face) => {
+                if (!whole && Math.abs(face.x - middle) > kept / 2) return all;
+                const y = 0.5 + (face.y - 0.5) * scale, half = face.height * scale / 2;
+                return all + (Math.max(0, Math.min(y + half, band.to) - Math.max(y - half, band.from)) / (half * 2)) ** 2;
+            }, sum);
+        }, 0);
+    };
+    return covered("low") < covered("top") ? "low" : "top";
+}
+
+/** The framing of a part of the file. `titlePlace`: where its hook title is out of the way. */
+export type Framing = { startSec: number; endSec: number; parts: FramingPart[]; titlePlace?: HookTitlePlace };
 
 /** Whether a framing reaches over all of a clip, whose cut may have moved since. */
 export const framingCovers = (framing: Framing | undefined, { startSec, endSec }: { startSec: number; endSec: number }): framing is Framing =>

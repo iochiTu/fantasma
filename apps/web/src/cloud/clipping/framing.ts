@@ -1,4 +1,5 @@
-import { faceModelUrl, followSpeaker, framingCovers, keepChanges, type Framing } from "@fantasmai/transcribe";
+import type { HookTitlePlace } from "@fantasmai/story-render/title";
+import { faceModelUrl, followSpeaker, framingCovers, keepChanges, titlePlace, type Framing } from "@fantasmai/transcribe";
 import { findFaces } from "@fantasmai/transcribe/frame";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { patchClips, type Clip } from "../transcripts/store";
@@ -9,6 +10,11 @@ import { patchClips, type Clip } from "../transcripts/store";
  */
 export const FRAMINGS = ["follow", "fill", "whole", "fit"] as const;
 export type FramingChoice = (typeof FRAMINGS)[number];
+
+/** Where a clip's title is on its first seconds. `auto`: where it covers less of the faces, once they have been looked for. */
+export const HOOK_TITLES = ["auto", "top", "low", "off"] as const;
+export type HookTitleChoice = (typeof HOOK_TITLES)[number];
+export const hookTitlePlace = (choice: Exclude<HookTitleChoice, "off">, framing: Framing | undefined): HookTitlePlace => (choice === "auto" ? framing?.titlePlace ?? "top" : choice);
 
 type Search = { key: string; progress: number; forExport: boolean; controller: AbortController; result: Promise<Framing> };
 /** One at a time: it keeps the computer busy. */
@@ -45,7 +51,8 @@ export async function findSpeaker(transcriptId: string, clip: Clip, file: Blob, 
                     onProgress?.(event.progress);
                 },
             });
-            const framing = keepChanges({ startSec, endSec, parts: followSpeaker(found, { startSec, endSec }, frameAspect) }, clip.framing);
+            const kept = keepChanges({ startSec, endSec, parts: followSpeaker(found, { startSec, endSec }, frameAspect) }, clip.framing);
+            const framing: Framing = { ...kept, titlePlace: titlePlace(found, startSec, frameAspect, kept.parts) };
             await patchClips(transcriptId, (all) => all.map((item) => (item.id === clip.id ? { ...item, framing } : item)));
             return framing;
         } finally {

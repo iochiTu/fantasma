@@ -1,4 +1,4 @@
-import { SpeechError, hearAround, heardInside, isSpeechLanguage, modelUrl, replacePauses, replaceSentences, type SpeechJob, type SpeechErrorCode, type SpeechEvent, type SpeechLanguage, type SpeechQuality } from "@fantasmai/transcribe";
+import { SpeechError, clipName, hearAround, heardInside, isSpeechLanguage, modelUrl, replacePauses, replaceSentences, type SpeechJob, type SpeechErrorCode, type SpeechEvent, type SpeechLanguage, type SpeechQuality } from "@fantasmai/transcribe";
 import { transcribeFile } from "@fantasmai/transcribe/frame";
 import { useSyncExternalStore } from "react";
 import { acquireWakeLock } from "../stories/render";
@@ -45,12 +45,12 @@ export async function recheckClips(transcript: Transcript, clips: readonly Clip[
     let done = 0;
     window.addEventListener("beforeunload", warn);
     // Set before anything is awaited, so a second click can't start another.
-    current = { id: transcript.id, title: clips[0]!.title, startedAt: Date.now(), controller };
+    current = { id: transcript.id, title: clipName(clips[0]!, transcript.sentences), startedAt: Date.now(), controller };
     notify();
     const releaseLock = await acquireWakeLock(signal);
     try {
         for (const clip of clips) {
-            current = { id: transcript.id, title: clip.title, startedAt: Date.now(), controller };
+            current = { id: transcript.id, title: clipName(clip, transcript.sentences), startedAt: Date.now(), controller };
             notify();
             const around = hearAround(clip, transcript.durationSec);
             const { sentences, pauses } = await listen(file, { quality: "accurate", ...(isSpeechLanguage(language) ? { language } : {}), ...around }, signal);

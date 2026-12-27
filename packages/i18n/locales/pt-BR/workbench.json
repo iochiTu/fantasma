@@ -2988,6 +2988,15 @@
       "shape": "Formato",
       "captions": "Legendas",
       "resolution": "Qualidade",
+      "hookTitle": "Título gancho",
+      "hookTitleHint": "Mostra o título de cada clipe durante os primeiros {{seconds}} segundos. Edite o título no clipe.",
+      "hookPlace": {
+        "auto": "Automático, sem cobrir rostos",
+        "top": "No topo",
+        "low": "Acima das legendas",
+        "off": "Desativado"
+      },
+      "titlePlaceholder": "Escreva um título gancho",
       "removePauses": "Remover pausas longas",
       "removePausesHint": "Corta silêncios de mais de meio segundo. A prévia também pula essas partes.",
       "pausesUnknown": "Transcreva este vídeo de novo para usar isto. As pausas dele não foram anotadas.",

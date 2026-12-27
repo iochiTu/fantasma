@@ -2988,6 +2988,15 @@
       "shape": "Formato",
       "captions": "Subtítulos",
       "resolution": "Calidad",
+      "hookTitle": "Título gancho",
+      "hookTitleHint": "Muestra el título de cada clip durante los primeros {{seconds}} segundos. Edita el título en el clip.",
+      "hookPlace": {
+        "auto": "Automático, sin tapar caras",
+        "top": "Arriba",
+        "low": "Encima de los subtítulos",
+        "off": "Desactivado"
+      },
+      "titlePlaceholder": "Escribe un título gancho",
       "removePauses": "Quitar las pausas largas",
       "removePausesHint": "Corta los silencios de más de medio segundo. La vista previa también los salta.",
       "pausesUnknown": "Vuelve a transcribir este vídeo para usar esto. Sus pausas no se anotaron.",
