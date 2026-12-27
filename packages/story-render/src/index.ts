@@ -6,6 +6,7 @@ import type { RenderPhase } from "./host-protocol";
 import type { RenderOverlay } from "./overlays";
 import { buildRenderSchedule, type ResolvedClipAsset } from "./schedule";
 import { BrowserRenderUnsupportedError, checkBrowserRenderSupport, pickAvcCodec } from "./support";
+import type { HookTitle } from "./title";
 import type { RenderWorkerIncomingMessage, RenderWorkerOutgoingMessage, RenderWorkerStartMessage } from "./worker";
 
 export { BrowserRenderUnsupportedError, checkBrowserRenderSupport, pickAvcCodec } from "./support";
@@ -15,6 +16,7 @@ export type { RenderPhase } from "./host-protocol";
 export { encodeFrames, type EncodeFramesOptions } from "./encode";
 export type { RenderOverlay } from "./overlays";
 export { WHOLE_PICTURE, cropAround, type FramingPart } from "./framing";
+export { HOOK_TITLE_SEC, drawHookTitle, type HookTitle } from "./title";
 
 export type RenderProgress = {
     phase: RenderPhase;
@@ -53,6 +55,8 @@ export type RenderMediaOptions = {
      * out). Not in `RenderRequest`: the server can't do it.
      */
     captionBottom?: number;
+    /** A title in a box on the first `HOOK_TITLE_SEC` seconds. Not in `RenderRequest`: the server can't draw it. */
+    hookTitle?: HookTitle;
     /** Starts the render worker (`worker.ts`), the way the host's bundler loads it. */
     createWorker(): Worker;
     output: RenderOutput;
@@ -234,6 +238,7 @@ export async function renderMedia(request: RenderRequest, options: RenderMediaOp
             cropX: options.cropX,
             framing: options.framing,
             captionBottom: options.captionBottom,
+            hookTitle: options.hookTitle,
             comment: options.comment,
             output: output === "buffer" ? "buffer" : { kind: "stream", chunkSize: output.chunkSize ?? DEFAULT_CHUNK_SIZE },
             audio: { sampleRate: mixed.sampleRate, leftBuffer, rightBuffer, frameCount },

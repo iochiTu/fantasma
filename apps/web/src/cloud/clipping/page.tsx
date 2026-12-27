@@ -1,8 +1,9 @@
 import { RENDER_RESOLUTIONS, renderCredits, renderSize, type AspectRatio, type CaptionStyle, type RenderResolution } from "@fantasmai/contracts";
 import { formatDate, formatDuration, formatNumber } from "@fantasmai/i18n";
-import { CLIP_LENGTHS, CLIP_CAPTION_BOTTOM, MAX_CLIP_SEC, changeFraming, clipCaptions, clipTime, framingCovers, modelBytes, partsSeconds, retimed, sentenceRange, sentencesInside, shortClock, type ClipLength, type TranscriptSentence } from "@fantasmai/transcribe";
+import { CLIP_LENGTHS, CLIP_CAPTION_BOTTOM, MAX_CLIP_SEC, changeFraming, clipCaptions, clipName, clipTime, framingCovers, modelBytes, partsSeconds, retimed, sentenceRange, sentencesInside, shortClock, type ClipLength, type TranscriptSentence } from "@fantasmai/transcribe";
 import { drawCaptions } from "@fantasmai/story-render/captions";
 import { WHOLE_PICTURE, createBackdrop, cropAround, framingAt, framingPartAt } from "@fantasmai/story-render/framing";
+import { HOOK_TITLE_SEC, drawHookTitle } from "@fantasmai/story-render/title";
 import { Badge } from "@infinite-canvas/plugin-sdk/ui/badge";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
@@ -29,7 +30,7 @@ import { recheckClips, useRun } from "../transcripts/run";
 import { deleteTranscript, patchClips, patchTranscript, useTranscripts, type Clip, type Transcript } from "../transcripts/store";
 import { FramingError, MissingFileError, clipParts, exportClips, sourceFile, stopExport, useExportRun, type ExportOptions } from "./exports";
 import { NoAnswerError, clipModel, findMoments } from "./find";
-import { FRAMINGS, useSpeakerSearch, type FramingChoice } from "./framing";
+import { FRAMINGS, HOOK_TITLES, hookTitlePlace, useSpeakerSearch, type FramingChoice, type HookTitleChoice } from "./framing";
 
 const PRESETS = Object.keys(CAPTION_PRESETS) as (keyof typeof CAPTION_PRESETS)[];
 const ASPECT_RATIOS: readonly AspectRatio[] = ["9:16", "1:1", "16:9"];
@@ -38,8 +39,8 @@ const OPTIONS_KEY = "fantasmai:clipping-options";
 /** A clip added by hand starts out about this long. */
 const NEW_CLIP_SEC = 30;
 
-type Look = { aspectRatio: AspectRatio; framing: FramingChoice; resolution: RenderResolution; preset: keyof typeof CAPTION_PRESETS; removePauses: boolean };
-const DEFAULT_LOOK: Look = { aspectRatio: "9:16", framing: "follow", resolution: "1080p", preset: "viral", removePauses: false };
+type Look = { aspectRatio: AspectRatio; framing: FramingChoice; resolution: RenderResolution; preset: keyof typeof CAPTION_PRESETS; hookTitle: HookTitleChoice; removePauses: boolean };
+const DEFAULT_LOOK: Look = { aspectRatio: "9:16", framing: "follow", resolution: "1080p", preset: "viral", hookTitle: "auto", removePauses: false };
 
 function readLook(): Look {
     try {
@@ -49,7 +50,7 @@ function readLook(): Look {
             aspectRatio: known(ASPECT_RATIOS, saved.aspectRatio, DEFAULT_LOOK.aspectRatio),
             // Saved before there was more to choose: only the black bars were surely chosen.
             framing: known(FRAMINGS, saved.framing ?? (saved.frameMode === "fit" ? "fit" : undefined), DEFAULT_LOOK.framing),
-            resolution: known(RENDER_RESOLUTIONS, saved.resolution, DEFAULT_LOOK.resolution), preset: known(PRESETS, saved.preset, DEFAULT_LOOK.preset), removePauses: saved.removePauses === true,
+            resolution: known(RENDER_RESOLUTIONS, saved.resolution, DEFAULT_LOOK.resolution), preset: known(PRESETS, saved.preset, DEFAULT_LOOK.preset), hookTitle: known(HOOK_TITLES, saved.hookTitle, DEFAULT_LOOK.hookTitle), removePauses: saved.removePauses === true,
         };
     } catch { return DEFAULT_LOOK; }
 }
@@ -119,7 +120,7 @@ function Studio({ video }: { video: Transcript }) {
         if (from < 0) from = sentences.length - 1;
         let to = from;
         while (to + 1 < sentences.length && sentences[to]!.endSec - sentences[from]!.startSec < NEW_CLIP_SEC && sentences[to + 1]!.endSec - sentences[from]!.startSec <= NEW_CLIP_SEC * 1.5) to++;
-        const clip: Clip = { id: crypto.randomUUID(), ...sentenceRange(sentences, from, to, video.durationSec), title: sentences[from]!.text.slice(0, 60) };
+        const clip: Clip = { id: crypto.randomUUID(), ...sentenceRange(sentences, from, to, video.durationSec), title: "" };
         void patchClips(video.id, (all) => [clip, ...all]).catch(failed);
         setSelectedId(clip.id);
     };
@@ -149,7 +150,7 @@ function Studio({ video }: { video: Transcript }) {
                 {clips.length ? <>
                     <Exporter video={video} clips={clips} look={look} hasFile={Boolean(url)} />
                     <ol className="flex flex-col gap-3">
-                        {clips.map((clip) => <ClipCard key={clip.id} clip={clip} video={video} removePauses={look.removePauses} selected={clip.id === selected?.id} onSelect={setSelectedId} onChange={changeClip} onRemove={removeClip} onFailed={failed} />)}
+                        {clips.map((clip) => <ClipCard key={clip.id} clip={clip} video={video} hookTitle={look.hookTitle !== "off"} removePauses={look.removePauses} selected={clip.id === selected?.id} onSelect={setSelectedId} onChange={changeClip} onRemove={removeClip} onFailed={failed} />)}
                     </ol>
                     <p className="text-xs text-muted-foreground">{t("cloud.clipping.check")}</p>
                 </> : <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{t("cloud.clipping.empty")}</p>}
@@ -248,6 +249,10 @@ function LookFields({ look, knowsPauses, onChange }: { look: Look; knowsPauses: 
         <Choice id="clip-captions" label={t("cloud.clipping.captions")} value={look.preset} onChange={(value) => onChange({ preset: value as Look["preset"] })} options={PRESETS.map((preset) => [preset, t(`cloud.shorts.easy.caption_${preset}`)])} />
         <Choice id="clip-resolution" label={t("cloud.clipping.resolution")} value={look.resolution} onChange={(value) => onChange({ resolution: value as RenderResolution })} options={RENDER_RESOLUTIONS.map((value) => [value, value])} />
         {look.framing === "follow" && look.aspectRatio !== "16:9" ? <p className="col-span-2 text-xs text-muted-foreground">{t("cloud.clipping.followHint")}</p> : null}
+        <div className="col-span-2 flex flex-col gap-1.5">
+            <Choice id="clip-hook" label={t("cloud.clipping.hookTitle")} value={look.hookTitle} onChange={(value) => onChange({ hookTitle: value as HookTitleChoice })} options={HOOK_TITLES.map((value) => [value, t(`cloud.clipping.hookPlace.${value}`)])} />
+            {look.hookTitle === "off" ? null : <p className="text-xs text-muted-foreground">{t("cloud.clipping.hookTitleHint", { seconds: HOOK_TITLE_SEC })}</p>}
+        </div>
         <div className="col-span-2 flex flex-col gap-1">
             <label className="flex items-center gap-2 text-sm font-medium"><Switch size="sm" checked={look.removePauses && knowsPauses} disabled={!knowsPauses} aria-describedby="clip-pauses-hint" onCheckedChange={(removePauses) => onChange({ removePauses })} />{t("cloud.clipping.removePauses")}</label>
             <p id="clip-pauses-hint" className="text-xs text-muted-foreground">{t(knowsPauses ? "cloud.clipping.removePausesHint" : "cloud.clipping.pausesUnknown")}</p>
@@ -264,7 +269,7 @@ function Preview({ video, clip, url, look, onChange, onAdd }: { video: Transcrip
     const [at, setAt] = useState(0);
     const size = useMemo(() => renderSize(look.aspectRatio, "720p"), [look.aspectRatio]);
     const startSec = clip?.startSec ?? 0, endSec = clip?.endSec ?? video.durationSec, style = useMemo(() => styleOf(look.preset), [look.preset]);
-    const captioned = Boolean(clip && style);
+    const captioned = Boolean(clip && style), hookText = look.hookTitle === "off" ? undefined : clip?.title.trim();
     const parts = useMemo(() => clipParts(video, { startSec, endSec }, Boolean(clip) && look.removePauses), [video, clip, startSec, endSec, look.removePauses]);
     const cues = useMemo(() => (captioned ? clipCaptions(video.sentences, { startSec, endSec }, parts) : []), [captioned, video.sentences, startSec, endSec, parts]);
 
@@ -274,6 +279,7 @@ function Preview({ video, clip, url, look, onChange, onAdd }: { video: Transcrip
     const exporting = useExportRun(), transcribing = useRun(), busy = Boolean(exporting ?? transcribing);
     const search = useSpeakerSearch(video.id, clip, { wanted: following && Boolean(url) && !busy, frameAspect, open });
     const framing = following && clip && framingCovers(clip.framing, clip) ? clip.framing : undefined;
+    const hookPlace = look.hookTitle === "off" ? "top" : hookTitlePlace(look.hookTitle, framing);
     const frame = look.framing === "whole" ? WHOLE_PICTURE : framing?.parts, backdrop = useMemo(() => createBackdrop(size), [size]);
     /** A place in the picture as the crop's own position, from 0 to 1, and back. */
     const cropOf = (x: number) => cropAround(x, { width: shape, height: 1 }, frameAspect), placeOf = (crop: number) => { const kept = frameAspect / shape; return kept / 2 + crop * (1 - kept); };
@@ -290,7 +296,8 @@ function Preview({ video, clip, url, look, onChange, onAdd }: { video: Transcrip
         else below.clearRect(0, 0, size.width, size.height);
         context.clearRect(0, 0, size.width, size.height);
         if (style) drawCaptions(context, cues, clipTime(parts, clock), { ...size, durationSec: partsSeconds(parts), style, bottom: CLIP_CAPTION_BOTTOM });
-    }, [cues, style, parts, size, frame, backdrop, look.framing, clip?.cropX]);
+        if (hookText) drawHookTitle(context, { text: hookText, place: hookPlace }, clipTime(parts, clock), size);
+    }, [cues, style, hookText, hookPlace, parts, size, frame, backdrop, look.framing, clip?.cropX]);
 
     // Another clip, or its start moved: show its first picture.
     useEffect(() => { if (player.current && url) player.current.currentTime = startSec; }, [startSec, clip?.id, url]);
@@ -361,8 +368,8 @@ function CropSlider({ value, onChange }: { value: number; onChange: (value: numb
     </label>;
 }
 
-function ClipCard({ clip, video, removePauses, selected, onSelect, onChange, onRemove, onFailed }: {
-    clip: Clip; video: Transcript; removePauses: boolean; selected: boolean; onSelect: (id: string) => void; onChange: (id: string, change: Partial<Clip>) => void; onRemove: (id: string) => void; onFailed: (error: unknown) => void;
+function ClipCard({ clip, video, hookTitle, removePauses, selected, onSelect, onChange, onRemove, onFailed }: {
+    clip: Clip; video: Transcript; hookTitle: boolean; removePauses: boolean; selected: boolean; onSelect: (id: string) => void; onChange: (id: string, change: Partial<Clip>) => void; onRemove: (id: string) => void; onFailed: (error: unknown) => void;
 }) {
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const { sentences } = video, run = useExportRun();
@@ -394,7 +401,8 @@ function ClipCard({ clip, video, removePauses, selected, onSelect, onChange, onR
 
     return <li className={cn("flex flex-col gap-2 rounded-xl border bg-card p-3", selected ? "border-primary" : "border-border")} aria-current={selected || undefined} onClick={() => onSelect(clip.id)}>
         <div className="flex items-center gap-2">
-            <Input value={clip.title} maxLength={200} className="min-w-0 flex-1 font-medium" aria-label={t("cloud.clipping.clipTitle")} onFocus={() => onSelect(clip.id)} onChange={(event) => onChange(clip.id, { title: event.target.value })} />
+            <Input value={clip.title} maxLength={200} className="min-w-0 flex-1 font-medium" aria-label={t("cloud.clipping.clipTitle")} placeholder={t("cloud.clipping.titlePlaceholder")} onFocus={() => onSelect(clip.id)}
+                onChange={(event) => onChange(clip.id, { title: event.target.value, ...(hookTitle ? { assetId: undefined } : {}) })} />
             {clip.score ? <Badge variant="secondary" title={t("cloud.clipping.scoreHint")}>{formatNumber(i18n.language, clip.score)}</Badge> : null}
             <Button type="button" variant="ghost" size="icon-sm" disabled={busy} aria-label={t("cloud.clipping.remove")} title={t("cloud.clipping.remove")} onClick={(event) => { event.stopPropagation(); onRemove(clip.id); }}><Trash2 className="size-4" aria-hidden /></Button>
         </div>
@@ -402,7 +410,7 @@ function ClipCard({ clip, video, removePauses, selected, onSelect, onChange, onR
             {step("from")}<span aria-hidden>–</span>{step("to")}
             <span>{formatDuration(clip.endSec - clip.startSec)}</span>
             {parts.length > 1 ? <span>{t("cloud.clipping.withoutPauses", { duration: formatDuration(partsSeconds(parts)) })}</span> : null}
-            {made && clip.assetId ? <SavedClip assetId={clip.assetId} title={clip.title} /> : null}
+            {made && clip.assetId ? <SavedClip assetId={clip.assetId} title={clipName(clip, sentences)} /> : null}
         </div>
         {clip.reason ? <p className="text-xs text-muted-foreground">{clip.reason}</p> : null}
         {selected && inside ? <ol className="-mx-1 border-t border-border pt-2">
@@ -438,7 +446,7 @@ function Exporter({ video, clips, look, hasFile }: { video: Transcript; clips: C
     const credits = isShortsOwnKey() ? 0 : chosen.reduce((sum, clip) => sum + renderCredits(partsSeconds(clipParts(video, clip, look.removePauses))), 0);
     const poor = credits > 0 && balance !== undefined && balance.available < credits;
     const start = async () => {
-        const options: ExportOptions = { aspectRatio: look.aspectRatio, framing: look.framing, resolution: look.resolution, captionStyle: styleOf(look.preset), removePauses: look.removePauses, hasAiMedia };
+        const options: ExportOptions = { aspectRatio: look.aspectRatio, framing: look.framing, resolution: look.resolution, captionStyle: styleOf(look.preset), hookTitle: look.hookTitle, removePauses: look.removePauses, hasAiMedia };
         try {
             const count = await exportClips(video, chosen, options, (id) => setPicked(({ [id]: _, ...rest }) => rest));
             if (count) toast.success(t("cloud.clipping.exported", { count }), workbenchMessageOptions.success);
@@ -461,10 +469,10 @@ function Exporter({ video, clips, look, hasFile }: { video: Transcript; clips: C
     const percent = run ? formatNumber(i18n.language, (run.done + run.progress) / run.total, { style: "percent", maximumFractionDigits: 0 }) : "";
     return <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
         <div role="group" aria-label={t("cloud.clipping.which")} className="flex flex-wrap gap-1.5">
-            {clips.map((clip, index) => <button key={clip.id} type="button" aria-pressed={isChosen(clip)} disabled={Boolean(run)} title={clip.title}
+            {clips.map((clip, index) => <button key={clip.id} type="button" aria-pressed={isChosen(clip)} disabled={Boolean(run)} title={clipName(clip, video.sentences)}
                 className={cn("inline-flex h-8 max-w-48 items-center gap-1 rounded-full border px-3 text-xs transition-colors", isChosen(clip) ? "border-primary bg-primary/10" : "border-border text-muted-foreground hover:bg-accent")}
                 onClick={() => setPicked((before) => ({ ...before, [clip.id]: !isChosen(clip) }))}>
-                <span className="tabular-nums">{index + 1}</span><span className="truncate">{clip.title}</span>
+                <span className="tabular-nums">{index + 1}</span><span className="truncate">{clipName(clip, video.sentences)}</span>
             </button>)}
         </div>
         {unclear.length && hasFile && !run ? <div className="flex flex-wrap items-center gap-3">

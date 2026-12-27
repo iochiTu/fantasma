@@ -1,6 +1,7 @@
 import { CAPTION_LOOKS, aspectRatioSchema, captionStyleSchema, renderRequestSchema, renderSize, RENDER_LIMITS, RENDER_RESOLUTIONS, type RenderRequest } from "@fantasmai/contracts";
 import { WHOLE_PICTURE, cropAround, type FramingPart } from "@fantasmai/story-render/framing";
-import { MAX_CLIP_SEC, clipCaptions, followSpeaker, keptParts, sentenceRange, sentencesInside, type ClipRange, type FacesResult, type TimeRange, type TranscriptSentence } from "@fantasmai/transcribe";
+import { HOOK_TITLE_SEC, type HookTitle } from "@fantasmai/story-render/title";
+import { MAX_CLIP_SEC, clipCaptions, followSpeaker, keptParts, sentenceRange, sentencesInside, titlePlace, type ClipRange, type FacesResult, type TimeRange, type TranscriptSentence } from "@fantasmai/transcribe";
 import { z } from "zod";
 import { UserError, type LocalMedia } from "./library";
 import { captionLook } from "./plan";
@@ -12,7 +13,7 @@ export const makeClipsInput = {
     clips: z.array(z.object({
         startSec: z.number().nonnegative().describe("About where it starts: the start of its first sentence in read_transcript."),
         endSec: z.number().positive().describe("About where it ends: the end of its last sentence."),
-        title: z.string().trim().min(1).max(200).describe("A hook that is true to what is said. Also the file's name."),
+        title: z.string().trim().min(1).max(200).describe(`A hook, true to what is said, in the video's language and at most about 60 characters. It is on screen for the first ${HOOK_TITLE_SEC} seconds (see hookTitle), so don't repeat the clip's first sentence. Also the file's name.`),
         speakerX: z.number().min(0).max(1).optional().describe("Only to choose the place yourself: the crop then stays still around it for the whole clip, from 0 (left edge) to 1 (right edge). Look with view_local_media first. Leave it out and the crop follows whoever speaks."),
     })).min(1).max(20).describe("The moments to make, best first."),
     hasAiMedia: z.boolean().describe("true if the video's pictures or sound were made by AI. The files are then labelled as AI-generated."),
@@ -22,6 +23,7 @@ export const makeClipsInput = {
     captions: z.boolean().optional().describe("What is said, a few words at a time on screen. Default true."),
     captionLook: captionLook.describe("How captions look, if not the default: big popping words in the lower third, under the speaker's face. \"karaoke\", \"drama\" (spoken word highlighted) and \"minimal\" sit there too; \"viral\" is in the middle, over the face of someone who talks to the camera."),
     captionStyle: captionStyleSchema.optional().describe("A look of your own instead: position (bottom, center, top), size (small, medium, large), color, outlineColor, animation (none, karaoke, pop, highlight), highlightColor (#RRGGBB). Default: large, popping words at the bottom, above the apps' buttons."),
+    hookTitle: z.enum(["auto", "top", "low", "off"]).optional().describe(`Each clip's title on its first ${HOOK_TITLE_SEC} seconds, dark letters in a white box. "auto" (default) puts it where it covers less of the faces found by frameMode "follow", else at the top. "top" or "low" (just above the captions) if you looked and know better. "off" when the video already shows a title, or the user wants none. It is never put over the captions.`),
     exactTimes: z.boolean().optional().describe("Cut exactly at startSec and endSec. Default false: cuts move to the nearest whole sentences."),
     removePauses: z.boolean().optional().describe("Take out pauses longer than half a second, leaving a short breath, so the clip is tighter. Good for people talking to the camera; leave it out when something is shown in silence. The picture jumps where a pause was. Default false."),
     recheckCaptions: z.boolean().optional().describe("Listen to each clip again with the accurate model before captioning it. Better words, and cuts that miss fewer of them, when the transcript was made with fast; takes about as long as the clips play. Corrections made to the subtitle file aren't used then."),
@@ -68,6 +70,17 @@ export function planClips(input: MakeClipsInput, item: LocalMedia, sentences: re
     return { clips, warnings };
 }
 
+const styleOf = (input: MakeClipsInput) => input.captionStyle ?? (input.captionLook ? CAPTION_LOOKS[input.captionLook] : DEFAULT_STYLE);
+
+/** The title shown on a clip's first seconds, if any. `faces`: what was found in it. */
+export function clipHookTitle(input: MakeClipsInput, clip: PlannedClip, faces: FacesResult | null): HookTitle | undefined {
+    const { hookTitle = "auto" } = input, framing = clipFraming(input, clip, faces), captions = input.captions === false ? undefined : styleOf(input).position ?? "bottom";
+    if (hookTitle === "off") return undefined;
+    // Out of the way of captions the agent put elsewhere.
+    if (captions === "top" || captions === "center") return { text: clip.title, place: captions === "top" ? "low" : "top" };
+    return { text: clip.title, place: hookTitle !== "auto" ? hookTitle : faces && framing ? titlePlace(faces, clip.startSec, aspectOf(input), framing) : "top" };
+}
+
 /** What a clip plays of its video, one part after another. */
 export const clipParts = (input: MakeClipsInput, { startSec, endSec }: ClipRange, pauses?: readonly TimeRange[]): ClipRange[] =>
     (input.removePauses && pauses ? keptParts({ startSec, endSec }, pauses) : [{ startSec, endSec }]);
@@ -77,6 +90,6 @@ export function clipRequest(input: MakeClipsInput, item: LocalMedia, clip: Plann
     return renderRequestSchema.parse({
         kind: "render", title: clip.title, aspectRatio: input.aspectRatio ?? "9:16", frameMode: input.frameMode === "fit" ? "fit" : "fill", resolution: input.resolution ?? "1080p",
         clips: parts.map((part) => ({ assetId: item.id, ...part })),
-        ...(input.captions === false ? {} : { captions: clipCaptions(sentences, clip, parts).slice(0, RENDER_LIMITS.captions), captionStyle: input.captionStyle ?? (input.captionLook ? CAPTION_LOOKS[input.captionLook] : DEFAULT_STYLE) }),
+        ...(input.captions === false ? {} : { captions: clipCaptions(sentences, clip, parts).slice(0, RENDER_LIMITS.captions), captionStyle: styleOf(input) }),
     });
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { framingAt } from "@fantasmai/story-render/framing";
 import { LOOKS_PER_SEC, type Face, type FacesResult } from "../src/faces";
-import { changeFraming, followSpeaker, framingCovers, keepChanges, type Framing } from "../src/framing";
+import { changeFraming, followSpeaker, framingCovers, keepChanges, titlePlace, type Framing } from "../src/framing";
 
 const NARROW = 9 / 16;
 type Seen = Partial<Face> & { x: number };
@@ -33,6 +33,16 @@ test("the frame jumps to whoever speaks, but not for a word in between", () => {
 
     const yes = follow(video(10, (sec) => [{ x: 0.25, talk: 0.3 }, { x: 0.75, talk: sec >= 5 && sec < 5.5 ? 0.4 : 0.1 }]), 10);
     assert.equal(yes.length, 1);
+});
+
+test("a clip's title goes where it covers less of the faces", () => {
+    const place = (found: FacesResult, startSec = 0) => titlePlace(found, startSec, NARROW, follow(found, 20, startSec));
+    assert.equal(place(video(20, () => [{ x: 0.5, y: 0.45, height: 0.4 }])), "top", "a face that fills the middle");
+    assert.equal(place(video(20, () => [{ x: 0.5, y: 0.18, height: 0.15 }])), "low", "someone further back");
+    assert.equal(place(video(20, (sec) => [{ x: 0.5, y: sec < 8 ? 0.45 : 0.18, height: 0.15 }]), 10), "low", "only the clip's own first seconds count");
+    assert.equal(place(video(20, () => [{ x: 0.2, y: 0.4, height: 0.3, talk: 0.4 }, { x: 0.8, y: 0.18, height: 0.2, talk: 0 }])), "top", "someone outside the frame doesn't count");
+    assert.equal(place(video(20, (sec) => [sec < 1.5 ? { x: 0.5, y: 0.18, height: 0.12 } : { x: 0.5, y: 0.42, height: 0.4 }], [1.5])), "low", "a face hidden whole on the opening picture is worse than a chin after it");
+    assert.equal(place(video(20, () => [])), "top");
 });
 
 test("a cut moves the frame at once, and the same place needs no new part", () => {

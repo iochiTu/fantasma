@@ -151,7 +151,7 @@ function contrastTextColor(hex: string): string {
     return (0.2126 * r + 0.7152 * g + 0.0722 * b) >= 145 ? "#101010" : "#FFFFFF";
 }
 
-function roundRectFill(ctx: TextCanvasContext, x: number, y: number, w: number, h: number, r: number) {
+export function roundRectFill(ctx: TextCanvasContext, x: number, y: number, w: number, h: number, r: number) {
     const radius = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
     ctx.moveTo(x + radius, y);

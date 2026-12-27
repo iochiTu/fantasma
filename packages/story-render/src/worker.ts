@@ -8,6 +8,7 @@ import { createBackdrop, cropAround, framingAt, type FramingPart } from "./frami
 import { overlayOpacity, overlayRect, overlaySampleTimes, type RenderOverlay } from "./overlays";
 import { fitRect, layersAt, segmentSampleTimestamps, type RenderSchedule } from "./schedule";
 import { RENDER_AUDIO_BITRATE } from "./support";
+import { drawHookTitle, type HookTitle } from "./title";
 
 export type RenderWorkerStartMessage = {
     type: "start";
@@ -23,6 +24,8 @@ export type RenderWorkerStartMessage = {
     framing?: readonly FramingPart[];
     /** Where captions at the bottom of a portrait video end (`captionMetrics`). */
     captionBottom?: number;
+    /** Shown on the first seconds (`drawHookTitle`). */
+    hookTitle?: HookTitle;
     /** The file's `comment` tag. Left out: AI_GENERATED_TAG. Null: none (a video without any AI-generated media). */
     comment?: string | null;
     /**
@@ -191,7 +194,7 @@ function streamTarget(chunkSize: number): StreamTarget {
     return new StreamTarget(writable, { chunked: true, chunkSize });
 }
 
-async function runRender({ schedule, request, overlays = [], videoCodec, cropX, framing, captionBottom, comment = AI_GENERATED_TAG, output: outputMode, audio }: RenderWorkerStartMessage): Promise<void> {
+async function runRender({ schedule, request, overlays = [], videoCodec, cropX, framing, captionBottom, hookTitle, comment = AI_GENERATED_TAG, output: outputMode, audio }: RenderWorkerStartMessage): Promise<void> {
     const { width, height, fps, totalFrames, durationSec, segments } = schedule;
 
     const canvas = new OffscreenCanvas(width, height);
@@ -313,6 +316,7 @@ async function runRender({ schedule, request, overlays = [], videoCodec, cropX, 
             if (request.captions.length) {
                 drawCaptions(ctx, request.captions, timeSec, { width, height, durationSec, style: request.captionStyle, bottom: captionBottom });
             }
+            if (hookTitle) drawHookTitle(ctx, hookTitle, timeSec, { width, height });
             if (request.watermark) {
                 drawWatermark(ctx, request.watermark, { width, height });
             }

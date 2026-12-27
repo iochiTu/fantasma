@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { captionLines, chooseMoments, clipCaptions, hearAround, heardInside, momentWindows, momentsPrompt, parseMoments, replaceSentences, sentenceRange, sentencesInside } from "../src/clips.ts";
+import { captionLines, chooseMoments, clipCaptions, clipName, hearAround, heardInside, momentWindows, momentsPrompt, parseMoments, replaceSentences, sentenceRange, sentencesInside } from "../src/clips.ts";
 import type { TranscriptSentence } from "../src/transcript.ts";
 
 /** One 5-second sentence after another, with 0.5 s between them. */
@@ -24,6 +24,13 @@ test("the prompt numbers sentences by their place in the whole transcript", () =
     const prompt = momentsPrompt(talk(30), { from: 20, to: 22 }, 3, { count: 5, length: "medium", focus: "pricing \"tips\"", language: "Spanish" });
     assert.match(prompt, /\n20 \[1:50\] Sentence number 20\.\n21 /);
     assert.ok(!prompt.includes("number 23") && prompt.includes(JSON.stringify("pricing \"tips\"")) && prompt.includes("in Spanish"));
+});
+
+test("a clip without a title goes by its first words", () => {
+    const sentences = talk(5), range = { startSec: 5.3, endSec: 16 };
+    assert.equal(clipName({ ...range, title: " Why? " }, sentences), "Why?");
+    assert.equal(clipName({ ...range, title: " " }, sentences), "Sentence number 1.");
+    assert.equal(clipName({ startSec: 90, endSec: 95, title: "" }, sentences), "");
 });
 
 test("answers are read leniently, but only with sentences that exist", () => {

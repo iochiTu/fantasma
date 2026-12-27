@@ -32,7 +32,7 @@ said, so the privacy policy must name it, and account deletion must remove it.
 | AutoClip (one pass) | One button, and one tool: `auto_clip` | 2 |
 | AI Reframe | Follow the speaker, one fixed speaker, split, blurred background, whole frame; editable by hand | 2 |
 | Templates, remix, batch rotation | 6 templates first; up to 5 on one batch; "Make another version" | 2 |
-| Titles | A hook title on the first seconds, editable | 2 |
+| Titles | A hook title on the first seconds, editable (built 2026-12-26) | 2 |
 | Caption styles, keyword pop, per-line edits | More styles, words per line, highlighted keywords, fixing a word keeps its time | 2 |
 | Editor: split, trim, reorder, undo | On the clip's own timeline | 2 |
 | Silence and filler removal (other clippers) | One switch, each cut can be undone | 2 |
