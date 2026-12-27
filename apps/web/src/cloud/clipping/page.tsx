@@ -1,6 +1,6 @@
 import { RENDER_RESOLUTIONS, renderCredits, renderSize, type AspectRatio, type CaptionStyle, type RenderResolution } from "@fantasmai/contracts";
 import { formatDate, formatDuration, formatNumber } from "@fantasmai/i18n";
-import { CLIP_LENGTHS, MAX_CLIP_SEC, changeFraming, clipCaptions, clipTime, framingCovers, modelBytes, partsSeconds, retimed, sentenceRange, sentencesInside, shortClock, type ClipLength, type TranscriptSentence } from "@fantasmai/transcribe";
+import { CLIP_LENGTHS, CLIP_CAPTION_BOTTOM, MAX_CLIP_SEC, changeFraming, clipCaptions, clipTime, framingCovers, modelBytes, partsSeconds, retimed, sentenceRange, sentencesInside, shortClock, type ClipLength, type TranscriptSentence } from "@fantasmai/transcribe";
 import { drawCaptions } from "@fantasmai/story-render/captions";
 import { WHOLE_PICTURE, createBackdrop, cropAround, framingAt, framingPartAt } from "@fantasmai/story-render/framing";
 import { Badge } from "@infinite-canvas/plugin-sdk/ui/badge";
@@ -53,7 +53,8 @@ function readLook(): Look {
         };
     } catch { return DEFAULT_LOOK; }
 }
-const styleOf = (preset: Look["preset"]): CaptionStyle | null => { const entry = CAPTION_PRESETS[preset]; return entry.enabled ? entry.style : null; };
+/** The looks of the Shorts studio, but always under the speaker: their face is in the middle. */
+const styleOf = (preset: Look["preset"]): CaptionStyle | null => { const entry = CAPTION_PRESETS[preset]; return entry.enabled ? { ...entry.style, position: "bottom" } : null; };
 
 export function ClippingRoute() {
     const { id } = useParams<{ id?: string }>();
@@ -262,7 +263,7 @@ function Preview({ video, clip, url, look, onChange, onAdd }: { video: Transcrip
     const [shape, setShape] = useState(0);
     const [at, setAt] = useState(0);
     const size = useMemo(() => renderSize(look.aspectRatio, "720p"), [look.aspectRatio]);
-    const startSec = clip?.startSec ?? 0, endSec = clip?.endSec ?? video.durationSec, style = styleOf(look.preset);
+    const startSec = clip?.startSec ?? 0, endSec = clip?.endSec ?? video.durationSec, style = useMemo(() => styleOf(look.preset), [look.preset]);
     const captioned = Boolean(clip && style);
     const parts = useMemo(() => clipParts(video, { startSec, endSec }, Boolean(clip) && look.removePauses), [video, clip, startSec, endSec, look.removePauses]);
     const cues = useMemo(() => (captioned ? clipCaptions(video.sentences, { startSec, endSec }, parts) : []), [captioned, video.sentences, startSec, endSec, parts]);
@@ -288,7 +289,7 @@ function Preview({ video, clip, url, look, onChange, onAdd }: { video: Transcrip
         if (now?.whole && picture.width) backdrop(below, picture, (target, x, y, width, height) => target.drawImage(element, x, y, width, height));
         else below.clearRect(0, 0, size.width, size.height);
         context.clearRect(0, 0, size.width, size.height);
-        if (style) drawCaptions(context, cues, clipTime(parts, clock), { ...size, durationSec: partsSeconds(parts), style });
+        if (style) drawCaptions(context, cues, clipTime(parts, clock), { ...size, durationSec: partsSeconds(parts), style, bottom: CLIP_CAPTION_BOTTOM });
     }, [cues, style, parts, size, frame, backdrop, look.framing, clip?.cropX]);
 
     // Another clip, or its start moved: show its first picture.

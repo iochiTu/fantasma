@@ -8,6 +8,11 @@ export const CLIP_LENGTHS = { short: { min: 15, max: 30 }, medium: { min: 30, ma
 export type ClipLength = keyof typeof CLIP_LENGTHS;
 /** Longest clip that can be made, by hand or by an agent: the renderer's limit. */
 export const MAX_CLIP_SEC = 300;
+/**
+ * Where the captions of a portrait clip end, as a share of its height from the bottom: in the lower third, under the
+ * speaker's face and just above the 22% that TikTok, Reels and Shorts cover with their own text and buttons.
+ */
+export const CLIP_CAPTION_BOTTOM = 0.23;
 
 export type ClipRange = TimeRange;
 /** A part worth its own clip. `score` (0-100) is the model's guess, not a promise. */

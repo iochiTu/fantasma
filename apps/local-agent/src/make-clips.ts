@@ -20,8 +20,8 @@ export const makeClipsInput = {
     frameMode: z.enum(["follow", "fill", "blur", "fit"]).optional().describe("How a wide picture fits. \"follow\" (default) finds the faces and crops around whoever speaks, moving with them and at every cut; shots without a face are shown whole. \"fill\" is one still crop at speakerX (default the middle). \"blur\" shows all of it on a blurred copy of itself, good for screens and slides. \"fit\" shows all of it with black bars."),
     resolution: z.enum(RENDER_RESOLUTIONS).optional().describe("Default 1080p."),
     captions: z.boolean().optional().describe("What is said, a few words at a time on screen. Default true."),
-    captionLook,
-    captionStyle: captionStyleSchema.optional().describe("A look of your own instead: position (bottom, center, top), size (small, medium, large), color, outlineColor, animation (none, karaoke, pop, highlight), highlightColor (#RRGGBB). Default: large, popping words in the middle."),
+    captionLook: captionLook.describe("How captions look, if not the default: big popping words in the lower third, under the speaker's face. \"karaoke\", \"drama\" (spoken word highlighted) and \"minimal\" sit there too; \"viral\" is in the middle, over the face of someone who talks to the camera."),
+    captionStyle: captionStyleSchema.optional().describe("A look of your own instead: position (bottom, center, top), size (small, medium, large), color, outlineColor, animation (none, karaoke, pop, highlight), highlightColor (#RRGGBB). Default: large, popping words at the bottom, above the apps' buttons."),
     exactTimes: z.boolean().optional().describe("Cut exactly at startSec and endSec. Default false: cuts move to the nearest whole sentences."),
     removePauses: z.boolean().optional().describe("Take out pauses longer than half a second, leaving a short breath, so the clip is tighter. Good for people talking to the camera; leave it out when something is shown in silence. The picture jumps where a pause was. Default false."),
     recheckCaptions: z.boolean().optional().describe("Listen to each clip again with the accurate model before captioning it. Better words, and cuts that miss fewer of them, when the transcript was made with fast; takes about as long as the clips play. Corrections made to the subtitle file aren't used then."),
@@ -32,8 +32,8 @@ export type MakeClipsInput = z.infer<typeof makeClipsSchema>;
 /** `follow`: the crop goes where the speaker is, once they have been looked for. */
 export type PlannedClip = ClipRange & { title: string; cropX: number; follow: boolean };
 
-/** Large words in the middle, as the web app's first caption style. */
-const DEFAULT_STYLE = { position: "center", size: "large", color: "#FFFFFF", outlineColor: "#101010", animation: "pop", highlightColor: "#FFE600" } as const;
+/** The large words of `viral`, but under the speaker, whose face is in the middle. The web app's first caption style too. */
+const DEFAULT_STYLE = { ...CAPTION_LOOKS.viral, position: "bottom" } as const;
 
 const aspectOf = (input: MakeClipsInput) => { const { width, height } = renderSize(input.aspectRatio ?? "9:16", "1080p"); return width / height; };
 

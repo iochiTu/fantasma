@@ -92,6 +92,10 @@ test("caption metrics, CJK/Latin wrapping, active windows and bottom-up layout m
     });
     const portrait = captionMetrics(720, 1280);
     assert.equal(portrait.marginV, Math.round(1280 * 0.16), "portrait clears social bottom UI");
+    // A clip's captions end higher, but only at the bottom of a portrait video.
+    assert.equal(captionMetrics(720, 1280, {}, 0.23).marginV, Math.round(1280 * 0.23));
+    assert.equal(captionMetrics(720, 1280, { position: "top" }, 0.23).marginV, portrait.marginV);
+    assert.equal(captionMetrics(1280, 720, {}, 0.23).marginV, landscape.marginV);
 
     const monoMeasure = (line: string) => line.length * 10;
     assert.deepEqual(wrapCaptionLines("Hello brave new world\nSecond line", 115, monoMeasure), ["Hello brave", "new world", "Second line"]);
@@ -110,6 +114,9 @@ test("caption metrics, CJK/Latin wrapping, active windows and bottom-up layout m
         { text: "Line one", x: 640, y: 720 - landscape.marginV - landscape.lineHeight },
         { text: "Line two", x: 640, y: 720 - landscape.marginV },
     ]);
+
+    const raised = layoutCaptions(cues, 2, { width: 720, height: 1280, durationSec: 10, style: { size: "large" }, bottom: 0.23 }, monoMeasure);
+    assert.deepEqual(raised.map(({ y }) => y), [1280 - 294 - Math.round(54 * 1.25), 1280 - 294], "in the lower third, over the 22% that apps cover");
 
     const smallTop = captionMetrics(1280, 720, { size: "small" });
     assert.equal(smallTop.fontSize, Math.round(720 * 0.045));

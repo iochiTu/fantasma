@@ -1,6 +1,6 @@
 import { browserRenderStartResponseSchema, renderRequestSchema, renderSize, type AspectRatio, type CaptionStyle, type RenderResolution } from "@fantasmai/contracts";
 import { WHOLE_PICTURE, mediaInfo, type FramingPart } from "@fantasmai/story-render";
-import { clipCaptions, framingCovers, keptParts, partsSeconds, type ClipRange } from "@fantasmai/transcribe";
+import { CLIP_CAPTION_BOTTOM, clipCaptions, framingCovers, keptParts, partsSeconds, type ClipRange } from "@fantasmai/transcribe";
 import { t } from "@workbench/lib/i18n";
 import { useSyncExternalStore } from "react";
 import { cloudJson } from "../api";
@@ -118,7 +118,7 @@ async function exportClip(transcript: Transcript, clip: Clip, file: Blob, option
     }
     try {
         const result = await renderInBrowser(request, {
-            signal, cropX: clip.cropX, framing, ...(options.hasAiMedia ? {} : { comment: null }),
+            signal, cropX: clip.cropX, framing, captionBottom: CLIP_CAPTION_BOTTOM, ...(options.hasAiMedia ? {} : { comment: null }),
             files: { open: async () => file, describe: () => ({ kind: "video" }) },
             onProgress: ({ progress }) => { if (current) set({ ...current, progress: before + progress * (1 - before) }); },
         });

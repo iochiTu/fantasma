@@ -25,12 +25,16 @@ export type TextCanvasContext = Pick<
     | "translate" | "scale" | "globalAlpha" | "beginPath" | "moveTo" | "lineTo" | "quadraticCurveTo" | "closePath" | "fill"
 >;
 
-/** Matches the server's `captionsToAss` layout proportions (higher margin on portrait so social UI buttons clear). */
-export function captionMetrics(width: number, height: number, style?: Partial<CaptionStyle>): CaptionMetrics {
+/**
+ * Matches the server's `captionsToAss` layout proportions (higher margin on portrait so social UI buttons clear).
+ * `bottom`: how far from the bottom edge captions at the bottom of a portrait video end instead, as a share of its height.
+ */
+export function captionMetrics(width: number, height: number, style?: Partial<CaptionStyle>, bottom?: number): CaptionMetrics {
     const factor = SIZE_FACTORS[style?.size ?? "medium"];
     const fontSize = Math.round(Math.min(width, height) * factor);
     const outlineWidth = Math.max(2, Math.round(fontSize * 0.08));
-    const marginV = Math.round(height * (height > width ? 0.16 : 0.08));
+    const portrait = (style?.position ?? "bottom") === "bottom" ? bottom ?? 0.16 : 0.16;
+    const marginV = Math.round(height * (height > width ? portrait : 0.08));
     const marginH = Math.round(width * 0.07);
     return {
         fontSize,
@@ -101,12 +105,12 @@ export function activeCaptions(cues: readonly CaptionCue[], timeSec: number, dur
 export function layoutCaptions(
     cues: readonly CaptionCue[],
     timeSec: number,
-    { width, height, durationSec, style }: { width: number; height: number; durationSec: number; style?: Partial<CaptionStyle> },
+    { width, height, durationSec, style, bottom }: { width: number; height: number; durationSec: number; style?: Partial<CaptionStyle>; bottom?: number },
     measure: (line: string) => number,
 ): CaptionLineLayout[] {
     const active = activeCaptions(cues, timeSec, durationSec);
     if (!active.length) return [];
-    const metrics = captionMetrics(width, height, style);
+    const metrics = captionMetrics(width, height, style, bottom);
     const wrapped = active.flatMap((cue) => wrapCaptionLines(cue.text, metrics.maxWidth, measure));
     if (!wrapped.length) return [];
 
@@ -191,11 +195,11 @@ function drawAnimatedCaptions(
     ctx: TextCanvasContext,
     cues: readonly CaptionCue[],
     timeSec: number,
-    { width, height, durationSec, style }: { width: number; height: number; durationSec: number; style: Partial<CaptionStyle> },
+    { width, height, durationSec, style, bottom }: { width: number; height: number; durationSec: number; style: Partial<CaptionStyle>; bottom?: number },
 ) {
     const active = activeCaptions(cues, timeSec, durationSec);
     if (!active.length) return;
-    const metrics = captionMetrics(width, height, style);
+    const metrics = captionMetrics(width, height, style, bottom);
     ctx.save();
     ctx.font = captionFont(metrics.fontSize);
 
@@ -308,17 +312,17 @@ export function drawCaptions(
     ctx: TextCanvasContext,
     cues: readonly CaptionCue[],
     timeSec: number,
-    { width, height, durationSec, style }: { width: number; height: number; durationSec: number; style?: Partial<CaptionStyle> },
+    { width, height, durationSec, style, bottom }: { width: number; height: number; durationSec: number; style?: Partial<CaptionStyle>; bottom?: number },
 ): void {
     if (!cues.length) return;
     if (style?.animation && style.animation !== "none") {
-        drawAnimatedCaptions(ctx, cues, timeSec, { width, height, durationSec, style });
+        drawAnimatedCaptions(ctx, cues, timeSec, { width, height, durationSec, style, bottom });
         return;
     }
-    const metrics = captionMetrics(width, height, style);
+    const metrics = captionMetrics(width, height, style, bottom);
     ctx.save();
     ctx.font = captionFont(metrics.fontSize);
-    const lines = layoutCaptions(cues, timeSec, { width, height, durationSec, style }, (line) => ctx.measureText(line).width);
+    const lines = layoutCaptions(cues, timeSec, { width, height, durationSec, style, bottom }, (line) => ctx.measureText(line).width);
     if (!lines.length) {
         ctx.restore();
         return;
