@@ -6,6 +6,7 @@ import { WHOLE_PICTURE, createBackdrop, cropAround, framingAt, framingPartAt } f
 import { HOOK_TITLE_SEC, drawHookTitle } from "@fantasmai/story-render/title";
 import { Badge } from "@infinite-canvas/plugin-sdk/ui/badge";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@infinite-canvas/plugin-sdk/ui/dialog";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
@@ -14,7 +15,7 @@ import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { useConfigStore } from "@workbench/stores/use-config-store";
 import { useAssetStore } from "@workbench/stores/use-asset-store";
-import { AudioLines, ChevronLeft, ChevronRight, Clapperboard, Download, FileText, FolderOpen, Loader2, Pause, Play, Plus, Scissors, Search, Square, Trash2 } from "lucide-react";
+import { AudioLines, ChevronLeft, ChevronRight, Clapperboard, Download, FileText, FolderOpen, Loader2, Pause, Play, Plus, Scissors, Search, Send, Square, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -23,6 +24,7 @@ import { openBuyCredits } from "../billing";
 import { useCredits } from "../credits";
 import { AskDialog, type Question } from "../shorts/components/ask-dialog";
 import { CAPTION_PRESETS } from "../shorts/components/easy-studio";
+import { PublishKit } from "../shorts/components/publish-kit";
 import { isShortsOwnKey, problemMessage } from "../shorts/pipeline";
 import { useFile } from "../stories/files";
 import { ChooseAgain, Loading, NewTranscript, Progress, Row, useLanguageName, useSourceUrl } from "../transcripts/page";
@@ -31,6 +33,7 @@ import { deleteTranscript, patchClips, patchTranscript, useTranscripts, type Cli
 import { FramingError, MissingFileError, clipParts, exportClips, sourceFile, stopExport, useExportRun, type ExportOptions } from "./exports";
 import { NoAnswerError, clipModel, findMoments } from "./find";
 import { FRAMINGS, HOOK_TITLES, hookTitlePlace, useSpeakerSearch, type FramingChoice, type HookTitleChoice } from "./framing";
+import { clipPublishItem } from "./post";
 
 const PRESETS = Object.keys(CAPTION_PRESETS) as (keyof typeof CAPTION_PRESETS)[];
 const ASPECT_RATIOS: readonly AspectRatio[] = ["9:16", "1:1", "16:9"];
@@ -108,6 +111,7 @@ function Studio({ video }: { video: Transcript }) {
     const selected = clips.find(({ id }) => id === selectedId) ?? clips[0];
     const [look, setLook] = useState(readLook);
     const [question, setQuestion] = useState<Question | null>(null);
+    const [postingId, setPostingId] = useState<string>();
     const url = useSourceUrl(video);
     const changeLook = (change: Partial<Look>) => setLook((before) => { const next = { ...before, ...change }; localStorage.setItem(OPTIONS_KEY, JSON.stringify(next)); return next; });
     const failed = useCallback((error: unknown) => { console.error("[clipping]", error); toast.error(t("cloud.transcripts.saveFailed"), workbenchMessageOptions.error); }, [t]);
@@ -150,14 +154,40 @@ function Studio({ video }: { video: Transcript }) {
                 {clips.length ? <>
                     <Exporter video={video} clips={clips} look={look} hasFile={Boolean(url)} />
                     <ol className="flex flex-col gap-3">
-                        {clips.map((clip) => <ClipCard key={clip.id} clip={clip} video={video} hookTitle={look.hookTitle !== "off"} removePauses={look.removePauses} selected={clip.id === selected?.id} onSelect={setSelectedId} onChange={changeClip} onRemove={removeClip} onFailed={failed} />)}
+                        {clips.map((clip) => <ClipCard key={clip.id} clip={clip} video={video} hookTitle={look.hookTitle !== "off"} removePauses={look.removePauses} selected={clip.id === selected?.id} onSelect={setSelectedId} onChange={changeClip} onRemove={removeClip} onPost={setPostingId} onFailed={failed} />)}
                     </ol>
                     <p className="text-xs text-muted-foreground">{t("cloud.clipping.check")}</p>
                 </> : <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{t("cloud.clipping.empty")}</p>}
             </div>
         </div>
         <AskDialog question={question} onClose={() => setQuestion(null)} />
+        <PostDialog video={video} clips={clips} clipId={postingId} onClose={() => setPostingId(undefined)} onFailed={failed} />
     </div>;
+}
+
+const CLIPS_BUNDLE = { app: "fantasmai-clips", idKey: "clipId" };
+/** The Shorts studio's posting tools for a finished clip. */
+function PostDialog({ video, clips, clipId, onClose, onFailed }: { video: Transcript; clips: Clip[]; clipId: string | undefined; onClose: () => void; onFailed: (error: unknown) => void }) {
+    const { t } = useTranslation("workbench");
+    const assets = useAssetStore((state) => state.assets);
+    const [exporting, setExporting] = useState(false);
+    const items = useMemo(() => (clipId ? clips : []).flatMap((clip) => {
+        const file = assets.find(({ id }) => id === clip.assetId);
+        return clip.assetId && file?.kind === "video" ? [clipPublishItem(video, { ...clip, assetId: clip.assetId }, { ...file.data, metadata: file.metadata })] : [];
+    }), [clipId, clips, assets, video]);
+    const schedule = useMemo(() => items.map((item) => ({ item, label: item.name })), [items]);
+    const item = items.find(({ id }) => id === clipId);
+    const write = (id: string, fields: Clip["post"]) => void patchClips(video.id, (all) => all.map((clip) => (clip.id === id ? { ...clip, suggested: undefined, post: { ...clip.post, ...fields } } : clip))).catch(onFailed);
+    return <Dialog open={Boolean(item)} onOpenChange={(open) => { if (!open && !exporting) onClose(); }}>
+        {item ? <DialogContent className="workbench-dialog max-h-[92dvh] overflow-y-auto sm:max-w-3xl">
+            <DialogHeader>
+                <DialogTitle>{t("cloud.clipping.postTitle")}</DialogTitle>
+                <DialogDescription>{t("cloud.clipping.postHint")}</DialogDescription>
+            </DialogHeader>
+            <PublishKit item={item} items={items} schedule={schedule} bundle={CLIPS_BUNDLE} copyTitle={item.name} scheduleHint={t("cloud.clipping.postSchedule")}
+                onDraft={write} onExportingChange={setExporting} />
+        </DialogContent> : null}
+    </Dialog>;
 }
 
 /** Looks for the best moments with a text model. */
@@ -368,8 +398,8 @@ function CropSlider({ value, onChange }: { value: number; onChange: (value: numb
     </label>;
 }
 
-function ClipCard({ clip, video, hookTitle, removePauses, selected, onSelect, onChange, onRemove, onFailed }: {
-    clip: Clip; video: Transcript; hookTitle: boolean; removePauses: boolean; selected: boolean; onSelect: (id: string) => void; onChange: (id: string, change: Partial<Clip>) => void; onRemove: (id: string) => void; onFailed: (error: unknown) => void;
+function ClipCard({ clip, video, hookTitle, removePauses, selected, onSelect, onChange, onRemove, onPost, onFailed }: {
+    clip: Clip; video: Transcript; hookTitle: boolean; removePauses: boolean; selected: boolean; onSelect: (id: string) => void; onChange: (id: string, change: Partial<Clip>) => void; onRemove: (id: string) => void; onPost: (id: string) => void; onFailed: (error: unknown) => void;
 }) {
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const { sentences } = video, run = useExportRun();
@@ -410,7 +440,7 @@ function ClipCard({ clip, video, hookTitle, removePauses, selected, onSelect, on
             {step("from")}<span aria-hidden>–</span>{step("to")}
             <span>{formatDuration(clip.endSec - clip.startSec)}</span>
             {parts.length > 1 ? <span>{t("cloud.clipping.withoutPauses", { duration: formatDuration(partsSeconds(parts)) })}</span> : null}
-            {made && clip.assetId ? <SavedClip assetId={clip.assetId} title={clipName(clip, sentences)} /> : null}
+            {made && clip.assetId ? <SavedClip assetId={clip.assetId} title={clipName(clip, sentences)} onPost={() => onPost(clip.id)} /> : null}
         </div>
         {clip.reason ? <p className="text-xs text-muted-foreground">{clip.reason}</p> : null}
         {selected && inside ? <ol className="-mx-1 border-t border-border pt-2">
@@ -424,12 +454,13 @@ function PlainRow(props: { sentence: TranscriptSentence; index: number; onChange
     return <Row {...props} active={false} onPlay={noPlay} />;
 }
 
-function SavedClip({ assetId, title }: { assetId: string; title: string }) {
+function SavedClip({ assetId, title, onPost }: { assetId: string; title: string; onPost: () => void }) {
     const { t } = useTranslation(["workbench", "common"]);
     const file = useFile(assetId);
     return <span className="inline-flex items-center gap-2">
         <Link to="/assets" className="inline-flex items-center gap-1 text-foreground underline-offset-2 hover:underline"><FolderOpen className="size-3.5" aria-hidden />{t("cloud.clipping.inAssets")}</Link>
         {file ? <a href={file.url} download={`${title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "clip"}.mp4`} className="inline-flex items-center gap-1 text-foreground underline-offset-2 hover:underline"><Download className="size-3.5" aria-hidden />{t("common:actions.download")}</a> : null}
+        <button type="button" onClick={onPost} className="inline-flex items-center gap-1 text-foreground underline-offset-2 hover:underline"><Send className="size-3.5" aria-hidden />{t("cloud.clipping.post")}</button>
     </span>;
 }
 

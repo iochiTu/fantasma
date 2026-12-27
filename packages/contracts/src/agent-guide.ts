@@ -82,7 +82,7 @@ Example: a 30 s real clip, then two AI clips
 
     clipping: (mode) => mode === "hosted" ? `# Long video to short clips
 The hosted server you are connected to can't do this: the video stays on the user's computer. Two ways:
-- In the Fantasmai web app, "Clipping" writes down what is said, suggests the best moments, and exports vertical clips with captions and a hook title.
+- In the Fantasmai web app, "Clipping" writes down what is said, suggests the best moments, exports vertical clips with captions and a hook title, and writes the text to post with each one.
 - With the local agent (web app, account menu, Agents & API, "On this computer"), Claude Code, Codex, Claude Desktop or Cursor does all of it with make_clips, free.
 If the user gives you a transcript, you can still pick the moments and write the titles and post captions.` : `# Long video to short clips
 For a talk, podcast, interview, stream or lesson. All on this computer, free.
@@ -212,7 +212,7 @@ ${mode === "hosted" ? "" : `- subtitles: a .srt or .vtt file added with add_loca
 Everything they make there can also be made with your tools${mode === "hosted" ? ", except Clipping and Transcripts, which work with files on their computer and need the local agent" : mode === "local" ? "; the AI parts need an API key" : ""}. You can't open or change these screens, but you can tell the user where to go.
 - Home and Shorts Studio: Easy Mode (Idea & Style, Story & Cast, Preview & Export) or Pro Studio (script, storyboard, timeline). AI or handwritten scripts, templates, caption styles, built-in music and sound effects, "Add my video" for their own footage with "Keep original sound", three alternative hooks, lip-sync for speaking shots, and series episodes. Exports are made in their browser.
 - Stories: script, cast and look, storyboard, voice lines, clips, and a timeline with trims, transitions and music. "From your phone" brings in stories kept in the account, including the ones you made; the web app's own stories stay in that browser, so you can't see those.
-- Clipping: a long video becomes short vertical clips with captions. It writes down what is said, a text model suggests the best moments from the text, and the user changes them, moves the crop, corrects captions and exports. The video stays in their browser; the clips land in Assets.
+- Clipping: a long video becomes short vertical clips with captions. It writes down what is said, a text model suggests the best moments from the text, and the user changes them, moves the crop, corrects captions and exports. "Post" on a finished clip writes a title, description and hashtags, copies them and opens the platform's upload page; the user posts. The video stays in their browser; the clips land in Assets.
 - Transcripts: a video or recording becomes text, sentence by sentence, on their computer and for free. They can correct it, copy it, and save it as text or subtitles (.srt).
 - Canvas: an infinite board for images, videos and notes, with its own assistant panel.
 - Create: single images, videos and speech.

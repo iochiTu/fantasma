@@ -274,6 +274,7 @@ export function EasyStudio({
         if (!latestRender) return;
         try {
             const outcome = await sendToTikTokDraft(project, latestRender, socialCaptionText());
+            if (outcome === "notCopied") return;
             toast.success(
                 t(outcome === "shared" ? "cloud.shorts.tiktok.sharedToast" : "cloud.shorts.tiktok.openedToast"),
                 workbenchMessageOptions.success,
