@@ -224,6 +224,38 @@ deploy/fly/deploy.sh web
   computer upload Topics & news drafts. Make one with `openssl rand -hex 32`, set it here and in that computer's
   `apps/api/.env`, with `FEED_UPLOAD_URL=https://fantasmai-api-staging.fly.dev`; then `pnpm feed:collect` there.
 
+### Direct posting (optional)
+
+Lets users post a finished clip or Short to their own TikTok or YouTube account from the web app. It is off until a
+platform's keys are set, and needs `PROVIDER_KEYS_SECRET`, which encrypts the permissions users give. Changing that secret
+makes everyone connect again. The API's machine passes each video on in 8 MiB pieces and stores none.
+
+**TikTok** (developers.tiktok.com)
+
+1. Create an app with Login Kit and the Content Posting API, and turn on Direct Post. Scopes: `user.info.basic`, `video.publish`.
+2. Redirect address: `https://<web app>/connect/tiktok` (https, no query).
+3. Set `TIKTOK_CLIENT_KEY` and `TIKTOK_CLIENT_SECRET`.
+4. Apply for the audit. Until it is approved TikTok takes only "Only you" posts, from private accounts, for up to 5 users a
+   day. The posting window follows what the audit checks: the account's name, a preview, no audience chosen beforehand,
+   interactions off at first, the commercial content choices and the music confirmation. Afterwards set `TIKTOK_AUDITED=1`.
+
+**YouTube** (console.cloud.google.com)
+
+1. Create a project, turn on the YouTube Data API v3, and make an OAuth client of the type Web application.
+   Scopes: `youtube.upload`, `youtube.readonly` (it names the channel and says when the video is ready).
+2. Redirect address: `https://<web app>/connect/youtube`.
+3. Set `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET`.
+4. Apply for Google's app verification (these scopes show a warning without it) and for the YouTube API Services audit. A
+   project may upload 100 videos a day. Google's pages disagree on whether videos from a project that hasn't been audited are
+   locked to private, so the window shows what YouTube reports back; try it with a test channel first.
+
+```bash
+fly secrets set --app fantasmai-api-staging --stage TIKTOK_CLIENT_KEY=… TIKTOK_CLIENT_SECRET=… \
+  YOUTUBE_CLIENT_ID=… YOUTUBE_CLIENT_SECRET=…
+```
+
+Both reviews look at the privacy policy (`/legal/privacy`, "Posting to TikTok and YouTube"): check it, and `LEGAL_DETAILS`, before applying.
+
 ```bash
 deploy/fly/deploy.sh admin
 ```

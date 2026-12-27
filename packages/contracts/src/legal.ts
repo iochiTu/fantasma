@@ -8,7 +8,7 @@ export type LegalDocument = (typeof LEGAL_DOCUMENTS)[number];
 
 /** Section keys in reading order, under `legal:<document>.sections.<key>`. */
 export const LEGAL_SECTIONS = {
-    privacy: ["collect", "use", "ai", "share", "retain", "rights", "security", "children", "changes", "contact"],
+    privacy: ["collect", "use", "ai", "share", "posting", "retain", "rights", "security", "children", "changes", "contact"],
     terms: ["account", "credits", "content", "rules", "moderation", "ai", "service", "ending", "liability", "stores", "changes", "contact"],
 } as const satisfies Record<LegalDocument, readonly string[]>;
 
@@ -21,7 +21,7 @@ export const LEGAL_DETAILS = {
     email: "support@fantasmai.com",
     minAge: 13,
     /** ISO date shown as "Last updated". */
-    updated: "2026-12-24",
+    updated: "2026-12-27",
 } as const;
 
 /**

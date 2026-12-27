@@ -13,6 +13,7 @@ O agente local é um pequeno programa que seu assistente inicia no seu computado
 | Obter vídeos da internet | `find_free_videos`, `download_media` |
 | Ver o material | `view_local_media` |
 | Escrever o que é dito, com os tempos | `transcribe_media`, `read_transcript` |
+| Encontrar risadas, aplausos, torcida e ação pelo som | `find_reactions` |
 | Transformar um vídeo longo em clipes curtos com legendas | `make_clips` |
 | Desenhar clipes com código ou juntar quadros renderizados | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | Adicionar música e efeitos sonoros grátis, salvar um quadro ou uma página como capa | `add_local_music`, `save_local_image` |
@@ -93,16 +94,19 @@ Peça, por exemplo: *Faça cinco clipes verticais do podcast na minha pasta Víd
 - **Título gancho:** o título de cada clipe aparece durante os primeiros 5 segundos, no topo ou acima das legendas, onde cobrir menos os rostos. Peça outros títulos, outro lugar ou clipes sem eles.
 - **Clipes mais ágeis:** peça para tirar as pausas, e os silêncios de mais de meio segundo são cortados. A imagem dá um pequeno salto onde havia uma pausa.
 - **Legendas melhores:** peça ao agente para conferir as legendas, e ele ouve de novo os clipes escolhidos com o nível mais preciso.
+- **Jogos, esportes e vlogs:** peça as reações, e o agente procura risadas, aplausos, torcida, gritos e ação barulhenta, e faz clipes com esses momentos. Também funciona com um vídeo em que ninguém fala.
+- **Imagens sobre uma frase:** indique uma imagem ou um vídeo, e o clipe mostra isso enquanto a pessoa continua sendo ouvida. O agente também pode criar um antes com IA, o que custa créditos.
 - **Assista a cada clipe antes de publicar.** As legendas podem ter erros, e um corte curto pode mudar o que alguém parece dizer.
 
-Sem assistente, abra <UI k="cloud.clipping.title" /> no app web e adicione um vídeo. <UI k="cloud.clipping.make" /> faz tudo de uma vez: escreve o que é dito, encontra os melhores momentos com seu modelo de texto, que lê só o texto, e salva os clipes prontos nos seus recursos. O máximo que pode custar aparece antes, e você pode parar quando quiser. Para decidir mais, clique em <UI k="cloud.clipping.myself" />: <UI k="cloud.clipping.find" /> só sugere clipes, e você exporta os que quiser. Nos dois casos, você pode adicionar clipes, mover o início e o fim, corrigir as legendas, escrever o <UI k="cloud.clipping.hookTitle" /> de cada clipe, ativar <UI k="cloud.clipping.removePauses" /> e exportá-los para seus recursos. Em uma entrevista ou chamada, <UI k="cloud.clipping.twoPeople" /> decide se as duas dividem a imagem, metade cada, e abaixo da prévia você pode mudar isso em uma parte do clipe. <UI k="cloud.clipping.post" /> em um clipe pronto abre as ferramentas de postagem: <UI k="cloud.shorts.batch.draftCopy" /> escreve o título, a descrição e as hashtags, e outro botão copia tudo, baixa o vídeo e abre a página de envio do TikTok, YouTube, Instagram ou X. Quem posta lá é você.
+Sem assistente, abra <UI k="cloud.clipping.title" /> no app web e adicione um vídeo. <UI k="cloud.clipping.make" /> faz tudo de uma vez: escreve o que é dito, encontra os melhores momentos com seu modelo de texto e salva os clipes prontos nos seus recursos. O modelo lê o texto, não o vídeo. Para jogos, esportes e vlogs, escolha <UI k="cloud.clipping.by.reactions" /> em <UI k="cloud.clipping.findBy" />: os clipes são então encontrados pelo som, no seu computador, e o modelo só vê imagens pequenas deles se você ativar <UI k="cloud.clipping.pictures" />. O máximo que pode custar aparece antes, e você pode parar quando quiser. Para decidir mais, clique em <UI k="cloud.clipping.myself" />: <UI k="cloud.clipping.find" /> só sugere clipes, e você exporta os que quiser. Nos dois casos, você pode adicionar clipes, mover o início e o fim, corrigir as legendas, escrever o <UI k="cloud.clipping.hookTitle" /> de cada clipe, ativar <UI k="cloud.clipping.removePauses" /> e exportá-los para seus recursos. Ao lado de cada frase de um clipe, <UI k="cloud.clipping.cutaway.add" /> a cobre com um vídeo de IA, uma imagem ou um arquivo dos seus recursos enquanto a pessoa continua sendo ouvida. Em uma entrevista ou chamada, <UI k="cloud.clipping.twoPeople" /> decide se as duas dividem a imagem, metade cada, e abaixo da prévia você pode mudar isso em uma parte do clipe. <UI k="cloud.clipping.post" /> em um clipe pronto abre as ferramentas de postagem: <UI k="cloud.shorts.batch.draftCopy" /> escreve o título, a descrição e as hashtags, e outro botão copia tudo, baixa o vídeo e abre a página de envio do TikTok, YouTube, Instagram ou X. Quem posta lá é você. Onde a postagem direta estiver disponível, você também pode conectar sua conta do TikTok ou do YouTube e postar por esta janela, depois de escolher quem pode ver o vídeo.
 
 ## Bom saber
 
 - Os vídeos prontos e os downloads ficam na pasta `Fantasmai` da sua pasta pessoal.
 - Quando o assistente olha um vídeo, ele vê quadros parados. Esses quadros vão para o assistente que você usa.
-- Ele só entende falas ao transcrevê-las e não percebe música nem sons. Você também pode dar a ele um arquivo de legenda (.srt ou .vtt).
+- Ele só entende falas ao transcrevê-las e, dos outros sons, só percebe reações e ação barulhenta, não música. Você também pode dar a ele um arquivo de legenda (.srt ou .vtt).
 - Os downloads precisam de um link direto para um arquivo. Uma página do YouTube ou do TikTok não serve. Use só vídeos que você pode usar e dê o crédito que o agente indicar.
+- Seus arquivos podem ter qualquer tamanho: são lidos por partes, onde estão.
 - Um vídeo pronto pode ter até 300 segundos, em 720p ou 1080p.
 - Funciona no Windows e no macOS. O Chrome no Linux geralmente não consegue criar a trilha de som.
 - O ChatGPT e o claude.ai no navegador não podem iniciar programas no seu computador. Use a [conexão hospedada](/docs/agents/connect) para eles.

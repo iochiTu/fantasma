@@ -18,7 +18,7 @@ import { servedFile } from "../src/content-server";
 import { downloadFile } from "../src/download";
 import { categoryQueries, readCommons } from "../src/free-videos";
 import { LocalJobs } from "../src/jobs";
-import { clipFraming, clipHookTitle, clipRequest, makeClipsSchema, planClips, secondsShown } from "../src/make-clips";
+import { clipCutaways, clipFraming, clipHookTitle, clipRequest, makeClipsSchema, planClips, secondsShown } from "../src/make-clips";
 import { Library, safeName, type LocalMedia } from "../src/library";
 import { localRenderSchema, planAttribution, planLocalRender, withStoryEnds, type LocalRenderInput } from "../src/plan";
 import { createLocalServer } from "../src/server";
@@ -41,7 +41,7 @@ const plan = (input: Omit<LocalRenderInput, "hasAiMedia"> & { hasAiMedia?: boole
     planLocalRender(localRenderSchema.parse({ hasAiMedia: false, ...input }), new Map(files.map((file) => [file.id, file])), new Map(Object.entries(cues)));
 
 /** The speech page's files; what it needs of them is tested in tests/browser. */
-const speech = { headers: {}, files: {}, downloads: { "ort-wasm.wasm": { url: "https://example.com/runtime.wasm", bytes: 1, sha256: "" }, "vision.wasm": { url: "https://example.com/vision.wasm", bytes: 1, sha256: "" } } };
+const speech = { headers: {}, files: {}, downloads: { "ort-wasm.wasm": { url: "https://example.com/runtime.wasm", bytes: 1, sha256: "" }, "vision.wasm": { url: "https://example.com/vision.wasm", bytes: 1, sha256: "" }, "audio.wasm": { url: "https://example.com/audio.wasm", bytes: 1, sha256: "" } } };
 
 test("only media files are recognised, by their bytes", () => {
     const bytes = (text: string) => new Uint8Array(Buffer.from(text, "latin1"));
@@ -408,6 +408,19 @@ test("a clip without its pauses plays the parts between them, with captions in s
     assert.ok(Math.abs(second!.startSec - first!.startSec - 1.3) < 0.011, "three seconds of pause became 0.3");
     assert.equal(second!.words![1]!.startSec, Math.round((second!.startSec + 0.5) * 100) / 100);
     for (const whole of [clipRequest(input, talk, clip!, sentences), clipRequest({ ...input, removePauses: false }, talk, clip!, sentences, pauses)]) assert.equal(whole.clips.length, 1);
+});
+
+test("a cutaway covers its line in the clip, and one outside it is named", () => {
+    const files = new Map([["boat", item("boat", "video", { durationSec: 5 })], ["map", item("map", "image")]]), parts = [{ startSec: 100, endSec: 110 }, { startSec: 112, endSec: 130 }];
+    const plan = (cutaways: Parameters<typeof clipCutaways>[0]) => clipCutaways(cutaways, parts, files, "Clip 1");
+    assert.deepEqual(plan([{ media: "boat", startSec: 104, endSec: 116, fileStartSec: 1 }, { media: "map", startSec: 120, endSec: 123 }]).overlays, [
+        { assetId: "boat", startSec: 4, endSec: 8, trimStartSec: 1, cover: true, zoom: false }, { assetId: "map", startSec: 18, endSec: 21, cover: true, zoom: true },
+    ]);
+    const { overlays, warnings } = plan([{ media: "map", startSec: 3, endSec: 6 }]);
+    assert.deepEqual(overlays, []);
+    assert.match(warnings.join(), /Clip 1, cutaway 1 isn't shown.*in the long video/);
+    assert.throws(() => plan([{ media: "boat", startSec: 104, endSec: 108, fileStartSec: 9 }]), /5 s long/);
+    assert.throws(() => plan([{ media: "map", startSec: 104, endSec: 108, fileStartSec: 1 }]), /is an image/);
 });
 
 test("a transcript keeps its words' times when its subtitle file is corrected", async (t) => {

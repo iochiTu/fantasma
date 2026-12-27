@@ -77,6 +77,9 @@ test("a video still shows its clip until something in the picture changes", () =
     assert.ok(!sameVideo(made, { ...made, clip: { ...clip, endSec: 7 } }, both));
     assert.ok(!sameVideo(made, { ...made, clip: { ...clip, title: "Cheap" } }, both));
     assert.ok(sameVideo(made, { ...made, clip: { ...clip, title: "Cheap" } }, { ...both, hookTitle: false }));
+    const cutaways = [{ id: "c", assetId: "boat", kind: "video" as const, ai: true, startSec: 2, endSec: 4 }];
+    assert.ok(!sameVideo(made, { ...made, clip: { ...clip, cutaways } }, both));
+    assert.ok(!sameVideo({ ...made, clip: { ...clip, cutaways } }, { ...made, clip: { ...clip, cutaways: [{ ...cutaways[0]!, ai: false }] } }, both), "it is no longer labelled as AI");
     assert.ok(!sameVideo(made, { ...made, framing: { ...framing, parts: [{ startSec: 0.8, x: 0.9 }] } }, both));
     const corrected = (index: number) => sentences.map((sentence, at) => (at === index ? { ...sentence, text: "Corrected words." } : sentence));
     assert.ok(!sameVideo(made, { ...made, sentences: corrected(1) }, both));

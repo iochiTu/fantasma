@@ -6,8 +6,12 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { DevTools } from "./devtools";
 import type { HostEvent } from "./host-protocol";
 import { UserError } from "./library";
+
+/** The page's own field for files (`localFiles` in packages/transcribe). */
+const FILE_FIELD = "fantasmai-files";
 
 /** The browser stopped answering for this long: give up. The page says it is alive every 5 s. */
 const SILENCE_MS = 90_000;
@@ -82,8 +86,10 @@ const RENDER_HEADERS = { "Content-Security-Policy": "default-src 'self' blob: da
 
 /**
  * Does one job in the computer's browser, without a window and with an empty profile of its own (none of the user's
- * browsing, sign-ins or extensions). The page and files are served on 127.0.0.1 under a random path, only the files the
- * job names, and only while it runs.
+ * browsing, sign-ins or extensions). The page is served on 127.0.0.1 under a random path, and only while the job runs. The
+ * files the job names are put in a file field of the page, as if the user had chosen them: the browser reads the parts it
+ * needs where they are on disk, so their size doesn't matter and nothing is copied. `file/<id>` serves one whole, for a
+ * browser that may not open it itself.
  */
 export async function runInBrowser<Event extends PageEvent = HostEvent>({ page, headers = RENDER_HEADERS, job, paths, picture, extra, explain, outputPath, signal, onEvent }: HostRun<Event>): Promise<Done<Event>> {
     signal?.throwIfAborted();
@@ -108,6 +114,7 @@ export async function runInBrowser<Event extends PageEvent = HostEvent>({ page, 
         stream.on("error", () => res.destroy());
         stream.pipe(res);
     };
+    let devtools: DevTools | undefined;
     const server = http.createServer((req, res) => {
         void (async () => {
             const url = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -120,6 +127,10 @@ export async function runInBrowser<Event extends PageEvent = HostEvent>({ page, 
                 res.writeHead(200, { ...headers, "Content-Type": "text/html; charset=utf-8" }).end(page);
             } else if (req.method === "GET" && name === "job") {
                 res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(job));
+            } else if (req.method === "GET" && name === "files") {
+                const { result } = await devtools!.send<{ result: { objectId?: string } }>("Runtime.evaluate", { expression: `document.getElementById("${FILE_FIELD}")` });
+                await devtools!.send("DOM.setFileInputFiles", { files: [...paths.values()], objectId: result.objectId });
+                res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify([...paths.keys()]));
             } else if (req.method === "GET" && name === "file") {
                 const path = paths.get(decodeURIComponent(id ?? ""));
                 if (!path) return void res.writeHead(404).end();
@@ -169,13 +180,14 @@ export async function runInBrowser<Event extends PageEvent = HostEvent>({ page, 
         await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
         expect(START_MS, "The browser didn't start. Close it and try again, or set FANTASMAI_BROWSER to another Chrome or Edge.");
         child = spawn(browser, [
-            "--headless=new", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
-            "--disable-component-update", "--disable-background-networking", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--mute-audio",
-            `http://127.0.0.1:${(server.address() as AddressInfo).port}/${token}/`,
-        ], { stdio: "ignore", windowsHide: true });
+            "--headless=new", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
+            "--disable-component-update", "--disable-background-networking", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--mute-audio", "about:blank",
+        ], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"], windowsHide: true });
         trackBrowser(child);
         child.once("error", (error) => settle.reject(new UserError(`The browser couldn't be started (${error.message}).`)));
         child.once("exit", (code) => settle.reject(new UserError(`The browser closed before it finished (code ${code}).`)));
+        devtools = new DevTools(child);
+        void devtools.openTab(`http://127.0.0.1:${(server.address() as AddressInfo).port}/${token}/`).catch((error: unknown) => settle.reject(error));
         return await finished;
     } finally {
         clearTimeout(timer!);

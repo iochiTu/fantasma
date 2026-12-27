@@ -12,6 +12,7 @@ import { BlobCleanup } from "./cleanup";
 import { StorageBilling } from "./storage-billing";
 import { DeviceRenderJobs } from "./device-jobs";
 import { DeviceRenderUploads } from "./device-renders";
+import { SocialPosting, socialAdapters } from "./social";
 import { SpendMonitor } from "./spend";
 import { createCatalog, type Catalog, type MediaModel, type ProviderSetup, type Route, type TextModelId, type TextModelSetting } from "./catalog";
 import { ProviderSettings } from "./provider-settings";
@@ -62,6 +63,8 @@ export type Services = {
     /** Agents' changes to stories. */
     storyEdits: StoryEdits;
     account: AccountService;
+    /** Posting to the user's own TikTok and YouTube accounts. */
+    social: SocialPosting;
     push: PushService;
     auth: Authenticator;
     now: () => number;
@@ -155,7 +158,8 @@ export function createServices({ config, database, adapters, providers, chat, te
     const storageBilling = new StorageBilling({ store, now, config, log });
     const assets = new AssetService({ moderator, store, blobs, cleanup, storage: storageBilling, fetchRemote, renderer, config, now, log });
     const deviceRenders = new DeviceRenderUploads({ store, blobs, cleanup, storage: storageBilling, renderer, moderator, openRemote });
-    const account = new AccountService({ store, cleanup, jobs, identities, log });
+    const social = new SocialPosting({ database, adapters: socialAdapters(config, fetch, now), secret: config.providerKeysSecret, now, log });
+    const account = new AccountService({ store, cleanup, jobs, social, identities, log });
     const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
-    return { config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, storyEdits: new StoryEdits({ stories, catalog }), billing, storeBilling: iap, assets, deviceRenders, renderer, account, push, auth, now };
+    return { config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, storyEdits: new StoryEdits({ stories, catalog }), billing, storeBilling: iap, assets, deviceRenders, renderer, account, social, push, auth, now };
 }

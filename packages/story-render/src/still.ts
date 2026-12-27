@@ -90,3 +90,23 @@ export async function videoStill(blob: Blob, { atSec, width, height, type = "ima
         input.dispose();
     }
 }
+
+/** Several moments of a video in one picture, two beside each other, in the order they are read. `width`: of the whole picture. */
+export async function videoSheet(blob: Blob, times: readonly number[], { width, type = "image/jpeg", quality = 0.8 }: { width: number; type?: string; quality?: number }): Promise<Blob> {
+    const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
+    try {
+        const track = await input.getPrimaryVideoTrack();
+        if (!track) throw new Error("The video has no picture");
+        const across = Math.round(width / 2), down = Math.round(across * await track.getDisplayHeight() / await track.getDisplayWidth());
+        const canvas = new OffscreenCanvas(across * 2, down * Math.ceil(times.length / 2)), context = canvas.getContext("2d", { alpha: false })!;
+        let index = 0;
+        for await (const sample of new VideoSampleSink(track).samplesAtTimestamps(times)) {
+            sample?.draw(context, (index % 2) * across, Math.floor(index / 2) * down, across, down);
+            sample?.close();
+            index++;
+        }
+        return await canvas.convertToBlob({ type, quality });
+    } finally {
+        input.dispose();
+    }
+}

@@ -23,5 +23,8 @@
   "NOT_IMPLEMENTED": "该功能暂未开放。",
   "INTERNAL": "服务出了点问题，请重试。",
   "NETWORK": "网络错误，请检查网络连接后重试。",
-  "STORAGE_NEEDS_CREDITS": "超出免费存储额度的文件需要积分，而你的积分已用完。请购买积分或删除部分文件。"
+  "STORAGE_NEEDS_CREDITS": "超出免费存储额度的文件需要积分，而你的积分已用完。请购买积分或删除部分文件。",
+  "SOCIAL_NOT_CONNECTED": "请先连接你的账号。",
+  "SOCIAL_REFUSED": "平台拒绝了此操作。请在该平台检查你的账号后重试。",
+  "SOCIAL_UNAVAILABLE": "平台没有响应。请几分钟后重试。"
 }

@@ -13,6 +13,8 @@ test("the privacy policy and terms are public pages in the request's language", 
     assert.match(html, /<h1>Privacy Policy<\/h1>/);
     // Every section is there, interpolated, with the contact address as a link and lists as lists.
     for (const key of LEGAL_SECTIONS.privacy) assert.match(html, new RegExp(`<section id="${key}">`));
+    // YouTube asks for these as links.
+    for (const url of ["https://www.youtube.com/t/terms", "https://policies.google.com/privacy", "https://security.google.com/settings/security/permissions"]) assert.ok(html.includes(`(<a href="${url}" rel="noopener noreferrer">${url}</a>)`), url);
     assert.doesNotMatch(html, /\{\{/);
     assert.match(html, new RegExp(`href="mailto:${LEGAL_DETAILS.email}"`));
     assert.match(html, /<ul><li>Account: /);

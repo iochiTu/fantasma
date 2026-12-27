@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MOUTH, findCuts, mouthChange } from "../src/faces";
+import { MOUTH, findCuts, mayBeCut, mouthChange } from "../src/faces";
 
 /** 25 frames a second that change by `usual`, but for the given ones. */
 const changes = (count: number, usual: number, special: Record<number, number> = {}) =>
@@ -10,6 +10,16 @@ test("a cut is one large change between frames that hardly change", () => {
     assert.deepEqual(findCuts(changes(50, 0.004, { 20: 0.2, 40: 0.06 })), [0.8, 1.6]);
     assert.deepEqual(findCuts(changes(50, 0.004, { 20: 0.03 })), []);
     assert.deepEqual(findCuts([]), []);
+});
+
+test("a chase changes every frame, and only what stands out is looked at as a new shot", () => {
+    const upTo = (index: number, list: ReturnType<typeof changes>) => list.slice(0, index + 1);
+    const calm = changes(50, 0.004, { 20: 0.06 }), chase = changes(50, 0.07, { 20: 0.1, 40: 0.3 });
+    assert.equal(mayBeCut(upTo(20, calm)), true);
+    assert.equal(mayBeCut(upTo(21, calm)), false);
+    assert.deepEqual([10, 20, 40].map((index) => mayBeCut(upTo(index, chase))), [false, false, true]);
+    // Whatever turns out to be a cut was looked at.
+    for (const list of [calm, chase]) for (const cut of findCuts(list)) assert.equal(mayBeCut(upTo(list.findIndex(({ atSec }) => atSec === cut), list)), true);
 });
 
 test("a pan or a shaking camera has no cuts, two shots of a moment do", () => {

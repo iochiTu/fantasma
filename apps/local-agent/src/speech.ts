@@ -4,7 +4,7 @@ import { mkdir, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { FACE_MODEL, SPEECH_MODELS, faceModelUrl, modelUrl, type FacesEvent, type FacesResult, type SpeechErrorCode, type SpeechEvent, type SpeechJob, type SpeechModel, type SpeechResult } from "@fantasmai/transcribe";
+import { FACE_MODEL, SOUND_MODEL, SPEECH_MODELS, faceModelUrl, modelUrl, soundModelUrl, type FacesEvent, type FacesResult, type SoundsEvent, type SoundsResult, type SpeechErrorCode, type SpeechEvent, type SpeechJob, type SpeechModel, type SpeechResult } from "@fantasmai/transcribe";
 import { runInBrowser } from "./browser";
 import { UserError, type LocalMedia } from "./library";
 
@@ -12,8 +12,8 @@ import { UserError, type LocalMedia } from "./library";
 export type SpeechPage = {
     headers: Record<string, string>;
     files: Record<string, { type: string; body: string }>;
-    /** `ort-wasm.wasm` writes down speech, `vision.wasm` finds faces. */
-    downloads: Record<"ort-wasm.wasm" | "vision.wasm", { url: string; bytes: number; sha256: string }>;
+    /** `ort-wasm.wasm` writes down speech, `vision.wasm` finds faces, `audio.wasm` listens for reactions. */
+    downloads: Record<"ort-wasm.wasm" | "vision.wasm" | "audio.wasm", { url: string; bytes: number; sha256: string }>;
 };
 
 type Wanted = { url: string; path: string; bytes: number; sha256: string };
@@ -62,6 +62,13 @@ const FACE_PROBLEMS: typeof PROBLEMS = {
     download: (_, message) => `The face model couldn't be loaded: ${message}`,
     failed: (name, message) => `The speaker couldn't be looked for in "${name}" (${message}). Close other programs to free memory, or say where they are with speakerX.`,
 };
+const SOUND_PROBLEMS: typeof PROBLEMS = {
+    ...PROBLEMS,
+    download: (_, message) => `The sound model couldn't be loaded: ${message}`,
+    failed: (name, message) => `"${name}" couldn't be listened to (${message}). Close other programs to free memory, then try again.`,
+};
+/** What each runtime is called on the disk, before its hash. */
+const RUNTIME_FILES: Record<keyof SpeechPage["downloads"], string> = { "ort-wasm.wasm": "runtime", "vision.wasm": "vision", "audio.wasm": "audio" };
 /** Of the progress bar, while a model is downloaded for the first time. */
 const DOWNLOAD_SHARE = 0.2;
 
@@ -77,10 +84,15 @@ export function findFaces({ job, ...work }: Work<{ startSec: number; endSec: num
     return runPage<FacesEvent, FacesResult>({ ...work, job: { ...job, find: "faces" }, model: FACE_MODEL, modelUrl: faceModelUrl(process.env.FANTASMAI_SPEECH_MODELS_URL), runtime: "vision.wasm", problems: FACE_PROBLEMS });
 }
 
-async function runPage<Event extends SpeechEvent | FacesEvent, Result>({ speech, folder, item, job, model, modelUrl: base, runtime, problems, signal, onProgress }: Work<object> & {
+/** Listens for how people react, and loud action, in the computer's own browser. Nothing is uploaded. */
+export function findSounds({ job, ...work }: Work<{ startSec?: number; endSec?: number }>): Promise<SoundsResult> {
+    return runPage<SoundsEvent, SoundsResult>({ ...work, job: { ...job, find: "sounds" }, model: SOUND_MODEL, modelUrl: soundModelUrl(process.env.FANTASMAI_SPEECH_MODELS_URL), runtime: "audio.wasm", problems: SOUND_PROBLEMS });
+}
+
+async function runPage<Event extends SpeechEvent | FacesEvent | SoundsEvent, Result>({ speech, folder, item, job, model, modelUrl: base, runtime, problems, signal, onProgress }: Work<object> & {
     model: SpeechModel; modelUrl: string; runtime: keyof SpeechPage["downloads"]; problems: typeof PROBLEMS;
 }): Promise<Result> {
-    const download = speech.downloads[runtime], wasm = join(folder, `${runtime === "vision.wasm" ? "vision" : "runtime"}-${download.sha256.slice(0, 12)}.wasm`), modelPath = (path: string) => join(folder, model.id, ...path.split("/"));
+    const download = speech.downloads[runtime], wasm = join(folder, `${RUNTIME_FILES[runtime]}-${download.sha256.slice(0, 12)}.wasm`), modelPath = (path: string) => join(folder, model.id, ...path.split("/"));
     await fetchSpeechFiles([{ ...download, path: wasm }, ...model.files.map((file) => ({ ...file, url: base + file.path, path: modelPath(file.path) }))], signal, (progress) => onProgress(progress * DOWNLOAD_SHARE));
 
     const known = new Set(model.files.map(({ path }) => path));

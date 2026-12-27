@@ -1,5 +1,6 @@
 import type { FacesJob, FacesResult } from "./faces";
-import { SpeechError, type FacesEvent, type SpeechEvent, type SpeechJob, type SpeechResult } from "./protocol";
+import { SpeechError, type FacesEvent, type SoundsEvent, type SpeechEvent, type SpeechJob, type SpeechResult } from "./protocol";
+import type { SoundsJob, SoundsResult } from "./sounds";
 
 const START_MS = 30_000;
 
@@ -10,8 +11,11 @@ export const transcribeFile = (file: Blob, job: SpeechJob, options: Options<Spee
 /** Finds the faces in a part of a video. */
 export const findFaces = (file: Blob, job: FacesJob, options: Options<FacesEvent>) => runFrame<FacesEvent, FacesResult>(file, job, options);
 
+/** Listens for how people react, and loud action, in a file. */
+export const findSounds = (file: Blob, job: SoundsJob, options: Options<SoundsEvent>) => runFrame<SoundsEvent, SoundsResult>(file, job, options);
+
 /** Does one job in a hidden frame with the speech page (`page/`). The file stays in this browser. Stopping the signal ends the work at once. */
-function runFrame<Event extends SpeechEvent | FacesEvent, Result>(file: Blob, job: object, { pageUrl, signal, onEvent }: Options<Event>): Promise<Result> {
+function runFrame<Event extends SpeechEvent | FacesEvent | SoundsEvent, Result>(file: Blob, job: object, { pageUrl, signal, onEvent }: Options<Event>): Promise<Result> {
     return new Promise((resolve, reject) => {
         const frame = document.createElement("iframe");
         const finish = (settle: () => void) => {

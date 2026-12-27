@@ -87,13 +87,13 @@ export function useSpeech() {
 }
 
 /** Writes down what is said in a file and opens it under `base`, or says why it couldn't. */
-export function useTranscribe(base: string) {
+export function useTranscribe(base: "/transcripts" | "/clipping") {
     const { t } = useTranslation(["workbench", "common"]), navigate = useNavigate();
     const alive = useRef(true);
     useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
     return async (source: Source, speech: Speech) => {
         try {
-            const outcome = await startRun(source, speech);
+            const outcome = await startRun(source, speech, undefined, base === "/clipping");
             if (!outcome) return;
             if ("error" in outcome) {
                 toast.error(t(`cloud.transcripts.errors.${outcome.error}`, { name: source.title }), workbenchMessageOptions.error);
@@ -260,7 +260,7 @@ function Editor({ transcript }: { transcript: Transcript }) {
         if (before[index]?.text === next) return;
         // An emptied sentence is removed.
         const after = next ? before.map((sentence, at) => (at === index ? retimed(sentence, next) : sentence)) : before.filter((_, at) => at !== index);
-        void saveTranscript({ ...latest.current, sentences: after }).catch(problem);
+        void saveTranscript({ ...latest.current, sentences: after, corrected: true }).catch(problem);
     }, [problem]);
     const play = useCallback((sec: number) => {
         const element = player.current;
@@ -296,14 +296,14 @@ function Editor({ transcript }: { transcript: Transcript }) {
         {transcript.stoppedAtSec ? <p className="text-xs text-muted-foreground">{t("cloud.transcripts.stoppedAt", { time: shortClock(transcript.stoppedAtSec) })}</p> : null}
         <Player transcript={transcript} player={player} onTime={(sec) => setActive(sentences.filter(({ startSec }) => sec >= startSec).length - 1)} />
         <ol className="flex flex-col rounded-xl border border-border bg-card py-2">
-            {sentences.map((sentence, index) => <Row key={`${sentence.startSec}-${sentence.endSec}`} sentence={sentence} index={index} active={index === active} onPlay={play} onChange={change} />)}
+            {sentences.map((sentence, index) => <Row key={`${sentence.startSec}-${index}`} sentence={sentence} index={index} active={index === active} onPlay={play} onChange={change} />)}
         </ol>
         <p className="text-xs text-muted-foreground">{t("cloud.transcripts.check")}</p>
         <AskDialog question={question} onClose={() => setQuestion(null)} />
     </div>;
 }
 
-export const Row = memo(function Row({ sentence, index, active, onPlay, onChange }: { sentence: TranscriptSentence; index: number; active: boolean; onPlay: (sec: number) => void; onChange: (index: number, text: string) => void }) {
+export const Row = memo(function Row({ sentence, index, active, onPlay, onChange, children }: { sentence: TranscriptSentence; index: number; active: boolean; onPlay: (sec: number) => void; onChange: (index: number, text: string) => void; /** After its words. */ children?: ReactNode }) {
     const { t } = useTranslation("workbench");
     const [draft, setDraft] = useState<string | null>(null);
     const time = shortClock(sentence.startSec);
@@ -323,6 +323,7 @@ export const Row = memo(function Row({ sentence, index, active, onPlay, onChange
     return <li className={cn("flex items-start gap-2 px-3 py-0.5", active && "bg-muted")} aria-current={active || undefined}>
         <button type="button" className="w-14 shrink-0 rounded py-1 text-right text-xs leading-5 tabular-nums text-muted-foreground hover:text-foreground" aria-label={t("cloud.transcripts.playFrom", { time })} onClick={() => onPlay(sentence.startSec)}>{time}</button>
         {words}
+        {children}
     </li>;
 });
 

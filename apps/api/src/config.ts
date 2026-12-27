@@ -89,6 +89,12 @@ export type ApiConfig = {
      * (POST /v1/feed/drafts). It can only add drafts, which an admin then publishes or discards. Unset: the route is off.
      */
     feedUploadToken?: string;
+    /**
+     * Posting finished videos to the user's own accounts (social.ts), off unless a platform's app keys are set: TIKTOK_CLIENT_KEY and
+     * TIKTOK_CLIENT_SECRET, YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET. TIKTOK_AUDITED=1 once TikTok has approved the app: until then
+     * it only takes private posts. SOCIAL_MOCK=1 (development) stands in for both and posts nothing. deploy/fly/README.md says what to register.
+     */
+    social: { tiktok?: { clientKey: string; clientSecret: string; audited: boolean }; youtube?: { clientId: string; clientSecret: string }; mock: boolean };
 };
 
 export type FileCleanupConfig = {
@@ -144,6 +150,20 @@ function storageBilling(env: NodeJS.ProcessEnv): ApiConfig["storageBilling"] {
     const creditsPerGbMonth = decimal(env.STORAGE_CREDITS_PER_GB_MONTH, 5);
     // A price of 0 is free storage: nothing to announce or count.
     return { startsAt: creditsPerGbMonth > 0 ? startsAt : null, creditsPerGbMonth, freeBytes: int(env.STORAGE_FREE_MB, 2048) * 1024 * 1024 };
+}
+
+function social(env: NodeJS.ProcessEnv, production: boolean): ApiConfig["social"] {
+    const pair = (id: string, secret: string) => {
+        if (Boolean(env[id]) !== Boolean(env[secret])) throw new Error(`[api] Set both ${id} and ${secret}, or neither.`);
+        return env[id] ? { id: env[id]!, secret: env[secret]! } : null;
+    };
+    const tiktok = pair("TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"), youtube = pair("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET"), mock = env.SOCIAL_MOCK === "1";
+    if (production && mock) throw new Error("[api] SOCIAL_MOCK is for development: it says videos were posted when they weren't.");
+    if (production && (tiktok || youtube) && !env.PROVIDER_KEYS_SECRET) throw new Error("[api] Set PROVIDER_KEYS_SECRET: it encrypts the TikTok and YouTube permissions users give.");
+    return {
+        mock, ...(tiktok ? { tiktok: { clientKey: tiktok.id, clientSecret: tiktok.secret, audited: env.TIKTOK_AUDITED === "1" } } : {}),
+        ...(youtube ? { youtube: { clientId: youtube.id, clientSecret: youtube.secret } } : {}),
+    };
 }
 
 /** Reads the API's settings from the environment, refusing combinations that would be unsafe. */
@@ -220,6 +240,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         providerFailover: env.PROVIDER_FAILOVER !== "0",
         providerKeysSecret: env.PROVIDER_KEYS_SECRET || (production ? undefined : DEV_PROVIDER_KEYS_SECRET),
         ...(env.FEED_UPLOAD_TOKEN ? { feedUploadToken: env.FEED_UPLOAD_TOKEN } : {}),
+        social: social(env, production),
     };
 }
 
@@ -254,6 +275,7 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
         shortClipStartAttempts: 5,
         providerFailover: true,
         providerKeysSecret: "test-provider-keys-secret-0123456789abcdef",
+        social: { mock: false },
         ...overrides,
     };
 }

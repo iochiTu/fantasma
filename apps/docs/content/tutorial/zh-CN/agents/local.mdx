@@ -13,6 +13,7 @@ description: 让 Claude Code、Codex、Claude Desktop 或 Cursor 在你的电脑
 | 从网上获取视频 | `find_free_videos`, `download_media` |
 | 查看素材画面 | `view_local_media` |
 | 把说的话写成带时间的文字 | `transcribe_media`, `read_transcript` |
+| 按声音查找笑声、掌声、欢呼和激烈动作 | `find_reactions` |
 | 把长视频变成带字幕的短片段 | `make_clips` |
 | 用代码绘制片段，或合成渲染好的序列帧 | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | 添加免费的音乐和音效，把某一帧或某个页面保存为封面 | `add_local_music`, `save_local_image` |
@@ -93,16 +94,19 @@ node "$HOME/Downloads/fantasmai-local.mjs" setup --api-url https://YOUR_API_HOST
 - **开场标题：** 每个片段开头的 5 秒会显示它的标题，位置在画面上方或字幕上方，选更少挡住人脸的一处。可以要求换标题、换位置，或不显示标题。
 - **节奏更紧凑：** 可以要求去掉停顿，超过半秒的静音会被剪掉。剪掉停顿的地方，画面会稍微跳一下。
 - **更准确的字幕：** 让智能体重新核对字幕，它会用更准确的一种再听一遍所选片段。
+- **游戏、体育和 Vlog：** 可以要求按现场反应来剪，智能体会查找笑声、掌声、欢呼、喊叫和激烈动作的声音，并围绕它们制作片段。没有人说话的视频也可以。
+- **说话时换画面：** 指定一张图片或一段视频，片段会在说话声继续的同时显示它。也可以让智能体先用 AI 生成，这会消耗积分。
 - **发布前请看一遍每个片段。** 字幕可能有误，截取得太短也可能让人误解说话者的意思。
 
-不用助手时，可在网页应用中打开 <UI k="cloud.clipping.title" /> 并添加视频。点击 <UI k="cloud.clipping.make" />，它会一次完成所有步骤：写下视频里说的话，由你的文本模型只根据文字查找精彩时刻，再把做好的片段保存到资产。开始前会显示最多需要多少积分，过程中可随时停止。想自己决定时，点击 <UI k="cloud.clipping.myself" />：<UI k="cloud.clipping.find" /> 只会推荐片段，由你选择要导出的。两种方式下你都可以自己添加片段、调整开头和结尾、修改字幕、为每个片段写 <UI k="cloud.clipping.hookTitle" />、打开 <UI k="cloud.clipping.removePauses" />，然后导出到资产。对于访谈或视频通话，可以在 <UI k="cloud.clipping.twoPeople" /> 中选择是否让两人各占一半画面，也可以在预览下方只修改片段的某一部分。在完成的片段上点击 <UI k="cloud.clipping.post" /> 会打开发布工具：<UI k="cloud.shorts.batch.draftCopy" /> 会写好标题、描述和话题标签，再点一个按钮即可复制文案、下载视频并打开 TikTok、YouTube、Instagram 或 X 的上传页面。发布键由你自己按。
+不用助手时，可在网页应用中打开 <UI k="cloud.clipping.title" /> 并添加视频。点击 <UI k="cloud.clipping.make" />，它会一次完成所有步骤：写下视频里说的话，由你的文本模型查找精彩时刻，再把做好的片段保存到资产。模型读取的是文字，不是视频。对于游戏、体育和 Vlog，可将 <UI k="cloud.clipping.findBy" /> 设为 <UI k="cloud.clipping.by.reactions" />：片段会在你的电脑上按声音查找，只有打开 <UI k="cloud.clipping.pictures" /> 后，模型才会看到这些时刻的小图片。开始前会显示最多需要多少积分，过程中可随时停止。想自己决定时，点击 <UI k="cloud.clipping.myself" />：<UI k="cloud.clipping.find" /> 只会推荐片段，由你选择要导出的。两种方式下你都可以自己添加片段、调整开头和结尾、修改字幕、为每个片段写 <UI k="cloud.clipping.hookTitle" />、打开 <UI k="cloud.clipping.removePauses" />，然后导出到资产。点击片段中每句话旁的 <UI k="cloud.clipping.cutaway.add" />，可以在说话声继续的同时用 AI 视频、图片或资产中的文件盖住画面。对于访谈或视频通话，可以在 <UI k="cloud.clipping.twoPeople" /> 中选择是否让两人各占一半画面，也可以在预览下方只修改片段的某一部分。在完成的片段上点击 <UI k="cloud.clipping.post" /> 会打开发布工具：<UI k="cloud.shorts.batch.draftCopy" /> 会写好标题、描述和话题标签，再点一个按钮即可复制文案、下载视频并打开 TikTok、YouTube、Instagram 或 X 的上传页面。发布键由你自己按。在提供直接发布的情况下，你也可以连接自己的 TikTok 或 YouTube 账号，选择谁可以看之后，直接在这个窗口发布。
 
 ## 须知
 
 - 成片和下载的文件保存在用户主目录的 `Fantasmai` 文件夹中。
 - 助手查看视频时看到的是静态画面，这些画面会发送给你使用的助手。
-- 它只有在转写后才知道说了什么，也听不出音乐和音效。你也可以提供字幕文件（.srt 或 .vtt）。
+- 它只有在转写后才知道说了什么；其他声音中只能听出现场反应和激烈动作，听不出音乐。你也可以提供字幕文件（.srt 或 .vtt）。
 - 下载需要指向文件的直接链接，YouTube 或 TikTok 页面不行。只使用你有权使用的视频，并按智能体列出的信息署名。
+- 你自己的文件大小不限：文件留在原处，分段读取。
 - 成片最长 300 秒，支持 720p 或 1080p。
 - 支持 Windows 和 macOS。Linux 上的 Chrome 通常无法生成音轨。
 - 浏览器里的 ChatGPT 和 claude.ai 无法启动你电脑上的程序，请使用[托管连接](/docs/agents/connect)。

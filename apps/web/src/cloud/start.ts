@@ -1,4 +1,4 @@
-import { OAUTH_CONSENT_PATH } from "@fantasmai/contracts";
+import { OAUTH_CONSENT_PATH, SOCIAL_PLATFORMS, socialReturnPath } from "@fantasmai/contracts";
 import { startBrowser } from "@infinite-canvas/workbench/startup/browser";
 import { t } from "@infinite-canvas/workbench/lib/i18n";
 import { captureInviteFromUrl } from "./invite-link";
@@ -59,14 +59,16 @@ export async function startCloud() {
     showBootShell();
     await clearLocalDataIfRequested();
     const invited = captureInviteFromUrl();
-    if (location.pathname === OAUTH_CONSENT_PATH) {
+    const returning = SOCIAL_PLATFORMS.find((platform) => socialReturnPath(platform) === location.pathname);
+    if (location.pathname === OAUTH_CONSENT_PATH || returning) {
         const { currentSession } = await import("./auth");
         const existing = await currentSession();
         const session = existing ?? await (async () => {
             const choice = await (await import("./sign-in")).showSignIn({ invited, allowOwnKey: false });
-            if (choice.kind !== "cloud") throw new Error("Sign in required for OAuth consent");
+            if (choice.kind !== "cloud") throw new Error("Sign in required here");
             return choice.session;
         })();
+        if (returning) return (await import("./social-connect")).showSocialConnect(returning);
         return (await import("./consent")).showConsent(session);
     }
 

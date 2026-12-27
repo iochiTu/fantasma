@@ -1,5 +1,5 @@
 import { renderCredits, renderSize } from "@fantasmai/contracts";
-import { partsSeconds, type MomentRequest } from "@fantasmai/transcribe";
+import { SpeechError, partsSeconds } from "@fantasmai/transcribe";
 import { t } from "@workbench/lib/i18n";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { useSyncExternalStore } from "react";
@@ -14,7 +14,7 @@ import { recheckClips, runIdle, startRun, type Source } from "../transcripts/run
 import { onDeleted, readTranscript, type Transcript } from "../transcripts/store";
 import { autoClips, type AutoHost, type AutoResult, type AutoStep } from "./auto";
 import { FramingError, MissingFileError, clipParts, exportClips, exportIdle, sourceFile, type ExportOptions } from "./exports";
-import { NoAnswerError, suggestClips } from "./find";
+import { NoAnswerError, suggestClips, type FindRequest } from "./find";
 
 /** "Make my clips": every step from a long video to finished clips, one after another. */
 
@@ -37,12 +37,13 @@ export function tellProblem(error: unknown, fallback: "findFailed" | "exportFail
     if (poor && fallback === "findFailed") return;
     const message = error instanceof MissingFileError ? t("workbench:cloud.clipping.noFile")
         : error instanceof FramingError ? t("workbench:cloud.clipping.followFailed")
+            : error instanceof SpeechError ? t("workbench:cloud.clipping.listenFailed")
             : error instanceof NoAnswerError ? t("workbench:cloud.clipping.findFailed")
                 : problemMessage(error, t(`workbench:cloud.clipping.${fallback}`));
     toast.error(message, { ...workbenchMessageOptions.error, ...(poor ? buyCreditsAction() : {}) });
 }
 
-export type AutoOrder = { request: MomentRequest; /** The text model that picks. */ model: string; options: ExportOptions; improve: boolean };
+export type AutoOrder = { request: FindRequest; /** The text model that picks. Not needed when the sound alone decides. */ model?: string; options: ExportOptions; improve: boolean };
 
 /** Starts from a file, or from a video whose words are already written down. `onHeard`: its page can be opened. Tells the user how it ended. */
 export async function makeMyClips(from: { source: Source; speech: Speech } | { transcript: Transcript }, order: AutoOrder, onHeard?: (id: string) => void): Promise<void> {
@@ -94,7 +95,7 @@ function hostFor(from: Parameters<typeof makeMyClips>[0], { request, model, opti
     return {
         listen: async () => {
             if ("transcript" in from) return from.transcript.id;
-            const { source, speech } = from, outcome = await startRun(source, speech, signal);
+            const { source, speech } = from, outcome = await startRun(source, speech, signal, true);
             if (!outcome) return null;
             if ("error" in outcome) { toast.error(t(`workbench:cloud.transcripts.errors.${outcome.error}`, { name: source.title }), workbenchMessageOptions.error); return null; }
             if (outcome.empty) { toast.warning(t("workbench:cloud.transcripts.errors.empty", { name: source.title }), workbenchMessageOptions.warning); return null; }
@@ -102,7 +103,7 @@ function hostFor(from: Parameters<typeof makeMyClips>[0], { request, model, opti
             onHeard(outcome.id);
             return outcome.stopped ? null : outcome.id;
         },
-        find: async (id) => suggestClips((await now(id)).transcript, request, model, { signal, onProgress: (share) => set({ ...current!, share }) }),
+        find: async (id) => suggestClips((await now(id)).transcript, request, model, { signal, open: (transcript) => sourceFile(transcript, signal), onProgress: (share) => set({ ...current!, share }) }),
         improve: async (id, clipIds) => {
             await runIdle(signal);
             const { transcript, clips } = await now(id, clipIds);

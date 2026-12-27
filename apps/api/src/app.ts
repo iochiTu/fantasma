@@ -1,10 +1,10 @@
 import { logger } from "./log";
 import { randomUUID } from "node:crypto";
 import {
-    BROWSER_RENDER_HOLD_TTL_MS, IDEMPOTENCY_HEADER, agentGuide, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
+    BROWSER_RENDER_HOLD_TTL_MS, IDEMPOTENCY_HEADER, SOCIAL_TICKET_HEADER, agentGuide, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
     browserRenderFinishRequestSchema, browserRenderStartRequestSchema, connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema,
     deviceRenderReleaseSchema, deviceRenderRequestSchema, feedDraftUploadSchema, isLegalDocument, renderDeviceQuerySchema,
-    pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, renderCredits, updateApiKeySchema, updateProfileSchema, videoImportSchema, type ReferralSummary,
+    pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, renderCredits, updateApiKeySchema, updateProfileSchema, videoImportSchema, socialFinishRequestSchema, socialPlatformSchema, socialPostRequestSchema, type ReferralSummary,
     type StoryRecord,
 } from "@fantasmai/contracts";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -80,7 +80,7 @@ function clampLimit(value: string | undefined, fallback: number, max: number): n
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function createApp(services: Services, options: { shutdownSignal?: AbortSignal } = {}) {
-    const { config, database, store, catalog, jobs, events, auth, blobs, text, billing, storeBilling, assets, account, push, now } = services;
+    const { config, database, store, catalog, jobs, events, auth, blobs, text, billing, storeBilling, assets, account, social, push, now } = services;
     const shutdownSignal = options.shutdownSignal;
     const app = new Hono<Env>();
     const rateLimiter = new RateLimiter(now);
@@ -129,7 +129,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         strictTransportSecurity: "max-age=31536000",
     }));
     const allowOrigin = (origin: string, c: Context<Env>) => c.req.path.startsWith(WELL_KNOWN) ? "*" : isAllowedOrigin(config, origin) ? origin : null;
-    app.use("*", cors({ origin: allowOrigin, allowHeaders: ["Content-Type", "Authorization", "Accept-Language", "If-Match", "If-None-Match", IDEMPOTENCY_HEADER, "Mcp-Protocol-Version", "Mcp-Session-Id"], exposeHeaders: ["Content-Language", "X-Request-Id", "ETag", "WWW-Authenticate"], maxAge: 3600 }));
+    app.use("*", cors({ origin: allowOrigin, allowHeaders: ["Content-Type", "Authorization", "Accept-Language", "If-Match", "If-None-Match", IDEMPOTENCY_HEADER, SOCIAL_TICKET_HEADER, "Mcp-Protocol-Version", "Mcp-Session-Id"], exposeHeaders: ["Content-Language", "X-Request-Id", "ETag", "WWW-Authenticate"], maxAge: 3600 }));
     app.use("*", async (c, next) => {
         const locale = requestLocale({ query: c.req.query("locale"), acceptLanguage: c.req.header("Accept-Language") });
         c.set("locale", locale);
@@ -381,6 +381,42 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
 
     /** What the account keeps on the server, its limit, and what that costs (storage-billing.ts). */
     app.get("/v1/storage", async (c) => c.json(await services.storage.status(c.get("user").id)));
+
+    // ── Posting to the user's own accounts (session only: apiKeyMayUse doesn't list it) ──
+
+    const socialPlatform = (c: Context<Env>) => {
+        const platform = socialPlatformSchema.safeParse(c.req.param("platform"));
+        if (!platform.success) throw new ApiError("NOT_FOUND");
+        return platform.data;
+    };
+    /** The web app the user is in, which they come back to from the platform. */
+    const webOrigin = (c: Context<Env>) => {
+        const origin = c.req.header("Origin");
+        if (!origin || !isAllowedOrigin(config, origin)) throw new ApiError("FORBIDDEN");
+        return origin;
+    };
+    app.get("/v1/social", async (c) => c.json({ platforms: social.platforms, accounts: await social.accounts(c.get("user").id) }));
+    app.post("/v1/social/:platform/connect", bodyLimit({ maxSize: 1024 }), (c) => c.json({ url: social.connectUrl(c.get("user").id, socialPlatform(c), webOrigin(c)) }));
+    app.post("/v1/social/:platform/finish", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
+        const input = socialFinishRequestSchema.parse(await c.req.json().catch(() => ({})));
+        return c.json({ account: await social.finish(c.get("user").id, socialPlatform(c), webOrigin(c), input) });
+    });
+    app.delete("/v1/social/:platform", async (c) => {
+        await social.disconnect(c.get("user").id, socialPlatform(c));
+        return c.body(null, 204);
+    });
+    app.get("/v1/social/:platform/options", async (c) => c.json(await social.options(c.get("user").id, socialPlatform(c))));
+    app.post("/v1/social/posts", bodyLimit({ maxSize: 64 * 1024 }), async (c) => {
+        const input = socialPostRequestSchema.parse(await c.req.json().catch(() => ({})));
+        return c.json({ ticket: await social.start(c.get("user").id, input) }, 201);
+    });
+    /** The video of a post, passed on as it arrives and never stored, so there is no bodyLimit: it has to be as long as was announced. */
+    app.put("/v1/social/video", async (c) => c.json({ id: await social.upload(c.get("user").id, c.req.header(SOCIAL_TICKET_HEADER) ?? "", c.req.raw.body) }));
+    app.get("/v1/social/:platform/posts/:id", async (c) => {
+        const id = c.req.param("id");
+        if (!/^[\w.~-]{1,200}$/.test(id)) throw new ApiError("NOT_FOUND");
+        return c.json(await social.postStatus(c.get("user").id, socialPlatform(c), id));
+    });
 
     // ── Referrals ────────────────────────────────────────────────────────────
 

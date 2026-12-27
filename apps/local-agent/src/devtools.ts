@@ -57,10 +57,11 @@ export class DevTools {
         });
     }
 
-    /** Opens an empty tab; what is sent from then on goes to it. */
-    async openTab() {
+    /** Opens a tab; what is sent from then on goes to it. */
+    async openTab(url = "about:blank") {
         const { targetId } = await this.send<{ targetId: string }>("Target.createTarget", { url: "about:blank" });
         this.sessionId = (await this.send<{ sessionId: string }>("Target.attachToTarget", { targetId, flatten: true })).sessionId;
+        if (url !== "about:blank") await this.send("Page.navigate", { url });
     }
 
     /** Runs an expression in the page and gives its (awaited) value. */

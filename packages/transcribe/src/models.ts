@@ -52,6 +52,14 @@ export const FACE_MODEL: SpeechModel = {
 };
 export const faceModelUrl = (host?: string) => hosted(FACE_MODEL, host);
 
+/** Knows 521 everyday sounds: Google's YAMNet, as published for MediaPipe (Apache-2.0). */
+export const SOUND_MODEL: SpeechModel = {
+    id: "yamnet",
+    url: "https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/",
+    files: [{ path: "yamnet.tflite", bytes: 4126810, sha256: "4d8b4a53282dc83ef04e3e7dbc4fbc98082e34e44ed798e16c3a0cdd4c584faf" }],
+};
+export const soundModelUrl = (host?: string) => hosted(SOUND_MODEL, host);
+
 /** Languages Whisper can write down (its codes). Chinese is offered in both scripts, as `zh-Hans` and `zh-Hant`. */
 export const SPEECH_LANGUAGES = [
     "en", "es", "pt", "ja", "zh-Hans", "zh-Hant",

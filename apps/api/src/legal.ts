@@ -3,9 +3,10 @@ import { LOCALE_NAMES, SUPPORTED_LOCALES, formatDate, textDirection, type I18n, 
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
-/** Plain text with the contact address made a mailto link. */
+/** Plain text with the contact address made a mailto link, and web addresses links. */
 function inline(text: string): string {
-    return escape(text).replaceAll(escape(LEGAL_DETAILS.email), `<a href="mailto:${escape(LEGAL_DETAILS.email)}">${escape(LEGAL_DETAILS.email)}</a>`);
+    return escape(text).replaceAll(escape(LEGAL_DETAILS.email), `<a href="mailto:${escape(LEGAL_DETAILS.email)}">${escape(LEGAL_DETAILS.email)}</a>`)
+        .replace(/https:\/\/[\w./-]+\w/g, (url) => `<a href="${url}" rel="noopener noreferrer">${url}</a>`);
 }
 
 /**

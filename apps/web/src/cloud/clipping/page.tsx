@@ -14,7 +14,7 @@ import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { useConfigStore } from "@workbench/stores/use-config-store";
 import { useAssetStore } from "@workbench/stores/use-asset-store";
 import { AudioLines, ChevronLeft, ChevronRight, Clapperboard, Download, FileText, FolderOpen, Loader2, Pause, Play, Plus, Scissors, Search, Send, Square, Trash2, WandSparkles } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -29,8 +29,10 @@ import { recheckClips, useRun } from "../transcripts/run";
 import { deleteTranscript, patchClips, patchTranscript, useTranscripts, type Clip, type Transcript } from "../transcripts/store";
 import { mostCredits } from "./auto";
 import { makeMyClips, tellProblem, useAutoRun } from "./auto-run";
+import { CutawayDialog, LineCover, type Line } from "./cutaway-dialog";
+import { coversOf, useCutawayDrawing } from "./cutaways";
 import { MissingFileError, clipParts, exportClips, sourceFile, stopExport, useExportRun } from "./exports";
-import { clipModel, suggestClips } from "./find";
+import { clipModel, needsModel, suggestClips } from "./find";
 import { hookTitlePlace, useSpeakerSearch } from "./framing";
 import { Choice, LookFields, WishFields, exportOptions, styleOf, useLook, useWish, type Look } from "./look";
 import { AutoProgress, NewClips } from "./new-clips";
@@ -92,6 +94,7 @@ function Studio({ video }: { video: Transcript }) {
     const [look, changeLook] = useLook(), auto = useAutoRun()?.id === video.id;
     const [question, setQuestion] = useState<Question | null>(null);
     const [postingId, setPostingId] = useState<string>();
+    const [line, setLine] = useState<Line>();
     const url = useSourceUrl(video);
     const failed = useCallback((error: unknown) => { console.error("[clipping]", error); toast.error(t("cloud.transcripts.saveFailed"), workbenchMessageOptions.error); }, [t]);
 
@@ -99,6 +102,12 @@ function Studio({ video }: { video: Transcript }) {
     const removeClip = (id: string) => void patchClips(video.id, (all) => all.filter((clip) => clip.id !== id)).catch(failed);
     const addClip = (atSec: number) => {
         const { sentences } = video;
+        if (!sentences.some(({ startSec, endSec }) => endSec > atSec && startSec < atSec + NEW_CLIP_SEC)) {
+            const startSec = Math.max(0, Math.min(atSec, video.durationSec - NEW_CLIP_SEC)), silent: Clip = { id: crypto.randomUUID(), startSec, endSec: Math.min(video.durationSec, startSec + NEW_CLIP_SEC), title: "" };
+            void patchClips(video.id, (all) => [silent, ...all]).catch(failed);
+            setSelectedId(silent.id);
+            return;
+        }
         let from = sentences.findIndex(({ endSec }) => endSec > atSec);
         if (from < 0) from = sentences.length - 1;
         let to = from;
@@ -133,7 +142,7 @@ function Studio({ video }: { video: Transcript }) {
                 {clips.length ? <>
                     {auto ? null : <Exporter video={video} clips={clips} look={look} hasFile={Boolean(url)} />}
                     <ol className="flex flex-col gap-3">
-                        {clips.map((clip) => <ClipCard key={clip.id} clip={clip} video={video} hookTitle={look.hookTitle !== "off"} removePauses={look.removePauses} selected={clip.id === selected?.id} onSelect={setSelectedId} onChange={changeClip} onRemove={removeClip} onPost={setPostingId} onFailed={failed} />)}
+                        {clips.map((clip) => <ClipCard key={clip.id} clip={clip} video={video} hookTitle={look.hookTitle !== "off"} removePauses={look.removePauses} selected={clip.id === selected?.id} onSelect={setSelectedId} onChange={changeClip} onRemove={removeClip} onPost={setPostingId} onCover={setLine} onFailed={failed} />)}
                     </ol>
                     <p className="text-xs text-muted-foreground">{t("cloud.clipping.check")}</p>
                 </> : auto ? null : <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{t("cloud.clipping.empty")}</p>}
@@ -141,6 +150,7 @@ function Studio({ video }: { video: Transcript }) {
         </div>
         <AskDialog question={question} onClose={() => setQuestion(null)} />
         <PostDialog video={video} clips={clips} clipId={postingId} onClose={() => setPostingId(undefined)} onFailed={failed} />
+        <CutawayDialog video={video} line={line} aspectRatio={look.aspectRatio} onClose={() => setLine(undefined)} onFailed={failed} />
     </div>;
 }
 
@@ -179,18 +189,18 @@ function Finder({ video, look, hasFile, onAsk, onFound }: { video: Transcript; l
     useEffect(() => () => controller.current?.abort(), []);
     const config = useConfigStore((state) => state.config);
     const model = clipModel(config), balance = useCredits(), auto = useAutoRun();
-    const credits = model?.credits?.(video);
+    const needed = needsModel(wish), credits = !needed ? 0 : wish.by === "speech" ? model?.credits?.(video) : model?.look?.(wish.count);
     const languageName = useLanguageName();
     const replaced = (video.clips ?? []).filter(({ suggested }) => suggested).length;
-    const request = { count: wish.count, length: wish.length, focus: wish.focus.trim(), language: languageName(i18n.language) };
+    const request = { ...wish, focus: wish.focus.trim(), language: languageName(i18n.language) };
     const both = !video.clips?.length && hasFile, most = isShortsOwnKey() ? 0 : (credits ?? 0) + mostCredits(wish, video.durationSec);
 
     const find = async () => {
-        if (!model) return;
+        if (needed && !model) return;
         const { signal } = controller.current = new AbortController();
         setShare(0);
         try {
-            const [first] = await suggestClips(video, request, model.id, { signal, onProgress: setShare });
+            const [first] = await suggestClips(video, request, model?.id, { signal, open: (transcript) => sourceFile(transcript, signal), onProgress: setShare });
             if (first) onFound(first);
             else toast.warning(t("cloud.clipping.noneFound"), workbenchMessageOptions.warning);
         } catch (error) {
@@ -211,14 +221,14 @@ function Finder({ video, look, hasFile, onAsk, onFound }: { video: Transcript; l
         <WishFields wish={wish} onChange={setWish} />
         {both ? <label className="flex items-center gap-2 text-xs"><Switch size="sm" checked={hasAiMedia} onCheckedChange={setHasAiMedia} />{t("cloud.clipping.aiMedia")}</label> : null}
         <div className="flex flex-wrap items-center gap-3">
-            {both && share === null ? <Button type="button" disabled={!model || poor || Boolean(auto)} onClick={() => void makeMyClips({ transcript: video }, { request, model: model!.id, options: exportOptions(look, hasAiMedia), improve: false })}><WandSparkles className="size-4" aria-hidden />{t("cloud.clipping.make")}</Button> : null}
+            {both && share === null ? <Button type="button" disabled={(needed && !model) || poor || Boolean(auto)} onClick={() => void makeMyClips({ transcript: video }, { request, model: model?.id, options: exportOptions(look, hasAiMedia), improve: false })}><WandSparkles className="size-4" aria-hidden />{t("cloud.clipping.make")}</Button> : null}
             {share === null
-                ? <Button type="button" variant={both ? "outline" : "default"} disabled={!model || poor} onClick={start}><Search className="size-4" aria-hidden />{t("cloud.clipping.find")}</Button>
+                ? <Button type="button" variant={both ? "outline" : "default"} disabled={(needed && !model) || poor} onClick={start}><Search className="size-4" aria-hidden />{t("cloud.clipping.find")}</Button>
                 : <Button type="button" variant="outline" onClick={() => controller.current?.abort()}><Loader2 className="size-4 animate-spin" aria-hidden />{t("cloud.transcripts.stop")}</Button>}
             <p className="min-w-48 flex-1 text-xs text-muted-foreground" aria-live="polite">
                 {share !== null ? t("cloud.clipping.finding", { percent: formatNumber(i18n.language, share, { style: "percent", maximumFractionDigits: 0 }) })
-                    : !model ? t("cloud.clipping.noModel")
-                        : <>{both && most ? `${t("cloud.clipping.most", { credits: t("common:credits.amount", { count: most }) })} ` : ""}{credits ? `${t(both ? "cloud.clipping.aboutFinding" : "cloud.clipping.about", { credits: t("common:credits.amount", { count: credits }) })} ` : ""}{t("cloud.clipping.sendsText")}</>}
+                    : needed && !model ? t(wish.by === "speech" ? "cloud.clipping.noModel" : "cloud.clipping.noPictureModel")
+                        : <>{both && most ? `${t("cloud.clipping.most", { credits: t("common:credits.amount", { count: most }) })} ` : ""}{credits ? `${t(both ? "cloud.clipping.aboutFinding" : "cloud.clipping.about", { credits: t("common:credits.amount", { count: credits }) })} ` : ""}{t(!needed ? "cloud.clipping.sendsNothing" : wish.by === "speech" ? "cloud.clipping.sendsText" : "cloud.clipping.sendsPictures")}</>}
             </p>
             {poor ? <Button type="button" variant="outline" size="sm" onClick={() => openBuyCredits()}>{t("cloud.clipping.buyCredits")}</Button> : null}
         </div>
@@ -248,6 +258,10 @@ function Preview({ video, clip, url, look, onChange, onAdd }: { video: Transcrip
     const followed = useMemo(() => framing && shownParts(framing, look.twoPeople), [framing, look.twoPeople]);
     const frame = look.framing === "whole" ? WHOLE_PICTURE : followed, backdrop = useMemo(() => createBackdrop(size), [size]);
 
+    const files = useAssetStore((state) => state.assets), redraw = useRef(() => {});
+    const covers = useMemo(() => (clip ? coversOf(clip, parts, (id) => files.some((file) => file.id === id)) : []), [clip, parts, files]);
+    const cover = useCutawayDrawing(covers, useCallback(() => redraw.current(), []));
+
     const draw = useCallback(() => {
         const context = canvas.current?.getContext("2d"), element = player.current, below = behind.current?.getContext("2d");
         if (!context || !element || !below) return;
@@ -260,15 +274,16 @@ function Preview({ video, clip, url, look, onChange, onAdd }: { video: Transcrip
         else below.clearRect(0, 0, size.width, size.height);
         context.clearRect(0, 0, size.width, size.height);
         if (now?.split && picture.width) for (const { from, to } of splitViews(now.split, picture, size)) context.drawImage(element, from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height);
+        const covered = cover(context, clipTime(parts, clock), !element.paused, size);
         // As the renderer has it: between two people one above the other.
-        const between = Boolean(now?.split) && isStacked(size);
+        const between = Boolean(now?.split) && isStacked(size) && !covered;
         if (style) drawCaptions(context, cues, clipTime(parts, clock), { ...size, durationSec: partsSeconds(parts), style: between ? { ...style, position: "center" } : style, bottom: CLIP_CAPTION_BOTTOM });
         if (hookText) drawHookTitle(context, { text: hookText, place: between ? "between" : hookPlace }, clipTime(parts, clock), size);
-    }, [cues, style, hookText, hookPlace, parts, size, frame, backdrop, look.framing, clip?.cropX]);
+    }, [cues, style, hookText, hookPlace, parts, size, frame, backdrop, look.framing, clip?.cropX, cover]);
 
     // Another clip, or its start moved: show its first picture.
     useEffect(() => { if (player.current && url) player.current.currentTime = startSec; }, [startSec, clip?.id, url]);
-    useEffect(() => { draw(); }, [draw]);
+    useEffect(() => { redraw.current = draw; draw(); }, [draw]);
     useEffect(() => {
         if (!playing) return;
         const playingVideo = player.current;
@@ -350,21 +365,27 @@ function CropSlider({ label, value, onChange }: { label?: string; value: number;
     </label>;
 }
 
-function ClipCard({ clip, video, hookTitle, removePauses, selected, onSelect, onChange, onRemove, onPost, onFailed }: {
-    clip: Clip; video: Transcript; hookTitle: boolean; removePauses: boolean; selected: boolean; onSelect: (id: string) => void; onChange: (id: string, change: Partial<Clip>) => void; onRemove: (id: string) => void; onPost: (id: string) => void; onFailed: (error: unknown) => void;
+function ClipCard({ clip, video, hookTitle, removePauses, selected, onSelect, onChange, onRemove, onPost, onCover, onFailed }: {
+    clip: Clip; video: Transcript; hookTitle: boolean; removePauses: boolean; selected: boolean; onSelect: (id: string) => void; onChange: (id: string, change: Partial<Clip>) => void; onRemove: (id: string) => void; onPost: (id: string) => void; onCover: (line: Line) => void; onFailed: (error: unknown) => void;
 }) {
     const { t, i18n } = useTranslation(["workbench", "common"]);
     const { sentences } = video, run = useExportRun();
     const inside = sentencesInside(sentences, clip), busy = run?.clipId === clip.id;
     const parts = clipParts(video, clip, removePauses);
     const made = useAssetStore((state) => Boolean(clip.assetId && state.assets.some(({ id }) => id === clip.assetId)));
+    // A clip found by its sound, or without words, is cut by the second; the others on whole sentences.
+    const bySecond = Boolean(clip.heard) || !inside;
+    const nextSecond = (edge: "from" | "to", step: -1 | 1) => ({ startSec: clip.startSec + (edge === "from" ? step : 0), endSec: clip.endSec + (edge === "to" ? step : 0) });
     const move = (edge: "from" | "to", step: -1 | 1) => {
+        if (bySecond) { onChange(clip.id, { ...nextSecond(edge, step), rechecked: undefined, assetId: undefined }); return; }
         if (!inside) return;
         const next = { ...inside, [edge]: inside[edge] + step };
         onChange(clip.id, { ...sentenceRange(sentences, next.from, next.to, video.durationSec), rechecked: undefined, assetId: undefined });
     };
     const can = (edge: "from" | "to", step: -1 | 1) => {
-        if (!inside || busy) return false;
+        if (busy) return false;
+        if (bySecond) { const next = nextSecond(edge, step), length = next.endSec - next.startSec; return next.startSec >= 0 && next.endSec <= video.durationSec && length >= 2 && length <= MAX_CLIP_SEC; }
+        if (!inside) return false;
         const next = { ...inside, [edge]: inside[edge] + step };
         return next.from >= 0 && next.to < sentences.length && next.from <= next.to && sentences[next.to]!.endSec - sentences[next.from]!.startSec < MAX_CLIP_SEC - 1;
     };
@@ -372,13 +393,14 @@ function ClipCard({ clip, video, hookTitle, removePauses, selected, onSelect, on
         void patchTranscript(video.id, (current) => {
             const next = text.trim(), before = current.sentences;
             if (!before[index] || before[index].text === next) return current;
-            return { ...current, clips: current.clips?.map((item) => (item.id === clip.id ? { ...item, assetId: undefined } : item)), sentences: next ? before.map((sentence, at) => (at === index ? retimed(sentence, next) : sentence)) : before.filter((_, at) => at !== index) };
+            return { ...current, corrected: true, clips: current.clips?.map((item) => (item.id === clip.id ? { ...item, assetId: undefined } : item)), sentences: next ? before.map((sentence, at) => (at === index ? retimed(sentence, next) : sentence)) : before.filter((_, at) => at !== index) };
         }).catch(onFailed);
     }, [video.id, clip.id, onFailed]);
+    const label = (edge: "from" | "to", way: "Earlier" | "Later") => t(bySecond ? `cloud.clipping.bySecond.${edge}${way}` : `cloud.clipping.${edge}${way}`);
     const step = (edge: "from" | "to") => <span className="inline-flex items-center gap-0.5">
-        <Button type="button" variant="ghost" size="icon-sm" disabled={!can(edge, -1)} aria-label={t(`cloud.clipping.${edge}Earlier`)} title={t(`cloud.clipping.${edge}Earlier`)} onClick={() => move(edge, -1)}><ChevronLeft className="size-4" aria-hidden /></Button>
+        <Button type="button" variant="ghost" size="icon-sm" disabled={!can(edge, -1)} aria-label={label(edge, "Earlier")} title={label(edge, "Earlier")} onClick={() => move(edge, -1)}><ChevronLeft className="size-4" aria-hidden /></Button>
         <span className="min-w-10 text-center tabular-nums">{shortClock(edge === "from" ? clip.startSec : clip.endSec)}</span>
-        <Button type="button" variant="ghost" size="icon-sm" disabled={!can(edge, 1)} aria-label={t(`cloud.clipping.${edge}Later`)} title={t(`cloud.clipping.${edge}Later`)} onClick={() => move(edge, 1)}><ChevronRight className="size-4" aria-hidden /></Button>
+        <Button type="button" variant="ghost" size="icon-sm" disabled={!can(edge, 1)} aria-label={label(edge, "Later")} title={label(edge, "Later")} onClick={() => move(edge, 1)}><ChevronRight className="size-4" aria-hidden /></Button>
     </span>;
 
     return <li className={cn("flex flex-col gap-2 rounded-xl border bg-card p-3", selected ? "border-primary" : "border-border")} aria-current={selected || undefined} onClick={() => onSelect(clip.id)}>
@@ -396,13 +418,13 @@ function ClipCard({ clip, video, hookTitle, removePauses, selected, onSelect, on
         </div>
         {clip.reason ? <p className="text-xs text-muted-foreground">{clip.reason}</p> : null}
         {selected && inside ? <ol className="-mx-1 border-t border-border pt-2">
-            {sentences.slice(inside.from, inside.to + 1).map((sentence: TranscriptSentence, index) => <PlainRow key={`${sentence.startSec}-${sentence.endSec}`} sentence={sentence} index={inside.from + index} onChange={edit} />)}
+            {sentences.slice(inside.from, inside.to + 1).map((sentence: TranscriptSentence, index) => <PlainRow key={`${sentence.startSec}-${inside.from + index}`} sentence={sentence} index={inside.from + index} onChange={edit}><LineCover clip={clip} sentence={sentence} onOpen={() => onCover({ clipId: clip.id, index: inside.from + index })} /></PlainRow>)}
         </ol> : inside ? <p className="line-clamp-2 text-sm">{sentences.slice(inside.from, inside.to + 1).map(({ text }) => text).join(" ")}</p> : null}
     </li>;
 }
 
 const noPlay = () => undefined;
-function PlainRow(props: { sentence: TranscriptSentence; index: number; onChange: (index: number, text: string) => void }) {
+function PlainRow(props: { sentence: TranscriptSentence; index: number; onChange: (index: number, text: string) => void; children: ReactNode }) {
     return <Row {...props} active={false} onPlay={noPlay} />;
 }
 

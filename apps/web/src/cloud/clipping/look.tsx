@@ -9,6 +9,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CAPTION_PRESETS } from "../shorts/components/easy-studio";
 import type { ExportOptions } from "./exports";
+import { FIND_BY, type FindBy } from "./find";
 import { FRAMINGS, HOOK_TITLES, type FramingChoice, type HookTitleChoice } from "./framing";
 
 /** How clips look, and which ones to look for: chosen before a video is added, and changed beside its preview. */
@@ -20,11 +21,11 @@ const LENGTHS = Object.keys(CLIP_LENGTHS) as ClipLength[];
 const OPTIONS_KEY = "fantasmai:clipping-options";
 
 export type Look = { aspectRatio: AspectRatio; framing: FramingChoice; /** When a frame that follows the speaker shows two people. */ twoPeople: TwoPeople; resolution: RenderResolution; preset: keyof typeof CAPTION_PRESETS; hookTitle: HookTitleChoice; removePauses: boolean };
-export type Wish = { count: number; length: ClipLength; /** What to look for; asked anew for each video. */ focus: string };
+export type Wish = { by: FindBy; /** Reactions: whether a model may see small pictures of them. */ pictures: boolean; count: number; length: ClipLength; /** What to look for; asked anew for each video. */ focus: string };
 const DEFAULT_LOOK: Look = { aspectRatio: "9:16", framing: "follow", twoPeople: "turns", resolution: "1080p", preset: "viral", hookTitle: "auto", removePauses: false };
 
 /** What was chosen last time in this browser. */
-type Saved = Partial<Look & Pick<Wish, "count" | "length">> & { frameMode?: string };
+type Saved = Partial<Look & Pick<Wish, "by" | "pictures" | "count" | "length">> & { frameMode?: string };
 function saved(): Saved {
     try { return (JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? "null") as Saved | null) ?? {}; } catch { return {}; }
 }
@@ -49,8 +50,8 @@ export function useLook(): [Look, (change: Partial<Look>) => void] {
     return [look, (change) => { remember(change); setLook((before) => ({ ...before, ...change })); }];
 }
 export function useWish(): [Wish, (wish: Wish) => void] {
-    const [wish, setWish] = useState<Wish>(() => ({ count: known(COUNTS, saved().count, 5), length: known(LENGTHS, saved().length, "medium"), focus: "" }));
-    return [wish, (next) => { remember({ count: next.count, length: next.length }); setWish(next); }];
+    const [wish, setWish] = useState<Wish>(() => ({ by: known(FIND_BY, saved().by, "speech"), pictures: saved().pictures === true, count: known(COUNTS, saved().count, 5), length: known(LENGTHS, saved().length, "medium"), focus: "" }));
+    return [wish, (next) => { remember({ by: next.by, pictures: next.pictures, count: next.count, length: next.length }); setWish(next); }];
 }
 
 export const exportOptions = (look: Look, hasAiMedia: boolean): ExportOptions =>
@@ -59,15 +60,22 @@ export const exportOptions = (look: Look, hasAiMedia: boolean): ExportOptions =>
 export function WishFields({ wish, onChange }: { wish: Wish; onChange: (wish: Wish) => void }) {
     const { t } = useTranslation("workbench");
     return <>
+        <Choice id="clip-by" label={t("cloud.clipping.findBy")} value={wish.by} onChange={(value) => onChange({ ...wish, by: value as FindBy })} options={FIND_BY.map((value) => [value, t(`cloud.clipping.by.${value}`)])} />
+        {wish.by === "reactions" ? <div className="flex flex-col gap-1">
+            <p className="text-xs text-muted-foreground">{t("cloud.clipping.reactionsHint")}</p>
+            <label className="mt-1 flex items-center gap-2 text-sm font-medium"><Switch size="sm" checked={wish.pictures} aria-describedby="clip-pictures-hint" onCheckedChange={(pictures) => onChange({ ...wish, pictures })} />{t("cloud.clipping.pictures")}</label>
+            <p id="clip-pictures-hint" className="text-xs text-muted-foreground">{t("cloud.clipping.picturesHint")}</p>
+        </div> : null}
         <div className="grid gap-3 sm:grid-cols-2">
             <Choice id="clip-count" label={t("cloud.clipping.count")} value={String(wish.count)} onChange={(value) => onChange({ ...wish, count: Number(value) })} options={COUNTS.map((value) => [String(value), t("cloud.clipping.upTo", { count: value })])} />
             <Choice id="clip-length" label={t("cloud.clipping.length")} value={wish.length} onChange={(value) => onChange({ ...wish, length: value as ClipLength })}
                 options={LENGTHS.map((value) => [value, t("cloud.clipping.seconds", { ...CLIP_LENGTHS[value] })])} />
         </div>
-        <div className="flex flex-col gap-1.5">
+        {/* The sound alone can't follow it. */}
+        {wish.by === "reactions" && !wish.pictures ? null : <div className="flex flex-col gap-1.5">
             <Label htmlFor="clip-focus">{t("cloud.clipping.focus")}</Label>
             <Input id="clip-focus" value={wish.focus} maxLength={300} placeholder={t("cloud.clipping.focusHint")} onChange={(event) => onChange({ ...wish, focus: event.target.value })} />
-        </div>
+        </div>}
     </>;
 }
 

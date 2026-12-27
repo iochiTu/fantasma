@@ -1,10 +1,13 @@
-import type { Framing, SpeechLanguage, SpeechQuality, TimeRange, TranscriptSentence } from "@fantasmai/transcribe";
+import type { CutawayRange, Framing, SoundKind, SoundMoment, SpeechLanguage, SpeechQuality, TimeRange, TranscriptSentence } from "@fantasmai/transcribe";
 import { useEffect, useState } from "react";
 import type { ShortPublishDraft } from "../shorts/store";
 
 /** Also in local-data.ts, which removes another account's work. */
 export const TRANSCRIPTS_DATABASE = "fantasmai-transcripts";
 const STORE = "transcripts";
+
+/** A picture or video from the Library, shown over a spoken line of a clip. `ai`: made by AI. */
+export type Cutaway = CutawayRange & { id: string; assetId: string; kind: "image" | "video"; ai: boolean };
 
 /** A short clip of the video, for the Clipping section. Its captions are the transcript's sentences between its times. */
 export type Clip = {
@@ -15,6 +18,8 @@ export type Clip = {
     /** Why the model picked it, and how strong it thinks it is (0-100). */
     reason?: string;
     score?: number;
+    /** Found by this sound, not by what is said. */
+    heard?: SoundKind;
     /** Picked by the model and not touched since: looking again may replace it. */
     suggested?: boolean;
     /** Its words were heard again with the accurate model. */
@@ -23,6 +28,8 @@ export type Clip = {
     cropX?: number;
     /** Where the speaker is, for a frame that follows them. Found in the picture, and changed by the user. */
     framing?: Framing;
+    /** Shown in the place of the speaker, who is still heard. */
+    cutaways?: Cutaway[];
     /** The finished video in the Library. Forgotten when the clip changes, since the video no longer shows it. */
     assetId?: string;
     /** What the user (or the text model) wrote to post with it. The rest follows the clip and its video. */
@@ -42,6 +49,12 @@ export type Transcript = {
     sentences: TranscriptSentence[];
     /** Where nobody speaks. Left out in transcripts made before they were noted. */
     pauses?: TimeRange[];
+    /** How people react, and loud action. Listened for when clips are first looked for. */
+    sounds?: SoundMoment[];
+    /** Where nothing is said or sung, so lines written down there were made up. Noted with `sounds`. */
+    silent?: TimeRange[];
+    /** The user corrected a line: none is left out any more. */
+    corrected?: true;
     /** The user stopped it: the text ends here. */
     stoppedAtSec?: number;
     clips?: Clip[];

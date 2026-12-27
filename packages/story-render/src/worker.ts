@@ -5,7 +5,7 @@ import {
 } from "mediabunny";
 import { drawCaptions, drawWatermark } from "./captions";
 import { createBackdrop, cropAround, framingAt, isStacked, splitViews, type FramingPart } from "./framing";
-import { overlayOpacity, overlayRect, overlaySampleTimes, type RenderOverlay } from "./overlays";
+import { drawOverlay, overlayHides, overlaySampleTimes, type RenderOverlay } from "./overlays";
 import { fitRect, layersAt, segmentSampleTimestamps, type RenderSchedule } from "./schedule";
 import { RENDER_AUDIO_BITRATE } from "./support";
 import { drawHookTitle, type HookTitle } from "./title";
@@ -297,7 +297,7 @@ async function runRender({ schedule, request, overlays = [], videoCodec, cropX, 
             }
 
             for (const [index, overlay] of overlays.entries()) {
-                const opacity = overlayOpacity(overlay, timeSec), shown = timeSec + 1e-6 >= overlay.startSec && timeSec < overlay.endSec - 1e-6;
+                const shown = timeSec + 1e-6 >= overlay.startSec && timeSec < overlay.endSec - 1e-6;
                 let active = activeOverlays.get(index);
                 if (!shown) {
                     if (active) { activeOverlays.delete(index); await closeSegment(active); }
@@ -309,14 +309,12 @@ async function runRender({ schedule, request, overlays = [], videoCodec, cropX, 
                 }
                 // Read even while it is fully faded out, so its next frame is the right one.
                 const sample = active.kind === "video" ? await nextVideoSample(active) : null;
-                ctx.globalAlpha = opacity;
+                ctx.globalAlpha = 1;
                 if (active.kind === "image") {
-                    const rect = overlayRect(overlay, active.bitmap.width, active.bitmap.height, schedule);
-                    ctx.drawImage(active.bitmap, rect.x, rect.y, rect.width, rect.height);
-                } else if (sample) {
-                    const rect = overlayRect(overlay, sample.displayWidth, sample.displayHeight, schedule);
-                    sample.draw(ctx, rect.x, rect.y, rect.width, rect.height);
-                }
+                    const { bitmap } = active;
+                    drawOverlay(ctx, overlay, bitmap, schedule, timeSec, (x, y, w, h) => ctx.drawImage(bitmap, x, y, w, h));
+                } else if (sample) drawOverlay(ctx, overlay, { width: sample.displayWidth, height: sample.displayHeight }, schedule, timeSec, (x, y, w, h) => sample.draw(ctx, x, y, w, h));
+                if (overlayHides(overlay, timeSec)) between = false;
             }
             ctx.globalAlpha = 1;
 

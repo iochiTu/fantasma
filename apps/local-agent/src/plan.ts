@@ -49,6 +49,7 @@ export const localRenderInput = {
         durationSec: z.number().positive().max(RENDER_LIMITS.maxDurationSec).optional().describe("How long it shows. Default: the rest of the video file; for an image, until the end. A video shown longer than it is stays on its last frame."),
         box: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), width: z.number().positive().max(1), height: z.number().positive().max(1) }).optional()
             .describe("Where it goes, as fractions of the frame from the top left, e.g. { \"x\": 0.05, \"y\": 0.7, \"width\": 0.5, \"height\": 0.2 }. It is shown whole in the middle of it. Default: the whole frame."),
+        cover: z.boolean().optional().describe("Fill the frame, or the box, and crop what sticks out: for a cutaway (b-roll) that takes the place of the picture while its sound goes on. Default false: shown whole."),
         opacity: z.number().min(0).max(1).optional(),
         fadeSec: z.number().min(0).max(5).optional().describe("Fade in and out over this long. Default 0."),
     })).max(30).optional().describe("Graphics on top of the clips and under the captions, in drawing order: titles, lower thirds, charts, logos. Their own sound isn't heard."),
@@ -154,8 +155,8 @@ export function planLocalRender(input: LocalRenderInput, files: ReadonlyMap<stri
         const startSec = span.startSec + (overlay.atSec ?? 0), length = overlay.durationSec ?? (item.kind === "video" ? left : Infinity);
         const endSec = Math.min(startSec + length, span.endSec);
         if (endSec - startSec < 0.05) { warnings.push(`${name} would appear after ${overlay.overClip === undefined ? "the video" : "its clip"} ends, so it isn't shown.`); return []; }
-        if (item.kind === "video" && !item.transparent && !overlay.box && (overlay.opacity ?? 1) === 1) warnings.push(`${name} ("${item.name}") has no see-through parts and covers the whole picture. Give it a box, or make it transparent.`);
-        return [{ assetId: item.id, startSec: round(startSec), endSec: round(endSec), ...(from ? { trimStartSec: from } : {}), box: overlay.box, opacity: overlay.opacity, fadeSec: overlay.fadeSec }];
+        if (item.kind === "video" && !item.transparent && !overlay.box && !overlay.cover && (overlay.opacity ?? 1) === 1) warnings.push(`${name} ("${item.name}") has no see-through parts and covers the whole picture. Give it a box, or make it transparent.`);
+        return [{ assetId: item.id, startSec: round(startSec), endSec: round(endSec), ...(from ? { trimStartSec: from } : {}), box: overlay.box, ...(overlay.cover ? { cover: true } : {}), opacity: overlay.opacity, fadeSec: overlay.fadeSec }];
     });
     const used = planMediaIds(input).map((id) => files.get(id)!);
     const ai = input.hasAiMedia || used.some((item) => item.ai);

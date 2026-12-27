@@ -22,11 +22,20 @@ export type FrameChange = { atSec: number; change: number };
 /** Looked at this often. Lips open and close about 4 times a second. */
 export const LOOKS_PER_SEC = 6;
 /** A change this large may be a cut. */
-export const MAY_BE_CUT = 0.045;
+const MAY_BE_CUT = 0.045;
 /** How much of the time around a change says what is usual there. */
 const AROUND_SEC = 0.5;
 /** A cut stands out from the frames around it this many times. Pans, shakes and flicker change many frames in a row alike. */
 const STANDS_OUT = 4;
+
+/** Whether the last change may turn out to be a cut, before the frames after it are known. In a pan or a chase every frame changes much, so it has to stand out here too, only less. */
+export function mayBeCut(changes: readonly FrameChange[]): boolean {
+    const { atSec, change } = changes.at(-1)!;
+    if (change <= MAY_BE_CUT) return false;
+    const before: number[] = [];
+    for (let at = changes.length - 2; at >= 0 && changes[at]!.atSec >= atSec - AROUND_SEC; at--) before.push(changes[at]!.change);
+    return change > (before.sort((a, b) => a - b)[before.length >> 1] ?? 0) * STANDS_OUT / 2;
+}
 
 /** Which changes are cuts: a large one, all at once, between frames that hardly change. */
 export function findCuts(changes: readonly FrameChange[]): number[] {

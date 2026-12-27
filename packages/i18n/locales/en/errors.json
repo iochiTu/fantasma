@@ -23,5 +23,8 @@
   "NOT_IMPLEMENTED": "This feature isn't available yet.",
   "INTERNAL": "Something went wrong on our side. Please try again.",
   "NETWORK": "Network error. Check your connection and try again.",
-  "STORAGE_NEEDS_CREDITS": "Files past the free storage amount need credits, and you have none left. Buy credits or delete some files."
+  "STORAGE_NEEDS_CREDITS": "Files past the free storage amount need credits, and you have none left. Buy credits or delete some files.",
+  "SOCIAL_NOT_CONNECTED": "Connect your account first.",
+  "SOCIAL_REFUSED": "The platform refused this. Check your account there, then try again.",
+  "SOCIAL_UNAVAILABLE": "The platform didn't answer. Try again in a few minutes."
 }

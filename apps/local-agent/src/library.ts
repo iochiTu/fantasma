@@ -6,8 +6,6 @@ import type { MediaProbe } from "@fantasmai/story-render";
 import { sniffMedia, type LocalKind, type SniffedType } from "./sniff";
 import { besideTranscript } from "./transcripts";
 
-/** Largest file it works with: the browser that renders reads each one whole. */
-export const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_FOLDER_FILES = 100;
 const MEDIA_EXTENSIONS = new Set([".mp4", ".mov", ".m4v", ".webm", ".mkv", ".ts", ".png", ".jpg", ".jpeg", ".webp", ".mp3", ".m4a", ".aac", ".wav", ".ogg", ".flac", ".srt", ".vtt"]);
 
@@ -153,7 +151,6 @@ export class Library {
             const path = await realpath(given).catch(() => null);
             const info = path ? await stat(path) : null;
             if (!path || !info?.isFile()) { refused.push({ path: given, reason: "It isn't a file." }); continue; }
-            if (info.size > MAX_FILE_BYTES) { refused.push({ path: given, reason: "It is larger than 2 GB." }); continue; }
             if (found.some((file) => file.path === path)) continue;
             const type = await sniffFile(path);
             if (!type) { refused.push({ path: given, reason: "It isn't a supported video, image, sound or subtitle file (MP4, MOV, WebM, MKV, PNG, JPEG, WebP, MP3, M4A, AAC, WAV, Ogg, FLAC, SRT, VTT)." }); continue; }

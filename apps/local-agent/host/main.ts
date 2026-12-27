@@ -4,6 +4,7 @@
  * Everything goes over 127.0.0.1; the page is served under a random path only this browser is told.
  */
 import { BrowserRenderUnsupportedError, encodeFrames, probeMedia, renderMedia, videoStill } from "@fantasmai/story-render";
+import { localFiles } from "@fantasmai/transcribe/local-files";
 import RenderWorker from "@fantasmai/story-render/worker?worker&inline";
 import type { HostEvent, HostFile, HostJob } from "../src/host-protocol";
 
@@ -12,10 +13,9 @@ async function emit(event: HostEvent) {
     if (!response.ok) throw new Error("The agent has stopped");
 }
 
-async function read(file: HostFile, signal?: AbortSignal): Promise<Blob> {
-    const response = await fetch(`file/${encodeURIComponent(file.id)}`, { signal });
-    if (!response.ok) throw new Error(`Could not read ${file.id}`);
-    const blob = await response.blob();
+const open = localFiles();
+async function read(file: HostFile): Promise<Blob> {
+    const blob = await open(file.id);
     return blob.type === file.contentType ? blob : blob.slice(0, blob.size, file.contentType);
 }
 
@@ -78,7 +78,7 @@ async function render(job: Extract<HostJob, { type: "render" }>) {
     const files = new Map(job.files.map((file) => [file.id, file]));
     const report = reporter();
     const result = await renderMedia(job.request, {
-        open: (id, signal) => read(files.get(id)!, signal),
+        open: (id) => read(files.get(id)!),
         describe: (id) => {
             const kind = files.get(id)?.kind;
             return kind === "image" || kind === "video" ? { kind } : undefined;
