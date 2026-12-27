@@ -1,5 +1,6 @@
-import { browserRenderStartResponseSchema, renderRequestSchema, renderSize, type AspectRatio, type CaptionStyle, type FrameMode, type RenderResolution } from "@fantasmai/contracts";
-import { clipCaptions, keptParts, partsSeconds, type ClipRange } from "@fantasmai/transcribe";
+import { browserRenderStartResponseSchema, renderRequestSchema, renderSize, type AspectRatio, type CaptionStyle, type RenderResolution } from "@fantasmai/contracts";
+import { WHOLE_PICTURE, mediaInfo, type FramingPart } from "@fantasmai/story-render";
+import { clipCaptions, framingCovers, keptParts, partsSeconds, type ClipRange } from "@fantasmai/transcribe";
 import { t } from "@workbench/lib/i18n";
 import { useSyncExternalStore } from "react";
 import { cloudJson } from "../api";
@@ -9,10 +10,11 @@ import { readFile, saveFile } from "../stories/files";
 import { BrowserRenderUnsupportedError, acquireWakeLock, checkBrowserRenderSupport, renderInBrowser } from "../stories/render";
 import { chosenFile } from "../transcripts/run";
 import { patchClips, type Clip, type Transcript } from "../transcripts/store";
+import { findSpeaker, type FramingChoice } from "./framing";
 
 export type ExportOptions = {
     aspectRatio: AspectRatio;
-    frameMode: FrameMode;
+    framing: FramingChoice;
     resolution: RenderResolution;
     /** Null: no captions. */
     captionStyle: CaptionStyle | null;
@@ -33,6 +35,10 @@ export const stopExport = () => current?.controller.abort();
 const warn = (event: BeforeUnloadEvent) => event.preventDefault();
 
 export class MissingFileError extends Error {}
+/** The speaker couldn't be looked for. */
+export class FramingError extends Error {}
+/** Of a clip's progress, when the speaker has to be looked for first. */
+const SEARCH_SHARE = 0.25;
 
 /** What a clip plays of its video, one part after another. */
 export const clipParts = ({ pauses }: Pick<Transcript, "pauses">, { startSec, endSec }: ClipRange, removePauses: boolean): ClipRange[] =>
@@ -56,10 +62,12 @@ export async function exportClips(transcript: Transcript, clips: readonly Clip[]
     const releaseLock = await acquireWakeLock(signal);
     try {
         const file = await sourceFile(transcript, signal);
-        if (!(await checkBrowserRenderSupport(renderSize(options.aspectRatio, options.resolution)))) throw new BrowserRenderUnsupportedError();
+        const frame = renderSize(options.aspectRatio, options.resolution), picture = await mediaInfo(file, "video");
+        if (!(await checkBrowserRenderSupport(frame))) throw new BrowserRenderUnsupportedError();
+        const wide = (picture.width ?? 0) / (picture.height ?? 1) > frame.width / frame.height + 0.01;
         for (const clip of clips) {
             set({ ...current!, clipId: clip.id, done, progress: 0 });
-            const assetId = await exportClip(transcript, clip, file, options, signal);
+            const assetId = await exportClip(transcript, clip, file, wide ? options : { ...options, framing: options.framing === "follow" ? "fill" : options.framing }, signal);
             await patchClips(transcript.id, (all) => all.map((item) => (item.id === clip.id ? { ...item, assetId, suggested: undefined } : item)));
             onMade(clip.id);
             done++;
@@ -75,13 +83,30 @@ export async function exportClips(transcript: Transcript, clips: readonly Clip[]
     }
 }
 
+/** Where the frame is over time, for the framings that aren't one still crop. */
+async function framingOf(transcript: Transcript, clip: Clip, file: Blob, { framing, aspectRatio, resolution }: ExportOptions, signal: AbortSignal): Promise<readonly FramingPart[] | undefined> {
+    if (framing === "whole") return WHOLE_PICTURE;
+    if (framing !== "follow") return undefined;
+    if (framingCovers(clip.framing, clip)) return clip.framing.parts;
+    const { width, height } = renderSize(aspectRatio, resolution);
+    try {
+        return (await findSpeaker(transcript.id, clip, file, { frameAspect: width / height, signal, forExport: true, onProgress: (progress) => { if (current) set({ ...current, progress: progress * SEARCH_SHARE }); } })).parts;
+    } catch (error) {
+        if (signal.aborted) throw error;
+        console.warn("[clipping]", error);
+        throw new FramingError();
+    }
+}
+
 async function exportClip(transcript: Transcript, clip: Clip, file: Blob, options: ExportOptions, signal: AbortSignal): Promise<string> {
     const title = (clip.title.trim() || transcript.title).slice(0, 200), parts = clipParts(transcript, clip, options.removePauses), durationSec = partsSeconds(parts);
     const request = renderRequestSchema.parse({
-        kind: "render", title, aspectRatio: options.aspectRatio, frameMode: options.frameMode, resolution: options.resolution,
+        kind: "render", title, aspectRatio: options.aspectRatio, frameMode: options.framing === "fit" ? "fit" : "fill", resolution: options.resolution,
         clips: parts.map((part) => ({ assetId: "source", ...part })),
         ...(options.captionStyle ? { captions: clipCaptions(transcript.sentences, clip, parts), captionStyle: options.captionStyle } : {}),
     });
+    // Before any credits are held.
+    const framing = await framingOf(transcript, clip, file, options, signal), before = current?.progress ?? 0;
     let holdId: string | undefined;
     if (!isShortsOwnKey()) {
         const { render } = await cloudJson("/v1/renders/browser", browserRenderStartResponseSchema, {
@@ -93,9 +118,9 @@ async function exportClip(transcript: Transcript, clip: Clip, file: Blob, option
     }
     try {
         const result = await renderInBrowser(request, {
-            signal, cropX: clip.cropX, ...(options.hasAiMedia ? {} : { comment: null }),
+            signal, cropX: clip.cropX, framing, ...(options.hasAiMedia ? {} : { comment: null }),
             files: { open: async () => file, describe: () => ({ kind: "video" }) },
-            onProgress: ({ progress }) => { if (current) set({ ...current, progress }); },
+            onProgress: ({ progress }) => { if (current) set({ ...current, progress: before + progress * (1 - before) }); },
         });
         const assetId = await saveFile(result.blob, {
             kind: "video", title, source: t("workbench:cloud.clipping.title"), width: result.width, height: result.height, durationSec: result.durationSec,

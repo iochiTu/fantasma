@@ -1,4 +1,4 @@
-import type { SpeechLanguage, SpeechQuality, TimeRange, TranscriptSentence } from "@fantasmai/transcribe";
+import type { Framing, SpeechLanguage, SpeechQuality, TimeRange, TranscriptSentence } from "@fantasmai/transcribe";
 import { useEffect, useState } from "react";
 
 /** Also in local-data.ts, which removes another account's work. */
@@ -20,6 +20,8 @@ export type Clip = {
     rechecked?: boolean;
     /** What part of a wide picture to keep: 0 its left edge, 1 its right. Left out: the middle. */
     cropX?: number;
+    /** Where the speaker is, for a frame that follows them. Found in the picture, and changed by the user. */
+    framing?: Framing;
     /** The finished video in the Library. Forgotten when the clip changes, since the video no longer shows it. */
     assetId?: string;
 };

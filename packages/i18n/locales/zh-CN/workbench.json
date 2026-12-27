@@ -2930,6 +2930,18 @@
       "pausesUnknown": "请重新转写这个视频后再使用：它的停顿没有被记录。",
       "withoutPauses": "去掉停顿后 {{duration}}",
       "crop": "移动裁剪位置",
+      "framing": {
+        "follow": "跟随说话的人",
+        "fill": "固定裁剪",
+        "whole": "四周模糊",
+        "fit": "黑边"
+      },
+      "followHint": "让说话的人始终在画面里。没有人脸的镜头会显示完整画面。人脸只在这台电脑上查找，不会上传任何内容。",
+      "following": "正在查找说话的人：{{percent}}",
+      "followFailed": "无法查找说话的人。请检查网络连接后重试，或选择其他取景方式。",
+      "part": "{{from}} 至 {{to}} 的取景",
+      "wholeHere": "此处显示完整画面",
+      "followAgain": "撤销我对取景的修改",
       "position": "片段内位置",
       "play": "播放",
       "pause": "暂停",

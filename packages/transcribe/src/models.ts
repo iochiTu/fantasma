@@ -37,11 +37,20 @@ export const SPEECH_MODELS: Record<SpeechQuality, SpeechModel> = {
 
 export const modelBytes = (quality: SpeechQuality) => SPEECH_MODELS[quality].files.reduce((sum, file) => sum + file.bytes, 0);
 
+const hosted = (model: SpeechModel, host?: string) => (host ? `${host.replace(/\/+$/, "")}/${model.id}/` : model.url);
+
 /** Where a model's files are: at their source, or copied to `<host>/<model id>/` on a server of our own. */
 export function modelUrl(quality: SpeechQuality, host?: string): string {
-    const model = SPEECH_MODELS[quality];
-    return host ? `${host.replace(/\/+$/, "")}/${model.id}/` : model.url;
+    return hosted(SPEECH_MODELS[quality], host);
 }
+
+/** Finds faces: Google's BlazeFace, as published for MediaPipe (Apache-2.0). */
+export const FACE_MODEL: SpeechModel = {
+    id: "blaze-face",
+    url: "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/",
+    files: [{ path: "blaze_face_short_range.tflite", bytes: 229746, sha256: "b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f" }],
+};
+export const faceModelUrl = (host?: string) => hosted(FACE_MODEL, host);
 
 /** Languages Whisper can write down (its codes). Chinese is offered in both scripts, as `zh-Hans` and `zh-Hant`. */
 export const SPEECH_LANGUAGES = [

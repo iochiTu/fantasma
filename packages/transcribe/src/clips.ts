@@ -280,9 +280,3 @@ export function clipCaptions(sentences: readonly TranscriptSentence[], { startSe
         return heard ? { ...cue, endSec: next - cue.endSec <= HOLD_SEC ? next : round(cue.endSec + LINGER_SEC) } : { ...cue, endSec: Math.min(cue.endSec, next) };
     }).filter((cue) => cue.endSec - cue.startSec > 0.04);
 }
-
-/** Which part of a wide picture to keep (0 left edge, 1 right edge) so that what is at `x` of its width ends up in the middle, as far as the picture reaches. */
-export function cropAround(x: number, picture: { width: number; height: number }, frameAspect: number): number {
-    const kept = frameAspect * picture.height / picture.width;
-    return kept >= 1 ? 0.5 : Math.round(Math.min(1, Math.max(0, (x - kept / 2) / (1 - kept))) * 1000) / 1000;
-}

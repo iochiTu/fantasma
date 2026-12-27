@@ -1,5 +1,6 @@
-import { CAPTION_LOOKS, aspectRatioSchema, captionStyleSchema, frameModeSchema, renderRequestSchema, renderSize, RENDER_LIMITS, RENDER_RESOLUTIONS, type RenderRequest } from "@fantasmai/contracts";
-import { MAX_CLIP_SEC, clipCaptions, cropAround, keptParts, sentenceRange, sentencesInside, type ClipRange, type TimeRange, type TranscriptSentence } from "@fantasmai/transcribe";
+import { CAPTION_LOOKS, aspectRatioSchema, captionStyleSchema, renderRequestSchema, renderSize, RENDER_LIMITS, RENDER_RESOLUTIONS, type RenderRequest } from "@fantasmai/contracts";
+import { WHOLE_PICTURE, cropAround, type FramingPart } from "@fantasmai/story-render/framing";
+import { MAX_CLIP_SEC, clipCaptions, followSpeaker, keptParts, sentenceRange, sentencesInside, type ClipRange, type FacesResult, type TimeRange, type TranscriptSentence } from "@fantasmai/transcribe";
 import { z } from "zod";
 import { UserError, type LocalMedia } from "./library";
 import { captionLook } from "./plan";
@@ -12,11 +13,11 @@ export const makeClipsInput = {
         startSec: z.number().nonnegative().describe("About where it starts: the start of its first sentence in read_transcript."),
         endSec: z.number().positive().describe("About where it ends: the end of its last sentence."),
         title: z.string().trim().min(1).max(200).describe("A hook that is true to what is said. Also the file's name."),
-        speakerX: z.number().min(0).max(1).optional().describe("Where the speaker is in a wide picture, from 0 (left edge) to 1 (right edge), so the crop keeps them in the middle. Look with view_local_media first. Default 0.5."),
+        speakerX: z.number().min(0).max(1).optional().describe("Only to choose the place yourself: the crop then stays still around it for the whole clip, from 0 (left edge) to 1 (right edge). Look with view_local_media first. Leave it out and the crop follows whoever speaks."),
     })).min(1).max(20).describe("The moments to make, best first."),
     hasAiMedia: z.boolean().describe("true if the video's pictures or sound were made by AI. The files are then labelled as AI-generated."),
     aspectRatio: aspectRatioSchema.optional().describe("Default 9:16 (TikTok, Reels, Shorts)."),
-    frameMode: frameModeSchema.optional().describe("\"fill\" crops a wide picture around the speaker (default), \"fit\" shows all of it with black bars."),
+    frameMode: z.enum(["follow", "fill", "blur", "fit"]).optional().describe("How a wide picture fits. \"follow\" (default) finds the faces and crops around whoever speaks, moving with them and at every cut; shots without a face are shown whole. \"fill\" is one still crop at speakerX (default the middle). \"blur\" shows all of it on a blurred copy of itself, good for screens and slides. \"fit\" shows all of it with black bars."),
     resolution: z.enum(RENDER_RESOLUTIONS).optional().describe("Default 1080p."),
     captions: z.boolean().optional().describe("What is said, a few words at a time on screen. Default true."),
     captionLook,
@@ -28,16 +29,29 @@ export const makeClipsInput = {
 export const makeClipsSchema = z.object(makeClipsInput);
 export type MakeClipsInput = z.infer<typeof makeClipsSchema>;
 
-export type PlannedClip = ClipRange & { title: string; cropX: number };
+/** `follow`: the crop goes where the speaker is, once they have been looked for. */
+export type PlannedClip = ClipRange & { title: string; cropX: number; follow: boolean };
 
 /** Large words in the middle, as the web app's first caption style. */
 const DEFAULT_STYLE = { position: "center", size: "large", color: "#FFFFFF", outlineColor: "#101010", animation: "pop", highlightColor: "#FFE600" } as const;
+
+const aspectOf = (input: MakeClipsInput) => { const { width, height } = renderSize(input.aspectRatio ?? "9:16", "1080p"); return width / height; };
+
+/** Where the frame is over a clip, unless it is one still crop. `faces`: what was found in it. */
+export const clipFraming = (input: MakeClipsInput, clip: ClipRange, faces: FacesResult | null): readonly FramingPart[] | undefined =>
+    (faces ? followSpeaker(faces, clip, aspectOf(input)) : input.frameMode === "blur" ? WHOLE_PICTURE : undefined);
+
+/** How much of what a clip plays shows the whole picture, because no face was found there. */
+export function secondsWhole(framing: readonly FramingPart[], played: readonly ClipRange[]): number {
+    const whole = framing.map((part, index) => ({ whole: part.whole, startSec: part.startSec, endSec: framing[index + 1]?.startSec ?? Infinity })).filter((part) => part.whole);
+    return whole.reduce((sum, part) => sum + played.reduce((all, { startSec, endSec }) => all + Math.max(0, Math.min(endSec, part.endSec) - Math.max(startSec, part.startSec)), 0), 0);
+}
 
 /** Where each clip really starts and ends, and what part of the picture it keeps. */
 export function planClips(input: MakeClipsInput, item: LocalMedia, sentences: readonly TranscriptSentence[]): { clips: PlannedClip[]; warnings: string[] } {
     if (item.kind !== "video") throw new UserError(`"${item.name}" isn't a video.`);
     if (!item.usable) throw new UserError(`This computer's browser can't read "${item.name}". Convert it to MP4 (H.264 video, AAC sound) and add that instead.`);
-    const length = item.durationSec ?? 0, warnings: string[] = [], frame = renderSize(input.aspectRatio ?? "9:16", "1080p");
+    const length = item.durationSec ?? 0, warnings: string[] = [], frameAspect = aspectOf(input), wide = Boolean(item.width && item.height && item.width / item.height > frameAspect + 0.01);
     const clips = input.clips.map((clip, index): PlannedClip => {
         const name = `Clip ${index + 1}`;
         if (clip.endSec <= clip.startSec) throw new UserError(`${name} ends before it starts.`);
@@ -48,8 +62,8 @@ export function planClips(input: MakeClipsInput, item: LocalMedia, sentences: re
         const seconds = range.endSec - range.startSec;
         if (seconds > MAX_CLIP_SEC) throw new UserError(`${name} is ${Math.round(seconds)} s long; the most is ${MAX_CLIP_SEC} s.`);
         if (seconds < 1) throw new UserError(`${name} is shorter than a second.`);
-        const cropX = item.width && item.height ? cropAround(clip.speakerX ?? 0.5, { width: item.width, height: item.height }, frame.width / frame.height) : 0.5;
-        return { ...range, title: clip.title, cropX };
+        const cropX = item.width && item.height ? cropAround(clip.speakerX ?? 0.5, { width: item.width, height: item.height }, frameAspect) : 0.5;
+        return { ...range, title: clip.title, cropX, follow: wide && (input.frameMode ?? "follow") === "follow" && clip.speakerX === undefined };
     });
     return { clips, warnings };
 }
@@ -61,7 +75,7 @@ export const clipParts = (input: MakeClipsInput, { startSec, endSec }: ClipRange
 export function clipRequest(input: MakeClipsInput, item: LocalMedia, clip: PlannedClip, sentences: readonly TranscriptSentence[], pauses?: readonly TimeRange[]): RenderRequest {
     const parts = clipParts(input, clip, pauses);
     return renderRequestSchema.parse({
-        kind: "render", title: clip.title, aspectRatio: input.aspectRatio ?? "9:16", frameMode: input.frameMode ?? "fill", resolution: input.resolution ?? "1080p",
+        kind: "render", title: clip.title, aspectRatio: input.aspectRatio ?? "9:16", frameMode: input.frameMode === "fit" ? "fit" : "fill", resolution: input.resolution ?? "1080p",
         clips: parts.map((part) => ({ assetId: item.id, ...part })),
         ...(input.captions === false ? {} : { captions: clipCaptions(sentences, clip, parts).slice(0, RENDER_LIMITS.captions), captionStyle: input.captionStyle ?? (input.captionLook ? CAPTION_LOOKS[input.captionLook] : DEFAULT_STYLE) }),
     });

@@ -4,6 +4,7 @@ import {
     Quality, StreamTarget, VideoSample, VideoSampleSink, type StreamTargetChunk, type Target,
 } from "mediabunny";
 import { drawCaptions, drawWatermark } from "./captions";
+import { createBackdrop, cropAround, framingAt, type FramingPart } from "./framing";
 import { overlayOpacity, overlayRect, overlaySampleTimes, type RenderOverlay } from "./overlays";
 import { fitRect, layersAt, segmentSampleTimestamps, type RenderSchedule } from "./schedule";
 import { RENDER_AUDIO_BITRATE } from "./support";
@@ -18,6 +19,8 @@ export type RenderWorkerStartMessage = {
     videoCodec?: string;
     /** What part of a picture wider than the frame "fill" keeps: 0 its left edge, 1 its right. Left out: the middle. */
     cropX?: number;
+    /** What the frame shows of the clips' video over its own time, instead of `frameMode` and `cropX`. */
+    framing?: readonly FramingPart[];
     /** The file's `comment` tag. Left out: AI_GENERATED_TAG. Null: none (a video without any AI-generated media). */
     comment?: string | null;
     /**
@@ -186,7 +189,7 @@ function streamTarget(chunkSize: number): StreamTarget {
     return new StreamTarget(writable, { chunked: true, chunkSize });
 }
 
-async function runRender({ schedule, request, overlays = [], videoCodec, cropX, comment = AI_GENERATED_TAG, output: outputMode, audio }: RenderWorkerStartMessage): Promise<void> {
+async function runRender({ schedule, request, overlays = [], videoCodec, cropX, framing, comment = AI_GENERATED_TAG, output: outputMode, audio }: RenderWorkerStartMessage): Promise<void> {
     const { width, height, fps, totalFrames, durationSec, segments } = schedule;
 
     const canvas = new OffscreenCanvas(width, height);
@@ -218,6 +221,7 @@ async function runRender({ schedule, request, overlays = [], videoCodec, cropX, 
     output.addVideoTrack(videoSource, { frameRate: fps });
     output.addAudioTrack(audioSource);
 
+    const backdrop = framing?.some(({ whole }) => whole) ? createBackdrop({ width, height }) : undefined;
     const activeSegments = new Map<number, ActiveSegment>();
     const activeOverlays = new Map<number, ActiveSegment>();
     const left = new Float32Array(audio.leftBuffer);
@@ -270,7 +274,11 @@ async function runRender({ schedule, request, overlays = [], videoCodec, cropX, 
                 } else {
                     const sample = await nextVideoSample(active);
                     if (sample) {
-                        const rect = fitRect(sample.displayWidth, sample.displayHeight, width, height, layer.zoomScale, request.frameMode ?? "fit", cropX);
+                        const picture = { width: sample.displayWidth, height: sample.displayHeight };
+                        const at = framing && framingAt(framing, layer.segment.trimStartSec + layer.localTimeSec);
+                        if (at?.whole) backdrop?.(ctx, picture, (context, x, y, wide, high) => sample.draw(context, x, y, wide, high));
+                        const mode = at ? at.whole ? "fit" : "fill" : request.frameMode ?? "fit";
+                        const rect = fitRect(picture.width, picture.height, width, height, layer.zoomScale, mode, at ? cropAround(at.x, picture, width / height) : cropX);
                         sample.draw(ctx, rect.x, rect.y, rect.width, rect.height);
                     }
                 }

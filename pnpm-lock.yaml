@@ -958,9 +958,15 @@ importers:
 
   packages/transcribe:
     dependencies:
+      '@fantasmai/story-render':
+        specifier: workspace:*
+        version: link:../story-render
       '@huggingface/transformers':
         specifier: 4.3.2
         version: 4.3.2
+      '@mediapipe/tasks-vision':
+        specifier: 0.10.17
+        version: 0.10.17
       mediabunny:
         specifier: 1.66.5
         version: 1.66.5

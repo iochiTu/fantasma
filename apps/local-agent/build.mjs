@@ -10,10 +10,10 @@ import pageConfig from "./host/vite.config.mjs";
 
 export async function buildLocalAgent() {
     await buildPage(pageConfig);
-    // The speech page goes in as text, but for its 14 MB runtime (src/speech.ts downloads that when it is first needed).
-    const { files, runtimeWasm } = await buildSpeechPage();
+    // The speech page goes in as text, but for its two runtimes, 14 and 9 MB (src/speech.ts downloads each when it is first needed).
+    const { files, downloads } = await buildSpeechPage();
     await writeFile(fileURLToPath(new URL("./dist/host/speech.json", import.meta.url)), JSON.stringify({
-        headers: SPEECH_HEADERS, runtimeWasm,
+        headers: SPEECH_HEADERS, downloads,
         files: Object.fromEntries(Object.entries(files).filter(([name]) => !name.endsWith(".wasm")).map(([name, body]) => [name, { type: speechFileType(name), body: body.toString("utf8") }])),
     }));
     const outfile = fileURLToPath(new URL("./dist/fantasmai-local.mjs", import.meta.url));
