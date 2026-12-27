@@ -16,7 +16,7 @@ import { findFreeVideos } from "./free-videos";
 import type { FramingPart, HookTitle, RenderOverlay } from "@fantasmai/story-render";
 import type { LocalJob, LocalJobs } from "./jobs";
 import { UserError, describe, type Library, type LocalMedia } from "./library";
-import { clipFraming, clipHookTitle, clipParts, clipRequest, makeClipsInput, planClips, secondsWhole } from "./make-clips";
+import { clipFraming, clipHookTitle, clipParts, clipRequest, makeClipsInput, planClips, secondsShown } from "./make-clips";
 import { localRenderInput, planAttribution, planLocalRender, planMediaIds, storyEndInput, withStoryEnds } from "./plan";
 import { findFaces, transcribeMedia, type SpeechPage } from "./speech";
 import { parseSubtitles } from "./subtitles";
@@ -372,7 +372,7 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
             return followed(job, wait, { plannedDurationSec: plan.durationSec, ...(plan.warnings.length ? { warnings: plan.warnings } : {}) });
         });
 
-    tool("make_clips", "Turn a long video into clips", "Makes short captioned videos out of the best moments of ONE long local video (a talk, podcast, interview, stream or lesson), each saved as its own MP4 on this computer. First transcribe_media, then read_transcript and choose the moments yourself: each opens with a hook, holds one complete thought and ends on its payoff, usually 20-60 s. Cuts land on whole sentences, a wide picture is cropped to 9:16 around whoever speaks (found by their face, on this computer), the words appear on screen as they are said, and the title is shown as it starts, away from the faces. Free, and nothing is uploaded. Returns one job; its result lists every clip (noFaceSec: for how long no face was found, so the whole picture is shown). To join parts of several videos, or add music or graphics, use render_local_video.",
+    tool("make_clips", "Turn a long video into clips", "Makes short captioned videos out of the best moments of ONE long local video (a talk, podcast, interview, stream or lesson), each saved as its own MP4 on this computer. First transcribe_media, then read_transcript and choose the moments yourself: each opens with a hook, holds one complete thought and ends on its payoff, usually 20-60 s. Cuts land on whole sentences, a wide picture is cropped to 9:16 around whoever speaks (found by their face, on this computer) or shows both people of a quick exchange, the words appear on screen as they are said, and the title is shown as it starts, away from the faces. Free, and nothing is uploaded. Returns one job; its result lists every clip (noFaceSec: for how long no face was found, so the whole picture is shown; bothPeopleSec: for how long two people share the frame). To join parts of several videos, or add music or graphics, use render_local_video.",
         { ...makeClipsInput, waitSeconds }, writes, async ({ waitSeconds: wait, ...input }) => {
             const item = await library.get(input.media), text = await library.get(input.transcript);
             if (text.kind !== "subtitles") throw new UserError(`"${text.name}" isn't a transcript. Call transcribe_media with the video first.`);
@@ -394,8 +394,8 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
                         const faces = clip.follow ? await findFaces({ speech, folder: library.speech, item, job: { startSec: clip.startSec, endSec: clip.endSec }, signal, onProgress: progress(listened, looked) }) : null;
                         const framing = clipFraming(input, clip, faces), played = clipParts(input, clip, quiet);
                         const result = await render(clipRequest(input, item, clip, better?.sentences ?? sentences, quiet), [item], { title: clip.title, ai, used: [item], cropX: clip.cropX, framing, captionBottom: CLIP_CAPTION_BOTTOM, hookTitle: clipHookTitle(input, clip, faces) })(signal, progress(looked, 1));
-                        const pausesRemovedSec = tenths(clip.endSec - clip.startSec - partsSeconds(played)), noFaceSec = faces && framing ? tenths(secondsWhole(framing, played)) : 0;
-                        made.push({ title: clip.title, startSec: clip.startSec, endSec: clip.endSec, ...(pausesRemovedSec ? { pausesRemovedSec } : {}), ...(noFaceSec ? { noFaceSec } : {}), ...result });
+                        const pausesRemovedSec = tenths(clip.endSec - clip.startSec - partsSeconds(played)), shownSec = (what: "whole" | "split") => (faces && framing ? tenths(secondsShown(what, framing, played)) : 0), noFaceSec = shownSec("whole"), bothPeopleSec = shownSec("split");
+                        made.push({ title: clip.title, startSec: clip.startSec, endSec: clip.endSec, ...(pausesRemovedSec ? { pausesRemovedSec } : {}), ...(noFaceSec ? { noFaceSec } : {}), ...(bothPeopleSec ? { bothPeopleSec } : {}), ...result });
                     } catch (error) {
                         if (signal.aborted || !made.length) throw error;
                         // The clips already made are kept and named.

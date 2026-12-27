@@ -3027,10 +3027,26 @@
         "fit": "Barras pretas"
       },
       "followHint": "Mantém na imagem quem está falando. Cenas sem rosto aparecem inteiras. Os rostos são procurados neste computador e nada é enviado.",
+      "twoPeople": "Quando há duas pessoas na imagem",
+      "bothPeople": {
+        "turns": "Mostrar as duas enquanto se revezam",
+        "always": "Sempre mostrar as duas",
+        "never": "Mostrar só quem fala"
+      },
       "following": "Procurando quem fala: {{percent}}",
       "followFailed": "Não foi possível procurar quem fala. Verifique sua conexão com a internet e tente de novo, ou escolha outro enquadramento.",
       "part": "Enquadramento de {{from}} a {{to}}",
-      "wholeHere": "Mostrar a imagem inteira aqui",
+      "inPart": {
+        "speaker": "Quem está falando",
+        "both": "As duas pessoas, metade cada",
+        "whole": "A imagem inteira"
+      },
+      "cropOf": {
+        "upper": "Pessoa de cima",
+        "lower": "Pessoa de baixo",
+        "left": "Pessoa da esquerda",
+        "right": "Pessoa da direita"
+      },
       "followAgain": "Desfazer minhas mudanças no enquadramento",
       "position": "Posição no clipe",
       "play": "Reproduzir",

@@ -204,12 +204,18 @@ first: silences over half a second become 0.3 s. Not built: undoing single cuts,
 **Built next (2026-12-26):** speaker framing, in the web app and in `make_clips`, on by default. It uses only BlazeFace, the small face detector (0.23 MB, plus a 9.5 MB runtime), not the Face Landmarker planned
 under "Framing": the landmarker lost faces seen from the side, which is how people in a conversation sit. Who speaks is told from how much the picture around each mouth changes, which works from the side too; about
 0.1 for a listener and 0.15 to 0.5 for a speaker. Tried on two openly licensed interviews (854×480): a face in every look of 4 minutes, and the right person in all two-person shots of about 7 minutes but two (one
-listener laughing, one with both talking). It takes about 13 s for 60 s of video on an Apple M2 Pro. The user can move the crop or show the whole picture for each part, and looking again keeps that. Not built: a
-split view with two people one above the other. Not tried yet: 1080p and 4K sources, screen recordings with a corner camera, Safari, and Windows.
+listener laughing, one with both talking). It takes about 13 s for 60 s of video on an Apple M2 Pro. The user can move the crop or show the whole picture for each part, and looking again keeps that. The
+split view with two people came later, below. Not tried yet: 1080p and 4K sources, screen recordings with a corner camera, Safari, and Windows.
 
 **Built next (2026-12-27):** the one button, "Make my clips", in the web app only. It listens, finds the moments, optionally hears the clips again with the accurate model, and makes them, one step after another, with one Stop.
 The most it can cost is shown before it starts (a clip's longest length times their number, never more than the whole video), and it makes the strongest clips the credits cover. Everything can still be changed afterwards.
 The `auto_clip` tool isn't built: with the local agent the assistant itself picks the moments, so `transcribe_media`, `read_transcript` and `make_clips` stay three calls. Not tried yet: a real text model, videos over an hour, Safari, and Windows.
+
+**Built next (2026-12-27):** the split view for two people, in the web app and in `make_clips` (`twoPeople`). By default two people share the frame only while they take turns quickly (at least two turns in a row, each under 6 s); a longer
+answer keeps the one-person crop. "Always" does it in every shot of two people who don't fit in one narrow frame, "never" in none. Each half is centered on its person, goes no nearer than the one-person crop does, and stops at the middle
+between them, so in a call neither half shows the other one's picture. Captions and the title move between the two, since both of their other places cover a face. Turns are heard at half the cost that moves the camera: on 6 minutes of the
+test interview, false turns appear only at 0.2 and below. Tried on that interview (26 shots of two people, all placed well) and on a call put together from it, since one man speaks through each of its wide shots.
+Not built: three or more people at once, and a person beside a screen. Not tried yet: a real call, Safari, and Windows.
 
 ## Part 0 result
 

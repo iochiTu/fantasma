@@ -1,6 +1,6 @@
 import { browserRenderStartResponseSchema, renderRequestSchema, renderSize, type AspectRatio, type CaptionStyle, type RenderResolution } from "@fantasmai/contracts";
 import { WHOLE_PICTURE, mediaInfo, type HookTitle } from "@fantasmai/story-render";
-import { CLIP_CAPTION_BOTTOM, clipCaptions, clipName, framingCovers, keptParts, partsSeconds, type ClipRange, type Framing } from "@fantasmai/transcribe";
+import { CLIP_CAPTION_BOTTOM, clipCaptions, clipName, framingCovers, keptParts, partsSeconds, shownParts, type ClipRange, type Framing, type TwoPeople } from "@fantasmai/transcribe";
 import { t } from "@workbench/lib/i18n";
 import { useSyncExternalStore } from "react";
 import { cloudJson } from "../api";
@@ -16,6 +16,7 @@ import { findSpeaker, hookTitlePlace, type FramingChoice, type HookTitleChoice }
 export type ExportOptions = {
     aspectRatio: AspectRatio;
     framing: FramingChoice;
+    twoPeople: TwoPeople;
     resolution: RenderResolution;
     /** Null: no captions. */
     captionStyle: CaptionStyle | null;
@@ -140,7 +141,7 @@ async function exportClip(transcript: Transcript, clip: Clip, file: Blob, option
     }
     try {
         const result = await renderInBrowser(request, {
-            signal, cropX: clip.cropX, framing: options.framing === "whole" ? WHOLE_PICTURE : speaker?.parts, captionBottom: CLIP_CAPTION_BOTTOM, hookTitle, ...(options.hasAiMedia ? {} : { comment: null }),
+            signal, cropX: clip.cropX, framing: options.framing === "whole" ? WHOLE_PICTURE : speaker && shownParts(speaker, options.twoPeople), captionBottom: CLIP_CAPTION_BOTTOM, hookTitle, ...(options.hasAiMedia ? {} : { comment: null }),
             files: { open: async () => file, describe: () => ({ kind: "video" }) },
             onProgress: ({ progress }) => { if (current) set({ ...current, progress: before + progress * (1 - before) }); },
         });

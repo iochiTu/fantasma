@@ -1,5 +1,5 @@
 import type { HookTitlePlace } from "@fantasmai/story-render/title";
-import { faceModelUrl, followSpeaker, framingCovers, keepChanges, titlePlace, type Framing } from "@fantasmai/transcribe";
+import { faceModelUrl, findPairs, followSpeaker, framingCovers, keepChanges, titlePlace, type Framing } from "@fantasmai/transcribe";
 import { findFaces } from "@fantasmai/transcribe/frame";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { patchClips, type Clip } from "../transcripts/store";
@@ -51,7 +51,7 @@ export async function findSpeaker(transcriptId: string, clip: Clip, file: Blob, 
                     onProgress?.(event.progress);
                 },
             });
-            const kept = keepChanges({ startSec, endSec, parts: followSpeaker(found, { startSec, endSec }, frameAspect) }, clip.framing);
+            const range = { startSec, endSec }, kept = keepChanges({ ...range, parts: followSpeaker(found, range, frameAspect), pairs: findPairs(found, range) }, clip.framing);
             const framing: Framing = { ...kept, titlePlace: titlePlace(found, startSec, frameAspect, kept.parts) };
             await patchClips(transcriptId, (all) => all.map((item) => (item.id === clip.id ? { ...item, framing } : item)));
             return framing;

@@ -18,7 +18,7 @@ import { servedFile } from "../src/content-server";
 import { downloadFile } from "../src/download";
 import { categoryQueries, readCommons } from "../src/free-videos";
 import { LocalJobs } from "../src/jobs";
-import { clipFraming, clipHookTitle, clipRequest, makeClipsSchema, planClips, secondsWhole } from "../src/make-clips";
+import { clipFraming, clipHookTitle, clipRequest, makeClipsSchema, planClips, secondsShown } from "../src/make-clips";
 import { Library, safeName, type LocalMedia } from "../src/library";
 import { localRenderSchema, planAttribution, planLocalRender, withStoryEnds, type LocalRenderInput } from "../src/plan";
 import { createLocalServer } from "../src/server";
@@ -385,8 +385,14 @@ test("a clip follows the speaker unless the agent says where to look", () => {
     const { input, clip } = plan({}), looks = Array.from({ length: 60 }, (_, index) => ({ atSec: 10 + index / 6, faces: index < 36 ? [{ x: 0.3, y: 0.4, height: 0.3, talk: 0.2 }] : [] }));
     const framing = clipFraming(input, clip, { width: 1920, height: 1080, cuts: [16], looks })!;
     assert.deepEqual(framing.map(({ startSec, whole }) => [startSec, Boolean(whole)]), [[10, false], [16, true]]);
-    assert.equal(secondsWhole(framing, [clip]), 4);
-    assert.equal(secondsWhole(framing, [{ startSec: 10, endSec: 12 }, { startSec: 15, endSec: 17 }, { startSec: 19, endSec: 20 }]), 2, "only what is played counts");
+    assert.equal(secondsShown("whole", framing, [clip]), 4);
+    assert.equal(secondsShown("whole", framing, [{ startSec: 10, endSec: 12 }, { startSec: 15, endSec: 17 }, { startSec: 19, endSec: 20 }]), 2, "only what is played counts");
+
+    // Two people in a wide shot: a quick exchange for six seconds, then one of them alone.
+    const wide = { width: 1920, height: 1080, cuts: [], looks: Array.from({ length: 180 }, (_, index) => { const first = index >= 36 || index % 18 < 9; return { atSec: 10 + index / 6, faces: [{ x: 0.2, y: 0.3, height: 0.15, talk: first ? 0.3 : 0 }, { x: 0.8, y: 0.3, height: 0.15, talk: first ? 0 : 0.3 }] }; }) };
+    const two = (change: object) => { const { input, clip } = plan({ ...change, clips: [{ startSec: 10, endSec: 40, title: "Talk" }] }); return secondsShown("split", clipFraming(input, clip, wide)!, [clip]); };
+    assert.ok(two({}) > 3 && two({}) < 9, `both for ${two({})} s`);
+    assert.deepEqual([two({ twoPeople: "always" }), two({ twoPeople: "never" })], [30, 0]);
     const modes = (frameMode: string) => { const { input, clip } = plan({ frameMode }); return [clipRequest(input, talk, clip, []).frameMode, clipFraming(input, clip, null)?.[0]?.whole]; };
     assert.deepEqual([modes("fill"), modes("blur"), modes("fit")], [["fill", undefined], ["fill", true], ["fit", undefined]]);
 });

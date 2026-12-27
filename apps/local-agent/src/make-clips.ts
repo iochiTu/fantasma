@@ -1,7 +1,7 @@
 import { CAPTION_LOOKS, aspectRatioSchema, captionStyleSchema, renderRequestSchema, renderSize, RENDER_LIMITS, RENDER_RESOLUTIONS, type RenderRequest } from "@fantasmai/contracts";
 import { WHOLE_PICTURE, cropAround, type FramingPart } from "@fantasmai/story-render/framing";
 import { HOOK_TITLE_SEC, type HookTitle } from "@fantasmai/story-render/title";
-import { MAX_CLIP_SEC, clipCaptions, followSpeaker, keptParts, sentenceRange, sentencesInside, titlePlace, type ClipRange, type FacesResult, type TimeRange, type TranscriptSentence } from "@fantasmai/transcribe";
+import { MAX_CLIP_SEC, TWO_PEOPLE, clipCaptions, findPairs, followSpeaker, keptParts, sentenceRange, sentencesInside, shownParts, titlePlace, type ClipRange, type FacesResult, type TimeRange, type TranscriptSentence } from "@fantasmai/transcribe";
 import { z } from "zod";
 import { UserError, type LocalMedia } from "./library";
 import { captionLook } from "./plan";
@@ -19,6 +19,7 @@ export const makeClipsInput = {
     hasAiMedia: z.boolean().describe("true if the video's pictures or sound were made by AI. The files are then labelled as AI-generated."),
     aspectRatio: aspectRatioSchema.optional().describe("Default 9:16 (TikTok, Reels, Shorts)."),
     frameMode: z.enum(["follow", "fill", "blur", "fit"]).optional().describe("How a wide picture fits. \"follow\" (default) finds the faces and crops around whoever speaks, moving with them and at every cut; shots without a face are shown whole. \"fill\" is one still crop at speakerX (default the middle). \"blur\" shows all of it on a blurred copy of itself, good for screens and slides. \"fit\" shows all of it with black bars."),
+    twoPeople: z.enum(TWO_PEOPLE).optional().describe("With frameMode \"follow\", when two people sit too far apart for one crop: \"turns\" (default) gives each half of the frame while they take turns quickly, and the speaker all of it during a longer answer. \"always\" shows both in every shot that has the two of them, good for reactions. \"never\" shows only whoever speaks. In a tall frame they are one above the other, with the captions and the title between them; else side by side."),
     resolution: z.enum(RENDER_RESOLUTIONS).optional().describe("Default 1080p."),
     captions: z.boolean().optional().describe("What is said, a few words at a time on screen. Default true."),
     captionLook: captionLook.describe("How captions look, if not the default: big popping words in the lower third, under the speaker's face. \"karaoke\", \"drama\" (spoken word highlighted) and \"minimal\" sit there too; \"viral\" is in the middle, over the face of someone who talks to the camera."),
@@ -39,14 +40,17 @@ const DEFAULT_STYLE = { ...CAPTION_LOOKS.viral, position: "bottom" } as const;
 
 const aspectOf = (input: MakeClipsInput) => { const { width, height } = renderSize(input.aspectRatio ?? "9:16", "1080p"); return width / height; };
 
-/** Where the frame is over a clip, unless it is one still crop. `faces`: what was found in it. */
-export const clipFraming = (input: MakeClipsInput, clip: ClipRange, faces: FacesResult | null): readonly FramingPart[] | undefined =>
-    (faces ? followSpeaker(faces, clip, aspectOf(input)) : input.frameMode === "blur" ? WHOLE_PICTURE : undefined);
+/** What the frame shows over a clip, unless it is one still crop. `faces`: what was found in it. */
+export function clipFraming(input: MakeClipsInput, clip: ClipRange, faces: FacesResult | null): readonly FramingPart[] | undefined {
+    if (!faces) return input.frameMode === "blur" ? WHOLE_PICTURE : undefined;
+    const { startSec, endSec } = clip;
+    return shownParts({ startSec, endSec, parts: followSpeaker(faces, clip, aspectOf(input)), pairs: findPairs(faces, clip) }, input.twoPeople ?? "turns");
+}
 
-/** How much of what a clip plays shows the whole picture, because no face was found there. */
-export function secondsWhole(framing: readonly FramingPart[], played: readonly ClipRange[]): number {
-    const whole = framing.map((part, index) => ({ whole: part.whole, startSec: part.startSec, endSec: framing[index + 1]?.startSec ?? Infinity })).filter((part) => part.whole);
-    return whole.reduce((sum, part) => sum + played.reduce((all, { startSec, endSec }) => all + Math.max(0, Math.min(endSec, part.endSec) - Math.max(startSec, part.startSec)), 0), 0);
+/** How much of what a clip plays shows the `whole` picture, because no face was found there, or two people (`split`). */
+export function secondsShown(what: "whole" | "split", framing: readonly FramingPart[], played: readonly ClipRange[]): number {
+    const parts = framing.map((part, index) => ({ shown: part[what], startSec: part.startSec, endSec: framing[index + 1]?.startSec ?? Infinity })).filter(({ shown }) => shown);
+    return parts.reduce((sum, part) => sum + played.reduce((all, { startSec, endSec }) => all + Math.max(0, Math.min(endSec, part.endSec) - Math.max(startSec, part.startSec)), 0), 0);
 }
 
 /** Where each clip really starts and ends, and what part of the picture it keeps. */
