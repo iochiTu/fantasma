@@ -93,6 +93,8 @@ export type ShortRenderRecord = {
 
 export const PUBLISH_PLATFORMS = ["tiktok", "youtube", "instagram", "x"] as const;
 export type PublishPlatform = (typeof PUBLISH_PLATFORMS)[number];
+/** Where a video of this shape is most at home. */
+export const defaultPlatform = (aspectRatio: AspectRatio): PublishPlatform => (aspectRatio === "16:9" ? "youtube" : aspectRatio === "1:1" ? "instagram" : "tiktok");
 
 export type ShortPublishDraft = {
     platform: PublishPlatform;

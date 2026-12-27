@@ -127,7 +127,7 @@ async function exportClip(transcript: Transcript, clip: Clip, file: Blob, option
         });
         const assetId = await saveFile(result.blob, {
             kind: "video", title, source: t("workbench:cloud.clipping.title"), width: result.width, height: result.height, durationSec: result.durationSec,
-            metadata: { transcriptId: transcript.id, clipId: clip.id, startSec: clip.startSec, endSec: clip.endSec, hasAiMedia: options.hasAiMedia },
+            metadata: { transcriptId: transcript.id, clipId: clip.id, startSec: clip.startSec, endSec: clip.endSec, parts, hasAiMedia: options.hasAiMedia },
         });
         if (holdId) await finishBrowserHold(holdId, result.durationSec);
         return assetId;

@@ -1,5 +1,6 @@
 import type { Framing, SpeechLanguage, SpeechQuality, TimeRange, TranscriptSentence } from "@fantasmai/transcribe";
 import { useEffect, useState } from "react";
+import type { ShortPublishDraft } from "../shorts/store";
 
 /** Also in local-data.ts, which removes another account's work. */
 export const TRANSCRIPTS_DATABASE = "fantasmai-transcripts";
@@ -24,6 +25,8 @@ export type Clip = {
     framing?: Framing;
     /** The finished video in the Library. Forgotten when the clip changes, since the video no longer shows it. */
     assetId?: string;
+    /** What the user (or the text model) wrote to post with it. The rest follows the clip and its video. */
+    post?: Partial<ShortPublishDraft>;
 };
 
 /** What was said in one file. Only the text is kept: the file stays where the user has it. */
