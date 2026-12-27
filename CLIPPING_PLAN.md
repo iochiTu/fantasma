@@ -114,9 +114,9 @@ Additions to the renderer that the web, the phone and the local agent share:
 
 | Addition | Part | Now |
 | --- | --- | --- |
-| Captions that carry their words' real times | 1 | Word times are estimated from the text's length |
+| Captions that carry their words' real times | 1 | Done (`words` on a caption) |
 | Crop that moves over time; split and blurred layouts | 2 | Center crop or black bars |
-| More than 60 pieces, for silence removal | 2 | `RENDER_LIMITS.clips` is 60 |
+| More than 60 pieces, for silence removal | 2 | `RENDER_LIMITS.clips` is 60: with more pauses, the longest go |
 | "AI-generated" tag only when AI media was used | 2 | Web renders always carry it, which is wrong for real footage |
 | Zoom, speed, transitions, color | 4 | Crossfade only |
 
@@ -193,7 +193,13 @@ option for phones. The hidden page for speech is isolated on its own, so several
 local agent has `make_clips`; both share `packages/transcribe/src/clips.ts`. As part 0 advised, the accurate model can hear just the chosen clips again. Measured on the 66-minute talk: 4% of sentences start more than 0.3 s
 late with the fast model and 13% end more than 0.3 s early, so a cut can lose a word; hearing a clip again corrects it, while moving cuts to quiet dips made them worse. Word times
 would fix it for every clip. Projects live in the browser or on the computer, not in the
-account (decision 2 is still open), so online agents and the phone can't reach them. Still to do in part 1: word times, projects in the account with their tools, search across transcripts, and the paid option for phones.
+account (decision 2 is still open), so online agents and the phone can't reach them. Still to do in part 1: projects in the account with their tools, search across transcripts, and the paid option for phones.
+
+**Built next (2026-12-26):** word times, and pauses taken out. Each word's start and end come from the same answer of the model as its sentences (Whisper's attention to the sound), so no model or
+download was added; it takes about 15% longer. Captions appear and light up with the voice. Whisper lets the word before a pause last until the next one (up to 2.2 s too long), so
+pauses are found in the sound's loudness instead, and words end there. Measured on computer voices whose word times are known: half of the words start within 0.03 to 0.08 s in English, Spanish,
+Portuguese and Chinese (0.18 s in Japanese), and the pauses found start and end within 0.06 s. Under music no pause is found, so nothing is cut there. "Remove long pauses" is one switch for all clips (`removePauses` in `make_clips`), off at
+first: silences over half a second become 0.3 s. Not built: undoing single cuts, and leaving out filler words, since Whisper often doesn't write them down.
 
 ## Part 0 result
 

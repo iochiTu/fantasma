@@ -7,7 +7,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { AGENT_GUIDE_TOPICS, CAPTION_LOOKS, agentGuide, agentPrompts, type CaptionCue } from "@fantasmai/contracts";
-import { toSrt } from "@fantasmai/transcribe";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -27,6 +26,7 @@ import { sniffMedia } from "../src/sniff";
 import { fetchSpeechFiles } from "../src/speech";
 import { parseSubtitles } from "../src/subtitles";
 import { localTools } from "../src/tools";
+import { readTranscript, saveTranscript } from "../src/transcripts";
 import { png, wav } from "./fixtures";
 
 async function library(t: TestContext) {
@@ -163,8 +163,8 @@ test("a transcript is read in parts and searched, and deleting it takes its text
     const lib = await Library.open(home, async () => new Map());
     const sentences = Array.from({ length: 450 }, (_, index) => ({ text: index === 420 ? "Our price doubled." : `Sentence ${index}.`, startSec: index * 2, endSec: index * 2 + 2 }));
     await mkdir(lib.transcripts, { recursive: true });
-    await writeFile(join(lib.transcripts, "talk.srt"), toSrt(sentences));
-    await writeFile(join(lib.transcripts, "talk.txt"), "talk");
+    await saveTranscript(join(lib.transcripts, "talk.srt"), { sentences, pauses: [] });
+    assert.deepEqual((await readdir(lib.transcripts)).sort(), ["talk.json", "talk.srt", "talk.txt"]);
     const { added: [item] } = await lib.add([join(lib.transcripts, "talk.srt")], { owned: true });
     const read = localTools({ library: lib, jobs: new LocalJobs(), cloud: null, page: "", speech }).find(({ name }) => name === "read_transcript")!;
     type Part = { lines: { text: string; startSec: number }[]; nextFromSec?: number };
@@ -361,4 +361,35 @@ test("clips land on whole sentences, crop around the speaker and carry their own
     assert.equal(planClips({ ...input, exactTimes: true }, talk, sentences).clips[0]!.startSec, 4.6);
     assert.throws(() => planClips({ ...input, clips: [{ startSec: 70, endSec: 80, title: "x" }] }, talk, sentences), /60 s long/);
     assert.throws(() => planClips(input, item("s", "audio"), sentences), /isn't a video/);
+});
+
+test("a clip without its pauses plays the parts between them, with captions in step", () => {
+    const talk = item("talk", "video", { durationSec: 60, width: 1920, height: 1080 });
+    const sentences = [{ text: "Hello there.", startSec: 1, endSec: 2, words: [{ at: 0, startSec: 1, endSec: 1.5 }, { at: 6, startSec: 1.5, endSec: 2 }] }, { text: "Cheap prices.", startSec: 5, endSec: 6, words: [{ at: 0, startSec: 5, endSec: 5.5 }, { at: 6, startSec: 5.5, endSec: 6 }] }];
+    const input = makeClipsSchema.parse({ media: "talk", transcript: "srt", hasAiMedia: false, removePauses: true, clips: [{ startSec: 1, endSec: 6, title: "Prices" }] });
+    const { clips: [clip] } = planClips(input, talk, sentences), pauses = [{ startSec: 2, endSec: 5 }];
+    const request = clipRequest(input, talk, clip!, sentences, pauses);
+    assert.deepEqual(request.clips.map(({ assetId, startSec, endSec }) => [assetId, startSec, endSec]), [["talk", clip!.startSec, 2.18], ["talk", 4.88, clip!.endSec]]);
+    const [first, second] = request.captions!;
+    assert.ok(Math.abs(second!.startSec - first!.startSec - 1.3) < 0.011, "three seconds of pause became 0.3");
+    assert.equal(second!.words![1]!.startSec, Math.round((second!.startSec + 0.5) * 100) / 100);
+    for (const whole of [clipRequest(input, talk, clip!, sentences), clipRequest({ ...input, removePauses: false }, talk, clip!, sentences, pauses)]) assert.equal(whole.clips.length, 1);
+});
+
+test("a transcript keeps its words' times when its subtitle file is corrected", async (t) => {
+    const home = await mkdtemp(join(tmpdir(), "fantasmai-words-"));
+    t.after(() => rm(home, { recursive: true, force: true }));
+    const path = join(home, "talk.srt"), srt = item("srt", "subtitles", { path, owned: true }), word = (at: number, startSec: number) => ({ at, startSec, endSec: startSec + 0.5 });
+    const sentences = [{ text: "The prize doubled.", startSec: 1, endSec: 2.5, words: [word(0, 1), word(4, 1.5), word(10, 2)] }, { text: "Nobody left.", startSec: 4, endSec: 5, words: [word(0, 4), word(7, 4.5)] }];
+    await saveTranscript(path, { sentences, pauses: [{ startSec: 2.5, endSec: 4 }] });
+    assert.deepEqual(await readTranscript(srt), { sentences, pauses: [{ startSec: 2.5, endSec: 4 }] });
+    const file = await readFile(path, "utf8");
+    await writeFile(path, file.replace("The prize", "Our price").replace("00:00:05,000", "00:00:06,000"));
+    const corrected = await readTranscript(srt);
+    assert.deepEqual([corrected.sentences[0]!.text, corrected.sentences[0]!.words!.map(({ startSec }) => startSec)], ["Our price doubled.", [1, 1.5, 2]]);
+    assert.equal(corrected.sentences[1]!.words, undefined, "its time was changed by hand");
+    // A subtitle file from elsewhere, or a damaged note, is only a subtitle file.
+    assert.equal((await readTranscript({ ...srt, owned: undefined })).pauses, undefined);
+    await writeFile(join(home, "talk.json"), "{");
+    assert.equal((await readTranscript(srt)).pauses, undefined);
 });

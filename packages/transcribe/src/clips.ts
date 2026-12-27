@@ -1,4 +1,5 @@
-import { shortClock, type TranscriptSentence } from "./transcript";
+import type { TimeRange } from "./pauses";
+import { shortClock, wordPlaces, type TranscriptSentence } from "./transcript";
 
 /** Finding short clips in a long transcript, and captioning them. Pure: the web app and the local agent share it. */
 
@@ -8,7 +9,7 @@ export type ClipLength = keyof typeof CLIP_LENGTHS;
 /** Longest clip that can be made, by hand or by an agent: the renderer's limit. */
 export const MAX_CLIP_SEC = 300;
 
-export type ClipRange = { startSec: number; endSec: number };
+export type ClipRange = TimeRange;
 /** A part worth its own clip. `score` (0-100) is the model's guess, not a promise. */
 export type Moment = ClipRange & { title: string; reason: string; score: number };
 /** A moment as the model names it: the first and last sentence, counted from 0. */
@@ -96,8 +97,6 @@ export function sentencesInside(sentences: readonly TranscriptSentence[], { star
 const AROUND_SEC = 1.5;
 export const hearAround = ({ startSec, endSec }: ClipRange, durationSec = Infinity): ClipRange => ({ startSec: round(Math.max(0, startSec - AROUND_SEC)), endSec: round(Math.min(durationSec, endSec + AROUND_SEC)) });
 
-/** The words of a text, or its characters where words aren't spaced, with where each starts. */
-const tokens = (text: string) => [...text.toLowerCase().matchAll(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[\p{L}\p{N}'’]+/gu)].map((match) => ({ word: match[0], at: match.index }));
 const alike = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a)));
 
 /** How many of the first words of `next` a text ends with (`end`), or how many of the last words of `next` it starts with. */
@@ -111,9 +110,13 @@ function shared(text: readonly string[], next: readonly string[], end: boolean):
 }
 
 /** Cuts a sentence in two before one of its characters. */
-function splitAt(sentence: TranscriptSentence, at: number): TranscriptSentence[] {
-    const middle = round(sentence.startSec + (sentence.endSec - sentence.startSec) * (at / sentence.text.length));
-    return [{ text: sentence.text.slice(0, at).trim(), startSec: sentence.startSec, endSec: middle }, { text: sentence.text.slice(at).trim(), startSec: middle, endSec: sentence.endSec }];
+function splitAt({ text, startSec, endSec, words = [] }: TranscriptSentence, at: number): TranscriptSentence[] {
+    const before = words.filter((word) => word.at < at), after = words.filter((word) => word.at >= at);
+    const middle = round(startSec + (endSec - startSec) * (at / text.length)), from = at + text.slice(at).search(/\S|$/);
+    return [
+        { text: text.slice(0, at).trim(), startSec, endSec: before.at(-1)?.endSec ?? middle, ...(before.length ? { words: before } : {}) },
+        { text: text.slice(at).trim(), startSec: after[0]?.startSec ?? middle, endSec, ...(after.length ? { words: after.map((word) => ({ ...word, at: word.at - from })) } : {}) },
+    ];
 }
 
 /**
@@ -121,13 +124,13 @@ function splitAt(sentence: TranscriptSentence, at: number): TranscriptSentence[]
  * `known` is the transcript so far, which tells the neighbours' words from the clip's when the model runs them together.
  */
 export function heardInside(all: readonly TranscriptSentence[], range: ClipRange, known: readonly TranscriptSentence[], durationSec = Infinity): { sentences: TranscriptSentence[]; range: ClipRange } | null {
-    const heard = [...all], place = sentencesInside(known, range), words = (sentence?: TranscriptSentence) => tokens(sentence?.text ?? "").map(({ word }) => word);
+    const heard = [...all], place = sentencesInside(known, range), words = (sentence?: TranscriptSentence) => wordPlaces(sentence?.text ?? "").map(({ word }) => word);
     let least = 0, most = Infinity;
     if (place) {
-        const last = heard.findIndex(({ endSec }) => endSec > range.endSec), ending = tokens(heard[last]?.text ?? "");
+        const last = heard.findIndex(({ endSec }) => endSec > range.endSec), ending = wordPlaces(heard[last]?.text ?? "");
         const after = shared(ending.map(({ word }) => word), words(known[place.to + 1]), true);
         if (after) heard.splice(most = last, 1, ...splitAt(heard[last]!, ending.at(-after)!.at));
-        const later = heard.findIndex(({ startSec }) => startSec >= range.startSec), first = (later < 0 ? heard.length : later) - 1, opening = tokens(heard[first]?.text ?? "");
+        const later = heard.findIndex(({ startSec }) => startSec >= range.startSec), first = (later < 0 ? heard.length : later) - 1, opening = wordPlaces(heard[first]?.text ?? "");
         const before = shared(opening.map(({ word }) => word), words(known[place.from - 1]), false);
         if (before) {
             heard.splice(first, 1, ...splitAt(heard[first]!, opening[before]!.at));
@@ -213,23 +216,69 @@ export function captionLines(text: string): string[] {
     return lines.map((part) => part.trim()).filter(Boolean);
 }
 
-/** What is said between two times, as captions in the clip's own time. Times inside a sentence follow its letters. */
-export function clipCaptions(sentences: readonly TranscriptSentence[], { startSec, endSec }: ClipRange): TranscriptSentence[] {
-    const cues: TranscriptSentence[] = [];
+/** Shorter pauses are the rhythm of speech, and stay. */
+const LONG_PAUSE_SEC = 0.5;
+/** What is left of a longer one, after the last word and before the next, so speech still breathes. */
+const PAUSE_AFTER_SEC = 0.18;
+const PAUSE_BEFORE_SEC = 0.12;
+/** Most parts one clip can be joined from: the renderer's limit. */
+const MAX_PARTS = 60;
+
+/** The parts of a clip that stay when its long pauses are taken out. With too many pauses for one video, the longest go. */
+export function keptParts({ startSec, endSec }: ClipRange, pauses: readonly TimeRange[]): ClipRange[] {
+    const cuts = pauses.filter((pause) => pause.startSec > startSec && pause.endSec < endSec && pause.endSec - pause.startSec >= LONG_PAUSE_SEC)
+        .sort((a, b) => (b.endSec - b.startSec) - (a.endSec - a.startSec)).slice(0, MAX_PARTS - 1).sort((a, b) => a.startSec - b.startSec);
+    const starts = [startSec, ...cuts.map((pause) => round(pause.endSec - PAUSE_BEFORE_SEC))], ends = [...cuts.map((pause) => round(pause.startSec + PAUSE_AFTER_SEC)), endSec];
+    return starts.map((from, index) => ({ startSec: from, endSec: ends[index]! }));
+}
+
+export const partsSeconds = (parts: readonly ClipRange[]) => round(parts.reduce((sum, { startSec, endSec }) => sum + endSec - startSec, 0));
+
+/** Where a moment of the long video is in the clip made of these parts. */
+export function clipTime(parts: readonly ClipRange[], sec: number): number {
+    let before = 0;
+    for (const { startSec, endSec } of parts) {
+        if (sec < endSec) return before + Math.max(0, sec - startSec);
+        before += endSec - startSec;
+    }
+    return before;
+}
+
+/** A caption stays until the next one when that is this near, so the screen doesn't flicker. */
+const HOLD_SEC = 0.8;
+const LINGER_SEC = 0.3;
+
+/**
+ * What is said in a clip, as captions in the clip's own time. `parts` is what stays of it (`keptParts`). Lines and their words come
+ * when they are said; in a transcript without word times, times inside a sentence follow its letters.
+ */
+export function clipCaptions(sentences: readonly TranscriptSentence[], { startSec, endSec }: ClipRange, parts: readonly ClipRange[] = [{ startSec, endSec }]): TranscriptSentence[] {
+    const cues: (TranscriptSentence & { heard: boolean })[] = [], time = (sec: number) => round(clipTime(parts, sec));
     for (const [index, sentence] of sentences.entries()) {
         if (sentence.endSec <= startSec || sentence.startSec >= endSec) continue;
-        const lines = captionLines(sentence.text), letters = lines.reduce((sum, line) => sum + line.length, 0);
+        const { text, words = [] } = sentence, lines = captionLines(text), letters = lines.reduce((sum, line) => sum + line.length, 0);
         const until = Math.min(sentence.endSec, sentences[index + 1]?.startSec ?? Infinity);
-        let at = sentence.startSec;
+        let at = sentence.startSec, place = 0;
         for (const line of lines) {
             const next = at + Math.max(0, until - sentence.startSec) * line.length / letters;
-            const from = Math.max(at, startSec), to = Math.min(next, endSec);
+            const found = text.indexOf(line, place), to = found + line.length;
+            const said = found < 0 ? [] : words.filter((word) => word.at >= found && word.at < to);
+            const from = said[0]?.startSec ?? at, end = said.at(-1)?.endSec ?? next;
+            const first = Math.max(from, startSec), last = Math.min(end, endSec);
             // Less than half of it is inside: those words belong to what comes before or after the clip.
-            if (to - from > 0.05 && to - from >= (next - at) / 2) cues.push({ text: line, startSec: round(from - startSec), endSec: round(to - startSec) });
+            if (last - first > 0.05 && last - first >= (end - from) / 2) cues.push({
+                text: line, startSec: time(first), endSec: time(last), heard: said.length > 0,
+                ...(said.length ? { words: said.map((word) => ({ at: word.at - found, startSec: time(word.startSec), endSec: time(word.endSec) })) } : {}),
+            });
             at = next;
+            if (found >= 0) place = to;
         }
     }
-    return cues;
+    const length = partsSeconds(parts);
+    return cues.map(({ heard, ...cue }, index) => {
+        const next = cues[index + 1]?.startSec ?? length;
+        return heard ? { ...cue, endSec: next - cue.endSec <= HOLD_SEC ? next : round(cue.endSec + LINGER_SEC) } : { ...cue, endSec: Math.min(cue.endSec, next) };
+    }).filter((cue) => cue.endSec - cue.startSec > 0.04);
 }
 
 /** Which part of a wide picture to keep (0 left edge, 1 right edge) so that what is at `x` of its width ends up in the middle, as far as the picture reaches. */

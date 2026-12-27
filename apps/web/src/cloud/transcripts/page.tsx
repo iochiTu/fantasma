@@ -1,5 +1,5 @@
 import { formatDate, formatDuration, formatNumber } from "@fantasmai/i18n";
-import { SPEECH_LANGUAGES, SPEECH_QUALITIES, modelBytes, shortClock, toPlainText, toSrt, type SpeechLanguage, type SpeechQuality, type TranscriptSentence } from "@fantasmai/transcribe";
+import { SPEECH_LANGUAGES, SPEECH_QUALITIES, modelBytes, retimed, shortClock, toPlainText, toSrt, type SpeechLanguage, type SpeechQuality, type TranscriptSentence } from "@fantasmai/transcribe";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
@@ -219,7 +219,7 @@ function Editor({ transcript }: { transcript: Transcript }) {
         const { sentences: before } = latest.current, next = text.trim();
         if (before[index]?.text === next) return;
         // An emptied sentence is removed.
-        const after = next ? before.map((sentence, at) => (at === index ? { ...sentence, text: next } : sentence)) : before.filter((_, at) => at !== index);
+        const after = next ? before.map((sentence, at) => (at === index ? retimed(sentence, next) : sentence)) : before.filter((_, at) => at !== index);
         void saveTranscript({ ...latest.current, sentences: after }).catch(problem);
     }, [problem]);
     const play = useCallback((sec: number) => {
@@ -254,7 +254,7 @@ function Editor({ transcript }: { transcript: Transcript }) {
             </div>
         </div>
         {transcript.stoppedAtSec ? <p className="text-xs text-muted-foreground">{t("cloud.transcripts.stoppedAt", { time: shortClock(transcript.stoppedAtSec) })}</p> : null}
-        <Player transcript={transcript} player={player} onTime={(sec) => setActive(sentences.findIndex(({ startSec, endSec }) => sec >= startSec && sec < endSec))} />
+        <Player transcript={transcript} player={player} onTime={(sec) => setActive(sentences.filter(({ startSec }) => sec >= startSec).length - 1)} />
         <ol className="flex flex-col rounded-xl border border-border bg-card py-2">
             {sentences.map((sentence, index) => <Row key={`${sentence.startSec}-${sentence.endSec}`} sentence={sentence} index={index} active={index === active} onPlay={play} onChange={change} />)}
         </ol>

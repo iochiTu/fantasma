@@ -202,6 +202,9 @@ test("speech becomes a transcript that captions a video", { skip: !process.env.S
     assert.ok(result.sentences > 0 && result.language);
     assert.match(await readFile(result.path, "utf8"), /^1\n00:00:\d\d,\d{3} --> /);
     assert.match(await readFile(result.textPath, "utf8"), /^\[0:\d\d\] /);
+    const times = JSON.parse(await readFile(result.path.replace(/\.srt$/, ".json"), "utf8")) as { sentences: { text: string; words?: { at: number; startSec: number }[] }[]; pauses: { startSec: number; endSec: number }[] };
+    for (const { text, words } of times.sentences) assert.ok(words?.length && words.every(({ at, startSec }, index) => at < text.length && (!index || startSec >= words[index - 1]!.startSec)), `words of "${text}"`);
+    assert.ok(times.pauses.every(({ startSec, endSec }) => endSec > startSec));
     const { lines } = (await call<{ lines: { text: string; startSec: number }[] }>("read_transcript", { transcript: result.transcript })).structuredContent!;
     assert.equal(lines.length, result.sentences);
     await writeFile(join(folder, "green.png"), png(720, 1280, [30, 160, 60]));
