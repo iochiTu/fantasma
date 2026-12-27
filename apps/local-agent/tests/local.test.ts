@@ -357,6 +357,8 @@ test("clips land on whole sentences, crop around the speaker and carry their own
     const request = clipRequest(input, talk, clips[0]!, sentences);
     assert.equal(request.aspectRatio, "9:16");
     assert.deepEqual(request.captions?.map(({ text }) => text), ["Cheap prices scare people.", "They think it is bad."]);
+    assert.equal(request.captionStyle?.position, "bottom", "under the speaker's face");
+    assert.equal(clipRequest({ ...input, captionLook: "viral" }, talk, clips[0]!, sentences).captionStyle?.position, "center", "a look the agent chose stays as it is");
     assert.ok(!clipRequest({ ...input, captions: false }, talk, clips[0]!, sentences).captions?.length);
     assert.equal(planClips({ ...input, exactTimes: true }, talk, sentences).clips[0]!.startSec, 4.6);
     assert.throws(() => planClips({ ...input, clips: [{ startSec: 70, endSec: 80, title: "x" }] }, talk, sentences), /60 s long/);

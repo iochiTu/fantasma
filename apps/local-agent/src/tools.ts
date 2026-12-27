@@ -4,7 +4,7 @@ import {
     AGENT_GUIDE_TOPICS, AI_GENERATED_TAG, BUILTIN_AUDIO_NOTES, BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, RENDER_LIMITS, RENDER_RESOLUTIONS, UPLOAD_VIDEO_MAX_BYTES, agentGuide, aspectRatioSchema, builtinAudioTrack, renderAssetIds, renderRequestSchema, renderSize, storyRenderPlan, storyRenderWarnings, storyShots, synthesizeBuiltinAudio,
     type AgentGuideMode, type CaptionCue, type RenderRequest,
 } from "@fantasmai/contracts";
-import { SPEECH_LANGUAGES, SPEECH_QUALITIES, hearAround, heardInside, isSpeechLanguage, modelBytes, partsSeconds, replacePauses, shortClock, toPlainText } from "@fantasmai/transcribe";
+import { CLIP_CAPTION_BOTTOM, SPEECH_LANGUAGES, SPEECH_QUALITIES, hearAround, heardInside, isSpeechLanguage, modelBytes, partsSeconds, replacePauses, shortClock, toPlainText } from "@fantasmai/transcribe";
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z, type ZodRawShape } from "zod";
 import { runInBrowser } from "./browser";
@@ -96,7 +96,7 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
         return item;
     };
 
-    const render = (request: RenderRequest, files: LocalMedia[], details: { title: string; ai: boolean; used: LocalMedia[]; overlays?: RenderOverlay[]; cropX?: number; framing?: readonly FramingPart[] }) =>
+    const render = (request: RenderRequest, files: LocalMedia[], details: { title: string; ai: boolean; used: LocalMedia[]; overlays?: RenderOverlay[]; cropX?: number; framing?: readonly FramingPart[]; captionBottom?: number }) =>
         async (signal: AbortSignal, onProgress: (progress: number) => void): Promise<Record<string, unknown>> => {
             // "music" and "voice" ids may repeat clips': each file is sent once.
             const unique = [...new Map(files.map((file) => [file.id, file])).values()];
@@ -104,7 +104,7 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
             try {
                 const done = await runInBrowser({
                     page, signal, outputPath: temporary, paths: new Map(unique.map((file) => [file.id, file.path])),
-                    job: { type: "render", request, overlays: details.overlays, cropX: details.cropX, framing: details.framing, files: unique.map((file) => ({ id: file.id, contentType: file.contentType, kind: file.kind as "video" | "image" | "audio" })), comment: details.ai ? AI_GENERATED_TAG : null },
+                    job: { type: "render", request, overlays: details.overlays, cropX: details.cropX, framing: details.framing, captionBottom: details.captionBottom, files: unique.map((file) => ({ id: file.id, contentType: file.contentType, kind: file.kind as "video" | "image" | "audio" })), comment: details.ai ? AI_GENERATED_TAG : null },
                     onEvent: (event) => { if (event.type === "progress") onProgress(event.progress); },
                 });
                 const path = await library.freePath(library.videos, details.title || "Fantasmai video", "mp4");
@@ -393,7 +393,7 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
                         if (better && !input.exactTimes) Object.assign(clip, better.range);
                         const faces = clip.follow ? await findFaces({ speech, folder: library.speech, item, job: { startSec: clip.startSec, endSec: clip.endSec }, signal, onProgress: progress(listened, looked) }) : null;
                         const framing = clipFraming(input, clip, faces), played = clipParts(input, clip, quiet);
-                        const result = await render(clipRequest(input, item, clip, better?.sentences ?? sentences, quiet), [item], { title: clip.title, ai, used: [item], cropX: clip.cropX, framing })(signal, progress(looked, 1));
+                        const result = await render(clipRequest(input, item, clip, better?.sentences ?? sentences, quiet), [item], { title: clip.title, ai, used: [item], cropX: clip.cropX, framing, captionBottom: CLIP_CAPTION_BOTTOM })(signal, progress(looked, 1));
                         const pausesRemovedSec = tenths(clip.endSec - clip.startSec - partsSeconds(played)), noFaceSec = faces && framing ? tenths(secondsWhole(framing, played)) : 0;
                         made.push({ title: clip.title, startSec: clip.startSec, endSec: clip.endSec, ...(pausesRemovedSec ? { pausesRemovedSec } : {}), ...(noFaceSec ? { noFaceSec } : {}), ...result });
                     } catch (error) {

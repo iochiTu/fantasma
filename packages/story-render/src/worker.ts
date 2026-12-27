@@ -21,6 +21,8 @@ export type RenderWorkerStartMessage = {
     cropX?: number;
     /** What the frame shows of the clips' video over its own time, instead of `frameMode` and `cropX`. */
     framing?: readonly FramingPart[];
+    /** Where captions at the bottom of a portrait video end (`captionMetrics`). */
+    captionBottom?: number;
     /** The file's `comment` tag. Left out: AI_GENERATED_TAG. Null: none (a video without any AI-generated media). */
     comment?: string | null;
     /**
@@ -189,7 +191,7 @@ function streamTarget(chunkSize: number): StreamTarget {
     return new StreamTarget(writable, { chunked: true, chunkSize });
 }
 
-async function runRender({ schedule, request, overlays = [], videoCodec, cropX, framing, comment = AI_GENERATED_TAG, output: outputMode, audio }: RenderWorkerStartMessage): Promise<void> {
+async function runRender({ schedule, request, overlays = [], videoCodec, cropX, framing, captionBottom, comment = AI_GENERATED_TAG, output: outputMode, audio }: RenderWorkerStartMessage): Promise<void> {
     const { width, height, fps, totalFrames, durationSec, segments } = schedule;
 
     const canvas = new OffscreenCanvas(width, height);
@@ -309,7 +311,7 @@ async function runRender({ schedule, request, overlays = [], videoCodec, cropX, 
             ctx.globalAlpha = 1;
 
             if (request.captions.length) {
-                drawCaptions(ctx, request.captions, timeSec, { width, height, durationSec, style: request.captionStyle });
+                drawCaptions(ctx, request.captions, timeSec, { width, height, durationSec, style: request.captionStyle, bottom: captionBottom });
             }
             if (request.watermark) {
                 drawWatermark(ctx, request.watermark, { width, height });

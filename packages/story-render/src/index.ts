@@ -48,6 +48,11 @@ export type RenderMediaOptions = {
      * server doesn't render it.
      */
     framing?: readonly FramingPart[];
+    /**
+     * How far from the bottom edge captions at the bottom of a portrait video end, as a share of its height (0.16 if left
+     * out). Not in `RenderRequest`: the server can't do it.
+     */
+    captionBottom?: number;
     /** Starts the render worker (`worker.ts`), the way the host's bundler loads it. */
     createWorker(): Worker;
     output: RenderOutput;
@@ -228,6 +233,7 @@ export async function renderMedia(request: RenderRequest, options: RenderMediaOp
             videoCodec,
             cropX: options.cropX,
             framing: options.framing,
+            captionBottom: options.captionBottom,
             comment: options.comment,
             output: output === "buffer" ? "buffer" : { kind: "stream", chunkSize: output.chunkSize ?? DEFAULT_CHUNK_SIZE },
             audio: { sampleRate: mixed.sampleRate, leftBuffer, rightBuffer, frameCount },
