@@ -2993,6 +2993,18 @@
       "pausesUnknown": "Transcreva este vídeo de novo para usar isto. As pausas dele não foram anotadas.",
       "withoutPauses": "{{duration}} sem pausas",
       "crop": "Mover o enquadramento",
+      "framing": {
+        "follow": "Seguir quem fala",
+        "fill": "Corte fixo",
+        "whole": "Bordas desfocadas",
+        "fit": "Barras pretas"
+      },
+      "followHint": "Mantém na imagem quem está falando. Cenas sem rosto aparecem inteiras. Os rostos são procurados neste computador e nada é enviado.",
+      "following": "Procurando quem fala: {{percent}}",
+      "followFailed": "Não foi possível procurar quem fala. Verifique sua conexão com a internet e tente de novo, ou escolha outro enquadramento.",
+      "part": "Enquadramento de {{from}} a {{to}}",
+      "wholeHere": "Mostrar a imagem inteira aqui",
+      "followAgain": "Desfazer minhas mudanças no enquadramento",
       "position": "Posição no clipe",
       "play": "Reproduzir",
       "pause": "Pausar",

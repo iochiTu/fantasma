@@ -195,7 +195,7 @@ test("a cloud story plays local clips in its shots, with nothing uploaded", asyn
     }
 });
 
-/** Set SPEECH_TEST_FILE to a recording of someone speaking. The first run downloads the speech model (about 95 MB). */
+/** Set SPEECH_TEST_FILE to a recording of someone speaking. The first run downloads the speech model (about 95 MB). A video also becomes a clip that follows the speaker (10 MB more). */
 test("speech becomes a transcript that captions a video", { skip: !process.env.SPEECH_TEST_FILE }, async () => {
     const { files: [talk] } = (await call<{ files: Media[] }>("add_local_files", { paths: [process.env.SPEECH_TEST_FILE] })).structuredContent!;
     const result = await finish((await call<{ job: Job }>("transcribe_media", { media: talk!.id, endSec: 20, waitSeconds: 50 })).structuredContent!.job) as unknown as { transcript: string; path: string; textPath: string; language: string; sentences: number };
@@ -211,6 +211,10 @@ test("speech becomes a transcript that captions a video", { skip: !process.env.S
     const { files: [still] } = (await call<{ files: Media[] }>("add_local_files", { paths: [join(folder, "green.png")] })).structuredContent!;
     const video = await finish((await call<{ job: Job }>("render_local_video", { hasAiMedia: false, clips: [{ media: still!.id, durationSec: 5 }], subtitles: result.transcript, waitSeconds: 50 })).structuredContent!.job);
     assert.equal(video.durationSec, 5);
+    if (talk!.kind !== "video") return;
+    const { clips: [clip] } = await finish((await call<{ job: Job }>("make_clips", { media: talk!.id, transcript: result.transcript, hasAiMedia: false, resolution: "720p", exactTimes: true, clips: [{ startSec: 0, endSec: 8, title: "Follow" }], waitSeconds: 50 })).structuredContent!.job) as unknown as { clips: { width: number; height: number; durationSec: number; noFaceSec?: number }[] };
+    assert.deepEqual([clip!.width, clip!.height, clip!.durationSec], [720, 1280, 8]);
+    assert.ok((clip!.noFaceSec ?? 0) < 8, "a face was found");
 });
 
 test("pages can't be anywhere else on the network", async () => {

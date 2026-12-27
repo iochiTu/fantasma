@@ -2992,6 +2992,18 @@
       "pausesUnknown": "Transcribe this video again to use this. Its pauses weren't noted.",
       "withoutPauses": "{{duration}} without pauses",
       "crop": "Move the crop",
+      "framing": {
+        "follow": "Follow the speaker",
+        "fill": "Fixed crop",
+        "whole": "Blurred bars",
+        "fit": "Black bars"
+      },
+      "followHint": "Keeps whoever speaks in the picture. Shots without a face are shown whole. Faces are looked for on this computer and nothing is uploaded.",
+      "following": "Looking for the speaker: {{percent}}",
+      "followFailed": "Couldn't look for the speaker. Check your internet connection and try again, or choose another framing.",
+      "part": "Framing from {{from}} to {{to}}",
+      "wholeHere": "Show the whole picture here",
+      "followAgain": "Undo my framing changes",
       "position": "Position in the clip",
       "play": "Play",
       "pause": "Pause",

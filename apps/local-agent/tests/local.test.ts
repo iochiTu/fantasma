@@ -18,7 +18,7 @@ import { servedFile } from "../src/content-server";
 import { downloadFile } from "../src/download";
 import { categoryQueries, readCommons } from "../src/free-videos";
 import { LocalJobs } from "../src/jobs";
-import { clipRequest, makeClipsSchema, planClips } from "../src/make-clips";
+import { clipFraming, clipRequest, makeClipsSchema, planClips, secondsWhole } from "../src/make-clips";
 import { Library, safeName, type LocalMedia } from "../src/library";
 import { localRenderSchema, planAttribution, planLocalRender, withStoryEnds, type LocalRenderInput } from "../src/plan";
 import { createLocalServer } from "../src/server";
@@ -41,7 +41,7 @@ const plan = (input: Omit<LocalRenderInput, "hasAiMedia"> & { hasAiMedia?: boole
     planLocalRender(localRenderSchema.parse({ hasAiMedia: false, ...input }), new Map(files.map((file) => [file.id, file])), new Map(Object.entries(cues)));
 
 /** The speech page's files; what it needs of them is tested in tests/browser. */
-const speech = { headers: {}, files: {}, runtimeWasm: { url: "https://example.com/runtime.wasm", bytes: 1, sha256: "" } };
+const speech = { headers: {}, files: {}, downloads: { "ort-wasm.wasm": { url: "https://example.com/runtime.wasm", bytes: 1, sha256: "" }, "vision.wasm": { url: "https://example.com/vision.wasm", bytes: 1, sha256: "" } } };
 
 test("only media files are recognised, by their bytes", () => {
     const bytes = (text: string) => new Uint8Array(Buffer.from(text, "latin1"));
@@ -351,7 +351,7 @@ test("clips land on whole sentences, crop around the speaker and carry their own
     const sentences = [{ text: "Hello there.", startSec: 0.5, endSec: 3 }, { text: "Cheap prices scare people.", startSec: 4, endSec: 9 }, { text: "They think it is bad.", startSec: 9.2, endSec: 14 }, { text: "Next topic.", startSec: 16, endSec: 20 }];
     const input = makeClipsSchema.parse({ media: "talk", transcript: "srt", hasAiMedia: false, clips: [{ startSec: 4.6, endSec: 13.1, title: "Prices", speakerX: 0 }, { startSec: 30, endSec: 40, title: "Quiet" }] });
     const { clips, warnings } = planClips(input, talk, sentences);
-    assert.deepEqual(clips[0], { startSec: 3.85, endSec: 14.35, title: "Prices", cropX: 0 });
+    assert.deepEqual(clips[0], { startSec: 3.85, endSec: 14.35, title: "Prices", cropX: 0, follow: false });
     assert.deepEqual([clips[1]!.startSec, clips[1]!.endSec, clips[1]!.cropX], [30, 40, 0.5]);
     assert.match(warnings.join(), /Clip 2 has no sentence/);
     const request = clipRequest(input, talk, clips[0]!, sentences);
@@ -361,6 +361,25 @@ test("clips land on whole sentences, crop around the speaker and carry their own
     assert.equal(planClips({ ...input, exactTimes: true }, talk, sentences).clips[0]!.startSec, 4.6);
     assert.throws(() => planClips({ ...input, clips: [{ startSec: 70, endSec: 80, title: "x" }] }, talk, sentences), /60 s long/);
     assert.throws(() => planClips(input, item("s", "audio"), sentences), /isn't a video/);
+});
+
+test("a clip follows the speaker unless the agent says where to look", () => {
+    const talk = item("talk", "video", { durationSec: 60, width: 1920, height: 1080 });
+    const base = { media: "talk", transcript: "srt", hasAiMedia: false, exactTimes: true, clips: [{ startSec: 10, endSec: 20, title: "Prices" }] };
+    const plan = (change: object, media = talk) => { const input = makeClipsSchema.parse({ ...base, ...change }); return { input, clip: planClips(input, media, []).clips[0]! }; };
+    assert.equal(plan({}).clip.follow, true);
+    assert.equal(plan({ clips: [{ ...base.clips[0], speakerX: 0.3 }] }).clip.follow, false);
+    for (const frameMode of ["fill", "blur", "fit"]) assert.equal(plan({ frameMode }).clip.follow, false);
+    assert.equal(plan({ aspectRatio: "16:9" }).clip.follow, false, "nothing to crop");
+    assert.equal(plan({}, item("phone", "video", { durationSec: 60, width: 1080, height: 1920 })).clip.follow, false);
+
+    const { input, clip } = plan({}), looks = Array.from({ length: 60 }, (_, index) => ({ atSec: 10 + index / 6, faces: index < 36 ? [{ x: 0.3, y: 0.4, height: 0.3, talk: 0.2 }] : [] }));
+    const framing = clipFraming(input, clip, { width: 1920, height: 1080, cuts: [16], looks })!;
+    assert.deepEqual(framing.map(({ startSec, whole }) => [startSec, Boolean(whole)]), [[10, false], [16, true]]);
+    assert.equal(secondsWhole(framing, [clip]), 4);
+    assert.equal(secondsWhole(framing, [{ startSec: 10, endSec: 12 }, { startSec: 15, endSec: 17 }, { startSec: 19, endSec: 20 }]), 2, "only what is played counts");
+    const modes = (frameMode: string) => { const { input, clip } = plan({ frameMode }); return [clipRequest(input, talk, clip, []).frameMode, clipFraming(input, clip, null)?.[0]?.whole]; };
+    assert.deepEqual([modes("fill"), modes("blur"), modes("fit")], [["fill", undefined], ["fill", true], ["fit", undefined]]);
 });
 
 test("a clip without its pauses plays the parts between them, with captions in step", () => {

@@ -105,7 +105,7 @@ agent's headless browser. Part 0 decided the rest:
 [MediaPipe Face Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker) looks at a few frames a second and also says how open each mouth is, which hints at who is speaking.
 A pure function turns that into a camera path: hold still, move only when the speaker leaves a safe area, cut when the speaker changes.
 No face, a screen recording or a small webcam corner keeps the whole frame on a blurred background.
-It is 3.8 MB, and the library is Apache-2.0. Only the chosen clips are looked at, not the whole video. The picture is also searched in zoomed halves, since smaller faces are missed otherwise.
+(Built with the smaller face detector instead; see "Built next" under the parts.) It is 3.8 MB, and the library is Apache-2.0. Only the chosen clips are looked at, not the whole video. The picture is also searched in zoomed halves, since smaller faces are missed otherwise.
 Cuts in the source need a proper detector: the test's simple one took camera moves for cuts.
 
 ### Rendering
@@ -200,6 +200,12 @@ download was added; it takes about 15% longer. Captions appear and light up with
 pauses are found in the sound's loudness instead, and words end there. Measured on computer voices whose word times are known: half of the words start within 0.03 to 0.08 s in English, Spanish,
 Portuguese and Chinese (0.18 s in Japanese), and the pauses found start and end within 0.06 s. Under music no pause is found, so nothing is cut there. "Remove long pauses" is one switch for all clips (`removePauses` in `make_clips`), off at
 first: silences over half a second become 0.3 s. Not built: undoing single cuts, and leaving out filler words, since Whisper often doesn't write them down.
+
+**Built next (2026-12-26):** speaker framing, in the web app and in `make_clips`, on by default. It uses only BlazeFace, the small face detector (0.23 MB, plus a 9.5 MB runtime), not the Face Landmarker planned
+under "Framing": the landmarker lost faces seen from the side, which is how people in a conversation sit. Who speaks is told from how much the picture around each mouth changes, which works from the side too; about
+0.1 for a listener and 0.15 to 0.5 for a speaker. Tried on two openly licensed interviews (854×480): a face in every look of 4 minutes, and the right person in all two-person shots of about 7 minutes but two (one
+listener laughing, one with both talking). It takes about 13 s for 60 s of video on an Apple M2 Pro. The user can move the crop or show the whole picture for each part, and looking again keeps that. Not built: a
+split view with two people one above the other. Not tried yet: 1080p and 4K sources, screen recordings with a corner camera, Safari, and Windows.
 
 ## Part 0 result
 

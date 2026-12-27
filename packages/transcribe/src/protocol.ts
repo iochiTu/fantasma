@@ -1,3 +1,4 @@
+import type { FacesResult } from "./faces";
 import type { SpeechLanguage, SpeechQuality } from "./models";
 import type { TimeRange } from "./pauses";
 import type { TranscriptSentence } from "./transcript";
@@ -28,6 +29,12 @@ export type SpeechEvent =
     | { type: "progress"; progress: number; language: string; sentences: TranscriptSentence[]; pauses: TimeRange[] }
     | { type: "done"; result: SpeechResult }
     | { type: "error"; code: SpeechErrorCode; message: string };
+
+/** What the page says while it looks for faces (a `FacesJob`). */
+export type FacesEvent =
+    | Extract<SpeechEvent, { type: "download" | "prepare" | "error" }>
+    | { type: "progress"; progress: number }
+    | { type: "done"; result: FacesResult };
 
 export class SpeechError extends Error {
     constructor(readonly code: SpeechErrorCode, message: string) {

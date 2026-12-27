@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { captionLines, chooseMoments, clipCaptions, cropAround, hearAround, heardInside, momentWindows, momentsPrompt, parseMoments, replaceSentences, sentenceRange, sentencesInside } from "../src/clips.ts";
+import { captionLines, chooseMoments, clipCaptions, hearAround, heardInside, momentWindows, momentsPrompt, parseMoments, replaceSentences, sentenceRange, sentencesInside } from "../src/clips.ts";
 import type { TranscriptSentence } from "../src/transcript.ts";
 
 /** One 5-second sentence after another, with 0.5 s between them. */
@@ -69,15 +69,6 @@ test("captions are short pieces of the sentences, in the clip's time, and lose n
     assert.equal(cues[0]!.startSec, 0.15);
     assert.equal(cues.at(-1)!.endSec, 10.15);
     for (const [index, cue] of cues.entries()) assert.ok(cue.endSec > cue.startSec && (!index || cue.startSec >= cues[index - 1]!.endSec - 0.011));
-});
-
-test("a crop keeps the speaker in the middle until the picture ends", () => {
-    const wide = { width: 1920, height: 1080 };
-    assert.equal(cropAround(0.5, wide, 9 / 16), 0.5);
-    assert.equal(cropAround(0.02, wide, 9 / 16), 0);
-    assert.equal(cropAround(0.95, wide, 9 / 16), 1);
-    assert.ok(Math.abs(cropAround(0.3, wide, 9 / 16) - 0.207) < 0.002);
-    assert.equal(cropAround(0.1, { width: 1080, height: 1920 }, 9 / 16), 0.5);
 });
 
 test("a part heard again takes the place of its old sentences only", () => {

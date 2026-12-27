@@ -1,7 +1,8 @@
-import { FRAME_MODES, RENDER_RESOLUTIONS, renderCredits, renderSize, type AspectRatio, type CaptionStyle, type FrameMode, type RenderResolution } from "@fantasmai/contracts";
+import { RENDER_RESOLUTIONS, renderCredits, renderSize, type AspectRatio, type CaptionStyle, type RenderResolution } from "@fantasmai/contracts";
 import { formatDate, formatDuration, formatNumber } from "@fantasmai/i18n";
-import { CLIP_LENGTHS, MAX_CLIP_SEC, clipCaptions, clipTime, modelBytes, partsSeconds, retimed, sentenceRange, sentencesInside, shortClock, type ClipLength, type TranscriptSentence } from "@fantasmai/transcribe";
+import { CLIP_LENGTHS, MAX_CLIP_SEC, changeFraming, clipCaptions, clipTime, framingCovers, modelBytes, partsSeconds, retimed, sentenceRange, sentencesInside, shortClock, type ClipLength, type TranscriptSentence } from "@fantasmai/transcribe";
 import { drawCaptions } from "@fantasmai/story-render/captions";
+import { WHOLE_PICTURE, createBackdrop, cropAround, framingAt, framingPartAt } from "@fantasmai/story-render/framing";
 import { Badge } from "@infinite-canvas/plugin-sdk/ui/badge";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
@@ -26,8 +27,9 @@ import { useFile } from "../stories/files";
 import { ChooseAgain, Loading, NewTranscript, Progress, Row, useLanguageName, useSourceUrl } from "../transcripts/page";
 import { recheckClips, useRun } from "../transcripts/run";
 import { deleteTranscript, patchClips, patchTranscript, useTranscripts, type Clip, type Transcript } from "../transcripts/store";
-import { MissingFileError, clipParts, exportClips, sourceFile, stopExport, useExportRun, type ExportOptions } from "./exports";
+import { FramingError, MissingFileError, clipParts, exportClips, sourceFile, stopExport, useExportRun, type ExportOptions } from "./exports";
 import { NoAnswerError, clipModel, findMoments } from "./find";
+import { FRAMINGS, useSpeakerSearch, type FramingChoice } from "./framing";
 
 const PRESETS = Object.keys(CAPTION_PRESETS) as (keyof typeof CAPTION_PRESETS)[];
 const ASPECT_RATIOS: readonly AspectRatio[] = ["9:16", "1:1", "16:9"];
@@ -36,15 +38,17 @@ const OPTIONS_KEY = "fantasmai:clipping-options";
 /** A clip added by hand starts out about this long. */
 const NEW_CLIP_SEC = 30;
 
-type Look = { aspectRatio: AspectRatio; frameMode: FrameMode; resolution: RenderResolution; preset: keyof typeof CAPTION_PRESETS; removePauses: boolean };
-const DEFAULT_LOOK: Look = { aspectRatio: "9:16", frameMode: "fill", resolution: "1080p", preset: "viral", removePauses: false };
+type Look = { aspectRatio: AspectRatio; framing: FramingChoice; resolution: RenderResolution; preset: keyof typeof CAPTION_PRESETS; removePauses: boolean };
+const DEFAULT_LOOK: Look = { aspectRatio: "9:16", framing: "follow", resolution: "1080p", preset: "viral", removePauses: false };
 
 function readLook(): Look {
     try {
-        const saved = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? "{}") as Partial<Look>;
+        const saved = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? "{}") as Partial<Look> & { frameMode?: string };
         const known = <T,>(list: readonly T[], value: unknown, fallback: T) => (list.includes(value as T) ? value as T : fallback);
         return {
-            aspectRatio: known(ASPECT_RATIOS, saved.aspectRatio, DEFAULT_LOOK.aspectRatio), frameMode: known(FRAME_MODES, saved.frameMode, DEFAULT_LOOK.frameMode),
+            aspectRatio: known(ASPECT_RATIOS, saved.aspectRatio, DEFAULT_LOOK.aspectRatio),
+            // Saved before there was more to choose: only the black bars were surely chosen.
+            framing: known(FRAMINGS, saved.framing ?? (saved.frameMode === "fit" ? "fit" : undefined), DEFAULT_LOOK.framing),
             resolution: known(RENDER_RESOLUTIONS, saved.resolution, DEFAULT_LOOK.resolution), preset: known(PRESETS, saved.preset, DEFAULT_LOOK.preset), removePauses: saved.removePauses === true,
         };
     } catch { return DEFAULT_LOOK; }
@@ -136,7 +140,7 @@ function Studio({ video }: { video: Transcript }) {
         {url ? null : <ChooseAgain id={video.id} />}
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
             <div className="flex flex-col gap-3 lg:sticky lg:top-0">
-                <Preview video={video} clip={selected} url={url} look={look} onCrop={(cropX) => { if (selected) changeClip(selected.id, { cropX, assetId: undefined }); }} onAdd={addClip} />
+                <Preview video={video} clip={selected} url={url} look={look} onChange={(change) => { if (selected) changeClip(selected.id, { ...change, assetId: undefined }); }} onAdd={addClip} />
                 <LookFields look={look} knowsPauses={Boolean(video.pauses)} onChange={changeLook} />
             </div>
             <div className="flex min-w-0 flex-col gap-4">
@@ -239,9 +243,10 @@ function LookFields({ look, knowsPauses, onChange }: { look: Look; knowsPauses: 
     const { t } = useTranslation("workbench");
     return <div className="grid grid-cols-2 gap-3">
         <Choice id="clip-shape" label={t("cloud.clipping.shape")} value={look.aspectRatio} onChange={(value) => onChange({ aspectRatio: value as AspectRatio })} options={ASPECT_RATIOS.map((ratio) => [ratio, ratio])} />
-        <Choice id="clip-frame" label={t("cloud.shorts.export.framingLabel")} value={look.frameMode} onChange={(value) => onChange({ frameMode: value as FrameMode })} options={FRAME_MODES.map((mode) => [mode, t(`cloud.shorts.export.frame_${mode}`)])} />
+        <Choice id="clip-frame" label={t("cloud.shorts.export.framingLabel")} value={look.framing} onChange={(value) => onChange({ framing: value as FramingChoice })} options={FRAMINGS.map((framing) => [framing, t(`cloud.clipping.framing.${framing}`)])} />
         <Choice id="clip-captions" label={t("cloud.clipping.captions")} value={look.preset} onChange={(value) => onChange({ preset: value as Look["preset"] })} options={PRESETS.map((preset) => [preset, t(`cloud.shorts.easy.caption_${preset}`)])} />
         <Choice id="clip-resolution" label={t("cloud.clipping.resolution")} value={look.resolution} onChange={(value) => onChange({ resolution: value as RenderResolution })} options={RENDER_RESOLUTIONS.map((value) => [value, value])} />
+        {look.framing === "follow" && look.aspectRatio !== "16:9" ? <p className="col-span-2 text-xs text-muted-foreground">{t("cloud.clipping.followHint")}</p> : null}
         <div className="col-span-2 flex flex-col gap-1">
             <label className="flex items-center gap-2 text-sm font-medium"><Switch size="sm" checked={look.removePauses && knowsPauses} disabled={!knowsPauses} aria-describedby="clip-pauses-hint" onCheckedChange={(removePauses) => onChange({ removePauses })} />{t("cloud.clipping.removePauses")}</label>
             <p id="clip-pauses-hint" className="text-xs text-muted-foreground">{t(knowsPauses ? "cloud.clipping.removePausesHint" : "cloud.clipping.pausesUnknown")}</p>
@@ -250,9 +255,9 @@ function LookFields({ look, knowsPauses, onChange }: { look: Look; knowsPauses: 
 }
 
 /** The clip as it will look: the same crop, and captions drawn by the renderer's own code. */
-function Preview({ video, clip, url, look, onCrop, onAdd }: { video: Transcript; clip: Clip | undefined; url: string | undefined; look: Look; onCrop: (cropX: number) => void; onAdd: (atSec: number) => void }) {
-    const { t } = useTranslation("workbench");
-    const player = useRef<HTMLVideoElement>(null), canvas = useRef<HTMLCanvasElement>(null);
+function Preview({ video, clip, url, look, onChange, onAdd }: { video: Transcript; clip: Clip | undefined; url: string | undefined; look: Look; onChange: (change: Pick<Clip, "cropX" | "framing">) => void; onAdd: (atSec: number) => void }) {
+    const { t, i18n } = useTranslation(["workbench", "common"]);
+    const player = useRef<HTMLVideoElement>(null), canvas = useRef<HTMLCanvasElement>(null), behind = useRef<HTMLCanvasElement>(null), shownAt = useRef(0);
     const [playing, setPlaying] = useState(false);
     const [shape, setShape] = useState(0);
     const [at, setAt] = useState(0);
@@ -262,19 +267,39 @@ function Preview({ video, clip, url, look, onCrop, onAdd }: { video: Transcript;
     const parts = useMemo(() => clipParts(video, { startSec, endSec }, Boolean(clip) && look.removePauses), [video, clip, startSec, endSec, look.removePauses]);
     const cues = useMemo(() => (captioned ? clipCaptions(video.sentences, { startSec, endSec }, parts) : []), [captioned, video.sentences, startSec, endSec, parts]);
 
+    const frameAspect = size.width / size.height, wide = shape > frameAspect + 0.01, following = Boolean(clip) && look.framing === "follow" && wide;
+    const open = useCallback((signal: AbortSignal) => sourceFile(video, signal), [video]);
+    // An export looks for the speaker itself, and one heavy job at a time is enough.
+    const exporting = useExportRun(), transcribing = useRun(), busy = Boolean(exporting ?? transcribing);
+    const search = useSpeakerSearch(video.id, clip, { wanted: following && Boolean(url) && !busy, frameAspect, open });
+    const framing = following && clip && framingCovers(clip.framing, clip) ? clip.framing : undefined;
+    const frame = look.framing === "whole" ? WHOLE_PICTURE : framing?.parts, backdrop = useMemo(() => createBackdrop(size), [size]);
+    /** A place in the picture as the crop's own position, from 0 to 1, and back. */
+    const cropOf = (x: number) => cropAround(x, { width: shape, height: 1 }, frameAspect), placeOf = (crop: number) => { const kept = frameAspect / shape; return kept / 2 + crop * (1 - kept); };
+
     const draw = useCallback(() => {
-        const context = canvas.current?.getContext("2d"), element = player.current;
-        if (!context || !element) return;
+        const context = canvas.current?.getContext("2d"), element = player.current, below = behind.current?.getContext("2d");
+        if (!context || !element || !below) return;
+        // While playing, the picture shown can be a little ahead of the clock: after a cut that would be a flash of the old crop.
+        const clock = element.currentTime, pictureAt = shownAt.current > clock && shownAt.current < clock + 0.1 ? shownAt.current : clock;
+        const now = frame && framingAt(frame, pictureAt), picture = { width: element.videoWidth, height: element.videoHeight };
+        element.style.objectFit = now ? now.whole ? "contain" : "cover" : look.framing === "fit" ? "contain" : "cover";
+        element.style.objectPosition = `${(now ? picture.width && !now.whole ? cropAround(now.x, picture, size.width / size.height) : 0.5 : look.framing === "fill" ? clip?.cropX ?? 0.5 : 0.5) * 100}% 50%`;
+        if (now?.whole && picture.width) backdrop(below, picture, (target, x, y, width, height) => target.drawImage(element, x, y, width, height));
+        else below.clearRect(0, 0, size.width, size.height);
         context.clearRect(0, 0, size.width, size.height);
-        if (style) drawCaptions(context, cues, clipTime(parts, element.currentTime), { ...size, durationSec: partsSeconds(parts), style });
-    }, [cues, style, parts, size]);
+        if (style) drawCaptions(context, cues, clipTime(parts, clock), { ...size, durationSec: partsSeconds(parts), style });
+    }, [cues, style, parts, size, frame, backdrop, look.framing, clip?.cropX]);
 
     // Another clip, or its start moved: show its first picture.
     useEffect(() => { if (player.current && url) player.current.currentTime = startSec; }, [startSec, clip?.id, url]);
     useEffect(() => { draw(); }, [draw]);
     useEffect(() => {
         if (!playing) return;
-        let frame = 0;
+        const playingVideo = player.current;
+        let frame = 0, picture = 0;
+        const onPicture = (_: number, { mediaTime }: VideoFrameCallbackMetadata) => { shownAt.current = mediaTime; picture = playingVideo?.requestVideoFrameCallback?.(onPicture) ?? 0; };
+        picture = playingVideo?.requestVideoFrameCallback?.(onPicture) ?? 0;
         const tick = () => {
             const element = player.current;
             if (element && element.currentTime >= endSec) { element.pause(); element.currentTime = startSec; }
@@ -287,7 +312,7 @@ function Preview({ video, clip, url, look, onCrop, onAdd }: { video: Transcript;
             frame = requestAnimationFrame(tick);
         };
         frame = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(frame);
+        return () => { cancelAnimationFrame(frame); playingVideo?.cancelVideoFrameCallback?.(picture); };
     }, [playing, draw, parts, startSec, endSec]);
 
     const toggle = () => {
@@ -298,11 +323,12 @@ function Preview({ video, clip, url, look, onCrop, onAdd }: { video: Transcript;
         void element.play().catch(() => undefined);
     };
     if (!url) return <div className="flex items-center justify-center rounded-xl border border-dashed border-border bg-card p-6 text-center text-xs text-muted-foreground" style={{ aspectRatio: `${size.width} / ${size.height}`, maxHeight: "60vh" }}>{t("cloud.clipping.noFile")}</div>;
-    const wide = look.frameMode === "fill" && shape > size.width / size.height + 0.01;
+    const shown = framing && framingPartAt(framing.parts, at), partEnd = shown && Math.min(endSec, framing.parts[framing.parts.indexOf(shown) + 1]?.startSec ?? endSec);
     return <div className="flex flex-col gap-2">
         <div className="relative mx-auto max-w-full overflow-hidden rounded-xl bg-black" style={{ aspectRatio: `${size.width} / ${size.height}`, height: `min(60vh, ${Math.round(340 * size.height / size.width)}px)` }}>
-            <video ref={player} src={url} playsInline preload="auto" className={cn("size-full", look.frameMode === "fill" ? "object-cover" : "object-contain")} style={{ objectPosition: `${(clip?.cropX ?? 0.5) * 100}% 50%` }}
-                onLoadedMetadata={(event) => { const { videoWidth, videoHeight } = event.currentTarget; setShape(videoHeight ? videoWidth / videoHeight : 0); event.currentTarget.currentTime = startSec; }}
+            <canvas ref={behind} width={size.width} height={size.height} className="absolute inset-0 size-full" aria-hidden />
+            <video ref={player} src={url} playsInline preload="auto" className="relative size-full"
+                onLoadedData={draw} onLoadedMetadata={(event) => { const { videoWidth, videoHeight } = event.currentTarget; setShape(videoHeight ? videoWidth / videoHeight : 0); event.currentTarget.currentTime = startSec; }}
                 onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onSeeked={draw} onTimeUpdate={(event) => setAt(event.currentTarget.currentTime)} />
             <canvas ref={canvas} width={size.width} height={size.height} className="pointer-events-none absolute inset-0 size-full" aria-hidden />
             <button type="button" className="group absolute inset-0 flex items-start justify-end p-3" aria-label={t(playing ? "cloud.clipping.pause" : "cloud.clipping.play")} onClick={toggle}>
@@ -311,12 +337,27 @@ function Preview({ video, clip, url, look, onCrop, onAdd }: { video: Transcript;
         </div>
         <input type="range" className="w-full accent-primary" min={startSec} max={endSec} step={0.1} value={Math.min(endSec, Math.max(startSec, at))} aria-label={t("cloud.clipping.position")} aria-valuetext={shortClock(at)}
             onChange={(event) => { if (player.current) player.current.currentTime = Number(event.target.value); }} />
-        {clip && wide ? <label className="flex items-center gap-3 text-xs">
-            <span className="shrink-0 font-medium">{t("cloud.clipping.crop")}</span>
-            <input type="range" className="min-w-0 flex-1 accent-primary" min={0} max={1} step={0.01} value={clip.cropX ?? 0.5} onChange={(event) => onCrop(Number(event.target.value))} />
-        </label> : null}
+        {clip && wide && look.framing === "fill" ? <CropSlider value={clip.cropX ?? 0.5} onChange={(cropX) => onChange({ cropX })} /> : null}
+        {following && !framing && (!busy || search.progress !== null) ? <div className="flex items-center gap-3 text-xs" aria-live="polite">
+            {search.failed ? <><p className="min-w-0 flex-1">{t("cloud.clipping.followFailed")}</p><Button type="button" variant="outline" size="sm" onClick={search.retry}>{t("common:actions.retry")}</Button></>
+                : <><Loader2 className="size-4 shrink-0 animate-spin" aria-hidden /><p>{t("cloud.clipping.following", { percent: formatNumber(i18n.language, search.progress ?? 0, { style: "percent", maximumFractionDigits: 0 }) })}</p></>}
+        </div> : null}
+        {framing && shown ? <div role="group" aria-label={t("cloud.clipping.part", { from: shortClock(Math.max(startSec, shown.startSec)), to: shortClock(partEnd ?? endSec) })} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 text-xs">
+            <p className="text-muted-foreground">{t("cloud.clipping.part", { from: shortClock(Math.max(startSec, shown.startSec)), to: shortClock(partEnd ?? endSec) })}</p>
+            {shown.whole ? null : <CropSlider value={cropOf(framingAt(framing.parts, at).x)} onChange={(crop) => onChange({ framing: changeFraming(framing, at, { x: placeOf(crop) }) })} />}
+            <label className="flex items-center gap-2 font-medium"><Switch size="sm" checked={Boolean(shown.whole)} onCheckedChange={(whole) => onChange({ framing: changeFraming(framing, at, { whole }) })} />{t("cloud.clipping.wholeHere")}</label>
+            {framing.parts.some(({ byHand }) => byHand) ? <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => onChange({ framing: undefined })}>{t("cloud.clipping.followAgain")}</Button> : null}
+        </div> : null}
         <Button type="button" variant="outline" size="sm" onClick={() => onAdd(player.current?.currentTime ?? 0)}><Plus className="size-4" aria-hidden />{t("cloud.clipping.addAt", { time: shortClock(at) })}</Button>
     </div>;
+}
+
+function CropSlider({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+    const { t } = useTranslation("workbench");
+    return <label className="flex items-center gap-3">
+        <span className="shrink-0 text-xs font-medium">{t("cloud.clipping.crop")}</span>
+        <input type="range" className="min-w-0 flex-1 accent-primary" min={0} max={1} step={0.01} value={value} onChange={(event) => onChange(Number(event.target.value))} />
+    </label>;
 }
 
 function ClipCard({ clip, video, removePauses, selected, onSelect, onChange, onRemove, onFailed }: {
@@ -396,13 +437,13 @@ function Exporter({ video, clips, look, hasFile }: { video: Transcript; clips: C
     const credits = isShortsOwnKey() ? 0 : chosen.reduce((sum, clip) => sum + renderCredits(partsSeconds(clipParts(video, clip, look.removePauses))), 0);
     const poor = credits > 0 && balance !== undefined && balance.available < credits;
     const start = async () => {
-        const options: ExportOptions = { aspectRatio: look.aspectRatio, frameMode: look.frameMode, resolution: look.resolution, captionStyle: styleOf(look.preset), removePauses: look.removePauses, hasAiMedia };
+        const options: ExportOptions = { aspectRatio: look.aspectRatio, framing: look.framing, resolution: look.resolution, captionStyle: styleOf(look.preset), removePauses: look.removePauses, hasAiMedia };
         try {
             const count = await exportClips(video, chosen, options, (id) => setPicked(({ [id]: _, ...rest }) => rest));
             if (count) toast.success(t("cloud.clipping.exported", { count }), workbenchMessageOptions.success);
         } catch (error) {
             console.warn("[clipping]", error);
-            toast.error(error instanceof MissingFileError ? t("cloud.clipping.noFile") : problemMessage(error, t("cloud.clipping.exportFailed")), workbenchMessageOptions.error);
+            toast.error(error instanceof MissingFileError ? t("cloud.clipping.noFile") : error instanceof FramingError ? t("cloud.clipping.followFailed") : problemMessage(error, t("cloud.clipping.exportFailed")), workbenchMessageOptions.error);
         }
     };
     const unclear = video.quality === "fast" ? chosen.filter(({ rechecked }) => !rechecked) : [];

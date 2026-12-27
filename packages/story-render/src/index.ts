@@ -1,6 +1,7 @@
 import type { RenderRequest } from "@fantasmai/contracts";
 import { ALL_FORMATS, BlobSource, Input } from "mediabunny";
 import { mixAudio } from "./audio";
+import type { FramingPart } from "./framing";
 import type { RenderPhase } from "./host-protocol";
 import type { RenderOverlay } from "./overlays";
 import { buildRenderSchedule, type ResolvedClipAsset } from "./schedule";
@@ -13,6 +14,7 @@ export type { ResolvedClipAsset } from "./schedule";
 export type { RenderPhase } from "./host-protocol";
 export { encodeFrames, type EncodeFramesOptions } from "./encode";
 export type { RenderOverlay } from "./overlays";
+export { WHOLE_PICTURE, cropAround, type FramingPart } from "./framing";
 
 export type RenderProgress = {
     phase: RenderPhase;
@@ -40,6 +42,12 @@ export type RenderMediaOptions = {
     overlays?: readonly RenderOverlay[];
     /** What part of a picture wider than the frame `frameMode: "fill"` keeps: 0 its left edge, 1 its right. Left out: the middle. */
     cropX?: number;
+    /**
+     * What the frame shows of the clips' video over its own time (a crop that follows someone, or the whole picture on a
+     * blurred copy), instead of `frameMode` and `cropX`. For clips that all come from one file. Not in `RenderRequest`: the
+     * server doesn't render it.
+     */
+    framing?: readonly FramingPart[];
     /** Starts the render worker (`worker.ts`), the way the host's bundler loads it. */
     createWorker(): Worker;
     output: RenderOutput;
@@ -219,6 +227,7 @@ export async function renderMedia(request: RenderRequest, options: RenderMediaOp
             overlays,
             videoCodec,
             cropX: options.cropX,
+            framing: options.framing,
             comment: options.comment,
             output: output === "buffer" ? "buffer" : { kind: "stream", chunkSize: output.chunkSize ?? DEFAULT_CHUNK_SIZE },
             audio: { sampleRate: mixed.sampleRate, leftBuffer, rightBuffer, frameCount },
