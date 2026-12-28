@@ -1,12 +1,12 @@
 import {
-    IDEMPOTENCY_HEADER, assetSchema, generationJobResponseSchema, isFinishedStatus,
+    APP_COMMAND_HEADER, IDEMPOTENCY_HEADER, assetSchema, generationJobResponseSchema, isFinishedStatus,
     type GenerationJob, type ImageGenerationRequest, type ModelCatalogEntry, type SpeechGenerationRequest, type VideoGenerationRequest,
 } from "@fantasmai/contracts";
 import type { AiTextMessage } from "@infinite-canvas/shared/model-execution";
 import { modelAssetUrl, ModelExecutionError, type ModelAsset, type ModelMediaInput } from "@infinite-canvas/shared/model-http";
 import { toast } from "sonner";
 import { z } from "zod";
-import type { ModelAdapter, VideoGenerationTaskState } from "@workbench/services/api/models/types";
+import type { ModelAdapter, ModelRequestOptions, VideoGenerationTaskState } from "@workbench/services/api/models/types";
 import { readImageBlob, saveImageBlob } from "@workbench/services/image-storage";
 import { storage } from "@workbench/services/storage/runtime";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
@@ -18,6 +18,7 @@ import { canvasJobs, isStop } from "./canvas-jobs";
 import { CLOUD_GROUP_ID, catalogEntry } from "./channels";
 import { cloudConfig } from "./config";
 import { refreshCredits } from "./credits";
+import { commandOf } from "./app-link/commands";
 import { audioRequest, imageRequest, videoRequest } from "./generation-options";
 import { readEventStream } from "./sse";
 
@@ -112,14 +113,42 @@ function cancel(id: string) {
         .then(() => refreshCredits(), (error) => console.warn("[cloud] cancel failed", error));
 }
 
+/** Generations assistants start wait here one after another, since only a few jobs may run at once. */
+let turn: Promise<unknown> = Promise.resolve();
+function inTurn<T>(start: () => Promise<T>): Promise<T> {
+    const next = turn.then(start, start);
+    turn = next.catch(() => undefined);
+    return next;
+}
+
+/** Starts a job for an assistant's command (app-link/), which its key pays for: waits for room when the account's jobs are all busy. */
+async function submitFor(commandId: string, request: unknown, signal?: AbortSignal, headers: Record<string, string> = {}) {
+    return inTurn(async () => {
+        // Stopped before its turn: nothing was sent, which canvas-jobs.ts takes from a 4xx.
+        if (signal?.aborted) throw Object.assign(new Error("Stopped before it was sent"), { status: 499 });
+        for (;;) {
+            try {
+                return await cloudJson("/v1/generations", generationJobResponseSchema, {
+                    method: "POST", body: JSON.stringify(request), headers: { ...headers, "Content-Type": "application/json", [APP_COMMAND_HEADER]: commandId },
+                });
+            } catch (error) {
+                if (!(error instanceof CloudApiError) || error.code !== "RATE_LIMITED" || !signal) throw error;
+                // Stopped while waiting for room: the server's "no" stands, so there is no job to look for.
+                await pause(2_500, signal).catch(() => { throw error; });
+            }
+        }
+    });
+}
+
 /**
  * Starts a job. The request itself isn't aborted: once the server has accepted it, the job exists and
  * has to be canceled, which needs its id. So a Stop that arrives meanwhile cancels the job afterwards.
  */
-async function submit(request: ImageGenerationRequest | VideoGenerationRequest | SpeechGenerationRequest, signal?: AbortSignal): Promise<GenerationJob> {
+async function submit(request: ImageGenerationRequest | VideoGenerationRequest | SpeechGenerationRequest, { signal, target }: ModelRequestOptions = {}): Promise<GenerationJob> {
     signal?.throwIfAborted();
+    const commandId = commandOf(target);
     // keep: false: the result belongs in this browser, so the server keeps it only until it is downloaded (discard).
-    const { job } = await cloudJson("/v1/generations", generationJobResponseSchema, {
+    const { job } = commandId ? await submitFor(commandId, { ...request, keep: false }, signal) : await cloudJson("/v1/generations", generationJobResponseSchema, {
         method: "POST", body: JSON.stringify({ ...request, keep: false }), headers: { "Content-Type": "application/json" },
     });
     void refreshCredits();
@@ -201,9 +230,12 @@ export function discard(assetIds: string[]) {
 
 /** Pictures and voice lines for canvas items and Create records, which a reload doesn't lose. */
 const forCanvas = canvasJobs({
-    async start(request, idempotencyKey) {
+    commandOf,
+    async start(request, idempotencyKey, { commandId, signal }) {
+        const body = { ...request, keep: false }, headers = { [IDEMPOTENCY_HEADER]: idempotencyKey };
+        if (commandId) return (await submitFor(commandId, body, signal, headers)).job;
         return (await cloudJson("/v1/generations", generationJobResponseSchema, {
-            method: "POST", body: JSON.stringify({ ...request, keep: false }), headers: { "Content-Type": "application/json", [IDEMPOTENCY_HEADER]: idempotencyKey },
+            method: "POST", body: JSON.stringify(body), headers: { ...headers, "Content-Type": "application/json" },
         })).job;
     },
     read: readJob,
@@ -369,7 +401,7 @@ export function cloudModels(browser: ModelAdapter): ModelAdapter {
                 const entry = entryFor(request.call.model);
                 const sent = audioRequest(entry, request.prompt, request.options, i18n.language);
                 if (options?.taskId) return modelAssetUrl((await forCanvas.run(sent, { ...options, taskId: options.taskId }))[0]);
-                const job = await finished(await submit(sent, signal), signal);
+                const job = await finished(await submit(sent, options), signal);
                 const audio = job.results.find((asset) => asset.kind === "audio");
                 if (!audio) throw new ModelExecutionError("MODEL_FAILED", failure(job));
                 const blob = await download(audio.url, signal);
@@ -385,7 +417,7 @@ export function cloudModels(browser: ModelAdapter): ModelAdapter {
                 const referenceAssetIds = await Promise.all(request.images.map((media) => uploadReference(media, signal)));
                 const sent = imageRequest(entry, request.prompt, referenceAssetIds, request.options);
                 if (options?.taskId) return (await forCanvas.run(sent, { ...options, taskId: options.taskId })).map(modelAssetUrl);
-                const job = await finished(await submit(sent, signal), signal);
+                const job = await finished(await submit(sent, options), signal);
                 const images = job.results.filter((asset) => asset.kind === "image");
                 if (!images.length) throw new ModelExecutionError("MODEL_FAILED", failure(job));
                 const blobs = await Promise.all(images.map((asset) => download(asset.url, signal)));
@@ -400,7 +432,7 @@ export function cloudModels(browser: ModelAdapter): ModelAdapter {
                 if (request.videos?.length || request.audios?.length) throw new ModelExecutionError("MODEL_FAILED", t("workbench:cloud.models.mediaReferencesUnsupported"));
                 const entry = entryFor(request.call.model);
                 const ids = await Promise.all(request.images.map((media) => uploadReference(media, signal)));
-                const job = await submit(videoRequest(entry, request.prompt, ids, request.options), signal);
+                const job = await submit(videoRequest(entry, request.prompt, ids, request.options), options);
                 cancelOnStop(job.id, signal);
                 return { id: job.id };
             } catch (error) { return modelError(error, signal); }

@@ -20,6 +20,7 @@ description: Fantasmai の MCP サーバーが提供するツール、エージ�
 | ストーリーを書く | `create_story`、`save_story_script`、`draft_story_script`、`draft_story_shots`、`update_story`、`update_story_cast`、`update_story_shot`、`list_stories`、`get_story` | ストーリーやシリーズの 1 話を作成し、登場人物、場所、シーン、ショットを書く（下書きを任せることも可能）。あとからキャラクター、セリフ、見た目、音楽、順番を変える |
 | ストーリーのテイク | `make_story_sheet`、`make_story_takes`、`make_story_keyframe`、`make_story_voice_line`、`make_story_clip`、`use_story_clip`、`render_story_animatic`、`render_story` | キャラクターや場所の設定画。足りないキーフレーム、セリフ音声、クリップをまとめて作成、または 1 つだけ作り直し。ショットに自分の動画を使用。確認用のアニマティック。完成動画 |
 | ジョブ | `get_generation`、`list_generations`、`cancel_generation` | ジョブの追跡（1 回の呼び出しで最大 50 秒待機）、最近のジョブの一覧、停止 |
+| キャンバス | `list_app_projects`, `read_app_project`, `view_app_project`, `create_app_project`, `edit_canvas`, `run_app_project` | キャンバスを見る、新しく作る、テキスト・画像・生成ノードを置いて並べる、生成ノードの内容を作る |
 
 生成系のツールはすぐにジョブを返します。アシスタントはそのあと `get_generation` で追跡し、ダウンロードリンク付きの結果が
 そろうのを待ちます。
@@ -84,6 +85,22 @@ description: Fantasmai の MCP サーバーが提供するツール、エージ�
 スタイルが引き継がれます。これらのストーリーはアカウントに保存されます。スマートフォンのアプリで開けるほか、Web アプリの
 <UI k="cloud.stories.title" /> ページに取り込んで編集を続けることもできます。
 
+## キャンバスで [#on-your-canvas]
+
+*「お茶屋さんのムードボードをキャンバスに作って。キツネの店主は 5 パターンで」*と頼むと、ボードが目の前で埋まっていきます。
+
+1. <UI k="cloud.agents.title" /> で <UI k="cloud.assistants.setting.title" /> をオンにします。最初はオフで、このブラウザだけに適用されます。
+2. Fantasmai をタブで開いたままにします。開いていなければ、アシスタントがリンクを渡します。
+3. 頼みます。アシスタントはテキスト、画像、これから作る画像の場所を置き、作成にかかる費用を一度だけ伝えてから、キャンバス上で作ります。
+
+ページ下部のバーに、アシスタントの作業が表示されます。
+
+- <UI k="cloud.assistants.undo" />：最後の変更を、項目の数に関係なくまとめて取り消します。すでにできた画像は <UI k="composer.myAssets" plain /> に残ります。
+- <UI k="cloud.assistants.stop" />：作業と生成中のものを止めます。<UI k="cloud.assistants.continue" /> を押すまで、アシスタントは再開できません。
+- <UI k="cloud.assistants.open" />：別のページで作業している間にキャンバスが必要になると表示されます。作業中のページから勝手に移動することはありません。
+
+アシスタントに見えるのはキャンバスと <UI k="composer.myAssets" plain /> のファイルだけで、キャンバスを削除できるのは自分だけです。生成した分はそのアシスタントのクレジット上限に数えられます。
+
 ## レンダリングする場所 [#where-renders-happen]
 
 クリップを 1 本の動画にまとめる処理（`render_video`、`render_story`、`render_story_animatic`）は、2 か所のどちらかで行われます。
@@ -147,4 +164,4 @@ Claude Code など、MCP プロンプトを表示するアシスタントでは�
 | `fantasmai-clips` | 長い動画から短いクリップをつくる |
 | `fantasmai-edit` | 自分の映像、タイトル、グラフ |
 | `fantasmai-ads` | 商品の動画 |
-| `fantasmai-canvas` | ムードボードと、画像のたくさんのバリエーション |
+| `fantasmai-canvas` | キャンバス: ムードボードと、画像のたくさんのバリエーション |

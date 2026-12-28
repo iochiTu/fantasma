@@ -24,10 +24,12 @@ const tick = (ms = 5) => new Promise((resolve) => setTimeout(resolve, ms));
 /** The API: one job per Idempotency-Key, its files gone once deleted. `page()` is a freshly loaded page talking to it. */
 function api() {
     const jobs = new Map<string, GenerationJob>();
-    const state = { jobs, canceled: [] as string[], saves: 0, discarded: 0, loseAnswers: 0, failReads: [] as Error[], refuse: undefined as Error | undefined };
+    const state = { jobs, canceled: [] as string[], saves: 0, discarded: 0, loseAnswers: 0, failReads: [] as Error[], refuse: undefined as Error | undefined, commands: [] as (string | undefined)[], command: undefined as string | undefined };
     const byId = (id: string) => [...jobs.values()].find((job) => job.id === id);
     const page = () => canvasJobs({
-        async start(request, key) {
+        commandOf: () => state.command,
+        async start(request, key, { commandId }) {
+            state.commands.push(commandId);
             if (state.refuse) throw state.refuse;
             const job = jobs.get(key) ?? { id: `job_${jobs.size + 1}`, kind: request.kind, status: "running", results: [] } as unknown as GenerationJob;
             jobs.set(key, job);
@@ -115,6 +117,30 @@ test("a reload before the server answered finds the same job", async () => {
     server.finish();
     assert.equal((await server.page().wait("task_1", { target })).status, "completed");
     assert.equal(server.jobs.size, 1, "one job, so one charge");
+});
+
+test("what an assistant asked for stays its own after a reload, even if the server never answered", async () => {
+    const server = api();
+    server.command = "ac_1";
+    server.loseAnswers = 1;
+    await assert.rejects(server.page().run(picture, item().options), { code: "NETWORK" });
+    server.command = undefined;
+    server.finish();
+    assert.equal((await server.page().wait("task_1", { target })).status, "completed");
+    assert.deepEqual(server.commands, ["ac_1", "ac_1"]);
+});
+
+test("Stop while an assistant's item waits for room starts nothing", async () => {
+    const server = api();
+    const { options, controller } = item();
+    const page = server.page();
+    server.refuse = refusal("RATE_LIMITED", 429);
+    const running = page.run(picture, options);
+    controller.abort(new DOMException("task-stop", "AbortError"));
+    await assert.rejects(running);
+    server.refuse = undefined;
+    assert.equal((await page.cancel("task_1", target) as ModelTask).status, "cancelled");
+    assert.equal(server.jobs.size, 0);
 });
 
 test("a result saved just before a reload is still there after it", async () => {

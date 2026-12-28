@@ -23,7 +23,7 @@ export function useAgentBridge({ session, title, setContextMenu }: AgentBridgePa
         return snapshot;
     }, [session, setContextMenu, title]);
     useLayoutEffect(() => {
-        if (!session.signal.aborted) setAgentCanvasContext({ signal: session.signal, snapshot: agentSnapshot, applyOps: applyAgentOps });
+        if (!session.signal.aborted) setAgentCanvasContext({ signal: session.signal, session, snapshot: agentSnapshot, applyOps: applyAgentOps });
     }, [agentSnapshot, applyAgentOps, session, setAgentCanvasContext]);
     useLayoutEffect(() => {
         const close = () => {

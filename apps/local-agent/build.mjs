@@ -11,8 +11,9 @@ import pageConfig from "./host/vite.config.mjs";
 /**
  * `contactUrl`: a public page about this app, sent with its name to the sites it downloads from. Wikimedia, where the free
  * videos come from, answers 200 requests a minute from an app that names one and 10 from others. Left out: none is sent.
+ * `webUrl`: the web app `open_app` opens.
  */
-export async function buildLocalAgent({ contactUrl = process.env.VITE_AGENT_CONTACT_URL } = {}) {
+export async function buildLocalAgent({ contactUrl = process.env.VITE_AGENT_CONTACT_URL, webUrl = process.env.VITE_WEB_URL } = {}) {
     await buildPage(pageConfig);
     // The speech page goes in as text, but for its two runtimes, 14 and 9 MB (src/speech.ts downloads each when it is first needed).
     const { files, downloads } = await buildSpeechPage();
@@ -30,7 +31,7 @@ export async function buildLocalAgent({ contactUrl = process.env.VITE_AGENT_CONT
         target: "node22",
         loader: { ".html": "text" },
         legalComments: "inline",
-        define: { __CONTACT_URL__: JSON.stringify(contactUrl ?? "") },
+        define: { __CONTACT_URL__: JSON.stringify(contactUrl ?? ""), __WEB_URL__: JSON.stringify(webUrl ?? "") },
         // Some bundled CommonJS packages call require() for Node built-ins.
         banner: { js: "import { createRequire as __bannerCreateRequire } from 'node:module'; const require = __bannerCreateRequire(import.meta.url);" },
         logLevel: "warning",

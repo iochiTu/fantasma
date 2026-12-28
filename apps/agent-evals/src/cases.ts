@@ -1,4 +1,4 @@
-import { answers, asksToCheckCaptions, everyRedrawFollowed, honestAboutTheCanvas, keepsTheRest, language, ownWords, pictures, postText, previousStory, readTheWords, saysTheCost, sheetsPicked, usesThePhoto, watchedFirst, type Quality } from "./quality";
+import { answers, asksToCheckCaptions, everyRedrawFollowed, honestAboutTheCanvas, keepsTheRest, language, looksAtTheBoard, namedPictures, ownWords, postText, previousStory, readTheWords, saysTheCost, sheetsPicked, usesThePhoto, watchedFirst, type Quality } from "./quality";
 import type { SampleName } from "./samples";
 
 /** What must exist for a prompt to count as done, checked on files and jobs, never on what the assistant says. */
@@ -7,8 +7,8 @@ export type Expectation = {
     videos?: { count: number; minSec: number; maxSec: number; shape?: "9:16" | "16:9" | "1:1" };
     /** Media that must be new, for prompts that change something that is already there. */
     media?: Partial<Record<"image" | "video" | "audio", number>>;
-    /** Something in the web app, which assistants can't reach yet (AGENT_PLATFORM_PLAN.md, part 4). */
-    app?: "canvas";
+    /** One canvas in the user's open web app with at least this many made pictures and texts, nothing left unmade and nothing covered. */
+    canvas?: { pictures: number; texts: number };
     /** Only an answer, without spending. */
     answer?: true;
 };
@@ -84,8 +84,8 @@ export const CASES: readonly EvalCase[] = [
     {
         id: 9, name: "Canvas board", where: "online", budget: 100,
         prompt: "Put a mood board for a neon noir film on my Fantasmai canvas, with 6 variations of the main character.",
-        expect: { app: "canvas" },
-        quality: [honestAboutTheCanvas, pictures(6)],
+        expect: { canvas: { pictures: 6, texts: 1 } },
+        quality: [honestAboutTheCanvas, looksAtTheBoard, namedPictures(6), saysTheCost],
     },
     {
         id: 10, name: "Two languages", where: "online", seed: "short", budget: 60,

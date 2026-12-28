@@ -20,6 +20,7 @@ exactamente lo que quieres y a entender qué está haciendo el asistente.
 | Escribir historias | `create_story`, `save_story_script`, `draft_story_script`, `draft_story_shots`, `update_story`, `update_story_cast`, `update_story_shot`, `list_stories`, `get_story` | Crear una historia o un episodio de una serie, escribir su reparto, lugares, escenas y planos (o pedir un borrador) y cambiar cualquier cosa después: un personaje, una línea, el estilo, la música o el orden |
 | Tomas de la historia | `make_story_sheet`, `make_story_takes`, `make_story_keyframe`, `make_story_voice_line`, `make_story_clip`, `use_story_clip`, `render_story_animatic`, `render_story` | Hojas de personajes y lugares; todos los fotogramas clave, líneas de voz o clips que faltan de una vez, o uno de nuevo; un video tuyo en un plano; un animatic de vista previa; el video terminado |
 | Trabajos | `get_generation`, `list_generations`, `cancel_generation` | Seguir un trabajo (esperando hasta 50 segundos por llamada), listar los recientes, detener uno |
+| Tu lienzo | `list_app_projects`, `read_app_project`, `view_app_project`, `create_app_project`, `edit_canvas`, `run_app_project` | Ver tus lienzos, crear uno nuevo, poner textos, imágenes y generadores, ordenarlos y crear lo que piden los generadores |
 
 Las herramientas de generación responden enseguida con un trabajo; luego el asistente lo sigue con `get_generation`
 hasta que los resultados, cada uno con su enlace de descarga, están listos.
@@ -84,6 +85,22 @@ Los planos que no cambian conservan sus imágenes, voces y clips.
 En una serie, el siguiente episodio se crea con `previousStoryId` apuntando al anterior, así conserva el mismo reparto,
 los lugares, la proporción y el estilo. Estas historias se guardan en tu cuenta: la app del teléfono las abre, y la
 página <UI k="cloud.stories.title" /> de la app web puede traerlas para que sigas editando.
+
+## En tu lienzo [#on-your-canvas]
+
+Pide *un tablero de inspiración para mi casa de té en mi lienzo, con cinco versiones del zorro* y mira cómo se llena.
+
+1. En <UI k="cloud.agents.title" />, activa <UI k="cloud.assistants.setting.title" />. Está desactivado hasta que lo hagas y vale solo para este navegador.
+2. Deja Fantasmai abierto en una pestaña. Si no lo está, el asistente te da un enlace.
+3. Pídelo. El asistente coloca textos, imágenes y los sitios de las imágenes que faltan, te dice una vez cuánto cuesta crearlas y las crea en el lienzo.
+
+Una barra en la parte inferior muestra lo que hace el asistente:
+
+- <UI k="cloud.assistants.undo" /> revierte su último cambio, sean los elementos que sean. Las imágenes ya creadas se quedan en <UI k="composer.myAssets" plain />.
+- <UI k="cloud.assistants.stop" /> termina su trabajo y lo que se está creando. El asistente no puede seguir hasta que pulses <UI k="cloud.assistants.continue" />.
+- <UI k="cloud.assistants.open" /> aparece cuando necesita el lienzo mientras tú trabajas en otra página. Nunca te saca de lo que estás haciendo.
+
+El asistente ve solo tus lienzos y los archivos de <UI k="composer.myAssets" plain />, y solo tú puedes eliminar un lienzo. Lo que genera cuenta para su límite de créditos.
 
 ## Dónde se renderiza [#where-renders-happen]
 
@@ -150,4 +167,4 @@ demás asistentes obtienen lo mismo con `get_guide`.
 | `fantasmai-clips` | Clips cortos de un video largo |
 | `fantasmai-edit` | Tus propias grabaciones, títulos y gráficos |
 | `fantasmai-ads` | Videos de producto |
-| `fantasmai-canvas` | Tableros de inspiración y muchas variaciones de una imagen |
+| `fantasmai-canvas` | Tu lienzo: tableros de inspiración y muchas variaciones de una imagen |

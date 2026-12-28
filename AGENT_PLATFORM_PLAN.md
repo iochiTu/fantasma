@@ -1,7 +1,7 @@
 # Agent platform: everything in Fantasmai, run by the user's own assistant
 
-**Approved on 2026-12-27, all seven decisions as recommended. Parts 0 to 3 are built, not deployed; what they gave is under
-[Results](#results). Parts 4 to 7 are not started.**
+**Approved on 2026-12-27, all seven decisions as recommended. Parts 0 to 3 and the first half of part 4 (the link and the canvas) are built,
+not deployed; what they gave is under [Results](#results). Shorts, Stories and Clipping of part 4 and parts 5 to 7 are not started.**
 
 The goal: a person who isn't technical types one sentence into Claude, ChatGPT, Codex or Cursor, and gets a finished video, a set of
 clips, or a filled canvas. The assistant knows what Fantasmai can do, chooses the way, names the price once, does the work and
@@ -397,7 +397,23 @@ Part 3, 2026-12-28:
 - The rules notice copies made through Fantasmai with a `formatId`. An assistant that plans without one isn't compared with anything.
 - A video over 30 minutes is looked at in 21 parts, 23 minutes in all, so its number of shots is an estimate (227 where there were 228).
 
-Still to do by hand for parts 0 to 3:
+Part 4, first half (the link and the canvas), 2026-12-28:
+
+| Done when | Result |
+| --- | --- |
+| Prompt 9 works with a tab open | **Passed** twice with Codex, each time with 4 of 4 quality checks, one question and 48 credits. The last run: 7 tool calls, none refused, 1.1 minutes. Not yet from claude.ai, which needs the deployed app |
+| Undo works | **Yes**: one press takes back a whole `edit_canvas` call and keeps what the user changed since. Pictures already made stay in Assets |
+| With no tab, the user gets a link | **Yes**, to the switch when it was never on, else to the canvas. The local app can open it (`open_app`) |
+
+- Tried in a real tab with stand-in models: pictures, a clip and a voice line; Stop and Continue; the user busy on another page; two tabs; a phone's width.
+- The first tries found: pictures in another shape than asked for lay over their neighbours (now the nearest shape the model makes is used from the start), a second tab that didn't know the first one's canvases
+  (now read again when it takes over), and texts cut off by a box that was too low (now named in the answer).
+- An address in an answer is the one the user has open. Commands are kept in the database, so two API servers share them; that part is tested on a real Postgres too.
+- Found on the way, and older than this part: when the page reloads while a picture is being made, the canvas says it stopped, but its credits are taken (a clip is picked up again). Fixed since, in pull request 48; an assistant's items stay on its own key after a reload too.
+- Not tried yet: claude.ai and ChatGPT against the deployed app, real models, and a tab the browser put to sleep.
+- Left for the second half: Shorts, Stories and Clipping (prompts 4 and 11), `edit_short` and `edit_clips`.
+
+Still to do by hand for parts 0 to 4:
 
 1. The Claude half of the score: Claude Code wasn't signed in on the computer used (`claude auth login`, then `pnpm agents:eval --agent claude`).
 2. Deploy the web app, then try the one command for Claude Code from the deployed site. It refuses files from a local address, so it couldn't be tried before.
@@ -405,6 +421,7 @@ Still to do by hand for parts 0 to 3:
 4. Try ChatGPT Plus and Pro with the steps on the page.
 5. Publish the plugin repository, for Codex's plugin and claude.ai's marketplace. Until then the page gives Codex the plain command, and Claude the zip.
 6. Add short sample videos to the example sentences on the page.
+7. After deploying the API and the web app: turn on "Let my assistants use this browser" and say prompt 9 in claude.ai.
 
 ## Safety and cost
 

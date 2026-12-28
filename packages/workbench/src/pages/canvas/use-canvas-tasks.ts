@@ -156,7 +156,7 @@ export function useCanvasTasks(session: CanvasSession, cancel: (signal: AbortSig
         const signal = slot ? AbortSignal.any([owner, slot.signal]) : owner;
         if (!models.tasks) {
             const type = models.mediaTasks && session.getSnapshot().nodes.find((node) => node.id === nodeId)?.type;
-            if (!type || type === CanvasNodeType.Text || type === CanvasNodeType.Video) return { signal };
+            if (!type || type === CanvasNodeType.Text || type === CanvasNodeType.Video) return { signal, target: targetOf({ taskId: "", projectId, nodeId, sourceId, slotId }) };
         }
         const taskId = crypto.randomUUID();
         const binding = { taskId, projectId, nodeId, sourceId, slotId };

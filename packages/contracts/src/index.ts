@@ -4,6 +4,7 @@ export * from "./agent-prompts";
 export * from "./storage";
 export * from "./social";
 export * from "./agents";
+export * from "./app-link";
 export * from "./assets";
 export * from "./billing";
 export * from "./builtin-audio";

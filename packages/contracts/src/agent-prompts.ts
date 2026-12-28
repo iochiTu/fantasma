@@ -72,11 +72,11 @@ Read get_guide topic "video" and use plan_video with kind "ad": problem, product
     },
     {
         name: "make_board", title: "Make a mood board", needs: "cloud",
-        description: "A set of pictures that belong together: a mood board, variations of a character, a style test.",
+        description: "A mood board, variations of a character or a style test, on a canvas in your open web app.",
         args: [{ name: "theme", description: "Mood, film, brand or character", required: true }, { name: "pictures", description: "How many (default 6)" }],
         text: ({ theme, pictures }) => `Use Fantasmai to make a board of about ${about(pictures, "6")} pictures: ${about(theme, "ask me for the theme")}
 
-Read get_guide topic "canvas". Say the price, make one picture first and look at it, then the others with it as their reference, one change each. Give them to me as a numbered list, and tell me how to put them on my canvas.`,
+Read get_guide topic "canvas" and put it on a canvas in my web app: a title, short notes and the pictures, in order and with names. If the app isn't open, give me the link together with the price. Make one picture first and look at it, then the others with it as their reference, one change each. Look at the whole board before you say it is done, and give me its link.`,
     },
     {
         name: "translate_video", title: "Make it in another language", needs: "cloud",

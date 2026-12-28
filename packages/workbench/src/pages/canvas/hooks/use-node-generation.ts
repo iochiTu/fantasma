@@ -476,7 +476,7 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
                         primaryImageId: undefined,
                     });
                     generationRequestsRef.current.get(rootId)!.mediaTarget = { revision: session.getSnapshot().revision, type: CanvasNodeType.Image, originType: sourceNode.type };
-                    setDialogNodeId(nodeId);
+                    if (commandContext.source?.kind !== "agent") setDialogNodeId(nodeId);
 
                     let hasFailure = false;
                     let firstError = "";

@@ -1,4 +1,4 @@
-import { API_KEY_EXPIRY_DAYS, MCP_PATH, apiKeyListSchema, apiKeySchema, createdApiKeySchema, type ApiKey } from "@fantasmai/contracts";
+import { API_KEY_EXPIRY_DAYS, ASSISTANTS_PARAM, MCP_PATH, apiKeyListSchema, apiKeySchema, createdApiKeySchema, type ApiKey } from "@fantasmai/contracts";
 import { formatDate, formatNumber, formatRelativeTime } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@infinite-canvas/plugin-sdk/ui/dialog";
@@ -14,6 +14,7 @@ import { z } from "zod";
 import { t as translateWorkbench } from "@workbench/lib/i18n";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { agentRenderResolution, setAgentRenders, useAgentRendersOn } from "./agent-renders/state";
+import { setAppLink, useAppLinkOn } from "./app-link/state";
 import { AgentSetup, CopyButton, Snippet } from "./agent-setup";
 import { cloudFetch, cloudJson } from "./api";
 import { copyText } from "./clipboard";
@@ -56,6 +57,17 @@ function setAgentsDialogOpen(next: boolean) {
 export function openAgentsDialog() {
     setAgentsDialogOpen(true);
 }
+
+/** An assistant's link to the switch it needs: `/?assistants=link` opens Agents & API there. */
+export function openAgentsFromUrl() {
+    const url = new URL(location.href);
+    if (!url.searchParams.has(ASSISTANTS_PARAM)) return;
+    url.searchParams.delete(ASSISTANTS_PARAM);
+    history.replaceState(history.state, "", url);
+    showLinkSetting = true;
+    openAgentsDialog();
+}
+let showLinkSetting = false;
 
 function ExampleGallery() {
     const { t } = useTranslation(["workbench"]);
@@ -216,6 +228,25 @@ function CreateKeyForm({ defaultName = "", onCreated }: { defaultName?: string; 
     </form>;
 }
 
+/** Whether assistants may work on the canvases in this browser (app-link/). */
+function AppLinkSetting() {
+    const { t } = useTranslation(["workbench"]);
+    const on = useAppLinkOn(), supported = Boolean(navigator.locks);
+    const shown = useCallback((section: HTMLElement | null) => {
+        if (!section || !showLinkSetting) return;
+        showLinkSetting = false;
+        // After the dialog has put the focus on its first button.
+        setTimeout(() => { section.scrollIntoView({ block: "center" }); section.querySelector<HTMLElement>("[role=switch]")?.focus(); }, 150);
+    }, []);
+    return <section ref={shown} className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="cloud-app-link">{t("cloud.assistants.setting.title")}</Label>
+            <Switch id="cloud-app-link" checked={on && supported} disabled={!supported} aria-describedby="cloud-app-link-hint" onCheckedChange={setAppLink} />
+        </div>
+        <p id="cloud-app-link-hint" className="text-xs text-muted-foreground">{t("cloud.assistants.setting.hint")}</p>
+    </section>;
+}
+
 /** Whether this browser makes the videos agents join from clips (agent-renders/), or the server. */
 function RenderHereSetting() {
     const { t } = useTranslation(["workbench"]);
@@ -292,7 +323,7 @@ function AgentsContent({ active }: { active: boolean }) {
             <CreateKeyForm onCreated={keep(false)} />
         </section>
 
-        <div className="border-t border-border pt-4"><RenderHereSetting /></div>
+        <div className="flex flex-col gap-4 border-t border-border pt-4"><AppLinkSetting /><RenderHereSetting /></div>
     </div>;
 }
 

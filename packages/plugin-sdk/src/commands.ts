@@ -1,10 +1,11 @@
 import { z } from "zod";
 import type { PluginScopeKind } from "@infinite-canvas/shared/plugins";
+import type { CanvasChangeSource } from "./canvas";
 import type { PluginCanvas } from "./types";
 import type { ScopeBinding } from "./runtime/contracts";
 
 export type Command<I, O> = Readonly<{ id: string; scope: PluginScopeKind; input: z.ZodType<I>; output: z.ZodType<O> }>;
-export type CommandContext = { readonly scope: ScopeBinding; readonly signal: AbortSignal; readonly canvas: PluginCanvas | null };
+export type CommandContext = { readonly scope: ScopeBinding; readonly signal: AbortSignal; readonly canvas: PluginCanvas | null; readonly source?: CanvasChangeSource };
 export type PluginCommand<I = unknown, O = unknown> = {
     command: Command<I, O>;
     title: string;

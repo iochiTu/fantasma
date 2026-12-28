@@ -17,6 +17,8 @@ type Kept = {
     /** What was asked for, until the job's id is known. */
     request?: ImageGenerationRequest | SpeechGenerationRequest;
     jobId?: string;
+    /** The assistant's command it is made for (app-link/), whose key pays, also when it is asked for again after a reload. */
+    commandId?: string;
     /** The results, once they are in this browser's storage. Kept, since undo can bring back an item that still waits for them. */
     saved?: ModelAsset[];
     kind: "image" | "audio";
@@ -76,7 +78,9 @@ function alone<T>(taskId: string, run: () => Promise<T>): Promise<T> {
 
 export type CanvasJobsServer = {
     /** Starts the job, or gives the one this key already started. */
-    start(request: ImageGenerationRequest | SpeechGenerationRequest, idempotencyKey: string): Promise<GenerationJob>;
+    start(request: ImageGenerationRequest | SpeechGenerationRequest, idempotencyKey: string, options: { commandId?: string; signal?: AbortSignal }): Promise<GenerationJob>;
+    /** The assistant's command an item is being made for, if it is. */
+    commandOf?(target?: ModelTaskTarget): string | undefined;
     read(jobId: string, signal?: AbortSignal): Promise<GenerationJob>;
     cancel(jobId: string): Promise<GenerationJob>;
     /** Downloads the job's files into this browser's storage. */
@@ -102,8 +106,8 @@ export function canvasJobs(server: CanvasJobsServer, pollMs = POLL_MS): CanvasJo
     });
     const completed = (taskId: string, kept: Kept, files: ModelAsset[]) => snapshot(taskId, "completed", kept, { result: kept.kind === "audio" ? files[0] : files });
 
-    async function begin(taskId: string, kept: Kept): Promise<GenerationJob> {
-        const job = await server.start(kept.request!, taskId);
+    async function begin(taskId: string, kept: Kept, signal?: AbortSignal): Promise<GenerationJob> {
+        const job = await server.start(kept.request!, taskId, { commandId: kept.commandId, signal });
         write(taskId, { ...kept, request: undefined, jobId: job.id });
         server.changed();
         return job;
@@ -147,12 +151,12 @@ export function canvasJobs(server: CanvasJobsServer, pollMs = POLL_MS): CanvasJo
     return {
         async run(request, { taskId, target, signal, beforeSubmit, onTaskSubmission, onTerminal, isBound }) {
             signal?.throwIfAborted();
-            const kept: Kept = { at: Date.now(), target, request, kind: request.kind };
+            const kept: Kept = { at: Date.now(), target, request, kind: request.kind, commandId: server.commandOf?.(target) };
             try {
                 // The item must hold the task id before anything is paid for.
                 await beforeSubmit?.();
                 write(taskId, kept);
-                const starting = begin(taskId, kept);
+                const starting = begin(taskId, kept, signal);
                 // Stop waits for this, then cancels: whether there is a job to cancel is for cancel() to find out.
                 const sent = () => snapshot(taskId, "running", kept);
                 onTaskSubmission?.(starting.then(sent, sent));
@@ -176,7 +180,7 @@ export function canvasJobs(server: CanvasJobsServer, pollMs = POLL_MS): CanvasJo
                 signal?.throwIfAborted();
                 if (!kept) throw new JobEnded("MODEL_FAILED", t("workbench:nodeStatus.interrupted"));
                 if (kept.saved) return completed(taskId, kept, kept.saved);
-                const started = kept.jobId ? undefined : await begin(taskId, kept).catch((error) => {
+                const started = kept.jobId ? undefined : await begin(taskId, kept, signal).catch((error) => {
                     if (!REFUSED.has(codeOf(error))) throw error;
                     write(taskId, undefined);
                     throw new JobEnded("MODEL_FAILED", (error as Error).message);

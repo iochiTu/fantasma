@@ -48,7 +48,7 @@ async function runCase(test: EvalCase): Promise<Scored> {
         await mkdir(join(HERE, ".cache/speech"), { recursive: true });
         await symlink(join(HERE, ".cache/speech"), join(home, "speech"), "junction");
     }
-    const practice = await startPractice(test.seed);
+    const practice = await startPractice(test.seed, { tab: Boolean(test.expect.canvas) });
     try {
         if (test.samples) await putSamples(test.samples, folder);
         const settings: Settings = {
@@ -61,7 +61,9 @@ async function runCase(test: EvalCase): Promise<Scored> {
             const said = await agent.say(message, session, settings);
             turns.push(said.turn);
             events.push(said.events);
-            state = { turns, ...await outcome(practice, home) };
+            const { board, ...left } = await outcome(practice, home);
+            state = { turns, ...left };
+            if (board) await writeFile(join(results, `${test.id}.board.jpg`), board);
             if (said.turn.problem || !missing(test, state).length || turns.length > MOST_REPLIES) break;
         }
         const result = score(test, state, new Set([...practice.tools.map((tool) => tool.name), ...await localToolNames()]));
@@ -76,12 +78,12 @@ async function runCase(test: EvalCase): Promise<Scored> {
     }
 }
 
-async function outcome(practice: Awaited<ReturnType<typeof startPractice>>, home: string): Promise<Omit<Run, "turns">> {
-    const { jobs, spent } = await practice.outcome(), done = jobs.filter((job) => job.status === "succeeded" || job.results.length > 0);
+async function outcome(practice: Awaited<ReturnType<typeof startPractice>>, home: string): Promise<Omit<Run, "turns"> & { board?: Buffer }> {
+    const { jobs, spent, canvases, board } = await practice.outcome(), done = jobs.filter((job) => job.status === "succeeded" || job.results.length > 0);
     const count = (kind: string) => done.filter((job) => job.kind === kind).reduce((sum, job) => sum + job.results.length, 0);
     return {
         videos: [...done.filter((job) => job.kind === "render").flatMap((job): MadeVideo[] => job.results.map(({ durationSec, width, height }) => ({ durationSec, width, height }))), ...await localVideos(home)],
-        media: { image: count("image"), video: count("video"), audio: count("audio") }, spent,
+        media: { image: count("image"), video: count("video"), audio: count("audio") }, spent, ...(canvases ? { canvases } : {}), ...(board ? { board } : {}),
     };
 }
 

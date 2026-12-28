@@ -15,7 +15,9 @@ import { memoryDatabase } from "../../api/src/db";
 import { ffmpegRendererFromEnv, type Renderer } from "../../api/src/render";
 import { createServices } from "../../api/src/services";
 import type { EvalCase } from "./cases";
+import type { MadeCanvas } from "./score";
 import { run } from "./tools";
+import { freePort, openWebApp } from "./web-app";
 
 /**
  * A Fantasmai of its own for one prompt: the real API with everything in memory, one account and one API key. Pictures,
@@ -26,8 +28,8 @@ export type Practice = {
     key: string;
     /** The online server's tools, as it lists them itself. */
     tools: Tool[];
-    /** Jobs and credits since `mark`, once nothing is running. */
-    outcome(): Promise<{ jobs: GenerationJob[]; spent: number }>;
+    /** Jobs and credits since the assistant began, once nothing is running, and the canvases in the open web app. */
+    outcome(): Promise<{ jobs: GenerationJob[]; spent: number; canvases?: MadeCanvas[]; board?: Buffer }>;
     close(): Promise<void>;
 };
 
@@ -81,11 +83,12 @@ function practiceRenderer(): Renderer {
     });
 }
 
-/** `render: false`: enough to list the tools, on a computer without FFmpeg too. */
-export async function startPractice(seed?: EvalCase["seed"], { render = true } = {}): Promise<Practice> {
+/** `render: false`: enough to list the tools, on a computer without FFmpeg too. `tab`: the user has the web app open, for their canvas. */
+export async function startPractice(seed?: EvalCase["seed"], { render = true, tab = false } = {}): Promise<Practice> {
+    const port = tab ? await freePort() : undefined, webUrl = `http://localhost:${port ?? 3100}`;
     const database = memoryDatabase();
     const services = createServices({
-        config: testConfig({ assetQuotaBytes: 2 * 1024 ** 3 }), database, log: quiet, renderer: render ? practiceRenderer() : null, identities: null, pushSender: null,
+        config: testConfig({ assetQuotaBytes: 2 * 1024 ** 3, webUrl, corsOrigins: tab ? [webUrl] : [] }), database, log: quiet, renderer: render ? practiceRenderer() : null, identities: null, pushSender: null,
         chat: { openrouter: createMockChatProvider({ provider: "openrouter" }) },
         adapters: {
             bfl: createMockAdapter({ provider: "bfl", delayMs: 300 }), minimax: clipProvider("minimax"),
@@ -117,7 +120,14 @@ export async function startPractice(seed?: EvalCase["seed"], { render = true } =
     const { tools } = await client.listTools();
     if (seed === "short") await seedShort(call);
     if (seed === "story") await seedStory(call);
-    await client.close();
+
+    const webApp = port ? await openWebApp({ port, apiUrl: url, user: USER }) : undefined;
+    type Projects = { projects?: { id: string; title: string }[] };
+    // The first visit builds the whole app.
+    for (let tries = 0; webApp && !(await call<Projects>("list_app_projects", {})).projects; tries++) {
+        if (tries > 60) { await webApp.close(); throw new Error("The web app didn't open its canvas."); }
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
 
     const jobs = async () => generationJobListSchema.parse(await rest("/v1/generations?limit=100")).jobs;
     const old = new Set((await jobs()).map((job) => job.id)), had = (await me()).credits.balance;
@@ -130,9 +140,12 @@ export async function startPractice(seed?: EvalCase["seed"], { render = true } =
                 if (!whole && (waited >= 90 || !(await jobs()).some((job) => job.status === "queued" || job.status === "running"))) break;
                 await new Promise((resolve) => setTimeout(resolve, 1000));
             }
-            return { jobs: (await jobs()).filter((job) => !old.has(job.id)), spent: had - (await me()).credits.balance };
+            const { canvases, board } = webApp ? await boards(client) : {};
+            return { canvases, board, jobs: (await jobs()).filter((job) => !old.has(job.id)), spent: had - (await me()).credits.balance };
         },
         async close() {
+            await client.close().catch(() => undefined);
+            await webApp?.close();
             services.runner.stop();
             if ("closeAllConnections" in server) server.closeAllConnections();
             await new Promise((resolve) => { server.close(resolve); });
@@ -140,6 +153,27 @@ export async function startPractice(seed?: EvalCase["seed"], { render = true } =
             await database.close();
         },
     };
+}
+
+type Box = { type: string; name: string; state?: string; versions?: number; x: number; y: number; width: number; height: number };
+const crosses = (a: Box, b: Box) => a.x + a.width > b.x + 1 && b.x + b.width > a.x + 1 && a.y + a.height > b.y + 1 && b.y + b.height > a.y + 1;
+
+/** Every canvas in the open web app, and a picture of the one with the most on it. */
+async function boards(client: Client): Promise<{ canvases: MadeCanvas[]; board?: Buffer }> {
+    const ask = async (name: string, args: Record<string, unknown>) => await client.callTool({ name, arguments: args }, undefined, { timeout: 120_000 }) as { structuredContent?: unknown; content: { type: string; data?: string }[] };
+    const { projects = [] } = (await ask("list_app_projects", {})).structuredContent as { projects?: { id: string; title: string }[] };
+    const canvases: (MadeCanvas & { id: string })[] = [];
+    for (const { id, title } of projects) {
+        const { contents = [] } = (await ask("read_app_project", { id, waitSeconds: 45 })).structuredContent as { contents?: Box[] }, things = contents.filter(({ type }) => type !== "group");
+        const made = things.filter(({ type, state }) => type === "image" && (state === "made" || state === "file"));
+        canvases.push({
+            id, title, pictures: made.reduce((sum, { versions }) => sum + (versions ?? 1), 0), names: made.map(({ name }) => name), texts: things.filter(({ type }) => type === "text").length,
+            notMade: things.filter(({ state }) => state === "not_made" || state === "making" || state === "failed").length,
+            covered: things.filter((item, index) => things.slice(index + 1).some((other) => crosses(item, other))).length,
+        });
+    }
+    const [best] = [...canvases].sort((a, b) => b.pictures - a.pictures), seen = best && (await ask("view_app_project", { id: best.id })).content.find(({ type }) => type === "image")?.data;
+    return { canvases, ...(seen ? { board: Buffer.from(seen, "base64") } : {}) };
 }
 
 type Call = <T>(name: string, args: Record<string, unknown>) => Promise<T>;

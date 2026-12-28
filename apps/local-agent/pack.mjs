@@ -96,7 +96,7 @@ export async function pluginRepository(settings) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const { values } = parseArgs({ options: { "api-url": { type: "string", default: process.env.VITE_API_URL }, "web-url": { type: "string", default: process.env.VITE_WEB_URL }, "contact-url": { type: "string" }, out: { type: "string", default: join(HERE, "dist") } } });
-    const settings = { agent: new Uint8Array(await readFile(await buildLocalAgent({ contactUrl: values["contact-url"] }))), apiUrl: values["api-url"] }, repository = join(values.out, "plugin-repo");
+    const settings = { agent: new Uint8Array(await readFile(await buildLocalAgent({ contactUrl: values["contact-url"], webUrl: values["web-url"] }))), apiUrl: values["api-url"] }, repository = join(values.out, "plugin-repo");
     const plugin = await pluginZip(settings);
     await mkdir(values.out, { recursive: true });
     await writeFile(join(values.out, "Fantasmai.mcpb"), await desktopFile(settings));

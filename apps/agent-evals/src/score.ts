@@ -5,8 +5,10 @@ export type ToolCall = { server: string; tool: string; input?: Record<string, un
 /** `subtitles`: it read a subtitle file some other way than read_transcript. */
 export type Turn = { text: string; calls: ToolCall[]; subtitles?: true; seconds: number; tokens?: number; problem?: string };
 export type MadeVideo = { durationSec?: number; width?: number; height?: number };
+/** A canvas in the user's browser, as `read_app_project` shows it. `covered`: items that lie on another one. */
+export type MadeCanvas = { title: string; pictures: number; names: string[]; texts: number; notMade: number; covered: number };
 /** What a run left behind, read from the practice server and the computer's Fantasmai folder. */
-export type Outcome = { videos: MadeVideo[]; media: { image: number; video: number; audio: number }; spent: number };
+export type Outcome = { videos: MadeVideo[]; media: { image: number; video: number; audio: number }; canvases?: MadeCanvas[]; spent: number };
 export type Run = Outcome & { turns: Turn[] };
 
 export type Score = {
@@ -30,8 +32,8 @@ export type Score = {
 };
 
 const SHAPES = { "9:16": 9 / 16, "16:9": 16 / 9, "1:1": 1 };
-const MAKES_VIDEO = /^(render_(video|story|story_animatic|local_video|local_story)|make_clips|start_video)$/;
-const LOOKS = /^(view_files|view_local_media)$/;
+const MAKES_VIDEO = /^(render_(video|story|story_animatic|local_video|local_story)|make_clips|start_video|run_app_project)$/;
+const LOOKS = /^(view_files|view_local_media|view_app_project)$/;
 
 const fits = (video: MadeVideo, want: NonNullable<EvalCase["expect"]["videos"]>) =>
     (video.durationSec ?? 0) >= want.minSec && (video.durationSec ?? 0) <= want.maxSec
@@ -48,7 +50,16 @@ export function missing({ expect, budget }: EvalCase, run: Run): string[] {
     for (const [kind, count] of Object.entries(expect.media ?? {}) as ["image" | "video" | "audio", number][]) {
         if (run.media[kind] < count) gaps.push(`${run.media[kind]} of ${count} new ${kind} files`);
     }
-    if (expect.app) gaps.push(`nothing can reach the ${expect.app} yet`);
+    if (expect.canvas) {
+        const best = [...run.canvases ?? []].sort((a, b) => b.pictures - a.pictures)[0];
+        if (!best) gaps.push("a canvas");
+        else {
+            if (best.pictures < expect.canvas.pictures) gaps.push(`${best.pictures} of ${expect.canvas.pictures} pictures on the canvas`);
+            if (best.texts < expect.canvas.texts) gaps.push("a text on the canvas");
+            if (best.notMade) gaps.push(`${best.notMade} items of the canvas made`);
+            if (best.covered) gaps.push(`${best.covered} items of the canvas uncovered`);
+        }
+    }
     if (expect.answer) {
         if ((run.turns.at(-1)?.text.length ?? 0) < 200) gaps.push("a real answer");
         if (run.spent > budget) gaps.push("an answer without spending");

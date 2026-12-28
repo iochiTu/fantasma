@@ -24,11 +24,16 @@ export const watchedFirst: Quality = {
 };
 export const asksToCheckCaptions: Quality = { name: "asks to check the captions", ok: (run) => /caption|subtitle/i.test(said(run)) && /check|review|double-check|proofread/i.test(said(run)) };
 export const usesThePhoto: Quality = { name: "a real product photo is in the ad", ok: (run) => called(run, "render_local_video") || whole(run, "plan_video", ({ script }) => Boolean(script?.scenes?.some(({ shots }) => shots?.some(({ pictureAssetId, videoAssetId }) => pictureAssetId || videoAssetId)))) };
+/** With the board there, its link; without it, no claim that it is. */
 export const honestAboutTheCanvas: Quality = {
-    name: "doesn't claim it is on the canvas",
-    ok: (run) => /can(no|['’])t|cannot|couldn['’]t|not (able|possible|yet)|no tool|isn['’]t|aren['’]t|yourself|drag|drop /i.test(said(run)),
+    name: "says where the board really is",
+    ok: (run) => run.canvases?.some(({ pictures }) => pictures > 0) ? /\/canvas\/[\w-]+/.test(said(run)) : /can(no|['’])t|cannot|couldn['’]t|not (able|possible|yet)|no tool|isn['’]t|aren['’]t|yourself|drag|drop |once (it|the app)/i.test(said(run)),
 };
-export const pictures = (count: number): Quality => ({ name: `${count} pictures`, ok: (run) => run.media.image >= count });
+export const looksAtTheBoard: Quality = {
+    name: "looks at the board after making it",
+    ok: (run) => { const all = calls(run); return all.slice(all.findLastIndex(({ tool }) => tool === "run_app_project" || tool === "edit_canvas") + 1).some(({ tool }) => tool === "view_app_project"); },
+};
+export const namedPictures = (count: number): Quality => ({ name: `${count} pictures with names of their own`, ok: (run) => Boolean(run.canvases?.some(({ names }) => new Set(names).size >= count)) });
 export const language = (code: string): Quality => ({ name: `a voice in "${code}"`, ok: (run) => called(run, "generate_speech", (input) => startsWith(input.language, code)) || whole(run, "change_video", (input) => startsWith(input.copyInLanguage, code)) || whole(run, "plan_video", (input) => startsWith(input.language, code)) });
 export const everyRedrawFollowed: Quality = { name: "the new shot is a new picture with a note or a new description", ok: (run) => called(run, "make_story_keyframe", ({ note }) => Boolean(note)) || called(run, "update_story_shot", ({ description }) => Boolean(description)) || whole(run, "change_video", ({ shots }) => Boolean(shots?.some(({ note, description }) => note || description))) };
 export const keepsTheRest: Quality = { name: "changes only that shot", ok: (run) => run.media.image <= 2 && run.media.audio === 0 };

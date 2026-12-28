@@ -2,6 +2,7 @@ import { SPEECH_VOICES, type SpeechVoice } from "@fantasmai/contracts";
 import type { ModelCapability } from "@infinite-canvas/shared/models";
 import { Clapperboard } from "lucide-react";
 import { i18n, t } from "@workbench/lib/i18n";
+import { getThumbnailDimensions } from "@workbench/lib/image-thumbnail";
 import { setHostFeatures, type HostFeatures, type HostHomeMode, type HostModelConstraints, type HostModelOptionMeta } from "@workbench/services/host-features";
 import { decodeGroupModel } from "@workbench/stores/use-config-store";
 import { CloudExternalAgentPanel, SidebarAgentSpotlight } from "./agents";
@@ -103,6 +104,15 @@ const cloudHomeHero = {
 };
 
 /** Registers the full Fantasmai Cloud UI overrides once the catalog and workbench are active. */
+/** What the canvas keeps of a clip or sound, for a tab in the background: an assistant's work goes on there (app-link/). */
+async function readMediaInfo(blob: Blob) {
+    const kind = blob.type.startsWith("video/") ? "video" as const : "audio" as const;
+    const { mediaInfo, videoStill } = await import("@fantasmai/story-render");
+    const { width = 0, height = 0, durationSec } = await mediaInfo(blob, kind);
+    const poster = kind === "video" && width && height ? await videoStill(blob, { atSec: Math.min(0.1, durationSec / 2), ...getThumbnailDimensions(width, height) }).catch(() => undefined) : undefined;
+    return { width, height, durationMs: Math.round(durationSec * 1000), ...(poster ? { poster } : {}) };
+}
+
 export function registerCloudHostFeatures() {
     const hasAudio = catalogEntries().some((entry) => entry.enabled && workbenchCapability(entry) === "audio");
     setHostFeatures({
@@ -114,6 +124,7 @@ export function registerCloudHostFeatures() {
         hiddenCapabilities: hasAudio ? [] : ["audio"],
         describeModel: describeCloudModel,
         modelConstraints: cloudModelConstraints,
+        readMediaInfo,
         sidebarTopAction: SidebarAgentSpotlight,
         sidebarSection: SidebarStoriesSection,
         rightSidebar: GlobalNewsSidebar,

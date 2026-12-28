@@ -10,6 +10,7 @@ import { UserError } from "./library";
 export class Cloud {
     private client?: Promise<Client>;
     private tools?: Tool[];
+    private app?: string;
     /** Why the cloud tools are missing, for the guide. */
     problem?: string;
 
@@ -73,6 +74,12 @@ export class Cloud {
 
     async asset(id: string): Promise<Asset> {
         return assetResponseSchema.parse(await this.rest(`/v1/assets/${encodeURIComponent(id)}`)).asset;
+    }
+
+    /** The web app's address, as the server knows it. */
+    async webApp(): Promise<string | undefined> {
+        this.app ??= (await this.callTool("get_account", {})).structuredContent?.webApp as string | undefined;
+        return this.app;
     }
 
     async story(id: string): Promise<StoryRecord> {

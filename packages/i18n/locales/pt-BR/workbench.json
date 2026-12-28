@@ -1695,6 +1695,36 @@
         "progress": "Renderizando aqui: {{percent}}%"
       }
     },
+    "assistants": {
+      "setting": {
+        "title": "Permitir que meus assistentes usem este navegador",
+        "hint": "Enquanto o Fantasmai estiver aberto aqui, os assistentes que você conectou podem ler e alterar suas telas, usar seus arquivos em Recursos e gerar em uma tela até o limite de créditos que você aceitar. Você vê o que eles fazem na parte inferior da página e pode desfazer ou parar. Eles não podem excluir uma tela."
+      },
+      "label": "O que seu assistente está fazendo",
+      "someone": "Seu assistente",
+      "doing": {
+        "list_app_projects": "{{name}} está procurando telas e arquivos",
+        "read_app_project": "{{name}} está lendo uma tela",
+        "view_app_project": "{{name}} está olhando uma tela",
+        "create_app_project": "{{name}} está criando uma tela",
+        "edit_canvas": "{{name}} está alterando uma tela",
+        "run_app_project": "{{name}} está começando a gerar"
+      },
+      "making_one": "Criando {{count}} item para seu assistente",
+      "making_many": "Criando {{count}} itens para seu assistente",
+      "making_other": "Criando {{count}} itens para seu assistente",
+      "changed": "{{name}} alterou “{{title}}”",
+      "created": "{{name}} criou a tela “{{title}}”",
+      "wantsOpen": "{{name}} quer gerar em “{{title}}”. Abra para continuar.",
+      "paused": "Seus assistentes estão parados neste navegador.",
+      "continue": "Continuar",
+      "turnOff": "Desativar",
+      "open": "Abrir",
+      "undo": "Desfazer",
+      "stop": "Parar",
+      "hide": "Ocultar",
+      "undoFailed": "Não foi possível desfazer. Abra a tela e tente de novo."
+    },
     "consent": {
       "title": "Conectar {{app}}",
       "intro": "{{app}} quer usar sua conta do Fantasmai.",
