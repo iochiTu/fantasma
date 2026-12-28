@@ -901,4 +901,13 @@ export const MIGRATIONS = [
     CREATE INDEX app_commands_created ON app_commands(created_at);
     ALTER TABLE app_commands ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- What makes an account's videos look like its own (brand.ts): handle, logo, colors, voice, captions and closing words.
+    CREATE TABLE brands (
+        user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        brand JSONB NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL
+    );
+    ALTER TABLE brands ENABLE ROW LEVEL SECURITY;
+    `,
 ];

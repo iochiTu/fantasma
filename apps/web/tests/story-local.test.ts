@@ -149,6 +149,12 @@ test("script saves keep known ids, give new ones, and check reference images", (
         (error: unknown) => Boolean((error as LocalStoryError).fields?.["style.musicAssetId"]));
     const withMusic = applyUpdate(story, storyUpdateRequestSchema.parse({ version: story.version, style: { ...story.style, musicAssetId: "song" }, cast: [{ id: "ch_fox", name: "Fox", refAssetIds: ["ref"], locked: true }] }), all, at());
     assert.equal(deriveStory(withMusic, all).style.musicAssetId, "song");
+    // A logo that came with a story of the account stays with it, and drops out with its file.
+    const withLogo = applyUpdate(story, storyUpdateRequestSchema.parse({ version: story.version, style: { ...story.style, logoAssetId: "ref", watermark: "@tides" } }), all, at());
+    assert.deepEqual([deriveStory(withLogo, all).style.logoAssetId, deriveStory(withLogo, all).style.watermark, deriveStory(withLogo, files({ song: "audio" })).style.logoAssetId], ["ref", "@tides", undefined]);
+    assert.ok(storyFileIds(withLogo).includes("ref"));
+    assert.throws(() => applyUpdate(story, storyUpdateRequestSchema.parse({ version: story.version, style: { ...story.style, logoAssetId: "song" } }), all, at()),
+        (error: unknown) => Boolean((error as LocalStoryError).fields?.["style.logoAssetId"]));
     assert.equal(deriveStory(withMusic, files({ ref: "image" })).style.musicAssetId, undefined, "deleted music drops out");
     assert.deepEqual(deriveStory(withMusic, all).cast[0].refAssetIds, ["ref"]);
     assert.equal(deriveStory(withMusic, all).cast[0].locked, true);

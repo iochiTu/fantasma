@@ -1,4 +1,4 @@
-import { SHORT_LIMITS, languageName } from "@fantasmai/contracts";
+import { SHORT_LIMITS, languageName, retentionReport, type RetentionReport } from "@fantasmai/contracts";
 import { models } from "@workbench/services/api/models/runtime";
 import { callScriptsReady } from "@workbench/stores/use-call-script-store";
 import { channelWrites, resolveModelRequestConfig, useConfigStore } from "@workbench/stores/use-config-store";
@@ -7,88 +7,14 @@ import { isOwnScene } from "./footage";
 import { SHOT_DURATIONS } from "./script";
 import type { ShortProject } from "./store";
 
-export type RetentionIssueCode =
-    | "weakHook"
-    | "longHook"
-    | "denseLine"
-    | "longShot"
-    | "missingEnding"
-    | "noCaptions"
-    | "noMusic";
+export type { RetentionIssue, RetentionIssueCode, RetentionReport } from "@fantasmai/contracts";
 
-export type RetentionIssue = {
-    id: string;
-    code: RetentionIssueCode;
-    severity: "warning" | "tip";
-    shotIndex?: number;
-};
-
-export type RetentionReport = {
-    score: number;
-    grade: "strong" | "good" | "needsWork";
-    issues: RetentionIssue[];
-};
-
-const CJK_CHAR_RE = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/g;
-
-function estimateSpeechSec(text: string): number {
-    const clean = text.trim();
-    if (!clean) return 0;
-    const cjkCount = (clean.match(CJK_CHAR_RE) ?? []).length;
-    const nonCjk = clean.replace(CJK_CHAR_RE, " ").trim();
-    const latinWords = nonCjk ? nonCjk.split(/\s+/).filter(Boolean).length : 0;
-    return cjkCount / 5.2 + latinWords / 3.0;
-}
-
+/** The shared rules (contracts retention.ts), on a Short of this browser. */
 export function analyzeShortRetention(project: ShortProject): RetentionReport {
-    if (!project.shots.length) return { score: 100, grade: "strong", issues: [] };
-    let score = 100;
-    const issues: RetentionIssue[] = [];
-
-    // The user's own video is as long as it is, and its words may only be in its sound: no advice about those.
-    const first = project.shots[0]!;
-    const ownOpening = isOwnScene(first);
-    if (!ownOpening && !first.caption.trim()) {
-        score -= 20;
-        issues.push({ id: "weakHook", code: "weakHook", severity: "warning", shotIndex: 0 });
-    } else if (!ownOpening && first.durationSec > 5) {
-        score -= 10;
-        issues.push({ id: "longHook", code: "longHook", severity: "tip", shotIndex: 0 });
-    }
-
-    let densePenalty = 0;
-    let longShotPenalty = 0;
-    project.shots.forEach((shot, index) => {
-        if (isOwnScene(shot)) return;
-        const spokenSec = estimateSpeechSec(shot.caption);
-        if (spokenSec > Math.max(2, shot.durationSec) * 1.18) {
-            densePenalty = Math.min(20, densePenalty + 10);
-            issues.push({ id: `denseLine:${shot.id}`, code: "denseLine", severity: "warning", shotIndex: index });
-        }
-        if (project.shots.length >= 2 && shot.durationSec > 6) {
-            longShotPenalty = Math.min(16, longShotPenalty + 8);
-            issues.push({ id: `longShot:${shot.id}`, code: "longShot", severity: "tip", shotIndex: index });
-        }
+    return retentionReport({
+        shots: project.shots.map((shot) => ({ id: shot.id, line: shot.caption, seconds: shot.durationSec, own: isOwnScene(shot) })),
+        captions: project.captionsEnabled, music: Boolean(project.bgm), closing: Boolean(project.branding?.outroEnabled),
     });
-    score -= densePenalty + longShotPenalty;
-
-    const lastIdx = project.shots.length - 1;
-    if (project.shots.length >= 2 && !project.shots[lastIdx]!.caption.trim() && !isOwnScene(project.shots[lastIdx]!) && !project.branding?.outroEnabled) {
-        score -= 10;
-        issues.push({ id: "missingEnding", code: "missingEnding", severity: "tip", shotIndex: lastIdx });
-    }
-    if (!project.captionsEnabled) {
-        score -= 12;
-        issues.push({ id: "noCaptions", code: "noCaptions", severity: "warning" });
-    }
-    if (!project.bgm) {
-        score -= 8;
-        issues.push({ id: "noMusic", code: "noMusic", severity: "tip" });
-    }
-
-    const bounded = Math.max(20, Math.min(100, score));
-    const grade: RetentionReport["grade"] = bounded >= 85 ? "strong" : bounded >= 65 ? "good" : "needsWork";
-    return { score: bounded, grade, issues };
 }
 
 const tightenSchema = z.object({

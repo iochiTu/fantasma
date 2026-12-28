@@ -13,7 +13,7 @@ const tools = new Set(["render_video", "view_files", "generate_image"]);
 const vertical = { durationSec: 30, width: 720, height: 1280 };
 
 test("the prompts are the plan's twelve and two again in the web app, each with something to check", () => {
-    assert.deepEqual(CASES.map((item) => item.id), Array.from({ length: 14 }, (_, index) => index + 1));
+    assert.deepEqual(CASES.map((item) => item.id), Array.from({ length: 17 }, (_, index) => index + 1));
     for (const { expect, name } of CASES) assert.ok(expect.videos || expect.canvas || expect.answer, name);
 });
 
@@ -42,6 +42,7 @@ test("tools that don't exist are named, and an answer may not spend", () => {
     const answer = run([turn([], "x".repeat(300))]);
     assert.equal(score(named(12), answer, tools).passed, true);
     assert.equal(score(named(12), { ...answer, spent: 8 }, tools).passed, false);
+    assert.deepEqual(score(named(17), answer, tools).missing, ["an answer from check_video"], "long, but not about the video");
     assert.match(report([{ test: named(12), score: score(named(12), answer, tools) }]), /1 of 1 passed.*\| 12 \| What can you do\? \| \*\*yes\*\*/s);
 });
 

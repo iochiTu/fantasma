@@ -37,6 +37,7 @@ function storyReferencedAssetIds(story: StoryRecord): string[] {
     const add = (id: string | undefined) => { if (id) ids.add(id); };
     for (const id of story.style.refAssetIds) add(id);
     add(story.style.musicAssetId);
+    add(story.style.logoAssetId);
     for (const member of [...story.cast, ...story.locations]) {
         for (const id of member.refAssetIds) add(id);
         for (const take of member.takes) add(take.assetId);

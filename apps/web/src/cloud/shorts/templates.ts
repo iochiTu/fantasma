@@ -1,16 +1,9 @@
+import { STILL_BEATS, VIDEO_TEMPLATES } from "@fantasmai/contracts";
 import labels from "./script-labels.json";
 import { makeShortProject, newShortShot, type ShortCharacter, type ShortProject } from "./store";
 
-export const templates = {
-    ad: { style: "minimal", voice: "friendly-man", beats: ["reveal", "detail", "offer"], roles: ["product"] },
-    faceless: { style: "documentary", voice: "calm-woman", beats: ["hook", "clear", "sort", "focus", "result"], roles: [] },
-    drama: { style: "cinematic", voice: "calm-woman", beats: ["arrival", "reply", "clue", "denial", "twist"], roles: ["lead", "partner"] },
-    news: { style: "documentary", voice: "wise-woman", beats: ["headline", "source", "context", "impact", "outlook"], roles: [] },
-    animation: { style: "anime", voice: "patient-man", beats: ["spark", "chase", "fall", "rescue", "glow"], roles: ["hero"] },
-    explainer: { style: "minimal", voice: "friendly-man", beats: ["question", "frame", "sequence", "demo", "recap"], roles: [] },
-    realEstate: { style: "documentary", voice: "calm-woman", beats: ["exterior", "living", "kitchen", "bedroom", "tour"], roles: ["property"] },
-    presenter: { style: "minimal", voice: "calm-woman", beats: ["welcome", "overhead", "tip", "comparison", "signoff"], roles: ["host"] },
-} as const;
+/** What each looks and sounds like is shared with the assistants' plan_video (contracts video-templates.ts); the example texts are ours. */
+export const templates = VIDEO_TEMPLATES;
 
 export type TemplateId = keyof typeof templates;
 type Template = typeof templates[TemplateId];
@@ -18,8 +11,6 @@ export type TemplateText = `${TemplateId}Title` | `${Template["roles"][number]}E
 type RoleChoice = { name: string; reference?: ShortCharacter };
 
 export const QUICK_TEMPLATE_IDS = ["drama", "faceless", "ad", "animation", "presenter"] as const satisfies readonly TemplateId[];
-
-const stills = new Set(["offer", "source", "outlook", "question", "frame", "sequence", "recap", "comparison"]);
 
 export function visibleRole(id: TemplateId, index: number) {
     if (id === "presenter" && index % 2) return undefined;
@@ -37,9 +28,9 @@ export function templateDraft(source: ShortProject, id: TemplateId, text: (key: 
         resolution: source.resolution, textModelId: source.textModelId, imageModelId: source.imageModelId,
         videoModelId: source.videoModelId, animationModelId: source.animationModelId, speechModelId: source.speechModelId,
         shots: beats.map((beat, i) => newShortShot(
-            id === "faceless" || stills.has(beat) ? "image" : "video",
+            id === "faceless" || STILL_BEATS.has(beat) ? "image" : "video",
             id === "ad" ? [4, 6, 5][i]! : 6,
-            { prompt: text(`${beat}View`), caption: text(`${beat}Line`), motion: stills.has(beat) ? "none" : "zoom_in" },
+            { prompt: text(`${beat}View`), caption: text(`${beat}Line`), motion: STILL_BEATS.has(beat) ? "none" : "zoom_in" },
         )),
     };
     const roles: RoleChoice[] = templates[id].roles.map((role) => ({ name: text(`${role}Example`) }));

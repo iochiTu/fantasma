@@ -3,9 +3,10 @@ import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
-    AI_GENERATED_TAG, CutFinder, LOUDNESS_LUFS, MAX_PICTURE_MARKS, RENDER_FPS, SMALL_FRAME, STILL_ZOOM, TRUE_PEAK_DB, captionWordSpans, clipSoundOn, defaultHighlightColor, loudnessGainDb, nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize,
+    AI_GENERATED_TAG, CutFinder, brandMark, LOUDNESS_LUFS, MAX_PICTURE_MARKS, RENDER_FPS, SMALL_FRAME, STILL_ZOOM, TRUE_PEAK_DB, captionWordSpans, clipSoundOn, defaultHighlightColor, loudnessGainDb, nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize,
     renderTimeline, type CaptionCue, type CaptionPosition, type CaptionSize, type CaptionStyle, type FrameMode, type RenderRequest, type StillMotion,
 } from "@fantasmai/contracts";
+import { drawPictureArgs, logoScale, type DrawnPicture } from "./cards";
 import { CONTENT_TYPE_EXTENSIONS } from "./blobs";
 import type { AssetRow } from "./store";
 
@@ -54,6 +55,8 @@ export interface Renderer {
     findCuts?(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<{ durationSec: number; width: number; height: number; cuts: number[]; marks: string[] } | null>;
     /** Small stills of a video, `columns` beside each other, in one JPEG `width` pixels wide. Null when there are none. */
     stillSheet?(bytes: Uint8Array, contentType: string, sheet: { times: number[]; columns: number; width: number }, signal: AbortSignal): Promise<Uint8Array | null>;
+    /** Draws a picture with words in it (cards.ts) as a PNG: a closing card, a cover. Missing, or null, when it can't. */
+    drawPicture?(drawn: DrawnPicture, files: { picture?: PictureFile; logo?: PictureFile }, signal: AbortSignal): Promise<Uint8Array | null>;
     /** A picture as small as frames are compared (SMALL_FRAME, RGB). Null when it can't be read. */
     smallPicture?(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<Uint8Array | null>;
     /**
@@ -64,6 +67,7 @@ export interface Renderer {
     inspectVideoFile?(file: string, times: (durationSec: number) => number[], signal: AbortSignal): Promise<VideoFileInspection | null>;
 }
 
+export type PictureFile = { bytes: Uint8Array; contentType: string };
 export type VideoFileInspection = { probe: Probe; frames: Uint8Array[]; poster: Uint8Array | null };
 
 /** Most stills a video is moderated on, and how far apart they are at most until then: in a finished render, and in a generated clip. */
@@ -267,6 +271,8 @@ export type FinalSpec = {
     captions?: string;
     music?: { input: string; startSec: number; atSec?: number; volume: number; duck?: boolean };
     audioCues?: { input: string; atSec: number; volume: number }[];
+    /** The user's logo, and its box in the frame (brandMark). */
+    logo?: { input: string; x: number; y: number; width: number; height: number };
     output: string;
     /**
      * "measure": only measure the mix's loudness (no picture, nothing written; read it with parseLoudness). A number: the
@@ -282,9 +288,13 @@ export type FinalSpec = {
  * fails on silence). Encoded once more as H.264/AAC with the index up front, so it plays while it
  * downloads.
  */
-export function finalArgs({ list, durationSec, captions, music, audioCues = [], output, level }: FinalSpec): string[] {
+export function finalArgs({ list, durationSec, captions, music, audioCues = [], logo, output, level }: FinalSpec): string[] {
     const duration = ffSeconds(durationSec);
-    const video = captions ? `[0:v]subtitles=filename=${captions}[v]` : "[0:v]null[v]";
+    const words = captions ? `subtitles=filename=${captions}` : "null";
+    // The logo is one picture, which stays for as long as the video lasts.
+    const video = logo
+        ? `[${1 + (music ? 1 : 0) + audioCues.filter((cue) => cue.atSec < durationSec && cue.volume).length}:v]${logoScale(logo)}[logo];[0:v][logo]overlay=x=${logo.x}:y=${logo.y}:eof_action=repeat,${words}[v]`
+        : `[0:v]${words}[v]`;
     const LEVEL = level === "measure"
         ? `loudnorm=I=${LOUDNESS_LUFS}:TP=${TRUE_PEAK_DB}:LRA=11:print_format=json`
         : typeof level === "number" && level !== 0 ? `volume=${level.toFixed(2)}dB` : "anull";
@@ -319,6 +329,7 @@ export function finalArgs({ list, durationSec, captions, music, audioCues = [], 
     return [
         ...QUIET,
         ...inputs,
+        ...(logo ? ["-i", logo.input] : []),
         "-filter_complex", `${video};${sound}`,
         "-map", "[v]", "-map", "[a]",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-profile:v", "high", "-pix_fmt", "yuv420p",
@@ -357,7 +368,7 @@ export function hexToAssColor(hex: string): string {
  * Captions as an ASS subtitle file sized to the output: bold white text with a dark outline, centred near the
  * bottom, higher up on portrait video so it clears the app buttons that TikTok, Reels and Shorts draw there.
  */
-export function captionsToAss(cues: CaptionCue[], { width, height, font, durationSec, style, watermark }: { width: number; height: number; font: string; durationSec: number; style?: Partial<CaptionStyle>; watermark?: string }): string {
+export function captionsToAss(cues: CaptionCue[], { width, height, font, durationSec, style, watermark, hasLogo = false }: { width: number; height: number; font: string; durationSec: number; style?: Partial<CaptionStyle>; watermark?: string; hasLogo?: boolean }): string {
     const factor = CAPTION_SIZE_FACTORS[style?.size ?? "medium"];
     const size = Math.round(Math.min(width, height) * factor);
     const outline = Math.max(2, Math.round(size * 0.08));
@@ -416,8 +427,7 @@ export function captionsToAss(cues: CaptionCue[], { width, height, font, duratio
 
     const cleanWatermark = watermark?.trim();
     const wmSize = Math.max(16, Math.round(Math.min(width, height) * 0.03));
-    const wmMarginL = Math.round(width * 0.06);
-    const wmMarginV = Math.round(height * (height > width ? 0.105 : 0.06));
+    const { x: wmMarginL, y: wmMarginV } = brandMark({ width, height }, hasLogo).handle;
     const wmOutline = Math.max(2, Math.round(wmSize * 0.1));
     const wmStyleLine = cleanWatermark
         ? [`Style: Watermark,${font.replace(/,/g, " ")},${wmSize},&H38FFFFFF,&H38FFFFFF,&H44101010,&H00000000,-1,0,0,0,100,100,0,0,1,${wmOutline},1,7,${wmMarginL},${wmMarginL},${wmMarginV},1`]
@@ -443,6 +453,26 @@ export function captionsToAss(cues: CaptionCue[], { width, height, font, duratio
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
         ...lines,
         "",
+    ].join("\n");
+}
+
+/** libass counts a font's whole line as its size, about 1.4 times what is meant by the size of its letters. */
+const ASS_LINE = 1.36;
+
+/** The words of a drawn picture as an ASS file: each block centred on its height, its lines broken where cards.ts broke them. */
+export function pictureToAss({ width, height, words }: DrawnPicture, font: string): string {
+    const name = font.replace(/,/g, " ");
+    const styles = words.map(({ size, color, outline, box }, index) => {
+        const edge = box ? size * 0.42 : outline?.width ?? 0;
+        return `Style: W${index},${name},${Math.round(size * ASS_LINE)},${hexToAssColor(color)},${hexToAssColor(color)},${hexToAssColor(box ?? outline?.color ?? "#000000")},&H80000000,-1,0,0,0,100,100,0,0,${box ? 3 : 1},${edge.toFixed(1)},0,5,0,0,0,1`;
+    });
+    return [
+        "[Script Info]", "ScriptType: v4.00+", `PlayResX: ${width}`, `PlayResY: ${height}`, "WrapStyle: 2", "ScaledBorderAndShadow: yes", "",
+        "[V4+ Styles]",
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+        ...styles, "",
+        "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+        ...words.map(({ text, y }, index) => `Dialogue: ${index},0:00:00.00,0:00:10.00,W${index},,0,0,0,,{\\an5\\pos(${Math.round(width / 2)},${Math.round(y)})}${assText(text)}`), "",
     ].join("\n");
 }
 
@@ -647,6 +677,29 @@ export class FfmpegRenderer implements Renderer {
         });
     }
 
+    async drawPicture(drawn: DrawnPicture, { picture, logo }: { picture?: PictureFile; logo?: PictureFile }, signal: AbortSignal): Promise<Uint8Array | null> {
+        // Without libass there would be a card without its words.
+        if (!this.captions) return null;
+        const dir = await mkdtemp(path.join(this.tmpDir, "fantasmai-picture-"));
+        try {
+            const put = async (name: string, file: PictureFile | undefined) => {
+                if (!file) return undefined;
+                const at = `${name}.${CONTENT_TYPE_EXTENSIONS[file.contentType] ?? "bin"}`;
+                await writeFile(path.join(dir, at), file.bytes);
+                return at;
+            };
+            const files = { picture: await put("picture", picture), logo: await put("logo", logo) };
+            await writeFile(path.join(dir, "words.ass"), pictureToAss(drawn, this.font));
+            await run(this.tools.ffmpeg, [...QUIET, ...drawPictureArgs(drawn, { ...files, words: "words.ass", output: "out.png" })], { cwd: dir, signal });
+            return await readFile(path.join(dir, "out.png"));
+        } catch (error) {
+            if (signal.aborted) throw error;
+            return null;
+        } finally {
+            await rm(dir, { recursive: true, force: true });
+        }
+    }
+
     smallPicture(bytes: Uint8Array, contentType: string, signal: AbortSignal) {
         return this.onDisk(bytes, contentType, async (file, dir) => {
             const parts: Buffer[] = [];
@@ -747,13 +800,15 @@ export class FfmpegRenderer implements Renderer {
             }
             await writeFile(path.join(dir, "segments.txt"), parts.map((file) => `file '${file}'\n`).join(""));
 
+            // A logo that can't be read is left out: the video matters more.
+            const mark = request.logoAssetId ? files.get(request.logoAssetId) : undefined, logo = mark?.probe.width ? { input: mark.file, ...brandMark({ width, height }, true).logo } : undefined;
             const captions = (request.captions.length || (request.watermark?.trim() && this.captions)) ? "captions.ass" : undefined;
-            if (captions) await writeFile(path.join(dir, captions), captionsToAss(request.captions, { width, height, font: this.font, durationSec, style: request.captionStyle, watermark: request.watermark }));
+            if (captions) await writeFile(path.join(dir, captions), captionsToAss(request.captions, { width, height, font: this.font, durationSec, style: request.captionStyle, watermark: request.watermark, hasLogo: Boolean(logo) }));
             const music = request.music && files.get(request.music.assetId);
             if (music && !music.probe.hasAudio) throw new RenderError("the music file has no sound");
 
             const final = {
-                list: "segments.txt", durationSec, captions,
+                list: "segments.txt", durationSec, captions, logo,
                 music: music && request.music && (request.music.atSec ?? 0) < durationSec
                     ? { input: music.file, startSec: request.music.startSec, atSec: request.music.atSec, volume: request.music.volume, duck: request.music.duck } : undefined,
                 audioCues: request.audioCues?.map((cue) => {

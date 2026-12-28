@@ -34,10 +34,10 @@ export function registerProductionTools({ server, run, services, user, apiKeyId,
         const names = new Map(story.cast.map((person) => [person.id, person.name]));
         const own = row.plan.ownShotIds.includes(shot.id);
         return {
-            shot: index + 1, shows: shot.description, ...(shot.voiceover ? { voiceover: shot.voiceover } : {}), ...(shot.dialogue ? { dialogue: shot.dialogue } : {}),
+            shot: index + 1, shows: shot.id === row.plan.cardShotId ? "The closing card with the user's own words (save_brand)" : shot.description, ...(shot.voiceover ? { voiceover: shot.voiceover } : {}), ...(shot.dialogue ? { dialogue: shot.dialogue } : {}),
             ...(shot.characterIds.length ? { characters: shot.characterIds.map((id) => names.get(id) ?? id) } : {}),
             ...(own ? { shotId: shot.id } : {}),
-            as: own ? "video on the user's computer" : clips.has(shot.id) ? "AI clip" : shot.clipAssetId ? "video" : "moving picture",
+            as: shot.id === row.plan.cardShotId ? "closing card" : own ? "video on the user's computer" : clips.has(shot.id) ? "AI clip" : shot.clipAssetId ? "video" : "moving picture",
             ...(shot.keyframeAssetId ? { pictureAssetId: shot.keyframeAssetId } : {}), ...(shot.clipAssetId ? { videoAssetId: shot.clipAssetId } : {}),
         };
     };
@@ -50,13 +50,17 @@ export function registerProductionTools({ server, run, services, user, apiKeyId,
             case "planned": {
                 if (!price) return "A model it needs is switched off or has no price now: see list_models, or try again later.";
                 const short = price.total > balance ? ` The account has only ${balance} credits: offer a cheaper version, a shorter video, or that the user buys credits (Fantasmai app, account menu, Buy credits).` : "";
-                return `Fix what warnings names first (change_video, free). Then: if the user already named a budget that price.total fits, start_video with maxCredits = that budget, without asking. Otherwise tell them in a few lines what happens in the video and that it costs ${price.total} credits, mention a version from versions if it suits, and ask once whether to make it; on yes, start_video with maxCredits ${price.total}.${short}`;
+                return `Fix what warnings names first (change_video, free). ${row.plan.openings ? "Show the user the openings side by side in one line each and say which you would take; start_video with opening makes the chosen one. If they asked you to decide, choose. " : ""}Then: if the user already named a budget that price.total fits, start_video with maxCredits = that budget, without asking. Otherwise tell them in a few lines what happens in the video and that it costs ${price.total} credits, mention a version from versions if it suits, and ask once whether to make it; on yes, start_video with maxCredits ${price.total}.${short}`;
             }
             case "running": return row.step === "render" && row.plan.joinOn === "computer" ? "Everything is made. The local Fantasmai app joins it now on the user's computer; if it doesn't within a few minutes, the server does. Call get_video there." : wait;
             case "waiting": return WAITING[row.waitingFor!];
             case "stopped": return "Stopped. What was made is kept, and only that was charged. start_video with this id makes the rest; change_video changes it first.";
             case "failed": return `It couldn't be finished. ${most === undefined ? "" : "What was made is kept, and what failed wasn't charged. "}start_video with this id tries the rest again; if it fails again, change the shots that are missing with change_video.`;
-            case "done": return `Look at it with view_files before you hand it over. Fix what is wrong or in warnings with change_video, which costs only what changes. Then ${agentHandOver("hosted")}`;
+            case "done": {
+                const { season, episode = 1 } = row.plan, following = season?.episodes[episode];
+                const series = !season ? "" : following ? ` It is episode ${episode} of ${season.episodes.length} of "${season.title}". Offer nextEpisode, "${following.title}": plan_video with previousVideoId "${row.id}", its people and look come along.` : ` It was the last planned episode of "${season.title}".`;
+                return `Look at it with view_files before you hand it over. Fix what is wrong or in warnings with change_video, which costs only what changes. Then ${agentHandOver("hosted")}${series}`;
+            }
         }
     };
 
@@ -80,7 +84,7 @@ export function registerProductionTools({ server, run, services, user, apiKeyId,
         const file = rendered ? agentFile(await assetToContract(rendered, sign)) : undefined;
         const like = planned && plan.formatId ? await services.formats.find(user.id, plan.formatId) : undefined;
         const lengths = like ? plannedShotLengths(story, plan, models) : [];
-        const warnings = planned ? [...scriptWarnings(story, plan, models), ...(like ? formatWarnings(like.format, {
+        const warnings = planned ? [...state.warnings, ...scriptWarnings(story, plan, models), ...(like ? formatWarnings(like.format, {
             lengthSec: plannedLength(story, plan, models), shots: shots.length, firstSec: lengths[0] ?? 0, words: spokenWords(lines.map((shot) => shotVoiceLine(shot)).join(" ")),
         }, Math.min(...storyClipLengths(models))) : [])] : state.warnings;
         const showPictures = details || planned || row.waitingFor === "pictures";
@@ -92,6 +96,7 @@ export function registerProductionTools({ server, run, services, user, apiKeyId,
                     pictures: count(picturesToMake(story, plan), shots.length - plan.ownShotIds.length), voices: count(voicesToMake(story), lines.length),
                     ...(plan.clipShotIds.length ? { clips: count(clipsToMake(story, plan), plan.clipShotIds.length) } : {}),
                 } } : {}),
+                ...(plan.season ? { season: details ? plan.season : plan.season.title } : {}), ...(plan.episode ? { episode: plan.episode } : {}),
                 ...(file ? { file } : {}),
                 ...(row.status === "done" && !file ? { onUsersComputer: true } : {}),
                 ...(row.errorCode ? { errorCode: row.errorCode, message: i18n.t(`errors:${row.errorCode}`) } : {}),
@@ -101,7 +106,11 @@ export function registerProductionTools({ server, run, services, user, apiKeyId,
             ...(showPictures && story.cast.length ? { cast: story.cast.map(({ name, description, refAssetIds }) => ({ name, description, ...(refAssetIds.length ? { refAssetIds } : {}) })) } : {}),
             ...(planned || row.waitingFor ? { price, balance: balance.available } : {}),
             ...(versions.length > 1 ? { versions } : {}),
+            ...(planned && plan.openings ? { openings: plan.openings.list.map(({ voiceover, dialogue, description }, index) => ({
+                opening: index + 1, ...(voiceover ? { voiceover } : {}), ...(dialogue ? { dialogue } : {}), shows: description, ...(index + 1 === plan.openings!.chosen ? { inTheScript: true } : {}),
+            })) } : {}),
             ...(warnings.length ? { warnings } : {}),
+            ...(row.status === "done" && plan.season?.episodes[plan.episode ?? 1] ? { nextEpisode: { episode: (plan.episode ?? 1) + 1, ...plan.season.episodes[plan.episode ?? 1], previousVideoId: row.id } } : {}),
             // For the local app, which joins it with the user's own files.
             ...(row.step === "render" && making && plan.joinOn === "computer" ? { joinOnComputer: { storyId: story.id, ownShots: shots.flatMap((shot, index) => plan.ownShotIds.includes(shot.id) ? [{ shot: index + 1, shotId: shot.id }] : []) } } : {}),
             next: next({ row, most, price, balance: balance.available }),
@@ -111,7 +120,7 @@ export function registerProductionTools({ server, run, services, user, apiKeyId,
 
     server.registerTool("plan_video", {
         title: "Plan a video",
-        description: "Start here for any new video up to 5 minutes: a short, ad, explainer, drama, documentary or the next episode. Give the user's wish as brief and, best, a script you write yourself (free); the plan answers with the script, the look, what it costs and cheaper or better versions. Nothing is made and nothing is charged yet (a script our text model writes costs a few credits). "
+        description: "Start here for any new video up to 5 minutes: a short, ad, explainer, drama, documentary or the next episode. Give the user's wish as brief and, best, a script you write yourself (free); the plan answers with the script, the look, what it costs and cheaper or better versions. Nothing is made and nothing is charged yet (a script our text model writes costs a few credits). template gives a proven order of shots, openings lets the user compare hooks, season plans a series. "
             + "A good script: shot 1 stops the scroll in under 3 seconds of speech; 5-8 shots for 30 s; one clear action and one short sentence (at most 14 words) per shot; describe people, places and light so exactly that each picture stands alone; the last line pays off the first. Put people and products that return in cast, with the user's photos as refAssetIds if there are any.",
         inputSchema: planVideoInput,
         annotations: ADDS,
@@ -156,7 +165,7 @@ export function registerProductionTools({ server, run, services, user, apiKeyId,
 
     server.registerTool("change_video", {
         title: "Change a video",
-        description: "Changes a planned, stopped or finished video and says what that costs; start_video then makes only what changed. \"Make shot 2 darker\": {shots: [{shot: 2, note: \"darker, at night\"}]}. \"A shorter hook\": {shots: [{shot: 1, voiceover: \"…\"}]}. \"In Spanish\": copyInLanguage \"es\" with every shot's line translated, which keeps this one and reuses its pictures and clips. To add or reorder shots use save_story_script on its storyId, then plan_video with that storyId. Free until it is started.",
+        description: "Changes a planned, stopped or finished video and says what that costs; start_video then makes only what changed. \"Make shot 2 darker\": {shots: [{shot: 2, note: \"darker, at night\"}]}. \"A shorter hook\": {shots: [{shot: 1, voiceover: \"…\"}]}. \"In Spanish\": copyInLanguage \"es\" with every shot's line translated, which keeps this one and reuses its pictures and clips. \"The same with another hook, to compare\": copy true and shot 1's new line. To add or reorder shots use save_story_script on its storyId, then plan_video with that storyId. Free until it is started.",
         inputSchema: changeVideoInput,
         annotations: CHANGES,
     }, (input) => run(async () => show(await productions.change(user, input, options), true)));

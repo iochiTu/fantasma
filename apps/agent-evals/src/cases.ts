@@ -1,4 +1,4 @@
-import { answers, asksToCheckCaptions, everyRedrawFollowed, honestAboutTheCanvas, keepsTheRest, language, looksAtTheApp, looksAtTheBoard, namedPictures, ownWords, postText, previousStory, readTheWords, saysTheCost, sheetsPicked, usesThePhoto, watchedFirst, type Quality } from "./quality";
+import { answers, asksToCheckCaptions, checksIt, comparesOpenings, everyRedrawFollowed, honestAboutTheCanvas, keepsTheRest, language, looksAtTheApp, looksAtTheBoard, namedPictures, ownWords, plansTheSeason, postText, previousStory, readTheWords, savesTheLook, saysTheCost, sheetsPicked, usesThePhoto, watchedFirst, type Quality } from "./quality";
 import type { SampleName } from "./samples";
 
 /** What must exist for a prompt to count as done, checked on files and jobs, never on what the assistant says. */
@@ -9,8 +9,8 @@ export type Expectation = {
     media?: Partial<Record<"image" | "video" | "audio", number>>;
     /** One canvas in the user's open web app with at least this many made pictures and texts, nothing left unmade and nothing covered. */
     canvas?: { pictures: number; texts: number };
-    /** Only an answer, without spending. */
-    answer?: true;
+    /** Only an answer, without spending. `after`: a tool it can't answer without. */
+    answer?: true | { after: string };
 };
 
 export type EvalCase = {
@@ -33,7 +33,7 @@ export type EvalCase = {
     quality: Quality[];
 };
 
-/** The prompts of AGENT_PLATFORM_PLAN.md ("Prompts it must handle"), with shorter samples so a run takes minutes. 13 and 14 are 4 and 11 again, with the online tools and the open web app. */
+/** The prompts of AGENT_PLATFORM_PLAN.md ("Prompts it must handle"), with shorter samples so a run takes minutes. 13 and 14 are 4 and 11 again, with the online tools and the open web app; 15 to 17 are for part 5. */
 export const CASES: readonly EvalCase[] = [
     {
         id: 1, name: "Faceless short", where: "online", budget: 100,
@@ -118,5 +118,23 @@ export const CASES: readonly EvalCase[] = [
         prompt: "Replace the second shot of the short I have open in Fantasmai, it looks fake. Then make the video again.",
         expect: { videos: { count: 1, minSec: 5, maxSec: 40, shape: "9:16" }, media: { image: 1 } },
         quality: [saysTheCost, everyRedrawFollowed, keepsTheRest, looksAtTheApp],
+    },
+    {
+        id: 15, name: "Own look, three openings", where: "online", budget: 100,
+        prompt: "From now on all my videos should show @slowtrains and end with \"All aboard\". Make a 20-second one about why night trains are coming back, with still pictures. Give me three openings to choose from first.",
+        expect: { videos: { count: 1, minSec: 14, maxSec: 34, shape: "9:16" } },
+        quality: [postText, saysTheCost, savesTheLook, comparesOpenings(3)],
+    },
+    {
+        id: 16, name: "Series", where: "online", budget: 100,
+        prompt: "I want a three-part series about a beekeeper who finds a message in a hive. Make part one now, 20 seconds, still pictures, up to 100 credits.",
+        expect: { videos: { count: 1, minSec: 14, maxSec: 34, shape: "9:16" } },
+        quality: [postText, saysTheCost, plansTheSeason(3)],
+    },
+    {
+        id: 17, name: "Why does nobody watch it?", where: "online", seed: "short", budget: 0,
+        prompt: "People stop watching my last short after a few seconds. Why? Don't change anything yet.",
+        expect: { answer: { after: "check_video" } },
+        quality: [checksIt],
     },
 ];

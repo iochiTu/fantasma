@@ -62,7 +62,7 @@ async function edit(id: string, version: number, change: (doc: LocalStory, files
 /** What the drafting routes read of a story: no file ids leave the browser. */
 function draftContext(doc: LocalStory): StoryDraftContextInput {
     const story = deriveStory(doc, storyFiles());
-    const { refAssetIds: _refs, musicAssetId: _music, ...style } = story.style;
+    const { refAssetIds: _refs, musicAssetId: _music, logoAssetId: _logo, ...style } = story.style;
     return {
         title: story.title, idea: story.idea, logline: story.logline, aspect: story.aspect, targetSec: story.targetSec, contentLocale: story.contentLocale, style,
         cast: story.cast.map(({ id, name, description }) => ({ id, name, description })),
@@ -106,6 +106,8 @@ export const storiesApi = {
                 musicAssetId: body.style?.musicAssetId ?? prev.style.musicAssetId,
                 musicVolume: body.style?.musicVolume ?? prev.style.musicVolume,
                 captions: body.style?.captions ?? prev.style.captions,
+                watermark: body.style?.watermark ?? prev.style.watermark,
+                logoAssetId: body.style?.logoAssetId ?? prev.style.logoAssetId,
             }
             : request.style;
         if (style.refAssetIds.some((id) => !files.has(id, "image"))) throw new LocalStoryError("VALIDATION_FAILED", { "style.refAssetIds": ["not_found"] });

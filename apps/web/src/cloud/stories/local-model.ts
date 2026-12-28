@@ -128,7 +128,7 @@ export function deriveStory(doc: LocalStory, files: StoryFiles = ALL_FILES): Sto
             takes: (takes.get(`${target}:${item.id}`) ?? []).map((take) => publicTake(take, !!take.assetId && refAssetIds.includes(take.assetId))),
         };
     };
-    const { musicAssetId: music, ...style } = doc.style;
+    const { musicAssetId: music, logoAssetId: logo, ...style } = doc.style;
     const cast = doc.cast.map((character) => withTakes("character", character));
     const locations = doc.locations.map((location) => withTakes("location", location));
     const castIds = new Set(cast.map((character) => character.id));
@@ -138,7 +138,7 @@ export function deriveStory(doc: LocalStory, files: StoryFiles = ALL_FILES): Sto
     const { takes: _takes, importedFrom: _importedFrom, ...fields } = doc;
     return {
         ...fields,
-        style: { ...style, refAssetIds: refs(style.refAssetIds), ...(music && files.has(music, "audio") ? { musicAssetId: music } : {}) },
+        style: { ...style, refAssetIds: refs(style.refAssetIds), ...(music && files.has(music, "audio") ? { musicAssetId: music } : {}), ...(logo && files.has(logo, "image") ? { logoAssetId: logo } : {}) },
         cast, locations,
         scenes: doc.scenes.map((scene, sceneOrder) => ({
             id: scene.id, order: sceneOrder, title: scene.title, summary: scene.summary,
@@ -210,6 +210,7 @@ export function applyUpdate(doc: LocalStory, request: StoryUpdateRequest, files:
     const { version: _version, cast, locations, ...fields } = request;
     if (fields.style) requireFiles(files, fields.style.refAssetIds, "style.refAssetIds", "image");
     if (fields.style?.musicAssetId) requireFiles(files, [fields.style.musicAssetId], "style.musicAssetId", "audio");
+    if (fields.style?.logoAssetId) requireFiles(files, [fields.style.logoAssetId], "style.logoAssetId", "image");
     for (const [index, character] of (cast ?? []).entries()) requireFiles(files, character.refAssetIds, `cast.${index}.refAssetIds`, "image");
     for (const [index, location] of (locations ?? []).entries()) requireFiles(files, location.refAssetIds, `locations.${index}.refAssetIds`, "image");
     const current = deriveStory(doc, files);
@@ -371,7 +372,7 @@ function pruned(doc: LocalStory): LocalStory {
 /** The files a story names: what a copy, a backup or a canvas needs to carry with it. */
 export function storyFileIds(doc: LocalStory): string[] {
     return [...new Set([
-        ...doc.style.refAssetIds, ...(doc.style.musicAssetId ? [doc.style.musicAssetId] : []),
+        ...doc.style.refAssetIds, ...(doc.style.musicAssetId ? [doc.style.musicAssetId] : []), ...(doc.style.logoAssetId ? [doc.style.logoAssetId] : []),
         ...doc.cast.flatMap((character) => character.refAssetIds), ...doc.locations.flatMap((location) => location.refAssetIds),
         ...doc.scenes.flatMap((scene) => scene.shots.flatMap((shot) => [shot.keyframeAssetId, shot.clipAssetId].filter((id): id is string => Boolean(id)))),
         ...doc.takes.flatMap((take) => [take.assetId, take.firstFrame].filter((id): id is string => Boolean(id))),
@@ -397,7 +398,7 @@ export function summarize(doc: LocalStory, files: StoryFiles = ALL_FILES) {
 /** The ids of the files a server story uses. */
 export function usedFiles(story: StoryRecord): string[] {
     const ids = [
-        ...story.style.refAssetIds, ...(story.style.musicAssetId ? [story.style.musicAssetId] : []),
+        ...story.style.refAssetIds, ...(story.style.musicAssetId ? [story.style.musicAssetId] : []), ...(story.style.logoAssetId ? [story.style.logoAssetId] : []),
         ...story.cast.flatMap((character) => character.refAssetIds), ...story.locations.flatMap((location) => location.refAssetIds),
         ...storyShots(story).flatMap((shot) => [shot.keyframeAssetId, shot.voiceAssetId, shot.clipAssetId]),
         ...[story.animatic, story.render].map((take) => (take?.status === "succeeded" ? take.assetId : undefined)),
@@ -435,7 +436,7 @@ export function localFromServer(story: StoryRecord, files: ReadonlyMap<string, s
     const doc: LocalStory = {
         id, projectId: null, title: story.title, idea: story.idea, format: story.format, aspect: story.aspect, targetSec: story.targetSec,
         contentLocale: story.contentLocale, logline: story.logline, step: story.step,
-        style: { ...story.style, refAssetIds: refs(story.style.refAssetIds), musicAssetId: local(story.style.musicAssetId) },
+        style: { ...story.style, refAssetIds: refs(story.style.refAssetIds), musicAssetId: local(story.style.musicAssetId), logoAssetId: local(story.style.logoAssetId) },
         cast: story.cast.map(({ takes: _takes, ...character }) => ({ ...character, refAssetIds: refs(character.refAssetIds) })),
         locations: story.locations.map(({ takes: _takes, ...location }) => ({ ...location, refAssetIds: refs(location.refAssetIds) })),
         scenes: [...story.scenes].sort((a, b) => a.order - b.order).map((scene) => ({
@@ -459,6 +460,7 @@ export function localFromServer(story: StoryRecord, files: ReadonlyMap<string, s
         takes: [], spentCredits: story.spentCredits, version: 1, createdAt: now, updatedAt: now, importedFrom: story.id,
     };
     if (!doc.style.musicAssetId) delete doc.style.musicAssetId;
+    if (!doc.style.logoAssetId) delete doc.style.logoAssetId;
     // The animatic and render take name the story by its own id.
     doc.takes = takes.map((take) => (take.target === "animatic" || take.target === "render" ? { ...take, targetId: id } : take));
     return doc;
@@ -485,6 +487,9 @@ export function renameFiles(doc: LocalStory, files: ReadonlyMap<string, string>,
     const music = file(doc.style.musicAssetId);
     if (music) style.musicAssetId = music;
     else delete style.musicAssetId;
+    const logo = file(doc.style.logoAssetId);
+    if (logo) style.logoAssetId = logo;
+    else delete style.logoAssetId;
     return {
         ...doc, id, style, takes, createdAt: doc.createdAt, updatedAt: now,
         cast: doc.cast.map((character) => ({ ...character, refAssetIds: refs(character.refAssetIds) })),

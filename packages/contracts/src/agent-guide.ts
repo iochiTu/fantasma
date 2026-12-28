@@ -1,6 +1,7 @@
 import { BUILTIN_BGM_IDS, BUILTIN_SFX_IDS } from "./builtin-audio";
 import { SPEECH_VOICES } from "./catalog";
 import { PRODUCTION_DEFAULTS, type ProductionKind } from "./productions";
+import { templateList } from "./video-templates";
 import { CAPTION_ANIMATIONS, CAPTION_LOOKS, RENDER_LIMITS, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER } from "./render";
 
 /**
@@ -8,7 +9,7 @@ import { CAPTION_ANIMATIONS, CAPTION_LOOKS, RENDER_LIMITS, RENDER_SECONDS_PER_CR
  * MCP server's and the local agent's `get_guide` tool, and `GET /v1/agent-guide` for custom GPTs and scripts. English,
  * like the tool descriptions. Tests check that it names every tool, so a new tool needs a line here.
  */
-export const AGENT_GUIDE_TOPICS = ["overview", "examples", "video", "shorts", "stories", "remake", "recipes", "canvas", "projects", "captions", "local", "clipping", "code", "app", "limits"] as const;
+export const AGENT_GUIDE_TOPICS = ["overview", "examples", "video", "templates", "shorts", "stories", "remake", "recipes", "canvas", "projects", "captions", "local", "clipping", "code", "app", "limits"] as const;
 export type AgentGuideTopic = (typeof AGENT_GUIDE_TOPICS)[number];
 
 /** `hosted`: only the cloud tools. `local`: the agent on the user's computer, without an account. `both`: that agent with an API key. */
@@ -28,6 +29,7 @@ const MONEY = `- One question about money at most. If the user named a budget an
 const HOSTED_TOOLS = (mode: AgentGuideMode) => `## Cloud tools (need a Fantasmai account; they spend its credits)
 - A whole video, from one sentence: plan_video (script and price, before anything is paid for), start_video (makes all of it by itself, never above the agreed limit), get_video (follow it, get the file), change_video (one shot, the look, the voice, another language), stop_video.
 ${mode === "hosted" ? "- One like another video (topic \"remake\"): study_upload (measures a video in the account), save_format, list_formats, delete_format; then plan_video with formatId.\n" : ""}\
+- Better and more theirs (topic "templates"): save_brand (handle, logo, colors, voice and closing words, once for every video), make_cover (a thumbnail with large words), check_video (what makes people leave, shot by shot).
 - Find out: get_account (balance), list_models (models, lengths, sizes, prices), estimate_cost (price before starting), get_topics (trends, news and video ideas).
 - Make media: generate_image (also edits images), generate_video (one clip of a few seconds), generate_speech (a voiceover).
 - Shorts: draft_short (a text model writes 3-8 shots), render_video (joins files into one MP4 with captions, voices and music).
@@ -89,7 +91,11 @@ More: call get_guide with a topic: ${AGENT_GUIDE_TOPICS.filter((topic) => topic 
 ${[
         mode === "local" ? "" : `- "Make a 30-second video about why flamingos are pink. At most 100 credits": plan_video with your script of six shots, kind "explainer" and maxCredits 100, then start_video at once, then get_video until it is done.`,
         mode === "local" ? "" : `- "A one-minute drama about a taxi driver who recognises her passenger": plan_video, kind "drama", 10-12 shots, two people in cast, one line per shot. Show the script in a few lines with its price and a cheaper version, then start_video.`,
-        mode === "local" ? "" : `- "Now part two": list_stories, get_story to read how it ended, plan_video with previousStoryId and only scenes in the script: the cast, places and look are there.`,
+        mode === "local" ? "" : `- "Now part two": get_video without an id finds part one, with script true to read how it ended; plan_video with previousVideoId and only scenes in the script: the cast, places and look are there. Not in that list: list_stories, get_story, and previousStoryId.`,
+        mode === "local" ? "" : `- "A series about a lost letter, five parts": plan_video with season (what happens in each part) for the first one. Its result names the next.`,
+        mode === "local" ? "" : `- "Give me three openings to choose from": plan_video with your script and two more in openings, all three shown in one line each; start_video with the opening they pick.`,
+        mode === "local" ? "" : `- "My videos should all look like my shop": save_brand with what they tell you, then make videos as always. "A thumbnail for it": make_cover.`,
+        mode === "local" ? "" : `- "Why does nobody watch this to the end?": check_video, and your own look at the pictures; then better lines with change_video.`,
         mode === "hosted" ? `- "Find the best moments of this talk": topic "projects". You can't open files on their computer, so they add the video to Assets in the web app; then create_app_project with kind "clips", read all of it, edit_clips, run_app_project.` : `- "Find the best moments of this talk": topic "clipping". transcribe_media, read all of it, choose the moments, make_clips.`,
         `- "I like this video. Make one like it about my workshop": topic "remake". Its structure, never its words or pictures.`,
         mode === "local" ? `- "An ad for my toy trains, from these photos": add_local_files, look at them, then plan_video with the photos as shots, captions, and the price at the end.` : `- "An ad for my toy trains, from these photos": ${mode === "both" ? "add_local_files and look at them" : "upload_image for each (a public link)"}, then plan_video, kind "ad", with the train in cast and its best photo in refAssetIds, and a real photo as pictureAssetId of the shot with the price. Facts, price and address come from the user, and are said and captioned, never drawn by an image model.`,
@@ -117,13 +123,35 @@ Then ${agentHandOver(mode)} Pass on the attribution in the result: most free vid
    - Describe each picture so that it stands alone: who, doing what, where, light. People, animals and products in more than one shot go in cast with a fixed look, and in the shot's characters. The user's photos go in cast refAssetIds; a picture or video to show as it is, in the shot's pictureAssetId or videoAssetId${mode === "both" ? ". Files on this computer work too, by their m_… ids: videos stay here, photos are sent to the account (tell the user)" : ""}.
    - What each kind brings, unless you say otherwise: ${(Object.entries(PRODUCTION_DEFAULTS) as [ProductionKind, (typeof PRODUCTION_DEFAULTS)[ProductionKind]][]).map(([kind, { targetSec, version, music, captions }]) => `${kind} ${targetSec} s, ${version}, ${music} music, ${captions} captions`).join("; ")}.
    - version: "pictures" (stills that slowly move, cheapest), "some_clips" (the most important shots become AI clips), "all_clips". animate: true or false on a shot decides for that one.
-   - Next episode: previousStoryId (list_stories, get_story shows how it ended), and only scenes in the script.
+   - Next episode: previousVideoId, and only scenes in the script. A series, templates and several openings to compare: topic "templates".
 2. Read the answer: fix what warnings names (change_video, free), then price and versions. A budget that fits: start at once and say the price in one line. None named: the script in a few lines, the price and one other version, one question.
 3. start_video with maxCredits = what they agreed to. The server makes characters, pictures, voices, clips and the finished file, tries a failed part once more, and turns clips that don't fit the limit into moving pictures. Nothing can go above maxCredits.
 4. get_video with waitSeconds 50 until status isn't "running". ${mode === "both" ? "The parts are joined on this computer, free, and the result has the file's path; if this app is closed, the server joins it." : "It goes on when the chat is closed; the phone app tells the user when it is ready, and get_video without an id finds it later."} "waiting" means the user is needed: waitingFor and next say for what. Above ${ASK_AGAIN_ABOVE_CREDITS} credits that is a look at the pictures before the clips are paid for.
-5. Look at it (${mode === "both" ? "view_local_media" : "view_files"}), then change what is wrong with change_video and start_video again; only what changes costs: { "id": "pv_…", "shots": [ { "shot": 2, "note": "darker, at night" }, { "shot": 1, "voiceover": "A shorter hook." } ] }. look, voice, music, captions and version change the whole video. copyInLanguage makes a copy with translated lines and the same pictures.
+5. Look at it (${mode === "both" ? "view_local_media" : "view_files"}), then change what is wrong with change_video and start_video again; only what changes costs: { "id": "pv_…", "shots": [ { "shot": 2, "note": "darker, at night" }, { "shot": 1, "voiceover": "A shorter hook." } ] }. look, voice, music, captions and version change the whole video. copyInLanguage makes a copy with translated lines and the same pictures; copy: true one for any other change, to compare both.
 Every such video is also a story (storyId): the story tools, the phone app and the web app's Stories ("From your phone and assistants") can open it.
 Then ${agentHandOver(mode)}`,
+
+    templates: (mode) => mode === "local" ? `# Orders of shots that work
+Each says what the shots do, one after the other. Write your own words and pictures for it, and give them to plan_video.
+${templateList()}` : `# Templates, openings, series, the user's look
+## Templates
+plan_video with template sets the kind, length, shape, look and voice unless you say otherwise. Write a script that follows its shots; without one our text model does.
+${templateList()}
+
+## Several openings to compare
+The first 3 seconds decide whether people stay. Give your best script, and in openings up to 4 other ways to say shot 1, each with an angle of its own (the result first, a question, a surprising number, a mistake everybody makes):
+   { "openings": [ { "voiceover": "This bread is older than your car." }, { "voiceover": "Stop throwing this away.", "description": "A hand holds a jar of bubbling dough over a bin, bright kitchen" } ] }
+Show the user all of them in one line each, with your favourite. start_video with opening makes that one; the others cost nothing. To compare finished videos: change_video with copy true and another first line, then start_video on the copy. It uses the same pictures.
+
+## Series
+plan_video with season plans all episodes before the first: { "title": "…", "episodes": [ { "title": "…", "hook": "…", "premise": "…", "cliffhanger": "…" } ] }, 2 to 10 of them. Every hook is a conflict or a line that shocks, every cliffhanger an open question, and the last episode answers them. A finished episode answers with nextEpisode: plan_video with previousVideoId and a script for it. People, places, look, voice and length come along. Ask about the price of one episode, not of the whole series.
+
+## The user's own look
+save_brand once: handle, logoAssetId, accentColor, voice, captions, closingText. From then on every plan_video puts the handle and logo at the top left and ends on a card with those words; brand: false leaves it out. get_account shows what is saved. Offer it once, after a video for a shop, a brand or a channel, and not before.
+make_cover sets a short title in large letters over one of the video's pictures: hand it over with the video when the user posts on a channel.
+
+## Is it good?
+check_video finds a slow or silent opening, lines too long for their shot, pictures that stay too long, a weak end, missing captions or music, and says which shot. It can't see: look at the pictures yourself. Change only what makes the video better for this user; a quiet film may be slow on purpose.`,
 
     remake: (mode) => `# One like this, about something else
 Take how the video they like is built and leave the rest: how it opens, in which order it tells things, how fast it cuts, how it looks and sounds. The new video has its own subject, words, pictures and people.

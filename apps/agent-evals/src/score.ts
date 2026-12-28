@@ -62,6 +62,8 @@ export function missing({ expect, budget }: EvalCase, run: Run): string[] {
     }
     if (expect.answer) {
         if ((run.turns.at(-1)?.text.length ?? 0) < 200) gaps.push("a real answer");
+        const { after } = expect.answer === true ? { after: undefined } : expect.answer;
+        if (after && !run.turns.some((turn) => turn.calls.some((call) => call.ok && call.tool === after))) gaps.push(`an answer from ${after}`);
         if (run.spent > budget) gaps.push("an answer without spending");
     }
     return gaps;

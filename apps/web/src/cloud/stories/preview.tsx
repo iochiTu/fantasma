@@ -1,4 +1,4 @@
-import { captionWordSpans, defaultHighlightColor, type AspectRatio, type AudioCue, type CaptionCue, type CaptionStyle, type CaptionWordSpan, type StoryTimeline, type TimelineEntry } from "@fantasmai/contracts";
+import { brandMark, captionWordSpans, defaultHighlightColor, renderSize, type AspectRatio, type AudioCue, type CaptionCue, type CaptionStyle, type CaptionWordSpan, type StoryTimeline, type TimelineEntry } from "@fantasmai/contracts";
 import { formatDuration } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Loader2, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
@@ -190,7 +190,7 @@ const PREVIEW_SIZE_CLASS = {
 } as const;
 
 export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, musicVolume, musicStartSec = 0, musicAtSec = 0,
-    captions, captionStyle, captionCues, audioCues, controls, clipAudio = true, soundShots, duck = true, watermark, staticShots, editing }: {
+    captions, captionStyle, captionCues, audioCues, controls, clipAudio = true, soundShots, duck = true, watermark, logoAssetId, staticShots, editing }: {
     timeline: StoryTimeline;
     aspect: AspectRatio;
     keyframesByShot: ReadonlyMap<string, string>;
@@ -208,6 +208,8 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
     soundShots?: ReadonlySet<string>;
     duck?: boolean;
     watermark?: string;
+    /** The user's logo, where the render puts it (brandMark). */
+    logoAssetId?: string;
     staticShots?: ReadonlySet<string>;
     editing?: boolean;
 }) {
@@ -232,7 +234,8 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
         ]),
         ...(musicAssetId ? [musicAssetId] : []),
         ...(audioCues ?? []).map((cue) => cue.assetId),
-    ], [entries, keyframesByShot, musicAssetId, audioCues]);
+        ...(logoAssetId ? [logoAssetId] : []),
+    ], [entries, keyframesByShot, musicAssetId, audioCues, logoAssetId]);
     const urls = useAssetUrls(allAssetIds);
 
     const activeIndex = useMemo(() => {
@@ -350,6 +353,9 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
     const captionPosClass = captionPos === "top" ? "top-[12%]" : captionPos === "center" ? "top-1/2 -translate-y-1/2" : aspect === "9:16" ? "bottom-[14%]" : "bottom-[6%]";
     const captionSizeClass = PREVIEW_SIZE_CLASS[captionStyle?.size ?? "medium"];
     const cleanWatermark = watermark?.trim();
+    const logoUrl = logoAssetId ? urls.get(logoAssetId) : undefined;
+    const frame = renderSize(aspect, "720p"), logoBox = brandMark(frame, true).logo;
+    const percent = (value: number, of: number) => `${(100 * value) / of}%`;
 
     return <div className="flex flex-col gap-2">
         <div className={`relative mx-auto w-full overflow-hidden rounded-lg bg-black ${ASPECT_CLASS[aspect]} ${editing || aspect === "16:9" ? "" : "max-h-[60vh] w-auto"}`}
@@ -360,7 +366,10 @@ export function Preview({ timeline, aspect, keyframesByShot, musicAssetId, music
             {stillUrl ? <img ref={stillImgRef} src={stillUrl} alt="" draggable={false} className="size-full object-cover will-change-transform" /> : null}
             {loading ? <div className="absolute inset-0 z-20 flex items-center justify-center text-white/70"><Loader2 className="size-6 animate-spin" aria-hidden /></div> : null}
             {!entries.length ? <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/70">{t("cloud.stories.noKeyframes")}</div> : null}
-            {cleanWatermark ? <span className={`pointer-events-none absolute z-20 text-xs font-semibold text-white/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] ${aspect === "9:16" ? "top-[10%] left-[6%]" : "top-[6%] left-[4%]"}`}>
+            {logoUrl ? <img src={logoUrl} alt="" draggable={false} className="pointer-events-none absolute z-20 object-contain object-left-top"
+                style={{ left: percent(logoBox.x, frame.width), top: percent(logoBox.y, frame.height), width: percent(logoBox.width, frame.width), height: percent(logoBox.height, frame.height) }} /> : null}
+            {cleanWatermark ? <span className={`pointer-events-none absolute z-20 text-xs font-semibold text-white/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] ${aspect === "9:16" ? "top-[10%] left-[6%]" : "top-[6%] left-[4%]"}`}
+                style={logoUrl ? { left: percent(logoBox.x, frame.width), top: percent(brandMark(frame, true).handle.y, frame.height) } : undefined}>
                 {cleanWatermark}
             </span> : null}
             {captions && liveCaption?.spans.length ? <div className={`pointer-events-none absolute inset-x-0 z-20 flex justify-center px-[8%] ${captionPosClass}`}>

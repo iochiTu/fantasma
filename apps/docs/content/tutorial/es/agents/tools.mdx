@@ -12,6 +12,7 @@ exactamente lo que quieres y a entender qué está haciendo el asistente.
 | --- | --- | --- |
 | Videos completos | `plan_video`, `start_video`, `get_video`, `change_video`, `stop_video` | Planear un video con su guion y su precio; crearlo entero, sin pasar nunca del precio que aceptaste; seguirlo; cambiar un plano, el estilo, la voz o el idioma; detenerlo |
 | Uno como otro vídeo | `study_upload`, `save_format`, `list_formats`, `delete_format` | Mide cómo está hecho un vídeo de tu cuenta; lo guarda como formato; lo vuelve a encontrar; lo borra. Después, `plan_video` sigue ese formato |
+| Tu estilo, portadas, una revisión | `save_brand`, `make_cover`, `check_video` | Guarda una vez tu usuario, tu logotipo, tus colores, la voz y las palabras finales para todos los videos nuevos; crea una portada con letras grandes; encuentra dónde la gente dejaría de mirar |
 | Consultas | `get_guide`, `get_account`, `list_models`, `estimate_cost`, `get_topics` | La guía con todas las recetas, tu saldo, los modelos que puedes usar con sus duraciones, tamaños y precios, el precio de una solicitud antes de empezar, y tendencias e ideas de videos actuales |
 | Subidas | `upload_image`, `upload_audio`, `upload_video` | Añadir una imagen (PNG, JPEG, WebP) o música (MP3, M4A, AAC, WAV, Ogg), de hasta 20 MB, desde un enlace público o el propio archivo; o un MP4 (de hasta 200 MB y 5 minutos), como un clip hecho con código, desde un enlace público |
 | Archivos | `list_files`, `view_files`, `add_music`, `delete_asset` | Encontrar lo que hiciste antes, ver imágenes y fotogramas de videos, añadir música y efectos de sonido gratis, y eliminar un archivo que hizo el agente |
@@ -42,7 +43,23 @@ Para cualquier video nuevo de hasta 5 minutos (un corto, un anuncio, una explica
 - **Dónde está:** en tu cuenta, como una historia. La abre la app del teléfono y también <UI k="cloud.stories.title" /> →
   <UI k="cloud.stories.phone.button" /> en la app web.
 
-Las dos secciones siguientes muestran el camino a mano, para cuando quieras elegir tú cada imagen.
+Dos secciones más abajo muestran el camino a mano, para cuando quieras elegir tú cada imagen.
+
+## Tu estilo, comienzos, series y portadas [#better-videos]
+
+Lo pides con palabras normales y no cuesta nada más:
+
+- **Tu propio estilo:** *Todos mis videos deben mostrar @tide_talks y mi logotipo, y terminar con "Una marea al día".* `save_brand` guarda tu usuario,
+  tu logotipo, los colores, la voz, el estilo de los subtítulos y las palabras finales. Desde entonces, todos los videos nuevos los llevan. Di *sin mi logotipo* para omitirlos una vez.
+- **Comienzos para elegir:** *Dame tres comienzos.* El agente te muestra los tres y solo se crea el que eliges. También puedes pedir
+  *el mismo video con otro comienzo* y comparar dos versiones terminadas. Las imágenes se vuelven a usar.
+- **Series:** *Una serie en cinco partes.* El agente planifica primero todos los episodios y luego los crea uno por uno. Los personajes, los lugares, el estilo y la voz
+  se mantienen, y cada episodio terminado anuncia el siguiente.
+- **Plantillas:** ocho órdenes de planos que funcionan: un anuncio, consejos sin personas, un drama, noticias, un cuento animado, una explicación, una casa en venta
+  o una persona que habla. Nombra una o deja que el agente elija.
+- **Portadas:** *Una portada para el video.* `make_cover` pone un título corto, en letras grandes y bien escritas, sobre una de las imágenes del video.
+- **Una segunda opinión:** *¿Por qué nadie lo ve hasta el final?* `check_video` encuentra comienzos lentos, frases demasiado largas, imágenes que duran demasiado
+  y finales flojos, y dice qué plano cambiar. Mide palabras y duraciones; no puede juzgar las imágenes.
 
 ## Haz uno como este [#like-this]
 

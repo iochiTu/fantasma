@@ -184,6 +184,7 @@ export function localTools({ library, jobs, cloud, page, speech, ended }: Deps):
             const here: RenderRequest = {
                 ...request, clips: request.clips.map((clip) => ({ ...clip, assetId: local.get(clip.assetId)!, ...(clip.voiceAssetId ? { voiceAssetId: local.get(clip.voiceAssetId)! } : {}) })),
                 ...(request.music ? { music: { ...request.music, assetId: local.get(request.music.assetId)! } } : {}),
+                ...(request.logoAssetId ? { logoAssetId: local.get(request.logoAssetId)! } : {}),
             };
             return render(here, files, { title: request.title, ai: true, used: files })(signal, (progress) => onProgress(0.3 + progress * 0.7));
         });

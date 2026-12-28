@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -8,6 +9,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { brandMark } from "@fantasmai/contracts";
 import { png, wav } from "../fixtures";
 
 /**
@@ -231,6 +233,47 @@ test("a cloud story plays local clips in its shots, with nothing uploaded", asyn
 });
 
 /** Set SPEECH_TEST_FILE to a recording of someone speaking. The first run downloads the speech model (about 95 MB). A video also becomes a clip that follows the speaker (10 MB more). */
+test("a cloud story's logo and handle are drawn here too, at the top left", async () => {
+    const [clip] = (await call<{ files: Media[] }>("list_local_media", { kind: "video" })).structuredContent!.files.filter((file) => file.path.endsWith("Bars.mp4"));
+    const logo = png(300, 100, [255, 0, 255]);
+    const server = http.createServer((req, res) => {
+        const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+        if (req.url === "/logo.png") { res.writeHead(200, { "Content-Type": "image/png", "Content-Length": logo.length }); res.end(logo); return; }
+        const body = req.url === "/v1/stories/st_1" ? { story: { id: "st_1", title: "Marked", idea: "Marked", aspect: "9:16", style: { logoAssetId: "as_logo", watermark: "@tides" }, cast: [], locations: [], scenes: [{ id: "sc_1", shots: [
+            { id: "sh_1", order: 0, description: "A chart", camera: "", durationSec: 5, characterIds: [], transition: "cut", takes: [], voiceTakes: [], clipTakes: [] }] }] } }
+            : req.url === "/v1/assets/as_logo" ? { asset: { id: "as_logo", kind: "image", contentType: "image/png", bytes: logo.length, width: 300, height: 100, source: "upload", parentAssetIds: [], createdAt: "2026-01-01T00:00:00.000Z", url: `${base}/logo.png`, urlExpiresAt: "2099-01-01T00:00:00.000Z" } } : null;
+        res.writeHead(body ? 200 : 404, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(body ?? {}));
+    }).listen(0, "127.0.0.1");
+    await new Promise((resolve) => server.once("listening", resolve));
+    const second = new Client({ name: "test", version: "1.0.0" });
+    try {
+        await second.connect(new StdioClientTransport({
+            command: process.execPath, args: [fileURLToPath(new URL("../../dist/fantasmai-local.mjs", import.meta.url))],
+            env: { ...process.env as Record<string, string>, FANTASMAI_HOME: join(folder, "home"), FANTASMAI_API_KEY: "fm_test", FANTASMAI_API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}` },
+        }));
+        const result = await second.callTool({ name: "render_local_story", arguments: { storyId: "st_1", resolution: "720p", shotClips: [{ shotId: "sh_1", media: clip!.id, endSec: 1 }], waitSeconds: 50 } }, undefined, { timeout: 90_000 }) as { content: { text: string }[]; structuredContent?: { job: Job } };
+        const job = result.structuredContent?.job;
+        assert.equal(job?.status, "succeeded", job?.error ?? result.content[0]?.text);
+        const { logo: box } = brandMark({ width: 720, height: 1280 }, true);
+        const pixel = (x: number, y: number) => {
+            const { stdout, error } = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-ss", "0.5", "-i", String(job!.result!.path), "-frames:v", "1", "-vf", `crop=2:2:${x}:${y}`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]);
+            return error ? undefined : [...stdout.subarray(0, 3)];
+        };
+        const inside = pixel(box.x + 20, box.y + 20);
+        // Only FFmpeg can look into the file; without it the render itself was still checked.
+        if (inside) {
+            assert.ok(inside[0]! > 180 && inside[1]! < 90 && inside[2]! > 180, `the logo is there: ${inside}`);
+            const beside = pixel(box.x + box.width + 40, box.y + 20)!;
+            assert.ok(!(beside[0]! > 180 && beside[1]! < 90 && beside[2]! > 180), `and only there: ${beside}`);
+        }
+    } finally {
+        await second.close();
+        server.close();
+        server.closeAllConnections();
+    }
+});
+
 test("a plan becomes a finished video from a photo and a page, and a change makes it again", async () => {
     type Video = { video: { id: string; status: string; error?: string; file?: { media: string; path: string; durationSec: number; width: number } }; warnings?: string[]; next: string };
     const photo = join(folder, "green.png");

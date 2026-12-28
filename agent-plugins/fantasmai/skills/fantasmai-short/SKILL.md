@@ -25,10 +25,13 @@ First the rules of the `fantasmai` skill: choose yourself, one question about mo
 
 - **Another language:** `get_video` without an id finds it. `change_video` with `copyInLanguage` and every shot's line translated to about the same length, then `start_video`. The pictures are used again. One copy for each language.
 - **A short that isn't in that list:** `list_files` and `list_generations` find its parts; new voices with `generate_speech`, then `render_video` with the same pictures.
-- **Three hooks:** make the video, then `change_video` with another first line, twice. Keep each file.
+- **Three hooks to choose from:** `openings` in `plan_video`, two beside the one in your script, each with its own angle. Show all three in one line each, say which you would take, and `start_video` with `opening`. Two finished versions to test against each other: `change_video` with `copy: true` and the other first line, then `start_video` on the copy.
+- **"Why does nobody watch it?":** `check_video` names the shots and what to do; look at the pictures yourself. Then `change_video` with better lines.
+- **A kind of video that has its own order** (tips without people, news, a small animated tale, how something works, a home for sale, one person talking): `template` in `plan_video`. `get_guide` topic `templates` says what each shot does.
+- **A thumbnail:** `make_cover` with 3 to 5 words, free.
 - **The user wants to choose every picture:** the way by hand is in `get_guide`, topic `shorts`.
 - **No idea yet:** `get_topics` shows what is trending; suggest three, then make the one they pick.
-- **It should go on as a series:** every such video is a story; `fantasmai-story` says how the next episode works.
+- **It should go on as a series:** `fantasmai-story` says how the next episode works.
 
 ## Check before you hand it over
 

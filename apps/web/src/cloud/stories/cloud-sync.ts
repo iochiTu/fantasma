@@ -132,6 +132,7 @@ export async function syncStoryToCloud(
 
     const styleRefIds = await uploadImagesToCloud(doc.style.refAssetIds, signal);
     const musicAssetId = doc.style.musicAssetId ? await uploadAssetToCloud(doc.style.musicAssetId, signal) : undefined;
+    const [logoAssetId] = doc.style.logoAssetId ? await uploadImagesToCloud([doc.style.logoAssetId], signal) : [];
     const cast: CharacterInput[] = [];
     for (const member of doc.cast.slice(0, STORY_LIMITS.maxCast)) {
         const name = clampText(member.name, 60);
@@ -172,6 +173,8 @@ export async function syncStoryToCloud(
         ...(musicAssetId ? { musicAssetId } : {}),
         ...(doc.style.musicVolume !== undefined ? { musicVolume: doc.style.musicVolume } : {}),
         ...(doc.style.captions !== undefined ? { captions: doc.style.captions } : {}),
+        ...(doc.style.watermark ? { watermark: doc.style.watermark } : {}),
+        ...(logoAssetId ? { logoAssetId } : {}),
     };
 
     const scenes: SceneInput[] = doc.scenes.slice(0, STORY_LIMITS.maxScenes).map((scene, sceneIdx) => ({
@@ -240,6 +243,7 @@ export async function pullStoryFromCloud(
     const ids = [...new Set([
         ...story.style.refAssetIds,
         ...(story.style.musicAssetId ? [story.style.musicAssetId] : []),
+        ...(story.style.logoAssetId ? [story.style.logoAssetId] : []),
         ...story.cast.flatMap((member) => member.refAssetIds),
         ...story.locations.flatMap((place) => place.refAssetIds),
         ...storyShots(story).flatMap((shot) => [shot.keyframeAssetId, shot.voiceAssetId, shot.clipAssetId]),

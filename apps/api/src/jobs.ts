@@ -248,6 +248,7 @@ export class JobService {
             if (!asset) add("music.assetId", "not_found");
             else if (asset.kind !== "audio") add("music.assetId", "not_audio");
         }
+        if (request.logoAssetId && found.get(request.logoAssetId)?.kind !== "image") add("logoAssetId", found.has(request.logoAssetId) ? "not_an_image" : "not_found");
         // A story is made without them instead (JobRunner.render), carried by its voice lines.
         if (request.captions.length && !onDevice && !renderer?.captions && !options.storyTake) add("captions", "unsupported");
         const durationSec = renderDurationSec(request, new Map([...found].map(([id, asset]) => [id, asset.durationSec])));

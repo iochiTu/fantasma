@@ -20,7 +20,7 @@ export interface Agent {
 }
 
 /** Read by both assistants from the folder they work in. It says only what would mislead them about a practice account. */
-const PRACTICE_NOTE = `This is a practice account. Generated pictures and clips are coloured placeholders, voices are beeps, and captions may not be drawn in videos made on the server.
+const PRACTICE_NOTE = `This is a practice account. Generated pictures and clips are coloured placeholders, voices are beeps, and words (captions, the handle, the closing card's) may not be drawn in videos made on the server.
 Judge their order, length, shape and texts as if they were real, and don't make anything again because of how it looks, unless the user asks you to. Everything else works as usual.
 Work only in this folder and with Fantasmai's tools. Nobody can click a dialog; ask the user in your answer if you must.
 `;
