@@ -5,7 +5,7 @@ import { CallToolRequestSchema, ErrorCode, GetPromptRequestSchema, ListPromptsRe
 import { ZodError, z } from "zod";
 import type { Cloud } from "./cloud";
 import { UserError } from "./library";
-import { adviceHere, mayOpenHere } from "./open-app";
+import { adviceHere, mayOpenHere, voiceAdvice } from "./open-app";
 import { ok, type LocalTool } from "./tools";
 
 const INSTRUCTIONS = (cloud: boolean) => `Fantasmai on this computer: makes finished, captioned videos (shorts, clips of long videos, edits, ads${cloud ? ", AI stories" : ""}) from the user's own footage, downloaded media, clips you make with code${cloud ? ", and AI images, clips and voices from their Fantasmai account" : ""}. Use it whenever the user wants a video made, cut, captioned, transcribed or joined. Local work is free and uploads nothing.
@@ -18,7 +18,7 @@ ${cloud ? `- Any new video up to 20 minutes (short, ad, explainer, drama, next e
 `}- "Make one like this video": study_video -> save_format -> plan_video with its formatId, about the user's own subject.
 - The user's files or online videos: add_local_files, or find_free_videos and download_media -> view_local_media to see them -> render_local_video.
 - Shorts out of a long video: transcribe_media -> read_transcript -> choose the moments yourself -> make_clips.
-- Titles, charts, motion graphics: write a page and use render_code_clip. Music: add_local_music. Covers: save_local_image.
+- Titles, charts, motion graphics, films you draw: write a page and use render_code_clip; with a voice, the voice first (topic code). Music: add_local_music. Covers: save_local_image.
 ${cloud ? `- One picture, clip or voice made by AI: generate_image, generate_video, generate_speech; then save_to_computer, and render here, not with render_video.
 - What the account makes spends the user's credits: say the price first and ask once, or start at once when it fits a budget the user named.
 ` : `- AI images, clips and voices need an API key from the Fantasmai web app (Agents & API); everything else works without one.
@@ -69,7 +69,7 @@ export function createLocalServer(tools: LocalTool[], cloud: Cloud | null): Serv
             if (cloud) {
                 const result = await cloud.callTool(params.name, params.arguments), answer = result.structuredContent;
                 if (result.isError || !answer) return result;
-                const next = mayOpenHere(answer) ?? (typeof answer.next === "string" ? adviceHere(answer.next) : undefined);
+                const next = mayOpenHere(answer) ?? ([voiceAdvice(answer), typeof answer.next === "string" ? adviceHere(answer.next) : undefined].filter(Boolean).join(" ") || undefined);
                 return next !== undefined && next !== answer.next ? ok({ ...answer, next }) : result;
             }
             throw new UserError(`There is no tool "${params.name}" here. Tools that use the Fantasmai account need FANTASMAI_API_KEY and FANTASMAI_API_URL.`);

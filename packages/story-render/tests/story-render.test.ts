@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loudnessGainDb, renderRequestSchema } from "@fantasmai/contracts";
-import { activeCaptions, captionMetrics, layoutCaptions, wrapCaptionLines } from "../src/captions.ts";
+import { activeCaptions, captionMetrics, drawCaptions, layoutCaptions, popScale, wrapCaptionLines, type TextCanvasContext } from "../src/captions.ts";
 import { LoudnessMeter, applyGain, duckingGainPoints, gainAt, measureLoudness, measureTruePeakDb } from "../src/loudness.ts";
 import { buildRenderSchedule, fitRect, layersAt, segmentSampleTimestamps } from "../src/schedule.ts";
 
@@ -132,6 +132,49 @@ test("caption metrics, CJK/Latin wrapping, active windows and bottom-up layout m
         { text: "Line one", x: 640, y: centerStartY },
         { text: "Line two", x: 640, y: centerStartY + largeCenter.lineHeight },
     ]);
+});
+
+test("the spoken word never reaches the words beside it, and no word moves", () => {
+    const size = { width: 1080, height: 1920, durationSec: 4 };
+    for (const animation of ["pop", "highlight"] as const) for (const text of ["SOMEWHERE ABOVE", "IS FLYING.", "A UNDERSTANDING I"]) {
+        const style = { size: "large" as const, animation }, { fontSize, outlineWidth } = captionMetrics(size.width, size.height, style), places = new Map<string, number>();
+        for (let frame = 0; frame < 120; frame++) {
+            // What is drawn, as [left, right] of each word with its outline, and of the box behind it.
+            const drawn = new Map<string, [number, number]>(), measure = (word: string) => word.length * fontSize * (word === " " ? 0.25 : 0.62);
+            let shift = 0, scale = 1, box: number[] = [];
+            const ctx = new Proxy({
+                measureText: (word: string) => ({ width: measure(word) }), translate: (x: number) => { shift = x; }, scale: (x: number) => { scale = x; }, restore: () => { shift = 0; scale = 1; },
+                beginPath: () => { box = []; }, moveTo: (x: number) => box.push(x), lineTo: (x: number) => box.push(x), quadraticCurveTo: (_: number, __: number, x: number) => box.push(x),
+                fill: () => drawn.set("box", [Math.min(...box), Math.max(...box)]),
+                strokeText: (word: string, x: number) => { const half = (measure(word) / 2 + outlineWidth) * scale; drawn.set(word, [shift + x - half, shift + x + half]); },
+                fillText: (word: string, x: number) => { const at = Math.round(shift + x); assert.equal(places.get(word) ?? at, at, `${word} moved`); places.set(word, at); },
+            } as Record<string, unknown>, { get: (target, key) => target[key as string] ?? (() => undefined), set: () => true }) as unknown as TextCanvasContext;
+            drawCaptions(ctx, [{ text, startSec: 0, endSec: 4 }], frame / 30, { ...size, style });
+            const sorted = [...drawn.values()].sort((a, b) => a[0] - b[0]);
+            assert.equal(sorted.length, text.split(" ").length);
+            for (let i = 1; i < sorted.length; i++) assert.ok(sorted[i]![0] - sorted[i - 1]![1] >= 0, `${animation}, "${text}" at ${frame / 30} s: ${sorted[i]![0] - sorted[i - 1]![1]}`);
+        }
+    }
+});
+
+test("in text without spaces the spoken word is drawn last, whole, and the text keeps its spacing", () => {
+    const size = { width: 1080, height: 1920, durationSec: 4 };
+    const at = (animation: "pop" | "karaoke", timeSec: number) => {
+        const style = { size: "large" as const, animation }, { fontSize } = captionMetrics(size.width, size.height, style), drawn: { word: string; x: number }[] = [];
+        let shift = 0;
+        const ctx = new Proxy({
+            measureText: (word: string) => ({ width: [...word].length * fontSize }), translate: (x: number) => { shift = x; }, restore: () => { shift = 0; },
+            fillText: (word: string, x: number) => drawn.push({ word, x: shift + x }),
+        } as Record<string, unknown>, { get: (target, key) => target[key as string] ?? (() => undefined), set: () => true }) as unknown as TextCanvasContext;
+        drawCaptions(ctx, [{ text: "说到什么画面", startSec: 0, endSec: 3 }], timeSec, { ...size, style });
+        const places = [...drawn].sort((a, b) => a.x - b.x);
+        return { last: drawn.at(-1)!.word, words: places.map(({ word }) => word), room: (places[1]!.x - places[0]!.x) / fontSize - 2 };
+    };
+    const first = at("pop", 0.1);
+    assert.deepEqual([first.last, first.words], ["说到", ["说到", "什么", "画面"]]);
+    assert.equal(at("pop", 1.5).last, "什么");
+    assert.ok(Math.abs(first.room) < 1e-6 && Math.abs(at("karaoke", 0.1).room) < 1e-6);
+    assert.ok(popScale(1, 200, 100, true) > 1 && popScale(1, 200, 100, true) < popScale(1, 200, 100));
 });
 
 test("BS.1770 loudness meter, true peak, ducking envelope and gain leveling", () => {

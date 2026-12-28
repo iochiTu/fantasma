@@ -67,4 +67,11 @@ export const SPEECH_LANGUAGES = [
     "id", "is", "it", "ka", "kk", "km", "kn", "ko", "lt", "lv", "mk", "ml", "mr", "ms", "ne", "nl", "no", "pa", "pl", "ro", "ru", "sk", "sl", "sq", "sr", "sv", "sw", "ta", "te", "th", "tl", "tr", "uk", "ur", "vi",
 ] as const;
 export type SpeechLanguage = (typeof SPEECH_LANGUAGES)[number];
+/** The language of a code as other tools write it: "pt-BR" is heard as Portuguese, "zh" or "zh-CN" as Mandarin written in simplified characters. */
+export function speechLanguage(code: string): SpeechLanguage | undefined {
+    const wanted = code.trim().toLowerCase(), exact = SPEECH_LANGUAGES.find((language) => language.toLowerCase() === wanted);
+    if (exact) return exact;
+    if (/^zh\b/.test(wanted)) return /hant|tw|hk|mo/.test(wanted) ? "zh-Hant" : "zh-Hans";
+    return SPEECH_LANGUAGES.find((language) => language === wanted.split(/[-_]/)[0]);
+}
 export const isSpeechLanguage = (value: string): value is SpeechLanguage => (SPEECH_LANGUAGES as readonly string[]).includes(value);

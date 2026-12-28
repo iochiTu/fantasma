@@ -95,6 +95,7 @@ Your agent can draw part of a video, or all of it, with code: animated titles, c
 
 - **Titles over other clips:** the agent makes the clip with a see-through background and lays it on top with `overlays` in `render_local_video`. From other tools, use WebM (VP9 with alpha).
 - **In a story:** `render_local_story` plays local clips in the shots you choose, or before and after the story as a title card and end card. To see them in the phone and web apps too, the agent uploads the MP4 and calls `use_story_clip`. You can also open a shot on the Stories page and click <UI k="cloud.stories.shot.ownClip" />.
+- **In time with a voice:** the agent makes the voice first, reads when each word is said (`transcribe_media`, then `read_transcript` with `words`), and draws each scene to those times, so things appear as they are named.
 - **Cost:** drawing and joining are free. New AI clips, and files kept in your account past the free amount, cost credits.
 - **Limits:** a clip made with code has no sound of its own, so the agent adds voices and music when it joins the video. Install Blender, Remotion and similar tools yourself; their own licences apply.
 - **Safety:** pages run in a separate, empty browser. They can load public files but nothing else on your computer or network. Still, only run code you or your agent wrote.

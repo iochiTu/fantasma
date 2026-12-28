@@ -73,6 +73,13 @@ export function adviceHere(next: string): string {
     return said === next ? next : `${said} You are on the user's computer: offer to open it for them (open_app with made and the id at the end of link).`;
 }
 
+/** Assistants that drew to a voice guessed when things are said, though it is two free calls away. So the voice itself says it. */
+export function voiceAdvice(answer: Record<string, unknown> | undefined): string | undefined {
+    const job = answer?.job as { kind?: string; status?: string; results?: { id?: string }[] } | undefined, id = job?.results?.[0]?.id;
+    if (job?.kind !== "audio" || job.status !== "succeeded" || !id) return undefined;
+    return `Will you draw or caption to this voice? Don't guess when things are said: transcribe_media with media "${id}", then read_transcript with words: true, both free, give the time of every word.`;
+}
+
 /** What the server says when the app isn't open, for an assistant that can open it here. */
 export function mayOpenHere(answer: Record<string, unknown> | undefined): string | undefined {
     if (answer?.status !== "not_open" || answer.reason === "paused") return undefined;

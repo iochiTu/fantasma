@@ -15,7 +15,7 @@ export const localRenderInput = {
         media: media("A video or image id (m_… from add_local_files or download_media, or a Fantasmai asset id a_…, which is saved here first)."),
         startSec: z.number().nonnegative().optional().describe("Trim: where in the video to start."),
         endSec: z.number().positive().optional().describe("Trim: where in the video to stop."),
-        durationSec: z.number().positive().max(60).optional().describe("Images: how long to show it. Default: its voice line's length, or 4 s."),
+        durationSec: z.number().positive().max(60).optional().describe("How long to show it. Images: default its voice line's length, or 4 s. Videos: from startSec, instead of endSec; default the whole clip."),
         motion: z.enum(STILL_MOTIONS).optional().describe("Images: \"zoom_in\" (slow push-in, default) or \"none\"."),
         caption: z.string().trim().min(1).max(300).optional().describe("Text shown on screen for as long as this clip plays."),
         subtitles: media("A subtitle file's id (.srt or .vtt) timed to this video; it follows the trim.").optional(),
@@ -88,10 +88,9 @@ export function planLocalRender(input: LocalRenderInput, files: ReadonlyMap<stri
             const durationSec = clip.durationSec ?? (voice?.durationSec ? Math.min(60, Math.round((voice.durationSec + LINE_TAIL_SEC) * 10) / 10) : DEFAULT_STILL_SEC);
             return { assetId: item.id, durationSec, motion: clip.motion, voiceAssetId: voice?.id, crossfade: clip.crossfade };
         }
-        if (clip.durationSec !== undefined) throw new UserError(`Clip ${index + 1} is a video: trim it with startSec and endSec, not durationSec.`);
-        const length = item.durationSec ?? 0, startSec = clip.startSec ?? 0, endSec = Math.min(clip.endSec ?? length, length);
-        if (endSec - startSec < 0.1) throw new UserError(`Clip ${index + 1} has nothing left to show: "${item.name}" is ${length} s long and it is trimmed to ${startSec}-${clip.endSec ?? length} s.`);
-        if (clip.endSec !== undefined && clip.endSec > length + 0.05) warnings.push(`Clip ${index + 1} ends at ${length} s, where "${item.name}" ends, not at ${clip.endSec} s.`);
+        const length = item.durationSec ?? 0, startSec = clip.startSec ?? 0, wanted = clip.endSec ?? (clip.durationSec === undefined ? undefined : startSec + clip.durationSec), endSec = Math.min(wanted ?? length, length);
+        if (endSec - startSec < 0.1) throw new UserError(`Clip ${index + 1} has nothing left to show: "${item.name}" is ${length} s long and it is trimmed to ${startSec}-${wanted ?? length} s.`);
+        if (wanted !== undefined && wanted > length + 0.05) warnings.push(`Clip ${index + 1} ends at ${length} s, where "${item.name}" ends, not at ${wanted} s.`);
         const sound = clip.sound ?? !voice;
         if (clip.sound && item.hasSound === false) warnings.push(`"${item.name}" has no sound of its own.`);
         return { assetId: item.id, startSec, endSec, voiceAssetId: voice?.id, sound, crossfade: clip.crossfade };
