@@ -361,7 +361,27 @@ Parts 0 and 1, 2026-12-27, with Codex and our practice models (`pnpm agents:eval
   finished video. Prompts 1, 2 and 6 were run again after that: 3 of 3 passed, with 10 of 10 quality checks.
 - Spent in the second run: 70 credits for a 30-second faceless short, 838 for a one-minute drama, 542 for a next episode, 150 for a 2-minute documentary with stills.
 
-Still to do by hand for these two parts:
+Part 2, 2026-12-28, the same prompts and checks, again with Codex and our practice models:
+
+| Run | Prompts passed | Quality checks |
+| --- | --- | --- |
+| With whole videos (`plan_video` and the other four) | 11 of 12 | 34 of 35 |
+
+- Prompts 1, 2, 3, 7 and 10, which this part is measured by, pass with at most one question. Prompt 9 (canvas) waits for part 4.
+- The totals are those of part 1; what changed is the way there. The drama took 6 tool calls instead of about 35, and nothing has to stay open for it.
+- Spent: 84 credits for the faceless short (70 before), 462 for the one-minute drama (838), 433 for the next episode (542), 183 for the 2-minute documentary (150),
+  140 for the ad, 15 for the second language.
+- The check that failed: in the ad the assistant asked `view_files`, an account tool, for photos on the computer, was told in a side note that there were none, and
+  went on without having seen them. In the local app `view_files` now shows files on the computer too, and seeing nothing is an error. After
+  that fix the ad was run once more and passed all 3 of its quality checks.
+- Found in that second run, not fixed yet: `plan_video` refuses an id the assistant made up for a new person, and a place that a scene names but the script doesn't
+  list. And when a plan stays longer than asked (20 seconds instead of 15), it doesn't say which shots can't be shorter, or why. After five refused calls the
+  assistant left `plan_video` and made the ad from the user's photos on the computer, for 0 credits.
+- Limits, failures, refused shots and two servers at once are covered by `apps/api/tests/productions.test.ts`, on PGlite and on a real Postgres.
+- Left out on purpose: reference formats (part 3) and templates (part 5) in `plan_video`.
+- Not tried yet: real models, and a found free video from its download to the finished file.
+
+Still to do by hand for parts 0 to 2:
 
 1. The Claude half of the score: Claude Code wasn't signed in on the computer used (`claude auth login`, then `pnpm agents:eval --agent claude`).
 2. Deploy the web app, then try the one command for Claude Code from the deployed site. It refuses files from a local address, so it couldn't be tried before.

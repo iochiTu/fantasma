@@ -233,6 +233,9 @@ test("an agent finds, sees and joins the account's files, with captions that tim
     assert.equal(images.length, 3, "the picture and two stills of the clip");
     assert.ok(images.every((part) => part.data && /^image\//.test(part.mimeType!)));
     assert.match(seen.content[0]!.text!, /audio can't be looked at/);
+    const nothing = await raw("view_files", { ids: ["m_photo", "a_nope"] });
+    assert.equal(nothing.isError, true, "seeing nothing isn't having looked");
+    assert.match(nothing.content[0]!.text!, /m_photo: this file is on the user's computer.*view_local_media.*a_nope: this account has no such file/);
 
     const track = await call<{ asset: { id: string } }>("add_music", { sound: "upbeat" });
     const { job } = await call<{ job: GenerationJob }>("render_video", {

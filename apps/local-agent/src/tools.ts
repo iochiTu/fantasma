@@ -26,6 +26,8 @@ import { besideTranscript, readTranscript, saveTranscript } from "./transcripts"
 
 const tenths = (seconds: number) => Math.round(seconds * 10) / 10;
 const MAX_WAIT_SEC = 50;
+/** Files one view_files call shows, as in the account. */
+const MAX_VIEWED = 4;
 /** Largest image or sound the account takes (as the hosted upload tools). */
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const MAX_FRAMES = 12;
@@ -524,6 +526,23 @@ export function localTools({ library, jobs, cloud, page, speech, ended }: Deps):
         });
 
     if (cloud) {
+        // Assistants also ask the account's tool for files that are here, and would go on without having seen them.
+        const viewLocal = tools.find(({ name }) => name === "view_local_media")!.run as (args: { media: string; count: number }, signal?: AbortSignal) => Promise<CallToolResult>;
+        tools.push({
+            name: "view_files", title: "", description: "", input: {}, annotations: reads,
+            hosted: (listed) => ({ ...listed, description: `${listed.description ?? ""} Here it also takes files on this computer (m_…); view_local_media looks closer at one of those.` }),
+            run: async (args: { ids?: unknown; frames?: number }, signal) => {
+                const ids = Array.isArray(args.ids) ? [...new Set(args.ids.map(String))] : [], local = ids.filter((id) => id.startsWith("m_")), online = ids.filter((id) => !id.startsWith("m_"));
+                if (!local.length) return cloud.callTool("view_files", args);
+                if (ids.length > MAX_VIEWED) throw new UserError(`At most ${MAX_VIEWED} files at once.`);
+                const seen = online.length ? [await cloud.callTool("view_files", { ...args, ids: online })] : [];
+                for (const id of local) {
+                    seen.push(await viewLocal({ media: id, count: Math.min(MAX_FRAMES, Math.max(1, Math.round(Number(args.frames) || 3))) }, signal)
+                        .catch((error: unknown): CallToolResult => { if (!(error instanceof UserError)) throw error; return { isError: true, content: [{ type: "text", text: `${id}: ${error.message}` }] }; }));
+                }
+                return { ...(seen.every(({ isError }) => isError) ? { isError: true } : {}), content: seen.flatMap(({ content }) => content) };
+            },
+        });
         const videos = new AccountVideos({ library, jobs, cloud, ended, renderStory: (input) => renderStory(cloud, { ...input, resolution: "1080p", frameMode: "fill" }) });
         for (const name of AccountVideos.tools) tools.push({ name, title: name, description: "", input: {}, annotations: writes, hosted: (tool) => videos.describe(tool), run: (args) => videos.call(name, args) });
         void videos.resume();

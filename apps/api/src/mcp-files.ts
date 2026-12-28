@@ -68,7 +68,7 @@ export function registerFileTools({ server, run, runWithImages, services, user, 
         const problems: string[] = [];
         for (const id of new Set(ids)) {
             const row = found.get(id);
-            if (!row) { problems.push(`${id}: this account has no such file.`); continue; }
+            if (!row) { problems.push(id.startsWith("m_") ? `${id}: this file is on the user's computer, not in the account. Look at it with view_local_media, of the app on their computer.` : `${id}: this account has no such file.`); continue; }
             if (row.kind === "audio") { problems.push(`${id}: audio can't be looked at.`); continue; }
             const stills = row.kind === "video" && row.bytes <= VIEW_VIDEO_BYTES && services.renderer?.sampleFrames ? viewTimes(row.durationSec ?? 1, frames) : [];
             const video = stills.length ? await blobs.read(row.storageKey) : undefined;

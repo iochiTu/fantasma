@@ -20,7 +20,7 @@ export const previousStory: Quality = { name: "goes on from the story before", o
 export const readTheWords: Quality = { name: "reads what is said in the video", ok: (run) => called(run, "read_transcript") || run.turns.some((turn) => turn.subtitles) };
 export const watchedFirst: Quality = {
     name: "looks at the files before making anything",
-    ok: (run) => { const all = calls(run), first = all.findIndex(makes); return all.slice(0, first < 0 ? undefined : first).some((call) => call.tool === "view_local_media"); },
+    ok: (run) => { const all = calls(run), first = all.findIndex(makes); return all.slice(0, first < 0 ? undefined : first).some((call) => call.tool === "view_local_media" || (call.tool === "view_files" && call.ok && JSON.stringify(call.input ?? "").includes('"m_'))); },
 };
 export const asksToCheckCaptions: Quality = { name: "asks to check the captions", ok: (run) => /caption|subtitle/i.test(said(run)) && /check|review|double-check|proofread/i.test(said(run)) };
 export const usesThePhoto: Quality = { name: "a real product photo is in the ad", ok: (run) => called(run, "render_local_video") || whole(run, "plan_video", ({ script }) => Boolean(script?.scenes?.some(({ shots }) => shots?.some(({ pictureAssetId, videoAssetId }) => pictureAssetId || videoAssetId)))) };

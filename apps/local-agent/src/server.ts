@@ -34,7 +34,6 @@ const PREFER_LOCAL: Record<string, string> = {
     render_story: "Prefer render_local_story, which is free and runs on this computer. Use this one only when the user needs a download link. ",
     render_story_animatic: "Prefer render_local_story with preview: true, which is free and runs on this computer. ",
     add_music: "For render_local_video use add_local_music, which needs no account; this one is for a story's musicAssetId and for videos joined in the cloud. ",
-    view_files: "For files in the account; local ones: view_local_media. ",
     upload_video: "For a file on this computer use upload_local_file. ",
     upload_image: "For a file on this computer use upload_local_file. ",
     upload_audio: "For a file on this computer use upload_local_file. ",

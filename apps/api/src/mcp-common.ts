@@ -177,7 +177,8 @@ export function toolsFor(context: AgentContext, server: McpServer): Tools {
         runWithImages: (body) => guard(async () => {
             const { result, images } = await body();
             // Only as content: a client that reads structuredContent instead would drop the pictures.
-            return { content: [text(result), ...images.flatMap(({ label, ...image }): Content[] => [{ type: "text", text: label }, { type: "image", ...image }])] };
+            // Nothing to see is a failure, or an assistant goes on as if it had looked.
+            return { ...(images.length ? {} : { isError: true }), content: [text(result), ...images.flatMap(({ label, ...image }): Content[] => [{ type: "text", text: label }, { type: "image", ...image }])] };
         }),
         async start(request, key) {
             const { job, existing } = await services.jobs.create(user, request, { apiKeyId, idempotencyKey: key });
