@@ -13,7 +13,7 @@ type Sent = { key: string; args: object; at: number };
 const KEEP_MS = 24 * 60 * 60 * 1000;
 const MAX_KEPT = 40;
 /** Answers that mean this request has no job. Any other (offline, signed out, too many requests) leaves that open. */
-const REFUSED = new Set<unknown>(["VALIDATION_FAILED", "NOT_FOUND", "INSUFFICIENT_CREDITS", "MODEL_UNAVAILABLE", "MODERATION_BLOCKED", "IDEMPOTENCY_KEY_REUSED"]);
+export const REFUSED = new Set<unknown>(["VALIDATION_FAILED", "NOT_FOUND", "INSUFFICIENT_CREDITS", "MODEL_UNAVAILABLE", "MODERATION_BLOCKED", "IDEMPOTENCY_KEY_REUSED"]);
 
 /** Stands in for localStorage where there is none, or it is full. */
 let memory: Record<string, Sent> = {};

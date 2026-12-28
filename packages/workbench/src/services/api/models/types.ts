@@ -2,13 +2,14 @@ import type { ModelTask, ModelTaskTarget } from "@infinite-canvas/shared/model-h
 import type { ModelCallUpstream } from "@infinite-canvas/shared/model-calls";
 import type { AudioModelRequest, ImageModelRequest, ModelExecutionConfig, ModelTextEvent, TextAgentProtocol, TextModelRequest, VideoModelRequest, VideoTaskIdentity, VideoTaskQuery } from "@infinite-canvas/shared/model-execution";
 
-export type ModelRequestOptions = { signal?: AbortSignal; taskId?: string; target?: ModelTaskTarget; beforeSubmit?: () => Promise<void>; onTaskSubmission?: (receipt: Promise<ModelTask>) => void; onTerminal?: () => void; onUpstream?: (entry: ModelCallUpstream) => void };
+export type ModelRequestOptions = { signal?: AbortSignal; taskId?: string; target?: ModelTaskTarget; beforeSubmit?: () => Promise<void>; onTaskSubmission?: (receipt: Promise<ModelTask>) => void; onTerminal?: () => void; onUpstream?: (entry: ModelCallUpstream) => void; /** Whether the item still waits for this task, also after `signal` aborted. */ isBound?: () => boolean };
 type ModelTaskWaitOptions = {
     signal?: AbortSignal;
     onText?: (text: string, snapshot: ModelTask) => void;
     resume?: boolean;
     target?: ModelTaskTarget;
     onTerminalFailure?: (snapshot: ModelTask) => void;
+    isBound?: () => boolean;
 };
 export type VideoGenerationResult = { blob?: Blob; url?: string; mimeType?: string };
 export type VideoGenerationTask = VideoTaskIdentity & { result?: VideoGenerationResult };
@@ -24,6 +25,8 @@ export interface ModelAdapter {
         wait: (taskId: string, options?: ModelTaskWaitOptions) => Promise<ModelTask>;
         cancel: (taskId: string, target?: ModelTaskTarget, signal?: AbortSignal) => Promise<ModelTask | void>;
     };
+    /** Without `tasks`: a host's images and audio, on the canvas and the Create page, that can be picked up again after a reload. */
+    mediaTasks?: Pick<NonNullable<ModelAdapter["tasks"]>, "wait" | "cancel">;
     generateImages(request: ImageModelRequest, options?: ModelRequestOptions): Promise<string[]>;
     generateText(request: TextModelRequest, options: ModelRequestOptions & { onEvent: (event: ModelTextEvent) => void }): Promise<string>;
     generateAudio(request: AudioModelRequest, options?: ModelRequestOptions): Promise<Blob | string>;

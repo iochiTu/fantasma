@@ -73,6 +73,8 @@ export type AudioLog = {
     durationMs: number;
     size: string;
     status: "pending" | "success" | "failed" | "interrupted";
+    /** Set where the host can pick the voice line up again after a reload (`ModelAdapter.mediaTasks`). */
+    taskId?: string;
     audio?: StoredOutputAudio;
     error?: string;
 };

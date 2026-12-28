@@ -85,12 +85,12 @@ export function resetWebVideoSubmission(node: CanvasNodeData): CanvasNodeData {
     return { ...node, metadata };
 }
 
-export function resetInterruptedGeneration(nodes: CanvasNodeData[], projectId: string, localMode: boolean) {
+export function resetInterruptedGeneration(nodes: CanvasNodeData[], projectId: string, localMode: boolean, keepTasks = localMode) {
     const current = nodes.map((original) => {
         const node = resetWebVideoSubmission(original);
         const tasks = node.metadata?.tasks;
         if (!tasks?.length) return node;
-        const owned = tasks.filter((task) => localMode && isCanvasTaskBinding(projectId, node, task));
+        const owned = tasks.filter((task) => keepTasks && isCanvasTaskBinding(projectId, node, task));
         return owned.length === tasks.length ? node : { ...node, metadata: { ...node.metadata, tasks: owned } };
     });
     const activeNodes = new Set<string>();
@@ -106,7 +106,13 @@ export function resetInterruptedGeneration(nodes: CanvasNodeData[], projectId: s
         }
     }
     return current.map<CanvasNodeData>((node) => {
-        if (node.metadata?.status !== "loading" || activeNodes.has(node.id)) return node;
+        if (node.metadata?.status !== "loading") return node;
+        if (activeNodes.has(node.id)) {
+            // Images of a set that hadn't been asked for yet have no task to wait for.
+            const waiting = new Set(node.metadata.tasks?.map((task) => task.slotId));
+            if (localMode || !waiting.size || !node.metadata.images?.some((image) => image.status === "loading" && !waiting.has(image.id))) return node;
+            return { ...node, metadata: { ...node.metadata, images: node.metadata.images.map((image) => image.status === "loading" && !waiting.has(image.id) ? { ...image, status: "error" as const, errorDetails: t("workbench:nodeStatus.interrupted") } : image) } };
+        }
         const hasResult = (node.type === CanvasNodeType.Image || node.type === CanvasNodeType.Video || node.type === CanvasNodeType.Audio) && hasNodeMedia(node);
         return {
             ...node, metadata: {

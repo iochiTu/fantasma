@@ -9,6 +9,8 @@ const OWNER_EMAIL_KEY = "fantasmai:dataOwnerEmail";
 const CLEAR_KEY = "fantasmai:clearLocalData";
 /** Paid Shorts requests whose result isn't stored yet (shorts/paid-jobs.ts); they go with the projects, since they hold prompts. */
 export const SHORTS_REQUESTS_KEY = "fantasmai:shorts-requests";
+/** Pictures and voice lines being made for canvas items (canvas-jobs.ts); they go with the canvases. */
+export const CANVAS_JOBS_KEY = "fantasmai:canvas-jobs";
 /**
  * Upstream's databases (packages/workbench/src/utils/indexed-db.ts) and the web's stories (STORIES_DATABASE in
  * stories/local-store.ts, not imported so startup stays light), shorts and transcripts; used when the browser can't list them.
@@ -52,6 +54,7 @@ function deleteDatabase(name: string): Promise<void> {
 async function clearDatabases() {
     for (const name of await databaseNames()) await deleteDatabase(name);
     store(SHORTS_REQUESTS_KEY, null);
+    store(CANVAS_JOBS_KEY, null);
 }
 
 /** Runs first on startup, before anything opens the databases: finishes an account deletion's cleanup. */

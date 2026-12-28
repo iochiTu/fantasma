@@ -65,6 +65,12 @@ export function hasUnverifiedVideoTask(record: RecordStatus) {
     return record.status === "pending" && !record.taskId && !!record.task && !videoChannelFingerprintSchema.safeParse(record.task.channelFingerprint).success;
 }
 
+/** Whether a pending record can still get its result: a remote video task, or a task this host can pick up again. */
+function canContinue(kind: "image" | "video" | "audio", record: RecordStatus) {
+    if (kind === "video") return Boolean(record.taskId || record.task);
+    return Boolean(record.tasks?.length || record.taskId) && Boolean(models.tasks || models.mediaTasks);
+}
+
 function recordStore(kind: "image" | "video" | "audio") {
     return kind === "image" ? storage.imageRecords : kind === "video" ? storage.videoRecords : storage.audioRecords;
 }
@@ -75,7 +81,7 @@ export async function readGenerationRecords<T extends RecordStatus>(kind: "image
     const records: T[] = [];
     try {
         await collection.iterate<T, void>((record) => {
-            records.push(record.status === "pending" && (kind === "audio" || !record.tasks?.length && !record.taskId && !record.task) && !submittingRecords.has(record.id) ? { ...record, status: "interrupted" } : record);
+            records.push(record.status === "pending" && !canContinue(kind, record) && !submittingRecords.has(record.id) ? { ...record, status: "interrupted" } : record);
         });
     } finally { signal?.throwIfAborted(); }
     return records.sort((a, b) => b.createdAt - a.createdAt);
@@ -119,7 +125,7 @@ export async function readWorkbenchStatus(kind: "image" | "video" | "audio", rec
             else if (states.includes("interrupted")) status = "interrupted";
             else if (states.every((state) => state === "cancelled")) status = "cancelled";
             else status = "failed";
-        } else if ((kind === "video" && hasUnverifiedVideoTask(record)) || (record.status === "pending" && !record.task && !submittingRecords.has(record.id))) {
+        } else if ((kind === "video" && hasUnverifiedVideoTask(record)) || (record.status === "pending" && !record.task && !(models.mediaTasks && canContinue(kind, record)) && !submittingRecords.has(record.id))) {
             status = "interrupted";
         }
         return { id: record.id, source: kind, kind, status, taskIds, successCount, failCount, updatedAt: new Date(updatedAt).toISOString(),
