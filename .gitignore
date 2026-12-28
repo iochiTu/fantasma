@@ -17,3 +17,19 @@ apps/cli/agent-instructions.md
 
 # Fantasmai: local key notes at the repo root
 /keys
+
+# The local agent's folder (~/Fantasmai, apps/local-agent/src/library.ts): a Mac treats a checkout at ~/fantasmai as the same one.
+/account-videos
+/clips
+/code
+/downloads
+/formats
+/images
+/library.json
+/library.json.*.tmp
+/library-unreadable-*.json
+/sounds
+/speech
+/transcripts
+/video-plans
+/videos
