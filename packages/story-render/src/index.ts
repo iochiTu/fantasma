@@ -1,6 +1,6 @@
 import type { RenderRequest } from "@fantasmai/contracts";
 import { ALL_FORMATS, BlobSource, Input } from "mediabunny";
-import { mixAudio } from "./audio";
+import { mixSound } from "./audio";
 import type { FramingPart } from "./framing";
 import type { RenderPhase } from "./host-protocol";
 import type { RenderOverlay } from "./overlays";
@@ -59,7 +59,8 @@ export type RenderMediaOptions = {
     hookTitle?: HookTitle;
     /** Starts the render worker (`worker.ts`), the way the host's bundler loads it. */
     createWorker(): Worker;
-    output: RenderOutput;
+    /** Or what to choose once the video's length is known. */
+    output: RenderOutput | ((durationSec: number) => Promise<RenderOutput>);
     /** The file's `comment` tag. Left out: AI_GENERATED_TAG. Null: none (a video without any AI-generated media). */
     comment?: string | null;
     signal: AbortSignal;
@@ -119,12 +120,13 @@ async function resolveClipAsset(blob: Blob, hint: Partial<ResolvedClipAsset> | u
 /**
  * Renders a story animatic or final video inside a browser engine:
  * 1. Reads each clip once to learn its length and size, and lays out the timeline.
- * 2. Mixes clip audio, voice lines, and ducked music via OfflineAudioContext, leveling to -16 LUFS.
+ * 2. Mixes clip audio, voice lines, and ducked music chapter by chapter via OfflineAudioContext, all levelled together to -16 LUFS.
  * 3. Decodes, composites (aspect fit, Ken Burns zoom, crossfades, captions) and encodes H.264/AAC MP4 in a Web Worker,
- *    which asks for each file when its shot starts.
+ *    which asks for each file when its shot starts and for each chapter of the sound when it gets there. The picture is one
+ *    encode from start to end and the file goes out as it is made, so a long video takes hardly more memory than a short one.
  */
 export async function renderMedia(request: RenderRequest, options: RenderMediaOptions): Promise<RenderMediaResult> {
-    const { signal, onProgress, output } = options;
+    const { signal, onProgress } = options;
     const report = (phase: RenderPhase, progress: number) => onProgress?.({ phase, progress });
     const open = async (assetId: string) => {
         signal.throwIfAborted();
@@ -152,15 +154,12 @@ export async function renderMedia(request: RenderRequest, options: RenderMediaOp
     const size = { width: schedule.width, height: schedule.height };
     if (!(await checkBrowserRenderSupport(size))) throw new BrowserRenderUnsupportedError();
     const videoCodec = await pickAvcCodec(size.width, size.height) ?? undefined;
+    const output = typeof options.output === "function" ? await options.output(schedule.durationSec) : options.output;
 
     report("audio", 0.06);
-    const mixed = await mixAudio(schedule, open, request, signal);
+    const sound = await mixSound(schedule, open, request, signal, { onProgress: (done) => report("audio", 0.06 + done * 0.08) });
     signal.throwIfAborted();
     report("rendering", 0.15);
-
-    const leftBuffer = mixed.channels[0].buffer as ArrayBuffer;
-    const rightBuffer = mixed.channels[1].buffer as ArrayBuffer;
-    const frameCount = mixed.channels[0].length;
 
     return new Promise<RenderMediaResult>((resolve, reject) => {
         const worker = options.createWorker();
@@ -191,6 +190,13 @@ export async function renderMedia(request: RenderRequest, options: RenderMediaOp
             if (msg.type === "need") {
                 open(msg.assetId).then(
                     (blob) => { if (!settled) send({ type: "input", requestId: msg.requestId, blob }); },
+                    (error: unknown) => fail(error),
+                );
+                return;
+            }
+            if (msg.type === "need-sound") {
+                sound.chapter(msg.chapter).then(
+                    (channels) => { if (!settled) send({ type: "sound", channels }, channels.map(({ buffer }) => buffer)); },
                     (error: unknown) => fail(error),
                 );
                 return;
@@ -241,8 +247,8 @@ export async function renderMedia(request: RenderRequest, options: RenderMediaOp
             hookTitle: options.hookTitle,
             comment: options.comment,
             output: output === "buffer" ? "buffer" : { kind: "stream", chunkSize: output.chunkSize ?? DEFAULT_CHUNK_SIZE },
-            audio: { sampleRate: mixed.sampleRate, leftBuffer, rightBuffer, frameCount },
+            audio: { sampleRate: sound.sampleRate, frameCount: sound.frameCount, chapterFrames: sound.chapterFrames },
         };
-        send(start, [leftBuffer, rightBuffer]);
+        send(start);
     });
 }

@@ -4,7 +4,7 @@ import { mkdtemp, open, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { BROWSER_RENDER_PROVIDER, DEVICE_RENDER_UPLOAD_MAX_BYTES, RENDER_LIMITS, RENDER_MODEL_ID, UPLOAD_VIDEO_MAX_BYTES, browserRenderStartRequestSchema } from "@fantasmai/contracts";
+import { BROWSER_RENDER_PROVIDER, DEVICE_RENDER_UPLOAD_MAX_BYTES, MAX_CLIP_SEC, RENDER_MODEL_ID, UPLOAD_VIDEO_MAX_BYTES, browserRenderStartRequestSchema } from "@fantasmai/contracts";
 import { BlobTooLargeError, putStream, type BlobStore } from "./blobs";
 import type { BlobCleanup } from "./cleanup";
 import { ApiError } from "./errors";
@@ -90,7 +90,7 @@ export class DeviceRenderUploads {
      */
     async uploadVideo(userId: string, body: ReadableStream<Uint8Array> | null, declaredBytes: number, { apiKeyId, name }: { apiKeyId?: string; name?: string } = {}): Promise<AssetRow> {
         const { asset } = await this.receive(userId, body, declaredBytes, {
-            maxBytes: UPLOAD_VIDEO_MAX_BYTES, maxDurationSec: RENDER_LIMITS.maxDurationSec, frameTimes: clipModerationFrameTimes, apiKeyId,
+            maxBytes: UPLOAD_VIDEO_MAX_BYTES, maxDurationSec: MAX_CLIP_SEC, frameTimes: clipModerationFrameTimes, apiKeyId,
             details: async () => ({ source: "upload", prompt: name?.trim().slice(0, 200) || undefined, parentAssetIds: [] }),
         });
         return asset;

@@ -130,7 +130,8 @@ test("a render checks its clips, music and length before holding anything", asyn
         "clips.3.startSec": ["out_of_range"],
         "music.assetId": ["not_audio"],
     });
-    assert.deepEqual((await error(await s.post("/v1/renders", { clips: [{ assetId: long.id }, { assetId: long.id }] }))).fields, { clips: ["too_long"] });
+    assert.deepEqual((await error(await s.post("/v1/renders", { clips: [{ assetId: long.id }, { assetId: long.id }] }))).fields, { clips: ["needs_computer"] }, "over 5 minutes");
+    assert.deepEqual((await error(await s.post("/v1/renders", { clips: Array.from({ length: 10 }, () => ({ assetId: long.id })) }))).fields, { clips: ["too_long"] }, "over 25");
     assert.deepEqual((await error(await s.post("/v1/renders", { clips: [] }))).fields, { clips: ["too_small"] });
     assert.deepEqual((await error(await s.post("/v1/renders", { clips: [{ assetId: clip.id, startSec: 3, endSec: 2 }] }))).fields, { "clips.0.endSec": ["END_BEFORE_START"] });
     assert.deepEqual((await error(await s.post("/v1/renders", { clips: [{ assetId: clip.id }], captions: [{ text: "Hi", startSec: 2, endSec: 1 }] }))).fields, { "captions.0.endSec": ["END_BEFORE_START"] });

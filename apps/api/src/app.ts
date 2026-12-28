@@ -558,7 +558,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
      * Starts a render (kind "render"): the user's clips joined in order, with captions and a music bed. It is a
      * job like a generation, so it is followed and stopped with the /v1/generations/:id routes.
      */
-    app.post("/v1/renders", bodyLimit({ maxSize: 256 * 1024 }), async (c) => {
+    app.post("/v1/renders", bodyLimit({ maxSize: 1024 * 1024 }), async (c) => {
         const idempotencyKey = idempotencyKeyOf(c);
         const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
         const { job, existing } = await jobs.createRender(c.get("user"), { kind: "render", ...body }, { apiKeyId: c.get("apiKeyId"), idempotencyKey });

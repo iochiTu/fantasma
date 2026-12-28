@@ -25,12 +25,25 @@ export const STILL_ZOOM = 0.1;
 /** Written to every render's metadata: the video is AI-generated. */
 export const AI_GENERATED_TAG = "AI-generated with Fantasmai";
 
+/** The largest video there is: made on the user's computer (the web app, or the local app), which mixes long ones in chapters. */
 export const RENDER_LIMITS = {
+    clips: 300,
+    captions: 2000,
+    /** More than the 20 minutes a video may be planned for (STORY_LIMITS.maxTargetSec), so that slow voices don't push one over it. */
+    maxDurationSec: 1500,
+} as const;
+/** What our server makes, and so what a phone can have made without a computer; also the length of a Short. */
+export const SERVER_RENDER_LIMITS = {
     clips: 60,
     captions: 500,
-    /** Longest output. Longer stories wait for render worker v2 (streamed uploads). */
     maxDurationSec: 300,
 } as const;
+/** The longest video used as one part of another: an upload, one studied on the server, a clip made with code. */
+export const MAX_CLIP_SEC = 300;
+
+/** Whether our server can make a video of this size. A larger one is made on the user's computer. */
+export const fitsServer = ({ durationSec, clips, captions = 0 }: { durationSec: number; clips: number; captions?: number }): boolean =>
+    durationSec <= SERVER_RENDER_LIMITS.maxDurationSec && clips <= SERVER_RENDER_LIMITS.clips && captions <= SERVER_RENDER_LIMITS.captions;
 
 export const RENDER_RESOLUTIONS = ["720p", "1080p"] as const;
 export const renderResolutionSchema = z.enum(RENDER_RESOLUTIONS);
@@ -443,7 +456,7 @@ export const browserRenderSettleResponseSchema = z.object({
 });
 export type BrowserRenderSettleResponse = z.infer<typeof browserRenderSettleResponseSchema>;
 
-/** Largest MP4 POST /v1/assets/video takes: the user's own, or one an agent made with code. It may be as long as a render (RENDER_LIMITS). */
+/** Largest MP4 POST /v1/assets/video takes: the user's own, or one an agent made with code. It lasts at most MAX_CLIP_SEC. */
 export const UPLOAD_VIDEO_MAX_BYTES = 200 * 1024 * 1024;
 
 /** POST /v1/assets/video as JSON: a public link to an MP4 instead of the file itself. */

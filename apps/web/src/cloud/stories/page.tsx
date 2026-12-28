@@ -1,4 +1,4 @@
-import { ASPECT_RATIO_KEYS, RENDER_LIMITS, STORY_LIMITS, STORY_TARGETS_SEC, type AspectRatio, type StorySummary } from "@fantasmai/contracts";
+import { ASPECT_RATIO_KEYS, STORY_LIMITS, STORY_TARGETS_SEC, type AspectRatio, type StorySummary } from "@fantasmai/contracts";
 import { formatDuration, formatRelativeTime } from "@fantasmai/i18n";
 import type { PluginPage } from "@infinite-canvas/plugin-sdk";
 import { pages } from "@infinite-canvas/plugin-sdk/builtin";
@@ -26,8 +26,6 @@ import { Storyboard, problemText } from "./storyboard";
 export const STORIES_PAGE_ID = "builtin:fantasmai-stories";
 
 const ASPECTS: readonly AspectRatio[] = ["9:16", "16:9", "1:1"];
-const TARGETS = STORY_TARGETS_SEC.filter((sec) => sec <= RENDER_LIMITS.maxDurationSec);
-
 /** First-class `/stories` and `/stories/:id` route component. */
 export function StoriesRoute() {
     const { id } = useParams<{ id?: string }>();
@@ -323,7 +321,7 @@ function NewStoryDialog({ open, onOpenChange, locale, onCreated }: {
                         <div className="flex flex-col gap-1.5">
                             <span className="text-xs font-medium text-muted-foreground">{translate("cloud.stories.author.lengthLabel")}</span>
                             <div className="flex flex-wrap gap-1.5">
-                                {TARGETS.map((sec) => <Button key={sec} type="button" size="xs" variant={targetSec === sec ? "default" : "outline"}
+                                {STORY_TARGETS_SEC.map((sec) => <Button key={sec} type="button" size="xs" variant={targetSec === sec ? "default" : "outline"}
                                     onClick={() => setTargetSec(sec)}>{formatDuration(sec)}</Button>)}
                             </div>
                         </div>

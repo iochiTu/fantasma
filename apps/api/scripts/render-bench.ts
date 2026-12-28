@@ -20,7 +20,7 @@ import os from "node:os";
 import path from "node:path";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
-import { RENDER_LIMITS, renderRequestSchema, renderTimeline, type RenderRequestInput, type RenderResolution } from "@fantasmai/contracts";
+import { SERVER_RENDER_LIMITS, renderRequestSchema, renderTimeline, type RenderRequestInput, type RenderResolution } from "@fantasmai/contracts";
 import { framesContent } from "../src/moderation.ts";
 import { ffmpegRendererFromEnv, ffSeconds, moderationFrameTimes, type FfmpegRenderer } from "../src/render.ts";
 import type { AssetRow } from "../src/store.ts";
@@ -41,11 +41,11 @@ type ScenarioName = "story-60" | "story-300" | "animatic-60" | "animatic-300";
 const SCENARIOS: Record<ScenarioName, { kind: "clips" | "stills"; shots: number }> = {
     /** A minute of finished story: ten clips. */
     "story-60": { kind: "clips", shots: 10 },
-    /** The longest render allowed (RENDER_LIMITS.maxDurationSec): fifty clips. */
+    /** The longest render allowed (SERVER_RENDER_LIMITS.maxDurationSec): fifty clips. */
     "story-300": { kind: "clips", shots: 50 },
     /** A minute of animatic: twelve keyframes held with a slow zoom. */
     "animatic-60": { kind: "stills", shots: 12 },
-    /** The longest animatic: sixty keyframes (RENDER_LIMITS.clips). */
+    /** The longest animatic: sixty keyframes (SERVER_RENDER_LIMITS.clips). */
     "animatic-300": { kind: "stills", shots: 60 },
 };
 
@@ -182,7 +182,7 @@ function story(name: ScenarioName, resolution: RenderResolution, inputs: Awaited
         captions: captions ? cues : [],
         music: { assetId: "music", volume: 0.25, duck: true },
     } satisfies RenderRequestInput);
-    if (timeline.durationSec > RENDER_LIMITS.maxDurationSec) throw new Error(`${name} runs ${timeline.durationSec} s, over the limit`);
+    if (timeline.durationSec > SERVER_RENDER_LIMITS.maxDurationSec) throw new Error(`${name} runs ${timeline.durationSec} s, over the limit`);
     const rows = new Map([...assets].map(([id, input]) => [id, {
         id, userId: "bench", kind: input.kind, contentType: input.contentType, storageKey: id, bytes: input.bytes.length,
         source: "generated", parentAssetIds: [], createdAt: new Date().toISOString(),

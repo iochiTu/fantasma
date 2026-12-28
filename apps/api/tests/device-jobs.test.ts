@@ -133,6 +133,7 @@ test("a web app only gets renders it can encode", async () => {
     const a = await agent({ connect: "720p" });
     assert.equal((await job(await a.render({ resolution: "1080p" }))).render?.on, "server");
     assert.equal((await job(await a.render({ resolution: "720p" }))).render?.on, "device");
+    await a.s.services.runner.rendersDone();
 });
 
 test("the web app needs no FFmpeg on the server", async () => {
@@ -435,4 +436,32 @@ test("deleting the account stops its waiting render and forgets its web apps", a
     assert.ok(res.status < 300, await res.text());
     assert.equal(await a.s.services.store.getJob(queued.id), undefined);
     assert.equal(await a.s.services.store.hasRenderDevice(a.userId, ["720p", "1080p"], 0), false);
+});
+
+test("a render too long for the server is a web app's or nobody's", async () => {
+    const a = await agent();
+    const footage = await addClip(a.s, { durationSec: 290 });
+    // Ten minutes, for which the account's credits are enough at the web app's price.
+    const long = { clips: [{ assetId: footage.id }, { assetId: footage.id }], title: "Long" };
+    const queued = await job(await a.render(long, { "Idempotency-Key": "long-1" }));
+    assert.deepEqual(on(queued), ["queued", "device"]);
+    assert.equal((await credits(a.s)).held, 58, "one credit per 10 s: it never goes to the server");
+    assert.equal((await job(await a.render(long, { "Idempotency-Key": "long-1" }))).id, queued.id, "sent again, it is the same render");
+    await a.s.advance(DEVICE_CLAIM_MS + 5000);
+    await a.s.advance(DEVICE_BUSY_MS);
+    assert.deepEqual(on(await getJob(a.s, queued.id)), ["queued", "device"]);
+    assert.equal(a.renderer.calls.length, 0);
+    assert.equal((await a.tab(queued.id, "claim")).status, 200);
+
+    // Nobody there, or the server asked for: refused before anything is held.
+    await a.s.advance(1000);
+    for (const extra of [{ renderOn: "server" }, {}]) {
+        if (!extra.renderOn) await a.s.services.store.touchRenderDevice(a.userId, TAB, "720p", 0);
+        const refused = await error(await a.render({ ...long, resolution: "1080p", ...extra }));
+        assert.deepEqual([refused.status, refused.fields], [422, { clips: ["needs_computer"] }]);
+    }
+    const many = await error(await a.render({ clips: Array.from({ length: 61 }, () => ({ assetId: a.clip.id, endSec: 1 })), renderOn: "server" }));
+    assert.deepEqual(many.fields, { clips: ["needs_computer"] });
+    const endless = await error(await a.render({ clips: Array.from({ length: 6 }, () => ({ assetId: footage.id })), renderOn: "device" }));
+    assert.deepEqual(endless.fields, { clips: ["too_long"] });
 });

@@ -1,8 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
-    SPEECH_VOICES, animaticPlan, shotNeedsVoice, shotVoiceLine, speechCredits, storyVoice, voiceSampleId, takeIsRunning, type ModelCatalogEntry, type Shot, type SpeechVoice, type StoryRecord,
+    SPEECH_VOICES, animaticPlan, fitsServer, shotNeedsVoice, shotVoiceLine, speechCredits, storyVoice, voiceSampleId, takeIsRunning, type ModelCatalogEntry, type Shot, type SpeechVoice, type StoryRecord,
 } from "@fantasmai/contracts";
-import { formatNumber } from "@fantasmai/i18n";
+import { formatDuration, formatNumber } from "@fantasmai/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
@@ -158,6 +158,8 @@ export function AnimaticCard({ story, busy, reload }: { story: StoryRecord; busy
     const unvoiced = plan ? Math.max(0, (plan.request.captions?.length ?? 0) - plan.voiced) : 0;
     const local = latestStoryRender(useLocalRenders(), story.id, "animatic");
     const resolution = plan?.request.resolution ?? "720p";
+    // Longer than this, only a computer makes it.
+    const tooLong = plan !== null && !fitsServer({ durationSec: plan.durationSec, clips: plan.request.clips.length, captions: plan.request.captions?.length });
     const onPhone = useDeviceRenderSupport(plan ? { aspect: story.aspect, resolution, durationSec: plan.durationSec } : undefined);
     // Made on the phone it costs plan.credits, on our servers twice that (plan.serverCredits).
     const credits = plan ? t("common:credits.amount", { count: onPhone === "yes" ? plan.credits : plan.serverCredits }) : undefined;
@@ -181,14 +183,15 @@ export function AnimaticCard({ story, busy, reload }: { story: StoryRecord; busy
             {plan.skipped ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticSkipped", { count: plan.skipped })}</Text> : null}
             {unvoiced ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticUnvoiced", { count: unvoiced })}</Text> : null}
             {busy && !running ? <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticWait")}</Text> : null}
+            {tooLong ? <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{t("story.needsComputer", { length: formatDuration(plan.durationSec) })}</Text> : null}
         </> : <Text style={{ color: theme.textMuted, fontSize: 13 }}>{t("story.animaticNoKeyframes")}</Text>}
         {onPhone === "yes" ? <DeviceRenderButton
             input={plan ? { key: `story:${story.id}:animatic`, kind: "animatic", storyId: story.id, title: story.title || story.idea, request: plan.request, durationSec: plan.durationSec, resolution } : undefined}
             label={credits ? t(again ? "deviceRender.remakeAnimatic" : "deviceRender.makeAnimatic", { credits }) : t("story.makeAnimaticPlain")}
-            disabled={!plan || busy || running} />
+            disabled={!plan || tooLong || busy || running} />
             : <PrimaryButton
                 label={make.isPending ? t("story.startingSheet") : credits ? t(again ? "story.remakeAnimatic" : "story.makeAnimatic", { credits }) : t(again ? "story.remakeAnimaticPlain" : "story.makeAnimaticPlain")}
-                disabled={!plan || busy || running || make.isPending || onPhone === "checking"} onPress={() => make.mutate()} />}
+                disabled={!plan || tooLong || busy || running || make.isPending || onPhone === "checking"} onPress={() => make.mutate()} />}
         {make.error ? <Failure error={make.error} reload={reload} /> : null}
     </Card>;
 }

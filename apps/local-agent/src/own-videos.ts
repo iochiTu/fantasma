@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { BUILTIN_BGM_IDS, CAPTION_LOOKS, MAX_WAIT_SEC, RENDER_LIMITS, agentHandOver, aspectRatioSchema, copiedWords, formatLength, formatWarnings, planFormatInput, spokenSeconds, spokenWords, type BuiltinBgmId } from "@fantasmai/contracts";
+import { BUILTIN_BGM_IDS, CAPTION_LOOKS, MAX_WAIT_SEC, RENDER_LIMITS, STORY_LIMITS, agentHandOver, aspectRatioSchema, copiedWords, formatLength, formatWarnings, planFormatInput, spokenSeconds, spokenWords, type BuiltinBgmId } from "@fantasmai/contracts";
 import { z } from "zod";
 import { SearchUnavailable, type FreeVideo } from "./free-videos";
 import type { Formats, SavedFormat } from "./formats";
@@ -31,7 +31,7 @@ const shotInput = {
 const videoInput = {
     captions: z.enum(["off", ...Object.keys(CAPTION_LOOKS) as (keyof typeof CAPTION_LOOKS)[]]).optional().describe("Default \"viral\"."),
     music: z.string().min(1).max(100).optional().describe(`Built-in music (${BUILTIN_BGM_IDS.join(", ")}), an audio file's id, or "none". Default "upbeat".`),
-    targetSec: z.number().int().min(5).max(RENDER_LIMITS.maxDurationSec).optional().describe("The length the user asked for, in seconds."),
+    targetSec: z.number().int().min(5).max(STORY_LIMITS.maxTargetSec).optional().describe("The length the user asked for, in seconds."),
     aspectRatio: aspectRatioSchema.optional().describe("Default 9:16."),
     hasAiMedia: z.boolean().optional().describe("true if a file or page in it shows or plays something made by AI."),
     formatId: planFormatInput,

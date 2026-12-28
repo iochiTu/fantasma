@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loudnessGainDb, renderRequestSchema } from "@fantasmai/contracts";
 import { activeCaptions, captionMetrics, layoutCaptions, wrapCaptionLines } from "../src/captions.ts";
-import { applyGain, duckingGainPoints, measureLoudness, measureTruePeakDb } from "../src/loudness.ts";
+import { LoudnessMeter, applyGain, duckingGainPoints, gainAt, measureLoudness, measureTruePeakDb } from "../src/loudness.ts";
 import { buildRenderSchedule, fitRect, layersAt, segmentSampleTimestamps } from "../src/schedule.ts";
 
 function sineStereo(freq: number, amplitude: number, seconds: number, sampleRate = 48_000): [Float32Array, Float32Array] {
@@ -170,4 +170,34 @@ test("BS.1770 loudness meter, true peak, ducking envelope and gain leveling", ()
         { timeSec: 3.5, gain: 0.25 },
         { timeSec: 3.9, gain: 1 },
     ]);
+});
+
+test("the loudness of a sound given in pieces is that of the whole", () => {
+    // Quiet, loud and silent stretches, so that both gates matter.
+    const length = 48_000 * 7 + 1234, loud = (i: number) => (i < 90_000 ? 0.02 : i < 200_000 ? 0.4 : i < 240_000 ? 0 : 0.2);
+    const channels = [0, 1].map((side) => Float32Array.from({ length }, (_, i) => loud(i) * Math.sin(i * (0.05 + side * 0.4))));
+    const whole = measureLoudness(channels, 48_000);
+    for (const size of [997, 48_000, 100_003]) {
+        const meter = new LoudnessMeter(48_000);
+        for (let at = 0; at < length; at += size) meter.add(channels.map((samples) => samples.subarray(at, at + size)));
+        const pieces = meter.result();
+        assert.ok(Math.abs(pieces.integrated - whole.integrated) < 1e-9, `${pieces.integrated} and ${whole.integrated}`);
+        assert.ok(Math.abs(pieces.truePeak - whole.truePeak) < 1e-9, `${pieces.truePeak} and ${whole.truePeak}`);
+    }
+    assert.deepEqual(new LoudnessMeter(48_000).result(), { integrated: -Infinity, truePeak: -Infinity });
+});
+
+test("a volume is the same wherever a chapter begins", () => {
+    const points = [{ timeSec: 2, gain: 0 }, { timeSec: 4, gain: 1 }, { timeSec: 4, gain: 0.5 }, { timeSec: 6, gain: 0.5 }];
+    assert.deepEqual([0, 2, 3, 3.5, 4, 5, 9].map((at) => gainAt(points, at)), [0, 0, 0.5, 0.75, 0.5, 0.5, 0.5]);
+});
+
+test("a clip of a long video is read at the frames it is shown", () => {
+    const clips = Array.from({ length: 200 }, (_, index) => ({ assetId: `clip${index}`, crossfade: index % 4 === 3 }));
+    const schedule = buildRenderSchedule(renderRequestSchema.parse({ kind: "render", clips }), new Map(clips.map(({ assetId }) => [assetId, { kind: "video" as const, durationSec: 6.03, width: 720, height: 1280 }])));
+    const times = schedule.segments.map(({ index }) => segmentSampleTimestamps(schedule, index));
+    // Every frame shows one clip, or two while they dissolve.
+    const shown = Array.from({ length: schedule.totalFrames }, (_, frame) => layersAt(schedule.segments, frame / schedule.fps).length);
+    assert.equal(times.reduce((sum, list) => sum + list.length, 0), shown.reduce((sum, count) => sum + count, 0));
+    assert.ok(times.every((list) => list.length >= 180 && list.every((time, index) => !index || time > list[index - 1]!)));
 });

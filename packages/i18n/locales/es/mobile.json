@@ -403,6 +403,7 @@
     "renderStills_one": "{{count}} plano aún no tiene clip y muestra su fotograma clave.",
     "renderStills_other": "{{count}} planos aún no tienen clip y muestran su fotograma clave.",
     "renderWait": "Espera a que terminen los clips en curso.",
+    "needsComputer": "Este video dura {{length}}, más de lo que pueden montar un teléfono o nuestro servidor. Hazlo en tu equipo: abre Fantasmai allí, ve a Historias y elige “Desde tu teléfono y tus asistentes”.",
     "renderLabel": "{{title}}, renderizada",
     "clips": "Clips",
     "noClips": "Aún no hay clip.",

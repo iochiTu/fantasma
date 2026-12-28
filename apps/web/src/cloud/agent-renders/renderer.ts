@@ -17,7 +17,7 @@ const FINISH_ATTEMPTS = 20;
 
 export type ActiveAgentRender = { jobId: string; /** 0..1 */ progress: number; /** The video exists and only has to be reported. */ saved: boolean };
 
-export type RenderedVideo = { blob: Blob; width: number; height: number; durationSec: number };
+export type RenderedVideo = { blob: Blob; width: number; height: number; durationSec: number; discard?(): Promise<void> };
 
 export type AgentRenderHost = {
     claim(jobId: string): Promise<DeviceRenderClaimResponse>;

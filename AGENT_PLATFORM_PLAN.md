@@ -41,7 +41,7 @@ Read on 2026-12-27. These shaped the plan.
 - **ChatGPT Plus and Pro are unclear.** OpenAI's [help page](https://help.openai.com/en/articles/12584461-apps-in-chatgpt) names Business,
   Enterprise and Edu for custom MCP servers. Other sources disagree about Plus and Pro. Part 0 tries it with a real account.
 - **GPT Actions allow 30 operations and we use 29.** So everything new here is an MCP tool, not a REST route for GPTs.
-- **A finished video is at most 5 minutes** (`RENDER_LIMITS.maxDurationSec`), 60 clips. Longer videos need part 6.
+- **A finished video was at most 5 minutes**, 60 clips. Since part 6 it is 20 minutes, joined on the user's computer; our server and phones keep 5 minutes (`SERVER_RENDER_LIMITS`).
 
 ## Where we are
 
@@ -454,7 +454,21 @@ Part 5, second half (clipping projects in the account), 2026-12-28:
 - Prompt 18 of the test ("I'm on the train with only my phone…") is this case. Codex passes it in half a minute, without a question or a credit. Prompts 13 and 14 still pass, with 11 of 11 quality checks for the three; 13 failed once before, in a run whose web app was reloading because its files were being edited.
 - Not tried: a phone, a talk of an hour or more over a slow connection, two people's browsers at the same time for longer than a minute, claude.ai and ChatGPT against the deployed app.
 
-Still to do by hand for parts 0 to 5:
+Part 6 (long videos), 2026-12-28:
+
+| Done when | Result |
+| --- | --- |
+| Finished videos up to 20 minutes | **Yes**, on the user's computer: the web app and the local app. Our server (5 times slower than real time in 1080p) and phones keep 5 minutes and 60 clips |
+| No visible seam, no change in loudness | **Yes.** The picture isn't cut at all: it is one encode from start to end, written out as it goes. Only the sound is mixed in 30-second chapters, with one volume for the whole video, measured first. Mixed in chapters or whole, it differs by less than one step of 16-bit sound (a test in the real browser) |
+| Tried on a laptop with 8 GB first | **No**, there was none. On a Mac with 32 GB, 20 minutes in 1080p now take 1.8 GB for the whole browser. The 5-minute videos everybody could already make took 2.4 GB before |
+
+- 20 minutes in 1080p (206 clips): 3 min 55 s, 402 MB, -16.0 LUFS. Before the change the same video took 4 min 11 s and 3.7 GB.
+- Assistants plan them like any other video (`plan_video`, `targetSec` up to 1200). The server makes all parts, then the video waits for the open web app or the local app. It costs the web app's price for joining.
+- A long render in the web app goes to the browser's disk, not into memory, and is removed once it is in the Library.
+- The limit in the code is 25 minutes, so that a plan of 20 with slow voices still fits.
+- Not tried: a laptop with 8 GB, Windows, Safari, a 20-minute video of real AI clips (it would cost real credits).
+
+Still to do by hand for parts 0 to 6:
 
 1. The Claude half of the score: Claude Code wasn't signed in on the computer used (`claude auth login`, then `pnpm agents:eval --agent claude`).
 2. Deploy the web app, then try the one command for Claude Code from the deployed site. It refuses files from a local address, so it couldn't be tried before.
@@ -462,7 +476,8 @@ Still to do by hand for parts 0 to 5:
 4. Try ChatGPT Plus and Pro with the steps on the page.
 5. Publish the plugin repository, for Codex's plugin and claude.ai's marketplace. Until then the page gives Codex the plain command, and Claude the zip.
 6. Add short sample videos to the example sentences on the page.
-7. After deploying the API and the web app: turn on "Let my assistants use this browser" and say prompts 4, 9 and 11 in claude.ai.
+7. Join a 20-minute video on a laptop with 8 GB: `npx tsx bench/long-render.ts` in `apps/local-agent`, or the web app.
+8. After deploying the API and the web app: turn on "Let my assistants use this browser" and say prompts 4, 9 and 11 in claude.ai.
 
 ## Safety and cost
 

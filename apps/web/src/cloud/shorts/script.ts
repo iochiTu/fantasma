@@ -1,4 +1,4 @@
-import { RENDER_LIMITS, SHORT_LIMITS, renderTimeline } from "@fantasmai/contracts";
+import { SERVER_RENDER_LIMITS, SHORT_LIMITS, renderTimeline } from "@fantasmai/contracts";
 import labels from "./script-labels.json";
 import { newShortShot, type ShortCharacter, type ShortProject, type ShortProjectShot, type StylePresetId } from "./store";
 
@@ -229,7 +229,7 @@ export function scriptProblem(project: Pick<ShortProject, "scriptMode" | "shots"
         project.shots.map((shot) => ({ crossfade: shot.crossfade ?? project.crossfadeEnabled })),
         project.shots.map((shot) => shotSeconds(shot)),
     );
-    return durationSec > RENDER_LIMITS.maxDurationSec ? { key: "tooLong", max: RENDER_LIMITS.maxDurationSec } : null;
+    return durationSec > SERVER_RENDER_LIMITS.maxDurationSec ? { key: "tooLong", max: SERVER_RENDER_LIMITS.maxDurationSec } : null;
 }
 
 /** Whether the topic is the user's own words, so something else may replace it only after asking. */

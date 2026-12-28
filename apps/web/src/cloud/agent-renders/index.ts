@@ -132,10 +132,10 @@ function renderHost(deviceId: string): AgentRenderHost {
         isUnsupported: (error) => error instanceof BrowserRenderUnsupportedError,
         render,
         findSaved: (jobId) => findFile((metadata) => metadata.serverJobId === jobId),
-        save: (claim, { blob, width, height, durationSec }) => saveFile(blob, {
+        save: (claim, { blob, width, height, durationSec, discard }) => saveFile(blob, {
             kind: "video", width, height, durationSec, title: title(claim), source: t("workbench:cloud.agents.render.source"),
             metadata: { serverJobId: claim.job.id, modelId: RENDER_MODEL_ID, renderedIn: "browser" },
-        }),
+        }).finally(discard),
         discard: async (assetId) => {
             useAssetStore.getState().removeAsset(assetId);
             await flushAssetWrites();
@@ -166,7 +166,7 @@ async function render(claim: DeviceRenderClaimResponse, { signal, onProgress }: 
     const downloads = new Map<string, Promise<Blob>>();
     const releaseWakeLock = await acquireWakeLock(signal);
     try {
-        return await renderInBrowser(claim.request, {
+        const video = await renderInBrowser(claim.request, {
             signal,
             onProgress: ({ progress }) => onProgress(progress),
             files: {
@@ -184,6 +184,9 @@ async function render(claim: DeviceRenderClaimResponse, { signal, onProgress }: 
                 },
             },
         });
+        // Given up before it was saved.
+        signal.addEventListener("abort", () => void video.discard(), { once: true });
+        return video;
     } finally {
         releaseWakeLock();
     }

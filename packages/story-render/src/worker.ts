@@ -34,24 +34,23 @@ export type RenderWorkerStartMessage = {
      * holds the whole file.
      */
     output: "buffer" | { kind: "stream"; chunkSize: number };
-    audio: {
-        sampleRate: number;
-        leftBuffer: ArrayBuffer;
-        rightBuffer: ArrayBuffer;
-        frameCount: number;
-    };
+    /** The sound comes in chapters of `chapterFrames` samples, asked for with `need-sound` as the picture gets to them. */
+    audio: { sampleRate: number; frameCount: number; chapterFrames: number };
 };
 
 export type RenderWorkerIncomingMessage =
     | RenderWorkerStartMessage
     /** The file asked for with `need`; inputs are asked for when their segment starts and let go when it ends. */
     | { type: "input"; requestId: number; blob: Blob | null; error?: string }
+    /** The chapter asked for with `need-sound`, left and right. */
+    | { type: "sound"; channels: [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>] }
     /** The last `chunk` was written. */
     | { type: "written" }
     | { type: "cancel" };
 
 export type RenderWorkerOutgoingMessage =
     | { type: "need"; requestId: number; assetId: string }
+    | { type: "need-sound"; chapter: number }
     | { type: "chunk"; position: number; data: Uint8Array<ArrayBuffer> }
     | { type: "progress"; done: number; total: number }
     | { type: "done"; buffer?: ArrayBuffer; width: number; height: number; durationSec: number }
@@ -80,12 +79,20 @@ let canceled = false;
 let nextRequestId = 1;
 const pendingInputs = new Map<number, { resolve: (blob: Blob) => void; reject: (error: Error) => void }>();
 let pendingWrite: (() => void) | null = null;
+let pendingSound: ((channels: [Float32Array, Float32Array]) => void) | null = null;
 
 function requestInput(assetId: string): Promise<Blob> {
     const requestId = nextRequestId++;
     return new Promise<Blob>((resolve, reject) => {
         pendingInputs.set(requestId, { resolve, reject });
         workerSelf.postMessage({ type: "need", requestId, assetId });
+    });
+}
+
+function requestSound(chapter: number): Promise<[Float32Array, Float32Array]> {
+    return new Promise((resolve) => {
+        pendingSound = resolve;
+        workerSelf.postMessage({ type: "need-sound", chapter });
     });
 }
 
@@ -102,6 +109,12 @@ workerSelf.onmessage = (event) => {
         pendingInputs.delete(message.requestId);
         if (message.blob) pending?.resolve(message.blob);
         else pending?.reject(new Error(message.error || "Input file is missing"));
+        return;
+    }
+    if (message.type === "sound") {
+        const done = pendingSound;
+        pendingSound = null;
+        done?.(message.channels);
         return;
     }
     if (message.type === "written") {
@@ -173,7 +186,7 @@ async function nextVideoSample(active: Extract<ActiveSegment, { kind: "video" }>
     return active.lastSample;
 }
 
-function makePlanarAudioSample(left: Float32Array, right: Float32Array, start: number, end: number, sampleRate: number): AudioSample {
+function makePlanarAudioSample(left: Float32Array, right: Float32Array, start: number, end: number, sampleRate: number, atFrame: number): AudioSample {
     const frameCount = end - start;
     const planar = new Float32Array(frameCount * 2);
     planar.set(left.subarray(start, end), 0);
@@ -183,7 +196,7 @@ function makePlanarAudioSample(left: Float32Array, right: Float32Array, start: n
         format: "f32-planar",
         numberOfChannels: 2,
         sampleRate,
-        timestamp: start / sampleRate,
+        timestamp: atFrame / sampleRate,
     });
 }
 
@@ -238,10 +251,24 @@ async function runRender({ schedule, request, overlays = [], videoCodec, cropX, 
     const backdrop = framing?.some(({ whole }) => whole) ? createBackdrop({ width, height }) : undefined;
     const activeSegments = new Map<number, ActiveSegment>();
     const activeOverlays = new Map<number, ActiveSegment>();
-    const left = new Float32Array(audio.leftBuffer);
-    const right = new Float32Array(audio.rightBuffer);
-    const audioChunkFrames = audio.sampleRate;
     let audioOffset = 0;
+    // The next chapter is mixed while this one is used, so the picture never waits for it.
+    let chapter: Awaited<ReturnType<typeof requestSound>> | undefined, nextChapter = requestSound(0);
+    const addSecondOfSound = async () => {
+        const at = audioOffset % audio.chapterFrames, index = Math.floor(audioOffset / audio.chapterFrames);
+        if (at === 0) {
+            chapter = await nextChapter;
+            if ((index + 1) * audio.chapterFrames < audio.frameCount) nextChapter = requestSound(index + 1);
+        }
+        const [left, right] = chapter!, end = Math.min(left.length, at + audio.sampleRate);
+        const sample = makePlanarAudioSample(left, right, at, end, audio.sampleRate, audioOffset);
+        try {
+            await audioSource.add(sample);
+        } finally {
+            sample.close();
+        }
+        audioOffset += end - at;
+    };
 
     await output.start();
     try {
@@ -339,16 +366,7 @@ async function runRender({ schedule, request, overlays = [], videoCodec, cropX, 
             await videoSource.add(timeSec, frameDuration);
 
             // Interleave 1 second of audio every second of video so the muxer doesn't buffer one full stream.
-            if (frame % RENDER_FPS === 0 && audioOffset < audio.frameCount) {
-                const end = Math.min(audio.frameCount, audioOffset + audioChunkFrames);
-                const sample = makePlanarAudioSample(left, right, audioOffset, end, audio.sampleRate);
-                try {
-                    await audioSource.add(sample);
-                } finally {
-                    sample.close();
-                }
-                audioOffset = end;
-            }
+            if (frame % RENDER_FPS === 0 && audioOffset < audio.frameCount) await addSecondOfSound();
 
             if (frame % progressStep === 0 || frame === totalFrames - 1) {
                 workerSelf.postMessage({ type: "progress", done: frame + 1, total: totalFrames });
@@ -362,14 +380,7 @@ async function runRender({ schedule, request, overlays = [], videoCodec, cropX, 
                 cancelError.name = "AbortError";
                 throw cancelError;
             }
-            const end = Math.min(audio.frameCount, audioOffset + audioChunkFrames);
-            const sample = makePlanarAudioSample(left, right, audioOffset, end, audio.sampleRate);
-            try {
-                await audioSource.add(sample);
-            } finally {
-                sample.close();
-            }
-            audioOffset = end;
+            await addSecondOfSound();
         }
 
         videoSource.close();

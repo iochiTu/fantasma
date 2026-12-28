@@ -34,7 +34,7 @@ Names and first lines only. The tools' own descriptions say what each input mean
 
 ## Online (the user's account, some spend credits)
 
-- `plan_video`: Start here for any new video up to 5 minutes: a short, ad, explainer, drama, documentary or the next episode.
+- `plan_video`: Start here for any new video up to 20 minutes: a short, ad, explainer, drama, documentary or the next episode.
 - `start_video`: Makes a planned video from start to finish: characters, pictures, voices, clips, captions, music and the finished file.
 - `get_video`: How far a video is, what it cost, warnings, and the finished file with its link.
 - `change_video`: Changes a planned, stopped or finished video and says what that costs; start_video then makes only what changed.
@@ -92,7 +92,7 @@ Names and first lines only. The tools' own descriptions say what each input mean
 - `cancel_generation`: Stops a job, or a batch from make_story_takes.
 
 ## Limits and costs
-- A finished video: up to 300 s, 60 clips, 500 captions, 720p or 1080p, 16:9, 9:16 or 1:1, 30 fps MP4.
+- A finished video: up to 20 minutes, 720p or 1080p, 16:9, 9:16 or 1:1, 30 fps MP4. Over 5 minutes or 60 clips it is joined on the user's computer, not on our server.
 - Clips made with code: up to 300 s, 60 fps, no sound of their own. Overlays: up to 30, only in render_local_video.
 - Local renders, transcripts and downloads are free. A file on this computer may be of any size; a download, up to 10 GB. One render or transcript runs at a time.
 - Transcripts: the first one downloads a speech model (80 MB, or 252 MB for accurate) and a 14 MB part. An hour of video takes roughly 10-30 minutes with fast, two to three times as long with accurate.

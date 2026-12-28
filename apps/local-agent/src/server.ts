@@ -13,7 +13,7 @@ const INSTRUCTIONS = (cloud: boolean) => `Fantasmai on this computer: makes fini
 Start with get_guide: it says which tool does what, with step-by-step recipes (topics video, examples, ${cloud ? "shorts, stories, " : ""}remake, clipping, local, code, captions, recipes).
 
 Which way:
-${cloud ? `- Any new video up to 5 minutes (short, ad, explainer, drama, next episode): plan_video with a script you write -> start_video with the price the user agreed to -> get_video until it is done. The account makes the pictures, voices and clips, and this computer joins them, free. Changes and other languages: change_video, then start_video.
+${cloud ? `- Any new video up to 20 minutes (short, ad, explainer, drama, next episode): plan_video with a script you write -> start_video with the price the user agreed to -> get_video until it is done. The account makes the pictures, voices and clips, and this computer joins them, free. Changes and other languages: change_video, then start_video.
 ` : `- A new video from start to finish: plan_video with shots you write (the user's files, free videos found by a few words, pages you write) -> start_video -> get_video until it is done.
 `}- "Make one like this video": study_video -> save_format -> plan_video with its formatId, about the user's own subject.
 - The user's files or online videos: add_local_files, or find_free_videos and download_media -> view_local_media to see them -> render_local_video.

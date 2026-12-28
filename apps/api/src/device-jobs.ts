@@ -19,6 +19,8 @@ export const DEVICE_BUSY_MS = 10 * 60_000;
 export const DEVICE_WAIT_MS = 2 * 60 * 60_000;
 /** Time a render gets once a tab claims it, or once the server takes it over. */
 const RENDER_TIME_MS = 30 * 60_000;
+/** A tab gets this long for one too large for the server: 20 minutes of video in 1080p took 4 minutes here, and an old laptop is many times slower. */
+const LONG_RENDER_TIME_MS = 2 * 60 * 60_000;
 /** Claims a `device` render may lose (a closed tab, a failed render) before it fails. */
 export const DEVICE_MAX_LOSSES = 3;
 const RECHECK_MS = 5_000;
@@ -60,7 +62,9 @@ export class DeviceRenderJobs {
     /** Gives a waiting render to a tab, with the files it needs. Refused (NOT_FOUND) when another tab or the server has it. */
     async claim(userId: string, jobId: string, deviceId: string): Promise<{ job: JobRow; request: RenderRequest; assets: AssetRow[]; leaseSec: number }> {
         const { store, now } = this.deps;
-        const job = await store.claimDeviceTask(jobId, userId, deviceId, { leaseUntil: now() + DEVICE_LEASE_MS, deadlineAt: now() + RENDER_TIME_MS });
+        // Only a tab may make the large ones, so they are among those that wait for one.
+        const waiting = await store.getJob(jobId, userId), time = waiting && this.waitsForDevice(waiting) ? LONG_RENDER_TIME_MS : RENDER_TIME_MS;
+        const job = await store.claimDeviceTask(jobId, userId, deviceId, { leaseUntil: now() + DEVICE_LEASE_MS, deadlineAt: now() + time });
         if (!job) throw new ApiError("NOT_FOUND");
         this.changed(job);
         const request = renderRequestSchema.parse(job.request);

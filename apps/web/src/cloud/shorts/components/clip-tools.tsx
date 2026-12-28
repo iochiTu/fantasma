@@ -1,4 +1,4 @@
-import { FALLBACK_CLIP_SECONDS, RENDER_LIMITS } from "@fantasmai/contracts";
+import { FALLBACK_CLIP_SECONDS, SERVER_RENDER_LIMITS } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@infinite-canvas/plugin-sdk/ui/dialog";
@@ -75,8 +75,8 @@ function ClipSession({ project, shot: source, operation, close }: ClipProps & { 
         if (!own || !channels.some((item) => item.id === channel)) blocked = t("cloud.shorts.clip.channel");
         else if (!project.voiceoverEnabled || !voice) blocked = t("cloud.shorts.clip.voice");
     } else if (!animation || (cloud && cost === null)) blocked = t("cloud.shorts.board.noModel");
-    else if (project.shots.length >= RENDER_LIMITS.clips) {
-        blocked = t("cloud.shorts.script.tooManyShots", { count: project.shots.length + 1, max: RENDER_LIMITS.clips });
+    else if (project.shots.length >= SERVER_RENDER_LIMITS.clips) {
+        blocked = t("cloud.shorts.script.tooManyShots", { count: project.shots.length + 1, max: SERVER_RENDER_LIMITS.clips });
     } else if (problem) blocked = scriptProblemMessage(problem);
 
     async function generate() {

@@ -403,6 +403,7 @@
     "renderStills_one": "{{count}} shot has no clip yet and shows its keyframe.",
     "renderStills_other": "{{count}} shots have no clip yet and show their keyframes.",
     "renderWait": "Wait until the clips being made are done.",
+    "needsComputer": "This video lasts {{length}}, more than a phone or our server puts together. Make it on your computer: open Fantasmai there, go to Stories and choose “From your phone and assistants”.",
     "renderLabel": "{{title}}, rendered",
     "clips": "Clips",
     "noClips": "No clip yet.",

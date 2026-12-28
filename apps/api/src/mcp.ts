@@ -1,6 +1,6 @@
 import {
-    AGENT_GUIDE_TOPICS, CAPTION_LOOKS, DEFAULT_SPEECH_VOICE, FEED_GENRES, FEED_KINDS, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, SHORT_LIMITS, SPEECH_MAX_CHARS, SPEECH_VOICES, STILL_MOTIONS,
-    agentGuide, agentPrompts, aspectRatioSchema, audioCueSchema, captionStyleSchema, estimateCredits, frameModeSchema, generationRequestSchema, renderClipSeconds, renderCredits, renderTimeline, requestIssues, serverRenderCredits, speechVoiceSchema,
+    AGENT_GUIDE_TOPICS, CAPTION_LOOKS, DEFAULT_SPEECH_VOICE, FEED_GENRES, FEED_KINDS, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, SERVER_RENDER_LIMITS, SHORT_LIMITS, SPEECH_MAX_CHARS, SPEECH_VOICES, STILL_MOTIONS, STORY_LIMITS,
+    agentGuide, agentPrompts, aspectRatioSchema, audioCueSchema, captionStyleSchema, estimateCredits, fitsServer, frameModeSchema, generationRequestSchema, renderClipSeconds, renderCredits, renderTimeline, requestIssues, serverRenderCredits, speechVoiceSchema,
     type AspectRatio, type GenerationRequest,
 } from "@fantasmai/contracts";
 import { SUPPORTED_LOCALES, isLocale } from "@fantasmai/i18n";
@@ -9,7 +9,7 @@ import { z } from "zod";
 import { waitForJob } from "./agents";
 import { ApiError } from "./errors";
 import { publishedFeed } from "./feed";
-import { ADDS, DEVICE_NOTE, READS, RENDER_PRICE, STARTS, agentJob, assetId, idempotencyKey, renderOn, toolsFor, type AgentContext } from "./mcp-common";
+import { ADDS, DEVICE_NOTE, LONG_VIDEO_NOTE, READS, RENDER_PRICE, STARTS, agentJob, assetId, idempotencyKey, renderOn, toolsFor, type AgentContext } from "./mcp-common";
 import { registerAppTools } from "./mcp-app";
 import { registerFileTools } from "./mcp-files";
 import { registerBrandTools, viewBrand } from "./mcp-brand";
@@ -34,14 +34,14 @@ const INSTRUCTIONS = `Fantasmai makes videos (shorts for TikTok, Reels and Short
 You do the thinking and writing; the tools make the media.
 
 Which way:
-- Any new video up to 5 minutes: plan_video with a script you write, then start_video with the price the user agreed to, then get_video until it is done. The server makes everything, also when the chat closes. Changes, and copies in another language: change_video, then start_video.
+- Any new video up to 20 minutes: plan_video with a script you write, then start_video with the price the user agreed to, then get_video until it is done. The server makes everything, also when the chat closes. Changes, and copies in another language: change_video, then start_video.
 - "Make one like this video": study_upload, save_format, then plan_video with its formatId and the user's own subject.
 - A template, several openings to choose from, a series: also plan_video (template, openings, season; previousVideoId for the next episode).
 - The user's own handle, logo, colors and closing words on every video: save_brand, once. A thumbnail: make_cover. "Is it good?": check_video.
 - One picture, clip or voiceover: generate_image, generate_video, generate_speech.
 - Files the user already has or made before, only to be joined: list_files, then render_video.
 - What the user has in the web app (a canvas or mood board, a Short, a story, a long video to cut into clips): list_app_projects or create_app_project, then edit_canvas, edit_short, edit_clips or the story tools, then run_app_project.
-- Working on a video part by part with the user (every picture chosen, a story over 5 minutes): create_story, save_story_script, make_story_takes, render_story. get_story says what to do next. Every video from plan_video is such a story too.
+- Working on a video part by part with the user (every picture chosen): create_story, save_story_script, make_story_takes, render_story. get_story says what to do next. Every video from plan_video is such a story too.
 - Ideas and trends: get_topics. Recipes and examples: get_guide.
 
 Rules:
@@ -193,6 +193,7 @@ export function createAgentMcpServer(context: AgentContext): McpServer {
         const balance = await store.balance(user.id);
         if (input.kind === "render") {
             if (input.durationSec === undefined) throw new ApiError("VALIDATION_FAILED", { durationSec: ["required"] });
+            if (!fitsServer({ durationSec: input.durationSec, clips: 0 })) return { credits: renderCredits(input.durationSec), balance, note: LONG_VIDEO_NOTE };
             return {
                 credits: serverRenderCredits(input.durationSec), creditsInUsersWebApp: renderCredits(input.durationSec), balance,
                 ...(services.renderer ? {} : { note: "This server can't join videos at the moment. The user's open web app (renderOn \"device\") or the local agent can." }),
@@ -262,7 +263,7 @@ export function createAgentMcpServer(context: AgentContext): McpServer {
         description: "A text model turns an idea into a short's script: a title and 3-8 shots, each with a picture prompt, a spoken line or caption, and a length. Costs a few credits. You can also write the shots yourself for free, which suits the user's wishes better. Nothing is saved or made: show it to the user, then make the shots.",
         inputSchema: {
             idea: z.string().min(1).max(SHORT_LIMITS.ideaChars).describe("Topic, keyword or brief."),
-            targetSec: z.number().int().min(10).max(RENDER_LIMITS.maxDurationSec).optional().describe("Length in seconds. Default 30."),
+            targetSec: z.number().int().min(10).max(SERVER_RENDER_LIMITS.maxDurationSec).optional().describe("Length in seconds. Default 30."),
             aspectRatio: aspectRatio.optional(),
             contentLocale: z.string().min(2).max(35).optional().describe("BCP-47 language of the title and spoken lines."),
             videoModelId: z.string().min(1).optional().describe("The video model the shots will use; their lengths then fit it."),
@@ -273,7 +274,7 @@ export function createAgentMcpServer(context: AgentContext): McpServer {
 
     server.registerTool("render_video", {
         title: "Join clips into a finished video",
-        description: `Joins the account's videos and images, in order, into one captioned MP4 (up to ${RENDER_LIMITS.maxDurationSec} s): trims, stills that slowly zoom, crossfades, a voiceover per clip, captions, music and sound effects. Give each clip its caption and voiceAssetId and the times work out by themselves. ${RENDER_PRICE} Returns a job to follow with get_generation; check the result with view_files, then give the user its url. ${DEVICE_NOTE}`,
+        description: `Joins the account's videos and images, in order, into one captioned MP4 (up to ${SERVER_RENDER_LIMITS.maxDurationSec / 60} minutes, or ${STORY_LIMITS.maxTargetSec / 60} in the user's open web app): trims, stills that slowly zoom, crossfades, a voiceover per clip, captions, music and sound effects. Give each clip its caption and voiceAssetId and the times work out by themselves. ${RENDER_PRICE} Returns a job to follow with get_generation; check the result with view_files, then give the user its url. ${DEVICE_NOTE}`,
         inputSchema: {
             clips: z.array(z.object({
                 assetId: assetId.describe("A video or an image."),

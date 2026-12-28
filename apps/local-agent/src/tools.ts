@@ -1,7 +1,7 @@
 import { mkdir, rename, rm, stat, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
-    AGENT_GUIDE_TOPICS, AI_GENERATED_TAG, BUILTIN_AUDIO_NOTES, BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, RENDER_LIMITS, RENDER_RESOLUTIONS, UPLOAD_VIDEO_MAX_BYTES, agentGuide, agentHandOver, aspectRatioSchema, builtinAudioTrack, renderAssetIds, renderRequestSchema, renderSize, storyRenderPlan, storyRenderWarnings, storyShots, synthesizeBuiltinAudio,
+    AGENT_GUIDE_TOPICS, AI_GENERATED_TAG, BUILTIN_AUDIO_NOTES, BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, MAX_CLIP_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, UPLOAD_VIDEO_MAX_BYTES, agentGuide, agentHandOver, aspectRatioSchema, builtinAudioTrack, renderAssetIds, renderRequestSchema, renderSize, storyRenderPlan, storyRenderWarnings, storyShots, synthesizeBuiltinAudio,
     DELETE_FORMAT, LIST_FORMATS, SAVE_FORMAT, VIDEO_OWNERS, VIDEO_OWNER_NOTE, formatIdInput, formatLine, listFormatsInput, saveFormatInput, viewFormat,
     type AgentGuideMode, type BuiltinAudioId, type CaptionCue, type RenderRequest,
 } from "@fantasmai/contracts";
@@ -338,7 +338,7 @@ export function localTools({ library, jobs, cloud, page, speech, ended }: Deps):
                 });
                 ai ||= item.ai;
             } else {
-                if (atSec > RENDER_LIMITS.maxDurationSec) throw new UserError(`A page's moment is at most ${RENDER_LIMITS.maxDurationSec} s.`);
+                if (atSec > MAX_CLIP_SEC) throw new UserError(`A page's moment is at most ${MAX_CLIP_SEC} s.`);
                 problems = await withCode(library, code, name ?? "image", (url) => capturePage({
                     url, ...codeSize(code), scale: 1, fps: 30, transparent: code.transparent ?? false, frames: [Math.round(atSec * 30)], signal, onFrame: (_index, png) => { picture = png; },
                 }));
@@ -445,7 +445,7 @@ export function localTools({ library, jobs, cloud, page, speech, ended }: Deps):
     tool("preview_code_clip", "Look at a clip made with code", "Opens a web page you wrote (HTML, CSS, SVG, canvas, three.js, GSAP, built React…) and shows you how it looks at the moments you ask for, with any errors it reported. Quick: use it to check and fix the page before render_code_clip.",
         {
             ...codeInput,
-            times: z.array(z.number().min(0).max(RENDER_LIMITS.maxDurationSec)).min(1).max(MAX_FRAMES).describe("Moments to look at, in seconds, e.g. [0, 1.5, 3]."),
+            times: z.array(z.number().min(0).max(MAX_CLIP_SEC)).min(1).max(MAX_FRAMES).describe("Moments to look at, in seconds, e.g. [0, 1.5, 3]."),
             size: z.number().int().min(160).max(1280).optional().describe("Longest side of each picture in pixels. Default 512."),
         }, writes, async ({ times, size, ...input }, signal) => {
             const page = codeSize(input), fps = input.fps ?? 30, content: CallToolResult["content"] = [];
@@ -462,7 +462,7 @@ export function localTools({ library, jobs, cloud, page, speech, ended }: Deps):
     tool("render_code_clip", "Make a clip from code", "Turns a web page you wrote (HTML, CSS, SVG, canvas, three.js, GSAP, built React…) into a video clip on this computer, frame by frame at exact times, so it is always smooth. Free, and nothing is uploaded. The clip is then used like any other: beside AI clips and footage in render_local_video, over them as an overlay when transparent, or in a story. It has no sound. Write animations with requestAnimationFrame, performance.now(), CSS or the Web Animations API, starting when the page loads. Only run code you wrote or trust. Returns a job.",
         {
             ...codeInput,
-            durationSec: z.number().min(0.1).max(RENDER_LIMITS.maxDurationSec).describe("How long the clip is."),
+            durationSec: z.number().min(0.1).max(MAX_CLIP_SEC).describe("How long the clip is."),
             name: z.string().trim().min(1).max(80).optional().describe("What to call it."),
             resolution: z.enum(RENDER_RESOLUTIONS).optional().describe("720p is quicker. The layout is the same. Default 1080p."),
             aiGenerated: z.boolean().optional().describe("true if the page shows pictures or video made by AI."),
@@ -488,7 +488,7 @@ export function localTools({ library, jobs, cloud, page, speech, ended }: Deps):
             waitSeconds,
         }, writes, async ({ folder, fps, transparent = false, name, aiGenerated, waitSeconds: wait }) => {
             const files = await sequenceFiles(folder), title = name ?? "Frames";
-            if (files.length / fps > RENDER_LIMITS.maxDurationSec) throw new UserError(`That is ${Math.round(files.length / fps)} s of frames; the most is ${RENDER_LIMITS.maxDurationSec} s.`);
+            if (files.length / fps > MAX_CLIP_SEC) throw new UserError(`That is ${Math.round(files.length / fps)} s of frames; the most is ${MAX_CLIP_SEC} s.`);
             return followed(jobs.start("render", title, async (signal, onProgress) => ({
                 frames: files.length, file: await madeClip(title, transparent, aiGenerated, (outputPath) => sequenceClip({ page, files, fps, transparent, outputPath, signal, onProgress })),
             })), wait);
@@ -676,7 +676,7 @@ export function localTools({ library, jobs, cloud, page, speech, ended }: Deps):
                 if (item.kind === "video" && item.contentType !== "video/mp4") throw new UserError(`"${item.name}" isn't an MP4. ${item.transparent ? "See-through clips only work in render_local_video, on this computer: render them over the picture first, then upload the MP4." : "Make it one with render_local_video first."}`);
                 const most = item.kind === "video" ? UPLOAD_VIDEO_MAX_BYTES : MAX_UPLOAD_BYTES;
                 if (item.bytes > most) throw new UserError(`"${item.name}" is larger than ${most / 1024 ** 2} MB.`);
-                if (item.kind === "video" && (item.durationSec ?? 0) > RENDER_LIMITS.maxDurationSec) throw new UserError(`"${item.name}" is longer than ${RENDER_LIMITS.maxDurationSec / 60} minutes.`);
+                if (item.kind === "video" && (item.durationSec ?? 0) > MAX_CLIP_SEC) throw new UserError(`"${item.name}" is longer than ${MAX_CLIP_SEC / 60} minutes.`);
                 if (await formats.isOthers(item)) throw new UserError(`"${item.name}" was studied as someone else's video, so it isn't sent to the account, where it could only be used in a new one. If it is the user's own, call study_video with it and whose "mine".`);
                 await formats.refuseOthersPictures([item]);
                 const asset = await cloud.upload(item.path, item.contentType, item.kind === "video" ? item.name.replace(/\.[^.]+$/, "") : undefined);

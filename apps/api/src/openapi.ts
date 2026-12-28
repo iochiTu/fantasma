@@ -189,7 +189,7 @@ export function openApiDocument(baseUrl: string) {
             "/v1/renders": {
                 post: {
                     operationId: "startRender",
-                    summary: `Join video clips in order into one MP4 with captions and music. Per started ${RENDER_SECONDS_PER_CREDIT} s: ${SERVER_RENDER_CREDIT_MULTIPLIER} credits on the server, 1 in the user's web app. Returns a job; follow it with getGeneration. renderOn "server" gives a download url; else the web app may make and keep it (render.on "device").`,
+                    summary: `Join video clips in order into one MP4 with captions and music. Per started ${RENDER_SECONDS_PER_CREDIT} s: ${SERVER_RENDER_CREDIT_MULTIPLIER} credits on the server, 1 in the user's web app. Returns a job for getGeneration. renderOn "server" gives a download url; else the web app may make and keep it (render.on "device"), and must over 5 minutes.`,
                     parameters: [idempotency],
                     requestBody: { required: true, ...json(ref("RenderRequest")) },
                     responses: { 200: jobResponse("The job this Idempotency-Key already started"), 202: jobResponse("Render started"), 409: error, 503: error, ...errors },

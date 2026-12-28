@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { ASPECT_RATIO_KEYS, RENDER_LIMITS, STORY_LIMITS, STORY_STEPS, STORY_TARGETS_SEC, aspectRatioSchema, type AspectRatio } from "@fantasmai/contracts";
+import { ASPECT_RATIO_KEYS, SERVER_RENDER_LIMITS, STORY_LIMITS, STORY_STEPS, STORY_TARGETS_SEC, aspectRatioSchema, type AspectRatio } from "@fantasmai/contracts";
 import { createContext, useContext, type ReactNode } from "react";
 import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -72,7 +72,7 @@ export function IdeaFields({ value, onChange, editable = true }: { value: IdeaVa
         />
         <SectionLabel>{t("story.length")}</SectionLabel>
         <Row>
-            {STORY_TARGETS_SEC.filter((seconds) => seconds <= RENDER_LIMITS.maxDurationSec || seconds === value.targetSec).map((seconds) =>
+            {STORY_TARGETS_SEC.filter((seconds) => seconds <= SERVER_RENDER_LIMITS.maxDurationSec || seconds === value.targetSec).map((seconds) =>
                 <Chip key={seconds} label={t("story.minutes", { count: seconds / 60 })} selected={value.targetSec === seconds} onPress={() => set({ targetSec: seconds })} />)}
         </Row>
         <SectionLabel>{t("image.aspect")}</SectionLabel>
