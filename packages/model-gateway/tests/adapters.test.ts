@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-    createBflAdapter, createMinimaxAdapter, createMinimaxSpeechAdapter, createMockAdapter, createOpenAISpeechAdapter, GatewayError, minimaxLanguage, mockSpeechSeconds, parseSpeech,
+    COMPSHARE_VOICES, compshareLanguage, createBflAdapter, createCompshareSpeechAdapter, createMinimaxAdapter, createMinimaxSpeechAdapter, createMockAdapter, createOpenAISpeechAdapter, GatewayError, MINIMAX_VOICES, minimaxLanguage, mockSpeechSeconds, parseSpeech,
     type FetchLike, type ImageTask, type SpeechTask, type VideoTask,
 } from "../src/index.ts";
 import { MOCK_CLIP } from "../src/mock-clip.ts";
@@ -245,6 +245,50 @@ test("OpenAI-style speech: one call to {base}/audio/speech; the bytes come back 
     assert.equal(notAudio[0], "PROVIDER_FAILED");
     assert.match(String(notAudio[2]), /model not found/);
     await assert.rejects(speech.submit({ ...speechTask, voice: "nobody" }), /unknown voice/);
+});
+
+test("Compshare speech: a task with one of its voices in the line's language, polled until its WAV is ready", async () => {
+    const task = (status: string, more = {}) => ({ body: { task: { task_id: "t/1", status, output_url: "", error_message: "", ...more } } });
+    const { fetch, calls } = scriptedFetch([
+        { body: { task_id: "t/1", point_cost: 0.12, point_status: "reserved" } }, task("queued"), task("generating"),
+        task("succeeded", { output_url: "https://files.example/out.wav" }), task("failed", { error_message: "no luck" }), task("cancelled"), { body: { task_id: "t/1", status: "cancelled" } },
+    ]);
+    const speech = createCompshareSpeechAdapter({ apiKey: "secret", fetch });
+    const handle = await speech.submit({ ...speechTask, model: "indextts2.5", voice: "patient-man", idempotencyKey: "task_1" });
+    assert.deepEqual(handle, { taskId: "t/1" });
+    assert.deepEqual([calls[0].method, calls[0].url], ["POST", "https://cp.compshare.cn/audio/v1/speech/jobs"]);
+    assert.deepEqual([calls[0].headers.authorization, calls[0].headers["idempotency-key"]], ["Bearer secret", "task_1"]);
+    const { voiceId, speed } = COMPSHARE_VOICES["patient-man"];
+    assert.deepEqual(calls[0].body, { model: "indextts2.5", text: speechTask.text, language: "ES", voice: { source: "preset", voice_id: voiceId }, speed, auto_emotion: true });
+    assert.deepEqual([await speech.poll(handle), await speech.poll(handle)], [{ state: "pending" }, { state: "pending" }]);
+    assert.equal(calls[1].url, "https://cp.compshare.cn/audio/v1/speech/jobs/t%2F1");
+    assert.deepEqual(await speech.poll(handle), { state: "succeeded", output: { url: "https://files.example/out.wav", contentType: "audio/wav" } });
+    for (const said of [/no luck/, /cancelled/]) {
+        const ended = await speech.poll(handle);
+        assert.ok(ended.state === "failed" && ended.error.code === "PROVIDER_FAILED" && !ended.error.retryable);
+        assert.match(ended.error.message, said);
+    }
+    await speech.cancel!(handle);
+    assert.deepEqual([calls.at(-1)!.method, calls.at(-1)!.url], ["POST", "https://cp.compshare.cn/audio/v1/speech/jobs/t%2F1/cancel"]);
+});
+
+test("Compshare speech: every voice of ours has one of theirs; refusals, and languages it doesn't speak", async () => {
+    assert.deepEqual(Object.keys(COMPSHARE_VOICES).sort(), Object.keys(MINIMAX_VOICES).sort());
+    const refused = async (answer: { status?: number; body: unknown } | undefined, change: Partial<SpeechTask> = {}) => {
+        const { fetch, calls } = scriptedFetch(answer ? [answer] : []);
+        const error = await createCompshareSpeechAdapter({ apiKey: "k", fetch }).submit({ ...speechTask, ...change }).catch((e: GatewayError) => e) as GatewayError;
+        return [error.code, error.retryable, calls.length];
+    };
+    assert.deepEqual(await refused({ body: { RetCode: 230, Message: "not enough points" } }), ["PROVIDER_FAILED", false, 1], "an error may come with HTTP 200");
+    assert.deepEqual(await refused({ status: 401, body: { error: "invalid api key" } }), ["PROVIDER_AUTH", false, 1]);
+    assert.deepEqual(await refused({ status: 502, body: "bad gateway" }), ["PROVIDER_FAILED", true, 1]);
+    assert.deepEqual(await refused(undefined, { voice: "nobody" }), ["INVALID_INPUT", false, 0]);
+    assert.deepEqual(await refused(undefined, { text: "Bom dia, gente.", language: "pt-BR" }), ["NOT_FOUND", false, 0], "nothing is asked for; another provider may know Portuguese");
+
+    const read = (text: string, language?: string) => compshareLanguage(text, language);
+    assert.deepEqual([read("Good morning"), read("Good morning", "en-GB"), read("¿Qué tal?"), read("Buenas", "es-MX")], ["EN", "EN", "ES", "ES"]);
+    assert.deepEqual([read("早上好"), read("早上好", "en"), read("東京", "ja"), read("おはよう", "zh-CN"), read("NASA", "ja"), read("صباح الخير")], ["ZH", "ZH", "JA", "JA", "EN", "AR"]);
+    assert.deepEqual([read("Bonjour", "fr"), read("Доброе утро"), read("안녕하세요", "en")], [undefined, undefined, undefined]);
 });
 
 test("mock speech: a WAV as long as the line takes to say, with mock: failures", async () => {

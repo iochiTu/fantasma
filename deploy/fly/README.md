@@ -141,7 +141,7 @@ Features, each off without its key (the API logs which are on when it starts):
 | Secret | Turns on |
 |---|---|
 | `OPENROUTER_API_KEY` | Text models (chat, the Create agent) and prompt moderation. Without it, prompts are only checked by the image and video providers. |
-| `COMPSHARE_H3_API_KEY` | MiniMax H3 video and H3 Image through Compshare (优云智算). The `sk-ml-…` key made with the API button in its video studio; other Compshare keys don't work. |
+| `COMPSHARE_H3_API_KEY` | MiniMax H3 video, H3 Image and IndexTTS 2.5 speech (Chinese, English, Japanese, Spanish and Arabic; no Portuguese) through Compshare (优云智算). The `sk-ml-…` key made with the API button in its video studio; other Compshare keys don't work. |
 | `MINIMAX_API_KEY` | MiniMax H3 video from MiniMax itself (international platform; add `MINIMAX_BASE_URL=https://api.minimaxi.com` for a mainland key). |
 | `BFL_API_KEY` | FLUX.2 images. |
 | `FAL_KEY` | fal.ai, for the models `CATALOG_MODELS` routes to `fal` (no built-in model uses it). |

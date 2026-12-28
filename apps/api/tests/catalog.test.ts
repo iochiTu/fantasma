@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { generationJobResponseSchema, modelListSchema } from "@fantasmai/contracts";
+import { generationJobResponseSchema, modelListSchema, storySpeechModel } from "@fantasmai/contracts";
 import { createMockAdapter, type GenerationTask, type ProviderAdapter } from "@fantasmai/model-gateway";
 import { adaptersFromEnv, createCatalog, modelDefinitionsFromEnv, providerSetupFromEnv, routesFromEnv } from "../src/catalog.ts";
 import { setup } from "./helpers.ts";
@@ -44,11 +44,13 @@ test("settings can reorder or replace a model's routes", () => {
 test("providers come from keys in settings; a provider that can't serve a model's kind doesn't enable it", () => {
     const logs: string[] = [];
     const adapters = adaptersFromEnv({ NODE_ENV: "production", COMPSHARE_H3_API_KEY: "sk-ml-x" }, { log: (line) => logs.push(line) });
-    assert.deepEqual(Object.keys(adapters).sort(), ["compshare", "compshare-image"]);
+    assert.deepEqual(Object.keys(adapters).sort(), ["compshare", "compshare-image", "compshare-speech"]);
     assert.ok(logs.some((line) => line.includes("provider compshare-image: image")));
     const catalog = createCatalog(adapters);
     assert.deepEqual(pick(catalog.get("minimax-h3-image")), { provider: "compshare-image", providerModel: "MiniMax-H3-Image", enabled: true });
     assert.deepEqual(pick(catalog.get("minimax-h3")), { provider: "compshare", providerModel: "MiniMax-H3", enabled: true });
+    assert.deepEqual(pick(catalog.get("indextts-2.5")), { provider: "compshare-speech", providerModel: "indextts2.5", enabled: true });
+    assert.equal(storySpeechModel(catalog.publicEntries())?.id, "indextts-2.5", "stories read with it while MiniMax has no key");
     assert.equal(catalog.get("flux-2-pro")?.enabled, false, "no BFL key, and no mock in production");
 
     const wrongKind = createCatalog({ "compshare-image": video("compshare-image") });
@@ -66,7 +68,9 @@ test("development answers from mocks without keys: images from bfl's, video from
 
     const withVideo = adaptersFromEnv({ COMPSHARE_H3_API_KEY: "sk-ml-x" }, { log: () => {} });
     assert.equal(withVideo.minimax, undefined, "a real video provider replaces the mock");
-    assert.equal(withVideo["minimax-speech"].mode, "mock", "Compshare reads no lines: speech stays a mock");
+    assert.deepEqual([withVideo["compshare-speech"].mode, withVideo["minimax-speech"]], ["live", undefined], "the same key reads lines, so speech needs no mock");
+    const both = createCatalog(adaptersFromEnv({ COMPSHARE_H3_API_KEY: "sk-ml-x", MINIMAX_API_KEY: "m" }, { log: () => {} }));
+    assert.equal(storySpeechModel(both.publicEntries())?.id, "minimax-speech", "MiniMax reads more languages");
     const withMinimax = adaptersFromEnv({ MINIMAX_API_KEY: "m" }, { log: () => {} });
     assert.deepEqual([withMinimax.minimax.mode, withMinimax["minimax-speech"].mode], ["live", "live"], "one MiniMax key serves video and speech");
     assert.equal(adaptersFromEnv({ MOCK_PROVIDERS: "0" }, { log: () => {} }).minimax, undefined);

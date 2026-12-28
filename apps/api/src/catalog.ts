@@ -71,6 +71,16 @@ const MODELS: MediaModel[] = [
         tier: "quality",
         pricing: { unit: "character", creditsPer1k: 15 },
     },
+    {
+        // Reads Chinese, English, Japanese, Spanish and Arabic, but no Portuguese. MiniMax reads the lines when both are set up.
+        id: "indextts-2.5",
+        routes: [{ provider: "compshare-speech", providerModel: "indextts2.5" }],
+        kind: "audio",
+        displayName: "IndexTTS 2.5",
+        capabilities: ["text_to_speech"],
+        tier: "fast",
+        pricing: { unit: "character", creditsPer1k: 15 },
+    },
 ];
 
 /** Which provider and model serve a text model, and its price. Set from the environment (textModelsFromEnv). */

@@ -1,5 +1,6 @@
 import { createBflAdapter } from "./bfl";
 import { createCompshareImageAdapter } from "./compshare-image";
+import { createCompshareSpeechAdapter } from "./compshare-speech";
 import { createFalAdapter } from "./fal";
 import { createMinimaxAdapter } from "./minimax";
 import { createMinimaxSpeechAdapter } from "./minimax-speech";
@@ -63,6 +64,8 @@ export const PROTOCOLS = {
     "compshare-image": ({ provider, apiKey, baseUrl, fetch, options }: ProtocolSettings) => createCompshareImageAdapter({
         provider, apiKey, baseUrl, fetch, maxConcurrent: concurrency(options), resolution: oneOf("resolution", options.resolution, ["1K", "2K", "4K"] as const),
     }),
+    /** Compshare's speech tasks (IndexTTS 2.5). */
+    "compshare-speech": ({ provider, apiKey, baseUrl, fetch, options }: ProtocolSettings) => createCompshareSpeechAdapter({ provider, apiKey, baseUrl, fetch, maxConcurrent: concurrency(options) }),
 } satisfies Record<string, (settings: ProtocolSettings) => ProviderAdapter>;
 
 export type ProtocolName = keyof typeof PROTOCOLS;
@@ -80,9 +83,10 @@ export const PROVIDER_PRESETS: Record<string, { protocol: ProtocolName; keyEnv: 
     minimax: { protocol: "minimax-v2", keyEnv: "MINIMAX_API_KEY", baseUrlEnv: "MINIMAX_BASE_URL" },
     // The same MiniMax key also reads lines aloud (story voice lines).
     "minimax-speech": { protocol: "minimax-speech", keyEnv: "MINIMAX_API_KEY", baseUrlEnv: "MINIMAX_BASE_URL" },
-    // Compshare (优云智算) MiniMax H3: one `sk-ml-` key, made in its video studio, for video and images.
+    // Compshare (优云智算) MiniMax H3: one `sk-ml-` key, made in its video studio, for video, images and speech.
     compshare: { protocol: "minimax-v2", keyEnv: "COMPSHARE_H3_API_KEY", baseUrl: "https://cp.compshare.cn/minimax", options: { audio: "mute_audio" } },
     "compshare-image": { protocol: "compshare-image", keyEnv: "COMPSHARE_H3_API_KEY", baseUrl: "https://cp.compshare.cn" },
+    "compshare-speech": { protocol: "compshare-speech", keyEnv: "COMPSHARE_H3_API_KEY", baseUrl: "https://cp.compshare.cn" },
     // Serve only the models CATALOG_MODELS routes to them (none of the built-in models do).
     fal: { protocol: "fal", keyEnv: "FAL_KEY" },
     "openai-image": { protocol: "openai-image", keyEnv: "OPENAI_API_KEY", baseUrlEnv: "OPENAI_BASE_URL" },
@@ -97,7 +101,7 @@ export type KnownProvider = { name: string; protocol: ProtocolName; baseUrl?: st
 /**
  * Every provider a key would turn on: each preset (whose key is its `keyEnv`), and each `PROVIDER_<NAME>` (whose key is
  * `PROVIDER_<NAME>_API_KEY`), the latter replacing a preset of the same name. Presets may share a key (MiniMax's video and
- * speech, Compshare's video and images).
+ * speech, Compshare's video, images and speech).
  */
 export function knownProviders(env: Record<string, string | undefined>): KnownProvider[] {
     const known = new Map<string, KnownProvider>();
