@@ -9,17 +9,8 @@ exemplos, troque `YOUR_API_HOST` e `YOUR_SITE` pelos endereços mostrados lá, e
 
 ## Configure seu assistente
 
-<Tabs items={['Claude Desktop', 'Claude (web, celular)', 'ChatGPT', 'Codex', 'Claude Code', 'Cursor', 'GPT personalizado', 'API HTTP']}>
-<Tab value="Claude Desktop">
-
-1. <UI k="cloud.agents.connect.desktop.download" plain /> (<UI k="cloud.agents.connect.desktop.downloadAction" />)
-2. <UI k="cloud.agents.connect.desktop.install" plain /> <UI k="cloud.agents.connect.desktop.installHint" plain />
-3. <UI k="cloud.agents.connect.desktop.key" plain />
-
-<UI k="cloud.agents.connect.reaches.desktop" plain />
-
-</Tab>
-<Tab value="Claude (web, celular)">
+<Tabs items={['Claude', 'ChatGPT', 'Codex', 'Claude Code', 'Cursor', 'GPT personalizado', 'API HTTP']}>
+<Tab value="Claude">
 
 1. <UI k="cloud.agents.connect.claude.add" plain />
 
@@ -27,10 +18,24 @@ exemplos, troque `YOUR_API_HOST` e `YOUR_SITE` pelos endereços mostrados lá, e
    https://YOUR_API_HOST/mcp
    ```
 
-2. <UI k="cloud.agents.connect.claude.signIn" plain />
+2. <UI k="cloud.agents.connect.claude.signIn" plain /> <UI k="cloud.agents.connect.claude.everywhere" plain />
 3. <UI k="cloud.agents.connect.claude.skills" plain /> (<UI k="cloud.agents.connect.claude.skillsAction" />)
 
 <UI k="cloud.agents.connect.reaches.online" plain />
+
+**<UI k="cloud.agents.connect.desktop.title" plain />**
+
+<UI k="cloud.agents.connect.reaches.desktop" plain />
+
+<Callout>
+**<UI k="cloud.agents.connect.desktop.warningTitle" plain />**
+
+<UI k="cloud.agents.connect.desktop.warning" plain /> <UI k="cloud.agents.connect.desktop.skip" plain />
+</Callout>
+
+1. <UI k="cloud.agents.connect.desktop.download" plain /> (<UI k="cloud.agents.connect.desktop.downloadAction" />)
+2. <UI k="cloud.agents.connect.desktop.install" plain /> <UI k="cloud.agents.connect.desktop.installHint" plain />
+3. <UI k="cloud.agents.connect.desktop.key" plain />
 
 </Tab>
 <Tab value="ChatGPT">
@@ -144,7 +149,7 @@ você pode pedir. Se ele não encontrar as ferramentas, recarregue ou reinicie o
 
 ## Criar uma chave de API
 
-Você precisa de uma chave para mídia nova com IA no Claude Desktop, para o Cursor, GPTs personalizados e seus próprios
+Você precisa de uma chave para mídia nova com IA na extensão do Claude Desktop, para o Cursor, GPTs personalizados e seus próprios
 programas. Onde você entra no Fantasmai, como no Claude, ChatGPT, Codex e Claude Code, pule esta parte.
 
 <Steps>

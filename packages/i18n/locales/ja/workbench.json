@@ -1579,7 +1579,6 @@
       "cancel": "キャンセル",
       "connect": {
         "title": "どのアシスタントを使っていますか？",
-        "claudeWeb": "Claude（Web・スマホ）",
         "other": "その他",
         "reaches": {
           "desktop": "このパソコンの動画を、無料で、アップロードせずに扱えます。キーがあれば、クレジットを使って新しい AI 画像・クリップ・音声もつくれます。",
@@ -1589,6 +1588,10 @@
         "createKey": "キーを作成",
         "needsNode": "このパソコン用のツールには、Node.js 22 以降と、Chrome または Edge が必要です。",
         "desktop": {
+          "title": "上級者向け：このパソコンのファイルを直接扱う",
+          "warningTitle": "インストール前に Claude が警告を表示します",
+          "warning": "拡張機能がパソコン内のすべてにアクセスできること、開発者が確認されていないことが表示されます。これは、拡張機能をファイルからインストールするときに Claude Desktop が表示するものです。アクセスできるのは事実です。Fantasmai は、指定された動画を開けるように、パソコン上のプログラムとして動きます。ファイルをアップロードするのは、キーを追加し、アカウントが必要な作業を頼んだときだけです。",
+          "skip": "インストールしたくない場合は、ここは飛ばしてください。新しい動画をつくるだけなら、上の手順で十分です。",
           "download": "Claude Desktop 用のファイルをダウンロードします。",
           "downloadAction": "Fantasmai.mcpb をダウンロード",
           "install": "ファイルを開き、「Install」をクリックします。",
@@ -1599,6 +1602,7 @@
           "add": "Claude で Add → Add custom connector を選び、このアドレスを貼り付けます。",
           "open": "Claude のコネクタを開く",
           "signIn": "「Connect」をクリックし、Fantasmai にサインインして承認します。クレジットの上限もそこで設定できます。",
+          "everywhere": "一度追加すれば、同じ Claude アカウントで Web、Claude Desktop、スマホから使えます。",
           "skills": "任意：良い動画のつくり方を Claude に教えるスキルを追加します。ダウンロードしてから、Claude で Add → Upload plugin を選んでください。付属のコネクタは、いま追加したものと同じなので接続不要です。",
           "skillsAction": "スキルをダウンロード",
           "openPlugins": "Claude のプラグインを開く"

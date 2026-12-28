@@ -9,17 +9,8 @@ replace `YOUR_API_HOST` and `YOUR_SITE` with the addresses shown there, and `fm_
 
 ## Set up your assistant
 
-<Tabs items={['Claude Desktop', 'Claude (web, phone)', 'ChatGPT', 'Codex', 'Claude Code', 'Cursor', 'Custom GPT', 'HTTP API']}>
-<Tab value="Claude Desktop">
-
-1. <UI k="cloud.agents.connect.desktop.download" plain /> (<UI k="cloud.agents.connect.desktop.downloadAction" />)
-2. <UI k="cloud.agents.connect.desktop.install" plain /> <UI k="cloud.agents.connect.desktop.installHint" plain />
-3. <UI k="cloud.agents.connect.desktop.key" plain />
-
-<UI k="cloud.agents.connect.reaches.desktop" plain />
-
-</Tab>
-<Tab value="Claude (web, phone)">
+<Tabs items={['Claude', 'ChatGPT', 'Codex', 'Claude Code', 'Cursor', 'Custom GPT', 'HTTP API']}>
+<Tab value="Claude">
 
 1. <UI k="cloud.agents.connect.claude.add" plain />
 
@@ -27,10 +18,24 @@ replace `YOUR_API_HOST` and `YOUR_SITE` with the addresses shown there, and `fm_
    https://YOUR_API_HOST/mcp
    ```
 
-2. <UI k="cloud.agents.connect.claude.signIn" plain />
+2. <UI k="cloud.agents.connect.claude.signIn" plain /> <UI k="cloud.agents.connect.claude.everywhere" plain />
 3. <UI k="cloud.agents.connect.claude.skills" plain /> (<UI k="cloud.agents.connect.claude.skillsAction" />)
 
 <UI k="cloud.agents.connect.reaches.online" plain />
+
+**<UI k="cloud.agents.connect.desktop.title" plain />**
+
+<UI k="cloud.agents.connect.reaches.desktop" plain />
+
+<Callout>
+**<UI k="cloud.agents.connect.desktop.warningTitle" plain />**
+
+<UI k="cloud.agents.connect.desktop.warning" plain /> <UI k="cloud.agents.connect.desktop.skip" plain />
+</Callout>
+
+1. <UI k="cloud.agents.connect.desktop.download" plain /> (<UI k="cloud.agents.connect.desktop.downloadAction" />)
+2. <UI k="cloud.agents.connect.desktop.install" plain /> <UI k="cloud.agents.connect.desktop.installHint" plain />
+3. <UI k="cloud.agents.connect.desktop.key" plain />
 
 </Tab>
 <Tab value="ChatGPT">
@@ -143,7 +148,7 @@ could ask for. If it can't find the tools, reload or restart the assistant after
 
 ## Create an API key
 
-You need a key for new AI media in Claude Desktop, for Cursor, custom GPTs and your own programs. Where you sign in to
+You need a key for new AI media in the extension for Claude Desktop, for Cursor, custom GPTs and your own programs. Where you sign in to
 Fantasmai instead, as in Claude, ChatGPT, Codex and Claude Code, skip this.
 
 <Steps>

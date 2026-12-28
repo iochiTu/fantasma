@@ -8,17 +8,8 @@ description: 用几步设置 Claude、ChatGPT、Codex、Claude Code、Cursor 或
 
 ## 设置你的助手
 
-<Tabs items={['Claude Desktop', 'Claude（网页、手机）', 'ChatGPT', 'Codex', 'Claude Code', 'Cursor', '自定义 GPT', 'HTTP API']}>
-<Tab value="Claude Desktop">
-
-1. <UI k="cloud.agents.connect.desktop.download" plain /> (<UI k="cloud.agents.connect.desktop.downloadAction" />)
-2. <UI k="cloud.agents.connect.desktop.install" plain /> <UI k="cloud.agents.connect.desktop.installHint" plain />
-3. <UI k="cloud.agents.connect.desktop.key" plain />
-
-<UI k="cloud.agents.connect.reaches.desktop" plain />
-
-</Tab>
-<Tab value="Claude（网页、手机）">
+<Tabs items={['Claude', 'ChatGPT', 'Codex', 'Claude Code', 'Cursor', '自定义 GPT', 'HTTP API']}>
+<Tab value="Claude">
 
 1. <UI k="cloud.agents.connect.claude.add" plain />
 
@@ -26,10 +17,24 @@ description: 用几步设置 Claude、ChatGPT、Codex、Claude Code、Cursor 或
    https://YOUR_API_HOST/mcp
    ```
 
-2. <UI k="cloud.agents.connect.claude.signIn" plain />
+2. <UI k="cloud.agents.connect.claude.signIn" plain /> <UI k="cloud.agents.connect.claude.everywhere" plain />
 3. <UI k="cloud.agents.connect.claude.skills" plain /> (<UI k="cloud.agents.connect.claude.skillsAction" />)
 
 <UI k="cloud.agents.connect.reaches.online" plain />
+
+**<UI k="cloud.agents.connect.desktop.title" plain />**
+
+<UI k="cloud.agents.connect.reaches.desktop" plain />
+
+<Callout>
+**<UI k="cloud.agents.connect.desktop.warningTitle" plain />**
+
+<UI k="cloud.agents.connect.desktop.warning" plain /> <UI k="cloud.agents.connect.desktop.skip" plain />
+</Callout>
+
+1. <UI k="cloud.agents.connect.desktop.download" plain /> (<UI k="cloud.agents.connect.desktop.downloadAction" />)
+2. <UI k="cloud.agents.connect.desktop.install" plain /> <UI k="cloud.agents.connect.desktop.installHint" plain />
+3. <UI k="cloud.agents.connect.desktop.key" plain />
 
 </Tab>
 <Tab value="ChatGPT">
@@ -141,7 +146,7 @@ curl "https://YOUR_API_HOST/v1/generations/JOB_ID?wait=50" -H "Authorization: Be
 
 ## 创建 API 密钥
 
-在 Claude Desktop 中生成新的 AI 内容，以及使用 Cursor、自定义 GPT 和你自己的程序时需要密钥。像 Claude、ChatGPT、Codex 和
+在 Claude Desktop 的扩展中生成新的 AI 内容，以及使用 Cursor、自定义 GPT 和你自己的程序时需要密钥。像 Claude、ChatGPT、Codex 和
 Claude Code 这样直接登录 Fantasmai 的方式不需要，可以跳过这一步。
 
 <Steps>

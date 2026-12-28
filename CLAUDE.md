@@ -349,7 +349,8 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `Idempotency-Key`, `GET /v1/generations/:id?wait=50` long-polls, and `POST /v1/assets` also takes JSON `{url}` (public
   addresses only, `remote.ts`) or `{data}` (base64). The platform only makes media; agents post to social networks themselves.
   `apps/web/src/cloud/agent-setup.tsx` (in Agents & API) asks "Which assistant do you use?" and shows one path for each, ending with a question that costs nothing; what people paste comes from
-  `agent-setup-commands.ts` (pure, tested). Buttons in other companies' apps are named in English, as those apps show them; check their docs before changing a step. The example sentences under it
+  `agent-setup-commands.ts` (pure, tested). Claude opens first, with the online connector; `Fantasmai.mcpb` stays under Advanced there with its warning explained, since Claude Desktop
+  warns before installing any extension from a file. Buttons in other companies' apps are named in English, as those apps show them; check their docs before changing a step. The example sentences under it
   (`cloud.agents.promptPresets`) are plain requests, the same in the tutorial.
   `agent-plugins/fantasmai/` is one plugin for Claude, Codex and ChatGPT: `plugin.json` (the only manifest written by hand; its version is everyone's) and eight skills with examples. `pnpm agents:skills` writes
   `skills/fantasmai/references/tools.md` from the real tools; `apps/agent-evals/tests/skills.test.ts` checks that every tool, input and example call in the skills is valid, so run both after changing a tool.

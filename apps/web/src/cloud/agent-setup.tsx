@@ -1,5 +1,5 @@
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
-import { Check, Copy, Download, ExternalLink, KeyRound, Laptop, MessageCircleQuestion } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, KeyRound, Laptop, MessageCircleQuestion, ShieldAlert } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { DESKTOP_FILE, LOCAL_AGENT_FILE, PLUGIN_FILE, agentCommands, pluginBringsLocal } from "./agent-setup-commands";
@@ -8,14 +8,16 @@ import { cloudConfig } from "./config";
 
 /**
  * "Which assistant do you use?": one path for each, in as few steps as it takes, ending with a question that costs nothing.
+ * Claude starts with the online connector, which installs nothing. The file for Claude Desktop is under Advanced, because Claude Desktop
+ * warns before installing it (full access, developer not verified) and nothing in the file can change that.
  * The names of menus and buttons in other companies' apps are given as those apps show them in English.
  */
 
-const ASSISTANTS = ["claude-desktop", "claude", "chatgpt", "codex", "claude-code", "cursor", "other"] as const;
+const ASSISTANTS = ["claude", "chatgpt", "codex", "claude-code", "cursor", "other"] as const;
 type Assistant = (typeof ASSISTANTS)[number];
-const NAMES: Partial<Record<Assistant, string>> = { "claude-desktop": "Claude Desktop", chatgpt: "ChatGPT", codex: "Codex", "claude-code": "Claude Code", cursor: "Cursor" };
+const NAMES: Partial<Record<Assistant, string>> = { claude: "Claude", chatgpt: "ChatGPT", codex: "Codex", "claude-code": "Claude Code", cursor: "Cursor" };
 /** What it can work with: videos on this computer, new media online, or both. */
-const REACHES = { "claude-desktop": "desktop", claude: "online", chatgpt: "online", codex: "both", "claude-code": "both", cursor: "both", other: "both" } as const satisfies Record<Assistant, string>;
+const REACHES = { claude: "online", chatgpt: "online", codex: "both", "claude-code": "both", cursor: "both", other: "both" } as const satisfies Record<Assistant, string>;
 
 export function CopyButton({ value, label, variant = "outline" }: { value: string; label: string; variant?: "outline" | "default" }) {
     const { t } = useTranslation(["workbench"]);
@@ -75,16 +77,17 @@ function More({ title, children }: { title: string; children: ReactNode }) {
  */
 export function AgentSetup({ secret, keyForm }: { secret?: string; keyForm: (name: string) => ReactNode }) {
     const { t } = useTranslation(["workbench"]);
-    const [assistant, setAssistant] = useState<Assistant>(() => (window.innerWidth < 640 ? "claude" : "claude-desktop"));
+    const [assistant, setAssistant] = useState<Assistant>("claude");
     const [creating, setCreating] = useState(false);
     const place = { apiUrl: cloudConfig().apiUrl, webUrl: import.meta.env.VITE_WEB_URL as string | undefined, pluginRepo: import.meta.env.VITE_AGENT_PLUGIN_REPO as string | undefined, secret };
     const commands = agentCommands(place);
-    const name = (id: Assistant) => NAMES[id] ?? t(id === "claude" ? "cloud.agents.connect.claudeWeb" : "cloud.agents.connect.other");
+    const name = (id: Assistant) => NAMES[id] ?? t("cloud.agents.connect.other");
 
-    const key = <>
-        {creating || secret ? keyForm(name(assistant))
+    const keyFor = (app: string) => <>
+        {creating || secret ? keyForm(app)
             : <Button type="button" size="sm" variant="outline" className="self-start" onClick={() => setCreating(true)}><KeyRound aria-hidden />{t("cloud.agents.connect.createKey")}</Button>}
     </>;
+    const key = keyFor(name(assistant));
     const thisComputer = (code: string, label: string, after?: ReactNode) => <More title={t("cloud.agents.connect.local.title")}>
         <Hint>{t("cloud.agents.connect.local.intro")}</Hint>
         <Hint>{t("cloud.agents.connect.local.download")}</Hint>
@@ -94,18 +97,13 @@ export function AgentSetup({ secret, keyForm }: { secret?: string; keyForm: (nam
     </More>;
 
     const steps: Record<Assistant, ReactNode> = {
-        "claude-desktop": <>
-            <Step><Text>{t("cloud.agents.connect.desktop.download")}</Text><DownloadButton main file={DESKTOP_FILE} label={t("cloud.agents.connect.desktop.downloadAction")} /></Step>
-            <Step><Text>{t("cloud.agents.connect.desktop.install")}</Text><Hint>{t("cloud.agents.connect.desktop.installHint")}</Hint></Step>
-            <Step><Text>{t("cloud.agents.connect.desktop.key")}</Text>{key}</Step>
-        </>,
         claude: <>
             <Step>
                 <Text>{t("cloud.agents.connect.claude.add")}</Text>
                 <Snippet code={commands.mcpUrl} label="MCP" />
                 <OpenButton href="https://claude.ai/customize/connectors" label={t("cloud.agents.connect.claude.open")} />
             </Step>
-            <Step><Text>{t("cloud.agents.connect.claude.signIn")}</Text></Step>
+            <Step><Text>{t("cloud.agents.connect.claude.signIn")}</Text><Hint>{t("cloud.agents.connect.claude.everywhere")}</Hint></Step>
             <Step>
                 <Text>{t("cloud.agents.connect.claude.skills")}</Text>
                 <div className="flex flex-wrap gap-2">
@@ -185,5 +183,21 @@ export function AgentSetup({ secret, keyForm }: { secret?: string; keyForm: (nam
                 </div>
             </Step>
         </ol>
+        {assistant === "claude" ? <More title={t("cloud.agents.connect.desktop.title")}>
+            <Hint>{t("cloud.agents.connect.reaches.desktop")}</Hint>
+            <div role="note" className="flex items-start gap-2 rounded-md border border-border bg-muted px-3 py-2">
+                <ShieldAlert className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <div className="flex flex-col gap-1 text-xs leading-relaxed">
+                    <p className="font-medium">{t("cloud.agents.connect.desktop.warningTitle")}</p>
+                    <p>{t("cloud.agents.connect.desktop.warning")}</p>
+                    <p>{t("cloud.agents.connect.desktop.skip")}</p>
+                </div>
+            </div>
+            <ol className="flex flex-col gap-4 pt-1 [counter-reset:step]">
+                <Step><Text>{t("cloud.agents.connect.desktop.download")}</Text><DownloadButton file={DESKTOP_FILE} label={t("cloud.agents.connect.desktop.downloadAction")} /></Step>
+                <Step><Text>{t("cloud.agents.connect.desktop.install")}</Text><Hint>{t("cloud.agents.connect.desktop.installHint")}</Hint></Step>
+                <Step><Text>{t("cloud.agents.connect.desktop.key")}</Text>{keyFor("Claude Desktop")}</Step>
+            </ol>
+        </More> : null}
     </section>;
 }

@@ -30,7 +30,7 @@ function agentFiles(): Plugin {
     const guide = async () => {
         const { agentGuide } = await tsImport("@fantasmai/contracts", import.meta.url) as typeof import("@fantasmai/contracts");
         const api = env.VITE_API_URL;
-        const connect = `# Connect\n- Claude Desktop: open /Fantasmai.mcpb from this site.\n- On the user's computer, in other assistants: save /fantasmai-local.mjs from this site and add it as an MCP server run with Node.js (\`node fantasmai-local.mjs\`).\n- Hosted MCP server: ${api ? `${api.replace(/\/$/, "")}/mcp` : "the address is in the app"} (sign in, or an API key).\n- Both are explained in the app: account menu, Agents & API.`;
+        const connect = `# Connect\n- Hosted MCP server, nothing to install: ${api ? `${api.replace(/\/$/, "")}/mcp` : "the address is in the app"} (sign in, or an API key).\n- On the user's computer, in Claude Desktop (optional; it warns before installing an extension from a file): open /Fantasmai.mcpb from this site.\n- On the user's computer, in other assistants: save /fantasmai-local.mjs from this site and add it as an MCP server run with Node.js (\`node fantasmai-local.mjs\`).\n- All are explained in the app: account menu, Agents & API.`;
         return `${agentGuide("all", "both")}\n\n${connect}\n`;
     };
     return {

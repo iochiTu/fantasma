@@ -10,17 +10,8 @@ por tu clave.
 
 ## Configura tu asistente
 
-<Tabs items={['Claude Desktop', 'Claude (web, teléfono)', 'ChatGPT', 'Codex', 'Claude Code', 'Cursor', 'GPT personalizado', 'API HTTP']}>
-<Tab value="Claude Desktop">
-
-1. <UI k="cloud.agents.connect.desktop.download" plain /> (<UI k="cloud.agents.connect.desktop.downloadAction" />)
-2. <UI k="cloud.agents.connect.desktop.install" plain /> <UI k="cloud.agents.connect.desktop.installHint" plain />
-3. <UI k="cloud.agents.connect.desktop.key" plain />
-
-<UI k="cloud.agents.connect.reaches.desktop" plain />
-
-</Tab>
-<Tab value="Claude (web, teléfono)">
+<Tabs items={['Claude', 'ChatGPT', 'Codex', 'Claude Code', 'Cursor', 'GPT personalizado', 'API HTTP']}>
+<Tab value="Claude">
 
 1. <UI k="cloud.agents.connect.claude.add" plain />
 
@@ -28,10 +19,24 @@ por tu clave.
    https://YOUR_API_HOST/mcp
    ```
 
-2. <UI k="cloud.agents.connect.claude.signIn" plain />
+2. <UI k="cloud.agents.connect.claude.signIn" plain /> <UI k="cloud.agents.connect.claude.everywhere" plain />
 3. <UI k="cloud.agents.connect.claude.skills" plain /> (<UI k="cloud.agents.connect.claude.skillsAction" />)
 
 <UI k="cloud.agents.connect.reaches.online" plain />
+
+**<UI k="cloud.agents.connect.desktop.title" plain />**
+
+<UI k="cloud.agents.connect.reaches.desktop" plain />
+
+<Callout>
+**<UI k="cloud.agents.connect.desktop.warningTitle" plain />**
+
+<UI k="cloud.agents.connect.desktop.warning" plain /> <UI k="cloud.agents.connect.desktop.skip" plain />
+</Callout>
+
+1. <UI k="cloud.agents.connect.desktop.download" plain /> (<UI k="cloud.agents.connect.desktop.downloadAction" />)
+2. <UI k="cloud.agents.connect.desktop.install" plain /> <UI k="cloud.agents.connect.desktop.installHint" plain />
+3. <UI k="cloud.agents.connect.desktop.key" plain />
 
 </Tab>
 <Tab value="ChatGPT">
@@ -145,7 +150,7 @@ que podrías pedirle. Si no encuentra las herramientas, recarga o reinicia el as
 
 ## Crear una clave de API
 
-Necesitas una clave para el contenido nuevo con IA en Claude Desktop, para Cursor, los GPT personalizados y tus propios
+Necesitas una clave para el contenido nuevo con IA en la extensión de Claude Desktop, para Cursor, los GPT personalizados y tus propios
 programas. Donde inicias sesión en Fantasmai, como en Claude, ChatGPT, Codex y Claude Code, sáltate este paso.
 
 <Steps>

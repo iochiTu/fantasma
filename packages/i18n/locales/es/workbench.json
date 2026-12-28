@@ -1617,7 +1617,6 @@
       "cancel": "Cancelar",
       "connect": {
         "title": "¿Qué asistente usas?",
-        "claudeWeb": "Claude (web, teléfono)",
         "other": "Otro",
         "reaches": {
           "desktop": "Trabaja con los videos de este equipo, gratis y sin subirlos. Con una clave también crea imágenes, clips y voces nuevas con IA usando tus créditos.",
@@ -1627,6 +1626,10 @@
         "createKey": "Crear una clave",
         "needsNode": "Las herramientas para este equipo necesitan Node.js 22 o posterior, y Chrome o Edge.",
         "desktop": {
+          "title": "Avanzado: trabajar directamente con los archivos de este equipo",
+          "warningTitle": "Claude muestra una advertencia antes de instalarla",
+          "warning": "Dice que la extensión tendrá acceso a todo lo que hay en tu equipo y que el desarrollador no está verificado. Claude Desktop lo muestra al instalar una extensión desde un archivo. El acceso es real: Fantasmai funciona como un programa en tu equipo para poder abrir los videos que le indiques. Solo sube archivos si añades una clave y pides algo que necesite tu cuenta.",
+          "skip": "Si prefieres no instalarla, sáltate esta parte. Los pasos de arriba bastan para crear videos nuevos.",
           "download": "Descarga el archivo para Claude Desktop.",
           "downloadAction": "Descargar Fantasmai.mcpb",
           "install": "Ábrelo y haz clic en Install.",
@@ -1637,6 +1640,7 @@
           "add": "En Claude, elige Add → Add custom connector y pega esta dirección:",
           "open": "Abrir los conectores de Claude",
           "signIn": "Haz clic en Connect, inicia sesión en Fantasmai y aprueba el acceso. Allí puedes poner un límite de créditos.",
+          "everywhere": "Una vez añadido, funciona con la misma cuenta de Claude en la web, en Claude Desktop y en tu teléfono.",
           "skills": "Opcional: añade las skills, que enseñan a Claude a hacer buenos videos. Descárgalas y luego elige Add → Upload plugin en Claude. El conector que traen es el que acabas de añadir: sáltatelo.",
           "skillsAction": "Descargar las skills",
           "openPlugins": "Abrir los plugins de Claude"

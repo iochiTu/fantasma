@@ -1617,7 +1617,6 @@
       "cancel": "Cancel",
       "connect": {
         "title": "Which assistant do you use?",
-        "claudeWeb": "Claude (web, phone)",
         "other": "Another one",
         "reaches": {
           "desktop": "Works with the videos on this computer, free and without uploading them. With a key it also makes new AI pictures, clips and voices with your credits.",
@@ -1627,6 +1626,10 @@
         "createKey": "Create a key",
         "needsNode": "The tools for this computer need Node.js 22 or newer, and Chrome or Edge.",
         "desktop": {
+          "title": "Advanced: work directly with the files on this computer",
+          "warningTitle": "Claude shows a warning before you install it",
+          "warning": "It says the extension gets access to everything on your computer, and that the developer hasn't been verified. Claude Desktop shows this when you install an extension from a file. The access is real: Fantasmai runs as a program on your computer, so that it can open the videos you point it to. It uploads files only if you add a key and ask for something that needs your account.",
+          "skip": "If you'd rather not install it, skip this. The steps above are enough to make new videos.",
           "download": "Download the file for Claude Desktop.",
           "downloadAction": "Download Fantasmai.mcpb",
           "install": "Open it and click Install.",
@@ -1637,6 +1640,7 @@
           "add": "In Claude, choose Add → Add custom connector and paste this address:",
           "open": "Open Claude's connectors",
           "signIn": "Click Connect, sign in to Fantasmai and approve. You can set a credit limit there.",
+          "everywhere": "Once added, it works with the same Claude account on the web, in Claude Desktop and on your phone.",
           "skills": "Optional: add the skills, which teach Claude how to make good videos. Download them, then choose Add → Upload plugin in Claude. The connector they bring is the one you just added, so skip it.",
           "skillsAction": "Download the skills",
           "openPlugins": "Open Claude's plugins"

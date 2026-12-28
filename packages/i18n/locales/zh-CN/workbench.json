@@ -1579,7 +1579,6 @@
       "cancel": "取消",
       "connect": {
         "title": "你用哪个助手？",
-        "claudeWeb": "Claude（网页、手机）",
         "other": "其他",
         "reaches": {
           "desktop": "可以免费处理这台电脑上的视频，不会上传。有了密钥，还能用你的积分生成新的 AI 图片、片段和配音。",
@@ -1589,6 +1588,10 @@
         "createKey": "创建密钥",
         "needsNode": "在这台电脑上使用的工具需要 Node.js 22 或更高版本，以及 Chrome 或 Edge。",
         "desktop": {
+          "title": "高级：直接处理这台电脑上的文件",
+          "warningTitle": "安装前 Claude 会显示警告",
+          "warning": "它会说明：扩展可以访问你电脑上的所有内容，而且开发者未经验证。从文件安装扩展时，Claude Desktop 会显示这段提示。这种访问权限是真实的：Fantasmai 作为程序在你的电脑上运行，这样才能打开你指定的视频。只有在你添加了密钥，并要求做需要账号的事情时，它才会上传文件。",
+          "skip": "如果不想安装，可以跳过这一部分。只制作新视频的话，上面的步骤就够了。",
           "download": "下载 Claude Desktop 专用文件。",
           "downloadAction": "下载 Fantasmai.mcpb",
           "install": "打开它，点击 Install。",
@@ -1599,6 +1602,7 @@
           "add": "在 Claude 中选择 Add → Add custom connector，粘贴这个地址：",
           "open": "打开 Claude 的连接器",
           "signIn": "点击 Connect，登录 Fantasmai 并批准。你可以在那里设置积分上限。",
+          "everywhere": "添加一次后，用同一个 Claude 账号就能在网页、Claude Desktop 和手机上使用。",
           "skills": "可选：添加技能，教 Claude 怎样做出好视频。先下载，然后在 Claude 中选择 Add → Upload plugin。它附带的连接器就是你刚添加的那个，可以跳过。",
           "skillsAction": "下载技能",
           "openPlugins": "打开 Claude 的插件"
