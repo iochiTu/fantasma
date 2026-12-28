@@ -24,6 +24,7 @@ import { PushService, expoPushSender, type PushSender } from "./push";
 import { fetchPublicUrl, openPublicUrl, type RemoteFetcher, type RemoteOpener } from "./remote";
 import type { Renderer } from "./render";
 import { ShortBatchService, ShortService } from "./shorts";
+import { FormatService } from "./formats";
 import { ProductionService } from "./productions";
 import { StoryEdits } from "./story-edits";
 import { StoryService } from "./stories";
@@ -64,7 +65,7 @@ export type Services = {
     /** Agents' changes to stories. */
     storyEdits: StoryEdits;
     /** Videos made from start to finish for an assistant. */
-    productions: ProductionService;
+    productions: ProductionService; formats: FormatService;
     account: AccountService;
     /** Posting to the user's own TikTok and YouTube accounts. */
     social: SocialPosting;
@@ -148,17 +149,18 @@ export function createServices({ config, database, adapters, providers, chat, te
     const push = new PushService({ store, sender: pushSender, log });
     const deviceJobs = new DeviceRenderJobs({ store, events, now, log, wake: () => runner.wake() });
     const runner: JobRunner = new JobRunner({ moderator, store, catalog, blobs, events, config, now, renderer, fetch, log, push, devices: deviceJobs });
+    const formats = new FormatService({ database, store, blobs, renderer, moderator, now, log });
     const jobs = new JobService({ store, catalog, blobs, events, config, now, renderer, moderator, wake: () => runner.wake(), devices: deviceJobs });
     const text = new TextService({ store, catalog, config, log, now });
     const shorts = new ShortService({ catalog, text, moderator });
-    const stories = new StoryService({ store, catalog, text, moderator, jobs, push, log });
+    const stories = new StoryService({ store, catalog, text, moderator, jobs, push, log, formats });
     const shortBatches = new ShortBatchService({ store, catalog, jobs, startAttempts: config.shortClipStartAttempts, push, log });
     const billing = new BillingService({ store, payments, packs, config, now, log });
     const iap = new StoreBillingService({ store, config: storeBilling, packs, now, log });
     const storageBilling = new StorageBilling({ store, now, config, log });
-    const assets = new AssetService({ moderator, store, blobs, cleanup, storage: storageBilling, fetchRemote, renderer, config, now, log });
+    const assets = new AssetService({ moderator, store, blobs, cleanup, storage: storageBilling, fetchRemote, renderer, config, now, log, formats });
     const storyEdits = new StoryEdits({ stories, catalog });
-    const productions = new ProductionService({ database, store, catalog, stories, edits: storyEdits, jobs, assets, push, now, log });
+    const productions = new ProductionService({ database, store, catalog, stories, edits: storyEdits, jobs, assets, formats, push, now, log });
     runner.setBatchAdvancer(async () => {
         await Promise.all([stories.advanceBatches(), shortBatches.advanceBatches(), productions.advanceAll()]);
     });
@@ -166,5 +168,5 @@ export function createServices({ config, database, adapters, providers, chat, te
     const social = new SocialPosting({ database, adapters: socialAdapters(config, fetch, now), secret: config.providerKeysSecret, now, log });
     const account = new AccountService({ store, cleanup, jobs, social, identities, log });
     const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
-    return { config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, storyEdits, productions, billing, storeBilling: iap, assets, deviceRenders, renderer, account, social, push, auth, now };
+    return { config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, storyEdits, productions, formats, billing, storeBilling: iap, assets, deviceRenders, renderer, account, social, push, auth, now };
 }

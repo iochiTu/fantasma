@@ -700,7 +700,7 @@ export class Store {
                 UNION SELECT thumbnail_key AS storage_key FROM assets WHERE user_id = $1 AND thumbnail_key IS NOT NULL
                 UNION SELECT storage_key FROM sync_objects WHERE user_id = $1`, userId);
             await this.run(tx, "DELETE FROM job_tasks WHERE job_id IN (SELECT id FROM jobs WHERE user_id = $1)", userId);
-            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "render_devices", "story_batches", "short_batches", "productions", "stories", "text_requests", "storage_meters", "social_accounts"]) {
+            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "render_devices", "story_batches", "short_batches", "productions", "stories", "text_requests", "storage_meters", "social_accounts", "video_formats"]) {
                 await this.run(tx, `DELETE FROM ${table} WHERE user_id = $1`, userId);
             }
             await this.run(tx, "DELETE FROM purchases WHERE user_id = $1 AND status NOT IN ('paid', 'refunded')", userId);

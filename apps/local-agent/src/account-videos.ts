@@ -37,6 +37,8 @@ export type AccountVideosDeps = {
     library: Library; jobs: LocalJobs; cloud: Cloud;
     /** Starts the render of an account's story here. */
     renderStory(input: JoinRequest): Promise<{ job: LocalJob; details: Args }>;
+    /** What was studied on this computer: someone else's pictures aren't sent, nor their video used, and formats saved here can be used there. */
+    originals?: { isOthers(item: LocalMedia): Promise<boolean>; refusePictures(items: LocalMedia[]): Promise<void>; formatInAccount(id: string): Promise<string> };
     /** Aborted when this app is closed: what it was joining waits for the next time. */
     ended?: AbortSignal;
     /** Shorter in tests. */
@@ -47,7 +49,7 @@ const LOCAL_ID = /^m_[0-9a-f]+$/;
 /** A lock older than this belongs to an app that is gone. */
 const LOCK_MS = 3 * 60_000;
 /** Set by this app alone, so assistants don't see them here. */
-const HIDDEN = new Set(["joiningOnComputer", "joinedOnComputerSec", "videoOnComputer"]);
+const HIDDEN = new Set(["joiningOnComputer", "joinedOnComputerSec", "videoOnComputer", "study"]);
 /** Pictures AI works from, and music, have to be in the account. */
 const SENT = new Set(["pictureAssetId", "refAssetIds", "music"]);
 
@@ -58,7 +60,7 @@ const HERE: Record<string, string> = {
     change_video: " Files on this computer (m_… ids) can be used as in plan_video.",
 };
 
-const without = (schema: unknown): unknown => {
+export const without = (schema: unknown): unknown => {
     if (Array.isArray(schema)) return schema.map(without);
     if (!schema || typeof schema !== "object") return schema;
     return Object.fromEntries(Object.entries(schema).map(([key, value]) => [key, key === "properties" && value && typeof value === "object"
@@ -159,7 +161,8 @@ export class AccountVideos {
             given.push({ shot: number, own: taken.own });
             return taken.shot;
         })) })));
-        const { value, uploaded } = await this.send({ ...args, ...(script ? { script: { ...script, ...(script.scenes ? { scenes } : {}) } } : {}) });
+        const { originals } = this.deps, format = String(args.formatId ?? ""), formatId = originals && format.startsWith("f_") ? { formatId: await originals.formatInAccount(format) } : {};
+        const { value, uploaded } = await this.send({ ...args, ...formatId, ...(script ? { script: { ...script, ...(script.scenes ? { scenes } : {}) } } : {}) });
         const { result, answer } = await this.hosted("plan_video", value);
         if (!answer.video) return result;
         const own = ownAfter({ given, shots: answer.script ?? [] });
@@ -253,6 +256,7 @@ export class AccountVideos {
         const item = await this.deps.library.get(shot.videoAssetId), { videoAssetId: _file, startSec, endSec, ...rest } = shot;
         if (item.kind === "image") throw new UserError(`"${item.name}" is a picture: give it as pictureAssetId.`);
         if (item.kind !== "video" || !item.usable || !item.durationSec) throw new UserError(`"${item.name}" isn't a video this computer can read.`);
+        if (await this.deps.originals?.isOthers(item)) throw new UserError(`"${item.name}" was studied as someone else's video, so it can't play in a new one. Have the shot made instead, or use the user's own files. If the video is the user's, call study_video with it and whose "mine".`);
         const from = startSec ?? 0, to = Math.min(endSec ?? item.durationSec, item.durationSec);
         if (to - from < 0.5) throw new UserError(`"${item.name}" is ${item.durationSec} s long: choose a part inside it with startSec and endSec.`);
         return {
@@ -263,7 +267,13 @@ export class AccountVideos {
 
     /** Replaces the photos and sounds of this computer that the account needs by their copies there. */
     private async send(args: Args): Promise<{ value: Args; uploaded: string[] }> {
-        const uploaded: string[] = [];
+        const uploaded: string[] = [], ids = new Set<string>();
+        const look = (value: unknown, sent: boolean): void => {
+            if (typeof value === "string") { if (sent && LOCAL_ID.test(value)) ids.add(value); }
+            else if (value && typeof value === "object") for (const [key, item] of Object.entries(value)) look(item, Array.isArray(value) ? sent : SENT.has(key));
+        };
+        look(args, false);
+        if (ids.size) await this.deps.originals?.refusePictures(await Promise.all([...ids].map((id) => this.deps.library.get(id))));
         const walk = async (value: unknown, sent: boolean): Promise<unknown> => {
             if (typeof value === "string") return sent && LOCAL_ID.test(value) ? this.upload(await this.deps.library.get(value), uploaded) : value;
             if (Array.isArray(value)) { const list: unknown[] = []; for (const item of value) list.push(await walk(item, sent)); return list; }

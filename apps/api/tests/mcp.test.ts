@@ -290,7 +290,7 @@ test("get_topics gives what staff published, and prompts are ready to use", asyn
 test("prompts and the guide name only tools that exist where they are used", async () => {
     const { client } = await agent();
     const tools = new Set((await client.listTools()).tools.map((tool) => tool.name));
-    const words = (text: string) => [...text.matchAll(/\b(?:get|list|make|render|update|save|draft|use|upload|add|view|generate|create|cancel|delete|estimate|transcribe|read|find|download|preview|remove)_[a-z_]+\b/g)].map((match) => match[0]);
+    const words = (text: string) => [...text.matchAll(/\b(?:get|list|make|render|update|save|draft|use|upload|add|view|generate|create|cancel|delete|estimate|transcribe|read|find|download|preview|remove|study)_[a-z_]+\b/g)].map((match) => match[0]);
     // Words in the guide with the same shape that aren't tools.
     const values = new Set(["add_or_change"]);
     // A tool of the local agent may be named where the guide says that is what it takes.

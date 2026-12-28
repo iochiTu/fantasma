@@ -21,6 +21,8 @@ export interface Moderator {
     /** Classifies JPEG stills taken in order across one video (a generated clip or a finished render), in one request; blocked like checkMedia. */
     checkFrames?(userId: string, frames: Uint8Array[], apiKeyId?: string): Promise<void>;
     checkPrompt(prompt: string, userId?: string, apiKeyId?: string): Promise<{ allowed: boolean }>;
+    /** Whether a script that follows someone else's video also takes a real person, a known character, a song or a logo; `what` names it. */
+    checkCopying?(script: string, userId?: string, apiKeyId?: string): Promise<{ allowed: boolean; what?: string }>;
 }
 
 /** Stand-in until prompt moderation lands (PLAN.md §9, Phase 1). Providers still moderate on their side. */

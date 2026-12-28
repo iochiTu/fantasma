@@ -989,6 +989,9 @@ importers:
 
   packages/transcribe:
     dependencies:
+      '@fantasmai/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@fantasmai/story-render':
         specifier: workspace:*
         version: link:../story-render

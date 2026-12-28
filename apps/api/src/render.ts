@@ -1,9 +1,9 @@
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
-    AI_GENERATED_TAG, LOUDNESS_LUFS, RENDER_FPS, STILL_ZOOM, TRUE_PEAK_DB, captionWordSpans, clipSoundOn, defaultHighlightColor, loudnessGainDb, nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize,
+    AI_GENERATED_TAG, CutFinder, LOUDNESS_LUFS, MAX_PICTURE_MARKS, RENDER_FPS, SMALL_FRAME, STILL_ZOOM, TRUE_PEAK_DB, captionWordSpans, clipSoundOn, defaultHighlightColor, loudnessGainDb, nearestAspectRatio, renderAssetIds, renderClipSeconds, renderSize,
     renderTimeline, type CaptionCue, type CaptionPosition, type CaptionSize, type CaptionStyle, type FrameMode, type RenderRequest, type StillMotion,
 } from "@fantasmai/contracts";
 import { CONTENT_TYPE_EXTENSIONS } from "./blobs";
@@ -50,6 +50,12 @@ export interface Renderer {
      * the end give no still.
      */
     sampleFrames?(bytes: Uint8Array, contentType: string, times: number[], signal: AbortSignal): Promise<Uint8Array[]>;
+    /** When each shot of a video begins, and marks to know its pictures by (contracts cuts.ts). Null when it can't be read. */
+    findCuts?(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<{ durationSec: number; width: number; height: number; cuts: number[]; marks: string[] } | null>;
+    /** Small stills of a video, `columns` beside each other, in one JPEG `width` pixels wide. Null when there are none. */
+    stillSheet?(bytes: Uint8Array, contentType: string, sheet: { times: number[]; columns: number; width: number }, signal: AbortSignal): Promise<Uint8Array | null>;
+    /** A picture as small as frames are compared (SMALL_FRAME, RGB). Null when it can't be read. */
+    smallPicture?(bytes: Uint8Array, contentType: string, signal: AbortSignal): Promise<Uint8Array | null>;
     /**
      * Reads a video already on this server's disk (a phone's upload, never read whole into memory): its length and
      * size, JPEG stills at the seconds `times` picks for that length (as sampleFrames) and a WebP poster (as
@@ -233,6 +239,11 @@ export function sampleFrameArgs(input: string, seconds: number, output: string):
         "-vf", `scale='min(${size},iw)':'min(${size},ih)':force_original_aspect_ratio=decrease`, "-update", "1", "-q:v", "4", output,
     ];
 }
+
+const SMALL_PICTURES = `scale=${SMALL_FRAME.width}:${SMALL_FRAME.height}:flags=area`;
+const SMALL_BYTES = SMALL_FRAME.width * SMALL_FRAME.height * 3;
+/** Often enough to place a cut within a twentieth of a second. */
+const CUT_FPS = 25;
 
 /** Reads loudnorm's measurement (print_format=json) from FFmpeg's error output. */
 export function parseLoudness(stderr: string): { integrated: number; truePeak: number } | null {
@@ -473,12 +484,12 @@ const MAX_INPUT_PIXELS = 64_000_000;
 const MAX_POSTERS = 2;
 
 /** Runs a tool in `cwd`, its inputs limited to local files of a sane size (safeInputs); rejects with the end of its error output. Aborting kills it. */
-function run(command: string, args: string[], { cwd, signal, stdout = false, stderr = false }: { cwd: string; signal: AbortSignal; stdout?: boolean; stderr?: boolean }): Promise<string> {
+function run(command: string, args: string[], { cwd, signal, stdout = false, stderr = false, onData }: { cwd: string; signal: AbortSignal; stdout?: boolean; stderr?: boolean; /** Gets what it writes to stdout as it comes. */ onData?: (chunk: Buffer) => void }): Promise<string> {
     return new Promise((resolve, reject) => {
         if (signal.aborted) return reject(new RenderError("aborted"));
-        const child = spawn(command, safeInputs(args), { cwd, stdio: ["ignore", stdout ? "pipe" : "ignore", "pipe"] });
+        const child = spawn(command, safeInputs(args), { cwd, stdio: ["ignore", stdout || onData ? "pipe" : "ignore", "pipe"] });
         let out = "", err = "";
-        child.stdout?.on("data", (chunk: Buffer) => { out += chunk.toString(); });
+        child.stdout?.on("data", onData ?? ((chunk: Buffer) => { out += chunk.toString(); }));
         child.stderr!.on("data", (chunk: Buffer) => { err = (err + chunk.toString()).slice(-4000); });
         const abort = () => child.kill("SIGKILL");
         signal.addEventListener("abort", abort, { once: true });
@@ -591,6 +602,58 @@ export class FfmpegRenderer implements Renderer {
         } finally {
             await rm(dir, { recursive: true, force: true });
         }
+    }
+
+    /** Writes the file to a folder of its own and works on it there. */
+    private async onDisk<T>(bytes: Uint8Array, contentType: string, work: (file: string, dir: string) => Promise<T>): Promise<T> {
+        const dir = await mkdtemp(path.join(this.tmpDir, "fantasmai-study-"));
+        try {
+            const file = `in.${CONTENT_TYPE_EXTENSIONS[contentType] ?? "bin"}`;
+            await writeFile(path.join(dir, file), bytes);
+            return await work(file, dir);
+        } finally {
+            await rm(dir, { recursive: true, force: true });
+        }
+    }
+
+    findCuts(bytes: Uint8Array, contentType: string, signal: AbortSignal) {
+        return this.onDisk(bytes, contentType, async (file, dir) => {
+            const probe = await this.probe(file, dir, signal).catch((error: unknown) => { if (signal.aborted) throw error; return null; });
+            if (!probe?.hasVideo || !probe.width || !probe.height || !(probe.durationSec > 0)) return null;
+            const finder = new CutFinder(3);
+            let rest: Buffer = Buffer.alloc(0), frames = 0;
+            await run(this.tools.ffmpeg, [...QUIET, "-threads", "2", "-i", file, "-an", "-sn", "-vf", `fps=${CUT_FPS},${SMALL_PICTURES}`, "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], { cwd: dir, signal, onData: (chunk) => {
+                rest = rest.length ? Buffer.concat([rest, chunk]) : chunk;
+                let at = 0;
+                for (; at + SMALL_BYTES <= rest.length; at += SMALL_BYTES) finder.add(frames++ / CUT_FPS, rest.subarray(at, at + SMALL_BYTES));
+                rest = rest.subarray(at);
+            } });
+            return { durationSec: probe.durationSec, width: probe.width, height: probe.height, cuts: finder.cuts(), marks: finder.marks(MAX_PICTURE_MARKS) };
+        });
+    }
+
+    stillSheet(bytes: Uint8Array, contentType: string, { times, columns, width }: { times: number[]; columns: number; width: number }, signal: AbortSignal) {
+        return this.onDisk(bytes, contentType, async (file, dir) => {
+            let taken = 0;
+            const size = `scale=${2 * Math.round(width / columns / 2)}:-2`;
+            for (const seconds of times) {
+                const still = `still-${String(taken).padStart(3, "0")}.jpg`;
+                await run(this.tools.ffmpeg, [...QUIET, "-ss", ffSeconds(seconds), "-i", file, "-an", "-frames:v", "1", "-vf", size, "-update", "1", "-q:v", "3", still], { cwd: dir, signal }).catch((error: unknown) => { if (signal.aborted) throw error; });
+                if (await stat(path.join(dir, still)).then((made) => made.size > 0, () => false)) taken++;
+            }
+            if (!taken) return null;
+            await run(this.tools.ffmpeg, [...QUIET, "-i", "still-%03d.jpg", "-vf", `tile=${columns}x${Math.ceil(taken / columns)}`, "-frames:v", "1", "-update", "1", "-q:v", "4", "sheet.jpg"], { cwd: dir, signal });
+            return readFile(path.join(dir, "sheet.jpg"));
+        });
+    }
+
+    smallPicture(bytes: Uint8Array, contentType: string, signal: AbortSignal) {
+        return this.onDisk(bytes, contentType, async (file, dir) => {
+            const parts: Buffer[] = [];
+            await run(this.tools.ffmpeg, [...QUIET, "-i", file, "-frames:v", "1", "-vf", SMALL_PICTURES, "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], { cwd: dir, signal, onData: (chunk) => parts.push(chunk) }).catch((error: unknown) => { if (signal.aborted) throw error; });
+            const pixels = Buffer.concat(parts);
+            return pixels.length === SMALL_BYTES ? new Uint8Array(pixels) : null;
+        });
     }
 
     async inspectVideoFile(file: string, times: (durationSec: number) => number[], signal: AbortSignal): Promise<VideoFileInspection | null> {

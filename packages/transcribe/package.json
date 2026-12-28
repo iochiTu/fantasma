@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p page"
   },
   "dependencies": {
+    "@fantasmai/contracts": "workspace:*",
     "@fantasmai/story-render": "workspace:*",
     "@huggingface/transformers": "4.3.2",
     "@mediapipe/tasks-audio": "0.10.35",

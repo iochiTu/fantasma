@@ -852,4 +852,22 @@ export const MIGRATIONS = [
     CREATE INDEX credit_holds_production ON credit_holds(production_id) WHERE production_id IS NOT NULL;
     CREATE INDEX credit_entries_production ON credit_entries(production_id) WHERE production_id IS NOT NULL;
     `,
+    `
+    -- How studied videos are built, to make others like them (formats.ts): a study (its measurements, and marks of its words and
+    -- pictures to notice a copy by, never the words or pictures themselves), and the format an assistant described from it.
+    CREATE TABLE video_formats (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        api_key_id TEXT,
+        study_id TEXT NOT NULL,
+        name TEXT NOT NULL DEFAULT '',
+        study JSONB NOT NULL,
+        format JSONB,
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL,
+        UNIQUE (user_id, study_id, name)
+    );
+    CREATE INDEX video_formats_user ON video_formats(user_id, updated_at DESC);
+    ALTER TABLE video_formats ENABLE ROW LEVEL SECURITY;
+    `,
 ];

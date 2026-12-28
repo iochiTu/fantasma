@@ -11,6 +11,7 @@ import { ApiError } from "./errors";
 import { publishedFeed } from "./feed";
 import { ADDS, DEVICE_NOTE, READS, RENDER_PRICE, STARTS, agentJob, assetId, idempotencyKey, renderOn, toolsFor, type AgentContext } from "./mcp-common";
 import { registerFileTools } from "./mcp-files";
+import { registerFormatTools } from "./mcp-formats";
 import { registerProductionTools } from "./mcp-productions";
 import { batchResult, registerStoryTools } from "./mcp-stories";
 import { jobsToContract } from "./serialize";
@@ -32,6 +33,7 @@ You do the thinking and writing; the tools make the media.
 
 Which way:
 - Any new video up to 5 minutes: plan_video with a script you write, then start_video with the price the user agreed to, then get_video until it is done. The server makes everything, also when the chat closes. Changes, and copies in another language: change_video, then start_video.
+- "Make one like this video": study_upload, save_format, then plan_video with its formatId and the user's own subject.
 - The next episode of a story: plan_video with previousStoryId (list_stories finds it).
 - One picture, clip or voiceover: generate_image, generate_video, generate_speech.
 - Files the user already has or made before, only to be joined: list_files, then render_video.
@@ -140,6 +142,7 @@ export function createAgentMcpServer(context: AgentContext): McpServer {
     // ── Finding out ──
 
     registerProductionTools(tools);
+    registerFormatTools(tools);
 
     server.registerTool("get_guide", {
         title: "How to use Fantasmai",

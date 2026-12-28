@@ -4,7 +4,7 @@ import { mkdir, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { FACE_MODEL, SOUND_MODEL, SPEECH_MODELS, faceModelUrl, modelUrl, soundModelUrl, type FacesEvent, type FacesResult, type SoundsEvent, type SoundsResult, type SpeechErrorCode, type SpeechEvent, type SpeechJob, type SpeechModel, type SpeechResult } from "@fantasmai/transcribe";
+import { FACE_MODEL, SOUND_MODEL, SPEECH_MODELS, faceModelUrl, modelUrl, soundModelUrl, type CutsEvent, type CutsJob, type CutsResult, type FacesEvent, type FacesResult, type SoundsEvent, type SoundsResult, type SpeechErrorCode, type SpeechEvent, type SpeechJob, type SpeechModel, type SpeechResult } from "@fantasmai/transcribe";
 import { runInBrowser } from "./browser";
 import { UserError, type LocalMedia } from "./library";
 
@@ -67,6 +67,7 @@ const SOUND_PROBLEMS: typeof PROBLEMS = {
     download: (_, message) => `The sound model couldn't be loaded: ${message}`,
     failed: (name, message) => `"${name}" couldn't be listened to (${message}). Close other programs to free memory, then try again.`,
 };
+const CUT_PROBLEMS: typeof PROBLEMS = { ...FACE_PROBLEMS, failed: (name, message) => `The pictures of "${name}" couldn't be read to the end (${message}). Close other programs to free memory, then try again.` };
 /** What each runtime is called on the disk, before its hash. */
 const RUNTIME_FILES: Record<keyof SpeechPage["downloads"], string> = { "ort-wasm.wasm": "runtime", "vision.wasm": "vision", "audio.wasm": "audio" };
 /** Of the progress bar, while a model is downloaded for the first time. */
@@ -89,25 +90,32 @@ export function findSounds({ job, ...work }: Work<{ startSec?: number; endSec?: 
     return runPage<SoundsEvent, SoundsResult>({ ...work, job: { ...job, find: "sounds" }, model: SOUND_MODEL, modelUrl: soundModelUrl(process.env.FANTASMAI_SPEECH_MODELS_URL), runtime: "audio.wasm", problems: SOUND_PROBLEMS });
 }
 
-async function runPage<Event extends SpeechEvent | FacesEvent | SoundsEvent, Result>({ speech, folder, item, job, model, modelUrl: base, runtime, problems, signal, onProgress }: Work<object> & {
-    model: SpeechModel; modelUrl: string; runtime: keyof SpeechPage["downloads"]; problems: typeof PROBLEMS;
-}): Promise<Result> {
-    const download = speech.downloads[runtime], wasm = join(folder, `${RUNTIME_FILES[runtime]}-${download.sha256.slice(0, 12)}.wasm`), modelPath = (path: string) => join(folder, model.id, ...path.split("/"));
-    await fetchSpeechFiles([{ ...download, path: wasm }, ...model.files.map((file) => ({ ...file, url: base + file.path, path: modelPath(file.path) }))], signal, (progress) => onProgress(progress * DOWNLOAD_SHARE));
+/** Finds where a video's shots change, in the computer's own browser. It needs no model, so nothing is downloaded either. */
+export function findCuts({ job, ...work }: Work<Omit<CutsJob, "find">>): Promise<CutsResult> {
+    return runPage<CutsEvent, CutsResult>({ ...work, job: { ...job, find: "cuts" }, problems: CUT_PROBLEMS });
+}
 
-    const known = new Set(model.files.map(({ path }) => path));
+async function runPage<Event extends SpeechEvent | FacesEvent | SoundsEvent | CutsEvent, Result>({ speech, folder, item, job, model, modelUrl: base = "", runtime, problems, signal, onProgress }: Work<object> & {
+    /** Left out for a job that needs neither. */
+    model?: SpeechModel; modelUrl?: string; runtime?: keyof SpeechPage["downloads"]; problems: typeof PROBLEMS;
+}): Promise<Result> {
+    const download = runtime && speech.downloads[runtime], wasm = download ? join(folder, `${RUNTIME_FILES[runtime]}-${download.sha256.slice(0, 12)}.wasm`) : "", modelPath = (path: string) => join(folder, model!.id, ...path.split("/"));
+    const downloads = model ? DOWNLOAD_SHARE : 0;
+    if (model && download) await fetchSpeechFiles([{ ...download, path: wasm }, ...model.files.map((file) => ({ ...file, url: base + file.path, path: modelPath(file.path) }))], signal, (progress) => onProgress(progress * downloads));
+
+    const known = new Set(model?.files.map(({ path }) => path));
     let result: Result | undefined;
     await runInBrowser<Event>({
         page: speech.files["index.html"]!.body, headers: { ...speech.headers, "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" },
-        job: { ...job, file: item.id, modelUrl: "model/" }, paths: new Map([[item.id, item.path]]), signal,
+        job: { ...job, file: item.id, ...(model ? { modelUrl: "model/" } : {}) }, paths: new Map([[item.id, item.path]]), signal,
         extra: (path) => {
-            if (path === runtime) return { type: "application/wasm", path: wasm };
+            if (runtime && path === runtime) return { type: "application/wasm", path: wasm };
             if (path.startsWith("model/")) return known.has(path.slice(6)) ? { type: "application/octet-stream", path: modelPath(path.slice(6)) } : undefined;
             return speech.files[path];
         },
         explain: ({ code, message }) => problems[code as SpeechErrorCode]?.(item.name, message),
         onEvent: (event) => {
-            if (event.type === "progress") onProgress(DOWNLOAD_SHARE + event.progress * (1 - DOWNLOAD_SHARE));
+            if (event.type === "progress") onProgress(downloads + event.progress * (1 - downloads));
             if (event.type === "done") result = event.result as Result;
         },
     });

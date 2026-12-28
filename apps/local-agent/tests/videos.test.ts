@@ -3,9 +3,11 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { fingerprintsOf, type FormatDescription, type VideoStudy } from "@fantasmai/contracts";
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import { AccountVideos, ownAfter, type AccountVideosDeps } from "../src/account-videos";
 import type { Cloud } from "../src/cloud";
+import { Formats } from "../src/formats";
 import type { FreeVideo } from "../src/free-videos";
 import { LocalJobs } from "../src/jobs";
 import { Library } from "../src/library";
@@ -46,7 +48,7 @@ function maker(library: Library, mp4: (tag: string) => Buffer, over: Partial<Own
     const jobs = new LocalJobs();
     const add = async (name: string, more = {}) => { const path = join(library.home, name); await writeFile(path, mp4(name)); return (await library.add([path], { owned: true, ...more })).added[0]!; };
     const deps: OwnVideosDeps = {
-        library, jobs,
+        library, jobs, formats: new Formats(library.home, ""),
         find: async (query) => { did.searched.push(query); return query === "nothing" ? [] : [1, 2, 3].map((n) => ({ title: `${query} ${n}`, downloadUrl: `https://x/${query}${n}.webm`, pageUrl: "https://x", license: "CC BY 4.0", durationSec: 12, width: 1920, height: 1080 })); },
         download: async (video) => { did.downloaded.push(video.title); return add(`${video.title}.mp4`, { source: { url: video.downloadUrl } }); },
         codeClip: async ({ html, durationSec }) => { did.pages.push({ html, durationSec }); return { media: (await add(`page${did.pages.length}.mp4`)).id, problems: [] }; },
@@ -219,4 +221,57 @@ test("with an account: a restarted app goes on, one that fails leaves it to the 
 
     const listed = second.videos.describe({ name: "stop_video", description: "Stops.", inputSchema: { type: "object", properties: { id: { type: "string" }, joinedOnComputerSec: { type: "number" }, shots: { type: "array", items: { type: "object", properties: { videoOnComputer: {}, note: {} } } } } } } as Tool);
     assert.deepEqual([Object.keys(listed.inputSchema.properties!), JSON.stringify(listed).includes("videoOnComputer")], [["id", "shots"], false]);
+});
+
+const ORIGINAL = "Everyone is asleep. My day just started. Two hundred boxes of fish. Two hours to clean them all.";
+const measured = (more: Partial<VideoStudy> = {}): VideoStudy => ({ whose: "someone_else", durationSec: 20, width: 720, height: 1280, cuts: [3, 8, 12, 16], speech: { words: 17, spokenSec: 8 }, fingerprints: fingerprintsOf(ORIGINAL), marks: [], ...more });
+const described: FormatDescription = {
+    name: "Counting a small job", hook: { type: "surprise", shows: "one object that says how early it is" },
+    parts: [{ role: "opens on the odd hour", untilSec: 3 }, { role: "counts the work in numbers", untilSec: 20 }], captions: { look: "karaoke" }, sound: { music: "none" },
+};
+
+test("a format is kept here without the original's words, and a plan follows it but may not repeat it", async (t) => {
+    const { folder, library, mp4, video, photo } = await files(t);
+    const formats = new Formats(library.home, ""), studyId = formats.idOf(video);
+    await formats.saveStudy({ id: studyId, media: video.id, name: video.name, study: measured() });
+    const saved = await formats.save(studyId, described);
+    assert.equal((await formats.save(studyId, { ...described, look: "warm lamps" })).id, saved.id, "saved again under the same name, it is the same one");
+    assert.doesNotMatch(await readFile(join(library.home, "formats", `${saved.id}.json`), "utf8"), /asleep|boxes/);
+    await assert.rejects(formats.save(studyId, { ...described, parts: [{ role: "two hundred boxes of fish two hours to clean", untilSec: 20 }] }), /parts\.0\.role repeats the original/);
+    await assert.rejects(formats.save("st_none", described), /study_video/);
+    await assert.rejects(formats.get("../library"), /no format/);
+
+    const { videos } = maker(library, mp4, { formats });
+    const shots = ["The oven is hot at four", "Ninety loaves by six", "Flour in every pocket"].map((caption) => ({ media: photo.id, caption }));
+    const plan = await videos.plan({ title: "Bread", formatId: saved.id, shots }) as View & { video: { aspectRatio?: string } };
+    assert.equal(plan.video.status, "planned");
+    assert.ok(JSON.stringify(plan).includes("9:16"), "the shape comes from the format");
+    await assert.rejects(videos.plan({ title: "Bread", formatId: saved.id, shots: [{ media: photo.id, caption: "Everyone is asleep. My day" }, { media: photo.id, caption: "just started. Two hundred loaves" }] }), /shot 1 "Everyone is asleep/i);
+    await writeFile(join(folder, "copy.html"), "<style>p{}</style><p>Two hours to <b>clean</b> them all.</p><p>Everyone</p>");
+    await assert.rejects(videos.plan({ title: "Bread", formatId: saved.id, shots: [{ media: photo.id, caption: "Two hundred boxes of fish." }, { file: join(folder, "copy.html"), durationSec: 3 }] }), /repeats the video/);
+    await assert.rejects(videos.plan({ title: "Bread", formatId: saved.id, shots: [{ html: "<p>My day just started. Two hundred boxes of fish.</p>", durationSec: 3 }] }), /shot 1 "/);
+    await assert.rejects(videos.plan({ title: "Bread", formatId: saved.id, shots: [{ media: video.id, caption: "Look" }] }), /someone else's video/);
+    await assert.rejects(videos.change({ id: plan.video.id, shots: [{ shot: 1, caption: "My day just started two hundred boxes of" }] }), /repeats the video/);
+
+    // It turns out to be the user's own: then it may be used and said again.
+    await formats.saveStudy({ id: studyId, media: video.id, name: video.name, study: measured({ whose: "mine", fingerprints: [] }) });
+    const own = await formats.save(studyId, { ...described, name: "Mine" });
+    await videos.plan({ title: "Bread", formatId: own.id, shots: [{ media: video.id, caption: "Everyone is asleep. My day just started. Two hundred boxes." }] });
+    assert.deepEqual((await formats.list()).length, 2);
+    await formats.delete(own.id);
+    assert.deepEqual((await formats.list()).map(({ id }) => id), [saved.id]);
+});
+
+test("with an account, someone else's video stays out, and a format saved here goes along", async (t) => {
+    const { library, video, photo } = await files(t), refused: string[] = [];
+    const { call, calls } = account(t, library, { originals: {
+        isOthers: async (item) => item.id === video.id, refusePictures: async (items) => { refused.push(...items.map(({ id }) => id)); if (refused.length > 1) throw new Error("someone else's picture"); }, formatInAccount: async (id) => `vf_${id}`,
+    } });
+    await call("plan_video", { brief: "x", formatId: "f_12", script: { cast: [{ name: "Omar", refAssetIds: [photo.id] }] } });
+    assert.equal(calls.at(-1)!.args.formatId, "vf_f_12");
+    assert.deepEqual(refused, [photo.id], "pictures are looked at before they are sent");
+    await assert.rejects(call("plan_video", { brief: "x", script: { cast: [{ name: "Omar", refAssetIds: [photo.id] }] } }), /someone else's picture/);
+    await assert.rejects(call("plan_video", { brief: "x", script: { scenes: [{ shots: [{ description: "y", videoAssetId: video.id }] }] } }), /studied as someone else's/);
+    await call("plan_video", { brief: "x", formatId: "vf_9" });
+    assert.equal(calls.at(-1)!.args.formatId, "vf_9");
 });

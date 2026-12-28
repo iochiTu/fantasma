@@ -6,6 +6,10 @@ export type HostFile = { id: string; contentType: string };
 export type HostJob =
     | { type: "probe"; files: HostFile[] }
     | { type: "frames"; file: HostFile; kind: "video" | "image"; durationSec: number; times: number[]; width: number; height: number; /** Pictures to keep, not only to look at. */ jpeg?: boolean }
+    /** Many moments of a video in one picture, `columns` beside each other, `width` pixels wide in all. */
+    | { type: "sheets"; file: HostFile; sheets: { times: number[]; columns: number; width: number }[] }
+    /** Pictures made as small as frames are compared, to know whether they were taken from a video. */
+    | { type: "small"; files: HostFile[] }
     | { type: "render"; request: RenderRequest; files: (HostFile & { kind: "video" | "image" | "audio" })[]; overlays?: RenderOverlay[]; cropX?: number; framing?: readonly FramingPart[]; captionBottom?: number; hookTitle?: HookTitle; comment: string | null }
     /** Pictures (`picture/<index>`) into a clip: an MP4, or with `transparent` a WebM that keeps what is see-through. Left out, the size is the first picture's. */
     | { type: "encode"; frames: number; fps: number; transparent: boolean; width?: number; height?: number };
@@ -14,6 +18,8 @@ export type HostEvent =
     | { type: "alive" }
     | { type: "progress"; progress: number }
     | { type: "probe"; id: string; probe: MediaProbe | null }
+    /** For "sheets", `atSec` is the first moment in the picture. */
     | { type: "frame"; atSec: number; base64: string }
+    | { type: "small"; id: string; pixels: number[] | null }
     | { type: "done"; width?: number; height?: number; durationSec?: number }
     | { type: "error"; code: "unsupported" | "failed"; message: string };

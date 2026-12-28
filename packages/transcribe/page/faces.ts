@@ -1,7 +1,8 @@
 /** Finds the faces in a part of a video and where its shots change. A worker, so the page stays free. */
 import { FaceDetector } from "@mediapipe/tasks-vision";
 import { ALL_FORMATS, BlobSource, Input, VideoSampleSink, type VideoSample } from "mediabunny";
-import { LOOKS_PER_SEC, MOUTH, findCuts, mayBeCut, mouthChange, type Face, type FaceLook, type FacesResult, type FrameChange } from "../src/faces";
+import { SMALL_FRAME as SMALL, findCuts, mayBeCut, type FrameChange } from "@fantasmai/contracts/cuts";
+import { LOOKS_PER_SEC, MOUTH, mouthChange, type Face, type FaceLook, type FacesResult } from "../src/faces";
 import { FACE_MODEL } from "../src/models";
 import { cachedFile } from "./cache";
 
@@ -10,8 +11,6 @@ export type FacesReply = { type: "ready" } | { type: "progress"; progress: numbe
 
 class UnreadableError extends Error {}
 
-/** Small pictures, in which two frames are compared. */
-const SMALL = { width: 32, height: 18 };
 /** The picture is looked at at most this high. */
 const MOST_HEIGHT = 720;
 /** Parts of it are given to the model this large (pixels across); it makes them 128. */

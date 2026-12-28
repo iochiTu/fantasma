@@ -1,5 +1,5 @@
 import {
-    ASK_AGAIN_ABOVE_CREDITS, MAX_WAIT_SEC, agentHandOver, clipsToMake, picturesToMake, plannedLength, productionOffers, productionPrice, scriptWarnings, shotVoiceLine, voicesToMake,
+    ASK_AGAIN_ABOVE_CREDITS, MAX_WAIT_SEC, agentHandOver, clipsToMake, formatWarnings, picturesToMake, plannedLength, plannedShotLengths, productionOffers, productionPrice, scriptWarnings, shotVoiceLine, spokenWords, storyClipLengths, voicesToMake,
     type ProductionWait, type Shot, type StoryRecord,
 } from "@fantasmai/contracts";
 import { z } from "zod";
@@ -78,7 +78,11 @@ export function registerProductionTools({ server, run, services, user, apiKeyId,
         const lines = shots.filter((shot) => shotVoiceLine(shot));
         const [rendered] = row.status === "done" ? await store.assetsForJobs(state.parts["render:video"]?.jobs.slice(-1) ?? []) : [];
         const file = rendered ? agentFile(await assetToContract(rendered, sign)) : undefined;
-        const warnings = planned ? scriptWarnings(story, plan, models) : state.warnings;
+        const like = planned && plan.formatId ? await services.formats.find(user.id, plan.formatId) : undefined;
+        const lengths = like ? plannedShotLengths(story, plan, models) : [];
+        const warnings = planned ? [...scriptWarnings(story, plan, models), ...(like ? formatWarnings(like.format, {
+            lengthSec: plannedLength(story, plan, models), shots: shots.length, firstSec: lengths[0] ?? 0, words: spokenWords(lines.map((shot) => shotVoiceLine(shot)).join(" ")),
+        }, Math.min(...storyClipLengths(models))) : [])] : state.warnings;
         const showPictures = details || planned || row.waitingFor === "pictures";
         return {
             video: {

@@ -108,6 +108,8 @@ export type ProductionPlan = {
     askBeforeClips: boolean;
     joinOn: ProductionJoin;
     resolution: "720p" | "1080p";
+    /** The saved format it follows ("make one like this"): its lines are kept from repeating the original's. */
+    formatId?: string;
 };
 
 export type ProductionPrice = { sheets: number; pictures: number; voices: number; clips: number; joining: number; total: number };
@@ -173,9 +175,13 @@ function plannedSeconds(shot: Shot, asClip: boolean, models: Models): number {
 }
 
 /** About how long the finished video will be. */
-export function plannedLength(story: PlannedStory, plan: Pick<ProductionPlan, "clipShotIds" | "ownShotIds" | "redo">, models: Models): number {
+export const plannedLength = (story: PlannedStory, plan: Pick<ProductionPlan, "clipShotIds" | "ownShotIds" | "redo">, models: Models): number =>
+    Math.round(plannedShotLengths(story, plan, models).reduce((sum, seconds) => sum + seconds, 0) * 10) / 10;
+
+/** The same for each shot that is shown, in order. */
+export function plannedShotLengths(story: PlannedStory, plan: Pick<ProductionPlan, "clipShotIds" | "ownShotIds" | "redo">, models: Models): number[] {
     const clips = new Set(clipsToMake(story, plan).map((shot) => shot.id));
-    return Math.round(storyShots(story).reduce((sum, shot) => sum + (shot.hidden ? 0 : plannedSeconds(shot, clips.has(shot.id), models)), 0) * 10) / 10;
+    return storyShots(story).filter((shot) => !shot.hidden).map((shot) => plannedSeconds(shot, clips.has(shot.id), models));
 }
 
 /** A clip's price at the length its line needs. */
