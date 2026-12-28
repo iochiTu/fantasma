@@ -78,7 +78,7 @@ const imageInput = {
 };
 
 const speechInput = {
-    text: z.string().min(1).max(SPEECH_MAX_CHARS).describe("What to read aloud, only the words. About 3 words a second."),
+    text: z.string().min(1).max(SPEECH_MAX_CHARS).describe("What to read aloud, only the words. About 2.5 words a second, or 4 Chinese characters: 20 s is some 45-50 words, or 70-80 characters."),
     voice: speechVoiceSchema.optional().describe(`One of ${SPEECH_VOICES.join(", ")}. Default ${DEFAULT_SPEECH_VOICE}.`),
     language: z.string().min(2).max(20).optional().describe("BCP-47 language of the text, e.g. \"en\", \"es\" or \"pt-BR\", so it is pronounced right."),
     modelId: z.string().optional().describe("A speech model id from list_models (kind \"audio\"). Default: the first speech model."),

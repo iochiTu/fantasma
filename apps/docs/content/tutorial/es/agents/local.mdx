@@ -95,6 +95,7 @@ Tu agente puede dibujar con código una parte del video, o todo: títulos animad
 
 - **Títulos sobre otros clips:** el agente crea el clip con fondo transparente y lo pone encima con `overlays` en `render_local_video`. Desde otras herramientas, usa WebM (VP9 con alfa).
 - **En una historia:** `render_local_story` reproduce clips locales en los planos que elijas, o antes y después de la historia como portada y cierre. Para verlos también en las aplicaciones móvil y web, el agente sube el MP4 y llama a `use_story_clip`. También puedes abrir un plano en la página de historias y hacer clic en <UI k="cloud.stories.shot.ownClip" />.
+- **Al ritmo de una voz:** el agente crea primero la voz, consulta cuándo se dice cada palabra (`transcribe_media` y después `read_transcript` con `words`) y dibuja cada escena con esos tiempos, para que las cosas aparezcan cuando se nombran.
 - **Costo:** dibujar y unir es gratis. Los clips nuevos de IA, y los archivos guardados en tu cuenta por encima de la cantidad gratuita, gastan créditos.
 - **Límites:** un clip hecho con código no tiene sonido propio, así que el agente añade voces y música al unir el video. Instala tú mismo Blender, Remotion y herramientas similares; se aplican sus propias licencias.
 - **Seguridad:** las páginas se ejecutan en un navegador aparte y vacío. Pueden cargar archivos públicos, pero nada más de tu equipo o tu red. Aun así, ejecuta solo código escrito por ti o por tu agente.

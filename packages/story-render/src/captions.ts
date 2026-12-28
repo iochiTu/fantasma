@@ -139,7 +139,8 @@ export function layoutCaptions(
     }));
 }
 
-type TimedLineWord = { span: CaptionWordSpan; width: number; x: number };
+/** `joined`: another part of the text touches it, without a space. */
+type TimedLineWord = { span: CaptionWordSpan; width: number; x: number; joined: boolean };
 type TimedLine = { words: TimedLineWord[]; width: number };
 
 function contrastTextColor(hex: string): string {
@@ -167,8 +168,17 @@ export function roundRectFill(ctx: TextCanvasContext, x: number, y: number, w: n
     ctx.fill();
 }
 
-function wrapTimedLines(spans: readonly CaptionWordSpan[], maxWidth: number, measure: (text: string) => number): TimedLine[] {
-    const spaceWidth = measure(" ");
+/** Extra space between words where the spoken one is drawn larger or on a box, as a share of the letters' size. The words stay in place. */
+const LIT_WORD_SPACE = 0.22;
+/** Chinese and Japanese are written without spaces, and a gap would fall inside a word. There the spoken part keeps its place and only grows, and its box only stands out, by this share. */
+const LIT_JOINED_SHARE = 0.35;
+
+/** How much larger the spoken word is: most at first. A long word grows by a smaller share, so that it never reaches the words beside it. */
+export function popScale(ageSec: number, wordWidth: number, fontSize: number, joined = false): number {
+    return 1 + (joined ? LIT_JOINED_SHARE : 1) * (0.18 - 0.1 * Math.min(1, ageSec / 0.12)) * Math.min(1, (2 * fontSize) / wordWidth);
+}
+
+function wrapTimedLines(spans: readonly CaptionWordSpan[], maxWidth: number, spaceWidth: number, measure: (text: string) => number): TimedLine[] {
     const lines: TimedLine[] = [];
     let current: TimedLine = { words: [], width: 0 };
 
@@ -178,13 +188,15 @@ function wrapTimedLines(spans: readonly CaptionWordSpan[], maxWidth: number, mea
             lines.push(current);
             current = { words: [], width: 0 };
         }
-        const gap = current.words.length && span.leadingSpace ? spaceWidth : 0;
+        const gap = span.leadingSpace ? spaceWidth : 0;
         if (current.words.length && current.width + gap + wordWidth > maxWidth) {
             lines.push(current);
             current = { words: [], width: 0 };
         }
-        const x = current.words.length && span.leadingSpace ? current.width + spaceWidth : current.width;
-        current.words.push({ span, width: wordWidth, x });
+        const x = current.words.length ? current.width + gap : 0;
+        const before = span.leadingSpace ? undefined : current.words.at(-1);
+        if (before) before.joined = true;
+        current.words.push({ span, width: wordWidth, x, joined: Boolean(before) });
         current.width = x + wordWidth;
     }
     if (current.words.length) lines.push(current);
@@ -203,17 +215,19 @@ function drawAnimatedCaptions(
     ctx.save();
     ctx.font = captionFont(metrics.fontSize);
 
+    const animation = style.animation ?? "none";
     const measure = (text: string) => ctx.measureText(text).width;
+    const lit = animation === "pop" || animation === "highlight" ? metrics.fontSize : 0;
+    const space = measure(" ") + lit * LIT_WORD_SPACE;
     const lines = active.flatMap((cue) => {
         const clippedEnd = Math.min(cue.endSec, durationSec);
-        return wrapTimedLines(captionWordSpans({ ...cue, endSec: clippedEnd }), metrics.maxWidth, measure);
+        return wrapTimedLines(captionWordSpans({ ...cue, endSec: clippedEnd }), metrics.maxWidth, space, measure);
     });
     if (!lines.length) {
         ctx.restore();
         return;
     }
 
-    const animation = style.animation ?? "none";
     const baseColor = style.color ?? "#FFFFFF";
     const outlineColor = style.outlineColor ?? "#101010";
     const hlColor = style.highlightColor ?? defaultHighlightColor(baseColor);
@@ -243,10 +257,12 @@ function drawAnimatedCaptions(
         const baselineY = firstY + lineIdx * metrics.lineHeight;
         const leftEdge = (width - line.width) / 2;
 
-        for (const word of line.words) {
+        const isSpokenNow = ({ span }: TimedLine["words"][number]) => timeSec >= span.startSec - 1e-6 && timeSec < span.endSec - 1e-6;
+        // The spoken word last, so that no neighbour's outline is drawn over it.
+        for (const word of [...line.words].sort((a, b) => Number(isSpokenNow(a)) - Number(isSpokenNow(b)))) {
             const wordCenterX = leftEdge + word.x + word.width / 2;
             const spoken = timeSec >= word.span.startSec - 1e-6;
-            const isCurrent = spoken && timeSec < word.span.endSec - 1e-6;
+            const isCurrent = isSpokenNow(word);
 
             if (animation === "karaoke") {
                 ctx.globalAlpha = spoken ? 1 : 0.65;
@@ -260,7 +276,7 @@ function drawAnimatedCaptions(
 
             if (animation === "pop" && isCurrent) {
                 const age = Math.max(0, timeSec - word.span.startSec);
-                const scale = 1.18 - 0.1 * Math.min(1, age / 0.12);
+                const scale = popScale(age, word.width, metrics.fontSize, word.joined);
                 const pivotY = baselineY - metrics.fontSize * 0.42;
                 ctx.save();
                 ctx.translate(wordCenterX, pivotY);
@@ -276,7 +292,7 @@ function drawAnimatedCaptions(
             }
 
             if (animation === "highlight" && isCurrent) {
-                const padX = Math.max(4, Math.round(metrics.fontSize * 0.16));
+                const padX = Math.max(word.joined ? 2 : 4, Math.round(metrics.fontSize * 0.16 * (word.joined ? LIT_JOINED_SHARE : 1)));
                 const padY = Math.max(2, Math.round(metrics.fontSize * 0.08));
                 const pillRadius = Math.max(4, Math.round(metrics.fontSize * 0.18));
                 ctx.globalAlpha = 1;

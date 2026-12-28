@@ -57,7 +57,7 @@ ${mode === "local" ? "- A whole video at once: plan_video (you write the shots: 
 - download_media: save a video, image, audio or subtitle file from a direct public link.
 - preview_code_clip, render_code_clip: turn a web page you write (HTML, CSS, SVG, canvas, three.js, GSAP, React) into a clip.
 - add_frame_sequence: join numbered pictures rendered by Blender, After Effects or Manim into a clip.
-- transcribe_media: write down what is said in a video or sound, sentence by sentence; read_transcript: read or search it.
+- transcribe_media: write down what is said in a video or sound, sentence by sentence; read_transcript: read or search it, with the time of every word if you ask (words).
 - study_video: measure how a video is built (cuts, pace, words, sounds, every shot as a picture), to make one like it; save_format keeps that for plan_video, list_formats finds it again, delete_format removes one (topic "remake").
 - find_reactions: find where people laugh, clap, cheer or shout in a video, or something loud happens (sports, games, shows).
 - make_clips: turn the best moments of a long video into short vertical videos with captions (topic "clipping").
@@ -113,6 +113,7 @@ ${[
         `- "I like this video. Make one like it about my workshop": topic "remake". Its structure, never its words or pictures.`,
         mode === "local" ? `- "An ad for my toy trains, from these photos": add_local_files, look at them, then plan_video with the photos as shots, captions, and the price at the end.` : `- "An ad for my toy trains, from these photos": ${mode === "both" ? "add_local_files and look at them" : "upload_image for each (a public link)"}, then plan_video, kind "ad", with the train in cast and its best photo in refAssetIds, and a real photo as pictureAssetId of the shot with the price. Facts, price and address come from the user, and are said and captioned, never drawn by an image model.`,
         mode === "hosted" ? `- "Make something nice out of my birthday videos": needs their files, so the local agent, or "Add my video" in Shorts in the web app.` : `- "Make something nice out of my birthday videos": topic "local". Look at every file, start with the strongest picture, 2-4 s a shot, add_local_music, render_local_video.`,
+        mode === "hosted" ? "" : `- "An animated film that explains how a lock works, with a voice": you draw it. Topic "code": the voice first, then every scene to its times.`,
         `- "A mood board for a tea house, on my canvas": topic "canvas".`,
         mode === "local" ? "" : `- "The same video in Portuguese": get_video without an id finds it; change_video with copyInLanguage "pt" and every shot's line translated, then start_video. The pictures are used again, so only the voices cost. Not made with plan_video: topic "recipes" (dubbing).`,
         mode === "local" ? "" : `- "Her face looks wrong in the last shot": get_video without an id finds it; change_video with that shot and a note on what to change, then start_video. Only that shot is made again. In a story it doesn't list: list_stories, get_story, make_story_keyframe with a note, make_story_clip if it had a clip, render again. In neither: list_app_projects, topic "projects".`,
@@ -323,6 +324,7 @@ Changes later: save_story_script with mode "add_or_change", or update_story_shot
 Anything that ends up as a video file can be part of the video, next to AI clips (MiniMax H3 and others) and footage.
 ${mode === "hosted" ? `You are connected to the hosted server, which doesn't run code. Two ways:
 - Render the clip with your own tools (Remotion, HyperFrames, three.js, Blender, Manim, FFmpeg) to an MP4 (H.264, at most 5 minutes and 200 MB), put it at a public link, and call upload_video. Then use its asset id in render_video's clips, or in a story's shot with use_story_clip.
+- With a voice over it, make the voice first: generate_speech, one line per scene. Each result's durationSec, plus 0.3 s, is how long you draw that scene. This server can't say when each word is spoken: measure it in the sound file (its url) if you can run code there, else let things happen at the start of a line. Then give each clip its voiceAssetId in render_video.
 - Better on the user's computer: with the local agent (web app, account menu, Agents & API, "On this computer") you write a web page and it becomes a clip, free, with see-through graphics over other clips.
 The server's renders have no overlays: a graphic must be a clip of its own, or already be part of the picture.` : `## Three ways in
 1. A web page: preview_code_clip to see moments of it and its errors, fix it, then render_code_clip. Works with HTML, CSS, SVG, canvas, three.js, WebGL, GSAP, Lottie, D3 and React. Give a file or folder, the html itself, or the address of a dev server on this computer (JSX and TypeScript must be built or served by one).
@@ -332,12 +334,21 @@ Use tools the user has installed; ask before installing one. Run only code you w
 
 ## Writing a page for render_code_clip
 - The clock is ours: requestAnimationFrame, performance.now(), Date, timers, CSS animations, the Web Animations API, SVG animation and <video> all move exactly one frame at a time. Start the animation when the page loads; time 0 is the first frame. Slow scenes only take longer.
-- Lay it out for the finished shape: 1080x1920 for 9:16. Keep text inside the middle 80%, at 60 px or more.
+- Lay it out for the finished shape: 1080x1920 for 9:16. Keep text inside the middle 80%, at 60 px or more. Captions go over it at the bottom: leave the lowest quarter to the background, no labels, bars or numbers there.
 - Load libraries from a public CDN or from files beside the page. Set window.fantasmaiReady = false while you load models or fonts, then true.
 - An engine with its own clock (a Web Worker, a player you seek): define window.fantasmaiSeek = (seconds) => { … } and draw that moment.
 - With WebGL, draw every frame in requestAnimationFrame. Random numbers: use a fixed seed, so the preview and the clip match.
 - There is no sound: add voice, music and soundEffects in render_local_video.
 - A 10 s clip at 1080p takes about a minute, depending on the computer.
+
+## With a voice: the voice first, then the pictures
+How long a scene is, and when something in it happens, comes from the spoken line. So never draw first and fit the voice later.
+1. Write the script${mode === "both" ? ": one line per scene, or one text for a film that is a single drawing. generate_speech, always the same voice (it costs a few credits: the price first). A voice says about 2.5 words a second, or 4 Chinese characters: 20 s is 45 words, or 70 characters. Count before you pay for it" : ", one line per scene"}${mode === "both" ? "" : ". Without an account nothing here speaks: use the user's recording of each line, or one of all of it (add_local_files)"}.
+2. Never guess when something is said, not even from a voice's length: guesses are a second or two off by the end. transcribe_media on each voice${mode === "both" ? " (its a_… id will do)" : ""}, quality accurate for anything but clear English, then read_transcript with words: true: every word as [word, startSec, endSec]. A misheard word, or "five" written as 5, still has the right time; what you write on screen is your script.
+3. A scene lasts as long as its voice, plus 0.3 s, and 1 s more for the last one. Write the times into the page as constants: 0 is where the voice begins. What a word names starts to appear 0.15 s before the word: a little early looks right, late looks wrong, and the times are often a tenth late. Between those moments something keeps moving, slowly.
+4. preview_code_clip at exactly those times, not at even steps. Is each thing there when it is said, and does the picture really show what the line claims? Then render_code_clip.
+5. render_local_video: each clip with its voice, cuts instead of crossfades (they overlap, so times shift). Captions of 2-5 words read best: captions, each from its first word's start to the next caption's, plus the start of its clip in the finished video. Or simply the line as the clip's caption.
+Another line, or another language? That voice again, its times, that scene. The rest stays.
 
 ## Graphics over other clips
 Render with transparent: true and no page background, then put it in render_local_video's overlays: overClip says which clip it goes over, box where, fadeSec how it comes and goes. From other tools use WebM (VP9 with alpha). Remotion: --codec=vp9 --image-format=png --pixel-format=yuva420p. ProRes and MP4 with alpha can't be read.

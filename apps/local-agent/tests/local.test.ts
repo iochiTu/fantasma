@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { AGENT_GUIDE_TOPICS, CAPTION_LOOKS, agentGuide, agentPrompts, type CaptionCue } from "@fantasmai/contracts";
+import { speechLanguage, wordPlaces } from "@fantasmai/transcribe";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -20,7 +21,7 @@ import { SearchUnavailable, categoryQueries, findFreeVideos, readCommons } from 
 import { LocalJobs } from "../src/jobs";
 import { clipCutaways, clipFraming, clipHookTitle, clipRequest, makeClipsSchema, planClips, secondsShown } from "../src/make-clips";
 import { Library, safeName, type LocalMedia } from "../src/library";
-import { findWebApp, mayOpenHere, openApp, openCommand, webAppAddress } from "../src/open-app";
+import { findWebApp, mayOpenHere, openApp, openCommand, voiceAdvice, webAppAddress } from "../src/open-app";
 import { localRenderSchema, planAttribution, planLocalRender, withStoryEnds, type LocalRenderInput } from "../src/plan";
 import { createLocalServer } from "../src/server";
 import { sniffMedia } from "../src/sniff";
@@ -196,6 +197,43 @@ test("a transcript is read in parts and searched, and deleting it takes its text
     assert.deepEqual((await ask({ search: "PRICE" })).lines.map(({ startSec }) => startSec), [840]);
     await lib.remove(item!.id, true);
     assert.deepEqual(await readdir(lib.transcripts), []);
+});
+
+test("a transcript says when each word is spoken, also after the user corrected it", async (t) => {
+    const home = await mkdtemp(join(tmpdir(), "fantasmai-words-"));
+    t.after(() => rm(home, { recursive: true, force: true }));
+    const lib = await Library.open(home, async () => new Map()), path = join(lib.transcripts, "line.srt");
+    await mkdir(lib.transcripts, { recursive: true });
+    const said = (text: string, startSec: number, times: number[]) => ({ text, startSec, endSec: times.at(-1)!, words: wordPlaces(text).map(({ at }, index) => ({ at, startSec: times[index]!, endSec: times[index + 1]! })) });
+    await saveTranscript(path, { pauses: [], sentences: [said("“Turn the kee, now.”", 0.1, [0.1, 0.404, 0.5, 0.9, 1.3]), said("咖啡很香。", 2, [2, 2.2, 2.4, 2.6, 3])] });
+    await writeFile(join(lib.downloads, "plain.srt"), "1\n00:00:01,000 --> 00:00:02,000\nHello there.\n");
+    const { added: [line] } = await lib.add([path], { owned: true }), { added: [plain] } = await lib.add([join(lib.downloads, "plain.srt")]);
+    const read = localTools({ library: lib, jobs: new LocalJobs(), cloud: null, page: "", speech }).find(({ name }) => name === "read_transcript")!;
+    const ask = async (transcript: string, words?: boolean) => (await read.run({ transcript, words } as never)).structuredContent as { note?: string; lines: { text: string; words?: [string, number, number][] }[] };
+    assert.deepEqual((await ask(line!.id, true)).lines.map(({ words }) => words), [
+        [["“Turn", 0.1, 0.4], ["the", 0.4, 0.5], ["kee,", 0.5, 0.9], ["now.”", 0.9, 1.3]], [["咖", 2, 2.2], ["啡", 2.2, 2.4], ["很", 2.4, 2.6], ["香。", 2.6, 3]],
+    ]);
+    assert.ok((await ask(line!.id)).lines.every((given) => !given.words), "only when asked for");
+    await writeFile(path, (await readFile(path, "utf8")).replace("kee", "key"));
+    const [word, from, to] = (await ask(line!.id, true)).lines[0]!.words![2]!;
+    assert.deepEqual([word, from], ["key,", 0.5]);
+    assert.ok(to > 0.5 && to <= 0.9);
+    const without = await ask(plain!.id, true);
+    assert.deepEqual([without.lines[0]!.text, without.lines[0]!.words], ["Hello there.", undefined]);
+    assert.match(without.note!, /transcribe_media/);
+});
+
+test("a video clip's length may be given like a picture's", () => {
+    const video = item("m_v", "video", { durationSec: 20, width: 1080, height: 1920 });
+    const shown = (clip: Omit<LocalRenderInput["clips"][number], "media">) => { const { request, warnings } = plan({ aspectRatio: "9:16", clips: [{ media: "m_v", ...clip }] }, [video]), made = request.clips[0]!; return ["startSec" in made && made.startSec, "endSec" in made && made.endSec, warnings.length]; };
+    assert.deepEqual([shown({ durationSec: 20 }), shown({ startSec: 4, durationSec: 5 }), shown({ endSec: 6, durationSec: 9 }), shown({ durationSec: 25 })], [[0, 20, 0], [4, 9, 0], [0, 6, 0], [0, 20, 1]]);
+});
+
+test("a finished voice says how to get the times of its words", () => {
+    const job = { kind: "audio", status: "succeeded", results: [{ id: "a_1" }] };
+    assert.match(voiceAdvice({ job })!, /transcribe_media with media "a_1".*words: true/);
+    for (const other of [undefined, {}, { job: { ...job, status: "running" } }, { job: { ...job, kind: "image" } }, { job: { ...job, results: [] } }]) assert.equal(voiceAdvice(other), undefined);
+    assert.deepEqual(["pt-BR", "zh", "zh-CN", "zh-TW", "zh-Hans", "EN", "xx"].map(speechLanguage), ["pt", "zh-Hans", "zh-Hans", "zh-Hant", "zh-Hans", "en", undefined]);
 });
 
 test("free videos keep the best copy a browser reads, and whom to credit", () => {

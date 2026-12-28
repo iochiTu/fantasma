@@ -27,6 +27,12 @@ export async function keepTranscript(library: Library, item: LocalMedia, result:
     return (await library.add([path], { owned: true })).added[0];
 }
 
+const cents = (seconds: number) => Math.round(seconds * 100) / 100;
+
+/** A sentence's words as an assistant reads them: [word with its punctuation, start, end]. */
+export const spokenWordTimes = ({ text, words }: TranscriptSentence): [word: string, startSec: number, endSec: number][] | undefined =>
+    words?.map(({ at, startSec, endSec }, index) => [text.slice(index ? at : 0, words[index + 1]?.at).trim(), cents(startSec), cents(endSec)]);
+
 /** A subtitle file's sentences, with their words' times and the pauses when it is a transcript made here. Corrections made to the file count. */
 export async function readTranscript(item: LocalMedia): Promise<{ sentences: TranscriptSentence[]; pauses?: TimeRange[] }> {
     const cues: TranscriptSentence[] = parseSubtitles(await readFile(item.path, "utf8"));
