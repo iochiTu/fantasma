@@ -1,6 +1,6 @@
 import { renderCredits, renderSize } from "@fantasmai/contracts";
 import { formatDate, formatDuration, formatNumber } from "@fantasmai/i18n";
-import { CLIP_CAPTION_BOTTOM, MAX_CLIP_SEC, changeFraming, clipCaptions, clipName, clipTime, framingCovers, modelBytes, partsSeconds, retimed, sentenceRange, sentencesInside, shortClock, shownParts, type FramingChange, type TranscriptSentence } from "@fantasmai/transcribe";
+import { CLIP_CAPTION_BOTTOM, MAX_CLIP_SEC, changeFraming, clipCaptions, clipName, clipTime, framingCovers, modelBytes, partsSeconds, retimed, sentenceRange, sentencesInside, shortClock, shownParts, type FramingChange, type TranscriptSentence, cutsBySecond, trimmed } from "@fantasmai/transcribe";
 import { drawCaptions } from "@fantasmai/story-render/captions";
 import { WHOLE_PICTURE, createBackdrop, cropAround, framingAt, framingPartAt, isStacked, splitViews, type FramingPart } from "@fantasmai/story-render/framing";
 import { drawHookTitle } from "@fantasmai/story-render/title";
@@ -13,7 +13,7 @@ import { cn } from "@infinite-canvas/plugin-sdk/ui/utils";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { useConfigStore } from "@workbench/stores/use-config-store";
 import { useAssetStore } from "@workbench/stores/use-asset-store";
-import { AudioLines, ChevronLeft, ChevronRight, Clapperboard, Download, FileText, FolderOpen, Loader2, Pause, Play, Plus, Scissors, Search, Send, Square, Trash2, WandSparkles } from "lucide-react";
+import { AudioLines, ChevronLeft, ChevronRight, Clapperboard, Download, FileText, FolderOpen, Loader2, Pause, Play, Plus, Scissors, Search, Send, Square, Trash2, Undo2, WandSparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -27,6 +27,7 @@ import { useFile } from "../stories/files";
 import { ChooseAgain, Loading, Progress, Row, useLanguageName, useSourceUrl } from "../transcripts/page";
 import { recheckClips, useRun } from "../transcripts/run";
 import { deleteTranscript, patchClips, patchTranscript, useTranscripts, type Clip, type Transcript } from "../transcripts/store";
+import { canKeepInAccount, changeIsFine, keepInAccount, takeBack, useSyncProblem } from "./account";
 import { mostCredits } from "./auto";
 import { makeMyClips, tellProblem, useAutoRun } from "./auto-run";
 import { CutawayDialog, LineCover, type Line } from "./cutaway-dialog";
@@ -126,11 +127,12 @@ function Studio({ video }: { video: Transcript }) {
             <div className="flex flex-wrap items-center gap-2">
                 <Button variant="outline" size="sm" asChild><Link to={`/transcripts/${encodeURIComponent(video.id)}`}><FileText className="size-4" aria-hidden />{t("cloud.clipping.transcript")}</Link></Button>
                 <Button type="button" variant="ghost" size="icon-sm" aria-label={t("common:actions.delete")} title={t("common:actions.delete")} onClick={() => setQuestion({
-                    title: t("cloud.clipping.deleteTitle"), body: t("cloud.clipping.deleteBody", { name: video.title }),
+                    title: t("cloud.clipping.deleteTitle"), body: `${t("cloud.clipping.deleteBody", { name: video.title })}${video.account ? ` ${t("cloud.clipping.account.deleted")}` : ""}`,
                     actions: [{ label: t("common:actions.confirmDelete"), run: () => void deleteTranscript(video.id).then(() => navigate("/clipping")).catch(failed) }],
                 })}><Trash2 className="size-4" aria-hidden /></Button>
             </div>
         </div>
+        {canKeepInAccount() ? <InAccount video={video} /> : null}
         {url ? null : <ChooseAgain id={video.id} />}
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
             <div className="flex flex-col gap-3 lg:sticky lg:top-0">
@@ -152,6 +154,24 @@ function Studio({ video }: { video: Transcript }) {
         <PostDialog video={video} clips={clips} clipId={postingId} onClose={() => setPostingId(undefined)} onFailed={failed} />
         <CutawayDialog video={video} line={line} aspectRatio={look.aspectRatio} onClose={() => setLine(undefined)} onFailed={failed} />
     </div>;
+}
+
+/** Whether the words and clips are in the account too, and what an assistant changed there. */
+function InAccount({ video: { id, account } }: { video: Transcript }) {
+    const { t } = useTranslation("workbench");
+    const problem = useSyncProblem(id), [undoing, setUndoing] = useState(false);
+    const failed = (key: "cloud.transcripts.saveFailed" | "cloud.clipping.account.undoFailed") => (error: unknown) => { console.error("[clipping]", error); toast.error(t(key), workbenchMessageOptions.error); };
+    const by = account?.changedBy && account.changedBy.at !== account.seenAt ? account.changedBy : undefined;
+    return <section className="flex flex-col gap-2 rounded-xl border border-border bg-card px-4 py-3">
+        <label className="flex items-center gap-2 text-sm font-medium"><Switch size="sm" checked={Boolean(account)} aria-describedby="clips-account" onCheckedChange={(keep) => void keepInAccount(id, keep).catch(failed("cloud.transcripts.saveFailed"))} />{t("cloud.clipping.account.keep")}</label>
+        <p id="clips-account" className="text-xs text-muted-foreground">{t(account ? "cloud.clipping.account.keepHint" : "cloud.clipping.account.offHint")}</p>
+        {account && problem ? <p role="alert" className="text-xs text-destructive">{t(`cloud.clipping.account.${problem}`)}</p> : null}
+        {by ? <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2 text-sm">
+            <p className="min-w-40 flex-1">{t("cloud.clipping.account.changed", { name: by.name || t("cloud.clipping.account.assistant") })}</p>
+            <Button type="button" variant="outline" size="sm" disabled={undoing} onClick={() => { setUndoing(true); void takeBack(id).catch(failed("cloud.clipping.account.undoFailed")).finally(() => setUndoing(false)); }}><Undo2 className="size-4" aria-hidden />{t("cloud.clipping.account.undo")}</Button>
+            <Button type="button" variant="ghost" size="sm" disabled={undoing} onClick={() => void changeIsFine(id).catch(failed("cloud.transcripts.saveFailed"))}>{t("cloud.clipping.account.fine")}</Button>
+        </div> : null}
+    </section>;
 }
 
 const CLIPS_BUNDLE = { app: "fantasmai-clips", idKey: "clipId" };
@@ -373,22 +393,9 @@ function ClipCard({ clip, video, hookTitle, removePauses, selected, onSelect, on
     const inside = sentencesInside(sentences, clip), busy = run?.clipId === clip.id;
     const parts = clipParts(video, clip, removePauses);
     const made = useAssetStore((state) => Boolean(clip.assetId && state.assets.some(({ id }) => id === clip.assetId)));
-    // A clip found by its sound, or without words, is cut by the second; the others on whole sentences.
-    const bySecond = Boolean(clip.heard) || !inside;
-    const nextSecond = (edge: "from" | "to", step: -1 | 1) => ({ startSec: clip.startSec + (edge === "from" ? step : 0), endSec: clip.endSec + (edge === "to" ? step : 0) });
-    const move = (edge: "from" | "to", step: -1 | 1) => {
-        if (bySecond) { onChange(clip.id, { ...nextSecond(edge, step), rechecked: undefined, assetId: undefined }); return; }
-        if (!inside) return;
-        const next = { ...inside, [edge]: inside[edge] + step };
-        onChange(clip.id, { ...sentenceRange(sentences, next.from, next.to, video.durationSec), rechecked: undefined, assetId: undefined });
-    };
-    const can = (edge: "from" | "to", step: -1 | 1) => {
-        if (busy) return false;
-        if (bySecond) { const next = nextSecond(edge, step), length = next.endSec - next.startSec; return next.startSec >= 0 && next.endSec <= video.durationSec && length >= 2 && length <= MAX_CLIP_SEC; }
-        if (!inside) return false;
-        const next = { ...inside, [edge]: inside[edge] + step };
-        return next.from >= 0 && next.to < sentences.length && next.from <= next.to && sentences[next.to]!.endSec - sentences[next.from]!.startSec < MAX_CLIP_SEC - 1;
-    };
+    const bySecond = cutsBySecond(clip, sentences);
+    const move = (edge: "from" | "to", step: -1 | 1) => { const range = trimmed(video, clip, edge, step); if (range) onChange(clip.id, { ...range, rechecked: undefined, assetId: undefined }); };
+    const can = (edge: "from" | "to", step: -1 | 1) => !busy && trimmed(video, clip, edge, step) !== null;
     const edit = useCallback((index: number, text: string) => {
         void patchTranscript(video.id, (current) => {
             const next = text.trim(), before = current.sentences;

@@ -132,6 +132,7 @@ export async function startPractice(seed?: EvalCase["seed"], { render = true, ap
     const { tools } = await client.listTools();
     if (seed === "short") await seedShort(call);
     if (seed === "story") await seedStory(call);
+    if (seed === "clips") await seedClips(rest);
 
     const webApp = port ? await openWebApp({ port, apiUrl: url, user: USER }) : undefined;
     type Projects = { projects?: { id: string; title: string }[] };
@@ -211,17 +212,28 @@ async function idle(call: Call) {
 }
 
 const seconds = (time: string) => time.replace(",", ".").split(":").reduce((sum, part) => sum * 60 + Number(part), 0);
-/** The podcast in Assets of the web app, written down. */
-async function seedPodcast(webApp: WebApp) {
+/** What is said in the podcast. */
+async function podcastSentences() {
     const folder = await mkdtemp(join(tmpdir(), "fantasmai-podcast-"));
     try {
         await putSamples(["podcast"], folder);
-        const sentences = (await readFile(join(folder, "podcast.srt"), "utf8")).trim().split(/\n\s*\n/).map((cue) => {
+        return (await readFile(join(folder, "podcast.srt"), "utf8")).trim().split(/\n\s*\n/).map((cue) => {
             const [, times = "", ...text] = cue.split("\n"), [from = "", to = ""] = times.split(" --> ");
             return { text: text.join(" "), startSec: seconds(from), endSec: seconds(to) };
         });
-        await webApp.addVideo({ path: join(SAMPLES, "podcast.mp4"), title: "Podcast", durationSec: sentences.at(-1)!.endSec, sentences });
     } finally { await rm(folder, { recursive: true, force: true }); }
+}
+
+/** The podcast in Assets of the web app, written down. */
+async function seedPodcast(webApp: WebApp) {
+    const sentences = await podcastSentences();
+    await webApp.addVideo({ path: join(SAMPLES, "podcast.mp4"), title: "Podcast", durationSec: sentences.at(-1)!.endSec, sentences });
+}
+
+/** The words of the podcast in the account, as the web app keeps them; the video is in a browser that is closed. */
+async function seedClips(rest: (path: string, init?: RequestInit) => Promise<unknown>) {
+    const sentences = await podcastSentences();
+    await rest("/v1/clipping/podcast1", { method: "PUT", body: JSON.stringify({ version: 0, content: { title: "Podcast", durationSec: sentences.at(-1)!.endSec, language: "en", quality: "fast", createdAt: new Date().toISOString(), sentences, clips: [] } }) });
 }
 
 /** A finished Short of three stills that is only in the web app. */

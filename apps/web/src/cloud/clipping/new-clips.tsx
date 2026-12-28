@@ -14,6 +14,7 @@ import { useCredits } from "../credits";
 import { isShortsOwnKey } from "../shorts/pipeline";
 import { ProgressBar, SourcePicker, SpeechFields, lastWords, useLanguageName, useSpeech, useSpeechProgress, useTranscribe } from "../transcripts/page";
 import { useRun, type Source } from "../transcripts/run";
+import { canKeepInAccount, keepByDefault, setKeepByDefault } from "./account";
 import { mostCredits } from "./auto";
 import { makeMyClips, stopAuto, type AutoRun } from "./auto-run";
 import { useExportRun } from "./exports";
@@ -31,6 +32,7 @@ export function NewClips() {
     const [look, changeLook] = useLook();
     const [improve, setImprove] = useState(false);
     const [hasAiMedia, setHasAiMedia] = useState(false);
+    const [keep, setKeep] = useState(keepByDefault);
     const model = clipModel(useConfigStore((state) => state.config)), balance = useCredits();
     useEffect(() => {
         setDurationSec(undefined);
@@ -49,9 +51,11 @@ export function NewClips() {
     // Enough to find the moments and make one clip.
     const poor = most > 0 && balance !== undefined && balance.available <= finding, short = most > 0 && balance !== undefined && balance.available < most;
     const amount = (count: number) => t("common:credits.amount", { count });
+    /** What the switch says is remembered once a video is added with it in view. */
+    const chosen = (): Source => { if (canKeepInAccount()) setKeepByDefault(keep); return { ...source, account: keep }; };
     const make = () => {
         if (needed && !model) return;
-        void makeMyClips({ source, speech }, {
+        void makeMyClips({ source: chosen(), speech }, {
             request: { ...wish, focus: wish.focus.trim(), language: languageName(i18n.language) }, model: model?.id,
             options: exportOptions(look, hasAiMedia), improve: improve && speech.quality === "fast",
         }, (id) => { if (location.pathname.endsWith("/clipping")) navigate(`/clipping/${encodeURIComponent(id)}`); });
@@ -79,10 +83,14 @@ export function NewClips() {
                 <label className="flex items-center gap-2 text-sm font-medium"><Switch size="sm" checked={hasAiMedia} onCheckedChange={setHasAiMedia} />{t("cloud.clipping.aiMedia")}</label>
             </div>
         </details>
+        {canKeepInAccount() ? <div className="flex flex-col gap-1">
+            <label className="flex items-center gap-2 text-sm font-medium"><Switch size="sm" checked={keep} aria-describedby="clip-account-hint" onCheckedChange={setKeep} />{t("cloud.clipping.account.keep")}</label>
+            <p id="clip-account-hint" className="text-xs text-muted-foreground">{t(keep ? "cloud.clipping.account.keepHint" : "cloud.clipping.account.offHint")}</p>
+        </div> : null}
         <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-3">
                 <Button type="button" disabled={(needed && !model) || poor} onClick={make}><WandSparkles className="size-4" aria-hidden />{t("cloud.clipping.make")}</Button>
-                <Button type="button" variant="outline" onClick={() => void transcribe(source, speech)}>{t("cloud.clipping.myself")}</Button>
+                <Button type="button" variant="outline" onClick={() => void transcribe(chosen(), speech)}>{t("cloud.clipping.myself")}</Button>
                 {poor ? <Button type="button" variant="outline" size="sm" onClick={() => openBuyCredits()}>{t("cloud.clipping.buyCredits")}</Button> : null}
             </div>
             <p className="text-xs text-muted-foreground">

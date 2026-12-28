@@ -8,6 +8,7 @@ import { registerAccountMenu, registerOwnKeyMenu } from "./account";
 import { startAgentRenders } from "./agent-renders";
 import { openAgentsFromUrl } from "./agents";
 import { startAppLink } from "./app-link";
+import { startClippingAccount } from "./clipping/account";
 import { registerCloudHostFeatures, registerOwnKeyHostFeatures } from "./host-features";
 import { registerCloudScripts } from "./scripts";
 import { registerGenerationCost } from "./cost";
@@ -54,6 +55,7 @@ export function connectCloud(session: Session) {
     void requestPersistentStorage();
     startAgentRenders(userId);
     startAppLink(userId);
+    startClippingAccount();
     openAgentsFromUrl();
     void pullCloudCopyOnce(userId, createCloudTransport(cloudConfig().apiUrl, () => import("./auth").then((mod) => mod.accessToken())));
     // Signed out, or signed in as someone else, in another tab: start over so this tab follows.

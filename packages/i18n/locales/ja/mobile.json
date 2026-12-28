@@ -630,7 +630,7 @@
     "signOut": "サインアウト",
     "signedInAs": "{{email}} でサインイン中",
     "signInToGenerate": "サインインして生成",
-    "signInForProjects": "ログインすると、保存したストーリーの続きを作れます。",
+    "signInForProjects": "ログインすると、保存したプロジェクトの続きから始められます。",
     "signInForLibrary": "サインインすると、つくった画像や動画を表示できます。",
     "notConfigured": "このビルドではサインインを利用できません。",
     "problems": {
@@ -734,5 +734,45 @@
       "tooLarge": "この動画は大きすぎてアップロードできません。"
     },
     "megabytes": "{{value}} MB"
+  },
+  "clips": {
+    "title": "クリップ",
+    "kind": "切り抜き",
+    "count_other": "クリップ {{count}} 本",
+    "tabClips": "クリップ",
+    "tabWords": "話している内容",
+    "clipTitle": "クリップのタイトル",
+    "titlePlaceholder": "目を引くタイトルを入力",
+    "made": "動画は完成済み（パソコンにあります）",
+    "fromEarlier": "開始を1文早める",
+    "fromLater": "開始を1文遅らせる",
+    "toEarlier": "終了を1文早める",
+    "toLater": "終了を1文遅らせる",
+    "bySecond": {
+      "fromEarlier": "開始を1秒早める",
+      "fromLater": "開始を1秒遅らせる",
+      "toEarlier": "終了を1秒早める",
+      "toLater": "終了を1秒遅らせる"
+    },
+    "more": "すべての文を表示",
+    "less": "表示を減らす",
+    "remove": "クリップを外す",
+    "removeBody": "「{{name}}」をクリップから外します。文字は残ります。",
+    "changedBy": "{{name}} が{{when}}に変更しました。",
+    "assistant": "アシスタント",
+    "undo": "元に戻す",
+    "none": "クリップはまだありません",
+    "noneHint": "「話している内容」を開き、良い場面の最初と最後の行をタップするか、アシスタントに選んでもらいましょう。",
+    "noWords": "この動画では誰も話していません。",
+    "onComputer": "動画はパソコンにあります。クリップを見たり動画を作ったりするには、パソコンのウェブアプリで「切り抜き」を開いてください。変更はもう反映されています。",
+    "delete": "プロジェクトを削除",
+    "deleteBody": "「{{name}}」の文字とクリップをアカウントから削除します。保存しているブラウザーのコピーは残ります。",
+    "search": "話している内容を検索",
+    "wordsHint": "良い場面の最初と最後の行をタップするとクリップになります。1行だけタップすると直せます。",
+    "make": "クリップにする（{{duration}}）",
+    "correct": "文字を直す",
+    "correctHint": "字幕はここに書いた内容になります。",
+    "tooLong": "クリップは最長5分です。",
+    "tooShort": "クリップには短すぎます。"
   }
 }

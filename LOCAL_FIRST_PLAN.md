@@ -21,6 +21,8 @@ Web renders run in the browser and save to the local Library. The phone keeps re
 
 - **Everything on the web stays local:** the canvas, stories and every file.
 - **Phone and agent work can be copied** into the browser on request.
+- **One exception since 2026-12-28:** the words and clips of long videos in Clipping are kept in the account too, unless the
+  user turns that off, so the phone and online assistants can work on them. The videos stay in the browser.
 - **Browser renders cost the same credits** as server renders (1 per started 10 s), unless the user brings their own keys.
 - **Own-key mode** was planned for later, in its own plan. It shipped in #10 instead: Canvas, Create and Stories run on
   the user's own provider keys, with no credits and no requests to Fantasmai.

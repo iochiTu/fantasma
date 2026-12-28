@@ -1,11 +1,12 @@
 import { logger } from "./log";
 import { randomUUID } from "node:crypto";
 import {
-    APP_ANSWER_MAX_BYTES, APP_COMMAND_HEADER, BROWSER_RENDER_HOLD_TTL_MS, IDEMPOTENCY_HEADER, appLinkQuerySchema, appLinkStateSchema, SOCIAL_TICKET_HEADER, agentGuide, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
+    APP_ANSWER_MAX_BYTES, APP_COMMAND_HEADER, BROWSER_RENDER_HOLD_TTL_MS, CLIPPING_LIMITS, IDEMPOTENCY_HEADER, appLinkQuerySchema, appLinkStateSchema, SOCIAL_TICKET_HEADER, agentGuide, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
     browserRenderFinishRequestSchema, browserRenderStartRequestSchema, connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema,
     deviceRenderReleaseSchema, deviceRenderRequestSchema, feedDraftUploadSchema, isLegalDocument, renderDeviceQuerySchema,
     pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, renderCredits, updateApiKeySchema, updateProfileSchema, videoImportSchema, socialFinishRequestSchema, socialPlatformSchema, socialPostRequestSchema, type ReferralSummary,
     type StoryRecord,
+    type ClippingProject,
 } from "@fantasmai/contracts";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { LOCALE_NAMES, SUPPORTED_LOCALES, DEFAULT_LOCALE, textDirection, type I18n, type Locale } from "@fantasmai/i18n";
@@ -739,6 +740,21 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     app.post("/v1/shorts/batches/:id/cancel", bodyLimit({ maxSize: 1024 }), async (c) => {
         const body = await c.req.json().catch(() => ({}));
         return c.json({ batch: shortBatchToContract(await services.shortBatches.cancel(c.get("user"), c.req.param("id"), body)) });
+    });
+
+    // ── Clipping ─────────────────────────────────────────────────────────────
+    // Long videos and their clips, as text (clipping.ts). Session only: assistants reach them with the tools for the web app's projects.
+    const { clipping } = services;
+    /** `?words=false`: without the times of single words and of silence, which the phone doesn't need. */
+    const clippingAnswer = (c: Context<Env>, project: ClippingProject) => c.json({ project: c.req.query("words") === "false" ? { ...project, sentences: project.sentences.map(({ words: _, ...sentence }) => sentence), pauses: undefined, silent: undefined } : project });
+    app.get("/v1/clipping", async (c) => c.json({ projects: await clipping.list(c.get("user").id) }));
+    app.get("/v1/clipping/:id", async (c) => clippingAnswer(c, await clipping.get(c.get("user").id, c.req.param("id"))));
+    app.put("/v1/clipping/:id", bodyLimit({ maxSize: CLIPPING_LIMITS.bodyBytes }), async (c) => clippingAnswer(c, await clipping.save(c.get("user").id, c.req.param("id"), await c.req.json().catch(() => ({})))));
+    app.post("/v1/clipping/:id/edits", bodyLimit({ maxSize: 256 * 1024 }), async (c) => clippingAnswer(c, await clipping.edit(c.get("user").id, c.req.param("id"), await c.req.json().catch(() => ({})))));
+    app.post("/v1/clipping/:id/undo", async (c) => clippingAnswer(c, await clipping.undo(c.get("user").id, c.req.param("id"))));
+    app.delete("/v1/clipping/:id", async (c) => {
+        await clipping.delete(c.get("user").id, c.req.param("id"));
+        return c.body(null, 204);
     });
 
     // ── Stories ──────────────────────────────────────────────────────────────

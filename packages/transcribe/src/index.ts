@@ -8,3 +8,4 @@ export * from "./cuts";
 export * from "./faces";
 export * from "./framing";
 export * from "./pauses";
+export * from "./project";

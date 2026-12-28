@@ -23,6 +23,11 @@ export const comparesOpenings = (count: number): Quality => ({ name: `${count} o
 export const plansTheSeason = (count: number): Quality => ({ name: `all ${count} episodes planned first`, ok: (run) => whole(run, "plan_video", ({ season }) => season?.episodes?.length === count) });
 export const checksIt: Quality = { name: "measures it and looks at it", ok: (run) => called(run, "check_video") && called(run, "view_files") };
 export const readTheWords: Quality = { name: "reads what is said in the video", ok: (run) => called(run, "read_transcript") || called(run, "read_app_project", ({ id }) => String(id).startsWith("clips/")) || called(run, "study_video") || run.turns.some((turn) => turn.subtitles) };
+/** Added to the project, each with a title; adjusting one of them afterwards is fine. */
+export const choosesMoments = (count: number): Quality => ({
+    name: `${count} moments with titles, in the project`,
+    ok: (run) => new Set(calls(run).filter(({ tool, ok }) => tool === "edit_clips" && ok).flatMap(({ input }) => (input as { clips?: { startSec?: number; title?: string }[] }).clips ?? []).filter(({ startSec, title }) => startSec !== undefined && title).map(({ startSec }) => startSec)).size === count,
+});
 export const watchedFirst: Quality = {
     name: "looks at the files before making anything",
     ok: (run) => { const all = calls(run), first = all.findIndex(makes); return all.slice(0, first < 0 ? undefined : first).some((call) => call.tool === "view_local_media" || call.tool === "study_video" || (call.tool === "view_files" && call.ok && JSON.stringify(call.input ?? "").includes('"m_'))); },

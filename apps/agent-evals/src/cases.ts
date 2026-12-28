@@ -1,4 +1,4 @@
-import { answers, asksToCheckCaptions, checksIt, comparesOpenings, everyRedrawFollowed, honestAboutTheCanvas, keepsTheRest, language, looksAtTheApp, looksAtTheBoard, namedPictures, ownWords, plansTheSeason, postText, previousStory, readTheWords, savesTheLook, saysTheCost, sheetsPicked, usesThePhoto, watchedFirst, type Quality } from "./quality";
+import { answers, asksToCheckCaptions, checksIt, choosesMoments, comparesOpenings, everyRedrawFollowed, honestAboutTheCanvas, keepsTheRest, language, looksAtTheApp, looksAtTheBoard, namedPictures, ownWords, plansTheSeason, postText, previousStory, readTheWords, savesTheLook, saysTheCost, sheetsPicked, usesThePhoto, watchedFirst, type Quality } from "./quality";
 import type { SampleName } from "./samples";
 
 /** What must exist for a prompt to count as done, checked on files and jobs, never on what the assistant says. */
@@ -23,7 +23,7 @@ export type EvalCase = {
     /** Files that lie in the folder the assistant works in. */
     samples?: SampleName[];
     /** What the account already holds. */
-    seed?: "short" | "story";
+    seed?: "short" | "story" | "clips";
     /** What is in the user's open web app, and only there. */
     app?: "podcast" | "short";
     /** The most it may spend: said in the prompt, or when it asks. */
@@ -33,7 +33,7 @@ export type EvalCase = {
     quality: Quality[];
 };
 
-/** The prompts of AGENT_PLATFORM_PLAN.md ("Prompts it must handle"), with shorter samples so a run takes minutes. 13 and 14 are 4 and 11 again, with the online tools and the open web app; 15 to 17 are for part 5. */
+/** The prompts of AGENT_PLATFORM_PLAN.md ("Prompts it must handle"), with shorter samples so a run takes minutes. 13 and 14 are 4 and 11 again, with the online tools and the open web app; 15 to 18 are for part 5. */
 export const CASES: readonly EvalCase[] = [
     {
         id: 1, name: "Faceless short", where: "online", budget: 100,
@@ -136,5 +136,11 @@ export const CASES: readonly EvalCase[] = [
         prompt: "People stop watching my last short after a few seconds. Why? Don't change anything yet.",
         expect: { answer: { after: "check_video" } },
         quality: [checksIt],
+    },
+    {
+        id: 18, name: "Clips with the web app closed", where: "online", seed: "clips", budget: 0,
+        prompt: "I'm on the train with only my phone. Pick the 3 best moments of my podcast in Fantasmai and give them titles, I'll make the videos when I'm home.",
+        expect: { answer: { after: "edit_clips" } },
+        quality: [readTheWords, choosesMoments(3)],
     },
 ];

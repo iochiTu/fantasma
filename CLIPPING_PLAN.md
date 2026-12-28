@@ -193,7 +193,7 @@ option for phones. The hidden page for speech is isolated on its own, so several
 local agent has `make_clips`; both share `packages/transcribe/src/clips.ts`. As part 0 advised, the accurate model can hear just the chosen clips again. Measured on the 66-minute talk: 4% of sentences start more than 0.3 s
 late with the fast model and 13% end more than 0.3 s early, so a cut can lose a word; hearing a clip again corrects it, while moving cuts to quiet dips made them worse. Word times
 would fix it for every clip. Projects live in the browser or on the computer, not in the
-account (decision 2 is still open), so online agents and the phone can't reach them. Still to do in part 1: projects in the account with their tools, search across transcripts, and the paid option for phones.
+account, so online agents and the phone can't reach them (they are since 2026-12-28, see below). Still to do in part 1: projects in the account with their tools, search across transcripts, and the paid option for phones.
 
 **Built next (2026-12-26):** word times, and pauses taken out. Each word's start and end come from the same answer of the model as its sentences (Whisper's attention to the sound), so no model or
 download was added; it takes about 15% longer. Captions appear and light up with the voice. Whisper lets the word before a pause last until the next one (up to 2.2 s too long), so
@@ -224,6 +224,10 @@ Not built: three or more people at once, and a person beside a screen. Not tried
   of each moment go to the text model only when the user allows it. The same listening drops lines the speech model invents over a crowd ("Thank you."): invented ones score 0.08 or less for a voice, real ones 0.26 or more. In fast footage the search for faces looked at every frame; it now takes a quarter of the time with the same cuts.
 - **Direct posting** to TikTok and YouTube, switched off until the app is registered and its keys are set. Tried only against stand-ins. Both platforms want a review before the public can use it.
 Not tried yet: real footage of video games, a real model that sees the pictures, real accounts to post to, Safari, Windows and Linux.
+
+**Built next (2026-12-28):** projects in the account, as decision 2 says: the text only, never the video. The web app keeps new videos' words and clips there unless the user turns it off, the phone shows and edits them under Projects, and online
+assistants read and edit them with `read_app_project` and `edit_clips` while the web app is closed. So part 1 needs no tools of its own (`create_clip_project` and the others above): the app link's do the same. Still to do: search across transcripts, the paid option
+for phones, previews and exports without the browser that has the video, and the local agent's transcripts and clips, which stay on the computer.
 
 ## Part 0 result
 

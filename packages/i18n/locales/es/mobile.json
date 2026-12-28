@@ -649,7 +649,7 @@
     "signOut": "Cerrar sesión",
     "signedInAs": "Sesión iniciada como {{email}}",
     "signInToGenerate": "Inicia sesión para generar",
-    "signInForProjects": "Inicia sesión para continuar tus historias donde las dejaste.",
+    "signInForProjects": "Inicia sesión para continuar tus proyectos donde los dejaste.",
     "signInForLibrary": "Inicia sesión para ver las imágenes y los videos que has creado.",
     "notConfigured": "El inicio de sesión no está disponible en esta versión.",
     "problems": {
@@ -753,5 +753,46 @@
       "tooLarge": "Este video es demasiado grande para subirlo."
     },
     "megabytes": "{{value}} MB"
+  },
+  "clips": {
+    "title": "Clips",
+    "kind": "Recortes",
+    "count_one": "{{count}} clip",
+    "count_other": "{{count}} clips",
+    "tabClips": "Clips",
+    "tabWords": "Lo que se dice",
+    "clipTitle": "Título del clip",
+    "titlePlaceholder": "Escribe un título que enganche",
+    "made": "Vídeo terminado, en tu ordenador",
+    "fromEarlier": "Empezar una frase antes",
+    "fromLater": "Empezar una frase después",
+    "toEarlier": "Terminar una frase antes",
+    "toLater": "Terminar una frase después",
+    "bySecond": {
+      "fromEarlier": "Empezar un segundo antes",
+      "fromLater": "Empezar un segundo después",
+      "toEarlier": "Terminar un segundo antes",
+      "toLater": "Terminar un segundo después"
+    },
+    "more": "Muestra todo el texto",
+    "less": "Muestra menos texto",
+    "remove": "Quitar clip",
+    "removeBody": "«{{name}}» se quitará de los clips. El texto se conserva.",
+    "changedBy": "{{name}} cambió esto {{when}}.",
+    "assistant": "Un asistente",
+    "undo": "Deshacer el cambio",
+    "none": "Aún no hay clips",
+    "noneHint": "Abre «Lo que se dice» y toca la primera y la última línea de un buen momento, o pide a tu asistente que elija.",
+    "noWords": "Nadie habla en este vídeo.",
+    "onComputer": "El vídeo está en tu ordenador. Para ver los clips y crear los vídeos, abre Recortes en la aplicación web allí: tus cambios ya están ahí.",
+    "delete": "Eliminar proyecto",
+    "deleteBody": "El texto y los clips de «{{name}}» se eliminarán de tu cuenta. El navegador que los tenga conserva su copia.",
+    "search": "Buscar en lo que se dice",
+    "wordsHint": "Toca la primera y la última línea de un buen momento para hacer un clip. Toca una sola línea para corregirla.",
+    "make": "Crear un clip ({{duration}})",
+    "correct": "Corregir el texto",
+    "correctHint": "Los subtítulos siguen lo que escribas aquí.",
+    "tooLong": "Un clip puede durar 5 minutos como máximo.",
+    "tooShort": "Es demasiado corto para un clip."
   }
 }

@@ -288,7 +288,7 @@ function Editor({ transcript }: { transcript: Transcript }) {
                 <Button type="button" variant="outline" size="sm" onClick={() => saveText(toPlainText(sentences, { times }), `${fileName}.txt`, "text/plain")}><Download className="size-4" aria-hidden />{t("cloud.transcripts.text")}</Button>
                 <Button type="button" variant="outline" size="sm" onClick={() => saveText(toSrt(sentences), `${fileName}.srt`, "application/x-subrip")}><Download className="size-4" aria-hidden />{t("cloud.transcripts.subtitles")}</Button>
                 <Button type="button" variant="ghost" size="icon-sm" aria-label={t("common:actions.delete")} title={t("common:actions.delete")} onClick={() => setQuestion({
-                    title: t("cloud.transcripts.deleteTitle"), body: t("cloud.transcripts.deleteBody", { name: transcript.title }),
+                    title: t("cloud.transcripts.deleteTitle"), body: `${t("cloud.transcripts.deleteBody", { name: transcript.title })}${transcript.account ? ` ${t("cloud.clipping.account.deleted")}` : ""}`,
                     actions: [{ label: t("common:actions.confirmDelete"), run: () => void deleteTranscript(transcript.id).then(() => navigate("/transcripts")).catch(problem) }],
                 })}><Trash2 className="size-4" aria-hidden /></Button>
             </div>
