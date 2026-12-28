@@ -11,7 +11,8 @@ import { HERE, LOCAL_APP, plainEnv, run, seconds } from "./tools";
  */
 export type SampleName = "podcast" | "viral" | "documentary" | `mug-${"front" | "side" | "table"}` | `holiday-${1 | 2 | 3 | 4}`;
 
-const CACHE = join(HERE, ".cache/samples-1");
+export const SAMPLES = join(HERE, ".cache/samples-1");
+const CACHE = SAMPLES;
 /** What the scene shows: a big picture sign, its colors and maybe words on it. */
 type Scene = { sign: string; colors: [string, string]; words?: string; line?: string; seconds?: number };
 type Video = { width: number; height: number; voice?: string; scenes: Scene[] };

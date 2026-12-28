@@ -30,6 +30,7 @@ import { fillTopic, scriptProblem, topicIsTyped } from "./script";
 import {
     createShortProject, deleteShortProject, patchShortProject, useShortProject, useShortProjects, type ShortProject,
 } from "./store";
+import { claimShort, useShortRun } from "./runs";
 
 const IDLE_PROGRESS: PipelineProgress = { phase: "idle", stepLabel: "", progress: 0 };
 const STUDIO_MODE_KEY = "fantasmai:shorts-studio-mode";
@@ -60,11 +61,14 @@ export function ShortsRoute() {
     const isDesktop = useIsDesktopGrid();
     const { projects, loading: listLoading } = useShortProjects();
     const { project, loading: itemLoading } = useShortProject(id);
-    const [progress, setProgress] = useState<PipelineProgress>(IDLE_PROGRESS);
+    const [ownProgress, setProgress] = useState<PipelineProgress>(IDLE_PROGRESS);
     const [busy, setBusy] = useState(false);
     const [batchBusy, setBatchBusy] = useState(false);
     const [syncingCloud, setSyncingCloud] = useState(false);
-    const pageBusy = busy || batchBusy || syncingCloud;
+    // An assistant makes this Short right now (app-link/shorts.ts): the page waits, as during its own run.
+    const run = useShortRun(id), assistantBusy = run?.by === "assistant";
+    const pageBusy = busy || batchBusy || syncingCloud || assistantBusy;
+    const progress = (assistantBusy && run?.progress) || ownProgress;
     const [studioMode, setStudioMode] = useState<StudioMode>(() => (localStorage.getItem(STUDIO_MODE_KEY) === "pro" ? "pro" : "easy"));
     const [mobileTab, setMobileTab] = useState("script");
     const [question, setQuestion] = useState<Question | null>(null);
@@ -105,7 +109,9 @@ export function ShortsRoute() {
     }, [id]);
 
     const runTask = useCallback(async (task: (signal: AbortSignal) => Promise<void>): Promise<boolean> => {
-        if (busy || batchBusy) return false;
+        if (busy || batchBusy || !id) return false;
+        const release = claimShort(id, "page");
+        if (!release) return false;
         const controller = new AbortController();
         runAbortRef.current = controller;
         setBusy(true);
@@ -126,12 +132,13 @@ export function ShortsRoute() {
             }
             return false;
         } finally {
+            release();
             if (runAbortRef.current === controller) {
                 runAbortRef.current = null;
                 setBusy(false);
             }
         }
-    }, [busy, batchBusy, t]);
+    }, [id, busy, batchBusy, t]);
 
     useEffect(() => {
         if (!project || listLoading || itemLoading) return;

@@ -36,10 +36,12 @@ ${previous ? `It is the next episode after "${previous}": find that one with lis
 Read get_guide topic "video" and follow it, with kind "drama" unless it is something else. Write the script yourself: everybody who appears in cast with a fixed look, one speaker per shot, and an ending that turns or stays open. Give it to plan_video. ${agree(budget)} Then start_video, and get_video until it is done; if it stops with the pictures, show them to me. Look at the finished video yourself. ${HAND_OVER}`,
     },
     {
-        name: "clip_long_video", title: "Cut a long video into shorts", needs: "local",
-        description: "The best moments of a talk, podcast or stream become captioned vertical clips. Free, on this computer.",
-        args: [{ name: "video", description: "Path of the video, or a direct link to it", required: true }, { name: "clips", description: "How many clips (default 5)" }],
-        text: ({ video, clips }) => `Use Fantasmai on this computer to cut this video into about ${about(clips, "5")} short vertical clips with captions: ${about(video, "ask me for the file")}
+        name: "clip_long_video", title: "Cut a long video into shorts", needs: "any",
+        description: "The best moments of a talk, podcast or stream become captioned vertical clips. Free on your computer, or in your open web app.",
+        args: [{ name: "video", description: "Path of the video, a direct link to it, or its name in the web app's Assets", required: true }, { name: "clips", description: "How many clips (default 5)" }],
+        text: ({ video, clips }, local) => !local ? `Use Fantasmai to cut this video into about ${about(clips, "5")} short vertical clips with captions, in my open web app: ${about(video, "ask me which one")}
+
+Read get_guide topic "projects" and follow it: find the video in the web app's Assets (if it isn't there, ask me to add it, with the link), read all of what is said, choose the moments that work by themselves, add them with edit_clips, look at them, and make them for the price I agree to. Give me a title and a post caption for each, and tell me to check the captions before posting.` : `Use Fantasmai on this computer to cut this video into about ${about(clips, "5")} short vertical clips with captions: ${about(video, "ask me for the file")}
 
 Read get_guide topic "clipping" and follow it: transcribe the video, read the whole transcript, choose the moments that work by themselves, look at each one, then make_clips. Give me every file with a title and a post caption, and tell me to check the captions before posting.`,
     },

@@ -1,5 +1,4 @@
 import type { AppCommandTool } from "@fantasmai/contracts";
-import type { CanvasGraph } from "@infinite-canvas/shared/canvas/schema/canvas";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -71,8 +70,8 @@ export function appLinkId(): string {
 
 // ── What the bar shows ──────────────────────────────────────────────────────
 
-/** One thing an assistant did, with the canvas before and after it. A new canvas has no `after` yet. */
-export type AssistantChange = { id: string; from: string; projectId: string; title: string; graphs?: { before: CanvasGraph; after: CanvasGraph } };
+/** One thing an assistant did (`projectId` as in contracts app-link.ts), and how to take it back without what the user did since. */
+export type AssistantChange = { id: string; from: string; projectId: string; title: string; created?: true; undo: () => Promise<void> };
 export type Activity = {
     /** Being done right now. */
     doing?: { tool: AppCommandTool; from: string };
@@ -80,7 +79,7 @@ export type Activity = {
     making: number;
     /** The last change that can still be taken back. */
     change?: AssistantChange;
-    /** A canvas an assistant needs open, while the user is on another page. */
+    /** A canvas (`canvas/<id>`) an assistant needs open, while the user is on another page. */
     wantsOpen?: { projectId: string; title: string; from: string };
 };
 

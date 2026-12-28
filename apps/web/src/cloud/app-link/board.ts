@@ -1,19 +1,13 @@
-import type { AppCommandProblem, CanvasEdit } from "@fantasmai/contracts";
+import type { CanvasEdit } from "@fantasmai/contracts";
 import { applyOps, type CanvasDocumentOp } from "@infinite-canvas/shared/canvas/ops/apply";
 import { CanvasNodeType, type CanvasConnection, type CanvasGraph, type CanvasNodeData, type CanvasNodeMetadata } from "@infinite-canvas/shared/canvas/schema/canvas";
 import { NODE_DEFAULT_SIZE } from "@infinite-canvas/shared/canvas/schema/node-specs";
+import { CommandProblem } from "./problem";
 
 /**
  * What an assistant sees of a canvas and does to it, apart from the page (pure, tested in tests/app-link-board.test.ts): its edits
  * become the canvas's own operations, all or none, and `undoneGraph` takes one back without touching what the user did since.
  */
-
-export class CommandProblem extends Error {
-    constructor(readonly issue: AppCommandProblem, readonly field = "_") {
-        super(`${field}: ${issue}`);
-        this.name = "CommandProblem";
-    }
-}
 
 /** A file ready to be placed: what the canvas keeps of it. */
 export type BoardFile = { type: "image" | "video" | "audio" | "text"; title: string; width: number; height: number; metadata: CanvasNodeMetadata };

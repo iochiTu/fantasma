@@ -1,13 +1,16 @@
-import { SHEET_TARGETS, STORY_BATCH_KINDS, STORY_LIMITS, aspectRatioSchema, clippableShots, storyRenderWarnings, storyShots, type StoryRecord } from "@fantasmai/contracts";
+import { isAppStoryId, SHEET_TARGETS, STORY_BATCH_KINDS, STORY_LIMITS, aspectRatioSchema, clippableShots, storyRenderWarnings, storyShots, type StoryRecord } from "@fantasmai/contracts";
 import { z } from "zod";
 import { ApiError } from "./errors";
 import { ADDS, CHANGES, DEVICE_NOTE, READS, RENDER_PRICE, STARTS, idempotencyKey, renderOn, type Tools } from "./mcp-common";
 import { attachStoryCovers } from "./serialize";
 import { storyBatchToContract, type StoryBatchRow } from "./store";
 import { storyCastInput, storyScriptInput, storySettingsInput, storyShotInput } from "./story-edits";
+import { AppNotThere, AppStories } from "./app-stories";
 import { viewChange, viewStory } from "./story-view";
 
-const storyId = z.string().min(1).max(100).describe("The story's id, from create_story or list_stories.");
+const storyId = z.string().min(1).max(110).describe("The story's id, from create_story or list_stories.");
+/** The free story tools also work on stories of the user's browser. */
+const anyStoryId = z.string().min(1).max(110).describe("The story's id, from create_story or list_stories; or \"story/…\" from list_app_projects, a story in the user's open web app.");
 const shotId = z.string().min(1).max(100).describe("The shot's id, from get_story.");
 const note = z.string().max(STORY_LIMITS.noteChars).optional().describe("Extra direction for this one try, e.g. \"closer, warmer light\".");
 const resolution = z.enum(["720p", "1080p"]).optional().describe("Default 720p.");
@@ -49,6 +52,20 @@ export function registerStoryTools({ server, run, jobResult, services, user, api
         return { ...await take(result), ...(warnings.length ? { warnings } : {}) };
     };
 
+    /** Does something with a story of the user's open web app; without the web app, the answer is the link to it. */
+    const inApp = async (id: string, work: (story: AppStories) => Promise<Record<string, unknown>>): Promise<Record<string, unknown>> => {
+        const story = new AppStories({ appLink: services.appLink, catalog: services.catalog, userId: user.id, apiKeyId });
+        try {
+            const result = await work(story);
+            return { ...result, link: services.appLink.address({ project: id }, story.answered.origin) };
+        } catch (error) {
+            if (error instanceof AppNotThere) return error.reply;
+            throw error;
+        }
+    };
+    /** These work with the account's own stories. */
+    const ofAccount = (id: string) => { if (isAppStoryId(id)) throw new ApiError("VALIDATION_FAILED", { storyId: ["in_the_browser"] }); };
+
     // ── Writing ──
 
     server.registerTool("create_story", {
@@ -74,13 +91,13 @@ export function registerStoryTools({ server, run, jobResult, services, user, api
         title: "Write or change a story's script",
         description: "Saves a script you wrote yourself: title, logline, characters, places, and scenes with their shots. Free, and usually better than draft_story_script because you know what the user wants. Also use it to add, reorder or remove scenes and shots: name existing ones by id and they keep their pictures, voices and clips. "
             + "Good shots: 4-6 s each, one clear action, one speaker, the subject and framing said outright; put spoken words in dialogue or voiceover, never in description. The result has the new ids, and missingCredits: the price of everything still to make. Show the user the script and that price before making anything.",
-        inputSchema: { storyId, ...storyScriptInput },
+        inputSchema: { storyId: anyStoryId, ...storyScriptInput },
         annotations: CHANGES,
     }, ({ storyId: id, ...input }) => run(async () => {
-        const story = await storyEdits.saveScript(user, id, input);
         const lengths = storyEdits.shotLengths();
         const rounded = input.scenes.some((scene) => scene.shots?.some((shot) => shot.durationSec !== undefined && !lengths.includes(shot.durationSec)));
-        return { ...view(story), ...(rounded ? { note: `Shot lengths were rounded to what the video model makes: ${lengths.join(", ")} s.` } : {}) };
+        const saved = isAppStoryId(id) ? await inApp(id, async (app) => ({ story: viewStory(await app.edits.saveScript(user, id, input), app.answered) })) : view(await storyEdits.saveScript(user, id, input));
+        return { ...saved, ...(rounded ? { note: `Shot lengths were rounded to what the video model makes: ${lengths.join(", ")} s.` } : {}) };
     }));
 
     const replaceMade = z.boolean().optional().describe("true: also replace shots that already have pictures, voices or clips.");
@@ -91,6 +108,7 @@ export function registerStoryTools({ server, run, jobResult, services, user, api
         inputSchema: { storyId, replaceMadeShots: replaceMade },
         annotations: ADDS,
     }, ({ storyId: id, replaceMadeShots }) => run(async () => {
+        ofAccount(id);
         const story = await stories.get(user.id, id);
         if (isMade(story) && !replaceMadeShots) throw new ApiError("VALIDATION_FAILED", { storyId: ["has_made_shots"] });
         const result = await stories.draftScript(user, id, { version: story.version }, options());
@@ -106,6 +124,7 @@ export function registerStoryTools({ server, run, jobResult, services, user, api
         },
         annotations: ADDS,
     }, ({ storyId: id, sceneId, note: direction, videoModelId, replaceMadeShots }) => run(async () => {
+        ofAccount(id);
         const story = await stories.get(user.id, id);
         if (isMade(story, sceneId) && !replaceMadeShots) throw new ApiError("VALIDATION_FAILED", { sceneId: ["has_made_shots"] });
         const result = await stories.draftSceneShots(user, id, sceneId, { version: story.version, note: direction, videoModelId }, options());
@@ -115,25 +134,28 @@ export function registerStoryTools({ server, run, jobResult, services, user, api
     server.registerTool("update_story", {
         title: "Change a story's look, voice, music or captions",
         description: "Changes a story's settings: title, language, visual style (preset, palette, lighting, lens, what to avoid, reference images), narrator's voice, music, and caption look. Only the fields you give change. Set the look before making keyframes: pictures already made don't change. Free.",
-        inputSchema: { storyId, ...storySettingsInput },
+        inputSchema: { storyId: anyStoryId, ...storySettingsInput },
         annotations: { ...CHANGES, destructiveHint: false },
-    }, ({ storyId: id, ...input }) => run(async () => changed(await storyEdits.updateSettings(user, id, input))));
+    }, ({ storyId: id, ...input }) => run(async () => isAppStoryId(id)
+        ? inApp(id, async (app) => viewChange(await app.edits.updateSettings(user, id, input), app.answered.credits)) : changed(await storyEdits.updateSettings(user, id, input))));
 
     server.registerTool("update_story_cast", {
         title: "Change a character or place",
         description: "Adds, changes or removes one character or place: its name, look, voice and reference images. Use it to pick a finished sheet (put its asset id in refAssetIds): until then shots don't follow the sheet, and the person looks different in every shot. Reference images can also be the user's own photos (upload_image). Only the fields you give change. Free.",
-        inputSchema: { storyId, ...storyCastInput },
+        inputSchema: { storyId: anyStoryId, ...storyCastInput },
         annotations: CHANGES,
-    }, ({ storyId: id, ...input }) => run(async () => changed(await storyEdits.updateCast(user, id, input), {
-        person: (item) => !input.remove && (input.id ? item.id === input.id : item.name.trim().toLowerCase() === input.name?.trim().toLowerCase()),
-    })));
+    }, ({ storyId: id, ...input }) => run(async () => {
+        const what: Parameters<typeof viewChange>[2] = { person: (item) => !input.remove && (input.id ? item.id === input.id : item.name.trim().toLowerCase() === input.name?.trim().toLowerCase()) };
+        return isAppStoryId(id) ? inApp(id, async (app) => viewChange(await app.edits.updateCast(user, id, input), app.answered.credits, what)) : changed(await storyEdits.updateCast(user, id, input), what);
+    }));
 
     server.registerTool("update_story_shot", {
         title: "Change a shot",
         description: "Changes one shot: what it shows, camera, length, characters, dialogue, voiceover, how it joins the shot before, which keyframe or clip it uses (another take, or any file of the account), which part of its clip plays, and whether it is in the video. Only the fields you give change. After changing a spoken line, its voice line has to be made again; after changing what it shows, make a new keyframe and then a new clip. Free.",
-        inputSchema: { storyId, shotId, ...storyShotInput },
+        inputSchema: { storyId: anyStoryId, shotId, ...storyShotInput },
         annotations: CHANGES,
-    }, ({ storyId: id, shotId: shot, ...input }) => run(async () => changed(await storyEdits.updateShot(user, id, shot, input), { shotId: shot })));
+    }, ({ storyId: id, shotId: shot, ...input }) => run(async () => isAppStoryId(id)
+        ? inApp(id, async (app) => viewChange(await app.edits.updateShot(user, id, shot, input), app.answered.credits, { shotId: shot })) : changed(await storyEdits.updateShot(user, id, shot, input), { shotId: shot })));
 
     // ── Reading ──
 
@@ -157,12 +179,13 @@ export function registerStoryTools({ server, run, jobResult, services, user, api
         title: "Read a story",
         description: "A whole story: style, characters, places, and scenes with their shots, each with the asset ids of its keyframe, voice line and clip, what is being made or failed, how many of each are missing and what they cost, and what to do next. For links use list_files, to see pictures view_files. Free.",
         inputSchema: {
-            id: storyId,
+            id: anyStoryId,
             sceneId: z.string().min(1).max(100).optional().describe("Show only this scene's shots (for long stories)."),
             takes: z.boolean().optional().describe("true: also list each shot's other keyframes and clips, to pick one with update_story_shot."),
         },
         annotations: READS,
     }, ({ id, sceneId, takes }) => run(async () => {
+        if (isAppStoryId(id)) return inApp(id, async (app) => { const story = await app.read(id); return { story: viewStory(story, { credits: app.answered.credits, sceneId, takes }) }; });
         const story = await stories.get(user.id, id);
         if (sceneId && !story.scenes.some((scene) => scene.id === sceneId)) throw new ApiError("VALIDATION_FAILED", { sceneId: ["not_found"] });
         return { story: viewStory(story, { credits: credits(story), sceneId, takes }) };
@@ -177,7 +200,7 @@ export function registerStoryTools({ server, run, jobResult, services, user, api
             storyId, target: z.enum(SHEET_TARGETS), targetId: z.string().min(1).max(100).describe("The character's or place's id, from get_story."), modelId: imageModel, note, idempotencyKey,
         },
         annotations: STARTS,
-    }, ({ storyId: id, idempotencyKey: key, ...input }) => run(() => take(stories.generateSheet(user, id, input, options(key)))));
+    }, ({ storyId: id, idempotencyKey: key, ...input }) => run(() => (ofAccount(id), take(stories.generateSheet(user, id, input, options(key))))));
 
     server.registerTool("make_story_takes", {
         title: "Make all missing keyframes, voice lines or clips",
@@ -192,6 +215,7 @@ export function registerStoryTools({ server, run, jobResult, services, user, api
         },
         annotations: STARTS,
     }, ({ storyId: id, estimateOnly, sceneId, ...given }) => run(async () => {
+        ofAccount(id);
         const story = await stories.get(user.id, id);
         const scene = story.scenes.find((item) => item.id === sceneId);
         if (sceneId && !scene?.shots.length) throw new ApiError("VALIDATION_FAILED", { sceneId: [scene ? "empty" : "not_found"] });
@@ -219,21 +243,21 @@ export function registerStoryTools({ server, run, jobResult, services, user, api
         description: "Draws one shot's still from its description, its place, its characters' reference images and the story's style: to try again with a note, or after changing the shot. The newest one is used (update_story_shot picks another), and a clip made from an older one is dropped. Costs one image. For all missing ones use make_story_takes.",
         inputSchema: { storyId, shotId, modelId: imageModel, note, idempotencyKey },
         annotations: STARTS,
-    }, ({ storyId: id, shotId: shot, idempotencyKey: key, ...input }) => run(() => take(stories.generateKeyframe(user, id, shot, input, options(key)))));
+    }, ({ storyId: id, shotId: shot, idempotencyKey: key, ...input }) => run(() => (ofAccount(id), take(stories.generateKeyframe(user, id, shot, input, options(key))))));
 
     server.registerTool("make_story_voice_line", {
         title: "Read one shot's line aloud",
         description: "Reads one shot's voiceover and dialogue in the character's or story's voice and language. Costs like generate_speech. For all missing ones use make_story_takes.",
         inputSchema: { storyId, shotId, idempotencyKey },
         annotations: STARTS,
-    }, ({ storyId: id, shotId: shot, idempotencyKey: key }) => run(() => take(stories.generateVoiceLine(user, id, shot, options(key)))));
+    }, ({ storyId: id, shotId: shot, idempotencyKey: key }) => run(() => (ofAccount(id), take(stories.generateVoiceLine(user, id, shot, options(key))))));
 
     server.registerTool("make_story_clip", {
         title: "Animate one shot",
         description: "Turns one shot's keyframe into a silent video clip at the shot's length: to try again with a note, or after changing its keyframe. A \"continue\" shot starts from the last frame of the clip before it. Costs like generate_video. For all missing ones use make_story_takes.",
         inputSchema: { storyId, shotId, modelId: videoModel, note, idempotencyKey },
         annotations: STARTS,
-    }, ({ storyId: id, shotId: shot, idempotencyKey: key, ...input }) => run(() => take(stories.generateClip(user, id, shot, input, options(key)))));
+    }, ({ storyId: id, shotId: shot, idempotencyKey: key, ...input }) => run(() => (ofAccount(id), take(stories.generateClip(user, id, shot, input, options(key))))));
 
     server.registerTool("use_story_clip", {
         title: "Use a video in a shot",
@@ -243,19 +267,19 @@ export function registerStoryTools({ server, run, jobResult, services, user, api
             startSec: z.number().nonnegative().optional().describe("Play from here in the video."), endSec: z.number().positive().optional().describe("Play up to here."),
         },
         annotations: { ...CHANGES, destructiveHint: false },
-    }, ({ storyId: id, shotId: shot, ...input }) => run(async () => changed(await stories.useClip(user, id, shot, input), { shotId: shot })));
+    }, ({ storyId: id, shotId: shot, ...input }) => run(async () => { ofAccount(id); return changed(await stories.useClip(user, id, shot, input), { shotId: shot }); }));
 
     server.registerTool("render_story_animatic", {
         title: "Render a preview from stills",
         description: `A preview of the story before paying for clips: each keyframe held for its shot with a slow zoom, its voice line, captions and music. Shots without a keyframe are left out. ${RENDER_PRICE} ${DEVICE_NOTE}`,
         inputSchema: { storyId, resolution, renderOn, idempotencyKey },
         annotations: STARTS,
-    }, ({ storyId: id, idempotencyKey: key, ...input }) => run(() => joined(stories.renderAnimatic(user, id, input, options(key)), { clips: false })));
+    }, ({ storyId: id, idempotencyKey: key, ...input }) => run(() => (ofAccount(id), joined(stories.renderAnimatic(user, id, input, options(key)), { clips: false }))));
 
     server.registerTool("render_story", {
         title: "Render the finished story",
         description: `Joins the story into one MP4: each shot's clip (or its slowly zooming still while it has none) with its voice line, captions, transitions and music. ${RENDER_PRICE} Follow it with get_generation, check it with view_files, then give the user its url. ${DEVICE_NOTE}`,
         inputSchema: { storyId, resolution, renderOn, idempotencyKey },
         annotations: STARTS,
-    }, ({ storyId: id, idempotencyKey: key, ...input }) => run(() => joined(stories.renderStory(user, id, input, options(key)), { clips: true })));
+    }, ({ storyId: id, idempotencyKey: key, ...input }) => run(() => (ofAccount(id), joined(stories.renderStory(user, id, input, options(key)), { clips: true }))));
 }

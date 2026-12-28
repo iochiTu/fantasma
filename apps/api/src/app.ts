@@ -542,7 +542,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         const command = c.get("apiKeyId") ? undefined : c.req.header(APP_COMMAND_HEADER);
         // Asked again after a lost answer: that job is already paid for.
         const known = command !== undefined && idempotencyKey !== undefined && await store.jobByIdempotencyKey(c.get("user").id, idempotencyKey);
-        const charged = command === undefined || known ? undefined : await services.appLink.charge(c.get("user").id, command, body);
+        const charged = command === undefined || known ? undefined : await services.appLink.chargeGeneration(c.get("user").id, command, body);
         try {
             const { job, existing } = await jobs.create(c.get("user"), body, { apiKeyId: charged?.apiKeyId ?? c.get("apiKeyId"), idempotencyKey });
             if (existing) await charged?.release();
@@ -571,16 +571,21 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         const body = browserRenderStartRequestSchema.parse(await c.req.json().catch(() => ({})));
         await services.deviceRenders.checkStart(user.id, body);
         const credits = renderCredits(body.durationSec);
+        // Made for an assistant (its Short, story or clip): its key pays, within what its user agreed to.
+        const command = c.get("apiKeyId") ? undefined : c.req.header(APP_COMMAND_HEADER);
+        const known = command !== undefined && idempotencyKey !== undefined && await store.renderHeldFor(user.id, idempotencyKey);
+        const charged = command === undefined || known ? undefined : await services.appLink.charge(user.id, command, credits);
         const held = await store.holdCredits({
             userId: user.id,
             credits,
             maxActive: config.maxActiveTextPerUser,
             ttlMs: BROWSER_RENDER_HOLD_TTL_MS,
-            apiKeyId: c.get("apiKeyId"),
+            apiKeyId: charged?.apiKeyId ?? c.get("apiKeyId"),
             idempotencyKey,
             idPrefix: "br",
             metadata: { kind: "render", browser: true, ...body },
         });
+        if (!held.ok || held.existing) await charged?.release();
         if (!held.ok) {
             throw new ApiError(
                 held.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS"

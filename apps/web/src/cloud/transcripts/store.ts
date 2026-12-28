@@ -129,6 +129,11 @@ export async function readTranscript(id: string): Promise<Transcript | undefined
     return all!.find((transcript) => transcript.id === id);
 }
 
+export async function readTranscripts(): Promise<Transcript[]> {
+    if (!all) await load();
+    return all!;
+}
+
 /** Changes a transcript as it is now, however long ago the caller read it. Nothing happens if it was deleted. */
 export async function patchTranscript(id: string, change: (current: Transcript) => Transcript): Promise<void> {
     const current = all ? all.find((transcript) => transcript.id === id) : await readTranscript(id);

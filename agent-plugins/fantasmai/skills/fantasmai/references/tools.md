@@ -43,12 +43,14 @@ Names and first lines only. The tools' own descriptions say what each input mean
 - `save_format`: Keeps how a studied video is built, to make others like it: its hook, what each part is for and until when, captions, sound and look, in your own general words.
 - `list_formats`: The formats saved with save_format, newest first.
 - `delete_format`: Deletes a saved format for good, with what was measured of the video it came from.
-- `list_app_projects`: The canvases in the user's web app, newest first; or the files in its Library; or tried image prompts to learn from.
-- `read_app_project`: What is on a canvas: every item with its id, title, text or prompt, place and size, what is connected and grouped, what is being made and what a generator would cost.
-- `view_app_project`: A picture of the whole canvas, or of some of its items.
-- `create_app_project`: Makes an empty canvas in the user's web app, for a mood board, a set of variations, a storyboard or any other overview.
+- `list_app_projects`: What the user has in their web app, newest first: canvases, Shorts, stories written there, and long videos with the clips made of them; or the files in its Library; or tried image prompts to learn from.
+- `read_app_project`: What is in one, by its id.
+- `view_app_project`: A picture of it: a canvas or some of its items; a Short's or story's shots, or frames of its finished video; clips with their crop, title and captions as they will look.
+- `create_app_project`: Starts one in the user's web app, where they see it and can go on by hand.
 - `edit_canvas`: Puts texts, pictures, clips, sounds and generators on a canvas, and changes, connects, groups, arranges or removes them.
-- `run_app_project`: Generates the pictures, clips and sounds of a canvas's generators, in place, while the user watches.
+- `edit_short`: Writes or changes a Short in the web app: its shots, voice, captions, music, look, people, watermark and closing card.
+- `edit_clips`: Adds, changes or removes the short clips of a long video in the web app: where each starts and ends, its title, how the frame follows the speaker; corrects words; and sets how all of them look.
+- `run_app_project`: Makes what a project of the web app still misses, in the user's browser, while they watch: a canvas's generators; a Short's or story's pictures, voice lines and clips, and then the finished video; the videos of clips.
 - `get_account`: The account's credit balance, the cloud storage it uses and what that costs, and the credit cap of this key or connected app.
 - `list_models`: The image, video and speech models this account can use now, with what each can do, its lengths, resolutions, shapes and prices in credits.
 - `estimate_cost`: The credits a request would cost, and whether its model takes it, without starting anything: kind "video" or "image", "audio", or "render".

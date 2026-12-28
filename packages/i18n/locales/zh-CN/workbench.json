@@ -1660,21 +1660,24 @@
     "assistants": {
       "setting": {
         "title": "允许我的助手使用此浏览器",
-        "hint": "Fantasmai 在此打开期间，你连接的助手可以查看和修改你的画布、使用“资产”中的文件，并在你同意的积分范围内在画布上生成。页面底部会显示它们正在做什么，你可以撤销或停止。它们不能删除画布。"
+        "hint": "Fantasmai 在此打开期间，你连接的助手可以查看和修改你的画布、短视频、故事和切片，使用“资产”中的文件，并在你同意的积分范围内生成。页面底部会显示它们正在做什么，你可以撤销或停止。它们不能删除你的作品。"
       },
       "label": "助手正在做什么",
       "someone": "你的助手",
       "doing": {
-        "list_app_projects": "{{name}}正在查找画布和文件",
-        "read_app_project": "{{name}}正在读取画布",
-        "view_app_project": "{{name}}正在查看画布",
-        "create_app_project": "{{name}}正在新建画布",
+        "list_app_projects": "{{name}}正在查找项目和文件",
+        "read_app_project": "{{name}}正在读取项目",
+        "view_app_project": "{{name}}正在查看项目",
+        "create_app_project": "{{name}}正在新建项目",
         "edit_canvas": "{{name}}正在修改画布",
+        "edit_short": "{{name}}正在修改短视频",
+        "edit_clips": "{{name}}正在修改切片",
+        "change_story": "{{name}}正在修改故事",
         "run_app_project": "{{name}}正在开始生成"
       },
       "making_other": "正在为助手生成 {{count}} 项",
       "changed": "{{name}}修改了“{{title}}”",
-      "created": "{{name}}新建了画布“{{title}}”",
+      "created": "{{name}}制作了“{{title}}”",
       "wantsOpen": "{{name}}想在“{{title}}”中生成。请打开它以继续。",
       "paused": "助手在此浏览器中已停止。",
       "continue": "继续",
@@ -1683,7 +1686,7 @@
       "undo": "撤销",
       "stop": "停止",
       "hide": "隐藏",
-      "undoFailed": "无法撤销。请打开画布后重试。"
+      "undoFailed": "无法撤销。请打开该项目后重试。"
     },
     "consent": {
       "title": "连接 {{app}}",

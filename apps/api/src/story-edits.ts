@@ -128,8 +128,11 @@ function idFor(list: { id?: string; name: string }[], given: string, field: stri
     return found.id;
 }
 
+/** Where the story is: in the account (StoryService), or in the user's browser (app-stories.ts). */
+export type StoryHost = Pick<StoryService, "edit" | "update" | "putScript" | "updateShot">;
+
 export class StoryEdits {
-    constructor(private readonly deps: { stories: StoryService; catalog: Catalog }) {}
+    constructor(private readonly deps: { stories: StoryHost; catalog: Catalog }) {}
 
     /** The lengths shots can have: those of the model the clips will use, as in the drafts, so the plan matches what is made. */
     shotLengths(): number[] {

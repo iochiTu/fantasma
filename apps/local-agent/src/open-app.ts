@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { APP_PAGES, appAddress, appProjectIdSchema, type AppPage } from "@fantasmai/contracts";
+import { APP_PAGES, appAddress, appProjectIdSchema, projectAt, type AppPage } from "@fantasmai/contracts";
 import { z } from "zod";
 import type { Cloud } from "./cloud";
 import { UserError } from "./library";
@@ -9,8 +9,8 @@ declare const __WEB_URL__: string;
 const BUILT_FOR = typeof __WEB_URL__ === "string" ? __WEB_URL__ : "";
 
 export const openAppInput = {
-    page: z.enum(Object.keys(APP_PAGES) as [AppPage, ...AppPage[]]).optional().describe("Default home. \"assistants\": where the user lets you work on their canvas (\"Let my assistants use this browser\"). library: Assets."),
-    project: appProjectIdSchema.optional().describe("Or one canvas, canvas/…"),
+    page: z.enum(Object.keys(APP_PAGES) as [AppPage, ...AppPage[]]).optional().describe("Default home. \"assistants\": where the user lets you work in their browser (\"Let my assistants use this browser\"). library: Assets."),
+    project: appProjectIdSchema.optional().describe("Or one project: canvas/…, short/…, story/… or clips/… from list_app_projects"),
 };
 
 /** Only an address of our own web app: https, or this same computer in development. */
@@ -49,14 +49,14 @@ export async function openApp({ page, project }: { page?: AppPage; project?: str
     return {
         opened: true, link,
         next: page === "assistants" ? "Ask the user to sign in if they aren't, and to turn on \"Let my assistants use this browser\". Then repeat the call that needed it."
-            : cloud ? "The page needs a few seconds. If you work on their canvas, call list_app_projects now; an answer \"not_open\" with reason \"switched_off\" means page \"assistants\" is needed." : "It is open in the user's browser. They work in it themselves.",
+            : cloud ? "The page needs a few seconds. If you work on something there, call list_app_projects now; an answer \"not_open\" with reason \"switched_off\" means page \"assistants\" is needed." : "It is open in the user's browser. They work in it themselves.",
     };
 }
 
 /** What the server says when the app isn't open, for an assistant that can open it here. */
 export function mayOpenHere(answer: Record<string, unknown> | undefined): string | undefined {
     if (answer?.status !== "not_open" || answer.reason === "paused") return undefined;
-    const link = typeof answer.link === "string" ? answer.link : "", project = /\/(canvas\/[A-Za-z0-9_-]{1,100})$/.exec(link)?.[1];
-    const what = answer.reason === "switched_off" ? `{ "page": "assistants" }` : project ? `{ "project": "${project}" }` : `{ "page": "canvases" }`;
+    const link = typeof answer.link === "string" ? answer.link : "", project = projectAt(link);
+    const what = answer.reason === "switched_off" ? `{ "page": "assistants" }` : project ? `{ "project": "${project}" }` : `{ "page": "home" }`;
     return `You are on the user's computer: open_app ${what} opens it for them. ${typeof answer.next === "string" ? answer.next : ""}`.trim();
 }
