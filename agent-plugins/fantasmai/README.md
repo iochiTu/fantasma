@@ -8,9 +8,10 @@ from long videos, edits of your own footage, and new videos from the idea of ano
 In Fantasmai's web app open the account menu, then **Agents & API**, and choose your assistant. The page has everything ready
 to copy or download:
 
-- **Claude Desktop**: download `Fantasmai.mcpb` and open it.
+- **Claude** (web, Claude Desktop, phone): add Fantasmai's address as a custom connector, then upload this plugin as a zip for the skills.
+- **Claude Desktop, for the files on your computer** (optional): download `Fantasmai.mcpb` and open it. Claude Desktop warns that an
+  extension from a file gets access to everything on your computer.
 - **Claude Code**: `claude plugin install fantasmai --marketplace https://YOUR_SITE/claude-plugins.json`
-- **Claude on the web**: add Fantasmai's address as a custom connector, then upload this plugin as a zip for the skills.
 - **Codex**: `codex mcp add fantasmai --url https://YOUR_API_HOST/mcp`
 
 Then ask: *What can you do with Fantasmai?* It costs nothing.

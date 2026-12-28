@@ -1617,7 +1617,6 @@
       "cancel": "Cancelar",
       "connect": {
         "title": "Qual assistente você usa?",
-        "claudeWeb": "Claude (web, celular)",
         "other": "Outro",
         "reaches": {
           "desktop": "Trabalha com os vídeos deste computador, de graça e sem enviá-los. Com uma chave também cria imagens, clipes e vozes novas com IA usando seus créditos.",
@@ -1627,6 +1626,10 @@
         "createKey": "Criar uma chave",
         "needsNode": "As ferramentas para este computador precisam do Node.js 22 ou mais recente e do Chrome ou Edge.",
         "desktop": {
+          "title": "Avançado: trabalhar direto com os arquivos deste computador",
+          "warningTitle": "O Claude mostra um aviso antes da instalação",
+          "warning": "Ele diz que a extensão terá acesso a tudo no seu computador e que o desenvolvedor não foi verificado. O Claude Desktop mostra isso ao instalar uma extensão a partir de um arquivo. O acesso é real: o Fantasmai roda como um programa no seu computador para poder abrir os vídeos que você indicar. Ele só envia arquivos se você adicionar uma chave e pedir algo que precise da sua conta.",
+          "skip": "Se preferir não instalar, pule esta parte. Os passos acima bastam para criar vídeos novos.",
           "download": "Baixe o arquivo para o Claude Desktop.",
           "downloadAction": "Baixar Fantasmai.mcpb",
           "install": "Abra-o e clique em Install.",
@@ -1637,6 +1640,7 @@
           "add": "No Claude, escolha Add → Add custom connector e cole este endereço:",
           "open": "Abrir os conectores do Claude",
           "signIn": "Clique em Connect, entre no Fantasmai e aprove. Ali você pode definir um limite de créditos.",
+          "everywhere": "Depois de adicionado, funciona com a mesma conta do Claude na web, no Claude Desktop e no celular.",
           "skills": "Opcional: adicione as skills, que ensinam o Claude a fazer bons vídeos. Baixe-as e depois escolha Add → Upload plugin no Claude. O conector que elas trazem é o que você acabou de adicionar: pode pular.",
           "skillsAction": "Baixar as skills",
           "openPlugins": "Abrir os plugins do Claude"

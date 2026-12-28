@@ -9,17 +9,8 @@ description: Claude、ChatGPT、Codex、Claude Code、Cursor、HTTP API を数�
 
 ## アシスタントを設定する
 
-<Tabs items={['Claude Desktop', 'Claude（Web・スマホ）', 'ChatGPT', 'Codex', 'Claude Code', 'Cursor', 'カスタム GPT', 'HTTP API']}>
-<Tab value="Claude Desktop">
-
-1. <UI k="cloud.agents.connect.desktop.download" plain /> (<UI k="cloud.agents.connect.desktop.downloadAction" />)
-2. <UI k="cloud.agents.connect.desktop.install" plain /> <UI k="cloud.agents.connect.desktop.installHint" plain />
-3. <UI k="cloud.agents.connect.desktop.key" plain />
-
-<UI k="cloud.agents.connect.reaches.desktop" plain />
-
-</Tab>
-<Tab value="Claude（Web・スマホ）">
+<Tabs items={['Claude', 'ChatGPT', 'Codex', 'Claude Code', 'Cursor', 'カスタム GPT', 'HTTP API']}>
+<Tab value="Claude">
 
 1. <UI k="cloud.agents.connect.claude.add" plain />
 
@@ -27,10 +18,24 @@ description: Claude、ChatGPT、Codex、Claude Code、Cursor、HTTP API を数�
    https://YOUR_API_HOST/mcp
    ```
 
-2. <UI k="cloud.agents.connect.claude.signIn" plain />
+2. <UI k="cloud.agents.connect.claude.signIn" plain /> <UI k="cloud.agents.connect.claude.everywhere" plain />
 3. <UI k="cloud.agents.connect.claude.skills" plain /> (<UI k="cloud.agents.connect.claude.skillsAction" />)
 
 <UI k="cloud.agents.connect.reaches.online" plain />
+
+**<UI k="cloud.agents.connect.desktop.title" plain />**
+
+<UI k="cloud.agents.connect.reaches.desktop" plain />
+
+<Callout>
+**<UI k="cloud.agents.connect.desktop.warningTitle" plain />**
+
+<UI k="cloud.agents.connect.desktop.warning" plain /> <UI k="cloud.agents.connect.desktop.skip" plain />
+</Callout>
+
+1. <UI k="cloud.agents.connect.desktop.download" plain /> (<UI k="cloud.agents.connect.desktop.downloadAction" />)
+2. <UI k="cloud.agents.connect.desktop.install" plain /> <UI k="cloud.agents.connect.desktop.installHint" plain />
+3. <UI k="cloud.agents.connect.desktop.key" plain />
 
 </Tab>
 <Tab value="ChatGPT">
@@ -143,7 +148,7 @@ curl "https://YOUR_API_HOST/v1/generations/JOB_ID?wait=50" -H "Authorization: Be
 
 ## API キーを作成する
 
-キーが必要なのは、Claude Desktop で新しい AI メディアを作る場合と、Cursor、カスタム GPT、自分のプログラムで使う場合です。
+キーが必要なのは、Claude Desktop の拡張機能で新しい AI メディアを作る場合と、Cursor、カスタム GPT、自分のプログラムで使う場合です。
 Claude、ChatGPT、Codex、Claude Code のように Fantasmai にサインインする場合は、この手順を飛ばしてください。
 
 <Steps>
