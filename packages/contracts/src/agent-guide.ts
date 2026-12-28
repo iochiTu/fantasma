@@ -52,6 +52,7 @@ ${mode === "hosted" ? "- One like another video (topic \"remake\"): study_upload
 
 const LOCAL_TOOLS = (mode: AgentGuideMode) => `## Local tools (run on the user's own computer; no account, no credits, nothing uploaded)
 ${mode === "local" ? "- A whole video at once: plan_video (you write the shots: their files, free videos found by a few words, pages you write), start_video, get_video, change_video, stop_video.\n" : ""}\
+- check_computer: how powerful this computer is, how long captions, clips and videos take on it, and what is recommended; choose_local_services: save what the user wants done here (topic "local").
 - add_local_files: use videos, images, audio or subtitle files that are already on this computer, or a whole folder.
 - find_free_videos: search openly licensed videos (Wikimedia Commons), with their licence and author.
 - download_media: save a video, image, audio or subtitle file from a direct public link.
@@ -219,6 +220,11 @@ A story: get_story, save_story_script, update_story, update_story_cast and updat
 
     local: (mode) => mode === "hosted" ? `# Working on the user's computer
 The hosted server you are connected to has no local tools. The local agent does: it is a small program (one file, needs Node.js 22+ and Chrome or Edge) that Claude Code, Codex, Claude Desktop and Cursor start on the user's computer. Setup is in the Fantasmai web app: account menu, Agents & API, "On this computer". ChatGPT and claude.ai in a browser can't start local programs.` : `# Working on the user's computer
+0. What runs here. The app tests the computer by itself. The first long job (transcribe_media, make_clips, render_local_video) answers "started": false with what the computer does well; plan_video says it beside the plan as thisComputer. This is the user's decision: ask once, for all three together, with your recommendation first, wait for the answer, and save it with choose_local_services:
+   - captions: "accurate" or "fast" model, or "off". Only on this computer; without it, captions come from a subtitle file or the user's text.
+   - clips: "1080p", "720p" or "off". Only on a computer, this one or another with the web app open.
+   - videos: "1080p" or "720p"${mode === "both" ? `, or "online": the server joins what is made in the account, for credits and up to 5 minutes` : ""}.
+   Example: "Your computer is fast enough for all of it: captions for an hour of talk take about 9 minutes, a minute of video about 20 seconds. Shall I do everything here?" After that the tools follow the choice by themselves. When something is slow or the user changes their mind: check_computer, then choose_local_services.
 1. Get the material.
    - The user's files: add_local_files with full paths or a folder. Files stay where they are and are never changed or uploaded.
    - Online videos: find them with find_free_videos or your own web search, then download_media with a DIRECT file link (.mp4, .webm, .mov…). A page that plays a video (YouTube, TikTok, Instagram) is not a file link and is refused.

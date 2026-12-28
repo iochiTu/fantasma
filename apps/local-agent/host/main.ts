@@ -79,6 +79,37 @@ async function encode(job: Extract<HostJob, { type: "encode" }>) {
     await emit({ type: "done", ...result });
 }
 
+/** Makes a few seconds of a wide 1080p video into a captioned vertical one, as a real job would, and times that. */
+async function measure({ requests, mostMs }: Extract<HostJob, { type: "measure" }>) {
+    const seconds = 4, fps = 30, canvas = new OffscreenCanvas(1920, 1080), context = canvas.getContext("2d")!, pictures: Blob[] = [];
+    for (let index = 0; index < 12; index++) {
+        for (let y = 0; y < 27; y++) for (let x = 0; x < 48; x++) {
+            context.fillStyle = `hsl(${(x * 37 + y * 91 + index * 23) % 360} 60% ${30 + ((x * y + index * 7) % 40)}%)`;
+            context.fillRect(x * 40, y * 40, 40, 40);
+        }
+        pictures.push(await canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 }));
+    }
+    let bytes = new Uint8Array(0);
+    await encodeFrames({
+        count: seconds * fps, fps, transparent: false, frame: async (index) => pictures[index % pictures.length]!,
+        write: async (position, data) => {
+            if (position + data.length > bytes.length) { const longer = new Uint8Array(position + data.length); longer.set(bytes); bytes = longer; }
+            bytes.set(data, position);
+        },
+    });
+    const clip = new Blob([bytes], { type: "video/mp4" });
+    for (const request of requests) {
+        const start = performance.now(), signal = AbortSignal.timeout(mostMs);
+        let done = 0;
+        await renderMedia(request, {
+            open: async () => clip, describe: () => ({ kind: "video" }), createWorker: () => new RenderWorker(), comment: null, output: "buffer", signal, onProgress: ({ progress }) => { done = progress; },
+        }).then(() => { done = 1; }, (error: unknown) => { if (!signal.aborted) throw error; });
+        const speed = (request.clips.length * seconds * done) / ((performance.now() - start) / 1000);
+        await emit({ type: "measured", resolution: request.resolution, speed: Math.round(speed * 100) / 100 });
+        if (speed >= 1) break;
+    }
+}
+
 async function render(job: Extract<HostJob, { type: "render" }>) {
     const files = new Map(job.files.map((file) => [file.id, file]));
     const report = reporter();
@@ -109,7 +140,8 @@ async function main() {
         const job = await (await fetch("job")).json() as HostJob;
         if (job.type === "render") return await render(job);
         if (job.type === "encode") return await encode(job);
-        if (job.type === "frames") await frames(job);
+        if (job.type === "measure") await measure(job);
+        else if (job.type === "frames") await frames(job);
         else if (job.type === "sheets") await sheets(job);
         else if (job.type === "small") for (const file of job.files) await emit({ type: "small", id: file.id, pixels: await read(file).then(smallPicture).then((data) => [...data]).catch(() => null) });
         else for (const file of job.files) await emit({ type: "probe", id: file.id, probe: await read(file).then(probeMedia).catch(() => null) });

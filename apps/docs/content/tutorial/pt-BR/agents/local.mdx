@@ -22,6 +22,7 @@ O agente local é um pequeno programa que seu assistente inicia no seu computado
 | Criar o vídeo: cortes, legendas, arquivos de legenda, vozes, música e transições suaves | `render_local_video`, `get_local_job`, `cancel_local_job` |
 | Usar mídia de IA da sua conta (precisa de uma chave) | `save_to_computer`, `render_local_story`, `upload_local_file` |
 | Abrir um vídeo ou imagem pronto no seu player, ou o app web ou uma das páginas dele no seu navegador | `open_app` |
+| Ver o que seu computador consegue fazer e escolher o que roda nele | `check_computer`, `choose_local_services` |
 | Saber tudo o que o Fantasmai faz | `get_guide` |
 
 Com uma chave de API, o agente também recebe todas as [ferramentas na nuvem](/docs/agents/tools) pela mesma conexão. Imagens, clipes e vozes novas de IA continuam sendo criados pelos modelos na nuvem e gastam créditos.
@@ -61,6 +62,20 @@ Peça um vídeo e diga onde está seu arquivo. Por exemplo: *Pegue meu vídeo em
 
 </Step>
 </Steps>
+
+## Escolha o que roda no seu computador
+
+Na primeira vez que seu assistente inicia o agente, ele testa seu computador em segundo plano por alguns segundos. Nada é enviado. Antes do primeiro trabalho longo, o assistente diz quanto tempo cada coisa leva no seu computador, recomenda o que combina com ele e pergunta uma única vez:
+
+| Trabalho | Você pode escolher |
+| --- | --- |
+| Legendas e transcrições | O modelo preciso, o rápido ou não fazer neste computador |
+| Clipes de vídeos longos | 1080p, 720p ou não fazer neste computador |
+| Vídeos prontos | 1080p, 720p ou on-line, com uma chave de API |
+
+- **Só em um computador:** legendas, transcrições e clipes não têm versão on-line. Se você os desativar, use um arquivo de legenda ou o app web em um computador mais potente.
+- **On-line** significa que nosso servidor junta os vídeos criados na sua conta, de até 5 minutos. Isso gasta créditos. Vídeos que usam arquivos do seu computador continuam sendo feitos nele.
+- **Mude quando quiser.** Diga, por exemplo: *O que meu computador consegue fazer?* ou *De agora em diante, faça meus vídeos on-line.* Os tempos ficam mais exatos a cada trabalho.
 
 ## Um vídeo inteiro de uma vez
 

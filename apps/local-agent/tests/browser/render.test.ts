@@ -44,6 +44,16 @@ after(async () => {
     await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 });
 
+test("this computer is tested as the app starts, and the user's choice is kept", async () => {
+    type Checked = { problem?: string; services: { service: string; recommended: string; options: { choice: string; works: string; note: string }[] }[] };
+    const checked = (await call<Checked>("check_computer")).structuredContent!;
+    assert.equal(checked.problem, undefined);
+    assert.match(checked.services.find(({ service }) => service === "videos")!.options[0]!.note, /A minute of video takes about/);
+    const saved = JSON.parse(await readFile(join(folder, "home", "performance.json"), "utf8")) as { test: { processor: number; videos: Record<string, number> } };
+    assert.ok(saved.test.processor > 0 && saved.test.videos["1080p"]! > 0, JSON.stringify(saved));
+    await call("choose_local_services", { userDecided: true, captions: "fast", clips: "1080p", videos: "1080p" });
+});
+
 test("an agent joins local files into a captioned video on this computer", async () => {
     await writeFile(join(folder, "red photo.png"), png(1280, 720, [200, 30, 30]));
     await writeFile(join(folder, "blue.png"), png(720, 1280, [30, 30, 200]));

@@ -22,6 +22,7 @@ El agente local es un pequeño programa que tu asistente inicia en tu equipo. Us
 | Crear el video: recortes, subtítulos, archivos de subtítulos, voces, música y fundidos | `render_local_video`, `get_local_job`, `cancel_local_job` |
 | Usar contenido de IA de tu cuenta (necesita una clave) | `save_to_computer`, `render_local_story`, `upload_local_file` |
 | Abrir un video o una imagen terminados en tu reproductor, o la app web o una de sus páginas en tu navegador | `open_app` |
+| Ver qué puede hacer tu computadora y elegir qué se hace en ella | `check_computer`, `choose_local_services` |
 | Saber todo lo que Fantasmai puede hacer | `get_guide` |
 
 Con una clave de API, el agente también recibe todas las [herramientas en la nube](/docs/agents/tools) por la misma conexión. Las imágenes, los clips y las voces nuevas de IA los siguen creando los modelos en la nube y gastan créditos.
@@ -61,6 +62,20 @@ Pide un video y di dónde está tu archivo. Por ejemplo: *Toma mi video de C:\Us
 
 </Step>
 </Steps>
+
+## Elige qué se hace en tu computadora
+
+La primera vez que tu asistente inicia el agente, este prueba tu computadora en segundo plano durante unos segundos. No se envía nada. Antes del primer trabajo largo, el asistente te dice cuánto tarda cada cosa en tu computadora, recomienda lo que le conviene y te pregunta una sola vez:
+
+| Trabajo | Puedes elegir |
+| --- | --- |
+| Subtítulos y transcripciones | El modelo preciso, el rápido o no hacerlo en esta computadora |
+| Clips de videos largos | 1080p, 720p o no hacerlos en esta computadora |
+| Videos terminados | 1080p, 720p o en línea, con una clave de API |
+
+- **Solo en una computadora:** los subtítulos, las transcripciones y los clips no tienen versión en línea. Si los desactivas, usa un archivo de subtítulos o la app web en una computadora más potente.
+- **En línea** significa que nuestro servidor une los videos creados en tu cuenta, de hasta 5 minutos. Gasta créditos. Los videos que usan archivos de tu computadora se siguen haciendo en ella.
+- **Cámbialo cuando quieras.** Di, por ejemplo: *¿Qué puede hacer mi computadora?* o *A partir de ahora, haz mis videos en línea.* Los tiempos se vuelven más exactos con cada trabajo.
 
 ## Un video completo de una vez
 

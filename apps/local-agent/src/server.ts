@@ -23,6 +23,8 @@ ${cloud ? `- One picture, clip or voice made by AI: generate_image, generate_vid
 - What the account makes spends the user's credits: say the price first and ask once, or start at once when it fits a budget the user named.
 ` : `- AI images, clips and voices need an API key from the Fantasmai web app (Agents & API); everything else works without one.
 `}
+This computer: the first long job answers with what it does well instead of starting. What to run here is the user's decision: ask them once, wait for the answer, save it with choose_local_services, and go on. check_computer shows it again.
+
 Rules:
 1. Slow work returns a job. Follow local jobs (l_…) with get_local_job${cloud ? " and cloud jobs with get_generation" : ""} until they have succeeded${cloud ? " (a batch from make_story_takes ends as \"completed\")" : ""}. Results carry "next": what to do now.
 2. Look at the finished video with view_local_media before you hand it over. Give the user its path (${cloud ? "or, for what stays in the account, the result's \"link\"" : "never only a description"}), offer to open it for them (open_app) and, if the result has one, the attribution (author and licence of downloaded media) to put in their post.
@@ -42,6 +44,12 @@ const PREFER_LOCAL: Record<string, string> = {
     upload_audio: "For a file on this computer use upload_local_file. ",
 };
 
+/** The same for a user who chose to have videos joined online. */
+const CHOSE_ONLINE: Record<string, string> = {
+    ...PREFER_LOCAL,
+    ...Object.fromEntries(["render_video", "render_story", "render_story_animatic"].map((name) => [name, "The user chose to have videos joined online, so use this one, unless files that are only on this computer play in it. "])),
+};
+
 /** Not offered here: studying a video on the server knows nothing of its words, and study_video does. The cards of the others are only on the hosted server. */
 const NOT_HERE = new Set(["study_upload", "show_video", "show_files"]);
 
@@ -49,13 +57,14 @@ const NOT_HERE = new Set(["study_upload", "show_video", "show_files"]);
 const plain = ({ _meta: _card, outputSchema: _answer, ...tool }: Tool): Tool => tool;
 
 /** The MCP server: local tools, plus the hosted ones passed through as they are. */
-export function createLocalServer(tools: LocalTool[], cloud: Cloud | null): Server {
+export function createLocalServer(tools: LocalTool[], cloud: Cloud | null, joinsOnline: () => Promise<boolean> = async () => false): Server {
     const server = new Server({ name: "fantasmai-local", version: "1.2.0" }, { capabilities: { tools: {}, prompts: {} }, instructions: INSTRUCTIONS(Boolean(cloud)) });
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
     server.setRequestHandler(ListToolsRequestSchema, async () => {
         const local = tools.filter((tool) => !tool.hosted).map(({ name, title, description, input, annotations }): Tool => ({ name, title, description, annotations, inputSchema: toJsonSchemaCompat(z.object(input) as never) as Tool["inputSchema"] }));
+        const online = cloud && await joinsOnline();
         const hosted = (await cloud?.listTools() ?? []).filter((tool) => !NOT_HERE.has(tool.name) && (byName.get(tool.name)?.hosted || !byName.has(tool.name)))
-            .map(plain).map((tool) => byName.get(tool.name)?.hosted?.(tool) ?? { ...tool, description: `${PREFER_LOCAL[tool.name] ?? ""}${tool.description ?? ""}` });
+            .map(plain).map((tool) => byName.get(tool.name)?.hosted?.(tool) ?? { ...tool, description: `${(online ? CHOSE_ONLINE : PREFER_LOCAL)[tool.name] ?? ""}${tool.description ?? ""}` });
         // The ones that make a whole video come first: some assistants read only the beginning of a long list.
         const whole = (tool: Tool) => /^(plan|start|get|change|stop|study)_video$/.test(tool.name);
         const all = [...local, ...hosted];

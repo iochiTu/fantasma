@@ -31,10 +31,10 @@ export function partsToSee(durationSec: number): TimeRange[] | undefined {
     return [{ startSec: 0, endSec: opening }, ...Array.from({ length: PARTS }, (_, index) => ({ startSec: round(opening + step * index + (step - PART_SEC) / 2), endSec: round(opening + step * index + (step + PART_SEC) / 2) }))];
 }
 
-export type StudyDeps = { library: Library; speech: SpeechPage; page: string; formats: Formats };
+export type StudyDeps = { library: Library; speech: SpeechPage; page: string; formats: Formats; /** false: the user doesn't want speech written down here. */ writesDown?: boolean };
 type Asked = { item: LocalMedia; whose: VideoOwner; transcript?: LocalMedia; language?: SpeechLanguage };
 
-export async function studyVideo({ library, speech, formats }: StudyDeps, { item, whose, transcript, language }: Asked, signal: AbortSignal, onProgress: (progress: number) => void): Promise<SavedStudy> {
+export async function studyVideo({ library, speech, formats, writesDown = true }: StudyDeps, { item, whose, transcript, language }: Asked, signal: AbortSignal, onProgress: (progress: number) => void): Promise<SavedStudy> {
     const folder = library.speech, seen = partsToSee(item.durationSec ?? 0), problems: string[] = [];
     const seenAt = await findCuts({ speech, folder, item, job: seen ? { parts: seen } : {}, signal, onProgress: (progress) => onProgress(progress * 0.4) });
 
@@ -55,7 +55,8 @@ export async function studyVideo({ library, speech, formats }: StudyDeps, { item
             const [beside] = await subtitlesBeside(item.path);
             if (beside) words = (await library.add([beside])).added[0];
         }
-        if (!words) {
+        if (!words && !writesDown) problems.push("Its words are missing. The user chose not to write down speech on this computer; a subtitle file as transcript brings them.");
+        else if (!words) {
             const said = await trying(() => transcribeMedia({ speech, folder, item, job: { quality: "fast", ...(language ? { language } : {}) }, signal, onProgress: (progress) => onProgress(0.55 + progress * 0.45) }), "Its words are missing.");
             if (said?.sentences.length) { words = await keepTranscript(library, item, said); language ??= said.language as SpeechLanguage; }
             else if (said) silent = true;

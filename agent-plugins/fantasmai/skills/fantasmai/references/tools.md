@@ -9,6 +9,8 @@ Names and first lines only. The tools' own descriptions say what each input mean
 
 - `study_video`: For "make one like this", "use this as a reference", "same style, my product": measures what makes a video work, however long it is.
 - `get_guide`: Read this first.
+- `check_computer`: Says how powerful the user's computer is and what that means for the work done on it: writing down speech for captions, cutting long videos into clips and joining videos.
+- `choose_local_services`: Saves which work the user wants done on their own computer, and how: captions and transcripts, clips of long videos, finished videos.
 - `add_local_files`: Lets you use videos, images, audio or subtitle files that are on this computer: give full paths, or a folder to add its media files.
 - `find_free_videos`: Searches Wikimedia Commons for videos that are openly licensed or in the public domain, with a direct link, licence and author for each.
 - `download_media`: Saves a video, image, audio or subtitle file from a direct public link to this computer, ready to use in a render.

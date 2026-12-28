@@ -46,6 +46,13 @@ export class LocalJobs {
         return job;
     }
 
+    /** Work nobody follows that also wants the computer to itself: in line with the renders, but no job of its own. */
+    quietly<Result>(work: () => Promise<Result>): Promise<Result> {
+        const done = this.renders.then(work);
+        this.renders = done.then(() => undefined, () => undefined);
+        return done;
+    }
+
     private entry(id: string): Entry {
         const entry = this.entries.get(id);
         if (!entry) throw new UserError(`There is no local job "${id}". Local jobs are forgotten when this server restarts; finished files are in list_local_media.`);
