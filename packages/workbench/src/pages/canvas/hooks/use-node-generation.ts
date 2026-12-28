@@ -20,7 +20,7 @@ import { getNodeDefinition, getNodeSpec, readNodeResource } from "@workbench/lib
 import { registerCanvasNodeAsset } from "@workbench/lib/canvas/register-canvas-asset";
 import { useCanvasTasks } from "../use-canvas-tasks";
 import { models } from "@workbench/services/api/models/runtime";
-import { subscribeModelTaskChanges } from "@workbench/services/api/models/task-events";
+import { notifyModelTaskChanged, subscribeModelTaskChanges } from "@workbench/services/api/models/task-events";
 import { requestEdit, requestGeneration, requestImageQuestion } from "@workbench/services/api/image";
 import { requestAudioGeneration } from "@workbench/services/api/audio";
 import { createVideoGenerationTask, isVideoTaskFailed, resolveGeneratedVideo, videoChannelFingerprint, waitForVideoGenerationTask } from "@workbench/services/api/video";
@@ -102,14 +102,16 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
     const task = useCanvasTasks(session, cancelTask);
     const applyResult = useCallback((nodeId: string, kind: "image" | "video" | "text" | "audio", signal: AbortSignal, update: (nodes: CanvasNodeData[]) => CanvasNodeData[], taskId?: string) => {
         signal.throwIfAborted();
-        if (models.tasks && taskId && !task.canApply(taskId, nodeId, signal)) throw new ModelExecutionError("MODEL_TASK_CANCELLED");
+        // Without `tasks`, a video's id is its web task's, which isn't tracked here.
+        const tracked = models.tasks || kind !== "video";
+        if (tracked && taskId && !task.canApply(taskId, nodeId, signal)) throw new ModelExecutionError("MODEL_TASK_CANCELLED");
         const document = session.getSnapshot();
         const target = document.nodes.find((node) => node.id === nodeId);
         if (!target) return false;
         const nodes = update(document.nodes);
         if (nodes.find((node) => node.id === nodeId) === target) return false;
         session.updateDocument(() => ({ nodes, connections: document.connections }), { source: { kind: "system", id: "generation" }, history: false });
-        if (models.tasks && taskId) task.applied(taskId, signal);
+        if (tracked && taskId) task.applied(taskId, signal);
         emitPluginEvent("result.applied", { projectId: session.projectId, kind, nodeIds: [nodeId], ...(taskId ? { taskId } : {}) });
         const applied = nodes.find((node) => node.id === nodeId);
         if (applied) registerCanvasNodeAsset(applied, "generated");
@@ -316,7 +318,7 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
 
 
     useEffect(() => {
-        if (models.tasks) {
+        const resumeTasks = () => {
             const recover = (changedTaskId: string | null, silent = false) => {
                 if (session.signal.aborted) return;
                 for (const node of session.getSnapshot().nodes) {
@@ -334,7 +336,9 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
                 if (changedTaskId) task.clearPaused(changedTaskId);
                 recover(changedTaskId, true);
             });
-        }
+        };
+        if (models.tasks) return resumeTasks();
+        const stopResuming = models.mediaTasks && resumeTasks();
         const recover = () => {
             for (const node of session.getSnapshot().nodes) {
                 if (!hasResumableVideoTask(projectId, node, false)) continue;
@@ -346,11 +350,14 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
             }
         };
         recover();
-        return session.on("document.committed", ({ operation }) => {
+        const unsubscribe = session.on("document.committed", ({ operation }) => {
             if (operation !== "undo" && operation !== "redo") return;
+            // Undo ends every wait; items that still have their task go on once those have let go.
+            if (stopResuming) setTimeout(() => notifyModelTaskChanged(null));
             if (session.getSnapshot().nodes.some((node) => node.metadata?.webVideoSubmissionId)) setGenerationNodes((nodes) => nodes.map(resetWebVideoSubmission));
             recover();
         });
+        return () => { unsubscribe(); stopResuming?.(); };
         // 配置和普通编辑更新不会自行恢复或新建任务。
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [session]);
@@ -667,7 +674,7 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
     const handleRetryNode = useCallback(
         async (node: CanvasNodeData, commandContext: CommandContext, imageId?: string) => {
             const commitCanvas = (ops: CanvasDocumentOp[]) => commitHostTransaction(commandContext.canvas!, ops);
-            const retryTarget = resolveNodeRetryTarget(projectId, node, imageId, Boolean(models.tasks));
+            const retryTarget = resolveNodeRetryTarget(projectId, node, imageId, Boolean(models.tasks || models.mediaTasks && !node.metadata?.webVideoTask));
             if (retryTarget.kind === "tasks") {
                 if (generationRequestsRef.current.has(node.id)) throw new PluginError("PLUGIN_INACTIVE");
                 const controller = startGenerationRequest(node.id, retryTarget.bindings[0].sourceId, node.id);

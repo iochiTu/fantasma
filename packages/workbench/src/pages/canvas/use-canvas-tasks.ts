@@ -8,6 +8,7 @@ import { models } from "@workbench/services/api/models/runtime";
 import type { ModelRequestOptions } from "@workbench/services/api/models/types";
 import type { CanvasSession } from "@workbench/lib/canvas/canvas-session";
 import { prepareImage } from "@workbench/lib/canvas/canvas-session-media";
+import { registerCanvasNodeAsset } from "@workbench/lib/canvas/register-canvas-asset";
 import { emitPluginEvent } from "@workbench/lib/plugins/runtime";
 import { useCanvasStore } from "@workbench/stores/canvas/use-canvas-store";
 import { t } from "@workbench/lib/i18n";
@@ -127,6 +128,8 @@ export function useCanvasTasks(session: CanvasSession, cancel: (signal: AbortSig
             }));
             return updateRecovered(node, binding, patch, keep, hasActiveTasks);
         }));
+        const applied = models.mediaTasks && kind && session.getSnapshot().nodes.find((node) => node.id === binding.nodeId);
+        if (applied) void registerCanvasNodeAsset(applied, "generated");
         if (kind) emitPluginEvent("result.applied", { projectId, kind, nodeIds: [binding.nodeId], taskId: binding.taskId });
     }
 
@@ -146,9 +149,15 @@ export function useCanvasTasks(session: CanvasSession, cancel: (signal: AbortSig
         return true;
     }
 
+    /** Also true once the canvas is closed: its saved item still waits for the task. */
+    const isBound = (binding: Binding) => session.signal.aborted || hasBinding(session.getSnapshot().nodes, projectId, binding);
+
     function options(nodeId: string, sourceId: string, owner: AbortSignal, slotId?: string, slot?: AbortController): ModelRequestOptions {
         const signal = slot ? AbortSignal.any([owner, slot.signal]) : owner;
-        if (!models.tasks) return { signal };
+        if (!models.tasks) {
+            const type = models.mediaTasks && session.getSnapshot().nodes.find((node) => node.id === nodeId)?.type;
+            if (!type || type === CanvasNodeType.Text || type === CanvasNodeType.Video) return { signal };
+        }
         const taskId = crypto.randomUUID();
         const binding = { taskId, projectId, nodeId, sourceId, slotId };
         const item: LiveTask = { binding, signal, owner, slot, terminal: false, restoring: false };
@@ -177,6 +186,7 @@ export function useCanvasTasks(session: CanvasSession, cancel: (signal: AbortSig
             },
             onTaskSubmission: (receipt) => { item.submission = receipt; },
             onTerminal: () => { item.terminal = true; },
+            isBound: () => isBound(binding),
         };
     }
 
@@ -216,7 +226,7 @@ export function useCanvasTasks(session: CanvasSession, cancel: (signal: AbortSig
                 await item.submission;
                 stopping.throwIfAborted();
                 if (item.restoring || item.submission) {
-                    const snapshot = await models.tasks!.cancel(binding.taskId, targetOf(binding), stopping);
+                    const snapshot = await (models.tasks ?? models.mediaTasks)!.cancel(binding.taskId, targetOf(binding), stopping);
                     stopping.throwIfAborted();
                     if (!snapshot) throw new ModelExecutionError("MODEL_UNAVAILABLE");
                     assertModelTaskTarget(snapshot, binding.taskId, targetOf(binding));
@@ -263,8 +273,8 @@ export function useCanvasTasks(session: CanvasSession, cancel: (signal: AbortSig
             try {
                 let snapshot: ModelTask;
                 try {
-                    snapshot = await models.tasks!.wait(binding.taskId, {
-                        signal, resume, target,
+                    snapshot = await (models.tasks ?? models.mediaTasks)!.wait(binding.taskId, {
+                        signal, resume, target, isBound: () => isBound(binding),
                         onText: (content, task) => {
                             assertOwned(binding, signal, item);
                             assertModelTaskTarget(task, binding.taskId, target);
