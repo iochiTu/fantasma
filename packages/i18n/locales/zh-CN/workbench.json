@@ -1835,6 +1835,7 @@
         "stills_other": "{{count}} 个镜头还没有片段，将显示其关键帧。",
         "keepTabOpen": "渲染完成前请保持当前标签页打开。",
         "unsupportedBrowser": "当前浏览器无法渲染 MP4 视频（H.264 和 AAC）。请使用 Chrome、Safari 或 Edge 打开此页面进行渲染。",
+        "tooLong": "这个视频将长达 {{length}}，最长为 {{max}}。请缩短或隐藏部分镜头。",
         "phasePreparing": "正在准备素材…",
         "phaseAudio": "正在混音…",
         "phaseRendering": "正在编码视频…",

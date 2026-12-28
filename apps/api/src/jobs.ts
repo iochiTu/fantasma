@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-    BROWSER_RENDER_PROVIDER, RENDER_LIMITS, RENDER_MODEL_ID, estimateCredits, generationRequestSchema, isFinishedStatus, renderAssetIds, renderCredits, renderDurationSec, serverRenderCredits,
+    BROWSER_RENDER_PROVIDER, RENDER_LIMITS, RENDER_MODEL_ID, estimateCredits, fitsServer, generationRequestSchema, isFinishedStatus, renderAssetIds, renderCredits, renderDurationSec, serverRenderCredits,
     renderRequestSchema, requestAssetIds, requestIssues, type ApiErrorCode, type GenerationRequest, type JobKind, type RenderRequest,
 } from "@fantasmai/contracts";
 import { FLUX_SIZES, GatewayError, type FetchLike, type GenerationTask, type MediaInput, type ProviderAdapter, type ProviderHandle, type ProviderOutput } from "@fantasmai/model-gateway";
@@ -203,6 +203,7 @@ export class JobService {
      *
      * `renderOn` decides who makes it: FFmpeg here, or the user's own open web app (device-jobs.ts), which needs no FFmpeg.
      * An agent's render, a story's included, goes to a connected web app by itself; the user's own session's only when asked.
+     * One larger than SERVER_RENDER_LIMITS is made by a web app or not at all.
      */
     async createRender(user: UserRow, input: unknown, options: JobOptions = {}): Promise<{ job: JobRow; takeId?: string; existing: boolean }> {
         const { store, moderator, renderer } = this.deps;
@@ -211,14 +212,19 @@ export class JobService {
             const earlier = await store.jobByIdempotencyKey(user.id, options.idempotencyKey);
             if (earlier) {
                 const takeId = options.storyTake ? await store.storyTakeForJob(earlier.id) : undefined;
-                return { job: sameRequest(earlier, request), takeId, existing: true };
+                // A large one was noted as the web app's when it was accepted.
+                const forDevice = "renderOn" in earlier.request && earlier.request.renderOn === "device" && request.renderOn !== "server";
+                return { job: sameRequest(earlier, forDevice ? { ...request, renderOn: "device" } : request), takeId, existing: true };
             }
         }
         const place = request.renderOn ?? (options.apiKeyId ? "auto" : "server");
-        const onDevice = place === "device" || (place === "auto" && await this.deps.devices.available(user.id, request.resolution));
-        if (!onDevice && !renderer) throw new ApiError("MODEL_UNAVAILABLE", { renderOn: ["no_renderer"] });
-
         const found = new Map((await store.assetsByIds(user.id, renderAssetIds(request))).map((asset) => [asset.id, asset]));
+        const durationSec = renderDurationSec(request, new Map([...found].map(([id, asset]) => [id, asset.durationSec])));
+        // Too large for our server: only a web app may make it, and it waits for one.
+        const large = durationSec !== null && !fitsServer({ durationSec, clips: request.clips.length, captions: request.captions.length });
+        const onDevice = place === "device" || (place === "auto" && await this.deps.devices.available(user.id, request.resolution));
+        if (!onDevice && !large && !renderer) throw new ApiError("MODEL_UNAVAILABLE", { renderOn: ["no_renderer"] });
+
         const fields: Record<string, string[]> = {};
         const add = (field: string, issue: string) => (fields[field] ??= []).push(issue);
         request.clips.forEach((clip, index) => {
@@ -251,11 +257,11 @@ export class JobService {
         if (request.logoAssetId && found.get(request.logoAssetId)?.kind !== "image") add("logoAssetId", found.has(request.logoAssetId) ? "not_an_image" : "not_found");
         // A story is made without them instead (JobRunner.render), carried by its voice lines.
         if (request.captions.length && !onDevice && !renderer?.captions && !options.storyTake) add("captions", "unsupported");
-        const durationSec = renderDurationSec(request, new Map([...found].map(([id, asset]) => [id, asset.durationSec])));
         if (durationSec !== null && durationSec > RENDER_LIMITS.maxDurationSec) add("clips", "too_long");
+        else if (large && !onDevice) add("clips", "needs_computer");
         if (Object.keys(fields).length || durationSec === null) throw new ApiError("VALIDATION_FAILED", fields);
 
-        const deviceOnly = onDevice && place === "device";
+        const deviceOnly = onDevice && (place === "device" || large);
         const credits = onDevice ? renderCredits(durationSec) : serverRenderCredits(durationSec);
         const held = deviceOnly || !onDevice ? credits : serverRenderCredits(durationSec);
         await this.precheck(user, held, options.apiKeyId);
@@ -268,11 +274,11 @@ export class JobService {
             modelId: RENDER_MODEL_ID,
             provider: onDevice ? BROWSER_RENDER_PROVIDER : RENDER_MODEL_ID,
             prompt: request.title,
-            request,
+            request: deviceOnly ? { ...request, renderOn: "device" } : request,
             parentAssetIds: renderAssetIds(request),
             heldCredits: held,
             taskCredits: [credits],
-        }, options, place === "device" ? DEVICE_WAIT_MS : undefined);
+        }, options, deviceOnly ? DEVICE_WAIT_MS : undefined);
     }
 
     /** The user stops their own job, within their daily limit of canceled videos. */

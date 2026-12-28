@@ -1,5 +1,5 @@
 import {
-    MAX_WAIT_SEC, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, agentHandOver, idempotencyKeySchema, renderPlaceSchema,
+    MAX_WAIT_SEC, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, SERVER_RENDER_LIMITS, agentHandOver, idempotencyKeySchema, renderPlaceSchema,
     type ApiErrorCode, type Asset, type GenerationJob, type GenerationRequest,
 } from "@fantasmai/contracts";
 import type { I18n } from "@fantasmai/i18n";
@@ -43,6 +43,9 @@ const CODE_HINTS: Partial<Record<ApiErrorCode, string>> = {
     INTERNAL: "Fantasmai failed; it isn't your request. Check list_generations before repeating a paid call, and repeat it with the same idempotencyKey.",
 };
 
+/** Who makes a video that is too large for our server. */
+export const LONG_VIDEO_NOTE = `A video of more than ${SERVER_RENDER_LIMITS.maxDurationSec / 60} minutes or ${SERVER_RENDER_LIMITS.clips} clips is joined on the user's computer: by their open web app (Chrome, Edge or Safari) with "Render agents' videos in this browser" on (account menu, Agents & API), or by the local Fantasmai app.`;
+
 /** What the issue codes in an error's `fields` mean. */
 const ISSUE_HINTS: Record<string, string> = {
     // What zod calls a value of the wrong kind or size.
@@ -59,6 +62,7 @@ const ISSUE_HINTS: Record<string, string> = {
     unsupported_type: "The file isn't a type this tool takes. The link must lead to the file itself, not to a page about it.",
     too_large: "The file is too large.",
     too_long: "It would be longer than a video may be, or, for a clip of a long video, than 5 minutes.",
+    needs_computer: `${LONG_VIDEO_NOTE} None is connected now: ask the user to turn it on or open it, then try again.`,
     unsupported: "The model doesn't offer that value (list_models shows its durationsSec, resolutions, aspectRatios and capabilities). For captions: this server can't burn them in.",
     conflict: "Use referenceAssetIds or firstFrameAssetId, not both.",
     not_found: "No such id in this account.",

@@ -385,6 +385,7 @@
     "renderFailed": "上一次渲染未能完成。",
     "renderStills_other": "{{count}} 个镜头还没有片段，将显示其关键帧。",
     "renderWait": "请等待正在生成的片段完成。",
+    "needsComputer": "这个视频长 {{length}}，超出了手机和我们服务器的合成上限。请在电脑上制作：打开 Fantasmai，进入“故事”，选择“从手机和助手导入”。",
     "renderLabel": "{{title}}（渲染版）",
     "clips": "片段",
     "noClips": "还没有片段。",

@@ -1,4 +1,4 @@
-import { RENDER_LIMITS } from "@fantasmai/contracts";
+import { SERVER_RENDER_LIMITS } from "@fantasmai/contracts";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
@@ -41,11 +41,11 @@ export function AddFootageButton({ project, busy, onUpdate, at }: FootageProps &
 
     return <>
         <input ref={input} type="file" accept="video/*" multiple className="hidden" onChange={(event) => {
-            const files = [...event.target.files ?? []].slice(0, RENDER_LIMITS.clips - project.shots.length);
+            const files = [...event.target.files ?? []].slice(0, SERVER_RENDER_LIMITS.clips - project.shots.length);
             event.target.value = "";
             if (files.length) void add(files);
         }} />
-        <Button type="button" variant="outline" size="sm" disabled={busy || adding || project.shots.length >= RENDER_LIMITS.clips}
+        <Button type="button" variant="outline" size="sm" disabled={busy || adding || project.shots.length >= SERVER_RENDER_LIMITS.clips}
             onClick={() => input.current?.click()}>
             {adding ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Clapperboard className="size-4" aria-hidden />}
             {t(adding ? "cloud.shorts.footage.adding"

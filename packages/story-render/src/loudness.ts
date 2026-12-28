@@ -57,10 +57,10 @@ function kWeightingBiquads(sampleRate: number): [Biquad, Biquad] {
     return [stage1, stage2];
 }
 
-function applyBiquad(input: Float32Array, biquad: Biquad, out: Float32Array = new Float32Array(input.length)): Float32Array {
+/** Runs a filter over a piece of a longer signal; `state` carries it from one piece to the next. */
+function applyBiquad(input: Float32Array, biquad: Biquad, state: [number, number], out: Float32Array = new Float32Array(input.length)): Float32Array {
     const { b0, b1, b2, a1, a2 } = biquad;
-    let z1 = 0;
-    let z2 = 0;
+    let [z1, z2] = state;
     for (let i = 0; i < input.length; i++) {
         const x = input[i]!;
         const y = b0 * x + z1;
@@ -68,6 +68,8 @@ function applyBiquad(input: Float32Array, biquad: Biquad, out: Float32Array = ne
         z2 = b2 * x - a2 * y;
         out[i] = y;
     }
+    state[0] = z1;
+    state[1] = z2;
     return out;
 }
 
@@ -121,64 +123,76 @@ export function measureTruePeakDb(channels: readonly Float32Array[]): number {
     return peak > 0 ? 20 * Math.log10(peak) : -Infinity;
 }
 
+const loudnessOf = (energy: number) => energy > 0 ? -0.691 + 10 * Math.log10(energy) : -Infinity;
+
 /**
- * Measures integrated loudness (LUFS) and 4x true peak (dBTP) per ITU-R BS.1770-4 (stereo/mono channels).
- * Uses 400 ms gating blocks stepping by 100 ms, with a -70 LUFS absolute gate and -10 LU relative gate.
+ * Integrated loudness (LUFS) and 4x true peak (dBTP) per ITU-R BS.1770-4 of a sound given piece by piece, so a long one never
+ * has to be in memory whole. The pieces may have any length: the answer is that of the whole. Uses 400 ms gating blocks stepping
+ * by 100 ms, with a -70 LUFS absolute gate and -10 LU relative gate.
  */
-export function measureLoudness(channels: readonly Float32Array[], sampleRate: number): { integrated: number; truePeak: number } {
-    if (!channels.length || !channels[0]?.length) return { integrated: -Infinity, truePeak: -Infinity };
-    const totalSamples = channels[0].length;
-    const truePeak = measureTruePeakDb(channels);
-    const [stage1, stage2] = kWeightingBiquads(sampleRate);
-    const weighted = channels.map((channel) => {
-        const s1 = applyBiquad(channel, stage1);
-        return applyBiquad(s1, stage2, s1);
-    });
+export class LoudnessMeter {
+    private readonly stages: [Biquad, Biquad];
+    private readonly hopSamples: number;
+    private readonly channels: { filters: [[number, number], [number, number]]; tail: Float32Array }[] = [];
+    /** Energy of each finished 100 ms, all channels together, and of the one being filled. */
+    private readonly hops: number[] = [];
+    private open = { energy: 0, samples: 0 };
+    private peakDb = -Infinity;
 
-    const blockSamples = Math.max(1, Math.round(0.4 * sampleRate));
-    const hopSamples = Math.max(1, Math.round(0.1 * sampleRate));
+    constructor(sampleRate: number) {
+        this.stages = kWeightingBiquads(sampleRate);
+        this.hopSamples = Math.max(1, Math.round(0.1 * sampleRate));
+    }
 
-    // Prefix sums of squared K-weighted samples allow O(1) mean-square energy per 400 ms block.
-    const prefix = weighted.map((channel) => {
-        const sum = new Float64Array(totalSamples + 1);
-        for (let i = 0; i < totalSamples; i++) {
-            const v = channel[i]!;
-            sum[i + 1] = sum[i]! + v * v;
-        }
-        return sum;
-    });
-
-    const blockEnergy = (start: number, end: number): number => {
-        const len = end - start;
-        if (len <= 0) return 0;
-        let energy = 0;
-        for (const sum of prefix) energy += (sum[end]! - sum[start]!) / len;
-        return energy;
-    };
-
-    const blocks: { energy: number; loudness: number }[] = [];
-    if (totalSamples < blockSamples) {
-        const energy = blockEnergy(0, totalSamples);
-        const loudness = energy > 0 ? -0.691 + 10 * Math.log10(energy) : -Infinity;
-        if (loudness > -70) blocks.push({ energy, loudness });
-    } else {
-        for (let start = 0; start + blockSamples <= totalSamples; start += hopSamples) {
-            const energy = blockEnergy(start, start + blockSamples);
-            const loudness = energy > 0 ? -0.691 + 10 * Math.log10(energy) : -Infinity;
-            if (loudness > -70) blocks.push({ energy, loudness });
+    add(piece: readonly Float32Array[]): void {
+        const length = piece[0]?.length ?? 0;
+        if (!length) return;
+        const weighted = piece.map((samples, index) => {
+            const channel = this.channels[index] ??= { filters: [[0, 0], [0, 0]], tail: new Float32Array(0) };
+            // The peak between two samples needs those around it, also across the border of two pieces.
+            const joined = new Float32Array(channel.tail.length + length);
+            joined.set(channel.tail);
+            joined.set(samples, channel.tail.length);
+            this.peakDb = Math.max(this.peakDb, measureTruePeakDb([joined]));
+            channel.tail = joined.slice(-OVERSAMPLE_PHASES[0]!.length);
+            const first = applyBiquad(samples, this.stages[0], channel.filters[0]);
+            return applyBiquad(first, this.stages[1], channel.filters[1], first);
+        });
+        for (let at = 0; at < length;) {
+            const end = Math.min(length, at + this.hopSamples - this.open.samples);
+            let energy = 0;
+            for (const samples of weighted) for (let i = at; i < end; i++) energy += samples[i]! * samples[i]!;
+            this.open.energy += energy;
+            this.open.samples += end - at;
+            at = end;
+            if (this.open.samples === this.hopSamples) {
+                this.hops.push(this.open.energy);
+                this.open = { energy: 0, samples: 0 };
+            }
         }
     }
 
-    if (!blocks.length) return { integrated: -Infinity, truePeak };
+    result(): { integrated: number; truePeak: number } {
+        const { hops, hopSamples, open, peakDb: truePeak } = this;
+        const energies: number[] = [];
+        if (hops.length < 4) {
+            const samples = hops.length * hopSamples + open.samples;
+            if (samples) energies.push((hops.reduce((sum, energy) => sum + energy, 0) + open.energy) / samples);
+        } else for (let at = 3; at < hops.length; at++) energies.push((hops[at - 3]! + hops[at - 2]! + hops[at - 1]! + hops[at]!) / (4 * hopSamples));
+        const mean = (list: number[]) => list.reduce((sum, energy) => sum + energy, 0) / list.length;
+        const heard = energies.filter((energy) => loudnessOf(energy) > -70);
+        if (!heard.length) return { integrated: -Infinity, truePeak };
+        const relativeGate = loudnessOf(mean(heard)) - 10;
+        const gated = heard.filter((energy) => loudnessOf(energy) > relativeGate);
+        return { integrated: gated.length ? loudnessOf(mean(gated)) : -Infinity, truePeak };
+    }
+}
 
-    const ungatedMean = blocks.reduce((sum, block) => sum + block.energy, 0) / blocks.length;
-    const relativeGate = -0.691 + 10 * Math.log10(ungatedMean) - 10;
-    const gated = blocks.filter((block) => block.loudness > relativeGate);
-    if (!gated.length) return { integrated: -Infinity, truePeak };
-
-    const gatedMean = gated.reduce((sum, block) => sum + block.energy, 0) / gated.length;
-    const integrated = gatedMean > 0 ? -0.691 + 10 * Math.log10(gatedMean) : -Infinity;
-    return { integrated, truePeak };
+/** The loudness of a sound that is in memory whole. */
+export function measureLoudness(channels: readonly Float32Array[], sampleRate: number): { integrated: number; truePeak: number } {
+    const meter = new LoudnessMeter(sampleRate);
+    meter.add(channels);
+    return meter.result();
 }
 
 export type GainPoint = { timeSec: number; gain: number };
@@ -226,6 +240,15 @@ export function duckingGainPoints(
     }
 
     return points;
+}
+
+/** The gain at a moment: straight lines between the points, which are in order; before the first and after the last it stays. */
+export function gainAt(points: readonly GainPoint[], timeSec: number): number {
+    const next = points.findIndex((point) => point.timeSec > timeSec);
+    if (next === 0) return points[0]!.gain;
+    if (next < 0) return points.at(-1)!.gain;
+    const before = points[next - 1]!, after = points[next]!;
+    return before.gain + (after.gain - before.gain) * ((timeSec - before.timeSec) / (after.timeSec - before.timeSec));
 }
 
 /** Applies a fixed dB gain to audio channels in-place, hard-limiting samples to [-1, 1]. */

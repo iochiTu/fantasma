@@ -1,5 +1,5 @@
 import {
-    BUILTIN_AUDIO_NOTES, BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, RENDER_LIMITS, UPLOAD_VIDEO_MAX_BYTES, assetKindSchema, builtinAudioTrack,
+    BUILTIN_AUDIO_NOTES, BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, MAX_CLIP_SEC, UPLOAD_VIDEO_MAX_BYTES, assetKindSchema, builtinAudioTrack,
 } from "@fantasmai/contracts";
 import { z } from "zod";
 import { decodeCursor, encodeCursor } from "./cursor";
@@ -110,7 +110,7 @@ export function registerFileTools({ server, run, runWithImages, services, user, 
 
     server.registerTool("upload_video", {
         title: "Upload video",
-        description: `Puts an MP4 (up to ${UPLOAD_VIDEO_MAX_BYTES / 1024 ** 2} MB and ${RENDER_LIMITS.maxDurationSec / 60} minutes) in the account from a public link: the user's own footage, or a clip made with code (Remotion, three.js, Blender, Manim…). Then join it with AI clips in render_video, or put it in a story with use_story_clip. Files on the user's computer need the local agent's upload_local_file instead. Returns asset.id. ${STORED} Tell the user first.`,
+        description: `Puts an MP4 (up to ${UPLOAD_VIDEO_MAX_BYTES / 1024 ** 2} MB and ${MAX_CLIP_SEC / 60} minutes) in the account from a public link: the user's own footage, or a clip made with code (Remotion, three.js, Blender, Manim…). Then join it with AI clips in render_video, or put it in a story with use_story_clip. Files on the user's computer need the local agent's upload_local_file instead. Returns asset.id. ${STORED} Tell the user first.`,
         inputSchema: {
             url: z.string().url().max(2048).describe("A public link to the MP4 file itself."),
             name: z.string().trim().min(1).max(200).optional().describe("What to call it."),

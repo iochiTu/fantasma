@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { before, test } from "node:test";
-import { ASK_AGAIN_ABOVE_CREDITS, RENDER_LIMITS, agentGuide } from "@fantasmai/contracts";
+import { ASK_AGAIN_ABOVE_CREDITS, STORY_LIMITS, agentGuide } from "@fantasmai/contracts";
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv-provider.js";
 import { TOOL_LIST, currentTools, exampleCalls, readSkills, toolList, type Skill, type ToolLists } from "../src/skills";
 
@@ -68,5 +68,5 @@ test("the list of tools and the numbers in the skills are today's", async () => 
     assert.equal(await readFile(TOOL_LIST, "utf8"), toolList(tools), "Run `pnpm agents:skills` and commit the result.");
     const body = (name: string) => skills.find((skill) => skill.name === name)!.body;
     for (const name of ["fantasmai", "fantasmai-story"]) assert.match(body(name), new RegExp(`[Aa]bove ${ASK_AGAIN_ABOVE_CREDITS} credits`), name);
-    assert.match(body("fantasmai-remake"), new RegExp(`at most ${RENDER_LIMITS.maxDurationSec / 60} minutes`));
+    assert.match(body("fantasmai-remake"), new RegExp(`at most ${STORY_LIMITS.maxTargetSec / 60} minutes`));
 });

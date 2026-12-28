@@ -1,8 +1,8 @@
 import {
-    RENDER_RESOLUTIONS, SPEECH_VOICES, animaticPlan, renderSize, storyMinuteCredits, storyRenderPlan, storyVoice, takeIsRunning, voiceSampleId,
+    RENDER_LIMITS, RENDER_RESOLUTIONS, SPEECH_VOICES, STORY_LIMITS, animaticPlan, renderSize, storyMinuteCredits, storyRenderPlan, storyVoice, takeIsRunning, voiceSampleId,
     type RenderResolution, type SpeechVoice, type StoryRecord, type Take,
 } from "@fantasmai/contracts";
-import { formatNumber } from "@fantasmai/i18n";
+import { formatDuration, formatNumber } from "@fantasmai/i18n";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Download, Loader2, Music, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -211,6 +211,7 @@ export function AnimaticCard({ story, busy, actions }: { story: StoryRecord; bus
     const plan = animaticPlan(story);
     const take = story.animatic;
     const running = take ? takeIsRunning(take) : false;
+    const tooLong = plan !== null && plan.durationSec > RENDER_LIMITS.maxDurationSec;
     const short = !ownKey && plan !== null && balance !== undefined && balance.available < plan.credits;
     const price = !ownKey && plan ? t("common:credits.amount", { count: plan.credits }) : undefined;
     const label = t(take ? "cloud.stories.animatic.again" : "cloud.stories.animatic.make");
@@ -224,10 +225,11 @@ export function AnimaticCard({ story, busy, actions }: { story: StoryRecord; bus
         {plan ? plan.skipped ? <p className="text-sm text-muted-foreground">{t("cloud.stories.skipped", { count: plan.skipped })}</p> : null
             : <p className="text-sm text-muted-foreground">{t("cloud.stories.noKeyframes")}</p>}
         {supported === false ? <p role="alert" className="text-sm text-destructive">{t("cloud.stories.render.unsupportedBrowser")}</p> : null}
+        {plan && tooLong ? <p role="alert" className="text-sm text-destructive">{t("cloud.stories.render.tooLong", { length: formatDuration(plan.durationSec), max: formatDuration(STORY_LIMITS.maxTargetSec) })}</p> : null}
         {busy && !running && !active ? <p className="text-sm text-muted-foreground">{t("cloud.stories.render.wait")}</p> : null}
         {short ? <p className="text-sm text-destructive">{t("errors:INSUFFICIENT_CREDITS")}</p> : null}
         <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="secondary" disabled={supported === false || !plan || busy || running || Boolean(active) || starting || short} onClick={make}>
+            <Button type="button" variant="secondary" disabled={supported === false || !plan || tooLong || busy || running || Boolean(active) || starting || short} onClick={make}>
                 {starting ? t("cloud.stories.starting") : price ? `${label} · ${price}` : label}
             </Button>
             {short ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>{t("common:credits.buyAction")}</Button> : null}
@@ -253,6 +255,7 @@ export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy:
     const take = story.render;
     const builtinMusicId = useBuiltinAudioId(story.style.musicAssetId);
     const running = take ? takeIsRunning(take) : false;
+    const tooLong = plan !== null && plan.durationSec > RENDER_LIMITS.maxDurationSec;
     const short = !ownKey && plan !== null && balance !== undefined && balance.available < plan.credits;
     const stills = plan ? plan.request.clips.length - plan.clips : 0;
     const amount = (count: number) => t("common:credits.amount", { count });
@@ -334,9 +337,10 @@ export function RenderCard({ story, busy, actions }: { story: StoryRecord; busy:
             {busy && !running && !active ? <p className="text-sm text-muted-foreground">{t("cloud.stories.render.wait")}</p> : null}
         </> : <p className="text-sm text-muted-foreground">{t("cloud.stories.noKeyframes")}</p>}
         {supported === false ? <p role="alert" className="text-sm text-destructive">{t("cloud.stories.render.unsupportedBrowser")}</p> : null}
+        {plan && tooLong ? <p role="alert" className="text-sm text-destructive">{t("cloud.stories.render.tooLong", { length: formatDuration(plan.durationSec), max: formatDuration(STORY_LIMITS.maxTargetSec) })}</p> : null}
         {short ? <p className="text-sm text-destructive">{t("errors:INSUFFICIENT_CREDITS")}</p> : null}
         <div className="flex flex-wrap gap-2">
-            <Button type="button" disabled={supported === false || !plan || busy || running || Boolean(active) || starting || short} onClick={make}>
+            <Button type="button" disabled={supported === false || !plan || tooLong || busy || running || Boolean(active) || starting || short} onClick={make}>
                 {starting ? t("cloud.stories.starting") : !ownKey && plan ? `${label} · ${amount(plan.credits)}` : label}
             </Button>
             {short ? <Button type="button" size="sm" variant="outline" onClick={() => openBuyCredits("buy")}>{t("common:credits.buyAction")}</Button> : null}

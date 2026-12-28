@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-    RENDER_LIMITS, UPLOAD_VIDEO_MAX_BYTES, VIDEO_OWNERS, copiedWords, fingerprintsOf, formatDescription, isSamePicture, makeFormat, pictureMark, saveFormatInput, spokenWords, studySheets,
+    MAX_CLIP_SEC, UPLOAD_VIDEO_MAX_BYTES, VIDEO_OWNERS, copiedWords, fingerprintsOf, formatDescription, isSamePicture, makeFormat, pictureMark, saveFormatInput, spokenWords, studySheets,
     subtitleWords, videoStudySchema, type StudySheet, type VideoFormat, type VideoStudy,
 } from "@fantasmai/contracts";
 import { z } from "zod";
@@ -118,7 +118,7 @@ export class FormatService {
         if (!asset) throw refuse("assetId", "not_found");
         if (asset.kind !== "video") throw refuse("assetId", "not_a_video");
         if (asset.bytes > UPLOAD_VIDEO_MAX_BYTES) throw refuse("assetId", "too_large");
-        if ((asset.durationSec ?? 0) > RENDER_LIMITS.maxDurationSec + 1) throw refuse("assetId", "study_too_long");
+        if ((asset.durationSec ?? 0) > MAX_CLIP_SEC + 1) throw refuse("assetId", "study_too_long");
         if (!renderer?.findCuts || !renderer.stillSheet) throw refuse("assetId", "study_unavailable");
         const studyId = `sa_${assetId}`.slice(0, 60), before = await this.study(user.id, studyId), whose = asked ?? before?.study.whose ?? "someone_else";
 

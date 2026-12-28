@@ -1,5 +1,5 @@
 import {
-    FALLBACK_CLIP_SECONDS, RENDER_LIMITS, browserRenderSettleResponseSchema, browserRenderStartResponseSchema,
+    FALLBACK_CLIP_SECONDS, SERVER_RENDER_LIMITS, browserRenderSettleResponseSchema, browserRenderStartResponseSchema,
     IDEMPOTENCY_HEADER, estimateCredits, generationJobResponseSchema, generationRequestSchema, isFinishedStatus, parseShortDraft, renderRequestSchema, renderSize, requestIssues,
     renderTimeline, sheetPrompt, shortDraftPrompt, shortTimelineCaptions, snapDuration, storyImageModel, storySpeechModel, storyVideoModel, styleBibleSchema,
     type AspectRatio, type AudioCue, type FrameMode, type GenerationJob, type ModelCatalogEntry, type RenderResolution,
@@ -1114,7 +1114,7 @@ export async function renderProjectVideo(
     const { readyShots, clips, captions, timeline } = playback;
     if (!readyShots.length) throw new Error(t("workbench:cloud.shorts.errors.noVisuals"));
     const watermark = project.branding?.watermark?.trim() || undefined;
-    const hasOutro = Boolean(project.branding?.outroEnabled && clips.length < RENDER_LIMITS.clips);
+    const hasOutro = Boolean(project.branding?.outroEnabled && clips.length < SERVER_RENDER_LIMITS.clips);
     const outroText = hasOutro
         ? { title: project.branding?.outroTitle?.trim() || defaultOutroTitle(project), subtitle: project.branding?.outroSubtitle?.trim() || watermark }
         : undefined;
@@ -1127,8 +1127,8 @@ export async function renderProjectVideo(
         : timeline;
     const audioCues = playback.audioCues.filter((cue) => cue.atSec < finalTimeline.durationSec && cue.volume > 0);
     if (audioCues.some((cue) => !libraryAsset(cue.assetId))) throw new Error(t("workbench:cloud.shorts.errors.assetUnavailable"));
-    if (finalTimeline.durationSec > RENDER_LIMITS.maxDurationSec) {
-        throw new Error(t("workbench:cloud.shorts.errors.tooLong", { max: RENDER_LIMITS.maxDurationSec }));
+    if (finalTimeline.durationSec > SERVER_RENDER_LIMITS.maxDurationSec) {
+        throw new Error(t("workbench:cloud.shorts.errors.tooLong", { max: SERVER_RENDER_LIMITS.maxDurationSec }));
     }
     const totalSec = Math.max(0.5, finalTimeline.durationSec);
     const hasBgm = Boolean(project.bgm?.volume && (project.bgm.atSec ?? 0) < finalTimeline.durationSec && libraryAsset(project.bgm.assetId));
@@ -1209,7 +1209,7 @@ export async function renderProjectVideo(
                 height: result.height,
                 durationSec: result.durationSec,
                 metadata: { shortId: projectId, aspectRatio, frameMode },
-            });
+            }).finally(result.discard);
             if (holdId) {
                 await finishBrowserHold(holdId, result.durationSec);
                 void refreshCredits();

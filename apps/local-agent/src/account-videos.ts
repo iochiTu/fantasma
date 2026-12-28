@@ -55,7 +55,7 @@ const SENT = new Set(["pictureAssetId", "refAssetIds", "music", "logoAssetId"]);
 
 const HERE: Record<string, string> = {
     plan_video: " Files on this computer (m_… ids, from add_local_files) can be used too. A video goes in a shot's videoAssetId: it stays on this computer and is put in when the video is joined here. A photo goes in pictureAssetId or refAssetIds, and is then sent to the user's account, because the AI works from it: say so to the user first.",
-    start_video: " Here the finished parts are joined on this computer, free, into a file on it (the credits planned for joining are only used if this app is closed and the server has to do it).",
+    start_video: " Here the finished parts are joined on this computer, free, into a file on it (the credits planned for joining are only used if this app is closed and the server has to do it; one over 5 minutes waits for this app or the open web app).",
     get_video: " When all parts are made, this also joins them on this computer and gives the file's path.",
     change_video: " Files on this computer (m_… ids) can be used as in plan_video.",
     save_brand: " The logo may be a file on this computer (an m_… id, from add_local_files): it is sent to the account, so say so.",

@@ -3,7 +3,7 @@ import { idempotencyKeySchema } from "./agents";
 import { aspectRatioSchema, type AspectRatio } from "./catalog";
 import { apiErrorCodeSchema } from "./errors";
 import { videoGenerationRequestSchema } from "./generation";
-import { RENDER_LIMITS, renderTimeline, type CaptionCue, type RenderRequestInput } from "./render";
+import { SERVER_RENDER_LIMITS, renderTimeline, type CaptionCue, type RenderRequestInput } from "./render";
 
 /**
  * Short Story (PLAN.md §6.2): an idea becomes 3–8 shots drafted by a text model, each shot becomes one clip,
@@ -26,7 +26,7 @@ export type ShortShot = z.infer<typeof shortShotSchema>;
 
 export const shortDraftRequestSchema = z.object({
     idea: z.string().trim().min(1).max(SHORT_LIMITS.ideaChars),
-    targetSec: z.number().int().min(10).max(RENDER_LIMITS.maxDurationSec).default(30),
+    targetSec: z.number().int().min(10).max(SERVER_RENDER_LIMITS.maxDurationSec).default(30),
     aspectRatio: aspectRatioSchema.default("9:16"),
     /** Language for the title and captions (BCP 47). Default: the request's language. */
     contentLocale: z.string().min(2).max(35).optional(),

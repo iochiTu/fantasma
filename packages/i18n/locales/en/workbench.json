@@ -1883,6 +1883,7 @@
         "stills_other": "{{count}} shots have no clip yet and show their keyframes.",
         "keepTabOpen": "Keep this tab open until rendering finishes.",
         "unsupportedBrowser": "This browser can’t render MP4 video (H.264 and AAC). Open this page in Chrome, Safari, or Edge to render.",
+        "tooLong": "This video would last {{length}}; the longest is {{max}}. Shorten or hide some shots.",
         "phasePreparing": "Preparing media…",
         "phaseAudio": "Mixing audio…",
         "phaseRendering": "Encoding video…",

@@ -5,6 +5,7 @@ import {
     API_ERROR_CODES,
     ASPECT_RATIO_KEYS,
     GENERATION_STATUSES,
+    RENDER_LIMITS,
     SHOT_TRANSITIONS,
     STORY_STEPS,
     aspectRatioSchema,
@@ -216,7 +217,7 @@ test("loudnessGainDb and browser render schemas", async () => {
     const start = browserRenderStartRequestSchema.parse({ durationSec: 12.5 });
     assert.deepEqual(start, { durationSec: 12.5, resolution: "720p", title: "", target: "render" });
     assert.equal(browserRenderStartRequestSchema.safeParse({ durationSec: 0 }).success, false);
-    assert.equal(browserRenderStartRequestSchema.safeParse({ durationSec: 301 }).success, false);
+    assert.equal(browserRenderStartRequestSchema.safeParse({ durationSec: RENDER_LIMITS.maxDurationSec + 1 }).success, false);
     assert.ok(browserRenderStartResponseSchema.safeParse({ render: { id: "br_1", credits: 2, expiresAt: "2026-12-15T12:00:00.000Z" } }).success);
     assert.ok(browserRenderFinishRequestSchema.safeParse({}).success);
     assert.ok(browserRenderSettleResponseSchema.safeParse({ render: { id: "br_1", status: "succeeded", chargedCredits: 2 } }).success);

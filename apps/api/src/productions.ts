@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
     ASK_AGAIN_ABOVE_CREDITS, BUILTIN_BGM_IDS, CAPTION_LOOKS, CLOSING_CARD_SEC, PRODUCTION_DEFAULTS, PRODUCTION_JOINS, PRODUCTION_KINDS, PRODUCTION_VERSIONS, RENDER_LIMITS, STORY_LIMITS, VIDEO_TEMPLATES, VIDEO_TEMPLATE_IDS, VIDEO_TEMPLATE_PLANS, aspectRatioSchema,
-    brandCaptions, builtinAudioTrack, chooseClips, clipsToMake, continuesFrom, cutText, episodeNote, finishedWarnings, formatLength, formatNote, lengthForVoice, naturalShotSeconds, picturesToMake, planFormatInput, plannedLength, productionPrice, serverRenderCredits,
-    seasonSchema, sheetsWorthMaking, shotClipCredits, shotVoiceLine, speechVoiceSchema, spokenSeconds, storyClipLengths, storyShots, storyVideoModel, synthesizeBuiltinAudio, takeIsRunning, templateNote, voicesToMake,
+    brandCaptions, builtinAudioTrack, chooseClips, clipsToMake, continuesFrom, cutText, episodeNote, finishedWarnings, fitsServer, formatLength, formatNote, joiningCredits, lengthForVoice, naturalShotSeconds, picturesToMake, planFormatInput, plannedLength, productionPrice,
+    seasonSchema, sheetsWorthMaking, shotClipCredits, shotVoiceLine, speechVoiceSchema, spokenSeconds, storyClipLengths, storyRenderPlan, storyShots, storyVideoModel, synthesizeBuiltinAudio, takeIsRunning, templateNote, voicesToMake,
     type ApiErrorCode, type BuiltinAudioId, type ProductionOpening, type ProductionPlan, type ProductionWait, type Shot, type StoryDraftContext, type StoryRecord, type VideoFormat,
 } from "@fantasmai/contracts";
 import { z } from "zod";
@@ -10,6 +10,7 @@ import type { AssetService } from "./agents";
 import type { BrandService } from "./brand";
 import type { Catalog } from "./catalog";
 import type { Database } from "./db";
+import type { DeviceRenderJobs } from "./device-jobs";
 import { ApiError } from "./errors";
 import type { FormatService } from "./formats";
 import type { JobService } from "./jobs";
@@ -66,7 +67,7 @@ const musicInput = z.string().trim().min(1).max(100).describe(`Built-in music ($
 export const planVideoInput = {
     brief: text(STORY_LIMITS.ideaChars).min(1).describe("What the user wants, in their words, with every fact it needs (names, prices, dates)."),
     kind: z.enum(PRODUCTION_KINDS).optional().describe("Default \"short\". It sets the length, music, captions and how much moves, unless you say otherwise."),
-    targetSec: z.number().int().min(STORY_LIMITS.minTargetSec).max(RENDER_LIMITS.maxDurationSec).optional().describe("Length in seconds. Default: 30 short, 15 ad, 60 drama, 90 documentary."),
+    targetSec: z.number().int().min(STORY_LIMITS.minTargetSec).max(STORY_LIMITS.maxTargetSec).optional().describe("Length in seconds. Default: 30 short, 15 ad, 60 drama, 90 documentary."),
     language: z.string().min(2).max(35).optional().describe("BCP-47 language of everything said, e.g. \"es\". Default: the account's."),
     aspectRatio: aspectRatioSchema.optional().describe("Default 9:16; 16:9 for a documentary."),
     script: z.object({
@@ -196,7 +197,7 @@ const RETRIED = new Set<ApiErrorCode>(["PROVIDER_FAILED", "RENDER_FAILED", "INTE
 
 export type ProductionDeps = {
     database: Database; store: Store; catalog: Catalog; stories: StoryService; edits: StoryEdits; jobs: JobService; assets: AssetService; formats: FormatService; brands: BrandService;
-    push?: Pick<PushService, "productionStopped">; now: () => number; log: Pick<Console, "info" | "error">;
+    devices: Pick<DeviceRenderJobs, "available">; push?: Pick<PushService, "productionStopped">; now: () => number; log: Pick<Console, "info" | "error">;
 };
 type Options = { locale: string; apiKeyId?: string };
 
@@ -1004,7 +1005,7 @@ export class ProductionService {
         const wanted = clipsToMake(story, plan);
         if (!wanted.length) return;
         const [{ spent, held }, { available }, key] = await Promise.all([store.productionUsage(row.id), store.balance(user.id), row.apiKeyId ? store.apiKeyUsage(row.apiKeyId, user.id) : undefined]);
-        const joining = serverRenderCredits(Math.min(RENDER_LIMITS.maxDurationSec, plannedLength(story, plan, this.models) * 1.1));
+        const joining = joiningCredits(plannedLength(story, plan, this.models), videoShots(story).length);
         let left = Math.min(row.creditLimit! - spent - held, available, key?.creditLimit ? key.creditLimit - key.creditsUsed : Infinity) - joining;
         const kept: string[] = [], short: number[] = [], long: number[] = [];
         for (const shot of wanted) {
@@ -1024,7 +1025,7 @@ export class ProductionService {
 
     private async join(pass: Pass, story: StoryRecord): Promise<boolean> {
         const { row, user } = pass;
-        const { stories, now } = this.deps;
+        const { stories, devices, now } = this.deps;
         const { plan, state } = row;
         if (plan.joinOn === "computer" || plan.ownShotIds.length) {
             state.joinBy ??= now() + COMPUTER_GRACE_MS;
@@ -1032,7 +1033,12 @@ export class ProductionService {
             // The server can't play files it doesn't have.
             if (plan.ownShotIds.length) throw new Halt("computer");
         }
-        const place = plan.joinOn === "device" || plan.joinOn === "server" ? plan.joinOn : "auto";
+        const video = storyRenderPlan(story, plan.resolution);
+        // Too long for the server: the user's web app makes it, now or, once it is open, when they say so.
+        const large = video && !fitsServer({ durationSec: video.durationSec, clips: video.request.clips.length, captions: video.request.captions?.length });
+        const begun = this.part(row, "render", "video").jobs.length > 0;
+        if (large && !begun && !(await devices.available(user.id, plan.resolution))) throw new Halt("computer");
+        const place = large ? "device" : plan.joinOn === "device" || plan.joinOn === "server" ? plan.joinOn : "auto";
         const finished = await this.make(pass, "render", ["video"], {
             start: async (_target, options) => {
                 try {

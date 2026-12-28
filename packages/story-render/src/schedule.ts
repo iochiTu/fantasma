@@ -172,8 +172,12 @@ export function fitRect(srcWidth: number, srcHeight: number, dstWidth: number, d
  * computed with the exact same `layersAt` schedule used by the worker loop so decoding stays monotonically synced.
  */
 export function segmentSampleTimestamps(schedule: Pick<RenderSchedule, "segments" | "totalFrames" | "fps">, segmentIndex: number): number[] {
-    const timestamps: number[] = [];
-    for (let frame = 0; frame < schedule.totalFrames; frame++) {
+    const timestamps: number[] = [], segment = schedule.segments[segmentIndex];
+    if (!segment) return timestamps;
+    // Only the frames around it: looking at all of them for each clip takes minutes in a long video. The last one also fills what rounding leaves at the end.
+    const first = Math.max(0, Math.floor(segment.startSec * schedule.fps) - 1);
+    const end = segmentIndex === schedule.segments.length - 1 ? schedule.totalFrames : Math.min(schedule.totalFrames, Math.ceil((segment.startSec + segment.durationSec) * schedule.fps) + 1);
+    for (let frame = first; frame < end; frame++) {
         const layer = layersAt(schedule.segments, frame / schedule.fps).find((entry) => entry.segment.index === segmentIndex);
         if (layer) timestamps.push(layer.segment.trimStartSec + layer.localTimeSec);
     }

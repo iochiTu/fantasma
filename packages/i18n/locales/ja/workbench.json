@@ -1835,6 +1835,7 @@
         "stills_other": "{{count}} ショットにはまだクリップがないため、キーフレームが表示されます。",
         "keepTabOpen": "レンダリングが完了するまでこのタブを開いたままにしてください。",
         "unsupportedBrowser": "このブラウザでは MP4 動画（H.264 と AAC）をレンダリングできません。Chrome、Safari、または Edge でこのページを開いてレンダリングしてください。",
+        "tooLong": "この動画は {{length}} になります。上限は {{max}} です。ショットを短くするか、非表示にしてください。",
         "phasePreparing": "メディアを準備中…",
         "phaseAudio": "音声をミキシング中…",
         "phaseRendering": "動画をエンコード中…",

@@ -1884,6 +1884,7 @@
         "stills_other": "{{count}} planos ainda não têm clipe e mostram o quadro-chave.",
         "keepTabOpen": "Mantenha esta aba aberta até a renderização terminar.",
         "unsupportedBrowser": "Este navegador não consegue renderizar vídeo MP4 (H.264 e AAC). Abra esta página no Chrome, Safari ou Edge para renderizar.",
+        "tooLong": "Este vídeo duraria {{length}}; o máximo é {{max}}. Encurte ou oculte alguns planos.",
         "phasePreparing": "Preparando mídia…",
         "phaseAudio": "Mixando áudio…",
         "phaseRendering": "Codificando vídeo…",

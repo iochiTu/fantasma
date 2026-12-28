@@ -99,7 +99,7 @@ export function planLocalRender(input: LocalRenderInput, files: ReadonlyMap<stri
     const seconds = clips.map((clip) => renderClipSeconds(clip, files.get(clip.assetId)!.durationSec)!);
     const timeline = renderTimeline(clips, seconds);
     if (timeline.durationSec > RENDER_LIMITS.maxDurationSec) {
-        throw new UserError(`The video would be ${Math.round(timeline.durationSec)} s long; the most is ${RENDER_LIMITS.maxDurationSec} s. Trim clips with startSec and endSec, or make it in parts.`);
+        throw new UserError(`The video would be ${Math.round(timeline.durationSec)} s long; the most is ${RENDER_LIMITS.maxDurationSec / 60} minutes. Trim clips with startSec and endSec, or make it in parts.`);
     }
     const captions: CaptionCue[] = [];
     const subtitleCues = (id: string) => {

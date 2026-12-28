@@ -1,5 +1,5 @@
 import {
-    DELETE_FORMAT, LIST_FORMATS, RENDER_LIMITS, SAVE_FORMAT, UPLOAD_VIDEO_MAX_BYTES, VIDEO_OWNER_NOTE, VIDEO_TEXT_NOTE, formatIdInput, formatLine, listFormatsInput, saveFormatInput, storyClipLengths,
+    DELETE_FORMAT, LIST_FORMATS, MAX_CLIP_SEC, SAVE_FORMAT, UPLOAD_VIDEO_MAX_BYTES, VIDEO_OWNER_NOTE, VIDEO_TEXT_NOTE, formatIdInput, formatLine, listFormatsInput, saveFormatInput, storyClipLengths,
     studyFacts, videoStudySchema, viewFormat,
 } from "@fantasmai/contracts";
 import { ADDS, CHANGES, READS, type Tools } from "./mcp-common";
@@ -12,7 +12,7 @@ export function registerFormatTools({ server, run, runWithImages, services, user
 
     server.registerTool("study_upload", {
         title: "Study how a video is made",
-        description: `For "make one like this", "use this as a reference", "same style, my product": measures a video in the account (up to ${UPLOAD_VIDEO_MAX_BYTES / 1024 ** 2} MB and ${RENDER_LIMITS.maxDurationSec / 60} minutes; upload_video puts one there from a link the user may download, not YouTube, TikTok or Instagram): where it cuts, how long shots last, and its opening and every shot as small pictures for you to look at. `
+        description: `For "make one like this", "use this as a reference", "same style, my product": measures a video in the account (up to ${UPLOAD_VIDEO_MAX_BYTES / 1024 ** 2} MB and ${MAX_CLIP_SEC / 60} minutes; upload_video puts one there from a link the user may download, not YouTube, TikTok or Instagram): where it cuts, how long shots last, and its opening and every shot as small pictures for you to look at. `
             + "Then say how it is built with save_format, and make the new one with plan_video. The server can't hear what is said: give transcript if you have the words. The Fantasmai app on the user's computer can (study_video), and takes videos of any length without uploading them. Free.",
         inputSchema: { ...studyUploadInput, whose: studyUploadInput.whose.describe(VIDEO_OWNER_NOTE) },
         annotations: { ...ADDS, idempotentHint: true },

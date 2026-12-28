@@ -30,17 +30,17 @@ export const STORY_LIMITS = {
     loglineChars: 500,
     /** Short enough for an ad. */
     minTargetSec: 5,
-    maxTargetSec: 600,
+    maxTargetSec: 1200,
     maxScenes: 30,
     maxShotsPerScene: 24,
-    maxShots: 200,
+    maxShots: 300,
     maxCast: 12,
     maxLocations: 20,
     maxRefAssets: 8,
     noteChars: 500,
 } as const;
-/** Target lengths offered for a story, in seconds (1, 3, 5 and 10 minutes). */
-export const STORY_TARGETS_SEC = [60, 180, 300, 600] as const;
+/** Target lengths offered for a story, in seconds (1, 3, 5, 10 and 20 minutes). */
+export const STORY_TARGETS_SEC = [60, 180, 300, 600, 1200] as const;
 
 const text = (max: number) => z.string().trim().max(max);
 

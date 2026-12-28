@@ -1,5 +1,5 @@
 import {
-    ASPECT_RATIO_KEYS, RENDER_LIMITS, SHOT_TRANSITIONS, STORY_LIMITS, STORY_TARGETS_SEC,
+    ASPECT_RATIO_KEYS, SHOT_TRANSITIONS, STORY_LIMITS, STORY_TARGETS_SEC,
     type AspectRatio, type Scene, type Shot, type ShotTransition, type StoryRecord,
 } from "@fantasmai/contracts";
 import { formatDuration } from "@fantasmai/i18n";
@@ -39,7 +39,6 @@ type DraftScene = {
 };
 
 const ASPECTS: readonly AspectRatio[] = ["16:9", "9:16", "1:1"];
-const TARGETS = STORY_TARGETS_SEC.filter((sec) => sec <= RENDER_LIMITS.maxDurationSec);
 const SHOT_SECONDS = [3, 4, 5, 6, 8, 10] as const;
 
 let localSeq = 0;
@@ -279,7 +278,7 @@ export function ScriptEditor({ story, videoModelId, textModels = [], textModel, 
                 <div className="flex flex-col gap-1.5">
                     <span className="text-xs font-medium text-muted-foreground">{t("cloud.stories.author.lengthLabel")}</span>
                     <div className="flex flex-wrap gap-1.5">
-                        {TARGETS.map((sec) => <Button key={sec} type="button" size="xs" variant={targetSec === sec ? "default" : "outline"}
+                        {STORY_TARGETS_SEC.map((sec) => <Button key={sec} type="button" size="xs" variant={targetSec === sec ? "default" : "outline"}
                             onClick={() => { setTargetSec(sec); setMetaDirty(true); }}>{formatDuration(sec)}</Button>)}
                     </div>
                 </div>

@@ -403,6 +403,7 @@
     "renderStills_one": "{{count}} plano ainda não tem clipe e mostra seu quadro-chave.",
     "renderStills_other": "{{count}} planos ainda não têm clipe e mostram seus quadros-chave.",
     "renderWait": "Espere os clipes em andamento terminarem.",
+    "needsComputer": "Este vídeo dura {{length}}, mais do que um celular ou o nosso servidor consegue montar. Faça no computador: abra o Fantasmai lá, vá em Histórias e escolha “Do seu celular e dos seus assistentes”.",
     "renderLabel": "{{title}}, renderizada",
     "clips": "Clipes",
     "noClips": "Ainda sem clipe.",

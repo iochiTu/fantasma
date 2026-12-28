@@ -1,5 +1,5 @@
 import {
-    ASPECT_RATIO_KEYS, RENDER_LIMITS, SHORT_LIMITS, SHORT_TARGETS_SEC, type AspectRatio, type StillMotion,
+    ASPECT_RATIO_KEYS, SERVER_RENDER_LIMITS, SHORT_LIMITS, SHORT_TARGETS_SEC, type AspectRatio, type StillMotion,
 } from "@fantasmai/contracts";
 import { formatNumber } from "@fantasmai/i18n";
 import type { CanvasAssetInput } from "@infinite-canvas/plugin-sdk";
@@ -178,7 +178,7 @@ export function ScriptPanel({
     };
 
     const addShot = () => {
-        if (project.shots.length >= RENDER_LIMITS.clips) return;
+        if (project.shots.length >= SERVER_RENDER_LIMITS.clips) return;
         const kind = project.visualSource === "ai-image" ? "image" : "video";
         onUpdate((current) => ({
             ...current,
@@ -199,7 +199,7 @@ export function ScriptPanel({
 
     const handleSplit = () => {
         if (!replaced) return applySplit(false);
-        const fits = project.shots.length + split.shots.length <= RENDER_LIMITS.clips;
+        const fits = project.shots.length + split.shots.length <= SERVER_RENDER_LIMITS.clips;
         onAsk({
             title: t("cloud.shorts.script.replaceTitle"),
             body: [t("cloud.shorts.script.replaceBody", { count: replaced }), keptNote].filter(Boolean).join(" "),
@@ -348,9 +348,9 @@ export function ScriptPanel({
             </div>
 
             {manual ? <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <span className={`text-xs ${split.shots.length > RENDER_LIMITS.clips ? "text-destructive" : "text-muted-foreground"}`} aria-live="polite">
-                    {split.shots.length > RENDER_LIMITS.clips
-                        ? t("cloud.shorts.script.tooManyShots", { count: split.shots.length, max: RENDER_LIMITS.clips })
+                <span className={`text-xs ${split.shots.length > SERVER_RENDER_LIMITS.clips ? "text-destructive" : "text-muted-foreground"}`} aria-live="polite">
+                    {split.shots.length > SERVER_RENDER_LIMITS.clips
+                        ? t("cloud.shorts.script.tooManyShots", { count: split.shots.length, max: SERVER_RENDER_LIMITS.clips })
                         : split.shots.length ? t("cloud.shorts.script.splitSummary", {
                             count: split.shots.length,
                             duration: secondsText(split.shots.reduce((sum, shot) => sum + shot.durationSec, 0)),
@@ -361,7 +361,7 @@ export function ScriptPanel({
                         <Plus className="size-4" aria-hidden />
                         {t("cloud.shorts.script.blankButton")}
                     </Button>}
-                    <Button type="button" size="sm" disabled={busy || !split.shots.length || split.shots.length > RENDER_LIMITS.clips} onClick={handleSplit}>
+                    <Button type="button" size="sm" disabled={busy || !split.shots.length || split.shots.length > SERVER_RENDER_LIMITS.clips} onClick={handleSplit}>
                         <Scissors className="size-4" aria-hidden />
                         {t("cloud.shorts.script.splitButton")}
                     </Button>
@@ -638,7 +638,7 @@ export function ScriptPanel({
                 })}
             </ul>}
 
-            {project.shots.length < RENDER_LIMITS.clips ? <div className="flex flex-wrap gap-2">
+            {project.shots.length < SERVER_RENDER_LIMITS.clips ? <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" size="sm" disabled={busy} onClick={addShot}>
                     <Plus className="size-4" aria-hidden />
                     {t("cloud.shorts.shots.add")}

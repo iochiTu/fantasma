@@ -106,7 +106,8 @@ test("a plan times captions, sound and stills from the clips themselves", () => 
 
 test("a plan explains what is wrong with an edit", () => {
     const files = [item("a", "video", { durationSec: 200 }), item("odd", "video", { usable: false }), item("s", "audio", { durationSec: 9 }), item("p", "image")];
-    assert.throws(() => plan({ clips: [{ media: "a" }, { media: "a" }] }, files), /400 s long; the most is 300 s/);
+    assert.throws(() => plan({ clips: Array.from({ length: 8 }, () => ({ media: "a" })) }, files), /1600 s long; the most is 25 minutes/);
+    assert.equal(plan({ clips: Array.from({ length: 6 }, () => ({ media: "a" })) }, files).warnings.length, 0, "twenty minutes are fine");
     assert.throws(() => plan({ clips: [{ media: "odd" }] }, files), /Convert it to MP4/);
     assert.throws(() => plan({ clips: [{ media: "s" }] }, files), /audio file, so it can't be a clip/);
     assert.throws(() => plan({ clips: [{ media: "a", startSec: 250 }] }, files), /nothing left to show/);

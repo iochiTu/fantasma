@@ -1,8 +1,9 @@
-import type { RenderRequest } from "@fantasmai/contracts";
+import { SERVER_RENDER_LIMITS, type RenderRequest } from "@fantasmai/contracts";
 import { renderMedia, type RenderMediaOptions, type RenderPhase, type RenderProgress, type ResolvedClipAsset } from "@fantasmai/story-render";
 import RenderWorker from "@fantasmai/story-render/worker?worker";
 import { readFile } from "../files";
 import { libraryAsset } from "../local-store";
+import { openDiskFile, type DiskFile } from "./disk-file";
 
 export { BrowserRenderCanceledError, BrowserRenderUnsupportedError, checkBrowserRenderSupport } from "@fantasmai/story-render";
 
@@ -14,6 +15,8 @@ export type BrowserRenderResult = {
     width: number;
     height: number;
     durationSec: number;
+    /** Call it once the video is saved, or isn't wanted: a long one lies on disk until then. */
+    discard(): Promise<void>;
 };
 
 /** What the Library already knows about a file, so the renderer needn't probe it. */
@@ -56,19 +59,32 @@ export type RenderFiles = Pick<RenderMediaOptions, "open" | "describe">;
 
 const libraryFiles: RenderFiles = { open: (assetId, signal) => readFile(assetId, signal), describe: describeLibraryFile };
 
-/** Renders a video in this browser (`renderMedia`), from the Library's files unless told otherwise. */
+/**
+ * Renders a video in this browser (`renderMedia`), from the Library's files unless told otherwise. One of more than 5 minutes is
+ * written to disk as it is made; a shorter one stays in memory, which puts the MP4's index at the front.
+ */
 export async function renderInBrowser(
     request: RenderRequest,
     { signal, onProgress, files = libraryFiles, ...options }: { signal: AbortSignal; onProgress?: (state: BrowserRenderProgress) => void; files?: RenderFiles } & Pick<RenderMediaOptions, "comment" | "cropX" | "framing" | "captionBottom" | "hookTitle" | "overlays">,
 ): Promise<BrowserRenderResult> {
-    const result = await renderMedia(request, {
-        ...options,
-        ...files,
-        createWorker: () => new RenderWorker(),
-        output: "buffer",
-        signal,
-        onProgress,
-    });
-    if (!result.blob) throw new Error("The render produced no file");
-    return { ...result, blob: result.blob };
+    let disk: DiskFile | null = null;
+    try {
+        const result = await renderMedia(request, {
+            ...options,
+            ...files,
+            createWorker: () => new RenderWorker(),
+            output: async (durationSec) => {
+                disk = durationSec > SERVER_RENDER_LIMITS.maxDurationSec ? await openDiskFile().catch(() => null) : null;
+                return disk ? { kind: "stream", write: disk.write } : "buffer";
+            },
+            signal,
+            onProgress,
+        });
+        const written = disk as DiskFile | null, blob = written ? await written.finish() : result.blob;
+        if (!blob) throw new Error("The render produced no file");
+        return { ...result, blob, discard: async () => { await written?.remove(); } };
+    } catch (error) {
+        await (disk as DiskFile | null)?.remove();
+        throw error;
+    }
 }

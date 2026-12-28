@@ -28,7 +28,7 @@ hasta que los resultados, cada uno con su enlace de descarga, están listos.
 
 ## Una frase, un video [#whole-videos]
 
-Para cualquier video nuevo de hasta 5 minutos (un corto, un anuncio, una explicación, un drama, el siguiente episodio) el agente necesita solo unas pocas llamadas:
+Para cualquier video nuevo de hasta 20 minutos (un corto, un anuncio, una explicación, un drama, el siguiente episodio) el agente necesita solo unas pocas llamadas:
 
 1. `plan_video` guarda el guion que escribió el agente y dice cuánto cuesta el video, con una versión más barata y otra más animada. Todavía no se crea nada.
 2. Aceptas un precio. Si en tu primera frase diste un presupuesto y el plan cabe en él, el agente empieza sin preguntar.
@@ -38,6 +38,8 @@ Para cualquier video nuevo de hasta 5 minutos (un corto, un anuncio, una explica
 
 - **Nunca cuesta más de lo que aceptaste.** Cuando los clips no caben en el precio, esos planos pasan a ser imágenes que se mueven despacio, y el agente te lo dice.
 - **Por encima de 500 créditos** se detiene una vez cuando las imágenes están listas, para que las veas antes de pagar los clips.
+- **Con más de 5 minutos,** el video terminado se une en tu computadora, no en nuestro servidor: con la app de Fantasmai allí, o en la app web abierta con
+  <UI k="cloud.agents.render.title" /> activado. Todo lo demás se hace sin ella, y las partes terminadas la esperan.
 - **Si una parte falla,** se intenta una vez más. Las partes que fallan no cuestan nada.
 - **Otro idioma:** pide *el mismo video en inglés*. Las imágenes se vuelven a usar, así que solo cuestan las voces y la unión.
 - **Dónde está:** en tu cuenta, como una historia. La abre la app del teléfono y también <UI k="cloud.stories.title" /> →

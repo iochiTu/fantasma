@@ -103,6 +103,17 @@ Wall and CPU times come from one sequential run, before moderation used stills. 
 
 All three browser outputs verified with `ffprobe` / `ffmpeg -af ebur128` as H.264/AAC 30 fps, tagged `AI-generated with Fantasmai`, at `-16.0 LUFS` integrated loudness (`-9.9` to `-10.3 dBFS` peak).
 
+- **Long videos.** `apps/local-agent/bench/long-render.ts` (the local agent's headless browser, Apple M2 Pro with 32 GB, 1080p, clips with sound, voice lines, captions, crossfades and ducked music). "Before" mixed all the sound at once; "after" mixes it in 30 s chapters and looks only at the frames around each clip. Memory is the most all of the browser's processes held.
+
+| Video | Wall time | Sound | Browser | Page | File |
+| --- | --- | --- | --- | --- | --- |
+| 5 min, before | 63 s | | 2,362 MB | 1,206 MB | 106 MB |
+| 5 min, after | 63 s | 5 s | 1,896 MB | 657 MB | 104 MB |
+| 20 min, before | 251 s | 24 s | 3,657 MB | 2,734 MB | 388 MB |
+| 20 min, after | 235 s | 13 s | 1,824 MB | 693 MB | 402 MB |
+
+All at `-16.0 LUFS`. Not measured on a computer with 8 GB.
+
 - **Phone renders.** The same renderer, run in each phone's web view (the Claude app's, holding every file in memory) on 9:16 synthetic stories with stills, voice lines, captions, crossfades and ducked music. Every run finished; videos are 59 / 295 s long because of crossfade overlap. The app's renders hold less (files are read as their shots start, and the video is saved in 2 MiB pieces). These set `DEVICE_RENDER_LIMITS` (300 s at both sizes).
 
 | Phone | Render | Wall time | File |

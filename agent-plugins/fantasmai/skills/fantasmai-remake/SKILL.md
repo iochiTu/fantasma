@@ -31,7 +31,7 @@ First the rules of the `fantasmai` skill: choose yourself, one question about mo
 ## 4. Make the new one
 
 1. Write a script of your own on their subject, part by part along the outline.
-2. `plan_video` with `formatId`. Length, shape, captions and music follow the format unless you say otherwise. A finished video is at most 5 minutes long. For a longer original give `targetSec`: keep the opening, the question, the turn and the ending, and drop whole chapters. Or make a series, one episode for each group of chapters.
+2. `plan_video` with `formatId`. Length, shape, captions and music follow the format unless you say otherwise. A finished video is at most 20 minutes long. For a longer original give `targetSec`: keep the opening, the question, the turn and the ending, and drop whole chapters. Or make a series, one episode for each group of chapters.
 3. `warnings` says where the plan leaves the format (fewer cuts, a slower hook). Fix what matters with `change_video`; the user's subject counts more than the numbers.
 4. Tell the user in two or three lines why the original works and what theirs does with it. Together with the price, that is the one question. Then on as in `fantasmai-short`. Cutting only their own footage: `fantasmai-edit`.
 5. Hand over the video with a title, a post caption, 4-6 hashtags, and what was spent.

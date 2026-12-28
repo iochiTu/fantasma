@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { meResponseSchema } from "@fantasmai/contracts";
+import { meResponseSchema, renderCredits } from "@fantasmai/contracts";
 import { createMockChatProvider, GatewayError } from "@fantasmai/model-gateway";
 import { MemoryBlobStore } from "../src/blobs.ts";
 import { createServices, type ServiceOptions } from "../src/services.ts";
@@ -61,7 +61,8 @@ test("a plan that is refused leaves nothing behind", async () => {
     const wrong = await refused("plan_video", { ...short, script: { scenes: [{ shots: [shot("A dog", "Hello.", { pictureAssetId: "as_nope" })] }] } });
     assert.deepEqual(wrong.error.fields, { "script.shots.0": ["not_found"] });
     assert.equal((await s.services.stories.list(me.user.id, 10)).length, 0);
-    const long = Array.from({ length: 3 }, () => ({ shots: Array.from({ length: 24 }, (_, index) => shot(`Shot ${index}`, "One two three four five.")) }));
+    // Over 25 minutes.
+    const long = Array.from({ length: 12 }, () => ({ shots: Array.from({ length: 24 }, (_, index) => shot(`Shot ${index}`, "One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen.")) }));
     assert.deepEqual((await refused("plan_video", { ...short, script: { scenes: long } })).error.fields, { script: ["too_long"] });
     assert.equal((await s.services.stories.list(me.user.id, 10)).length, 0);
 });
@@ -328,6 +329,39 @@ test("the user's computer joins it; the server steps in when it doesn't, unless 
     const waits = await settle(own.video.id, 200);
     assert.deepEqual([waits.video.status, waits.video.step, waits.joinOnComputer?.ownShots.length], ["waiting", "render", 1]);
     assert.equal((await call("stop_video", { id: own.video.id, joinedOnComputerSec: 9 })).video.status, "done");
+});
+
+test("one too long for the server is joined in the user's web app, and waits for it", async () => {
+    const { s, me, call, settle, spent } = await agent({}, { credits: 5000 });
+    const line = "Every one of these lines takes a good ten seconds to say, so that thirty two of them together last for more than five minutes in the end.";
+    const plan = await call("plan_video", { brief: "The long way home", kind: "documentary", targetSec: 360, script: { scenes: [0, 1].map(() => ({ shots: Array.from({ length: 16 }, (_, index) => shot(`Milestone ${index}`, line)) })) } });
+    assert.ok(plan.video.lengthSec > 300, String(plan.video.lengthSec));
+    assert.equal(plan.price!.joining, renderCredits(plan.video.lengthSec * 1.1), "the web app's price");
+    assert.ok(plan.warnings!.some((text) => /user's computer.*Tell the user/s.test(text)), JSON.stringify(plan.warnings));
+
+    const started = await call("start_video", { id: plan.video.id, maxCredits: plan.price!.total, showPicturesFirst: false });
+    assert.match(started.next, /open web app or by the local app/);
+    const waits = await settle(plan.video.id, 400);
+    assert.deepEqual([waits.video.status, waits.video.step], ["waiting", "render"], JSON.stringify(waits.video));
+    assert.match(waits.next, /safe in the account.*Render agents' videos.*start_video/s);
+    const before = await spent();
+
+    // The user opens it, and the assistant goes on.
+    const connected = () => s.services.deviceJobs.connected(me.user.id, "tab-aaaaaaaa", "1080p");
+    await connected();
+    await call("start_video", { id: plan.video.id });
+    await s.advance(3000);
+    const [job] = await s.services.deviceJobs.waiting(me.user.id);
+    assert.ok(job, "it waits for the tab");
+    // Never for the server, however long that takes.
+    for (let minute = 0; minute < 15; minute++) await s.advance(60_000);
+    const { request } = await s.services.deviceJobs.claim(me.user.id, job.id, "tab-aaaaaaaa");
+    assert.equal(request.clips.length, 32);
+    assert.equal((await s.post(`/v1/renders/device/${job.id}/finish`, { deviceId: "tab-aaaaaaaa" })).status, 200);
+    const done = await settle(plan.video.id);
+    assert.deepEqual([done.video.status, done.video.onUsersComputer], ["done", true], JSON.stringify(done.video));
+    assert.ok(done.video.lengthSec > 300);
+    assert.ok(await spent() > before && done.video.spentCredits <= plan.price!.total);
 });
 
 test("two servers at once make every part once and stay within the limit", async () => {

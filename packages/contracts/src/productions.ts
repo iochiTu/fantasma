@@ -1,7 +1,7 @@
 import { ASK_AGAIN_ABOVE_CREDITS } from "./agent-guide";
 import { CLOSING_CARD_SEC } from "./brand";
 import { speechCredits, type ModelCatalogEntry } from "./catalog";
-import { RENDER_LIMITS, serverRenderCredits, type CAPTION_LOOKS } from "./render";
+import { RENDER_LIMITS, fitsServer, renderCredits, serverRenderCredits, type CAPTION_LOOKS } from "./render";
 import type { BuiltinBgmId } from "./builtin-audio";
 import type { Season } from "./seasons";
 import { snapDuration } from "./shorts";
@@ -186,6 +186,8 @@ function plannedSeconds(shot: Shot, asClip: boolean, models: Models): number {
     return Math.max(shot.durationSec, spoken ? spoken + 0.3 : 0);
 }
 
+const shownShots = (story: PlannedStory): Shot[] => storyShots(story).filter((shot) => !shot.hidden);
+
 /** About how long the finished video will be. */
 export const plannedLength = (story: PlannedStory, plan: Pick<ProductionPlan, "clipShotIds" | "ownShotIds" | "redo" | "cardShotId">, models: Models): number =>
     Math.round(plannedShotLengths(story, plan, models).reduce((sum, seconds) => sum + seconds, 0) * 10) / 10;
@@ -196,6 +198,10 @@ export function plannedShotLengths(story: PlannedStory, plan: Pick<ProductionPla
     return storyShots(story).filter((shot) => !shot.hidden).map((shot) => plannedSeconds(shot, clips.has(shot.id), models));
 }
 
+/** Whether our server can join it. A longer one is joined on the user's computer, by their web app or the local app. */
+export const serverCanJoin = (story: PlannedStory, plan: Pick<ProductionPlan, "clipShotIds" | "ownShotIds" | "redo" | "cardShotId">, models: Models): boolean =>
+    fitsServer({ durationSec: plannedLength(story, plan, models), clips: shownShots(story).length });
+
 /** A clip's price at the length its line needs. */
 export function productionClipCredits(shot: Shot, models: Models): number | null {
     const model = storyVideoModel(models);
@@ -205,8 +211,11 @@ export function productionClipCredits(shot: Shot, models: Models): number | null
     return seconds === null ? null : shotClipCredits(model, { durationSec: seconds });
 }
 
-/** What joining a video of about this length costs, with room for voices that take longer than expected. */
-const joiningCredits = (seconds: number) => serverRenderCredits(Math.min(RENDER_LIMITS.maxDurationSec, seconds * 1.1));
+/** What joining a video of about this size costs, with room for voices that take longer than expected. A long one is joined in the user's web app, for half. */
+export function joiningCredits(seconds: number, shots: number): number {
+    const durationSec = Math.min(RENDER_LIMITS.maxDurationSec, seconds * 1.1);
+    return fitsServer({ durationSec: seconds, clips: shots }) ? serverRenderCredits(durationSec) : renderCredits(durationSec);
+}
 
 /**
  * What a plan still costs, step by step. Failed parts cost nothing, so one retry of each is in it. Null when a model it needs is
@@ -222,7 +231,7 @@ export function productionPrice(story: PlannedStory, plan: Pick<ProductionPlan, 
     const voices = lines.reduce((sum, shot) => sum + (speechCredits(speech!, shotVoiceLine(shot)) ?? NaN), 0);
     const moving = clips.reduce((sum, shot) => sum + (productionClipCredits(shot, models) ?? NaN), 0);
     // One that plays the user's own files can only be joined on their computer, which is free.
-    const joining = plan.ownShotIds.length ? 0 : joiningCredits(plannedLength(story, plan, models));
+    const joining = plan.ownShotIds.length ? 0 : joiningCredits(plannedLength(story, plan, models), shownShots(story).length);
     const total = sheets + pictures.length * perPicture + voices + moving + joining;
     return Number.isFinite(total) ? { sheets, pictures: pictures.length * perPicture, voices, clips: moving, joining, total } : null;
 }

@@ -530,7 +530,7 @@ async function startBrowserRender(storyId: string, target: "animatic" | "render"
             const assetId = await saveFile(blob, {
                 kind: "video", width, height, durationSec, title: fileTitle(latest ?? story, target),
                 metadata: { story: storyId, target, modelId: RENDER_MODEL_ID, parentAssetIds: renderAssetIds(request), renderedIn: "browser" },
-            });
+            }).finally(result.discard);
             if (!held) {
                 await settle(storyId, takeId, {
                     status: "succeeded",

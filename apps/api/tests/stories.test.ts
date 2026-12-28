@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { animaticPlan, apiErrorSchema, clipPrompt, keyframePrompt, keyframeRefs, resolveScript, sheetPrompt, styleLine, storyRenderPlan, assetSchema, generationJobListSchema, generationJobResponseSchema, meResponseSchema, shotVoiceLine, storyBatchResponseSchema, storyDraftResponseSchema, storyListResponseSchema, storyOutlineDraftResponseSchema, storyShotsDraftResponseSchema, storyHasRunningTakes, storyResponseSchema, storySheetResponseSchema, storyTakeResponseSchema, type StoryRecord } from "@fantasmai/contracts";
+import { STORY_LIMITS, animaticPlan, apiErrorSchema, clipPrompt, keyframePrompt, keyframeRefs, resolveScript, sheetPrompt, styleLine, storyRenderPlan, assetSchema, generationJobListSchema, generationJobResponseSchema, meResponseSchema, shotVoiceLine, storyBatchResponseSchema, storyDraftResponseSchema, storyListResponseSchema, storyOutlineDraftResponseSchema, storyShotsDraftResponseSchema, storyHasRunningTakes, storyResponseSchema, storySheetResponseSchema, storyTakeResponseSchema, type StoryRecord } from "@fantasmai/contracts";
 import { createMockAdapter, createMockChatProvider, type ChatProvider, type ChatRequest } from "@fantasmai/model-gateway";
 import { parseScript, parseShots, sceneCountFor, shotCountFor, StoryService } from "../src/stories.ts";
 import type { Renderer, RenderInput } from "../src/render.ts";
@@ -279,7 +279,7 @@ test("an edited script keeps the ids it names, moves shots between scenes and de
     assert.notEqual(recast.cast[0].id, hero);
     assert.deepEqual(recast.scenes[0].shots[0].characterIds, []);
 
-    const tooMany = { version: recast.version, scenes: Array.from({ length: 9 }, (_, index) => ({ title: `S${index}`, shots: Array.from({ length: 23 }, () => ({ description: "x", durationSec: 4 })) })) };
+    const tooMany = { version: recast.version, scenes: Array.from({ length: 14 }, (_, index) => ({ title: `S${index}`, shots: Array.from({ length: 22 }, () => ({ description: "x", durationSec: 4 })) })) };
     assert.equal((await s.call(`/v1/stories/${created.id}/script`, json({ method: "PUT" }, tooMany))).status, 422);
 });
 
@@ -350,7 +350,7 @@ test("outline and shot replies are tidied", () => {
     assert.equal(parseScript(JSON.stringify({ scenes: [] }), 60), null);
     const many = parseScript(JSON.stringify({ scenes: Array.from({ length: 40 }, (_, n) => ({ title: `S${n}`, targetSec: 9999 })) }), 600);
     assert.equal(many?.scenes.length, 30);
-    assert.equal(many?.scenes[0].targetSec, 600);
+    assert.equal(many?.scenes[0].targetSec, STORY_LIMITS.maxTargetSec);
     const cast = [{ id: "ch_1", name: "Rojo", description: "", refAssetIds: [] }];
     assert.equal(parseShots(JSON.stringify({ shots: [{ description: "  " }] }), [6], cast), null);
     const shots = parseShots(JSON.stringify({ shots: [{ description: "x".repeat(2000), durationSec: "?", characters: [" ROJO ", "Rojo", 5] }] }), [4, 6, 8], cast);

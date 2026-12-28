@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-    BUILTIN_BGM_IDS, CAPTION_LOOKS, PRODUCTION_DEFAULTS, PRODUCTION_KINDS, RENDER_LIMITS, STORY_LIMITS, chooseClips, clipOrder, clipSecondsFor, clipsToMake, finishedWarnings, naturalShotSeconds,
+    BUILTIN_BGM_IDS, CAPTION_LOOKS, PRODUCTION_DEFAULTS, PRODUCTION_KINDS, STORY_LIMITS, chooseClips, clipOrder, clipSecondsFor, clipsToMake, finishedWarnings, naturalShotSeconds,
     picturesToMake, productionOffers, productionPrice, scriptWarnings, sheetsWorthMaking, spokenSeconds, storySchema, styleBibleSchema,
     type ModelCatalogEntry, type Shot, type Story,
 } from "../src/index.ts";
@@ -102,7 +102,7 @@ test("a plan that is too long says which shots can't be shorter, and why", () =>
 test("every kind has defaults the app knows and can make", () => {
     for (const kind of PRODUCTION_KINDS) {
         const defaults = PRODUCTION_DEFAULTS[kind];
-        assert.ok(defaults.targetSec >= STORY_LIMITS.minTargetSec && defaults.targetSec <= RENDER_LIMITS.maxDurationSec);
+        assert.ok(defaults.targetSec >= STORY_LIMITS.minTargetSec && defaults.targetSec <= STORY_LIMITS.maxTargetSec);
         assert.ok(BUILTIN_BGM_IDS.includes(defaults.music) && defaults.captions in CAPTION_LOOKS);
         assert.equal(styleBibleSchema.parse({ preset: defaults.stylePreset }).preset, defaults.stylePreset);
     }

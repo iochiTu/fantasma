@@ -1,5 +1,5 @@
 import {
-    ASPECT_RATIO_KEYS, CAPTION_LOOKS, RENDER_LIMITS, SHORT_LIMITS, SPEECH_VOICES, defaultHighlightColor,
+    ASPECT_RATIO_KEYS, CAPTION_LOOKS, SERVER_RENDER_LIMITS, SHORT_LIMITS, SPEECH_VOICES, defaultHighlightColor,
     type AspectRatio, type CaptionStyle, type SpeechVoice,
 } from "@fantasmai/contracts";
 import { formatDuration, formatNumber } from "@fantasmai/i18n";
@@ -221,7 +221,7 @@ export function EasyStudio({
     };
 
     const addShot = () => {
-        if (project.shots.length >= RENDER_LIMITS.clips) return;
+        if (project.shots.length >= SERVER_RENDER_LIMITS.clips) return;
         const kind = project.visualSource === "ai-image" ? "image" : "video";
         onUpdate((current) => ({
             ...current,
@@ -690,7 +690,7 @@ export function EasyStudio({
                 })}
             </ul>}
 
-            {project.shots.length > 0 && project.shots.length < RENDER_LIMITS.clips ? <div className="flex flex-wrap gap-2">
+            {project.shots.length > 0 && project.shots.length < SERVER_RENDER_LIMITS.clips ? <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" size="sm" disabled={busy} onClick={addShot}>
                     <Plus className="size-4" aria-hidden />
                     {t("cloud.shorts.easy.addScene")}
