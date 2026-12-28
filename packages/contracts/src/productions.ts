@@ -1,7 +1,9 @@
 import { ASK_AGAIN_ABOVE_CREDITS } from "./agent-guide";
+import { CLOSING_CARD_SEC } from "./brand";
 import { speechCredits, type ModelCatalogEntry } from "./catalog";
 import { RENDER_LIMITS, serverRenderCredits, type CAPTION_LOOKS } from "./render";
 import type { BuiltinBgmId } from "./builtin-audio";
+import type { Season } from "./seasons";
 import { snapDuration } from "./shorts";
 import {
     FALLBACK_CLIP_SECONDS, shotClipCredits, shotClipSeconds, shotNeedsVoice, shotVoiceLine, storyImageModel, storyShots, storySpeechModel, storyVideoModel,
@@ -110,7 +112,17 @@ export type ProductionPlan = {
     resolution: "720p" | "1080p";
     /** The saved format it follows ("make one like this"): its lines are kept from repeating the original's. */
     formatId?: string;
+    /** The card it ends on (brand.ts): a drawn picture that never becomes a clip. */
+    cardShotId?: string;
+    /** Several ways to open it, of which one is in the script now; chosen before it is made. */
+    openings?: { shotId: string; chosen: number; list: ProductionOpening[] };
+    /** The series it belongs to, and which of its episodes it is. */
+    season?: Season;
+    episode?: number;
 };
+
+/** One way to open a video: what shot 1 says, and what it shows if that differs from the script's. */
+export type ProductionOpening = { voiceover?: string; dialogue?: string; description?: string; camera?: string; characters?: string[] };
 
 export type ProductionPrice = { sheets: number; pictures: number; voices: number; clips: number; joining: number; total: number };
 
@@ -130,7 +142,7 @@ export function sheetsWorthMaking(story: PlannedStory): string[] {
 }
 
 /** Shots whose picture is still to be drawn. */
-export function picturesToMake(story: PlannedStory, plan: Pick<ProductionPlan, "ownShotIds" | "redo">): Shot[] {
+export function picturesToMake(story: PlannedStory, plan: Pick<ProductionPlan, "ownShotIds" | "redo" | "cardShotId">): Shot[] {
     return storyShots(story).filter((shot) => !shot.hidden && !plan.ownShotIds.includes(shot.id) && ((!shot.keyframeAssetId && !shot.clipAssetId) || plan.redo.pictures.includes(shot.id)));
 }
 
@@ -138,11 +150,11 @@ export function picturesToMake(story: PlannedStory, plan: Pick<ProductionPlan, "
 export const voicesToMake = (story: PlannedStory): Shot[] => storyShots(story).filter((shot) => !shot.hidden && shotNeedsVoice({ ...shot, voiceTakes: [] }));
 
 /** Shots that could still become a clip. */
-const animatable = (story: PlannedStory, plan: Pick<ProductionPlan, "ownShotIds" | "redo">): Shot[] =>
-    storyShots(story).filter((shot) => !shot.hidden && !plan.ownShotIds.includes(shot.id) && (!shot.clipAssetId || plan.redo.pictures.includes(shot.id) || plan.redo.clips.includes(shot.id)));
+const animatable = (story: PlannedStory, plan: Pick<ProductionPlan, "ownShotIds" | "redo" | "cardShotId">): Shot[] =>
+    storyShots(story).filter((shot) => !shot.hidden && shot.id !== plan.cardShotId && !plan.ownShotIds.includes(shot.id) && (!shot.clipAssetId || plan.redo.pictures.includes(shot.id) || plan.redo.clips.includes(shot.id)));
 
 /** Shots whose clip is still to be made, in the plan's order. */
-export function clipsToMake(story: PlannedStory, plan: Pick<ProductionPlan, "clipShotIds" | "ownShotIds" | "redo">): Shot[] {
+export function clipsToMake(story: PlannedStory, plan: Pick<ProductionPlan, "clipShotIds" | "ownShotIds" | "redo" | "cardShotId">): Shot[] {
     const open = new Map(animatable(story, plan).map((shot) => [shot.id, shot]));
     return plan.clipShotIds.flatMap((id) => open.get(id) ?? []);
 }
@@ -175,11 +187,11 @@ function plannedSeconds(shot: Shot, asClip: boolean, models: Models): number {
 }
 
 /** About how long the finished video will be. */
-export const plannedLength = (story: PlannedStory, plan: Pick<ProductionPlan, "clipShotIds" | "ownShotIds" | "redo">, models: Models): number =>
+export const plannedLength = (story: PlannedStory, plan: Pick<ProductionPlan, "clipShotIds" | "ownShotIds" | "redo" | "cardShotId">, models: Models): number =>
     Math.round(plannedShotLengths(story, plan, models).reduce((sum, seconds) => sum + seconds, 0) * 10) / 10;
 
 /** The same for each shot that is shown, in order. */
-export function plannedShotLengths(story: PlannedStory, plan: Pick<ProductionPlan, "clipShotIds" | "ownShotIds" | "redo">, models: Models): number[] {
+export function plannedShotLengths(story: PlannedStory, plan: Pick<ProductionPlan, "clipShotIds" | "ownShotIds" | "redo" | "cardShotId">, models: Models): number[] {
     const clips = new Set(clipsToMake(story, plan).map((shot) => shot.id));
     return storyShots(story).filter((shot) => !shot.hidden).map((shot) => plannedSeconds(shot, clips.has(shot.id), models));
 }
@@ -200,7 +212,7 @@ const joiningCredits = (seconds: number) => serverRenderCredits(Math.min(RENDER_
  * What a plan still costs, step by step. Failed parts cost nothing, so one retry of each is in it. Null when a model it needs is
  * switched off or has no price.
  */
-export function productionPrice(story: PlannedStory, plan: Pick<ProductionPlan, "clipShotIds" | "sheetIds" | "ownShotIds" | "redo">, models: Models): ProductionPrice | null {
+export function productionPrice(story: PlannedStory, plan: Pick<ProductionPlan, "clipShotIds" | "sheetIds" | "ownShotIds" | "redo" | "cardShotId">, models: Models): ProductionPrice | null {
     const image = storyImageModel(models), speech = storySpeechModel(models);
     const pictures = picturesToMake(story, plan), lines = voicesToMake(story), clips = clipsToMake(story, plan);
     if ((pictures.length || plan.sheetIds.length) && image?.pricing.unit !== "image") return null;
@@ -278,13 +290,14 @@ function howToShorten(shots: Shot[], targetSec: number, plan: Pick<ProductionPla
         ...say("own", `plays the user's file: it counts as at least ${least} s here, but in the video exactly the part you chose plays`, `play the user's files: they count as at least ${least} s here, but in the video exactly the parts you chose play`),
         ...say("line", "can't be shorter than its line: say it in fewer words", "can't be shorter than their lines: say them in fewer words"),
         ...say("least", `can't be shorter: ${least} s is the least a shot lasts, whatever durationSec says`),
-        ...(fit < shots.length ? [`At most ${fit} of the ${shots.length} shots fit in ${targetSec} s: take out the others (remove: true) and move what matters in their lines to those that stay.`] : []),
+        ...(fit < shots.length ? [`At most ${fit} of the ${shots.length} shots fit in ${Math.round(targetSec)} s: take out the others (remove: true) and move what matters in their lines to those that stay.`] : []),
     ];
 }
 
 /** What would make a planned video weak, found before anything is paid for. In English, for the assistant to act on. */
-export function scriptWarnings(story: PlannedStory & Pick<Story, "targetSec" | "aspect">, plan: Pick<ProductionPlan, "clipShotIds" | "ownShotIds" | "redo">, models: Models): string[] {
-    const shots = storyShots(story).filter((shot) => !shot.hidden), first = shots[0];
+export function scriptWarnings(story: PlannedStory & Pick<Story, "targetSec" | "aspect">, plan: Pick<ProductionPlan, "clipShotIds" | "ownShotIds" | "redo" | "cardShotId">, models: Models): string[] {
+    // Nothing is said on the closing card, and its length is ours.
+    const shots = storyShots(story).filter((shot) => !shot.hidden && shot.id !== plan.cardShotId), first = shots[0];
     if (!first) return [];
     const longest = Math.max(...storyClipLengths(models)), length = plannedLength(story, plan, models);
     const at = (test: (shot: Shot) => boolean) => shots.flatMap((shot, index) => test(shot) ? [index + 1] : []);
@@ -295,7 +308,7 @@ export function scriptWarnings(story: PlannedStory & Pick<Story, "targetSec" | "
         ...(!shotVoiceLine(first) && shots.some((shot) => shotVoiceLine(shot)) ? ["Nothing is said in shot 1, so the hook is only a picture. Give it the strongest line."] : []),
         ...(long.length ? [`${numbers(long)}: the line takes more than ${longest} s to say. Split it over two shots.`] : []),
         ...(speakers.length ? [`${numbers(speakers)}: narrator and dialogue in one shot are read in one voice. Give each a shot of its own.`] : []),
-        ...(Math.abs(length - story.targetSec) > Math.max(4, story.targetSec * 0.3) ? [`It will last about ${Math.round(length)} s, not the ${story.targetSec} s asked for. ${length > story.targetSec ? howToShorten(shots, story.targetSec, plan, new Set(clipsToMake(story, plan).map((shot) => shot.id)), models).join(" ") : "Add shots or lines."}`] : []),
+        ...(Math.abs(length - story.targetSec) > Math.max(4, story.targetSec * 0.3) ? [`It will last about ${Math.round(length)} s, not the ${story.targetSec} s asked for. ${length > story.targetSec ? howToShorten(shots, story.targetSec - (plan.cardShotId ? CLOSING_CARD_SEC : 0), plan, new Set(clipsToMake(story, plan).map((shot) => shot.id)), models).join(" ") : "Add shots or lines."}`] : []),
     ];
 }
 

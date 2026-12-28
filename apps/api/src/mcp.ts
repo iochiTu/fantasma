@@ -12,6 +12,7 @@ import { publishedFeed } from "./feed";
 import { ADDS, DEVICE_NOTE, READS, RENDER_PRICE, STARTS, agentJob, assetId, idempotencyKey, renderOn, toolsFor, type AgentContext } from "./mcp-common";
 import { registerAppTools } from "./mcp-app";
 import { registerFileTools } from "./mcp-files";
+import { registerBrandTools, viewBrand } from "./mcp-brand";
 import { registerFormatTools } from "./mcp-formats";
 import { registerProductionTools } from "./mcp-productions";
 import { batchResult, registerStoryTools } from "./mcp-stories";
@@ -35,7 +36,8 @@ You do the thinking and writing; the tools make the media.
 Which way:
 - Any new video up to 5 minutes: plan_video with a script you write, then start_video with the price the user agreed to, then get_video until it is done. The server makes everything, also when the chat closes. Changes, and copies in another language: change_video, then start_video.
 - "Make one like this video": study_upload, save_format, then plan_video with its formatId and the user's own subject.
-- The next episode of a story: plan_video with previousStoryId (list_stories finds it).
+- A template, several openings to choose from, a series: also plan_video (template, openings, season; previousVideoId for the next episode).
+- The user's own handle, logo, colors and closing words on every video: save_brand, once. A thumbnail: make_cover. "Is it good?": check_video.
 - One picture, clip or voiceover: generate_image, generate_video, generate_speech.
 - Files the user already has or made before, only to be joined: list_files, then render_video.
 - What the user has in the web app (a canvas or mood board, a Short, a story, a long video to cut into clips): list_app_projects or create_app_project, then edit_canvas, edit_short, edit_clips or the story tools, then run_app_project.
@@ -145,6 +147,7 @@ export function createAgentMcpServer(context: AgentContext): McpServer {
 
     registerProductionTools(tools);
     registerFormatTools(tools);
+    registerBrandTools(tools);
     registerAppTools(tools);
 
     server.registerTool("get_guide", {
@@ -156,15 +159,16 @@ export function createAgentMcpServer(context: AgentContext): McpServer {
 
     server.registerTool("get_account", {
         title: "Account and credits",
-        description: "The account's credit balance (available, and held by running jobs), the cloud storage it uses and what that costs, and the credit cap of this key or connected app. Check it before large work. Free.",
+        description: "The account's credit balance (available, and held by running jobs), the cloud storage it uses and what that costs, the look saved for its videos (brand), and the credit cap of this key or connected app. Check it before large work. Free.",
         annotations: READS,
     }, () => run(async () => {
-        const key = apiKeyId ? await store.apiKeyUsage(apiKeyId, user.id) : undefined;
+        const key = apiKeyId ? await store.apiKeyUsage(apiKeyId, user.id) : undefined, brand = await services.brands.get(user.id);
         return {
             user: { id: user.id, email: user.email, displayName: user.displayName },
             credits: await store.balance(user.id),
             storage: await services.storage.status(user.id),
             webApp: services.appLink.address(),
+            ...(brand ? { brand: viewBrand(brand) } : {}),
             ...(key ? { apiKey: { name: key.name, creditLimit: key.creditLimit, creditsUsed: key.creditsUsed } } : {}),
         };
     }));

@@ -37,7 +37,11 @@ Then `plan_video` with `kind: "ad"` and your script, and on as in `fantasmai-sho
 ## Pictures and covers
 
 - **Product picture:** `generate_image` with their photo as reference: "Keep the lamp exactly as it is. Place it on a wooden desk by a rainy window."
-- **Cover or thumbnail:** one face or one object, big, with free space for words. On the user's computer the words come from a small page and `save_local_image`.
+- **Cover or thumbnail:** `make_cover` puts 3 to 5 large words over one of the video's pictures (`id`, `shot`) or over any image (`pictureAssetId`), free. Take a picture with one face or one object. Other layouts, on the user's computer: a small page and `save_local_image`.
+
+## Every video looks like theirs
+
+For a shop, brand or channel that will make more than one video, offer `save_brand` once: the @handle, their logo (`upload_image`, best with a see-through background), `accentColor` as #RRGGBB from the logo, a `voice`, and `closingText`, the words every video ends on. `plan_video` then does the rest by itself. Take the words and colors from the user, never invent a slogan as if it were theirs. `brand: false` in `plan_video` leaves it out once.
 
 Hand over the ad with a title, a post caption and 4-6 hashtags, and say that ads made with AI pictures need the platform's AI label.
 

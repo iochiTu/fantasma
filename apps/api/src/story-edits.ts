@@ -75,6 +75,8 @@ export const storySettingsInput = {
     captions: z.enum(["off", "on", "viral", "karaoke", "drama", "minimal"]).optional()
         .describe("\"off\", \"on\" (as styled now), or a look: \"viral\" (big, centered, word by word), \"karaoke\", \"drama\" (bottom, spoken word highlighted), \"minimal\" (small, still)."),
     captionStyle: captionStyleSchema.optional().describe("A look of your own instead."),
+    watermark: text(60).optional().describe("The user's @handle, small at the top left. \"\" removes it."),
+    logoAssetId: id.nullable().optional().describe("The user's own logo, an image asset, above it. null removes it."),
 };
 const settingsSchema = z.object(storySettingsInput);
 
@@ -198,6 +200,21 @@ export class StoryEdits {
         });
     }
 
+    /** Adds a picture at the end that is held for exactly this long, whatever lengths the video model makes. */
+    async addPicture(user: UserRow, storyId: string, { description, assetId, seconds }: { description: string; assetId: string; seconds: number }): Promise<{ story: StoryRecord; shotId: string }> {
+        const story = await this.deps.stories.edit(user.id, storyId, (before) => {
+            const scenes: SceneInput[] = before.scenes.map((scene) => ({
+                id: scene.id, title: scene.title, summary: scene.summary, targetSec: scene.targetSec, locationId: scene.locationId, shots: scene.shots.map(keptShot),
+            }));
+            const shot: ShotInput = { description, camera: "", durationSec: seconds, characterIds: [], transition: "cut" }, last = scenes.at(-1);
+            if (last && last.shots.length < STORY_LIMITS.maxShotsPerScene) last.shots.push(shot);
+            else scenes.push({ title: description, summary: "", shots: [shot] });
+            return this.deps.stories.putScript(user, storyId, { version: before.version, scenes });
+        });
+        const shotId = storyShots(story).at(-1)!.id;
+        return { shotId, story: await this.updateShot(user, storyId, shotId, { keyframeAssetId: assetId }) };
+    }
+
     private shot(old: Shot | undefined, given: Omit<z.infer<typeof shotSchema>, "clipTrim">, cast: { id?: string; name: string }[], field: string): ShotInput {
         const description = given.description ?? old?.description;
         if (!description) throw refuse(`${field}.description`, "required");
@@ -214,7 +231,7 @@ export class StoryEdits {
     }
 
     async updateSettings(user: UserRow, storyId: string, input: unknown): Promise<StoryRecord> {
-        const { title, idea, logline, aspectRatio, targetSec, contentLocale, stylePreset, avoid, styleRefAssetIds, musicAssetId, captions, captionStyle, ...look } = settingsSchema.parse(input);
+        const { title, idea, logline, aspectRatio, targetSec, contentLocale, stylePreset, avoid, styleRefAssetIds, musicAssetId, logoAssetId, captions, captionStyle, ...look } = settingsSchema.parse(input);
         const style = {
             ...look, preset: stylePreset, negative: avoid, refAssetIds: styleRefAssetIds, captionStyle,
             ...(captions === undefined ? {} : { captions: captions !== "off" }),
@@ -222,11 +239,12 @@ export class StoryEdits {
         };
         const changes = Object.fromEntries(Object.entries(style).filter(([, value]) => value !== undefined));
         return this.deps.stories.edit(user.id, storyId, (story) => {
-            const { musicAssetId: music, ...current } = story.style;
-            const track = musicAssetId === undefined ? music : musicAssetId ?? undefined;
+            const { musicAssetId: music, logoAssetId: logo, ...current } = story.style;
+            const track = musicAssetId === undefined ? music : musicAssetId ?? undefined, mark = logoAssetId === undefined ? logo : logoAssetId ?? undefined;
             return this.deps.stories.update(user, storyId, {
                 version: story.version, title, idea, logline, aspect: aspectRatio, targetSec, contentLocale,
-                ...(Object.keys(changes).length || musicAssetId !== undefined ? { style: { ...current, ...changes, ...(track ? { musicAssetId: track } : {}) } } : {}),
+                ...(Object.keys(changes).length || musicAssetId !== undefined || logoAssetId !== undefined
+                    ? { style: { ...current, ...changes, ...(track ? { musicAssetId: track } : {}), ...(mark ? { logoAssetId: mark } : {}) } } : {}),
             });
         });
     }

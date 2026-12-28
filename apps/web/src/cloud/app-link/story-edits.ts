@@ -4,7 +4,7 @@ import { undone } from "./undo";
 
 /** What an assistant's work on a story of this browser needs apart from the page (pure, tested in tests/app-link-story.test.ts). */
 
-const FILE_FIELDS = new Set(["refAssetIds", "musicAssetId", "keyframeAssetId", "clipAssetId", "voiceAssetId", "assetId"]);
+const FILE_FIELDS = new Set(["refAssetIds", "musicAssetId", "logoAssetId", "keyframeAssetId", "clipAssetId", "voiceAssetId", "assetId"]);
 
 /** Every file id in a story, or a change of one, as `rename` says; `field` is where it stands. */
 export async function withFiles(value: unknown, rename: (id: string, field: string, kind: "image" | "video" | "audio") => string | Promise<string>, path = ""): Promise<unknown> {

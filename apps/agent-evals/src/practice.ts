@@ -12,6 +12,7 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { createApp } from "../../api/src/app";
 import { testConfig } from "../../api/src/config";
 import { memoryDatabase } from "../../api/src/db";
+import type { DrawnPicture } from "../../api/src/cards";
 import { ffmpegRendererFromEnv, type Renderer } from "../../api/src/render";
 import { createServices } from "../../api/src/services";
 import type { EvalCase } from "./cases";
@@ -78,6 +79,16 @@ function practiceRenderer(): Renderer {
         get(target, name) {
             if (name === "captions") return true;
             if (name === "render") return (input: Parameters<Renderer["render"]>[0], signal: AbortSignal) => target.render({ ...input, request: { ...input.request, captions: [], watermark: undefined } }, signal);
+            // A closing card or cover is its color, without the words.
+            if (name === "drawPicture") return async ({ width, height, background }: DrawnPicture) => {
+                const folder = await mkdtemp(join(tmpdir(), "fantasmai-card-")), file = join(folder, "card.png");
+                try {
+                    await run("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", `color=c=${background === "picture" ? "gray" : background.replace("#", "0x")}:s=${width}x${height}`, "-frames:v", "1", file]);
+                    return new Uint8Array(await readFile(file));
+                } finally {
+                    await rm(folder, { recursive: true, force: true });
+                }
+            };
             const value = Reflect.get(target, name) as unknown;
             return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
         },

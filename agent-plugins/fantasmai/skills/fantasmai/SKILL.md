@@ -28,10 +28,10 @@ Every new video from start to finish, whatever its kind, is made with the same f
 | "Like this one": a new video from the idea of another | `fantasmai-remake` |
 | The best moments of a long video | `fantasmai-clips` |
 | Their own footage cut together, titles, charts, animation | `fantasmai-edit` |
-| Something to sell: a product, a shop, an event; also pictures and covers | `fantasmai-ads` |
+| Something to sell: a product, a shop, an event; also pictures, covers, and their logo and colors on every video | `fantasmai-ads` |
 | Anything on their canvas, a mood board, many pictures side by side | `fantasmai-canvas` |
 
-If your assistant shows no such skills, use `get_guide` with the topic `shorts`, `stories`, `clipping`, `canvas`, `projects`, `local` or `recipes`.
+If your assistant shows no such skills, use `get_guide` with the topic `video`, `templates`, `shorts`, `stories`, `clipping`, `canvas`, `projects`, `local` or `recipes`.
 
 "Change what you made": find it first. `get_video` without an id lists the latest videos; then `change_video` with only what changes, and `start_video`. What it doesn't list is in `list_app_projects` (Shorts, stories, canvases and clips in their open web app: guide topic `projects`), `list_stories`, `list_files` or `list_generations`, or in `list_local_media` on the computer. "This shot looks fake" is one shot made again, not a new video.
 

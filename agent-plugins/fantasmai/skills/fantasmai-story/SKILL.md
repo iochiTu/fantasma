@@ -10,7 +10,8 @@ First the rules of the `fantasmai` skill: choose yourself, one question about mo
 ## Which story?
 
 - **New:** the steps below.
-- **Next episode:** `list_stories`, `get_story` (read how it ended), then the steps with `previousStoryId` in `plan_video`. The cast, places, look and language come along, so the script holds only `scenes`.
+- **A series:** the steps for the first episode, with `season` in `plan_video`: a title, and for each of its 2 to 10 episodes a `title`, `hook`, `premise` and `cliffhanger`. Tell the user the season in one line for each episode, and ask about the price of the first one only.
+- **Next episode:** `get_video` without an id finds the one before; with `script: true` you read how it ended. Then the steps with `previousVideoId` in `plan_video`. The cast, places, look, voice and length come along, so the script holds only `scenes`. A finished episode of a series answers with `nextEpisode`. For a story made another way: `list_stories`, `get_story`, `previousStoryId`.
 - **A change:** see "Change one thing".
 
 ## Steps
@@ -38,4 +39,4 @@ First the rules of the `fantasmai` skill: choose yourself, one question about mo
 
 To choose every picture together with the user, `get_guide` with topic `stories` has the way by hand.
 
-Whole runs: [examples/drama.md](examples/drama.md), [examples/next-episode.md](examples/next-episode.md).
+Whole runs: [examples/drama.md](examples/drama.md), [examples/next-episode.md](examples/next-episode.md), [examples/season.md](examples/season.md).

@@ -65,9 +65,13 @@ export function registerAppTools({ server, run, runWithImages, services, user, a
 
     server.registerTool("list_app_projects", {
         title: "List what is in the web app",
-        description: `What the user has in their web app, newest first: canvases (infinite boards), Shorts, stories written there, and long videos with the clips made of them; or the files in its Library (Assets); or tried image prompts to learn from. ${OPEN} Free. Look here when the user speaks of "my short", "my canvas" or a video they added in the app. Stories and files of the account itself: list_stories, list_files.`,
+        description: `What the user has in their web app, newest first: canvases (infinite boards), Shorts, stories written there, and long videos with the clips made of them; or the files in its Library (Assets); or tried image prompts to learn from. ${OPEN} Free. Look here when the user speaks of "my short", "my canvas" or a video they added in the app. What was made in the account isn't here: get_video without id lists its videos, list_stories and list_files the rest.`,
         inputSchema: appCommandInputs.list_app_projects.shape, annotations: READS,
-    }, (input) => run(async () => (await ask("list_app_projects", input)).result));
+    }, (input) => run(async () => {
+        const result: Result = (await ask("list_app_projects", input)).result;
+        // What the user means may not be in the browser at all, so that nothing has to be opened for it.
+        return result.status === "not_open" ? { ...result, next: `First look in the account, which needs no web app: get_video without id lists the videos made there, list_stories its stories. If what the user means isn't there: ${String(result.next)}` } : result;
+    }));
 
     server.registerTool("read_app_project", {
         title: "Read a project of the web app",

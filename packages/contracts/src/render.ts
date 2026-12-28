@@ -306,6 +306,8 @@ export const renderRequestSchema = z.object({
     captionStyle: captionStyleSchema.optional(),
     /** Optional handle/brand watermark burned into the safe top-left corner. */
     watermark: z.string().trim().max(60).optional(),
+    /** A small picture (an image asset) in the same corner, above the watermark (brandMark). */
+    logoAssetId: z.string().min(1).max(100).optional(),
     music: musicBedSchema.optional(),
     audioCues: z.array(audioCueSchema).optional(),
     /** Send a push notification to the user's phones when the job finishes (the phone sets this for jobs worth waiting for). */
@@ -321,13 +323,14 @@ export function clipSoundOn(request: Pick<RenderRequest, "clipAudio">, clip: Pic
     return clip?.sound ?? request.clipAudio;
 }
 
-/** Every asset a render reads (clips, then voice lines, then music), without repeats. Becomes the result's lineage. */
-export function renderAssetIds(request: Pick<RenderRequest, "clips" | "music" | "audioCues">): string[] {
+/** Every asset a render reads (clips, then voice lines, then music, sounds and the logo), without repeats. Becomes the result's lineage. */
+export function renderAssetIds(request: Pick<RenderRequest, "clips" | "music" | "audioCues" | "logoAssetId">): string[] {
     return [...new Set([
         ...request.clips.map((clip) => clip.assetId),
         ...request.clips.flatMap((clip) => (clip.voiceAssetId ? [clip.voiceAssetId] : [])),
         ...(request.music ? [request.music.assetId] : []),
         ...(request.audioCues ?? []).map((cue) => cue.assetId),
+        ...(request.logoAssetId ? [request.logoAssetId] : []),
     ])];
 }
 

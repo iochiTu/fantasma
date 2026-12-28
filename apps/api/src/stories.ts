@@ -99,10 +99,12 @@ export class StoryService {
                 musicVolume: rawStyle.musicVolume !== undefined ? request.style.musicVolume : prev.style.musicVolume,
                 captions: rawStyle.captions !== undefined ? request.style.captions : prev.style.captions,
                 captionStyle: rawStyle.captionStyle !== undefined ? request.style.captionStyle : prev.style.captionStyle,
+                watermark: rawStyle.watermark !== undefined ? request.style.watermark : prev.style.watermark,
+                logoAssetId: rawStyle.logoAssetId !== undefined ? request.style.logoAssetId : prev.style.logoAssetId,
             }
             : request.style;
         await this.checkImages(user.id, style.refAssetIds, "style.refAssetIds");
-        await this.checkMusic(user.id, style);
+        await this.checkStyleFiles(user.id, style);
         const cast = prev ? prev.cast.map(({ takes: _takes, ...member }) => member) : [];
         const locations = prev ? prev.locations.map(({ takes: _takes, ...place }) => place) : [];
         return this.deps.store.createStory(user.id, {
@@ -125,7 +127,7 @@ export class StoryService {
         const { version, cast, locations, ...fields } = storyUpdateRequestSchema.parse(input);
         const story = await this.current(user.id, storyId, version);
         if (fields.style) await this.checkImages(user.id, fields.style.refAssetIds, "style.refAssetIds");
-        await this.checkMusic(user.id, fields.style);
+        await this.checkStyleFiles(user.id, fields.style);
         for (const [index, character] of (cast ?? []).entries()) await this.checkImages(user.id, character.refAssetIds, `cast.${index}.refAssetIds`);
         await this.checkLocationImages(user.id, locations);
         return this.write({
@@ -663,9 +665,10 @@ export class StoryService {
         return this.checkAssets(userId, ids, field, "image");
     }
 
-    /** A story's music must be the user's own audio file. */
-    private async checkMusic(userId: string, style: { musicAssetId?: string } | undefined) {
+    /** A story's music must be the user's own audio file, and its logo their own image. */
+    private async checkStyleFiles(userId: string, style: { musicAssetId?: string; logoAssetId?: string } | undefined) {
         if (style?.musicAssetId) await this.checkAssets(userId, [style.musicAssetId], "style.musicAssetId", "audio");
+        if (style?.logoAssetId) await this.checkImages(userId, [style.logoAssetId], "style.logoAssetId");
     }
 
     private async checkAssets(userId: string, ids: string[], field: string, kind: "image" | "video" | "audio") {

@@ -12,6 +12,7 @@ exatamente o que você quer e a entender o que o assistente está fazendo.
 | --- | --- | --- |
 | Vídeos inteiros | `plan_video`, `start_video`, `get_video`, `change_video`, `stop_video` | Planejar um vídeo com roteiro e preço; criar tudo, sem nunca passar do preço que você aceitou; acompanhar; mudar uma tomada, o visual, a voz ou o idioma; parar |
 | Um como outro vídeo | `study_upload`, `save_format`, `list_formats`, `delete_format` | Mede como um vídeo da sua conta é feito; guarda isso como formato; encontra de novo; exclui. Depois, `plan_video` segue o formato |
+| Seu estilo, capas, uma revisão | `save_brand`, `make_cover`, `check_video` | Salva uma vez seu usuário, logotipo, cores, voz e palavras finais para todos os vídeos novos; cria uma capa com letras grandes; encontra onde as pessoas parariam de assistir |
 | Consultas | `get_guide`, `get_account`, `list_models`, `estimate_cost`, `get_topics` | O guia com todas as receitas, seu saldo, os modelos que você pode usar com durações, tamanhos e preços, o preço de um pedido antes de começar, e tendências e ideias de vídeos atuais |
 | Envios | `upload_image`, `upload_audio`, `upload_video` | Adicionar uma imagem (PNG, JPEG, WebP) ou música (MP3, M4A, AAC, WAV, Ogg), de até 20 MB, a partir de um link público ou do próprio arquivo; ou um MP4 (de até 200 MB e 5 minutos), como um clipe feito com código, a partir de um link público |
 | Arquivos | `list_files`, `view_files`, `add_music`, `delete_asset` | Encontrar o que você fez antes, ver imagens e quadros de vídeos, adicionar música e efeitos sonoros grátis, e excluir um arquivo que o agente fez |
@@ -42,7 +43,23 @@ Para qualquer vídeo novo de até 5 minutos (um short, um anúncio, uma explica�
 - **Onde fica:** na sua conta, como uma história. O app do celular a abre, e também <UI k="cloud.stories.title" /> →
   <UI k="cloud.stories.phone.button" /> no app web.
 
-As duas seções a seguir mostram o caminho manual, para quando você quiser escolher cada imagem.
+Duas seções mais abaixo mostram o caminho manual, para quando você quiser escolher cada imagem.
+
+## Seu estilo, aberturas, séries e capas [#better-videos]
+
+Você pede com palavras comuns, sem custo extra:
+
+- **Seu próprio estilo:** *Todos os meus vídeos devem mostrar @tide_talks e meu logotipo e terminar com "Uma maré por dia".* `save_brand` guarda seu usuário,
+  logotipo, cores, voz, estilo das legendas e palavras finais. A partir daí, todo vídeo novo traz tudo isso. Diga *sem o meu logotipo* para deixar de fora uma vez.
+- **Aberturas para escolher:** *Me dê três aberturas.* O agente mostra as três, e só a que você escolher é criada. Você também pode pedir
+  *o mesmo vídeo com outra abertura* e comparar duas versões prontas. As imagens são usadas de novo.
+- **Séries:** *Uma série em cinco partes.* O agente planeja todos os episódios primeiro e depois cria um por um. Os personagens, os lugares, o estilo e a voz
+  continuam iguais, e cada episódio pronto indica o próximo.
+- **Modelos:** oito ordens de tomadas que funcionam: um anúncio, dicas sem pessoas, um drama, notícias, um conto animado, uma explicação, um imóvel à venda
+  ou uma pessoa falando. Diga qual, ou deixe o agente escolher.
+- **Capas:** *Uma capa para ele.* `make_cover` coloca um título curto, em letras grandes e escritas corretamente, sobre uma das imagens do vídeo.
+- **Uma segunda opinião:** *Por que ninguém assiste até o fim?* `check_video` encontra aberturas lentas, falas longas demais, imagens que ficam tempo demais
+  e finais fracos, e diz qual tomada mudar. Ele mede palavras e durações; não sabe avaliar as imagens.
 
 ## Faça um como este [#like-this]
 

@@ -97,7 +97,7 @@ export class AssetService {
      * so it stays out of the Library and is removed after `temporaryFileTtlMs` unless the client deletes it first.
      * `about`: what is already known of a file the server made itself.
      */
-    async save(userId: string, bytes: Uint8Array, { field = "file", kinds = ["image", "audio"], apiKeyId, keep = true, about }: { field?: string; kinds?: UploadKind[]; apiKeyId?: string; keep?: boolean; about?: Pick<AssetRow, "modelId" | "prompt" | "durationSec"> } = {}): Promise<AssetRow> {
+    async save(userId: string, bytes: Uint8Array, { field = "file", kinds = ["image", "audio"], apiKeyId, keep = true, about }: { field?: string; kinds?: UploadKind[]; apiKeyId?: string; keep?: boolean; about?: Partial<Pick<AssetRow, "modelId" | "prompt" | "durationSec" | "parentAssetIds">> } = {}): Promise<AssetRow> {
         const image = kinds.includes("image") ? sniffImage(bytes) : undefined;
         const audio = !image && kinds.includes("audio") ? sniffAudio(bytes) : undefined;
         const type = image ?? audio;

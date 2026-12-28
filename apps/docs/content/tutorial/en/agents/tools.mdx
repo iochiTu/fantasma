@@ -12,6 +12,7 @@ exactly what you want and understand what the assistant is doing.
 | --- | --- | --- |
 | Whole videos | `plan_video`, `start_video`, `get_video`, `change_video`, `stop_video` | Plan a video with its script and price; make all of it, never above the price you agreed to; follow it; change one shot, the look, the voice or the language; stop it |
 | One like another video | `study_upload`, `save_format`, `list_formats`, `delete_format` | Measure how a video in your account is built; keep that as a format; find it again; delete it. `plan_video` then follows the format |
+| Your look, covers, a check | `save_brand`, `make_cover`, `check_video` | Save your handle, logo, colors, voice and closing words once, for every new video; make a cover with large words; find where people would stop watching |
 | Finding out | `get_guide`, `get_account`, `list_models`, `estimate_cost`, `get_topics` | The guide with every recipe, your balance, the models you can use with their lengths, sizes and prices, the price of a request before it starts, and current trends and video ideas |
 | Uploads | `upload_image`, `upload_audio`, `upload_video` | Add a picture (PNG, JPEG, WebP) or music (MP3, M4A, AAC, WAV, Ogg), up to 20 MB, from a public link or the file itself; or an MP4 (up to 200 MB and 5 minutes), such as a clip made with code, from a public link |
 | Files | `list_files`, `view_files`, `add_music`, `delete_asset` | Find what you made earlier, look at pictures and stills of videos, add free music and sound effects, and delete a file the agent made |
@@ -42,7 +43,23 @@ For any new video up to 5 minutes (a short, an ad, an explainer, a drama, the ne
 - **Where it is:** in your account as a story. The phone app opens it, and so does <UI k="cloud.stories.title" /> →
   <UI k="cloud.stories.phone.button" /> in the web app.
 
-The next two sections show the way by hand, for when you want to choose every picture yourself.
+Two sections further down show the way by hand, for when you want to choose every picture yourself.
+
+## Your look, openings, series and covers [#better-videos]
+
+You ask for these in plain words, and they cost nothing extra:
+
+- **Your own look:** *All my videos should show @tide_talks and my logo, and end with "One tide a day".* `save_brand` keeps your handle,
+  logo, colors, voice, caption style and closing words. From then on every new video has them. Say *without my logo* to leave them out once.
+- **Openings to choose from:** *Give me three openings.* The agent shows you all three, and only the one you pick is made. You can also
+  ask for *the same video with another opening* and compare two finished versions. The pictures are used again.
+- **Series:** *A series in five parts.* The agent plans all episodes first, then makes them one by one. The people, the places, the look and the voice
+  stay the same, and each finished episode names the next one.
+- **Templates:** eight proven orders of shots, for an ad, tips without people, a drama, news, an animated tale, an explanation, a home for sale
+  or one person talking. Name one, or let the agent choose.
+- **Covers:** *A cover for it.* `make_cover` sets a short title in large, correctly spelled letters over one of the video's pictures.
+- **A second opinion:** *Why does nobody watch it to the end?* `check_video` finds slow openings, lines that are too long, pictures that stay too long
+  and weak endings, and says which shot to change. It measures words and lengths; it can't judge the pictures.
 
 ## Make one like this [#like-this]
 

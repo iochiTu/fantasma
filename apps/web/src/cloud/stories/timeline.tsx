@@ -137,7 +137,7 @@ export function TimelineView({ story, busy, actions }: { story: StoryRecord; bus
         <div className="flex min-w-0 flex-col gap-4">
             <Preview timeline={timeline} aspect={story.aspect} keyframesByShot={keyframesByShot}
                 musicAssetId={story.style.musicAssetId} musicVolume={liveMusicVolume ?? storyMusicVolume(story)}
-                captions={storyCaptions(story)} controls={preview} />
+                captions={storyCaptions(story)} controls={preview} watermark={story.style.watermark} logoAssetId={story.style.logoAssetId} />
             <Tracks shots={shots} captions={storyCaptions(story)} musicVolume={story.style.musicAssetId ? liveMusicVolume ?? storyMusicVolume(story) : undefined}
                 timeline={timeline} labels={labels} selected={selected} onSelect={select}
                 onInlineTrim={handleInlineTrim} onReorder={handleReorder} controls={preview} />

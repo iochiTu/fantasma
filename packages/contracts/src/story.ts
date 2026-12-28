@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { assetSchema } from "./assets";
+import { BRAND_LIMITS } from "./brand";
 import { DEFAULT_SPEECH_VOICE, SPEECH_VOICES, aspectRatioSchema, speechVoiceSchema, videoClipCredits, type ModelCatalogEntry, type SpeechVoice } from "./catalog";
 import { apiErrorCodeSchema } from "./errors";
 import { generationStatusSchema } from "./generation";
@@ -187,6 +188,9 @@ export const styleBibleSchema = z.object({
     captions: z.boolean().optional(),
     /** Optional typography and word-animation styling for burned-in captions. */
     captionStyle: captionStyleSchema.optional(),
+    /** The user's handle and logo, small in the corner of the animatic and the render (brand.ts). */
+    watermark: z.string().trim().max(BRAND_LIMITS.handleChars).optional(),
+    logoAssetId: z.string().max(100).optional(),
 });
 export type StyleBible = z.infer<typeof styleBibleSchema>;
 
@@ -575,7 +579,7 @@ export type StoryRenderPlan = {
     music: boolean;
 };
 
-type PlannedStory = Pick<Story, "title" | "idea" | "aspect" | "scenes"> & { style?: Pick<StyleBible, "musicAssetId" | "musicVolume" | "captions" | "captionStyle"> };
+type PlannedStory = Pick<Story, "title" | "idea" | "aspect" | "scenes"> & { style?: Pick<StyleBible, "musicAssetId" | "musicVolume" | "captions" | "captionStyle" | "watermark" | "logoAssetId"> };
 
 /** A shot's place in the finished video. */
 export type TimelineEntry = {
@@ -686,6 +690,7 @@ function storyPlan(story: PlannedStory, resolution: "720p" | "1080p", useClips: 
             kind: "render", title: (story.title || story.idea).slice(0, 200), aspectRatio: story.aspect, resolution, clips, clipAudio: true, captions,
             ...(captions.length && story.style?.captionStyle ? { captionStyle: story.style.captionStyle } : {}),
             ...(music ? { music: { assetId: music, volume: storyMusicVolume(story), duck: true } } : {}),
+            ...(story.style?.watermark ? { watermark: story.style.watermark } : {}), ...(story.style?.logoAssetId ? { logoAssetId: story.style.logoAssetId } : {}),
         },
         durationSec,
         credits: renderCredits(durationSec),

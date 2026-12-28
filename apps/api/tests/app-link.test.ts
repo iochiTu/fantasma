@@ -83,6 +83,7 @@ test("without a tab the answer is a link, and says why", async () => {
     const never = await call("edit_canvas", { id: CANVAS, edits: [{ do: "add_text", text: "Hello" }] });
     assert.deepEqual([never.status, never.reason, never.link], ["not_open", "switched_off", "http://localhost:3100/?assistants=link"]);
     assert.match(never.next, /Let my assistants use this browser/);
+    assert.match((await call("list_app_projects", {})).next, /get_video without id.*Let my assistants use this browser/s, "what is meant may be in the account");
 
     const open = await tab(() => ({ result: { id: CANVAS } }), { origin: "http://localhost:3103" });
     await open.close();

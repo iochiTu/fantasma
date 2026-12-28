@@ -51,13 +51,15 @@ const LOCK_MS = 3 * 60_000;
 /** Set by this app alone, so assistants don't see them here. */
 const HIDDEN = new Set(["joiningOnComputer", "joinedOnComputerSec", "videoOnComputer", "study"]);
 /** Pictures AI works from, and music, have to be in the account. */
-const SENT = new Set(["pictureAssetId", "refAssetIds", "music"]);
+const SENT = new Set(["pictureAssetId", "refAssetIds", "music", "logoAssetId"]);
 
 const HERE: Record<string, string> = {
     plan_video: " Files on this computer (m_… ids, from add_local_files) can be used too. A video goes in a shot's videoAssetId: it stays on this computer and is put in when the video is joined here. A photo goes in pictureAssetId or refAssetIds, and is then sent to the user's account, because the AI works from it: say so to the user first.",
     start_video: " Here the finished parts are joined on this computer, free, into a file on it (the credits planned for joining are only used if this app is closed and the server has to do it).",
     get_video: " When all parts are made, this also joins them on this computer and gives the file's path.",
     change_video: " Files on this computer (m_… ids) can be used as in plan_video.",
+    save_brand: " The logo may be a file on this computer (an m_… id, from add_local_files): it is sent to the account, so say so.",
+    make_cover: " pictureAssetId may be a file on this computer (an m_… id): it is sent to the account. save_to_computer brings the cover here.",
 };
 
 export const without = (schema: unknown): unknown => {
@@ -98,7 +100,7 @@ export class AccountVideos {
         this.timing = deps.timing ?? { heartbeatMs: 60_000, retryMs: 30_000 };
     }
 
-    static readonly tools = ["plan_video", "start_video", "get_video", "change_video", "stop_video"] as const;
+    static readonly tools = ["plan_video", "start_video", "get_video", "change_video", "stop_video", "save_brand", "make_cover"] as const;
 
     /** The server's tool as it is offered here. */
     describe(tool: Tool): Tool {
@@ -111,6 +113,7 @@ export class AccountVideos {
             case "start_video": return this.start(args);
             case "get_video": return this.get(args);
             case "change_video": return this.change(args);
+            case "save_brand": case "make_cover": return this.withFiles(name, args);
             default: return this.stop(args);
         }
     }
@@ -182,7 +185,8 @@ export class AccountVideos {
             const again = was && !shot.videoAssetId && (shot.startSec !== undefined || shot.endSec !== undefined) ? { videoAssetId: was.media } : {};
             const taken = await this.ownVideo({ ...shot, ...again });
             const replaced = was && (shot.videoAssetId || shot.pictureAssetId);
-            if (taken.own || replaced) given.push({ shot: name, own: taken.own });
+            // By number where it is known: a copy's shots have ids of their own.
+            if (taken.own || replaced) given.push({ shot: number ?? name, own: taken.own });
             return replaced && !taken.own ? { ...taken.shot, videoOnComputer: false } : taken.shot;
         })) : undefined;
         const { value, uploaded } = await this.send({ ...args, ...(shots ? { shots } : {}) });
@@ -191,6 +195,12 @@ export class AccountVideos {
         const own = ownAfter({ before: before.own, given, removed, copied: answer.video.id !== id, shots: answer.script ?? [] });
         if (Object.keys(own).length || Object.keys(before.own).length || before.joined) await this.save({ id: answer.video.id, own });
         return this.answer(answer, this.told(uploaded));
+    }
+
+    /** A tool of the account that may name photos of this computer. */
+    private async withFiles(name: string, args: Args): Promise<CallToolResult> {
+        const { value, uploaded } = await this.send(args), { result, answer } = await this.hosted(name, value);
+        return result.isError || !uploaded.length ? result : this.answer(answer, this.told(uploaded));
     }
 
     private async start(args: Args): Promise<CallToolResult> {
@@ -244,7 +254,7 @@ export class AccountVideos {
         const { onUsersComputer: _here, ...rest } = video;
         return this.answer(answer, {
             video: { ...rest, file: joined },
-            next: `Look at it with view_local_media (id "${joined.media}") before you hand it over. Fix what is wrong or in warnings with change_video, which costs only what changes. Then ${agentHandOver("both")} The video is its path.`,
+            next: `Look at it with view_local_media (id "${joined.media}") before you hand it over. Fix what is wrong or in warnings with change_video, which costs only what changes. Then ${agentHandOver("both")} The video is its path.${answer.nextEpisode ? " Then offer nextEpisode." : ""}`,
         });
     }
 

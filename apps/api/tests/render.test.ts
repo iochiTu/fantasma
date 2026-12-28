@@ -1,3 +1,4 @@
+import { brandMark } from "@fantasmai/contracts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -705,6 +706,43 @@ test("FFmpeg dissolves clips into each other, ducks the music under a voice line
         const color = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", path.join(dir, "last.jpg"), "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]).stdout;
         assert.ok(color[2]! > 200 && color[0]! < 60, `the blue clip's last frame, got rgb(${[...color].join(", ")})`);
         assert.equal(await ffmpeg!.renderer.lastFrame(new Uint8Array([1, 2, 3]), "video/mp4", new AbortController().signal), null, "unreadable: no frame");
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test("FFmpeg puts the logo at the top left for the whole video, and leaves out one it can't read", { skip: !ffmpeg && "FFmpeg is not installed" }, async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "fantasmai-render-test-"));
+    try {
+        const make = (file: string, args: string[]) => {
+            const result = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args, path.join(dir, file)]);
+            assert.equal(result.status, 0, result.stderr?.toString());
+            return new Uint8Array(readFileSync(path.join(dir, file)));
+        };
+        const files: Record<string, Uint8Array> = {
+            still: make("still.png", ["-f", "lavfi", "-i", "color=c=blue:size=720x1280", "-frames:v", "1"]),
+            logo: make("logo.png", ["-f", "lavfi", "-i", "color=c=red:size=300x100", "-frames:v", "1"]),
+            music: make("music.wav", ["-f", "lavfi", "-i", "sine=frequency=330:duration=2"]), broken: new Uint8Array(200),
+        };
+        const assets = new Map(Object.keys(files).map((id): [string, AssetRow] => [id, {
+            id, userId: "u", kind: id === "music" ? "audio" : "image", contentType: id === "music" ? "audio/wav" : "image/png", storageKey: id, bytes: files[id]!.length, source: "upload", parentAssetIds: [], createdAt: "",
+        }]));
+        const render = async (logoAssetId: string) => {
+            const request = renderRequestSchema.parse({ kind: "render", aspectRatio: "9:16", clips: [{ assetId: "still", durationSec: 2 }], music: { assetId: "music", volume: 0.2 }, logoAssetId });
+            const video = await ffmpeg!.renderer.render({ request, assets, read: async (row) => files[row.id]! }, new AbortController().signal);
+            const out = path.join(dir, `${logoAssetId}.mp4`);
+            writeFileSync(out, video.bytes);
+            const { logo } = brandMark({ width: video.width, height: video.height }, true);
+            /** How red a pixel is, at a time. */
+            return (x: number, y: number, at: number) => {
+                const { stdout } = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-ss", String(at), "-i", out, "-frames:v", "1", "-vf", `crop=2:2:${logo.x + x}:${logo.y + y}`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]);
+                return stdout[0]!;
+            };
+        };
+        const red = await render("logo");
+        for (const at of [0.1, 1.8]) assert.ok(red(20, 20, at) > 180, `the logo is there at ${at} s`);
+        assert.ok(red(400, 20, 1) < 80, "and only there");
+        assert.ok((await render("broken"))(20, 20, 1) < 80);
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }

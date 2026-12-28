@@ -1,4 +1,4 @@
-import { AI_GENERATED_TAG, RENDER_FPS, type RenderRequest } from "@fantasmai/contracts";
+import { AI_GENERATED_TAG, RENDER_FPS, brandMark, type RenderRequest } from "@fantasmai/contracts";
 import {
     ALL_FORMATS, AudioSample, AudioSampleSource, BlobSource, BufferTarget, CanvasSource, Input, Mp4OutputFormat, Output,
     Quality, StreamTarget, VideoSample, VideoSampleSink, type StreamTargetChunk, type Target,
@@ -119,6 +119,14 @@ workerSelf.onmessage = (event) => {
     }
 };
 
+/** The user's logo at the size it is drawn: fitted into its box. One that can't be read is left out, as on the server. */
+async function openLogo(assetId: string, frame: { width: number; height: number }) {
+    const bitmap = await createImageBitmap(await requestInput(assetId)).catch(() => undefined);
+    if (!bitmap) return undefined;
+    const box = brandMark(frame, true).logo, scale = Math.min(box.width / bitmap.width, box.height / bitmap.height);
+    return { bitmap, box, width: bitmap.width * scale, height: bitmap.height * scale };
+}
+
 /** Opens a clip or overlay; a video is then read at `times`, one per frame it is on screen for. */
 async function openFile(kind: "video" | "image", blob: Blob, times: () => number[], name: string): Promise<ActiveSegment> {
     if (kind === "image") {
@@ -226,6 +234,7 @@ async function runRender({ schedule, request, overlays = [], videoCodec, cropX, 
     output.addVideoTrack(videoSource, { frameRate: fps });
     output.addAudioTrack(audioSource);
 
+    const logo = request.logoAssetId ? await openLogo(request.logoAssetId, { width, height }) : undefined;
     const backdrop = framing?.some(({ whole }) => whole) ? createBackdrop({ width, height }) : undefined;
     const activeSegments = new Map<number, ActiveSegment>();
     const activeOverlays = new Map<number, ActiveSegment>();
@@ -322,8 +331,9 @@ async function runRender({ schedule, request, overlays = [], videoCodec, cropX, 
                 drawCaptions(ctx, request.captions, timeSec, { width, height, durationSec, style: between ? { ...request.captionStyle, position: "center" } : request.captionStyle, bottom: captionBottom });
             }
             if (hookTitle) drawHookTitle(ctx, between ? { ...hookTitle, place: "between" } : hookTitle, timeSec, { width, height });
+            if (logo) ctx.drawImage(logo.bitmap, logo.box.x, logo.box.y, logo.width, logo.height);
             if (request.watermark) {
-                drawWatermark(ctx, request.watermark, { width, height });
+                drawWatermark(ctx, request.watermark, { width, height }, Boolean(logo));
             }
 
             await videoSource.add(timeSec, frameDuration);
@@ -384,5 +394,6 @@ async function runRender({ schedule, request, overlays = [], videoCodec, cropX, 
         }
         activeSegments.clear();
         activeOverlays.clear();
+        logo?.bitmap.close();
     }
 }

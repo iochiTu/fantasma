@@ -269,17 +269,17 @@ The assistant needs few new tools, because most of these are choices in `plan_vi
 | Feature today only in the web app | For assistants |
 | --- | --- |
 | 8 templates (ad, faceless, drama, news, animation, explainer, real estate, presenter) | `template` in `plan_video`, listed by the guide |
-| Three openings to compare | `hooks: 3` in `plan_video`; the answer holds all three |
-| Seasons and next episodes | `episodes` and `previousVideoId` in `plan_video` |
+| Three openings to compare | `openings` in `plan_video`: the assistant writes them, the answer holds all, `start_video` makes the one chosen |
+| Seasons and next episodes | `season`, `episode` and `previousVideoId` in `plan_video` |
 | Dubbing | `change_video` with a language: new voice and captions, same pictures |
 | Retention check | `check_video`: a slow opening, long shots, a weak end, with the shot to change |
-| Covers, logo, outro | `save_brand` once (logo, colors, voice, caption look), then used by every plan |
+| Covers, logo, outro | `save_brand` once (logo, colors, voice, caption look, closing words), then used by every plan; `make_cover` |
 | Clipping online | The open tab at first (part 4), then projects in the account (part 5) |
 
 The logic for these sits in `apps/web/src/cloud/shorts/` and is tied to the web's stores and model calls. The prompts, schemas and rules
 move to `packages/contracts`, so web and server use the same ones. The web keeps behaving as it does now.
 
-**How many tools?** Online it goes from 37 to 56: 5 for productions, 3 for formats, 8 for the app link, 2 here, and `find_free_media`
+**How many tools?** Online it goes from 37 to 57: 5 for productions, 3 for formats, 8 for the app link, 3 here, and `find_free_media`
 (see F). The local app adds about 25 of its own beside them. Too many tools make assistants choose badly, so a test holds the online
 number at 60, and the acceptance test counts wrong choices in every part.
 
@@ -425,7 +425,22 @@ Part 4, second half (Shorts, Stories and Clipping), 2026-12-28:
 - The tries found: a replaced shot kept its old picture as approved, Undo left the new voice under the old words, a user's own video was marked as made with AI, and a repeated request held credits for a video twice. All fixed.
 - Not tried: claude.ai and ChatGPT against the deployed app, real models, a story shot replaced by Codex in the web app (done by hand only), eight clips from an hour of talk.
 
-Still to do by hand for parts 0 to 4:
+Part 5, first half (templates, openings, series, the user's look, covers, the check), 2026-12-28:
+
+| Row of table E | Result |
+| --- | --- |
+| Templates, openings, series, dubbing, check, look and covers | **Work** through the online tools, tested with stand-in models. The local app passes them on and sends a logo or photo from the computer |
+| Clipping online | In the open tab since part 4. Projects in the account, and on the phone, are the second half of this part |
+
+- The assistant writes the other openings itself (`openings`) instead of asking for a number of them: its words are free, and better than our text model's.
+- The closing card and covers were drawn with a real FFmpeg and looked at, in Latin letters and Chinese; the logo was checked in finished videos. The font we ship wasn't at hand, so the sizes were tried with two others.
+- The logo is in finished videos made by the server and by the local app's browser, and in the web app's preview of the same story.
+- Said to Codex, with only the online tools (prompts 15 to 17 of the test): a look of one's own with three openings to choose from, the first part of a series, and "why does nobody watch it?". All three pass, and the next episode of prompt 3 still does.
+- The first tries found: asked about "my last short", Codex looked only in the web app, found it closed and gave up (the answer now sends it to the account first); and opening 1 was refused where a plan had no others. Both fixed.
+- Not tried: real models, claude.ai and ChatGPT against the deployed app, dubbing by a real assistant, the closing card on the deployed server with the font we ship.
+- The online server has 57 tools now; a test holds the limit of 60.
+
+Still to do by hand for parts 0 to 5:
 
 1. The Claude half of the score: Claude Code wasn't signed in on the computer used (`claude auth login`, then `pnpm agents:eval --agent claude`).
 2. Deploy the web app, then try the one command for Claude Code from the deployed site. It refuses files from a local address, so it couldn't be tried before.

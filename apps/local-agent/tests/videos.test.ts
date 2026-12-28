@@ -176,6 +176,11 @@ test("with an account: videos stay here, photos are sent once and said so, and t
     assert.equal((await call("plan_video", input)).uploaded, undefined, "sent once");
     await assert.rejects(call("plan_video", { script: { scenes: [{ shots: [{ description: "a", videoAssetId: photo.id }] }] } }), /pictureAssetId/);
 
+    // A logo is sent the same way, and what names no file goes on as it is.
+    await call("save_brand", { logoAssetId: photo.id, handle: "@a" });
+    assert.deepEqual(calls.at(-1), { name: "save_brand", args: { logoAssetId: "a_1", handle: "@a" } });
+    assert.equal((await call("make_cover", { id: "pv_1", title: "Our pier" })).uploaded, undefined);
+
     now.answer = joinable([{ shot: 2, shotId: "s2" }]);
     await call("start_video", { id: "pv_1", maxCredits: 50 });
     assert.deepEqual(calls.find((item) => item.name === "start_video")!.args, { joinOn: "computer", id: "pv_1", maxCredits: 50 });

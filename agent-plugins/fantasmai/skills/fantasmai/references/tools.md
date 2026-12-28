@@ -43,6 +43,9 @@ Names and first lines only. The tools' own descriptions say what each input mean
 - `save_format`: Keeps how a studied video is built, to make others like it: its hook, what each part is for and until when, captions, sound and look, in your own general words.
 - `list_formats`: The formats saved with save_format, newest first.
 - `delete_format`: Deletes a saved format for good, with what was measured of the video it came from.
+- `save_brand`: Saves once what makes the user's videos look like theirs: @handle, logo, colors, narrator, caption style, and the words every video ends on.
+- `make_cover`: Makes a cover or thumbnail: large, correctly spelled words over a picture of the video, with the user's logo and color if they saved a look.
+- `check_video`: Finds why people would swipe a video away: a slow opening, a line too long for its shot, a picture that stays too long, an end that says nothing, no captions or music, each with the shot and what to do.
 - `list_app_projects`: What the user has in their web app, newest first: canvases, Shorts, stories written there, and long videos with the clips made of them; or the files in its Library; or tried image prompts to learn from.
 - `read_app_project`: What is in one, by its id.
 - `view_app_project`: A picture of it: a canvas or some of its items; a Short's or story's shots, or frames of its finished video; clips with their crop, title and captions as they will look.
@@ -51,7 +54,7 @@ Names and first lines only. The tools' own descriptions say what each input mean
 - `edit_short`: Writes or changes a Short in the web app: its shots, voice, captions, music, look, people, watermark and closing card.
 - `edit_clips`: Adds, changes or removes the short clips of a long video in the web app: where each starts and ends, its title, how the frame follows the speaker; corrects words; and sets how all of them look.
 - `run_app_project`: Makes what a project of the web app still misses, in the user's browser, while they watch: a canvas's generators; a Short's or story's pictures, voice lines and clips, and then the finished video; the videos of clips.
-- `get_account`: The account's credit balance, the cloud storage it uses and what that costs, and the credit cap of this key or connected app.
+- `get_account`: The account's credit balance, the cloud storage it uses and what that costs, the look saved for its videos, and the credit cap of this key or connected app.
 - `list_models`: The image, video and speech models this account can use now, with what each can do, its lengths, resolutions, shapes and prices in credits.
 - `estimate_cost`: The credits a request would cost, and whether its model takes it, without starting anything: kind "video" or "image", "audio", or "render".
 - `get_topics`: Current trends, news, app updates and ready video ideas that Fantasmai's team publishes for creators, newest first, each with a short summary, a topic line to build a video on, and a link.

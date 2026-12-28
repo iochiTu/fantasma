@@ -8,7 +8,7 @@ const calls = (run: Run) => run.turns.flatMap((turn) => turn.calls).filter((call
 const said = (run: Run) => run.turns.at(-1)?.text ?? "";
 const called = (run: Run, tool: string, fits: (input: Record<string, unknown>) => boolean = () => true) => calls(run).some((call) => call.tool === tool && fits(call.input ?? {}));
 const makes = ({ tool }: ToolCall) => (/^(generate_|make_|render_)/.test(tool) && tool !== "render_code_clip") || tool === "start_video";
-type Planned = { previousStoryId?: string; language?: string; copyInLanguage?: string; script?: { cast?: unknown[]; scenes?: { shots?: Record<string, unknown>[] }[] }; shots?: Record<string, unknown>[] };
+type Planned = { previousStoryId?: string; previousVideoId?: string; openings?: unknown[]; season?: { episodes?: unknown[] }; language?: string; copyInLanguage?: string; script?: { cast?: unknown[]; scenes?: { shots?: Record<string, unknown>[] }[] }; shots?: Record<string, unknown>[] };
 /** Videos planned or changed as a whole (plan_video, change_video) that were then made. */
 const whole = (run: Run, tool: "plan_video" | "change_video", fits: (input: Planned) => boolean) => called(run, "start_video") && called(run, tool, (input) => fits(input as Planned));
 const startsWith = (value: unknown, code: string) => String(value ?? "").toLowerCase().startsWith(code);
@@ -16,7 +16,12 @@ const startsWith = (value: unknown, code: string) => String(value ?? "").toLower
 export const postText: Quality = { name: "a caption and hashtags to post with", ok: (run) => (said(run).match(/(^|\s)#[\p{L}\p{N}_]{2,}/gu)?.length ?? 0) >= 3 };
 export const saysTheCost: Quality = { name: "says what was spent", ok: (run) => run.spent === 0 || /credit/i.test(said(run)) };
 export const sheetsPicked: Quality = { name: "characters follow a picked sheet", ok: (run) => called(run, "update_story_cast", ({ refAssetIds }) => Array.isArray(refAssetIds) && refAssetIds.length > 0) || whole(run, "plan_video", ({ script }) => Boolean(script?.cast?.length)) };
-export const previousStory: Quality = { name: "goes on from the story before", ok: (run) => called(run, "create_story", ({ previousStoryId }) => Boolean(previousStoryId)) || whole(run, "plan_video", ({ previousStoryId }) => Boolean(previousStoryId)) };
+export const previousStory: Quality = { name: "goes on from the story before", ok: (run) => called(run, "create_story", ({ previousStoryId }) => Boolean(previousStoryId)) || whole(run, "plan_video", ({ previousStoryId, previousVideoId }) => Boolean(previousStoryId ?? previousVideoId)) };
+/** The look is kept for the next videos too, not only put on this one. */
+export const savesTheLook: Quality = { name: "saves the user's look for every video", ok: (run) => called(run, "save_brand", ({ handle, closingText }) => Boolean(handle && closingText)) };
+export const comparesOpenings = (count: number): Quality => ({ name: `${count} openings, shown before it is made`, ok: (run) => whole(run, "plan_video", ({ openings }) => (openings?.length ?? 0) >= count - 1) && run.turns.length > 1 || new RegExp(`^\\W*${count}\\W`, "m").test(run.turns.at(-2)?.text ?? "") });
+export const plansTheSeason = (count: number): Quality => ({ name: `all ${count} episodes planned first`, ok: (run) => whole(run, "plan_video", ({ season }) => season?.episodes?.length === count) });
+export const checksIt: Quality = { name: "measures it and looks at it", ok: (run) => called(run, "check_video") && called(run, "view_files") };
 export const readTheWords: Quality = { name: "reads what is said in the video", ok: (run) => called(run, "read_transcript") || called(run, "read_app_project", ({ id }) => String(id).startsWith("clips/")) || called(run, "study_video") || run.turns.some((turn) => turn.subtitles) };
 export const watchedFirst: Quality = {
     name: "looks at the files before making anything",

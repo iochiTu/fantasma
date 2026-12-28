@@ -1,4 +1,4 @@
-import { captionWordSpans, defaultHighlightColor, type CaptionCue, type CaptionSize, type CaptionStyle, type CaptionWordSpan } from "@fantasmai/contracts";
+import { brandMark, captionWordSpans, defaultHighlightColor, type CaptionCue, type CaptionSize, type CaptionStyle, type CaptionWordSpan } from "@fantasmai/contracts";
 
 const SIZE_FACTORS: Record<CaptionSize, number> = { small: 0.045, medium: 0.06, large: 0.075 };
 
@@ -357,12 +357,12 @@ export function drawWatermark(
     ctx: TextCanvasContext,
     text: string,
     { width, height }: { width: number; height: number },
+    hasLogo = false,
 ): void {
     const clean = text.trim();
     if (!clean) return;
     const fontSize = Math.max(16, Math.round(Math.min(width, height) * 0.03));
-    const marginX = Math.round(width * 0.06);
-    const marginY = Math.round(height * (height > width ? 0.105 : 0.06));
+    const { x: marginX, y: marginY } = brandMark({ width, height }, hasLogo).handle;
     const lineWidth = Math.max(2, Math.round(fontSize * 0.12));
 
     ctx.save();

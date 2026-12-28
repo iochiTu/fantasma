@@ -25,6 +25,7 @@ import { PushService, expoPushSender, type PushSender } from "./push";
 import { fetchPublicUrl, openPublicUrl, type RemoteFetcher, type RemoteOpener } from "./remote";
 import type { Renderer } from "./render";
 import { ShortBatchService, ShortService } from "./shorts";
+import { BrandService } from "./brand";
 import { FormatService } from "./formats";
 import { ProductionService } from "./productions";
 import { StoryEdits } from "./story-edits";
@@ -67,6 +68,8 @@ export type Services = {
     storyEdits: StoryEdits;
     /** Videos made from start to finish for an assistant. */
     productions: ProductionService; formats: FormatService;
+    /** The user's logo, colors and handle on their videos. */
+    brands: BrandService;
     /** Assistants working in the user's open web app. */
     appLink: AppLink;
     account: AccountService;
@@ -164,7 +167,8 @@ export function createServices({ config, database, adapters, providers, chat, te
     const storageBilling = new StorageBilling({ store, now, config, log });
     const assets = new AssetService({ moderator, store, blobs, cleanup, storage: storageBilling, fetchRemote, renderer, config, now, log, formats });
     const storyEdits = new StoryEdits({ stories, catalog });
-    const productions = new ProductionService({ database, store, catalog, stories, edits: storyEdits, jobs, assets, formats, push, now, log });
+    const brands = new BrandService({ database, store, blobs, assets, jobs, stories, moderator, renderer, now });
+    const productions = new ProductionService({ database, store, catalog, stories, edits: storyEdits, jobs, assets, formats, brands, push, now, log });
     runner.setBatchAdvancer(async () => {
         await Promise.all([stories.advanceBatches(), shortBatches.advanceBatches(), productions.advanceAll()]);
     });
@@ -172,5 +176,5 @@ export function createServices({ config, database, adapters, providers, chat, te
     const social = new SocialPosting({ database, adapters: socialAdapters(config, fetch, now), secret: config.providerKeysSecret, now, log });
     const account = new AccountService({ store, cleanup, jobs, social, identities, log });
     const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
-    return { appLink, config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, storyEdits, productions, formats, billing, storeBilling: iap, assets, deviceRenders, renderer, account, social, push, auth, now };
+    return { appLink, config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, storyEdits, productions, formats, brands, billing, storeBilling: iap, assets, deviceRenders, renderer, account, social, push, auth, now };
 }
