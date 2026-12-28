@@ -27,6 +27,7 @@ Names and first lines only. The tools' own descriptions say what each input mean
 - `get_local_job`: A download's or render's status, progress and result.
 - `cancel_local_job`: Stops a download or render on this computer.
 - `remove_local_media`: Takes a file off the list.
+- `open_app`: Opens the Fantasmai web app, one of its pages or one canvas, in the user's own browser, and nothing else.
 - `save_to_computer`: Downloads generated images, clips, voiceovers or uploads from the Fantasmai account to this computer, by asset id.
 - `render_local_story`: Renders a cloud story on this computer instead of the server: downloads its clips, keyframes, voice lines and music, then joins them with its captions and transitions.
 - `upload_local_file`: Uploads ONE local file to the user's Fantasmai account and returns its asset id, for tools that need it there: an image or audio file as a first frame, reference or music, or an MP4 for render_video, use_story_clip, the phone app or the web app's Library.
@@ -42,6 +43,12 @@ Names and first lines only. The tools' own descriptions say what each input mean
 - `save_format`: Keeps how a studied video is built, to make others like it: its hook, what each part is for and until when, captions, sound and look, in your own general words.
 - `list_formats`: The formats saved with save_format, newest first.
 - `delete_format`: Deletes a saved format for good, with what was measured of the video it came from.
+- `list_app_projects`: The canvases in the user's web app, newest first; or the files in its Library; or tried image prompts to learn from.
+- `read_app_project`: What is on a canvas: every item with its id, title, text or prompt, place and size, what is connected and grouped, what is being made and what a generator would cost.
+- `view_app_project`: A picture of the whole canvas, or of some of its items.
+- `create_app_project`: Makes an empty canvas in the user's web app, for a mood board, a set of variations, a storyboard or any other overview.
+- `edit_canvas`: Puts texts, pictures, clips, sounds and generators on a canvas, and changes, connects, groups, arranges or removes them.
+- `run_app_project`: Generates the pictures, clips and sounds of a canvas's generators, in place, while the user watches.
 - `get_account`: The account's credit balance, the cloud storage it uses and what that costs, and the credit cap of this key or connected app.
 - `list_models`: The image, video and speech models this account can use now, with what each can do, its lengths, resolutions, shapes and prices in credits.
 - `estimate_cost`: The credits a request would cost, and whether its model takes it, without starting anything: kind "video" or "image", "audio", or "render".

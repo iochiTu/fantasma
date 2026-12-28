@@ -20,6 +20,7 @@ exatamente o que você quer e a entender o que o assistente está fazendo.
 | Escrever histórias | `create_story`, `save_story_script`, `draft_story_script`, `draft_story_shots`, `update_story`, `update_story_cast`, `update_story_shot`, `list_stories`, `get_story` | Criar uma história ou um episódio de série, escrever elenco, locais, cenas e tomadas (ou pedir um rascunho) e mudar qualquer coisa depois: um personagem, uma fala, o visual, a música ou a ordem |
 | Takes da história | `make_story_sheet`, `make_story_takes`, `make_story_keyframe`, `make_story_voice_line`, `make_story_clip`, `use_story_clip`, `render_story_animatic`, `render_story` | Fichas de personagens e locais; todos os quadros-chave, falas ou clipes que faltam de uma vez, ou um de novo; um vídeo seu em uma tomada; um animatic de prévia; o vídeo final |
 | Tarefas | `get_generation`, `list_generations`, `cancel_generation` | Acompanhar uma tarefa (esperando até 50 segundos por chamada), listar as recentes, parar uma |
+| Sua tela | `list_app_projects`, `read_app_project`, `view_app_project`, `create_app_project`, `edit_canvas`, `run_app_project` | Ver suas telas, criar uma nova, colocar textos, imagens e geradores, organizá-los e criar o que os geradores pedem |
 
 As ferramentas de geração respondem na hora com uma tarefa; depois o assistente a acompanha com `get_generation` até que
 os resultados, cada um com link para baixar, fiquem prontos.
@@ -85,6 +86,22 @@ Numa série, o próximo episódio é criado com `previousStoryId` apontando para
 locais, proporção e estilo. Essas histórias ficam na sua conta: o app do celular as abre, e a página
 <UI k="cloud.stories.title" /> do app web pode trazê-las para você continuar editando.
 
+## Na sua tela [#on-your-canvas]
+
+Peça *um painel de referências para a minha casa de chá na minha tela, com cinco versões da raposa* e veja o painel se encher.
+
+1. Em <UI k="cloud.agents.title" />, ative <UI k="cloud.assistants.setting.title" />. Fica desativado até você fazer isso e vale só para este navegador.
+2. Deixe o Fantasmai aberto em uma aba. Se não estiver, o assistente passa um link.
+3. Peça. O assistente coloca textos, imagens e os lugares das imagens que ainda faltam, diz uma vez quanto custa criá-las e as cria na tela.
+
+Uma barra na parte inferior mostra o que o assistente está fazendo:
+
+- <UI k="cloud.assistants.undo" /> reverte a última mudança dele, não importa quantos itens. As imagens já criadas ficam em <UI k="composer.myAssets" plain />.
+- <UI k="cloud.assistants.stop" /> encerra o trabalho e o que está sendo criado. O assistente só pode seguir quando você clicar em <UI k="cloud.assistants.continue" />.
+- <UI k="cloud.assistants.open" /> aparece quando ele precisa da tela enquanto você trabalha em outra página. Ele nunca tira você do que está fazendo.
+
+O assistente vê só as suas telas e os arquivos em <UI k="composer.myAssets" plain />, e só você pode excluir uma tela. O que ele gera conta para o limite de créditos dele.
+
 ## Onde a renderização acontece [#where-renders-happen]
 
 Juntar clipes em um vídeo (`render_video`, `render_story`, `render_story_animatic`) pode acontecer em dois lugares:
@@ -147,4 +164,4 @@ outros assistentes recebem o mesmo conhecimento de `get_guide`.
 | `fantasmai-clips` | Cortes curtos de um vídeo longo |
 | `fantasmai-edit` | Suas próprias gravações, títulos e gráficos |
 | `fantasmai-ads` | Vídeos de produto |
-| `fantasmai-canvas` | Painéis de referências e muitas variações de uma imagem |
+| `fantasmai-canvas` | Sua tela: painéis de referências e muitas variações de uma imagem |

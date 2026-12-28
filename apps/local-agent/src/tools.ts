@@ -19,6 +19,7 @@ import { findFreeVideos } from "./free-videos";
 import type { FramingPart, HookTitle, RenderOverlay } from "@fantasmai/story-render";
 import type { LocalJob, LocalJobs } from "./jobs";
 import { UserError, describe, type Library, type LocalMedia } from "./library";
+import { openApp, openAppInput } from "./open-app";
 import { clipCutaways, clipFraming, clipHookTitle, clipParts, clipRequest, makeClipsInput, planClips, secondsShown } from "./make-clips";
 import { LEAST_SHOT_SEC, OwnVideos, changeOwnVideoInput, planOwnVideoInput } from "./own-videos";
 import { localRenderInput, planAttribution, planLocalRender, planMediaIds, storyEndInput, withStoryEnds, type LocalRenderInput } from "./plan";
@@ -576,6 +577,9 @@ export function localTools({ library, jobs, cloud, page, speech, ended }: Deps):
             const { item, deleted } = await library.remove(id, deleteFile ?? false);
             return ok({ removed: item.id, path: item.path, fileDeleted: deleted });
         });
+
+    tool("open_app", "Open the web app", `Opens the Fantasmai web app, one of its pages or one canvas, in the user's own browser, and nothing else. Use it when the user wants to go on by hand${cloud ? ", or when a canvas tool answers \"not_open\"" : ""}.`,
+        openAppInput, { ...writes, idempotentHint: true, openWorldHint: true }, async (input) => ok(await openApp(input, cloud)));
 
     if (cloud) {
         // Assistants also ask the account's tool for files that are here, and would go on without having seen them.

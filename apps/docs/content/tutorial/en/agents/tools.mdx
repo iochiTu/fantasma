@@ -20,6 +20,7 @@ exactly what you want and understand what the assistant is doing.
 | Writing stories | `create_story`, `save_story_script`, `draft_story_script`, `draft_story_shots`, `update_story`, `update_story_cast`, `update_story_shot`, `list_stories`, `get_story` | Create a story or series episode, write its cast, places, scenes and shots (or have them drafted), and change any of it later: a character, a line, the look, the music or the order |
 | Story takes | `make_story_sheet`, `make_story_takes`, `make_story_keyframe`, `make_story_voice_line`, `make_story_clip`, `use_story_clip`, `render_story_animatic`, `render_story` | Character and place sheets; all missing keyframes, voice lines or clips at once, or one again; a video of your own in a shot; a preview animatic; the finished video |
 | Jobs | `get_generation`, `list_generations`, `cancel_generation` | Follow a job (waiting up to 50 seconds per call), list recent ones, stop one |
+| Your canvas | `list_app_projects`, `read_app_project`, `view_app_project`, `create_app_project`, `edit_canvas`, `run_app_project` | See your canvases, make a new one, put texts, pictures and generators on it, arrange them, and make what the generators ask for |
 
 Generation tools return at once with a job; the assistant then follows it with `get_generation` until the results,
 each with a download link, are ready.
@@ -85,6 +86,22 @@ For a series, the next episode is created with `previousStoryId` set to the prev
 locations, aspect ratio and style. These stories are kept in your account: the phone app opens them, and the web app's
 <UI k="cloud.stories.title" /> page can bring them in so you can keep editing.
 
+## On your canvas [#on-your-canvas]
+
+Ask for *a mood board for my tea house on my canvas, with five versions of the fox*, and watch the board fill up.
+
+1. In <UI k="cloud.agents.title" />, turn on <UI k="cloud.assistants.setting.title" />. It is off until you do, and counts for this browser only.
+2. Keep Fantasmai open in a tab. If it isn't, the assistant gives you a link.
+3. Ask. The assistant puts down texts, pictures and places for pictures still to be made, says once what making them costs, and makes them on the canvas.
+
+A bar at the bottom shows what the assistant is doing:
+
+- <UI k="cloud.assistants.undo" /> takes back its last change, however many items that was. Pictures already made stay in <UI k="composer.myAssets" plain />.
+- <UI k="cloud.assistants.stop" /> ends its work and what is being made. The assistant can't go on until you press <UI k="cloud.assistants.continue" />.
+- <UI k="cloud.assistants.open" /> appears when it needs the canvas while you are busy on another page. It never takes you away from your work.
+
+The assistant sees only your canvases and the files in <UI k="composer.myAssets" plain />, and only you can delete a canvas. What it generates counts towards its credit cap.
+
 ## Where renders happen
 
 Joining clips into a video (`render_video`, `render_story`, `render_story_animatic`) can run in two places:
@@ -146,4 +163,4 @@ assistant gets the same knowledge from `get_guide`.
 | `fantasmai-clips` | Short clips from a long video |
 | `fantasmai-edit` | Your own footage, titles and charts |
 | `fantasmai-ads` | Product videos |
-| `fantasmai-canvas` | Mood boards and many variations of a picture |
+| `fantasmai-canvas` | Your canvas: mood boards and many variations of a picture |

@@ -5,7 +5,8 @@ import { CallToolRequestSchema, ErrorCode, GetPromptRequestSchema, ListPromptsRe
 import { ZodError, z } from "zod";
 import type { Cloud } from "./cloud";
 import { UserError } from "./library";
-import type { LocalTool } from "./tools";
+import { mayOpenHere } from "./open-app";
+import { ok, type LocalTool } from "./tools";
 
 const INSTRUCTIONS = (cloud: boolean) => `Fantasmai on this computer: makes finished, captioned videos (shorts, clips of long videos, edits, ads${cloud ? ", AI stories" : ""}) from the user's own footage, downloaded media, clips you make with code${cloud ? ", and AI images, clips and voices from their Fantasmai account" : ""}. Use it whenever the user wants a video made, cut, captioned, transcribed or joined. Local work is free and uploads nothing.
 
@@ -61,7 +62,10 @@ export function createLocalServer(tools: LocalTool[], cloud: Cloud | null): Serv
             const tool = byName.get(params.name);
             if (tool?.hosted) return await tool.run((params.arguments ?? {}) as never, extra.signal);
             if (tool) return await tool.run(z.object(tool.input).strict().parse(params.arguments ?? {}) as never, extra.signal);
-            if (cloud) return await cloud.callTool(params.name, params.arguments);
+            if (cloud) {
+                const result = await cloud.callTool(params.name, params.arguments), next = mayOpenHere(result.structuredContent);
+                return next ? ok({ ...result.structuredContent, next }) : result;
+            }
             throw new UserError(`There is no tool "${params.name}" here. Tools that use the Fantasmai account need FANTASMAI_API_KEY and FANTASMAI_API_URL.`);
         } catch (error) {
             const known = error instanceof UserError;

@@ -870,4 +870,35 @@ export const MIGRATIONS = [
     CREATE INDEX video_formats_user ON video_formats(user_id, updated_at DESC);
     ALTER TABLE video_formats ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- Assistants working in the user's open web app (app-link.ts). app_links: one row per browser with the switch on, \`stream\` being
+    -- the tab that answers for it now. app_commands: what an assistant asked, claimed and answered by that tab; gone after an hour.
+    CREATE TABLE app_links (
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        id TEXT NOT NULL,
+        origin TEXT,
+        stream TEXT,
+        paused BOOLEAN NOT NULL DEFAULT FALSE,
+        seen_at BIGINT NOT NULL,
+        used_at BIGINT NOT NULL,
+        PRIMARY KEY (user_id, id)
+    );
+    ALTER TABLE app_links ENABLE ROW LEVEL SECURITY;
+    CREATE TABLE app_commands (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        api_key_id TEXT,
+        link_id TEXT NOT NULL,
+        tool TEXT NOT NULL,
+        input JSONB NOT NULL,
+        status TEXT NOT NULL,
+        answer JSONB,
+        credits INTEGER NOT NULL DEFAULT 0,
+        created_at BIGINT NOT NULL,
+        expires_at BIGINT NOT NULL
+    );
+    CREATE INDEX app_commands_waiting ON app_commands(user_id, link_id) WHERE status = 'waiting';
+    CREATE INDEX app_commands_created ON app_commands(created_at);
+    ALTER TABLE app_commands ENABLE ROW LEVEL SECURITY;
+    `,
 ];

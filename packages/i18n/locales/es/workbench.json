@@ -1695,6 +1695,36 @@
         "progress": "Renderizando aquí: {{percent}} %"
       }
     },
+    "assistants": {
+      "setting": {
+        "title": "Permitir que mis asistentes usen este navegador",
+        "hint": "Mientras Fantasmai esté abierto aquí, los asistentes que conectaste pueden leer y cambiar tus lienzos, usar tus archivos de Recursos y generar en un lienzo hasta los créditos que aceptes. Ves lo que hacen en la parte inferior de la página y puedes deshacerlo o detenerlo. No pueden eliminar un lienzo."
+      },
+      "label": "Lo que hace tu asistente",
+      "someone": "Tu asistente",
+      "doing": {
+        "list_app_projects": "{{name}} está buscando lienzos y archivos",
+        "read_app_project": "{{name}} está leyendo un lienzo",
+        "view_app_project": "{{name}} está mirando un lienzo",
+        "create_app_project": "{{name}} está creando un lienzo",
+        "edit_canvas": "{{name}} está cambiando un lienzo",
+        "run_app_project": "{{name}} está empezando a generar"
+      },
+      "making_one": "Creando {{count}} elemento para tu asistente",
+      "making_many": "Creando {{count}} elementos para tu asistente",
+      "making_other": "Creando {{count}} elementos para tu asistente",
+      "changed": "{{name}} cambió «{{title}}»",
+      "created": "{{name}} creó el lienzo «{{title}}»",
+      "wantsOpen": "{{name}} quiere generar en «{{title}}». Ábrelo para continuar.",
+      "paused": "Tus asistentes están detenidos en este navegador.",
+      "continue": "Continuar",
+      "turnOff": "Desactivar",
+      "open": "Abrir",
+      "undo": "Deshacer",
+      "stop": "Detener",
+      "hide": "Ocultar",
+      "undoFailed": "No se pudo deshacer. Abre el lienzo e inténtalo de nuevo."
+    },
     "consent": {
       "title": "Conectar {{app}}",
       "intro": "{{app}} quiere usar tu cuenta de Fantasmai.",

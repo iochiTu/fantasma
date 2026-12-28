@@ -19,6 +19,7 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 | 编写故事 | `create_story`、`save_story_script`、`draft_story_script`、`draft_story_shots`、`update_story`、`update_story_cast`、`update_story_shot`、`list_stories`、`get_story` | 创建故事或系列中的一集，写出角色、地点、场次和镜头（也可以让模型起草），之后还能修改任何部分：角色、台词、画面风格、音乐或顺序 |
 | 故事素材 | `make_story_sheet`、`make_story_takes`、`make_story_keyframe`、`make_story_voice_line`、`make_story_clip`、`use_story_clip`、`render_story_animatic`、`render_story` | 角色和场景设定图；一次做完所有缺少的关键帧、台词配音或片段，或只重做一个；在镜头里使用你自己的视频；用于预览的动态分镜；成片 |
 | 任务 | `get_generation`、`list_generations`、`cancel_generation` | 跟踪任务（每次调用最多等待 50 秒）、列出最近的任务、停止任务 |
+| 你的画布 | `list_app_projects`, `read_app_project`, `view_app_project`, `create_app_project`, `edit_canvas`, `run_app_project` | 查看你的画布、新建画布、放上文字、图片和生成节点并排列好，再把生成节点要的内容做出来 |
 
 生成类工具会立刻返回一个任务；之后助手用 `get_generation` 跟踪，直到带下载链接的结果全部就绪。
 
@@ -79,6 +80,22 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 做系列时，下一集用 `previousStoryId` 指向上一集来创建，这样会沿用同样的角色、地点、画面比例和风格。这些故事保存在你的账号里：
 手机应用可以打开它们，网页版的 <UI k="cloud.stories.title" /> 页面也可以把它们导入进来继续编辑。
 
+## 在你的画布上 [#on-your-canvas]
+
+说一句*在我的画布上给茶馆做一个情绪板，狐狸老板要五个版本*，然后看着画布一点点填满。
+
+1. 在 <UI k="cloud.agents.title" /> 中打开 <UI k="cloud.assistants.setting.title" />。默认是关闭的，而且只对这个浏览器生效。
+2. 让 Fantasmai 在一个标签页里开着。没有打开时，助手会给你一个链接。
+3. 说出你的要求。助手会放好文字、图片和待生成图片的位置，告诉你一次生成的价格，然后直接在画布上生成。
+
+页面底部的工具条会显示助手在做什么：
+
+- <UI k="cloud.assistants.undo" />：撤销它的上一次改动，不管涉及多少个节点。已经生成的图片仍保留在<UI k="composer.myAssets" plain />中。
+- <UI k="cloud.assistants.stop" />：停止它的工作和正在生成的内容。在你点击 <UI k="cloud.assistants.continue" /> 之前，助手无法继续。
+- <UI k="cloud.assistants.open" />：当你在别的页面忙着、而它需要用到画布时出现。它不会把你从手头的工作中带走。
+
+助手只能看到你的画布和<UI k="composer.myAssets" plain />里的文件，只有你能删除画布。它生成的内容会计入它的积分上限。
+
 ## 在哪里渲染 [#where-renders-happen]
 
 把片段合成视频（`render_video`、`render_story`、`render_story_animatic`）可以在两个地方进行：
@@ -138,4 +155,4 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 | `fantasmai-clips` | 把长视频剪成短片 |
 | `fantasmai-edit` | 你自己的素材、标题和图表 |
 | `fantasmai-ads` | 产品视频 |
-| `fantasmai-canvas` | 情绪板和一张图片的多种变化 |
+| `fantasmai-canvas` | 你的画布：情绪板和一张图片的多种变化 |

@@ -23,7 +23,7 @@ function prepareCommand<I, O>(command: Command<I, O>, input: I, options: Command
     signal.throwIfAborted();
     const scope = Object.freeze({ ...options.scope, signal });
     const needsCanvas = command.scope === "project" || command.scope === "view" && scope.projectId;
-    const context: CommandContext = { scope, signal, canvas: needsCanvas ? canvasFor(owner, options.source ?? { kind: "ui" }, options.session, scope, entry) : null };
+    const context: CommandContext = { scope, signal, source: options.source, canvas: needsCanvas ? canvasFor(owner, options.source ?? { kind: "ui" }, options.session, scope, entry) : null };
     return { owner, entry, context, input: parsed.data };
 }
 

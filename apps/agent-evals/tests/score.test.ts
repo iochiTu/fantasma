@@ -14,7 +14,7 @@ const vertical = { durationSec: 30, width: 720, height: 1280 };
 
 test("the prompts are the plan's twelve, each with something to check", () => {
     assert.deepEqual(CASES.map((item) => item.id), Array.from({ length: 12 }, (_, index) => index + 1));
-    for (const { expect, name } of CASES) assert.ok(expect.videos || expect.app || expect.answer, name);
+    for (const { expect, name } of CASES) assert.ok(expect.videos || expect.canvas || expect.answer, name);
 });
 
 test("a prompt passes when the video is there, with at most one question and within the budget", () => {
@@ -59,8 +59,15 @@ test("quality is counted apart: a post to go with the video, its own words, no f
     const failed = (id: number, turns: Turn[], more: Partial<Run> = {}) => score(named(id), run(turns, more), tools).quality.failed;
     assert.deepEqual(failed(1, [turn([], "Done, 60 credits. #one #two #three")], { spent: 60 }), []);
     assert.deepEqual(failed(1, [turn([], "Done.")], { spent: 60 }), ["a caption and hashtags to post with", "says what was spent"]);
-    assert.equal(failed(9, [turn([], "The mood board is on your canvas.")], { media: { image: 6, video: 0, audio: 0 } }).length, 1);
-    assert.deepEqual(failed(9, [turn([], "I can't place them there myself, so drag them over.")], { media: { image: 6, video: 0, audio: 0 } }), []);
+    const board = { title: "Noir", pictures: 7, names: ["1", "2", "3", "4", "5", "6", "7"], texts: 2, notMade: 0, covered: 0 }, worked = [call("edit_canvas"), call("run_app_project"), call("view_app_project")];
+    const there = [turn(worked, "It is here: http://localhost:3100/canvas/a-1, 56 credits.")];
+    assert.deepEqual(failed(9, there, { canvases: [board], spent: 56 }), []);
+    assert.deepEqual(failed(9, [turn(worked.toReversed(), "It is on your canvas, 56 credits.")], { canvases: [board], spent: 56 }), ["says where the board really is", "looks at the board after making it"]);
+    assert.ok(failed(9, [turn([], "The mood board is on your canvas.")], { canvases: [] }).includes("says where the board really is"));
+    const gaps = (canvas: Partial<typeof board>) => score(named(9), run(there, { canvases: [{ ...board, pictures: 1 }, { ...board, ...canvas }], spent: 56 }), tools).missing;
+    assert.deepEqual(gaps({}), []);
+    assert.deepEqual(gaps({ pictures: 5, texts: 0 }), ["5 of 6 pictures on the canvas", "a text on the canvas"]);
+    assert.deepEqual(gaps({ notMade: 1, covered: 2 }), ["1 items of the canvas made", "2 items of the canvas uncovered"]);
 
     const spoken = (text: string): ToolCall => ({ ...call("generate_speech"), input: { text } });
     const studied = [call("view_local_media"), call("read_transcript")], end = "7 credits #a1 #b2 #c3";

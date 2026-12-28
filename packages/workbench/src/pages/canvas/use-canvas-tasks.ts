@@ -148,7 +148,7 @@ export function useCanvasTasks(session: CanvasSession, cancel: (signal: AbortSig
 
     function options(nodeId: string, sourceId: string, owner: AbortSignal, slotId?: string, slot?: AbortController): ModelRequestOptions {
         const signal = slot ? AbortSignal.any([owner, slot.signal]) : owner;
-        if (!models.tasks) return { signal };
+        if (!models.tasks) return { signal, target: targetOf({ taskId: "", projectId, nodeId, sourceId, slotId }) };
         const taskId = crypto.randomUUID();
         const binding = { taskId, projectId, nodeId, sourceId, slotId };
         const item: LiveTask = { binding, signal, owner, slot, terminal: false, restoring: false };

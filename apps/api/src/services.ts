@@ -8,6 +8,7 @@ import { BillingService, DEFAULT_PACKS, parsePacks, type PaymentProvider } from 
 import { StoreBillingService, type StoreBillingConfig } from "./iap";
 import { devAuthenticator, supabaseAuthenticator, supabaseIdentityAdmin, type Authenticator, type IdentityAdmin } from "./auth";
 import { LocalBlobStore, MemoryBlobStore, type BlobStore } from "./blobs";
+import { AppLink } from "./app-link";
 import { BlobCleanup } from "./cleanup";
 import { StorageBilling } from "./storage-billing";
 import { DeviceRenderJobs } from "./device-jobs";
@@ -66,6 +67,8 @@ export type Services = {
     storyEdits: StoryEdits;
     /** Videos made from start to finish for an assistant. */
     productions: ProductionService; formats: FormatService;
+    /** Assistants working in the user's open web app. */
+    appLink: AppLink;
     account: AccountService;
     /** Posting to the user's own TikTok and YouTube accounts. */
     social: SocialPosting;
@@ -130,7 +133,7 @@ export function createServices({ config, database, adapters, providers, chat, te
         : memoryDatabase();
     const store = new Store(database, now, config.referrals, config.fileCleanup.deleteDelayMs);
     const storage = blobs ?? (config.dataDir ? new LocalBlobStore(path.join(config.dataDir, "files")) : new MemoryBlobStore());
-    const cleanup = new BlobCleanup({ store, blobs: storage, now, log, settings: config.fileCleanup });
+    const cleanup = new BlobCleanup({ store, blobs: storage, now, log, settings: config.fileCleanup, also: () => appLink.sweep() });
     blobs = cleanup.track(storage);
     const db = database;
     providers ??= {
@@ -145,6 +148,7 @@ export function createServices({ config, database, adapters, providers, chat, te
         adaptersFor: providers.adaptersFor,
     });
     const events = new JobEvents();
+    const appLink: AppLink = new AppLink({ database, catalog, config, now, log });
     if (pushSender === undefined) pushSender = expoPushSender({ fetch, accessToken: config.expoAccessToken });
     const push = new PushService({ store, sender: pushSender, log });
     const deviceJobs = new DeviceRenderJobs({ store, events, now, log, wake: () => runner.wake() });
@@ -168,5 +172,5 @@ export function createServices({ config, database, adapters, providers, chat, te
     const social = new SocialPosting({ database, adapters: socialAdapters(config, fetch, now), secret: config.providerKeysSecret, now, log });
     const account = new AccountService({ store, cleanup, jobs, social, identities, log });
     const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
-    return { config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, storyEdits, productions, formats, billing, storeBilling: iap, assets, deviceRenders, renderer, account, social, push, auth, now };
+    return { appLink, config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, storyEdits, productions, formats, billing, storeBilling: iap, assets, deviceRenders, renderer, account, social, push, auth, now };
 }

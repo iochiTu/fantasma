@@ -50,6 +50,8 @@ export type HostFeatures = {
     maxImageCount?: number;
     describeModel?: (model: string) => HostModelOptionMeta | undefined;
     modelConstraints?: (capability: ModelCapability, model: string) => HostModelConstraints | undefined;
+    /** Size, length and cover of a video or sound, read without a media element: a hidden tab never loads those. */
+    readMediaInfo?: (blob: Blob) => Promise<{ width: number; height: number; durationMs?: number; poster?: Blob } | undefined>;
     sidebarTopAction?: ComponentType<{ collapsed: boolean; folded: boolean }>;
     sidebarSection?: ComponentType;
     rightSidebar?: ComponentType;

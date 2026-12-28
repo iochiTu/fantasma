@@ -1695,6 +1695,35 @@
         "progress": "Rendering here {{percent}}%"
       }
     },
+    "assistants": {
+      "setting": {
+        "title": "Let my assistants use this browser",
+        "hint": "While Fantasmai is open here, assistants you connected can read and change your canvases, use your files in Assets, and generate on a canvas for up to the credits you agree to. You see what they do at the bottom of the page and can undo or stop it. They can't delete a canvas."
+      },
+      "label": "What your assistant is doing",
+      "someone": "Your assistant",
+      "doing": {
+        "list_app_projects": "{{name}} is looking for canvases and files",
+        "read_app_project": "{{name}} is reading a canvas",
+        "view_app_project": "{{name}} is looking at a canvas",
+        "create_app_project": "{{name}} is making a canvas",
+        "edit_canvas": "{{name}} is changing a canvas",
+        "run_app_project": "{{name}} is starting to generate"
+      },
+      "making_one": "Making {{count}} item for your assistant",
+      "making_other": "Making {{count}} items for your assistant",
+      "changed": "{{name}} changed “{{title}}”",
+      "created": "{{name}} made the canvas “{{title}}”",
+      "wantsOpen": "{{name}} wants to generate on “{{title}}”. Open it to go on.",
+      "paused": "Your assistants are stopped in this browser.",
+      "continue": "Continue",
+      "turnOff": "Turn off",
+      "open": "Open",
+      "undo": "Undo",
+      "stop": "Stop",
+      "hide": "Hide",
+      "undoFailed": "That couldn't be undone. Open the canvas and try again."
+    },
     "consent": {
       "title": "Connect {{app}}",
       "intro": "{{app}} wants to use your Fantasmai account.",

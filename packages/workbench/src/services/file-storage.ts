@@ -1,3 +1,4 @@
+import { getHostFeatures } from "@workbench/services/host-features";
 import { network } from "@workbench/services/network/runtime";
 import { storedAssetFromUrl } from "@workbench/lib/media-source";
 import { ModelExecutionError } from "@infinite-canvas/shared/model-http";
@@ -40,6 +41,9 @@ async function readMediaInfo(blob: Blob, signal?: AbortSignal): Promise<Pick<Upl
     signal?.throwIfAborted();
     const read = blob.type.startsWith("video/") ? readVideoMeta : blob.type.startsWith("audio/") ? readAudioMeta : undefined;
     if (!read) return {};
+    const known = document.hidden ? await getHostFeatures().readMediaInfo?.(blob).catch(() => undefined) : undefined;
+    signal?.throwIfAborted();
+    if (known) return known;
     const url = URL.createObjectURL(blob);
     try { return await read(url, signal); }
     finally { URL.revokeObjectURL(url); }

@@ -10,6 +10,7 @@ import { waitForJob } from "./agents";
 import { ApiError } from "./errors";
 import { publishedFeed } from "./feed";
 import { ADDS, DEVICE_NOTE, READS, RENDER_PRICE, STARTS, agentJob, assetId, idempotencyKey, renderOn, toolsFor, type AgentContext } from "./mcp-common";
+import { registerAppTools } from "./mcp-app";
 import { registerFileTools } from "./mcp-files";
 import { registerFormatTools } from "./mcp-formats";
 import { registerProductionTools } from "./mcp-productions";
@@ -37,6 +38,7 @@ Which way:
 - The next episode of a story: plan_video with previousStoryId (list_stories finds it).
 - One picture, clip or voiceover: generate_image, generate_video, generate_speech.
 - Files the user already has or made before, only to be joined: list_files, then render_video.
+- A mood board, variations side by side, or anything on the user's canvas in the web app: create_app_project or list_app_projects, edit_canvas, run_app_project.
 - Working on a video part by part with the user (every picture chosen, a story over 5 minutes): create_story, save_story_script, make_story_takes, render_story. get_story says what to do next. Every video from plan_video is such a story too.
 - Ideas and trends: get_topics. Recipes and examples: get_guide.
 
@@ -143,6 +145,7 @@ export function createAgentMcpServer(context: AgentContext): McpServer {
 
     registerProductionTools(tools);
     registerFormatTools(tools);
+    registerAppTools(tools);
 
     server.registerTool("get_guide", {
         title: "How to use Fantasmai",
@@ -161,6 +164,7 @@ export function createAgentMcpServer(context: AgentContext): McpServer {
             user: { id: user.id, email: user.email, displayName: user.displayName },
             credits: await store.balance(user.id),
             storage: await services.storage.status(user.id),
+            webApp: services.appLink.address(),
             ...(key ? { apiKey: { name: key.name, creditLimit: key.creditLimit, creditsUsed: key.creditsUsed } } : {}),
         };
     }));

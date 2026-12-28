@@ -16,7 +16,7 @@
     "feed:collect": "pnpm --filter @fantasmai/api feed:collect",
     "agents:eval": "pnpm --filter @fantasmai/agent-evals eval",
     "agents:skills": "pnpm --filter @fantasmai/agent-evals skills",
-    "agents:pack": "pnpm --filter @fantasmai/local-agent pack",
+    "agents:pack": "pnpm --filter @fantasmai/local-agent run pack",
     "dev:api": "pnpm --filter @fantasmai/api dev",
     "dev:admin": "pnpm --filter @fantasmai/admin dev",
     "dev:mobile": "pnpm --filter @fantasmai/mobile start",

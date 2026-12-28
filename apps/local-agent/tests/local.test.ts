@@ -20,6 +20,7 @@ import { SearchUnavailable, categoryQueries, findFreeVideos, readCommons } from 
 import { LocalJobs } from "../src/jobs";
 import { clipCutaways, clipFraming, clipHookTitle, clipRequest, makeClipsSchema, planClips, secondsShown } from "../src/make-clips";
 import { Library, safeName, type LocalMedia } from "../src/library";
+import { findWebApp, mayOpenHere, openApp, openCommand, webAppAddress } from "../src/open-app";
 import { localRenderSchema, planAttribution, planLocalRender, withStoryEnds, type LocalRenderInput } from "../src/plan";
 import { createLocalServer } from "../src/server";
 import { sniffMedia } from "../src/sniff";
@@ -312,6 +313,32 @@ test("the guide names every local tool, and unknown input is explained", async (
     assert.ok(wrong.isError && /hasAiMedia/.test(wrong.content[0]!.text));
     const missing = await client.callTool({ name: "generate_video", arguments: {} }) as { isError: boolean; content: { text: string }[] };
     assert.match(missing.content[0]!.text, /FANTASMAI_API_KEY/);
+});
+
+test("the web app is opened in the user's browser, and no other address", async () => {
+    for (const bad of [undefined, "", "javascript:alert(1)", "file:///etc/passwd", "http://fantasmai.example", "http://localhost.evil.example"]) assert.equal(webAppAddress(bad), undefined, bad);
+    assert.equal(webAppAddress("https://app.example/anything?x=1"), "https://app.example");
+    assert.equal(webAppAddress("http://device.localhost:3100/"), "http://device.localhost:3100");
+    const account = (webApp?: string) => ({ webApp: () => (webApp ? Promise.resolve(webApp) : Promise.reject(new Error("offline"))) });
+    assert.equal(await findWebApp(account("https://app.example"), {}), "https://app.example");
+    assert.equal(await findWebApp(account("https://app.example"), { FANTASMAI_WEB_URL: "http://localhost:3100" }), "http://localhost:3100");
+    await assert.rejects(findWebApp(account(), {}), /address isn't known/);
+
+    const opened: string[] = [], open = (works: boolean) => (url: string) => { opened.push(url); return Promise.resolve(works); };
+    const canvas = await openApp({ project: "canvas/abc" }, account("https://app.example"), open(true));
+    assert.deepEqual([canvas.opened, canvas.link], [true, "https://app.example/canvas/abc"]);
+    assert.match((await openApp({ page: "assistants" }, account("https://app.example"), open(true))).next, /Let my assistants use this browser/);
+    assert.deepEqual(opened, ["https://app.example/canvas/abc", "https://app.example/?assistants=link"]);
+    assert.match((await openApp({}, account("https://app.example"), open(false))).next, /Give the user the link/);
+    await assert.rejects(openApp({ page: "home", project: "canvas/abc" }, account("https://app.example"), open(true)), /not both/);
+    await assert.rejects(openApp({ project: "../evil" }, account("https://app.example"), open(true)));
+    for (const platform of ["darwin", "win32", "linux"] as const) assert.equal(openCommand("https://app.example/?a=1&b=2", platform)[1].at(-1), "https://app.example/?a=1&b=2", "one argument, no shell");
+
+    // The server's answer says to give the user a link; here the assistant can open it.
+    assert.match(mayOpenHere({ status: "not_open", reason: "switched_off", link: "https://app.example/?assistants=link", next: "Then repeat." })!, /open_app \{ "page": "assistants" \}.*Then repeat\./);
+    assert.match(mayOpenHere({ status: "not_open", reason: "closed", link: "https://app.example/canvas/a-1" })!, /"project": "canvas\/a-1"/);
+    assert.equal(mayOpenHere({ status: "not_open", reason: "paused" }), undefined, "the user pressed Stop");
+    assert.equal(mayOpenHere({ id: "canvas/a" }), undefined);
 });
 
 test("ready-made requests are offered as prompts, for what this server can do", async (t) => {

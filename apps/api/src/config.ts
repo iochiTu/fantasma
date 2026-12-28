@@ -33,6 +33,8 @@ export type ApiConfig = {
     maxActiveTextPerUser: number;
     /** Browser origins allowed to call the API. Empty: any http://localhost or 127.0.0.1 port (development). */
     corsOrigins: string[];
+    /** The web app's address, for links assistants give their user. */
+    webUrl: string;
     /** Space each user's synced web workspace may use. */
     syncQuotaBytes: number;
     /** Space each user's uploaded/generated assets may use (free accounts, and accounts with a paid purchase). */
@@ -214,6 +216,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         maxActiveJobsPerUser: int(env.MAX_ACTIVE_JOBS_PER_USER, 4),
         maxActiveTextPerUser: int(env.MAX_ACTIVE_TEXT_PER_USER, 6),
         corsOrigins,
+        webUrl: (env.WEB_URL || corsOrigins[0] || "http://localhost:3100").replace(/\/+$/, ""),
         syncQuotaBytes: int(env.SYNC_QUOTA_MB, 2048) * 1024 * 1024,
         assetQuotaBytes: int(env.ASSET_QUOTA_MB, 2048) * 1024 * 1024,
         paidAssetQuotaBytes: int(env.ASSET_QUOTA_PAID_MB, 20_480) * 1024 * 1024,
@@ -262,6 +265,7 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
         maxActiveJobsPerUser: 4,
         maxActiveTextPerUser: 4,
         corsOrigins: [],
+        webUrl: "http://localhost:3100",
         syncQuotaBytes: 10 * 1024 * 1024,
         assetQuotaBytes: 50 * 1024 * 1024,
         paidAssetQuotaBytes: 500 * 1024 * 1024,

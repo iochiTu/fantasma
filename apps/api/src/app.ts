@@ -1,7 +1,7 @@
 import { logger } from "./log";
 import { randomUUID } from "node:crypto";
 import {
-    BROWSER_RENDER_HOLD_TTL_MS, IDEMPOTENCY_HEADER, SOCIAL_TICKET_HEADER, agentGuide, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
+    APP_ANSWER_MAX_BYTES, APP_COMMAND_HEADER, BROWSER_RENDER_HOLD_TTL_MS, IDEMPOTENCY_HEADER, appLinkQuerySchema, appLinkStateSchema, SOCIAL_TICKET_HEADER, agentGuide, MAX_API_KEYS, MAX_WAIT_SEC, MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, assetImportSchema, assetKindSchema,
     browserRenderFinishRequestSchema, browserRenderStartRequestSchema, connectOAuthAppSchema, contentReportRequestSchema, createApiKeySchema, deleteAccountSchema,
     deviceRenderReleaseSchema, deviceRenderRequestSchema, feedDraftUploadSchema, isLegalDocument, renderDeviceQuerySchema,
     pushDeviceRemovalSchema, pushDeviceSchema, idempotencyKeySchema, oauthClientIdSchema, redeemReferralSchema, renderCredits, updateApiKeySchema, updateProfileSchema, videoImportSchema, socialFinishRequestSchema, socialPlatformSchema, socialPostRequestSchema, type ReferralSummary,
@@ -19,6 +19,7 @@ import { streamSSE } from "hono/streaming";
 import { ZodError } from "zod";
 import { registerAdminRoutes } from "./admin";
 import { addFeedDrafts, isFeedUploadToken, publishedFeed } from "./feed";
+import { LOOK_MS, PING_MS } from "./app-link";
 import { MAX_IMAGE_BYTES, apiKeyMayUse, apiKeyToContract, hashApiKeySecret, isApiKeyToken, newApiKeySecret, waitForJob } from "./agents";
 import { purchaseToContract, WebhookSignatureError } from "./billing";
 import { StoreWebhookError } from "./iap";
@@ -129,7 +130,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         strictTransportSecurity: "max-age=31536000",
     }));
     const allowOrigin = (origin: string, c: Context<Env>) => c.req.path.startsWith(WELL_KNOWN) ? "*" : isAllowedOrigin(config, origin) ? origin : null;
-    app.use("*", cors({ origin: allowOrigin, allowHeaders: ["Content-Type", "Authorization", "Accept-Language", "If-Match", "If-None-Match", IDEMPOTENCY_HEADER, SOCIAL_TICKET_HEADER, "Mcp-Protocol-Version", "Mcp-Session-Id"], exposeHeaders: ["Content-Language", "X-Request-Id", "ETag", "WWW-Authenticate"], maxAge: 3600 }));
+    app.use("*", cors({ origin: allowOrigin, allowHeaders: ["Content-Type", "Authorization", "Accept-Language", "If-Match", "If-None-Match", IDEMPOTENCY_HEADER, SOCIAL_TICKET_HEADER, APP_COMMAND_HEADER, "Mcp-Protocol-Version", "Mcp-Session-Id"], exposeHeaders: ["Content-Language", "X-Request-Id", "ETag", "WWW-Authenticate"], maxAge: 3600 }));
     app.use("*", async (c, next) => {
         const locale = requestLocale({ query: c.req.query("locale"), acceptLanguage: c.req.header("Accept-Language") });
         c.set("locale", locale);
@@ -536,8 +537,17 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     /** Starts a job. With an Idempotency-Key, repeating the request returns the first job (200) instead of a new one. */
     app.post("/v1/generations", bodyLimit({ maxSize: 64 * 1024 }), async (c) => {
         const idempotencyKey = idempotencyKeyOf(c);
-        const { job, existing } = await jobs.create(c.get("user"), await c.req.json().catch(() => ({})), { apiKeyId: c.get("apiKeyId"), idempotencyKey });
-        return c.json({ job: await jobToContract(store, job, signerFor(c)) }, existing ? 200 : 202);
+        const body = await c.req.json().catch(() => ({}));
+        // Generated on the user's canvas for an assistant: its key pays, and never more than it was allowed.
+        const command = c.get("apiKeyId") ? undefined : c.req.header(APP_COMMAND_HEADER);
+        const charged = command === undefined ? undefined : await services.appLink.charge(c.get("user").id, command, body);
+        try {
+            const { job, existing } = await jobs.create(c.get("user"), body, { apiKeyId: charged?.apiKeyId ?? c.get("apiKeyId"), idempotencyKey });
+            return c.json({ job: await jobToContract(store, job, signerFor(c)) }, existing ? 200 : 202);
+        } catch (error) {
+            await charged?.release();
+            throw error;
+        }
     });
 
     /**
@@ -629,6 +639,64 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     app.post("/v1/renders/device/:id/release", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
         const { deviceId, reason } = deviceRenderReleaseSchema.parse(await c.req.json().catch(() => ({})));
         await services.deviceJobs.release(c.get("user").id, c.req.param("id"), deviceId, reason);
+        return c.body(null, 204);
+    });
+
+    // ── Assistants in the open web app (app-link.ts; session only: apiKeyMayUse lists none of these) ──
+
+    /** While this stream is open, the browser's tab does what its user's assistants ask: each `command` event is one to claim. */
+    app.get("/v1/app-link/events", (c) => {
+        const user = c.get("user"), { link } = appLinkQuerySchema.parse(c.req.query());
+        const release = config.rateLimits.enabled ? sseLimiter.acquire(user.id, config.rateLimits.maxSsePerUser) : () => undefined;
+        if (!release) throw new ApiError("RATE_LIMITED");
+        const origin = c.req.header("Origin"), streamId = randomUUID(), { appLink } = services;
+        return streamSSE(c, async (stream) => {
+            let wake = () => {};
+            const unsubscribe = appLink.commands.subscribe(user.id, (changed) => { if (changed === link) wake(); });
+            const onShutdown = () => { wake(); };
+            stream.onAbort(() => wake());
+            shutdownSignal?.addEventListener("abort", onShutdown, { once: true });
+            const offered = new Set<string>();
+            try {
+                await appLink.connected(user.id, link, streamId, origin && isAllowedOrigin(config, origin) ? origin : undefined, true);
+                for (let pinged = 0; !stream.aborted && !shutdownSignal?.aborted;) {
+                    const woken = new Promise<void>((resolve) => { wake = resolve; });
+                    if (Date.now() - pinged >= PING_MS) {
+                        if (pinged) await appLink.connected(user.id, link, streamId, undefined, false);
+                        pinged = Date.now();
+                        await stream.writeSSE({ event: "ping", data: "" });
+                    }
+                    for (const id of await appLink.waiting(user.id, link)) {
+                        if (offered.has(id)) continue;
+                        offered.add(id);
+                        await stream.writeSSE({ event: "command", data: JSON.stringify({ id }) });
+                    }
+                    await Promise.race([woken, stream.sleep(LOOK_MS)]);
+                }
+            } catch (error) {
+                if (!stream.aborted) logger.error("[api] the app link's stream failed", { requestId: c.get("requestId"), error });
+            } finally {
+                shutdownSignal?.removeEventListener("abort", onShutdown);
+                unsubscribe();
+                release();
+                await appLink.disconnected(user.id, link, streamId).catch(() => undefined);
+            }
+        });
+    });
+
+    app.put("/v1/app-link", bodyLimit({ maxSize: 1024 }), async (c) => {
+        const { link, state } = appLinkStateSchema.parse(await c.req.json().catch(() => ({})));
+        await services.appLink.setState(c.get("user").id, link, state);
+        return c.body(null, 204);
+    });
+
+    app.post("/v1/app-commands/:id/claim", bodyLimit({ maxSize: 1024 }), async (c) => {
+        const { link } = appLinkQuerySchema.parse(await c.req.json().catch(() => ({})));
+        return c.json({ command: await services.appLink.claim(c.get("user").id, c.req.param("id"), link) });
+    });
+
+    app.post("/v1/app-commands/:id/answer", bodyLimit({ maxSize: APP_ANSWER_MAX_BYTES }), async (c) => {
+        await services.appLink.answer(c.get("user").id, c.req.param("id"), await c.req.json().catch(() => ({})));
         return c.body(null, 204);
     });
 

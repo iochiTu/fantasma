@@ -11,7 +11,7 @@ const MAX_BACKOFF_MS = 6 * 60 * 60 * 1000;
 /** Failures after which each further one is logged as an error. */
 const REPORT_AFTER_ATTEMPTS = 5;
 
-type CleanupDeps = { store: Store; blobs: BlobStore; now: () => number; log: Pick<Console, "info" | "error">; settings: FileCleanupConfig };
+type CleanupDeps = { store: Store; blobs: BlobStore; now: () => number; log: Pick<Console, "info" | "error">; settings: FileCleanupConfig; /** Something else to clear out with each pass. */ also?: () => Promise<void> };
 
 /** The storage behind a TrackedBlobStore (the System page asks which kind it is). */
 export function baseBlobStore(blobs: BlobStore): BlobStore {
@@ -106,6 +106,7 @@ export class BlobCleanup {
     }
 
     private async sweepOnce(): Promise<number> {
+        await this.deps.also?.();
         const { store, now } = this.deps;
         // Temporary files (keep: false) their client never deleted: their rows go now, their bytes join the due keys below.
         await store.deleteExpiredAssets(this.deps.settings.batch);

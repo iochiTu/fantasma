@@ -1657,6 +1657,34 @@
         "progress": "ここでレンダリング中 {{percent}}%"
       }
     },
+    "assistants": {
+      "setting": {
+        "title": "アシスタントにこのブラウザの使用を許可",
+        "hint": "ここでFantasmaiを開いている間、接続したアシスタントはキャンバスの閲覧と変更、アセットのファイルの利用、同意したクレジットの範囲内でのキャンバス上の生成ができます。操作の内容はページ下部に表示され、元に戻したり停止したりできます。キャンバスの削除はできません。"
+      },
+      "label": "アシスタントの操作内容",
+      "someone": "アシスタント",
+      "doing": {
+        "list_app_projects": "{{name}}がキャンバスとファイルを探しています",
+        "read_app_project": "{{name}}がキャンバスを読んでいます",
+        "view_app_project": "{{name}}がキャンバスを見ています",
+        "create_app_project": "{{name}}がキャンバスを作成しています",
+        "edit_canvas": "{{name}}がキャンバスを変更しています",
+        "run_app_project": "{{name}}が生成を始めています"
+      },
+      "making_other": "アシスタントのために{{count}}件を生成中",
+      "changed": "{{name}}が「{{title}}」を変更しました",
+      "created": "{{name}}がキャンバス「{{title}}」を作成しました",
+      "wantsOpen": "{{name}}が「{{title}}」で生成しようとしています。続けるには開いてください。",
+      "paused": "このブラウザではアシスタントを停止しています。",
+      "continue": "続ける",
+      "turnOff": "オフにする",
+      "open": "開く",
+      "undo": "元に戻す",
+      "stop": "停止",
+      "hide": "隠す",
+      "undoFailed": "元に戻せませんでした。キャンバスを開いてもう一度お試しください。"
+    },
     "consent": {
       "title": "{{app}} を接続",
       "intro": "{{app}} があなたの Fantasmai アカウントの使用を求めています。",
