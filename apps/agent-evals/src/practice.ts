@@ -17,7 +17,8 @@ import { createServices } from "../../api/src/services";
 import type { EvalCase } from "./cases";
 import type { MadeCanvas } from "./score";
 import { run } from "./tools";
-import { freePort, openWebApp } from "./web-app";
+import { SAMPLES, putSamples } from "./samples";
+import { freePort, openWebApp, type AppFile, type WebApp } from "./web-app";
 
 /**
  * A Fantasmai of its own for one prompt: the real API with everything in memory, one account and one API key. Pictures,
@@ -28,8 +29,8 @@ export type Practice = {
     key: string;
     /** The online server's tools, as it lists them itself. */
     tools: Tool[];
-    /** Jobs and credits since the assistant began, once nothing is running, and the canvases in the open web app. */
-    outcome(): Promise<{ jobs: GenerationJob[]; spent: number; canvases?: MadeCanvas[]; board?: Buffer }>;
+    /** Jobs and credits since the assistant began, once nothing is running, and the canvases and new files of the open web app. */
+    outcome(): Promise<{ jobs: GenerationJob[]; spent: number; canvases?: MadeCanvas[]; board?: Buffer; files?: AppFile[] }>;
     close(): Promise<void>;
 };
 
@@ -84,7 +85,7 @@ function practiceRenderer(): Renderer {
 }
 
 /** `render: false`: enough to list the tools, on a computer without FFmpeg too. `tab`: the user has the web app open, for their canvas. */
-export async function startPractice(seed?: EvalCase["seed"], { render = true, tab = false } = {}): Promise<Practice> {
+export async function startPractice(seed?: EvalCase["seed"], { render = true, app: inApp, tab = Boolean(inApp) }: { render?: boolean; tab?: boolean; app?: EvalCase["app"] } = {}): Promise<Practice> {
     const port = tab ? await freePort() : undefined, webUrl = `http://localhost:${port ?? 3100}`;
     const database = memoryDatabase();
     const services = createServices({
@@ -129,6 +130,10 @@ export async function startPractice(seed?: EvalCase["seed"], { render = true, ta
         await new Promise((resolve) => setTimeout(resolve, 1000));
     }
 
+    if (webApp && inApp === "podcast") await seedPodcast(webApp);
+    if (webApp && inApp === "short") await seedAppShort(call);
+    const earlier = new Set((await webApp?.files())?.map(({ id }) => id));
+
     const jobs = async () => generationJobListSchema.parse(await rest("/v1/generations?limit=100")).jobs;
     const old = new Set((await jobs()).map((job) => job.id)), had = (await me()).credits.balance;
     return {
@@ -140,8 +145,9 @@ export async function startPractice(seed?: EvalCase["seed"], { render = true, ta
                 if (!whole && (waited >= 90 || !(await jobs()).some((job) => job.status === "queued" || job.status === "running"))) break;
                 await new Promise((resolve) => setTimeout(resolve, 1000));
             }
-            const { canvases, board } = webApp ? await boards(client) : {};
-            return { canvases, board, jobs: (await jobs()).filter((job) => !old.has(job.id)), spent: had - (await me()).credits.balance };
+            if (webApp && inApp) await idle(call);
+            const { canvases, board } = webApp && !inApp ? await boards(client) : {}, files = webApp && inApp ? (await webApp.files()).filter(({ id }) => !earlier.has(id)) : undefined;
+            return { canvases, board, files, jobs: (await jobs()).filter((job) => !old.has(job.id)), spent: had - (await me()).credits.balance };
         },
         async close() {
             await client.close().catch(() => undefined);
@@ -185,6 +191,41 @@ async function finished(call: Call, id: string): Promise<JobAnswer["job"]> {
         if (job.status === "succeeded") return job;
         if (job.status !== "queued" && job.status !== "running") throw new Error(`Seeding failed: ${job.status} ${job.errorCode ?? ""}`);
     }
+}
+
+/** Until nothing is being made in the web app, for at most two minutes. */
+async function idle(call: Call) {
+    const { projects = [] } = await call<{ projects?: { id: string }[] }>("list_app_projects", {});
+    for (const { id } of projects) for (let tries = 0, making = 1; making && tries < 4; tries++) ({ making = 0 } = await call<{ making?: number }>("read_app_project", { id, waitSeconds: 30 }));
+}
+
+const seconds = (time: string) => time.replace(",", ".").split(":").reduce((sum, part) => sum * 60 + Number(part), 0);
+/** The podcast in Assets of the web app, written down. */
+async function seedPodcast(webApp: WebApp) {
+    const folder = await mkdtemp(join(tmpdir(), "fantasmai-podcast-"));
+    try {
+        await putSamples(["podcast"], folder);
+        const sentences = (await readFile(join(folder, "podcast.srt"), "utf8")).trim().split(/\n\s*\n/).map((cue) => {
+            const [, times = "", ...text] = cue.split("\n"), [from = "", to = ""] = times.split(" --> ");
+            return { text: text.join(" "), startSec: seconds(from), endSec: seconds(to) };
+        });
+        await webApp.addVideo({ path: join(SAMPLES, "podcast.mp4"), title: "Podcast", durationSec: sentences.at(-1)!.endSec, sentences });
+    } finally { await rm(folder, { recursive: true, force: true }); }
+}
+
+/** A finished Short of three stills that is only in the web app. */
+async function seedAppShort(call: Call) {
+    const { id } = await call<{ id: string }>("create_app_project", { kind: "short", title: "Rain on the roof" });
+    await call("edit_short", { id, music: "minimal", shots: [
+        { shows: "rain running down a tin roof at dusk, close-up", says: "Some people pay for this sound.", picture: "still", seconds: 4 },
+        { shows: "a smiling woman in bed listening, perfect skin, studio light", says: "My grandmother slept under it for free.", picture: "still", seconds: 4 },
+        { shows: "a tin bucket on a wooden floor catching drops", says: "And she moved the bucket twice a night.", picture: "still", seconds: 4 },
+    ] });
+    const { credits } = await call<{ credits: number }>("run_app_project", { id });
+    await call("run_app_project", { id, maxCredits: credits });
+    await idle(call);
+    const { videos } = await call<{ videos?: unknown[] }>("read_app_project", { id });
+    if (!videos?.length) throw new Error("Seeding failed: the Short has no video");
 }
 
 /** A finished three-shot short in English, made as assistants make them. */

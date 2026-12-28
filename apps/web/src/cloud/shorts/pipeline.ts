@@ -1,6 +1,6 @@
 import {
     FALLBACK_CLIP_SECONDS, RENDER_LIMITS, browserRenderSettleResponseSchema, browserRenderStartResponseSchema,
-    estimateCredits, generationRequestSchema, isFinishedStatus, parseShortDraft, renderRequestSchema, renderSize, requestIssues,
+    IDEMPOTENCY_HEADER, estimateCredits, generationJobResponseSchema, generationRequestSchema, isFinishedStatus, parseShortDraft, renderRequestSchema, renderSize, requestIssues,
     renderTimeline, sheetPrompt, shortDraftPrompt, shortTimelineCaptions, snapDuration, storyImageModel, storySpeechModel, storyVideoModel, styleBibleSchema,
     type AspectRatio, type AudioCue, type FrameMode, type GenerationJob, type ModelCatalogEntry, type RenderResolution,
 } from "@fantasmai/contracts";
@@ -17,11 +17,12 @@ import { callScriptsReady } from "@workbench/stores/use-call-script-store";
 import { channelWrites, resolveModelRequestConfig, useConfigStore } from "@workbench/stores/use-config-store";
 import { refreshActiveJobs } from "../active-jobs";
 import { CloudApiError, cloudJson } from "../api";
+import { payingCommand, payingHeaders } from "../app-link/commands";
 import { catalogEntries } from "../channels";
 import { cloudEnabled } from "../config";
 import { refreshCredits } from "../credits";
 import { isOwnKeyMode } from "../mode";
-import { uploadTemporary, uploadableImage } from "../models";
+import { discard, uploadTemporary, uploadableImage } from "../models";
 import { lastFrame, localReferenceImage, readFile, saveFile, videoFrameAt } from "../stories/files";
 import { fileDurationSec, libraryAsset, whenFilesLoaded } from "../stories/local-store";
 import { ownKeySpeechVoice, pickOwnKeyModel } from "../stories/own-key";
@@ -248,6 +249,16 @@ const cancelCloudJob = jobCanceler(mcpCancelGeneration, () => {
     void refreshActiveJobs();
 });
 
+/** Starts a paid job through the MCP tool, or, when it is made for an assistant, as a generation that its key pays for. */
+async function startJob<Args extends { idempotencyKey?: string }>(kind: "image" | "video" | "audio", { idempotencyKey, ...input }: Args, signal: AbortSignal, tool: (input: Args) => Promise<{ job: GenerationJob }>): Promise<GenerationJob> {
+    if (!payingCommand(signal)) return (await tool({ ...input, idempotencyKey } as Args)).job;
+    const { job } = await cloudJson("/v1/generations", generationJobResponseSchema, {
+        method: "POST", body: JSON.stringify({ kind, ...input, keep: false }),
+        headers: { "Content-Type": "application/json", ...(idempotencyKey ? { [IDEMPOTENCY_HEADER]: idempotencyKey } : {}), ...payingHeaders(signal) },
+    });
+    return job;
+}
+
 async function waitCloudJob(jobId: string, signal: AbortSignal): Promise<GenerationJob> {
     for (;;) {
         let job: GenerationJob;
@@ -274,6 +285,12 @@ function resultOf({ job, saved }: Awaited<ReturnType<typeof runPaidJob>>, kind: 
     const code = job.errorCode ?? failed;
     throw new CloudApiError(code, t(`errors:${code}`));
 }
+
+/** What an assistant's work makes is temporary on the server: once it is saved here, that copy goes. */
+const savedOnce = ({ job, saved }: Awaited<ReturnType<typeof runPaidJob>>, signal: AbortSignal) => () => {
+    saved();
+    if (payingCommand(signal)) discard(job.results.map(({ id }) => id));
+};
 
 async function fetchBlob(url: string, signal: AbortSignal): Promise<Blob> {
     const response = await fetch(url, { signal });
@@ -451,7 +468,7 @@ async function runVisual(
                     }),
                 };
             },
-            start: async (input) => (await (request.kind === "image" ? mcpGenerateImage(input) : mcpGenerateVideo(input))).job,
+            start: (input) => startJob(request.kind, input, signal, request.kind === "image" ? mcpGenerateImage : mcpGenerateVideo),
             wait: async (job) => {
                 void refreshCredits();
                 void refreshActiveJobs();
@@ -461,13 +478,13 @@ async function runVisual(
             cancel: cancelCloudJob,
             signal,
         });
-        saved = paid.saved;
         const result = resultOf(paid, kind);
+        saved = savedOnce(paid, signal);
         blob = await fetchBlob(result.url, signal);
         width = result.width;
         height = result.height;
         durationSec = result.durationSec ?? durationSec;
-        serverAssetId = result.id;
+        serverAssetId = payingCommand(signal) ? undefined : result.id;
     }
     return { blob, width, height, durationSec, serverAssetId, saved };
 }
@@ -918,7 +935,7 @@ export async function generateShotVoice(
             const paid = await runPaidJob({
                 request: [projectId, `${shotId}:voice`, line],
                 prepare: async () => line,
-                start: async (input) => (await mcpGenerateSpeech(input)).job,
+                start: (input) => startJob("audio", input, signal, mcpGenerateSpeech),
                 wait: async (job) => {
                     void refreshCredits();
                     void refreshActiveJobs();
@@ -928,11 +945,11 @@ export async function generateShotVoice(
                 cancel: cancelCloudJob,
                 signal,
             });
-            saved = paid.saved;
             const result = resultOf(paid, "audio");
+            saved = savedOnce(paid, signal);
             blob = await fetchBlob(result.url, signal);
             durationSec = result.durationSec;
-            serverAssetId = result.id;
+            serverAssetId = payingCommand(signal) ? undefined : result.id;
         }
 
         const assetId = await saveFile(blob, {
@@ -1145,7 +1162,7 @@ export async function renderProjectVideo(
         if (!ownKey) {
             const { render } = await cloudJson("/v1/renders/browser", browserRenderStartResponseSchema, {
                 method: "POST",
-                headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+                headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID(), ...payingHeaders(signal) },
                 body: JSON.stringify({
                     durationSec: totalSec,
                     resolution,

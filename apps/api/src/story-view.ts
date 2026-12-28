@@ -1,5 +1,5 @@
 import {
-    shotClipRunning, shotNeedsKeyframe, shotNeedsVoice, shotVoice, shotVoiceLine, storyShots, storyVoice, takeIsRunning,
+    isAppStoryId, shotClipRunning, shotNeedsKeyframe, shotNeedsVoice, shotVoice, shotVoiceLine, storyShots, storyVoice, takeIsRunning,
     type Character, type Location, type Shot, type StoryRecord, type Take,
 } from "@fantasmai/contracts";
 
@@ -41,7 +41,7 @@ function shotProblem(story: StoryRecord, shot: Shot): string | undefined {
             ? [`Its line takes ${round(shot.voiceSec)} s but the clip plays ${round(playedSec(shot))} s, so the end of the line is cut off. ${
                 // Asking for a longer clip only helps where a longer one can come.
                 shot.clipTrim ? "Play more of the clip (clipTrim), or shorten the line and read it again."
-                    : (shot.clipSec ?? 0) < shot.durationSec - 0.5 ? `The clip is shorter than the ${shot.durationSec} s of the shot: shorten the line and read it again, use a longer video, or delete_asset the clip to hold its still for as long as the line.`
+                    : (shot.clipSec ?? 0) < shot.durationSec - 0.5 ? `The clip is shorter than the ${shot.durationSec} s of the shot: shorten the line and read it again, use a longer video${isAppStoryId(story.id) ? "" : ", or delete_asset the clip to hold its still for as long as the line"}.`
                         : "Shorten the line and read it again, or make the shot longer and its clip again."}`] : []),
     ].join(" ") || undefined;
 }
@@ -85,8 +85,20 @@ export function missingShots(story: StoryRecord) {
 /** What to do next, in the order that wastes the fewest credits: words first, then looks, stills, voices, and clips last. */
 export function nextStep(story: StoryRecord): string {
     const problems = storyShots(story).filter((shot) => shotProblem(story, shot));
-    const step = plannedStep(story);
+    const step = isAppStoryId(story.id) ? stepInApp(story) : plannedStep(story);
     return problems.length ? `First look at "problem" in ${problems.length === 1 ? "shot" : "shots"} ${problems.map((shot) => shot.id).join(", ")}: fix it, or ask the user. Then: ${step}` : step;
+}
+
+/** The same for a story of the user's browser: there one tool makes everything (run_app_project). */
+function stepInApp(story: StoryRecord): string {
+    const shots = storyShots(story), { keyframes, voiceLines, clips } = missingShots(story), run = (rest = "") => `run_app_project with id "${story.id}"${rest}`;
+    if (shots.some((shot) => [...shot.takes, ...shot.voiceTakes, ...shot.clipTakes].some(takeIsRunning)) || (story.render && takeIsRunning(story.render))) return `Being made in the browser: read_app_project with id "${story.id}" and waitSeconds 45 until making is 0.`;
+    if (!shots.length) return "Write the script yourself with save_story_script (free): characters, places, and scenes with their shots.";
+    const looks = story.cast.filter((item) => !item.refAssetIds.length), all = keyframes.length === shots.length;
+    if (all && looks.length) return `Show the user the script and the price (${run()} without maxCredits names it). So that ${looks.map((item) => item.name).join(", ")} look${looks.length > 1 ? "" : "s"} the same in every shot: generate_image one sheet each, and put its a_… id in refAssetIds with update_story_cast. Then ${run(" and make [\"pictures\"]")}, and look at them.`;
+    if (keyframes.length || voiceLines.length || clips.length) return `Still to be made: ${count(keyframes.length, "picture", "pictures")}, ${count(voiceLines.length, "voice line", "voice lines")}, ${count(clips.length, "clip", "clips")}. ${run()} makes it all and joins the video; it names the price first. A shot without a clip shows its picture, slowly zooming, so make ["pictures","voices","video"] is a far cheaper video.`;
+    if (!story.render?.assetId) return `Everything is made: ${run(" and make [\"video\"]")} joins it.`;
+    return `There is a finished video, in the web app's Assets: view_app_project with id "${story.id}" and ids ["video"] shows it. A shot whose description you changed is made again with its id in ids, and the video joined anew; after other changes, make ["video"] does.`;
 }
 
 function plannedStep(story: StoryRecord): string {
@@ -125,10 +137,10 @@ function plannedStep(story: StoryRecord): string {
     return `There is a finished video${story.render.assetId ? " (render.assetId; list_files with that id gives its link)" : " on the user's computer, in the web app's Assets"}. After changes, render_story makes a new one.`;
 }
 
-type Credits = Record<keyof ReturnType<typeof missingShots>, number | null>;
+export type StoryCredits = Record<keyof ReturnType<typeof missingShots>, number | null>;
 
 /** The story without its people, places and shots: enough after a change to one of them. */
-function viewSummary(story: StoryRecord, credits: Credits) {
+function viewSummary(story: StoryRecord, credits: StoryCredits) {
     const shots = storyShots(story), missing = missingShots(story);
     const { captionStyle, captions, preset, negative, ...style } = story.style;
     return {
@@ -143,7 +155,7 @@ function viewSummary(story: StoryRecord, credits: Credits) {
     };
 }
 
-export function viewStory(story: StoryRecord, { credits, sceneId, takes = false }: { credits: Credits; sceneId?: string; takes?: boolean }) {
+export function viewStory(story: StoryRecord, { credits, sceneId, takes = false }: { credits: StoryCredits; sceneId?: string; takes?: boolean }) {
     const long = !sceneId && storyShots(story).length > LONG_STORY_SHOTS;
     const { id, title, ...rest } = viewSummary(story, credits);
     return {
@@ -158,7 +170,7 @@ export function viewStory(story: StoryRecord, { credits, sceneId, takes = false 
 }
 
 /** After a change to one thing: that thing as it is now, and where the story stands. */
-export function viewChange(story: StoryRecord, credits: Credits, changed: { shotId?: string; person?: (item: Character | Location) => boolean } = {}) {
+export function viewChange(story: StoryRecord, credits: StoryCredits, changed: { shotId?: string; person?: (item: Character | Location) => boolean } = {}) {
     const shot = changed.shotId ? storyShots(story).find((item) => item.id === changed.shotId) : undefined;
     const person = changed.person ? [...story.cast, ...story.locations].find(changed.person) : undefined;
     return { ...(shot ? { shot: viewShot(story, shot) } : {}), ...(person ? { person: viewPerson(person) } : {}), story: viewSummary(story, credits) };

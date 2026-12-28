@@ -40,7 +40,60 @@ function wrapped(context: OffscreenCanvasRenderingContext2D, text: string, width
     return lines;
 }
 
-export async function drawBoard(graph: CanvasGraph, ids: readonly string[] | undefined, signal: AbortSignal): Promise<{ data: string; width: number; height: number } | undefined> {
+export type Drawn = { data: string; width: number; height: number };
+
+async function jpegOf(canvas: OffscreenCanvas): Promise<Drawn | undefined> {
+    for (const quality of [0.85, 0.6, 0.35]) {
+        const blob = await canvas.convertToBlob({ type: "image/jpeg", quality });
+        if (blob.size > MOST_BYTES && quality > 0.35) continue;
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let binary = "";
+        for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+        return { data: btoa(binary), width: canvas.width, height: canvas.height };
+    }
+    return undefined;
+}
+
+export type SheetCell = { label: string; text?: string; picture?: Blob };
+const CELL_GAP = 16;
+const LABEL_HEIGHT = 44;
+
+/** Shots or clips beside each other, each with its label, in the order they are read. `shape`: width by height of a cell's picture. */
+export async function drawSheet(cells: readonly SheetCell[], shape: number, signal: AbortSignal): Promise<Drawn | undefined> {
+    if (!cells.length) return undefined;
+    // As many beside each other as makes the whole about as wide as high.
+    const columns = Math.max(1, Math.min(cells.length, Math.round(Math.sqrt(cells.length / shape)))), rows = Math.ceil(cells.length / columns);
+    const width = Math.floor(Math.min(cells.length === 1 ? 900 : 640, (LONGEST - CELL_GAP * (columns + 1)) / columns, ((LONGEST - CELL_GAP) / rows - LABEL_HEIGHT - CELL_GAP) * shape)), height = Math.round(width / shape);
+    const canvas = new OffscreenCanvas(columns * (width + CELL_GAP) + CELL_GAP, rows * (height + LABEL_HEIGHT + CELL_GAP) + CELL_GAP), context = canvas.getContext("2d")!;
+    context.fillStyle = COLORS.page;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    for (const [index, { label, text, picture }] of cells.entries()) {
+        const x = CELL_GAP + (index % columns) * (width + CELL_GAP), y = CELL_GAP + Math.floor(index / columns) * (height + LABEL_HEIGHT + CELL_GAP);
+        context.fillStyle = COLORS.card;
+        context.fillRect(x, y + LABEL_HEIGHT, width, height);
+        const image = picture && await createImageBitmap(picture).catch(() => undefined);
+        signal.throwIfAborted();
+        if (image) {
+            const fit = Math.min(width / image.width, height / image.height);
+            context.drawImage(image, x + (width - image.width * fit) / 2, y + LABEL_HEIGHT + (height - image.height * fit) / 2, image.width * fit, image.height * fit);
+            image.close();
+        }
+        context.save();
+        context.beginPath();
+        context.rect(x, y, width, LABEL_HEIGHT + height);
+        context.clip();
+        context.fillStyle = COLORS.text;
+        context.font = "600 14px system-ui, sans-serif";
+        context.fillText(label, x, y + 16);
+        context.fillStyle = COLORS.dim;
+        context.font = "12px system-ui, sans-serif";
+        if (text) wrapped(context, text, width, image ? 1 : 12).forEach((line, row) => context.fillText(line, x + (image ? 0 : 12), y + (image ? 34 : LABEL_HEIGHT + 24 + row * 18)));
+        context.restore();
+    }
+    return jpegOf(canvas);
+}
+
+export async function drawBoard(graph: CanvasGraph, ids: readonly string[] | undefined, signal: AbortSignal): Promise<Drawn | undefined> {
     const wanted = ids && new Set(ids);
     const nodes = graph.nodes.filter((node) => !wanted || wanted.has(node.id) || (node.metadata?.groupId && wanted.has(node.metadata.groupId)));
     if (!nodes.length) return undefined;
@@ -111,13 +164,5 @@ export async function drawBoard(graph: CanvasGraph, ids: readonly string[] | und
         }
         context.restore();
     }
-    for (const quality of [0.85, 0.6, 0.35]) {
-        const blob = await canvas.convertToBlob({ type: "image/jpeg", quality });
-        if (blob.size > MOST_BYTES && quality > 0.35) continue;
-        const bytes = new Uint8Array(await blob.arrayBuffer());
-        let binary = "";
-        for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-        return { data: btoa(binary), width: canvas.width, height: canvas.height };
-    }
-    return undefined;
+    return jpegOf(canvas);
 }

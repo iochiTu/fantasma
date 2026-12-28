@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { canvasEditSchema, type CanvasEdit } from "@fantasmai/contracts";
 import { applyOps } from "@infinite-canvas/shared/canvas/ops/apply";
 import type { CanvasGraph, CanvasNodeData } from "@infinite-canvas/shared/canvas/schema/canvas";
-import { CommandProblem, boardEdits, boardProblems, readBoard, toRun, textHeight, undoneGraph, viewOf, waitsFor, type EditTools } from "../src/cloud/app-link/board.ts";
+import { boardEdits, boardProblems, readBoard, toRun, textHeight, undoneGraph, viewOf, waitsFor, type EditTools } from "../src/cloud/app-link/board.ts";
+import { CommandProblem } from "../src/cloud/app-link/problem.ts";
 
 const empty: CanvasGraph = { nodes: [], connections: [] };
 function tools(): EditTools {

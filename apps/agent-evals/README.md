@@ -1,7 +1,8 @@
 # Twelve requests, one assistant
 
 Says twelve everyday sentences ("Turn podcast.mp4 into three TikTok clips") to a real assistant that has Fantasmai's tools, and
-scores what is there afterwards. Run it before and after changing a tool, the guide or a skill.
+scores what is there afterwards. Run it before and after changing a tool, the guide or a skill. Numbers 13 and 14 are 4 and 11 again,
+with only the online tools and the web app open beside them, as with claude.ai.
 
 ```bash
 pnpm agents:eval                          # Codex, with the skills, about 10 minutes

@@ -187,9 +187,85 @@ test("the tools and the tab's commands are the same", async () => {
     const client = new Client({ name: "names", version: "1.0.0" });
     await client.connect(new StreamableHTTPClientTransport(new URL("http://api.test/mcp"), { fetch: async (url, init) => s.app.request(String(url), init), requestInit: { headers: { Authorization: `Bearer ${secret}` } } }) as never);
     const names = (await client.listTools()).tools.map(({ name }) => name);
-    for (const tool of APP_COMMAND_TOOLS) assert.ok(names.includes(tool), tool);
+    // The story tools speak for change_story.
+    for (const tool of APP_COMMAND_TOOLS) assert.equal(names.includes(tool), tool !== "change_story", tool);
 });
 
 async function meOf(s: ReturnType<typeof setup>) {
     return meResponseSchema.parse(await (await s.call("/v1/me")).json()).user.id;
 }
+
+test("a render the tab makes for an assistant counts for it too, for as long as a long run may take", async () => {
+    const { s, me, call, tab, key } = await agent();
+    const open = await tab(() => ({ result: { id: "short/s1", status: "started" } }));
+    assert.match((await call("run_app_project", { id: "short/s1", maxCredits: 5 })).next, /finished video/);
+    await open.close();
+    const id = open.seen[0]!.id, hold = (durationSec: number, Idempotency: string) => s.call("/v1/renders/browser", {
+        method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": Idempotency, [APP_COMMAND_HEADER]: id }, body: JSON.stringify({ durationSec, resolution: "720p", title: "Tea", target: "render", client: "web" }),
+    });
+    s.advance(5 * 60 * 60_000);
+    await s.services.appLink.sweep();
+    const first = await hold(30, "one");
+    assert.equal(first.status, 201, await first.clone().text());
+    const { rows: [held] } = await s.services.database.query("SELECT api_key_id, credits FROM credit_holds WHERE user_id = $1", [me.id]);
+    assert.deepEqual([held!.api_key_id, Number(held!.credits)], [key.id, 3]);
+    assert.equal((await hold(30, "one")).status, 200, "asked again after a lost answer, it is the same one");
+    assert.deepEqual((await (await hold(30, "two")).json() as { error: { fields: unknown } }).error.fields, { maxCredits: ["over_max_credits"] });
+    s.advance(2 * 60 * 60_000);
+    await s.services.appLink.sweep();
+    assert.equal((await hold(5, "three")).status, 422, "after six hours nothing more is charged to it");
+});
+
+const record = (version = 3) => ({
+    id: "story/st1", projectId: null, title: "Tea house", idea: "A tea house at night", format: "short", aspect: "9:16", targetSec: 60, contentLocale: "en", logline: "", step: "script",
+    style: { preset: "cinematic", refAssetIds: [] }, cast: [{ id: "c1", name: "Mia", description: "The owner", refAssetIds: ["file/face"], locked: false, takes: [] }], locations: [], spentCredits: 0, version, createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z",
+    scenes: [{ id: "s1", order: 0, title: "Night", summary: "", shots: [{ id: "h1", order: 0, description: "A door", camera: "", durationSec: 5, characterIds: ["c1"], transition: "cut", takes: [], voiceTakes: [], clipTakes: [] }] }], batches: [],
+});
+
+test("the story tools change a story of the browser, looking again when the user changed it meanwhile", async () => {
+    const { call, refused, tab } = await agent();
+    let version = 3, clash = true;
+    const answer = () => ({ result: { id: "story/st1", kind: "story", title: "Tea house", making: 0, story: record(version), credits: { keyframes: 8, voiceLines: 0, clips: 30 } } });
+    const open = await tab((command) => {
+        if (command.tool === "change_story" && clash) { clash = false; version = 7; return { problem: { issue: "story_changed", field: "id" } }; }
+        return answer();
+    });
+    try {
+        const { story, link } = await call("get_story", { id: "story/st1" });
+        assert.deepEqual([story.id, story.cast[0].refAssetIds, story.missingCredits.clips, link], ["story/st1", ["file/face"], 30, "http://localhost:3100/stories/st1"]);
+        assert.match(story.next, /run_app_project/);
+        assert.doesNotMatch(story.next, /make_story|render_story/);
+        assert.equal((await call("read_app_project", { id: "story/st1" })).story.scenes[0].shots[0].id, "h1");
+        const { shot } = await call("update_story_shot", { storyId: "story/st1", shotId: "h1", description: "A red door", keyframeAssetId: "file/door" });
+        assert.equal(shot.id, "h1");
+        const changes = open.seen.filter(({ tool }) => tool === "change_story").map(({ input }) => input as { what: string; step: string; body: Record<string, any>; shotId?: string });
+        assert.deepEqual(changes.map(({ what, body }) => [what, body.version]), [["script", 3], ["script", 7], ["shot", 7]]);
+        assert.equal(new Set(changes.map(({ step }) => step)).size, 1, "one step to undo");
+        assert.deepEqual([changes[1]!.body.scenes[0].shots[0].description, changes[2]!.shotId, changes[2]!.body.keyframeAssetId], ["A red door", "h1", "file/door"]);
+        assert.match((await refused("make_story_takes", { storyId: "story/st1", kind: "keyframe" })).hint ?? "", /run_app_project/);
+        assert.match((await refused("render_story", { storyId: "story/st1" })).hint ?? "", /run_app_project/);
+    } finally { await open.close(); }
+    const { status, link } = await call("update_story", { storyId: "story/st1", title: "New" });
+    assert.deepEqual([status, link], ["not_open", "http://localhost:3100/stories/st1"]);
+});
+
+test("Shorts and clips say what comes next, and where they are", async () => {
+    const { call, tab } = await agent();
+    const answers: Record<string, unknown>[] = [
+        { id: "short/s1", shots: [{ id: "a", problem: "Too long" }], missing: { clips: 1 } }, { id: "short/s1", shots: [{ id: "a" }], missing: { clips: 1 } }, { id: "short/s1", shots: [{ id: "a" }], missing: { clips: 0 }, videos: [{ file: "file/v" }] },
+        { id: "clips/v1", status: "listening", making: 1 }, { id: "clips/v1", clips: [], lines: ["0 [0-4] Hi"], nextFromSec: 90 }, { id: "clips/v1", clips: [{ id: "c" }] },
+    ];
+    const open = await tab(() => ({ result: answers.shift()! }));
+    try {
+        assert.match((await call("edit_short", { id: "short/s1", title: "Tea" })).next, /"problem" in a/);
+        assert.match((await call("read_app_project", { id: "short/s1" })).next, /price/);
+        const made = await call("read_app_project", { id: "short/s1" });
+        assert.match(made.next, /videos\[0\]/);
+        assert.equal(made.link, "http://localhost:3100/shorts/s1");
+        const heard = await call("create_app_project", { kind: "clips", title: "Talk", file: "file/talk" });
+        assert.match(heard.next, /writing down/);
+        assert.equal(heard.link, "http://localhost:3100/clipping/v1");
+        assert.match((await call("read_app_project", { id: "clips/v1" })).next, /fromSec 90/);
+        assert.match((await call("edit_clips", { id: "clips/v1", clips: [{ startSec: 0, endSec: 30, title: "Hi" }] })).next, /run_app_project/);
+    } finally { await open.close(); }
+});

@@ -5,11 +5,11 @@ description: Turns a long video into short vertical clips with captions, framed 
 
 # The best moments of a long video
 
-This runs on the user's computer, free, and nothing is uploaded. `get_guide` with topic `clipping` has every option.
+With the tools on the user's computer it is free, and nothing is uploaded. `get_guide` with topic `clipping` has every option.
 
-**Only online tools?** You can't open their video. Point them to **Clipping** in the Fantasmai web app: "Make my clips" does it with one button. If they paste a transcript, you can still pick the moments and write the titles and captions.
+**Only online tools?** Work in their open web app instead (guide topic `projects`). `list_app_projects` with `what: "files"`: is the video in Assets? If not, ask them to add it there, and give them the link. Then `create_app_project` with kind `clips`, `read_app_project` until all lines are read, choose the moments as below, `edit_clips` in one call, `view_app_project`, and `run_app_project`, which names the price first. A run of it: [examples/in-the-web-app.md](examples/in-the-web-app.md). Can't they open it? With a transcript they paste, you can still pick the moments and write titles and captions.
 
-## Steps
+## Steps on the computer
 
 1. `add_local_files` with the video. If the result names subtitles beside it, add those too.
 2. The words: use those subtitles, or `transcribe_media` (`accurate` for anything but clear English). Then `read_transcript` to the end. Read all of it before you choose.

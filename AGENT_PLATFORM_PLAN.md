@@ -1,7 +1,7 @@
 # Agent platform: everything in Fantasmai, run by the user's own assistant
 
-**Approved on 2026-12-27, all seven decisions as recommended. Parts 0 to 3 and the first half of part 4 (the link and the canvas) are built,
-not deployed; what they gave is under [Results](#results). Shorts, Stories and Clipping of part 4 and parts 5 to 7 are not started.**
+**Approved on 2026-12-27, all seven decisions as recommended. Parts 0 to 4 are built, not deployed; what they gave is under
+[Results](#results). Parts 5 to 7 are not started.**
 
 The goal: a person who isn't technical types one sentence into Claude, ChatGPT, Codex or Cursor, and gets a finished video, a set of
 clips, or a filled canvas. The assistant knows what Fantasmai can do, chooses the way, names the price once, does the work and
@@ -411,7 +411,19 @@ Part 4, first half (the link and the canvas), 2026-12-28:
 - An address in an answer is the one the user has open. Commands are kept in the database, so two API servers share them; that part is tested on a real Postgres too.
 - Found on the way, and older than this part: when the page reloads while a picture is being made, the canvas says it stopped, but its credits are taken (a clip is picked up again). Fixed since, in pull request 48; an assistant's items stay on its own key after a reload too.
 - Not tried yet: claude.ai and ChatGPT against the deployed app, real models, and a tab the browser put to sleep.
-- Left for the second half: Shorts, Stories and Clipping (prompts 4 and 11), `edit_short` and `edit_clips`.
+
+Part 4, second half (Shorts, Stories and Clipping), 2026-12-28:
+
+| Done when | Result |
+| --- | --- |
+| Prompts 4 and 11 work with a tab open | **Passed** once each with Codex, with only the online tools and the web app open (prompts 13 and 14 of the test): three clips of a one-minute podcast for 9 credits in 1.4 minutes, one shot of a Short replaced and the video made again for 10 credits in 0.8 minutes. One question each, no call refused, 9 of 9 quality checks. Prompts 4, 9 and 11 still pass as before. Not yet from claude.ai, which needs the deployed app |
+| Undo works for each | **Yes**, tried in a real tab for a Short, a story and clips: words, pictures, clips and looks come back. That it keeps what the user changed since is checked by tests |
+| With no tab, the user gets a link | **Yes**, for all four kinds |
+
+- A web story uses the account's story tools with its own id (`story/…`), so there is nothing new to learn; Shorts got `edit_short` and clips `edit_clips`. No tool deletes a project.
+- The podcast was already written down in those tries. An assistant can start that itself, but only the start and the refusal without a speech model were tried: the model is a download of 80 MB.
+- The tries found: a replaced shot kept its old picture as approved, Undo left the new voice under the old words, a user's own video was marked as made with AI, and a repeated request held credits for a video twice. All fixed.
+- Not tried: claude.ai and ChatGPT against the deployed app, real models, a story shot replaced by Codex in the web app (done by hand only), eight clips from an hour of talk.
 
 Still to do by hand for parts 0 to 4:
 
@@ -421,7 +433,7 @@ Still to do by hand for parts 0 to 4:
 4. Try ChatGPT Plus and Pro with the steps on the page.
 5. Publish the plugin repository, for Codex's plugin and claude.ai's marketplace. Until then the page gives Codex the plain command, and Claude the zip.
 6. Add short sample videos to the example sentences on the page.
-7. After deploying the API and the web app: turn on "Let my assistants use this browser" and say prompt 9 in claude.ai.
+7. After deploying the API and the web app: turn on "Let my assistants use this browser" and say prompts 4, 9 and 11 in claude.ai.
 
 ## Safety and cost
 

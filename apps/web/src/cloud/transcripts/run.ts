@@ -12,6 +12,7 @@ let current: (Run & { controller: AbortController }) | null = null;
 const listeners = new Set<() => void>();
 const notify = () => { for (const listener of listeners) listener(); };
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+export const runNow = (): Run | null => current;
 export const useRun = (): Run | null => useSyncExternalStore(subscribe, () => current);
 export const stopRun = () => current?.controller.abort();
 /** Resolves when nothing is being written down. */

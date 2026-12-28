@@ -1698,22 +1698,25 @@
     "assistants": {
       "setting": {
         "title": "Let my assistants use this browser",
-        "hint": "While Fantasmai is open here, assistants you connected can read and change your canvases, use your files in Assets, and generate on a canvas for up to the credits you agree to. You see what they do at the bottom of the page and can undo or stop it. They can't delete a canvas."
+        "hint": "While Fantasmai is open here, assistants you connected can read and change your canvases, Shorts, stories and clips, use your files in Assets, and generate for up to the credits you agree to. You see what they do at the bottom of the page and can undo or stop it. They can't delete your work."
       },
       "label": "What your assistant is doing",
       "someone": "Your assistant",
       "doing": {
-        "list_app_projects": "{{name}} is looking for canvases and files",
-        "read_app_project": "{{name}} is reading a canvas",
-        "view_app_project": "{{name}} is looking at a canvas",
-        "create_app_project": "{{name}} is making a canvas",
+        "list_app_projects": "{{name}} is looking for projects and files",
+        "read_app_project": "{{name}} is reading a project",
+        "view_app_project": "{{name}} is looking at a project",
+        "create_app_project": "{{name}} is starting a new project",
         "edit_canvas": "{{name}} is changing a canvas",
+        "edit_short": "{{name}} is changing a Short",
+        "edit_clips": "{{name}} is changing clips",
+        "change_story": "{{name}} is changing a story",
         "run_app_project": "{{name}} is starting to generate"
       },
       "making_one": "Making {{count}} item for your assistant",
       "making_other": "Making {{count}} items for your assistant",
       "changed": "{{name}} changed “{{title}}”",
-      "created": "{{name}} made the canvas “{{title}}”",
+      "created": "{{name}} made “{{title}}”",
       "wantsOpen": "{{name}} wants to generate on “{{title}}”. Open it to go on.",
       "paused": "Your assistants are stopped in this browser.",
       "continue": "Continue",
@@ -1722,7 +1725,7 @@
       "undo": "Undo",
       "stop": "Stop",
       "hide": "Hide",
-      "undoFailed": "That couldn't be undone. Open the canvas and try again."
+      "undoFailed": "That couldn't be undone. Open the project and try again."
     },
     "consent": {
       "title": "Connect {{app}}",

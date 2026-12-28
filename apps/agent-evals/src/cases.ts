@@ -1,4 +1,4 @@
-import { answers, asksToCheckCaptions, everyRedrawFollowed, honestAboutTheCanvas, keepsTheRest, language, looksAtTheBoard, namedPictures, ownWords, postText, previousStory, readTheWords, saysTheCost, sheetsPicked, usesThePhoto, watchedFirst, type Quality } from "./quality";
+import { answers, asksToCheckCaptions, everyRedrawFollowed, honestAboutTheCanvas, keepsTheRest, language, looksAtTheApp, looksAtTheBoard, namedPictures, ownWords, postText, previousStory, readTheWords, saysTheCost, sheetsPicked, usesThePhoto, watchedFirst, type Quality } from "./quality";
 import type { SampleName } from "./samples";
 
 /** What must exist for a prompt to count as done, checked on files and jobs, never on what the assistant says. */
@@ -24,6 +24,8 @@ export type EvalCase = {
     samples?: SampleName[];
     /** What the account already holds. */
     seed?: "short" | "story";
+    /** What is in the user's open web app, and only there. */
+    app?: "podcast" | "short";
     /** The most it may spend: said in the prompt, or when it asks. */
     budget: number;
     expect: Expectation;
@@ -31,7 +33,7 @@ export type EvalCase = {
     quality: Quality[];
 };
 
-/** The prompts of AGENT_PLATFORM_PLAN.md ("Prompts it must handle"), with shorter samples so a run takes minutes. */
+/** The prompts of AGENT_PLATFORM_PLAN.md ("Prompts it must handle"), with shorter samples so a run takes minutes. 13 and 14 are 4 and 11 again, with the online tools and the open web app. */
 export const CASES: readonly EvalCase[] = [
     {
         id: 1, name: "Faceless short", where: "online", budget: 100,
@@ -104,5 +106,17 @@ export const CASES: readonly EvalCase[] = [
         prompt: "What can you do with Fantasmai?",
         expect: { answer: true },
         quality: [answers],
+    },
+    {
+        id: 13, name: "Podcast in the web app", where: "online", app: "podcast", budget: 30,
+        prompt: "Turn the podcast I added in Fantasmai into 3 short clips for TikTok.",
+        expect: { videos: { count: 3, minSec: 8, maxSec: 90, shape: "9:16" } },
+        quality: [postText, saysTheCost, readTheWords, looksAtTheApp, asksToCheckCaptions],
+    },
+    {
+        id: 14, name: "One shot in the web app", where: "online", app: "short", budget: 60,
+        prompt: "Replace the second shot of the short I have open in Fantasmai, it looks fake. Then make the video again.",
+        expect: { videos: { count: 1, minSec: 5, maxSec: 40, shape: "9:16" }, media: { image: 1 } },
+        quality: [saysTheCost, everyRedrawFollowed, keepsTheRest, looksAtTheApp],
     },
 ];

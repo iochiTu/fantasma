@@ -18,7 +18,15 @@ export async function freePort(): Promise<number> {
     return port;
 }
 
-export type WebApp = { close(): Promise<void> };
+export type AppFile = { id: string; kind: "image" | "video" | "audio"; durationSec?: number; width?: number; height?: number; finished: boolean };
+export type WebApp = {
+    /** Puts a video in Assets as the user would, with what is said in it already written down (that model is a download of 80 MB). */
+    addVideo(video: { path: string; title: string; durationSec: number; sentences: { text: string; startSec: number; endSec: number }[] }): Promise<void>;
+    /** What is in Assets. `finished`: a whole Short or a clip, not a part of one. */
+    files(): Promise<AppFile[]>;
+    close(): Promise<void>;
+};
+const FILES = "/src/cloud/stories/files.ts", LIBRARY = "/src/cloud/stories/local-store.ts", TRANSCRIPTS = "/src/cloud/transcripts/store.ts";
 
 /**
  * The user's side of a prompt about their canvas: the real web app, open in a browser without a window, signed in as the practice
@@ -58,7 +66,22 @@ export async function openWebApp({ port, apiUrl, user }: { port: number; apiUrl:
         await page.send("Page.enable");
         await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `for (const [key, value] of Object.entries(${JSON.stringify(kept)})) localStorage.setItem(key, value);` });
         await page.send("Page.navigate", { url: `${address}/canvas` });
-        return { close };
+        return {
+            close,
+            addVideo: ({ path, title, durationSec, sentences }) => page.evaluate<void>(`(async () => {
+                const [{ saveFile }, { whenFilesLoaded }, { saveTranscript }] = await Promise.all([import("${FILES}"), import("${LIBRARY}"), import("${TRANSCRIPTS}")]);
+                await whenFilesLoaded();
+                const answer = await fetch(${JSON.stringify(`/@fs${encodeURI(path)}`)});
+                if (!answer.ok) throw new Error("The sample can't be read: " + answer.status);
+                const assetId = await saveFile(new Blob([await answer.blob()], { type: "video/mp4" }), { kind: "video", title: ${JSON.stringify(title)}, source: "Imported" }), at = new Date().toISOString();
+                await saveTranscript({ id: crypto.randomUUID(), title: ${JSON.stringify(title)}, kind: "video", assetId, durationSec: ${durationSec}, language: "en", quality: "fast", sentences: ${JSON.stringify(sentences)}, createdAt: at, updatedAt: at });
+            })()`),
+            files: () => page.evaluate<AppFile[]>(`(async () => {
+                const { whenFilesLoaded } = await import("${LIBRARY}"), { useAssetStore } = await import("/@fs${encodeURI(join(ROOT, "packages/workbench/src/stores/use-asset-store.ts"))}");
+                await whenFilesLoaded();
+                return useAssetStore.getState().assets.map(({ id, kind, data, metadata = {} }) => ({ id, kind, durationSec: metadata.durationSec, width: data.width, height: data.height, finished: kind === "video" && Boolean(metadata.transcriptId || (metadata.shortId && !metadata.shotId)) }));
+            })()`),
+        };
     } catch (error) {
         await close();
         throw error;

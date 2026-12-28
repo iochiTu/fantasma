@@ -26,7 +26,7 @@ const { values } = parseArgs({
 const agent = AGENTS[values.agent as keyof typeof AGENTS];
 if (!agent) throw new Error(`--agent is codex or claude, not "${values.agent}".`);
 const only = values.only?.split(",").map(Number), chosen = CASES.filter(({ id }) => !only || only.includes(id));
-if (!chosen.length) throw new Error("--only takes numbers from 1 to 12.");
+if (!chosen.length) throw new Error("--only takes numbers from 1 to 14.");
 if (values.speech) process.env.EVAL_SPEECH = "1";
 
 /** Answers it gets when it stops before it is done. More than one question already fails the prompt; the second shows how far it would get. */
@@ -48,7 +48,7 @@ async function runCase(test: EvalCase): Promise<Scored> {
         await mkdir(join(HERE, ".cache/speech"), { recursive: true });
         await symlink(join(HERE, ".cache/speech"), join(home, "speech"), "junction");
     }
-    const practice = await startPractice(test.seed, { tab: Boolean(test.expect.canvas) });
+    const practice = await startPractice(test.seed, { tab: Boolean(test.expect.canvas ?? test.app), app: test.app });
     try {
         if (test.samples) await putSamples(test.samples, folder);
         const settings: Settings = {
@@ -79,10 +79,11 @@ async function runCase(test: EvalCase): Promise<Scored> {
 }
 
 async function outcome(practice: Awaited<ReturnType<typeof startPractice>>, home: string): Promise<Omit<Run, "turns"> & { board?: Buffer }> {
-    const { jobs, spent, canvases, board } = await practice.outcome(), done = jobs.filter((job) => job.status === "succeeded" || job.results.length > 0);
-    const count = (kind: string) => done.filter((job) => job.kind === kind).reduce((sum, job) => sum + job.results.length, 0);
+    const { jobs, spent, canvases, board, files = [] } = await practice.outcome(), done = jobs.filter((job) => job.status === "succeeded" || job.results.length > 0);
+    // What the web app makes is only in its Assets: the server deletes its copy at once.
+    const count = (kind: string) => done.filter((job) => job.kind === kind).reduce((sum, job) => sum + job.results.length, 0) + files.filter((file) => file.kind === kind && !file.finished).length;
     return {
-        videos: [...done.filter((job) => job.kind === "render").flatMap((job): MadeVideo[] => job.results.map(({ durationSec, width, height }) => ({ durationSec, width, height }))), ...await localVideos(home)],
+        videos: [...done.filter((job) => job.kind === "render").flatMap((job): MadeVideo[] => job.results.map(({ durationSec, width, height }) => ({ durationSec, width, height }))), ...await localVideos(home), ...files.filter(({ finished }) => finished)],
         media: { image: count("image"), video: count("video"), audio: count("audio") }, spent, ...(canvases ? { canvases } : {}), ...(board ? { board } : {}),
     };
 }

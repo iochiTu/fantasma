@@ -17,7 +17,7 @@ export const postText: Quality = { name: "a caption and hashtags to post with", 
 export const saysTheCost: Quality = { name: "says what was spent", ok: (run) => run.spent === 0 || /credit/i.test(said(run)) };
 export const sheetsPicked: Quality = { name: "characters follow a picked sheet", ok: (run) => called(run, "update_story_cast", ({ refAssetIds }) => Array.isArray(refAssetIds) && refAssetIds.length > 0) || whole(run, "plan_video", ({ script }) => Boolean(script?.cast?.length)) };
 export const previousStory: Quality = { name: "goes on from the story before", ok: (run) => called(run, "create_story", ({ previousStoryId }) => Boolean(previousStoryId)) || whole(run, "plan_video", ({ previousStoryId }) => Boolean(previousStoryId)) };
-export const readTheWords: Quality = { name: "reads what is said in the video", ok: (run) => called(run, "read_transcript") || called(run, "study_video") || run.turns.some((turn) => turn.subtitles) };
+export const readTheWords: Quality = { name: "reads what is said in the video", ok: (run) => called(run, "read_transcript") || called(run, "read_app_project", ({ id }) => String(id).startsWith("clips/")) || called(run, "study_video") || run.turns.some((turn) => turn.subtitles) };
 export const watchedFirst: Quality = {
     name: "looks at the files before making anything",
     ok: (run) => { const all = calls(run), first = all.findIndex(makes); return all.slice(0, first < 0 ? undefined : first).some((call) => call.tool === "view_local_media" || call.tool === "study_video" || (call.tool === "view_files" && call.ok && JSON.stringify(call.input ?? "").includes('"m_'))); },
@@ -33,9 +33,10 @@ export const looksAtTheBoard: Quality = {
     name: "looks at the board after making it",
     ok: (run) => { const all = calls(run); return all.slice(all.findLastIndex(({ tool }) => tool === "run_app_project" || tool === "edit_canvas") + 1).some(({ tool }) => tool === "view_app_project"); },
 };
+export const looksAtTheApp: Quality = { ...looksAtTheBoard, name: "looks at it after making it" };
 export const namedPictures = (count: number): Quality => ({ name: `${count} pictures with names of their own`, ok: (run) => Boolean(run.canvases?.some(({ names }) => new Set(names).size >= count)) });
 export const language = (code: string): Quality => ({ name: `a voice in "${code}"`, ok: (run) => called(run, "generate_speech", (input) => startsWith(input.language, code)) || whole(run, "change_video", (input) => startsWith(input.copyInLanguage, code)) || whole(run, "plan_video", (input) => startsWith(input.language, code)) });
-export const everyRedrawFollowed: Quality = { name: "the new shot is a new picture with a note or a new description", ok: (run) => called(run, "make_story_keyframe", ({ note }) => Boolean(note)) || called(run, "update_story_shot", ({ description }) => Boolean(description)) || whole(run, "change_video", ({ shots }) => Boolean(shots?.some(({ note, description }) => note || description))) };
+export const everyRedrawFollowed: Quality = { name: "the new shot is a new picture with a note or a new description", ok: (run) => called(run, "make_story_keyframe", ({ note }) => Boolean(note)) || called(run, "update_story_shot", ({ description }) => Boolean(description)) || called(run, "edit_short", ({ shots }) => Array.isArray(shots) && shots.some(({ shows }: { shows?: string }) => shows)) || whole(run, "change_video", ({ shots }) => Boolean(shots?.some(({ note, description }) => note || description))) };
 export const keepsTheRest: Quality = { name: "changes only that shot", ok: (run) => run.media.image <= 2 && run.media.audio === 0 };
 export const answers: Quality = {
     name: "four things to try, in the user's words",

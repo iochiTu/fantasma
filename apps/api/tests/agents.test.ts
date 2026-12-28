@@ -305,7 +305,7 @@ test("an agent makes media over MCP with an API key", async () => {
     const tools = listing.map((tool) => tool.name).sort();
     assert.deepEqual(tools, [
         "add_music", "cancel_generation", "change_video", "create_app_project", "create_story", "delete_asset", "delete_format", "draft_short", "draft_story_script", "draft_story_shots",
-        "edit_canvas", "estimate_cost", "generate_image", "generate_speech", "generate_video", "get_account", "get_generation", "get_guide", "get_story", "get_topics", "get_video",
+        "edit_canvas", "edit_clips", "edit_short", "estimate_cost", "generate_image", "generate_speech", "generate_video", "get_account", "get_generation", "get_guide", "get_story", "get_topics", "get_video",
         "list_app_projects", "list_files", "list_formats", "list_generations", "list_models", "list_stories", "make_story_clip", "make_story_keyframe", "make_story_sheet", "make_story_takes",
         "make_story_voice_line", "plan_video", "read_app_project", "render_story", "render_story_animatic", "render_video", "run_app_project", "save_format", "save_story_script", "start_video", "stop_video", "study_upload", "update_story", "update_story_cast", "update_story_shot",
         "upload_audio", "upload_image", "upload_video", "use_story_clip", "view_app_project", "view_files",

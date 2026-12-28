@@ -10,7 +10,7 @@ import { ApiError } from "./errors";
 import { JobEvents } from "./events";
 
 /**
- * Assistants working in the user's own open web app (AGENT_PLATFORM_PLAN.md, part 4). The canvas lives only in the user's browser, so
+ * Assistants working in the user's own open web app (AGENT_PLATFORM_PLAN.md, part 4). Canvases, Shorts, the web's stories and clips live only in the user's browser, so
  * a tool that touches it is a command: a row in `app_commands` that the browser last used claims, does and answers, while the tool
  * waits. Only a session may claim or answer. Everything is in the database, so the tool and the tab may be on different servers:
  * each looks every so often, and `commands` only makes it quicker when they are on the same one.
@@ -27,6 +27,8 @@ const CLAIM_MS = 12_000;
 const ANSWER_MS = 90_000;
 const WAIT_MS = 52_000;
 const KEEP_MS = 60 * 60_000;
+/** Making a long story or many clips goes on for longer: so long may what it started still be charged to it. */
+export const RUN_KEEP_MS = 6 * 60 * 60_000;
 /** A browser not seen for this long is forgotten, so its answer becomes "turn it on" again. */
 const FORGET_MS = 60 * 24 * 60 * 60_000;
 const MOST_WAITING = 6;
@@ -179,20 +181,24 @@ export class AppLink {
 
     // ── Paying ──
 
-    /**
-     * What a tab generates for a command is charged to the assistant's key, within the key's cap and the `maxCredits` its user agreed
-     * to: the tab names the command with each request. `release` gives the credits back to the command when nothing was started.
-     */
-    async charge(userId: string, commandId: string, request: unknown): Promise<{ apiKeyId?: string; release: () => Promise<void> }> {
-        const { database, catalog, now } = this.deps;
-        await catalog.refresh();
-        const parsed = generationRequestSchema.parse(request);
-        const model = catalog.get(parsed.modelId);
+    /** The price of a generation, charged as `charge` does. */
+    async chargeGeneration(userId: string, commandId: string, request: unknown) {
+        await this.deps.catalog.refresh();
+        const parsed = generationRequestSchema.parse(request), model = this.deps.catalog.get(parsed.modelId);
         const credits = model?.enabled ? estimateCredits(model, parsed) : null;
         if (credits === null) throw new ApiError("MODEL_UNAVAILABLE");
+        return this.charge(userId, commandId, credits);
+    }
+
+    /**
+     * What a tab generates or renders for a command is charged to the assistant's key, within the key's cap and the `maxCredits` its user agreed
+     * to: the tab names the command with each request. `release` gives the credits back to the command when nothing was started.
+     */
+    async charge(userId: string, commandId: string, credits: number): Promise<{ apiKeyId?: string; release: () => Promise<void> }> {
+        const { database, now } = this.deps;
         const { rows: [row] } = await database.query(`UPDATE app_commands SET credits = credits + $3
             WHERE id = $1 AND user_id = $2 AND tool = 'run_app_project' AND status IN ('running', 'done') AND created_at > $4 AND credits + $3 <= COALESCE((input->>'maxCredits')::int, 0)
-            RETURNING api_key_id`, [commandId, userId, credits, now() - KEEP_MS]);
+            RETURNING api_key_id`, [commandId, userId, credits, now() - RUN_KEEP_MS]);
         if (!row) throw new ApiError("VALIDATION_FAILED", { maxCredits: ["over_max_credits"] });
         return {
             apiKeyId: row.api_key_id ? String(row.api_key_id) : undefined,
@@ -200,8 +206,8 @@ export class AppLink {
         };
     }
 
-    /** Removes what is over an hour old, called every minute (cleanup.ts). */
+    /** Removes what is over an hour old, or six for what may still be charged. Called every minute (cleanup.ts). */
     async sweep(): Promise<void> {
-        await this.deps.database.query("DELETE FROM app_commands WHERE created_at < $1", [this.deps.now() - KEEP_MS]);
+        await this.deps.database.query("DELETE FROM app_commands WHERE created_at < CASE WHEN tool = 'run_app_project' THEN $2::bigint ELSE $1::bigint END", [this.deps.now() - KEEP_MS, this.deps.now() - RUN_KEEP_MS]);
     }
 }

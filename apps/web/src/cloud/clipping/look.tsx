@@ -5,7 +5,7 @@ import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { CAPTION_PRESETS } from "../shorts/components/easy-studio";
 import type { ExportOptions } from "./exports";
@@ -45,10 +45,17 @@ function readLook(): Look {
 /** The looks of the Shorts studio, but always under the speaker: their face is in the middle. */
 export const styleOf = (preset: Look["preset"]): CaptionStyle | null => { const entry = CAPTION_PRESETS[preset]; return entry.enabled ? { ...entry.style, position: "bottom" } : null; };
 
-export function useLook(): [Look, (change: Partial<Look>) => void] {
-    const [look, setLook] = useState(readLook);
-    return [look, (change) => { remember(change); setLook((before) => ({ ...before, ...change })); }];
+/** The page's look and an assistant's changes of it (app-link/clips.ts) are the same one. */
+let look: Look | undefined;
+const looking = new Set<() => void>();
+export const lookNow = () => (look ??= readLook());
+export function changeLook(change: Partial<Look>) {
+    remember(change);
+    look = { ...lookNow(), ...change };
+    for (const listener of looking) listener();
 }
+export const useLook = (): [Look, (change: Partial<Look>) => void] =>
+    [useSyncExternalStore((listener) => { looking.add(listener); return () => { looking.delete(listener); }; }, lookNow), changeLook];
 export function useWish(): [Wish, (wish: Wish) => void] {
     const [wish, setWish] = useState<Wish>(() => ({ by: known(FIND_BY, saved().by, "speech"), pictures: saved().pictures === true, count: known(COUNTS, saved().count, 5), length: known(LENGTHS, saved().length, "medium"), focus: "" }));
     return [wish, (next) => { remember({ by: next.by, pictures: next.pictures, count: next.count, length: next.length }); setWish(next); }];

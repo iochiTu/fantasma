@@ -22,6 +22,7 @@ import { callScriptsReady } from "@workbench/stores/use-call-script-store";
 import { channelWrites, resolveModelRequestConfig, useConfigStore } from "@workbench/stores/use-config-store";
 import { CloudApiError, cloudJson } from "../api";
 import { refreshActiveJobs } from "../active-jobs";
+import { payingHeaders } from "../app-link/commands";
 import { catalogEntries, catalogEntry } from "../channels";
 import { refreshCredits } from "../credits";
 import { isOwnKeyMode } from "../mode";
@@ -82,9 +83,9 @@ function imageModel(modelId: string | undefined): ModelCatalogEntry {
     return model;
 }
 
-async function submit(request: GenerationRequestInput): Promise<GenerationJob> {
+async function submit(request: GenerationRequestInput, signal: AbortSignal | undefined): Promise<GenerationJob> {
     const { job } = await cloudJson("/v1/generations", generationJobResponseSchema, {
-        method: "POST", body: JSON.stringify({ ...request, keep: false }), headers: { "Content-Type": "application/json" },
+        method: "POST", body: JSON.stringify({ ...request, keep: false }), headers: { "Content-Type": "application/json", ...payingHeaders(signal) },
     });
     return job;
 }
@@ -232,11 +233,12 @@ export async function generateSheet(storyId: string, input: unknown): Promise<Ta
         kind: "image", modelId: model.id, prompt, referenceAssetIds: refs.map((id) => uploaded.get(id)!),
         // A character's three views sit side by side; a place is framed like the story.
         aspectRatio: storyAspectFor(model, request.target === "character" ? "16:9" : story.aspect), count: 1,
-    });
+    }, undefined);
     return record(storyId, job, { target: request.target, targetId: item.id, kind: "image", modelId: model.id, prompt });
 }
 
-export async function generateKeyframe(storyId: string, shotId: string, input: unknown): Promise<TakeStart> {
+/** `payer`: a signal that names who pays (app-link/commands.ts), for an assistant's work. It stops nothing. */
+export async function generateKeyframe(storyId: string, shotId: string, input: unknown, payer?: AbortSignal): Promise<TakeStart> {
     const request = storyKeyframeRequestSchema.parse(input);
     const story = await current(storyId);
     const { scene, shot } = shotIn(story, shotId);
@@ -266,11 +268,11 @@ export async function generateKeyframe(storyId: string, shotId: string, input: u
     const prompt = keyframePrompt(story, scene, shot, { note: request.note, withRefs: refs.length > 0 });
     const job = await submit({
         kind: "image", modelId: model.id, prompt, referenceAssetIds: refs.map((id) => uploaded.get(id)!), aspectRatio: storyAspectFor(model, story.aspect), count: 1,
-    });
+    }, payer);
     return record(storyId, job, { target: "shot", targetId: shot.id, kind: "image", modelId: model.id, prompt });
 }
 
-export async function generateVoiceLine(storyId: string, shotId: string, modelId?: string): Promise<TakeStart> {
+export async function generateVoiceLine(storyId: string, shotId: string, modelId?: string, payer?: AbortSignal): Promise<TakeStart> {
     const story = await current(storyId);
     const { shot } = shotIn(story, shotId);
     const text = shotVoiceLine(shot);
@@ -297,11 +299,11 @@ export async function generateVoiceLine(storyId: string, shotId: string, modelId
     }
     const model = catalogEntry(storySpeechModel([...catalogEntries()])?.id ?? "");
     if (!model?.enabled || !model.capabilities.includes("text_to_speech")) throw refused("MODEL_UNAVAILABLE");
-    const job = await submit({ kind: "audio", modelId: model.id, text, voice, language: story.contentLocale });
+    const job = await submit({ kind: "audio", modelId: model.id, text, voice, language: story.contentLocale }, payer);
     return record(storyId, job, { target: "voice", targetId: shot.id, kind: "audio", modelId: model.id, prompt: text, voice });
 }
 
-export async function generateClip(storyId: string, shotId: string, input: unknown): Promise<TakeStart> {
+export async function generateClip(storyId: string, shotId: string, input: unknown, payer?: AbortSignal): Promise<TakeStart> {
     const request = storyClipRequestSchema.parse(input);
     let story = await current(storyId);
     let { scene, shot } = shotIn(story, shotId);
@@ -349,7 +351,7 @@ export async function generateClip(storyId: string, shotId: string, input: unkno
     const job = await submit({
         kind: "video", modelId: model.id, prompt, firstFrameAssetId: uploaded.get(firstFrame)!, aspectRatio: storyAspectFor(model, story.aspect),
         durationSec: shotClipSeconds(model, shot), resolution: storyClipResolution(model), generateAudio: false,
-    });
+    }, payer);
     return record(storyId, job, { target: "clip", targetId: shot.id, kind: "video", modelId: model.id, prompt, firstFrame });
 }
 
@@ -465,7 +467,7 @@ async function cancelBrowserRenderHold(holdId: string): Promise<void> {
 
 const renderLockName = (takeId: string) => `fantasmai-browser-render:${takeId}`;
 
-async function startBrowserRender(storyId: string, target: "animatic" | "render", resolution: "720p" | "1080p"): Promise<TakeStart> {
+async function startBrowserRender(storyId: string, target: "animatic" | "render", resolution: "720p" | "1080p", payer?: AbortSignal): Promise<TakeStart> {
     const renderKey = `${storyId}:${target}`;
     if (activeRenders.has(renderKey)) throw refused("VALIDATION_FAILED");
 
@@ -486,7 +488,7 @@ async function startBrowserRender(storyId: string, target: "animatic" | "render"
         : (await cloudJson("/v1/renders/browser", browserRenderStartResponseSchema, {
             method: "POST",
             body: JSON.stringify({ durationSec: plan.durationSec, resolution: request.resolution, title: request.title, target, client: "web" }),
-            headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+            headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID(), ...payingHeaders(payer) },
         })).render;
     if (held) void refreshCredits();
 
@@ -598,7 +600,9 @@ async function startBrowserRender(storyId: string, target: "animatic" | "render"
 }
 
 export const renderAnimatic = (storyId: string, input: unknown) => startBrowserRender(storyId, "animatic", storyAnimaticRequestSchema.parse(input).resolution);
-export const renderStory = (storyId: string, input: unknown) => startBrowserRender(storyId, "render", storyRenderRequestSchema.parse(input).resolution);
+export const renderStory = (storyId: string, input: unknown, payer?: AbortSignal) => startBrowserRender(storyId, "render", storyRenderRequestSchema.parse(input).resolution, payer);
+/** Stops a render of this story made in this tab. */
+export const stopRender = (storyId: string) => activeRenders.get(`${storyId}:render`)?.cancel();
 
 // ── Following takes until their files are here ──────────────────────────────
 

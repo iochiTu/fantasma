@@ -1180,6 +1180,11 @@ export class Store {
         return row ? toJob(row) : undefined;
     }
 
+    /** Whether this key already holds credits for a render made on a device, or did. */
+    async renderHeldFor(userId: string, key: string): Promise<boolean> {
+        return Boolean(await this.one(this.db, "SELECT 1 FROM credit_holds WHERE user_id = $1 AND idempotency_key = $2 UNION ALL SELECT 1 FROM jobs WHERE user_id = $1 AND idempotency_key = $2 LIMIT 1", userId, key));
+    }
+
     async getJob(jobId: string, userId?: string): Promise<JobRow | undefined> {
         const row = userId
             ? await this.one(this.db, "SELECT * FROM jobs WHERE id = $1 AND user_id = $2", jobId, userId)

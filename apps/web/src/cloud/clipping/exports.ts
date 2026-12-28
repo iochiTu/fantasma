@@ -4,6 +4,7 @@ import { CLIP_CAPTION_BOTTOM, clipCaptions, clipName, framingCovers, keptParts, 
 import { t } from "@workbench/lib/i18n";
 import { useSyncExternalStore } from "react";
 import { cloudJson } from "../api";
+import { payAlso, payingHeaders } from "../app-link/commands";
 import { refreshCredits } from "../credits";
 import { cancelBrowserHold, finishBrowserHold, isShortsOwnKey } from "../shorts/pipeline";
 import { readFile, saveFile } from "../stories/files";
@@ -35,6 +36,7 @@ let current: (ExportRun & { controller: AbortController }) | null = null;
 const listeners = new Set<() => void>();
 const set = (next: typeof current) => { current = next; for (const listener of listeners) listener(); };
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+export const exportNow = (): ExportRun | null => current;
 export const useExportRun = (): ExportRun | null => useSyncExternalStore(subscribe, () => current);
 /** Resolves when no clips are being made. */
 export const exportIdle = (signal: AbortSignal) => idle(subscribe, () => !current, signal);
@@ -67,6 +69,7 @@ export async function sourceFile({ id, assetId }: Transcript, signal: AbortSigna
 export async function exportClips(transcript: Transcript, clips: readonly Clip[], options: ExportOptions, onMade: (clipId: string) => void, stop?: AbortSignal): Promise<number> {
     if (current) throw new Error("[clipping] an export is already running");
     const controller = new AbortController(), { signal } = controller;
+    payAlso(stop, signal);
     let done = 0;
     set({ transcriptId: transcript.id, clipId: clips[0]!.id, done, total: clips.length, progress: 0, controller });
     const stopToo = () => controller.abort();
@@ -135,7 +138,7 @@ async function exportClip(transcript: Transcript, clip: Clip, file: Blob, option
     let holdId: string | undefined;
     if (!isShortsOwnKey()) {
         const { render } = await cloudJson("/v1/renders/browser", browserRenderStartResponseSchema, {
-            method: "POST", signal, headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+            method: "POST", signal, headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID(), ...payingHeaders(signal) },
             body: JSON.stringify({ durationSec, resolution: options.resolution, title, target: "render", client: "web" }),
         });
         holdId = render.id;

@@ -1698,23 +1698,26 @@
     "assistants": {
       "setting": {
         "title": "Permitir que mis asistentes usen este navegador",
-        "hint": "Mientras Fantasmai esté abierto aquí, los asistentes que conectaste pueden leer y cambiar tus lienzos, usar tus archivos de Recursos y generar en un lienzo hasta los créditos que aceptes. Ves lo que hacen en la parte inferior de la página y puedes deshacerlo o detenerlo. No pueden eliminar un lienzo."
+        "hint": "Mientras Fantasmai esté abierto aquí, los asistentes que conectaste pueden leer y cambiar tus lienzos, cortos, historias y clips, usar tus archivos de Recursos y generar hasta los créditos que aceptes. Ves lo que hacen en la parte inferior de la página y puedes deshacerlo o detenerlo. No pueden eliminar tu trabajo."
       },
       "label": "Lo que hace tu asistente",
       "someone": "Tu asistente",
       "doing": {
-        "list_app_projects": "{{name}} está buscando lienzos y archivos",
-        "read_app_project": "{{name}} está leyendo un lienzo",
-        "view_app_project": "{{name}} está mirando un lienzo",
-        "create_app_project": "{{name}} está creando un lienzo",
+        "list_app_projects": "{{name}} está buscando proyectos y archivos",
+        "read_app_project": "{{name}} está leyendo un proyecto",
+        "view_app_project": "{{name}} está mirando un proyecto",
+        "create_app_project": "{{name}} está empezando un proyecto nuevo",
         "edit_canvas": "{{name}} está cambiando un lienzo",
+        "edit_short": "{{name}} está cambiando un corto",
+        "edit_clips": "{{name}} está cambiando clips",
+        "change_story": "{{name}} está cambiando una historia",
         "run_app_project": "{{name}} está empezando a generar"
       },
       "making_one": "Creando {{count}} elemento para tu asistente",
       "making_many": "Creando {{count}} elementos para tu asistente",
       "making_other": "Creando {{count}} elementos para tu asistente",
       "changed": "{{name}} cambió «{{title}}»",
-      "created": "{{name}} creó el lienzo «{{title}}»",
+      "created": "{{name}} creó «{{title}}»",
       "wantsOpen": "{{name}} quiere generar en «{{title}}». Ábrelo para continuar.",
       "paused": "Tus asistentes están detenidos en este navegador.",
       "continue": "Continuar",
@@ -1723,7 +1726,7 @@
       "undo": "Deshacer",
       "stop": "Detener",
       "hide": "Ocultar",
-      "undoFailed": "No se pudo deshacer. Abre el lienzo e inténtalo de nuevo."
+      "undoFailed": "No se pudo deshacer. Abre el proyecto e inténtalo de nuevo."
     },
     "consent": {
       "title": "Conectar {{app}}",

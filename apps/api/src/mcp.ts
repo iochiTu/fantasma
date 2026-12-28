@@ -38,7 +38,7 @@ Which way:
 - The next episode of a story: plan_video with previousStoryId (list_stories finds it).
 - One picture, clip or voiceover: generate_image, generate_video, generate_speech.
 - Files the user already has or made before, only to be joined: list_files, then render_video.
-- A mood board, variations side by side, or anything on the user's canvas in the web app: create_app_project or list_app_projects, edit_canvas, run_app_project.
+- What the user has in the web app (a canvas or mood board, a Short, a story, a long video to cut into clips): list_app_projects or create_app_project, then edit_canvas, edit_short, edit_clips or the story tools, then run_app_project.
 - Working on a video part by part with the user (every picture chosen, a story over 5 minutes): create_story, save_story_script, make_story_takes, render_story. get_story says what to do next. Every video from plan_video is such a story too.
 - Ideas and trends: get_topics. Recipes and examples: get_guide.
 

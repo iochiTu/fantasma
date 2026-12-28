@@ -80,21 +80,28 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 做系列时，下一集用 `previousStoryId` 指向上一集来创建，这样会沿用同样的角色、地点、画面比例和风格。这些故事保存在你的账号里：
 手机应用可以打开它们，网页版的 <UI k="cloud.stories.title" /> 页面也可以把它们导入进来继续编辑。
 
-## 在你的画布上 [#on-your-canvas]
+## 在你打开的网页版里 [#on-your-canvas]
 
-说一句*在我的画布上给茶馆做一个情绪板，狐狸老板要五个版本*，然后看着画布一点点填满。
+助手也能当着你的面，处理你在网页版里的内容：
+
+| 位置 | 你可以这样说 |
+| --- | --- |
+| <UI k="nav.canvas" plain /> | *在我的画布上给茶馆做一个情绪板，狐狸老板要五个版本* |
+| <UI k="cloud.shorts.title" plain /> | *把第二个镜头换掉，看着很假* |
+| <UI k="cloud.stories.title" plain /> | *让最后一场戏更安静一些，再配上音乐* |
+| <UI k="cloud.clipping.title" plain /> | *把我添加的播客剪成 8 个切片*（先把视频添加到<UI k="composer.myAssets" plain />） |
 
 1. 在 <UI k="cloud.agents.title" /> 中打开 <UI k="cloud.assistants.setting.title" />。默认是关闭的，而且只对这个浏览器生效。
 2. 让 Fantasmai 在一个标签页里开着。没有打开时，助手会给你一个链接。
-3. 说出你的要求。助手会放好文字、图片和待生成图片的位置，告诉你一次生成的价格，然后直接在画布上生成。
+3. 说出你的要求。写作和排列是免费的；生成图片、配音和视频前，助手会告诉你一次价格，然后在你的浏览器里制作。完成之前请保持标签页打开。
 
 页面底部的工具条会显示助手在做什么：
 
 - <UI k="cloud.assistants.undo" />：撤销它的上一次改动，不管涉及多少个节点。已经生成的图片仍保留在<UI k="composer.myAssets" plain />中。
 - <UI k="cloud.assistants.stop" />：停止它的工作和正在生成的内容。在你点击 <UI k="cloud.assistants.continue" /> 之前，助手无法继续。
-- <UI k="cloud.assistants.open" />：当你在别的页面忙着、而它需要用到画布时出现。它不会把你从手头的工作中带走。
+- <UI k="cloud.assistants.open" />：当你在别的页面忙着、而它需要打开某块画布时出现。它不会把你从手头的工作中带走。
 
-助手只能看到你的画布和<UI k="composer.myAssets" plain />里的文件，只有你能删除画布。它生成的内容会计入它的积分上限。
+助手只能看到你的画布、短视频、故事、切片和<UI k="composer.myAssets" plain />里的文件，也只有你能删除它们。长视频会留在你的浏览器里：助手得到的是其中说的话和切片的小图。它生成的内容会计入它的积分上限。
 
 ## 在哪里渲染 [#where-renders-happen]
 

@@ -1,3 +1,4 @@
+import { appProjectPath } from "@fantasmai/contracts";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Bot, Loader2, Pause, X } from "lucide-react";
 import { useState } from "react";
@@ -19,8 +20,8 @@ function AssistantBar() {
         : wantsOpen ? t("cloud.assistants.wantsOpen", { name: nameOf(wantsOpen.from), title: wantsOpen.title })
             : doing ? t(`cloud.assistants.doing.${doing.tool}`, { name: nameOf(doing.from) })
                 : making ? t("cloud.assistants.making", { count: making })
-                    : t(change!.graphs ? "cloud.assistants.changed" : "cloud.assistants.created", { name: nameOf(change!.from), title: change!.title });
-    const open = (projectId: string) => void import("./work").then(({ openCanvas }) => openCanvas(projectId));
+                    : t(change!.created ? "cloud.assistants.created" : "cloud.assistants.changed", { name: nameOf(change!.from), title: change!.title });
+    const open = (projectId: string) => void import("./work").then(async ({ openProject }) => { await openProject(projectId); setActivity({}); });
     const undo = async () => {
         setUndoing(true);
         try { await (await import("./work")).undoLast(); } catch (error) {
@@ -39,7 +40,7 @@ function AssistantBar() {
                 <Button type="button" size="sm" variant="ghost" onClick={() => setAppLink(false)}>{t("cloud.assistants.turnOff")}</Button>
             </> : <>
                 {wantsOpen ? <Button type="button" size="sm" onClick={() => open(wantsOpen.projectId)}>{t("cloud.assistants.open")}</Button>
-                    : !working && change && !location.pathname.endsWith(`/canvas/${change.projectId}`) ? <Button type="button" size="sm" variant="outline" onClick={() => open(change.projectId)}>{t("cloud.assistants.open")}</Button> : null}
+                    : !working && change && location.pathname !== appProjectPath(change.projectId) ? <Button type="button" size="sm" variant="outline" onClick={() => open(change.projectId)}>{t("cloud.assistants.open")}</Button> : null}
                 {change && !doing ? <Button type="button" size="sm" variant="outline" disabled={undoing} onClick={() => void undo()}>{t("cloud.assistants.undo")}</Button> : null}
                 {working ? <Button type="button" size="sm" variant="destructive" onClick={() => setAppLinkPaused(true)}>{t("cloud.assistants.stop")}</Button>
                     : <Button type="button" size="icon-sm" variant="ghost" aria-label={t("cloud.assistants.hide")} title={t("cloud.assistants.hide")} onClick={() => setActivity({ change: undefined })}><X aria-hidden /></Button>}

@@ -8,7 +8,7 @@ import { CAPTION_ANIMATIONS, CAPTION_LOOKS, RENDER_LIMITS, RENDER_SECONDS_PER_CR
  * MCP server's and the local agent's `get_guide` tool, and `GET /v1/agent-guide` for custom GPTs and scripts. English,
  * like the tool descriptions. Tests check that it names every tool, so a new tool needs a line here.
  */
-export const AGENT_GUIDE_TOPICS = ["overview", "examples", "video", "shorts", "stories", "remake", "recipes", "canvas", "captions", "local", "clipping", "code", "app", "limits"] as const;
+export const AGENT_GUIDE_TOPICS = ["overview", "examples", "video", "shorts", "stories", "remake", "recipes", "canvas", "projects", "captions", "local", "clipping", "code", "app", "limits"] as const;
 export type AgentGuideTopic = (typeof AGENT_GUIDE_TOPICS)[number];
 
 /** `hosted`: only the cloud tools. `local`: the agent on the user's computer, without an account. `both`: that agent with an API key. */
@@ -36,7 +36,7 @@ ${mode === "hosted" ? "- One like another video (topic \"remake\"): study_upload
 - Read: list_stories, get_story (with what to do next), list_files, view_files (see pictures and stills of videos), list_generations.
 - Files: upload_image, upload_audio, upload_video (public links; images and audio also as base64), add_music (free music and sound effects), delete_asset.
 - Jobs: get_generation (wait for a job or batch), cancel_generation.
-- The canvas in the user's open web app (topic "canvas"): list_app_projects, read_app_project, view_app_project (see it), create_app_project, edit_canvas (texts, pictures, generators, layout), run_app_project (makes what the generators ask for).`;
+- What the user has open in their web app: list_app_projects, read_app_project, view_app_project (see it), create_app_project, run_app_project (makes what is missing, names the price first). Canvases (topic "canvas"): edit_canvas. Shorts, stories and clips of long videos there (topic "projects"): edit_short, edit_clips, and the story tools with a story/… id.`;
 
 const LOCAL_TOOLS = (mode: AgentGuideMode) => `## Local tools (run on the user's own computer; no account, no credits, nothing uploaded)
 ${mode === "local" ? "- A whole video at once: plan_video (you write the shots: their files, free videos found by a few words, pages you write), start_video, get_video, change_video, stop_video.\n" : ""}\
@@ -54,7 +54,7 @@ ${mode === "local" ? "- A whole video at once: plan_video (you write the shots: 
 - list_local_media, view_local_media (look at frames of a video or an image), remove_local_media.
 - render_local_video: trim and join everything into one MP4 with see-through graphics on top, captions, voiceovers and music, using this computer's Chrome or Edge.
 - get_local_job (follow a download, render or transcript), cancel_local_job.
-- open_app: open the web app, one of its pages or a canvas in the user's browser.`;
+- open_app: open the web app, one of its pages or a project in the user's browser.`;
 
 const BRIDGE_TOOLS = `## Between the cloud and this computer (need an API key)
 - save_to_computer: bring a generated image, clip or voiceover here.
@@ -75,7 +75,7 @@ ${mode === "hosted" ? `- You are connected to the hosted server, which can't see
 - Write scripts, hooks and captions yourself; it is free, and you know what the user wants.
 - ${mode === "local" ? `A new video from start to finish: plan_video (topic "video"). An exact edit of their footage: render_local_video (topic "local").` : `Any new video up to ${RENDER_LIMITS.maxDurationSec / 60} minutes (a short, an ad, an explainer, a drama, the next episode, one like another): plan_video, topic "video". It needs three or four calls, goes on when the chat closes and can't pass the agreed price.`}
 ${mode === "local" ? "" : `- Part by part instead (topics "shorts" and "stories") when the user wants to choose every picture or clip themself, or to work on one part of a story they have.
-- "Make one like this": topic "remake". Boards and many variations: topic "canvas". What people ask for and what to do then: topic "examples".
+- "Make one like this": topic "remake". Boards and many variations: topic "canvas". A Short, story or long video the user has in the web app: topic "projects". What people ask for and what to do then: topic "examples".
 `}
 ## Working well with the user
 - One sentence from them is enough. Choose what they didn't say (their language, 9:16, about 30 seconds, a look that fits) and tell them in one line what you chose. Ask only when you can't start without the answer.
@@ -90,13 +90,13 @@ ${[
         mode === "local" ? "" : `- "Make a 30-second video about why flamingos are pink. At most 100 credits": plan_video with your script of six shots, kind "explainer" and maxCredits 100, then start_video at once, then get_video until it is done.`,
         mode === "local" ? "" : `- "A one-minute drama about a taxi driver who recognises her passenger": plan_video, kind "drama", 10-12 shots, two people in cast, one line per shot. Show the script in a few lines with its price and a cheaper version, then start_video.`,
         mode === "local" ? "" : `- "Now part two": list_stories, get_story to read how it ended, plan_video with previousStoryId and only scenes in the script: the cast, places and look are there.`,
-        mode === "hosted" ? `- "Find the best moments of this talk": you can't open files on their computer. Say so, and point to Clipping in the web app ("Make my clips"), or pick the moments from a transcript they paste.` : `- "Find the best moments of this talk": topic "clipping". transcribe_media, read all of it, choose the moments, make_clips.`,
+        mode === "hosted" ? `- "Find the best moments of this talk": topic "projects". You can't open files on their computer, so they add the video to Assets in the web app; then create_app_project with kind "clips", read all of it, edit_clips, run_app_project.` : `- "Find the best moments of this talk": topic "clipping". transcribe_media, read all of it, choose the moments, make_clips.`,
         `- "I like this video. Make one like it about my workshop": topic "remake". Its structure, never its words or pictures.`,
         mode === "local" ? `- "An ad for my toy trains, from these photos": add_local_files, look at them, then plan_video with the photos as shots, captions, and the price at the end.` : `- "An ad for my toy trains, from these photos": ${mode === "both" ? "add_local_files and look at them" : "upload_image for each (a public link)"}, then plan_video, kind "ad", with the train in cast and its best photo in refAssetIds, and a real photo as pictureAssetId of the shot with the price. Facts, price and address come from the user, and are said and captioned, never drawn by an image model.`,
         mode === "hosted" ? `- "Make something nice out of my birthday videos": needs their files, so the local agent, or "Add my video" in Shorts in the web app.` : `- "Make something nice out of my birthday videos": topic "local". Look at every file, start with the strongest picture, 2-4 s a shot, add_local_music, render_local_video.`,
         `- "A mood board for a tea house, on my canvas": topic "canvas".`,
         mode === "local" ? "" : `- "The same video in Portuguese": get_video without an id finds it; change_video with copyInLanguage "pt" and every shot's line translated, then start_video. The pictures are used again, so only the voices cost. Not made with plan_video: topic "recipes" (dubbing).`,
-        mode === "local" ? "" : `- "Her face looks wrong in the last shot": get_video without an id finds it; change_video with that shot and a note on what to change, then start_video. Only that shot is made again. In a story it doesn't list: list_stories, get_story, make_story_keyframe with a note, make_story_clip if it had a clip, render again.`,
+        mode === "local" ? "" : `- "Her face looks wrong in the last shot": get_video without an id finds it; change_video with that shot and a note on what to change, then start_video. Only that shot is made again. In a story it doesn't list: list_stories, get_story, make_story_keyframe with a note, make_story_clip if it had a clip, render again. In neither: list_app_projects, topic "projects".`,
         `- "What can you do?": spend nothing. Name five things they could say, in their words, not the tools' names${mode === "local" ? "" : ", and what their credits are enough for (get_account)"}. End with "What shall we start with?".`,
     ].filter(Boolean).join("\n")}
 Then ${agentHandOver(mode)}`,
@@ -154,6 +154,26 @@ ${mode === "local" ? `The canvas is in the user's web app, and only an API key l
 - The user pressed Stop, or is working there themself: don't try again by yourself, ask.
 - No canvas wanted, only pictures: generate_image, one first, the others with it in referenceAssetIds, as a numbered list with one line each.`}`,
 
+    projects: (mode) => `# Shorts, stories and clips in the user's web app
+${mode === "local" ? `They live in the user's browser, and only an API key lets you work on them there. Without one, open_app opens the page and the user works on it; for a long video, make_clips does the same here on the computer (topic "clipping").` : `What the user makes in the web app stays in their browser. You work on it there, in front of them: the app has to be open, with "Let my assistants use this browser" on (account menu, Agents & API). "not_open" comes with a link and what the user has to do${mode === "both" ? "; open_app opens it for them" : ""}. For a new video nobody needs to open anything for, plan_video is better (topic "video").
+Always the same way: list_app_projects finds it, read_app_project (what is there), view_app_project (what it looks like), change it, run_app_project (without maxCredits it only names the price), read_app_project with waitSeconds until making is 0, view_app_project again. Every change is one step the user can undo. Finished files are in Assets.
+
+"That shot looks wrong, do it again"
+1. Which video? get_video without an id lists yours; list_app_projects those of the web app. "It" is usually the newest, or the one that is open.
+2. view_app_project: say to yourself what is wrong (skin like plastic, six fingers, an impossible light).
+3. Change what is seen, not only the word "realistic". Short: edit_short { "id": "short/…", "shots": [{ "id": "…", "shows": "…" }] }. Story: update_story_shot with storyId "story/…". Say the light, the lens, what the person does, one small flaw. What is said stays.
+4. run_app_project { "id": "…", "ids": ["the shot's id"], "maxCredits": … }: only that shot is made again, and the video is joined again. Then look at the new shot and at ids ["video"].
+
+A Short: edit_short writes title, shots (shows, says, seconds, picture "still" or "clip", file for the user's own), voice, captions, music, look and people. "missing" says what is still to be made, "problem" what is wrong with a shot.
+A story: get_story, save_story_script, update_story, update_story_cast and update_story_shot take its story/… id, and run_app_project makes everything. The other story tools are for stories of the account.
+
+"Make clips from my long video"
+1. list_app_projects with what "files": is the video in Assets? If not, ask the user to add it there (you can't open files on their computer${mode === "both" ? "; you can with add_local_files, and then make_clips is free: topic \"clipping\"" : ""}). list_app_projects may also show that it was already written down.
+2. create_app_project { "kind": "clips", "title": "…", "file": "file/…" }. The browser writes down what is said, free: read_app_project with waitSeconds until the lines are there. Read all of them (nextFromSec) before you choose.
+3. edit_clips adds them all in one call, strongest first: { "id": "clips/…", "clips": [{ "startSec": 61.2, "endSec": 98.7, "title": "Why I stopped planning", "why": "…" }] }. One whole thought of 20-60 s, a strong first line, no greetings or sponsors, never cut so that somebody seems to say something they didn't. Fewer good ones than asked for? Say so. Correct misheard names with corrections. The frame follows the speaker by itself.
+4. view_app_project: is the speaker in the picture, does the title cover a face, is anything misheard?
+5. run_app_project names the price (1 credit per started ${RENDER_SECONDS_PER_CREDIT} s of clip), then makes them one after another. The tab must stay open. Give the user a title, a post caption and 4-6 hashtags for each.`}`,
+
     local: (mode) => mode === "hosted" ? `# Working on the user's computer
 The hosted server you are connected to has no local tools. The local agent does: it is a small program (one file, needs Node.js 22+ and Chrome or Edge) that Claude Code, Codex, Claude Desktop and Cursor start on the user's computer. Setup is in the Fantasmai web app: account menu, Agents & API, "On this computer". ChatGPT and claude.ai in a browser can't start local programs.` : `# Working on the user's computer
 1. Get the material.
@@ -172,8 +192,9 @@ Example: a 30 s real clip, then two AI clips
     { "media": "m_ai2", "voice": "m_line2", "sound": false, "caption": "Would you try it?" } ] }`,
 
     clipping: (mode) => mode === "hosted" ? `# Long video to short clips
-The hosted server you are connected to can't do this: the video stays on the user's computer. Two ways:
-- In the Fantasmai web app, "Clipping" does it with one button, "Make my clips": it writes down what is said, finds the best moments and makes vertical clips with captions and a hook title. The user can also choose the moments, find them by laughter, cheering and action instead of what is said, show an AI video or a picture over a line, and it writes the text to post with each clip. You can't post for them: they do it themselves, from that text or, where it is set up, straight to their TikTok or YouTube account.
+The video stays on the user's computer. Three ways:
+- You choose the moments, in the user's open web app: topic "projects".
+- In the web app, "Clipping" does it with one button, "Make my clips": it writes down what is said, finds the best moments and makes vertical clips with captions and a hook title. The user can also choose the moments, find them by laughter, cheering and action instead of what is said, show an AI video or a picture over a line, and it writes the text to post with each clip. You can't post for them: they do it themselves, from that text or, where it is set up, straight to their TikTok or YouTube account.
 - With the local agent (web app, account menu, Agents & API, "On this computer"), Claude Code, Codex, Claude Desktop or Cursor does all of it with make_clips, free.
 If the user gives you a transcript, you can still pick the moments and write the titles and post captions.` : `# Long video to short clips
 For a talk, podcast, interview, stream or lesson, or for a game, a match or a vlog (step 3). All on this computer, free.
@@ -303,9 +324,9 @@ ${mode === "hosted" ? "" : `- subtitles: a .srt or .vtt file added with add_loca
 - watermark: the creator's @handle in the top-left corner.`,
 
     app: (mode) => `# What the user can do in the Fantasmai app
-Everything they make there can also be made with your tools${mode === "hosted" ? ", except Clipping and Transcripts, which work with files on their computer and need the local agent" : mode === "local" ? "; the AI parts need an API key" : ""}. ${mode === "local" ? "You can open these screens (open_app) but not change them" : `You can work on the canvas there (topic "canvas")${mode === "both" ? " and open any of these screens (open_app)" : ""}; the others are the user's to use`}, so tell them where to go.
+Everything they make there can also be made with your tools${mode === "hosted" ? ", as long as files on their computer are added to Assets first" : mode === "local" ? "; the AI parts need an API key" : ""}. ${mode === "local" ? "You can open these screens (open_app) but not change them" : `You can work on canvases (topic "canvas"), and on Shorts, stories and Clipping there (topic "projects")${mode === "both" ? ", and open any of these screens (open_app)" : ""}; the others are the user's to use`}, so tell them where to go.
 - Home and Shorts Studio: Easy Mode (Idea & Style, Story & Cast, Preview & Export) or Pro Studio (script, storyboard, timeline). AI or handwritten scripts, templates, caption styles, built-in music and sound effects, "Add my video" for their own footage with "Keep original sound", three alternative hooks, lip-sync for speaking shots, and series episodes. Exports are made in their browser.
-- Stories: script, cast and look, storyboard, voice lines, clips, and a timeline with trims, transitions and music. "From your phone and assistants" brings in stories kept in the account, including the ones you made; the web app's own stories stay in that browser, so you can't see those.
+- Stories: script, cast and look, storyboard, voice lines, clips, and a timeline with trims, transitions and music. "From your phone and assistants" brings in stories kept in the account, including the ones you made; the web app's own stories stay in that browser${mode === "local" ? "" : ", where you reach them while it is open (topic \"projects\")"}.
 - Clipping: a long video becomes short vertical clips with captions. It writes down what is said, a text model suggests the best moments from the text, and the user changes them, moves the crop, corrects captions and exports. "Post" on a finished clip writes a title, description and hashtags, copies them and opens the platform's upload page; the user posts. The video stays in their browser; the clips land in Assets.
 - Transcripts: a video or recording becomes text, sentence by sentence, on their computer and for free. They can correct it, copy it, and save it as text or subtitles (.srt).
 - Canvas: an infinite board for images, videos and notes, with its own assistant panel. What you change there shows a bar with Undo and Stop.
@@ -314,10 +335,10 @@ Everything they make there can also be made with your tools${mode === "hosted" ?
 - Assets: their files, kept in that browser. They can drag a video you rendered from its folder into Assets or a short.
 - Topics & news: trends and video ideas in the sidebar, filtered by genre${mode === "local" ? "" : " (get_topics gives you the same)"}.
 - Cloud storage (account menu): the files the account keeps, their size and cost, and deleting them.
-- Agents & API (account menu): API keys with credit caps, connected apps, this agent's setup, "Let my assistants use this browser" (the canvas) and "Render agents' videos in this browser".
+- Agents & API (account menu): API keys with credit caps, connected apps, this agent's setup, "Let my assistants use this browser" (canvases, Shorts, stories, clips) and "Render agents' videos in this browser".
 - Use your own API keys: canvas, Create and Stories on the user's own providers, without Fantasmai credits.
 - Phone app: Quick Clip, Short Story, Stories, Image Studio and the account's Library.
-- Only the user can: buy credits, raise your key's credit cap, delete a canvas, delete a story (phone app, Stories, open it, Delete story), delete files you didn't make (web app, account menu, Cloud storage), delete the account, and make backups. Posting to social networks is done by the user or your own tools.`,
+- Only the user can: buy credits, raise your key's credit cap, delete a canvas, Short or long video in the web app, delete a story (phone app, Stories, open it, Delete story), delete files you didn't make (web app, account menu, Cloud storage), delete the account, and make backups. Posting to social networks is done by the user or your own tools.`,
 
     limits: (mode) => `# Limits and costs
 - A finished video: up to ${RENDER_LIMITS.maxDurationSec} s, ${RENDER_LIMITS.clips} clips, ${RENDER_LIMITS.captions} captions, 720p or 1080p, 16:9, 9:16 or 1:1, 30 fps MP4.

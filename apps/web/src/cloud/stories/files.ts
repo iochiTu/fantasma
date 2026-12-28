@@ -165,6 +165,14 @@ export async function findFile(match: (metadata: Record<string, unknown>) => boo
  */
 export async function videoFrameAt(videoId: string, atSec?: number): Promise<Blob> {
     const blob = await readFile(videoId);
+    // Read from the file itself first: a hidden tab may never load a `<video>`.
+    try {
+        const { mediaInfo, videoStill } = await import("@fantasmai/story-render");
+        const { width, height, durationSec } = await mediaInfo(blob, "video");
+        if (width && height) return await videoStill(blob, { atSec: atSec === undefined ? durationSec : Math.max(0, Math.min(durationSec, atSec)), width, height, type: "image/jpeg", quality: 0.92 });
+    } catch (error) {
+        console.warn("[stories] a frame couldn't be decoded, so the browser's player is asked", videoId, error);
+    }
     const url = URL.createObjectURL(blob);
     const video = document.createElement("video");
     video.muted = true;
