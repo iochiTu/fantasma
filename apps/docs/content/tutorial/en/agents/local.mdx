@@ -1,6 +1,6 @@
 ---
 title: Work on your computer
-description: Let Claude Code, Codex, Claude Desktop or Cursor use your own videos, download others, add captions and make the finished video on your computer.
+description: Let Claude Code, Codex, Claude Desktop, Cursor, Antigravity, Grok Build or Muse Code use your own videos, download others, add captions and make the finished video on your computer.
 ---
 
 The local agent is a small program your assistant starts on your computer. It uses your videos where they are, downloads videos the assistant finds online, and joins everything into an MP4 with your computer's own Chrome or Edge. This costs no credits, and your videos aren't uploaded.
@@ -29,7 +29,7 @@ With an API key, the agent also gets all the [cloud tools](/docs/agents/tools) o
 
 ## Set it up
 
-Claude Desktop needs only one file, `Fantasmai.mcpb`, and neither a terminal nor Node.js. It shows a warning before installing it. In Claude Code, the plugin brings the local agent along. Both, and what the warning means, are on [Connect your agent](/docs/agents/connect). For Codex, Cursor and others:
+Claude Desktop needs only one file, `Fantasmai.mcpb`, and neither a terminal nor Node.js. It shows a warning before installing it. In Claude Code, Antigravity and Gemini CLI, the plugin brings the local agent along. These, and what the warning means, are on [Connect your agent](/docs/agents/connect). For Codex, Cursor and others:
 
 <Steps>
 <Step>
@@ -47,6 +47,10 @@ claude mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --e
 
 ```bash title="Codex"
 codex mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --env FANTASMAI_API_KEY=fm_YOUR_KEY "--" node "$HOME/Downloads/fantasmai-local.mjs"
+```
+
+```bash title="Grok Build"
+grok mcp add fantasmai-local "--" node "$HOME/Downloads/fantasmai-local.mjs"
 ```
 
 For Cursor, run this, paste what it prints into the app's MCP settings, and restart the app:
@@ -151,4 +155,4 @@ Without an assistant, open <UI k="cloud.clipping.title" /> in the web app and ad
 - Your own files can be of any size: they are read piece by piece where they are.
 - A finished video can be up to 20 minutes, in 720p or 1080p. A long one needs the browser for a few minutes, and about 2 GB of memory.
 - Windows and macOS work. Chrome on Linux usually can't make the sound track.
-- ChatGPT and claude.ai in a browser can't start programs on your computer. Use the [hosted connection](/docs/agents/connect) for them.
+- Chats in a browser or on a phone (ChatGPT, claude.ai, Gemini, Grok, Muse) can't start programs on your computer. Use the [hosted connection](/docs/agents/connect) for them.

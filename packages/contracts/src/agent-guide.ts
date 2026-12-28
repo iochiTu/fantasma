@@ -6,7 +6,7 @@ import { templateList } from "./video-templates";
 import { CAPTION_ANIMATIONS, CAPTION_LOOKS, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, SERVER_RENDER_LIMITS } from "./render";
 
 /**
- * What Fantasmai can do, written for AI agents (Claude, ChatGPT, Codex, Cursor…). One text for every way in: the hosted
+ * What Fantasmai can do, written for AI agents (Claude, ChatGPT, Gemini, Grok, Codex, Cursor…). One text for every way in: the hosted
  * MCP server's and the local agent's `get_guide` tool, and `GET /v1/agent-guide` for custom GPTs and scripts. English,
  * like the tool descriptions. Tests check that it names every tool, so a new tool needs a line here.
  */
@@ -19,6 +19,9 @@ export type AgentGuideMode = "hosted" | "local" | "both";
 /** Above this many credits an assistant shows the pictures and asks a second time before it makes the clips (AGENT_PLATFORM_PLAN.md, decision 3). */
 export const ASK_AGAIN_ABOVE_CREDITS = 500;
 
+/** Assistants that can start the local agent, since they run on the user's computer. */
+const RUNS_LOCAL_AGENT = "Claude Code, Claude Desktop, Codex, Cursor, Antigravity, Grok Build or Muse Code";
+
 /** How every finished piece of work ends: the user sees it, and is asked what comes next. */
 export const askWhatNext = (mode: AgentGuideMode) =>
     `End with one short question about what they want next, with two to four choices that fit (${mode === "hosted" ? "" : "open it, "}change one thing, another version or language, a cover, the next one), as buttons if your app can ask that way.`;
@@ -28,16 +31,16 @@ export const agentHandOver = (mode: AgentGuideMode) =>
     `hand over all of it in one message: the video${mode === "local" ? "" : ` with its link (the result's "link": its page in Fantasmai, where they watch and download it)`}, a title, a post caption, 4-6 hashtags${mode === "local" ? "" : ", and the credits spent and left (the difference in get_account's balance, not a sum of your own)"}. ${askWhatNext(mode)}`;
 
 /** Said by the hosted tools about a finished video. The local app takes it out: it has no cards. */
-export const SHOW_IN_CHAT = " In Claude and ChatGPT, show_video puts the video with your caption and hashtags in the chat.";
+export const SHOW_IN_CHAT = " In Claude, ChatGPT and Gemini, show_video puts the video with your caption and hashtags in the chat.";
 /** The same about single pictures, clips and voices. The local app says how to open them instead. */
-export const SHOW_FILES_IN_CHAT = " In Claude and ChatGPT, show_files puts it in the chat; elsewhere put a picture in your message as ![what it shows](results[].url).";
+export const SHOW_FILES_IN_CHAT = " In Claude, ChatGPT and Gemini, show_files puts it in the chat; elsewhere put a picture in your message as ![what it shows](results[].url).";
 
 /** What an assistant does about money: one question at most, none when the user already named a budget. */
 const MONEY = `- One question about money at most. If the user named a budget and your plan fits it, say the price in one line and start. If they named none, show the script in a few lines with its price and a cheaper way (still pictures that move instead of AI clips), and wait for a yes. Then work through to the finished video without asking at every step, and never spend more than agreed.
 - Above ${ASK_AGAIN_ABOVE_CREDITS} credits, stop once more when the pictures are ready and before the clips are made: clips cost the most.`;
 
 const HOSTED_TOOLS = (mode: AgentGuideMode) => `## Cloud tools (need a Fantasmai account; they spend its credits)
-- A whole video, from one sentence: plan_video (script and price, before anything is paid for), start_video (makes all of it by itself, never above the agreed limit), get_video (follow it, get the file), change_video (one shot, the look, the voice, another language), stop_video.${mode === "hosted" ? " show_video plays the finished one in the chat, with your caption and hashtags to copy, and show_files shows single pictures, clips and voices there (Claude, ChatGPT)." : ""}
+- A whole video, from one sentence: plan_video (script and price, before anything is paid for), start_video (makes all of it by itself, never above the agreed limit), get_video (follow it, get the file), change_video (one shot, the look, the voice, another language), stop_video.${mode === "hosted" ? " show_video plays the finished one in the chat, with your caption and hashtags to copy, and show_files shows single pictures, clips and voices there (Claude, ChatGPT, Gemini)." : ""}
 ${mode === "hosted" ? "- One like another video (topic \"remake\"): study_upload (measures a video in the account), save_format, list_formats, delete_format; then plan_video with formatId.\n" : ""}\
 - Better and more theirs (topic "templates"): save_brand (handle, logo, colors, voice and closing words, once for every video), make_cover (a thumbnail with large words), check_video (what makes people leave, shot by shot).
 - Find out: get_account (balance), list_models (models, lengths, sizes, prices), estimate_cost (price before starting), get_topics (trends, news and video ideas).
@@ -81,7 +84,7 @@ Fantasmai makes images, short clips, narrated shorts and multi-scene stories, an
 ${[...(mode === "hosted" ? [] : [LOCAL_TOOLS(mode)]), ...(mode === "local" ? [] : [HOSTED_TOOLS(mode)]), ...(mode === "both" ? [BRIDGE_TOOLS] : [])].join("\n\n")}
 
 ## Which to use
-${mode === "hosted" ? `- You are connected to the hosted server, which can't see files on the user's computer. For their own footage, online videos and free rendering, they can connect the local agent (Fantasmai web app, account menu, Agents & API, "On this computer") in Claude Code, Codex, Claude Desktop or Cursor. In the web app they can also add footage by hand in Shorts ("Add my video").`
+${mode === "hosted" ? `- You are connected to the hosted server, which can't see files on the user's computer. For their own footage, online videos and free rendering, they can connect the local agent (Fantasmai web app, account menu, Agents & API, "On this computer") in ${RUNS_LOCAL_AGENT}. In the web app they can also add footage by hand in Shorts ("Add my video").`
         : `- Do everything on this computer that can be done here: files, downloads, looking at footage, joining, captions, music and rendering.
 - ${mode === "both" ? "Use the cloud only to generate something new (an image, clip or voice), then save_to_computer and finish with render_local_video. Prefer render_local_video and render_local_story over render_video and render_story, which use the server and cost credits." : "Generating new AI images, clips or voices needs an API key, which isn't set. Tell the user they can create one in the Fantasmai web app (account menu, Agents & API) and put it in this server's settings: in Claude Desktop's settings under Extensions, Fantasmai; elsewhere as FANTASMAI_API_KEY and FANTASMAI_API_URL. Everything else works without it. If you also have Fantasmai's online tools (generate_image…), use those to generate, and bring each result here with download_media and its link (aiGenerated: true)."}`}
 - Code or AI? Text, titles, numbers, charts, maps, logos, interfaces and exact motion: write code (topic "code"), it is sharp, correct and free. People, places, animals and anything filmed-looking: generate it or use footage. Mix them freely in one video.
@@ -219,7 +222,7 @@ A story: get_story, save_story_script, update_story, update_story_cast and updat
 5. run_app_project names the price (1 credit per started ${RENDER_SECONDS_PER_CREDIT} s of clip), then makes them one after another. The tab must stay open. Give the user a title, a post caption and 4-6 hashtags for each.`}`,
 
     local: (mode) => mode === "hosted" ? `# Working on the user's computer
-The hosted server you are connected to has no local tools. The local agent does: it is a small program (one file, needs Node.js 22+ and Chrome or Edge) that Claude Code, Codex, Claude Desktop and Cursor start on the user's computer. Setup is in the Fantasmai web app: account menu, Agents & API, "On this computer". ChatGPT and claude.ai in a browser can't start local programs.` : `# Working on the user's computer
+The hosted server you are connected to has no local tools. The local agent does: it is a small program (one file, needs Node.js 22+ and Chrome or Edge) that an assistant on the user's computer starts: ${RUNS_LOCAL_AGENT}. Setup is in the Fantasmai web app: account menu, Agents & API, "On this computer". Chats in a browser or on a phone (claude.ai, ChatGPT, Gemini, Grok, Muse) can't start local programs.` : `# Working on the user's computer
 0. What runs here. The app tests the computer by itself. The first long job (transcribe_media, make_clips, render_local_video) answers "started": false with what the computer does well; plan_video says it beside the plan as thisComputer. This is the user's decision: ask once, for all three together, with your recommendation first, wait for the answer, and save it with choose_local_services:
    - captions: "accurate" or "fast" model, or "off". Only on this computer; without it, captions come from a subtitle file or the user's text.
    - clips: "1080p", "720p" or "off". Only on a computer, this one or another with the web app open.
@@ -244,7 +247,7 @@ Example: a 30 s real clip, then two AI clips
 The video stays on the user's computer. Three ways:
 - You choose the moments, in the user's open web app: topic "projects".
 - In the web app, "Clipping" does it with one button, "Make my clips": it writes down what is said, finds the best moments and makes vertical clips with captions and a hook title. The user can also choose the moments, find them by laughter, cheering and action instead of what is said, show an AI video or a picture over a line, and it writes the text to post with each clip. You can't post for them: they do it themselves, from that text or, where it is set up, straight to their TikTok or YouTube account.
-- With the local agent (web app, account menu, Agents & API, "On this computer"), Claude Code, Codex, Claude Desktop or Cursor does all of it with make_clips, free.
+- With the local agent (web app, account menu, Agents & API, "On this computer"), ${RUNS_LOCAL_AGENT} does all of it with make_clips, free.
 If the user gives you a transcript, you can still pick the moments and write the titles and post captions.` : `# Long video to short clips
 For a talk, podcast, interview, stream or lesson, or for a game, a match or a vlog (step 3). All on this computer, free.
 1. add_local_files (or download_media). Is there a subtitle file beside the video? Add it and read that. Else transcribe_media: fast is fine to find moments in clear English; accurate is better for other languages, noise and captions.

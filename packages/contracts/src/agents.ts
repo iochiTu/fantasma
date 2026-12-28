@@ -1,10 +1,10 @@
 import { z } from "zod";
 
 /**
- * Agent access: personal API keys that let an agent (Claude, ChatGPT, Cursor, a script) use the account
+ * Agent access: personal API keys that let an agent (Claude, ChatGPT, Gemini, Grok, Muse, Cursor, a script) use the account
  * through the REST API or the MCP server at /mcp. The secret is shown once, when the key is made.
  *
- * Connected apps are the other way in: an MCP client (a claude.ai or ChatGPT connector, say) that signed in
+ * Connected apps are the other way in: an MCP client (a claude.ai, ChatGPT, Gemini or Grok connector, say) that signed in
  * through OAuth (Supabase Auth's OAuth 2.1 server) and the consent screen. Each one is listed, capped and
  * revoked like a key, but has no secret of ours: it holds Supabase access tokens.
  */
@@ -92,6 +92,15 @@ export const MAX_WAIT_SEC = 50;
 
 /** The MCP endpoint's path on the API. */
 export const MCP_PATH = "/mcp";
+
+/** Where each chat assistant takes a server's address, for the setup pages of the web and phone apps. Muse has no such page: it is asked in a chat. */
+export const ASSISTANT_PAGES = {
+    claude: "https://claude.ai/customize/connectors",
+    chatgpt: "https://chatgpt.com/plugins",
+    gemini: "https://gemini.google.com/apps",
+    grok: "https://grok.com/connectors",
+    muse: "https://muse.ai",
+} as const;
 
 /** OAuth protected resource metadata (RFC 9728) for the whole API; the MCP endpoint's is this plus MCP_PATH. */
 export const PROTECTED_RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource";

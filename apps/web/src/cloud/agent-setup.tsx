@@ -1,8 +1,9 @@
+import { ASSISTANT_PAGES } from "@fantasmai/contracts";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Check, Copy, Download, ExternalLink, KeyRound, Laptop, MessageCircleQuestion, ShieldAlert } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { DESKTOP_FILE, LOCAL_AGENT_FILE, PLUGIN_FILE, agentCommands, pluginBringsLocal } from "./agent-setup-commands";
+import { DESKTOP_FILE, GEMINI_SKILL_FILE, LOCAL_AGENT_FILE, PLUGIN_FILE, agentCommands, pluginBringsLocal } from "./agent-setup-commands";
 import { copyText } from "./clipboard";
 import { cloudConfig } from "./config";
 
@@ -13,11 +14,11 @@ import { cloudConfig } from "./config";
  * The names of menus and buttons in other companies' apps are given as those apps show them in English.
  */
 
-const ASSISTANTS = ["claude", "chatgpt", "codex", "claude-code", "cursor", "other"] as const;
+const ASSISTANTS = ["claude", "chatgpt", "gemini", "grok", "muse", "codex", "claude-code", "antigravity", "cursor", "other"] as const;
 type Assistant = (typeof ASSISTANTS)[number];
-const NAMES: Partial<Record<Assistant, string>> = { claude: "Claude", chatgpt: "ChatGPT", codex: "Codex", "claude-code": "Claude Code", cursor: "Cursor" };
+const NAMES: Partial<Record<Assistant, string>> = { claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini", grok: "Grok", muse: "Muse", codex: "Codex", "claude-code": "Claude Code", antigravity: "Antigravity", cursor: "Cursor" };
 /** What it can work with: videos on this computer, new media online, or both. */
-const REACHES = { claude: "online", chatgpt: "online", codex: "both", "claude-code": "both", cursor: "both", other: "both" } as const satisfies Record<Assistant, string>;
+const REACHES = { claude: "online", chatgpt: "online", gemini: "online", grok: "online", muse: "online", codex: "both", "claude-code": "both", antigravity: "both", cursor: "both", other: "both" } as const satisfies Record<Assistant, string>;
 
 export function CopyButton({ value, label, variant = "outline" }: { value: string; label: string; variant?: "outline" | "default" }) {
     const { t } = useTranslation(["workbench"]);
@@ -35,10 +36,11 @@ export function CopyButton({ value, label, variant = "outline" }: { value: strin
     </Button>;
 }
 
-export function Snippet({ code, label }: { code: string; label: string }) {
+/** `words`: a message to send, which breaks between words; addresses and commands may break anywhere. */
+export function Snippet({ code, label, words = false }: { code: string; label: string; words?: boolean }) {
     const { t } = useTranslation(["workbench"]);
     return <div className="flex flex-col gap-1.5">
-        <pre className="max-h-48 overflow-auto rounded-md bg-muted px-3 py-2 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap select-all" aria-label={label}>{code}</pre>
+        <pre className={`max-h-48 overflow-auto rounded-md bg-muted px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap select-all ${words ? "break-words" : "font-mono break-all"}`} aria-label={label}>{code}</pre>
         <div className="flex justify-end"><CopyButton value={code} label={t("cloud.agents.copy")} /></div>
     </div>;
 }
@@ -101,7 +103,7 @@ export function AgentSetup({ secret, keyForm }: { secret?: string; keyForm: (nam
             <Step>
                 <Text>{t("cloud.agents.connect.claude.add")}</Text>
                 <Snippet code={commands.mcpUrl} label="MCP" />
-                <OpenButton href="https://claude.ai/customize/connectors" label={t("cloud.agents.connect.claude.open")} />
+                <OpenButton href={ASSISTANT_PAGES.claude} label={t("cloud.agents.connect.claude.open")} />
             </Step>
             <Step><Text>{t("cloud.agents.connect.claude.signIn")}</Text><Hint>{t("cloud.agents.connect.claude.everywhere")}</Hint></Step>
             <Step>
@@ -116,11 +118,44 @@ export function AgentSetup({ secret, keyForm }: { secret?: string; keyForm: (nam
             <Step>
                 <Text>{t("cloud.agents.connect.chatgpt.add")}</Text>
                 <Snippet code={commands.mcpUrl} label="MCP" />
-                <OpenButton href="https://chatgpt.com/plugins" label={t("cloud.agents.connect.chatgpt.open")} />
+                <OpenButton href={ASSISTANT_PAGES.chatgpt} label={t("cloud.agents.connect.chatgpt.open")} />
                 <Hint>{t("cloud.agents.connect.chatgpt.missing")}</Hint>
             </Step>
             <Step><Text>{t("cloud.agents.connect.chatgpt.create")}</Text></Step>
             <Step><Text>{t("cloud.agents.connect.chatgpt.chat")}</Text></Step>
+        </>,
+        gemini: <>
+            <Step>
+                <Text>{t("cloud.agents.connect.gemini.add")}</Text>
+                <Snippet code={commands.mcpUrl} label="MCP" />
+                <OpenButton href={ASSISTANT_PAGES.gemini} label={t("cloud.agents.connect.gemini.open")} />
+                <Hint>{t("cloud.agents.connect.gemini.missing")}</Hint>
+            </Step>
+            <Step><Text>{t("cloud.agents.connect.gemini.signIn")}</Text></Step>
+            <Step><Text>{t("cloud.agents.connect.gemini.chat")}</Text><Hint>{t("cloud.agents.connect.gemini.everywhere")}</Hint></Step>
+            <Step>
+                <Text>{t("cloud.agents.connect.gemini.skills")}</Text>
+                <DownloadButton file={GEMINI_SKILL_FILE} label={t("cloud.agents.connect.gemini.skillsAction")} />
+            </Step>
+        </>,
+        grok: <>
+            <Step>
+                <Text>{t("cloud.agents.connect.grok.add")}</Text>
+                <Snippet code={commands.mcpUrl} label="MCP" />
+                <OpenButton href={ASSISTANT_PAGES.grok} label={t("cloud.agents.connect.grok.open")} />
+                <Hint>{t("cloud.agents.connect.grok.missing")}</Hint>
+            </Step>
+            <Step><Text>{t("cloud.agents.connect.grok.signIn")}</Text></Step>
+        </>,
+        muse: <>
+            <Step>
+                <Text>{t("cloud.agents.connect.muse.ask")}</Text>
+                <Snippet code={t("cloud.agents.connect.muse.message", { mcpUrl: commands.mcpUrl })} label="Muse" words />
+                <OpenButton href={ASSISTANT_PAGES.muse} label={t("cloud.agents.connect.muse.open")} />
+                <Hint>{t("cloud.agents.connect.muse.missing")}</Hint>
+            </Step>
+            <Step><Text>{t("cloud.agents.connect.muse.signIn")}</Text></Step>
+            <Step><Text>{t("cloud.agents.connect.muse.key")}</Text>{key}</Step>
         </>,
         codex: <Step>
             <Text>{t("cloud.agents.connect.codex.run")}</Text>
@@ -134,6 +169,19 @@ export function AgentSetup({ secret, keyForm }: { secret?: string; keyForm: (nam
                 {pluginBringsLocal("claude-code", place) ? <Hint>{t("cloud.agents.connect.claudeCode.version")} {t("cloud.agents.connect.needsNode")}</Hint> : thisComputer(commands.claudeCodeLocal, "Claude Code")}
             </Step>
             <Step><Text>{t("cloud.agents.connect.claudeCode.signIn")}</Text></Step>
+        </>,
+        antigravity: <>
+            <Step>
+                <Text>{t("cloud.agents.connect.antigravity.download")}</Text>
+                <DownloadButton main file={PLUGIN_FILE} label={t("cloud.agents.connect.antigravity.downloadAction")} />
+            </Step>
+            <Step>
+                <Text>{t("cloud.agents.connect.antigravity.install")}</Text>
+                <Snippet code={commands.antigravity} label="Antigravity" />
+                <Hint>{t("cloud.agents.connect.antigravity.folder")}</Hint>
+                <Hint>{t("cloud.agents.connect.needsNode")}</Hint>
+            </Step>
+            <Step><Text>{t("cloud.agents.connect.antigravity.signIn")}</Text></Step>
         </>,
         cursor: <>
             <Step><Text>{t("cloud.agents.connect.cursor.key")}</Text>{key}</Step>
@@ -183,6 +231,24 @@ export function AgentSetup({ secret, keyForm }: { secret?: string; keyForm: (nam
                 </div>
             </Step>
         </ol>
+        {assistant === "antigravity" ? <More title="Gemini CLI">
+            <Hint>{t("cloud.agents.connect.antigravity.geminiCli")}</Hint>
+            <Snippet code={commands.geminiCli} label="Gemini CLI" />
+        </More> : null}
+        {assistant === "grok" ? <More title={t("cloud.agents.connect.terminal", { name: "Grok Build" })}>
+            <Hint>{t("cloud.agents.connect.grok.build")}</Hint>
+            <Snippet code={commands.grokBuild} label="Grok Build" />
+            {thisComputer(commands.grokBuildLocal, "Grok Build")}
+        </More> : null}
+        {assistant === "muse" ? <More title={t("cloud.agents.connect.terminal", { name: "Muse Code" })}>
+            <Hint>{t("cloud.agents.connect.local.intro")}</Hint>
+            <Hint>{t("cloud.agents.connect.local.download")}</Hint>
+            <DownloadButton file={LOCAL_AGENT_FILE} label={t("cloud.agents.connect.local.downloadAction")} />
+            <Hint>{t("cloud.agents.connect.muse.code")}</Hint>
+            <Snippet code={commands.museCode} label="Muse Code" />
+            <Hint>{t("cloud.agents.connect.muse.codeLogin")}</Hint>
+            <Snippet code={commands.museCodeLogin} label="Muse Code" />
+        </More> : null}
         {assistant === "claude" ? <More title={t("cloud.agents.connect.desktop.title")}>
             <Hint>{t("cloud.agents.connect.reaches.desktop")}</Hint>
             <div role="note" className="flex items-start gap-2 rounded-md border border-border bg-muted px-3 py-2">

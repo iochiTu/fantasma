@@ -360,7 +360,7 @@ export function GlobalAgentsDialog() {
     return <AgentsDialog open={open} onOpenChange={setAgentsDialogOpen} />;
 }
 
-const AGENT_CLIENT_TAGS = ["Codex", "Claude", "ChatGPT", "Cursor"] as const;
+const AGENT_CLIENT_TAGS = ["Codex", "Claude", "ChatGPT", "Gemini", "Grok", "Muse", "Cursor"] as const;
 
 /** Eye-catching top hero centerpiece showcasing MCP & AI agent social video automation. */
 export function AgentSpotlightCard() {

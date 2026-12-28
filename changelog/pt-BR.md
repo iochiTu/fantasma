@@ -9,6 +9,7 @@
 + [Added] A interface está disponível em inglês, espanhol, japonês, português do Brasil e chinês simplificado. Ela segue o idioma do navegador até você escolher um em Configurações → Preferências ou no menu de idioma.
 + [Added] Um app móvel do Fantasmai para Android e iOS que usa a mesma conta e os mesmos créditos.
 + [Added] O site agora mostra o que o Fantasmai faz antes de você entrar, como funciona com o ChatGPT e o Claude, e um campo para sua primeira ideia, que se abre como um vídeo novo depois que você entra.
++ [Added] Conecte o Gemini, o Grok e o Muse ao Fantasmai, além do Claude, ChatGPT, Codex e Cursor. O menu da conta → Agentes e API tem os passos de cada um, e o app móvel copia o endereço e abre a página certa.
 + [Changed] O assistente da tela e o agente de Criar respondem no seu idioma.
 + [Changed] A biblioteca de prompts mostra os prompts no seu idioma, com títulos e tags traduzidos.
 + [Changed] Os plugins vêm da fonte de plugins do Fantasmai e mostram nomes, guias e configurações no seu idioma.

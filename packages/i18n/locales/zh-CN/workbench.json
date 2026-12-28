@@ -1135,8 +1135,8 @@
       "hero": {
         "titleAgents": "AI 智能体做视频，",
         "titleYou": "你来创造收入。",
-        "subtitle": "写一句话，或者直接告诉 ChatGPT、Claude 或 Codex。Fantasmai 写脚本、做画面，配上旁白、字幕和音乐，交给你一条可以直接发布的竖屏视频。",
-        "connect": "在用 ChatGPT、Claude、Codex 或 Cursor？看看怎么配合",
+        "subtitle": "写一句话，或者直接告诉 ChatGPT、Claude 或 Gemini。Fantasmai 写脚本、做画面，配上旁白、字幕和音乐，交给你一条可以直接发布的竖屏视频。",
+        "connect": "在用 ChatGPT、Claude、Gemini 或 Codex？看看怎么配合",
         "ideaLabel": "你想做一条什么视频？",
         "placeholder": "你想做一条什么视频？",
         "make": "生成我的视频",
@@ -1209,7 +1209,7 @@
       },
       "assistants": {
         "title": "让 AI 助手，做好一整周的视频",
-        "intro": "把 Fantasmai 接入 ChatGPT、Claude、Codex 或 Cursor，只需一次，之后用大白话提要求就行。助手会写好脚本、做好每个镜头，交回 9:16 成片。",
+        "intro": "把 Fantasmai 接入 ChatGPT、Claude、Gemini、Grok 或 Codex，只需一次，之后用大白话提要求就行。助手会写好脚本、做好每个镜头，交回 9:16 成片。",
         "connect": {
           "title": "只需连接一次",
           "body": "添加连接器，登录并授权，不用写代码。"
@@ -1237,7 +1237,7 @@
             "step3": "做好画面、配音和片段",
             "step4": "合成五条带字幕的视频",
             "reply": "五集都做好了，每集都配好了标题、文案和话题标签，粘贴就能发。",
-            "where": "适用于 ChatGPT、Claude、Codex、Cursor 及其他支持 MCP 的助手。"
+            "where": "适用于 ChatGPT、Claude、Gemini、Grok、Codex、Cursor 及其他支持 MCP 的助手。"
           },
           "ad": {
             "tab": "广告",
@@ -1247,7 +1247,7 @@
             "step3": "录好旁白",
             "step4": "合成三条带字幕的广告",
             "reply": "三版广告都做好了。发出去试试，留下效果最好的开头。",
-            "where": "适用于 ChatGPT、Claude、Codex、Cursor 及其他支持 MCP 的助手。"
+            "where": "适用于 ChatGPT、Claude、Gemini、Grok、Codex、Cursor 及其他支持 MCP 的助手。"
           },
           "clips": {
             "tab": "切片",
@@ -1257,7 +1257,7 @@
             "step3": "确认是谁在说话、在画面哪里",
             "step4": "剪出四条带字幕的竖屏短片",
             "reply": "四条短片已存到你的电脑，每条都有标题和发布文案。",
-            "where": "在你自己的电脑上运行，搭配 Claude Code、Codex、Claude Desktop 或 Cursor，录像不会上传。"
+            "where": "在你自己的电脑上运行，搭配 Claude Code、Codex、Claude Desktop、Cursor 或 Antigravity，录像不会上传。"
           }
         }
       },
@@ -1352,8 +1352,8 @@
           "answer": "它会帮你走到最后一步。Fantasmai 写好文案和话题标签并复制好，再打开 TikTok、YouTube、Instagram 或 X 的上传页面。发布键由你来按，没有你的同意，什么都不会发出去。"
         },
         "assistant": {
-          "question": "怎么和 ChatGPT、Claude 配合使用？",
-          "answer": "在 ChatGPT 或 Claude 中把 Fantasmai 添加为自定义连接器，登录并授权，然后在对话里说出你想要的视频。它们的部分套餐不支持自定义连接器。Fantasmai 也可以单独使用。"
+          "question": "怎么和 ChatGPT、Claude、Gemini 配合使用？",
+          "answer": "在 ChatGPT、Claude、Gemini 或 Grok 中把 Fantasmai 添加为自定义连接器，登录并授权，然后在对话里说出你想要的视频。自定义连接器尚未覆盖所有套餐和国家/地区。Fantasmai 也可以单独使用。"
         },
         "money": {
           "question": "真的能靠它赚钱吗？",
@@ -1370,7 +1370,7 @@
       "footer": {
         "terms": "使用条款",
         "privacy": "隐私政策",
-        "trademarks": "ChatGPT 和 Codex 是 OpenAI 的商标，Claude 是 Anthropic 的商标。Cursor、TikTok、YouTube、Instagram 和 X 是其各自所有者的商标。Fantasmai 与它们没有关联，也未获得其认可。本页的视频为示意图。"
+        "trademarks": "ChatGPT 和 Codex 是 OpenAI 的商标，Claude 是 Anthropic 的商标，Gemini 和 Antigravity 是 Google 的商标。Grok、Cursor、TikTok、YouTube、Instagram 和 X 是其各自所有者的商标。Fantasmai 与它们没有关联，也未获得其认可。本页的视频为示意图。"
       }
     },
     "account": {
@@ -1393,7 +1393,7 @@
     "home": {
       "badge": "MCP 全自动创作",
       "headline": "用 AI 智能体自动化批量创作社媒短视频",
-      "subtitle": "将热点资讯、剧本或一句话直接变成 9:16 TikTok / Instagram Reels / YouTube Shorts 成片——支持亲自精修，也可直接交给 Codex、Claude 和 ChatGPT。"
+      "subtitle": "将热点资讯、剧本或一句话直接变成 9:16 TikTok / Instagram Reels / YouTube Shorts 成片——支持亲自精修，也可直接交给 Codex、Claude、ChatGPT 和 Gemini。"
     },
     "boot": {
       "loading": "正在加载你的工作区…"
@@ -1500,15 +1500,15 @@
     },
     "agents": {
       "title": "智能体与 API",
-      "intro": "用一句话告诉 Claude、ChatGPT 或其他助手你想要什么，它就会用 Fantasmai 把视频做好。",
+      "intro": "用一句话告诉 Claude、ChatGPT、Gemini 或其他助手你想要什么，它就会用 Fantasmai 把视频做好。",
       "pillLabel": "AI 智能体",
-      "pillTooltip": "用 Codex、Claude 或 ChatGPT 一句话生成视频",
+      "pillTooltip": "用 Codex、Claude、ChatGPT 或 Gemini 一句话生成视频",
       "spotlight": {
         "badge": "MCP · AI 智能体全自动",
         "title": "让你的 AI 智能体自动生成 TikTok、Reels 与 YouTube Shorts",
-        "subtitle": "省去繁琐手动点击——一键复制下方提示词发给 Codex、Claude、ChatGPT 或 Cursor，自动写剧本、配音、加字幕并合成竖屏成片。",
+        "subtitle": "省去繁琐手动点击——一键复制下方提示词发给 Codex、Claude、ChatGPT 或 Gemini，自动写剧本、配音、加字幕并合成竖屏成片。",
         "sidebarTitle": "MCP · AI 智能体",
-        "sidebarSubtitle": "Codex · Claude · ChatGPT"
+        "sidebarSubtitle": "Claude · ChatGPT · Gemini"
       },
       "copyPromptAction": "复制智能体提示词",
       "connectAction": "连接 AI 智能体",
@@ -1516,7 +1516,7 @@
       "promptCardHint": "复制一条，换成你的主题，发给你的助手。",
       "promptCopied": "已复制提示词，并附上助手连接所需的地址。",
       "promptLink": "请使用 Fantasmai 完成。如果还没有连接，它的 MCP 地址是 {{mcpUrl}}。连接方法：{{siteUrl}}，账户菜单中的“智能体与 API”。",
-      "needsComputer": "会用到你电脑上的文件。浏览器和手机上的 Claude、ChatGPT 无法完成这一项。",
+      "needsComputer": "会用到你电脑上的文件。浏览器和手机上的助手无法完成这一项。",
       "promptPresets": {
         "drama": {
           "label": "短剧",
@@ -1587,6 +1587,7 @@
         },
         "createKey": "创建密钥",
         "needsNode": "在这台电脑上使用的工具需要 Node.js 22 或更高版本，以及 Chrome 或 Edge。",
+        "terminal": "在终端中使用：{{name}}",
         "desktop": {
           "title": "高级：直接处理这台电脑上的文件",
           "warningTitle": "安装前 Claude 会显示警告",
@@ -1614,6 +1615,33 @@
           "create": "选择 OAuth，确认警告，再选择 Create as a plugin。然后安装它，登录 Fantasmai 并批准。",
           "chat": "在新对话中输入 @，选择 Fantasmai。"
         },
+        "gemini": {
+          "add": "在 Gemini 网页版的 Settings → Connected Apps 中选择 Add a custom app，粘贴这个地址：",
+          "open": "打开 Gemini 的已连接应用",
+          "missing": "如果设置里没有 Connected Apps，请到 Personal Intelligence 中查找。目前 Google 只向身在美国、使用个人账号和英文界面并开启了活动记录的成年用户提供自定义应用。",
+          "signIn": "点击 Next，同意提示后点击 Connect。登录 Fantasmai 并批准，把应用命名为 Fantasmai，再点击 Connect。",
+          "chat": "在新对话或新任务中输入 @，选择 Fantasmai。",
+          "everywhere": "添加一次后，手机上的 Gemini 应用也能使用。开始会消耗积分的操作前，Gemini 会先征求你的同意。",
+          "skills": "可选：添加技能，教 Gemini 怎样做出好视频。先下载，然后在 Gemini 中选择 Customize → Skills → Create → Upload。",
+          "skillsAction": "下载技能"
+        },
+        "grok": {
+          "add": "在 Grok 网页版选择 New Connector → Custom，粘贴这个地址：",
+          "open": "打开 Grok 的连接器",
+          "missing": "使用 Grok Business 或 Enterprise 时，需要管理员先允许这个连接器。",
+          "signIn": "登录 Fantasmai 并批准。你可以在那里设置积分上限。",
+          "build": "在终端中运行。浏览器打开后，登录 Fantasmai 并批准。如果没有打开，请在 Grok Build 中输入 /mcps，选择 fantasmai，再按 i。"
+        },
+        "muse": {
+          "ask": "Muse 没有专门的设置页面，连接器由它自己创建。请在 Muse 应用或网站中发送这条消息：",
+          "message": "请为这个远程 MCP 服务器创建一个名为 Fantasmai 的自定义连接器：{{mcpUrl}}（Streamable HTTP，使用 OAuth 登录）。请打开安全登录页面让我批准，不要在对话中向我索要密码或密钥。然后告诉我它有哪些工具。",
+          "open": "打开 Muse",
+          "missing": "Meta 说明 Muse 可以创建连接器，但没有说明所有账号都能使用这一种。如果 Muse 做不到，请改用其他助手。",
+          "signIn": "Muse 显示 Connect 按钮后，点击它，登录 Fantasmai 并批准。",
+          "key": "仅当 Muse 索要 API 密钥时：创建一个带积分上限的密钥，在 Muse 打开的安全窗口中输入。切勿在对话中发送密钥。",
+          "code": "然后把以下内容放入 ~/.config/muse/settings.json。如果该文件已存在，只需把这两个服务器加入其中的 mcp_servers。",
+          "codeLogin": "接着运行以下命令，并登录 Fantasmai："
+        },
         "codex": {
           "run": "在终端中运行。如果浏览器打开，请登录 Fantasmai 并批准："
         },
@@ -1621,6 +1649,14 @@
           "run": "在终端中运行：",
           "version": "它会添加在线工具、这台电脑上的工具和技能。如果 Claude Code 不认识 --marketplace，请先运行 claude update。",
           "signIn": "在 Claude Code 中输入 /mcp，选择 fantasmai 并登录。"
+        },
+        "antigravity": {
+          "download": "把插件下载到“下载”文件夹并在那里解压。其中包含在线工具、这台电脑上的工具和技能。",
+          "downloadAction": "下载插件",
+          "install": "在终端（Windows 用 PowerShell）中运行：",
+          "folder": "如果没有 agy 命令：把解压后的文件夹移到用户主目录下的 .gemini/config/plugins，然后重启 Antigravity。",
+          "signIn": "随便提一个要求，在 Antigravity 提示时登录 Fantasmai。在 agy 命令中，也可以输入 /mcp，选择 fantasmai，再选择 Authenticate。",
+          "geminiCli": "使用同一个解压后的文件夹。安装后在 Gemini CLI 中输入 /mcp auth fantasmai 登录："
         },
         "cursor": {
           "key": "为 Cursor 创建一个密钥，它会自动填入下方。",
@@ -1649,7 +1685,7 @@
         "tryAction": "复制这个问题"
       },
       "apps": "已连接的应用",
-      "noApps": "还没有连接应用。按上面的步骤把 Fantasmai 添加到 Claude 或 ChatGPT，批准一次后就会显示在这里，无需密钥。",
+      "noApps": "还没有连接应用。按上面的步骤把 Fantasmai 添加到 Claude、ChatGPT、Gemini 或 Grok，批准一次后就会显示在这里，无需密钥。",
       "disconnect": "断开连接",
       "disconnectNamed": "断开 {{name}}",
       "confirmDisconnect": "断开应用",

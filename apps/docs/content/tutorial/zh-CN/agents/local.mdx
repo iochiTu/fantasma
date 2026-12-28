@@ -1,6 +1,6 @@
 ---
 title: 在电脑上本地工作
-description: 让 Claude Code、Codex、Claude Desktop 或 Cursor 在你的电脑上使用你自己的视频、下载其他视频、添加字幕并生成成片。
+description: 让 Claude Code、Codex、Claude Desktop、Cursor、Antigravity、Grok Build 或 Muse Code 在你的电脑上使用你自己的视频、下载其他视频、添加字幕并生成成片。
 ---
 
 本地智能体是一个由助手在你电脑上启动的小程序。它直接使用原位置的视频，下载助手在网上找到的视频，并用你电脑上的 Chrome 或 Edge 合成一个 MP4。不消耗积分，你的视频也不会上传。
@@ -29,7 +29,7 @@ description: 让 Claude Code、Codex、Claude Desktop 或 Cursor 在你的电脑
 
 ## 设置
 
-Claude Desktop 只需要一个文件 `Fantasmai.mcpb`，不用终端，也不用安装 Node.js，安装前会显示一条警告。在 Claude Code 中，插件已经自带本地智能体。两者以及这条警告的含义都在[连接你的智能体](/docs/agents/connect)中介绍。Codex、Cursor 等其他助手的做法如下：
+Claude Desktop 只需要一个文件 `Fantasmai.mcpb`，不用终端，也不用安装 Node.js，安装前会显示一条警告。在 Claude Code、Antigravity 和 Gemini CLI 中，插件已经自带本地智能体。这些做法以及这条警告的含义都在[连接你的智能体](/docs/agents/connect)中介绍。Codex、Cursor 等其他助手的做法如下：
 
 <Steps>
 <Step>
@@ -47,6 +47,10 @@ claude mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --e
 
 ```bash title="Codex"
 codex mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --env FANTASMAI_API_KEY=fm_YOUR_KEY "--" node "$HOME/Downloads/fantasmai-local.mjs"
+```
+
+```bash title="Grok Build"
+grok mcp add fantasmai-local "--" node "$HOME/Downloads/fantasmai-local.mjs"
 ```
 
 使用 Cursor 时，运行下面的命令，把输出内容粘贴到应用的 MCP 设置中，然后重启应用：
@@ -151,4 +155,4 @@ YouTube、TikTok 和 Instagram 不允许下载，所以请把视频文件本身�
 - 你自己的文件大小不限：文件留在原处，分段读取。
 - 成片最长 20 分钟，支持 720p 或 1080p。较长的视频会占用浏览器几分钟，以及约 2 GB 内存。
 - 支持 Windows 和 macOS。Linux 上的 Chrome 通常无法生成音轨。
-- 浏览器里的 ChatGPT 和 claude.ai 无法启动你电脑上的程序，请使用[托管连接](/docs/agents/connect)。
+- 浏览器或手机里的对话（ChatGPT、claude.ai、Gemini、Grok、Muse）无法启动你电脑上的程序，请使用[托管连接](/docs/agents/connect)。

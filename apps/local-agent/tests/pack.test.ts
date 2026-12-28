@@ -8,8 +8,8 @@ import * as untyped from "../pack.mjs";
 
 type Settings = { agent: Uint8Array; apiUrl?: string };
 type Files = Record<string, Uint8Array>;
-const { chatGptDirectory, claudeMarketplace, desktopFile, pluginFiles, pluginRepository, pluginZip } = untyped as {
-    desktopFile(settings: Settings): Promise<Uint8Array>; pluginFiles(settings: Settings): Promise<Files>; pluginZip(settings: Settings): Promise<Uint8Array>; pluginRepository(settings: Settings): Promise<Files>;
+const { chatGptDirectory, claudeMarketplace, desktopFile, geminiSkill, pluginFiles, pluginRepository, pluginZip } = untyped as {
+    desktopFile(settings: Settings): Promise<Uint8Array>; geminiSkill(): Promise<Uint8Array>; pluginFiles(settings: Settings): Promise<Files>; pluginZip(settings: Settings): Promise<Uint8Array>; pluginRepository(settings: Settings): Promise<Files>;
     chatGptDirectory(settings: Partial<Record<"apiUrl" | "webUrl" | "supabaseUrl" | "recordingUrl", string>>): Promise<Uint8Array>;
     claudeMarketplace(settings: { plugin: Uint8Array; webUrl: string }): Promise<{ plugins: { name: string; version: string; source: { source: string; url: string; sha256: string } }[] }>;
 };
@@ -43,6 +43,28 @@ test("one plugin for Claude and Codex: the skills, both servers, and one version
     const repository = await pluginRepository({ agent, apiUrl });
     for (const list of [".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"]) assert.match(strFromU8(repository[list]!), /"\.\/plugins\/fantasmai"/);
     assert.deepEqual(repository["plugins/fantasmai/plugin.json"], files["plugin.json"]);
+});
+
+test("Gemini CLI finds both servers in the same plugin", async () => {
+    const extension = read(await pluginFiles({ agent, apiUrl }), "gemini-extension.json") as unknown as { name: string; version: string; mcpServers: Record<string, object> };
+    assert.deepEqual(extension.mcpServers, { fantasmai: { httpUrl: "https://api.example.com/mcp" }, "fantasmai-local": { command: "node", args: ["${extensionPath}/server/fantasmai-local.mjs"] } });
+    assert.ok(extension.name === "fantasmai" && extension.version);
+});
+
+test("Gemini's app gets all skills as one, within what it takes", async () => {
+    const files = unzipSync(await geminiSkill()), paths = Object.keys(files), text = (path: string) => strFromU8(files[path]!);
+    assert.deepEqual(paths.filter((path) => path.endsWith("SKILL.md")), ["SKILL.md"]);
+    assert.equal(paths.filter((path) => path.endsWith("/guide.md")).length, 7);
+    assert.ok(paths.length <= 100 && paths.every((path) => path.endsWith(".md")), "at most 100 files, and no kinds it refuses");
+    const [, name, description] = /^---\nname: ([a-z0-9-]{1,64})\ndescription: (.+)\n---\n/.exec(text("SKILL.md"))!;
+    assert.ok(name === "fantasmai" && description!.length <= 1024);
+    for (const path of paths) {
+        if (path !== "SKILL.md") assert.doesNotMatch(text(path), /^---/, `${path} has a skill's heading of its own`);
+        for (const [, link] of text(path).matchAll(/\]\((?!https?:)([^)#]+)\)/g)) assert.ok(files[new URL(link!, `http://x/${path}`).pathname.slice(1)], `${path} links to ${link}`);
+    }
+    assert.doesNotMatch(text("SKILL.md"), /\| Skill \||shows no such skills/, "the main page speaks of guides");
+    // Every other skill can be reached from the first page.
+    for (const guide of paths.filter((path) => path.endsWith("/guide.md"))) assert.ok(text("SKILL.md").includes(`](${guide})`), guide);
 });
 
 test("Claude Code's list names the zip by its checksum, and building twice gives the same file", async () => {

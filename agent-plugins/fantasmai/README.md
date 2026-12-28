@@ -13,6 +13,10 @@ to copy or download:
   extension from a file gets access to everything on your computer.
 - **Claude Code**: `claude plugin install fantasmai --marketplace https://YOUR_SITE/claude-plugins.json`
 - **Codex**: `codex mcp add fantasmai --url https://YOUR_API_HOST/mcp`
+- **Gemini** (web, phone): add Fantasmai's address as a custom app under Settings, Connected Apps. The skills are a file of their own there.
+- **Antigravity**: `agy plugin install <this folder>`. **Gemini CLI**: `gemini extensions install <this folder>`
+- **Grok**: add the address at grok.com/connectors. **Grok Build**: `grok mcp add --transport http fantasmai https://YOUR_API_HOST/mcp`
+- **Muse**: ask it to build a custom connector for the address.
 
 Then ask: *What can you do with Fantasmai?* It costs nothing.
 

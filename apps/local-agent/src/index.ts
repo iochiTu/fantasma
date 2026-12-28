@@ -1,5 +1,5 @@
 /**
- * Fantasmai's local agent: an MCP server that Claude Code, Codex, Claude Desktop or Cursor starts on the user's computer
+ * Fantasmai's local agent: an MCP server that Claude Code, Codex, Claude Desktop, Cursor, Antigravity, Grok Build or Muse Code starts on the user's computer
  * (stdio). Built into one file, `dist/fantasmai-local.mjs`, which the web app serves for download.
  *   node fantasmai-local.mjs          the MCP server
  *   node fantasmai-local.mjs setup [--api-url <url> --api-key <key>]

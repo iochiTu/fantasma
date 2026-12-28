@@ -1,10 +1,11 @@
 import {
     AGENT_GUIDE_TOPICS, CAPTION_LOOKS, DEFAULT_SPEECH_VOICE, FEED_GENRES, FEED_KINDS, MAX_WAIT_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, SERVER_RENDER_LIMITS, SHORT_LIMITS, SPEECH_MAX_CHARS, SPEECH_VOICES, STILL_MOTIONS, STORY_LIMITS,
-    agentGuide, agentPrompts, aspectRatioSchema, audioCueSchema, captionStyleSchema, estimateCredits, fitsServer, frameModeSchema, generationRequestSchema, renderClipSeconds, renderCredits, renderTimeline, requestIssues, serverRenderCredits, speechVoiceSchema,
+    agentGuide, agentPrompts, aspectRatioSchema, audioCueSchema, captionStyleSchema, estimateCredits, fitsServer, frameModeSchema, generationRequestSchema, renderClipSeconds, renderCredits, renderTimeline, requestIssues, serverRenderCredits, speechVoiceSchema, withoutRefs,
     type AspectRatio, type GenerationRequest,
 } from "@fantasmai/contracts";
 import { SUPPORTED_LOCALES, isLocale } from "@fantasmai/i18n";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { ListToolsRequestSchema, type ListToolsResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { waitForJob } from "./agents";
 import { ApiError } from "./errors";
@@ -21,7 +22,7 @@ import { jobsToContract } from "./serialize";
 import type { StoryBatchRow } from "./store";
 
 /**
- * Fantasmai's MCP server, for agents (Claude, ChatGPT, Cursor…) signed in with an API key or connected through
+ * Fantasmai's MCP server, for agents (Claude, ChatGPT, Gemini, Grok, Cursor…) signed in with an API key or connected through
  * OAuth (the user approves the app on the web app's consent screen). An agent can make everything the apps make: it
  * plans and writes, and these tools make, keep and join the media. Every call runs as the key's (or app's) user, with the
  * same moderation, credit holds and key or app cap as the REST API. Files: mcp-files.ts; stories: mcp-stories.ts.
@@ -95,10 +96,21 @@ function declareAnswers(server: McpServer) {
     server.registerTool = ((name: string, config: object, call: unknown) => register(name, UNSTRUCTURED.has(name) ? config : { ...config, outputSchema: z.object({}).passthrough() }, call)) as McpServer["registerTool"];
 }
 
+/** Tool inputs go out without `$ref`s, which not every assistant follows (withoutRefs). Must come before the first tool, which makes the SDK set its handler (as `tools` among the server's capabilities would, at once). */
+function listWithoutRefs(server: McpServer) {
+    type Handler = (...args: unknown[]) => ListToolsResult | Promise<ListToolsResult>;
+    const handle = server.server.setRequestHandler.bind(server.server) as (schema: unknown, handler: unknown) => void;
+    server.server.setRequestHandler = ((schema: unknown, handler: Handler) => handle(schema, schema !== ListToolsRequestSchema ? handler : async (...args: unknown[]) => {
+        const listed = await handler(...args);
+        return { ...listed, tools: listed.tools.map((tool) => ({ ...tool, inputSchema: withoutRefs(tool.inputSchema) })) };
+    })) as typeof server.server.setRequestHandler;
+}
+
 export function createAgentMcpServer(context: AgentContext): McpServer {
     const { services, user, apiKeyId, sign, i18n } = context;
     const { catalog, store, jobs } = services;
-    const server = new McpServer({ name: "fantasmai", version: "1.2.0" }, { capabilities: { tools: {}, prompts: {} }, instructions: INSTRUCTIONS });
+    const server = new McpServer({ name: "fantasmai", version: "1.2.0" }, { capabilities: { prompts: {} }, instructions: INSTRUCTIONS });
+    listWithoutRefs(server);
     declareAnswers(server);
     registerVideoCard(server, context);
     const tools = toolsFor(context, server);
