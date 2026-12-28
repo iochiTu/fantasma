@@ -22,6 +22,7 @@ The local agent is a small program your assistant starts on your computer. It us
 | Make the video: trims, captions, subtitle files, voices, music, crossfades | `render_local_video`, `get_local_job`, `cancel_local_job` |
 | Use AI media from your account (needs a key) | `save_to_computer`, `render_local_story`, `upload_local_file` |
 | Open a finished video or picture in your player, or the web app or one of its pages in your browser | `open_app` |
+| See what your computer can do, and choose what runs on it | `check_computer`, `choose_local_services` |
 | Learn everything Fantasmai can do | `get_guide` |
 
 With an API key, the agent also gets all the [cloud tools](/docs/agents/tools) over the same connection. New AI images, clips and voices are still made by the cloud models and cost credits.
@@ -61,6 +62,20 @@ Ask for a video, and say where your file is. For example: *Take my video at C:\U
 
 </Step>
 </Steps>
+
+## Choose what runs on your computer
+
+When your assistant first starts the agent, it tests your computer for a few seconds in the background. Nothing is sent anywhere. Before the first long job, the assistant tells you how long things take on your computer, recommends what suits it, and asks you once:
+
+| Work | You can choose |
+| --- | --- |
+| Captions and transcripts | The accurate model, the fast model, or not on this computer |
+| Clips of long videos | 1080p, 720p, or not on this computer |
+| Finished videos | 1080p, 720p, or online with an API key |
+
+- **Only on a computer:** captions, transcripts and clips have no online version. If you turn them off, use a subtitle file, or the web app on a stronger computer.
+- **Online** means our server joins videos made in your account, up to 5 minutes long. It costs credits. Videos that use files on your computer are still made there.
+- **Change it at any time.** Say, for example: *What can my computer do?* or *Make my videos online from now on.* The times get more exact with every job.
 
 ## A whole video at once
 

@@ -73,7 +73,7 @@ const RUNTIME_FILES: Record<keyof SpeechPage["downloads"], string> = { "ort-wasm
 /** Of the progress bar, while a model is downloaded for the first time. */
 const DOWNLOAD_SHARE = 0.2;
 
-type Work<Job> = { speech: SpeechPage; folder: string; item: LocalMedia; job: Job; signal: AbortSignal; onProgress(progress: number): void };
+type Work<Job> = { speech: SpeechPage; folder: string; item: LocalMedia; job: Job; signal: AbortSignal; onProgress(progress: number): void; /** Everything it needs is downloaded; the work starts. */ onReady?(): void };
 
 /** Writes down what is said in a file, in the computer's own browser. Nothing is uploaded. */
 export function transcribeMedia({ job, ...work }: Work<Omit<SpeechJob, "modelUrl">>): Promise<SpeechResult> {
@@ -95,7 +95,7 @@ export function findCuts({ job, ...work }: Work<Omit<CutsJob, "find">>): Promise
     return runPage<CutsEvent, CutsResult>({ ...work, job: { ...job, find: "cuts" }, problems: CUT_PROBLEMS });
 }
 
-async function runPage<Event extends SpeechEvent | FacesEvent | SoundsEvent | CutsEvent, Result>({ speech, folder, item, job, model, modelUrl: base = "", runtime, problems, signal, onProgress }: Work<object> & {
+async function runPage<Event extends SpeechEvent | FacesEvent | SoundsEvent | CutsEvent, Result>({ speech, folder, item, job, model, modelUrl: base = "", runtime, problems, signal, onProgress, onReady }: Work<object> & {
     /** Left out for a job that needs neither. */
     model?: SpeechModel; modelUrl?: string; runtime?: keyof SpeechPage["downloads"]; problems: typeof PROBLEMS;
 }): Promise<Result> {
@@ -103,6 +103,7 @@ async function runPage<Event extends SpeechEvent | FacesEvent | SoundsEvent | Cu
     const downloads = model ? DOWNLOAD_SHARE : 0;
     if (model && download) await fetchSpeechFiles([{ ...download, path: wasm }, ...model.files.map((file) => ({ ...file, url: base + file.path, path: modelPath(file.path) }))], signal, (progress) => onProgress(progress * downloads));
 
+    onReady?.();
     const known = new Set(model?.files.map(({ path }) => path));
     let result: Result | undefined;
     await runInBrowser<Event>({

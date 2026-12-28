@@ -12,7 +12,7 @@ With the tools on the user's computer it is free, and nothing is uploaded. `get_
 ## Steps on the computer
 
 1. `add_local_files` with the video. If the result names subtitles beside it, add those too.
-2. The words: use those subtitles, or `transcribe_media` (`accurate` for anything but clear English). Then `read_transcript` to the end. Read all of it before you choose.
+2. The words: use those subtitles, or `transcribe_media` (`accurate` for anything but clear English, if their computer is fast enough). Then `read_transcript` to the end. Read all of it before you choose.
    - No subtitles and the transcript failed? Say what is wrong and ask for the text. Never cut a talk at equal lengths, and never call a clip "Clip 1".
 3. Choose the moments yourself. A good one opens with a line that makes people stay, holds one whole thought, ends on its payoff, and makes sense to somebody who hasn't seen the rest. 20-60 s. Leave out greetings, sponsors and housekeeping. Never cut so that somebody seems to say something they didn't.
    - Games, sports, vlogs, shows: `find_reactions` proposes clips around laughter, applause and action. Look at each.
@@ -22,6 +22,6 @@ With the tools on the user's computer it is free, and nothing is uploaded. `get_
 6. `get_local_job` until it has succeeded, then look at each clip.
 7. In your last message, for every clip, strongest first: its path, title, a post caption and 4-6 hashtags. Then ask them to check the captions before posting: names are often misheard.
 
-Don't ask how many, how long or which style, and don't ask for permission: it is free and can be done again. Without a number, make 3 to 8.
+The first time, `transcribe_media` answers with what their computer can do: ask that one question, wait, save it with `choose_local_services` and go on. Otherwise don't ask how many, how long or which style, and don't ask for permission: it is free and can be done again. Without a number, make 3 to 8.
 
 A whole run: [examples/mountain-talk.md](examples/mountain-talk.md).

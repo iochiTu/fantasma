@@ -12,7 +12,9 @@ export type HostJob =
     | { type: "small"; files: HostFile[] }
     | { type: "render"; request: RenderRequest; files: (HostFile & { kind: "video" | "image" | "audio" })[]; overlays?: RenderOverlay[]; cropX?: number; framing?: readonly FramingPart[]; captionBottom?: number; hookTitle?: HookTitle; comment: string | null }
     /** Pictures (`picture/<index>`) into a clip: an MP4, or with `transparent` a WebM that keeps what is see-through. Left out, the size is the first picture's. */
-    | { type: "encode"; frames: number; fps: number; transparent: boolean; width?: number; height?: number };
+    | { type: "encode"; frames: number; fps: number; transparent: boolean; width?: number; height?: number }
+    /** How fast this browser makes video, with a short clip of its own as every file. The next request is only tried when one is slower than it plays. */
+    | { type: "measure"; requests: RenderRequest[]; mostMs: number };
 
 export type HostEvent =
     | { type: "alive" }
@@ -21,5 +23,7 @@ export type HostEvent =
     /** For "sheets", `atSec` is the first moment in the picture. */
     | { type: "frame"; atSec: number; base64: string }
     | { type: "small"; id: string; pixels: number[] | null }
+    /** Seconds of video made in a second. */
+    | { type: "measured"; resolution: "720p" | "1080p"; speed: number }
     | { type: "done"; width?: number; height?: number; durationSec?: number }
     | { type: "error"; code: "unsupported" | "failed"; message: string };

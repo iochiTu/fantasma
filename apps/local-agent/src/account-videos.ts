@@ -1,6 +1,6 @@
 import { mkdir, open, readFile, readdir, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { MAX_WAIT_SEC, agentHandOver } from "@fantasmai/contracts";
+import { MAX_WAIT_SEC, SERVER_RENDER_LIMITS, agentHandOver } from "@fantasmai/contracts";
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { Cloud } from "./cloud";
 import { adviceHere } from "./open-app";
@@ -38,6 +38,8 @@ export type AccountVideosDeps = {
     library: Library; jobs: LocalJobs; cloud: Cloud;
     /** Starts the render of an account's story here. */
     renderStory(input: JoinRequest): Promise<{ job: LocalJob; details: Args }>;
+    /** The user chose to have videos joined by the server. */
+    joinsOnline?(): Promise<boolean>;
     /** What was studied on this computer: someone else's pictures aren't sent, nor their video used, and formats saved here can be used there. */
     originals?: { isOthers(item: LocalMedia): Promise<boolean>; refusePictures(items: LocalMedia[]): Promise<void>; formatInAccount(id: string): Promise<string> };
     /** Aborted when this app is closed: what it was joining waits for the next time. */
@@ -56,7 +58,7 @@ const SENT = new Set(["pictureAssetId", "refAssetIds", "music", "logoAssetId"]);
 
 const HERE: Record<string, string> = {
     plan_video: " Files on this computer (m_… ids, from add_local_files) can be used too. A video goes in a shot's videoAssetId: it stays on this computer and is put in when the video is joined here. A photo goes in pictureAssetId or refAssetIds, and is then sent to the user's account, because the AI works from it: say so to the user first.",
-    start_video: " Here the finished parts are joined on this computer, free, into a file on it (the credits planned for joining are only used if this app is closed and the server has to do it; one over 5 minutes waits for this app or the open web app).",
+    start_video: " Here the finished parts are joined on this computer (unless the user chose online with choose_local_services), free, into a file on it (the credits planned for joining are only used if this app is closed and the server has to do it; one over 5 minutes waits for this app or the open web app).",
     get_video: " When all parts are made, this also joins them on this computer and gives the file's path.",
     change_video: " Files on this computer (m_… ids) can be used as in plan_video.",
     save_brand: " The logo may be a file on this computer (an m_… id, from add_local_files): it is sent to the account, so say so.",
@@ -209,13 +211,20 @@ export class AccountVideos {
 
     private async start(args: Args): Promise<CallToolResult> {
         const id = String(args.id ?? "");
-        const { result, answer } = await this.hosted("start_video", { joinOn: "computer", ...args });
+        const joinOn = args.joinOn ?? await this.joinsAt(id), { result, answer } = await this.hosted("start_video", { ...args, joinOn });
         if (!answer.video) return result;
-        if (answer.video.status === "running" && (args.joinOn ?? "computer") === "computer") {
+        if (answer.video.status === "running" && joinOn === "computer") {
             await this.save({ ...await this.note(id), following: true, joined: undefined });
             this.follow(id);
         }
         return this.answer(answer);
+    }
+
+    /** Here, unless the user prefers the server and it can: it has none of the files that are only here, and makes up to 5 minutes. */
+    private async joinsAt(id: string): Promise<"computer" | "server"> {
+        if (!await this.deps.joinsOnline?.() || Object.keys((await this.note(id)).own).length) return "computer";
+        const { answer } = await this.hosted("get_video", { id }), lengthSec = Number(answer.video?.lengthSec);
+        return lengthSec <= SERVER_RENDER_LIMITS.maxDurationSec ? "server" : "computer";
     }
 
     private async stop(args: Args): Promise<CallToolResult> {

@@ -17,7 +17,7 @@ import { Cloud } from "./cloud";
 import { LocalJobs } from "./jobs";
 import { Library } from "./library";
 import { createLocalServer } from "./server";
-import { browserProbe, localTools } from "./tools";
+import { browserProbe, localTools, thisComputer } from "./tools";
 
 async function setup() {
     const { values } = parseArgs({ args: process.argv.slice(3), options: { "api-url": { type: "string" }, "api-key": { type: "string" } } });
@@ -38,7 +38,8 @@ async function serve() {
     const library = await Library.open(process.env.FANTASMAI_HOME || join(homedir(), "Fantasmai"), browserProbe(page));
     const jobs = new LocalJobs();
     const cloud = Cloud.fromEnv(process.env), ended = new AbortController();
-    const server = createLocalServer(localTools({ library, jobs, cloud, page, speech, ended: ended.signal }), cloud);
+    const computer = thisComputer({ library, jobs, cloud, page });
+    const server = createLocalServer(localTools({ library, jobs, cloud, page, speech, ended: ended.signal, computer }), cloud, async () => (await computer.choices())?.videos === "online");
     let stopping = false;
     const stop = () => {
         if (stopping) return;
@@ -55,6 +56,8 @@ async function serve() {
     process.on("SIGTERM", stop);
     process.on("exit", stopBrowsers);
     await server.connect(new StdioServerTransport());
+    // Once for each computer, and not while the assistant itself still starts.
+    setTimeout(() => void computer.test({ signal: ended.signal }), 1_500).unref();
 }
 
 (process.argv[2] === "setup" ? setup() : serve()).catch((error: unknown) => {

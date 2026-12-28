@@ -74,6 +74,7 @@ test("subtitles beside a video are pointed out, and a failed transcript says wha
     const { folder, library: lib } = await library(t);
     for (const name of ["talk.wav", "Other.wav"]) await writeFile(join(folder, name), wav(0.2, 100));
     for (const name of ["Talk.en.SRT", "talk.vtt", "talkative.srt"]) await writeFile(join(folder, name), "1\n00:00:00,000 --> 00:00:01,000\nHi\n");
+    await writeFile(join(lib.home, "performance.json"), JSON.stringify({ choices: { captions: "fast", clips: "1080p", videos: "1080p" } }));
     const client = await connect(localTools({ library: lib, jobs: new LocalJobs(), page: "", speech, cloud: null }), null);
     const call = async (name: string, args: Record<string, unknown>) => (await client.callTool({ name, arguments: args }) as unknown as { structuredContent: { next?: string; subtitlesBeside?: { media: string; path: string }[]; files: { id: string }[]; job: { status: string } } }).structuredContent;
     const talk = await call("add_local_files", { paths: [join(folder, "talk.wav")] }), place = await realpath(folder);
