@@ -199,5 +199,11 @@
     "within": "Your files are within the free amount.",
     "nextCharge": "Next charge on {{date}}: {{credits}} so far.",
     "noCredits": "If you run out of credits, your files stay, but you can't add more past the free amount."
+  },
+  "desktopFile": {
+    "description": "Make finished videos on this computer: shorts, clips from long videos, and edits of your own footage.",
+    "longDescription": "Say what you want in one sentence, and Claude makes the video: it looks at your files, writes down what is said, cuts, adds captions, titles and music, and checks the result. Everything runs on this computer, free, and nothing is uploaded. With a Fantasmai key it also makes new pictures, AI clips and voices, which use your Fantasmai credits.\n\nNeeds Google Chrome or Microsoft Edge.",
+    "keyTitle": "Fantasmai key (optional)",
+    "keyDescription": "Only for new AI pictures, clips and voices. Create one in the Fantasmai web app: account menu, Agents & API. Leave it empty to work with your own videos for free."
   }
 }

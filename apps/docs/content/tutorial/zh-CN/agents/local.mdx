@@ -25,10 +25,12 @@ description: 让 Claude Code、Codex、Claude Desktop 或 Cursor 在你的电脑
 
 ## 设置
 
+Claude Desktop 只需要一个文件 `Fantasmai.mcpb`，不用终端，也不用安装 Node.js。在 Claude Code 中，插件已经自带本地智能体。两者都在[连接你的智能体](/docs/agents/connect)中介绍。Codex、Cursor 等其他助手的做法如下：
+
 <Steps>
 <Step>
 
-打开<UI k="cloud.agents.title" />，选择<UI k="cloud.agents.connect.local.tab" />，点击<UI k="cloud.agents.connect.local.downloadAction" />。需要 Node.js 22 或更高版本，以及 Chrome 或 Edge。
+打开<UI k="cloud.agents.title" />，选择你的助手，展开<UI k="cloud.agents.connect.local.title" />，点击<UI k="cloud.agents.connect.local.downloadAction" />。需要 Node.js 22 或更高版本，以及 Chrome 或 Edge。
 
 </Step>
 <Step>
@@ -43,9 +45,9 @@ claude mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --e
 codex mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --env FANTASMAI_API_KEY=fm_YOUR_KEY "--" node "$HOME/Downloads/fantasmai-local.mjs"
 ```
 
-使用 Claude Desktop 或 Cursor 时，运行下面的命令，把输出内容粘贴到应用的 MCP 设置中，然后重启应用：
+使用 Cursor 时，运行下面的命令，把输出内容粘贴到应用的 MCP 设置中，然后重启应用：
 
-```bash title="Claude Desktop, Cursor"
+```bash title="Cursor"
 node "$HOME/Downloads/fantasmai-local.mjs" setup --api-url https://YOUR_API_HOST --api-key fm_YOUR_KEY
 ```
 

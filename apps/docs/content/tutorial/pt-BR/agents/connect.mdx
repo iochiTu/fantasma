@@ -1,15 +1,151 @@
 ---
 title: Conecte seu agente
-description: Configure claude.ai, ChatGPT, Codex, Claude Code, Claude Desktop, Cursor ou a API HTTP, e gerencie chaves e apps conectados.
+description: Configure Claude, ChatGPT, Codex, Claude Code, Cursor ou a API HTTP em poucos passos, e gerencie chaves e apps conectados.
 ---
 
-Tudo começa no app web: menu da conta → <UI k="cloud.agents.title" />. A página mostra seu endereço MCP, suas
-<UI k="cloud.agents.keys" plain />, seus <UI k="cloud.agents.apps" plain /> e a configuração pronta para copiar de cada
-assistente. Nos exemplos abaixo, troque `YOUR_API_HOST` pelo endereço mostrado lá, e `fm_YOUR_KEY` pela sua chave.
+Tudo começa no app web: menu da conta → <UI k="cloud.agents.title" />. Escolha ali o seu assistente e siga os passos: a
+página tem os arquivos, o seu endereço e os comandos prontos para copiar. Esta página mostra os mesmos passos. Nos
+exemplos, troque `YOUR_API_HOST` e `YOUR_SITE` pelos endereços mostrados lá, e `fm_YOUR_KEY` pela sua chave.
+
+## Configure seu assistente
+
+<Tabs items={['Claude Desktop', 'Claude (web, celular)', 'ChatGPT', 'Codex', 'Claude Code', 'Cursor', 'GPT personalizado', 'API HTTP']}>
+<Tab value="Claude Desktop">
+
+1. <UI k="cloud.agents.connect.desktop.download" plain /> (<UI k="cloud.agents.connect.desktop.downloadAction" />)
+2. <UI k="cloud.agents.connect.desktop.install" plain /> <UI k="cloud.agents.connect.desktop.installHint" plain />
+3. <UI k="cloud.agents.connect.desktop.key" plain />
+
+<UI k="cloud.agents.connect.reaches.desktop" plain />
+
+</Tab>
+<Tab value="Claude (web, celular)">
+
+1. <UI k="cloud.agents.connect.claude.add" plain />
+
+   ```text
+   https://YOUR_API_HOST/mcp
+   ```
+
+2. <UI k="cloud.agents.connect.claude.signIn" plain />
+3. <UI k="cloud.agents.connect.claude.skills" plain /> (<UI k="cloud.agents.connect.claude.skillsAction" />)
+
+<UI k="cloud.agents.connect.reaches.online" plain />
+
+</Tab>
+<Tab value="ChatGPT">
+
+1. <UI k="cloud.agents.connect.chatgpt.add" plain />
+
+   ```text
+   https://YOUR_API_HOST/mcp
+   ```
+
+   <UI k="cloud.agents.connect.chatgpt.missing" plain />
+
+2. <UI k="cloud.agents.connect.chatgpt.create" plain />
+3. <UI k="cloud.agents.connect.chatgpt.chat" plain />
+
+<UI k="cloud.agents.connect.reaches.online" plain />
+
+</Tab>
+<Tab value="Codex">
+
+<UI k="cloud.agents.connect.codex.run" plain />
+
+```bash
+codex mcp add fantasmai --url https://YOUR_API_HOST/mcp
+```
+
+Ou use uma chave de API: coloque-a na variável de ambiente `FANTASMAI_API_KEY` e adicione isto a `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.fantasmai]
+url = "https://YOUR_API_HOST/mcp"
+bearer_token_env_var = "FANTASMAI_API_KEY"
+```
+
+Para que ele use também os vídeos do seu computador, veja [Trabalhe no seu computador](/docs/agents/local).
+
+</Tab>
+<Tab value="Claude Code">
+
+1. <UI k="cloud.agents.connect.claudeCode.run" plain />
+
+   ```bash
+   claude plugin install fantasmai --marketplace https://YOUR_SITE/claude-plugins.json
+   ```
+
+   <UI k="cloud.agents.connect.claudeCode.version" plain /> <UI k="cloud.agents.connect.needsNode" plain />
+
+2. <UI k="cloud.agents.connect.claudeCode.signIn" plain />
+
+Ou só as ferramentas on-line:
+
+```bash
+claude mcp add --transport http fantasmai https://YOUR_API_HOST/mcp
+```
+
+</Tab>
+<Tab value="Cursor">
+
+1. <UI k="cloud.agents.connect.createKey" plain />
+2. <UI k="cloud.agents.connect.cursor.add" plain />
+
+```json
+{
+  "mcpServers": {
+    "fantasmai": {
+      "url": "https://YOUR_API_HOST/mcp",
+      "headers": { "Authorization": "Bearer fm_YOUR_KEY" }
+    }
+  }
+}
+```
+
+Para que ele use também os vídeos do seu computador, veja [Trabalhe no seu computador](/docs/agents/local).
+
+</Tab>
+<Tab value="GPT personalizado">
+
+<UI k="cloud.agents.connect.any.customGptImport" plain />
+
+```text
+https://YOUR_API_HOST/v1/openapi.json
+```
+
+<UI k="cloud.agents.connect.any.customGptAuth" plain />
+
+</Tab>
+<Tab value="API HTTP">
+
+Qualquer programa pode usar a mesma conta por HTTP. Inicie um clipe, espere terminar e baixe a `url` de cada
+resultado:
+
+```bash
+curl https://YOUR_API_HOST/v1/generations \
+  -H "Authorization: Bearer fm_YOUR_KEY" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"kind":"video","modelId":"minimax-h3","prompt":"A fox runs through fresh snow at sunrise","durationSec":6,"resolution":"768p","aspectRatio":"9:16"}'
+
+curl "https://YOUR_API_HOST/v1/generations/JOB_ID?wait=50" -H "Authorization: Bearer fm_YOUR_KEY"
+```
+
+Enviar a mesma `Idempotency-Key` de novo nunca inicia (nem cobra) a tarefa duas vezes. A API completa está descrita em
+`https://YOUR_API_HOST/v1/openapi.json`.
+
+</Tab>
+</Tabs>
+
+## Confira se funciona
+
+Pergunte ao seu assistente: *“<UI k="cloud.agents.connect.tryPrompt" plain />”* Não custa nada. Ele deve ler o guia do Fantasmai e citar coisas que
+você pode pedir. Se ele não encontrar as ferramentas, recarregue ou reinicie o assistente depois de adicionar o servidor.
 
 ## Criar uma chave de API
 
-Pule esta parte para claude.ai, conectores do ChatGPT e Codex com login: eles não precisam de chave.
+Você precisa de uma chave para mídia nova com IA no Claude Desktop, para o Cursor, GPTs personalizados e seus próprios
+programas. Onde você entra no Fantasmai, como no Claude, ChatGPT, Codex e Claude Code, pule esta parte.
 
 <Steps>
 <Step>
@@ -37,119 +173,6 @@ Clique em <UI k="cloud.agents.create" /> e copie a chave **agora**. Ela começa 
 
 Cada chave mostra os créditos que usou e quando foi usada pela última vez. Renove uma chave perto de expirar com o botão
 de renovar, e remova uma com <UI k="cloud.agents.revoke" />: os agentes que a usam param de funcionar na hora.
-
-## Configure seu assistente
-
-<Tabs items={['claude.ai · ChatGPT', 'Codex', 'Claude Code', 'Claude Desktop', 'Cursor', 'GPT personalizado', 'API HTTP']}>
-<Tab value="claude.ai · ChatGPT">
-
-Adicione um conector personalizado (servidor MCP) com este endereço:
-
-```text
-https://YOUR_API_HOST/mcp
-```
-
-Você será levado ao Fantasmai para entrar e aprovar o app, e pode definir um limite de créditos para ele ali. Não é
-preciso chave de API. Depois o app aparece em <UI k="cloud.agents.apps" />, onde <UI k="cloud.agents.disconnect" /> o
-remove.
-
-</Tab>
-<Tab value="Codex">
-
-Conecte com login (OAuth):
-
-```bash
-codex mcp add fantasmai --url https://YOUR_API_HOST/mcp
-```
-
-Ou use uma chave de API: coloque-a na variável de ambiente `FANTASMAI_API_KEY` e adicione isto a `~/.codex/config.toml`:
-
-```toml
-[mcp_servers.fantasmai]
-url = "https://YOUR_API_HOST/mcp"
-bearer_token_env_var = "FANTASMAI_API_KEY"
-```
-
-</Tab>
-<Tab value="Claude Code">
-
-Rode isto em um terminal:
-
-```bash
-claude mcp add --transport http fantasmai https://YOUR_API_HOST/mcp --header "Authorization: Bearer fm_YOUR_KEY"
-```
-
-</Tab>
-<Tab value="Claude Desktop">
-
-Abra Settings → Developer → Edit Config, adicione isto a `claude_desktop_config.json` e reinicie o app. É preciso ter
-Node.js.
-
-```json
-{
-  "mcpServers": {
-    "fantasmai": {
-      "command": "npx",
-      "args": ["-y", "mcp-remote", "https://YOUR_API_HOST/mcp", "--header", "Authorization:${FANTASMAI_AUTH}"],
-      "env": { "FANTASMAI_AUTH": "Bearer fm_YOUR_KEY" }
-    }
-  }
-}
-```
-
-</Tab>
-<Tab value="Cursor">
-
-Adicione isto a `~/.cursor/mcp.json`, ou a `.cursor/mcp.json` em um projeto:
-
-```json
-{
-  "mcpServers": {
-    "fantasmai": {
-      "url": "https://YOUR_API_HOST/mcp",
-      "headers": { "Authorization": "Bearer fm_YOUR_KEY" }
-    }
-  }
-}
-```
-
-</Tab>
-<Tab value="GPT personalizado">
-
-Em um GPT personalizado, abra Configure → Actions → Create new action → Import from URL e cole:
-
-```text
-https://YOUR_API_HOST/v1/openapi.json
-```
-
-Depois defina Authentication como API Key, Auth Type como Bearer e cole a sua chave.
-
-</Tab>
-<Tab value="API HTTP">
-
-Qualquer programa pode usar a mesma conta por HTTP. Inicie um clipe, espere terminar e baixe a `url` de cada
-resultado:
-
-```bash
-curl https://YOUR_API_HOST/v1/generations \
-  -H "Authorization: Bearer fm_YOUR_KEY" -H "Content-Type: application/json" \
-  -H "Idempotency-Key: $(uuidgen)" \
-  -d '{"kind":"video","modelId":"minimax-h3","prompt":"A fox runs through fresh snow at sunrise","durationSec":6,"resolution":"768p","aspectRatio":"9:16"}'
-
-curl "https://YOUR_API_HOST/v1/generations/JOB_ID?wait=50" -H "Authorization: Bearer fm_YOUR_KEY"
-```
-
-Enviar a mesma `Idempotency-Key` de novo nunca inicia (nem cobra) a tarefa duas vezes. A API completa está descrita em
-`https://YOUR_API_HOST/v1/openapi.json`.
-
-</Tab>
-</Tabs>
-
-## Confira se funciona
-
-Peça ao seu assistente: *"Use o Fantasmai para mostrar meu saldo de créditos e os modelos de vídeo que posso usar."* Ele
-deve chamar `get_account` e `list_models` e responder com o seu saldo. Se ele não encontrar as ferramentas, recarregue ou
-reinicie o assistente depois de adicionar o servidor.
 
 ## Mantenha sua conta segura
 

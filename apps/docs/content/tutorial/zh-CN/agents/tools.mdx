@@ -55,17 +55,24 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 
 ## 现成的提示词
 
-<UI k="cloud.agents.title" /> 提供四个已经填好你 MCP 地址的预设，可以直接粘贴使用：
+<UI k="cloud.agents.title" /> 里有可以直接复制的句子，换成你的主题发出去就行：
 
-- <UI k="cloud.agents.promptPresets.drama.label" plain />
-- <UI k="cloud.agents.promptPresets.season.label" plain />
-- <UI k="cloud.agents.promptPresets.storytime.label" plain />
-- <UI k="cloud.agents.promptPresets.promo.label" plain />
+- <UI k="cloud.agents.promptPresets.drama.label" />: *<UI k="cloud.agents.promptPresets.drama.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.season.label" />: *<UI k="cloud.agents.promptPresets.season.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.storytime.label" />: *<UI k="cloud.agents.promptPresets.storytime.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.promo.label" />: *<UI k="cloud.agents.promptPresets.promo.prompt" plain />*
 
-在 Claude Code 等会显示 MCP 提示词的助手里，服务器还自带现成的命令：`make_short`、`make_story` 和 `video_ideas`；使用
-[本地智能体](/docs/agents/local)时还有 `clip_long_video` 和 `edit_my_footage`。在 Claude Code 里输入 `/`，再查找 *fantasmai*。
+下面几条会用到你电脑上的文件，需要[本地智能体](/docs/agents/local)：
 
-也可以自己写。好的提示词会说明：
+- <UI k="cloud.agents.promptPresets.clips.label" />: *<UI k="cloud.agents.promptPresets.clips.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.remake.label" />: *<UI k="cloud.agents.promptPresets.remake.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.footage.label" />: *<UI k="cloud.agents.promptPresets.footage.prompt" plain />*
+
+在 Claude Code 等会显示 MCP 提示词的助手里，服务器还自带现成的命令：`make_short`、`make_story`、`make_ad`、`make_board`、
+`translate_video`、`remake_video`、`video_ideas` 和 `what_can_you_do`；使用本地智能体时还有 `clip_long_video` 和
+`edit_my_footage`。在 Claude Code 中输入 `/`，查找 *fantasmai*。
+
+一句话就够了。其余由助手决定，它最多问你一次，并附上价格。如果想自己决定更多，可以说明：
 
 - **平台和格式**：*TikTok 用的 30 秒 9:16 竖屏视频*，
 - **故事或要传达的信息**，以及**基调**，
@@ -78,7 +85,18 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 
 智能体只负责做出媒体；发布到 TikTok、Instagram 或 YouTube 由你自己或智能体自己的工具完成。
 
-## fantasmai-video 技能
+## 技能 [#skills]
 
-Codex 和 Claude Code 可以选装一个 `fantasmai-video` 技能，让智能体了解 Fantasmai 的默认做法（9:16 构图、旁白、字幕、系列）。
-向管理你 Fantasmai 工作区的人索取 `agent-plugins/fantasmai` 包，或从中把这个技能安装到智能体的技能文件夹。
+技能教助手怎样用好 Fantasmai：什么样的开头吸引人、怎样让人物长相一致、怎样检查成片。
+[Claude Code 插件](/docs/agents/connect)自带这些技能，Claude 可以通过上传插件获得。其他助手则从 `get_guide` 获得同样的知识。
+
+| 技能 | 用途 |
+| --- | --- |
+| `fantasmai` | 从哪里开始、花费多少、能做什么 |
+| `fantasmai-short` | 一分钟以内的视频 |
+| `fantasmai-story` | 人物一致的短剧和系列 |
+| `fantasmai-remake` | 借用另一条视频的创意做新视频 |
+| `fantasmai-clips` | 把长视频剪成短片 |
+| `fantasmai-edit` | 你自己的素材、标题和图表 |
+| `fantasmai-ads` | 产品视频 |
+| `fantasmai-canvas` | 情绪板和一张图片的多种变化 |

@@ -25,10 +25,12 @@ Con una clave de API, el agente también recibe todas las [herramientas en la nu
 
 ## Configúralo
 
+Claude Desktop solo necesita un archivo, `Fantasmai.mcpb`, sin terminal ni Node.js. En Claude Code, el plugin ya trae el agente local. Ambos están en [Conecta tu agente](/docs/agents/connect). Para Codex, Cursor y otros:
+
 <Steps>
 <Step>
 
-Abre <UI k="cloud.agents.title" />, elige <UI k="cloud.agents.connect.local.tab" /> y haz clic en <UI k="cloud.agents.connect.local.downloadAction" />. Necesitas Node.js 22 o posterior, y Chrome o Edge.
+Abre <UI k="cloud.agents.title" />, elige tu asistente, abre <UI k="cloud.agents.connect.local.title" /> y haz clic en <UI k="cloud.agents.connect.local.downloadAction" />. Necesitas Node.js 22 o posterior, y Chrome o Edge.
 
 </Step>
 <Step>
@@ -43,9 +45,9 @@ claude mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --e
 codex mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --env FANTASMAI_API_KEY=fm_YOUR_KEY "--" node "$HOME/Downloads/fantasmai-local.mjs"
 ```
 
-Para Claude Desktop o Cursor, ejecuta esto, pega lo que muestre en los ajustes de MCP de la aplicación y reiníciala:
+Para Cursor, ejecuta esto, pega lo que muestre en los ajustes de MCP de la aplicación y reiníciala:
 
-```bash title="Claude Desktop, Cursor"
+```bash title="Cursor"
 node "$HOME/Downloads/fantasmai-local.mjs" setup --api-url https://YOUR_API_HOST --api-key fm_YOUR_KEY
 ```
 

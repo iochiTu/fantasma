@@ -1532,7 +1532,7 @@
     },
     "agents": {
       "title": "Agents & API",
-      "intro": "Let an AI agent such as Claude or ChatGPT make images and videos with your account. It spends your credits, so give each agent its own key, with a cap if you like.",
+      "intro": "Tell Claude, ChatGPT or another assistant what you want in one sentence, and it makes the video with Fantasmai.",
       "pillLabel": "AI Agents",
       "pillTooltip": "Use Codex, Claude, or ChatGPT to generate videos",
       "spotlight": {
@@ -1542,29 +1542,41 @@
         "sidebarTitle": "MCP · AI Agents",
         "sidebarSubtitle": "Codex · Claude · ChatGPT"
       },
-      "bannerTitle": "Prefer to tell Codex, Claude, or ChatGPT what to make?",
-      "bannerHint": "Copy a ready-made prompt with our MCP link and let your AI assistant write, voice, caption, and render your video.",
       "copyPromptAction": "Copy agent prompt",
       "connectAction": "Connect AI agent",
-      "promptCardTitle": "1. Copy a ready-to-use prompt",
-      "promptCardHint": "Paste this into Codex, Claude, ChatGPT, or Cursor after connecting Fantasmai (or let it connect via our MCP link).",
-      "promptCopied": "Copied prompt with Fantasmai MCP & website link.",
+      "promptCardTitle": "Things to ask for",
+      "promptCardHint": "Copy one, change what it's about, and send it to your assistant.",
+      "promptCopied": "Prompt copied, with the address your assistant needs.",
+      "promptLink": "Use Fantasmai for this. If it isn't connected yet, its MCP address is {{mcpUrl}}. How to connect it: {{siteUrl}}, account menu, Agents & API.",
+      "needsComputer": "Uses files on your computer. In a browser or on a phone, Claude and ChatGPT can't do this one.",
       "promptPresets": {
         "drama": {
-          "label": "30s Short Drama",
-          "prompt": "Connect to Fantasmai ({{siteUrl}} · MCP: {{mcpUrl}}). Create a 30-second 9:16 vertical short drama for TikTok/Reels about an undercover CEO working as a quiet barista who surprises an arrogant VIP customer. Draft the script, generate consistent visuals and expressive voiceover in my language, burn in bold readable subtitles, render on the server to MP4, and send me the download link plus a ready-to-post caption and hashtags."
+          "label": "Short drama",
+          "prompt": "With Fantasmai, make a 30-second vertical drama: a rude customer finds out that the quiet barista owns the whole café. The same faces in every scene, voices and subtitles in English. Tell me the price before you start."
         },
         "season": {
-          "label": "3-Ep Drama Season",
-          "prompt": "Connect to Fantasmai ({{siteUrl}} · MCP: {{mcpUrl}}). Produce a connected 3-episode 9:16 vertical mini-drama series using create_story (passing previousStoryId between Ep 1 -> Ep 2 -> Ep 3 so the cast and locations stay identical). Lock character sheets, add bold animated subtitles (captionStyle.animation: \"pop\"), end Episodes 1 and 2 on cliffhangers, render each episode on the server to MP4, and return all 3 download links plus TikTok/Reels captions."
+          "label": "Drama in 3 episodes",
+          "prompt": "With Fantasmai, make a drama in three short episodes about two sisters who inherit a lighthouse. Keep the same characters in all three, and end the first two on a cliffhanger. Tell me the price before you start."
         },
         "storytime": {
-          "label": "TikTok Storytime",
-          "prompt": "Connect to Fantasmai ({{siteUrl}} · MCP: {{mcpUrl}}). Create a 30-second 9:16 vertical narrated storytime video for Instagram Reels/TikTok about a tiny late-night bakery that only opens after midnight. Write the hook and shots, generate visuals and voiceover, burn in viral yellow center subtitles, render to MP4 on the server, and reply with the download URL and post caption."
+          "label": "Narrated story",
+          "prompt": "With Fantasmai, make a 30-second narrated video for TikTok about a tiny railway station where the last train is always late. A calm voice and big yellow captions. Give me a caption and hashtags to post with it."
         },
         "promo": {
-          "label": "15s Product Ad",
-          "prompt": "Connect to Fantasmai ({{siteUrl}} · MCP: {{mcpUrl}}). Make a crisp 15-second 9:16 vertical promo video showcasing a sleek smart desk lamp transforming a cozy workspace. Generate the shots, add friendly voiceover and clean subtitles, render on the server to MP4, and share the download link and social copy."
+          "label": "Product ad",
+          "prompt": "With Fantasmai, make a 15-second ad for my desk lamp: warm light, a wooden foot, dims when you touch it. Show it in a cozy room in the evening, with a friendly voice."
+        },
+        "clips": {
+          "label": "Clips from a long video",
+          "prompt": "With Fantasmai, find the five best moments of the podcast in my Videos folder and make vertical clips with captions."
+        },
+        "remake": {
+          "label": "One like this",
+          "prompt": "With Fantasmai, look at example.mp4 in my Downloads folder. Make a new video about my flower shop with the same idea and pace, but your own pictures and words."
+        },
+        "footage": {
+          "label": "My own videos",
+          "prompt": "With Fantasmai, cut the videos in my Trip folder into one minute, with music and a title. Keep the moments where we laugh."
         }
       },
       "keys": "API keys",
@@ -1601,37 +1613,74 @@
       "confirmRevoke": "Revoke key",
       "cancel": "Cancel",
       "connect": {
-        "title": "Connect an agent",
-        "intro": "Your agent makes the clips here, then downloads them and does the rest, such as editing or posting, with its own tools.",
-        "apiTab": "HTTP API",
-        "claudeCode": "Run this in a terminal:",
-        "claudeDesktop": "In Claude Desktop, open Settings → Developer → Edit Config, add this to claude_desktop_config.json and restart the app. It needs Node.js.",
-        "cursor": "Add this to ~/.cursor/mcp.json (or .cursor/mcp.json in a project):",
-        "chatgpt": "In a custom GPT, open Configure → Actions → Create new action → Import from URL and paste:",
-        "chatgptAuth": "Then set Authentication to API Key, Auth Type to Bearer, and paste your key.",
-        "api": "Start a clip, then wait for it and download each result's url:",
-        "connectorTab": "claude.ai · ChatGPT",
-        "connector": "Add a custom connector (MCP server) with this address:",
-        "connectorAuth": "You'll sign in to Fantasmai and approve the app, and can set a credit cap for it. No API key needed.",
-        "codex": "Run this in a terminal to connect Codex via OAuth, or add an API key to ~/.codex/config.toml:",
-        "codexSkill": "Optional: install the fantasmai-video skill from agent-plugins/fantasmai so Codex automatically uses 9:16 framing, voiceovers, and captions.",
+        "title": "Which assistant do you use?",
+        "claudeWeb": "Claude (web, phone)",
+        "other": "Another one",
+        "reaches": {
+          "desktop": "Works with the videos on this computer, free and without uploading them. With a key it also makes new AI pictures, clips and voices with your credits.",
+          "online": "Makes new videos online with your credits. It can't see the files on your computer.",
+          "both": "Makes new videos online with your credits, and works with the videos on this computer for free."
+        },
+        "createKey": "Create a key",
+        "needsNode": "The tools for this computer need Node.js 22 or newer, and Chrome or Edge.",
+        "desktop": {
+          "download": "Download the file for Claude Desktop.",
+          "downloadAction": "Download Fantasmai.mcpb",
+          "install": "Open it and click Install.",
+          "installHint": "If nothing opens: in Claude Desktop go to Settings → Desktop app → Extensions → Manage, and drag the file there. Google Chrome or Microsoft Edge must be on this computer.",
+          "key": "Only if you want new AI pictures, clips and voices: create a key and paste it into the Fantasmai key field in the extension's settings."
+        },
+        "claude": {
+          "add": "In Claude, choose Add → Add custom connector and paste this address:",
+          "open": "Open Claude's connectors",
+          "signIn": "Click Connect, sign in to Fantasmai and approve. You can set a credit limit there.",
+          "skills": "Optional: add the skills, which teach Claude how to make good videos. Download them, then choose Add → Upload plugin in Claude. The connector they bring is the one you just added, so skip it.",
+          "skillsAction": "Download the skills",
+          "openPlugins": "Open Claude's plugins"
+        },
+        "chatgpt": {
+          "add": "On ChatGPT's website, press the plus button on the plugins page, choose Add custom MCP server and paste this address:",
+          "open": "Open ChatGPT's plugins",
+          "missing": "If the button is missing, your plan or workspace doesn't allow it.",
+          "create": "Choose OAuth, confirm the warning and select Create as a plugin. Then install it, sign in to Fantasmai and approve.",
+          "chat": "In a new chat, type @ and choose Fantasmai."
+        },
+        "codex": {
+          "run": "Run this in a terminal. If your browser opens, sign in to Fantasmai and approve:"
+        },
+        "claudeCode": {
+          "run": "Run this in a terminal:",
+          "version": "It adds the online tools, the tools for this computer and the skills. If Claude Code doesn't know --marketplace, run claude update first.",
+          "signIn": "In Claude Code, type /mcp, choose fantasmai and sign in."
+        },
+        "cursor": {
+          "key": "Create a key for Cursor. It is filled in below.",
+          "add": "Add this to ~/.cursor/mcp.json, or to .cursor/mcp.json in a project:"
+        },
+        "any": {
+          "address": "Add this address as an MCP server (Streamable HTTP):",
+          "key": "Sign in if the assistant offers it (OAuth). If it asks for a key, create one:",
+          "more": "Other ways to connect:",
+          "customGpt": "Custom GPT",
+          "customGptImport": "Open Configure → Actions → Create new action → Import from URL and paste:",
+          "customGptAuth": "Then set Authentication to API Key, Auth Type to Bearer, and paste your key.",
+          "api": "HTTP API, for your own programs",
+          "apiHint": "Start a clip, then wait for it and download each result's url:"
+        },
         "local": {
-          "tab": "On this computer",
-          "intro": "Let your agent work on this computer: it uses your own videos, downloads videos it finds online, adds captions, voices and music, and makes the finished video here. That part is free, and your videos aren't uploaded.",
-          "download": "1. Download the local agent into your Downloads folder. It needs Node.js 22 or newer, and Chrome or Edge.",
-          "downloadAction": "Download local agent",
-          "run": "2. Connect it. For Claude Code or Codex, run one of these in a terminal (PowerShell on Windows):",
-          "desktop": "For Claude Desktop or Cursor, run this, then paste what it prints into the app's MCP settings and restart the app:",
-          "noKey": "The key lets the agent also make new AI images, clips and voices with your credits. Leave out the web address and the key to use only the free local tools.",
-          "try": "3. Try it. Change the path to one of your videos:",
-          "example": "Use fantasmai-local. Take my video at C:\\Users\\me\\Videos\\talk.mp4, look at it, keep the best 20 seconds with its sound, then add a free ocean video from the internet. Put bold captions in the middle, make it 9:16, and tell me where the finished file is and who to credit.",
-          "code": "Your agent can also draw clips with code (three.js, React, HTML) and mix them with AI clips. Try:",
-          "codeExample": "Use fantasmai-local. Make a 20 second 9:16 video about how fast light travels. Draw an animated title and a moving chart with code, make one realistic space clip with MiniMax H3, put the title over it with a see-through background, and join everything with captions. Tell me the price before you use credits.",
-          "browsers": "ChatGPT and claude.ai in a browser can't start programs on your computer. Use the other tabs for them."
-        }
+          "title": "Also use the videos on this computer",
+          "intro": "A small program your assistant starts. It cuts, captions and joins your own videos here, free, and uploads nothing.",
+          "download": "Download it into your Downloads folder. It needs Node.js 22 or newer, and Chrome or Edge.",
+          "downloadAction": "Download the local agent",
+          "run": "Then run this in a terminal (PowerShell on Windows):",
+          "settings": "Then run this in a terminal (PowerShell on Windows), add what it prints to the assistant's MCP settings and restart the assistant:"
+        },
+        "try": "Try it. This costs nothing:",
+        "tryPrompt": "What can you do with Fantasmai?",
+        "tryAction": "Copy the question"
       },
       "apps": "Connected apps",
-      "noApps": "No apps connected. Add Fantasmai as a connector in claude.ai or ChatGPT (see below): you'll approve it here, no key needed.",
+      "noApps": "No apps connected. When you add Fantasmai to Claude or ChatGPT as shown above, you approve it once and it appears here. No key needed.",
       "disconnect": "Disconnect",
       "disconnectNamed": "Disconnect {{name}}",
       "confirmDisconnect": "Disconnect app",

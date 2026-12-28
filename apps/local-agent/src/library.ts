@@ -87,7 +87,9 @@ export class Library {
     get speech() { return join(this.home, "speech"); }
 
     static async open(home: string, probe: Probe): Promise<Library> {
-        const library = new Library(resolve(home), probe);
+        await mkdir(resolve(home), { recursive: true });
+        // Files are kept by their real path (`add`), so the folder must be too, or a home behind a link would not know its own files.
+        const library = new Library(await realpath(resolve(home)), probe);
         await mkdir(library.downloads, { recursive: true });
         await mkdir(library.videos, { recursive: true });
         const saved = await readFile(join(library.home, "library.json"), "utf8").catch(() => null);

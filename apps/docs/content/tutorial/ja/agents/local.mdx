@@ -25,10 +25,12 @@ API キーがあれば、同じ接続ですべての[クラウドツール](/doc
 
 ## 設定する
 
+Claude Desktop に必要なのは `Fantasmai.mcpb` という 1 つのファイルだけで、ターミナルも Node.js も要りません。Claude Code では、プラグインにローカルエージェントが含まれています。どちらも[エージェントを接続する](/docs/agents/connect)で説明しています。Codex、Cursor などの場合は次のとおりです。
+
 <Steps>
 <Step>
 
-<UI k="cloud.agents.title" />を開き、<UI k="cloud.agents.connect.local.tab" />を選んで<UI k="cloud.agents.connect.local.downloadAction" />をクリックします。Node.js 22 以降と、Chrome または Edge が必要です。
+<UI k="cloud.agents.title" />を開いてアシスタントを選び、<UI k="cloud.agents.connect.local.title" />を開いて<UI k="cloud.agents.connect.local.downloadAction" />をクリックします。Node.js 22 以降と、Chrome または Edge が必要です。
 
 </Step>
 <Step>
@@ -43,9 +45,9 @@ claude mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --e
 codex mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --env FANTASMAI_API_KEY=fm_YOUR_KEY "--" node "$HOME/Downloads/fantasmai-local.mjs"
 ```
 
-Claude Desktop または Cursor の場合は、これを実行し、表示された内容をアプリの MCP 設定に貼り付けて、アプリを再起動します。
+Cursor の場合は、これを実行し、表示された内容をアプリの MCP 設定に貼り付けて、アプリを再起動します。
 
-```bash title="Claude Desktop, Cursor"
+```bash title="Cursor"
 node "$HOME/Downloads/fantasmai-local.mjs" setup --api-url https://YOUR_API_HOST --api-key fm_YOUR_KEY
 ```
 

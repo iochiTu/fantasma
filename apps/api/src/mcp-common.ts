@@ -1,5 +1,5 @@
 import {
-    MAX_WAIT_SEC, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, idempotencyKeySchema, renderPlaceSchema,
+    MAX_WAIT_SEC, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, agentHandOver, idempotencyKeySchema, renderPlaceSchema,
     type ApiErrorCode, type Asset, type GenerationJob, type GenerationRequest,
 } from "@fantasmai/contracts";
 import type { I18n } from "@fantasmai/i18n";
@@ -122,12 +122,13 @@ export function jobNext(job: GenerationJob, story?: StoryTarget): string | undef
     }
     if (job.status === "failed") return `${(job.errorCode && CODE_HINTS[job.errorCode]) ?? "It failed."} What didn't succeed wasn't charged.`;
     if (job.status === "canceled") return undefined;
-    if (job.kind === "render" && job.render?.on === "device") return "The video is on the user's computer, in the web app's Assets. It has no link here.";
+    if (job.kind === "render" && job.render?.on === "device") return `The video is on the user's computer, in the web app's Assets. It has no link here: say where it is, and ${agentHandOver("hosted")}`;
     if (story?.target === "character" || story?.target === "location") {
         return `Look at it with view_files. If it is right, pick it: update_story_cast with kind "${story.target}", id "${story.targetId}" and refAssetIds ["${job.results[0]?.id}"] (add ids already in the list that you want to keep). Until then no shot follows it.`;
     }
     if (story && job.kind !== "render") return `${job.kind === "audio" ? "" : "Look at it with view_files. "}The shot uses it now; get_story says what comes next.`;
-    const see = job.kind === "image" ? "Look at it with view_files before building on it. " : job.kind === "video" || job.kind === "render" ? "Check it with view_files. " : "";
+    if (job.kind === "render" && story?.target !== "animatic") return `Look at it with view_files and fix what is wrong. Then ${agentHandOver("hosted")} results[].url is the link; it expires, and list_files gives a new one.`;
+    const see = job.kind === "image" ? "Look at it with view_files before building on it. " : job.kind !== "audio" ? "Check it with view_files. " : "";
     return `${see}Use results[].id in other tools; results[].url downloads the file (the link expires, list_files gives a new one).`;
 }
 

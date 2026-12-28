@@ -199,5 +199,11 @@
     "within": "Tus archivos están dentro de la cantidad gratuita.",
     "nextCharge": "Próximo cobro el {{date}}: {{credits}} hasta ahora.",
     "noCredits": "Si te quedas sin créditos, tus archivos se conservan, pero no puedes añadir más por encima de la cantidad gratuita."
+  },
+  "desktopFile": {
+    "description": "Crea videos terminados en este equipo: cortos, clips de videos largos y montajes de tus propias grabaciones.",
+    "longDescription": "Di lo que quieres en una frase y Claude hace el video: mira tus archivos, transcribe lo que se dice, corta, añade subtítulos, títulos y música, y revisa el resultado. Todo se hace en este equipo, gratis, y no se sube nada. Con una clave de Fantasmai también crea imágenes, clips con IA y voces nuevas, que gastan tus créditos de Fantasmai.\n\nNecesita Google Chrome o Microsoft Edge.",
+    "keyTitle": "Clave de Fantasmai (opcional)",
+    "keyDescription": "Solo para imágenes, clips y voces nuevas con IA. Créala en la web de Fantasmai: menú de la cuenta, Agentes y API. Déjala vacía para trabajar gratis con tus propios videos."
   }
 }

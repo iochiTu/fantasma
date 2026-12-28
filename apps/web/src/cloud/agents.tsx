@@ -6,56 +6,43 @@ import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
 import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@infinite-canvas/plugin-sdk/ui/tabs";
-import { ArrowRight, Bot, Check, Copy, Download, KeyRound, Plug, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { ArrowRight, Bot, Check, Copy, KeyRound, Laptop, Plug, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useId, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
 import { t as translateWorkbench } from "@workbench/lib/i18n";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { agentRenderResolution, setAgentRenders, useAgentRendersOn } from "./agent-renders/state";
+import { AgentSetup, CopyButton, Snippet } from "./agent-setup";
 import { cloudFetch, cloudJson } from "./api";
 import { copyText } from "./clipboard";
 import { cloudConfig } from "./config";
 
 /**
- * Account menu → Agents & API: personal API keys that let an agent (Claude, ChatGPT, Cursor, a script)
- * make images and videos with this account through MCP or the REST API, apps connected through OAuth (a
- * claude.ai or ChatGPT connector, approved on the consent screen), and how to connect each one.
+ * Account menu → Agents & API: how to connect each assistant (agent-setup.tsx), sentences to ask it, personal API keys that
+ * let an agent (Claude, ChatGPT, Cursor, a script) make images and videos with this account through MCP or the REST API, and
+ * apps connected through OAuth (a claude.ai or ChatGPT connector, approved on the consent screen).
  */
 
 const problemText = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
-/** The local agent (apps/local-agent), built into the site by vite.config.ts. */
-const LOCAL_AGENT_FILE = "fantasmai-local.mjs";
-
 /** How long Renew keeps an expiring or expired key working. */
 const RENEW_DAYS = 90;
 
-export const AGENT_PROMPT_PRESETS = ["drama", "season", "storytime", "promo"] as const;
-export type AgentPromptPreset = (typeof AGENT_PROMPT_PRESETS)[number];
+/** Sentences to ask an assistant. The first four need only the online tools; the others use files on the user's computer. */
+const ONLINE_EXAMPLES = ["drama", "season", "storytime", "promo"] as const;
+const COMPUTER_EXAMPLES = ["clips", "remake", "footage"] as const;
+type AgentExample = (typeof ONLINE_EXAMPLES)[number] | (typeof COMPUTER_EXAMPLES)[number];
 
-export function agentEndpoints() {
+function agentEndpoints() {
     const { apiUrl } = cloudConfig();
-    const mcpUrl = `${apiUrl}${MCP_PATH}`;
-    const siteUrl = typeof window !== "undefined" ? window.location.origin : apiUrl;
-    return { apiUrl, mcpUrl, siteUrl };
+    return { mcpUrl: `${apiUrl}${MCP_PATH}`, siteUrl: window.location.origin };
 }
 
-export function buildAgentReadyPrompt(
-    preset: AgentPromptPreset,
-    mcpUrl: string,
-    siteUrl: string,
-    translate?: (key: `cloud.agents.promptPresets.${AgentPromptPreset}.prompt`, options: { mcpUrl: string; siteUrl: string }) => string,
-): string {
-    if (translate) return translate(`cloud.agents.promptPresets.${preset}.prompt`, { mcpUrl, siteUrl });
-    return translateWorkbench(`workbench:cloud.agents.promptPresets.${preset}.prompt`, { mcpUrl, siteUrl });
-}
-
-export async function copyAgentReadyPrompt(preset: AgentPromptPreset = "drama"): Promise<boolean> {
-    const { mcpUrl, siteUrl } = agentEndpoints();
-    const copied = await copyText(buildAgentReadyPrompt(preset, mcpUrl, siteUrl));
+/** The sentence with where Fantasmai is, for people who haven't connected their assistant yet. */
+async function copyLinkedPrompt(example: AgentExample): Promise<boolean> {
+    const copied = await copyText(`${translateWorkbench(`workbench:cloud.agents.promptPresets.${example}.prompt`)}\n\n${translateWorkbench("workbench:cloud.agents.promptLink", agentEndpoints())}`);
     if (copied) toast.success(translateWorkbench("workbench:cloud.agents.promptCopied"), workbenchMessageOptions.success);
     return copied;
 }
@@ -70,138 +57,10 @@ export function openAgentsDialog() {
     setAgentsDialogOpen(true);
 }
 
-function CopyButton({ value, label }: { value: string; label: string }) {
-    const { t } = useTranslation(["workbench", "common"]);
-    const [copied, setCopied] = useState(false);
-    useEffect(() => {
-        if (!copied) return;
-        const timer = setTimeout(() => setCopied(false), 2000);
-        return () => clearTimeout(timer);
-    }, [copied]);
-    return <Button type="button" size="sm" variant="outline" onClick={() => {
-        void copyText(value).then((ok) => { if (ok) setCopied(true); });
-    }}>
-        {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-        <span aria-live="polite">{copied ? t("cloud.agents.copied") : label}</span>
-    </Button>;
-}
-
-function Snippet({ code, label }: { code: string; label: string }) {
+function ExampleGallery() {
     const { t } = useTranslation(["workbench"]);
-    return <div className="flex flex-col gap-1.5">
-        <pre className="max-h-48 overflow-auto rounded-md bg-muted px-3 py-2 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap select-all" aria-label={label}>{code}</pre>
-        <div className="flex justify-end"><CopyButton value={code} label={t("cloud.agents.copy")} /></div>
-    </div>;
-}
-
-/** Setup for each kind of agent. Commands and config files stay in English; only the steps around them are translated. */
-function ConnectGuide({ secret }: { secret?: string }) {
-    const { t } = useTranslation(["workbench"]);
-    const { apiUrl } = cloudConfig();
-    const mcpUrl = `${apiUrl}${MCP_PATH}`;
-    const key = secret ?? "fm_YOUR_KEY";
-    const claudeCode = `claude mcp add --transport http fantasmai ${mcpUrl} --header "Authorization: Bearer ${key}"`;
-    const codexCli = `codex mcp add fantasmai --url ${mcpUrl}`;
-    const codexConfig = [
-        "[mcp_servers.fantasmai]",
-        `url = "${mcpUrl}"`,
-        ...(secret
-            ? [`http_headers = { Authorization = "Bearer ${secret}" }`]
-            : ['bearer_token_env_var = "FANTASMAI_API_KEY"']),
-    ].join("\n");
-    const claudeDesktop = JSON.stringify({
-        mcpServers: { fantasmai: { command: "npx", args: ["-y", "mcp-remote", mcpUrl, "--header", "Authorization:${FANTASMAI_AUTH}"], env: { FANTASMAI_AUTH: `Bearer ${key}` } } },
-    }, null, 2);
-    // $HOME works in PowerShell and in macOS's and Linux's shells, and so does "--"; PowerShell drops a bare -- before an npm-installed CLI sees it. The key goes with it so the local agent also has the cloud tools.
-    const localFile = `"$HOME/Downloads/${LOCAL_AGENT_FILE}"`;
-    const localEnv = `--env FANTASMAI_API_URL=${apiUrl} --env FANTASMAI_API_KEY=${key}`;
-    const cursor = JSON.stringify({ mcpServers: { fantasmai: { url: mcpUrl, headers: { Authorization: `Bearer ${key}` } } } }, null, 2);
-    const curl = [
-        `curl ${apiUrl}/v1/generations \\`,
-        `  -H "Authorization: Bearer ${key}" -H "Content-Type: application/json" \\`,
-        `  -H "Idempotency-Key: $(uuidgen)" \\`,
-        `  -d '{"kind":"video","modelId":"minimax-h3","prompt":"A fox runs through fresh snow at sunrise","durationSec":6,"resolution":"768p","aspectRatio":"9:16"}'`,
-        "",
-        `curl "${apiUrl}/v1/generations/JOB_ID?wait=50" -H "Authorization: Bearer ${key}"`,
-    ].join("\n");
-    const step = "text-xs text-muted-foreground";
-    return <Tabs defaultValue="local" className="gap-3">
-        <TabsList className="flex w-full flex-wrap group-data-[orientation=horizontal]/tabs:h-auto [&>button]:h-7 [&>button]:flex-none">
-            <TabsTrigger value="local">{t("cloud.agents.connect.local.tab")}</TabsTrigger>
-            <TabsTrigger value="connector">{t("cloud.agents.connect.connectorTab")}</TabsTrigger>
-            <TabsTrigger value="codex">Codex</TabsTrigger>
-            <TabsTrigger value="claude-code">Claude Code</TabsTrigger>
-            <TabsTrigger value="claude-desktop">Claude Desktop</TabsTrigger>
-            <TabsTrigger value="cursor">Cursor</TabsTrigger>
-            <TabsTrigger value="chatgpt">ChatGPT</TabsTrigger>
-            <TabsTrigger value="api">{t("cloud.agents.connect.apiTab")}</TabsTrigger>
-        </TabsList>
-        <TabsContent value="local" className="flex flex-col gap-2">
-            <p className="text-sm">{t("cloud.agents.connect.local.intro")}</p>
-            <p className={step}>{t("cloud.agents.connect.local.download")}</p>
-            <Button asChild size="sm" className="self-start">
-                <a href={`${import.meta.env.BASE_URL}${LOCAL_AGENT_FILE}`} download={LOCAL_AGENT_FILE}><Download aria-hidden />{t("cloud.agents.connect.local.downloadAction")}</a>
-            </Button>
-            <p className={step}>{t("cloud.agents.connect.local.run")}</p>
-            <Snippet code={`claude mcp add fantasmai-local ${localEnv} "--" node ${localFile}`} label="Claude Code" />
-            <Snippet code={`codex mcp add fantasmai-local ${localEnv} "--" node ${localFile}`} label="Codex CLI" />
-            <p className={step}>{t("cloud.agents.connect.local.desktop")}</p>
-            <Snippet code={`node ${localFile} setup --api-url ${apiUrl} --api-key ${key}`} label="Claude Desktop, Cursor" />
-            <p className={step}>{t("cloud.agents.connect.local.noKey")}</p>
-            <p className={step}>{t("cloud.agents.connect.local.try")}</p>
-            <Snippet code={t("cloud.agents.connect.local.example")} label={t("cloud.agents.connect.local.try")} />
-            <p className={step}>{t("cloud.agents.connect.local.code")}</p>
-            <Snippet code={t("cloud.agents.connect.local.codeExample")} label={t("cloud.agents.connect.local.code")} />
-            <p className={step}>{t("cloud.agents.connect.local.browsers")}</p>
-        </TabsContent>
-        <TabsContent value="connector" className="flex flex-col gap-2">
-            <p className={step}>{t("cloud.agents.connect.connector")}</p>
-            <Snippet code={mcpUrl} label="MCP" />
-            <p className={step}>{t("cloud.agents.connect.connectorAuth")}</p>
-        </TabsContent>
-        <TabsContent value="codex" className="flex flex-col gap-2">
-            <p className={step}>{t("cloud.agents.connect.codex")}</p>
-            <Snippet code={codexCli} label="Codex CLI" />
-            <Snippet code={codexConfig} label="Codex config.toml" />
-            <p className={step}>{t("cloud.agents.connect.codexSkill")}</p>
-        </TabsContent>
-        <TabsContent value="claude-code" className="flex flex-col gap-2">
-            <p className={step}>{t("cloud.agents.connect.claudeCode")}</p>
-            <Snippet code={claudeCode} label="Claude Code" />
-        </TabsContent>
-        <TabsContent value="claude-desktop" className="flex flex-col gap-2">
-            <p className={step}>{t("cloud.agents.connect.claudeDesktop")}</p>
-            <Snippet code={claudeDesktop} label="Claude Desktop" />
-        </TabsContent>
-        <TabsContent value="cursor" className="flex flex-col gap-2">
-            <p className={step}>{t("cloud.agents.connect.cursor")}</p>
-            <Snippet code={cursor} label="Cursor" />
-        </TabsContent>
-        <TabsContent value="chatgpt" className="flex flex-col gap-2">
-            <p className={step}>{t("cloud.agents.connect.chatgpt")}</p>
-            <Snippet code={`${apiUrl}/v1/openapi.json`} label="OpenAPI" />
-            <p className={step}>{t("cloud.agents.connect.chatgptAuth")}</p>
-        </TabsContent>
-        <TabsContent value="api" className="flex flex-col gap-2">
-            <p className={step}>{t("cloud.agents.connect.api")}</p>
-            <Snippet code={curl} label="curl" />
-        </TabsContent>
-    </Tabs>;
-}
-
-function PromptBuilder() {
-    const { t } = useTranslation(["workbench", "common"]);
-    const [preset, setPreset] = useState<AgentPromptPreset>("drama");
-    const [copied, setCopied] = useState(false);
-    const { mcpUrl, siteUrl } = agentEndpoints();
-    const promptText = t(`cloud.agents.promptPresets.${preset}.prompt`, { mcpUrl, siteUrl });
-
-    useEffect(() => {
-        if (!copied) return;
-        const timer = setTimeout(() => setCopied(false), 2000);
-        return () => clearTimeout(timer);
-    }, [copied]);
-
+    const [example, setExample] = useState<AgentExample>("drama");
+    const prompt = t(`cloud.agents.promptPresets.${example}.prompt`);
     return <section className="flex flex-col gap-2.5 rounded-xl border border-primary/25 bg-primary/5 p-3.5">
         <div className="flex items-start gap-2">
             <Bot className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
@@ -211,22 +70,20 @@ function PromptBuilder() {
             </div>
         </div>
         <div role="group" aria-label={t("cloud.agents.promptCardTitle")} className="flex flex-wrap gap-1.5">
-            {AGENT_PROMPT_PRESETS.map((id) => {
-                const active = preset === id;
-                return <button key={id} type="button" aria-pressed={active} onClick={() => setPreset(id)}
-                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-accent"}`}>
+            {[...ONLINE_EXAMPLES, ...COMPUTER_EXAMPLES].map((id) => {
+                const active = example === id;
+                return <button key={id} type="button" aria-pressed={active} onClick={() => setExample(id)}
+                    className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-accent"}`}>
                     {t(`cloud.agents.promptPresets.${id}.label`)}
                 </button>;
             })}
         </div>
-        <pre className="max-h-40 overflow-auto rounded-lg border border-border bg-background px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap select-all"
-            aria-label={t("cloud.agents.promptCardTitle")}>{promptText}</pre>
+        <p className="rounded-lg border border-border bg-background px-3 py-2 text-sm leading-relaxed select-all" aria-live="polite">{prompt}</p>
         <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="truncate text-[11px] text-muted-foreground">{mcpUrl}</span>
-            <Button type="button" size="sm" onClick={() => void copyAgentReadyPrompt(preset).then((ok) => { if (ok) setCopied(true); })}>
-                {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-                {t(copied ? "cloud.agents.copied" : "cloud.agents.copyPromptAction")}
-            </Button>
+            <p className="flex min-w-0 flex-1 items-start gap-1.5 text-xs text-muted-foreground">
+                {COMPUTER_EXAMPLES.some((id) => id === example) ? <><Laptop className="mt-px size-3.5 shrink-0" aria-hidden />{t("cloud.agents.needsComputer")}</> : null}
+            </p>
+            <CopyButton variant="default" value={prompt} label={t("cloud.agents.copyPromptAction")} />
         </div>
     </section>;
 }
@@ -302,9 +159,10 @@ function KeyRow({ apiKey, onRevoked, onChanged }: { apiKey: ApiKey; onRevoked: (
     </li>;
 }
 
-function CreateKeyForm({ onCreated }: { onCreated: (key: ApiKey, secret: string) => void }) {
+function CreateKeyForm({ defaultName = "", onCreated }: { defaultName?: string; onCreated: (key: ApiKey, secret: string) => void }) {
     const { t } = useTranslation(["workbench", "errors"]);
-    const [name, setName] = useState("");
+    const id = useId();
+    const [name, setName] = useState(defaultName);
     const [cap, setCap] = useState("");
     const [expiry, setExpiry] = useState<string>(String(RENEW_DAYS));
     const [busy, setBusy] = useState(false);
@@ -321,7 +179,7 @@ function CreateKeyForm({ onCreated }: { onCreated: (key: ApiKey, secret: string)
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ name: name.trim(), creditLimit: capValue, expiresInDays: expiry === "never" ? null : Number(expiry) }),
             });
-            setName("");
+            setName(defaultName);
             setCap("");
             onCreated(created.key, created.secret);
         } catch (error) {
@@ -331,20 +189,20 @@ function CreateKeyForm({ onCreated }: { onCreated: (key: ApiKey, secret: string)
         }
     };
     return <form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-        <div className="grid grid-cols-[1fr_7rem_8rem] gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_7rem_8rem] [&>:first-child]:max-sm:col-span-2">
             <div className="flex flex-col gap-1">
-                <Label htmlFor="cloud-api-key-name">{t("cloud.agents.name")}</Label>
-                <Input id="cloud-api-key-name" autoComplete="off" maxLength={64} value={name} placeholder={t("cloud.agents.namePlaceholder")} onChange={(event) => setName(event.target.value)} />
+                <Label htmlFor={`${id}-name`}>{t("cloud.agents.name")}</Label>
+                <Input id={`${id}-name`} autoComplete="off" maxLength={64} value={name} placeholder={t("cloud.agents.namePlaceholder")} onChange={(event) => setName(event.target.value)} />
             </div>
             <div className="flex flex-col gap-1">
-                <Label htmlFor="cloud-api-key-cap">{t("cloud.agents.cap")}</Label>
-                <Input id="cloud-api-key-cap" inputMode="numeric" autoComplete="off" value={cap} placeholder={t("cloud.agents.capPlaceholder")} aria-invalid={capInvalid}
-                    aria-describedby="cloud-api-key-cap-hint" onChange={(event) => setCap(event.target.value.replace(/[^\d]/g, ""))} />
+                <Label htmlFor={`${id}-cap`}>{t("cloud.agents.cap")}</Label>
+                <Input id={`${id}-cap`} inputMode="numeric" autoComplete="off" value={cap} placeholder={t("cloud.agents.capPlaceholder")} aria-invalid={capInvalid}
+                    aria-describedby={`${id}-cap-hint`} onChange={(event) => setCap(event.target.value.replace(/[^\d]/g, ""))} />
             </div>
             <div className="flex flex-col gap-1">
-                <Label htmlFor="cloud-api-key-expiry">{t("cloud.agents.expiry")}</Label>
+                <Label htmlFor={`${id}-expiry`}>{t("cloud.agents.expiry")}</Label>
                 <Select value={expiry} onValueChange={setExpiry}>
-                    <SelectTrigger id="cloud-api-key-expiry" className="w-full"><SelectValue /></SelectTrigger>
+                    <SelectTrigger id={`${id}-expiry`} className="w-full"><SelectValue /></SelectTrigger>
                     <SelectContent>
                         {API_KEY_EXPIRY_DAYS.map((days) => <SelectItem key={days} value={String(days)}>{days === 365 ? t("cloud.agents.expiryYear") : t("cloud.agents.expiryDays", { count: days })}</SelectItem>)}
                         <SelectItem value="never">{t("cloud.agents.expiryNever")}</SelectItem>
@@ -352,7 +210,7 @@ function CreateKeyForm({ onCreated }: { onCreated: (key: ApiKey, secret: string)
                 </Select>
             </div>
         </div>
-        <p id="cloud-api-key-cap-hint" className="text-xs text-muted-foreground">{t("cloud.agents.capHint")}</p>
+        <p id={`${id}-cap-hint`} className="text-xs text-muted-foreground">{t("cloud.agents.capHint")}</p>
         <Button type="submit" disabled={busy || !name.trim() || capInvalid}>{busy ? t("cloud.agents.creating") : t("cloud.agents.create")}</Button>
         {problem ? <p role="alert" className="text-sm text-destructive">{problem}</p> : null}
     </form>;
@@ -383,7 +241,7 @@ function AgentsContent({ active }: { active: boolean }) {
     const { t } = useTranslation(["workbench", "common", "errors"]);
     const [keys, setKeys] = useState<ApiKey[]>();
     const [problem, setProblem] = useState<string>();
-    const [created, setCreated] = useState<{ key: ApiKey; secret: string }>();
+    const [created, setCreated] = useState<{ key: ApiKey; secret: string; inSetup: boolean }>();
     const load = useCallback(() => {
         setProblem(undefined);
         return cloudJson("/v1/api-keys", apiKeyListSchema)
@@ -396,20 +254,19 @@ function AgentsContent({ active }: { active: boolean }) {
         if (active) void load();
         else setCreated(undefined); // the secret is shown once: closing the panel forgets it
     }, [active, load]);
-    return <div className="flex flex-col gap-4">
-        {created ? <div role="status" className="flex flex-col gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
-            <p className="text-sm font-medium">{t("cloud.agents.createdTitle", { name: created.key.name })}</p>
-            <p className="text-xs text-muted-foreground">{t("cloud.agents.createdHint")}</p>
-            <Snippet code={created.secret} label={t("cloud.agents.secretLabel")} />
-        </div> : null}
+    const createdKey = created ? <div role="status" className="flex flex-col gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
+        <p className="text-sm font-medium">{t("cloud.agents.createdTitle", { name: created.key.name })}</p>
+        <p className="text-xs text-muted-foreground">{t("cloud.agents.createdHint")}</p>
+        <Snippet code={created.secret} label={t("cloud.agents.secretLabel")} />
+    </div> : null;
+    const keep = (inSetup: boolean) => (key: ApiKey, secret: string) => {
+        setCreated({ key, secret, inSetup });
+        void load();
+    };
+    return <div className="flex min-w-0 flex-col gap-5">
+        <AgentSetup secret={created?.secret} keyForm={(name) => createdKey ?? <CreateKeyForm key={name} defaultName={name} onCreated={keep(true)} />} />
 
-        <PromptBuilder />
-
-        <section className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium">{t("cloud.agents.connect.title")}</h3>
-            <p className="text-xs text-muted-foreground">{t("cloud.agents.connect.intro")}</p>
-            <ConnectGuide secret={created?.secret} />
-        </section>
+        <ExampleGallery />
 
         <section className="flex flex-col gap-2 border-t border-border pt-4">
             <h3 className="text-sm font-medium">{t("cloud.agents.apps")}</h3>
@@ -431,10 +288,8 @@ function AgentsContent({ active }: { active: boolean }) {
                         void load();
                     }} onChanged={() => void load()} />)}</ul>
                         : <p className="text-sm text-muted-foreground">{t("cloud.agents.noKeys")}</p>}
-            <CreateKeyForm onCreated={(key, secret) => {
-                setCreated({ key, secret });
-                void load();
-            }} />
+            {created && !created.inSetup ? createdKey : null}
+            <CreateKeyForm onCreated={keep(false)} />
         </section>
 
         <div className="border-t border-border pt-4"><RenderHereSetting /></div>
@@ -479,10 +334,10 @@ const AGENT_CLIENT_TAGS = ["Codex", "Claude", "ChatGPT", "Cursor"] as const;
 /** Eye-catching top hero centerpiece showcasing MCP & AI agent social video automation. */
 export function AgentSpotlightCard() {
     const { t } = useTranslation(["workbench"]);
-    const [preset, setPreset] = useState<AgentPromptPreset>("drama");
+    const [preset, setPreset] = useState<AgentExample>("drama");
     const [copied, setCopied] = useState(false);
-    const { mcpUrl, siteUrl } = agentEndpoints();
-    const promptText = t(`cloud.agents.promptPresets.${preset}.prompt`, { mcpUrl, siteUrl });
+    const { mcpUrl } = agentEndpoints();
+    const promptText = t(`cloud.agents.promptPresets.${preset}.prompt`);
 
     useEffect(() => {
         if (!copied) return;
@@ -528,7 +383,7 @@ export function AgentSpotlightCard() {
 
                 <div className="flex flex-col gap-2.5 rounded-xl border border-white/15 bg-white/5 p-3 backdrop-blur-sm">
                     <div role="group" aria-label={t("cloud.agents.promptCardTitle")} className="flex flex-wrap gap-1.5">
-                        {AGENT_PROMPT_PRESETS.map((id) => {
+                        {ONLINE_EXAMPLES.map((id) => {
                             const active = preset === id;
                             return (
                                 <button
@@ -545,7 +400,7 @@ export function AgentSpotlightCard() {
                             );
                         })}
                     </div>
-                    <p className="line-clamp-2 font-mono text-xs leading-relaxed text-white/85 select-all">
+                    <p className="line-clamp-3 text-sm leading-relaxed text-white/85 select-all">
                         {promptText}
                     </p>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -556,7 +411,7 @@ export function AgentSpotlightCard() {
                             <Button
                                 type="button"
                                 size="sm"
-                                onClick={() => void copyAgentReadyPrompt(preset).then((ok) => { if (ok) setCopied(true); })}
+                                onClick={() => void copyLinkedPrompt(preset).then((ok) => { if (ok) setCopied(true); })}
                                 className="border-0 bg-linear-to-r from-amber-500 via-orange-500 to-rose-500 font-semibold text-white shadow-md hover:brightness-110"
                             >
                                 {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}

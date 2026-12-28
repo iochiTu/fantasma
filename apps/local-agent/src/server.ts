@@ -9,13 +9,13 @@ import type { LocalTool } from "./tools";
 
 const INSTRUCTIONS = (cloud: boolean) => `Fantasmai on this computer: makes finished, captioned videos (shorts, clips of long videos, edits, ads${cloud ? ", AI stories" : ""}) from the user's own footage, downloaded media, clips you make with code${cloud ? ", and AI images, clips and voices from their Fantasmai account" : ""}. Use it whenever the user wants a video made, cut, captioned, transcribed or joined. Local work is free and uploads nothing.
 
-Start with get_guide: it says which tool does what, with step-by-step recipes (topics ${cloud ? "shorts, stories, " : ""}clipping, local, code, captions, recipes).
+Start with get_guide: it says which tool does what, with step-by-step recipes (topics examples, ${cloud ? "shorts, stories, " : ""}remake, clipping, local, code, captions, recipes).
 
 Which way:
 - The user's files or online videos: add_local_files, or find_free_videos and download_media -> view_local_media to see them -> render_local_video.
 - Shorts out of a long video: transcribe_media -> read_transcript -> choose the moments yourself -> make_clips.
 - Titles, charts, motion graphics: write a page and use render_code_clip. Music: add_local_music. Covers: save_local_image.
-${cloud ? `- Something new made by AI: generate_image, generate_video, generate_speech, or a story (create_story). These run in the cloud and spend the user's credits: say the price first (estimate_cost) and get a yes. Then save_to_computer and render here, not with render_video.
+${cloud ? `- Something new made by AI: generate_image, generate_video, generate_speech, or a story (create_story). These run in the cloud and spend the user's credits: say the price first (estimate_cost) and ask once, or start at once when it fits a budget the user named. Then save_to_computer and render here, not with render_video.
 ` : `- AI images, clips and voices need an API key from the Fantasmai web app (Agents & API); everything else works without one.
 `}
 Rules:

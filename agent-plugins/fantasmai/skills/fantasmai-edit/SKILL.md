@@ -1,0 +1,27 @@
+---
+name: fantasmai-edit
+description: Edits the user's own videos and photos on their computer into one finished video, with trims, music, captions, titles and voice, and makes titles, charts and animations with code. Use for holiday videos, event recaps, vlogs, product demos, before-and-after, adding captions or music to a video, or animated text and graphs.
+---
+
+# Cutting the user's own footage
+
+On the user's computer, free, nothing uploaded, their files never changed. `get_guide` with topics `local`, `captions` and `code` has every option.
+
+**Only online tools?** You can't see their files. They can connect Fantasmai on their computer (web app, Agents & API), or use "Add my video" in Shorts in the web app.
+
+## Steps
+
+1. `add_local_files` with the folder. Then `view_local_media` on **every** file before you cut: what happens, where is the best second, which way is it filmed?
+2. If people talk: `transcribe_media` and `read_transcript`, so no sentence is cut in half.
+3. Decide the cut. Start with the strongest picture, not the first in time. 2-4 s a shot with music, whole sentences when somebody talks. End on a picture that feels like an end.
+   - Shape: 9:16 for TikTok, Reels and Shorts; for a file to keep or for YouTube, the shape it was filmed in. `frameMode: "fill"` crops, `"fit"` leaves bars.
+4. Music: `add_local_music`, or the user's own file. For music alone about 0.6, under a voice 0.2 with `duck: true`.
+5. Titles, numbers, maps, charts: write a small web page, `preview_code_clip`, then `render_code_clip` with `transparent: true` and put it in `overlays`.
+6. `render_local_video`. `hasAiMedia` is true only if something in it was made by AI.
+7. Look at the result, fix it, and give the user the path. If it is something to post, add a title, a caption and 4-6 hashtags.
+
+It is free and can be done again, so don't ask before the first version. Show it, say what you chose, and offer one thing you could change.
+
+Something is missing, such as a picture of the place? `find_free_videos` has openly licensed ones; give the user the credit line from the result.
+
+Whole runs: [examples/birthday.md](examples/birthday.md), [examples/title-over-video.md](examples/title-over-video.md).

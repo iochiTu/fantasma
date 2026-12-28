@@ -31,9 +31,9 @@ Fantasmai 提供一个 **MCP 服务器**。MCP 是 AI 助手调用外部工具�
 
 ## 两种登录方式
 
-- **连接器登录（OAuth）**，适用于 claude.ai、ChatGPT 和 Codex：添加 Fantasmai 的 MCP 地址，登录 Fantasmai 并批准这个应用。
+- **登录（OAuth）**，适用于 Claude、ChatGPT、Codex 和 Claude Code：添加 Fantasmai 的 MCP 地址，登录 Fantasmai 并批准这个应用。
   不需要复制密钥。批准时可以设置积分上限。
-- **个人 API 密钥**（以 `fm_` 开头），适用于 Claude Code、Claude Desktop、Cursor、自定义 GPT 和脚本：创建一个密钥，粘贴到智能体的设置里。
+- **个人 API 密钥**（以 `fm_` 开头），适用于 Claude Desktop、Cursor、自定义 GPT 和脚本：创建一个密钥，粘贴到智能体的设置里。
 
 两种方式都会显示在 <UI k="cloud.agents.title" /> 中，你可以在那里看到每一个用了多少积分，并随时切断访问。
 
@@ -47,18 +47,18 @@ Fantasmai 提供一个 **MCP 服务器**。MCP 是 AI 助手调用外部工具�
 </Step>
 <Step>
 
-在 <UI k="cloud.agents.connect.title" /> 下选择你用的助手，按照它的两三行说明操作。页面会显示你真实的 MCP 地址，形如
-`https://YOUR_API_HOST/mcp`。详见[连接你的智能体](/docs/agents/connect)。
+在 <UI k="cloud.agents.connect.title" /> 下选择你的助手，按步骤操作。最后一步是一个不花积分的问题，用来确认已经连接好。
+详见[连接你的智能体](/docs/agents/connect)。
 
 </Step>
 <Step>
 
-在<UI k="cloud.agents.promptCardTitle" plain />下选择一个预设，点击 <UI k="cloud.agents.copyPromptAction" />。
+在<UI k="cloud.agents.promptCardTitle" plain />下选择一个示例，点击 <UI k="cloud.agents.copyPromptAction" />。
 
 </Step>
 <Step>
 
-把提示词粘贴给你的助手。它会连接、制作视频，并回复下载链接和一段可直接发布的文案。
+粘贴给你的助手，换成你的主题。助手会先告诉你一次价格，然后制作视频，并连同发布文案一起交给你。
 
 </Step>
 </Steps>

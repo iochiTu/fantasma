@@ -175,7 +175,7 @@ test("an agent writes, looks after and finishes a whole story over MCP", async (
     await settle();
     const done = await call<{ job: GenerationJob; next: string }>("get_generation", { id: job.id });
     assert.equal(done.job.status, "succeeded");
-    assert.match(done.next, /view_files/);
+    assert.match(done.next, /view_files.*post caption.*hashtags.*credits spent and left/, "what the last message holds is said when the video is finished");
     assert.match((await call<{ story: StoryView }>("get_story", { id: story.id })).story.next, /finished video/);
 
     // One scene, with every other try to pick from; the apps see the same story, and the user's own requests aren't the key's.
@@ -278,6 +278,10 @@ test("get_topics gives what staff published, and prompts are ready to use", asyn
     const text = (await client.getPrompt({ name: "make_short", arguments: { idea: "why cats purr", seconds: "20" } })).messages[0]!.content as { text: string };
     assert.match(text.text, /why cats purr/);
     assert.match(text.text, /render_video/);
+    assert.match(text.text, /wait for my yes/);
+    const budgeted = (await client.getPrompt({ name: "make_short", arguments: { idea: "why cats purr", budget: "80" } })).messages[0]!.content as { text: string };
+    assert.match(budgeted.text, /at most 80 credits.*start without asking/, "a budget is the yes");
+    assert.doesNotMatch(budgeted.text, /wait for my yes/);
 });
 
 test("prompts and the guide name only tools that exist where they are used", async () => {
@@ -290,8 +294,22 @@ test("prompts and the guide name only tools that exist where they are used", asy
     for (const topic of AGENT_GUIDE_TOPICS) for (const line of agentGuide(topic, "hosted").split("\n")) for (const word of words(line)) {
         if (!values.has(word) && !/local agent/.test(line)) assert.ok(tools.has(word), `the hosted guide's "${topic}" names ${word}, which isn't a hosted tool`);
     }
-    for (const prompt of agentPrompts({ cloud: true, local: false })) for (const word of words(prompt.text({ idea: "x", niche: "y", previous_story: "z" }, false))) assert.ok(tools.has(word), `${prompt.name} names ${word}`);
+    for (const prompt of agentPrompts({ cloud: true, local: false })) for (const word of words(prompt.text(Object.fromEntries(prompt.args.map((arg) => [arg.name, "x"])), false))) assert.ok(tools.has(word), `${prompt.name} names ${word}`);
     for (const word of words(client.getInstructions()!)) assert.ok(tools.has(word), `the instructions name ${word}`);
+});
+
+test("every tool has a finished description and says what it changes", async () => {
+    const { client } = await agent();
+    const { tools } = await client.listTools();
+    // A `${…}` in an ordinary string reaches assistants as it is: create_story once told them "at least ${STORY_LIMITS.minTargetSec} s".
+    const unfilled = /\$\{|\bundefined\b|\bNaN\b|\[object /;
+    for (const tool of tools) {
+        assert.doesNotMatch(JSON.stringify(tool), unfilled, tool.name);
+        assert.ok(tool.name.length <= 64 && tool.title && tool.description!.length < 2000, tool.name);
+        assert.deepEqual(["readOnlyHint", "destructiveHint", "openWorldHint"].filter((hint) => typeof (tool.annotations as Record<string, unknown> | undefined)?.[hint] !== "boolean"), [], `${tool.name} leaves out hints`);
+    }
+    assert.match(tools.find((tool) => tool.name === "create_story")!.description!, /at least 30 s/);
+    for (const text of [client.getInstructions()!, ...AGENT_GUIDE_TOPICS.map((topic) => agentGuide(topic, "hosted"))]) assert.doesNotMatch(text, unfilled);
 });
 
 test("captions fit their clips, errors carry a hint, and stills are spread over a video", () => {

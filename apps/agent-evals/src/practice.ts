@@ -1,0 +1,191 @@
+import { randomUUID } from "node:crypto";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createdApiKeySchema, generationJobListSchema, meResponseSchema, type GenerationJob } from "@fantasmai/contracts";
+import { createMockAdapter, createMockChatProvider, type ProviderAdapter } from "@fantasmai/model-gateway";
+import { serve } from "@hono/node-server";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import { createApp } from "../../api/src/app";
+import { testConfig } from "../../api/src/config";
+import { memoryDatabase } from "../../api/src/db";
+import { ffmpegRendererFromEnv, type Renderer } from "../../api/src/render";
+import { createServices } from "../../api/src/services";
+import type { EvalCase } from "./cases";
+import { run } from "./tools";
+
+/**
+ * A Fantasmai of its own for one prompt: the real API with everything in memory, one account and one API key. Pictures,
+ * clips and voices are placeholders of the right size and length, so nothing calls a provider or costs anything.
+ */
+export type Practice = {
+    url: string;
+    key: string;
+    /** The online server's tools, as it lists them itself. */
+    tools: Tool[];
+    /** Jobs and credits since `mark`, once nothing is running. */
+    outcome(): Promise<{ jobs: GenerationJob[]; spent: number }>;
+    close(): Promise<void>;
+};
+
+const USER = "practice1", CREDITS = 6000;
+/** What went wrong inside the API is shown with EVAL_DEBUG=1. */
+const quiet = { info: () => undefined, error: process.env.EVAL_DEBUG ? console.error : () => undefined };
+
+const clips = new Map<string, Promise<string>>();
+/** A moving gradient of the length and shape that was asked for; the gateway's own mock clip is always 2 seconds long. */
+function placeholderClip(seconds: number, aspectRatio: string, sound: boolean, seed: number): Promise<string> {
+    const [wide = 9, tall = 16] = aspectRatio.split(":").map(Number), scale = 512 / Math.max(wide, tall);
+    const size = [wide, tall].map((side) => Math.round(side * scale / 2) * 2).join("x"), key = `${seconds}-${size}-${sound}-${seed % 6}`;
+    if (!clips.has(key)) clips.set(key, (async () => {
+        const folder = await mkdtemp(join(tmpdir(), "fantasmai-clip-")), file = join(folder, "clip.mp4");
+        try {
+            await run("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", `gradients=s=${size}:d=${seconds}:r=24:speed=0.03:seed=${seed % 6 + 1}`,
+                ...(sound ? ["-f", "lavfi", "-i", `sine=frequency=220:duration=${seconds}`, "-c:a", "aac"] : []), "-t", String(seconds), "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-movflags", "+faststart", file]);
+            return `data:video/mp4;base64,${(await readFile(file)).toString("base64")}`;
+        } finally {
+            await rm(folder, { recursive: true, force: true });
+        }
+    })());
+    return clips.get(key)!;
+}
+
+function clipProvider(provider: string): ProviderAdapter {
+    return {
+        provider, mode: "mock", kinds: ["video"], maxConcurrent: 8, pollIntervalMs: 300,
+        submit: async (task) => {
+            if (task.kind !== "video") throw new Error("clips only");
+            return { seconds: String(task.durationSec), aspectRatio: task.aspectRatio, sound: String(task.generateAudio), seed: String([...task.prompt].reduce((sum, letter) => sum + letter.charCodeAt(0), 0)) };
+        },
+        poll: async ({ seconds, aspectRatio, sound, seed }) => ({
+            state: "succeeded", output: { url: await placeholderClip(Number(seconds), aspectRatio!, sound === "true", Number(seed)), contentType: "video/mp4", durationSec: Number(seconds) },
+        }),
+    };
+}
+
+/** The real FFmpeg renderer. Without libass it can't draw captions; here it leaves them out instead of refusing the video. */
+function practiceRenderer(): Renderer {
+    const found = ffmpegRendererFromEnv(process.env)?.renderer;
+    if (!found) throw new Error("The test needs FFmpeg and ffprobe on PATH (brew install ffmpeg).");
+    if (found.captions) return found;
+    return new Proxy<Renderer>(found, {
+        get(target, name) {
+            if (name === "captions") return true;
+            if (name === "render") return (input: Parameters<Renderer["render"]>[0], signal: AbortSignal) => target.render({ ...input, request: { ...input.request, captions: [], watermark: undefined } }, signal);
+            const value = Reflect.get(target, name) as unknown;
+            return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+        },
+    });
+}
+
+/** `render: false`: enough to list the tools, on a computer without FFmpeg too. */
+export async function startPractice(seed?: EvalCase["seed"], { render = true } = {}): Promise<Practice> {
+    const database = memoryDatabase();
+    const services = createServices({
+        config: testConfig({ assetQuotaBytes: 2 * 1024 ** 3 }), database, log: quiet, renderer: render ? practiceRenderer() : null, identities: null, pushSender: null,
+        chat: { openrouter: createMockChatProvider({ provider: "openrouter" }) },
+        adapters: {
+            bfl: createMockAdapter({ provider: "bfl", delayMs: 300 }), minimax: clipProvider("minimax"),
+            "minimax-speech": createMockAdapter({ provider: "minimax-speech", kinds: ["audio"], delayMs: 150 }),
+        },
+    });
+    await services.catalog.refresh();
+    const app = createApp(services);
+    const server = await new Promise<ReturnType<typeof serve>>((resolve) => { const started = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, () => resolve(started)); });
+    services.runner.start();
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const rest = async (path: string, init: RequestInit = {}) => {
+        const response = await fetch(`${url}${path}`, { ...init, headers: { Authorization: `Bearer dev_${USER}`, "Content-Type": "application/json" } });
+        if (!response.ok) throw new Error(`${path} answered ${response.status}: ${await response.text()}`);
+        return await response.json() as unknown;
+    };
+    const me = async () => meResponseSchema.parse(await rest("/v1/me"));
+    const before = await me();
+    await services.store.grantCredits(before.user.id, CREDITS - before.credits.balance, "adjustment");
+    const { secret } = createdApiKeySchema.parse(await rest("/v1/api-keys", { method: "POST", body: JSON.stringify({ name: "Practice" }) }));
+
+    const client = new Client({ name: "seed", version: "1" });
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${url}/mcp`), { requestInit: { headers: { Authorization: `Bearer ${secret}` } } }));
+    const call = async <T>(name: string, args: Record<string, unknown>) => {
+        const result = await client.callTool({ name, arguments: args }, undefined, { timeout: 120_000 }) as { isError?: boolean; structuredContent?: unknown; content: { text?: string }[] };
+        if (result.isError) throw new Error(`Seeding failed at ${name}: ${result.content[0]?.text}`);
+        return result.structuredContent as T;
+    };
+    const { tools } = await client.listTools();
+    if (seed === "short") await seedShort(call);
+    if (seed === "story") await seedStory(call);
+    await client.close();
+
+    const jobs = async () => generationJobListSchema.parse(await rest("/v1/generations?limit=100")).jobs;
+    const old = new Set((await jobs()).map((job) => job.id)), had = (await me()).credits.balance;
+    return {
+        url, key: secret, tools,
+        async outcome() {
+            // A render the assistant started and didn't wait for still counts.
+            for (let waited = 0; waited < 90; waited++) {
+                if (!(await jobs()).some((job) => job.status === "queued" || job.status === "running")) break;
+                await new Promise((resolve) => setTimeout(resolve, 1000));
+            }
+            return { jobs: (await jobs()).filter((job) => !old.has(job.id)), spent: had - (await me()).credits.balance };
+        },
+        async close() {
+            services.runner.stop();
+            if ("closeAllConnections" in server) server.closeAllConnections();
+            await new Promise((resolve) => { server.close(resolve); });
+            await services.runner.idle();
+            await database.close();
+        },
+    };
+}
+
+type Call = <T>(name: string, args: Record<string, unknown>) => Promise<T>;
+type JobAnswer = { job: { id: string; status: string; errorCode?: string; results: { id: string; durationSec?: number }[] } };
+
+async function finished(call: Call, id: string): Promise<JobAnswer["job"]> {
+    for (;;) {
+        const { job } = await call<JobAnswer>("get_generation", { id, waitSeconds: 20 });
+        if (job.status === "succeeded") return job;
+        if (job.status !== "queued" && job.status !== "running") throw new Error(`Seeding failed: ${job.status} ${job.errorCode ?? ""}`);
+    }
+}
+
+/** A finished three-shot short in English. */
+async function seedShort(call: Call) {
+    const lines = ["Your cat isn't always happy when it purrs.", "Cats also purr when they are hurt, because it helps their bones heal.", "So the next time yours purrs, look at its ears."];
+    const looks = ["close-up of a tabby cat purring on a windowsill, warm light", "x-ray style drawing of a cat's leg bones glowing softly", "a tabby cat's ears turning towards the camera"], made: Record<string, unknown>[] = [];
+    for (const [index, line] of lines.entries()) {
+        const still = await call<JobAnswer>("generate_image", { prompt: looks[index], aspectRatio: "9:16", idempotencyKey: randomUUID() });
+        const voice = await call<JobAnswer>("generate_speech", { text: line, idempotencyKey: randomUUID() });
+        const image = await finished(call, still.job.id), speech = (await finished(call, voice.job.id)).results[0]!;
+        made.push({ assetId: image.results[0]!.id, durationSec: Math.ceil(speech.durationSec ?? 5) + 0.5, voiceAssetId: speech.id, caption: line });
+    }
+    const render = await call<JobAnswer>("render_video", { title: "Why cats purr", aspectRatio: "9:16", captionLook: "viral", clips: made, renderOn: "server", idempotencyKey: randomUUID() });
+    await finished(call, render.job.id);
+}
+
+/** A finished first episode with one character, one place and three shots. */
+async function seedStory(call: Call) {
+    const { story: { id: storyId } } = await call<{ story: { id: string } }>("create_story", { idea: "A postwoman finds a letter addressed to herself, posted in 1962.", title: "The Last Letter", stylePreset: "cinematic" });
+    type Written = { story: { cast: { id: string }[]; scenes: { shots: { id: string }[] }[] } };
+    const { story } = await call<Written>("save_story_script", {
+        storyId, mode: "replace_all", title: "The Last Letter",
+        cast: [{ name: "Mia", description: "woman, 28, short black hair, green raincoat, tired eyes", voice: "wise-woman" }],
+        locations: [{ name: "Post office", description: "1950s post office, brass counters, rain on tall windows, night" }],
+        scenes: [{ title: "The letter", location: "Post office", shots: [
+            { description: "Mia pushes the door open, soaked, a letter in her hand", camera: "wide, slow push in", durationSec: 6, characters: ["Mia"], voiceover: "The letter was posted in 1962." },
+            { description: "Mia turns the envelope over at the counter, her hands shaking", camera: "close-up", durationSec: 6, characters: ["Mia"], dialogue: "Mia: This is my name." },
+            { description: "The old clock on the wall stops; Mia looks up", camera: "medium", durationSec: 6, characters: ["Mia"], voiceover: "And the stamp was still wet." },
+        ] }],
+    });
+    const mia = story.cast[0]!.id;
+    const sheet = await finished(call, (await call<JobAnswer>("make_story_sheet", { storyId, target: "character", targetId: mia })).job.id);
+    await call("update_story_cast", { storyId, kind: "character", id: mia, refAssetIds: [sheet.results[0]!.id] });
+    for (const kind of ["keyframe", "voice", "clip"]) {
+        const { batch } = await call<{ batch?: { id: string } }>("make_story_takes", { storyId, kind });
+        for (let status = "running"; batch && (status === "running" || status === "queued");) ({ batch: { status } } = await call<{ batch: { status: string } }>("get_generation", { id: batch.id, waitSeconds: 20 }));
+    }
+    await finished(call, (await call<JobAnswer>("render_story", { storyId, renderOn: "server" })).job.id);
+}

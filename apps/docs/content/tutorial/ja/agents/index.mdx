@@ -32,9 +32,9 @@ Fantasmai は **MCP サーバー**を提供しています。MCP は、AI アシ
 
 ## 2 つのサインイン方法
 
-- **コネクタのサインイン（OAuth）**：claude.ai、ChatGPT、Codex 向け。Fantasmai の MCP アドレスを追加し、Fantasmai に
+- **サインイン（OAuth）**：Claude、ChatGPT、Codex、Claude Code 向け。Fantasmai の MCP アドレスを追加し、Fantasmai に
   サインインしてアプリを承認します。キーのコピーは不要です。承認のときにクレジット上限も設定できます。
-- **個人用 API キー**（`fm_` で始まる）：Claude Code、Claude Desktop、Cursor、カスタム GPT、スクリプト向け。キーを作成し、
+- **個人用 API キー**（`fm_` で始まる）：Claude Desktop、Cursor、カスタム GPT、スクリプト向け。キーを作成し、
   エージェントの設定に貼り付けます。
 
 どちらも <UI k="cloud.agents.title" /> に表示され、それぞれの使用量を確認したり、いつでも接続を切ったりできます。
@@ -50,18 +50,18 @@ Fantasmai の Web アプリで、アカウントメニュー → <UI k="cloud.ag
 </Step>
 <Step>
 
-<UI k="cloud.agents.connect.title" /> で使っているアシスタントを選び、表示される 2〜3 行の手順に従います。ページには
-`https://YOUR_API_HOST/mcp` のような、実際の MCP アドレスが表示されます。詳しくは[エージェントを接続する](/docs/agents/connect)を参照。
+<UI k="cloud.agents.connect.title" /> で自分のアシスタントを選び、手順に従います。最後の手順は、動作を確かめるための
+無料の質問です。詳しくは[エージェントを接続する](/docs/agents/connect)を参照。
 
 </Step>
 <Step>
 
-<UI k="cloud.agents.promptCardTitle" plain /> でプリセットを選び、<UI k="cloud.agents.copyPromptAction" /> をクリックします。
+<UI k="cloud.agents.promptCardTitle" plain /> で例を選び、<UI k="cloud.agents.copyPromptAction" /> をクリックします。
 
 </Step>
 <Step>
 
-プロンプトをアシスタントに貼り付けます。アシスタントが接続して動画を作り、ダウンロードリンクと投稿用の文章を返してくれます。
+アシスタントに貼り付け、題材を変えて送ります。アシスタントは料金を一度伝えてから動画を作り、投稿用の文章と一緒に渡してくれます。
 
 </Step>
 </Steps>

@@ -1,15 +1,150 @@
 ---
 title: エージェントを接続する
-description: claude.ai、ChatGPT、Codex、Claude Code、Claude Desktop、Cursor、HTTP API の設定と、キーや接続済みアプリの管理。
+description: Claude、ChatGPT、Codex、Claude Code、Cursor、HTTP API を数ステップで設定し、キーや接続済みアプリを管理する方法。
 ---
 
-すべては Web アプリのアカウントメニュー → <UI k="cloud.agents.title" /> から始まります。このページには、MCP アドレス、
-<UI k="cloud.agents.keys" plain />、<UI k="cloud.agents.apps" plain />、そしてアシスタントごとのコピーするだけの設定が
-表示されます。以下の例では、`YOUR_API_HOST` をそこに表示されたアドレスに、`fm_YOUR_KEY` を自分のキーに置き換えてください。
+すべては Web アプリのアカウントメニュー → <UI k="cloud.agents.title" /> から始まります。そこで使っているアシスタントを選び、
+手順に従ってください。必要なファイル、アドレス、コピーするだけのコマンドがそろっています。このページでも同じ手順を紹介します。
+例の `YOUR_API_HOST` と `YOUR_SITE` はそこに表示されるアドレスに、`fm_YOUR_KEY` は自分のキーに置き換えてください。
+
+## アシスタントを設定する
+
+<Tabs items={['Claude Desktop', 'Claude（Web・スマホ）', 'ChatGPT', 'Codex', 'Claude Code', 'Cursor', 'カスタム GPT', 'HTTP API']}>
+<Tab value="Claude Desktop">
+
+1. <UI k="cloud.agents.connect.desktop.download" plain /> (<UI k="cloud.agents.connect.desktop.downloadAction" />)
+2. <UI k="cloud.agents.connect.desktop.install" plain /> <UI k="cloud.agents.connect.desktop.installHint" plain />
+3. <UI k="cloud.agents.connect.desktop.key" plain />
+
+<UI k="cloud.agents.connect.reaches.desktop" plain />
+
+</Tab>
+<Tab value="Claude（Web・スマホ）">
+
+1. <UI k="cloud.agents.connect.claude.add" plain />
+
+   ```text
+   https://YOUR_API_HOST/mcp
+   ```
+
+2. <UI k="cloud.agents.connect.claude.signIn" plain />
+3. <UI k="cloud.agents.connect.claude.skills" plain /> (<UI k="cloud.agents.connect.claude.skillsAction" />)
+
+<UI k="cloud.agents.connect.reaches.online" plain />
+
+</Tab>
+<Tab value="ChatGPT">
+
+1. <UI k="cloud.agents.connect.chatgpt.add" plain />
+
+   ```text
+   https://YOUR_API_HOST/mcp
+   ```
+
+   <UI k="cloud.agents.connect.chatgpt.missing" plain />
+
+2. <UI k="cloud.agents.connect.chatgpt.create" plain />
+3. <UI k="cloud.agents.connect.chatgpt.chat" plain />
+
+<UI k="cloud.agents.connect.reaches.online" plain />
+
+</Tab>
+<Tab value="Codex">
+
+<UI k="cloud.agents.connect.codex.run" plain />
+
+```bash
+codex mcp add fantasmai --url https://YOUR_API_HOST/mcp
+```
+
+API キーを使う場合は、キーを環境変数 `FANTASMAI_API_KEY` に入れ、`~/.codex/config.toml` に次を追加します。
+
+```toml
+[mcp_servers.fantasmai]
+url = "https://YOUR_API_HOST/mcp"
+bearer_token_env_var = "FANTASMAI_API_KEY"
+```
+
+パソコンの動画も使えるようにするには、[パソコン上で作業する](/docs/agents/local)を参照してください。
+
+</Tab>
+<Tab value="Claude Code">
+
+1. <UI k="cloud.agents.connect.claudeCode.run" plain />
+
+   ```bash
+   claude plugin install fantasmai --marketplace https://YOUR_SITE/claude-plugins.json
+   ```
+
+   <UI k="cloud.agents.connect.claudeCode.version" plain /> <UI k="cloud.agents.connect.needsNode" plain />
+
+2. <UI k="cloud.agents.connect.claudeCode.signIn" plain />
+
+オンラインのツールだけを使う場合：
+
+```bash
+claude mcp add --transport http fantasmai https://YOUR_API_HOST/mcp
+```
+
+</Tab>
+<Tab value="Cursor">
+
+1. <UI k="cloud.agents.connect.createKey" plain />
+2. <UI k="cloud.agents.connect.cursor.add" plain />
+
+```json
+{
+  "mcpServers": {
+    "fantasmai": {
+      "url": "https://YOUR_API_HOST/mcp",
+      "headers": { "Authorization": "Bearer fm_YOUR_KEY" }
+    }
+  }
+}
+```
+
+パソコンの動画も使えるようにするには、[パソコン上で作業する](/docs/agents/local)を参照してください。
+
+</Tab>
+<Tab value="カスタム GPT">
+
+<UI k="cloud.agents.connect.any.customGptImport" plain />
+
+```text
+https://YOUR_API_HOST/v1/openapi.json
+```
+
+<UI k="cloud.agents.connect.any.customGptAuth" plain />
+
+</Tab>
+<Tab value="HTTP API">
+
+どんなプログラムからでも、HTTP で同じアカウントを使えます。クリップの生成を始め、完了を待って、各結果の `url` をダウンロードします。
+
+```bash
+curl https://YOUR_API_HOST/v1/generations \
+  -H "Authorization: Bearer fm_YOUR_KEY" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"kind":"video","modelId":"minimax-h3","prompt":"A fox runs through fresh snow at sunrise","durationSec":6,"resolution":"768p","aspectRatio":"9:16"}'
+
+curl "https://YOUR_API_HOST/v1/generations/JOB_ID?wait=50" -H "Authorization: Bearer fm_YOUR_KEY"
+```
+
+同じ `Idempotency-Key` で送り直しても、ジョブが二重に始まる（二重に請求される）ことはありません。API の全体は
+`https://YOUR_API_HOST/v1/openapi.json` に記載されています。
+
+</Tab>
+</Tabs>
+
+## 動くか確かめる
+
+アシスタントに *「<UI k="cloud.agents.connect.tryPrompt" plain />」* と聞いてみてください。これは無料です。Fantasmai のガイドを読み、頼めることを
+挙げてくれるはずです。ツールが見つからない場合は、サーバーを追加したあとにアシスタントを再読み込みするか再起動してください。
 
 ## API キーを作成する
 
-claude.ai、ChatGPT のコネクタ、サインインで使う Codex ではキーは不要なので、この手順は飛ばしてください。
+キーが必要なのは、Claude Desktop で新しい AI メディアを作る場合と、Cursor、カスタム GPT、自分のプログラムで使う場合です。
+Claude、ChatGPT、Codex、Claude Code のように Fantasmai にサインインする場合は、この手順を飛ばしてください。
 
 <Steps>
 <Step>
@@ -36,117 +171,6 @@ claude.ai、ChatGPT のコネクタ、サインインで使う Codex ではキ�
 
 キーごとに、使ったクレジットと最後に使われた日時が表示されます。期限が近いキーは更新ボタンで延長でき、
 <UI k="cloud.agents.revoke" /> で削除できます。そのキーを使っているエージェントはすぐに動かなくなります。
-
-## アシスタントを設定する
-
-<Tabs items={['claude.ai · ChatGPT', 'Codex', 'Claude Code', 'Claude Desktop', 'Cursor', 'カスタム GPT', 'HTTP API']}>
-<Tab value="claude.ai · ChatGPT">
-
-次のアドレスでカスタムコネクタ（MCP サーバー）を追加します。
-
-```text
-https://YOUR_API_HOST/mcp
-```
-
-Fantasmai のページに移動するので、サインインしてアプリを承認します。そこでクレジット上限も設定できます。API キーは
-不要です。承認したアプリは <UI k="cloud.agents.apps" /> に表示され、<UI k="cloud.agents.disconnect" /> で解除できます。
-
-</Tab>
-<Tab value="Codex">
-
-サインイン（OAuth）で接続する場合：
-
-```bash
-codex mcp add fantasmai --url https://YOUR_API_HOST/mcp
-```
-
-API キーを使う場合は、キーを環境変数 `FANTASMAI_API_KEY` に入れ、`~/.codex/config.toml` に次を追加します。
-
-```toml
-[mcp_servers.fantasmai]
-url = "https://YOUR_API_HOST/mcp"
-bearer_token_env_var = "FANTASMAI_API_KEY"
-```
-
-</Tab>
-<Tab value="Claude Code">
-
-ターミナルで次を実行します。
-
-```bash
-claude mcp add --transport http fantasmai https://YOUR_API_HOST/mcp --header "Authorization: Bearer fm_YOUR_KEY"
-```
-
-</Tab>
-<Tab value="Claude Desktop">
-
-Settings → Developer → Edit Config を開き、`claude_desktop_config.json` に次を追加してアプリを再起動します。
-Node.js が必要です。
-
-```json
-{
-  "mcpServers": {
-    "fantasmai": {
-      "command": "npx",
-      "args": ["-y", "mcp-remote", "https://YOUR_API_HOST/mcp", "--header", "Authorization:${FANTASMAI_AUTH}"],
-      "env": { "FANTASMAI_AUTH": "Bearer fm_YOUR_KEY" }
-    }
-  }
-}
-```
-
-</Tab>
-<Tab value="Cursor">
-
-`~/.cursor/mcp.json`、またはプロジェクト内の `.cursor/mcp.json` に次を追加します。
-
-```json
-{
-  "mcpServers": {
-    "fantasmai": {
-      "url": "https://YOUR_API_HOST/mcp",
-      "headers": { "Authorization": "Bearer fm_YOUR_KEY" }
-    }
-  }
-}
-```
-
-</Tab>
-<Tab value="カスタム GPT">
-
-カスタム GPT で Configure → Actions → Create new action → Import from URL を開き、次を貼り付けます。
-
-```text
-https://YOUR_API_HOST/v1/openapi.json
-```
-
-次に Authentication を API Key、Auth Type を Bearer にして、キーを貼り付けます。
-
-</Tab>
-<Tab value="HTTP API">
-
-どんなプログラムからでも、HTTP で同じアカウントを使えます。クリップの生成を始め、完了を待って、各結果の `url` をダウンロードします。
-
-```bash
-curl https://YOUR_API_HOST/v1/generations \
-  -H "Authorization: Bearer fm_YOUR_KEY" -H "Content-Type: application/json" \
-  -H "Idempotency-Key: $(uuidgen)" \
-  -d '{"kind":"video","modelId":"minimax-h3","prompt":"A fox runs through fresh snow at sunrise","durationSec":6,"resolution":"768p","aspectRatio":"9:16"}'
-
-curl "https://YOUR_API_HOST/v1/generations/JOB_ID?wait=50" -H "Authorization: Bearer fm_YOUR_KEY"
-```
-
-同じ `Idempotency-Key` で送り直しても、ジョブが二重に始まる（二重に請求される）ことはありません。API の全体は
-`https://YOUR_API_HOST/v1/openapi.json` に記載されています。
-
-</Tab>
-</Tabs>
-
-## 動くか確かめる
-
-アシスタントに *「Fantasmai でクレジット残高と、使える動画モデルを見せて」* と頼んでみてください。`get_account` と
-`list_models` を呼び出し、残高を答えるはずです。ツールが見つからない場合は、サーバーを追加したあとにアシスタントを
-再読み込みするか再起動してください。
 
 ## アカウントを安全に保つ
 

@@ -67,6 +67,22 @@ test("captions keep pace with a voiceover, and a story moves over for a title ca
     assert.throws(() => withStoryEnds(request, { outro: { media: "line" } }, new Map([["line", line]])), /isn't a video or image/);
 });
 
+test("subtitles beside a video are pointed out, and a failed transcript says what to do", async (t) => {
+    const { folder, library: lib } = await library(t);
+    for (const name of ["talk.wav", "Other.wav"]) await writeFile(join(folder, name), wav(0.2, 100));
+    for (const name of ["Talk.en.SRT", "talk.vtt", "talkative.srt"]) await writeFile(join(folder, name), "1\n00:00:00,000 --> 00:00:01,000\nHi\n");
+    const client = await connect(localTools({ library: lib, jobs: new LocalJobs(), page: "", speech, cloud: null }), null);
+    const call = async (name: string, args: Record<string, unknown>) => (await client.callTool({ name, arguments: args }) as unknown as { structuredContent: { next?: string; subtitlesBeside?: { media: string; path: string }[]; files: { id: string }[]; job: { status: string } } }).structuredContent;
+    const talk = await call("add_local_files", { paths: [join(folder, "talk.wav")] }), place = await realpath(folder);
+    assert.deepEqual(talk.subtitlesBeside?.map(({ media, path }) => [media, path.slice(place.length + 1)]), [[talk.files[0]!.id, "Talk.en.SRT"], [talk.files[0]!.id, "talk.vtt"]]);
+    assert.match(talk.next!, /read_transcript/);
+    assert.equal((await call("add_local_files", { paths: [join(folder, "Other.wav")] })).next, undefined);
+    assert.equal((await call("add_local_files", { paths: [folder] })).subtitlesBeside, undefined, "they were added with the folder");
+    const failed = await call("transcribe_media", { media: talk.files[0]!.id });
+    assert.equal(failed.job.status, "failed");
+    assert.match(failed.next!, /don't cut the video at equal lengths/);
+});
+
 test("subtitle files become captions", () => {
     assert.deepEqual(parseSubtitles("\uFEFF1\r\n00:00:01,500 --> 00:00:03,000\r\n<i>Hi</i> there\r\nyou\r\n\r\n2\r\n01:00:00,000 --> 01:00:01,000\r\n\r\n"), [{ text: "Hi there\nyou", startSec: 1.5, endSec: 3 }]);
     assert.deepEqual(parseSubtitles("WEBVTT\n\nNOTE no\n\nintro\n00:02.000 --> 00:04.250 align:start\nA &amp; B"), [{ text: "A & B", startSec: 2, endSec: 4.25 }]);
@@ -266,10 +282,13 @@ test("the guide names every local tool, and unknown input is explained", async (
     for (const topic of AGENT_GUIDE_TOPICS) for (const line of agentGuide(topic, "local").split("\n")) {
         for (const word of words(line)) assert.ok(names.includes(word) || /API key/.test(line), `the local guide's "${topic}" names ${word}`);
     }
-    for (const prompt of agentPrompts({ cloud: false, local: true })) for (const word of words(prompt.text({ video: "v", files: "f" }, true))) assert.ok(names.includes(word), `${prompt.name} names ${word}`);
+    for (const prompt of agentPrompts({ cloud: false, local: true })) for (const word of words(prompt.text(Object.fromEntries(prompt.args.map((arg) => [arg.name, "x"])), true))) assert.ok(names.includes(word), `${prompt.name} names ${word}`);
     const texts = [client.getInstructions()!, (await connect(localTools({ ...deps, cloud: null }), new Cloud("https://api.example.com", "k"))).getInstructions()!];
     for (const text of texts) assert.ok(text.length < 4000 && /get_guide/.test(text));
-    for (const tool of (await client.listTools()).tools) assert.ok(tool.description!.length < 2000, tool.name);
+    for (const tool of (await client.listTools()).tools) {
+        assert.ok(tool.description!.length < 2000, tool.name);
+        assert.doesNotMatch(JSON.stringify(tool), /\$\{|\bundefined\b/, `${tool.name} has text that wasn't filled in`);
+    }
     const wrong = await client.callTool({ name: "render_local_video", arguments: { clips: [{ media: "x", caption: "" }] } }) as { isError: boolean; content: { text: string }[] };
     assert.ok(wrong.isError && /hasAiMedia/.test(wrong.content[0]!.text));
     const missing = await client.callTool({ name: "generate_video", arguments: {} }) as { isError: boolean; content: { text: string }[] };
@@ -280,7 +299,7 @@ test("ready-made requests are offered as prompts, for what this server can do", 
     const { library: lib } = await library(t);
     const deps = { library: lib, jobs: new LocalJobs(), page: "", speech };
     const alone = await connect(localTools({ ...deps, cloud: null }), null);
-    assert.deepEqual((await alone.listPrompts()).prompts.map((prompt) => prompt.name), ["clip_long_video", "edit_my_footage"]);
+    assert.deepEqual((await alone.listPrompts()).prompts.map((prompt) => prompt.name), ["clip_long_video", "edit_my_footage", "remake_video", "what_can_you_do"]);
     const { messages } = await alone.getPrompt({ name: "clip_long_video", arguments: { video: "C:\\talks\\a.mp4", clips: "3" } });
     assert.match((messages[0]!.content as { text: string }).text, /about 3 short vertical clips.*a\.mp4/s);
     await assert.rejects(alone.getPrompt({ name: "clip_long_video", arguments: {} }), /"video" is needed/);
@@ -342,7 +361,9 @@ test("with a key, the cloud's tools are passed through and its files saved here 
     const offline = await connect(localTools({ library: lib, jobs: new LocalJobs(), cloud: refused, page: "", speech }), refused);
     assert.ok((await offline.listTools()).tools.length > 8, "local tools work without the cloud");
     assert.match(((await offline.callTool({ name: "get_guide" })) as { content: { text: string }[] }).content[0]!.text, /API key was refused/);
-    assert.throws(() => Cloud.fromEnv({ FANTASMAI_API_KEY: "k" }), /Set both/);
+    assert.throws(() => Cloud.fromEnv({ FANTASMAI_API_KEY: "k" }), /needs FANTASMAI_API_URL/);
+    // The Claude Desktop file brings the address along; its key field may be empty, which arrives as the unfilled placeholder.
+    for (const key of [undefined, "", " ", "${user_config.api_key}"]) assert.equal(Cloud.fromEnv({ FANTASMAI_API_KEY: key, FANTASMAI_API_URL: "https://api.example.com" }), null);
     assert.throws(() => Cloud.fromEnv({ FANTASMAI_API_KEY: "k", FANTASMAI_API_URL: "http://api.example.com" }), /https/);
 });
 

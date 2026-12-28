@@ -1,0 +1,26 @@
+{
+  "name": "@fantasmai/agent-evals",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Runs one-sentence prompts through Codex or Claude Code against a practice Fantasmai (placeholder media, no credits) and scores what comes out",
+  "scripts": {
+    "eval": "tsx src/run.ts",
+    "rescore": "tsx src/rescore.ts",
+    "skills": "tsx src/skills.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fantasmai/contracts": "workspace:*",
+    "@fantasmai/model-gateway": "workspace:*",
+    "@hono/node-server": "^2.1.11",
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.19.0",
+    "typescript": "^5"
+  }
+}

@@ -1497,7 +1497,7 @@
     },
     "agents": {
       "title": "智能体与 API",
-      "intro": "让 Claude、ChatGPT 等 AI 智能体用你的账户生成图片和视频。它会消耗你的额度，因此请为每个智能体单独创建密钥，并可设置上限。",
+      "intro": "用一句话告诉 Claude、ChatGPT 或其他助手你想要什么，它就会用 Fantasmai 把视频做好。",
       "pillLabel": "AI 智能体",
       "pillTooltip": "用 Codex、Claude 或 ChatGPT 一句话生成视频",
       "spotlight": {
@@ -1507,29 +1507,41 @@
         "sidebarTitle": "MCP · AI 智能体",
         "sidebarSubtitle": "Codex · Claude · ChatGPT"
       },
-      "bannerTitle": "想直接让 Codex、Claude 或 ChatGPT 帮你做视频？",
-      "bannerHint": "一键复制带有 MCP 地址的专用提示词，发给你的 AI 助手即可自动写剧本、配音、加字幕并输出成片。",
       "copyPromptAction": "复制智能体提示词",
       "connectAction": "连接 AI 智能体",
-      "promptCardTitle": "1. 复制即用型提示词",
-      "promptCardHint": "接入 Fantasmai 后（或直接带上 MCP 链接让智能体连接），把下面这段话直接发给 Codex、Claude、ChatGPT 或 Cursor。",
-      "promptCopied": "已复制包含 Fantasmai MCP 与网址的提示词。",
+      "promptCardTitle": "可以这样说",
+      "promptCardHint": "复制一条，换成你的主题，发给你的助手。",
+      "promptCopied": "已复制提示词，并附上助手连接所需的地址。",
+      "promptLink": "请使用 Fantasmai 完成。如果还没有连接，它的 MCP 地址是 {{mcpUrl}}。连接方法：{{siteUrl}}，账户菜单中的“智能体与 API”。",
+      "needsComputer": "会用到你电脑上的文件。浏览器和手机上的 Claude、ChatGPT 无法完成这一项。",
       "promptPresets": {
         "drama": {
-          "label": "30秒竖屏短剧",
-          "prompt": "请连接 Fantasmai（网站：{{siteUrl}} · MCP：{{mcpUrl}}），帮我制作一条 30 秒的 9:16 TikTok / Reels 竖屏短剧，题材为「看似普通的咖啡店店员其实是集团新来的继承人，当场打脸傲慢 VIP 顾客」。请自动写好剧本和分镜、生成角色连贯的画面与地道配音、添加醒目易读的字幕，并在服务端合成 MP4 后把下载链接和适合直接发布的标题文案、话题标签发给我。"
+          "label": "短剧",
+          "prompt": "用 Fantasmai 做一部 30 秒的竖屏短剧：一位傲慢的顾客发现，沉默的咖啡师竟是整家咖啡馆的老板。每个场景人物长相一致，配音和字幕用中文。开始前先告诉我价格。"
         },
         "season": {
-          "label": "三集连载短剧",
-          "prompt": "请连接 Fantasmai（网站：{{siteUrl}} · MCP：{{mcpUrl}}），使用 create_story（在第 1→2→3 集间传入 previousStoryId 继承角色与场景）为我制作一部 3 集连载 9:16 竖屏短剧。先锁定主角形象设定表，配好逐字跳动字幕（captionStyle.animation: \"pop\"），第 1、2 集结尾留强悬念反转，全部在服务端合成为 MP4 并返回 3 个下载链接和对应发布文案。"
+          "label": "三集短剧",
+          "prompt": "用 Fantasmai 做一部三集短剧，讲两姐妹继承了一座灯塔。三集用同样的人物，前两集结尾留下悬念。开始前先告诉我价格。"
         },
         "storytime": {
-          "label": "故事口播短片",
-          "prompt": "请连接 Fantasmai（网站：{{siteUrl}} · MCP：{{mcpUrl}}），制作一条 30 秒的 9:16 竖屏旁白短片，讲一家只在午夜后营业、只有一种秘密配方的深夜面包店。请写好吸睛开头和分镜，生成画面和配音，加上居中的爆款黄色大字幕，在服务端渲染成 MP4 并返回下载链接与发布文案。"
+          "label": "旁白故事",
+          "prompt": "用 Fantasmai 做一条 30 秒的 TikTok 旁白视频，讲一个小火车站，末班车总是晚点。声音平静，配上醒目的黄色大字幕。再给我一段发布文案和话题标签。"
         },
         "promo": {
-          "label": "15秒产品宣传",
-          "prompt": "请连接 Fantasmai（网站：{{siteUrl}} · MCP：{{mcpUrl}}），制作一条干脆利落的 15 秒 9:16 竖屏产品短片，展示智能台灯点亮温馨桌面的过程。生成各镜头画面并配上亲切旁白与干净字幕，在服务端渲染成 MP4 后给我下载链接和推广文案。"
+          "label": "产品广告",
+          "prompt": "用 Fantasmai 给我的台灯做一条 15 秒广告：暖光、木质底座、触摸调光。画面是夜晚温馨的房间，配上亲切的声音。"
+        },
+        "clips": {
+          "label": "长视频切片",
+          "prompt": "用 Fantasmai 从“视频”文件夹里的播客中找出最精彩的五个片段，做成带字幕的竖屏短片。"
+        },
+        "remake": {
+          "label": "照这个做",
+          "prompt": "用 Fantasmai 看一下“下载”文件夹里的 example.mp4，用同样的创意和节奏为我的花店做一条新视频，画面和文案都要原创。"
+        },
+        "footage": {
+          "label": "我自己的视频",
+          "prompt": "用 Fantasmai 把“旅行”文件夹里的视频剪成一分钟，配上音乐和标题，保留大家笑起来的瞬间。"
         }
       },
       "keys": "API 密钥",
@@ -1563,37 +1575,74 @@
       "confirmRevoke": "撤销密钥",
       "cancel": "取消",
       "connect": {
-        "title": "连接智能体",
-        "intro": "智能体在这里生成片段，然后下载它们，并用自己的工具完成剪辑、发布等其余工作。",
-        "apiTab": "HTTP API",
-        "claudeCode": "在终端中运行：",
-        "claudeDesktop": "在 Claude Desktop 中打开 Settings → Developer → Edit Config，把以下内容加入 claude_desktop_config.json，然后重启应用。需要 Node.js。",
-        "cursor": "把以下内容加入 ~/.cursor/mcp.json（或项目中的 .cursor/mcp.json）：",
-        "chatgpt": "在自定义 GPT 中打开 Configure → Actions → Create new action → Import from URL，粘贴：",
-        "chatgptAuth": "然后将 Authentication 设为 API Key，Auth Type 设为 Bearer，并粘贴你的密钥。",
-        "api": "先创建片段，再等待完成并下载每个结果的 url：",
-        "connectorTab": "claude.ai · ChatGPT",
-        "connector": "用这个地址添加自定义连接器（MCP 服务器）：",
-        "connectorAuth": "你会登录 Fantasmai 并批准该应用，还可以为它设置积分上限。无需 API 密钥。",
-        "codex": "在终端运行此命令通过 OAuth 连接 Codex，或在 ~/.codex/config.toml 中配置 API 密钥：",
-        "codexSkill": "可选：安装 agent-plugins/fantasmai 中的 fantasmai-video 技能，让 Codex 自动采用 9:16 竖屏、配音与字幕。",
+        "title": "你用哪个助手？",
+        "claudeWeb": "Claude（网页、手机）",
+        "other": "其他",
+        "reaches": {
+          "desktop": "可以免费处理这台电脑上的视频，不会上传。有了密钥，还能用你的积分生成新的 AI 图片、片段和配音。",
+          "online": "用你的积分在线制作新视频。它看不到你电脑上的文件。",
+          "both": "用你的积分在线制作新视频，也能免费处理这台电脑上的视频。"
+        },
+        "createKey": "创建密钥",
+        "needsNode": "在这台电脑上使用的工具需要 Node.js 22 或更高版本，以及 Chrome 或 Edge。",
+        "desktop": {
+          "download": "下载 Claude Desktop 专用文件。",
+          "downloadAction": "下载 Fantasmai.mcpb",
+          "install": "打开它，点击 Install。",
+          "installHint": "如果没有反应：在 Claude Desktop 中打开 Settings → Desktop app → Extensions → Manage，把文件拖进去。这台电脑上需要有 Google Chrome 或 Microsoft Edge。",
+          "key": "只有想生成新的 AI 图片、片段和配音时才需要：创建一个密钥，粘贴到扩展设置中的“Fantasmai 密钥”一栏。"
+        },
+        "claude": {
+          "add": "在 Claude 中选择 Add → Add custom connector，粘贴这个地址：",
+          "open": "打开 Claude 的连接器",
+          "signIn": "点击 Connect，登录 Fantasmai 并批准。你可以在那里设置积分上限。",
+          "skills": "可选：添加技能，教 Claude 怎样做出好视频。先下载，然后在 Claude 中选择 Add → Upload plugin。它附带的连接器就是你刚添加的那个，可以跳过。",
+          "skillsAction": "下载技能",
+          "openPlugins": "打开 Claude 的插件"
+        },
+        "chatgpt": {
+          "add": "在 ChatGPT 网页版的插件页面点击加号，选择 Add custom MCP server，粘贴这个地址：",
+          "open": "打开 ChatGPT 的插件",
+          "missing": "如果没有这个按钮，说明你的套餐或工作区不允许这样做。",
+          "create": "选择 OAuth，确认警告，再选择 Create as a plugin。然后安装它，登录 Fantasmai 并批准。",
+          "chat": "在新对话中输入 @，选择 Fantasmai。"
+        },
+        "codex": {
+          "run": "在终端中运行。如果浏览器打开，请登录 Fantasmai 并批准："
+        },
+        "claudeCode": {
+          "run": "在终端中运行：",
+          "version": "它会添加在线工具、这台电脑上的工具和技能。如果 Claude Code 不认识 --marketplace，请先运行 claude update。",
+          "signIn": "在 Claude Code 中输入 /mcp，选择 fantasmai 并登录。"
+        },
+        "cursor": {
+          "key": "为 Cursor 创建一个密钥，它会自动填入下方。",
+          "add": "把以下内容加入 ~/.cursor/mcp.json（或项目中的 .cursor/mcp.json）："
+        },
+        "any": {
+          "address": "把这个地址添加为 MCP 服务器（Streamable HTTP）：",
+          "key": "如果助手支持登录（OAuth），直接登录即可；如果它需要密钥，就创建一个：",
+          "more": "其他连接方式：",
+          "customGpt": "自定义 GPT",
+          "customGptImport": "打开 Configure → Actions → Create new action → Import from URL，粘贴：",
+          "customGptAuth": "然后将 Authentication 设为 API Key，Auth Type 设为 Bearer，并粘贴你的密钥。",
+          "api": "HTTP API，供你自己的程序使用",
+          "apiHint": "先创建片段，再等待完成并下载每个结果的 url："
+        },
         "local": {
-          "tab": "在这台电脑上",
-          "intro": "让智能体直接在这台电脑上工作：使用你自己的视频，下载它在网上找到的视频，添加字幕、配音和音乐，并在本机生成成片。这部分免费，你的视频不会上传。",
-          "download": "1. 把本地智能体下载到“下载”文件夹。需要 Node.js 22 或更高版本，以及 Chrome 或 Edge。",
+          "title": "同时使用这台电脑上的视频",
+          "intro": "由助手启动的小程序，在本机免费剪辑、加字幕、合成你自己的视频，不会上传任何内容。",
+          "download": "下载到“下载”文件夹。需要 Node.js 22 或更高版本，以及 Chrome 或 Edge。",
           "downloadAction": "下载本地智能体",
-          "run": "2. 连接。使用 Claude Code 或 Codex 时，在终端（Windows 用 PowerShell）运行其中一条命令：",
-          "desktop": "使用 Claude Desktop 或 Cursor 时，运行下面的命令，把输出内容粘贴到应用的 MCP 设置中，然后重启应用：",
-          "noKey": "填写密钥后，智能体还可以用你的积分生成新的 AI 图片、片段和配音。只想用免费的本地工具时，去掉网址和密钥即可。",
-          "try": "3. 试一试。把路径换成你自己的视频：",
-          "example": "使用 fantasmai-local。查看我的视频 C:\\Users\\me\\Videos\\talk.mp4，保留最精彩的 20 秒和原声，再从网上找一段免费的海洋视频接在后面。在画面中间加上醒目的字幕，做成 9:16，并告诉我成片保存在哪里、需要署名谁。",
-          "code": "智能体还可以用代码（three.js、React、HTML）绘制片段，并与 AI 片段混剪。试试：",
-          "codeExample": "使用 fantasmai-local。制作一段 20 秒的 9:16 视频，介绍光速有多快。用代码绘制动态标题和动态图表，用 MiniMax H3 生成一个逼真的太空片段，把标题以透明背景叠加在上面，最后加上字幕合成。使用积分前先告诉我价格。",
-          "browsers": "浏览器里的 ChatGPT 和 claude.ai 无法启动你电脑上的程序，请使用其他标签页的方式连接。"
-        }
+          "run": "然后在终端（Windows 用 PowerShell）中运行：",
+          "settings": "然后在终端（Windows 用 PowerShell）中运行，把输出内容加入助手的 MCP 设置，并重启助手："
+        },
+        "try": "试一试，这不花积分：",
+        "tryPrompt": "你能用 Fantasmai 做什么？",
+        "tryAction": "复制这个问题"
       },
       "apps": "已连接的应用",
-      "noApps": "还没有连接应用。在 claude.ai 或 ChatGPT 中把 Fantasmai 添加为连接器（见下方），然后在这里批准即可，无需密钥。",
+      "noApps": "还没有连接应用。按上面的步骤把 Fantasmai 添加到 Claude 或 ChatGPT，批准一次后就会显示在这里，无需密钥。",
       "disconnect": "断开连接",
       "disconnectNamed": "断开 {{name}}",
       "confirmDisconnect": "断开应用",

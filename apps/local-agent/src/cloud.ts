@@ -20,9 +20,12 @@ export class Cloud {
     }
 
     static fromEnv(env: NodeJS.ProcessEnv): Cloud | null {
-        const key = env.FANTASMAI_API_KEY?.trim(), url = env.FANTASMAI_API_URL?.trim().replace(/\/+(mcp\/?)?$/, "");
-        if (!key && !url) return null;
-        if (!key || !url) throw new Error(`Set both FANTASMAI_API_KEY and FANTASMAI_API_URL for the cloud tools, or neither (${key ? "FANTASMAI_API_URL" : "FANTASMAI_API_KEY"} is missing).`);
+        // Claude Desktop passes "${user_config.api_key}" as it is while the user has left that field empty.
+        const setting = (value: string | undefined) => { const text = value?.trim(); return text && !text.startsWith("${") ? text : undefined; };
+        const key = setting(env.FANTASMAI_API_KEY), url = setting(env.FANTASMAI_API_URL)?.replace(/\/+(mcp\/?)?$/, "");
+        // The address alone is what an installed file brings along: everything on this computer works without a key.
+        if (!key) return null;
+        if (!url) throw new Error("FANTASMAI_API_KEY needs FANTASMAI_API_URL too, the address of the Fantasmai server.");
         return new Cloud(url, key);
     }
 

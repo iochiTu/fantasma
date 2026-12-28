@@ -1,4 +1,12 @@
+import { readdir } from "node:fs/promises";
+import { basename, dirname, extname, join } from "node:path";
 import type { CaptionCue } from "@fantasmai/contracts";
+
+/** Subtitle files that belong to a video by their name: talk.srt or talk.en.vtt beside talk.mp4. */
+export async function subtitlesBeside(path: string): Promise<string[]> {
+    const name = basename(path, extname(path)).toLowerCase(), names = await readdir(dirname(path)).catch(() => []);
+    return names.filter((file) => /\.(srt|vtt)$/i.test(file) && file.toLowerCase().startsWith(`${name}.`)).sort().slice(0, 5).map((file) => join(dirname(path), file));
+}
 
 const TIME = /(?:(\d{1,3}):)?(\d{1,2}):(\d{2})[,.](\d{1,3})/;
 const RANGE = new RegExp(`${TIME.source}\\s*-->\\s*${TIME.source}`);
