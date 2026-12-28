@@ -11,12 +11,15 @@ One sentence from the user is enough. You choose the way, the length, the look a
 
 - `render_local_video` is among your tools: you are on the user's computer. Files, clips, looking at videos and rendering are free there.
 - Only online tools (`generate_image`, `render_video`…): you can't see files on their computer.
-- Both, but no `save_to_computer`: generate online, then bring each result over with `download_media` and its link (`aiGenerated: true`), and render here.
+- Both, but no `save_to_computer`: make whole videos with the online `plan_video`. For anything joined here, bring each result over with `download_media` and its link (`aiGenerated: true`).
+- The local tools without an account (no `generate_image`): `plan_video` there makes videos from the user's files, free videos and pages you write.
 - No Fantasmai tools at all: say so, and point to the Fantasmai web app, account menu, **Agents & API**, which connects this assistant in a minute or two. Don't pretend to make anything.
 
 `get_guide` (free) has the details for exactly the connection you have. Where a skill and the guide differ, the guide is right. [references/tools.md](references/tools.md) lists every tool with its limits. Results carry `next` (what to do now) and errors `hint` (how to fix it): follow them.
 
 ## 2. Choose the way
+
+Every new video from start to finish, whatever its kind, is made with the same few calls: `plan_video` (your script, its price), `start_video` (with the limit the user agreed to), `get_video` (until it is done), and `change_video` for whatever should be different. The skills say how to write for each kind.
 
 | The user wants | Skill |
 | --- | --- |
@@ -30,7 +33,7 @@ One sentence from the user is enough. You choose the way, the length, the look a
 
 If your assistant shows no such skills, use `get_guide` with the topic `shorts`, `stories`, `clipping`, `local` or `recipes`.
 
-"Change what you made": find it first (`list_stories`, `list_files`, `list_generations`, or `list_local_media` on the computer), change only that part, and keep the rest.
+"Change what you made": find it first. `get_video` without an id lists the latest videos; then `change_video` with only what changes, and `start_video`. What it doesn't list is in `list_stories`, `list_files` or `list_generations`, or in `list_local_media` on the computer.
 
 ## 3. Don't interview the user
 
@@ -38,11 +41,11 @@ Choose what they didn't say, and tell them in one line what you chose: their lan
 
 ## 4. Money: one question at most
 
-1. `get_account` for the balance, and the price before anything is made (`estimate_cost`, or `estimateOnly` in a story).
+1. The price before anything is made: `plan_video` says it, with the balance and other versions. For single pictures and clips, `estimate_cost`.
 2. **They named a budget and your plan fits it: start**, and say the price in one line.
 3. **They named none: ask once.** Show the script in a few lines, the price, and one cheaper or better version, for example still pictures that move instead of AI video. Then work through to the end.
-4. Above 500 credits, stop once more when the pictures are ready and before the clips are made: clips cost the most.
-5. Never go over what they agreed to. If it won't fit, finish with cheaper parts and say so.
+4. Above 500 credits it stops once more by itself when the pictures are ready and before the clips are made: look at them, show them, and ask.
+5. `maxCredits` is what they agreed to, never more. The server keeps to it, and turns what doesn't fit into moving pictures: say so when it happened.
 
 Local work costs nothing, so never ask about credits for it. Files kept in the account can cost credits past a free amount (`get_account`, `storage.pricing`): say so before you upload something, and offer `delete_asset` for what is no longer needed.
 

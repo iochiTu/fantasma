@@ -9,6 +9,7 @@ description: Claude Code、Codex、Claude Desktop、Cursor が、手持ちの動
 
 | 作業 | ツール |
 | --- | --- |
+| ひとことから動画をまるごと作る | `plan_video`, `start_video`, `get_video`, `change_video`, `stop_video` |
 | 手持ちのファイルを使う | `add_local_files`, `list_local_media`, `remove_local_media` |
 | ネットから動画を入手する | `find_free_videos`, `download_media` |
 | 映像の中身を見る | `view_local_media` |
@@ -58,6 +59,14 @@ node "$HOME/Downloads/fantasmai-local.mjs" setup --api-url https://YOUR_API_HOST
 
 </Step>
 </Steps>
+
+## 動画をまるごと作る
+
+完成した動画を頼むと、エージェントが計画を立て、作り、見せてくれます。
+
+- **アカウントなし:** 手持ちの動画や画像、ネット上の無料動画、タイトルやグラフ用にエージェントが書くページ、付属の音楽を使います。費用はかかりません。AI の声はないので、録音を渡さないかぎり言葉は字幕になります。
+- **API キーあり:** アカウントで AI の画像、音声、クリップを作り、パソコンが無料で 1 本にまとめます。先に価格に同意します。手持ちの動画はパソコンに残ります。AI が手本にする写真はアカウントに送られ、どれを送ったかをエージェントが伝えます。
+- **手持ちのファイルを使う動画では、アシスタントのアプリを開いたままに**してください。まとめられるのはお使いのパソコンだけです。それ以外の動画は、アプリを閉じてもサーバーが仕上げます。
 
 ## コードで作るクリップ
 

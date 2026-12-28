@@ -30,7 +30,7 @@ export type Score = {
 };
 
 const SHAPES = { "9:16": 9 / 16, "16:9": 16 / 9, "1:1": 1 };
-const MAKES_VIDEO = /^(render_(video|story|story_animatic|local_video|local_story)|make_clips)$/;
+const MAKES_VIDEO = /^(render_(video|story|story_animatic|local_video|local_story)|make_clips|start_video)$/;
 const LOOKS = /^(view_files|view_local_media)$/;
 
 const fits = (video: MadeVideo, want: NonNullable<EvalCase["expect"]["videos"]>) =>

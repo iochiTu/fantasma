@@ -45,6 +45,16 @@ test("tools that don't exist are named, and an answer may not spend", () => {
     assert.match(report([{ test: named(12), score: score(named(12), answer, tools) }]), /1 of 1 passed.*\| 12 \| What can you do\? \| \*\*yes\*\*/s);
 });
 
+test("a video planned as a whole counts like one made part by part", () => {
+    const made = (tool: string, input: object, id: number, end = "20 credits #a1 #b2 #c3") => score(named(id), run([turn([{ ...call(tool), input: input as ToolCall["input"] }, call("start_video"), call("view_files")], end)], { spent: 20 }), tools);
+    assert.equal(made("plan_video", { script: {} }, 1).looked, true);
+    assert.deepEqual(made("plan_video", { script: { cast: [{ name: "Ann" }] } }, 2).quality.failed, []);
+    assert.deepEqual(made("plan_video", { previousStoryId: "st_1" }, 3).quality.failed, []);
+    assert.deepEqual(made("plan_video", { script: { scenes: [{ shots: [{ pictureAssetId: "m_1" }] }] } }, 7).quality.failed, ["looks at the files before making anything"]);
+    assert.deepEqual(made("change_video", { copyInLanguage: "es" }, 10).quality.failed, ["a voice in \"ja\""]);
+    assert.deepEqual(score(named(2), run([turn([{ ...call("plan_video"), input: { script: { cast: [{}] } } }], "#a1 #b2 #c3")]), tools).quality.failed, ["characters follow a picked sheet"], "a plan alone makes nothing");
+});
+
 test("quality is counted apart: a post to go with the video, its own words, no false claims", () => {
     const failed = (id: number, turns: Turn[], more: Partial<Run> = {}) => score(named(id), run(turns, more), tools).quality.failed;
     assert.deepEqual(failed(1, [turn([], "Done, 60 credits. #one #two #three")], { spent: 60 }), []);

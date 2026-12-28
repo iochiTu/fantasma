@@ -133,7 +133,17 @@
     "batchFailed": "Seu lote de história parou",
     "batchSummary": "{{done}} de {{total}} concluídos",
     "shortClipsReady": "Os clipes do seu curta estão prontos",
-    "shortClipsFailed": "Não foi possível criar os clipes do seu curta"
+    "shortClipsFailed": "Não foi possível criar os clipes do seu curta",
+    "videoWaiting": "Seu vídeo está esperando por você",
+    "videoFailed": "Não foi possível terminar seu vídeo",
+    "videoWaits": {
+      "pictures": "As imagens já podem ser vistas. Diga ao seu assistente para continuar.",
+      "credits": "Ele precisa de mais créditos para continuar.",
+      "limit": "Ele atingiu o limite de créditos que você aprovou.",
+      "key_limit": "A chave do seu assistente atingiu o limite de créditos.",
+      "computer": "Abra seu assistente no computador para montar o vídeo.",
+      "renderer": "Não é possível montar o vídeo agora. Tente mais tarde."
+    }
   },
   "jobs": {
     "title": "Tarefas ativas",

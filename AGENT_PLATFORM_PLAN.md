@@ -1,7 +1,7 @@
 # Agent platform: everything in Fantasmai, run by the user's own assistant
 
-**Approved on 2026-12-27, all seven decisions as recommended. Parts 0 and 1 are built, not deployed; what they gave is under
-[Results](#results). Parts 2 to 7 are not started.**
+**Approved on 2026-12-27, all seven decisions as recommended. Parts 0, 1 and 2 are built, not deployed; what they gave is under
+[Results](#results). Parts 3 to 7 are not started.**
 
 The goal: a person who isn't technical types one sentence into Claude, ChatGPT, Codex or Cursor, and gets a finished video, a set of
 clips, or a filled canvas. The assistant knows what Fantasmai can do, chooses the way, names the price once, does the work and

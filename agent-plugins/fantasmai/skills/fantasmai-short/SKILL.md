@@ -5,36 +5,36 @@ description: Makes one finished short video of up to a minute from an idea, with
 
 # A short from one idea
 
-First the rules of the `fantasmai` skill: choose yourself, one question about money at most, look at the result. `get_guide` with topic `shorts` has every step for the tools you have.
+First the rules of the `fantasmai` skill: choose yourself, one question about money at most, look at the result. `get_guide` with topic `video` has every option.
 
 ## Steps
 
-1. **Script, written by you.** 9:16, 4-8 shots of 4-6 s. For each: what the picture shows, the spoken line, the caption. Hook in the first 2 seconds, one idea, a last line that asks something or leads back to the start. [references/hooks.md](references/hooks.md) has openings and beat plans that work.
-2. **Price.** `list_models` once, `estimate_cost` for one picture (and one clip). Two versions:
-   - *moving pictures*: one still per shot, slowly zooming. Costs little; right for facts, news, stories told by a voice.
-   - *AI video*: a clip per shot. Several times the price; right when movement is the point.
-   No budget named? Offer the first, and give the price of the second in the same question.
-3. **Look.** Make the first shot's still and check it with `view_files`. Make the others with that one in `referenceAssetIds`, so people and style stay the same. [references/pictures.md](references/pictures.md) says how to write the prompts.
-4. **Voices.** `generate_speech` for each line. A shot must last at least as long as its line: read `durationSec` in the result.
-5. **Clips**, only in the AI video version: `generate_video` from each still (`firstFrameAssetId`).
-6. **Music.** `add_music`, quiet (0.2) and ducked under the voice.
-7. **Join.** `render_video`; on the user's computer `save_to_computer` and then `render_local_video`, which is free.
-8. **Look at it**, fix what is wrong, then hand it over: the video, a title, a post caption, 4-6 hashtags, credits spent and left.
-
-At most 4 jobs run at a time. Start several, then wait with `get_generation` and `waitSeconds: 50`. Give each paid call its own `idempotencyKey`, and the same one when you repeat that call.
+1. **Script, written by you.** 5-8 shots for 30 s, 9:16. For each, `description` (what the picture shows) and `voiceover` (one short sentence, at most 14 words; it is also the caption). Hook in the first 2 seconds, one idea, a last line that asks something or leads back to the start. [references/hooks.md](references/hooks.md) has openings and beat plans that work, [references/pictures.md](references/pictures.md) says how to describe pictures.
+2. **`plan_video`** with the user's wish as `brief`, the `script`, `kind` (`short`, or `explainer`), `targetSec`, and `maxCredits` if they named a budget. Nothing is made yet, and a script of yours costs nothing.
+   - Somebody or something in more than one shot goes in `cast` with a fixed look, and in those shots' `characters`.
+   - Leave `durationSec` out: each shot is as long as its line.
+3. **Read the answer.** Fix what `warnings` names with `change_video` (free). Then `price.total` and `versions`: `pictures` (stills that slowly move) suits facts, news and stories told by a voice; `some_clips` and `all_clips` cost several times as much and suit movement.
+   - They named a budget and it fits: start, and say the price in one line.
+   - They named none: the script in a few lines, the price, one other version, one question.
+4. **`start_video`** with `maxCredits` = what they agreed to.
+5. **`get_video`** with `waitSeconds: 50` until `status` isn't `running`. The server makes everything, even if the chat closes.
+6. **Look at it** (`view_files`, or `view_local_media` when it was joined on the computer). Something wrong? `change_video` with only that, then `start_video` again: only what changed costs.
+7. **Hand it over:** the video, a title, a post caption, 4-6 hashtags, credits spent and left.
 
 ## Other requests
 
-- **Another language:** keep the pictures. Translate each line to about the same length, new voices with `language`, new captions, join again.
-- **Three hooks:** make only the first shot three times and join three versions.
+- **Another language:** `get_video` without an id finds it. `change_video` with `copyInLanguage` and every shot's line translated to about the same length, then `start_video`. The pictures are used again. One copy for each language.
+- **A short that isn't in that list:** `list_files` and `list_generations` find its parts; new voices with `generate_speech`, then `render_video` with the same pictures.
+- **Three hooks:** make the video, then `change_video` with another first line, twice. Keep each file.
+- **The user wants to choose every picture:** the way by hand is in `get_guide`, topic `shorts`.
 - **No idea yet:** `get_topics` shows what is trending; suggest three, then make the one they pick.
-- **It should go on as a series:** use `fantasmai-story`.
+- **It should go on as a series:** every such video is a story; `fantasmai-story` says how the next episode works.
 
 ## Check before you hand it over
 
 - Is the first line said within 2 seconds, and readable without sound?
-- Is any line cut off (`warnings` in the result)?
-- Is something new on screen at least every 8 seconds?
+- Do the pictures show what the lines say, and does everybody look the same throughout?
+- Is anything in `warnings`?
 - Does the last line give a reason to comment, share or watch again?
 
-A whole run, with every call: [examples/flamingos.md](examples/flamingos.md).
+A whole run, with every call: [examples/flamingos.md](examples/flamingos.md). Another language: [examples/in-portuguese.md](examples/in-portuguese.md).

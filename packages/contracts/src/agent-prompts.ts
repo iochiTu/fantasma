@@ -14,6 +14,8 @@ export type AgentPrompt = {
 
 const about = (value: string | undefined, ask: string) => value?.trim() ? value.trim() : ask;
 const spend = (budget: string | undefined) => (budget?.trim() ? `\nSpend at most ${budget.trim()} credits. If your plan fits, start without asking.` : "");
+/** The one question about money, or none when a budget was named. */
+const agree = (budget: string | undefined) => budget?.trim() ? `Give plan_video maxCredits ${budget.trim()}; if its price fits, start at once.` : "Show me the script in a few lines with its price and a cheaper version, and wait for my yes.";
 const HAND_OVER = "Finish by giving me the video, a post caption, 4-6 hashtags and the credits spent. I post it myself.";
 
 export const AGENT_PROMPTS: readonly AgentPrompt[] = [
@@ -21,20 +23,17 @@ export const AGENT_PROMPTS: readonly AgentPrompt[] = [
         name: "make_short", title: "Make a short video", needs: "cloud",
         description: "One idea becomes a finished 9:16 short with voice, captions and music.",
         args: [{ name: "idea", description: "What the video is about", required: true }, { name: "seconds", description: "Length in seconds (default 30)" }, { name: "language", description: "Language of voice and captions" }, { name: "budget", description: "Most credits to spend" }],
-        text: ({ idea, seconds, language, budget }, local) => `Use Fantasmai to make a vertical short video (9:16, about ${about(seconds, "30")} seconds${language ? `, in ${language}` : ""}) about: ${about(idea, "ask me for the idea")}${spend(budget)}
+        text: ({ idea, seconds, language, budget }) => `Use Fantasmai to make a vertical short video (9:16, about ${about(seconds, "30")} seconds${language ? `, in ${language}` : ""}) about: ${about(idea, "ask me for the idea")}${spend(budget)}
 
-1. Read get_guide topic "shorts". Write the script yourself: a hook in the first 2 seconds, 4-8 shots, one spoken line and one caption each. ${budget?.trim() ? "Check the price with estimate_cost." : "Show it to me with the price (estimate_cost) and wait for my yes."}
-2. Make the pictures, look at them with view_files, and fix weak ones before paying for clips.
-3. Make the voice lines and clips, then join everything with captions and music (${local ? "save_to_computer, then render_local_video" : "render_video"}).
-4. Look at the finished video yourself. ${HAND_OVER}`,
+Read get_guide topic "video" and follow it. Write the script yourself: a hook in the first 2 seconds, 4-8 shots, one spoken line each. Give it to plan_video and fix what its warnings name. ${agree(budget)} Then start_video, and get_video until it is done. Look at the finished video yourself and correct with change_video what is wrong. ${HAND_OVER}`,
     },
     {
         name: "make_story", title: "Make a story or drama episode", needs: "cloud",
         description: "Several scenes with the same characters, from idea to finished video.",
-        args: [{ name: "idea", description: "Premise, characters and ending", required: true }, { name: "previous_story", description: "Title of the episode before it" }],
-        text: ({ idea, previous_story: previous }, local) => `Use Fantasmai to make a multi-scene vertical story: ${about(idea, "ask me for the premise")}
-${previous ? `It is the next episode after "${previous}": find that one with list_stories and pass previousStoryId.\n` : ""}
-Read get_guide topic "stories" and follow it. Write the script yourself with save_story_script and show it to me with the price of everything (missingCredits). Then draw a sheet for each main character, pick it, and make the keyframes. Show me the stills and the price of the clips before making them (make_story_takes with estimateOnly). Then make voice lines and clips, add music and captions, and finish with ${local ? "render_local_story" : "render_story"}. ${HAND_OVER}`,
+        args: [{ name: "idea", description: "Premise, characters and ending", required: true }, { name: "previous_story", description: "Title of the episode before it" }, { name: "budget", description: "Most credits to spend" }],
+        text: ({ idea, previous_story: previous, budget }) => `Use Fantasmai to make a multi-scene vertical story: ${about(idea, "ask me for the premise")}
+${previous ? `It is the next episode after "${previous}": find that one with list_stories, read with get_story how it ended, and pass previousStoryId.\n` : ""}${spend(budget).trimStart()}
+Read get_guide topic "video" and follow it, with kind "drama" unless it is something else. Write the script yourself: everybody who appears in cast with a fixed look, one speaker per shot, and an ending that turns or stays open. Give it to plan_video. ${agree(budget)} Then start_video, and get_video until it is done; if it stops with the pictures, show them to me. Look at the finished video yourself. ${HAND_OVER}`,
     },
     {
         name: "clip_long_video", title: "Cut a long video into shorts", needs: "local",
@@ -67,9 +66,9 @@ Read get_guide topic "remake" and follow it. Take only the structure (hook, orde
         description: "A short ad for a product, shop or event, from your photos and facts.",
         args: [{ name: "product", description: "What it is, its price and where to get it", required: true }, { name: "photos", description: "Paths or links of product photos" }, { name: "budget", description: "Most credits to spend" }],
         text: ({ product, photos, budget }, local) => `Use Fantasmai to make a 15-second vertical ad for: ${about(product, "ask me what it is")}
-${photos ? `Photos: ${photos}. ${local ? "Add them with add_local_files, look at them, and send the best one with upload_local_file." : "Add them with upload_image."} Every picture of the product follows them (referenceAssetIds), and one real photo is in the video.` : "If the ad shows the product itself, ask me for a photo first."}${spend(budget)}
+${photos ? `Photos: ${photos}. ${local ? "Add them with add_local_files and look at them." : "Add them with upload_image."} The product is in plan_video's cast with its best photo in refAssetIds, and one real photo is a shot of its own (pictureAssetId), best with the price.` : "If the ad shows the product itself, ask me for a photo first."}${spend(budget)}
 
-Problem, product, proof, price. Only facts I gave you: no invented reviews, numbers or discounts. Write price and address as captions, not into generated pictures. ${HAND_OVER}`,
+Read get_guide topic "video" and use plan_video with kind "ad": problem, product, proof, price. Only facts I gave you: no invented reviews, numbers or discounts. Price and address are said and captioned, never drawn into generated pictures. ${agree(budget)} Then start_video and get_video. ${HAND_OVER}`,
     },
     {
         name: "make_board", title: "Make a mood board", needs: "cloud",
@@ -85,7 +84,7 @@ Read get_guide topic "canvas". Say the price, make one picture first and look at
         args: [{ name: "video", description: "Which video, or its path", required: true }, { name: "language", description: "The new language", required: true }],
         text: ({ video, language }, local) => `Use Fantasmai to make this video in ${about(language, "the language I name (ask me)")}: ${about(video, "ask me which one")}
 
-${local ? "Find it with list_local_media, or add it with add_local_files." : "Find its parts with list_stories, list_files and list_generations."} Keep the pictures and translate each spoken line to about the same length, so it still fits its shot. New voices, new captions, and join it again. Read get_guide topic "recipes" (dubbing). Say the price first if it costs credits. ${HAND_OVER}`,
+Look for it with get_video without an id. If it is there: change_video with copyInLanguage and every shot's line translated to about the same length, then start_video; the pictures are used again. If it isn't: ${local ? "find it with list_local_media or add_local_files" : "find its parts with list_stories, list_files and list_generations"}, and follow get_guide topic "recipes" (another language). Say the price first if it costs credits. ${HAND_OVER}`,
     },
     {
         name: "what_can_you_do", title: "What can you do with Fantasmai?", needs: "any",

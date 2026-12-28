@@ -21,7 +21,7 @@ const AGENT_DOWNLOADS = {
 function agentFiles(): Plugin {
     let env: Record<string, string | undefined> = {};
     const pack = () => {
-        const urls = [["--api-url", env.VITE_API_URL], ["--web-url", env.VITE_WEB_URL]].flatMap(([name, url]) => (url ? [name!, url] : []));
+        const urls = [["--api-url", env.VITE_API_URL], ["--web-url", env.VITE_WEB_URL], ["--contact-url", env.VITE_AGENT_CONTACT_URL]].flatMap(([name, url]) => (url ? [name!, url] : []));
         execFileSync(process.execPath, [fileURLToPath(new URL("../local-agent/pack.mjs", import.meta.url)), ...urls], { stdio: ["ignore", "ignore", "inherit"] });
     };
     // Claude Code's list names the plugin by its full address, so there is none without VITE_WEB_URL.

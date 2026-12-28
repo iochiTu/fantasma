@@ -33,25 +33,26 @@ On the user's computer. The video is someone else's: only its structure is taken
 | turn | Squeaks. Every morning. I know exactly why. |
 | end | I just never have time for my own bike. |
 
-```json generate_image
-{ "prompt": "Rusty broken bicycle chain held up by two oily hands in a small workshop, warm lamp light, dark background, documentary photography, vertical framing", "aspectRatio": "9:16", "idempotencyKey": "bike-still-1" }
+```json plan_video
+{ "brief": "Three bikes with the mistake that ruined each, then the mechanic's own. For my bike workshop. No moving AI clips.", "kind": "short", "targetSec": 25, "version": "pictures", "music": "storytime",
+  "script": { "title": "My own bike squeaks", "scenes": [ { "shots": [
+    { "description": "Rusty broken bicycle chain held up by two oily hands in a small workshop, warm lamp light, dark background, documentary photography", "voiceover": "This chain cost its owner a tooth." },
+    { "description": "The same chain on a workbench beside an unopened bottle of oil, warm lamp light, documentary photography", "voiceover": "Never oiled. Not once in six years." },
+    { "description": "A bicycle frame eaten by rust, leaning on a balcony railing in winter light", "voiceover": "This frame spent one winter on a balcony." } ] } ] } }
 ```
-```json generate_speech
-{ "text": "This chain cost its owner a tooth.", "voice": "friendly-man", "idempotencyKey": "bike-line-1" }
+
+(Three of seven shots shown.) After the yes:
+
+```json start_video
+{ "id": "pv_1", "maxCredits": 65 }
 ```
-```json save_to_computer
-{ "assetIds": ["a_still1", "a_line1"] }
-```
-```json add_local_music
-{ "sound": "storytime" }
-```
-```json render_local_video
-{ "title": "My own bike squeaks", "aspectRatio": "9:16", "hasAiMedia": true, "captionLook": "viral", "music": { "media": "m_music", "volume": 0.2, "atSec": 16, "duck": true },
-  "clips": [ { "media": "m_still1", "durationSec": 3, "voice": "m_line1", "caption": "This chain cost its owner a tooth" },
-             { "media": "m_still2", "durationSec": 3.5, "voice": "m_line2", "caption": "Never oiled. Not once." } ] }
+```json get_video
+{ "id": "pv_1", "waitSeconds": 50 }
 ```
 ```json view_local_media
 { "media": "m_video", "count": 8 }
 ```
+
+If they do have photos of real bikes: `add_local_files`, and the photo's id as `pictureAssetId` of its shot.
 
 Hand it over complete: the file's path, a title, a caption, 4-6 hashtags, the credits spent, and one line on what you took from the original (the order and the pace) and what you didn't.

@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Catalog, CatalogModel } from "./catalog";
 import type { ApiConfig } from "./config";
 import { ApiError } from "./errors";
-import { apiCodeFor } from "./jobs";
+import { HOLD_REFUSED, apiCodeFor } from "./jobs";
 import type { Store, UserRow } from "./store";
 
 type Json = Record<string, unknown>;
@@ -139,7 +139,7 @@ export class TextService {
     }
 
     /** Validates the request and holds credits for the longest reply it could get. */
-    async prepare(user: UserRow, input: unknown, { apiKeyId }: { apiKeyId?: string } = {}): Promise<PreparedChat> {
+    async prepare(user: UserRow, input: unknown, { apiKeyId, productionId }: { apiKeyId?: string; productionId?: string } = {}): Promise<PreparedChat> {
         const { store, catalog, config } = this.deps;
         const body = chatCompletionRequestSchema.parse(input);
         await catalog.refresh();
@@ -153,8 +153,8 @@ export class TextService {
         const promptTokens = estimatePromptTokens(body);
         const hold = textCredits(model, { promptTokens: promptTokens.hold, completionTokens: maxTokens });
         if (hold === null) throw new ApiError("MODEL_UNAVAILABLE");
-        const held = await store.holdCredits({ userId: user.id, credits: hold, maxActive: config.maxActiveTextPerUser, ttlMs: HOLD_TTL_MS, apiKeyId });
-        if (!held.ok) throw new ApiError(held.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS" : held.reason === "key_limit" ? "API_KEY_LIMIT_REACHED" : "RATE_LIMITED");
+        const held = await store.holdCredits({ userId: user.id, credits: hold, maxActive: config.maxActiveTextPerUser, ttlMs: HOLD_TTL_MS, apiKeyId, productionId });
+        if (!held.ok) throw new ApiError(HOLD_REFUSED[held.reason]);
 
         const { model: _id, max_tokens: _max, max_completion_tokens: _maxCompletion, n: _n, ...rest } = body;
         // OpenAI's reasoning models only take max_completion_tokens; everyone else knows max_tokens.

@@ -63,6 +63,13 @@ export class LocalJobs {
         return job;
     }
 
+    /** The job once it has ended, however long that takes. */
+    async finished(id: string): Promise<LocalJob> {
+        const { job, done } = this.entry(id);
+        await done;
+        return job;
+    }
+
     async cancel(id: string): Promise<LocalJob> {
         const { job, controller, done } = this.entry(id);
         if (job.status === "queued" || job.status === "running") {

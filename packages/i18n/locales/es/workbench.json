@@ -2032,9 +2032,9 @@
         "render": "Vídeo final"
       },
       "phone": {
-        "button": "Desde tu teléfono",
-        "title": "Copiar desde tu teléfono",
-        "intro": "Las historias y los archivos creados en la app del teléfono se quedan en tu cuenta. Copia los que quieras a este navegador: la copia se guarda aquí, separada de la del teléfono.",
+        "button": "Desde tu teléfono y tus asistentes",
+        "title": "Copiar desde tu teléfono y tus asistentes",
+        "intro": "Las historias y los archivos creados en la app del teléfono o por un asistente de IA se quedan en tu cuenta. Copia los que quieras a este navegador: la copia se guarda aquí, separada de la de tu cuenta.",
         "stories": "Historias",
         "files": "Archivos",
         "copy": "Copiar",
@@ -2048,8 +2048,8 @@
         "skipped_other": "No se pudieron copiar {{count}} archivos.",
         "fileCopied": "Copiado a la biblioteca de este navegador.",
         "copyFailed": "No se pudo copiar. Inténtalo de nuevo.",
-        "noStories": "Aún no hay historias creadas en tu teléfono.",
-        "noFiles": "La biblioteca de tu teléfono está vacía.",
+        "noStories": "Aún no hay historias en tu cuenta.",
+        "noFiles": "Aún no hay archivos en tu cuenta.",
         "more": "Mostrar más",
         "loadFailed": "No se pudo cargar lo que hay en tu cuenta."
       }

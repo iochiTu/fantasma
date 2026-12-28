@@ -27,7 +27,7 @@ First the rules of the `fantasmai` skill: choose yourself, one question about mo
 
 1. Tell the user in two or three lines why the original works and what yours does with it. Together with the price, that is the one question.
 2. Write a script of your own on their subject, beat by beat along the format, at the same pace.
-3. Make it: up to about a minute as in `fantasmai-short`, with scenes or longer as in `fantasmai-story`, with their own footage as in `fantasmai-edit`. A finished video is at most 5 minutes long.
+3. Make it: `plan_video` with that script, and the length, shape, pace and version of the original (`targetSec`, `aspectRatio`, as many shots a minute, `pictures` or clips), then on as in `fantasmai-short`. Only from their own footage: `fantasmai-edit`. A finished video is at most 5 minutes long.
 4. Compare: does the hook come as early? Are there about as many cuts per minute? Does it end the same way?
 5. Hand over the video with a title, a post caption, 4-6 hashtags, and what was spent.
 

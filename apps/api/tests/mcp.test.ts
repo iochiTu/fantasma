@@ -277,7 +277,7 @@ test("get_topics gives what staff published, and prompts are ready to use", asyn
     assert.deepEqual(prompts.map((prompt) => prompt.name), agentPrompts({ cloud: true, local: false }).map((prompt) => prompt.name));
     const text = (await client.getPrompt({ name: "make_short", arguments: { idea: "why cats purr", seconds: "20" } })).messages[0]!.content as { text: string };
     assert.match(text.text, /why cats purr/);
-    assert.match(text.text, /render_video/);
+    assert.match(text.text, /plan_video/);
     assert.match(text.text, /wait for my yes/);
     const budgeted = (await client.getPrompt({ name: "make_short", arguments: { idea: "why cats purr", budget: "80" } })).messages[0]!.content as { text: string };
     assert.match(budgeted.text, /at most 80 credits.*start without asking/, "a budget is the yes");
@@ -308,7 +308,7 @@ test("every tool has a finished description and says what it changes", async () 
         assert.ok(tool.name.length <= 64 && tool.title && tool.description!.length < 2000, tool.name);
         assert.deepEqual(["readOnlyHint", "destructiveHint", "openWorldHint"].filter((hint) => typeof (tool.annotations as Record<string, unknown> | undefined)?.[hint] !== "boolean"), [], `${tool.name} leaves out hints`);
     }
-    assert.match(tools.find((tool) => tool.name === "create_story")!.description!, /at least 30 s/);
+    assert.match(tools.find((tool) => tool.name === "create_story")!.description!, /at least 5 s/);
     for (const text of [client.getInstructions()!, ...AGENT_GUIDE_TOPICS.map((topic) => agentGuide(topic, "hosted"))]) assert.doesNotMatch(text, unfilled);
 });
 

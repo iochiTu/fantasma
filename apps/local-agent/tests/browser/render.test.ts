@@ -196,6 +196,24 @@ test("a cloud story plays local clips in its shots, with nothing uploaded", asyn
 });
 
 /** Set SPEECH_TEST_FILE to a recording of someone speaking. The first run downloads the speech model (about 95 MB). A video also becomes a clip that follows the speaker (10 MB more). */
+test("a plan becomes a finished video from a photo and a page, and a change makes it again", async () => {
+    type Video = { video: { id: string; status: string; error?: string; file?: { media: string; path: string; durationSec: number; width: number } }; warnings?: string[]; next: string };
+    const photo = join(folder, "green.png");
+    await writeFile(photo, png(1080, 1920, [30, 160, 60]));
+    const { files: [green] } = (await call<{ files: Media[] }>("add_local_files", { paths: [photo] })).structuredContent!;
+    const page = "<!doctype html><body style='margin:0;background:#113;color:#fff;font:160px sans-serif'><p id=n>0</p><script>requestAnimationFrame(function f(t){n.textContent=Math.round(t/10);requestAnimationFrame(f)})</script>";
+    const plan = (await call<Video>("plan_video", { title: "Count", targetSec: 8, music: "minimal", shots: [{ media: green!.id, caption: "It starts green" }, { html: page, durationSec: 2, caption: "Then it counts" }] })).structuredContent!;
+    assert.equal(plan.video.status, "planned");
+    const wait = async (now: Video) => { for (let i = 0; i < 6 && now.video.status === "running"; i++) now = (await call<Video>("get_video", { id: plan.video.id, waitSeconds: 30 })).structuredContent!; return now; };
+    const done = await wait((await call<Video>("start_video", { id: plan.video.id })).structuredContent!);
+    assert.equal(done.video.status, "done", done.video.error);
+    assert.deepEqual([done.video.file!.width, Math.round(done.video.file!.durationSec)], [1080, 7]);
+    assert.ok((await readFile(done.video.file!.path)).length > 10_000);
+    await call("change_video", { id: plan.video.id, shots: [{ shot: 1, durationSec: 2 }] });
+    const again = await wait((await call<Video>("start_video", { id: plan.video.id })).structuredContent!);
+    assert.deepEqual([again.video.status, Math.round(again.video.file!.durationSec)], ["done", 4]);
+});
+
 test("speech becomes a transcript that captions a video", { skip: !process.env.SPEECH_TEST_FILE }, async () => {
     const { files: [talk] } = (await call<{ files: Media[] }>("add_local_files", { paths: [process.env.SPEECH_TEST_FILE] })).structuredContent!;
     const result = await finish((await call<{ job: Job }>("transcribe_media", { media: talk!.id, endSec: 20, waitSeconds: 50 })).structuredContent!.job) as unknown as { transcript: string; path: string; textPath: string; language: string; sentences: number };

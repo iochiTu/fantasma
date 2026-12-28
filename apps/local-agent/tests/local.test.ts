@@ -16,7 +16,7 @@ import { Cloud } from "../src/cloud";
 import { Handover, sequenceFiles } from "../src/code-clips";
 import { servedFile } from "../src/content-server";
 import { downloadFile } from "../src/download";
-import { categoryQueries, readCommons } from "../src/free-videos";
+import { SearchUnavailable, categoryQueries, findFreeVideos, readCommons } from "../src/free-videos";
 import { LocalJobs } from "../src/jobs";
 import { clipCutaways, clipFraming, clipHookTitle, clipRequest, makeClipsSchema, planClips, secondsShown } from "../src/make-clips";
 import { Library, safeName, type LocalMedia } from "../src/library";
@@ -204,6 +204,24 @@ test("free videos keep the best copy a browser reads, and whom to credit", () =>
     assert.deepEqual([video!.title, video!.downloadUrl, video!.author, video!.license, video!.durationSec], ["Waves", "https://u.org/w.1080p.vp9.webm?x=1", "Ana", "CC BY 4.0", 12]);
     assert.equal(rest.length, 0, "Ogg Theora can't be read by today's browsers");
     assert.deepEqual(categoryQueries("ocean waves"), ["Videos of ocean waves", "Videos of ocean", "Videos of waves"]);
+});
+
+test("free videos are asked for one at a time, with the pauses Wikimedia wants", async (t) => {
+    let now = 0, most = 0;
+    const answers = [[429, "1"], [200], [200], [429, "60"]] as [number, string?][], at: number[] = [];
+    t.mock.method(globalThis, "fetch", async () => {
+        at.push(Date.now());
+        most = Math.max(most, ++now);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        now--;
+        const [status, wait] = answers.shift() ?? [500];
+        return new Response(JSON.stringify({ query: {} }), { status, headers: wait ? { "retry-after": wait } : {} });
+    });
+    assert.deepEqual(await Promise.all([findFreeVideos("waves", 3), findFreeVideos("boats", 3)]), [[], []]);
+    assert.deepEqual([at.length, most, at[1]! - at[0]! >= 990], [3, 1, true]);
+    await assert.rejects(findFreeVideos("hills", 3), (error) => error instanceof SearchUnavailable && /asked too often and wants a pause of 60 seconds/.test(error.message));
+    await assert.rejects(findFreeVideos("rain", 3), /asked too often/);
+    assert.equal(at.length, 4, "nothing is asked during a long pause");
 });
 
 async function connect(tools: ReturnType<typeof localTools>, cloud: Cloud | null) {

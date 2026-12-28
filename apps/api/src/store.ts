@@ -61,6 +61,8 @@ export type JobRow = {
     finishedAt?: string;
     /** The API key that made the job; unset for the user's own session. */
     apiKeyId?: string;
+    /** The production it is a part of (productions.ts), whose credit limit it counts towards. */
+    productionId?: string;
     idempotencyKey?: string;
 };
 
@@ -120,10 +122,10 @@ export type NewJob = Omit<JobRow, "id" | "status" | "holdActive" | "chargedCredi
 };
 
 /** existing: the Idempotency-Key was used before, and job is the job that request made (nothing new was created). */
-export type CreateJobResult = { ok: true; job: JobRow; takeId?: string; existing?: boolean } | { ok: false; reason: "insufficient_credits" | "too_many_jobs" | "key_limit" };
+export type CreateJobResult = { ok: true; job: JobRow; takeId?: string; existing?: boolean } | { ok: false; reason: "insufficient_credits" | "too_many_jobs" | "key_limit" | "video_limit" };
 export type HoldResult =
     | { ok: true; holdId: string; credits: number; expiresAt: number; existing?: boolean }
-    | { ok: false; reason: "insufficient_credits" | "too_many_requests" | "key_limit" | "idempotency_conflict" };
+    | { ok: false; reason: "insufficient_credits" | "too_many_requests" | "key_limit" | "video_limit" | "idempotency_conflict" };
 export type BrowserRenderSettleResult =
     | { ok: true; id: string; status: "succeeded" | "canceled"; chargedCredits: number }
     | { ok: false; reason: "not_found" | "expired" };
@@ -295,6 +297,7 @@ function toJob(row: Row): JobRow {
         updatedAt: time(row.updated_at),
         finishedAt: optTime(row.finished_at),
         apiKeyId: opt(row.api_key_id),
+        productionId: opt(row.production_id),
         idempotencyKey: opt(row.idempotency_key),
     };
 }
@@ -697,7 +700,7 @@ export class Store {
                 UNION SELECT thumbnail_key AS storage_key FROM assets WHERE user_id = $1 AND thumbnail_key IS NOT NULL
                 UNION SELECT storage_key FROM sync_objects WHERE user_id = $1`, userId);
             await this.run(tx, "DELETE FROM job_tasks WHERE job_id IN (SELECT id FROM jobs WHERE user_id = $1)", userId);
-            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "render_devices", "story_batches", "short_batches", "stories", "text_requests", "storage_meters", "social_accounts"]) {
+            for (const table of ["jobs", "assets", "sync_objects", "credit_holds", "credit_entries", "api_keys", "referral_codes", "content_reports", "push_devices", "render_devices", "story_batches", "short_batches", "productions", "stories", "text_requests", "storage_meters", "social_accounts"]) {
                 await this.run(tx, `DELETE FROM ${table} WHERE user_id = $1`, userId);
             }
             await this.run(tx, "DELETE FROM purchases WHERE user_id = $1 AND status NOT IN ('paid', 'refunded')", userId);
@@ -718,9 +721,9 @@ export class Store {
 
     // ── Credits ──────────────────────────────────────────────────────────────
 
-    private async addEntry(tx: Sql, userId: string, delta: number, reason: CreditReason, jobId?: string, purchaseId?: string, apiKeyId?: string) {
-        await this.run(tx, "INSERT INTO credit_entries (id, user_id, delta, reason, job_id, purchase_id, api_key_id, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-            `ce_${randomUUID()}`, userId, delta, reason, jobId ?? null, purchaseId ?? null, apiKeyId ?? null, iso(this.now()));
+    private async addEntry(tx: Sql, userId: string, delta: number, reason: CreditReason, jobId?: string, purchaseId?: string, apiKeyId?: string, productionId?: string) {
+        await this.run(tx, "INSERT INTO credit_entries (id, user_id, delta, reason, job_id, purchase_id, api_key_id, created_at, production_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+            `ce_${randomUUID()}`, userId, delta, reason, jobId ?? null, purchaseId ?? null, apiKeyId ?? null, iso(this.now()), productionId ?? null);
     }
 
     /** Credits a key has been charged, plus what it holds for jobs and requests still running. */
@@ -739,6 +742,31 @@ export class Store {
         if (!key) return false;
         if (key.credit_limit === null || key.credit_limit === undefined) return true;
         return (await this.keyUsage(tx, apiKeyId)) + credits <= Number(key.credit_limit);
+    }
+
+    /** Credits a production has been charged, and what it holds for work still running. */
+    private async productionUse(sql: Sql, productionId: string): Promise<{ spent: number; held: number }> {
+        const row = (await this.one(sql, `SELECT
+            (SELECT COALESCE(-SUM(delta), 0) FROM credit_entries WHERE production_id = $1) AS spent,
+            (SELECT COALESCE(SUM(held_credits), 0) FROM jobs WHERE production_id = $1 AND hold_active) AS job_holds,
+            (SELECT COALESCE(SUM(credits), 0) FROM credit_holds WHERE production_id = $1 AND expires_at > $2) AS request_holds`, productionId, this.now()))!;
+        return { spent: Number(row.spent), held: Number(row.job_holds) + Number(row.request_holds) };
+    }
+
+    async productionUsage(productionId: string): Promise<{ spent: number; held: number }> {
+        return this.productionUse(this.db, productionId);
+    }
+
+    /**
+     * Whether a production may hold this many more credits: only while it runs, and never past what its user agreed to. Call with
+     * the user locked, as stopping one does, so nothing starts after a stop and two servers can't pass the limit together.
+     */
+    private async productionAllows(tx: Sql, productionId: string | undefined, credits: number): Promise<boolean> {
+        if (!productionId) return true;
+        const row = await this.one(tx, "SELECT credit_limit, status FROM productions WHERE id = $1", productionId);
+        if (!row || row.status !== "running" || row.credit_limit === null) return false;
+        const { spent, held } = await this.productionUse(tx, productionId);
+        return spent + held + credits <= Number(row.credit_limit);
     }
 
     /** One statement, so the balance and the holds come from the same moment. */
@@ -788,9 +816,9 @@ export class Store {
      * can't afford it or already has maxActive of them running. Settle it with settleHold or settleBrowserRenderHold.
      */
     async holdCredits({
-        userId, credits, maxActive, ttlMs, apiKeyId, idempotencyKey, metadata, idPrefix,
+        userId, credits, maxActive, ttlMs, apiKeyId, productionId, idempotencyKey, metadata, idPrefix,
     }: {
-        userId: string; credits: number; maxActive: number; ttlMs: number; apiKeyId?: string;
+        userId: string; credits: number; maxActive: number; ttlMs: number; apiKeyId?: string; productionId?: string;
         idempotencyKey?: string; metadata?: Record<string, unknown>; idPrefix?: string;
     }): Promise<HoldResult> {
         return this.db.transaction(async (tx): Promise<HoldResult> => {
@@ -817,11 +845,12 @@ export class Store {
             if (active >= maxActive) return { ok: false, reason: "too_many_requests" };
             if ((await this.balanceOf(tx, userId)).available < credits) return { ok: false, reason: "insufficient_credits" };
             if (!(await this.keyAllows(tx, apiKeyId, credits))) return { ok: false, reason: "key_limit" };
+            if (!(await this.productionAllows(tx, productionId, credits))) return { ok: false, reason: "video_limit" };
             const id = `${idPrefix ?? "hold"}_${randomUUID()}`;
             const expiresAt = now + ttlMs;
-            await this.run(tx, `INSERT INTO credit_holds (id, user_id, credits, expires_at, created_at, api_key_id, idempotency_key, metadata)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-            id, userId, credits, expiresAt, iso(now), apiKeyId ?? null, idempotencyKey ?? null, metadata ? JSON.stringify(metadata) : null);
+            await this.run(tx, `INSERT INTO credit_holds (id, user_id, credits, expires_at, created_at, api_key_id, idempotency_key, metadata, production_id)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            id, userId, credits, expiresAt, iso(now), apiKeyId ?? null, idempotencyKey ?? null, metadata ? JSON.stringify(metadata) : null, productionId ?? null);
             return { ok: true, holdId: id, credits, expiresAt, existing: false };
         });
     }
@@ -833,8 +862,8 @@ export class Store {
     async settleHold(holdId: string, userId: string, charge: number, record?: TextRequestRecord): Promise<void> {
         await this.db.transaction(async (tx) => {
             await this.lockUser(tx, userId);
-            const removed = await this.one(tx, "DELETE FROM credit_holds WHERE id = $1 AND user_id = $2 RETURNING api_key_id", holdId, userId);
-            if (removed && charge > 0) await this.addEntry(tx, userId, -charge, "generation", undefined, undefined, opt(removed.api_key_id));
+            const removed = await this.one(tx, "DELETE FROM credit_holds WHERE id = $1 AND user_id = $2 RETURNING api_key_id, production_id", holdId, userId);
+            if (removed && charge > 0) await this.addEntry(tx, userId, -charge, "generation", undefined, undefined, opt(removed.api_key_id), opt(removed.production_id));
             if (removed && record) await recordTextRequest(tx, userId, { ...record, apiKeyId: opt(removed.api_key_id) }, charge, this.now());
         });
     }
@@ -1126,12 +1155,13 @@ export class Store {
             if (active >= input.maxActiveJobs) return { ok: false, reason: "too_many_jobs" };
             if ((await this.balanceOf(tx, input.userId)).available < input.heldCredits) return { ok: false, reason: "insufficient_credits" };
             if (!(await this.keyAllows(tx, input.apiKeyId, input.heldCredits))) return { ok: false, reason: "key_limit" };
+            if (!(await this.productionAllows(tx, input.productionId, input.heldCredits))) return { ok: false, reason: "video_limit" };
             const id = `job_${randomUUID()}`;
             const now = this.now();
-            const job = await this.one(tx, `INSERT INTO jobs (id, user_id, kind, model_id, provider, status, prompt, request, parent_asset_ids, held_credits, hold_active, deadline_at, created_at, updated_at, api_key_id, idempotency_key)
-                VALUES ($1, $2, $3, $4, $5, 'queued', $6, $7, $8, $9, true, $10, $11, $11, $12, $13) RETURNING *`,
+            const job = await this.one(tx, `INSERT INTO jobs (id, user_id, kind, model_id, provider, status, prompt, request, parent_asset_ids, held_credits, hold_active, deadline_at, created_at, updated_at, api_key_id, idempotency_key, production_id)
+                VALUES ($1, $2, $3, $4, $5, 'queued', $6, $7, $8, $9, true, $10, $11, $11, $12, $13, $14) RETURNING *`,
             id, input.userId, input.kind, input.modelId, input.provider, input.prompt, JSON.stringify(input.request), JSON.stringify(input.parentAssetIds), input.heldCredits, input.deadlineAt, iso(now),
-            input.apiKeyId ?? null, input.idempotencyKey ?? null);
+            input.apiKeyId ?? null, input.idempotencyKey ?? null, input.productionId ?? null);
             await this.run(tx, `INSERT INTO job_tasks (id, job_id, idx, provider, status, unit_credits, next_at, updated_at)
                 SELECT t.id, $1, t.idx - 1, $2, 'queued', t.credits, $3, $4 FROM unnest($5::text[], $6::int[]) WITH ORDINALITY AS t(id, credits, idx)`,
             id, input.provider, now, iso(now), input.taskCredits.map(() => `task_${randomUUID()}`), input.taskCredits);
@@ -1312,7 +1342,7 @@ export class Store {
         const errorCode = outcome || succeeded.length ? null : tasks.find((task) => task.errorCode)?.errorCode ?? "PROVIDER_FAILED";
         const now = iso(this.now());
         if (charged > 0) {
-            await this.addEntry(tx, userId, -charged, "generation", jobId, undefined, opt(job.api_key_id));
+            await this.addEntry(tx, userId, -charged, "generation", jobId, undefined, opt(job.api_key_id), opt(job.production_id));
         }
         const finished = await this.one(tx, "UPDATE jobs SET status = $1, hold_active = false, charged_credits = $2, error_code = $3, updated_at = $4, finished_at = $4 WHERE id = $5 RETURNING *",
             status, charged, errorCode, now, jobId);

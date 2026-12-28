@@ -13,10 +13,11 @@ Price, address, date, features and what the product looks like come from the use
 
 ## The product must look like the product
 
-- Start from their photo. On the user's computer: `add_local_files`, look at it, then `upload_local_file` (it leaves their computer: say so). Online: `upload_image` with a public link.
-- That photo goes into `referenceAssetIds` of every picture, first. Check shape, color, logo and number of parts with `view_files`; make it again when something is off.
-- The strongest shot is often the real photo itself, slowly zooming. Use it at least once, best for the price.
-- Words, price and address are drawn as captions or by code, never by an image model.
+- Start from their photos. On the user's computer: `add_local_files`, and look at every one with `view_local_media`. Online: `upload_image` with a public link.
+- In `plan_video` the product is in `cast`, with its best photo in `refAssetIds`, and in the `characters` of each shot that shows it. Every picture then follows that photo. A photo on the computer is sent to the account for this: say so.
+- The strongest shot is often the real photo itself, slowly zooming: `pictureAssetId` on that shot. Use it at least once, best for the price.
+- Check shape, color, logo and number of parts in the result; `change_video` with a `note` when something is off.
+- Words, price and address are captions or drawn by code, never by an image model.
 
 ## A 15-second ad
 
@@ -29,7 +30,7 @@ Price, address, date, features and what the product looks like come from the use
 
 [references/ads.md](references/ads.md) has more shapes: launch, restaurant, listing, event, app.
 
-Then make it as in `fantasmai-short`. On the user's computer the join is free with `render_local_video`.
+Then `plan_video` with `kind: "ad"` and your script, and on as in `fantasmai-short`: one question with the price, `start_video`, `get_video`, look. On the user's computer the finished file is joined there, free.
 
 ## Pictures and covers
 

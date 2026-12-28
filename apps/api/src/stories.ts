@@ -26,7 +26,7 @@ const DRAFT_MODEL = "text-quality";
 export { parseScript, parseShots, sceneCountFor, scriptPrompt, shotCountFor, shotsPrompt, type ScriptDraft, type ShotsDraft };
 
 type StoryDeps = { store: Store; catalog: Catalog; text: TextService; moderator: Moderator; jobs: JobService; push?: Pick<PushService, "storyBatchFinished">; log?: Pick<Console, "info" | "error"> };
-type Options = { locale: string; apiKeyId?: string; idempotencyKey?: string };
+type Options = { locale: string; apiKeyId?: string; idempotencyKey?: string; /** The production it is made for (productions.ts), whose limit it counts towards. */ productionId?: string };
 
 const newId = newStoryId;
 const cut = cutText;
@@ -149,7 +149,7 @@ export class StoryService {
      * Starts a reference sheet for a character or a location: an image job (charged like any other) from its look, its
      * reference images and the story's style, recorded atomically as one of its takes. Reads the saved story; doesn't change it.
      */
-    async generateSheet(user: UserRow, storyId: string, input: unknown, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
+    async generateSheet(user: UserRow, storyId: string, input: unknown, { apiKeyId, idempotencyKey, productionId }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
         const { jobs } = this.deps;
         const request = storySheetRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
@@ -162,7 +162,7 @@ export class StoryService {
             kind: "image", modelId: model.id, prompt: sheetPrompt(story, request.target, item, { note: request.note, withRefs: refs.length > 0 }),
             // A character's three views sit side by side; a place is framed like the story.
             referenceAssetIds: refs, aspectRatio: aspectFor(model, request.target === "character" ? "16:9" : story.aspect), count: 1,
-        }, { apiKeyId, idempotencyKey, storyTake: { storyId, target: request.target, targetId: item.id } });
+        }, { apiKeyId, idempotencyKey, productionId, storyTake: { storyId, target: request.target, targetId: item.id } });
         return { story: await this.get(user.id, storyId), takeId: takeId!, jobId: job.id };
     }
 
@@ -170,7 +170,7 @@ export class StoryService {
      * Starts a shot's keyframe: an image job (charged like any other) from the shot, its scene's place, the reference
      * images of its characters and place, and the story's style, recorded atomically as one of the shot's takes.
      */
-    async generateKeyframe(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
+    async generateKeyframe(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId, idempotencyKey, productionId }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
         const request = storyKeyframeRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
         const scene = story.scenes.find((entry) => entry.shots.some((shot) => shot.id === shotId));
@@ -181,7 +181,7 @@ export class StoryService {
         const { job, takeId } = await this.deps.jobs.create(user, {
             kind: "image", modelId: model.id, prompt: keyframePrompt(story, scene, shot, { note: request.note, withRefs: refs.length > 0 }),
             referenceAssetIds: refs, aspectRatio: aspectFor(model, story.aspect), count: 1,
-        }, { apiKeyId, idempotencyKey, storyTake: { storyId, target: "shot", targetId: shot.id } });
+        }, { apiKeyId, idempotencyKey, productionId, storyTake: { storyId, target: "shot", targetId: shot.id } });
         return { story: await this.get(user.id, storyId), takeId: takeId!, jobId: job.id };
     }
 
@@ -189,7 +189,7 @@ export class StoryService {
      * Starts a shot's voice line: its voiceover and dialogue (shotVoiceLine) read aloud in the story's voice and content
      * language, a speech job (charged per character) recorded atomically as one of the shot's voice takes.
      */
-    async generateVoiceLine(user: UserRow, storyId: string, shotId: string, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
+    async generateVoiceLine(user: UserRow, storyId: string, shotId: string, { apiKeyId, idempotencyKey, productionId }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string }> {
         const { catalog, jobs } = this.deps;
         const story = await this.get(user.id, storyId);
         const shot = story.scenes.flatMap((scene) => scene.shots).find((entry) => entry.id === shotId);
@@ -199,7 +199,7 @@ export class StoryService {
         const model = catalog.get(storySpeechModel(catalog.publicEntries())?.id ?? "");
         if (!model?.enabled || model.kind !== "audio") throw new ApiError("MODEL_UNAVAILABLE");
         const { job, takeId } = await jobs.create(user, { kind: "audio", modelId: model.id, text, voice: shotVoice(story, shot), language: story.contentLocale }, {
-            apiKeyId, idempotencyKey, storyTake: { storyId, target: "voice", targetId: shot.id },
+            apiKeyId, idempotencyKey, productionId, storyTake: { storyId, target: "voice", targetId: shot.id },
         });
         return { story: await this.get(user.id, storyId), takeId: takeId!, jobId: job.id };
     }
@@ -208,7 +208,7 @@ export class StoryService {
      * Starts a shot's clip: a video job (charged like any other) that animates the shot from its keyframe, following its
      * description and camera, at the shot's length snapped to the model's, recorded atomically as one of the shot's clip takes.
      */
-    async generateClip(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId, idempotencyKey }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string; notContinued?: true }> {
+    async generateClip(user: UserRow, storyId: string, shotId: string, input: unknown, { apiKeyId, idempotencyKey, productionId }: Options): Promise<{ story: StoryRecord; takeId: string; jobId: string; notContinued?: true }> {
         const { catalog, jobs } = this.deps;
         const request = storyClipRequestSchema.parse(input);
         const story = await this.get(user.id, storyId);
@@ -223,7 +223,7 @@ export class StoryService {
         const { job, takeId } = await jobs.create(user, {
             kind: "video", modelId: model.id, prompt: clipPrompt(story, scene, shot, { note: request.note }), firstFrameAssetId: firstFrame,
             aspectRatio: aspectFor(model, story.aspect), durationSec: shotClipSeconds(model, shot), resolution: storyClipResolution(model), generateAudio: false,
-        }, { apiKeyId, idempotencyKey, storyTake: { storyId, target: "clip", targetId: shot.id } });
+        }, { apiKeyId, idempotencyKey, productionId, storyTake: { storyId, target: "clip", targetId: shot.id } });
         return { story: await this.get(user.id, storyId), takeId: takeId!, jobId: job.id, ...(shot.transition === "continue" && !continued ? { notContinued: true as const } : {}) };
     }
 
@@ -472,10 +472,10 @@ export class StoryService {
     }
 
     private async startRender(user: UserRow, story: StoryRecord, plan: StoryRenderPlan | null, target: "animatic" | "render",
-        { notify = true, renderOn }: { notify?: boolean; renderOn?: RenderPlace }, { apiKeyId, idempotencyKey }: Options) {
+        { notify = true, renderOn }: { notify?: boolean; renderOn?: RenderPlace }, { apiKeyId, idempotencyKey, productionId }: Options) {
         if (!plan) throw new ApiError("VALIDATION_FAILED", { scenes: ["no_keyframes"] });
-        const { job, takeId } = await this.deps.jobs.createRender(user, { ...plan.request, notify, ...(renderOn ? { renderOn } : {}) }, {
-            apiKeyId, idempotencyKey, storyTake: { storyId: story.id, target, targetId: story.id },
+        const { job, takeId } = await this.deps.jobs.createRender(user, { ...plan.request, ...(productionId ? { frameMode: "fill" as const } : {}), notify, ...(renderOn ? { renderOn } : {}) }, {
+            apiKeyId, idempotencyKey, productionId, storyTake: { storyId: story.id, target, targetId: story.id },
         });
         return { story: await this.get(user.id, story.id), takeId: takeId!, jobId: job.id };
     }
@@ -620,6 +620,25 @@ export class StoryService {
         return { shots: shots.map((shot) => ({ ...shot, id: newId("sh") })), credits };
     }
 
+    /**
+     * A shot the safety check refused, described again without what it may have refused. It changes what the picture shows,
+     * not only how it is said, and the new picture is checked like any other.
+     */
+    async harmlessShot(user: UserRow, story: StoryRecord, shot: Shot, { apiKeyId, productionId }: Options): Promise<string> {
+        const { value } = await this.ask(user, {
+            system: [
+                "A shot of a video was refused by a safety check. Describe a different, harmless picture that keeps the video's story going.",
+                "Leave out everything that could be the reason: violence, weapons, blood, injuries, nudity or sexual content, drugs, hate, real people, children in danger, brands and logos. Don't hint at them or paraphrase them; show something else instead.",
+                `One or two sentences: who, doing what, where, the light. Write in the language of the shot. Reply with JSON only: {"description": string}.`,
+                `The video: ${story.logline || story.idea}`,
+            ].join("\n"),
+            userText: shot.description, maxTokens: 400, apiKeyId, productionId,
+            parse: (reply) => { try { return cut((JSON.parse(reply) as { description?: unknown }).description, 1000) || null; } catch { return null; } },
+            mock: () => shot.description.replace(/mock:\w+/g, "").trim() || "A quiet landscape in soft light",
+        });
+        return value;
+    }
+
     /** The story, if it is still at the version the client read (checked before spending anything on it). */
     private async current(userId: string, storyId: string, version: number): Promise<StoryRecord> {
         const story = await this.get(userId, storyId);
@@ -668,8 +687,8 @@ export class StoryService {
     }
 
     /** One JSON request to the drafting model, charged by tokens; the mock provider answers for free. */
-    private async ask<T>(user: UserRow, { system, userText, maxTokens, apiKeyId, parse, mock }: {
-        system: string; userText: string; maxTokens: number; apiKeyId?: string; parse: (reply: string) => T | null; mock: () => T;
+    private async ask<T>(user: UserRow, { system, userText, maxTokens, apiKeyId, productionId, parse, mock }: {
+        system: string; userText: string; maxTokens: number; apiKeyId?: string; productionId?: string; parse: (reply: string) => T | null; mock: () => T;
     }): Promise<{ value: T; credits: number }> {
         const { catalog, text } = this.deps;
         const model = catalog.get(DRAFT_MODEL);
@@ -681,7 +700,7 @@ export class StoryService {
             messages: [{ role: "system", content: system }, { role: "user", content: userText }],
             response_format: { type: "json_object" },
             max_tokens: maxTokens,
-        }, { apiKeyId });
+        }, { apiKeyId, productionId });
         const completion = await text.complete(chat);
         const usage = chatUsage(completion);
         const credits = usage ? textCredits(model, usage) ?? 0 : 0;

@@ -819,4 +819,37 @@ export const MIGRATIONS = [
     );
     ALTER TABLE social_accounts ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- Videos the server makes from start to finish for an assistant (productions.ts): a story, what is planned for it, how far it
+    -- is, and the most credits its user agreed to. A server works on one while it holds the lease. Every hold and charge made for
+    -- it names it, so the limit is checked where credits are held.
+    CREATE TABLE productions (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        api_key_id TEXT,
+        story_id TEXT NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+        plan JSONB NOT NULL,
+        status TEXT NOT NULL,
+        step TEXT NOT NULL,
+        state JSONB NOT NULL DEFAULT '{}',
+        credit_limit INTEGER,
+        waiting_for TEXT,
+        error_code TEXT,
+        lease TEXT,
+        lease_until BIGINT NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL,
+        finished_at TIMESTAMPTZ
+    );
+    CREATE INDEX productions_running ON productions(updated_at) WHERE status = 'running';
+    CREATE INDEX productions_story ON productions(story_id, created_at DESC);
+    CREATE INDEX productions_user ON productions(user_id, created_at DESC);
+    ALTER TABLE productions ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE jobs ADD COLUMN production_id TEXT;
+    ALTER TABLE credit_holds ADD COLUMN production_id TEXT;
+    ALTER TABLE credit_entries ADD COLUMN production_id TEXT;
+    CREATE INDEX jobs_production ON jobs(production_id) WHERE production_id IS NOT NULL;
+    CREATE INDEX credit_holds_production ON credit_holds(production_id) WHERE production_id IS NOT NULL;
+    CREATE INDEX credit_entries_production ON credit_entries(production_id) WHERE production_id IS NOT NULL;
+    `,
 ];

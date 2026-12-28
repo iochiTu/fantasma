@@ -17,8 +17,8 @@ import { problemText } from "./storyboard";
 type Tab = "stories" | "files";
 
 /**
- * "From your phone": the stories and Library files the account keeps on the server (made in the phone app, or by an
- * agent), each copied into this browser on request. Copies are the browser's own; nothing syncs back.
+ * "From your phone and assistants": the stories and Library files the account keeps on the server (made in the phone app,
+ * or by an agent), each copied into this browser on request. Copies are the browser's own; nothing syncs back.
  */
 export function PhoneImportDialog({ open, onOpenChange, onOpenStory }: { open: boolean; onOpenChange: (open: boolean) => void; onOpenStory: (id: string) => void }) {
     const { t } = useTranslation(["workbench", "common"]);

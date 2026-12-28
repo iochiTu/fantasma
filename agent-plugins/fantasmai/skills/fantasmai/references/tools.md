@@ -32,6 +32,11 @@ Names and first lines only. The tools' own descriptions say what each input mean
 
 ## Online (the user's account, some spend credits)
 
+- `plan_video`: Start here for any new video up to 5 minutes: a short, ad, explainer, drama, documentary or the next episode.
+- `start_video`: Makes a planned video from start to finish: characters, pictures, voices, clips, captions, music and the finished file.
+- `get_video`: How far a video is, what it cost, warnings, and the finished file with its link.
+- `change_video`: Changes a planned, stopped or finished video and says what that costs; start_video then makes only what changed.
+- `stop_video`: Stops making a video.
 - `get_account`: The account's credit balance, the cloud storage it uses and what that costs, and the credit cap of this key or connected app.
 - `list_models`: The image, video and speech models this account can use now, with what each can do, its lengths, resolutions, shapes and prices in credits.
 - `estimate_cost`: The credits a request would cost, and whether its model takes it, without starting anything: kind "video" or "image", "audio", or "render".
@@ -41,7 +46,7 @@ Names and first lines only. The tools' own descriptions say what each input mean
 - `generate_speech`: Reads up to 2000 characters aloud as an audio file: one line per shot works best, so each fits its clip.
 - `draft_short`: A text model turns an idea into a short's script: a title and 3-8 shots, each with a picture prompt, a spoken line or caption, and a length.
 - `render_video`: Joins the account's videos and images, in order, into one captioned MP4: trims, stills that slowly zoom, crossfades, a voiceover per clip, captions, music and sound effects.
-- `create_story`: Starts a multi-scene story, short drama or series episode: use it for recurring characters and places over several scenes, or for videos of a minute or more.
+- `create_story`: Starts an empty story to work on step by step yourself, with full control over every take.
 - `save_story_script`: Saves a script you wrote yourself: title, logline, characters, places, and scenes with their shots.
 - `draft_story_script`: A text model writes the title, logline, characters, places and scenes from the story's idea, replacing its scenes.
 - `draft_story_shots`: A text model writes one scene's shots, replacing the scene's shots.
@@ -78,6 +83,7 @@ Names and first lines only. The tools' own descriptions say what each input mean
 - Generating costs credits: held when a job starts, charged only for what succeeds. estimate_cost says how many before you start.
 - Joining in the cloud costs 2 credits per started 10 s on the server, or 1 in the user's open web app.
 - Files kept in the account use its cloud storage. Past a free amount they can cost credits every 30 days: get_account shows storage.usedBytes and, when storage has a price, storage.pricing. Tell the user before uploading files there, and offer to delete_asset the ones they no longer need. Files on their computer cost nothing.
+- A video from plan_video never costs more than start_video's maxCredits, whatever happens. Parts that fail cost nothing.
 - An account runs about 4 jobs at a time. RATE_LIMITED means wait for one; make_story_takes paces itself.
 - Pass an idempotencyKey to every paid call that has one, so trying again never pays twice.
 - Links to files stop working after some hours; list_files with ids gives new ones.

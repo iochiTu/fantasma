@@ -27,7 +27,8 @@ export const STORY_LIMITS = {
     ideaChars: 2000,
     titleChars: 120,
     loglineChars: 500,
-    minTargetSec: 30,
+    /** Short enough for an ad. */
+    minTargetSec: 5,
     maxTargetSec: 600,
     maxScenes: 30,
     maxShotsPerScene: 24,

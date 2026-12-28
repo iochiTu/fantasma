@@ -2032,9 +2032,9 @@
         "render": "Final video"
       },
       "phone": {
-        "button": "From your phone",
-        "title": "Copy from your phone",
-        "intro": "Stories and files made in the phone app stay on your account. Copy the ones you want into this browser: the copy is kept here, apart from the phone's.",
+        "button": "From your phone and assistants",
+        "title": "Copy from your phone and assistants",
+        "intro": "Stories and files made in the phone app or by an AI assistant stay in your account. Copy the ones you want to this browser: the copy is kept here, apart from the one in your account.",
         "stories": "Stories",
         "files": "Files",
         "copy": "Copy",
@@ -2048,8 +2048,8 @@
         "skipped_other": "{{count}} files couldn't be copied.",
         "fileCopied": "Copied to this browser's Library.",
         "copyFailed": "It couldn't be copied. Try again.",
-        "noStories": "No stories made on your phone yet.",
-        "noFiles": "Your phone's Library is empty.",
+        "noStories": "There are no stories in your account yet.",
+        "noFiles": "There are no files in your account yet.",
         "more": "Show more",
         "loadFailed": "What's on your account couldn't be loaded."
       }
