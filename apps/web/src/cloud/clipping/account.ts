@@ -101,8 +101,8 @@ const unsent = (all: readonly Transcript[]) => [...all.filter(isUnsent).map(({ i
 let tried = "";
 
 /** One tab at a time, each after reading what the others wrote. `looking`: also what other devices changed. */
-function pass(looking: boolean): Promise<void> {
-    return navigator.locks.request(LOCK, async () => {
+async function pass(looking: boolean): Promise<void> {
+    await navigator.locks.request(LOCK, async () => {
         for (const id of deletedFromAccount()) {
             await cloudFetch(at(id), { method: "DELETE" }).catch((error: unknown) => { if (!isCode(error, "NOT_FOUND")) throw error; });
             noteDeleted(id, false);
