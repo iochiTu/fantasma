@@ -10,7 +10,7 @@ exactly what you want and understand what the assistant is doing.
 
 | Group | Tools | What they do |
 | --- | --- | --- |
-| Whole videos | `plan_video`, `start_video`, `get_video`, `change_video`, `stop_video` | Plan a video with its script and price; make all of it, never above the price you agreed to; follow it; change one shot, the look, the voice or the language; stop it |
+| Whole videos | `plan_video`, `start_video`, `get_video`, `show_video`, `change_video`, `stop_video` | Plan a video with its script and price; make all of it, never above the price you agreed to; follow it; change one shot, the look, the voice or the language; stop it |
 | One like another video | `study_upload`, `save_format`, `list_formats`, `delete_format` | Measure how a video in your account is built; keep that as a format; find it again; delete it. `plan_video` then follows the format |
 | Your look, covers, a check | `save_brand`, `make_cover`, `check_video` | Save your handle, logo, colors, voice and closing words once, for every new video; make a cover with large words; find where people would stop watching |
 | Finding out | `get_guide`, `get_account`, `list_models`, `estimate_cost`, `get_topics` | The guide with every recipe, your balance, the models you can use with their lengths, sizes and prices, the price of a request before it starts, and current trends and video ideas |
@@ -36,6 +36,9 @@ For any new video up to 20 minutes (a short, an ad, an explainer, a drama, the n
    you can close the chat. The phone app tells you when the video is ready.
 4. `get_video` gives the agent the finished file, and `change_video` changes what you want different. Only what changes costs credits again.
 
+- **In the chat:** Claude and ChatGPT show a card. First it has the plan with its price and a button that starts it, then the pictures as they are
+  made with <UI k="common:card.stop" />, and at the end the video itself. Pressing the button is your yes to that price. *Show me the video here*
+  (`show_video`) also puts the post text under it, with <UI k="common:card.copy" />. Other assistants say the same in words.
 - **It never costs more than you agreed to.** When clips don't fit the price, those shots become slowly moving pictures, and the agent tells you.
 - **Above 500 credits** it stops once when the pictures are ready, so you can look at them before the clips are paid for.
 - **Over 5 minutes** the finished video is joined on your computer, not on our server: by the Fantasmai app there, or in the open web app with

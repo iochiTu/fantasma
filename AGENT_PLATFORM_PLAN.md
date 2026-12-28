@@ -468,7 +468,20 @@ Part 6 (long videos), 2026-12-28:
 - The limit in the code is 25 minutes, so that a plan of 20 with slow voices still fits.
 - Not tried: a laptop with 8 GB, Windows, Safari, a 20-minute video of real AI clips (it would cost real credits).
 
-Still to do by hand for parts 0 to 6:
+Part 7 (in the chat, and ChatGPT's directory), 2026-12-28:
+
+| Done when | Result |
+| --- | --- |
+| Plan, progress and player in the chat | **Built**: one card that turns from the plan with its price and button into the progress with its pictures and then the player with the post text. Tried in a test page that plays the assistant's part, against a development server with practice models |
+| Both work in Claude and ChatGPT | **Not tried yet.** It follows the standard both name in their documents (MCP Apps), but needs the deployed API to be seen in the real apps |
+| The submission is sent | **No.** The package is ready and tested against the limits we know of. Sending it needs a verified identity at OpenAI, the reviewers' account and a recording |
+
+- The card calls the same tools as the assistant (`start_video` with the price on the button as its limit), so the server checks them in the same way. It tells the assistant what the user pressed.
+- The other assistants get the same answers in text. The local app leaves the card out: its videos are files on the computer, which a chat can't play.
+- The listing brings only the online server, without our skills, because they also speak about tools for the computer, which a listed plugin can't have.
+- Not sure from the documents: whether ChatGPT's check insists on the card's own address (`ui.domain`), which Claude would refuse. ChatGPT gets it, Claude doesn't, told apart by how they name themselves.
+
+Still to do by hand for parts 0 to 7:
 
 1. The Claude half of the score: Claude Code wasn't signed in on the computer used (`claude auth login`, then `pnpm agents:eval --agent claude`).
 2. Deploy the web app, then try the one command for Claude Code from the deployed site. It refuses files from a local address, so it couldn't be tried before.
@@ -478,6 +491,8 @@ Still to do by hand for parts 0 to 6:
 6. Add short sample videos to the example sentences on the page.
 7. Join a 20-minute video on a laptop with 8 GB: `npx tsx bench/long-render.ts` in `apps/local-agent`, or the web app.
 8. After deploying the API and the web app: turn on "Let my assistants use this browser" and say prompts 4, 9 and 11 in claude.ai.
+9. After deploying the API: plan and make a video in claude.ai and in ChatGPT, and look at the card there.
+10. Send the plugin to ChatGPT's directory: the steps are in `deploy/fly/README.md`.
 
 ## Safety and cost
 

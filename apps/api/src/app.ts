@@ -228,6 +228,12 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     app.get(PROTECTED_RESOURCE_METADATA_PATH, (c) => protectedResource(c, ""));
     app.get(`${PROTECTED_RESOURCE_METADATA_PATH}${MCP_PATH}`, (c) => protectedResource(c, MCP_PATH));
 
+    // Shows OpenAI that this address is ours, before the plugin can stand in ChatGPT's directory.
+    app.get("/.well-known/openai-apps-challenge", (c) => {
+        if (!config.openAiChallenge) throw new ApiError("NOT_FOUND");
+        return c.text(config.openAiChallenge);
+    });
+
     app.get("/v1/locales", (c) => c.json({
         default: DEFAULT_LOCALE,
         current: c.get("locale"),
@@ -308,7 +314,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
      * token from Supabase Auth issued to a connected app (a 401 points the client at the protected resource metadata).
      */
     app.post(MCP_PATH, bodyLimit({ maxSize: MAX_MCP_BYTES }), async (c) => {
-        const server = createAgentMcpServer({ services, user: c.get("user"), apiKeyId: c.get("apiKeyId"), sign: signerFor(c), i18n: c.get("i18n"), requestId: c.get("requestId") });
+        const server = createAgentMcpServer({ services, user: c.get("user"), apiKeyId: c.get("apiKeyId"), sign: signerFor(c), i18n: c.get("i18n"), requestId: c.get("requestId"), address: apiOrigin(c) });
         const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
         await server.connect(transport);
         try {

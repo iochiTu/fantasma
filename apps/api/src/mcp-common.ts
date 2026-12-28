@@ -20,14 +20,16 @@ export type AgentContext = {
     sign: Signer;
     i18n: I18n;
     requestId?: string;
+    /** The server's own address. */
+    address?: string;
 };
 
 type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
-export type ToolResult = { content: Content[]; structuredContent?: Record<string, unknown>; isError?: boolean };
+export type ToolResult = { content: Content[]; structuredContent?: Record<string, unknown>; isError?: boolean; /** For the card in the chat, never read by the assistant. */ _meta?: Record<string, unknown> };
 
 /** What an agent should do about an error, beside the message its user reads. */
 const CODE_HINTS: Partial<Record<ApiErrorCode, string>> = {
-    INSUFFICIENT_CREDITS: "The account has too few credits, so nothing started. Tell the user the price (estimate_cost) and the balance (get_account). Only they can buy credits: Fantasmai app, account menu, Buy credits. Cheaper ways: fewer or shorter clips, still images instead of clips, the lowest resolution.",
+    INSUFFICIENT_CREDITS: "The account has too few credits, so nothing started. Tell the user the price (estimate_cost) and the balance (get_account). Only they can add credits, in Fantasmai itself (account menu). Cheaper ways: fewer or shorter clips, still images instead of clips, the lowest resolution.",
     API_KEY_LIMIT_REACHED: "This key or connected app has spent the credits its user allowed it. Only they can raise the cap: Fantasmai web app, account menu, Agents & API.",
     VIDEO_LIMIT_REACHED: "This would cost more than the user agreed to for this video, so nothing started. Ask them for a higher maxCredits, or choose a cheaper version (version \"pictures\" costs the least).",
     MODERATION_BLOCKED: "The safety check refused this. Change what it asks for, or ask the user; don't reword it to get around the check.",
@@ -38,7 +40,7 @@ const CODE_HINTS: Partial<Record<ApiErrorCode, string>> = {
     PROJECT_CHANGED: "The long video's clips were changed at the same moment. Read them again with read_app_project, then repeat.",
     ASSET_IN_USE: "An unfinished job uses this file. Wait for it, or stop it with cancel_generation.",
     STORAGE_QUOTA_EXCEEDED: "The account's cloud storage is full. Offer the user to delete files they no longer need (list_files, delete_asset).",
-    STORAGE_NEEDS_CREDITS: "The account keeps more than the free amount and has no credits for it. The user can buy credits or delete files (list_files, delete_asset).",
+    STORAGE_NEEDS_CREDITS: "The account keeps more than the free amount and has no credits for it. The user can delete files (list_files, delete_asset) or add credits in Fantasmai itself.",
     PROVIDER_FAILED: "The model's provider failed; it isn't your request. Try again, and if it fails again use another model.",
     INTERNAL: "Fantasmai failed; it isn't your request. Check list_generations before repeating a paid call, and repeat it with the same idempotencyKey.",
 };
@@ -132,7 +134,7 @@ const ISSUE_HINTS: Record<string, string> = {
     required: "This is required here.",
     limit_required: "start_video needs maxCredits: the price the user agreed to, or the budget they named. It never spends more.",
     needs_at_least: "The limit is too low for even the cheapest version; the number is what it needs. Ask the user, or make it shorter with change_video.",
-    price: "The account has too few credits for it; the number is its price. start_video with version \"pictures\" costs the least; only the user can buy credits (Fantasmai app, account menu, Buy credits).",
+    price: "The account has too few credits for it; the number is its price. start_video with version \"pictures\" costs the least; only the user can add credits, in Fantasmai itself (account menu).",
     already_done: "It is finished: get_video gives the file. To change it, change_video first, then start_video.",
     still_running: "It is being made. Wait with get_video, then change it; or stop_video first (what is made is kept).",
     no_such_format: "This account has no such format: list_formats lists them. A new one comes from studying a video, then save_format.",
@@ -211,6 +213,8 @@ export type Tools = AgentContext & {
     server: McpServer;
     /** Runs a tool body; API errors come back to the agent as a code, a message in the user's language and a hint of what to do. */
     run(body: () => Promise<Record<string, unknown>>): Promise<ToolResult>;
+    /** The same for a tool whose answer a card shows (video-card.ts): `card` is only for the card. */
+    runForCard(body: () => Promise<{ result: Record<string, unknown>; card: Record<string, unknown> }>): Promise<ToolResult>;
     runWithImages(body: () => Promise<{ result: Record<string, unknown>; images: { data: string; mimeType: string; label: string }[]; /** There will be pictures, later. */ waiting?: boolean }>): Promise<ToolResult>;
     /** A job as agents get it, with what to do next. */
     jobResult(job: JobRow): Promise<{ job: AgentJob; next?: string }>;
@@ -227,7 +231,7 @@ export function toolsFor(context: AgentContext, server: McpServer): Tools {
             if (!known) logger.error("[api] MCP tool failed", { requestId, error });
             const apiError = known ?? new ApiError("INTERNAL");
             const hint = errorHint(apiError, services.config.maxActiveJobsPerUser);
-            return { isError: true, content: [text({ ...errorBody(apiError, i18n, requestId), ...(hint ? { hint } : {}) })] };
+            return { isError: true, content: [text({ ...errorBody(apiError, i18n), ...(hint ? { hint } : {}) })] };
         }
     };
     const jobResult = async (row: JobRow) => {
@@ -238,6 +242,7 @@ export function toolsFor(context: AgentContext, server: McpServer): Tools {
     return {
         ...context, server, jobResult,
         run: (body) => guard(async () => ok(await body())),
+        runForCard: (body) => guard(async () => { const { result, card } = await body(); return { ...ok(result), _meta: { "fantasmai/card": card } }; }),
         runWithImages: (body) => guard(async () => {
             const { result, images, waiting } = await body();
             // Only as content: a client that reads structuredContent instead would drop the pictures.

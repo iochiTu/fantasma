@@ -256,6 +256,24 @@ fly secrets set --app fantasmai-api-staging --stage TIKTOK_CLIENT_KEY=… TIKTOK
 
 Both reviews look at the privacy policy (`/legal/privacy`, "Posting to TikTok and YouTube"): check it, and `LEGAL_DETAILS`, before applying.
 
+### ChatGPT's directory (optional)
+
+Without a listing, people can add the server to ChatGPT by hand, where their plan allows it. A listing puts it in ChatGPT's own directory.
+Claude's directory doesn't take plugins that make pictures or videos with AI, so there it stays with the steps in Agents & API.
+
+1. At OpenAI, verify the person or company that publishes (platform settings). Only the owner of the organization can send a plugin.
+2. Deploy the API and the web app. They need their final addresses, with `PUBLIC_BASE_URL`: people's sign-ins belong to them.
+3. The reviewers' account: `review-account` as in `apps/mobile/RELEASE.md`, with the address in web.toml (`VITE_REVIEW_EMAIL`). The web app asks
+   it for a password instead of a code. Make a finished video in it, because two of the test cases show one. The password goes only into
+   OpenAI's form.
+4. Record the plugin at work in ChatGPT's developer mode, with the prompts in `agent-plugins/chatgpt-directory.json`, and put the video at an https address.
+5. `pnpm agents:pack --api-url https://… --web-url https://… --supabase-url https://… --recording-url https://…` writes
+   `apps/local-agent/dist/chatgpt-directory.zip`. The texts are in `packages/i18n/locales/*/common.json` (`chatgptDirectory`). Check the category
+   against the list in OpenAI's form.
+6. Send it in OpenAI's dashboard. It shows a token for the address check: `fly secrets set --app fantasmai-api-staging OPENAI_APPS_CHALLENGE=…`.
+
+The privacy policy and `LEGAL_DETAILS` are read there too. A changed card in the chat is a new page with a new address, which may need another review.
+
 ```bash
 deploy/fly/deploy.sh admin
 ```

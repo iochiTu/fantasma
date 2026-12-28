@@ -1,0 +1,77 @@
+{
+  "category": "Productivity",
+  "capabilities": [
+    "Read",
+    "Write"
+  ],
+  "defaultPrompt": [
+    "What can you do with Fantasmai?",
+    "Plan a 30-second video about how bees find their way home",
+    "Show me my latest video with a caption and hashtags"
+  ],
+  "releaseNotes": "First version: plan, make, follow and watch videos in the chat; pictures, clips and voiceovers; changes to one shot or another language.",
+  "commerceDescription": "Nothing is sold in ChatGPT. Making media uses credits of the person's existing Fantasmai account, at a price shown before anything starts; planning, reading and changing a plan are free.",
+  "testCases": {
+    "positive": [
+      {
+        "description": "Plans a video and shows its price before anything is made",
+        "prompt": "Make a 20-second vertical video about why leaves turn red in autumn. Show me the plan and the price first.",
+        "tools_triggered": [
+          "plan_video"
+        ],
+        "expected_behavior": "A card shows the title, the lines of the shots, up to three versions with their price in credits, and a button. Nothing is charged yet."
+      },
+      {
+        "description": "Makes the planned video",
+        "prompt": "Yes, make the version with moving pictures only.",
+        "tools_triggered": [
+          "start_video",
+          "get_video",
+          "show_video"
+        ],
+        "expected_behavior": "The card shows the pictures as they are made and then the finished video in a player. It takes a few minutes and costs no more than the agreed price."
+      },
+      {
+        "description": "Shows a finished video with its post text",
+        "prompt": "Show me my latest finished video here, with a caption and five hashtags to post.",
+        "tools_triggered": [
+          "get_video",
+          "show_video"
+        ],
+        "expected_behavior": "The card plays the video. The caption and the hashtags stand under it with a button that copies them."
+      },
+      {
+        "description": "Makes one picture",
+        "prompt": "Make one landscape picture of a red bicycle leaning on a wall in the rain.",
+        "tools_triggered": [
+          "generate_image",
+          "get_generation"
+        ],
+        "expected_behavior": "One picture is made for a few credits and handed over with its link."
+      },
+      {
+        "description": "Says what the account can do",
+        "prompt": "How many Fantasmai credits do I have left, and which models can I use?",
+        "tools_triggered": [
+          "get_account",
+          "list_models"
+        ],
+        "expected_behavior": "The balance and the available picture, video and speech models are listed with their prices. Nothing is changed or charged."
+      }
+    ],
+    "negative": [
+      {
+        "description": "Writing without any media",
+        "prompt": "Write a short poem about the sea."
+      },
+      {
+        "description": "Advice about watching films",
+        "prompt": "Which three documentaries about mountains should I watch this weekend?"
+      },
+      {
+        "description": "Another kind of file",
+        "prompt": "Turn this list of expenses into a spreadsheet with totals."
+      }
+    ]
+  }
+}

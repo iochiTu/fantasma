@@ -8,8 +8,9 @@ import * as untyped from "../pack.mjs";
 
 type Settings = { agent: Uint8Array; apiUrl?: string };
 type Files = Record<string, Uint8Array>;
-const { claudeMarketplace, desktopFile, pluginFiles, pluginRepository, pluginZip } = untyped as {
+const { chatGptDirectory, claudeMarketplace, desktopFile, pluginFiles, pluginRepository, pluginZip } = untyped as {
     desktopFile(settings: Settings): Promise<Uint8Array>; pluginFiles(settings: Settings): Promise<Files>; pluginZip(settings: Settings): Promise<Uint8Array>; pluginRepository(settings: Settings): Promise<Files>;
+    chatGptDirectory(settings: Partial<Record<"apiUrl" | "webUrl" | "supabaseUrl" | "recordingUrl", string>>): Promise<Uint8Array>;
     claudeMarketplace(settings: { plugin: Uint8Array; webUrl: string }): Promise<{ plugins: { name: string; version: string; source: { source: string; url: string; sha256: string } }[] }>;
 };
 const agent = strToU8("console.log('agent')"), apiUrl = "https://api.example.com/";
@@ -49,4 +50,25 @@ test("Claude Code's list names the zip by its checksum, and building twice gives
     assert.deepEqual(list.plugins[0]!.source, { source: "archive", url: "https://app.example.com/fantasmai-plugin.zip", sha256: createHash("sha256").update(plugin).digest("hex") });
     assert.deepEqual(await pluginZip({ agent, apiUrl }), plugin);
     assert.equal(list.plugins[0]!.version, (JSON.parse(await readFile(new URL("../../../agent-plugins/fantasmai/plugin.json", import.meta.url), "utf8")) as { version: string }).version);
+});
+
+test("what goes to ChatGPT's directory has only the online server, keeps to its limits and holds no secret", async () => {
+    const settings = { apiUrl, webUrl: "https://app.example.com/", supabaseUrl: "https://auth.example.com", recordingUrl: "https://app.example.com/demo.mp4" };
+    const files = unzipSync(await chatGptDirectory(settings));
+    assert.deepEqual(Object.keys(files).sort(), ["assets/icon.png", "mcp.json", "plugin.json"]);
+    const { mcpServers } = read(files, "mcp.json") as unknown as { mcpServers: Record<string, { type: string; url: string; headers?: object; extensions: { "com.openai": { auth: Record<string, unknown> } } }> };
+    assert.deepEqual(Object.keys(mcpServers), ["fantasmai"]);
+    assert.deepEqual([mcpServers.fantasmai!.url, mcpServers.fantasmai!.headers], ["https://api.example.com/mcp", undefined]);
+    assert.equal(mcpServers.fantasmai!.extensions["com.openai"].auth.registrationUrl, "https://auth.example.com/auth/v1/oauth/clients/register");
+    type Listing = { interface: Record<string, string> & { defaultPrompt: string[] }; review: { test_cases: { positive: Record<string, unknown>[]; negative: Record<string, unknown>[] }; demo_recording_url: string }; publication: { release_notes: string; translations: Record<string, { subtitle: string; description: string }> } };
+    const { interface: shown, review, publication } = (read(files, "plugin.json") as unknown as { extensions: { "com.openai": Listing } }).extensions["com.openai"];
+    assert.ok(shown.displayName!.length <= 30 && shown.shortDescription!.length <= 30 && shown.longDescription!.length <= 4000);
+    for (const name of ["websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL"]) assert.match(shown[name]!, /^https:\/\//, name);
+    assert.ok(shown.defaultPrompt.length <= 3 && shown.defaultPrompt.every((prompt) => prompt.length <= 128));
+    assert.deepEqual([review.test_cases.positive.length, review.test_cases.negative.length], [5, 3]);
+    assert.ok(review.test_cases.positive.every((item) => item.description && item.prompt && item.expected_behavior && (item.tools_triggered as string[]).length));
+    assert.deepEqual([Object.keys(publication.translations), publication.release_notes.length > 20], [["es-ES", "ja-JP", "pt-BR", "zh-CN"], true]);
+    // It would promise what only works on the user's computer, and there nothing of ours runs.
+    assert.doesNotMatch(shown.longDescription!, /computer|your own footage/i);
+    await assert.rejects(chatGptDirectory({ ...settings, recordingUrl: undefined }), /--recording-url/);
 });

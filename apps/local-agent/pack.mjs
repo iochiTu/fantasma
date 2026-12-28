@@ -2,6 +2,7 @@
 //   Fantasmai.mcpb        Claude Desktop: opened with a double click; brings the local agent and a form for the key
 //   fantasmai-plugin.zip  Claude (upload), Claude Code: the skills with the online and the local server
 //   claude-plugins.json   the list Claude Code installs that zip from (`claude plugin install … --marketplace <its address>`)
+//   chatgpt-directory.zip what is sent to ChatGPT's directory: the online server and the listing (agent-plugins/chatgpt-directory.json); deploy/fly/README.md
 //   dist/plugin-repo/     the same plugin as a repository, for Codex and claude.ai, which take only Git (`pnpm agents:pack`)
 // agent-plugins/fantasmai/plugin.json is the only manifest written by hand; the web app's build serves the three files.
 import { createHash } from "node:crypto";
@@ -94,18 +95,60 @@ export async function pluginRepository(settings) {
     };
 }
 
+/** The places a directory shows a listing in, by our languages. */
+const DIRECTORY_LOCALES = { es: "es-ES", ja: "ja-JP", "pt-BR": "pt-BR", "zh-CN": "zh-CN" };
+
+/**
+ * What is sent to ChatGPT's directory. Only the online server: a listed plugin can't bring a program for the computer, and the server's own
+ * guide teaches everything about its tools, so our skills, which speak about both, stay out. Nothing secret goes in: the reviewers' password
+ * is typed into OpenAI's form. Refuses what the directory would refuse, as far as its rules say.
+ */
+export async function chatGptDirectory({ apiUrl, webUrl, supabaseUrl, recordingUrl }) {
+    const [api, web, supabase, recording] = [["--api-url", apiUrl], ["--web-url", webUrl], ["--supabase-url", supabaseUrl], ["--recording-url", recordingUrl]].map(([name, value]) => {
+        if (!value?.startsWith("https://")) throw new Error(`ChatGPT's directory needs ${name} with an https address.`);
+        return withoutSlash(value);
+    });
+    const plugin = await manifest(), listing = JSON.parse(await readFile(join(PLUGIN, "../chatgpt-directory.json"), "utf8")), own = plugin.extensions["com.openai"].interface;
+    const text = async (locale) => JSON.parse(await readFile(join(LOCALES, locale, "common.json"), "utf8")).chatgptDirectory;
+    const english = await text("en"), auth = `${supabase}/auth/v1/oauth`;
+    const translations = Object.fromEntries(await Promise.all(Object.entries(DIRECTORY_LOCALES).map(async ([locale, place]) => [place, await text(locale)])));
+    for (const [place, { subtitle, description }] of Object.entries({ en: english, ...translations })) if (subtitle.length > 30 || description.length > 4000) throw new Error(`The listing's text for ${place} is too long.`);
+    if (listing.defaultPrompt.length > 3 || listing.defaultPrompt.some((prompt) => prompt.length > 128)) throw new Error("At most three example prompts of 128 characters.");
+    return zip({
+        "plugin.json": json({
+            ...plugin, description: english.subtitle,
+            extensions: { "com.openai": {
+                interface: {
+                    displayName: own.displayName, shortDescription: english.subtitle, longDescription: english.description, developerName: own.developerName, category: listing.category, capabilities: listing.capabilities,
+                    websiteURL: web, supportURL: `${api}/legal/terms`, privacyPolicyURL: `${api}/legal/privacy`, termsOfServiceURL: `${api}/legal/terms`,
+                    defaultPrompt: listing.defaultPrompt, brandColor: own.brandColor, composerIcon: own.composerIcon, logo: own.logo,
+                },
+                review: { test_cases: listing.testCases, demo_recording_url: recording, commerce: false, commerce_description: listing.commerceDescription },
+                publication: { release_notes: listing.releaseNotes, translations },
+            } },
+        }),
+        "mcp.json": json({
+            $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+            mcpServers: { fantasmai: { type: "streamable-http", url: `${api}/mcp`, extensions: { "com.openai": { auth: { type: "oauth", authorizationUrl: `${auth}/authorize`, tokenUrl: `${auth}/token`, registrationUrl: `${auth}/clients/register`, client: { mode: "dcr" } } } } } },
+        }),
+        "assets/icon.png": new Uint8Array(await readFile(join(PLUGIN, "assets/icon.png"))),
+    });
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    const { values } = parseArgs({ options: { "api-url": { type: "string", default: process.env.VITE_API_URL }, "web-url": { type: "string", default: process.env.VITE_WEB_URL }, "contact-url": { type: "string" }, out: { type: "string", default: join(HERE, "dist") } } });
+    const { values } = parseArgs({ options: { "api-url": { type: "string", default: process.env.VITE_API_URL }, "web-url": { type: "string", default: process.env.VITE_WEB_URL }, "contact-url": { type: "string" }, "supabase-url": { type: "string", default: process.env.VITE_SUPABASE_URL }, "recording-url": { type: "string" }, out: { type: "string", default: join(HERE, "dist") } } });
     const settings = { agent: new Uint8Array(await readFile(await buildLocalAgent({ contactUrl: values["contact-url"], webUrl: values["web-url"] }))), apiUrl: values["api-url"] }, repository = join(values.out, "plugin-repo");
     const plugin = await pluginZip(settings);
     await mkdir(values.out, { recursive: true });
     await writeFile(join(values.out, "Fantasmai.mcpb"), await desktopFile(settings));
     await writeFile(join(values.out, "fantasmai-plugin.zip"), plugin);
     if (values["web-url"]) await writeFile(join(values.out, "claude-plugins.json"), JSON.stringify(await claudeMarketplace({ plugin, webUrl: values["web-url"] }), null, 2));
+    // Only when somebody is about to send it: the recording is made for it.
+    if (values["recording-url"]) await writeFile(join(values.out, "chatgpt-directory.zip"), await chatGptDirectory({ apiUrl: values["api-url"], webUrl: values["web-url"], supabaseUrl: values["supabase-url"], recordingUrl: values["recording-url"] }));
     await rm(repository, { recursive: true, force: true });
     for (const [path, body] of Object.entries(await pluginRepository(settings))) {
         await mkdir(dirname(join(repository, path)), { recursive: true });
         await writeFile(join(repository, path), body);
     }
-    console.log(`Written to ${values.out}: Fantasmai.mcpb, fantasmai-plugin.zip${values["web-url"] ? ", claude-plugins.json" : ""}, plugin-repo/${settings.apiUrl ? "" : "\nWithout --api-url they work on this computer only."}`);
+    console.log(`Written to ${values.out}: Fantasmai.mcpb, fantasmai-plugin.zip${values["web-url"] ? ", claude-plugins.json" : ""}${values["recording-url"] ? ", chatgpt-directory.zip" : ""}, plugin-repo/${settings.apiUrl ? "" : "\nWithout --api-url they work on this computer only."}`);
 }

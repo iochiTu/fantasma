@@ -23,12 +23,15 @@ export const ASK_AGAIN_ABOVE_CREDITS = 500;
 export const agentHandOver = (mode: AgentGuideMode) =>
     `hand over all of it in one message: the video, a title, a post caption, 4-6 hashtags${mode === "local" ? "" : ", and the credits spent and left (the difference in get_account's balance, not a sum of your own)"}.`;
 
+/** Said by the hosted tools about a finished video. The local app takes it out: it has no cards. */
+export const SHOW_IN_CHAT = " In Claude and ChatGPT, show_video puts the video with your caption and hashtags in the chat.";
+
 /** What an assistant does about money: one question at most, none when the user already named a budget. */
 const MONEY = `- One question about money at most. If the user named a budget and your plan fits it, say the price in one line and start. If they named none, show the script in a few lines with its price and a cheaper way (still pictures that move instead of AI clips), and wait for a yes. Then work through to the finished video without asking at every step, and never spend more than agreed.
 - Above ${ASK_AGAIN_ABOVE_CREDITS} credits, stop once more when the pictures are ready and before the clips are made: clips cost the most.`;
 
 const HOSTED_TOOLS = (mode: AgentGuideMode) => `## Cloud tools (need a Fantasmai account; they spend its credits)
-- A whole video, from one sentence: plan_video (script and price, before anything is paid for), start_video (makes all of it by itself, never above the agreed limit), get_video (follow it, get the file), change_video (one shot, the look, the voice, another language), stop_video.
+- A whole video, from one sentence: plan_video (script and price, before anything is paid for), start_video (makes all of it by itself, never above the agreed limit), get_video (follow it, get the file), change_video (one shot, the look, the voice, another language), stop_video.${mode === "hosted" ? " show_video plays the finished one in the chat, with your caption and hashtags to copy (Claude, ChatGPT)." : ""}
 ${mode === "hosted" ? "- One like another video (topic \"remake\"): study_upload (measures a video in the account), save_format, list_formats, delete_format; then plan_video with formatId.\n" : ""}\
 - Better and more theirs (topic "templates"): save_brand (handle, logo, colors, voice and closing words, once for every video), make_cover (a thumbnail with large words), check_video (what makes people leave, shot by shot).
 - Find out: get_account (balance), list_models (models, lengths, sizes, prices), estimate_cost (price before starting), get_topics (trends, news and video ideas).
@@ -368,7 +371,7 @@ Everything they make there can also be made with your tools${mode === "hosted" ?
 - Agents & API (account menu): API keys with credit caps, connected apps, this agent's setup, "Let my assistants use this browser" (canvases, Shorts, stories, clips) and "Render agents' videos in this browser".
 - Use your own API keys: canvas, Create and Stories on the user's own providers, without Fantasmai credits.
 - Phone app: Quick Clip, Short Story, Stories, Image Studio and the account's Library.
-- Only the user can: buy credits, raise your key's credit cap, delete a canvas, Short or long video in the web app, delete a story (phone app, Stories, open it, Delete story), delete files you didn't make (web app, account menu, Cloud storage), delete the account, and make backups. Posting to social networks is done by the user or your own tools.`,
+- Only the user can: add credits, raise your key's credit cap, delete a canvas, Short or long video in the web app, delete a story (phone app, Stories, open it, Delete story), delete files you didn't make (web app, account menu, Cloud storage), delete the account, and make backups. Posting to social networks is done by the user or your own tools.`,
 
     limits: (mode) => `# Limits and costs
 - A finished video: up to ${STORY_LIMITS.maxTargetSec / 60} minutes, 720p or 1080p, 16:9, 9:16 or 1:1, 30 fps MP4. Over ${SERVER_RENDER_LIMITS.maxDurationSec / 60} minutes or ${SERVER_RENDER_LIMITS.clips} clips it is joined on the user's computer, not on our server.

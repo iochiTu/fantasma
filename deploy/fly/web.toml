@@ -12,6 +12,8 @@ primary_region = "iad"
   # The Supabase project `fantasmai-staging`: its URL and publishable key (sb_publishable_…; never the secret key).
   VITE_SUPABASE_URL = "https://bnuxjckkbzwigxqetzat.supabase.co"
   VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Y_BbBPGnltOgC_4yIpCDYg_ALQZrqTM"
+  # The reviewers' account, which signs in with a password (README.md, "ChatGPT's directory"). The same as in apps/mobile/eas.json.
+  VITE_REVIEW_EMAIL = "appreview@fantasmai.com"
 
 [http_service]
   internal_port = 3000

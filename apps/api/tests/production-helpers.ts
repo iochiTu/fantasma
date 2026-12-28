@@ -71,7 +71,7 @@ export async function agent(options: Partial<NonNullable<Parameters<typeof setup
         return call("get_video", { id, script: true });
     };
     const spent = async () => credits - (await s.services.store.balance(me.user.id)).balance;
-    return { s, me, key, call, refused, settle, spent, media };
+    return { s, client, me, key, call, refused, settle, spent, media };
 }
 
 export const shot = (shows: string, voiceover?: string, more: Record<string, unknown> = {}) => ({ description: shows, voiceover, ...more });

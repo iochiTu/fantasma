@@ -10,7 +10,7 @@ exactamente lo que quieres y a entender qué está haciendo el asistente.
 
 | Grupo | Herramientas | Qué hacen |
 | --- | --- | --- |
-| Videos completos | `plan_video`, `start_video`, `get_video`, `change_video`, `stop_video` | Planear un video con su guion y su precio; crearlo entero, sin pasar nunca del precio que aceptaste; seguirlo; cambiar un plano, el estilo, la voz o el idioma; detenerlo |
+| Videos completos | `plan_video`, `start_video`, `get_video`, `show_video`, `change_video`, `stop_video` | Planear un video con su guion y su precio; crearlo entero, sin pasar nunca del precio que aceptaste; seguirlo; cambiar un plano, el estilo, la voz o el idioma; detenerlo |
 | Uno como otro vídeo | `study_upload`, `save_format`, `list_formats`, `delete_format` | Mide cómo está hecho un vídeo de tu cuenta; lo guarda como formato; lo vuelve a encontrar; lo borra. Después, `plan_video` sigue ese formato |
 | Tu estilo, portadas, una revisión | `save_brand`, `make_cover`, `check_video` | Guarda una vez tu usuario, tu logotipo, tus colores, la voz y las palabras finales para todos los videos nuevos; crea una portada con letras grandes; encuentra dónde la gente dejaría de mirar |
 | Consultas | `get_guide`, `get_account`, `list_models`, `estimate_cost`, `get_topics` | La guía con todas las recetas, tu saldo, los modelos que puedes usar con sus duraciones, tamaños y precios, el precio de una solicitud antes de empezar, y tendencias e ideas de videos actuales |
@@ -36,6 +36,9 @@ Para cualquier video nuevo de hasta 20 minutos (un corto, un anuncio, una explic
    así que puedes cerrar el chat. La app del teléfono te avisa cuando el video está listo.
 4. `get_video` le da al agente el archivo terminado, y `change_video` cambia lo que quieras distinto. Solo lo que cambia vuelve a costar créditos.
 
+- **En el chat:** Claude y ChatGPT muestran una tarjeta. Primero tiene el plan con su precio y un botón para empezar, luego las imágenes a medida
+  que se crean, con <UI k="common:card.stop" />, y al final el propio video. Pulsar el botón es tu sí a ese precio. *Muéstrame el video aquí*
+  (`show_video`) pone además debajo el texto para publicar, con <UI k="common:card.copy" />. Otros asistentes dicen lo mismo con palabras.
 - **Nunca cuesta más de lo que aceptaste.** Cuando los clips no caben en el precio, esos planos pasan a ser imágenes que se mueven despacio, y el agente te lo dice.
 - **Por encima de 500 créditos** se detiene una vez cuando las imágenes están listas, para que las veas antes de pagar los clips.
 - **Con más de 5 minutos,** el video terminado se une en tu computadora, no en nuestro servidor: con la app de Fantasmai allí, o en la app web abierta con

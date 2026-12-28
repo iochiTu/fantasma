@@ -2,6 +2,7 @@
 // production image needs Node and that one file (plus dist/render-bench.js, scripts/render-bench.ts bundled the same way).
 // Run with `pnpm --filter @fantasmai/api build`.
 import { execFileSync } from "node:child_process";
+import { cpSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
@@ -23,6 +24,8 @@ const bundle = (source, output) => build({
 });
 
 await bundle("../src/index.ts", "../dist/index.js");
+// The page assistants show in the chat (src/video-card.ts) is read from beside the bundle.
+cpSync(fileURLToPath(new URL("../src/video-card", import.meta.url)), fileURLToPath(new URL("../dist/video-card", import.meta.url)), { recursive: true });
 // The render benchmark rides along, so it can measure the image on the machine it runs on: node dist/render-bench.js
 await bundle("../scripts/render-bench.ts", "../dist/render-bench.js");
 

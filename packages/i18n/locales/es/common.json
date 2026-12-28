@@ -215,5 +215,65 @@
     "longDescription": "Di lo que quieres en una frase y Claude hace el video: mira tus archivos, transcribe lo que se dice, corta, añade subtítulos, títulos y música, y revisa el resultado. Todo se hace en este equipo, gratis, y no se sube nada. Con una clave de Fantasmai también crea imágenes, clips con IA y voces nuevas, que gastan tus créditos de Fantasmai.\n\nNecesita Google Chrome o Microsoft Edge.",
     "keyTitle": "Clave de Fantasmai (opcional)",
     "keyDescription": "Solo para imágenes, clips y voces nuevas con IA. Créala en la web de Fantasmai: menú de la cuenta, Agentes y API. Déjala vacía para trabajar gratis con tus propios videos."
+  },
+  "card": {
+    "label": "Video de Fantasmai",
+    "loading": "Cargando…",
+    "untitled": "Video sin título",
+    "shots_one": "{{count}} plano",
+    "shots_other": "{{count}} planos",
+    "more_one": "{{count}} más",
+    "more_other": "{{count}} más",
+    "status": {
+      "planned": "Plan",
+      "running": "En proceso",
+      "waiting": "Te espera",
+      "stopped": "Detenido",
+      "failed": "Sin terminar",
+      "done": "Terminado"
+    },
+    "versions": {
+      "legend": "Qué se mueve",
+      "pictures": "Imágenes en movimiento",
+      "some_clips": "Algunos clips con IA",
+      "all_clips": "Todo clips con IA"
+    },
+    "make": "Crear · {{credits}}",
+    "starting": "Empezando…",
+    "balance": "Tienes {{credits}}. No se cobra nada hasta que pulses el botón.",
+    "short": "Necesita {{needed}} y tienes {{credits}}.",
+    "noPrice": "Ahora no se puede crear. Inténtalo más tarde.",
+    "changed": "El plan ha cambiado. Revísalo antes de empezar.",
+    "parts": {
+      "pictures": "Imágenes",
+      "voices": "Voces",
+      "clips": "Clips"
+    },
+    "joining": "Uniendo las partes…",
+    "casting": "Dibujando los personajes…",
+    "closeChat": "Puedes cerrar este chat. Sigue por su cuenta.",
+    "keepOpen": "Se une en tu computadora: deja abierta la app web de Fantasmai o la app de tu asistente.",
+    "longVideo": "Un video tan largo se une en tu computadora: con la app web de Fantasmai abierta o con la app de Fantasmai para tu asistente.",
+    "lookAtPictures": "Las imágenes están listas. Ahora vienen los clips, que son lo que más cuesta.",
+    "goOn": "Continuar",
+    "goOnFor": "Continuar · {{credits}}",
+    "tryAgain": "Reintentar",
+    "stop": "Detener",
+    "stopped": "Lo que ya está hecho se conserva, y solo eso se cobró.",
+    "failed": "Algunas partes no se pudieron crear. No se cobraron.",
+    "spent": "{{credits}} gastados",
+    "open": "Abrir el video",
+    "copy": "Copiar el texto",
+    "copied": "Copiado",
+    "selected": "Seleccionado. Cópialo con el teclado o el menú.",
+    "onComputer": "El video está en tu computadora. En la app web de Fantasmai está en Recursos.",
+    "picture": "Imagen del plano {{number}}",
+    "unreachable": "No se pudo conectar con Fantasmai.",
+    "refused": "No funcionó: {{reason}}",
+    "notShown": "Aquí no hay nada que mostrar. Tu asistente explica por qué."
+  },
+  "chatgptDirectory": {
+    "subtitle": "Videos con una sola frase",
+    "description": "Di con tus palabras lo que quieres y ChatGPT crea el video con Fantasmai: escribe el guion, te muestra el plan con su precio y luego crea las imágenes, los clips con IA, las voces, los subtítulos y la música. Lo sigues en el chat, ves ahí el video terminado y recibes un texto y hashtags para publicarlo.\n\nSirve para shorts, explicaciones, videos de productos, pequeños dramas y series, en español, inglés, japonés, portugués, chino y otros idiomas. Después puedes cambiar un plano, el estilo o el idioma, y solo se vuelve a crear lo que cambia.\n\nNecesitas una cuenta de Fantasmai. Crear contenido usa sus créditos, y nada empieza antes de que aceptes el precio."
   }
 }

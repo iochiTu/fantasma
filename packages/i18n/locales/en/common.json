@@ -215,5 +215,65 @@
     "longDescription": "Say what you want in one sentence, and Claude makes the video: it looks at your files, writes down what is said, cuts, adds captions, titles and music, and checks the result. Everything runs on this computer, free, and nothing is uploaded. With a Fantasmai key it also makes new pictures, AI clips and voices, which use your Fantasmai credits.\n\nNeeds Google Chrome or Microsoft Edge.",
     "keyTitle": "Fantasmai key (optional)",
     "keyDescription": "Only for new AI pictures, clips and voices. Create one in the Fantasmai web app: account menu, Agents & API. Leave it empty to work with your own videos for free."
+  },
+  "card": {
+    "label": "Fantasmai video",
+    "loading": "Loading…",
+    "untitled": "Untitled video",
+    "shots_one": "{{count}} shot",
+    "shots_other": "{{count}} shots",
+    "more_one": "{{count}} more",
+    "more_other": "{{count}} more",
+    "status": {
+      "planned": "Plan",
+      "running": "Being made",
+      "waiting": "Waiting for you",
+      "stopped": "Stopped",
+      "failed": "Not finished",
+      "done": "Finished"
+    },
+    "versions": {
+      "legend": "What moves",
+      "pictures": "Moving pictures",
+      "some_clips": "Some AI clips",
+      "all_clips": "All AI clips"
+    },
+    "make": "Make it · {{credits}}",
+    "starting": "Starting…",
+    "balance": "You have {{credits}}. Nothing is charged until you press the button.",
+    "short": "It needs {{needed}}, and you have {{credits}}.",
+    "noPrice": "It can't be made right now. Try again later.",
+    "changed": "The plan has changed. Look at it again before you start.",
+    "parts": {
+      "pictures": "Pictures",
+      "voices": "Voices",
+      "clips": "Clips"
+    },
+    "joining": "Putting it together…",
+    "casting": "Drawing the characters…",
+    "closeChat": "You can close this chat. It goes on by itself.",
+    "keepOpen": "It is put together on your computer, so keep the Fantasmai web app or your assistant's app open.",
+    "longVideo": "A video this long is put together on your computer: by the open Fantasmai web app, or by the Fantasmai app for your assistant.",
+    "lookAtPictures": "The pictures are ready. The clips come next and cost the most.",
+    "goOn": "Go on",
+    "goOnFor": "Go on · {{credits}}",
+    "tryAgain": "Try again",
+    "stop": "Stop",
+    "stopped": "What is made is kept, and only that was charged.",
+    "failed": "Some parts couldn't be made. They weren't charged.",
+    "spent": "{{credits}} spent",
+    "open": "Open the video",
+    "copy": "Copy the post text",
+    "copied": "Copied",
+    "selected": "Selected. Copy it with your keyboard or menu.",
+    "onComputer": "The video is on your computer. In the Fantasmai web app it is in Assets.",
+    "picture": "Picture of shot {{number}}",
+    "unreachable": "Fantasmai couldn't be reached.",
+    "refused": "That didn't work: {{reason}}",
+    "notShown": "There is nothing to show here. Your assistant says why."
+  },
+  "chatgptDirectory": {
+    "subtitle": "Videos from one sentence",
+    "description": "Say what you want in your own words, and ChatGPT makes the video with Fantasmai: it writes the script, shows you the plan with its price, and then makes the pictures, AI clips, voices, captions and music. You follow it in the chat, watch the finished video there, and get a caption and hashtags to post.\n\nGood for shorts, explainers, product videos, small dramas and series, in English, Spanish, Japanese, Portuguese, Chinese and other languages. Change one shot, the look or the language afterwards, and only what changes is made again.\n\nYou need a Fantasmai account. Making media uses its credits, and nothing starts before you agree to the price."
   }
 }

@@ -144,6 +144,12 @@
         "3300"
       ],
       "port": 3300
+    },
+    {
+      "name": "card-preview",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@fantasmai/api", "card-preview"],
+      "port": 8795
     }
   ]
 }

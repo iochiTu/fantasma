@@ -8,7 +8,7 @@ import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
-import { authProblem, oauthProviders, sendCode, signInWithOAuth, verifyCode, type AuthProblem, type OAuthProvider } from "./auth";
+import { REVIEW_EMAIL, authProblem, oauthProviders, sendCode, signInWithOAuth, signInWithPassword, verifyCode, type AuthProblem, type OAuthProvider } from "./auth";
 import { legalUrl } from "./config";
 import { PageControls } from "./landing/controls";
 import { pendingIdea, setPendingIdea } from "./landing/idea";
@@ -27,6 +27,7 @@ function SignInScreen({ invited, idea, onSignedIn, onOwnKey, onBack }: { invited
     const [step, setStep] = useState<"email" | "code">("email");
     const [email, setEmail] = useState("");
     const [code, setCode] = useState("");
+    const [password, setPassword] = useState("");
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<AuthProblem>();
     const [resendAt, setResendAt] = useState(0);
@@ -69,6 +70,8 @@ function SignInScreen({ invited, idea, onSignedIn, onOwnKey, onBack }: { invited
             void submitCode(digits);
         }
     };
+    const withPassword = !!REVIEW_EMAIL && trimmed === REVIEW_EMAIL;
+    const submitPassword = () => run(async () => onSignedIn(await signInWithPassword(trimmed, password)));
     const waitSec = Math.max(0, Math.ceil((resendAt - now) / 1000));
 
     return <div className="relative grid h-dvh overflow-y-auto bg-background text-foreground lg:grid-cols-2">
@@ -93,7 +96,7 @@ function SignInScreen({ invited, idea, onSignedIn, onOwnKey, onBack }: { invited
             </div> : null}
             {invited ? <p className="mb-4 rounded-md bg-muted px-3 py-2 text-sm">{t("common:referral.invitedNote")}</p> : null}
             <h1 className="text-3xl font-semibold tracking-tight">{t("cloud.signIn.title")}</h1>
-            <p className="mt-2 text-sm text-muted-foreground">{step === "email" ? t("cloud.signIn.intro") : t("cloud.signIn.codeSent", { email: trimmed })}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{step === "email" ? t(withPassword ? "cloud.signIn.passwordIntro" : "cloud.signIn.intro") : t("cloud.signIn.codeSent", { email: trimmed })}</p>
             {step === "email" && oauthProviders.length ? <div className="mt-5 flex flex-col gap-2">
                 {oauthProviders.map((provider) => (
                     <Button key={provider} type="button" variant="outline" disabled={busy} onClick={() => void run(() => signInWithOAuth(provider))}>
@@ -106,12 +109,16 @@ function SignInScreen({ invited, idea, onSignedIn, onOwnKey, onBack }: { invited
                     <span className="h-px w-full bg-border" />
                 </div>
             </div> : null}
-            <form className="mt-6 flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void (step === "email" ? requestCode() : submitCode()); }}>
+            <form className="mt-6 flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void (step === "code" ? submitCode() : withPassword ? submitPassword() : requestCode()); }}>
                 {step === "email" ? <>
                     <Label htmlFor="cloud-email">{t("cloud.signIn.emailLabel")}</Label>
                     <Input id="cloud-email" type="email" autoComplete="email" autoFocus value={email} placeholder={t("cloud.signIn.emailPlaceholder")}
                         onChange={(event) => setEmail(event.target.value)} />
-                    <Button type="submit" disabled={busy || !trimmed}>{busy ? t("cloud.signIn.sending") : t("cloud.signIn.sendCode")}</Button>
+                    {withPassword ? <>
+                        <Label htmlFor="cloud-password">{t("cloud.signIn.passwordLabel")}</Label>
+                        <Input id="cloud-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+                        <Button type="submit" disabled={busy || !password}>{busy ? t("cloud.signIn.verifying") : t("cloud.signIn.verify")}</Button>
+                    </> : <Button type="submit" disabled={busy || !trimmed}>{busy ? t("cloud.signIn.sending") : t("cloud.signIn.sendCode")}</Button>}
                 </> : <>
                     <Label htmlFor="cloud-code">{t("cloud.signIn.codeLabel")}</Label>
                     <Input id="cloud-code" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={10} value={code} placeholder="000000"
@@ -126,7 +133,7 @@ function SignInScreen({ invited, idea, onSignedIn, onOwnKey, onBack }: { invited
                         </Button>
                     </div>
                 </>}
-                {problem ? <p role="alert" className="text-sm text-destructive">{problem === "network" ? t("errors:NETWORK") : t(`cloud.signIn.problems.${problem}`)}</p> : null}
+                {problem ? <p role="alert" className="text-sm text-destructive">{problem === "network" ? t("errors:NETWORK") : t(`cloud.signIn.problems.${problem === "codeInvalid" && withPassword && step === "email" ? "passwordInvalid" : problem}`)}</p> : null}
             </form>
             <p className="mt-5 text-xs leading-relaxed text-muted-foreground">{t("cloud.signIn.syncNote")}</p>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">

@@ -55,6 +55,18 @@ export async function verifyCode(email: string, token: string): Promise<Session>
     return data.session;
 }
 
+/**
+ * The reviewers' account (deploy/fly/README.md, "ChatGPT's directory"; the phone app has the same), set per build. It signs in with a
+ * password, because a reviewer can't read the emailed code; every other address gets a code.
+ */
+export const REVIEW_EMAIL: string | undefined = import.meta.env?.VITE_REVIEW_EMAIL?.trim().toLowerCase() || undefined;
+
+export async function signInWithPassword(email: string, password: string): Promise<Session> {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    return data.session;
+}
+
 export type AuthProblem = "emailInvalid" | "codeInvalid" | "tooManyRequests" | "network" | "unknown";
 
 /** Turns a Supabase Auth error into something to tell the user. */
