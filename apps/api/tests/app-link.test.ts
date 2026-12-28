@@ -166,11 +166,17 @@ test("what the tab generates for an assistant counts for its key, its cap and ma
     const { rows: [job] } = await s.services.database.query("SELECT api_key_id, held_credits FROM jobs WHERE user_id = $1", [me.id]);
     assert.equal(job!.api_key_id, key.id);
     const each = Number(job!.held_credits);
-    let made = 1;
+    // The same request again after a lost answer is the same job, paid for once, also when nothing is left to spend.
+    const again = () => s.call("/v1/generations", { method: "POST", headers: { "Content-Type": "application/json", [APP_COMMAND_HEADER]: command!.id, "Idempotency-Key": "canvas-item-1" }, body: JSON.stringify({ kind: "image", modelId: "flux-2-pro", prompt: "A fox in the rain", keep: false }) });
+    const sent = await again(), { job: { id: sentId } } = await sent.json() as { job: { id: string } };
+    assert.equal(sent.status, 202);
+    let made = 2;
     while ((made + 1) * each <= 20) { assert.equal((await image(`Fox ${made}`)).status, 202); made += 1; }
     const over = await image("One too many");
     assert.equal(over.status, 422);
     assert.deepEqual((await over.json() as { error: { fields: unknown } }).error.fields, { maxCredits: ["over_max_credits"] });
+    const repeated = await again();
+    assert.deepEqual([repeated.status, (await repeated.json() as { job: { id: string } }).job.id], [200, sentId]);
     assert.equal((await image("Another", `ac_${crypto.randomUUID()}`)).status, 422, "a command that isn't there pays for nothing");
     assert.equal((await s.services.store.apiKeyUsage(key.id, me.id))!.creditsUsed, made * each);
     assert.equal((await s.post("/v1/generations", { kind: "image", modelId: "flux-2-pro", prompt: "My own" })).status, 202, "the user's own work isn't limited by it");

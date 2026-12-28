@@ -409,7 +409,7 @@ Part 4, first half (the link and the canvas), 2026-12-28:
 - The first tries found: pictures in another shape than asked for lay over their neighbours (now the nearest shape the model makes is used from the start), a second tab that didn't know the first one's canvases
   (now read again when it takes over), and texts cut off by a box that was too low (now named in the answer).
 - An address in an answer is the one the user has open. Commands are kept in the database, so two API servers share them; that part is tested on a real Postgres too.
-- Found on the way, and older than this part: when the page reloads while a picture is being made, the canvas says it stopped, but its credits are taken (a clip is picked up again). Not fixed here.
+- Found on the way, and older than this part: when the page reloads while a picture is being made, the canvas says it stopped, but its credits are taken (a clip is picked up again). Fixed since, in pull request 48; an assistant's items stay on its own key after a reload too.
 - Not tried yet: claude.ai and ChatGPT against the deployed app, real models, and a tab the browser put to sleep.
 - Left for the second half: Shorts, Stories and Clipping (prompts 4 and 11), `edit_short` and `edit_clips`.
 

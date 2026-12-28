@@ -1,18 +1,20 @@
 import {
-    APP_COMMAND_HEADER, assetSchema, generationJobResponseSchema, isFinishedStatus,
+    APP_COMMAND_HEADER, IDEMPOTENCY_HEADER, assetSchema, generationJobResponseSchema, isFinishedStatus,
     type GenerationJob, type ImageGenerationRequest, type ModelCatalogEntry, type SpeechGenerationRequest, type VideoGenerationRequest,
 } from "@fantasmai/contracts";
 import type { AiTextMessage } from "@infinite-canvas/shared/model-execution";
-import { ModelExecutionError, type ModelMediaInput } from "@infinite-canvas/shared/model-http";
+import { modelAssetUrl, ModelExecutionError, type ModelAsset, type ModelMediaInput } from "@infinite-canvas/shared/model-http";
 import { toast } from "sonner";
 import { z } from "zod";
 import type { ModelAdapter, ModelRequestOptions, VideoGenerationTaskState } from "@workbench/services/api/models/types";
-import { readImageBlob } from "@workbench/services/image-storage";
+import { readImageBlob, saveImageBlob } from "@workbench/services/image-storage";
+import { storage } from "@workbench/services/storage/runtime";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { i18n, t } from "@workbench/lib/i18n";
 import { CloudApiError, cloudFetch, cloudJson } from "./api";
 import { refreshActiveJobs } from "./active-jobs";
 import { buyCreditsAction } from "./billing";
+import { canvasJobs, isStop } from "./canvas-jobs";
 import { CLOUD_GROUP_ID, catalogEntry } from "./channels";
 import { cloudConfig } from "./config";
 import { refreshCredits } from "./credits";
@@ -120,17 +122,19 @@ function inTurn<T>(start: () => Promise<T>): Promise<T> {
 }
 
 /** Starts a job for an assistant's command (app-link/), which its key pays for: waits for room when the account's jobs are all busy. */
-async function submitFor(commandId: string, request: unknown, signal?: AbortSignal) {
+async function submitFor(commandId: string, request: unknown, signal?: AbortSignal, headers: Record<string, string> = {}) {
     return inTurn(async () => {
+        // Stopped before its turn: nothing was sent, which canvas-jobs.ts takes from a 4xx.
+        if (signal?.aborted) throw Object.assign(new Error("Stopped before it was sent"), { status: 499 });
         for (;;) {
-            signal?.throwIfAborted();
             try {
                 return await cloudJson("/v1/generations", generationJobResponseSchema, {
-                    method: "POST", body: JSON.stringify(request), headers: { "Content-Type": "application/json", [APP_COMMAND_HEADER]: commandId },
+                    method: "POST", body: JSON.stringify(request), headers: { ...headers, "Content-Type": "application/json", [APP_COMMAND_HEADER]: commandId },
                 });
             } catch (error) {
-                if (!(error instanceof CloudApiError) || error.code !== "RATE_LIMITED") throw error;
-                await pause(2_500, signal);
+                if (!(error instanceof CloudApiError) || error.code !== "RATE_LIMITED" || !signal) throw error;
+                // Stopped while waiting for room: the server's "no" stands, so there is no job to look for.
+                await pause(2_500, signal).catch(() => { throw error; });
             }
         }
     });
@@ -155,9 +159,6 @@ async function submit(request: ImageGenerationRequest | VideoGenerationRequest |
     }
     return job;
 }
-
-/** The user's Stop button, as opposed to leaving the canvas (after which upstream resumes watching videos). */
-const isStop = (signal: AbortSignal) => signal.reason instanceof DOMException && signal.reason.message === "task-stop";
 
 /** Video jobs to cancel when their signal reports a Stop, so each job is watched once per signal. */
 const stopWatches = new WeakMap<AbortSignal, Map<string, AbortController>>();
@@ -187,8 +188,8 @@ async function readJob(id: string, signal?: AbortSignal): Promise<GenerationJob>
 }
 
 /**
- * Polls until the job finishes. An image job is canceled when the wait is aborted for any reason: the
- * workbench can't pick up an image generation again later, so its result would be paid for and lost.
+ * Polls until the job finishes. The job is canceled when the wait is aborted for any reason: without a task id
+ * (canvas-jobs.ts) nothing can pick it up again later, so its result would be paid for and lost.
  */
 async function finished(job: GenerationJob, signal?: AbortSignal): Promise<GenerationJob> {
     try {
@@ -226,6 +227,35 @@ export function discard(assetIds: string[]) {
         void cloudFetch(`/v1/assets/${encodeURIComponent(id)}`, { method: "DELETE" }).catch((error) => console.warn("[cloud] couldn't delete a result's server copy", error));
     }
 }
+
+/** Pictures and voice lines for canvas items and Create records, which a reload doesn't lose. */
+const forCanvas = canvasJobs({
+    commandOf,
+    async start(request, idempotencyKey, { commandId, signal }) {
+        const body = { ...request, keep: false }, headers = { [IDEMPOTENCY_HEADER]: idempotencyKey };
+        if (commandId) return (await submitFor(commandId, body, signal, headers)).job;
+        return (await cloudJson("/v1/generations", generationJobResponseSchema, {
+            method: "POST", body: JSON.stringify(body), headers: { ...headers, "Content-Type": "application/json" },
+        })).job;
+    },
+    read: readJob,
+    cancel: async (id) => (await cloudJson(`/v1/generations/${encodeURIComponent(id)}/cancel`, generationJobResponseSchema, { method: "POST" })).job,
+    save: (job, signal) => Promise.all(job.results.map(async (asset): Promise<ModelAsset> => {
+        const file = await download(asset.url, signal);
+        const blob = file.type.startsWith(`${asset.kind}/`) ? file : new Blob([file], { type: asset.contentType });
+        if (asset.kind === "image") return { collection: "images", key: await saveImageBlob(blob), mimeType: blob.type };
+        const key = `${asset.kind}:${crypto.randomUUID()}`;
+        await storage.media.setItem(key, blob);
+        return { collection: "media", key, mimeType: blob.type };
+    })),
+    discard: (job) => discard(job.results.map((asset) => asset.id)),
+    failure,
+    changed() {
+        void refreshCredits();
+        void refreshActiveJobs();
+    },
+    fail: modelError,
+});
 
 // ── Text ────────────────────────────────────────────────────────────────────
 
@@ -350,6 +380,7 @@ export function cloudModels(browser: ModelAdapter): ModelAdapter {
     const isCloud = (call: { groupId?: string }) => call.groupId === CLOUD_GROUP_ID;
     return {
         ...browser,
+        mediaTasks: forCanvas,
         async fetchText(config, protocol, url, init) {
             if (config.groupId !== CLOUD_GROUP_ID || !url.startsWith(`${cloudConfig().apiUrl}/`)) return browser.fetchText(config, protocol, url, init);
             return fetchCloudText(url, init);
@@ -368,7 +399,9 @@ export function cloudModels(browser: ModelAdapter): ModelAdapter {
             const signal = options?.signal;
             try {
                 const entry = entryFor(request.call.model);
-                const job = await finished(await submit(audioRequest(entry, request.prompt, request.options, i18n.language), options), signal);
+                const sent = audioRequest(entry, request.prompt, request.options, i18n.language);
+                if (options?.taskId) return modelAssetUrl((await forCanvas.run(sent, { ...options, taskId: options.taskId }))[0]);
+                const job = await finished(await submit(sent, options), signal);
                 const audio = job.results.find((asset) => asset.kind === "audio");
                 if (!audio) throw new ModelExecutionError("MODEL_FAILED", failure(job));
                 const blob = await download(audio.url, signal);
@@ -382,7 +415,9 @@ export function cloudModels(browser: ModelAdapter): ModelAdapter {
             try {
                 const entry = entryFor(request.call.model);
                 const referenceAssetIds = await Promise.all(request.images.map((media) => uploadReference(media, signal)));
-                const job = await finished(await submit(imageRequest(entry, request.prompt, referenceAssetIds, request.options), options), signal);
+                const sent = imageRequest(entry, request.prompt, referenceAssetIds, request.options);
+                if (options?.taskId) return (await forCanvas.run(sent, { ...options, taskId: options.taskId })).map(modelAssetUrl);
+                const job = await finished(await submit(sent, options), signal);
                 const images = job.results.filter((asset) => asset.kind === "image");
                 if (!images.length) throw new ModelExecutionError("MODEL_FAILED", failure(job));
                 const blobs = await Promise.all(images.map((asset) => download(asset.url, signal)));

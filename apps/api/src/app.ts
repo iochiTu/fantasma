@@ -540,9 +540,12 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
         const body = await c.req.json().catch(() => ({}));
         // Generated on the user's canvas for an assistant: its key pays, and never more than it was allowed.
         const command = c.get("apiKeyId") ? undefined : c.req.header(APP_COMMAND_HEADER);
-        const charged = command === undefined ? undefined : await services.appLink.charge(c.get("user").id, command, body);
+        // Asked again after a lost answer: that job is already paid for.
+        const known = command !== undefined && idempotencyKey !== undefined && await store.jobByIdempotencyKey(c.get("user").id, idempotencyKey);
+        const charged = command === undefined || known ? undefined : await services.appLink.charge(c.get("user").id, command, body);
         try {
             const { job, existing } = await jobs.create(c.get("user"), body, { apiKeyId: charged?.apiKeyId ?? c.get("apiKeyId"), idempotencyKey });
+            if (existing) await charged?.release();
             return c.json({ job: await jobToContract(store, job, signerFor(c)) }, existing ? 200 : 202);
         } catch (error) {
             await charged?.release();

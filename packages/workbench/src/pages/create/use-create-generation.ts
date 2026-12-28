@@ -1,4 +1,4 @@
-import { ModelExecutionError, modelAssetUrl, type ModelAsset, type ModelTaskTarget } from "@infinite-canvas/shared/model-http";
+import { ModelExecutionError, modelAssetUrl, type ModelAsset, type ModelTask, type ModelTaskTarget } from "@infinite-canvas/shared/model-http";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -7,7 +7,7 @@ import { models } from "@workbench/services/api/models/runtime";
 import { requestAudioGeneration } from "@workbench/services/api/audio";
 import { requestEdit, requestGeneration } from "@workbench/services/api/image";
 import { createVideoGenerationTask, isLocalVideoPending, isVideoTaskFailed, videoChannelFingerprint, waitForLocalVideo, waitForVideoGenerationTask } from "@workbench/services/api/video";
-import type { VideoGenerationResult, VideoGenerationTask } from "@workbench/services/api/models/types";
+import type { ModelRequestOptions, VideoGenerationResult, VideoGenerationTask } from "@workbench/services/api/models/types";
 import { storage } from "@workbench/services/storage/runtime";
 import { hasUnverifiedVideoTask, submittingRecords, updateGenerationRecord } from "@workbench/services/generation-records";
 import { registerMediaAsset } from "@workbench/stores/use-asset-store";
@@ -31,6 +31,42 @@ type RecordsApi = {
 export type LogOptions = { prompt: string; sessionId: string; references: ReferenceImage[]; onStarted?: () => void; onLog?: (log: CreateLog) => void; overrides?: Partial<AiConfig> };
 type ImageOutcome = { image: ImageLog["images"][number] } | { error: string };
 const savingVideoResults = new Set<string>();
+/** Running generations a session's Stop aborts. Shared, since a picture or voice line can outlive the page that started it. */
+const stops = new Map<string, Set<AbortController>>();
+/** With `mediaTasks`, the pictures and voice lines being made; `page` is the Create page that shows them as they finish. */
+const runs = new Map<string, { page: AbortSignal; done: Promise<void> }>();
+
+const tracked = () => models.tasks ?? models.mediaTasks;
+
+function keepRun(id: string, page: AbortSignal, done: Promise<void>) {
+    if (!models.mediaTasks) return done;
+    const run = { page, done };
+    runs.set(id, run);
+    return done.finally(() => { if (runs.get(id) === run) runs.delete(id); });
+}
+
+/** Asks for, or waits again for, one task. `mayFinish()` tells whether it can still give a result after an error. */
+function followTask(taskId: string, signal: AbortSignal, resumed: boolean, target?: ModelTaskTarget) {
+    let open = resumed;
+    const request: ModelRequestOptions = {
+        taskId, signal, target,
+        onTaskSubmission: () => { open = true; },
+        onTerminal: () => { open = false; },
+        // The record waits for it unless the user stops it.
+        isBound: () => true,
+    };
+    return {
+        request,
+        wait: () => tracked()!.wait(taskId, { signal, target, isBound: () => true, onTerminalFailure: () => { open = false; } }),
+        mayFinish: () => Boolean(models.mediaTasks) && open,
+    };
+}
+
+/** The file of a task that finished just before it was stopped: it is paid for, so it is kept. */
+function finishedAsset(task: ModelTask | void) {
+    if (task?.status !== "completed" || !task.result || typeof task.result === "string") return undefined;
+    return Array.isArray(task.result) ? task.result[0] : task.result;
+}
 
 function applyImageOutcome(log: ImageLog, slotId: string, outcome: ImageOutcome, durationMs: number): ImageLog {
     const slots = log.slots.map((slot) => slot.id === slotId ? ("error" in outcome ? { ...slot, error: outcome.error } : { id: slot.id }) : slot);
@@ -69,21 +105,20 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
     const unconfirmed = useRef(new Map<string, VideoDelivery>());
     const generating = useRef(false);
     const activeVideoLogs = useRef(new Set<string>());
-    const stops = useRef(new Map<string, Set<AbortController>>());
 
     // Stop: each running generation registers a controller under its session. Stop aborts them with "task-stop",
     // the reason model adapters treat as the user's Stop (and cancel the task where they can), unlike leaving the page.
     const trackStop = (sessionId: string) => {
         const controller = new AbortController();
-        const set = stops.current.get(sessionId) ?? new Set<AbortController>();
+        const set = stops.get(sessionId) ?? new Set<AbortController>();
         set.add(controller);
-        stops.current.set(sessionId, set);
-        return { controller, release: () => { set.delete(controller); if (!set.size && stops.current.get(sessionId) === set) stops.current.delete(sessionId); } };
+        stops.set(sessionId, set);
+        return { controller, release: () => { set.delete(controller); if (!set.size && stops.get(sessionId) === set) stops.delete(sessionId); } };
     };
     const stop = useCallback((sessionId: string) => {
-        for (const controller of stops.current.get(sessionId) ?? []) controller.abort(new DOMException("task-stop", "AbortError"));
+        for (const controller of stops.get(sessionId) ?? []) controller.abort(new DOMException("task-stop", "AbortError"));
     }, []);
-    const cancelTask = (taskId: string, target: ModelTaskTarget) => models.tasks?.cancel(taskId, target).catch((error) => console.warn("[create] cancel task", error));
+    const cancelTask = (taskId: string, target?: ModelTaskTarget): Promise<ModelTask | void> | undefined => tracked()?.cancel(taskId, target).catch((error) => console.warn("[create] cancel task", error));
 
     const startSession =useCallback((sessionId: string) => setRunningSessions((value) => ({ ...value, [sessionId]: (value[sessionId] || 0) + 1 })), []);
     const finishSession = useCallback((sessionId: string) => setRunningSessions((value) => {
@@ -112,7 +147,10 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
         else records.remove([log.id]);
     };
 
-    async function runImageLog(log: ImageLog, submit: ((slotId: string, signal: AbortSignal | undefined) => Promise<string>) | undefined, onStarted?: () => void) {
+    const runImageLog = (log: ImageLog, submit?: (slotId: string, options: ModelRequestOptions) => Promise<string>, onStarted?: () => void) =>
+        keepRun(log.id, pageSignal.current.signal, makeImages(log, submit, onStarted));
+
+    async function makeImages(log: ImageLog, submit: ((slotId: string, options: ModelRequestOptions) => Promise<string>) | undefined, onStarted?: () => void) {
         const signal = pageSignal.current.signal;
         const stopper = trackStop(log.sessionId || "");
         const stopped = stopper.controller.signal;
@@ -136,22 +174,24 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
                 if (slot.error || log.images.some((image) => image.id === slot.id)) return;
                 const started = performance.now();
                 let outcome: ImageOutcome;
+                // Without the workspace's own tasks a request outlives the page and saves its result, so only Stop aborts it.
+                const observation = models.tasks ? AbortSignal.any([signal, stopped]) : stopped;
+                const task = followTask(slot.id, observation, !submit, { page: "image", recordId: log.id });
                 try {
-                    // Without tasks a request outlives the page and saves its result, so only Stop aborts it.
-                    const observation = log.tasks ? AbortSignal.any([signal, stopped]) : stopped;
                     observation.throwIfAborted();
                     const url = submit
-                        ? await submit(slot.id, observation)
-                        : modelAssetUrl(((await models.tasks!.wait(slot.id, { signal: observation, target: { page: "image", recordId: log.id } })).result as ModelAsset[])[0]);
+                        ? await submit(slot.id, log.tasks ? task.request : { signal: observation })
+                        : modelAssetUrl(((await task.wait()).result as ModelAsset[])[0]);
                     outcome = { image: await prepareImageResult(slot.id, url, started, observation) };
                 } catch (error) {
                     if (stopped.aborted) {
-                        if (log.tasks) await cancelTask(slot.id, { page: "image", recordId: log.id });
-                        outcome = { error: t("workbench:nodeStatus.canceled") };
+                        const file = log.tasks && finishedAsset(await cancelTask(slot.id, { page: "image", recordId: log.id }));
+                        const image = file && await prepareImageResult(slot.id, modelAssetUrl(file), started).catch(() => undefined);
+                        outcome = image ? { image } : { error: t("workbench:nodeStatus.canceled") };
                     } else {
                         if (log.tasks && signal.aborted) return;
                         const text = error instanceof ModelExecutionError ? error.message : t("workbench:create.gen.imageFailed");
-                        if (log.tasks && error instanceof ModelExecutionError && error.code === "MODEL_UNAVAILABLE") {
+                        if (log.tasks && (task.mayFinish() || error instanceof ModelExecutionError && error.code === "MODEL_UNAVAILABLE")) {
                             records.update(log.id, (current) => current.kind === "image" ? applyImageOutcome(current, slot.id, { error: text }, current.durationMs) : current);
                             return;
                         }
@@ -176,7 +216,7 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
                 }
             }));
             if (signal.aborted || stopped.aborted) return;
-            if (!log.tasks) {
+            if (!models.tasks) {
                 const stored = await readImageLog(log.id).catch(() => null);
                 if (stored?.images.length) toast.success(t("workbench:create.gen.imageDone"), workbenchMessageOptions.success);
                 else toast.error(t("workbench:create.gen.imageIncomplete"), workbenchMessageOptions.error);
@@ -198,9 +238,8 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
         const count = Math.max(1, Math.min(10, Number(activeConfig.count) || 1));
         const log = buildImageLog(options.prompt, model, activeConfig, options.references, options.sessionId, count);
         options.onLog?.(log);
-        if (models.tasks) log.tasks = log.slots.map((slot) => ({ taskId: slot.id }));
-        await runImageLog(log, async (slotId, signal) => {
-            const requestOptions = log.tasks ? { taskId: slotId, signal, target: { page: "image" as const, recordId: log.id } } : { signal };
+        if (tracked()) log.tasks = log.slots.map((slot) => ({ taskId: slot.id }));
+        await runImageLog(log, async (_slotId, requestOptions) => {
             const requestConfig = { ...activeConfig, model, count: "1" };
             const images = log.references.length
                 ? await requestEdit(requestConfig, options.prompt, log.references, requestOptions)
@@ -358,18 +397,28 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
         }
         if (generating.current) return;
         const log = buildAudioLog(options.prompt, model, activeConfig, options.sessionId);
+        if (models.mediaTasks) log.taskId = log.id;
         options.onLog?.(log);
         generating.current = true;
+        try {
+            await runAudioLog(log, (requestOptions) => requestAudioGeneration({ ...activeConfig, model }, options.prompt, requestOptions), options.onStarted);
+        } finally { generating.current = false; }
+    }
+
+    const runAudioLog = (log: AudioLog, submit?: (options: ModelRequestOptions) => Promise<Blob | string>, onStarted?: () => void) =>
+        keepRun(log.id, pageSignal.current.signal, makeAudio(log, submit, onStarted));
+
+    async function makeAudio(log: AudioLog, submit: ((options: ModelRequestOptions) => Promise<Blob | string>) | undefined, onStarted?: () => void) {
+        const page = pageSignal.current.signal;
         startSession(log.sessionId || "");
         records.upsert(log);
         submittingRecords.add(log.id);
         const stopper = trackStop(log.sessionId || "");
-        const signal = AbortSignal.any([pageSignal.current.signal, stopper.controller.signal]);
-        try {
-            await storage.audioRecords.setItem(log.id, serializeLog(log));
-            notifyCreateSessionsChanged();
-            options.onStarted?.();
-            const result = await requestAudioGeneration({ ...activeConfig, model }, options.prompt, { signal });
+        const stopped = stopper.controller.signal;
+        // A voice line that can be picked up again is also finished when the user leaves the page, as pictures are.
+        const signal = log.taskId ? stopped : AbortSignal.any([page, stopped]);
+        const task = followTask(log.id, signal, !submit);
+        const save = async (result: Blob | string) => {
             const audio = await prepareAudioResult(log.generationId, result);
             await saveAudioChange(log.id, log.generationId, Date.now() - log.createdAt, { status: "success", audio });
             await syncLog(log);
@@ -378,34 +427,70 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
                 width: audio.width, height: audio.height, bytes: audio.bytes, mimeType: audio.mimeType,
                 title: log.title || t("workbench:create.untitled.audio"), source: t("workbench:assetSources.create"), metadata: { source: "create-page", prompt: log.prompt, recordId: log.id },
             }).catch((error) => console.error("[assets] register generated audio", error));
-            if (!signal.aborted) toast.success(t("workbench:create.gen.audioDone"), workbenchMessageOptions.success);
+        };
+        try {
+            if (submit) {
+                await storage.audioRecords.setItem(log.id, serializeLog(log));
+                notifyCreateSessionsChanged();
+                onStarted?.();
+            }
+            await save(submit
+                ? await submit(log.taskId ? task.request : { signal })
+                : modelAssetUrl((await task.wait()).result as ModelAsset));
+            if (!page.aborted && !stopped.aborted) toast.success(t("workbench:create.gen.audioDone"), workbenchMessageOptions.success);
         } catch (error) {
-            const stopped = stopper.controller.signal.aborted;
-            if (signal.aborted && !stopped) return;
-            const detail = stopped ? t("workbench:nodeStatus.canceled") : error instanceof ModelExecutionError ? error.message : t("workbench:create.gen.audioFailed");
+            if (signal.aborted && !stopped.aborted) return;
+            const detail = stopped.aborted ? t("workbench:nodeStatus.canceled") : error instanceof ModelExecutionError ? error.message : t("workbench:create.gen.audioFailed");
             try {
-                await saveAudioChange(log.id, log.generationId, Date.now() - log.createdAt, { status: "failed", error: detail });
-                await syncLog(log);
+                const file = stopped.aborted && log.taskId ? finishedAsset(await cancelTask(log.taskId)) : undefined;
+                if (file) await save(modelAssetUrl(file));
+                else if (!stopped.aborted && task.mayFinish()) records.update(log.id, (current) => current.kind === "audio" ? { ...current, error: detail } : current);
+                else {
+                    await saveAudioChange(log.id, log.generationId, Date.now() - log.createdAt, { status: "failed", error: detail });
+                    await syncLog(log);
+                }
             } catch (saveError) {
                 console.error("[create] save audio result", saveError);
             }
-            if (!stopped) toast.error(detail, workbenchMessageOptions.error);
+            if (!page.aborted && !stopped.aborted) toast.error(detail, workbenchMessageOptions.error);
         } finally {
             stopper.release();
-            generating.current = false;
             submittingRecords.delete(log.id);
             finishSession(log.sessionId || "");
         }
     }
 
+    /** Shows what a Create page the user has left is still making, and carries on with what it couldn't finish. */
+    async function joinRun(log: ImageLog | AudioLog, done: Promise<void>) {
+        const page = pageSignal.current.signal;
+        startSession(log.sessionId || "");
+        try {
+            await done.catch(() => undefined);
+            if (page.aborted) return;
+            await syncLog(log);
+            const stored = log.kind === "image" ? await readImageLog(log.id) : await readAudioLog(log.id);
+            if (stored && !page.aborted) resume(stored);
+        } catch (error) {
+            console.error("[create] read result", error);
+        } finally { finishSession(log.sessionId || ""); }
+    }
+
     function resume(log: CreateLog) {
+        const run = runs.get(log.id);
+        if (run && log.kind !== "video" && log.status === "pending" && run.page.aborted) {
+            void joinRun(log, run.done);
+            return;
+        }
         if (log.status !== "pending" || submittingRecords.has(log.id) || unconfirmed.current.has(log.id)) return;
         if (log.kind === "image") {
-            if (!log.tasks?.length || !models.tasks) return;
+            if (!log.tasks?.length || !tracked()) return;
             void runImageLog(log, undefined);
             return;
         }
-        if (log.kind === "audio") return;
+        if (log.kind === "audio") {
+            if (log.taskId && models.mediaTasks) void runAudioLog(log);
+            return;
+        }
         if (!(log.taskId && models.tasks || log.task)) return;
         void pollVideoLog(log);
     }

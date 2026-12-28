@@ -258,7 +258,8 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
 - Web cloud mode: with `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY` in `apps/web/.env` (see `.env.example`) the web
   asks for sign-in and adds a "Fantasmai" model
   channel whose image/video models run on the API with credits (`/v1/generations`; references go up via `POST /v1/assets`;
-  Stop calls `/cancel`) and whose text models go to `/v1/chat/completions` (chat and the Create agent through the cloud
+  Stop calls `/cancel`; pictures and voice lines on the canvas and the Create page survive a reload: the item or record keeps a task id, also the job's
+  Idempotency-Key, and `canvas-jobs.ts` follows it as `ModelAdapter.mediaTasks`) and whose text models go to `/v1/chat/completions` (chat and the Create agent through the cloud
   model adapter's `fetchText`). It is the only channel in that mode: own channels and keys aren't loaded, and Settings →
   Channels shows the Fantasmai models instead (`provideChannelSettings()`). Plugin installs are off too. Account menu →
   Buy credits opens Checkout, which returns with `?purchase=<id>` (confirmed at startup). Without those
