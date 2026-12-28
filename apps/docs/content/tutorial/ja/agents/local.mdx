@@ -1,6 +1,6 @@
 ---
 title: パソコン上で作業する
-description: Claude Code、Codex、Claude Desktop、Cursor が、手持ちの動画の利用、動画のダウンロード、字幕付け、完成動画の作成までをパソコン上で行えるようにします。
+description: Claude Code、Codex、Claude Desktop、Cursor、Antigravity、Grok Build、Muse Code が、手持ちの動画の利用、動画のダウンロード、字幕付け、完成動画の作成までをパソコン上で行えるようにします。
 ---
 
 ローカルエージェントは、アシスタントがパソコン上で起動する小さなプログラムです。動画を元の場所のまま使い、アシスタントがネットで見つけた動画をダウンロードし、パソコンの Chrome または Edge で 1 本の MP4 にまとめます。クレジットは使わず、動画もアップロードされません。
@@ -29,7 +29,7 @@ API キーがあれば、同じ接続ですべての[クラウドツール](/doc
 
 ## 設定する
 
-Claude Desktop に必要なのは `Fantasmai.mcpb` という 1 つのファイルだけで、ターミナルも Node.js も要りません。インストール前に警告が表示されます。Claude Code では、プラグインにローカルエージェントが含まれています。どちらも、警告の意味とあわせて[エージェントを接続する](/docs/agents/connect)で説明しています。Codex、Cursor などの場合は次のとおりです。
+Claude Desktop に必要なのは `Fantasmai.mcpb` という 1 つのファイルだけで、ターミナルも Node.js も要りません。インストール前に警告が表示されます。Claude Code、Antigravity、Gemini CLI では、プラグインにローカルエージェントが含まれています。いずれも、警告の意味とあわせて[エージェントを接続する](/docs/agents/connect)で説明しています。Codex、Cursor などの場合は次のとおりです。
 
 <Steps>
 <Step>
@@ -47,6 +47,10 @@ claude mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --e
 
 ```bash title="Codex"
 codex mcp add fantasmai-local --env FANTASMAI_API_URL=https://YOUR_API_HOST --env FANTASMAI_API_KEY=fm_YOUR_KEY "--" node "$HOME/Downloads/fantasmai-local.mjs"
+```
+
+```bash title="Grok Build"
+grok mcp add fantasmai-local "--" node "$HOME/Downloads/fantasmai-local.mjs"
 ```
 
 Cursor の場合は、これを実行し、表示された内容をアプリの MCP 設定に貼り付けて、アプリを再起動します。
@@ -151,4 +155,4 @@ YouTube、TikTok、Instagram はダウンロードを認めていないので、
 - 自分のファイルの大きさに制限はありません。元の場所にあるまま、少しずつ読み込みます。
 - 完成動画は最長 20 分、720p または 1080p です。長い動画では、ブラウザーを数分間、メモリーを約 2 GB 使います。
 - Windows と macOS で動作します。Linux の Chrome では、通常は音声トラックを作れません。
-- ブラウザー版の ChatGPT と claude.ai は、パソコンのプログラムを起動できません。[ホスト型の接続](/docs/agents/connect)を使ってください。
+- ブラウザーやスマートフォンのチャット（ChatGPT、claude.ai、Gemini、Grok、Muse）は、パソコンのプログラムを起動できません。[ホスト型の接続](/docs/agents/connect)を使ってください。

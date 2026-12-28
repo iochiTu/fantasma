@@ -17,6 +17,7 @@ export * from "./errors";
 export * from "./feed";
 export * from "./formats";
 export * from "./generation";
+export * from "./json-schema";
 export * from "./legal";
 export * from "./productions";
 export * from "./push";

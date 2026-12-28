@@ -106,11 +106,16 @@ deploy/supabase-staging/sync.sh push
 Only what config.toml declares is pushed; everything else (SMTP included) stays as the project has it.
 
 **Agents (OAuth).** config.toml also turns on Supabase Auth's OAuth 2.1 server with dynamic client registration, and
-points its consent screen at the web app's `/oauth/consent`. That is how claude.ai and ChatGPT connectors (and the MCP
+points its consent screen at the web app's `/oauth/consent`. That is how claude.ai, ChatGPT, Gemini and Grok connectors (and the MCP
 Inspector) sign in to `https://fantasmai-api-staging.fly.dev/mcp` without an API key. Check after pushing:
 `curl https://<ref>.supabase.co/.well-known/oauth-authorization-server/auth/v1` lists a `registration_endpoint`, and
 `curl -i -X POST https://fantasmai-api-staging.fly.dev/mcp` answers 401 with a `resource_metadata` link. The project
 should sign tokens with asymmetric keys (Authentication → JWT Keys), as connectors verify them against its JWKS.
+If the first check says `OAuth server is disabled`, the setting never reached the project: run `sync.sh push`, or turn it on under
+Authentication → OAuth Server. Without it no chat assistant can sign in; API keys still work. Gemini reads
+`https://<ref>.supabase.co/auth/v1/.well-known/oauth-authorization-server`, needs the `registration_endpoint` there (it has no
+field for an API key), and returns to `https://oauth-redirect.googleusercontent.com/…`. It keeps the tools and the card as they were
+when the app was added: after changing them, remove the app in Gemini and add it again.
 
 ## 5. API secrets
 
@@ -282,8 +287,8 @@ The portal's page allows API calls only to the origins of `VITE_API_URL` and `VI
 (its Content-Security-Policy is built from them, [admin-security-headers.conf](admin-security-headers.conf)), so a
 change there needs an admin deploy. It is served with `X-Robots-Tag: noindex` and a `robots.txt` that disallows all.
 
-**What assistants install.** The web build also makes `Fantasmai.mcpb` (Claude Desktop), `fantasmai-plugin.zip` and
-`claude-plugins.json` (Claude Code), with the addresses in web.toml: keep `VITE_WEB_URL` the site's own address. Codex and
+**What assistants install.** The web build also makes `Fantasmai.mcpb` (Claude Desktop), `fantasmai-plugin.zip`,
+`fantasmai-gemini-skill.zip` (the Gemini app) and `claude-plugins.json` (Claude Code), with the addresses in web.toml: keep `VITE_WEB_URL` the site's own address. Codex and
 claude.ai's marketplace need the plugin in a public Git repository instead. `pnpm agents:pack --api-url … --web-url …` writes
 that repository's files to `apps/local-agent/dist/plugin-repo/`; once they are published, set `VITE_AGENT_PLUGIN_REPO` to
 `<owner>/<repo>` in web.toml and the page offers it. Raise the version in `agent-plugins/fantasmai/plugin.json` when the skills

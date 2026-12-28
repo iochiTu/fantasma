@@ -1,8 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { MCP_PATH } from "@fantasmai/contracts";
+import { ASSISTANT_PAGES, MCP_PATH } from "@fantasmai/contracts";
 import { setStringAsync } from "expo-clipboard";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Linking, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { apiBaseUrl } from "../api";
@@ -11,6 +11,10 @@ import { Card, Chip, PrimaryButton, Row } from "./ui";
 
 const AGENT_PRESET_IDS = ["drama", "season", "storytime", "promo"] as const;
 type AgentPresetId = (typeof AGENT_PRESET_IDS)[number];
+
+/** Assistants with an app on the phone that can use Fantasmai online. Their names are the same in every language. */
+const ASSISTANT_NAMES = { claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini", grok: "Grok", muse: "Muse" } as const satisfies Record<keyof typeof ASSISTANT_PAGES, string>;
+type PhoneAssistant = keyof typeof ASSISTANT_NAMES;
 
 let modalOpen = false;
 const modalListeners = new Set<() => void>();
@@ -34,6 +38,50 @@ export function useMcpUrl(): string {
     }
 }
 
+/** Connecting, which each assistant wants once and on its website: copies what to paste there and opens the page. */
+function ConnectAssistant({ mcpUrl }: { mcpUrl: string }) {
+    const { t } = useTranslation("mobile");
+    const theme = useTheme();
+    const [assistant, setAssistant] = useState<PhoneAssistant>("claude");
+    const [opening, setOpening] = useState(false);
+    const name = ASSISTANT_NAMES[assistant];
+
+    useEffect(() => {
+        if (!opening) return;
+        const timer = setTimeout(() => setOpening(false), 2000);
+        return () => clearTimeout(timer);
+    }, [opening]);
+
+    const copyAndOpen = async () => {
+        // Muse takes no address anywhere: it is asked in a chat.
+        const copied = await setStringAsync(assistant === "muse" ? t("profile.agents.connect.museMessage", { mcpUrl }) : mcpUrl);
+        if (!copied) return;
+        setOpening(true);
+        await Linking.openURL(ASSISTANT_PAGES[assistant]).catch(() => undefined);
+    };
+
+    return (
+        <Card>
+            <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 16, fontWeight: "600" }}>
+                {t("profile.agents.connect.title")}
+            </Text>
+            <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>{t("profile.agents.connect.hint")}</Text>
+            <Row>
+                {(Object.keys(ASSISTANT_NAMES) as PhoneAssistant[]).map((id) => (
+                    <Chip key={id} label={ASSISTANT_NAMES[id]} selected={assistant === id} onPress={() => { setAssistant(id); setOpening(false); }} />
+                ))}
+            </Row>
+            <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{t(`profile.agents.connect.steps.${assistant}`)}</Text>
+            <Text selectable style={{ color: theme.textMuted, fontSize: 11 }}>{ASSISTANT_PAGES[assistant]}</Text>
+            <PrimaryButton
+                variant="secondary"
+                label={t(opening ? "profile.agents.connect.copied" : "profile.agents.connect.copyAndOpen", { name })}
+                onPress={() => void copyAndOpen()}
+            />
+        </Card>
+    );
+}
+
 /** Reusable AI Agents prompt preset picker with 1-tap prompt and MCP URL copy. */
 export function AgentPromptsCard() {
     const { t } = useTranslation("mobile");
@@ -53,44 +101,47 @@ export function AgentPromptsCard() {
     const promptText = t(`profile.agents.presets.${preset}.prompt`, { mcpUrl });
 
     return (
-        <Card>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-                <Ionicons name="sparkles-outline" size={20} color={theme.primary} />
-                <Text style={{ color: theme.text, fontSize: 16, fontWeight: "600", flex: 1 }}>
-                    {t("profile.agents.title")}
+        <View style={{ gap: space.md }}>
+            <ConnectAssistant mcpUrl={mcpUrl} />
+            <Card>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                    <Ionicons name="sparkles-outline" size={20} color={theme.primary} />
+                    <Text style={{ color: theme.text, fontSize: 16, fontWeight: "600", flex: 1 }}>
+                        {t("profile.agents.title")}
+                    </Text>
+                </View>
+                <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>
+                    {t("profile.agents.description")}
                 </Text>
-            </View>
-            <Text style={{ color: theme.textMuted, fontSize: 14, lineHeight: 20 }}>
-                {t("profile.agents.description")}
-            </Text>
-            <Row>
-                {AGENT_PRESET_IDS.map((id) => (
-                    <Chip
-                        key={id}
-                        label={t(`profile.agents.presets.${id}.label`)}
-                        selected={preset === id}
-                        onPress={() => setPreset(id)}
-                    />
-                ))}
-            </Row>
-            <View style={{ gap: space.xs, backgroundColor: theme.surfaceMuted, borderRadius: radius.sm, padding: space.sm }}>
-                <Text selectable style={{ color: theme.text, fontSize: 13, lineHeight: 19 }}>
-                    {promptText}
-                </Text>
-                <Text selectable style={{ color: theme.textMuted, fontSize: 11 }}>
-                    {mcpUrl}
-                </Text>
-            </View>
-            <PrimaryButton
-                label={t(copied === "prompt" ? "profile.agents.copied" : "profile.agents.copyPrompt")}
-                onPress={() => void setStringAsync(promptText).then((ok) => { if (ok) setCopied("prompt"); })}
-            />
-            <PrimaryButton
-                variant="secondary"
-                label={t(copied === "url" ? "profile.agents.copied" : "profile.agents.copyMcpUrl")}
-                onPress={() => void setStringAsync(mcpUrl).then((ok) => { if (ok) setCopied("url"); })}
-            />
-        </Card>
+                <Row>
+                    {AGENT_PRESET_IDS.map((id) => (
+                        <Chip
+                            key={id}
+                            label={t(`profile.agents.presets.${id}.label`)}
+                            selected={preset === id}
+                            onPress={() => setPreset(id)}
+                        />
+                    ))}
+                </Row>
+                <View style={{ gap: space.xs, backgroundColor: theme.surfaceMuted, borderRadius: radius.sm, padding: space.sm }}>
+                    <Text selectable style={{ color: theme.text, fontSize: 13, lineHeight: 19 }}>
+                        {promptText}
+                    </Text>
+                    <Text selectable style={{ color: theme.textMuted, fontSize: 11 }}>
+                        {mcpUrl}
+                    </Text>
+                </View>
+                <PrimaryButton
+                    label={t(copied === "prompt" ? "profile.agents.copied" : "profile.agents.copyPrompt")}
+                    onPress={() => void setStringAsync(promptText).then((ok) => { if (ok) setCopied("prompt"); })}
+                />
+                <PrimaryButton
+                    variant="secondary"
+                    label={t(copied === "url" ? "profile.agents.copied" : "profile.agents.copyMcpUrl")}
+                    onPress={() => void setStringAsync(mcpUrl).then((ok) => { if (ok) setCopied("url"); })}
+                />
+            </Card>
+        </View>
     );
 }
 
@@ -203,7 +254,7 @@ export function AgentSpotlightCard() {
                     </Text>
                 </View>
                 <Text numberOfLines={1} style={{ color: "rgba(255,255,255,0.7)", fontSize: 11, fontWeight: "600", flexShrink: 1 }}>
-                    Codex · Claude · ChatGPT
+                    Claude · ChatGPT · Gemini
                 </Text>
             </View>
 

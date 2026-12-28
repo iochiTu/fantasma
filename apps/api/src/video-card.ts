@@ -8,7 +8,7 @@ import type { Services } from "./services";
 
 /**
  * The card a chat shows for a whole video: the plan with its price and a button, its progress, the finished video with its post text
- * (AGENT_PLATFORM_PLAN.md, G); or for single pictures, clips and voices (show_files). One page (video-card/) for every assistant that speaks MCP Apps, as Claude and ChatGPT do; the others read
+ * (AGENT_PLATFORM_PLAN.md, G); or for single pictures, clips and voices (show_files). One page (video-card/) for every assistant that speaks MCP Apps, as Claude, ChatGPT and Gemini do; the others read
  * the tools' text as before. Its buttons call the same tools as the assistant, so the server checks them in the same way.
  */
 

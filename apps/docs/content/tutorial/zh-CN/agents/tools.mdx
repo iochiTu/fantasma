@@ -34,7 +34,7 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
    视频做好后，手机应用会通知你。
 4. `get_video` 把成片交给智能体，`change_video` 只修改你想改的部分。只有改动的部分才会再次消耗积分。
 
-- **在对话里：** Claude 和 ChatGPT 会显示一张卡片：先是带价格和开始按钮的方案，然后是陆续完成的图片和 <UI k="common:card.stop" />，
+- **在对话里：** Claude、ChatGPT 和 Gemini 会显示一张卡片：先是带价格和开始按钮的方案，然后是陆续完成的图片和 <UI k="common:card.stop" />，
   最后是视频本身。按下按钮就表示同意这个价格。说*在这里给我看视频*（`show_video`），下面还会有发布文案和
   <UI k="common:card.copy" />。其他助手会用文字说明同样的内容。
 - **每个结果都有自己的页面：** 智能体会给你一个链接，在网页版里打开你的图片、片段或视频。视频制作过程中，画面会陆续出现在那里；
@@ -175,7 +175,7 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 ## 技能 [#skills]
 
 技能教助手怎样用好 Fantasmai：什么样的开头吸引人、怎样让人物长相一致、怎样检查成片。
-[Claude Code 插件](/docs/agents/connect)自带这些技能，Claude 可以通过上传插件获得。其他助手则从 `get_guide` 获得同样的知识。
+[Claude Code 插件](/docs/agents/connect)自带这些技能，Claude 可以通过上传插件获得，Gemini 可以通过[上传一个技能](/docs/agents/connect)获得。其他助手则从 `get_guide` 获得同样的知识。
 
 | 技能 | 用途 |
 | --- | --- |

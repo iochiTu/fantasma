@@ -6,11 +6,12 @@ import type { Plugin } from "vite";
 import { SPEECH_HEADERS, buildSpeechPage, speechFileType } from "../../packages/transcribe/build.mjs";
 import { workbenchViteConfig } from "../../packages/workbench/vite";
 
-/** What people install from Agents & API: the local agent, and the same packed for Claude Desktop and as a plugin with the skills. */
+/** What people install from Agents & API: the local agent, and the same packed for Claude Desktop, as a plugin with the skills, and as one skill for Gemini. */
 const AGENT_DOWNLOADS = {
     "fantasmai-local.mjs": "text/javascript; charset=utf-8",
     "Fantasmai.mcpb": "application/octet-stream",
     "fantasmai-plugin.zip": "application/zip",
+    "fantasmai-gemini-skill.zip": "application/zip",
     "claude-plugins.json": "application/json; charset=utf-8",
 };
 

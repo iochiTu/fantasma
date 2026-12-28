@@ -1,6 +1,6 @@
 ---
 title: Connect your agent
-description: Set up Claude, ChatGPT, Codex, Claude Code, Cursor or the HTTP API in a few steps, and manage keys and connected apps.
+description: Set up Claude, ChatGPT, Gemini, Grok, Muse, Codex, Claude Code, Antigravity, Cursor or the HTTP API in a few steps, and manage keys and connected apps.
 ---
 
 Everything starts in the web app: account menu → <UI k="cloud.agents.title" />. Choose your assistant there and follow the
@@ -9,7 +9,7 @@ replace `YOUR_API_HOST` and `YOUR_SITE` with the addresses shown there, and `fm_
 
 ## Set up your assistant
 
-<Tabs items={['Claude', 'ChatGPT', 'Codex', 'Claude Code', 'Cursor', 'Custom GPT', 'HTTP API']}>
+<Tabs items={['Claude', 'ChatGPT', 'Gemini', 'Grok', 'Muse', 'Codex', 'Claude Code', 'Antigravity', 'Cursor', 'Custom GPT', 'HTTP API']}>
 <Tab value="Claude">
 
 1. <UI k="cloud.agents.connect.claude.add" plain />
@@ -54,6 +54,93 @@ replace `YOUR_API_HOST` and `YOUR_SITE` with the addresses shown there, and `fm_
 <UI k="cloud.agents.connect.reaches.online" plain />
 
 </Tab>
+<Tab value="Gemini">
+
+1. <UI k="cloud.agents.connect.gemini.add" plain />
+
+   ```text
+   https://YOUR_API_HOST/mcp
+   ```
+
+   <UI k="cloud.agents.connect.gemini.missing" plain />
+
+2. <UI k="cloud.agents.connect.gemini.signIn" plain />
+3. <UI k="cloud.agents.connect.gemini.chat" plain /> <UI k="cloud.agents.connect.gemini.everywhere" plain />
+4. <UI k="cloud.agents.connect.gemini.skills" plain /> (<UI k="cloud.agents.connect.gemini.skillsAction" />)
+
+<UI k="cloud.agents.connect.reaches.online" plain />
+
+</Tab>
+<Tab value="Grok">
+
+1. <UI k="cloud.agents.connect.grok.add" plain />
+
+   ```text
+   https://YOUR_API_HOST/mcp
+   ```
+
+   <UI k="cloud.agents.connect.grok.missing" plain />
+
+2. <UI k="cloud.agents.connect.grok.signIn" plain />
+
+<UI k="cloud.agents.connect.reaches.online" plain />
+
+**Grok Build**
+
+<UI k="cloud.agents.connect.grok.build" plain />
+
+```bash
+grok mcp add --transport http fantasmai https://YOUR_API_HOST/mcp
+```
+
+</Tab>
+<Tab value="Muse">
+
+1. <UI k="cloud.agents.connect.muse.ask" plain />
+
+   ```text
+   Create a custom connector named Fantasmai for this remote MCP server: https://YOUR_API_HOST/mcp (Streamable HTTP, sign-in with OAuth). Start the secure sign-in so that I can approve it, and don't ask for passwords or keys in this chat. Then tell me which tools it has.
+   ```
+
+   <UI k="cloud.agents.connect.muse.missing" plain />
+
+2. <UI k="cloud.agents.connect.muse.signIn" plain />
+3. <UI k="cloud.agents.connect.muse.key" plain />
+
+<UI k="cloud.agents.connect.reaches.online" plain />
+
+**Muse Code**
+
+<UI k="cloud.agents.connect.local.intro" plain /> <UI k="cloud.agents.connect.local.download" plain /> (<UI k="cloud.agents.connect.local.downloadAction" />)
+
+<UI k="cloud.agents.connect.muse.code" plain />
+
+```json
+{
+  "schema_version": 1,
+  "mcp_servers": {
+    "fantasmai": {
+      "transport": "streamable_http",
+      "url": "https://YOUR_API_HOST/mcp",
+      "mode": "optional"
+    },
+    "fantasmai-local": {
+      "transport": "stdio",
+      "command": "node",
+      "args": ["${HOME}/Downloads/fantasmai-local.mjs"],
+      "mode": "optional"
+    }
+  }
+}
+```
+
+<UI k="cloud.agents.connect.muse.codeLogin" plain />
+
+```bash
+muse mcp login fantasmai
+```
+
+</Tab>
 <Tab value="Codex">
 
 <UI k="cloud.agents.connect.codex.run" plain />
@@ -89,6 +176,28 @@ Or only the online tools:
 
 ```bash
 claude mcp add --transport http fantasmai https://YOUR_API_HOST/mcp
+```
+
+</Tab>
+<Tab value="Antigravity">
+
+1. <UI k="cloud.agents.connect.antigravity.download" plain /> (<UI k="cloud.agents.connect.antigravity.downloadAction" />)
+2. <UI k="cloud.agents.connect.antigravity.install" plain />
+
+   ```bash
+   agy plugin install "$HOME/Downloads/fantasmai-plugin"
+   ```
+
+   <UI k="cloud.agents.connect.antigravity.folder" plain /> <UI k="cloud.agents.connect.needsNode" plain />
+
+3. <UI k="cloud.agents.connect.antigravity.signIn" plain />
+
+**Gemini CLI**
+
+<UI k="cloud.agents.connect.antigravity.geminiCli" plain />
+
+```bash
+gemini extensions install "$HOME/Downloads/fantasmai-plugin"
 ```
 
 </Tab>
@@ -149,7 +258,7 @@ could ask for. If it can't find the tools, reload or restart the assistant after
 ## Create an API key
 
 You need a key for new AI media in the extension for Claude Desktop, for Cursor, custom GPTs and your own programs. Where you sign in to
-Fantasmai instead, as in Claude, ChatGPT, Codex and Claude Code, skip this.
+Fantasmai instead, as in Claude, ChatGPT, Gemini, Grok, Codex, Claude Code and Antigravity, skip this.
 
 <Steps>
 <Step>

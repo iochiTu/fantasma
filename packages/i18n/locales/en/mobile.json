@@ -11,14 +11,14 @@
     "openEditor": "Open editor",
     "startShort": "Create short",
     "startImage": "Create image",
-    "agentsHint": "Copy MCP link & ready-to-use prompts for Codex, Claude or ChatGPT",
+    "agentsHint": "Copy MCP link & ready-to-use prompts for Claude, ChatGPT, Gemini or Grok",
     "howItWorks": {
       "step1": "Idea",
       "step2": "Shots",
       "step3": "9:16 Video"
     },
     "heroHeadline": "Automate TikTok, Reels & Shorts",
-    "heroSubtitle": "Run full short dramas with Codex/Claude via MCP or craft 9:16 videos in taps.",
+    "heroSubtitle": "Run full short dramas with Claude, ChatGPT or Gemini via MCP or craft 9:16 videos in taps.",
     "replaceHint": "Use this scene in place of the prompt you edited?",
     "title": "What do you want to make?",
     "image": {
@@ -515,16 +515,30 @@
     },
     "agents": {
       "sectionTitle": "AI Agents",
-      "title": "Use with Codex, Claude or ChatGPT",
+      "title": "Use with Claude, ChatGPT, Gemini or Grok",
       "description": "Connect your favorite AI agent via MCP and paste this prompt to make 9:16 TikTok/Reels videos automatically.",
       "copyPrompt": "Copy prompt for AI agent",
       "copyMcpUrl": "Copy MCP URL",
       "copied": "Copied!",
       "spotlightBadge": "MCP · AI AGENTS",
-      "spotlightTitle": "Let Codex or Claude make your videos",
+      "spotlightTitle": "Let Claude, ChatGPT or Gemini make your videos",
       "spotlightSubtitle": "Copy a prompt with our MCP link to automate TikTok, Reels & YouTube Shorts.",
       "setupMcp": "MCP Setup",
       "mcpBadge": "MCP",
+      "connect": {
+        "title": "Connect it once",
+        "hint": "Choose your assistant. This is done on its website; afterwards you can usually use it in its app too.",
+        "copyAndOpen": "Copy and open {{name}}",
+        "copied": "Copied. Opening {{name}}…",
+        "steps": {
+          "claude": "Choose Add → Add custom connector, paste the address, then click Connect and sign in to Fantasmai.",
+          "chatgpt": "Press the plus button, choose Add custom MCP server and paste the address. Choose OAuth, select Create as a plugin, install it and sign in to Fantasmai.",
+          "gemini": "Choose Add a custom app, paste the address, then sign in to Fantasmai and approve. In a chat or task, type @ and choose Fantasmai. For now only for adults in the US with Gemini in English.",
+          "grok": "Choose New Connector → Custom, paste the address and sign in to Fantasmai.",
+          "muse": "Paste the copied message into a chat: Muse builds the connector itself. Then sign in to Fantasmai. This may not work in every account."
+        },
+        "museMessage": "Create a custom connector named Fantasmai for this remote MCP server: {{mcpUrl}} (Streamable HTTP, sign-in with OAuth). Start the secure sign-in so that I can approve it, and don't ask for passwords or keys in this chat. Then tell me which tools it has."
+      },
       "presets": {
         "drama": {
           "label": "30s Short Drama",

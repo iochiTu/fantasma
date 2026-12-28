@@ -348,6 +348,7 @@ test("the guide names every local tool, and unknown input is explained", async (
     for (const tool of (await client.listTools()).tools) {
         assert.ok(tool.description!.length < 2000, tool.name);
         assert.doesNotMatch(JSON.stringify(tool), /\$\{|\bundefined\b/, `${tool.name} has text that wasn't filled in`);
+        assert.doesNotMatch(JSON.stringify(tool.inputSchema), /"\$(ref|defs)"/, `${tool.name} points to a part of its own schema`);
     }
     const wrong = await client.callTool({ name: "render_local_video", arguments: { clips: [{ media: "x", caption: "" }] } }) as { isError: boolean; content: { text: string }[] };
     assert.ok(wrong.isError && /hasAiMedia/.test(wrong.content[0]!.text));

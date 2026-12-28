@@ -36,7 +36,7 @@ For any new video up to 20 minutes (a short, an ad, an explainer, a drama, the n
    you can close the chat. The phone app tells you when the video is ready.
 4. `get_video` gives the agent the finished file, and `change_video` changes what you want different. Only what changes costs credits again.
 
-- **In the chat:** Claude and ChatGPT show a card. First it has the plan with its price and a button that starts it, then the pictures as they are
+- **In the chat:** Claude, ChatGPT and Gemini show a card. First it has the plan with its price and a button that starts it, then the pictures as they are
   made with <UI k="common:card.stop" />, and at the end the video itself. Pressing the button is your yes to that price. *Show me the video here*
   (`show_video`) also puts the post text under it, with <UI k="common:card.copy" />. Other assistants say the same in words.
 - **A page for every result:** the agent gives you a link to your picture, clip or video in the web app. While a video is made, its pictures appear there;
@@ -185,7 +185,7 @@ The agent makes the media; posting it to TikTok, Instagram or YouTube is up to y
 ## Skills
 
 Skills teach the assistant how to work with Fantasmai: what makes a good hook, how to keep faces the same, how to check the
-result. The [Claude Code plugin](/docs/agents/connect) brings them, and Claude takes them as an uploaded plugin. Every other
+result. The [Claude Code plugin](/docs/agents/connect) brings them, Claude takes them as an uploaded plugin, and Gemini as [one uploaded skill](/docs/agents/connect). Every other
 assistant gets the same knowledge from `get_guide`.
 
 | Skill | For |

@@ -11,14 +11,14 @@
     "openEditor": "打开编辑器",
     "startShort": "创作短视频",
     "startImage": "创作图片",
-    "agentsHint": "一键复制 MCP 地址与 Codex、Claude、ChatGPT 专用提示词",
+    "agentsHint": "一键复制 MCP 地址与 Claude、ChatGPT、Gemini、Grok 专用提示词",
     "howItWorks": {
       "step1": "写创意",
       "step2": "改分镜",
       "step3": "竖屏成片"
     },
     "heroHeadline": "自动化生成抖音、TikTok 与 Reels",
-    "heroSubtitle": "通过 MCP 让 Codex / Claude 全自动出片，或轻点几步完成 9:16 竖屏短视频。",
+    "heroSubtitle": "通过 MCP 让 Claude、ChatGPT 或 Gemini 全自动出片，或轻点几步完成 9:16 竖屏短视频。",
     "replaceHint": "要将已编辑的提示词替换为这个场景吗？",
     "title": "今天想创作什么？",
     "image": {
@@ -496,16 +496,30 @@
     },
     "agents": {
       "sectionTitle": "AI 智能体",
-      "title": "用 Codex、Claude 或 ChatGPT 制作",
+      "title": "用 Claude、ChatGPT、Gemini 或 Grok 制作",
       "description": "通过 MCP 连接你常用的 AI 智能体并粘贴下方提示词，即可自动生成 9:16 竖屏 TikTok / Reels 短片。",
       "copyPrompt": "复制智能体专用提示词",
       "copyMcpUrl": "复制 MCP 地址",
       "copied": "已复制！",
       "spotlightBadge": "MCP · AI 智能体",
-      "spotlightTitle": "让 Codex 或 Claude 自动帮你做视频",
+      "spotlightTitle": "让 Claude、ChatGPT 或 Gemini 自动帮你做视频",
       "spotlightSubtitle": "一键复制带有 MCP 地址的提示词，自动产出 TikTok、Reels 与 YouTube Shorts。",
       "setupMcp": "MCP 配置",
       "mcpBadge": "MCP",
+      "connect": {
+        "title": "只需连接一次",
+        "hint": "选择你的助手。在它的网站上完成设置后，通常也能在它的应用里使用。",
+        "copyAndOpen": "复制并打开 {{name}}",
+        "copied": "已复制，正在打开 {{name}}…",
+        "steps": {
+          "claude": "选择 Add → Add custom connector，粘贴地址，点击 Connect 并登录 Fantasmai。",
+          "chatgpt": "点击加号，选择 Add custom MCP server 并粘贴地址。选择 OAuth，再选择 Create as a plugin，安装后登录 Fantasmai。",
+          "gemini": "选择 Add a custom app，粘贴地址，登录 Fantasmai 并批准。在对话或任务中输入 @，选择 Fantasmai。目前仅限身在美国、使用英文版 Gemini 的成年用户。",
+          "grok": "选择 New Connector → Custom，粘贴地址并登录 Fantasmai。",
+          "muse": "把复制的消息粘贴到对话中，Muse 会自己创建连接器，然后登录 Fantasmai。部分账号可能无法使用。"
+        },
+        "museMessage": "请为这个远程 MCP 服务器创建一个名为 Fantasmai 的自定义连接器：{{mcpUrl}}（Streamable HTTP，使用 OAuth 登录）。请打开安全登录页面让我批准，不要在对话中向我索要密码或密钥。然后告诉我它有哪些工具。"
+      },
       "presets": {
         "drama": {
           "label": "30秒竖屏短剧",

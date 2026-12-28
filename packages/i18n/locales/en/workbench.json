@@ -1164,8 +1164,8 @@
       "hero": {
         "titleAgents": "AI agents make the videos.",
         "titleYou": "You build the income.",
-        "subtitle": "Type one sentence, or ask ChatGPT, Claude or Codex. Fantasmai writes the script, makes the pictures, adds a voice, captions and music, and hands you a vertical video that's ready to post.",
-        "connect": "Use ChatGPT, Claude, Codex or Cursor? See how they work together",
+        "subtitle": "Type one sentence, or ask ChatGPT, Claude or Gemini. Fantasmai writes the script, makes the pictures, adds a voice, captions and music, and hands you a vertical video that's ready to post.",
+        "connect": "Use ChatGPT, Claude, Gemini or Codex? See how they work together",
         "ideaLabel": "What should your video be about?",
         "placeholder": "What should your video be about?",
         "make": "Make my video",
@@ -1238,7 +1238,7 @@
       },
       "assistants": {
         "title": "Ask your AI assistant for a week of videos",
-        "intro": "Connect Fantasmai to ChatGPT, Claude, Codex or Cursor once, then ask in plain words. Your assistant writes the scripts, makes every scene and hands back finished 9:16 videos.",
+        "intro": "Connect Fantasmai to ChatGPT, Claude, Gemini, Grok or Codex once, then ask in plain words. Your assistant writes the scripts, makes every scene and hands back finished 9:16 videos.",
         "connect": {
           "title": "Connect once",
           "body": "Add the connector, sign in and approve it. There's nothing to code."
@@ -1266,7 +1266,7 @@
             "step3": "Made the pictures, voices and clips",
             "step4": "Rendered five videos with captions",
             "reply": "All five episodes are ready, each with a title, caption and hashtags to paste.",
-            "where": "Works in ChatGPT, Claude, Codex, Cursor and other assistants with MCP."
+            "where": "Works in ChatGPT, Claude, Gemini, Grok, Codex, Cursor and other assistants with MCP."
           },
           "ad": {
             "tab": "An ad",
@@ -1276,7 +1276,7 @@
             "step3": "Recorded the voiceover",
             "step4": "Rendered three ads with captions",
             "reply": "All three ads are ready. Post them and keep the opening that works best.",
-            "where": "Works in ChatGPT, Claude, Codex, Cursor and other assistants with MCP."
+            "where": "Works in ChatGPT, Claude, Gemini, Grok, Codex, Cursor and other assistants with MCP."
           },
           "clips": {
             "tab": "Clips",
@@ -1286,7 +1286,7 @@
             "step3": "Checked who is speaking, and where",
             "step4": "Cut four vertical clips with captions",
             "reply": "Four clips are ready on your computer, each with a title and a caption to post.",
-            "where": "Runs on your own computer, with Claude Code, Codex, Claude Desktop or Cursor. The recording isn't uploaded."
+            "where": "Runs on your own computer, with Claude Code, Codex, Claude Desktop, Cursor or Antigravity. The recording isn't uploaded."
           }
         }
       },
@@ -1381,8 +1381,8 @@
           "answer": "It takes you to the last tap. Fantasmai writes the caption and hashtags, copies them and opens the upload page of TikTok, YouTube, Instagram or X. You press post, so nothing goes out without you."
         },
         "assistant": {
-          "question": "How does it work with ChatGPT and Claude?",
-          "answer": "Add Fantasmai as a custom connector in ChatGPT or Claude, sign in and approve it. Then ask for a video in the chat. Some of their plans don't include custom connectors. Fantasmai also works on its own."
+          "question": "How does it work with ChatGPT, Claude and Gemini?",
+          "answer": "Add Fantasmai as a custom connector in ChatGPT, Claude, Gemini or Grok, sign in and approve it. Then ask for a video in the chat. Not every plan or country has custom connectors yet. Fantasmai also works on its own."
         },
         "money": {
           "question": "Can I really make money with this?",
@@ -1399,7 +1399,7 @@
       "footer": {
         "terms": "Terms of Use",
         "privacy": "Privacy Policy",
-        "trademarks": "ChatGPT and Codex are trademarks of OpenAI, and Claude is a trademark of Anthropic. Cursor, TikTok, YouTube, Instagram and X are trademarks of their owners. Fantasmai isn't affiliated with or endorsed by any of them. The videos on this page are illustrations."
+        "trademarks": "ChatGPT and Codex are trademarks of OpenAI, Claude is a trademark of Anthropic, and Gemini and Antigravity are trademarks of Google. Grok, Cursor, TikTok, YouTube, Instagram and X are trademarks of their owners. Fantasmai isn't affiliated with or endorsed by any of them. The videos on this page are illustrations."
       }
     },
     "account": {
@@ -1422,7 +1422,7 @@
     "home": {
       "badge": "MCP Auto-Pilot",
       "headline": "Create & automate social videos with AI Agents",
-      "subtitle": "Turn trends, scripts, or one sentence into 9:16 TikTok, Instagram Reels & YouTube Shorts — manually or directly via Codex, Claude, and ChatGPT."
+      "subtitle": "Turn trends, scripts, or one sentence into 9:16 TikTok, Instagram Reels & YouTube Shorts — manually or directly via Codex, Claude, ChatGPT, and Gemini."
     },
     "boot": {
       "loading": "Loading your workspace…"
@@ -1535,15 +1535,15 @@
     },
     "agents": {
       "title": "Agents & API",
-      "intro": "Tell Claude, ChatGPT or another assistant what you want in one sentence, and it makes the video with Fantasmai.",
+      "intro": "Tell Claude, ChatGPT, Gemini or another assistant what you want in one sentence, and it makes the video with Fantasmai.",
       "pillLabel": "AI Agents",
-      "pillTooltip": "Use Codex, Claude, or ChatGPT to generate videos",
+      "pillTooltip": "Use Codex, Claude, ChatGPT, or Gemini to generate videos",
       "spotlight": {
         "badge": "MCP · AI Agents Autopilot",
         "title": "Automate TikTok, Reels & YouTube Shorts with your AI Agent",
-        "subtitle": "Skip manual clicks — copy a ready-to-run prompt into Codex, Claude, ChatGPT, or Cursor to script, voice, caption, and render your vertical video.",
+        "subtitle": "Skip manual clicks — copy a ready-to-run prompt into Codex, Claude, ChatGPT, or Gemini to script, voice, caption, and render your vertical video.",
         "sidebarTitle": "MCP · AI Agents",
-        "sidebarSubtitle": "Codex · Claude · ChatGPT"
+        "sidebarSubtitle": "Claude · ChatGPT · Gemini"
       },
       "copyPromptAction": "Copy agent prompt",
       "connectAction": "Connect AI agent",
@@ -1551,7 +1551,7 @@
       "promptCardHint": "Copy one, change what it's about, and send it to your assistant.",
       "promptCopied": "Prompt copied, with the address your assistant needs.",
       "promptLink": "Use Fantasmai for this. If it isn't connected yet, its MCP address is {{mcpUrl}}. How to connect it: {{siteUrl}}, account menu, Agents & API.",
-      "needsComputer": "Uses files on your computer. In a browser or on a phone, Claude and ChatGPT can't do this one.",
+      "needsComputer": "Uses files on your computer. In a browser or on a phone, assistants can't do this one.",
       "promptPresets": {
         "drama": {
           "label": "Short drama",
@@ -1625,6 +1625,7 @@
         },
         "createKey": "Create a key",
         "needsNode": "The tools for this computer need Node.js 22 or newer, and Chrome or Edge.",
+        "terminal": "In a terminal: {{name}}",
         "desktop": {
           "title": "Advanced: work directly with the files on this computer",
           "warningTitle": "Claude shows a warning before you install it",
@@ -1652,6 +1653,33 @@
           "create": "Choose OAuth, confirm the warning and select Create as a plugin. Then install it, sign in to Fantasmai and approve.",
           "chat": "In a new chat, type @ and choose Fantasmai."
         },
+        "gemini": {
+          "add": "On Gemini's website, under Settings → Connected Apps, choose Add a custom app and paste this address:",
+          "open": "Open Gemini's connected apps",
+          "missing": "If Connected Apps isn't in the settings, look under Personal Intelligence. Google offers custom apps to adults in the US who use Gemini in English with a personal account and activity history turned on.",
+          "signIn": "Click Next, accept the note and click Connect. Sign in to Fantasmai and approve, name the app Fantasmai and click Connect.",
+          "chat": "In a new chat or task, type @ and choose Fantasmai.",
+          "everywhere": "Once added, it also works in the Gemini app on your phone. Gemini asks you before it starts something that costs credits.",
+          "skills": "Optional: add the skill, which teaches Gemini how to make good videos. Download it, then choose Customize → Skills → Create → Upload in Gemini.",
+          "skillsAction": "Download the skill"
+        },
+        "grok": {
+          "add": "On Grok's website, choose New Connector → Custom and paste this address:",
+          "open": "Open Grok's connectors",
+          "missing": "With Grok Business or Enterprise, an admin has to allow the connector first.",
+          "signIn": "Sign in to Fantasmai and approve. You can set a credit limit there.",
+          "build": "Run this in a terminal. When your browser opens, sign in to Fantasmai and approve. If it doesn't open, type /mcps in Grok Build, choose fantasmai and press i."
+        },
+        "muse": {
+          "ask": "Muse has no page for this: it builds the connector itself. Send it this message in the Muse app or on its website:",
+          "message": "Create a custom connector named Fantasmai for this remote MCP server: {{mcpUrl}} (Streamable HTTP, sign-in with OAuth). Start the secure sign-in so that I can approve it, and don't ask for passwords or keys in this chat. Then tell me which tools it has.",
+          "open": "Open Muse",
+          "missing": "Meta says that Muse can build connectors, but not that every account can use this kind. If Muse can't do it, use one of the other assistants.",
+          "signIn": "When Muse shows a Connect button, press it, sign in to Fantasmai and approve.",
+          "key": "Only if Muse asks for an API key: create one, with a credit limit, and enter it in the secure window Muse opens. Never send it in the chat.",
+          "code": "Then put this into ~/.config/muse/settings.json. If that file already exists, add only the two servers to its mcp_servers.",
+          "codeLogin": "Then run this and sign in to Fantasmai:"
+        },
         "codex": {
           "run": "Run this in a terminal. If your browser opens, sign in to Fantasmai and approve:"
         },
@@ -1659,6 +1687,14 @@
           "run": "Run this in a terminal:",
           "version": "It adds the online tools, the tools for this computer and the skills. If Claude Code doesn't know --marketplace, run claude update first.",
           "signIn": "In Claude Code, type /mcp, choose fantasmai and sign in."
+        },
+        "antigravity": {
+          "download": "Download the plugin into your Downloads folder and unzip it there. It brings the online tools, the tools for this computer and the skills.",
+          "downloadAction": "Download the plugin",
+          "install": "Run this in a terminal (PowerShell on Windows):",
+          "folder": "Without the agy command: move the unzipped folder into .gemini/config/plugins in your home folder and restart Antigravity.",
+          "signIn": "Ask for something, and sign in to Fantasmai when Antigravity asks you to. In the agy command you can also type /mcp, choose fantasmai and select Authenticate.",
+          "geminiCli": "It takes the same unzipped folder. Afterwards type /mcp auth fantasmai in Gemini CLI to sign in:"
         },
         "cursor": {
           "key": "Create a key for Cursor. It is filled in below.",
@@ -1687,7 +1723,7 @@
         "tryAction": "Copy the question"
       },
       "apps": "Connected apps",
-      "noApps": "No apps connected. When you add Fantasmai to Claude or ChatGPT as shown above, you approve it once and it appears here. No key needed.",
+      "noApps": "No apps connected. When you add Fantasmai to Claude, ChatGPT, Gemini or Grok as shown above, you approve it once and it appears here. No key needed.",
       "disconnect": "Disconnect",
       "disconnectNamed": "Disconnect {{name}}",
       "confirmDisconnect": "Disconnect app",

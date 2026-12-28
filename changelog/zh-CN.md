@@ -9,6 +9,7 @@
 + [Added] 界面支持英语、西班牙语、日语、巴西葡萄牙语和简体中文。在「设置 → 偏好设置」或语言菜单中选择之前，界面跟随浏览器语言。
 + [Added] Fantasmai 移动应用（Android 和 iOS），使用同一账户和积分。
 + [Added] 网站在登录前就会介绍 Fantasmai 的功能，以及如何与 ChatGPT 和 Claude 配合使用；还可以先写下第一个创意，登录后直接作为新视频打开。
++ [Added] 除 Claude、ChatGPT、Codex 和 Cursor 外，现在还能把 Gemini、Grok 和 Muse 连接到 Fantasmai。账户菜单 →「智能体与 API」中有各自的步骤，移动应用可以一键复制地址并打开对应页面。
 + [Changed] 画布助手和创作页 Agent 会用你的语言回复。
 + [Changed] 提示词库按你的语言显示提示词，标题和标签已翻译。
 + [Changed] 插件来自 Fantasmai 插件源，名称、使用指南和设置都会用你的语言显示。

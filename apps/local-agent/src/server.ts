@@ -1,4 +1,4 @@
-import { agentPrompts } from "@fantasmai/contracts";
+import { agentPrompts, withoutRefs } from "@fantasmai/contracts";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
 import { CallToolRequestSchema, ErrorCode, GetPromptRequestSchema, ListPromptsRequestSchema, ListToolsRequestSchema, McpError, type CallToolResult, type Tool } from "@modelcontextprotocol/sdk/types.js";
@@ -61,7 +61,7 @@ export function createLocalServer(tools: LocalTool[], cloud: Cloud | null, joins
     const server = new Server({ name: "fantasmai-local", version: "1.2.0" }, { capabilities: { tools: {}, prompts: {} }, instructions: INSTRUCTIONS(Boolean(cloud)) });
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
     server.setRequestHandler(ListToolsRequestSchema, async () => {
-        const local = tools.filter((tool) => !tool.hosted).map(({ name, title, description, input, annotations }): Tool => ({ name, title, description, annotations, inputSchema: toJsonSchemaCompat(z.object(input) as never) as Tool["inputSchema"] }));
+        const local = tools.filter((tool) => !tool.hosted).map(({ name, title, description, input, annotations }): Tool => ({ name, title, description, annotations, inputSchema: withoutRefs(toJsonSchemaCompat(z.object(input) as never)) as Tool["inputSchema"] }));
         const online = cloud && await joinsOnline();
         const hosted = (await cloud?.listTools() ?? []).filter((tool) => !NOT_HERE.has(tool.name) && (byName.get(tool.name)?.hosted || !byName.has(tool.name)))
             .map(plain).map((tool) => byName.get(tool.name)?.hosted?.(tool) ?? { ...tool, description: `${(online ? CHOSE_ONLINE : PREFER_LOCAL)[tool.name] ?? ""}${tool.description ?? ""}` });

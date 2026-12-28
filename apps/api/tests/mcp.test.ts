@@ -11,6 +11,7 @@ import { viewTimes } from "../src/mcp-files.ts";
 import type { Renderer } from "../src/render.ts";
 import type { viewStory } from "../src/story-view.ts";
 import { setup, type Setup } from "./helpers.ts";
+import { short } from "./production-helpers.ts";
 
 /** What agents can do on their own through the hosted MCP server: write and change a story, make all of it, and handle files. */
 
@@ -316,6 +317,26 @@ test("every tool has a finished description and says what it changes", async () 
     }
     assert.match(tools.find((tool) => tool.name === "create_story")!.description!, /at least 5 s/);
     for (const text of [client.getInstructions()!, ...AGENT_GUIDE_TOPICS.map((topic) => agentGuide(topic, "hosted"))]) assert.doesNotMatch(text, unfilled);
+});
+
+test("tools can be read and answers understood by assistants that know only the basics", async () => {
+    const { s } = await agent();
+    const { secret } = await (await s.post("/v1/api-keys", { name: "Gemini" })).json() as { secret: string };
+    // As Gemini's servers send it, whose documentation says that they pass on no structuredContent.
+    const ask = async (method: string, params: Record<string, unknown> = {}) => (await (await s.app.request("http://api.test/mcp", {
+        method: "POST", headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", "User-Agent": "Google", "MCP-Protocol-Version": "2025-06-18" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    })).json() as { result: Record<string, unknown> }).result;
+    const { tools } = await ask("tools/list") as unknown as { tools: { name: string; inputSchema: object }[] };
+    for (const tool of tools) assert.doesNotMatch(JSON.stringify(tool.inputSchema), /"\$(ref|defs)"|"definitions"/, `${tool.name} points to a part of its own schema`);
+    const size = tools.reduce((sum, tool) => sum + JSON.stringify(tool.inputSchema).length, 0);
+    assert.ok(size < 130_000, `${size} characters of inputs: every assistant reads them all`);
+    for (const [name, args] of [["get_account", {}], ["list_models", {}], ["plan_video", short], ["get_video", { id: "pv_none" }]] as const) {
+        const { content, structuredContent } = await ask("tools/call", { name, arguments: args }) as { content: { type: string; text: string }[]; structuredContent?: object };
+        const text = JSON.parse(content[0]!.text) as object;
+        if (structuredContent) assert.deepEqual(text, structuredContent, name);
+        assert.ok("next" in text || "error" in text || Object.keys(text).length > 0, name);
+    }
 });
 
 test("captions fit their clips, errors carry a hint, and stills are spread over a video", () => {

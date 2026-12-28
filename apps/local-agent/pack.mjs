@@ -1,10 +1,11 @@
 // What people install to use Fantasmai from their assistant, made from the built local agent (build.mjs):
 //   Fantasmai.mcpb        Claude Desktop: opened with a double click; brings the local agent and a form for the key
-//   fantasmai-plugin.zip  Claude (upload), Claude Code: the skills with the online and the local server
+//   fantasmai-plugin.zip  Claude (upload), Claude Code, Antigravity, Gemini CLI: the skills with the online and the local server
+//   fantasmai-gemini-skill.zip  the Gemini app (upload), which takes one skill at a time: all of ours as one
 //   claude-plugins.json   the list Claude Code installs that zip from (`claude plugin install … --marketplace <its address>`)
 //   chatgpt-directory.zip what is sent to ChatGPT's directory: the online server and the listing (agent-plugins/chatgpt-directory.json); deploy/fly/README.md
 //   dist/plugin-repo/     the same plugin as a repository, for Codex and claude.ai, which take only Git (`pnpm agents:pack`)
-// agent-plugins/fantasmai/plugin.json is the only manifest written by hand; the web app's build serves the three files.
+// agent-plugins/fantasmai/plugin.json is the only manifest written by hand; the web app's build serves them, except the last two.
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
@@ -57,7 +58,7 @@ export async function desktopFile({ agent, apiUrl }) {
     });
 }
 
-/** The plugin with everything in it. Claude reads .claude-plugin and .mcp.json; Codex and ChatGPT read plugin.json and mcp.json. */
+/** The plugin with everything in it. Claude reads .claude-plugin and .mcp.json; Codex, ChatGPT and Antigravity read plugin.json and mcp.json; Gemini CLI reads gemini-extension.json. */
 export async function pluginFiles({ agent, apiUrl }) {
     const plugin = await manifest(), url = withoutSlash(apiUrl), { name, version, description, author, license, keywords } = plugin;
     const servers = (type, root, local) => ({
@@ -69,8 +70,28 @@ export async function pluginFiles({ agent, apiUrl }) {
         ".claude-plugin/plugin.json": json({ name, displayName: plugin.extensions["com.openai"].interface.displayName, version, description, author, license, keywords }),
         ".mcp.json": json({ mcpServers: servers("http", "CLAUDE_PLUGIN_ROOT", {}) }),
         "mcp.json": json({ $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json", mcpServers: servers("streamable-http", "PLUGIN_ROOT", { type: "stdio" }) }),
+        "gemini-extension.json": json({ name, version, description, mcpServers: {
+            ...(url ? { fantasmai: { httpUrl: `${url}/mcp` } } : {}), "fantasmai-local": { command: "node", args: [`\${extensionPath}/${SERVER}`] },
+        } }),
         [SERVER]: agent,
     };
+}
+
+/**
+ * The skills as the one skill Gemini's app takes per upload: the main one, and beside it each of the others in a folder of its name,
+ * where its SKILL.md is called guide.md, since there may be only one.
+ */
+export async function geminiSkill() {
+    const files = Object.entries(await folder(join(PLUGIN, "skills"))), text = (body) => new TextDecoder().decode(body);
+    return zip(Object.fromEntries(files.map(([path, body]) => {
+        if (path === "fantasmai/SKILL.md") {
+            const main = text(body).replace(/^\| (.+) \| `(fantasmai-[a-z]+)` \|$/gm, "| $1 | [$2]($2/guide.md) |");
+            return ["SKILL.md", strToU8(main.replace("| The user wants | Skill |", "Read the guide of the way you choose before you begin. Where a guide names another skill, it means the guide in the folder of that name.\n\n| The user wants | Guide |")
+                .replace("If your assistant shows no such skills, use", "If you can't open a guide, use"))];
+        }
+        if (path.startsWith("fantasmai/")) return [path.slice("fantasmai/".length), body];
+        return path.endsWith("/SKILL.md") ? [path.replace("SKILL.md", "guide.md"), strToU8(text(body).replace(/^---\n[\s\S]*?\n---\n+/, ""))] : [path, body];
+    })));
 }
 
 export const pluginZip = async (settings) => zip(await pluginFiles(settings));
@@ -142,6 +163,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     await mkdir(values.out, { recursive: true });
     await writeFile(join(values.out, "Fantasmai.mcpb"), await desktopFile(settings));
     await writeFile(join(values.out, "fantasmai-plugin.zip"), plugin);
+    await writeFile(join(values.out, "fantasmai-gemini-skill.zip"), await geminiSkill());
     if (values["web-url"]) await writeFile(join(values.out, "claude-plugins.json"), JSON.stringify(await claudeMarketplace({ plugin, webUrl: values["web-url"] }), null, 2));
     // Only when somebody is about to send it: the recording is made for it.
     if (values["recording-url"]) await writeFile(join(values.out, "chatgpt-directory.zip"), await chatGptDirectory({ apiUrl: values["api-url"], webUrl: values["web-url"], supabaseUrl: values["supabase-url"], recordingUrl: values["recording-url"] }));
@@ -150,5 +172,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         await mkdir(dirname(join(repository, path)), { recursive: true });
         await writeFile(join(repository, path), body);
     }
-    console.log(`Written to ${values.out}: Fantasmai.mcpb, fantasmai-plugin.zip${values["web-url"] ? ", claude-plugins.json" : ""}${values["recording-url"] ? ", chatgpt-directory.zip" : ""}, plugin-repo/${settings.apiUrl ? "" : "\nWithout --api-url they work on this computer only."}`);
+    console.log(`Written to ${values.out}: Fantasmai.mcpb, fantasmai-plugin.zip, fantasmai-gemini-skill.zip${values["web-url"] ? ", claude-plugins.json" : ""}${values["recording-url"] ? ", chatgpt-directory.zip" : ""}, plugin-repo/${settings.apiUrl ? "" : "\nWithout --api-url they work on this computer only."}`);
 }

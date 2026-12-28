@@ -1135,8 +1135,8 @@
       "hero": {
         "titleAgents": "動画は AI エージェントが、",
         "titleYou": "収益はあなたがつくる。",
-        "subtitle": "1 文を入力するか、ChatGPT・Claude・Codex に頼むだけ。Fantasmai が台本を書き、映像をつくり、声と字幕と音楽をつけて、そのまま投稿できる縦型動画に仕上げます。",
-        "connect": "ChatGPT・Claude・Codex・Cursor をお使いですか？連携のしかたを見る",
+        "subtitle": "1 文を入力するか、ChatGPT・Claude・Gemini に頼むだけ。Fantasmai が台本を書き、映像をつくり、声と字幕と音楽をつけて、そのまま投稿できる縦型動画に仕上げます。",
+        "connect": "ChatGPT・Claude・Gemini・Codex をお使いですか？連携のしかたを見る",
         "ideaLabel": "どんな動画をつくりますか？",
         "placeholder": "どんな動画をつくりますか？",
         "make": "動画をつくる",
@@ -1209,7 +1209,7 @@
       },
       "assistants": {
         "title": "1 週間分の動画を、AI アシスタントに頼もう",
-        "intro": "Fantasmai を ChatGPT・Claude・Codex・Cursor に一度つなげば、あとはふだんの言葉で頼むだけ。アシスタントが台本を書き、全シーンをつくり、完成した 9:16 の動画を届けます。",
+        "intro": "Fantasmai を ChatGPT・Claude・Gemini・Grok・Codex に一度つなげば、あとはふだんの言葉で頼むだけ。アシスタントが台本を書き、全シーンをつくり、完成した 9:16 の動画を届けます。",
         "connect": {
           "title": "つなぐのは一度だけ",
           "body": "コネクタを追加し、サインインして承認するだけ。コードは不要です。"
@@ -1237,7 +1237,7 @@
             "step3": "映像と声とクリップを作成",
             "step4": "字幕つきの動画 5 本を書き出し",
             "reply": "5 話とも完成しました。タイトル、説明文、ハッシュタグもそれぞれ用意しています。",
-            "where": "ChatGPT・Claude・Codex・Cursor など、MCP 対応のアシスタントで使えます。"
+            "where": "ChatGPT・Claude・Gemini・Grok・Codex・Cursor など、MCP 対応のアシスタントで使えます。"
           },
           "ad": {
             "tab": "広告",
@@ -1247,7 +1247,7 @@
             "step3": "ナレーションを収録",
             "step4": "字幕つきの広告 3 本を書き出し",
             "reply": "広告 3 本が完成しました。投稿して、いちばん反応のよい冒頭を残しましょう。",
-            "where": "ChatGPT・Claude・Codex・Cursor など、MCP 対応のアシスタントで使えます。"
+            "where": "ChatGPT・Claude・Gemini・Grok・Codex・Cursor など、MCP 対応のアシスタントで使えます。"
           },
           "clips": {
             "tab": "切り抜き",
@@ -1257,7 +1257,7 @@
             "step3": "誰がどこで話しているかを確認",
             "step4": "字幕つきの縦型クリップ 4 本を作成",
             "reply": "クリップ 4 本をパソコンに保存しました。タイトルと投稿文もあります。",
-            "where": "Claude Code・Codex・Claude Desktop・Cursor と、あなたのパソコン上で動きます。録画はアップロードされません。"
+            "where": "Claude Code・Codex・Claude Desktop・Cursor・Antigravity と、あなたのパソコン上で動きます。録画はアップロードされません。"
           }
         }
       },
@@ -1352,8 +1352,8 @@
           "answer": "最後のひと押しの手前まで進めます。Fantasmai が説明文とハッシュタグを書いてコピーし、TikTok、YouTube、Instagram、X の投稿ページを開きます。投稿ボタンを押すのはあなたなので、勝手に公開されることはありません。"
         },
         "assistant": {
-          "question": "ChatGPT や Claude とはどう連携しますか？",
-          "answer": "ChatGPT や Claude に Fantasmai をカスタムコネクタとして追加し、サインインして承認します。あとはチャットで動画を頼むだけです。プランによってはカスタムコネクタを使えない場合があります。Fantasmai だけでも使えます。"
+          "question": "ChatGPT・Claude・Gemini とはどう連携しますか？",
+          "answer": "ChatGPT・Claude・Gemini・Grok に Fantasmai をカスタムコネクタとして追加し、サインインして承認します。あとはチャットで動画を頼むだけです。プランや国によっては、カスタムコネクタをまだ使えない場合があります。Fantasmai だけでも使えます。"
         },
         "money": {
           "question": "本当に収益化できますか？",
@@ -1370,7 +1370,7 @@
       "footer": {
         "terms": "利用規約",
         "privacy": "プライバシーポリシー",
-        "trademarks": "ChatGPT と Codex は OpenAI の商標、Claude は Anthropic の商標です。Cursor、TikTok、YouTube、Instagram、X は各社の商標です。Fantasmai はこれらの企業と提携しておらず、承認も受けていません。このページの動画はイメージです。"
+        "trademarks": "ChatGPT と Codex は OpenAI の商標、Claude は Anthropic の商標、Gemini と Antigravity は Google の商標です。Grok、Cursor、TikTok、YouTube、Instagram、X は各社の商標です。Fantasmai はこれらの企業と提携しておらず、承認も受けていません。このページの動画はイメージです。"
       }
     },
     "account": {
@@ -1393,7 +1393,7 @@
     "home": {
       "badge": "MCP 自動制作",
       "headline": "SNS ショート動画を AI エージェントで自動制作",
-      "subtitle": "トレンドや台本、ひとことから 9:16 の TikTok・Instagram Reels・YouTube Shorts を制作。手動でも Codex・Claude・ChatGPT でも完結します。"
+      "subtitle": "トレンドや台本、ひとことから 9:16 の TikTok・Instagram Reels・YouTube Shorts を制作。手動でも Codex・Claude・ChatGPT・Gemini でも完結します。"
     },
     "boot": {
       "loading": "ワークスペースを読み込み中…"
@@ -1500,15 +1500,15 @@
     },
     "agents": {
       "title": "エージェントと API",
-      "intro": "Claude や ChatGPT などのアシスタントに、つくりたいものを一文で伝えるだけで、Fantasmai を使って動画をつくってくれます。",
+      "intro": "Claude・ChatGPT・Gemini などのアシスタントに、つくりたいものを一文で伝えるだけで、Fantasmai を使って動画をつくってくれます。",
       "pillLabel": "AI エージェント",
-      "pillTooltip": "Codex・Claude・ChatGPT で動画を生成",
+      "pillTooltip": "Codex・Claude・ChatGPT・Gemini で動画を生成",
       "spotlight": {
         "badge": "MCP · AI エージェント自動操縦",
         "title": "TikTok・Reels・YouTube Shorts を AI エージェントで自動化",
-        "subtitle": "面倒な操作は不要 — プロンプトをコピーして Codex・Claude・ChatGPT・Cursor に渡すだけで台本・音声・字幕・書き出しまで全自動。",
+        "subtitle": "面倒な操作は不要 — プロンプトをコピーして Codex・Claude・ChatGPT・Gemini に渡すだけで台本・音声・字幕・書き出しまで全自動。",
         "sidebarTitle": "MCP · AI エージェント",
-        "sidebarSubtitle": "Codex · Claude · ChatGPT"
+        "sidebarSubtitle": "Claude · ChatGPT · Gemini"
       },
       "copyPromptAction": "エージェント用プロンプトをコピー",
       "connectAction": "AI エージェントを接続",
@@ -1516,7 +1516,7 @@
       "promptCardHint": "コピーして題材を変え、アシスタントに送ってください。",
       "promptCopied": "プロンプトを、接続に必要なアドレスと一緒にコピーしました。",
       "promptLink": "これには Fantasmai を使ってください。まだ接続していない場合、MCP アドレスは {{mcpUrl}} です。接続方法：{{siteUrl}} のアカウントメニュー「エージェントと API」。",
-      "needsComputer": "パソコンのファイルを使います。ブラウザー版やスマートフォンの Claude・ChatGPT ではできません。",
+      "needsComputer": "パソコンのファイルを使います。ブラウザー版やスマートフォンのアシスタントではできません。",
       "promptPresets": {
         "drama": {
           "label": "ショートドラマ",
@@ -1587,6 +1587,7 @@
         },
         "createKey": "キーを作成",
         "needsNode": "このパソコン用のツールには、Node.js 22 以降と、Chrome または Edge が必要です。",
+        "terminal": "ターミナルで使う：{{name}}",
         "desktop": {
           "title": "上級者向け：このパソコンのファイルを直接扱う",
           "warningTitle": "インストール前に Claude が警告を表示します",
@@ -1614,6 +1615,33 @@
           "create": "OAuth を選び、警告を確認して Create as a plugin を選択します。続けてインストールし、Fantasmai にサインインして承認します。",
           "chat": "新しいチャットで @ を入力し、Fantasmai を選びます。"
         },
+        "gemini": {
+          "add": "Web 版 Gemini の Settings → Connected Apps で Add a custom app を選び、このアドレスを貼り付けます。",
+          "open": "Gemini の接続済みアプリを開く",
+          "missing": "設定に Connected Apps がない場合は、Personal Intelligence の中を確認してください。Google のカスタムアプリは、米国在住の成人が、個人アカウントでアクティビティ履歴をオンにし、英語で Gemini を使う場合に利用できます。",
+          "signIn": "Next をクリックし、注意事項に同意して Connect をクリックします。Fantasmai にサインインして承認し、アプリ名を Fantasmai にして Connect をクリックします。",
+          "chat": "新しいチャットまたはタスクで @ を入力し、Fantasmai を選びます。",
+          "everywhere": "一度追加すれば、スマホの Gemini アプリでも使えます。クレジットがかかる操作の前には、Gemini が確認します。",
+          "skills": "任意：良い動画のつくり方を Gemini に教えるスキルを追加します。ダウンロードしてから、Gemini で Customize → Skills → Create → Upload を選んでください。",
+          "skillsAction": "スキルをダウンロード"
+        },
+        "grok": {
+          "add": "Web 版 Grok で New Connector → Custom を選び、このアドレスを貼り付けます。",
+          "open": "Grok のコネクタを開く",
+          "missing": "Grok Business または Enterprise では、先に管理者がコネクタを許可する必要があります。",
+          "signIn": "Fantasmai にサインインして承認します。クレジットの上限もそこで設定できます。",
+          "build": "ターミナルで次を実行します。ブラウザーが開いたら、Fantasmai にサインインして承認してください。開かない場合は、Grok Build で /mcps と入力し、fantasmai を選んで i を押します。"
+        },
+        "muse": {
+          "ask": "Muse には設定ページがなく、コネクタは Muse 自身がつくります。Muse のアプリまたは Web サイトで、このメッセージを送ってください。",
+          "message": "このリモート MCP サーバー用に、Fantasmai という名前のカスタムコネクタを作成してください：{{mcpUrl}}（Streamable HTTP、OAuth でサインイン）。私が承認できるように安全なサインインを開始し、このチャットでパスワードやキーを尋ねないでください。そのあと、使えるツールを教えてください。",
+          "open": "Muse を開く",
+          "missing": "Meta は Muse がコネクタをつくれると説明していますが、この種類をすべてのアカウントで使えるとは明記していません。Muse でできない場合は、ほかのアシスタントをお使いください。",
+          "signIn": "Muse に Connect ボタンが表示されたら、押して Fantasmai にサインインし、承認します。",
+          "key": "Muse が API キーを求めた場合だけ：クレジット上限を付けてキーを作成し、Muse が開く安全な入力画面に入力します。チャットには絶対に送らないでください。",
+          "code": "続けて、次の内容を ~/.config/muse/settings.json に入れます。このファイルがすでにある場合は、2 つのサーバーだけを mcp_servers に追加します。",
+          "codeLogin": "そのあと次を実行し、Fantasmai にサインインします。"
+        },
         "codex": {
           "run": "ターミナルで次を実行します。ブラウザーが開いたら、Fantasmai にサインインして承認してください。"
         },
@@ -1621,6 +1649,14 @@
           "run": "ターミナルで次を実行します。",
           "version": "オンラインのツール、このパソコン用のツール、スキルが追加されます。--marketplace が使えない場合は、先に claude update を実行してください。",
           "signIn": "Claude Code で /mcp と入力し、fantasmai を選んでサインインします。"
+        },
+        "antigravity": {
+          "download": "プラグインを「ダウンロード」フォルダーに保存し、その場で展開します。オンラインのツール、このパソコン用のツール、スキルが入っています。",
+          "downloadAction": "プラグインをダウンロード",
+          "install": "ターミナル（Windows では PowerShell）で次を実行します。",
+          "folder": "agy コマンドがない場合は、展開したフォルダーをホームフォルダーの .gemini/config/plugins に移し、Antigravity を再起動します。",
+          "signIn": "何か頼んでみて、Antigravity に求められたら Fantasmai にサインインします。agy コマンドでは、/mcp と入力して fantasmai を選び、Authenticate を選択することもできます。",
+          "geminiCli": "展開した同じフォルダーを使います。そのあと Gemini CLI で /mcp auth fantasmai と入力してサインインします。"
         },
         "cursor": {
           "key": "Cursor 用のキーを作成します。下の設定に自動で入ります。",
@@ -1649,7 +1685,7 @@
         "tryAction": "質問をコピー"
       },
       "apps": "接続済みのアプリ",
-      "noApps": "接続済みのアプリはありません。上の手順で Claude や ChatGPT に Fantasmai を追加し、一度承認すると、ここに表示されます。キーは不要です。",
+      "noApps": "接続済みのアプリはありません。上の手順で Claude・ChatGPT・Gemini・Grok に Fantasmai を追加し、一度承認すると、ここに表示されます。キーは不要です。",
       "disconnect": "接続を解除",
       "disconnectNamed": "{{name}} の接続を解除",
       "confirmDisconnect": "アプリの接続を解除",

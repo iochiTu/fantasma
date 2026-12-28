@@ -210,7 +210,7 @@ export function createApp(services: Services, options: { shutdownSignal?: AbortS
     });
 
     // ── OAuth: protected resource metadata (RFC 9728) ────────────────────────
-    // MCP clients that support OAuth (claude.ai and ChatGPT connectors, the MCP Inspector) read this after a 401
+    // MCP clients that support OAuth (claude.ai, ChatGPT, Gemini and Grok connectors, the MCP Inspector) read this after a 401
     // (WWW-Authenticate points here), then sign the user in with Supabase Auth's OAuth 2.1 server: dynamic client
     // registration, PKCE, and the web app's consent screen (apps/web/src/cloud/consent.tsx).
     const protectedResource = (c: Context<Env>, path: string) => {
