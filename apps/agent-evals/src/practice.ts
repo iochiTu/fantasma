@@ -124,9 +124,10 @@ export async function startPractice(seed?: EvalCase["seed"], { render = true } =
     return {
         url, key: secret, tools,
         async outcome() {
-            // A render the assistant started and didn't wait for still counts.
-            for (let waited = 0; waited < 90; waited++) {
-                if (!(await jobs()).some((job) => job.status === "queued" || job.status === "running")) break;
+            // What the assistant started and didn't wait for still counts: a render for a while, a whole video until the server has finished it.
+            for (let waited = 0; waited < 600; waited++) {
+                const whole = (await database.query("SELECT 1 FROM productions WHERE status = 'running'")).rows.length > 0;
+                if (!whole && (waited >= 90 || !(await jobs()).some((job) => job.status === "queued" || job.status === "running"))) break;
                 await new Promise((resolve) => setTimeout(resolve, 1000));
             }
             return { jobs: (await jobs()).filter((job) => !old.has(job.id)), spent: had - (await me()).credits.balance };
@@ -152,18 +153,17 @@ async function finished(call: Call, id: string): Promise<JobAnswer["job"]> {
     }
 }
 
-/** A finished three-shot short in English. */
+/** A finished three-shot short in English, made as assistants make them. */
 async function seedShort(call: Call) {
     const lines = ["Your cat isn't always happy when it purrs.", "Cats also purr when they are hurt, because it helps their bones heal.", "So the next time yours purrs, look at its ears."];
-    const looks = ["close-up of a tabby cat purring on a windowsill, warm light", "x-ray style drawing of a cat's leg bones glowing softly", "a tabby cat's ears turning towards the camera"], made: Record<string, unknown>[] = [];
-    for (const [index, line] of lines.entries()) {
-        const still = await call<JobAnswer>("generate_image", { prompt: looks[index], aspectRatio: "9:16", idempotencyKey: randomUUID() });
-        const voice = await call<JobAnswer>("generate_speech", { text: line, idempotencyKey: randomUUID() });
-        const image = await finished(call, still.job.id), speech = (await finished(call, voice.job.id)).results[0]!;
-        made.push({ assetId: image.results[0]!.id, durationSec: Math.ceil(speech.durationSec ?? 5) + 0.5, voiceAssetId: speech.id, caption: line });
+    const looks = ["close-up of a tabby cat purring on a windowsill, warm light", "x-ray style drawing of a cat's leg bones glowing softly", "a tabby cat's ears turning towards the camera"];
+    type Video = { video: { id: string; status: string }; price: { total: number } };
+    const plan = await call<Video>("plan_video", { brief: "Why cats purr", kind: "short", targetSec: 15, version: "pictures", script: { title: "Why cats purr", scenes: [{ shots: lines.map((voiceover, index) => ({ description: looks[index], voiceover })) }] } });
+    await call("start_video", { id: plan.video.id, maxCredits: plan.price.total, joinOn: "server" });
+    for (let status = "running"; status === "running";) {
+        ({ video: { status } } = await call<Video>("get_video", { id: plan.video.id, waitSeconds: 20 }));
+        if (status !== "running" && status !== "done") throw new Error(`Seeding failed: ${status}`);
     }
-    const render = await call<JobAnswer>("render_video", { title: "Why cats purr", aspectRatio: "9:16", captionLook: "viral", clips: made, renderOn: "server", idempotencyKey: randomUUID() });
-    await finished(call, render.job.id);
 }
 
 /** A finished first episode with one character, one place and three shots. */

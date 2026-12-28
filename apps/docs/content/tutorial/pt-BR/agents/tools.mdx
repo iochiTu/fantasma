@@ -10,6 +10,7 @@ exatamente o que você quer e a entender o que o assistente está fazendo.
 
 | Grupo | Ferramentas | O que fazem |
 | --- | --- | --- |
+| Vídeos inteiros | `plan_video`, `start_video`, `get_video`, `change_video`, `stop_video` | Planejar um vídeo com roteiro e preço; criar tudo, sem nunca passar do preço que você aceitou; acompanhar; mudar uma tomada, o visual, a voz ou o idioma; parar |
 | Consultas | `get_guide`, `get_account`, `list_models`, `estimate_cost`, `get_topics` | O guia com todas as receitas, seu saldo, os modelos que você pode usar com durações, tamanhos e preços, o preço de um pedido antes de começar, e tendências e ideias de vídeos atuais |
 | Envios | `upload_image`, `upload_audio`, `upload_video` | Adicionar uma imagem (PNG, JPEG, WebP) ou música (MP3, M4A, AAC, WAV, Ogg), de até 20 MB, a partir de um link público ou do próprio arquivo; ou um MP4 (de até 200 MB e 5 minutos), como um clipe feito com código, a partir de um link público |
 | Arquivos | `list_files`, `view_files`, `add_music`, `delete_asset` | Encontrar o que você fez antes, ver imagens e quadros de vídeos, adicionar música e efeitos sonoros grátis, e excluir um arquivo que o agente fez |
@@ -21,6 +22,25 @@ exatamente o que você quer e a entender o que o assistente está fazendo.
 
 As ferramentas de geração respondem na hora com uma tarefa; depois o assistente a acompanha com `get_generation` até que
 os resultados, cada um com link para baixar, fiquem prontos.
+
+## Uma frase, um vídeo [#whole-videos]
+
+Para qualquer vídeo novo de até 5 minutos (um short, um anúncio, uma explicação, um drama, o próximo episódio), o agente precisa de poucas chamadas:
+
+1. `plan_video` salva o roteiro que o agente escreveu e diz quanto o vídeo custa, com uma versão mais barata e outra mais animada. Nada é criado ainda.
+2. Você aceita um preço. Se a sua primeira frase já trouxe um orçamento e o plano cabe nele, o agente começa sem perguntar.
+3. `start_video` cria os personagens, as imagens, as vozes, os clipes, as legendas e a música, e junta tudo. O servidor faz isso sozinho,
+   então você pode fechar o chat. O app do celular avisa quando o vídeo fica pronto.
+4. `get_video` entrega o arquivo pronto ao agente, e `change_video` muda o que você quiser diferente. Só o que muda volta a custar créditos.
+
+- **Nunca custa mais do que você aceitou.** Quando os clipes não cabem no preço, essas tomadas viram imagens que se movem devagar, e o agente avisa você.
+- **Acima de 500 créditos** ele para uma vez quando as imagens ficam prontas, para você vê-las antes de pagar pelos clipes.
+- **Se uma parte falha,** há mais uma tentativa. Partes que falham não custam nada.
+- **Outro idioma:** peça *o mesmo vídeo em inglês*. As imagens são usadas de novo, então só custam as vozes e a junção.
+- **Onde fica:** na sua conta, como uma história. O app do celular a abre, e também <UI k="cloud.stories.title" /> →
+  <UI k="cloud.stories.phone.button" /> no app web.
+
+As duas seções a seguir mostram o caminho manual, para quando você quiser escolher cada imagem.
 
 ## Como os agentes montam um short
 

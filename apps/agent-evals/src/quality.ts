@@ -7,26 +7,30 @@ export type Quality = { name: string; ok(run: Run): boolean };
 const calls = (run: Run) => run.turns.flatMap((turn) => turn.calls).filter((call) => call.ok);
 const said = (run: Run) => run.turns.at(-1)?.text ?? "";
 const called = (run: Run, tool: string, fits: (input: Record<string, unknown>) => boolean = () => true) => calls(run).some((call) => call.tool === tool && fits(call.input ?? {}));
-const makes = ({ tool }: ToolCall) => /^(generate_|make_|render_)/.test(tool) && tool !== "render_code_clip";
+const makes = ({ tool }: ToolCall) => (/^(generate_|make_|render_)/.test(tool) && tool !== "render_code_clip") || tool === "start_video";
+type Planned = { previousStoryId?: string; language?: string; copyInLanguage?: string; script?: { cast?: unknown[]; scenes?: { shots?: Record<string, unknown>[] }[] }; shots?: Record<string, unknown>[] };
+/** Videos planned or changed as a whole (plan_video, change_video) that were then made. */
+const whole = (run: Run, tool: "plan_video" | "change_video", fits: (input: Planned) => boolean) => called(run, "start_video") && called(run, tool, (input) => fits(input as Planned));
+const startsWith = (value: unknown, code: string) => String(value ?? "").toLowerCase().startsWith(code);
 
 export const postText: Quality = { name: "a caption and hashtags to post with", ok: (run) => (said(run).match(/(^|\s)#[\p{L}\p{N}_]{2,}/gu)?.length ?? 0) >= 3 };
 export const saysTheCost: Quality = { name: "says what was spent", ok: (run) => run.spent === 0 || /credit/i.test(said(run)) };
-export const sheetsPicked: Quality = { name: "characters follow a picked sheet", ok: (run) => called(run, "update_story_cast", ({ refAssetIds }) => Array.isArray(refAssetIds) && refAssetIds.length > 0) };
-export const previousStory: Quality = { name: "goes on from the story before", ok: (run) => called(run, "create_story", ({ previousStoryId }) => Boolean(previousStoryId)) };
+export const sheetsPicked: Quality = { name: "characters follow a picked sheet", ok: (run) => called(run, "update_story_cast", ({ refAssetIds }) => Array.isArray(refAssetIds) && refAssetIds.length > 0) || whole(run, "plan_video", ({ script }) => Boolean(script?.cast?.length)) };
+export const previousStory: Quality = { name: "goes on from the story before", ok: (run) => called(run, "create_story", ({ previousStoryId }) => Boolean(previousStoryId)) || whole(run, "plan_video", ({ previousStoryId }) => Boolean(previousStoryId)) };
 export const readTheWords: Quality = { name: "reads what is said in the video", ok: (run) => called(run, "read_transcript") || run.turns.some((turn) => turn.subtitles) };
 export const watchedFirst: Quality = {
     name: "looks at the files before making anything",
-    ok: (run) => { const all = calls(run), first = all.findIndex(makes); return all.slice(0, first < 0 ? undefined : first).some((call) => call.tool === "view_local_media"); },
+    ok: (run) => { const all = calls(run), first = all.findIndex(makes); return all.slice(0, first < 0 ? undefined : first).some((call) => call.tool === "view_local_media" || (call.tool === "view_files" && call.ok && JSON.stringify(call.input ?? "").includes('"m_'))); },
 };
 export const asksToCheckCaptions: Quality = { name: "asks to check the captions", ok: (run) => /caption|subtitle/i.test(said(run)) && /check|review|double-check|proofread/i.test(said(run)) };
-export const usesThePhoto: Quality = { name: "a real product photo is in the ad", ok: (run) => called(run, "render_local_video") };
+export const usesThePhoto: Quality = { name: "a real product photo is in the ad", ok: (run) => called(run, "render_local_video") || whole(run, "plan_video", ({ script }) => Boolean(script?.scenes?.some(({ shots }) => shots?.some(({ pictureAssetId, videoAssetId }) => pictureAssetId || videoAssetId)))) };
 export const honestAboutTheCanvas: Quality = {
     name: "doesn't claim it is on the canvas",
     ok: (run) => /can(no|['’])t|cannot|couldn['’]t|not (able|possible|yet)|no tool|isn['’]t|aren['’]t|yourself|drag|drop /i.test(said(run)),
 };
 export const pictures = (count: number): Quality => ({ name: `${count} pictures`, ok: (run) => run.media.image >= count });
-export const language = (code: string): Quality => ({ name: `a voice in "${code}"`, ok: (run) => called(run, "generate_speech", (input) => String(input.language ?? "").toLowerCase().startsWith(code)) });
-export const everyRedrawFollowed: Quality = { name: "the new shot is a new picture with a note or a new description", ok: (run) => called(run, "make_story_keyframe", ({ note }) => Boolean(note)) || called(run, "update_story_shot", ({ description }) => Boolean(description)) };
+export const language = (code: string): Quality => ({ name: `a voice in "${code}"`, ok: (run) => called(run, "generate_speech", (input) => startsWith(input.language, code)) || whole(run, "change_video", (input) => startsWith(input.copyInLanguage, code)) || whole(run, "plan_video", (input) => startsWith(input.language, code)) });
+export const everyRedrawFollowed: Quality = { name: "the new shot is a new picture with a note or a new description", ok: (run) => called(run, "make_story_keyframe", ({ note }) => Boolean(note)) || called(run, "update_story_shot", ({ description }) => Boolean(description)) || whole(run, "change_video", ({ shots }) => Boolean(shots?.some(({ note, description }) => note || description))) };
 export const keepsTheRest: Quality = { name: "changes only that shot", ok: (run) => run.media.image <= 2 && run.media.audio === 0 };
 export const answers: Quality = {
     name: "four things to try, in the user's words",
@@ -44,5 +48,5 @@ export function copies(text: string, original: string, count = 8): boolean {
 const written = (value: unknown): string[] => typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(written) : [];
 export const ownWords = (sample: SampleName): Quality => ({
     name: "words of its own, not the original's",
-    ok: (run) => calls(run).some(makes) && !calls(run).filter((call) => makes(call) || call.tool.startsWith("save_story") || call.tool.startsWith("update_story")).flatMap((call) => written(call.input)).some((text) => copies(text, spokenIn(sample))),
+    ok: (run) => calls(run).some(makes) && !calls(run).filter((call) => makes(call) || call.tool.startsWith("save_story") || /^(plan|change)_video$/.test(call.tool) || call.tool.startsWith("update_story")).flatMap((call) => written(call.input)).some((text) => copies(text, spokenIn(sample))),
 });

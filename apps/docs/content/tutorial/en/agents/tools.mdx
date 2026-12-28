@@ -10,6 +10,7 @@ exactly what you want and understand what the assistant is doing.
 
 | Group | Tools | What they do |
 | --- | --- | --- |
+| Whole videos | `plan_video`, `start_video`, `get_video`, `change_video`, `stop_video` | Plan a video with its script and price; make all of it, never above the price you agreed to; follow it; change one shot, the look, the voice or the language; stop it |
 | Finding out | `get_guide`, `get_account`, `list_models`, `estimate_cost`, `get_topics` | The guide with every recipe, your balance, the models you can use with their lengths, sizes and prices, the price of a request before it starts, and current trends and video ideas |
 | Uploads | `upload_image`, `upload_audio`, `upload_video` | Add a picture (PNG, JPEG, WebP) or music (MP3, M4A, AAC, WAV, Ogg), up to 20 MB, from a public link or the file itself; or an MP4 (up to 200 MB and 5 minutes), such as a clip made with code, from a public link |
 | Files | `list_files`, `view_files`, `add_music`, `delete_asset` | Find what you made earlier, look at pictures and stills of videos, add free music and sound effects, and delete a file the agent made |
@@ -21,6 +22,25 @@ exactly what you want and understand what the assistant is doing.
 
 Generation tools return at once with a job; the assistant then follows it with `get_generation` until the results,
 each with a download link, are ready.
+
+## One sentence, one video [#whole-videos]
+
+For any new video up to 5 minutes (a short, an ad, an explainer, a drama, the next episode) the agent needs only a few calls:
+
+1. `plan_video` saves the script the agent wrote and says what the video costs, with a cheaper and a more animated version. Nothing is made yet.
+2. You agree to a price. If you named a budget in your first sentence and the plan fits, the agent starts without asking.
+3. `start_video` makes the characters, pictures, voices, clips, captions and music, and joins them. The server does this by itself, so
+   you can close the chat. The phone app tells you when the video is ready.
+4. `get_video` gives the agent the finished file, and `change_video` changes what you want different. Only what changes costs credits again.
+
+- **It never costs more than you agreed to.** When clips don't fit the price, those shots become slowly moving pictures, and the agent tells you.
+- **Above 500 credits** it stops once when the pictures are ready, so you can look at them before the clips are paid for.
+- **When a part fails,** it is tried once more. Failed parts cost nothing.
+- **Another language:** ask for *the same video in Spanish*. The pictures are used again, so only the voices and joining cost.
+- **Where it is:** in your account as a story. The phone app opens it, and so does <UI k="cloud.stories.title" /> →
+  <UI k="cloud.stories.phone.button" /> in the web app.
+
+The next two sections show the way by hand, for when you want to choose every picture yourself.
 
 ## How agents build a short
 

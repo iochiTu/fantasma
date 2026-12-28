@@ -37,12 +37,13 @@ async function serve() {
     console.log = console.info = console.error;
     const library = await Library.open(process.env.FANTASMAI_HOME || join(homedir(), "Fantasmai"), browserProbe(page));
     const jobs = new LocalJobs();
-    const cloud = Cloud.fromEnv(process.env);
-    const server = createLocalServer(localTools({ library, jobs, cloud, page, speech }), cloud);
+    const cloud = Cloud.fromEnv(process.env), ended = new AbortController();
+    const server = createLocalServer(localTools({ library, jobs, cloud, page, speech, ended: ended.signal }), cloud);
     let stopping = false;
     const stop = () => {
         if (stopping) return;
         stopping = true;
+        ended.abort();
         jobs.stopAll();
         stopBrowsers();
         // Long enough to remove the browser's temporary profile and half-written files.

@@ -29,6 +29,7 @@ export type ToolResult = { content: Content[]; structuredContent?: Record<string
 const CODE_HINTS: Partial<Record<ApiErrorCode, string>> = {
     INSUFFICIENT_CREDITS: "The account has too few credits, so nothing started. Tell the user the price (estimate_cost) and the balance (get_account). Only they can buy credits: Fantasmai app, account menu, Buy credits. Cheaper ways: fewer or shorter clips, still images instead of clips, the lowest resolution.",
     API_KEY_LIMIT_REACHED: "This key or connected app has spent the credits its user allowed it. Only they can raise the cap: Fantasmai web app, account menu, Agents & API.",
+    VIDEO_LIMIT_REACHED: "This would cost more than the user agreed to for this video, so nothing started. Ask them for a higher maxCredits, or choose a cheaper version (version \"pictures\" costs the least).",
     MODERATION_BLOCKED: "The safety check refused this. Change what it asks for, or ask the user; don't reword it to get around the check.",
     MODEL_UNAVAILABLE: "No such model, or it is switched off now. Leave modelId out, or take an id from list_models.",
     NOT_FOUND: "This account has nothing with that id. Look it up with list_files, list_stories, get_story or list_generations.",
@@ -71,6 +72,7 @@ const ISSUE_HINTS: Record<string, string> = {
     empty: "Nothing is left to make: every shot has it, it is being made, or (for clips) the shot has no keyframe yet.",
     locked: "The user marked it as final. Ask them, then send locked: false with the change.",
     not_in_cast: "No character has that name or id. Add them in cast, or fix the name.",
+    used_twice: "Two of them have the same id. Give each its own, or leave the ids out and use names.",
     not_in_locations: "No place has that name or id. Add it in locations, or fix the name.",
     would_remove_made_shots: "These shots already have pictures, voices or clips. Name them (by id) to keep them, or pass removeMadeShots: true if the user agrees.",
     has_made_shots: "This would replace scenes whose shots already have pictures, voices or clips. Use save_story_script or update_story_shot to change parts, or pass replaceMadeShots: true if the user agrees.",
@@ -78,6 +80,16 @@ const ISSUE_HINTS: Record<string, string> = {
     no_clip: "The shot has no clip to trim.",
     past_end: "The part starts too close to the clip's end.",
     required: "This is required here.",
+    limit_required: "start_video needs maxCredits: the price the user agreed to, or the budget they named. It never spends more.",
+    needs_at_least: "The limit is too low for even the cheapest version; the number is what it needs. Ask the user, or make it shorter with change_video.",
+    price: "The account has too few credits for it; the number is its price. start_video with version \"pictures\" costs the least; only the user can buy credits (Fantasmai app, account menu, Buy credits).",
+    already_done: "It is finished: get_video gives the file. To change it, change_video first, then start_video.",
+    still_running: "It is being made. Wait with get_video, then change it; or stop_video first (what is made is kept).",
+    no_shots: "There is nothing to show: give a script with at least one shot, or leave script out and it is written from the brief.",
+    no_such_shot: "The video has no shot with that number or id: get_video with script true lists them.",
+    untranslated: "These shots say something, so a copy in another language needs their line too: give voiceover (or dialogue) for each of them in shots.",
+    not_ready_to_join: "Not everything is made yet: get_video says how far it is.",
+    video_id: "That is a video from plan_video: use get_video to follow it and stop_video to stop it.",
     LAST_FRAME_NEEDS_FIRST_FRAME: "lastFrameAssetId needs a firstFrameAssetId.",
 };
 
@@ -166,7 +178,8 @@ export function toolsFor(context: AgentContext, server: McpServer): Tools {
         runWithImages: (body) => guard(async () => {
             const { result, images } = await body();
             // Only as content: a client that reads structuredContent instead would drop the pictures.
-            return { content: [text(result), ...images.flatMap(({ label, ...image }): Content[] => [{ type: "text", text: label }, { type: "image", ...image }])] };
+            // Nothing to see is a failure, or an assistant goes on as if it had looked.
+            return { ...(images.length ? {} : { isError: true }), content: [text(result), ...images.flatMap(({ label, ...image }): Content[] => [{ type: "text", text: label }, { type: "image", ...image }])] };
         }),
         async start(request, key) {
             const { job, existing } = await services.jobs.create(user, request, { apiKeyId, idempotencyKey: key });

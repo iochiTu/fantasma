@@ -1,11 +1,12 @@
 import {
-    BUILTIN_AUDIO_NOTES, BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, RENDER_LIMITS, UPLOAD_VIDEO_MAX_BYTES, assetKindSchema, builtinAudioTrack, synthesizeBuiltinAudio,
+    BUILTIN_AUDIO_NOTES, BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, RENDER_LIMITS, UPLOAD_VIDEO_MAX_BYTES, assetKindSchema, builtinAudioTrack,
 } from "@fantasmai/contracts";
 import { z } from "zod";
 import { decodeCursor, encodeCursor } from "./cursor";
 import { ApiError } from "./errors";
 import { ADDS, FETCHES, READS, STARTS, agentFile, assetId, type Tools } from "./mcp-common";
 import { assetToContract } from "./serialize";
+import { builtinSound } from "./productions";
 import type { AssetRow } from "./store";
 
 const VIEW_FILES = 4;
@@ -67,7 +68,7 @@ export function registerFileTools({ server, run, runWithImages, services, user, 
         const problems: string[] = [];
         for (const id of new Set(ids)) {
             const row = found.get(id);
-            if (!row) { problems.push(`${id}: this account has no such file.`); continue; }
+            if (!row) { problems.push(id.startsWith("m_") ? `${id}: this file is on the user's computer, not in the account. Look at it with view_local_media, of the app on their computer.` : `${id}: this account has no such file.`); continue; }
             if (row.kind === "audio") { problems.push(`${id}: audio can't be looked at.`); continue; }
             const stills = row.kind === "video" && row.bytes <= VIEW_VIDEO_BYTES && services.renderer?.sampleFrames ? viewTimes(row.durationSec ?? 1, frames) : [];
             const video = stills.length ? await blobs.read(row.storageKey) : undefined;
@@ -123,9 +124,7 @@ export function registerFileTools({ server, run, runWithImages, services, user, 
         inputSchema: { sound: z.enum([...BUILTIN_BGM_IDS, ...BUILTIN_SFX_IDS]) },
         annotations: { ...STARTS },
     }, ({ sound }) => run(async () => {
-        const track = builtinAudioTrack(sound), modelId = `builtin:${sound}`;
-        const row = await store.builtinAsset(user.id, modelId)
-            ?? await assets.save(user.id, synthesizeBuiltinAudio(sound), { kinds: ["audio"], apiKeyId, about: { modelId, prompt: `Fantasmai ${track.kind === "bgm" ? "music" : "sound effect"}: ${sound}`, durationSec: track.durationSec } });
+        const track = builtinAudioTrack(sound), row = await builtinSound(services, user, sound, apiKeyId);
         return { asset: await assetToContract(row, sign), suggestedVolume: track.defaultVolume };
     }));
 

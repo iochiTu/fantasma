@@ -1,0 +1,169 @@
+import {
+    ASK_AGAIN_ABOVE_CREDITS, MAX_WAIT_SEC, agentHandOver, clipsToMake, picturesToMake, plannedLength, productionOffers, productionPrice, scriptWarnings, shotVoiceLine, voicesToMake,
+    type ProductionWait, type Shot, type StoryRecord,
+} from "@fantasmai/contracts";
+import { z } from "zod";
+import { ADDS, CHANGES, READS, STARTS, agentFile, type Tools } from "./mcp-common";
+import { assetToContract } from "./serialize";
+import type { ProductionRow } from "./production-store";
+import { changeVideoInput, planVideoInput, productionMoney, startVideoInput, videoShots } from "./productions";
+
+const videoId = z.string().min(1).max(100);
+const round = (value: number) => Math.round(value * 10) / 10;
+const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
+
+/** What to do about a video that waits, in words for the assistant. */
+const WAITING: Record<ProductionWait, string> = {
+    pictures: "Its pictures and voices are ready; the clips aren't paid for yet. Look at the pictures with view_files, show them to the user and ask once whether to go on. Yes: start_video with this id. Something looks wrong: change_video. Too expensive: start_video with version \"pictures\".",
+    credits: "The account has too few credits to go on. Only the user can buy them (Fantasmai app, account menu, Buy credits). Then start_video with this id goes on; or with version \"pictures\", which needs far fewer.",
+    limit: "It reached the limit the user agreed to. Tell them what is missing and ask for a new one, then start_video with this id and that maxCredits (counted from the beginning).",
+    key_limit: "This key or connected app has spent the credits its user allowed it. Only they can raise the cap (Fantasmai web app, account menu, Agents & API); then start_video goes on.",
+    computer: "Everything is made. It plays files from the user's computer, so it can only be joined there: call get_video with the local Fantasmai app.",
+    renderer: "Everything is made, but the server can't join videos now. start_video tries again; or joinOn \"device\" has the user's open web app join it.",
+};
+
+type View = { row: ProductionRow; story: StoryRecord; details?: boolean };
+
+/** Videos made from start to finish: plan, start, follow, change, stop. */
+export function registerProductionTools({ server, run, services, user, apiKeyId, sign, i18n }: Tools) {
+    const { store, stories, productions, catalog } = services;
+    const options = { locale: i18n.language, apiKeyId };
+
+    /** One shot as the assistant reads it: enough to show the user the script, and to name what should change. */
+    const viewShot = (story: StoryRecord, row: ProductionRow, shot: Shot, index: number, clips: Set<string>) => {
+        const names = new Map(story.cast.map((person) => [person.id, person.name]));
+        const own = row.plan.ownShotIds.includes(shot.id);
+        return {
+            shot: index + 1, shows: shot.description, ...(shot.voiceover ? { voiceover: shot.voiceover } : {}), ...(shot.dialogue ? { dialogue: shot.dialogue } : {}),
+            ...(shot.characterIds.length ? { characters: shot.characterIds.map((id) => names.get(id) ?? id) } : {}),
+            ...(own ? { shotId: shot.id } : {}),
+            as: own ? "video on the user's computer" : clips.has(shot.id) ? "AI clip" : shot.clipAssetId ? "video" : "moving picture",
+            ...(shot.keyframeAssetId ? { pictureAssetId: shot.keyframeAssetId } : {}), ...(shot.clipAssetId ? { videoAssetId: shot.clipAssetId } : {}),
+        };
+    };
+
+    const next = ({ row, most, price, balance }: { row: ProductionRow; most?: number; price: { total: number } | null; balance: number }): string => {
+        const wait = `Call get_video with this id and waitSeconds ${MAX_WAIT_SEC} until status isn't "running". ${row.plan.ownShotIds.length
+            ? "The server makes the parts by itself; the video is then joined on the user's computer, where its own files are, so the assistant app there has to stay open."
+            : "The server finishes it by itself: the user may close this chat, and their phone app gets a message."}`;
+        switch (row.status) {
+            case "planned": {
+                if (!price) return "A model it needs is switched off or has no price now: see list_models, or try again later.";
+                const short = price.total > balance ? ` The account has only ${balance} credits: offer a cheaper version, a shorter video, or that the user buys credits (Fantasmai app, account menu, Buy credits).` : "";
+                return `Fix what warnings names first (change_video, free). Then: if the user already named a budget that price.total fits, start_video with maxCredits = that budget, without asking. Otherwise tell them in a few lines what happens in the video and that it costs ${price.total} credits, mention a version from versions if it suits, and ask once whether to make it; on yes, start_video with maxCredits ${price.total}.${short}`;
+            }
+            case "running": return row.step === "render" && row.plan.joinOn === "computer" ? "Everything is made. The local Fantasmai app joins it now on the user's computer; if it doesn't within a few minutes, the server does. Call get_video there." : wait;
+            case "waiting": return WAITING[row.waitingFor!];
+            case "stopped": return "Stopped. What was made is kept, and only that was charged. start_video with this id makes the rest; change_video changes it first.";
+            case "failed": return `It couldn't be finished. ${most === undefined ? "" : "What was made is kept, and what failed wasn't charged. "}start_video with this id tries the rest again; if it fails again, change the shots that are missing with change_video.`;
+            case "done": return `Look at it with view_files before you hand it over. Fix what is wrong or in warnings with change_video, which costs only what changes. Then ${agentHandOver("hosted")}`;
+        }
+    };
+
+    const view = async ({ row, story, details = false }: View): Promise<Record<string, unknown>> => {
+        const models = catalog.publicEntries();
+        const { plan, state } = row;
+        const shots = videoShots(story);
+        const clips = new Set(clipsToMake(story, plan).map((shot) => shot.id));
+        const [usage, balance] = await Promise.all([store.productionUsage(row.id), store.balance(user.id)]);
+        const { spent, most } = productionMoney(row, usage);
+        const planned = row.status === "planned";
+        const left = productionPrice(story, plan, models);
+        const script = planned && !state.draftCounted ? state.draftCredits : 0;
+        const price = left && { ...Object.fromEntries(Object.entries(left).filter(([key, value]) => value && key !== "total")), ...(script ? { script } : {}), total: left.total + script };
+        const base = { ...plan, clipShotIds: undefined };
+        const versions = planned && !plan.ownShotIds.length ? productionOffers(story, base, models).map((offer) => ({ ...offer, credits: offer.credits + script })) : [];
+        const count = (missing: Shot[], total: number) => `${total - missing.length} of ${total}`;
+        const making = row.status === "running" || row.status === "waiting";
+        const lines = shots.filter((shot) => shotVoiceLine(shot));
+        const [rendered] = row.status === "done" ? await store.assetsForJobs(state.parts["render:video"]?.jobs.slice(-1) ?? []) : [];
+        const file = rendered ? agentFile(await assetToContract(rendered, sign)) : undefined;
+        const warnings = planned ? scriptWarnings(story, plan, models) : state.warnings;
+        const showPictures = details || planned || row.waitingFor === "pictures";
+        return {
+            video: {
+                id: row.id, storyId: story.id, title: story.title, status: row.status, ...(making ? { step: row.step } : {}), kind: plan.kind, version: plan.version,
+                aspectRatio: story.aspect, language: story.contentLocale, lengthSec: round(state.joinedSec ?? rendered?.durationSec ?? plannedLength(story, plan, models)),
+                ...(making ? { made: {
+                    pictures: count(picturesToMake(story, plan), shots.length - plan.ownShotIds.length), voices: count(voicesToMake(story), lines.length),
+                    ...(plan.clipShotIds.length ? { clips: count(clipsToMake(story, plan), plan.clipShotIds.length) } : {}),
+                } } : {}),
+                ...(file ? { file } : {}),
+                ...(row.status === "done" && !file ? { onUsersComputer: true } : {}),
+                ...(row.errorCode ? { errorCode: row.errorCode, message: i18n.t(`errors:${row.errorCode}`) } : {}),
+                spentCredits: spent, ...(most === undefined ? {} : { maxCredits: most }),
+            },
+            ...(showPictures ? { script: shots.map((shot, index) => viewShot(story, row, shot, index, clips)) } : {}),
+            ...(showPictures && story.cast.length ? { cast: story.cast.map(({ name, description, refAssetIds }) => ({ name, description, ...(refAssetIds.length ? { refAssetIds } : {}) })) } : {}),
+            ...(planned || row.waitingFor ? { price, balance: balance.available } : {}),
+            ...(versions.length > 1 ? { versions } : {}),
+            ...(warnings.length ? { warnings } : {}),
+            // For the local app, which joins it with the user's own files.
+            ...(row.step === "render" && making && plan.joinOn === "computer" ? { joinOnComputer: { storyId: story.id, ownShots: shots.flatMap((shot, index) => plan.ownShotIds.includes(shot.id) ? [{ shot: index + 1, shotId: shot.id }] : []) } } : {}),
+            next: next({ row, most, price, balance: balance.available }),
+        };
+    };
+    const show = async (row: ProductionRow, details = false) => view({ row, story: await stories.get(user.id, row.storyId), details });
+
+    server.registerTool("plan_video", {
+        title: "Plan a video",
+        description: "Start here for any new video up to 5 minutes: a short, ad, explainer, drama, documentary or the next episode. Give the user's wish as brief and, best, a script you write yourself (free); the plan answers with the script, the look, what it costs and cheaper or better versions. Nothing is made and nothing is charged yet (a script our text model writes costs a few credits). "
+            + "A good script: shot 1 stops the scroll in under 3 seconds of speech; 5-8 shots for 30 s; one clear action and one short sentence (at most 14 words) per shot; describe people, places and light so exactly that each picture stands alone; the last line pays off the first. Put people and products that return in cast, with the user's photos as refAssetIds if there are any.",
+        inputSchema: planVideoInput,
+        annotations: ADDS,
+    }, (input) => run(async () => show(await productions.plan(user, input, options), true)));
+
+    server.registerTool("start_video", {
+        title: "Make the video",
+        description: `Makes a planned video from start to finish: characters, pictures, voices, clips, captions, music and the finished file. It charges credits, never more than maxCredits, which the user must have agreed to; parts that fail aren't charged, and what no longer fits becomes a moving picture instead of a clip. It goes on when the chat is closed. Above ${ASK_AGAIN_ABOVE_CREDITS} credits it stops once with the pictures before clips are paid for. Also goes on with a video that waits, stopped or failed. Calling it twice starts it once.`,
+        inputSchema: startVideoInput,
+        annotations: STARTS,
+    }, (input) => run(async () => show(await productions.start(user, input, options))));
+
+    server.registerTool("get_video", {
+        title: "Follow a video",
+        description: "How far a video is, what it cost, warnings, and the finished file with its link. waitSeconds waits until it is finished or needs the user. Without id: the latest videos, to pick one up in a new chat. Free.",
+        inputSchema: {
+            id: videoId.optional().describe("The video's id."),
+            waitSeconds: z.number().int().min(0).max(MAX_WAIT_SEC).optional(),
+            script: z.boolean().optional().describe("true: also the script, with each shot's picture and clip."),
+        },
+        annotations: READS,
+    }, ({ id, waitSeconds = 0, script }, extra) => run(async () => {
+        if (!id) {
+            const rows = await productions.db.latest(user.id, 5);
+            return {
+                videos: await Promise.all(rows.map(async (row) => {
+                    const story = await stories.get(user.id, row.storyId);
+                    return { id: row.id, storyId: row.storyId, title: story.title || story.idea.slice(0, 80), status: row.status, ...(row.waitingFor ? { waitingFor: row.waitingFor } : {}), updatedAt: row.updatedAt };
+                })),
+                next: rows.length ? "get_video with an id shows one." : "No videos yet: plan_video.",
+            };
+        }
+        const deadline = Date.now() + waitSeconds * 1000;
+        const joining = (row: ProductionRow) => row.step === "render" && row.plan.joinOn === "computer" && !row.state.parts["render:video"];
+        for (;;) {
+            const row = await productions.get(user.id, id);
+            const left = deadline - Date.now();
+            if (row.status !== "running" || joining(row) || left <= 0 || extra.signal.aborted) return show(row, script);
+            await new Promise((resolve) => setTimeout(resolve, Math.min(left, 2000)));
+        }
+    }));
+
+    server.registerTool("change_video", {
+        title: "Change a video",
+        description: "Changes a planned, stopped or finished video and says what that costs; start_video then makes only what changed. \"Make shot 2 darker\": {shots: [{shot: 2, note: \"darker, at night\"}]}. \"A shorter hook\": {shots: [{shot: 1, voiceover: \"…\"}]}. \"In Spanish\": copyInLanguage \"es\" with every shot's line translated, which keeps this one and reuses its pictures and clips. To add or reorder shots use save_story_script on its storyId, then plan_video with that storyId. Free until it is started.",
+        inputSchema: changeVideoInput,
+        annotations: CHANGES,
+    }, (input) => run(async () => show(await productions.change(user, input, options), true)));
+
+    server.registerTool("stop_video", {
+        title: "Stop a video",
+        description: "Stops making a video. What is made is kept in its story and was charged; what is being made is canceled and its credits come back. start_video goes on later.",
+        inputSchema: {
+            id: videoId.describe("The video's id."),
+            joinedOnComputerSec: z.number().positive().max(3600).optional().describe("Only the local Fantasmai app sends this: it joined the video on the user's computer, and this is its length."),
+        },
+        annotations: CHANGES,
+    }, ({ id, joinedOnComputerSec }) => run(async () => show(joinedOnComputerSec ? await productions.joinedOnComputer(user, id, joinedOnComputerSec) : await productions.stop(user, id))));
+}

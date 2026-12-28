@@ -2,11 +2,12 @@ import { mkdir, rename, rm, stat, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
     AGENT_GUIDE_TOPICS, AI_GENERATED_TAG, BUILTIN_AUDIO_NOTES, BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, RENDER_LIMITS, RENDER_RESOLUTIONS, UPLOAD_VIDEO_MAX_BYTES, agentGuide, agentHandOver, aspectRatioSchema, builtinAudioTrack, renderAssetIds, renderRequestSchema, renderSize, storyRenderPlan, storyRenderWarnings, storyShots, synthesizeBuiltinAudio,
-    type AgentGuideMode, type CaptionCue, type RenderRequest,
+    type AgentGuideMode, type BuiltinAudioId, type CaptionCue, type RenderRequest,
 } from "@fantasmai/contracts";
 import { CLIP_CAPTION_BOTTOM, CLIP_LENGTHS, SPEECH_LANGUAGES, SPEECH_QUALITIES, findReactions, hearAround, heardInside, isSpeechLanguage, modelBytes, partsSeconds, reactionClips, reallySaid, replacePauses, shortClock, toPlainText, withoutVoice, type ClipLength } from "@fantasmai/transcribe";
-import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
+import type { CallToolResult, Tool, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z, type ZodRawShape } from "zod";
+import { AccountVideos } from "./account-videos";
 import { runInBrowser } from "./browser";
 import { capturePage } from "./capture";
 import type { Cloud } from "./cloud";
@@ -17,13 +18,16 @@ import type { FramingPart, HookTitle, RenderOverlay } from "@fantasmai/story-ren
 import type { LocalJob, LocalJobs } from "./jobs";
 import { UserError, describe, type Library, type LocalMedia } from "./library";
 import { clipCutaways, clipFraming, clipHookTitle, clipParts, clipRequest, makeClipsInput, planClips, secondsShown } from "./make-clips";
-import { localRenderInput, planAttribution, planLocalRender, planMediaIds, storyEndInput, withStoryEnds } from "./plan";
+import { OwnVideos, changeOwnVideoInput, planOwnVideoInput } from "./own-videos";
+import { localRenderInput, planAttribution, planLocalRender, planMediaIds, storyEndInput, withStoryEnds, type LocalRenderInput } from "./plan";
 import { findFaces, findSounds, transcribeMedia, type SpeechPage } from "./speech";
 import { parseSubtitles, subtitlesBeside } from "./subtitles";
 import { besideTranscript, readTranscript, saveTranscript } from "./transcripts";
 
 const tenths = (seconds: number) => Math.round(seconds * 10) / 10;
 const MAX_WAIT_SEC = 50;
+/** Files one view_files call shows, as in the account. */
+const MAX_VIEWED = 4;
 /** Largest image or sound the account takes (as the hosted upload tools). */
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const MAX_FRAMES = 12;
@@ -47,12 +51,24 @@ function codeSize({ aspectRatio, width, height }: CodeInput) {
     return width && height ? { width, height } : renderSize(aspectRatio ?? "9:16", "1080p");
 }
 
+const storyRenderInput = {
+    storyId: z.string().min(1), preview: z.boolean().optional(),
+    shotClips: z.array(z.object({
+        shotId: z.string().min(1), media: z.string().min(1).describe("A local video's id."),
+        startSec: z.number().nonnegative().optional(), endSec: z.number().positive().optional(),
+    })).max(RENDER_LIMITS.clips).optional().describe("Local clips for some shots, by shot id (get_story). The shot keeps its voice line, caption and transition; it needs no keyframe."),
+    intro: storyEndInput.optional().describe("Shown before the first shot."), outro: storyEndInput.optional().describe("Shown after the last shot."), resolution: z.enum(["720p", "1080p"]).optional().describe("Default 1080p."),
+};
+type StoryRender = z.objectOutputType<typeof storyRenderInput, z.ZodTypeAny>;
+
 export type LocalTool = {
     name: string;
     title: string;
     description: string;
     input: ZodRawShape;
     annotations: ToolAnnotations;
+    /** One of the account's tools with something added here: it is listed as the server describes it, and gets its input as it came. */
+    hosted?: (tool: Tool) => Tool;
     run(args: never, signal?: AbortSignal): Promise<CallToolResult>;
 };
 
@@ -63,10 +79,10 @@ export function ok(result: Record<string, unknown>): CallToolResult {
 const reads: ToolAnnotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const writes: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 
-type Deps = { library: Library; jobs: LocalJobs; cloud: Cloud | null; page: string; speech: SpeechPage };
+type Deps = { library: Library; jobs: LocalJobs; cloud: Cloud | null; page: string; speech: SpeechPage; ended?: AbortSignal };
 
 /** The tools that run on the user's computer. The ones that need the account are there only with an API key. */
-export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalTool[] {
+export function localTools({ library, jobs, cloud, page, speech, ended }: Deps): LocalTool[] {
     const mode: AgentGuideMode = cloud ? "both" : "local";
     const tools: LocalTool[] = [];
     const tool = <Shape extends ZodRawShape>(name: string, title: string, description: string, input: Shape, annotations: ToolAnnotations, run: (args: z.objectOutputType<Shape, z.ZodTypeAny>, signal?: AbortSignal) => Promise<CallToolResult>) => {
@@ -121,6 +137,59 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
             }
         };
 
+    /** An agent's edit, checked, and the work that makes it. */
+    const prepareRender = async (input: LocalRenderInput, signal: AbortSignal) => {
+        const files = new Map<string, LocalMedia>(), cues = new Map<string, CaptionCue[]>();
+        for (const id of planMediaIds(input)) {
+            const item = id.startsWith("a_") ? await saveAsset(id, signal) : await library.get(id);
+            files.set(id, item).set(item.id, item);
+            if (item.kind === "subtitles") cues.set(id, parseSubtitles(await readFile(item.path, "utf8")));
+        }
+        const plan = planLocalRender(input, files, cues);
+        const media = [...renderAssetIds(plan.request), ...plan.overlays.map((overlay) => overlay.assetId)].map((id) => files.get(id)!);
+        return { plan, work: render(plan.request, media, { title: input.title ?? "", ai: plan.ai, used: plan.used, overlays: plan.overlays }) };
+    };
+
+    /** Renders one of the account's stories here, with local videos in some of its shots. */
+    const renderStory = async (cloud: Cloud, { storyId, preview, shotClips, intro, outro, resolution, frameMode }: StoryRender & { frameMode?: "fill" }) => {
+        const story = await cloud.story(storyId), shots = storyShots(story);
+        // A preview holds each shot's still, even where a clip is made; the clips given here play in it all the same.
+        if (preview) for (const shot of shots) Object.assign(shot, { clipAssetId: undefined, clipSec: undefined, clipTrim: undefined });
+        for (const { shotId, media, startSec, endSec } of shotClips ?? []) {
+            const shot = shots.find((item) => item.id === shotId), item = await library.get(media);
+            if (!shot) throw new UserError(`The story has no shot "${shotId}". Call get_story for its shots.`);
+            if (item.kind !== "video" || !item.usable || !item.durationSec) throw new UserError(`"${item.name}" isn't a video this computer can read.`);
+            const from = startSec ?? 0, to = Math.min(endSec ?? item.durationSec, item.durationSec);
+            if (to - from < 0.1) throw new UserError(`"${item.name}" is ${item.durationSec} s long: choose a part inside it.`);
+            Object.assign(shot, { clipAssetId: item.id, clipSec: item.durationSec, clipTrim: from > 0 || to < item.durationSec ? { startSec: from, endSec: to } : undefined, hidden: false });
+        }
+        const plan = storyRenderPlan(story, resolution ?? "1080p");
+        if (!plan) throw new UserError("No shot has a keyframe or clip yet. Make them with make_story_takes, or give shotClips.");
+        const own = new Map<string, LocalMedia>();
+        for (const end of [intro, outro]) if (end) own.set(end.media, await library.get(end.media));
+        const request = renderRequestSchema.parse(withStoryEnds(renderRequestSchema.parse({ ...plan.request, ...(frameMode ? { frameMode } : {}), title: `${plan.request.title}${preview ? " preview" : ""}` }), { intro, outro }, own));
+        if (request.clips.length > RENDER_LIMITS.clips) throw new UserError(`That is ${request.clips.length} clips; the most is ${RENDER_LIMITS.clips}.`);
+        // Named after their shot, so the user can tell the downloaded files apart.
+        const names = new Map(shots.flatMap((shot, index) => [[shot.clipAssetId, "clip"], [shot.keyframeAssetId, "still"], [shot.voiceAssetId, "voice"]].flatMap(([id, what]) => id ? [[id, `${plan.request.title} - shot ${index + 1} ${what}`] as const] : [])));
+        const warnings = storyRenderWarnings(story, { clips: true });
+        const job = jobs.start("render", request.title, async (signal, onProgress) => {
+            const ids = renderAssetIds(request), files: LocalMedia[] = [];
+            for (const [index, id] of ids.entries()) files.push(id.startsWith("m_") ? await library.get(id) : await saveAsset(id, signal, (progress) => onProgress((0.3 * (index + progress)) / ids.length), names.get(id)));
+            const local = new Map(ids.map((id, index) => [id, files[index]!.id]));
+            const here: RenderRequest = {
+                ...request, clips: request.clips.map((clip) => ({ ...clip, assetId: local.get(clip.assetId)!, ...(clip.voiceAssetId ? { voiceAssetId: local.get(clip.voiceAssetId)! } : {}) })),
+                ...(request.music ? { music: { ...request.music, assetId: local.get(request.music.assetId)! } } : {}),
+            };
+            return render(here, files, { title: request.title, ai: true, used: files })(signal, (progress) => onProgress(0.3 + progress * 0.7));
+        });
+        return {
+            job, details: {
+                shots: { clips: plan.clips, stills: plan.request.clips!.length - plan.clips, ...(plan.skipped ? { leftOutWithoutPicture: plan.skipped } : {}) },
+                ...(warnings.length ? { warnings } : {}),
+            },
+        };
+    };
+
     /** Runs `make` with a path to write a clip to, then notes the clip. A half-written file never stays. */
     const madeClip = async (name: string, transparent: boolean, ai: boolean | undefined, make: (outputPath: string) => Promise<unknown>) => {
         await mkdir(library.clips, { recursive: true });
@@ -135,6 +204,16 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
         } finally {
             await rm(temporary, { force: true });
         }
+    };
+
+    /** One of Fantasmai's own sounds, saved here once. */
+    const savedSound = async (sound: BuiltinAudioId) => {
+        const track = builtinAudioTrack(sound), path = join(library.sounds, `Fantasmai ${sound}.wav`);
+        await mkdir(library.sounds, { recursive: true });
+        if (!await stat(path).catch(() => null)) await writeFile(path, synthesizeBuiltinAudio(sound));
+        const { added: [item], refused } = await library.add([path], { owned: true });
+        if (!item) throw new UserError(refused[0]?.reason ?? "The sound couldn't be saved.");
+        return { item, track };
     };
 
     tool("get_guide", "How to use Fantasmai", "Read this first. Everything Fantasmai can do, on this computer and in the cloud: which tool to use for what, step-by-step workflows, limits and costs, and what the user can do in the app itself. Free.",
@@ -267,11 +346,7 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
 
     tool("add_local_music", "Add music or a sound effect", `Saves one of Fantasmai's own royalty-free sounds on this computer and returns its id. Music, repeated for as long as the video: ${BUILTIN_BGM_IDS.map((id) => `${id} (${BUILTIN_AUDIO_NOTES[id]})`).join("; ")}. Effects: ${BUILTIN_SFX_IDS.map((id) => `${id} (${BUILTIN_AUDIO_NOTES[id]})`).join("; ")}. Then: music goes in render_local_video's music (volume about 0.2), effects in its soundEffects. Free.`,
         { sound: z.enum([...BUILTIN_BGM_IDS, ...BUILTIN_SFX_IDS]) }, { ...writes, idempotentHint: true }, async ({ sound }) => {
-            const track = builtinAudioTrack(sound), path = join(library.sounds, `Fantasmai ${sound}.wav`);
-            await mkdir(library.sounds, { recursive: true });
-            if (!await stat(path).catch(() => null)) await writeFile(path, synthesizeBuiltinAudio(sound));
-            const { added: [item], refused } = await library.add([path], { owned: true });
-            if (!item) throw new UserError(refused[0]?.reason ?? "The sound couldn't be saved.");
+            const { item, track } = await savedSound(sound);
             return ok({ file: describe(item), suggestedVolume: track.defaultVolume });
         });
 
@@ -367,16 +442,8 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
 
     tool("render_local_video", "Make the finished video here", "Trims and joins local videos and images, in order, into one MP4 on this computer: footage, AI clips and clips made with code in any mix, with see-through graphics on top (overlays), on-screen captions, subtitle files, voiceovers, music, sound effects, crossfades and a watermark. Uses this computer's Chrome or Edge: free, and nothing is uploaded. Returns a job; when it has succeeded, its result has the file's path and, for downloaded media, the attribution to post with it. Check it with view_local_media before you hand it over.",
         { ...localRenderInput, waitSeconds }, writes, async ({ waitSeconds: wait, ...input }, signal) => {
-            const files = new Map<string, LocalMedia>(), cues = new Map<string, CaptionCue[]>();
-            for (const id of planMediaIds(input)) {
-                const item = id.startsWith("a_") ? await saveAsset(id, signal ?? new AbortController().signal) : await library.get(id);
-                files.set(id, item).set(item.id, item);
-                if (item.kind === "subtitles") cues.set(id, parseSubtitles(await readFile(item.path, "utf8")));
-            }
-            const plan = planLocalRender(input, files, cues);
-            const media = [...renderAssetIds(plan.request), ...plan.overlays.map((overlay) => overlay.assetId)].map((id) => files.get(id)!);
-            const job = jobs.start("render", input.title ?? "Fantasmai video", render(plan.request, media, { title: input.title ?? "", ai: plan.ai, used: plan.used, overlays: plan.overlays }));
-            return followed(job, wait, { plannedDurationSec: plan.durationSec, ...(plan.warnings.length ? { warnings: plan.warnings } : {}) });
+            const { plan, work } = await prepareRender(input, signal ?? new AbortController().signal);
+            return followed(jobs.start("render", input.title ?? "Fantasmai video", work), wait, { plannedDurationSec: plan.durationSec, ...(plan.warnings.length ? { warnings: plan.warnings } : {}) });
         });
 
     tool("find_reactions", "Find reactions and action", "Listens to a local video for laughter, applause, cheering, shouting and loud action (crashes, shots, fireworks), and answers when they are, strongest first, each with a clip around it that shows mostly what came before. For sports, games, vlogs and shows, where what happens matters more than what is said; in a talk it tells where the audience laughed or clapped. Runs on this computer, free, nothing is uploaded, and an hour takes under a minute. It hears, but doesn't see: look at each with view_local_media before you use it, and leave out the weak ones.",
@@ -459,6 +526,60 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
         });
 
     if (cloud) {
+        // Assistants also ask the account's tool for files that are here, and would go on without having seen them.
+        const viewLocal = tools.find(({ name }) => name === "view_local_media")!.run as (args: { media: string; count: number }, signal?: AbortSignal) => Promise<CallToolResult>;
+        tools.push({
+            name: "view_files", title: "", description: "", input: {}, annotations: reads,
+            hosted: (listed) => ({ ...listed, description: `${listed.description ?? ""} Here it also takes files on this computer (m_…); view_local_media looks closer at one of those.` }),
+            run: async (args: { ids?: unknown; frames?: number }, signal) => {
+                const ids = Array.isArray(args.ids) ? [...new Set(args.ids.map(String))] : [], local = ids.filter((id) => id.startsWith("m_")), online = ids.filter((id) => !id.startsWith("m_"));
+                if (!local.length) return cloud.callTool("view_files", args);
+                if (ids.length > MAX_VIEWED) throw new UserError(`At most ${MAX_VIEWED} files at once.`);
+                const seen = online.length ? [await cloud.callTool("view_files", { ...args, ids: online })] : [];
+                for (const id of local) {
+                    seen.push(await viewLocal({ media: id, count: Math.min(MAX_FRAMES, Math.max(1, Math.round(Number(args.frames) || 3))) }, signal)
+                        .catch((error: unknown): CallToolResult => { if (!(error instanceof UserError)) throw error; return { isError: true, content: [{ type: "text", text: `${id}: ${error.message}` }] }; }));
+                }
+                return { ...(seen.every(({ isError }) => isError) ? { isError: true } : {}), content: seen.flatMap(({ content }) => content) };
+            },
+        });
+        const videos = new AccountVideos({ library, jobs, cloud, ended, renderStory: (input) => renderStory(cloud, { ...input, resolution: "1080p", frameMode: "fill" }) });
+        for (const name of AccountVideos.tools) tools.push({ name, title: name, description: "", input: {}, annotations: writes, hosted: (tool) => videos.describe(tool), run: (args) => videos.call(name, args) });
+        void videos.resume();
+    } else {
+        const videos = new OwnVideos({
+            library, jobs, find: findFreeVideos,
+            download: async (video, { signal, onProgress }) => {
+                const path = await downloadFile(library, video.downloadUrl, { signal, name: video.title.slice(0, 60), onProgress });
+                const { added: [item], refused } = await library.add([path], { owned: true, source: { url: video.downloadUrl, pageUrl: video.pageUrl, author: video.author, license: video.license } });
+                if (!item) throw new UserError(refused[0]?.reason ?? "The file couldn't be read.");
+                return item;
+            },
+            codeClip: async ({ html, file, name, durationSec, aspectRatio, aiGenerated }, { signal, onProgress }) => {
+                let problems: string[] = [];
+                const made = await madeClip(name, false, aiGenerated, (outputPath) => withCode(library, { html, file }, name, async (url) => {
+                    ({ problems } = await captureClip({ page, url, ...renderSize(aspectRatio, "1080p"), scale: 1, fps: 30, transparent: false, frames: Math.max(1, Math.round(durationSec * 30)), outputPath, signal, onProgress }));
+                }));
+                return { media: made.id, problems };
+            },
+            music: async (sound) => { const { item, track } = await savedSound(sound); return { id: item.id, volume: track.defaultVolume }; },
+            render: async (input, { signal, onProgress }) => {
+                const { plan, work } = await prepareRender(input, signal);
+                return { result: await work(signal, onProgress) as { media?: string; path: string; durationSec: number }, warnings: plan.warnings };
+            },
+        });
+        tool("plan_video", "Plan a video", "Start here for a new video from start to finish: you write the shots, this computer makes them, free and without an account. Each shot shows a file of the user's, a free video found for a few words, or a page you write (titles, numbers, charts, maps, drawings), with one short sentence on screen. Shot 1 must stop the scroll in under 3 seconds; 5-8 shots make 30 s; the last pays off the first. Nothing speaks unless the user gives a recording: AI voices, pictures and clips need an API key. The plan answers with what was found and what to improve; nothing is made yet. For an exact edit with overlays or sound effects use render_local_video, for clips out of a long video make_clips.",
+            planOwnVideoInput, { ...writes, openWorldHint: true }, async (input) => ok(await videos.plan(input)));
+        tool("start_video", "Make the video", "Makes a planned video: downloads the free videos, films your pages, joins everything with captions and music into one MP4 on this computer. Free. Also goes on with one that stopped or failed, using what is ready.",
+            { id: z.string().min(1).describe("The video's id, from plan_video."), maxCredits: z.number().optional().describe("Not needed: videos made here are free."), waitSeconds }, { ...writes, openWorldHint: true }, async ({ id, waitSeconds: wait }) => ok(await videos.start(id, wait)));
+        tool("get_video", "Follow a video", "How far a video is, and the finished file's path with warnings and whom to credit. waitSeconds waits until it is finished. Without id: the latest videos made here.",
+            { id: z.string().min(1).optional(), waitSeconds: z.number().int().min(0).max(MAX_WAIT_SEC).optional(), script: z.boolean().optional().describe("true: also its shots.") }, reads, async ({ id, waitSeconds: wait, script }) => ok(await videos.get(id, wait, script)));
+        tool("change_video", "Change a video", "Changes a planned or finished video; start_video then makes it again, and only what changed takes time. Another found video: {shots: [{shot: 2, another: true}]}. A shorter opening: {shots: [{shot: 1, caption: \"…\"}]}. In another language: every shot's caption translated. More shots: add.",
+            changeOwnVideoInput, { ...writes, openWorldHint: true }, async (input) => ok(await videos.change(input)));
+        tool("stop_video", "Stop a video", "Stops making a video. What is ready is kept; start_video goes on.", { id: z.string().min(1) }, { ...writes, idempotentHint: true }, async ({ id }) => ok(await videos.stop(id)));
+    }
+
+    if (cloud) {
         tool("save_to_computer", "Save cloud files here", "Downloads generated images, clips, voiceovers or uploads from the Fantasmai account to this computer, by asset id (a_…, from a finished job's results or a story). render_local_video also accepts asset ids directly.",
             { assetIds: z.array(z.string().min(1)).min(1).max(30), waitSeconds }, { ...writes, idempotentHint: true }, ({ assetIds, waitSeconds: wait }) => followed(jobs.start("download", `${assetIds.length} cloud files`, async (signal, onProgress) => {
                 const files: LocalMedia[] = [];
@@ -468,47 +589,10 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
 
         tool("render_local_story", "Make a story's video here", "Renders a cloud story on this computer instead of the server: downloads its clips, keyframes, voice lines and music, then joins them with its captions and transitions. Free. preview: true shows every shot as its still, to agree on before paying for clips. Local clips (made with code, or the user's footage) can play in shots (shotClips) and before or after the story (intro, outro: a title card, an end card) without uploading them, in a preview too. To add sound effects or graphics on top, use the finished file in render_local_video. Returns a local job.",
             {
-                storyId: z.string().min(1), preview: z.boolean().optional(),
-                shotClips: z.array(z.object({
-                    shotId: z.string().min(1), media: z.string().min(1).describe("A local video's id."),
-                    startSec: z.number().nonnegative().optional(), endSec: z.number().positive().optional(),
-                })).max(RENDER_LIMITS.clips).optional().describe("Local clips for some shots, by shot id (get_story). The shot keeps its voice line, caption and transition; it needs no keyframe."),
-                intro: storyEndInput.optional().describe("Shown before the first shot."), outro: storyEndInput.optional().describe("Shown after the last shot."), resolution: z.enum(["720p", "1080p"]).optional().describe("Default 1080p."), waitSeconds,
-            }, writes, async ({ storyId, preview, shotClips, intro, outro, resolution, waitSeconds: wait }) => {
-                const story = await cloud.story(storyId), shots = storyShots(story);
-                // A preview holds each shot's still, even where a clip is made; the clips given here play in it all the same.
-                if (preview) for (const shot of shots) Object.assign(shot, { clipAssetId: undefined, clipSec: undefined, clipTrim: undefined });
-                for (const { shotId, media, startSec, endSec } of shotClips ?? []) {
-                    const shot = shots.find((item) => item.id === shotId), item = await library.get(media);
-                    if (!shot) throw new UserError(`The story has no shot "${shotId}". Call get_story for its shots.`);
-                    if (item.kind !== "video" || !item.usable || !item.durationSec) throw new UserError(`"${item.name}" isn't a video this computer can read.`);
-                    const from = startSec ?? 0, to = Math.min(endSec ?? item.durationSec, item.durationSec);
-                    if (to - from < 0.1) throw new UserError(`"${item.name}" is ${item.durationSec} s long: choose a part inside it.`);
-                    Object.assign(shot, { clipAssetId: item.id, clipSec: item.durationSec, clipTrim: from > 0 || to < item.durationSec ? { startSec: from, endSec: to } : undefined, hidden: false });
-                }
-                const plan = storyRenderPlan(story, resolution ?? "1080p");
-                if (!plan) throw new UserError("No shot has a keyframe or clip yet. Make them with make_story_takes, or give shotClips.");
-                const own = new Map<string, LocalMedia>();
-                for (const end of [intro, outro]) if (end) own.set(end.media, await library.get(end.media));
-                const request = renderRequestSchema.parse(withStoryEnds(renderRequestSchema.parse({ ...plan.request, title: `${plan.request.title}${preview ? " preview" : ""}` }), { intro, outro }, own));
-                if (request.clips.length > RENDER_LIMITS.clips) throw new UserError(`That is ${request.clips.length} clips; the most is ${RENDER_LIMITS.clips}.`);
-                // Named after their shot, so the user can tell the downloaded files apart.
-                const names = new Map(shots.flatMap((shot, index) => [[shot.clipAssetId, "clip"], [shot.keyframeAssetId, "still"], [shot.voiceAssetId, "voice"]].flatMap(([id, what]) => id ? [[id, `${plan.request.title} - shot ${index + 1} ${what}`] as const] : [])));
-                const warnings = storyRenderWarnings(story, { clips: true });
-                const job = jobs.start("render", request.title, async (signal, onProgress) => {
-                    const ids = renderAssetIds(request), files: LocalMedia[] = [];
-                    for (const [index, id] of ids.entries()) files.push(id.startsWith("m_") ? await library.get(id) : await saveAsset(id, signal, (progress) => onProgress((0.3 * (index + progress)) / ids.length), names.get(id)));
-                    const local = new Map(ids.map((id, index) => [id, files[index]!.id]));
-                    const here: RenderRequest = {
-                        ...request, clips: request.clips.map((clip) => ({ ...clip, assetId: local.get(clip.assetId)!, ...(clip.voiceAssetId ? { voiceAssetId: local.get(clip.voiceAssetId)! } : {}) })),
-                        ...(request.music ? { music: { ...request.music, assetId: local.get(request.music.assetId)! } } : {}),
-                    };
-                    return render(here, files, { title: request.title, ai: true, used: files })(signal, (progress) => onProgress(0.3 + progress * 0.7));
-                });
-                return followed(job, wait, {
-                    shots: { clips: plan.clips, stills: plan.request.clips!.length - plan.clips, ...(plan.skipped ? { leftOutWithoutPicture: plan.skipped } : {}) },
-                    ...(warnings.length ? { warnings } : {}),
-                });
+                ...storyRenderInput, waitSeconds,
+            }, writes, async ({ waitSeconds: wait, ...input }) => {
+                const { job, details } = await renderStory(cloud, input);
+                return followed(job, wait, details);
             });
 
         tool("upload_local_file", "Send a local file to the account", "Uploads ONE local file to the user's Fantasmai account and returns its asset id, for tools that need it there: an image or audio file (up to 20 MB) as a first frame, reference or music, or an MP4 (up to 200 MB and 5 minutes) for render_video, use_story_clip, the phone app or the web app's Library. The file leaves this computer and is kept in the account's cloud storage, which costs credits past a free amount when the account's storage has a price (get_account: storage.pricing). Tell the user both before uploading, and delete it with delete_asset once it isn't needed. Not needed for render_local_video or render_local_story.",

@@ -1,4 +1,4 @@
-import type { PushData, PushDevice } from "@fantasmai/contracts";
+import type { ApiErrorCode, ProductionWait, PushData, PushDevice } from "@fantasmai/contracts";
 import type { FetchLike } from "@fantasmai/model-gateway";
 import { i18nFor } from "./i18n";
 import type { JobRow, Store } from "./store";
@@ -127,6 +127,28 @@ export class PushService {
     /** Sends a push when a Short Story's clips have all finished, opening the short so the user can make the video. */
     shortBatchFinished(input: { userId: string; batchId: string; title: string; done: number; total: number; failed: number }): Promise<void> {
         return this.batchFinished({ ...input, path: "/short-story", ready: "common:push.shortClipsReady", stopped: "common:push.shortClipsFailed" });
+    }
+
+    /** A video the server was making for an assistant needs the user, or couldn't be finished (productions.ts). */
+    productionStopped(input: { userId: string; storyId: string; productionId: string; title: string; why: ProductionWait | "failed"; errorCode?: ApiErrorCode }): Promise<void> {
+        const { store, sender, log } = this.deps;
+        if (!sender) return Promise.resolve();
+        const sending: Promise<void> = (async () => {
+            const devices = await store.pushDevices(input.userId);
+            if (!devices.length) return;
+            await this.dispatch(devices.map((device): PushMessage => {
+                const { t } = i18nFor(device.locale);
+                const failed = input.why === "failed";
+                const why = input.why === "failed" ? t(`errors:${input.errorCode ?? "INTERNAL"}`) : t(`common:push.videoWaits.${input.why}`);
+                const body = input.title ? `${input.title} · ${why}` : why;
+                return {
+                    to: device.token, title: t(failed ? "common:push.videoFailed" : "common:push.videoWaiting"), body: body.length > BODY_CHARS ? `${body.slice(0, BODY_CHARS - 1)}…` : body,
+                    data: { jobId: input.productionId, status: failed ? "failed" : "succeeded", path: `/story/${input.storyId}` }, sound: "default",
+                };
+            }), sender, { productionId: input.productionId });
+        })().catch((error) => log.error("[push] video notification failed", { productionId: input.productionId, error })).finally(() => this.sending.delete(sending));
+        this.sending.add(sending);
+        return sending;
     }
 
     private batchFinished(input: BatchPush): Promise<void> {

@@ -16,7 +16,7 @@ import { Cloud } from "../src/cloud";
 import { Handover, sequenceFiles } from "../src/code-clips";
 import { servedFile } from "../src/content-server";
 import { downloadFile } from "../src/download";
-import { categoryQueries, readCommons } from "../src/free-videos";
+import { SearchUnavailable, categoryQueries, findFreeVideos, readCommons } from "../src/free-videos";
 import { LocalJobs } from "../src/jobs";
 import { clipCutaways, clipFraming, clipHookTitle, clipRequest, makeClipsSchema, planClips, secondsShown } from "../src/make-clips";
 import { Library, safeName, type LocalMedia } from "../src/library";
@@ -28,6 +28,7 @@ import { parseSubtitles } from "../src/subtitles";
 import { localTools } from "../src/tools";
 import { readTranscript, saveTranscript } from "../src/transcripts";
 import { png, wav } from "./fixtures";
+import { z } from "zod";
 
 async function library(t: TestContext) {
     const folder = await mkdtemp(join(tmpdir(), "fantasmai-local-unit-"));
@@ -206,6 +207,24 @@ test("free videos keep the best copy a browser reads, and whom to credit", () =>
     assert.deepEqual(categoryQueries("ocean waves"), ["Videos of ocean waves", "Videos of ocean", "Videos of waves"]);
 });
 
+test("free videos are asked for one at a time, with the pauses Wikimedia wants", async (t) => {
+    let now = 0, most = 0;
+    const answers = [[429, "1"], [200], [200], [429, "60"]] as [number, string?][], at: number[] = [];
+    t.mock.method(globalThis, "fetch", async () => {
+        at.push(Date.now());
+        most = Math.max(most, ++now);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        now--;
+        const [status, wait] = answers.shift() ?? [500];
+        return new Response(JSON.stringify({ query: {} }), { status, headers: wait ? { "retry-after": wait } : {} });
+    });
+    assert.deepEqual(await Promise.all([findFreeVideos("waves", 3), findFreeVideos("boats", 3)]), [[], []]);
+    assert.deepEqual([at.length, most, at[1]! - at[0]! >= 990], [3, 1, true]);
+    await assert.rejects(findFreeVideos("hills", 3), (error) => error instanceof SearchUnavailable && /asked too often and wants a pause of 60 seconds/.test(error.message));
+    await assert.rejects(findFreeVideos("rain", 3), /asked too often/);
+    assert.equal(at.length, 4, "nothing is asked during a long pause");
+});
+
 async function connect(tools: ReturnType<typeof localTools>, cloud: Cloud | null) {
     const [mine, theirs] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "test", version: "1.0.0" });
@@ -335,6 +354,7 @@ test("with a key, the cloud's tools are passed through and its files saved here 
         const hosted = new McpServer({ name: "fantasmai", version: "1.0.0" });
         hosted.registerTool("render_video", { description: "Render." }, () => ({ content: [{ type: "text", text: "cloud render" }] }));
         hosted.registerTool("get_guide", { description: "Cloud guide." }, () => ({ content: [{ type: "text", text: "cloud guide" }] }));
+        hosted.registerTool("view_files", { description: "Shows files.", inputSchema: { ids: z.array(z.string()), frames: z.number().optional() } }, ({ ids }) => ({ content: [{ type: "text", text: `account: ${ids.join()}` }] }));
         const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
         await hosted.connect(transport);
         await transport.handleRequest(req, res);
@@ -349,6 +369,17 @@ test("with a key, the cloud's tools are passed through and its files saved here 
     assert.equal(tools.filter((tool) => tool.name === "get_guide").length, 1);
     assert.match(tools.find((tool) => tool.name === "render_video")!.description!, /^Prefer render_local_video/);
     assert.deepEqual((await client.callTool({ name: "render_video", arguments: {} })).content, [{ type: "text", text: "cloud render" }]);
+    // The account's own way to look also shows files that are here, and says so when it shows nothing.
+    await writeFile(join(lib.home, "talk.srt"), "1\n00:00:01,000 --> 00:00:02,500\nHello from a file\n");
+    const { added: [talk] } = await lib.add([join(lib.home, "talk.srt")]);
+    const look = async (ids: string[]) => { const { isError, content } = await client.callTool({ name: "view_files", arguments: { ids } }) as { isError?: boolean; content: { text: string }[] }; return [Boolean(isError), content.map(({ text }) => text).join("\n")] as const; };
+    assert.match(tools.find((tool) => tool.name === "view_files")!.description!, /^Shows files\. Here it also takes files on this computer/);
+    assert.deepEqual(await look(["a_1"]), [false, "account: a_1"]);
+    const [failed, both] = await look([talk!.id, "a_1"]);
+    assert.match(both, /^account: a_1\n.*Hello from a file/s);
+    assert.equal(failed, false);
+    assert.equal((await look(["m_gone"]))[0], true);
+    assert.match((await look(["m_1", "m_2", "m_3", "a_1", "a_2"]))[1], /At most 4/);
     for (let i = 0; i < 2; i++) {
         const { job } = (await client.callTool({ name: "save_to_computer", arguments: { assetIds: ["a_1"] } }) as unknown as { structuredContent: { job: { status: string; error?: string; result: { files: LocalMedia[] } } } }).structuredContent;
         assert.equal(job.status, "succeeded", job.error);

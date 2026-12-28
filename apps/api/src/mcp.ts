@@ -11,6 +11,7 @@ import { ApiError } from "./errors";
 import { publishedFeed } from "./feed";
 import { ADDS, DEVICE_NOTE, READS, RENDER_PRICE, STARTS, agentJob, assetId, idempotencyKey, renderOn, toolsFor, type AgentContext } from "./mcp-common";
 import { registerFileTools } from "./mcp-files";
+import { registerProductionTools } from "./mcp-productions";
 import { batchResult, registerStoryTools } from "./mcp-stories";
 import { jobsToContract } from "./serialize";
 import type { StoryBatchRow } from "./store";
@@ -25,21 +26,23 @@ import type { StoryBatchRow } from "./store";
  * most comes first and tests keep each under that. Details live in the guide (contracts agent-guide.ts).
  */
 
-const INSTRUCTIONS = `Fantasmai makes images, video clips, voiceovers, captioned short videos (TikTok, Reels, Shorts) and multi-scene stories in the user's account. Use it whenever the user wants a picture, clip, voiceover, short, ad, drama or series made, or wants to go on with something they made in Fantasmai.
+const INSTRUCTIONS = `Fantasmai makes videos (shorts for TikTok, Reels and Shorts, ads, explainers, dramas, documentaries, series), pictures, clips and voiceovers in the user's account. Use it whenever the user wants one made, or wants to go on with something they made in Fantasmai.
 
-Start with get_guide (topic "shorts", "stories" or "remake" for step-by-step recipes, "examples" for what people ask). You do the thinking and writing; the tools make the media.
+You do the thinking and writing; the tools make the media.
 
 Which way:
+- Any new video up to 5 minutes: plan_video with a script you write, then start_video with the price the user agreed to, then get_video until it is done. The server makes everything, also when the chat closes. Changes, and copies in another language: change_video, then start_video.
+- The next episode of a story: plan_video with previousStoryId (list_stories finds it).
 - One picture, clip or voiceover: generate_image, generate_video, generate_speech.
-- One short under a minute, also with one person in it: write the shots yourself (or draft_short), make them, then render_video joins them with voices, captions and music.
-- A drama, a series, several recurring characters, or a minute or longer: create_story, save_story_script, make_story_sheet + update_story_cast, make_story_takes, render_story. get_story always says what to do next.
-- Something they made before: list_files, list_stories. Ideas and trends: get_topics.
+- Files the user already has or made before, only to be joined: list_files, then render_video.
+- Working on a video part by part with the user (every picture chosen, a story over 5 minutes): create_story, save_story_script, make_story_takes, render_story. get_story says what to do next. Every video from plan_video is such a story too.
+- Ideas and trends: get_topics. Recipes and examples: get_guide.
 
 Rules:
-1. Making media spends the user's credits. If they named a budget and your plan fits it, say the price in one line and start. Otherwise ask once, with the script, the price (estimate_cost, or make_story_takes with estimateOnly) and a cheaper way, and then work through to the end; clips cost far more than stills. Don't ask for what you can choose yourself. Writing, reading, editing stories and add_music are free.
-2. Paid tools return a job at once. Call get_generation with waitSeconds ${MAX_WAIT_SEC} until status is succeeded, failed or canceled (completed, for a batch from make_story_takes); clips take minutes. A few jobs run at a time, and RATE_LIMITED means wait for one.
-3. Send a new idempotencyKey with each paid request, and the same one when you repeat it (make_story_takes needs none: it makes only what is missing).
-4. Look at pictures with view_files before animating them, and at the finished video before handing it over.
+1. Making media spends the user's credits. If they named a budget and the plan fits it, say the price in one line and start. Otherwise ask once, with the script in a few lines, the price and a cheaper version, and then work through to the end. Don't ask for what you can choose yourself. Planning with your own script, reading, editing and add_music are free.
+2. Paid tools return at once. Follow a video with get_video and a job with get_generation, waitSeconds ${MAX_WAIT_SEC}, until status is no longer queued or running; clips take minutes. RATE_LIMITED means wait for a job to finish.
+3. Send a new idempotencyKey with each paid request that takes one, and the same one when you repeat it.
+4. Look at pictures and at the finished video with view_files before handing them over, and fix what is wrong.
 5. Results carry "next" (what to do now) and errors carry "hint" (how to fix it): follow them.
 6. Give the user the finished video's url. You can't post to social networks, buy credits or delete stories here; the user does that.`;
 
@@ -78,7 +81,7 @@ const captionLooks = Object.keys(CAPTION_LOOKS) as [keyof typeof CAPTION_LOOKS, 
 export function createAgentMcpServer(context: AgentContext): McpServer {
     const { services, user, apiKeyId, sign, i18n } = context;
     const { catalog, store, jobs } = services;
-    const server = new McpServer({ name: "fantasmai", version: "1.1.0" }, { capabilities: { tools: {}, prompts: {} }, instructions: INSTRUCTIONS });
+    const server = new McpServer({ name: "fantasmai", version: "1.2.0" }, { capabilities: { tools: {}, prompts: {} }, instructions: INSTRUCTIONS });
     const tools = toolsFor(context, server);
     const { run, jobResult, start } = tools;
 
@@ -135,6 +138,8 @@ export function createAgentMcpServer(context: AgentContext): McpServer {
     });
 
     // ── Finding out ──
+
+    registerProductionTools(tools);
 
     server.registerTool("get_guide", {
         title: "How to use Fantasmai",
@@ -324,6 +329,7 @@ export function createAgentMcpServer(context: AgentContext): McpServer {
         },
         annotations: READS,
     }, ({ id, waitSeconds = 0 }, extra) => run(async () => {
+        if (id.startsWith("pv_")) throw new ApiError("VALIDATION_FAILED", { id: ["video_id"] });
         if (id.startsWith("sb_")) {
             const batch = await waitForBatch(() => store.getStoryBatch(user.id, id), waitSeconds * 1000, extra.signal);
             return batchResult(batch, batch.status === "running" ? undefined : await services.stories.get(user.id, batch.storyId));
@@ -350,6 +356,7 @@ export function createAgentMcpServer(context: AgentContext): McpServer {
         inputSchema: { id: z.string().min(1).max(100).describe("The job.id or batch.id.") },
         annotations: { ...STARTS, destructiveHint: true },
     }, ({ id }) => run(async () => {
+        if (id.startsWith("pv_")) throw new ApiError("VALIDATION_FAILED", { id: ["video_id"] });
         if (id.startsWith("sb_")) {
             const batch = await store.getStoryBatch(user.id, id);
             if (!batch) throw new ApiError("NOT_FOUND");

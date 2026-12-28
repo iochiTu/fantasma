@@ -16,7 +16,10 @@ const LEAST_FREE_BYTES = 1024 ** 3;
 const TOO_LARGE = "That file is larger than 10 GB.";
 /** Gives up when nothing arrives for this long. */
 const STALL_MS = 30_000;
-export const USER_AGENT = "FantasmaiLocal/1.0";
+/** Set by build.mjs; not there when the source runs as it is. */
+declare const __CONTACT_URL__: string | undefined;
+const contact = typeof __CONTACT_URL__ === "string" ? __CONTACT_URL__ : "";
+export const USER_AGENT = `FantasmaiLocal/1.2${contact ? ` (${contact})` : ""}`;
 
 const PAGE_REFUSED = "That link opens a web page, not a file. Use a direct link to the video, image or sound file. If the site offers a download and the user may use it, save the file with your own tools or ask the user to, then call add_local_files.";
 

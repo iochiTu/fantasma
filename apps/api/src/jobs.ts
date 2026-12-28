@@ -102,7 +102,13 @@ type JobDeps = {
     renderer: Renderer | null;
 };
 
-type JobOptions = { apiKeyId?: string; idempotencyKey?: string; storyTake?: { storyId: string; target: TakeTarget; targetId: string } };
+type JobOptions = { apiKeyId?: string; productionId?: string; idempotencyKey?: string; storyTake?: { storyId: string; target: TakeTarget; targetId: string } };
+
+/** What a refused credit hold is called to the user. */
+export const HOLD_REFUSED = {
+    insufficient_credits: "INSUFFICIENT_CREDITS", key_limit: "API_KEY_LIMIT_REACHED", video_limit: "VIDEO_LIMIT_REACHED", too_many_jobs: "RATE_LIMITED", too_many_requests: "RATE_LIMITED",
+    idempotency_conflict: "IDEMPOTENCY_KEY_REUSED",
+} as const satisfies Record<string, ApiErrorCode>;
 
 /** The model id a video's last frame (JobService.lastFrame) is recorded under. */
 export const LAST_FRAME_MODEL_ID = "last-frame";
@@ -287,11 +293,11 @@ export class JobService {
 
     private async precheck(user: UserRow, credits: number, apiKeyId?: string) {
         const check = await this.deps.store.canQueueJob(user.id, { credits, maxActiveJobs: this.deps.config.maxActiveJobsPerUser, apiKeyId });
-        if (!check.ok) throw new ApiError(check.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS" : check.reason === "key_limit" ? "API_KEY_LIMIT_REACHED" : "RATE_LIMITED");
+        if (!check.ok) throw new ApiError(HOLD_REFUSED[check.reason]);
     }
 
     /** Holds the credits and saves the job and its tasks, then wakes the runner. */
-    private async queue(user: UserRow, job: Omit<NewJob, "userId" | "deadlineAt" | "maxActiveJobs" | "apiKeyId" | "idempotencyKey" | "storyTake">, { apiKeyId, idempotencyKey, storyTake }: JobOptions, deadlineMs = DEADLINE_MS[job.kind]) {
+    private async queue(user: UserRow, job: Omit<NewJob, "userId" | "deadlineAt" | "maxActiveJobs" | "apiKeyId" | "productionId" | "idempotencyKey" | "storyTake">, { apiKeyId, productionId, idempotencyKey, storyTake }: JobOptions, deadlineMs = DEADLINE_MS[job.kind]) {
         const { store, config, now } = this.deps;
         const result = await store.createJob({
             ...job,
@@ -299,10 +305,11 @@ export class JobService {
             deadlineAt: now() + deadlineMs,
             maxActiveJobs: config.maxActiveJobsPerUser,
             apiKeyId,
+            productionId,
             idempotencyKey,
             storyTake,
         });
-        if (!result.ok) throw new ApiError(result.reason === "insufficient_credits" ? "INSUFFICIENT_CREDITS" : result.reason === "key_limit" ? "API_KEY_LIMIT_REACHED" : "RATE_LIMITED");
+        if (!result.ok) throw new ApiError(HOLD_REFUSED[result.reason]);
         if (result.existing) return { job: sameRequest(result.job, job.request), takeId: result.takeId, existing: true };
         this.deps.events.publish(user.id, result.job.id);
         this.deps.wake();

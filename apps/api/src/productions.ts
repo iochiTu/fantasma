@@ -1,0 +1,917 @@
+import { randomUUID } from "node:crypto";
+import {
+    ASK_AGAIN_ABOVE_CREDITS, BUILTIN_BGM_IDS, CAPTION_LOOKS, PRODUCTION_DEFAULTS, PRODUCTION_JOINS, PRODUCTION_KINDS, PRODUCTION_VERSIONS, RENDER_LIMITS, STORY_LIMITS, aspectRatioSchema,
+    builtinAudioTrack, chooseClips, clipsToMake, continuesFrom, cutText, finishedWarnings, lengthForVoice, naturalShotSeconds, picturesToMake, plannedLength, productionPrice, serverRenderCredits,
+    sheetsWorthMaking, shotClipCredits, shotVoiceLine, speechVoiceSchema, spokenSeconds, storyClipLengths, storyShots, storyVideoModel, synthesizeBuiltinAudio, takeIsRunning, voicesToMake,
+    type ApiErrorCode, type BuiltinAudioId, type ProductionPlan, type ProductionWait, type Shot, type StoryDraftContext, type StoryRecord,
+} from "@fantasmai/contracts";
+import { z } from "zod";
+import type { AssetService } from "./agents";
+import type { Catalog } from "./catalog";
+import type { Database } from "./db";
+import { ApiError } from "./errors";
+import type { JobService } from "./jobs";
+import { ProductionStore, type ProductionPart, type ProductionRow, type ProductionState } from "./production-store";
+import type { PushService } from "./push";
+import type { AssetRow, JobRow, Store, UserRow } from "./store";
+import type { StoryService } from "./stories";
+import { storyCharacterInput, storyLocationInput, type StoryEdits } from "./story-edits";
+
+/**
+ * One sentence, one video: a production is a story the server makes from start to finish by itself (AGENT_PLATFORM_PLAN.md, part 2).
+ * An assistant plans it, the user agrees to a price, and the job runner then moves it on, step by step, until the video is there,
+ * whether or not the chat stays open. It never spends more than its limit: each hold is checked against it (Store.productionAllows).
+ * All its state is in the database. A server works on one while it holds its lease, so two servers never make the same part twice.
+ */
+
+const id = z.string().trim().min(1).max(100);
+const text = (max: number) => z.string().trim().max(max);
+const seconds = z.number().finite().nonnegative().max(3600);
+/** How long a place's name may be (locationInputSchema). */
+const PLACE_NAME_CHARS = 60;
+
+const shotWords = {
+    description: text(1000).min(1).describe("What the picture shows: who, doing what, where, framing, light. No spoken words here."),
+    camera: text(200).optional().describe("Framing and movement, e.g. \"close-up, slow push in\"."),
+    voiceover: text(1000).optional().describe("What the narrator says over it. One short sentence."),
+    dialogue: text(1000).optional().describe("What a character says instead, as \"Name: words\". One speaker per shot."),
+    characters: z.array(id).max(STORY_LIMITS.maxCast).optional().describe("Who or which product is in the picture, by name from cast."),
+    durationSec: z.number().positive().max(30).optional().describe("Leave it out: the shot is then as long as its line. Rounded to a length the video model makes, usually at least 4: for 15 s write 4 shots."),
+    transition: z.enum(["cut", "crossfade", "continue"]).optional(),
+};
+const shotFiles = {
+    pictureAssetId: id.optional().describe("Use this image instead of making one: the user's photo, or a picture made before."),
+    videoAssetId: id.optional().describe("Play this video instead of making a picture."),
+    startSec: seconds.optional().describe("Play videoAssetId from here."),
+    endSec: seconds.optional().describe("…to here."),
+    videoOnComputer: z.boolean().optional().describe("Only the local Fantasmai app sets this: a file on the user's computer plays here."),
+    animate: z.boolean().optional().describe("true: worth an AI clip before others. false: always a still."),
+};
+
+const lookInput = z.object({
+    preset: text(40).min(1).optional().describe("e.g. \"cinematic\", \"anime\", \"3d animation\", \"documentary\"."),
+    palette: text(300).optional(), lighting: text(300).optional(), lens: text(300).optional(),
+    avoid: text(300).optional().describe("What pictures must not show."),
+    refAssetIds: z.array(id).max(STORY_LIMITS.maxRefAssets).optional().describe("Images whose look every picture follows."),
+}).strict();
+const captionsInput = z.enum(["off", "viral", "karaoke", "drama", "minimal"]);
+const musicInput = z.string().trim().min(1).max(100).describe(`Built-in music (${BUILTIN_BGM_IDS.join(", ")}), an audio asset's id, or "none".`);
+
+export const planVideoInput = {
+    brief: text(STORY_LIMITS.ideaChars).min(1).describe("What the user wants, in their words, with every fact it needs (names, prices, dates)."),
+    kind: z.enum(PRODUCTION_KINDS).optional().describe("Default \"short\". It sets the length, music, captions and how much moves, unless you say otherwise."),
+    targetSec: z.number().int().min(STORY_LIMITS.minTargetSec).max(RENDER_LIMITS.maxDurationSec).optional().describe("Length in seconds. Default: 30 short, 15 ad, 60 drama, 90 documentary."),
+    language: z.string().min(2).max(35).optional().describe("BCP-47 language of everything said, e.g. \"es\". Default: the account's."),
+    aspectRatio: aspectRatioSchema.optional().describe("Default 9:16; 16:9 for a documentary."),
+    script: z.object({
+        title: text(STORY_LIMITS.titleChars).min(1).optional(),
+        logline: text(STORY_LIMITS.loglineChars).optional(),
+        cast: z.array(storyCharacterInput).max(STORY_LIMITS.maxCast).optional().describe("People, animals or products in more than one shot. With refAssetIds (the user's photos) pictures show exactly that; without, one is drawn first so it looks the same everywhere."),
+        locations: z.array(storyLocationInput).max(STORY_LIMITS.maxLocations).optional(),
+        scenes: z.array(z.object({
+            title: text(STORY_LIMITS.titleChars).optional(), location: id.optional().describe("By name. One that isn't in locations is added."),
+            shots: z.array(z.object({ ...shotWords, ...shotFiles }).strict()).min(1).max(STORY_LIMITS.maxShotsPerScene),
+        }).strict()).min(1).max(STORY_LIMITS.maxScenes).describe("A short is one scene."),
+    }).strict().optional().describe("The script you wrote, which is free and usually better. Without it our text model writes one from the brief, for a few credits."),
+    look: lookInput.optional(),
+    voice: speechVoiceSchema.optional().describe("The narrator's voice."),
+    captions: captionsInput.optional(),
+    music: musicInput.optional(),
+    version: z.enum(PRODUCTION_VERSIONS).optional().describe("How much moves: \"pictures\" (stills that slowly zoom, cheapest), \"some_clips\" (the most important shots are AI clips) or \"all_clips\". Default: by kind."),
+    maxCredits: z.number().int().positive().max(1_000_000).optional().describe("The most the user wants to spend, if they said. The plan is made to fit."),
+    previousStoryId: id.optional().describe("Next episode: keeps that story's cast, places, look and shape."),
+    storyId: id.optional().describe("Finish this story instead of starting a new one: only what it still misses is made."),
+};
+const planSchema = z.object(planVideoInput).strict();
+export type PlanVideoInput = z.input<typeof planSchema>;
+
+export const startVideoInput = {
+    id: id.describe("The video's id, from plan_video."),
+    maxCredits: z.number().int().positive().max(1_000_000).optional().describe("Required for a new plan: the most it may spend, as agreed with the user. The server never passes it. Going on after a stop keeps the old limit; give this to allow that much more from now."),
+    version: z.enum(PRODUCTION_VERSIONS).optional().describe("Another version than the plan's, from its versions."),
+    showPicturesFirst: z.boolean().optional().describe(`Wait for the user's word once the pictures are ready, before clips are paid for. Default: only when it costs more than ${ASK_AGAIN_ABOVE_CREDITS} credits. false when the user wants no more questions.`),
+    joinOn: z.enum(PRODUCTION_JOINS).optional().describe("Who joins the video. \"auto\" (default): the user's open web app if they allowed that, else the server. \"server\": when you need a link."),
+    joiningOnComputer: z.boolean().optional().describe("Only the local Fantasmai app sends this, while it joins the video on the user's computer."),
+};
+const startSchema = z.object(startVideoInput).strict();
+
+export const changeVideoInput = {
+    id: id.describe("The video's id."),
+    shots: z.array(z.object({
+        shot: z.union([z.number().int().positive(), id]).describe("Its number in the video, from 1, or its id."),
+        ...Object.fromEntries(Object.entries(shotWords).map(([key, field]) => [key, field.optional()])) as { [K in keyof typeof shotWords]: z.ZodOptional<(typeof shotWords)[K]> },
+        ...shotFiles,
+        note: text(STORY_LIMITS.noteChars).optional().describe("Extra direction for making its picture again, e.g. \"darker, at night\"."),
+        redo: z.enum(["picture", "clip"]).optional().describe("Make it again: the picture (and its clip), or only the clip."),
+        remove: z.boolean().optional(),
+    }).strict()).max(STORY_LIMITS.maxShots).optional().describe("Only the shots that change, and in them only what changes."),
+    look: lookInput.optional().describe("A new look: every picture is made again."),
+    voice: speechVoiceSchema.optional().describe("A new narrator: every line is read again."),
+    captions: captionsInput.optional(),
+    music: musicInput.optional(),
+    title: text(STORY_LIMITS.titleChars).min(1).optional(),
+    copyInLanguage: z.string().min(2).max(35).optional().describe("Leaves this video as it is and plans a copy in another language, with the same pictures and clips: give the translated voiceover or dialogue of every shot in shots."),
+    version: z.enum(PRODUCTION_VERSIONS).optional().describe("Turn more shots into clips, or no more."),
+    maxCredits: z.number().int().positive().max(1_000_000).optional().describe("The most the user wants to spend on the change, if they said."),
+};
+const changeSchema = z.object(changeVideoInput).strict();
+
+const refuse = (field: string, issue: string) => new ApiError("VALIDATION_FAILED", { [field]: [issue] });
+
+type PlanScript = NonNullable<z.infer<typeof planSchema>["script"]>;
+type Named = { id?: string; name?: string };
+const sameName = (a: string | undefined, b: string) => a?.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The list without the ids an assistant made up for its new entries ("mug"), and what each of those is called. */
+function withoutOwnIds<T extends Named>(given: T[], known: Named[], field: string): { list: T[]; nameOf: (item: string) => string } {
+    const names = new Map<string, string>();
+    const list = given.map((entry, index) => {
+        // Without a name it was meant to be one the story has: refused as such later.
+        if (!entry.id || !entry.name || known.some((item) => item.id === entry.id)) return entry;
+        const { id: own, ...rest } = entry;
+        if (names.has(own)) throw refuse(`${field}.${index}.id`, "used_twice");
+        names.set(own, entry.name);
+        return rest as T;
+    });
+    return { list, nameOf: (item) => names.get(item) ?? item };
+}
+
+/**
+ * A new script as assistants write it: with ids of their own for people and places, and places named only in a scene. Those get
+ * their names back, and such a place is added, so a plan isn't refused for something that is clear.
+ */
+export function withOwnNames(script: PlanScript, story: Pick<StoryRecord, "cast" | "locations">): PlanScript {
+    const cast = withoutOwnIds(script.cast ?? [], story.cast, "cast"), places = withoutOwnIds(script.locations ?? [], story.locations, "locations");
+    const locations = [...places.list];
+    const isKnown = (place: string) => [...story.locations, ...locations].some((item) => item.id === place || sameName(item.name, place));
+    const placeName = (given: string): string => {
+        const place = places.nameOf(given);
+        if (isKnown(place)) return place;
+        // A long one is a description: its beginning is the name.
+        const name = cutText(place, PLACE_NAME_CHARS).trim();
+        if (!isKnown(name)) locations.push({ name, ...(name === place ? {} : { description: place }) });
+        return name;
+    };
+    const scenes = script.scenes.map((scene) => ({
+        ...scene, ...(scene.location ? { location: placeName(scene.location) } : {}),
+        shots: scene.shots.map((shot) => ({ ...shot, ...(shot.characters ? { characters: shot.characters.map(cast.nameOf) } : {}) })),
+    }));
+    return { ...script, ...(script.cast ? { cast: cast.list } : {}), ...(locations.length ? { locations } : {}), scenes };
+}
+
+/** The work is interrupted: the user has to do something first, it can't be finished, or (neither given) the user stopped it. */
+class Halt extends Error {
+    constructor(readonly waitingFor?: ProductionWait, readonly errorCode?: ApiErrorCode) {
+        super(waitingFor ?? errorCode ?? "stopped");
+    }
+}
+/** Someone else has it now: the user stopped it, or the lease ran out. */
+class Lost extends Error {}
+
+const WAITS: Partial<Record<ApiErrorCode, ProductionWait>> = { INSUFFICIENT_CREDITS: "credits", VIDEO_LIMIT_REACHED: "limit", API_KEY_LIMIT_REACHED: "key_limit" };
+const LEASE_MS = 120_000;
+/** How long the user's computer has to join a video, or to say that it is still at it, before the server does. */
+const COMPUTER_GRACE_MS = 4 * 60_000;
+/** A production that breaks this often in a row is given up. */
+const MAX_BROKEN = 10;
+const AT_ONCE = 8;
+type PartKind = "sheet" | "picture" | "voice" | "clip" | "render";
+/** Worth one more try: the fault was the provider's or ours, not the request's. */
+const RETRIED = new Set<ApiErrorCode>(["PROVIDER_FAILED", "RENDER_FAILED", "INTERNAL"]);
+
+export type ProductionDeps = {
+    database: Database; store: Store; catalog: Catalog; stories: StoryService; edits: StoryEdits; jobs: JobService; assets: AssetService;
+    push?: Pick<PushService, "productionStopped">; now: () => number; log: Pick<Console, "info" | "error">;
+};
+type Options = { locale: string; apiKeyId?: string };
+
+/** What one pass works with. */
+type Pass = { row: ProductionRow; user: UserRow; lease: string };
+
+const newState = (draftCredits = 0): ProductionState => ({ run: 0, draftCredits, parts: {}, reworded: [], warnings: [] });
+/** The shots of the video in order: "shot 2" is the second one people see. */
+export const videoShots = (story: StoryRecord) => storyShots(story).filter((shot) => !shot.hidden);
+
+/** What this plan has been charged and may cost, counted from when it was first started, its script included. */
+export function productionMoney(row: ProductionRow, used: { spent: number }): { spent: number; most?: number } {
+    // The script is a part of the first plan only.
+    const base = row.state.base ?? used.spent, script = base === 0 || !row.state.draftCounted ? row.state.draftCredits : 0;
+    return { spent: used.spent - base + script, ...(row.creditLimit === undefined || row.state.base === undefined ? {} : { most: row.creditLimit - base + script }) };
+}
+
+export class ProductionService {
+    readonly db: ProductionStore;
+
+    constructor(private readonly deps: ProductionDeps) {
+        this.db = new ProductionStore(deps.database, deps.now);
+    }
+
+    private get models() {
+        return this.deps.catalog.publicEntries();
+    }
+
+    async get(userId: string, productionId: string): Promise<ProductionRow> {
+        const row = await this.db.get(userId, productionId);
+        if (!row) throw new ApiError("NOT_FOUND");
+        return row;
+    }
+
+    // ── Planning ──
+
+    /** Writes (or has written) the script as a story, and works out what to make of it. Only a script our text model writes costs anything. */
+    async plan(user: UserRow, input: unknown, { locale, apiKeyId }: Options): Promise<ProductionRow> {
+        const request = planSchema.parse(input);
+        const { stories, edits } = this.deps;
+        const kind = request.kind ?? "short", defaults = PRODUCTION_DEFAULTS[kind];
+        const music = await this.music(user, request.music ?? (request.storyId || request.previousStoryId ? undefined : defaults.music), apiKeyId);
+        const settings = {
+            ...(request.look ? this.lookSettings(request.look) : {}), voice: request.voice, captions: request.captions, musicAssetId: music,
+        };
+        const options = { locale, apiKeyId };
+        let story: StoryRecord, draftCredits = 0;
+        let shotPlans: { shotId: string; animate?: boolean; videoOnComputer?: boolean }[] = [];
+        const started = request.storyId ? undefined : await stories.create(user, {
+            idea: request.brief, title: request.script?.title, targetSec: request.targetSec ?? defaults.targetSec, contentLocale: request.language,
+            ...(request.aspectRatio || !request.previousStoryId ? { aspect: request.aspectRatio ?? (kind === "documentary" ? "16:9" : "9:16") } : {}),
+            ...(request.previousStoryId ? { previousStoryId: request.previousStoryId } : { style: { preset: defaults.stylePreset, captionStyle: CAPTION_LOOKS[defaults.captions] } }),
+        }, options);
+        const storyId = started?.id ?? request.storyId!;
+        try {
+            const changes = { ...settings, ...(started ? {} : { targetSec: request.targetSec, contentLocale: request.language, aspectRatio: request.aspectRatio }) };
+            story = Object.values(changes).some((value) => value !== undefined) ? await edits.updateSettings(user, storyId, changes) : started ?? await stories.get(user.id, storyId);
+            if (request.script) ({ story, shotPlans } = await this.saveScript(user, story, request.script));
+            else if (!storyShots(story).length) ({ story, credits: draftCredits } = await this.draft(user, story, defaults.note, options));
+            if (!videoShots(story).length) throw refuse("script", "no_shots");
+            const ownShotIds = shotPlans.filter((shot) => shot.videoOnComputer).map((shot) => shot.shotId);
+            const base = { kind, version: request.version ?? defaults.version, sheetIds: sheetsWorthMaking(story), ownShotIds, redo: { pictures: [], clips: [] } };
+            const most = Math.max(0, (request.maxCredits ?? ASK_AGAIN_ABOVE_CREDITS) - draftCredits);
+            // Sheets are the first thing to do without when the budget is small: people then look a little different from shot to shot.
+            const bare = productionPrice(story, { ...base, clipShotIds: [] }, this.models);
+            if (base.sheetIds.length && request.maxCredits && bare && bare.total > most) base.sheetIds = [];
+            if (plannedLength(story, { ...base, clipShotIds: [] }, this.models) > RENDER_LIMITS.maxDurationSec || storyShots(story).length > RENDER_LIMITS.clips) throw refuse("script", "too_long");
+            const clipShotIds = chooseClips(story, base, this.models, {
+                most, animate: shotPlans.filter((shot) => shot.animate).map((shot) => shot.shotId), still: shotPlans.filter((shot) => shot.animate === false).map((shot) => shot.shotId),
+            });
+            return await this.db.create({
+                userId: user.id, apiKeyId, storyId, state: newState(draftCredits),
+                plan: { ...base, clipShotIds, notes: {}, askBeforeClips: false, joinOn: ownShotIds.length ? "computer" : "auto", resolution: "720p" },
+            });
+        } catch (error) {
+            // Nothing half-planned stays behind in the user's stories.
+            if (started) await stories.delete(user.id, started.id).catch(() => undefined);
+            throw error;
+        }
+    }
+
+    private lookSettings({ preset, refAssetIds, ...look }: z.infer<typeof lookInput>) {
+        return { ...look, stylePreset: preset, styleRefAssetIds: refAssetIds };
+    }
+
+    /** An audio asset for the music asked for: null for none, undefined to leave it. */
+    private async music(user: UserRow, music: string | undefined, apiKeyId?: string): Promise<string | null | undefined> {
+        if (!music) return undefined;
+        if (music === "none") return null;
+        const builtin = BUILTIN_BGM_IDS.find((sound) => sound === music);
+        return builtin ? (await builtinSound(this.deps, user, builtin, apiKeyId)).id : music;
+    }
+
+    /** The assistant's own script, with the pictures and videos it chose put in their shots. */
+    private async saveScript(user: UserRow, story: StoryRecord, input: PlanScript) {
+        const { edits } = this.deps;
+        const script = withOwnNames(input, story);
+        const lengths = edits.shotLengths();
+        const given = script.scenes.flatMap((scene) => scene.shots);
+        let saved = await edits.saveScript(user, story.id, {
+            title: script.title, logline: script.logline, cast: script.cast, locations: script.locations, mode: "replace_all",
+            scenes: script.scenes.map((scene, index) => ({
+                title: scene.title || `${index + 1}`, location: scene.location,
+                shots: scene.shots.map(({ pictureAssetId: _picture, videoAssetId: _video, startSec: _start, endSec: _end, videoOnComputer: _own, animate: _animate, ...shot }) => ({
+                    ...shot, durationSec: shot.durationSec ?? naturalShotSeconds(shotVoiceLine(shot), lengths),
+                })),
+            })),
+        });
+        const ids = storyShots(saved).map((shot) => shot.id);
+        for (const [index, shot] of given.entries()) saved = await this.useFiles(user, saved, ids[index]!, shot, `script.shots.${index}`);
+        return { story: saved, shotPlans: given.map(({ animate, videoOnComputer }, index) => ({ shotId: ids[index]!, animate, videoOnComputer })) };
+    }
+
+    private async useFiles(user: UserRow, story: StoryRecord, shotId: string, files: { pictureAssetId?: string; videoAssetId?: string; startSec?: number; endSec?: number }, field: string): Promise<StoryRecord> {
+        const { edits, stories } = this.deps;
+        try {
+            if (files.pictureAssetId) story = await edits.updateShot(user, story.id, shotId, { keyframeAssetId: files.pictureAssetId });
+            if (files.videoAssetId) story = await stories.useClip(user, story.id, shotId, { assetId: files.videoAssetId, startSec: files.startSec, endSec: files.endSec });
+        } catch (error) {
+            // Says which shot's file is wrong, in the words the assistant used.
+            if (error instanceof ApiError && error.code === "VALIDATION_FAILED") throw refuse(field, Object.values(error.fields ?? {}).flat()[0] ?? "not_found");
+            throw error;
+        }
+        return story;
+    }
+
+    /** Has our text model write the whole script from the brief: the outline, then every scene's shots at the same time. */
+    private async draft(user: UserRow, story: StoryRecord, note: string, options: Options): Promise<{ story: StoryRecord; credits: number }> {
+        const { stories, edits } = this.deps;
+        const context = (from: Pick<StoryRecord, "cast" | "locations"> & { scenes: StoryDraftContext["scenes"]; title?: string; logline?: string }) => ({
+            title: from.title ?? story.title, logline: from.logline ?? story.logline, idea: cutText(`${story.idea}\n${note}`, STORY_LIMITS.ideaChars), aspect: story.aspect, targetSec: story.targetSec,
+            contentLocale: story.contentLocale, style: story.style, scenes: from.scenes,
+            cast: from.cast.map(({ id, name, description }) => ({ id, name, description })), locations: from.locations.map(({ id, name, description }) => ({ id, name, description })),
+        });
+        const outline = await stories.draftOutlineFor(user, { story: context({ ...story, scenes: [] }) }, options);
+        const added = { refAssetIds: [], takes: [], locked: false };
+        const cast = [...story.cast, ...outline.newCast.map((item) => ({ ...item, ...added }))];
+        const locations = [...story.locations, ...outline.newLocations.map((item) => ({ ...item, ...added }))];
+        const whole = context({ title: outline.title, logline: outline.logline, cast, locations, scenes: outline.scenes.map((scene, order) => ({ ...scene, order })) });
+        let credits = outline.credits;
+        const written: { title: string; summary: string; location?: string; shots: Record<string, unknown>[] }[] = [];
+        // Three at a time, within what an account may run at once.
+        for (let index = 0; index < outline.scenes.length; index += 3) {
+            const drafts = await Promise.all(outline.scenes.slice(index, index + 3).map(async (scene) => ({ scene, draft: await stories.draftShotsFor(user, { story: whole, sceneId: scene.id, note }, options) })));
+            for (const { scene, draft } of drafts) {
+                credits += draft.credits;
+                const names = new Map(cast.map((item) => [item.id, item.name]));
+                written.push({
+                    title: scene.title, summary: scene.summary, location: locations.find((place) => place.id === scene.locationId)?.name,
+                    shots: draft.shots.map(({ id: _id, characterIds, ...shot }) => ({ ...shot, characters: characterIds.flatMap((item) => names.get(item) ?? []) })),
+                });
+            }
+        }
+        const saved = await edits.saveScript(user, story.id, {
+            title: story.title || outline.title, logline: outline.logline, mode: "replace_all", scenes: written,
+            cast: outline.newCast.map(({ name, description }) => ({ name, description })), locations: outline.newLocations.map(({ name, description }) => ({ name, description })),
+        });
+        return { story: saved, credits };
+    }
+
+    // ── Starting, changing, stopping ──
+
+    /** Starts it, or goes on where it stopped. Refused without a limit, or when even its cheapest version costs more. */
+    async start(user: UserRow, input: unknown, { apiKeyId }: Options): Promise<ProductionRow> {
+        const request = startSchema.parse(input);
+        const { store, stories } = this.deps;
+        const row = await this.get(user.id, request.id);
+        // Still at it there: the server leaves the video to it a little longer.
+        if (request.joiningOnComputer) return await this.db.keepForComputer(user.id, row.id, this.deps.now() + COMPUTER_GRACE_MS) ?? row;
+        if (row.status === "running") return row;
+        if (row.status === "done") throw refuse("id", "already_done");
+        if (!request.maxCredits && (row.creditLimit === undefined || row.state.base === undefined)) throw refuse("maxCredits", "limit_required");
+        const story = await stories.get(user.id, row.storyId);
+        const usage = await store.productionUsage(row.id);
+        const used = usage.spent + usage.held;
+        // Counted from the plan's first start, so giving the same number again allows nothing more.
+        const base = row.state.base ?? used;
+        const script = base === 0 ? row.state.draftCredits : 0;
+        const creditLimit = request.maxCredits === undefined ? row.creditLimit! : base + Math.max(0, request.maxCredits - script);
+        const left = creditLimit - used;
+
+        let plan: ProductionPlan = { ...row.plan, joinOn: request.joinOn ?? row.plan.joinOn };
+        if (request.version && request.version !== plan.version) {
+            plan = { ...plan, version: request.version };
+            plan.clipShotIds = chooseClips(story, plan, this.models, { most: left });
+        }
+        const priced = () => productionPrice(story, plan, this.models);
+        let price = priced();
+        if (price && price.total > left) {
+            // The agreed limit comes first: fewer clips.
+            plan.clipShotIds = this.fitting(story, plan, left);
+            price = priced();
+        }
+        if (!price) throw new ApiError("MODEL_UNAVAILABLE");
+        if (price.total > left) throw new ApiError("VIDEO_LIMIT_REACHED", { maxCredits: [`needs_at_least: ${used - base + script + price.total}`] });
+        if (price.total > (await store.balance(user.id)).available) throw new ApiError("INSUFFICIENT_CREDITS", { maxCredits: [`price: ${price.total}`] });
+        const key = apiKeyId ? await store.apiKeyUsage(apiKeyId, user.id) : undefined;
+        if (key?.creditLimit !== undefined && key.creditLimit !== null && key.creditsUsed + price.total > key.creditLimit) throw new ApiError("API_KEY_LIMIT_REACHED");
+
+        const approved = row.state.approved || row.waitingFor === "pictures";
+        plan.askBeforeClips = !approved && price.clips > 0 && (request.showPicturesFirst ?? (row.state.base === undefined ? price.total > ASK_AGAIN_ABOVE_CREDITS : row.plan.askBeforeClips));
+        const state: ProductionState = { ...newState(row.state.draftCredits), run: row.state.run + 1, draftCounted: true, base, ...(approved ? { approved } : {}) };
+        const running = await this.db.start(user.id, row.id, { plan, state, creditLimit, apiKeyId });
+        if (!running) return this.get(user.id, row.id);
+        await this.advance(row.id);
+        return this.get(user.id, row.id);
+    }
+
+    /** The plan's clips, the most important first, as long as they fit. */
+    private fitting(story: StoryRecord, plan: ProductionPlan, most: number): string[] {
+        const kept: string[] = [];
+        for (const shotId of plan.clipShotIds) {
+            const price = productionPrice(story, { ...plan, clipShotIds: [...kept, shotId] }, this.models);
+            if (price && price.total <= most) kept.push(shotId);
+        }
+        return kept;
+    }
+
+    /** Changes a video that isn't being made, and plans only what the changes touch. Costs nothing until it is started again. */
+    async change(user: UserRow, input: unknown, options: Options): Promise<ProductionRow> {
+        const request = changeSchema.parse(input);
+        const { stories, edits } = this.deps;
+        const given = await this.get(user.id, request.id);
+        if (given.status === "running") throw refuse("id", "still_running");
+        const row = request.copyInLanguage ? await this.copy(user, given, request.copyInLanguage, request.shots ?? [], request.title, options) : given;
+        let story = await stories.get(user.id, row.storyId);
+        const plan: ProductionPlan = { ...row.plan, version: request.version ?? row.plan.version, notes: {}, redo: { pictures: [...row.plan.redo.pictures], clips: [...row.plan.redo.clips] } };
+        const redo = { pictures: new Set(plan.redo.pictures), clips: new Set(plan.redo.clips) };
+        const animate = new Set<string>(), still = new Set<string>();
+
+        const numbered = videoShots(story);
+        const named = (shot: number | string, field: string) => {
+            const found = typeof shot === "number" ? numbered[shot - 1] : numbered.find((item) => item.id === shot);
+            if (!found) throw refuse(field, "no_such_shot");
+            return found;
+        };
+        for (const [index, { shot: name, note, redo: again, animate: moving, videoOnComputer, pictureAssetId, videoAssetId, startSec, endSec, ...words }] of (request.shots ?? []).entries()) {
+            const field = `shots.${index}`, shot = named(name, field);
+            // In a copy the pictures stay, and its words were translated when it was made.
+            const changes = request.copyInLanguage ? { remove: words.remove } : words;
+            if (Object.values(changes).some((value) => value !== undefined)) story = await edits.updateShot(user, story.id, shot.id, changes);
+            if (changes.remove) continue;
+            if (pictureAssetId || videoAssetId) {
+                story = await this.useFiles(user, story, shot.id, { pictureAssetId, videoAssetId, startSec, endSec }, field);
+                redo.pictures.delete(shot.id);
+                redo.clips.delete(shot.id);
+            }
+            if (note) plan.notes[shot.id] = note;
+            const shows = !request.copyInLanguage && !pictureAssetId && !videoAssetId && (words.description !== undefined || words.characters !== undefined || Boolean(note));
+            if (again === "picture" || (shows && again !== "clip")) redo.pictures.add(shot.id);
+            if (again || shows || (words.camera !== undefined && shot.clipAssetId)) redo.clips.add(shot.id);
+            // A clip made for a shorter line would cut the new one off.
+            const now = storyShots(story).find((item) => item.id === shot.id);
+            if (now?.clipAssetId && !videoAssetId && !now.voiceAssetId && spokenSeconds(shotVoiceLine(now)) + 0.2 > (now.clipSec ?? now.durationSec)) redo.clips.add(shot.id);
+            if (moving !== undefined) (moving ? animate : still).add(shot.id);
+            if (videoOnComputer !== undefined) plan.ownShotIds = [...plan.ownShotIds.filter((item) => item !== shot.id), ...(videoOnComputer ? [shot.id] : [])];
+        }
+        const music = await this.music(user, request.music, options.apiKeyId);
+        const settings = { ...(request.look ? this.lookSettings(request.look) : {}), voice: request.voice, captions: request.captions, musicAssetId: music, title: request.copyInLanguage ? undefined : request.title };
+        if (Object.values(settings).some((value) => value !== undefined)) story = await edits.updateSettings(user, story.id, settings);
+
+        const shots = videoShots(story);
+        const known = new Set(shots.map((shot) => shot.id));
+        if (request.look) {
+            // A new look is for everything that was drawn, people included; the user's own photos and videos stay as they are.
+            for (const shot of shots) if (shot.takes.some((take) => take.assetId === shot.keyframeAssetId)) redo.pictures.add(shot.id);
+            for (const person of story.cast) {
+                if (!person.refAssetIds.length || person.locked || !person.refAssetIds.every((item) => person.takes.some((take) => take.assetId === item))) continue;
+                story = await edits.updateCast(user, story.id, { kind: "character", id: person.id, refAssetIds: [] });
+                plan.sheetIds = [...new Set([...plan.sheetIds, person.id])];
+            }
+        }
+        const had = new Set(numbered.filter((shot) => shot.clipAssetId).map((shot) => shot.id));
+        plan.redo = {
+            pictures: shots.filter((shot) => redo.pictures.has(shot.id) && shot.keyframeAssetId).map((shot) => shot.id),
+            clips: shots.filter((shot) => shot.clipAssetId && had.has(shot.id) && (redo.clips.has(shot.id) || redo.pictures.has(shot.id))).map((shot) => shot.id),
+        };
+        plan.ownShotIds = plan.ownShotIds.filter((item) => known.has(item));
+        plan.sheetIds = plan.sheetIds.filter((item) => story.cast.some((person) => person.id === item));
+        // Shots that moved keep moving; more only when asked for.
+        const moving = [...plan.redo.clips, ...plan.redo.pictures.filter((item) => had.has(item)), ...animate];
+        const more = request.version && request.version !== "pictures" ? chooseClips(story, plan, this.models, { most: request.maxCredits ?? Infinity, animate: moving, still: [...still] }) : [];
+        const wanted = [...new Set([...moving, ...more, ...(request.version === "pictures" ? [] : plan.clipShotIds)])].filter((item) => known.has(item) && !still.has(item));
+        plan.clipShotIds = wanted;
+        if (request.maxCredits) plan.clipShotIds = this.fitting(story, plan, request.maxCredits);
+        const updated = await this.db.replan(user.id, row.id, plan, { ...newState(row.state.draftCredits), run: row.state.run, draftCounted: row.state.draftCounted });
+        if (!updated) throw refuse("id", "still_running");
+        return updated;
+    }
+
+    /** The same video in another language: a story of its own with the same pictures and clips, and the lines the assistant translated. */
+    private async copy(user: UserRow, from: ProductionRow, language: string, lines: NonNullable<z.infer<typeof changeSchema>["shots"]>, title: string | undefined, { locale, apiKeyId }: Options): Promise<ProductionRow> {
+        const { stories, edits } = this.deps;
+        const source = await stories.get(user.id, from.storyId);
+        const shots = storyShots(source);
+        const visible = videoShots(source);
+        const line = (shot: Shot) => lines.find((item) => item.shot === shot.id || (typeof item.shot === "number" && visible[item.shot - 1]?.id === shot.id));
+        const missing = visible.flatMap((shot, index) => shotVoiceLine(shot) && !(line(shot)?.voiceover ?? line(shot)?.dialogue) ? [index + 1] : []);
+        if (missing.length) throw refuse("shots", `untranslated: ${missing.join(", ")}`);
+        const started = await stories.create(user, { idea: source.idea, title: title ?? source.title, previousStoryId: source.id, targetSec: source.targetSec, contentLocale: language }, { locale });
+        try {
+            const names = new Map(source.cast.map((person) => [person.id, person.name])), places = new Map(source.locations.map((place) => [place.id, place.name]));
+            let story = await edits.saveScript(user, started.id, {
+                logline: source.logline, mode: "replace_all",
+                scenes: source.scenes.map((scene) => ({
+                    title: scene.title, summary: scene.summary, location: scene.locationId ? places.get(scene.locationId) : undefined,
+                    shots: scene.shots.map((shot) => {
+                        const words = line(shot);
+                        return {
+                            description: shot.description, camera: shot.camera, durationSec: shot.durationSec, transition: shot.transition, characters: shot.characterIds.flatMap((item) => names.get(item) ?? []),
+                            voiceover: words ? words.voiceover : shot.voiceover, dialogue: words ? words.dialogue : shot.dialogue,
+                        };
+                    }),
+                })),
+            });
+            const ids = storyShots(story).map((shot) => shot.id);
+            for (const [index, shot] of shots.entries()) {
+                const picks = { keyframeAssetId: shot.keyframeAssetId, hidden: shot.hidden || undefined };
+                if (Object.values(picks).some((value) => value !== undefined)) story = await edits.updateShot(user, story.id, ids[index]!, picks);
+                if (shot.clipAssetId) story = await edits.updateShot(user, story.id, ids[index]!, { clipAssetId: shot.clipAssetId, ...(shot.clipTrim ? { clipTrim: { startSec: shot.clipTrim.startSec, endSec: shot.clipTrim.endSec } } : {}) });
+            }
+            const moved = (list: string[]) => list.flatMap((item) => ids[shots.findIndex((shot) => shot.id === item)] ?? []);
+            return await this.db.create({
+                userId: user.id, apiKeyId, storyId: story.id, state: newState(),
+                plan: { ...from.plan, sheetIds: [], clipShotIds: [], ownShotIds: moved(from.plan.ownShotIds), redo: { pictures: [], clips: [] }, notes: {}, askBeforeClips: false },
+            });
+        } catch (error) {
+            await stories.delete(user.id, started.id).catch(() => undefined);
+            throw error;
+        }
+    }
+
+    /** Stops it: what is made stays in the story, and what is being made is canceled and not charged. */
+    async stop(user: UserRow, productionId: string): Promise<ProductionRow> {
+        const row = await this.get(user.id, productionId);
+        const stopped = await this.db.stop(user.id, row.id);
+        if (stopped) await this.cancelJobs(user, row.id);
+        return this.get(user.id, row.id);
+    }
+
+    private async cancelJobs(user: UserRow, productionId: string): Promise<void> {
+        for (const jobId of await this.db.openJobs(productionId)) {
+            // One too many canceled videos today: it finishes, and is kept.
+            await this.deps.jobs.cancel(jobId, user.id).catch(() => undefined);
+        }
+    }
+
+    /** The local app joined the video on the user's computer, where it now is. A render the server had begun meanwhile is canceled. */
+    async joinedOnComputer(user: UserRow, productionId: string, durationSec: number): Promise<ProductionRow> {
+        const row = await this.get(user.id, productionId);
+        if (row.status === "done") return row;
+        if (row.step !== "render") throw refuse("id", "not_ready_to_join");
+        const story = await this.deps.stories.get(user.id, row.storyId);
+        // Shots that played the user's own files have no picture in the account, and need none.
+        const shown = (shot: Shot): Shot => row.plan.ownShotIds.includes(shot.id) ? { ...shot, keyframeAssetId: shot.keyframeAssetId ?? shot.id } : shot;
+        const warnings = finishedWarnings({ ...story, scenes: story.scenes.map((scene) => ({ ...scene, shots: scene.shots.map(shown) })) }, durationSec);
+        const done = await this.db.joined(user.id, row.id, { ...row.state, joinedSec: durationSec, warnings: [...row.state.warnings, ...warnings] });
+        if (done) await this.cancelJobs(user, row.id);
+        return this.get(user.id, row.id);
+    }
+
+    // ── Making it ──
+
+    private advancing: Promise<void> | null = null;
+    private again = false;
+
+    /** Moves every running production on. Called by the job runner every few seconds and whenever a job finishes. */
+    advanceAll(): Promise<void> {
+        if (this.advancing) {
+            this.again = true;
+            return this.advancing;
+        }
+        this.advancing = (async () => {
+            do {
+                this.again = false;
+                const ids = await this.db.runningIds();
+                for (let index = 0; index < ids.length; index += AT_ONCE) await Promise.all(ids.slice(index, index + AT_ONCE).map((item) => this.advance(item)));
+            } while (this.again);
+        })().finally(() => { this.advancing = null; });
+        return this.advancing;
+    }
+
+    /** As far as one production gets now: until it waits for jobs, for the user, or is finished. */
+    private async advance(productionId: string): Promise<void> {
+        const lease = randomUUID();
+        const row = await this.db.claim(productionId, lease, LEASE_MS);
+        if (!row) return;
+        const { store, log } = this.deps;
+        try {
+            const user = await store.getUser(row.userId);
+            // Nothing more starts for an account that is closed, or by a key or app the user has disconnected.
+            if (!user || user.deletedAt || user.suspendedAt || (row.apiKeyId && !(await store.apiKeyUsage(row.apiKeyId, row.userId)))) {
+                await this.save({ row, user: user!, lease }, { status: "stopped" });
+                return;
+            }
+            const pass: Pass = { row, user, lease };
+            try {
+                for (;;) {
+                    const story = await store.getStory(user.id, row.storyId);
+                    if (!story) return;
+                    const moved = await this.step(pass, story);
+                    row.state.broken = undefined;
+                    await this.save(pass);
+                    if (!moved) return;
+                }
+            } catch (error) {
+                await this.interrupted(pass, error);
+            }
+        } catch (error) {
+            if (!(error instanceof Lost)) log.error("[productions] a step broke", { productionId, error });
+        } finally {
+            await this.db.release(productionId, lease).catch(() => undefined);
+        }
+    }
+
+    private async save({ row, lease }: Pass, changes: Partial<Pick<ProductionRow, "status" | "step" | "waitingFor" | "errorCode">> = {}): Promise<void> {
+        Object.assign(row, changes);
+        if (!(await this.db.save(row, lease, LEASE_MS))) throw new Lost();
+    }
+
+    /** Why it can't go on now: something the user must do, something that can't be made, or a fault of ours, which gets more tries. */
+    private async interrupted(pass: Pass, error: unknown): Promise<void> {
+        const { row, user } = pass;
+        if (error instanceof Lost) throw error;
+        const waitingFor = error instanceof Halt ? error.waitingFor : error instanceof ApiError ? WAITS[error.code] : undefined;
+        const errorCode = error instanceof Halt ? error.errorCode : error instanceof ApiError ? error.code : undefined;
+        // A story changed at the same moment is simply read again on the next pass.
+        if (errorCode === "STORY_CHANGED" || errorCode === "RATE_LIMITED") return this.save(pass);
+        if (error instanceof Halt && !waitingFor && !errorCode) return this.save(pass, { status: "stopped" });
+        if (!waitingFor && !errorCode) {
+            row.state.broken = (row.state.broken ?? 0) + 1;
+            await this.save(pass, row.state.broken >= MAX_BROKEN ? { status: "failed", errorCode: "INTERNAL" } : {});
+            this.deps.log.error("[productions] a step broke", { productionId: row.id, step: row.step, error });
+            if (row.status !== "failed") return;
+        } else await this.save(pass, waitingFor ? { status: "waiting", waitingFor } : { status: "failed", errorCode });
+        const story = await this.deps.store.getStory(user.id, row.storyId);
+        void this.deps.push?.productionStopped({ userId: user.id, storyId: row.storyId, productionId: row.id, title: story?.title || story?.idea || "", why: row.status === "waiting" ? row.waitingFor! : "failed", errorCode: row.errorCode });
+    }
+
+    private part(row: ProductionRow, kind: PartKind, target: string): ProductionPart {
+        return row.state.parts[`${kind}:${target}`] ??= { jobs: [], tries: 0 };
+    }
+
+    /** One step of the plan. True when it is finished and the next can begin at once. */
+    private async step(pass: Pass, story: StoryRecord): Promise<boolean> {
+        const { row } = pass;
+        const next = (step: ProductionRow["step"]) => { row.step = step; return true; };
+        switch (row.step) {
+            case "planned":
+            case "cast": return await this.makeSheets(pass, story) && next("pictures");
+            case "pictures": return await this.makePictures(pass, story) && next("voice");
+            case "voice": return await this.makeVoices(pass, story) && next("clips");
+            case "clips": return await this.makeClips(pass, story) && next("render");
+            case "render": return await this.join(pass, story) && next("check");
+            case "check": await this.finish(pass, story); return false;
+            default: return false;
+        }
+    }
+
+    /**
+     * Makes one part for each target, as many at once as the account may run: follows the jobs it started, tries a failed one once
+     * more, and gives up after that. True once all are made or given up.
+     */
+    private async make(pass: Pass, kind: PartKind, targets: string[], how: {
+        start: (target: string, options: { locale: string; apiKeyId?: string; productionId: string; idempotencyKey: string }) => Promise<{ jobId: string }>;
+        /** Already being made: by the user, or since before this was started again. */
+        running?: (target: string) => boolean;
+        waitFor?: (target: string) => boolean;
+        made?: (target: string, asset: AssetRow | undefined) => Promise<unknown>;
+        /** Tries a target the safety check refused in another way. False when there is none. */
+        reword?: (target: string) => Promise<boolean>;
+        /** Codes that end this part instead of the whole production. */
+        optional?: boolean;
+    }): Promise<boolean> {
+        const { row, user } = pass;
+        const { store } = this.deps;
+        const jobs = new Map<string, JobRow>((await store.jobsByIds(user.id, targets.flatMap((target) => this.part(row, kind, target).jobs.slice(-1)))).map((job) => [job.id, job]));
+        let open = false, full = false;
+        const failed = async (target: string, part: ProductionPart, code: ApiErrorCode) => {
+            const retry = RETRIED.has(code) && !part.retried;
+            if (retry) part.retried = true;
+            const again = retry || (code === "MODERATION_BLOCKED" && how.reword ? await how.reword(target) : false);
+            if (again) part.tries++;
+            else part.gaveUp = code;
+            return again;
+        };
+        for (const target of targets) {
+            const part = this.part(row, kind, target);
+            if (part.done || part.gaveUp) continue;
+            const last = jobs.get(part.jobs.at(-1) ?? "");
+            if (last && (last.status === "queued" || last.status === "running")) { open = true; continue; }
+            if (last?.status === "succeeded") {
+                await how.made?.(target, (await store.assetsForJobs([last.id]))[0]);
+                part.done = true;
+                await this.save(pass);
+                continue;
+            }
+            if (last && part.seen !== last.id) {
+                part.seen = last.id;
+                // The user stopped this one themself: it isn't made again behind their back.
+                if (last.status === "canceled") {
+                    if (kind === "render") throw new Halt();
+                    part.gaveUp = "NOT_FOUND";
+                    continue;
+                }
+                if (!(await failed(target, part, last.errorCode ?? "PROVIDER_FAILED"))) continue;
+            }
+            if (!part.jobs.length && how.running?.(target)) { open = true; continue; }
+            if (full || how.waitFor?.(target)) { open = true; continue; }
+            for (;;) {
+                const idempotencyKey = `${row.id}:${row.state.run}:${kind}:${target}:${part.tries}`;
+                try {
+                    part.jobs.push((await how.start(target, { locale: user.locale, apiKeyId: row.apiKeyId, productionId: row.id, idempotencyKey })).jobId);
+                    open = true;
+                    await this.save(pass);
+                } catch (error) {
+                    if (!(error instanceof ApiError)) throw error;
+                    if (error.code === "RATE_LIMITED") { full = open = true; break; }
+                    if (error.code === "IDEMPOTENCY_KEY_REUSED") {
+                        // Started before this server took over, from the story as it was then.
+                        const earlier = await store.jobByIdempotencyKey(user.id, idempotencyKey);
+                        if (earlier) part.jobs.push(earlier.id);
+                        open = true;
+                        break;
+                    }
+                    if (error.code === "STORY_CHANGED" || (!how.optional && WAITS[error.code]) || error.code === "ACCOUNT_SUSPENDED") throw error;
+                    if (await failed(target, part, error.code)) continue;
+                }
+                break;
+            }
+        }
+        return !open;
+    }
+
+    private warn(row: ProductionRow, warning: string): void {
+        if (!row.state.warnings.includes(warning)) row.state.warnings.push(warning);
+    }
+
+    /** One drawing of each person or product that has none, which their shots then follow. */
+    private async makeSheets(pass: Pass, story: StoryRecord): Promise<boolean> {
+        const { row, user } = pass;
+        const { stories, edits } = this.deps;
+        const people = [...story.cast.map((item) => ({ item, target: "character" as const })), ...story.locations.map((item) => ({ item, target: "location" as const }))]
+            .filter(({ item }) => row.plan.sheetIds.includes(item.id) && (!item.refAssetIds.length || this.part(row, "sheet", item.id).jobs.length));
+        const of = (target: string) => people.find(({ item }) => item.id === target)!;
+        const finished = await this.make(pass, "sheet", people.map(({ item }) => item.id), {
+            optional: true,
+            start: (target, options) => stories.generateSheet(user, story.id, { target: of(target).target, targetId: target }, options),
+            running: (target) => of(target).item.takes.some(takeIsRunning),
+            made: async (target, asset) => asset && edits.updateCast(user, story.id, { kind: of(target).target, id: target, refAssetIds: [asset.id] }),
+        });
+        for (const { item } of people) if (this.part(row, "sheet", item.id).gaveUp) this.warn(row, `${item.name} couldn't be drawn beforehand, so ${item.name} may look a little different from shot to shot.`);
+        return finished;
+    }
+
+    private async makePictures(pass: Pass, story: StoryRecord): Promise<boolean> {
+        const { row, user } = pass;
+        const { stories, edits } = this.deps;
+        const targets = picturesToMake(story, row.plan).map((shot) => shot.id);
+        const shotOf = (target: string) => storyShots(story).find((shot) => shot.id === target)!;
+        const finished = await this.make(pass, "picture", targets, {
+            start: (target, options) => stories.generateKeyframe(user, story.id, target, { note: row.plan.notes[target] }, options),
+            running: (target) => shotOf(target).takes.some(takeIsRunning),
+            made: async (target, asset) => {
+                // The newest finished take is a shot's picture by itself, unless another was picked for it.
+                if (asset && shotOf(target).keyframeAssetId) await edits.updateShot(user, story.id, target, { keyframeAssetId: asset.id });
+                row.plan.redo.pictures = row.plan.redo.pictures.filter((item) => item !== target);
+            },
+            reword: (target) => this.reword(pass, story, shotOf(target)),
+        });
+        if (!finished) return false;
+        const now = await stories.get(user.id, story.id);
+        const shots = videoShots(now);
+        const empty = shots.filter((shot) => !shot.keyframeAssetId && !shot.clipAssetId && !row.plan.ownShotIds.includes(shot.id));
+        for (const shot of empty) {
+            const at = shots.indexOf(shot);
+            // The nearest picture, the one before first: the line is still heard over something that fits.
+            const near = shots.map((other, index) => ({ picture: other.keyframeAssetId, far: Math.abs(index - at) + (index > at ? 0.5 : 0) })).filter((other) => other.picture).sort((a, b) => a.far - b.far)[0];
+            const code = this.part(row, "picture", shot.id).gaveUp;
+            if (!near) throw new Halt(undefined, code ?? "PROVIDER_FAILED");
+            await edits.updateShot(user, story.id, shot.id, { keyframeAssetId: near.picture });
+            this.warn(row, `Shot ${this.numberOf(now, shot.id)} shows its neighbour's picture, because ${code === "MODERATION_BLOCKED" ? "the safety check refused its own" : "its own couldn't be made"}.`);
+        }
+        for (const target of row.plan.redo.pictures) if (this.part(row, "picture", target).gaveUp) this.warn(row, `Shot ${this.numberOf(now, target)} keeps its old picture, because the new one couldn't be made.`);
+        row.plan.redo.pictures = [];
+        return true;
+    }
+
+    private numberOf(story: StoryRecord, shotId: string): number {
+        return videoShots(story).findIndex((shot) => shot.id === shotId) + 1;
+    }
+
+    /** Has a refused shot described again, once. */
+    private async reword(pass: Pass, story: StoryRecord, shot: Shot): Promise<boolean> {
+        const { row, user } = pass;
+        const { stories, edits } = this.deps;
+        if (row.state.reworded.includes(shot.id)) return false;
+        row.state.reworded.push(shot.id);
+        try {
+            const description = await stories.harmlessShot(user, story, shot, { locale: user.locale, apiKeyId: row.apiKeyId, productionId: row.id });
+            if (description === shot.description) return false;
+            await edits.updateShot(user, story.id, shot.id, { description });
+            delete row.plan.notes[shot.id];
+            this.warn(row, `The safety check refused shot ${this.numberOf(story, shot.id)}, so it shows something else now: "${description}"`);
+            await this.save(pass);
+            return true;
+        } catch (error) {
+            if (!(error instanceof ApiError)) throw error;
+            return false;
+        }
+    }
+
+    private async makeVoices(pass: Pass, story: StoryRecord): Promise<boolean> {
+        const { user } = pass;
+        const shots = voicesToMake(story);
+        return this.make(pass, "voice", shots.map((shot) => shot.id), {
+            start: (target, options) => this.deps.stories.generateVoiceLine(user, story.id, target, options),
+            running: (target) => shots.find((shot) => shot.id === target)!.voiceTakes.some(takeIsRunning),
+        });
+    }
+
+    private async makeClips(pass: Pass, story: StoryRecord): Promise<boolean> {
+        const { row, user } = pass;
+        const { stories, edits } = this.deps;
+        const { plan, state } = row;
+        if (!state.clipsSettled) {
+            if (plan.askBeforeClips && !state.approved && clipsToMake(story, plan).length) throw new Halt("pictures");
+            await this.settleClips(pass, story);
+            state.clipsSettled = true;
+            await this.save(pass);
+            story = await stories.get(user.id, story.id);
+        }
+        const shots = storyShots(story);
+        const chosen = new Set(plan.clipShotIds);
+        const targets = clipsToMake(story, plan).map((shot) => shot.id);
+        // In the video's order, so that a shot which goes on from the one before finds its clip.
+        const order = shots.filter((shot) => targets.includes(shot.id)).map((shot) => shot.id);
+        const shotOf = (target: string) => shots.find((shot) => shot.id === target)!;
+        const ended = (target: string) => { const part = this.part(row, "clip", target); return Boolean(part.done || part.gaveUp); };
+        const finished = await this.make(pass, "clip", order, {
+            optional: true,
+            start: (target, options) => stories.generateClip(user, story.id, target, { note: plan.notes[target] }, options),
+            running: (target) => shotOf(target).clipTakes.some(takeIsRunning),
+            waitFor: (target) => {
+                const before = continuesFrom(shots, shotOf(target));
+                return Boolean(before && chosen.has(before.id) && order.includes(before.id) && !ended(before.id));
+            },
+            made: async (target, asset) => {
+                if (asset && shotOf(target).clipAssetId) await edits.updateShot(user, story.id, target, { clipAssetId: asset.id });
+                plan.redo.clips = plan.redo.clips.filter((item) => item !== target);
+            },
+            reword: (target) => this.reword(pass, story, shotOf(target)),
+        });
+        if (!finished) return false;
+        for (const target of order) {
+            const code = this.part(row, "clip", target).gaveUp;
+            if (code) this.warn(row, `Shot ${this.numberOf(story, target)} is a slowly moving picture, because ${code === "MODERATION_BLOCKED" ? "the safety check refused its clip" : WAITS[code] ? "the credits ran out before its clip" : "its clip couldn't be made"}.`);
+        }
+        plan.redo.clips = [];
+        return true;
+    }
+
+    /**
+     * Before the first clip is paid for: the voices' real lengths are known now, so each clip gets the length its line needs, and those
+     * that no longer fit the limit, the balance or the key's cap stay pictures. What joining the video costs is always kept aside.
+     */
+    private async settleClips(pass: Pass, story: StoryRecord): Promise<void> {
+        const { row, user } = pass;
+        const { store, edits } = this.deps;
+        const { plan } = row;
+        const model = storyVideoModel(this.models);
+        const wanted = clipsToMake(story, plan);
+        if (!wanted.length) return;
+        const [{ spent, held }, { available }, key] = await Promise.all([store.productionUsage(row.id), store.balance(user.id), row.apiKeyId ? store.apiKeyUsage(row.apiKeyId, user.id) : undefined]);
+        const joining = serverRenderCredits(Math.min(RENDER_LIMITS.maxDurationSec, plannedLength(story, plan, this.models) * 1.1));
+        let left = Math.min(row.creditLimit! - spent - held, available, key?.creditLimit ? key.creditLimit - key.creditsUsed : Infinity) - joining;
+        const kept: string[] = [], short: number[] = [], long: number[] = [];
+        for (const shot of wanted) {
+            const length = model ? lengthForVoice(shot, this.models) : null;
+            const price = length === null ? null : shotClipCredits(model!, { durationSec: length });
+            if (length === null || price === null) { long.push(this.numberOf(story, shot.id)); continue; }
+            if (price > left) { short.push(this.numberOf(story, shot.id)); continue; }
+            left -= price;
+            kept.push(shot.id);
+            if (length !== shot.durationSec) await edits.updateShot(user, story.id, shot.id, { durationSec: length });
+        }
+        plan.clipShotIds = plan.clipShotIds.filter((item) => kept.includes(item));
+        const list = (numbers: number[]) => numbers.sort((a, b) => a - b).join(", ");
+        if (short.length) this.warn(row, `Shot ${list(short)}: a slowly moving picture instead of a clip, to stay within the credits.`);
+        if (long.length) this.warn(row, `Shot ${list(long)}: a slowly moving picture, because its line is longer than the longest clip (${Math.max(...storyClipLengths(this.models))} s).`);
+    }
+
+    private async join(pass: Pass, story: StoryRecord): Promise<boolean> {
+        const { row, user } = pass;
+        const { stories, now } = this.deps;
+        const { plan, state } = row;
+        if (plan.joinOn === "computer" || plan.ownShotIds.length) {
+            state.joinBy ??= now() + COMPUTER_GRACE_MS;
+            if (now() < state.joinBy) return false;
+            // The server can't play files it doesn't have.
+            if (plan.ownShotIds.length) throw new Halt("computer");
+        }
+        const place = plan.joinOn === "device" || plan.joinOn === "server" ? plan.joinOn : "auto";
+        const finished = await this.make(pass, "render", ["video"], {
+            start: async (_target, options) => {
+                try {
+                    return await stories.renderStory(user, story.id, { resolution: plan.resolution, renderOn: place, notify: true }, options);
+                } catch (error) {
+                    if (error instanceof ApiError && Object.values(error.fields ?? {}).flat().includes("no_renderer")) throw new Halt("renderer");
+                    throw error;
+                }
+            },
+        });
+        const { gaveUp } = this.part(row, "render", "video");
+        if (gaveUp) throw new Halt(undefined, gaveUp);
+        return finished;
+    }
+
+    private async finish(pass: Pass, story: StoryRecord): Promise<void> {
+        const { row } = pass;
+        const [asset] = await this.deps.store.assetsForJobs(this.part(row, "render", "video").jobs.slice(-1));
+        for (const warning of finishedWarnings(story, asset?.durationSec)) this.warn(row, warning);
+        row.step = "done";
+        row.status = "done";
+    }
+}
+
+/** One of Fantasmai's own sounds as the user's asset, saved once. */
+export async function builtinSound({ store, assets }: { store: Store; assets: AssetService }, user: UserRow, sound: BuiltinAudioId, apiKeyId?: string): Promise<AssetRow> {
+    const track = builtinAudioTrack(sound), modelId = `builtin:${sound}`;
+    return await store.builtinAsset(user.id, modelId)
+        ?? await assets.save(user.id, synthesizeBuiltinAudio(sound), { kinds: ["audio"], apiKeyId, about: { modelId, prompt: `Fantasmai ${track.kind === "bgm" ? "music" : "sound effect"}: ${sound}`, durationSec: track.durationSec } });
+}

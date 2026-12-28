@@ -2032,9 +2032,9 @@
         "render": "Vídeo final"
       },
       "phone": {
-        "button": "Do seu celular",
-        "title": "Copiar do seu celular",
-        "intro": "Histórias e arquivos feitos no app do celular ficam na sua conta. Copie os que quiser para este navegador: a cópia fica aqui, separada da do celular.",
+        "button": "Do seu celular e dos seus assistentes",
+        "title": "Copiar do seu celular e dos seus assistentes",
+        "intro": "Histórias e arquivos feitos no app do celular ou por um assistente de IA ficam na sua conta. Copie os que quiser para este navegador: a cópia fica aqui, separada da que está na sua conta.",
         "stories": "Histórias",
         "files": "Arquivos",
         "copy": "Copiar",
@@ -2048,8 +2048,8 @@
         "skipped_other": "Não foi possível copiar {{count}} arquivos.",
         "fileCopied": "Copiado para a biblioteca deste navegador.",
         "copyFailed": "Não foi possível copiar. Tente de novo.",
-        "noStories": "Ainda não há histórias feitas no seu celular.",
-        "noFiles": "A biblioteca do seu celular está vazia.",
+        "noStories": "Ainda não há histórias na sua conta.",
+        "noFiles": "Ainda não há arquivos na sua conta.",
         "more": "Mostrar mais",
         "loadFailed": "Não foi possível carregar o que há na sua conta."
       }

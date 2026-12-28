@@ -133,7 +133,17 @@
     "batchFailed": "Your story batch stopped",
     "batchSummary": "{{done}} of {{total}} finished",
     "shortClipsReady": "Your short's clips are ready",
-    "shortClipsFailed": "Your short's clips couldn't be made"
+    "shortClipsFailed": "Your short's clips couldn't be made",
+    "videoWaiting": "Your video is waiting for you",
+    "videoFailed": "Your video couldn't be finished",
+    "videoWaits": {
+      "pictures": "Its pictures are ready to look at. Tell your assistant to go on.",
+      "credits": "It needs more credits to go on.",
+      "limit": "It reached the credit limit you agreed to.",
+      "key_limit": "Your assistant's key has reached its credit limit.",
+      "computer": "Open your assistant on your computer to put it together.",
+      "renderer": "It can't be put together right now. Try again later."
+    }
   },
   "jobs": {
     "title": "Active jobs",

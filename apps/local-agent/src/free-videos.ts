@@ -31,10 +31,34 @@ export function readCommons(body: unknown): FreeVideo[] {
 
 const VIDEO_INFO = { prop: "videoinfo", viprop: "url|size|mime|extmetadata|derivatives", viextmetadatafilter: "LicenseShortName|LicenseUrl|Artist" };
 
-/** One call. Null when Wikimedia is busy or can't be reached. */
-async function ask(params: Record<string, string>): Promise<unknown> {
+/** Wikimedia didn't answer, which says nothing about whether it has such videos. */
+export class SearchUnavailable extends UserError {}
+
+/** Wikimedia says when an app asks too often, and for how long to leave it alone. We do. */
+const LONGEST_PAUSE_MS = 15_000;
+let pausedUntil = 0, last: Promise<unknown> = Promise.resolve();
+
+/** One call, after the ones before it: Wikimedia counts them per minute. Null when it is too busy to answer. */
+function ask(params: Record<string, string>): Promise<unknown> {
+    const answer = last.then(() => call(params));
+    last = answer.catch(() => undefined);
+    return answer;
+}
+
+async function call(params: Record<string, string>, again = false): Promise<unknown> {
+    const pause = pausedUntil - Date.now();
+    const askedTooOften = () => new SearchUnavailable(`Wikimedia Commons, where the free videos come from, was asked too often and wants a pause of ${Math.ceil((pausedUntil - Date.now()) / 1000)} seconds.`);
+    if (pause > LONGEST_PAUSE_MS) throw askedTooOften();
+    if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
     const response = await fetch(`${API}?${new URLSearchParams({ format: "json", formatversion: "2", ...params })}`, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
-    const body = response?.ok ? await response.json().catch(() => null) as { error?: unknown } | null : null;
+    if (!response) throw new SearchUnavailable("Wikimedia Commons, where the free videos come from, can't be reached right now. Check the internet connection or try again in a minute.");
+    if (response.status === 429) {
+        const seconds = Number(response.headers.get("retry-after"));
+        pausedUntil = Date.now() + (seconds > 0 ? seconds : 60) * 1000;
+        if (again) throw askedTooOften();
+        return call(params, true);
+    }
+    const body = response.ok ? await response.json().catch(() => null) as { error?: unknown } | null : null;
     return body && !body.error ? body : null;
 }
 
@@ -55,17 +79,18 @@ export async function findFreeVideos(query: string, limit: number): Promise<Free
         const body = await ask(search);
         if (body) return readCommons(body);
     }
-    let answered = false;
     const names = await Promise.all(categoryQueries(query).map((prefix) => ask({ action: "opensearch", namespace: "14", limit: "3", search: prefix })));
-    const categories = [...new Set(names.flatMap((body) => (body as [string, string[]] | null)?.[1] ?? []))].slice(0, 6);
+    let answered = false;
+    const categories = [...new Set(names.flatMap((body) => (body as [string, string[]] | null)?.[1] ?? []))].slice(0, 4);
     const videos: FreeVideo[] = [];
     for (const category of categories) {
+        if (videos.length >= limit) break;
         const body = await ask({ action: "query", generator: "categorymembers", gcmtitle: category, gcmtype: "file", gcmlimit: String(limit), ...VIDEO_INFO });
         if (!body) continue;
         answered = true;
         for (const video of readCommons(body)) if (!videos.some((item) => item.pageUrl === video.pageUrl)) videos.push(video);
     }
-    if (!answered) throw new UserError("Wikimedia Commons is busy or has nothing for that. Try other words or again in a minute, or find a direct link another way.");
+    if (!answered) throw new SearchUnavailable("Wikimedia Commons is busy or has nothing for that. Try other words or again in a minute, or find a direct link another way.");
     // Categories list by name, so put the sharpest first.
     return videos.sort((a, b) => Math.min(b.width ?? 0, b.height ?? 0) - Math.min(a.width ?? 0, a.height ?? 0)).slice(0, limit);
 }
