@@ -297,7 +297,7 @@ test("the guide names every local tool, and unknown input is explained", async (
     for (const topic of AGENT_GUIDE_TOPICS) for (const mode of ["hosted", "local", "both"] as const) assert.ok(agentGuide(topic, mode).length > 100);
 
     // Without a key, nothing may send the assistant to a tool it doesn't have, and clients cut long texts off.
-    const words = (text: string) => [...text.matchAll(/\b(?:get|list|make|render|update|save|draft|use|upload|add|view|generate|create|cancel|delete|estimate|transcribe|read|find|download|preview|remove)_[a-z_]+\b/g)].map((match) => match[0]);
+    const words = (text: string) => [...text.matchAll(/\b(?:get|list|make|render|update|save|draft|use|upload|add|view|generate|create|cancel|delete|estimate|transcribe|read|find|download|preview|remove|study)_[a-z_]+\b/g)].map((match) => match[0]);
     for (const topic of AGENT_GUIDE_TOPICS) for (const line of agentGuide(topic, "local").split("\n")) {
         for (const word of words(line)) assert.ok(names.includes(word) || /API key/.test(line), `the local guide's "${topic}" names ${word}`);
     }

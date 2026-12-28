@@ -11,6 +11,7 @@ exactly what you want and understand what the assistant is doing.
 | Group | Tools | What they do |
 | --- | --- | --- |
 | Whole videos | `plan_video`, `start_video`, `get_video`, `change_video`, `stop_video` | Plan a video with its script and price; make all of it, never above the price you agreed to; follow it; change one shot, the look, the voice or the language; stop it |
+| One like another video | `study_upload`, `save_format`, `list_formats`, `delete_format` | Measure how a video in your account is built; keep that as a format; find it again; delete it. `plan_video` then follows the format |
 | Finding out | `get_guide`, `get_account`, `list_models`, `estimate_cost`, `get_topics` | The guide with every recipe, your balance, the models you can use with their lengths, sizes and prices, the price of a request before it starts, and current trends and video ideas |
 | Uploads | `upload_image`, `upload_audio`, `upload_video` | Add a picture (PNG, JPEG, WebP) or music (MP3, M4A, AAC, WAV, Ogg), up to 20 MB, from a public link or the file itself; or an MP4 (up to 200 MB and 5 minutes), such as a clip made with code, from a public link |
 | Files | `list_files`, `view_files`, `add_music`, `delete_asset` | Find what you made earlier, look at pictures and stills of videos, add free music and sound effects, and delete a file the agent made |
@@ -41,6 +42,25 @@ For any new video up to 5 minutes (a short, an ad, an explainer, a drama, the ne
   <UI k="cloud.stories.phone.button" /> in the web app.
 
 The next two sections show the way by hand, for when you want to choose every picture yourself.
+
+## Make one like this [#like-this]
+
+Give the agent a video you like and say what yours is about: *Make one like this about my bakery.* It takes how the video is built, never what is in it.
+
+1. `study_upload` measures where the video cuts and how long each shot lasts, and shows the agent its opening and every shot. For videos up to
+   200 MB and 5 minutes. The server can't hear what is said, so give the agent the words or subtitles if you have them.
+   [On your computer](/docs/agents/local#like-this) the agent can study videos of any length, and hears them too.
+2. `save_format` keeps the format: how it opens, what each part is for and how long it lasts, the captions, the sound and the look. You can use it
+   again later (*use the format from last week*).
+3. `plan_video` makes a plan on your subject that follows the format, with a price. From there it goes on like any other video.
+
+Some things are refused, whoever asks:
+
+- **Sentences of the original.** Eight words in a row are enough (16 characters in Chinese and Japanese). The format holds no sentence of the video, only marks to notice a copy by.
+- **Pictures and footage from someone else's video**, as a reference or in the new video.
+- **Real people, known characters, songs and logos** from it. The agent offers an invented person or a similar mood instead.
+
+If the video is your own, say so: then its words, pictures and footage may be used again.
 
 ## How agents build a short
 

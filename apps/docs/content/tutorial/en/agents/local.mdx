@@ -16,6 +16,7 @@ The local agent is a small program your assistant starts on your computer. It us
 | Write down what is said, with times | `transcribe_media`, `read_transcript` |
 | Find laughter, applause, cheering and loud action by their sound | `find_reactions` |
 | Turn a long video into short clips with captions | `make_clips` |
+| Study a video to make one like it | `study_video`, `save_format`, `list_formats`, `delete_format` |
 | Draw clips with code, or join rendered frames | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | Add free music and sound effects, save a frame or page as a cover | `add_local_music`, `save_local_image` |
 | Make the video: trims, captions, subtitle files, voices, music, crossfades | `render_local_video`, `get_local_job`, `cancel_local_job` |
@@ -67,6 +68,19 @@ Ask for a finished video and the agent plans it, makes it and shows it to you:
 - **Without an account:** it uses your own videos and pictures, free videos from the internet, pages it writes for titles and charts, and built-in music. This costs nothing. There is no AI voice, so the words are captions, unless you give it a recording.
 - **With an API key:** your account makes AI pictures, voices and clips, and your computer joins them for free. You agree to the price first. Your own videos stay on your computer. Photos that the AI should follow are sent to your account, and the agent tells you which.
 - **Keep the assistant's app open** when a video uses your own files, because only your computer can join it. Other videos are finished on the server if you close the app.
+
+## Make one like this [#like-this]
+
+Give the agent a video file you like and say what yours is about: *Make one like viral.mp4 about my bakery.* `study_video` measures the video on your computer, however long it is. Nothing is uploaded, and it costs nothing:
+
+- where it cuts and how long shots last
+- every sentence with its time, and how fast it is spoken
+- music, laughter and applause
+- its opening and every shot as small pictures, for the agent to look at
+
+The agent then writes down how the video is built (`save_format`), without its sentences or pictures, and plans a new one on your subject. A short takes a few seconds to study, an hour of film several minutes. Of a video over 30 minutes, the agent hears all of it and looks at about 20 parts.
+
+YouTube, TikTok and Instagram don't allow downloads, so give the agent the file itself. What is refused, and what changes when the video is your own, is on [Tools and workflows](/docs/agents/tools#like-this). Without an account, the agent isn't checked for real people, characters, songs and logos; it is only told not to use them.
 
 ## Clips made with code
 

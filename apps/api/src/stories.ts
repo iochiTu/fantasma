@@ -13,6 +13,7 @@ import {
 import { chatUsage } from "@fantasmai/model-gateway";
 import type { Catalog } from "./catalog";
 import { ApiError } from "./errors";
+import type { FormatService } from "./formats";
 import type { JobService, Moderator } from "./jobs";
 import { missingShots, shotNeedsClip } from "./story-view";
 import type { PushService } from "./push";
@@ -25,7 +26,7 @@ const DRAFT_MODEL = "text-quality";
 
 export { parseScript, parseShots, sceneCountFor, scriptPrompt, shotCountFor, shotsPrompt, type ScriptDraft, type ShotsDraft };
 
-type StoryDeps = { store: Store; catalog: Catalog; text: TextService; moderator: Moderator; jobs: JobService; push?: Pick<PushService, "storyBatchFinished">; log?: Pick<Console, "info" | "error"> };
+type StoryDeps = { store: Store; catalog: Catalog; text: TextService; moderator: Moderator; jobs: JobService; push?: Pick<PushService, "storyBatchFinished">; formats?: Pick<FormatService, "refuseOthersVideo">; log?: Pick<Console, "info" | "error"> };
 type Options = { locale: string; apiKeyId?: string; idempotencyKey?: string; /** The production it is made for (productions.ts), whose limit it counts towards. */ productionId?: string };
 
 const newId = newStoryId;
@@ -512,6 +513,7 @@ export class StoryService {
     async useClip(user: UserRow, storyId: string, shotId: string, input: unknown): Promise<StoryRecord> {
         const { assetId, startSec = 0, endSec } = useStoryClipRequestSchema.parse(input);
         const [asset] = await this.deps.store.assetsByIds(user.id, [assetId]);
+        await this.deps.formats?.refuseOthersVideo(user.id, assetId);
         const clipTrim = startSec > 0 || endSec !== undefined ? { startSec, endSec: endSec ?? asset?.durationSec ?? startSec + MIN_TRIM_SEC } : null;
         return this.edit(user.id, storyId, ({ version }) => this.updateShot(user, storyId, shotId, { version, clipAssetId: assetId, clipTrim }));
     }

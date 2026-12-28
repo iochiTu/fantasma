@@ -1,3 +1,4 @@
+import type { CutsResult } from "./cuts";
 import type { FacesResult } from "./faces";
 import type { SpeechLanguage, SpeechQuality } from "./models";
 import type { TimeRange } from "./pauses";
@@ -31,13 +32,14 @@ export type SpeechEvent =
     | { type: "done"; result: SpeechResult }
     | { type: "error"; code: SpeechErrorCode; message: string };
 
-/** What the page says while it looks for faces or listens for sounds (a `FacesJob` or `SoundsJob`). */
+/** What the page says while it looks for faces or cuts, or listens for sounds (a `FacesJob`, `CutsJob` or `SoundsJob`). */
 type FindEvent<Result> =
     | Extract<SpeechEvent, { type: "download" | "prepare" | "error" }>
     | { type: "progress"; progress: number }
     | { type: "done"; result: Result };
 export type FacesEvent = FindEvent<FacesResult>;
 export type SoundsEvent = FindEvent<SoundsResult>;
+export type CutsEvent = FindEvent<CutsResult>;
 
 export class SpeechError extends Error {
     constructor(readonly code: SpeechErrorCode, message: string) {

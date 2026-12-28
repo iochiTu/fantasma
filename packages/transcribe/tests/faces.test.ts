@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MOUTH, findCuts, mayBeCut, mouthChange } from "../src/faces";
+import { findCuts, mayBeCut } from "@fantasmai/contracts";
+import { MOUTH, mouthChange } from "../src/faces";
 
 /** 25 frames a second that change by `usual`, but for the given ones. */
 const changes = (count: number, usual: number, special: Record<number, number> = {}) =>

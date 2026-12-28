@@ -16,6 +16,7 @@ O agente local é um pequeno programa que seu assistente inicia no seu computado
 | Escrever o que é dito, com os tempos | `transcribe_media`, `read_transcript` |
 | Encontrar risadas, aplausos, torcida e ação pelo som | `find_reactions` |
 | Transformar um vídeo longo em clipes curtos com legendas | `make_clips` |
+| Estudar um vídeo para fazer um parecido | `study_video`, `save_format`, `list_formats`, `delete_format` |
 | Desenhar clipes com código ou juntar quadros renderizados | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | Adicionar música e efeitos sonoros grátis, salvar um quadro ou uma página como capa | `add_local_music`, `save_local_image` |
 | Criar o vídeo: cortes, legendas, arquivos de legenda, vozes, música e transições suaves | `render_local_video`, `get_local_job`, `cancel_local_job` |
@@ -67,6 +68,19 @@ Peça um vídeo pronto e o agente planeja, cria e mostra o resultado:
 - **Sem conta:** ele usa seus próprios vídeos e imagens, vídeos gratuitos da internet, páginas que escreve para títulos e gráficos, e músicas incluídas. Não custa nada. Não há voz de IA, então as palavras vão nas legendas, a menos que você forneça uma gravação.
 - **Com uma chave de API:** sua conta cria imagens, vozes e clipes com IA, e seu computador junta tudo de graça. Antes, você aceita o preço. Seus vídeos ficam no seu computador. As fotos que a IA deve seguir são enviadas para a sua conta, e o agente diz quais.
 - **Deixe o app do assistente aberto** quando um vídeo usar seus próprios arquivos, porque só o seu computador pode juntá-lo. Os outros vídeos são concluídos no servidor se você fechar o app.
+
+## Faça um como este [#like-this]
+
+Dê ao agente um arquivo de vídeo de que você gosta e diga sobre o que é o seu: *Faça um como viral.mp4 sobre a minha padaria.* `study_video` mede o vídeo no seu computador, seja qual for a duração. Nada é enviado e não custa nada:
+
+- onde corta e quanto duram as tomadas
+- cada frase com o momento em que é dita, e a velocidade da fala
+- música, risadas e aplausos
+- o começo e todas as tomadas em imagens pequenas, para o agente ver
+
+Depois o agente descreve como o vídeo é feito (`save_format`), sem as frases nem as imagens dele, e planeja um novo sobre o seu tema. Estudar um vídeo curto leva alguns segundos; uma hora de filme, vários minutos. De um vídeo com mais de 30 minutos, o agente ouve tudo e olha cerca de 20 partes.
+
+YouTube, TikTok e Instagram não permitem downloads, então dê ao agente o próprio arquivo. O que é recusado, e o que muda quando o vídeo é seu, está em [Ferramentas e fluxos de trabalho](/docs/agents/tools#like-this). Sem conta, não há verificação de pessoas reais, personagens, músicas e logotipos; o agente só é orientado a não usá-los.
 
 ## Clipes feitos com código
 

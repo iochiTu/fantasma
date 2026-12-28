@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { retimed, toPlainText, toSrt, type SpeechResult, type TimeRange, type TranscriptSentence } from "@fantasmai/transcribe";
 import { z } from "zod";
-import type { LocalMedia } from "./library";
+import type { Library, LocalMedia } from "./library";
 import { parseSubtitles } from "./subtitles";
 
 /** A transcript is a subtitle file the user may correct, the same as plain text, and what neither can say: when each word is said, and where nobody speaks. */
@@ -18,6 +18,13 @@ export async function saveTranscript(path: string, { sentences, pauses }: Pick<S
     await writeFile(path, toSrt(sentences));
     await writeFile(beside.text, toPlainText(sentences));
     await writeFile(beside.times, JSON.stringify({ sentences, pauses }));
+}
+
+/** Saves what was heard in a file as its transcript, and notes it as a file of the library. */
+export async function keepTranscript(library: Library, item: LocalMedia, result: Pick<SpeechResult, "sentences" | "pauses">): Promise<LocalMedia | undefined> {
+    const path = await library.freePath(library.transcripts, item.name.replace(/\.[^.]+$/, ""), "srt");
+    await saveTranscript(path, result);
+    return (await library.add([path], { owned: true })).added[0];
 }
 
 /** A subtitle file's sentences, with their words' times and the pauses when it is a transcript made here. Corrections made to the file count. */

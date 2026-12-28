@@ -59,7 +59,7 @@ Read get_guide topic "local". Add the files, look at them with view_local_media,
         text: ({ video, subject, budget }) => `Use Fantasmai to make a new video from the idea of this one: ${about(video, "ask me for the video")}
 Mine is about: ${about(subject, "ask me for the subject")}${spend(budget)}
 
-Read get_guide topic "remake" and follow it. Take only the structure (hook, order, pace, look), and write your own words and pictures. Tell me in two or three lines why the original works and what mine will do with it. ${HAND_OVER}`,
+Read get_guide topic "remake" and follow it: study the video, save its format, and plan mine with that formatId. Take only the structure (hook, order, pace, look), and write your own words and pictures. Tell me in two or three lines why the original works and what mine will do with it. ${HAND_OVER}`,
     },
     {
         name: "make_ad", title: "Make an ad", needs: "cloud",

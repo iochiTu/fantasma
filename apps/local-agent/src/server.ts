@@ -14,7 +14,8 @@ Start with get_guide: it says which tool does what, with step-by-step recipes (t
 Which way:
 ${cloud ? `- Any new video up to 5 minutes (short, ad, explainer, drama, next episode): plan_video with a script you write -> start_video with the price the user agreed to -> get_video until it is done. The account makes the pictures, voices and clips, and this computer joins them, free. Changes and other languages: change_video, then start_video.
 ` : `- A new video from start to finish: plan_video with shots you write (the user's files, free videos found by a few words, pages you write) -> start_video -> get_video until it is done.
-`}- The user's files or online videos: add_local_files, or find_free_videos and download_media -> view_local_media to see them -> render_local_video.
+`}- "Make one like this video": study_video -> save_format -> plan_video with its formatId, about the user's own subject.
+- The user's files or online videos: add_local_files, or find_free_videos and download_media -> view_local_media to see them -> render_local_video.
 - Shorts out of a long video: transcribe_media -> read_transcript -> choose the moments yourself -> make_clips.
 - Titles, charts, motion graphics: write a page and use render_code_clip. Music: add_local_music. Covers: save_local_image.
 ${cloud ? `- One picture, clip or voice made by AI: generate_image, generate_video, generate_speech; then save_to_computer, and render here, not with render_video.
@@ -39,16 +40,19 @@ const PREFER_LOCAL: Record<string, string> = {
     upload_audio: "For a file on this computer use upload_local_file. ",
 };
 
+/** Not offered here: studying a video on the server knows nothing of its words, and study_video does. */
+const NOT_HERE = new Set(["study_upload"]);
+
 /** The MCP server: local tools, plus the hosted ones passed through as they are. */
 export function createLocalServer(tools: LocalTool[], cloud: Cloud | null): Server {
     const server = new Server({ name: "fantasmai-local", version: "1.2.0" }, { capabilities: { tools: {}, prompts: {} }, instructions: INSTRUCTIONS(Boolean(cloud)) });
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
     server.setRequestHandler(ListToolsRequestSchema, async () => {
         const local = tools.filter((tool) => !tool.hosted).map(({ name, title, description, input, annotations }): Tool => ({ name, title, description, annotations, inputSchema: toJsonSchemaCompat(z.object(input) as never) as Tool["inputSchema"] }));
-        const hosted = (await cloud?.listTools() ?? []).filter((tool) => byName.get(tool.name)?.hosted || !byName.has(tool.name))
+        const hosted = (await cloud?.listTools() ?? []).filter((tool) => !NOT_HERE.has(tool.name) && (byName.get(tool.name)?.hosted || !byName.has(tool.name)))
             .map((tool) => byName.get(tool.name)?.hosted?.(tool) ?? { ...tool, description: `${PREFER_LOCAL[tool.name] ?? ""}${tool.description ?? ""}` });
         // The ones that make a whole video come first: some assistants read only the beginning of a long list.
-        const whole = (tool: Tool) => /^(plan|start|get|change|stop)_video$/.test(tool.name);
+        const whole = (tool: Tool) => /^(plan|start|get|change|stop|study)_video$/.test(tool.name);
         const all = [...local, ...hosted];
         return { tools: [...all.filter(whole), ...all.filter((tool) => !whole(tool))] };
     });

@@ -85,6 +85,19 @@ const ISSUE_HINTS: Record<string, string> = {
     price: "The account has too few credits for it; the number is its price. start_video with version \"pictures\" costs the least; only the user can buy credits (Fantasmai app, account menu, Buy credits).",
     already_done: "It is finished: get_video gives the file. To change it, change_video first, then start_video.",
     still_running: "It is being made. Wait with get_video, then change it; or stop_video first (what is made is kept).",
+    no_such_format: "This account has no such format: list_formats lists them. A new one comes from studying a video, then save_format.",
+    no_such_study: "Nothing was measured under that id: study the video first (study_video in the Fantasmai app on the user's computer, or study_upload), then save_format with the studyId it gives.",
+    study_on_computer: "That study is on the user's computer: call save_format of the Fantasmai app there.",
+    study_too_long: "The server studies videos up to 5 minutes. study_video, in the Fantasmai app on the user's computer, takes any length.",
+    study_unavailable: "This server can't measure videos now. study_video in the Fantasmai app on the user's computer can.",
+    not_a_video: "It must be a video that can be read.",
+    copied_words: "These words are the original's, in the same order. Say it in new sentences about the user's subject: keep what the line does, not what it says.",
+    after_the_end: "That is after the end of the video that was studied.",
+    out_of_order: "Each part has to end later than the one before it.",
+    too_many_formats: "The account keeps 200 formats: delete some with delete_format, if the user agrees.",
+    others_video: "That video was studied as someone else's, so it can't play in the user's own. Have the shot made instead, or use their own files. If it is theirs, study it again with whose \"mine\".",
+    others_picture: "That picture comes from a video that was studied as someone else's, so our models can't work from it. Describe a new picture in words, or use the user's own photos. If the video is theirs, study it again with whose \"mine\".",
+    takes_from_original: "A new video may follow how another one is built, not who or what is in it: no real person, known character, song or logo. Invent people and places of the user's own, use Fantasmai's music, and name only their own shop or product.",
     no_shots: "There is nothing to show: give a script with at least one shot, or leave script out and it is written from the brief.",
     no_such_shot: "The video has no shot with that number or id: get_video with script true lists them.",
     untranslated: "These shots say something, so a copy in another language needs their line too: give voiceover (or dialogue) for each of them in shots.",
@@ -148,7 +161,7 @@ export type Tools = AgentContext & {
     server: McpServer;
     /** Runs a tool body; API errors come back to the agent as a code, a message in the user's language and a hint of what to do. */
     run(body: () => Promise<Record<string, unknown>>): Promise<ToolResult>;
-    runWithImages(body: () => Promise<{ result: Record<string, unknown>; images: { data: string; mimeType: string; label: string }[] }>): Promise<ToolResult>;
+    runWithImages(body: () => Promise<{ result: Record<string, unknown>; images: { data: string; mimeType: string; label: string }[]; /** There will be pictures, later. */ waiting?: boolean }>): Promise<ToolResult>;
     /** A job as agents get it, with what to do next. */
     jobResult(job: JobRow): Promise<{ job: AgentJob; next?: string }>;
     start(request: GenerationRequest, key?: string): Promise<Record<string, unknown>>;
@@ -176,10 +189,10 @@ export function toolsFor(context: AgentContext, server: McpServer): Tools {
         ...context, server, jobResult,
         run: (body) => guard(async () => ok(await body())),
         runWithImages: (body) => guard(async () => {
-            const { result, images } = await body();
+            const { result, images, waiting } = await body();
             // Only as content: a client that reads structuredContent instead would drop the pictures.
             // Nothing to see is a failure, or an assistant goes on as if it had looked.
-            return { ...(images.length ? {} : { isError: true }), content: [text(result), ...images.flatMap(({ label, ...image }): Content[] => [{ type: "text", text: label }, { type: "image", ...image }])] };
+            return { ...(images.length || waiting ? {} : { isError: true }), content: [text(result), ...images.flatMap(({ label, ...image }): Content[] => [{ type: "text", text: label }, { type: "image", ...image }])] };
         }),
         async start(request, key) {
             const { job, existing } = await services.jobs.create(user, request, { apiKeyId, idempotencyKey: key });

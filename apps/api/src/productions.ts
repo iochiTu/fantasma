@@ -1,15 +1,16 @@
 import { randomUUID } from "node:crypto";
 import {
     ASK_AGAIN_ABOVE_CREDITS, BUILTIN_BGM_IDS, CAPTION_LOOKS, PRODUCTION_DEFAULTS, PRODUCTION_JOINS, PRODUCTION_KINDS, PRODUCTION_VERSIONS, RENDER_LIMITS, STORY_LIMITS, aspectRatioSchema,
-    builtinAudioTrack, chooseClips, clipsToMake, continuesFrom, cutText, finishedWarnings, lengthForVoice, naturalShotSeconds, picturesToMake, plannedLength, productionPrice, serverRenderCredits,
+    builtinAudioTrack, chooseClips, clipsToMake, continuesFrom, cutText, finishedWarnings, formatLength, formatNote, lengthForVoice, naturalShotSeconds, picturesToMake, planFormatInput, plannedLength, productionPrice, serverRenderCredits,
     sheetsWorthMaking, shotClipCredits, shotVoiceLine, speechVoiceSchema, spokenSeconds, storyClipLengths, storyShots, storyVideoModel, synthesizeBuiltinAudio, takeIsRunning, voicesToMake,
-    type ApiErrorCode, type BuiltinAudioId, type ProductionPlan, type ProductionWait, type Shot, type StoryDraftContext, type StoryRecord,
+    type ApiErrorCode, type BuiltinAudioId, type ProductionPlan, type ProductionWait, type Shot, type StoryDraftContext, type StoryRecord, type VideoFormat,
 } from "@fantasmai/contracts";
 import { z } from "zod";
 import type { AssetService } from "./agents";
 import type { Catalog } from "./catalog";
 import type { Database } from "./db";
 import { ApiError } from "./errors";
+import type { FormatService } from "./formats";
 import type { JobService } from "./jobs";
 import { ProductionStore, type ProductionPart, type ProductionRow, type ProductionState } from "./production-store";
 import type { PushService } from "./push";
@@ -80,6 +81,7 @@ export const planVideoInput = {
     version: z.enum(PRODUCTION_VERSIONS).optional().describe("How much moves: \"pictures\" (stills that slowly zoom, cheapest), \"some_clips\" (the most important shots are AI clips) or \"all_clips\". Default: by kind."),
     maxCredits: z.number().int().positive().max(1_000_000).optional().describe("The most the user wants to spend, if they said. The plan is made to fit."),
     previousStoryId: id.optional().describe("Next episode: keeps that story's cast, places, look and shape."),
+    formatId: planFormatInput,
     storyId: id.optional().describe("Finish this story instead of starting a new one: only what it still misses is made."),
 };
 const planSchema = z.object(planVideoInput).strict();
@@ -180,7 +182,7 @@ type PartKind = "sheet" | "picture" | "voice" | "clip" | "render";
 const RETRIED = new Set<ApiErrorCode>(["PROVIDER_FAILED", "RENDER_FAILED", "INTERNAL"]);
 
 export type ProductionDeps = {
-    database: Database; store: Store; catalog: Catalog; stories: StoryService; edits: StoryEdits; jobs: JobService; assets: AssetService;
+    database: Database; store: Store; catalog: Catalog; stories: StoryService; edits: StoryEdits; jobs: JobService; assets: AssetService; formats: FormatService;
     push?: Pick<PushService, "productionStopped">; now: () => number; log: Pick<Console, "info" | "error">;
 };
 type Options = { locale: string; apiKeyId?: string };
@@ -197,6 +199,35 @@ export function productionMoney(row: ProductionRow, used: { spent: number }): { 
     // The script is a part of the first plan only.
     const base = row.state.base ?? used.spent, script = base === 0 || !row.state.draftCounted ? row.state.draftCredits : 0;
     return { spent: used.spent - base + script, ...(row.creditLimit === undefined || row.state.base === undefined ? {} : { most: row.creditLimit - base + script }) };
+}
+
+/** What shots show, then what is said in them, one line after the other: a sentence spread over several shots is still one. */
+const shotTexts = (shots: { description?: string; voiceover?: string | null; dialogue?: string | null }[], field: string) => [
+    ...shots.map(({ description }, index) => ({ field: `${field}.${index}`, text: description ?? "" })),
+    ...shots.map(({ voiceover, dialogue }, index) => ({ field: `${field}.${index}`, text: [voiceover, dialogue].filter(Boolean).join("\n") })),
+];
+/** Everything a plan says, by the field it is in. */
+const scriptTexts = ({ brief, script }: z.infer<typeof planSchema>) => [
+    { field: "brief", text: brief },
+    { field: "script.title", text: [script?.title, script?.logline].filter(Boolean).join("\n") },
+    ...(script?.cast ?? []).map(({ name, description }, index) => ({ field: `script.cast.${index}`, text: [name, description].filter(Boolean).join("\n") })),
+    ...shotTexts(script?.scenes.flatMap((scene) => scene.shots) ?? [], "script.shots"),
+];
+
+/** The same of a story as it is now, however it was written: other tools change it too. Its shots are numbered as in change_video, from 1. */
+const storyTexts = (story: StoryRecord) => [
+    { field: "title", text: [story.title, story.logline].filter(Boolean).join("\n") },
+    ...story.cast.map(({ name, description }) => ({ field: "cast", text: [name, description].filter(Boolean).join("\n") })),
+    ...shotTexts(videoShots(story), "shot").map(({ field, text }) => ({ field: field.replace(/\d+$/, (index) => String(Number(index) + 1)), text })),
+];
+
+/** What a format says about a whole video. What the assistant gives counts more. */
+function likeFormat(format: VideoFormat) {
+    const targetSec = formatLength(format);
+    return {
+        aspectRatio: format.aspectRatio, ...(targetSec ? { targetSec: Math.max(STORY_LIMITS.minTargetSec, targetSec) } : {}),
+        ...(format.captions ? { captions: format.captions.look } : {}), ...(format.sound?.music ? { music: format.sound.music } : {}),
+    };
 }
 
 export class ProductionService {
@@ -220,8 +251,11 @@ export class ProductionService {
 
     /** Writes (or has written) the script as a story, and works out what to make of it. Only a script our text model writes costs anything. */
     async plan(user: UserRow, input: unknown, { locale, apiKeyId }: Options): Promise<ProductionRow> {
-        const request = planSchema.parse(input);
-        const { stories, edits } = this.deps;
+        const given = planSchema.parse(input);
+        const { stories, edits, formats } = this.deps;
+        const like = given.formatId ? await formats.get(user.id, given.formatId, "formatId") : undefined;
+        if (like) await formats.refuseCopies(user, like, scriptTexts(given), apiKeyId);
+        const request = like ? { ...likeFormat(like.format), ...given } : given;
         const kind = request.kind ?? "short", defaults = PRODUCTION_DEFAULTS[kind];
         const music = await this.music(user, request.music ?? (request.storyId || request.previousStoryId ? undefined : defaults.music), apiKeyId);
         const settings = {
@@ -240,8 +274,9 @@ export class ProductionService {
             const changes = { ...settings, ...(started ? {} : { targetSec: request.targetSec, contentLocale: request.language, aspectRatio: request.aspectRatio }) };
             story = Object.values(changes).some((value) => value !== undefined) ? await edits.updateSettings(user, storyId, changes) : started ?? await stories.get(user.id, storyId);
             if (request.script) ({ story, shotPlans } = await this.saveScript(user, story, request.script));
-            else if (!storyShots(story).length) ({ story, credits: draftCredits } = await this.draft(user, story, defaults.note, options));
+            else if (!storyShots(story).length) ({ story, credits: draftCredits } = await this.draft(user, story, like ? formatNote(like.format, story.targetSec, Math.min(...storyClipLengths(this.models))) : defaults.note, options));
             if (!videoShots(story).length) throw refuse("script", "no_shots");
+            if (like && request.storyId) await formats.refuseCopies(user, like, storyTexts(story), apiKeyId);
             const ownShotIds = shotPlans.filter((shot) => shot.videoOnComputer).map((shot) => shot.shotId);
             const base = { kind, version: request.version ?? defaults.version, sheetIds: sheetsWorthMaking(story), ownShotIds, redo: { pictures: [], clips: [] } };
             const most = Math.max(0, (request.maxCredits ?? ASK_AGAIN_ABOVE_CREDITS) - draftCredits);
@@ -254,7 +289,7 @@ export class ProductionService {
             });
             return await this.db.create({
                 userId: user.id, apiKeyId, storyId, state: newState(draftCredits),
-                plan: { ...base, clipShotIds, notes: {}, askBeforeClips: false, joinOn: ownShotIds.length ? "computer" : "auto", resolution: "720p" },
+                plan: { ...base, clipShotIds, ...(like ? { formatId: like.id } : {}), notes: {}, askBeforeClips: false, joinOn: ownShotIds.length ? "computer" : "auto", resolution: "720p" },
             });
         } catch (error) {
             // Nothing half-planned stays behind in the user's stories.
@@ -381,6 +416,10 @@ export class ProductionService {
         const key = apiKeyId ? await store.apiKeyUsage(apiKeyId, user.id) : undefined;
         if (key?.creditLimit !== undefined && key.creditLimit !== null && key.creditsUsed + price.total > key.creditLimit) throw new ApiError("API_KEY_LIMIT_REACHED");
 
+        // The last look before anything is paid for: the story may have been changed since it was planned.
+        const like = plan.formatId ? await this.deps.formats.find(user.id, plan.formatId) : undefined;
+        if (like) await this.deps.formats.refuseCopies(user, like, storyTexts(story), apiKeyId);
+
         const approved = row.state.approved || row.waitingFor === "pictures";
         plan.askBeforeClips = !approved && price.clips > 0 && (request.showPicturesFirst ?? (row.state.base === undefined ? price.total > ASK_AGAIN_ABOVE_CREDITS : row.plan.askBeforeClips));
         const state: ProductionState = { ...newState(row.state.draftCredits), run: row.state.run + 1, draftCounted: true, base, ...(approved ? { approved } : {}) };
@@ -406,6 +445,9 @@ export class ProductionService {
         const { stories, edits } = this.deps;
         const given = await this.get(user.id, request.id);
         if (given.status === "running") throw refuse("id", "still_running");
+        const like = given.plan.formatId ? await this.deps.formats.find(user.id, given.plan.formatId) : undefined;
+        const written = shotTexts(request.shots ?? [], "shots");
+        if (like && (request.title || written.some(({ text }) => text))) await this.deps.formats.refuseCopies(user, like, [{ field: "title", text: request.title ?? "" }, ...written], options.apiKeyId);
         const row = request.copyInLanguage ? await this.copy(user, given, request.copyInLanguage, request.shots ?? [], request.title, options) : given;
         let story = await stories.get(user.id, row.storyId);
         const plan: ProductionPlan = { ...row.plan, version: request.version ?? row.plan.version, notes: {}, redo: { pictures: [...row.plan.redo.pictures], clips: [...row.plan.redo.clips] } };

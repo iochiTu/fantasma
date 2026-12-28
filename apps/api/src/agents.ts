@@ -5,6 +5,7 @@ import type { BlobStore } from "./blobs";
 import type { BlobCleanup } from "./cleanup";
 import { ApiError } from "./errors";
 import type { JobEvents } from "./events";
+import type { FormatService } from "./formats";
 import { decodeDataUri, imageDimensions, savePreview, sniffAudio, sniffImage } from "./media";
 import type { RemoteFetcher } from "./remote";
 import type { Renderer } from "./render";
@@ -83,7 +84,7 @@ export function apiKeyMayUse(method: string, path: string): boolean {
 /** Largest upload: reference images and first/last frames (PNG, JPEG or WebP), or music for renders. */
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
-type AssetDeps = { moderator?: import("./jobs").Moderator; store: Store; blobs: BlobStore; cleanup: Pick<BlobCleanup, "removeNow">; fetchRemote: RemoteFetcher; renderer?: Renderer | null; storage: Pick<StorageBilling, "checkRoom">; config: Pick<ApiConfig, "temporaryFileTtlMs">; now?: () => number; log?: Pick<Console, "info" | "error"> };
+type AssetDeps = { moderator?: import("./jobs").Moderator; store: Store; blobs: BlobStore; cleanup: Pick<BlobCleanup, "removeNow">; fetchRemote: RemoteFetcher; renderer?: Renderer | null; storage: Pick<StorageBilling, "checkRoom">; formats?: Pick<FormatService, "refuseOthersPicture">; config: Pick<ApiConfig, "temporaryFileTtlMs">; now?: () => number; log?: Pick<Console, "info" | "error"> };
 type UploadKind = "image" | "audio";
 
 /** Saves files a user (or their agent) sends: images for references or video frames, audio for music beds. */
@@ -106,6 +107,8 @@ export class AssetService {
         await this.deps.storage.checkRoom(userId, bytes.length, { keep });
         const id = `a_${randomUUID()}`;
         const storageKey = `${userId}/${id}.${type.extension}`;
+        // What an assistant adds is there for our models to work from.
+        if (image && apiKeyId) await this.deps.formats?.refuseOthersPicture(userId, bytes, type.contentType, field);
         if (image) await this.deps.moderator?.checkMedia?.(userId, bytes, type.contentType, apiKeyId);
         await this.deps.blobs.put(storageKey, bytes, type.contentType);
         const signal = AbortSignal.timeout(15_000);

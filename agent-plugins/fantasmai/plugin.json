@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "fantasmai",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Make shorts, dramas, ads, clips from long videos and edits of your own footage with Fantasmai, from one sentence.",
   "author": {
     "name": "Fantasmai"

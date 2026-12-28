@@ -4,6 +4,7 @@ export * from "./sounds";
 export * from "./transcript";
 export * from "./clips";
 export * from "./cutaways";
+export * from "./cuts";
 export * from "./faces";
 export * from "./framing";
 export * from "./pauses";

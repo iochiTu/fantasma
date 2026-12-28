@@ -7,6 +7,7 @@ Names and first lines only. The tools' own descriptions say what each input mean
 
 `save_to_computer`, `render_local_story` and `upload_local_file` are there only with an API key.
 
+- `study_video`: For "make one like this", "use this as a reference", "same style, my product": measures what makes a video work, however long it is.
 - `get_guide`: Read this first.
 - `add_local_files`: Lets you use videos, images, audio or subtitle files that are on this computer: give full paths, or a folder to add its media files.
 - `find_free_videos`: Searches Wikimedia Commons for videos that are openly licensed or in the public domain, with a direct link, licence and author for each.
@@ -37,6 +38,10 @@ Names and first lines only. The tools' own descriptions say what each input mean
 - `get_video`: How far a video is, what it cost, warnings, and the finished file with its link.
 - `change_video`: Changes a planned, stopped or finished video and says what that costs; start_video then makes only what changed.
 - `stop_video`: Stops making a video.
+- `study_upload`: For "make one like this", "use this as a reference", "same style, my product": measures a video in the account: where it cuts, how long shots last, and its opening and every shot as small pictures for you to look at.
+- `save_format`: Keeps how a studied video is built, to make others like it: its hook, what each part is for and until when, captions, sound and look, in your own general words.
+- `list_formats`: The formats saved with save_format, newest first.
+- `delete_format`: Deletes a saved format for good, with what was measured of the video it came from.
 - `get_account`: The account's credit balance, the cloud storage it uses and what that costs, and the credit cap of this key or connected app.
 - `list_models`: The image, video and speech models this account can use now, with what each can do, its lengths, resolutions, shapes and prices in credits.
 - `estimate_cost`: The credits a request would cost, and whether its model takes it, without starting anything: kind "video" or "image", "audio", or "render".

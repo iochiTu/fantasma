@@ -163,6 +163,41 @@ test("a video's frame and a page's moment are saved as pictures", async () => {
     assert.match(JSON.stringify((await client.callTool({ name: "save_local_image", arguments: { media: clip!.id, html: PAGE } })).content), /Give either media/);
 });
 
+test("someone else's video is studied, its format saved, and a new video follows it without its words or pictures", async () => {
+    const start = async (name: string, args: Record<string, unknown>) => client.callTool({ name, arguments: args }, undefined, { timeout: 120_000 }) as Promise<{ isError?: boolean; content: { type: string; text?: string }[] }>;
+    // Four pictures that change at 1.5, 3 and 4.2 s, with a title that moves all the time.
+    const scenes = `<!doctype html><body style="margin:0"><canvas id="c"></canvas><script>
+        const c = document.getElementById("c"), x = c.getContext("2d"), w = c.width = innerWidth, h = c.height = innerHeight;
+        const draw = (ms) => { const t = ms / 1000, n = t < 1.5 ? 0 : t < 3 ? 1 : t < 4.2 ? 2 : 3;
+            x.fillStyle = ["#223b70", "#e8d9b0", "#7a1f2b", "#1d6b4f"][n]; x.fillRect(0, 0, w, h);
+            x.fillStyle = ["#f2b84b", "#30303a", "#f0e6e0", "#101010"][n];
+            for (let i = 0; i <= n + 1; i++) x.fillRect(w * (0.1 + 0.2 * ((i * (n + 2)) % 4)), h * (0.1 + 0.18 * i), w * 0.25, h * 0.12);
+            x.fillText("moving", 20 + t * 30, h - 40); requestAnimationFrame(draw); };
+        draw(0);</script>`;
+    const { file: film } = await finish((await call<{ job: Job }>("render_code_clip", { html: scenes, durationSec: 6, resolution: "720p", name: "Their video" })).structuredContent!.job);
+    let seen = await start("study_video", { media: film!.id });
+    for (let i = 0; i < 4 && !seen.content.some((part) => part.type === "image"); i++) { assert.ok(!seen.isError, seen.content[0]!.text); seen = await start("study_video", { media: film!.id, waitSeconds: 25 }); }
+    const facts = JSON.parse(seen.content[0]!.text!) as { studyId: string; cuts: number[]; whose: string; shots: { count: number }; opening: { first3Sec: string }; note: string };
+    assert.equal(facts.cuts.length, 3, JSON.stringify(facts.cuts));
+    facts.cuts.forEach((cut, index) => assert.ok(Math.abs(cut - [1.5, 3, 4.2][index]!) <= 0.1, `${cut}`));
+    assert.deepEqual([facts.whose, facts.shots.count, facts.opening.first3Sec], ["someone_else", 4, "Nothing is said."]);
+    assert.equal(seen.content.filter((part) => part.type === "image").length, 2, "its opening, and every shot");
+    const closer = await start("study_video", { media: film!.id, fromSec: 4, toSec: 6 });
+    assert.equal(closer.content.filter((part) => part.type === "image").length, 1);
+
+    const saved = (await call<{ format: { id: string }; outline: { parts: { shots: number }[] } }>("save_format", {
+        studyId: facts.studyId, name: "Four quick pictures", hook: { type: "action", shows: "one bold picture" }, parts: [{ role: "shows three things quickly", untilSec: 4.2 }, { role: "rests on the last", untilSec: 6 }],
+    })).structuredContent!;
+    const refused = async (name: string, args: Record<string, unknown>, why: RegExp) => { const { isError, content } = await start(name, args); assert.ok(isError, name); assert.match(content[0]!.text!, why); };
+    await refused("save_local_image", { media: film!.id, atSec: 2 }, /studied as someone else's/);
+    await refused("plan_video", { title: "Mine", formatId: saved.format.id, shots: [{ media: film!.id, caption: "Look" }] }, /someone else's video/);
+    const plan = (await call<{ video: { id: string } }>("plan_video", { title: "Mine", formatId: saved.format.id, shots: [{ html: "<h1>One</h1>", caption: "Our first loaf" }, { html: "<h1>Two</h1>", caption: "Our last" }] })).structuredContent!;
+    assert.ok(plan.video.id);
+    // The user says it is theirs: nothing is measured again, and its pictures may be used.
+    assert.equal(JSON.parse((await start("study_video", { media: film!.id, whose: "mine" })).content[0]!.text!).whose, "mine");
+    assert.ok(!(await start("save_local_image", { media: film!.id, atSec: 2 })).isError);
+});
+
 test("a cloud story plays local clips in its shots, with nothing uploaded", async () => {
     const [clip] = (await call<{ files: Media[] }>("list_local_media", { kind: "video" })).structuredContent!.files.filter((file) => file.path.endsWith("Bars.mp4"));
     const requests: string[] = [];

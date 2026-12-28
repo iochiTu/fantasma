@@ -3,19 +3,26 @@
 On the user's computer. The video is someone else's: only its structure is taken.
 
 ```json add_local_files
-{ "paths": ["/Users/me/Videos/locksmith.mp4", "/Users/me/Videos/locksmith.srt"] }
+{ "paths": ["/Users/me/Videos/locksmith.mp4"] }
 ```
-```json view_local_media
-{ "media": "m_ref", "count": 12 }
-```
-```json view_local_media
-{ "media": "m_ref", "startSec": 0, "endSec": 3, "count": 4 }
-```
-```json read_transcript
-{ "transcript": "m_srt" }
+```json study_video
+{ "media": "m_ref", "whose": "someone_else", "waitSeconds": 50 }
 ```
 
-**What you found:** he holds up a broken lock and says what it cost somebody. Three locks, each worse than the one before, each with the mistake behind it, 5 seconds each. Then his own front door, which has the cheapest lock of all, and why. 25 seconds, seven shots, one object per shot, no music until the last one.
+It answers with 25 s, 7 shots of 3.6 s, 2.6 words a second, every line, and two pictures: the opening, and all seven shots.
+
+**What you see in it:** he holds up a broken lock and says what it cost somebody. Three locks, each worse than the one before, each with the mistake behind it. Then his own front door, which has the cheapest lock of all, and why. No music until the last one.
+
+```json save_format
+{ "studyId": "st_9f21", "name": "Three times worse, then me",
+  "hook": { "type": "problem", "shows": "a broken object held up to the camera, and what it cost somebody", "untilSec": 2.5 },
+  "parts": [
+    { "role": "the first object and its price", "untilSec": 3.8, "shows": "one object, close, dark background" },
+    { "role": "two more, each worse, each with the mistake behind it", "untilSec": 15 },
+    { "role": "the turn: the expert has the same problem at home", "untilSec": 21, "shows": "slower, a wider picture" },
+    { "role": "why nothing is done about it, with a smile", "untilSec": 25 } ],
+  "captions": { "look": "viral" }, "sound": { "voice": "one calm voice", "music": "storytime" }, "look": "one object per shot, hands but no faces, warm light on a dark background" }
+```
 
 **The one question** (no budget was named):
 
@@ -34,7 +41,7 @@ On the user's computer. The video is someone else's: only its structure is taken
 | end | I just never have time for my own bike. |
 
 ```json plan_video
-{ "brief": "Three bikes with the mistake that ruined each, then the mechanic's own. For my bike workshop. No moving AI clips.", "kind": "short", "targetSec": 25, "version": "pictures", "music": "storytime",
+{ "brief": "Three bikes with the mistake that ruined each, then the mechanic's own. For my bike workshop. No moving AI clips.", "formatId": "vf_7", "version": "pictures",
   "script": { "title": "My own bike squeaks", "scenes": [ { "shots": [
     { "description": "Rusty broken bicycle chain held up by two oily hands in a small workshop, warm lamp light, dark background, documentary photography", "voiceover": "This chain cost its owner a tooth." },
     { "description": "The same chain on a workbench beside an unopened bottle of oil, warm lamp light, documentary photography", "voiceover": "Never oiled. Not once in six years." },

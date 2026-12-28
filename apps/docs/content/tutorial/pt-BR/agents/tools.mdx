@@ -11,6 +11,7 @@ exatamente o que você quer e a entender o que o assistente está fazendo.
 | Grupo | Ferramentas | O que fazem |
 | --- | --- | --- |
 | Vídeos inteiros | `plan_video`, `start_video`, `get_video`, `change_video`, `stop_video` | Planejar um vídeo com roteiro e preço; criar tudo, sem nunca passar do preço que você aceitou; acompanhar; mudar uma tomada, o visual, a voz ou o idioma; parar |
+| Um como outro vídeo | `study_upload`, `save_format`, `list_formats`, `delete_format` | Mede como um vídeo da sua conta é feito; guarda isso como formato; encontra de novo; exclui. Depois, `plan_video` segue o formato |
 | Consultas | `get_guide`, `get_account`, `list_models`, `estimate_cost`, `get_topics` | O guia com todas as receitas, seu saldo, os modelos que você pode usar com durações, tamanhos e preços, o preço de um pedido antes de começar, e tendências e ideias de vídeos atuais |
 | Envios | `upload_image`, `upload_audio`, `upload_video` | Adicionar uma imagem (PNG, JPEG, WebP) ou música (MP3, M4A, AAC, WAV, Ogg), de até 20 MB, a partir de um link público ou do próprio arquivo; ou um MP4 (de até 200 MB e 5 minutos), como um clipe feito com código, a partir de um link público |
 | Arquivos | `list_files`, `view_files`, `add_music`, `delete_asset` | Encontrar o que você fez antes, ver imagens e quadros de vídeos, adicionar música e efeitos sonoros grátis, e excluir um arquivo que o agente fez |
@@ -41,6 +42,25 @@ Para qualquer vídeo novo de até 5 minutos (um short, um anúncio, uma explica�
   <UI k="cloud.stories.phone.button" /> no app web.
 
 As duas seções a seguir mostram o caminho manual, para quando você quiser escolher cada imagem.
+
+## Faça um como este [#like-this]
+
+Dê ao agente um vídeo de que você gosta e diga sobre o que é o seu: *Faça um como este sobre a minha padaria.* Ele aproveita como o vídeo é feito, nunca o que há nele.
+
+1. `study_upload` mede onde o vídeo corta e quanto dura cada tomada, e mostra ao agente o começo e todas as tomadas. Aceita vídeos de até
+   200 MB e 5 minutos. O servidor não consegue ouvir o que é dito: dê ao agente o texto ou as legendas, se tiver.
+   [No seu computador](/docs/agents/local#like-this), o agente pode estudar vídeos de qualquer duração, e também ouve o que é dito.
+2. `save_format` guarda o formato: como começa, para que serve cada parte e quanto dura, as legendas, o som e o visual. Você pode usar
+   de novo depois (*use o formato da semana passada*).
+3. `plan_video` prepara um plano sobre o seu tema que segue o formato, com o preço. Daí em diante é como qualquer outro vídeo.
+
+Algumas coisas são recusadas, não importa quem peça:
+
+- **Frases do original.** Bastam oito palavras seguidas (16 caracteres em chinês e japonês). O formato não guarda nenhuma frase do vídeo, só marcas para reconhecer uma cópia.
+- **Imagens e cenas do vídeo de outra pessoa**, como referência ou dentro do vídeo novo.
+- **Pessoas reais, personagens conhecidos, músicas e logotipos** do vídeo. Em troca, o agente propõe uma pessoa inventada ou um clima parecido.
+
+Se o vídeo é seu, diga isso: aí as palavras, imagens e cenas podem ser usadas de novo.
 
 ## Como os agentes montam um short
 

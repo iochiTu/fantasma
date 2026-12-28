@@ -16,6 +16,7 @@ description: 让 Claude Code、Codex、Claude Desktop 或 Cursor 在你的电脑
 | 把说的话写成带时间的文字 | `transcribe_media`, `read_transcript` |
 | 按声音查找笑声、掌声、欢呼和激烈动作 | `find_reactions` |
 | 把长视频变成带字幕的短片段 | `make_clips` |
+| 研究一个视频，照着做一个类似的 | `study_video`、`save_format`、`list_formats`、`delete_format` |
 | 用代码绘制片段，或合成渲染好的序列帧 | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | 添加免费的音乐和音效，把某一帧或某个页面保存为封面 | `add_local_music`, `save_local_image` |
 | 制作视频：剪裁、字幕、字幕文件、配音、音乐、交叉叠化 | `render_local_video`, `get_local_job`, `cancel_local_job` |
@@ -67,6 +68,19 @@ node "$HOME/Downloads/fantasmai-local.mjs" setup --api-url https://YOUR_API_HOST
 - **没有账号：** 使用你自己的视频和图片、网上的免费视频、智能体为标题和图表编写的网页，以及内置音乐。完全免费。没有 AI 配音，除非你提供录音，否则文字以字幕呈现。
 - **有 API 密钥：** 由你的账号生成 AI 画面、配音和片段，再由你的电脑免费合成。开始前你先同意价格。你自己的视频留在电脑上；需要 AI 参照的照片会发送到你的账号，智能体会告诉你是哪些。
 - **视频用到你自己的文件时，请保持助手应用打开**，因为只有你的电脑能合成它。其他视频在你关闭应用后由服务器完成。
+
+## 照这个做一个 [#like-this]
+
+把你喜欢的视频文件交给智能体，说明你的视频讲什么：*照 viral.mp4 做一个，讲我的面包店。* 无论视频多长，`study_video` 都在你的电脑上测量，不上传任何内容，也不花钱：
+
+- 在哪里切换镜头，每个镜头多长
+- 每句话和它的时间，以及语速
+- 音乐、笑声和掌声
+- 开头和每个镜头的小图，供智能体查看
+
+然后智能体会写下视频的结构（`save_format`），不含原句和原画面，再为你的主题规划一个新视频。研究一个短视频只要几秒，一小时的影片要几分钟。超过 30 分钟的视频，声音会全部听完，画面则查看约 20 处。
+
+YouTube、TikTok 和 Instagram 不允许下载，所以请把视频文件本身交给智能体。哪些内容会被拒绝，以及视频是你自己的时有什么不同，见[工具与工作流程](/docs/agents/tools#like-this)。没有账户时，不会检查真人、角色、歌曲和标志，只会告诉智能体不要使用。
 
 ## 用代码制作片段
 

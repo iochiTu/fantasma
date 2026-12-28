@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { BUILTIN_BGM_IDS, CAPTION_LOOKS, MAX_WAIT_SEC, RENDER_LIMITS, agentHandOver, aspectRatioSchema, spokenSeconds, type BuiltinBgmId } from "@fantasmai/contracts";
+import { BUILTIN_BGM_IDS, CAPTION_LOOKS, MAX_WAIT_SEC, RENDER_LIMITS, agentHandOver, aspectRatioSchema, copiedWords, formatLength, formatWarnings, planFormatInput, spokenSeconds, spokenWords, type BuiltinBgmId } from "@fantasmai/contracts";
 import { z } from "zod";
 import { SearchUnavailable, type FreeVideo } from "./free-videos";
+import type { Formats, SavedFormat } from "./formats";
 import type { LocalJob, LocalJobs } from "./jobs";
 import { UserError, expandPath, type Library, type LocalMedia } from "./library";
 import type { LocalRenderInput } from "./plan";
@@ -33,6 +34,7 @@ const videoInput = {
     targetSec: z.number().int().min(5).max(RENDER_LIMITS.maxDurationSec).optional().describe("The length the user asked for, in seconds."),
     aspectRatio: aspectRatioSchema.optional().describe("Default 9:16."),
     hasAiMedia: z.boolean().optional().describe("true if a file or page in it shows or plays something made by AI."),
+    formatId: planFormatInput,
 };
 
 export const planOwnVideoInput = {
@@ -63,16 +65,18 @@ export type OwnVideoShot = ShotInput & {
 };
 export type OwnVideo = {
     id: string; title: string; status: "planned" | "running" | "done" | "failed" | "stopped"; shots: OwnVideoShot[];
-    settings: Pick<z.infer<typeof planSchema>, "captions" | "music" | "targetSec" | "aspectRatio" | "hasAiMedia">;
+    settings: Pick<z.infer<typeof planSchema>, "captions" | "music" | "targetSec" | "aspectRatio" | "hasAiMedia" | "formatId">;
     warnings: string[]; error?: string; result?: Record<string, unknown> & { media?: string; path: string; durationSec: number }; updatedAt: string;
 };
 
 /** How long one call searches for free videos before the rest is left to the next. */
 const SEARCH_MS = 35_000;
 const SOURCES = ["media", "find", "html", "file"] as const;
+/** A shot with a caption is on screen at least this long. */
+export const LEAST_SHOT_SEC = 2.5;
 const tenth = (value: number) => Math.round(value * 10) / 10;
 /** As long as it takes to read a caption, with a moment to look at the picture. */
-export const readingSeconds = (caption = "") => tenth(Math.min(8, Math.max(2.5, spokenSeconds(caption) + 0.8)));
+export const readingSeconds = (caption = "") => tenth(Math.min(8, Math.max(LEAST_SHOT_SEC, spokenSeconds(caption) + 0.8)));
 
 /** What is known of a shot when its length is worked out: `most` is how much of its video there is. */
 export type ShotTiming = { caption?: string; durationSec?: number; voiceSec?: number; trimmedSec?: number; most?: number };
@@ -110,7 +114,7 @@ export function ownVideoWarnings(shots: OwnVideoShot[], lengths: number[], targe
 
 type Work = { signal: AbortSignal; onProgress(progress: number): void };
 export type OwnVideosDeps = {
-    library: Library; jobs: LocalJobs;
+    library: Library; jobs: LocalJobs; formats: Pick<Formats, "get" | "isOthers">;
     find(query: string, limit: number): Promise<FreeVideo[]>;
     download(video: FreeVideo, work: Work): Promise<LocalMedia>;
     codeClip(input: { html?: string; file?: string; name: string; durationSec: number; aspectRatio: NonNullable<OwnVideo["settings"]["aspectRatio"]>; aiGenerated?: boolean }, work: Work): Promise<{ media: string; problems: string[] }>;
@@ -148,7 +152,8 @@ export class OwnVideos {
     // ── The five tools ──
 
     async plan(input: unknown) {
-        const { title, shots, ...settings } = planSchema.strict().parse(input);
+        const { title, shots, ...given } = planSchema.strict().parse(input);
+        const settings = given.formatId ? { ...this.likeFormat(await this.deps.formats.get(given.formatId)), ...given } : given;
         const video: OwnVideo = { id: `v_${randomBytes(5).toString("hex")}`, title, status: "planned", shots: shots.map((shot) => ({ ...shot })), settings, warnings: [], updatedAt: "" };
         await this.prepare(video, video.shots);
         return this.view(await this.save(video), true);
@@ -260,13 +265,16 @@ export class OwnVideos {
 
     /** Checks the files of `shots`, and searches the free videos they ask for. */
     private async prepare(video: OwnVideo, shots: OwnVideoShot[]): Promise<void> {
-        const { library, find } = this.deps;
+        const { library, find, formats } = this.deps;
+        const like = video.settings.formatId ? await formats.get(video.settings.formatId) : undefined;
+        if (like) await this.checkWords(video, like);
         for (const shot of shots) {
             const at = `Shot ${video.shots.indexOf(shot) + 1}`, given = SOURCES.filter((key) => shot[key] !== undefined);
             if (given.length !== 1) throw new UserError(`${at} needs exactly one of media, find, html or file${given.length ? `, not ${given.join(" and ")}` : ""}.`);
             if (shot.media) {
                 const item = await library.get(shot.media);
                 if ((item.kind !== "video" && item.kind !== "image") || !item.usable) throw new UserError(`${at}: "${item.name}" isn't a video or picture this computer can read.`);
+                if (like && await formats.isOthers(item)) throw new UserError(`${at}: "${item.name}" was studied as someone else's video, so it can't be shown in this one. Use the user's own files, find or html.`);
             }
             if (shot.file && !await stat(expandPath(shot.file)).catch(() => null)) throw new UserError(`${at}: nothing is at ${shot.file}.`);
         }
@@ -293,7 +301,28 @@ export class OwnVideos {
             const free = shot.found.findIndex((found) => !taken.has(found.downloadUrl));
             shot.pick = Math.max(0, free);
         }
-        video.warnings = ownVideoWarnings(video.shots, await this.lengths(video), video.settings.targetSec);
+        const lengths = await this.lengths(video);
+        video.warnings = [...ownVideoWarnings(video.shots, lengths, video.settings.targetSec), ...(like ? formatWarnings(like.format, {
+            lengthSec: lengths.reduce((sum, value) => sum + value, 0), shots: lengths.length, firstSec: lengths[0] ?? 0,
+            words: spokenWords(video.shots.map((shot) => shot.caption ?? "").join(" ")),
+        }, LEAST_SHOT_SEC) : [])];
+    }
+
+    /** What a format says about a whole video. What the assistant gives counts more. */
+    private likeFormat({ format }: SavedFormat): Partial<OwnVideo["settings"]> {
+        const { captions, sound } = format, targetSec = formatLength(format);
+        return { aspectRatio: format.aspectRatio, ...(targetSec ? { targetSec } : {}), ...(captions ? { captions: captions.look } : {}), ...(sound?.music ? { music: sound.music } : {}) };
+    }
+
+    /** Refuses a script that repeats the video its format was taken from. */
+    private async checkWords(video: OwnVideo, { study, format }: SavedFormat): Promise<void> {
+        const pages = await Promise.all(video.shots.map(async ({ html, file }) => {
+            const page = html ?? (file ? await readFile(expandPath(file), "utf8").catch(() => "") : "");
+            return page.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]*>/g, " ").trim();
+        }));
+        // The captions one after the other: a sentence spread over several shots is still one.
+        const copied = copiedWords([video.title, ...video.shots.map(({ caption = "" }) => caption), ...pages], study.fingerprints);
+        if (copied.length) throw new UserError(`This repeats the video that "${format.name}" was taken from: ${copied.slice(0, 5).map(({ text, words }) => `${text ? `shot ${(text - 1) % video.shots.length + 1}` : "title"} "${words}"`).join("; ")}. Write ${copied.length > 1 ? "these" : "this"} again about the user's subject, in new sentences: keep what the line does, not what it says.`);
     }
 
     private async lengths(video: OwnVideo): Promise<number[]> {

@@ -3,7 +3,7 @@
  * asks for its one job, does it with the web app's renderer (`@fantasmai/story-render`), and sends back what it made.
  * Everything goes over 127.0.0.1; the page is served under a random path only this browser is told.
  */
-import { BrowserRenderUnsupportedError, encodeFrames, probeMedia, renderMedia, videoStill } from "@fantasmai/story-render";
+import { BrowserRenderUnsupportedError, encodeFrames, probeMedia, renderMedia, smallPicture, videoSheet, videoStill } from "@fantasmai/story-render";
 import { localFiles } from "@fantasmai/transcribe/local-files";
 import RenderWorker from "@fantasmai/story-render/worker?worker&inline";
 import type { HostEvent, HostFile, HostJob } from "../src/host-protocol";
@@ -44,6 +44,11 @@ async function frames(job: Extract<HostJob, { type: "frames" }>) {
         const still = await videoStill(blob, { atSec, width, height, ...format }).catch(() => videoStill(blob, { atSec: Math.max(0, atSec - 0.5), width, height, ...format }));
         await emit({ type: "frame", atSec, base64: await toBase64(still) });
     }
+}
+
+async function sheets(job: Extract<HostJob, { type: "sheets" }>) {
+    const blob = await read(job.file);
+    for (const { times, columns, width } of job.sheets) await emit({ type: "frame", atSec: times[0]!, base64: await toBase64(await videoSheet(blob, times, { width, columns })) });
 }
 
 /** Writes a piece of the finished file to its place on disk. */
@@ -105,6 +110,8 @@ async function main() {
         if (job.type === "render") return await render(job);
         if (job.type === "encode") return await encode(job);
         if (job.type === "frames") await frames(job);
+        else if (job.type === "sheets") await sheets(job);
+        else if (job.type === "small") for (const file of job.files) await emit({ type: "small", id: file.id, pixels: await read(file).then(smallPicture).then((data) => [...data]).catch(() => null) });
         else for (const file of job.files) await emit({ type: "probe", id: file.id, probe: await read(file).then(probeMedia).catch(() => null) });
         await emit({ type: "done" });
     } catch (error) {

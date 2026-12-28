@@ -2,27 +2,30 @@ import { mkdir, rename, rm, stat, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
     AGENT_GUIDE_TOPICS, AI_GENERATED_TAG, BUILTIN_AUDIO_NOTES, BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, RENDER_LIMITS, RENDER_RESOLUTIONS, UPLOAD_VIDEO_MAX_BYTES, agentGuide, agentHandOver, aspectRatioSchema, builtinAudioTrack, renderAssetIds, renderRequestSchema, renderSize, storyRenderPlan, storyRenderWarnings, storyShots, synthesizeBuiltinAudio,
+    DELETE_FORMAT, LIST_FORMATS, SAVE_FORMAT, VIDEO_OWNERS, VIDEO_OWNER_NOTE, formatIdInput, formatLine, listFormatsInput, saveFormatInput, viewFormat,
     type AgentGuideMode, type BuiltinAudioId, type CaptionCue, type RenderRequest,
 } from "@fantasmai/contracts";
 import { CLIP_CAPTION_BOTTOM, CLIP_LENGTHS, SPEECH_LANGUAGES, SPEECH_QUALITIES, findReactions, hearAround, heardInside, isSpeechLanguage, modelBytes, partsSeconds, reactionClips, reallySaid, replacePauses, shortClock, toPlainText, withoutVoice, type ClipLength } from "@fantasmai/transcribe";
 import type { CallToolResult, Tool, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z, type ZodRawShape } from "zod";
-import { AccountVideos } from "./account-videos";
+import { AccountVideos, without } from "./account-videos";
 import { runInBrowser } from "./browser";
 import { capturePage } from "./capture";
 import type { Cloud } from "./cloud";
 import { captureClip, sequenceClip, sequenceFiles, withCode } from "./code-clips";
 import { downloadFile } from "./download";
+import { Formats } from "./formats";
 import { findFreeVideos } from "./free-videos";
 import type { FramingPart, HookTitle, RenderOverlay } from "@fantasmai/story-render";
 import type { LocalJob, LocalJobs } from "./jobs";
 import { UserError, describe, type Library, type LocalMedia } from "./library";
 import { clipCutaways, clipFraming, clipHookTitle, clipParts, clipRequest, makeClipsInput, planClips, secondsShown } from "./make-clips";
-import { OwnVideos, changeOwnVideoInput, planOwnVideoInput } from "./own-videos";
+import { LEAST_SHOT_SEC, OwnVideos, changeOwnVideoInput, planOwnVideoInput } from "./own-videos";
 import { localRenderInput, planAttribution, planLocalRender, planMediaIds, storyEndInput, withStoryEnds, type LocalRenderInput } from "./plan";
 import { findFaces, findSounds, transcribeMedia, type SpeechPage } from "./speech";
+import { showStudy, studyVideo } from "./study";
 import { parseSubtitles, subtitlesBeside } from "./subtitles";
-import { besideTranscript, readTranscript, saveTranscript } from "./transcripts";
+import { besideTranscript, keepTranscript, readTranscript } from "./transcripts";
 
 const tenths = (seconds: number) => Math.round(seconds * 10) / 10;
 const MAX_WAIT_SEC = 50;
@@ -88,6 +91,7 @@ export function localTools({ library, jobs, cloud, page, speech, ended }: Deps):
     const tool = <Shape extends ZodRawShape>(name: string, title: string, description: string, input: Shape, annotations: ToolAnnotations, run: (args: z.objectOutputType<Shape, z.ZodTypeAny>, signal?: AbortSignal) => Promise<CallToolResult>) => {
         tools.push({ name, title, description, input, annotations, run });
     };
+    const formats = new Formats(library.home, page);
     const waitSeconds = z.number().int().min(0).max(MAX_WAIT_SEC).optional().describe(`Wait up to this long for it to finish (at most ${MAX_WAIT_SEC}). Default 25.`);
     /** A job after waiting for it, with what to do now. */
     const followed = async ({ id }: Pick<LocalJob, "id">, wait = 25, more: Record<string, unknown> = {}) => {
@@ -323,6 +327,7 @@ export function localTools({ library, jobs, cloud, page, speech, ended }: Deps):
                 const item = await library.get(media);
                 if (item.kind !== "video") throw new UserError(`"${item.name}" isn't a video.`);
                 if (!item.usable || !item.width || !item.height) throw new UserError(`This computer's browser can't read "${item.name}".`);
+                if (await formats.isOthers(item)) throw new UserError(`"${item.name}" was studied as someone else's video: its pictures can be looked at (view_local_media), not saved to work from. If it is the user's own, call study_video with it and whose "mine".`);
                 const last = Math.max(0, (item.durationSec ?? 0) - 0.05);
                 await runInBrowser({
                     page, signal, paths: new Map([[item.id, item.path]]),
@@ -366,10 +371,8 @@ export function localTools({ library, jobs, cloud, page, speech, ended }: Deps):
             return followed(jobs.start("transcript", item.name, async (signal, onProgress) => {
                 const result = await transcribeMedia({ speech, folder: library.speech, item, job: { quality, ...(language ? { language: language as (typeof SPEECH_LANGUAGES)[number] } : {}), startSec, endSec }, signal, onProgress });
                 if (!result.sentences.length) return { sentences: 0, language: result.language, note: "No speech was found." };
-                const path = await library.freePath(library.transcripts, item.name.replace(/\.[^.]+$/, ""), "srt"), textPath = besideTranscript(path).text;
-                await saveTranscript(path, result);
-                const { added: [saved] } = await library.add([path], { owned: true });
-                return { transcript: saved?.id, path, textPath, language: result.language, sentences: result.sentences.length, start: toPlainText(result.sentences.slice(0, 5)) };
+                const saved = await keepTranscript(library, item, result), path = saved?.path;
+                return { transcript: saved?.id, path, textPath: path && besideTranscript(path).text, language: result.language, sentences: result.sentences.length, start: toPlainText(result.sentences.slice(0, 5)) };
             }), wait);
         });
 
@@ -387,6 +390,55 @@ export function localTools({ library, jobs, cloud, page, speech, ended }: Deps):
             const shown = cues.slice(0, TRANSCRIPT_LINES), next = cues[TRANSCRIPT_LINES];
             return ok({ name: item.name, lines: shown.map(({ text, startSec, endSec }) => ({ startSec: Math.round(startSec * 100) / 100, endSec: Math.round(endSec * 100) / 100, text })), ...(next ? { nextFromSec: next.startSec, left: `${cues.length - TRANSCRIPT_LINES} more lines from ${shortClock(next.startSec)}` } : {}) });
         });
+
+    const studying = new Map<string, LocalJob>();
+    tool("study_video", "Study how a video is made", "For \"make one like this\", \"use this as a reference\", \"same style, my product\": measures what makes a video work, however long it is. Where it cuts and how long shots last, how fast it speaks, every line with its time, music, laughter and applause; and shows you its opening and every shot as small pictures. Runs on this computer, free, uploads nothing. Then say how it is built with save_format, and make the new one with plan_video. Takes under a minute for a short, longer for an hour of film: while it works, call it again with the same input. Call it again with fromSec and toSec to look closer at a part.",
+        {
+            media: z.string().min(1).describe(`The video's id (m_…${cloud ? ", or a_… from the account" : ""}). A file from the user, or a link they may download (download_media): not from YouTube, TikTok or Instagram.`),
+            whose: z.enum(VIDEO_OWNERS).optional().describe(VIDEO_OWNER_NOTE),
+            transcript: z.string().min(1).optional().describe("Its transcript or subtitles, by id, if there are any. Otherwise its words are written down here first, which is the slow part."),
+            language: z.string().refine(isSpeechLanguage, `Use one of: ${SPEECH_LANGUAGES.join(", ")}`).optional().describe("The language spoken, if you know it, as a code: \"en\", \"es\", \"ja\"…"),
+            fromSec: z.number().nonnegative().optional().describe("Look closer at a part: from here."), toSec: z.number().positive().optional().describe("…to here."),
+            waitSeconds,
+        }, { ...writes, idempotentHint: true, openWorldHint: true }, async ({ media, whose, transcript, language, fromSec, toSec, waitSeconds: wait = 40 }, signal) => {
+            const item = media.startsWith("a_") ? await saveAsset(media, signal ?? new AbortController().signal) : await library.get(media), id = formats.idOf(item), words = transcript === undefined ? undefined : await library.get(transcript);
+            if (item.kind !== "video" || !item.usable) throw new UserError(`"${item.name}" isn't a video this computer can read.`);
+            if (words && words.kind !== "subtitles") throw new UserError(`"${words.name}" isn't a transcript.`);
+            let saved = await formats.study(id);
+            const owner = whose ?? saved?.study.whose ?? "someone_else", whole = fromSec === undefined && toSec === undefined;
+            // Its marks are only taken of someone else's video, and only dropped when the user says it is theirs.
+            if (saved && saved.study.whose !== owner && owner === "mine") await formats.saveStudy(saved = { ...saved, study: { ...saved.study, whose: owner, fingerprints: [], marks: [] } });
+            const enough = saved && saved.study.whose === owner && (!words || words.id === saved.transcript) && !(whole && saved.problems?.length);
+            let job = studying.get(id);
+            if (!job && !enough) {
+                job = jobs.start("study", item.name, async (stop, onProgress) => {
+                    const { id: studyId } = await studyVideo({ library, speech, page, formats }, { item, whose: owner, transcript: words, language: language as (typeof SPEECH_LANGUAGES)[number] | undefined }, stop, onProgress);
+                    return { studyId, next: `Call study_video with media "${item.id}" to see it.` };
+                });
+                studying.set(id, job);
+            }
+            if (job) {
+                const now = await jobs.get(job.id, wait);
+                if (now.status === "queued" || now.status === "running") return ok({ job: now, next: `Still working on this computer. Call study_video again with media "${item.id}" and waitSeconds ${MAX_WAIT_SEC} until it shows the video.` });
+                studying.delete(id);
+                if (now.status !== "succeeded") throw new UserError(now.error ?? "Studying the video was stopped.");
+                saved = await formats.study(id);
+            }
+            return showStudy({ library, page }, saved!, item, { fromSec, toSec }, signal);
+        });
+
+    if (!cloud) {
+        tool("save_format", SAVE_FORMAT.title, SAVE_FORMAT.description, saveFormatInput, { ...writes, idempotentHint: true }, async ({ studyId, ...description }) => {
+            const { id, format, study } = await formats.save(studyId, description);
+            return ok(viewFormat(id, format, study.whose, LEAST_SHOT_SEC));
+        });
+        tool("list_formats", LIST_FORMATS.title, LIST_FORMATS.description, listFormatsInput, reads, async ({ id, forSec }) => {
+            if (id) { const { format, study } = await formats.get(id); return ok(viewFormat(id, format, study.whose, LEAST_SHOT_SEC, forSec)); }
+            const saved = await formats.list();
+            return ok({ formats: saved.map(({ id: formatId, format, savedAt }) => formatLine(formatId, format, savedAt)), next: saved.length ? "plan_video with a formatId makes a video like it." : "No formats yet: study_video, then save_format." });
+        });
+        tool("delete_format", DELETE_FORMAT.title, DELETE_FORMAT.description, { id: formatIdInput }, { ...writes, destructiveHint: true, idempotentHint: true }, async ({ id }) => ok({ deleted: id, name: (await formats.delete(id)).format.name }));
+    }
 
     tool("preview_code_clip", "Look at a clip made with code", "Opens a web page you wrote (HTML, CSS, SVG, canvas, three.js, GSAP, built React…) and shows you how it looks at the moments you ask for, with any errors it reported. Quick: use it to check and fix the page before render_code_clip.",
         {
@@ -543,12 +595,29 @@ export function localTools({ library, jobs, cloud, page, speech, ended }: Deps):
                 return { ...(seen.every(({ isError }) => isError) ? { isError: true } : {}), content: seen.flatMap(({ content }) => content) };
             },
         });
-        const videos = new AccountVideos({ library, jobs, cloud, ended, renderStory: (input) => renderStory(cloud, { ...input, resolution: "1080p", frameMode: "fill" }) });
+        // A study stays on this computer: what the account keeps of it are its numbers and marks.
+        const saveInAccount = (studyId: string, description: Record<string, unknown>, study: unknown) => cloud.callTool("save_format", { ...description, studyId, study });
+        tools.push({
+            name: "save_format", title: "", description: "", input: {}, annotations: writes,
+            hosted: (listed) => ({ ...listed, inputSchema: without(listed.inputSchema) as Tool["inputSchema"] }),
+            run: async ({ studyId, ...description }: { studyId?: unknown } & Record<string, unknown>) => String(studyId).startsWith("st_")
+                ? saveInAccount(String(studyId), description, (await formats.mustStudy(String(studyId))).study) : cloud.callTool("save_format", { ...description, studyId }),
+        });
+        const videos = new AccountVideos({ library, jobs, cloud, ended, originals: {
+            isOthers: formats.isOthers, refusePictures: (items) => formats.refuseOthersPictures(items),
+            // One that was saved here before there was an account.
+            formatInAccount: async (id) => {
+                const { studyId, description, study } = await formats.get(id), result = await saveInAccount(studyId, description, study);
+                const saved = (result.structuredContent as { format?: { id?: string } } | undefined)?.format?.id;
+                if (!saved) throw new UserError(`The format couldn't be sent to the account: ${result.content[0]?.type === "text" ? result.content[0].text : "try again"}`);
+                return saved;
+            },
+        }, renderStory: (input) => renderStory(cloud, { ...input, resolution: "1080p", frameMode: "fill" }) });
         for (const name of AccountVideos.tools) tools.push({ name, title: name, description: "", input: {}, annotations: writes, hosted: (tool) => videos.describe(tool), run: (args) => videos.call(name, args) });
         void videos.resume();
     } else {
         const videos = new OwnVideos({
-            library, jobs, find: findFreeVideos,
+            library, jobs, formats, find: findFreeVideos,
             download: async (video, { signal, onProgress }) => {
                 const path = await downloadFile(library, video.downloadUrl, { signal, name: video.title.slice(0, 60), onProgress });
                 const { added: [item], refused } = await library.add([path], { owned: true, source: { url: video.downloadUrl, pageUrl: video.pageUrl, author: video.author, license: video.license } });
@@ -603,6 +672,8 @@ export function localTools({ library, jobs, cloud, page, speech, ended }: Deps):
                 const most = item.kind === "video" ? UPLOAD_VIDEO_MAX_BYTES : MAX_UPLOAD_BYTES;
                 if (item.bytes > most) throw new UserError(`"${item.name}" is larger than ${most / 1024 ** 2} MB.`);
                 if (item.kind === "video" && (item.durationSec ?? 0) > RENDER_LIMITS.maxDurationSec) throw new UserError(`"${item.name}" is longer than ${RENDER_LIMITS.maxDurationSec / 60} minutes.`);
+                if (await formats.isOthers(item)) throw new UserError(`"${item.name}" was studied as someone else's video, so it isn't sent to the account, where it could only be used in a new one. If it is the user's own, call study_video with it and whose "mine".`);
+                await formats.refuseOthersPictures([item]);
                 const asset = await cloud.upload(item.path, item.contentType, item.kind === "video" ? item.name.replace(/\.[^.]+$/, "") : undefined);
                 const storage = await cloud.storage().catch(() => undefined);
                 return ok({ asset, ...(storage ? { storage } : {}) });

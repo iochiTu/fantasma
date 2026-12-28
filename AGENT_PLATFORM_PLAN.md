@@ -1,7 +1,7 @@
 # Agent platform: everything in Fantasmai, run by the user's own assistant
 
-**Approved on 2026-12-27, all seven decisions as recommended. Parts 0, 1 and 2 are built, not deployed; what they gave is under
-[Results](#results). Parts 3 to 7 are not started.**
+**Approved on 2026-12-27, all seven decisions as recommended. Parts 0 to 3 are built, not deployed; what they gave is under
+[Results](#results). Parts 4 to 7 are not started.**
 
 The goal: a person who isn't technical types one sentence into Claude, ChatGPT, Codex or Cursor, and gets a finished video, a set of
 clips, or a filled canvas. The assistant knows what Fantasmai can do, chooses the way, names the price once, does the work and
@@ -383,7 +383,21 @@ Part 2, 2026-12-28, the same prompts and checks, again with Codex and our practi
 - Left out on purpose: reference formats (part 3) and templates (part 5) in `plan_video`.
 - Not tried yet: real models, and a found free video from its download to the finished file.
 
-Still to do by hand for parts 0 to 2:
+Part 3, 2026-12-28:
+
+| Done when | Result |
+| --- | --- |
+| Cuts found within 0.2 s on ten test videos, 9 of 10 | **10 of 10**: all 47 cuts and none wrong, in the browser and with FFmpeg. The videos are made, not filmed: jump cuts, a shaking camera, pans, dissolves, fades through black, flashes, a dark film, slides |
+| Prompts 5 and 6 finish as a video of up to 5 minutes | **Passed**, twice, with 10 of 10 quality checks each time. The last run: 20 s in 1.7 minutes for 45 credits, and 119 s in 2.7 minutes for 131 |
+| A copied script is refused | **Yes**, online and on the computer, before anything is made and once more before anything is paid for |
+
+- Studying a 40-minute video took 70 seconds with its subtitles beside it. Without them its words are written down first, about 8 minutes for an hour of talk.
+- In the first run Codex wrote its script with `save_story_script` instead of `plan_video`, where nothing was compared. Now `plan_video` with a `storyId` and `start_video` compare the story as it is.
+- The refusal of real people, characters, songs and logos asks our moderation model. It was tried with a stand-in only, not with a real model. Without an account there is no such check: the assistant is only told.
+- The rules notice copies made through Fantasmai with a `formatId`. An assistant that plans without one isn't compared with anything.
+- A video over 30 minutes is looked at in 21 parts, 23 minutes in all, so its number of shots is an estimate (227 where there were 228).
+
+Still to do by hand for parts 0 to 3:
 
 1. The Claude half of the score: Claude Code wasn't signed in on the computer used (`claude auth login`, then `pnpm agents:eval --agent claude`).
 2. Deploy the web app, then try the one command for Claude Code from the deployed site. It refuses files from a local address, so it couldn't be tried before.
@@ -419,5 +433,5 @@ that keeps file keys is added to `referencedBlobKeys`.
 
 - Whether ChatGPT Plus and Pro accept a custom MCP server today.
 - Whether the local app may start Chrome from inside Claude Desktop. The Node it brings is new enough (24.24 on the Mac tried).
-- How long the study of a one-hour video takes. A transcript is the longest part.
+- The cut search on filmed videos: the ten test videos are made with FFmpeg.
 - The prices in the table of 12 prompts are worked out from the price list. What the runs spent is under [Results](#results).

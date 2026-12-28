@@ -10,7 +10,7 @@ import type { HookTitle } from "./title";
 import type { RenderWorkerIncomingMessage, RenderWorkerOutgoingMessage, RenderWorkerStartMessage } from "./worker";
 
 export { BrowserRenderUnsupportedError, checkBrowserRenderSupport, pickAvcCodec } from "./support";
-export { canDecodeVideo, mediaInfo, probeMedia, videoSheet, videoStill, type MediaProbe } from "./still";
+export { canDecodeVideo, mediaInfo, probeMedia, smallPicture, videoSheet, videoStill, type MediaProbe } from "./still";
 export type { ResolvedClipAsset } from "./schedule";
 export type { RenderPhase } from "./host-protocol";
 export { encodeFrames, type EncodeFramesOptions } from "./encode";
