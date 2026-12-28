@@ -13,7 +13,7 @@ const tools = new Set(["render_video", "view_files", "generate_image"]);
 const vertical = { durationSec: 30, width: 720, height: 1280 };
 
 test("the prompts are the plan's twelve and two again in the web app, each with something to check", () => {
-    assert.deepEqual(CASES.map((item) => item.id), Array.from({ length: 17 }, (_, index) => index + 1));
+    assert.deepEqual(CASES.map((item) => item.id), Array.from({ length: 18 }, (_, index) => index + 1));
     for (const { expect, name } of CASES) assert.ok(expect.videos || expect.canvas || expect.answer, name);
 });
 

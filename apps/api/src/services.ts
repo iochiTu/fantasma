@@ -26,6 +26,7 @@ import { fetchPublicUrl, openPublicUrl, type RemoteFetcher, type RemoteOpener } 
 import type { Renderer } from "./render";
 import { ShortBatchService, ShortService } from "./shorts";
 import { BrandService } from "./brand";
+import { ClippingService } from "./clipping";
 import { FormatService } from "./formats";
 import { ProductionService } from "./productions";
 import { StoryEdits } from "./story-edits";
@@ -70,6 +71,8 @@ export type Services = {
     productions: ProductionService; formats: FormatService;
     /** The user's logo, colors and handle on their videos. */
     brands: BrandService;
+    /** Long videos' words and clips, for users who keep them in the account. */
+    clipping: ClippingService;
     /** Assistants working in the user's open web app. */
     appLink: AppLink;
     account: AccountService;
@@ -168,6 +171,7 @@ export function createServices({ config, database, adapters, providers, chat, te
     const assets = new AssetService({ moderator, store, blobs, cleanup, storage: storageBilling, fetchRemote, renderer, config, now, log, formats });
     const storyEdits = new StoryEdits({ stories, catalog });
     const brands = new BrandService({ database, store, blobs, assets, jobs, stories, moderator, renderer, now });
+    const clipping = new ClippingService({ database, now });
     const productions = new ProductionService({ database, store, catalog, stories, edits: storyEdits, jobs, assets, formats, brands, push, now, log });
     runner.setBatchAdvancer(async () => {
         await Promise.all([stories.advanceBatches(), shortBatches.advanceBatches(), productions.advanceAll()]);
@@ -176,5 +180,5 @@ export function createServices({ config, database, adapters, providers, chat, te
     const social = new SocialPosting({ database, adapters: socialAdapters(config, fetch, now), secret: config.providerKeysSecret, now, log });
     const account = new AccountService({ store, cleanup, jobs, social, identities, log });
     const spend = new SpendMonitor({ database, now, settings: config.spendAlerts, log });
-    return { appLink, config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, storyEdits, productions, formats, brands, billing, storeBilling: iap, assets, deviceRenders, renderer, account, social, push, auth, now };
+    return { appLink, config, database, store, blobs, cleanup, storage: storageBilling, catalog, providers, providerSettings, mediaModeration: Boolean(moderator.checkMedia), events, jobs, runner, deviceJobs, spend, text, shorts, shortBatches, stories, storyEdits, productions, formats, brands, clipping, billing, storeBilling: iap, assets, deviceRenders, renderer, account, social, push, auth, now };
 }

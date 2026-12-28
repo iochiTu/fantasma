@@ -1,5 +1,7 @@
+import type { ClippingContent, ClippingProject } from "@fantasmai/contracts";
 import type { CutawayRange, Framing, SoundKind, SoundMoment, SpeechLanguage, SpeechQuality, TimeRange, TranscriptSentence } from "@fantasmai/transcribe";
 import { useEffect, useState } from "react";
+import { CLIPPING_DELETED_KEY } from "../local-data";
 import type { ShortPublishDraft } from "../shorts/store";
 
 /** Also in local-data.ts, which removes another account's work. */
@@ -36,6 +38,19 @@ export type Clip = {
     post?: Partial<ShortPublishDraft>;
 };
 
+/** The copy of the words and clips in the user's account (clipping/account.ts). */
+export type AccountCopy = {
+    /** The account's version these words and clips were last the same as. 0: not sent yet. */
+    version: number;
+    base?: ClippingContent;
+    /** Clips whose finished video is in another browser. */
+    elsewhere?: string[];
+    /** The assistant that changed it in the account, while that can be taken back. */
+    changedBy?: ClippingProject["changedBy"];
+    /** The change the user has said is fine, by its time. */
+    seenAt?: string;
+};
+
 /** What was said in one file. Only the text is kept: the file stays where the user has it. */
 export type Transcript = {
     id: string;
@@ -58,6 +73,8 @@ export type Transcript = {
     /** The user stopped it: the text ends here. */
     stoppedAtSec?: number;
     clips?: Clip[];
+    /** Kept in the account too, since the user wants it there. Left out: only in this browser. */
+    account?: AccountCopy;
     createdAt: string;
     updatedAt: string;
 };
@@ -142,9 +159,32 @@ export async function patchTranscript(id: string, change: (current: Transcript) 
 
 export const patchClips = (id: string, change: (clips: Clip[]) => Clip[]) => patchTranscript(id, (current) => ({ ...current, clips: change(current.clips ?? []) }));
 
+/** Projects whose copy in the account still has to be deleted: the user may be offline. */
+export function deletedFromAccount(): string[] {
+    try { const ids: unknown = JSON.parse(localStorage.getItem(CLIPPING_DELETED_KEY) ?? "[]"); return Array.isArray(ids) ? ids.filter((id) => typeof id === "string") : []; } catch { return []; }
+}
+export function noteDeleted(id: string, waiting: boolean) {
+    const ids = deletedFromAccount().filter((other) => other !== id);
+    try { localStorage.setItem(CLIPPING_DELETED_KEY, JSON.stringify(waiting ? [...ids, id] : ids)); } catch { /* without localStorage the account keeps its copy */ }
+}
+
 export async function deleteTranscript(id: string): Promise<void> {
+    if ((await readTranscript(id))?.account) noteDeleted(id, true);
     show((all ?? []).filter((transcript) => transcript.id !== id));
     await write((store) => store.delete(id));
+}
+
+/** As stored now, with what other tabs wrote. */
+export async function rereadTranscripts(): Promise<Transcript[]> {
+    writes = writes.then(load);
+    try { await writes; } finally { writes = writes.catch(() => undefined); }
+    return all!;
+}
+
+/** Tells of every change, here or in another tab. */
+export function onTranscripts(tell: () => void): () => void {
+    listeners.add(tell);
+    return () => { listeners.delete(tell); };
 }
 
 /** Tells once when a transcript is deleted, here or in another tab, so that work on it can stop. Answers how to stop waiting for it. */

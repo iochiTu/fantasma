@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { acquireWakeLock } from "../stories/render";
 import { patchTranscript, saveTranscript, type Clip, type Transcript } from "./store";
 
-export type Source = { file: Blob; title: string; kind: "video" | "audio"; assetId?: string };
+export type Source = { file: Blob; title: string; kind: "video" | "audio"; assetId?: string; /** Keep its words and clips in the account too. */ account?: boolean };
 export type Run = { id: string; title: string; event?: Exclude<SpeechEvent, { type: "done" | "error" }>; startedAt: number; /** When clips are heard again: which one. */ clip?: { number: number; total: number } };
 
 /** One at a time, apart from the page, so it goes on while the user is elsewhere in the app. */
@@ -107,7 +107,7 @@ export async function startRun(source: Source, { quality, language }: { quality:
     window.addEventListener("beforeunload", warn);
     const save = (rest: Pick<Transcript, "language" | "durationSec" | "sentences" | "pauses" | "stoppedAtSec">) => {
         chosen.set(id, source.file);
-        return saveTranscript({ id, title: source.title, kind: source.kind, ...(source.assetId ? { assetId: source.assetId } : {}), quality, createdAt: now, updatedAt: now, ...rest });
+        return saveTranscript({ id, title: source.title, kind: source.kind, ...(source.assetId ? { assetId: source.assetId } : {}), ...(source.account ? { account: { version: 0 } } : {}), quality, createdAt: now, updatedAt: now, ...rest });
     };
     const releaseLock = await acquireWakeLock(controller.signal);
     try {

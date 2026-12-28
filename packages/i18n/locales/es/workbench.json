@@ -3216,7 +3216,20 @@
         "toEarlier": "Terminar un segundo antes",
         "toLater": "Terminar un segundo después"
       },
-      "noPictureModel": "Elige un modelo de texto en Ajustes o desactiva las imágenes para encontrar clips solo por el sonido."
+      "noPictureModel": "Elige un modelo de texto en Ajustes o desactiva las imágenes para encontrar clips solo por el sonido.",
+      "account": {
+        "keep": "Guardar el texto y los clips en mi cuenta",
+        "keepHint": "Así tu teléfono y tus asistentes también pueden trabajar con ellos. Solo el texto: el vídeo se queda en este ordenador.",
+        "offHint": "Ahora solo están en este navegador: tu teléfono y los asistentes en línea no pueden verlos.",
+        "deleted": "También se eliminan de tu cuenta y, por tanto, de tu teléfono.",
+        "changed": "{{name}} cambió este proyecto.",
+        "assistant": "Un asistente",
+        "undo": "Deshacer el cambio",
+        "fine": "Conservarlo",
+        "undoFailed": "No se pudo deshacer. Inténtalo de nuevo.",
+        "full": "Tu cuenta no puede guardar más vídeos largos. Elimina alguno que ya no necesites. Tu trabajo está a salvo en este navegador.",
+        "failed": "Los últimos cambios no se pudieron guardar en tu cuenta. Están a salvo en este navegador."
+      }
     },
     "social": {
       "open": "Publicar en {{platform}}…",

@@ -26,7 +26,7 @@ const { values } = parseArgs({
 const agent = AGENTS[values.agent as keyof typeof AGENTS];
 if (!agent) throw new Error(`--agent is codex or claude, not "${values.agent}".`);
 const only = values.only?.split(",").map(Number), chosen = CASES.filter(({ id }) => !only || only.includes(id));
-if (!chosen.length) throw new Error("--only takes numbers from 1 to 14.");
+if (!chosen.length) throw new Error("--only takes numbers from 1 to 18.");
 if (values.speech) process.env.EVAL_SPEECH = "1";
 
 /** Answers it gets when it stops before it is done. More than one question already fails the prompt; the second shows how far it would get. */

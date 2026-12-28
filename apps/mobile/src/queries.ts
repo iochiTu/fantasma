@@ -1,4 +1,4 @@
-import { isFinishedStatus, storyHasRunningTakes, type Asset, type AssetKind, type GenerationJob, type GenerationRequest, type ShortBatch, type StoryRecord } from "@fantasmai/contracts";
+import { isFinishedStatus, storyHasRunningTakes, type Asset, type AssetKind, type ClippingEdits, type ClippingProject, type GenerationJob, type GenerationRequest, type ShortBatch, type StoryRecord } from "@fantasmai/contracts";
 import { QueryClient, useInfiniteQuery, useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ApiClientError, api, errorCode } from "./api";
@@ -39,6 +39,8 @@ export const queryKeys = {
     asset: (id: string) => ["asset", id] as const,
     stories: ["stories"] as const,
     story: (id: string) => ["story", id] as const,
+    clippingProjects: ["clippingProjects"] as const,
+    clippingProject: (id: string) => ["clippingProject", id] as const,
 };
 
 export function useModels(enabled = true) {
@@ -288,6 +290,43 @@ export function storyChanged(story: StoryRecord, { charged = false }: { charged?
 export function forgetStory(id: string) {
     queryClient.removeQueries({ queryKey: queryKeys.story(id) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.stories });
+}
+
+export function useClippingProjects() {
+    return useQuery({ queryKey: queryKeys.clippingProjects, queryFn: api.clippingProjects, enabled: useSignedIn() });
+}
+
+/** A long video's words and clips, read again now and then: an assistant or the web app may be working on them too. */
+export function useClippingProject(id: string) {
+    return useQuery({ queryKey: queryKeys.clippingProject(id), queryFn: () => api.clippingProject(id), enabled: useSignedIn() && Boolean(id), refetchInterval: 20_000 });
+}
+
+/** Changes to it, one after the other. When it was changed elsewhere first, the newer one is shown and the user can try again. */
+export function useClippingEdit(id: string) {
+    const show = (result: { project: ClippingProject }) => {
+        queryClient.setQueryData(queryKeys.clippingProject(id), result);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.clippingProjects });
+    };
+    const edit = useMutation({
+        scope: { id: `clipping ${id}` },
+        mutationFn: async (change: Omit<ClippingEdits, "version"> | "undo") => {
+            // A read under way would bring back what was there before.
+            await queryClient.cancelQueries({ queryKey: queryKeys.clippingProject(id) });
+            if (change === "undo") return api.undoClipping(id);
+            const { project } = queryClient.getQueryData<{ project: ClippingProject }>(queryKeys.clippingProject(id)) ?? await api.clippingProject(id);
+            return api.editClipping(id, { version: project.version, ...change });
+        },
+        onSuccess: show,
+        onError: () => void queryClient.invalidateQueries({ queryKey: queryKeys.clippingProject(id) }),
+    });
+    const remove = useMutation({
+        mutationFn: () => api.deleteClipping(id),
+        onSuccess: () => {
+            queryClient.removeQueries({ queryKey: queryKeys.clippingProject(id) });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.clippingProjects });
+        },
+    });
+    return { edit, remove };
 }
 
 /**

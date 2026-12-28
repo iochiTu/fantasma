@@ -630,7 +630,7 @@
     "signOut": "退出登录",
     "signedInAs": "已登录：{{email}}",
     "signInToGenerate": "登录后即可生成",
-    "signInForProjects": "登录后即可查看并继续创作已保存的故事。",
+    "signInForProjects": "登录后即可查看并继续编辑已保存的项目。",
     "signInForLibrary": "登录后即可查看你生成的图片和视频。",
     "notConfigured": "此版本暂不支持登录。",
     "problems": {
@@ -734,5 +734,45 @@
       "tooLarge": "视频太大，无法上传。"
     },
     "megabytes": "{{value}} MB"
+  },
+  "clips": {
+    "title": "片段",
+    "kind": "剪辑",
+    "count_other": "{{count}} 个片段",
+    "tabClips": "片段",
+    "tabWords": "说了什么",
+    "clipTitle": "片段标题",
+    "titlePlaceholder": "写一个吸引人的标题",
+    "made": "视频已完成，在你的电脑上",
+    "fromEarlier": "提前一句开始",
+    "fromLater": "推后一句开始",
+    "toEarlier": "提前一句结束",
+    "toLater": "推后一句结束",
+    "bySecond": {
+      "fromEarlier": "提前一秒开始",
+      "fromLater": "推后一秒开始",
+      "toEarlier": "提前一秒结束",
+      "toLater": "推后一秒结束"
+    },
+    "more": "显示全部文字",
+    "less": "收起文字",
+    "remove": "移除片段",
+    "removeBody": "“{{name}}”会从片段中移除，文字会保留。",
+    "changedBy": "{{name}} 于{{when}}做了修改。",
+    "assistant": "助手",
+    "undo": "撤销修改",
+    "none": "还没有片段",
+    "noneHint": "打开“说了什么”，点一下精彩部分的第一行和最后一行，或者让你的助手来挑选。",
+    "noWords": "这个视频里没有人说话。",
+    "onComputer": "视频在你的电脑上。要查看片段并生成视频，请在电脑上打开网页版的“剪辑”：你的修改已经在里面了。",
+    "delete": "删除项目",
+    "deleteBody": "“{{name}}”的文字和片段会从你的账号中删除。存有它们的浏览器会保留自己的副本。",
+    "search": "搜索说过的话",
+    "wordsHint": "点一下精彩部分的第一行和最后一行，就能做成片段。只点一行可以修改文字。",
+    "make": "做成片段（{{duration}}）",
+    "correct": "修改文字",
+    "correctHint": "字幕会使用你在这里写的内容。",
+    "tooLong": "片段最长 5 分钟。",
+    "tooShort": "太短了，不能做成片段。"
   }
 }

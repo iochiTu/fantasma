@@ -117,6 +117,8 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 
 助手只能看到你的画布、短视频、故事、切片和<UI k="composer.myAssets" plain />里的文件，也只有你能删除它们。长视频会留在你的浏览器里：助手得到的是其中说的话和切片的小图。它生成的内容会计入它的积分上限。
 
+只要 <UI k="cloud.clipping.account.keep" /> 处于开启状态（除非你关闭，否则默认开启），即使 Fantasmai 没有打开，助手也能阅读长视频的文字，挑选、裁剪切片并为其命名；手机上则显示在<UI k="mobile:projects.title" plain />里。保存的只有文字，从不保存视频，所以识别人脸和制作切片要等你在存有该视频的浏览器里打开 Fantasmai 之后进行。
+
 ## 在哪里渲染 [#where-renders-happen]
 
 把片段合成视频（`render_video`、`render_story`、`render_story_animatic`）可以在两个地方进行：

@@ -294,6 +294,9 @@ importers:
       '@fantasmai/model-gateway':
         specifier: workspace:*
         version: link:../../packages/model-gateway
+      '@fantasmai/transcribe':
+        specifier: workspace:*
+        version: link:../../packages/transcribe
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.27)
@@ -541,6 +544,9 @@ importers:
       '@fantasmai/story-render':
         specifier: workspace:*
         version: link:../../packages/story-render
+      '@fantasmai/transcribe':
+        specifier: workspace:*
+        version: link:../../packages/transcribe
       '@react-native-async-storage/async-storage':
         specifier: 2.2.0
         version: 2.2.0(react-native@0.88.1(@babel/core@7.29.7(supports-color@7.2.0))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@7.2.0))

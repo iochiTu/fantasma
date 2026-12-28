@@ -649,7 +649,7 @@
     "signOut": "Sign out",
     "signedInAs": "Signed in as {{email}}",
     "signInToGenerate": "Sign in to generate",
-    "signInForProjects": "Sign in to pick up where you left off with your stories.",
+    "signInForProjects": "Sign in to pick up where you left off with your projects.",
     "signInForLibrary": "Sign in to see the images and videos you've made.",
     "notConfigured": "Sign-in isn't available in this build.",
     "problems": {
@@ -753,5 +753,46 @@
       "tooLarge": "This video is too large to upload."
     },
     "megabytes": "{{value}} MB"
+  },
+  "clips": {
+    "title": "Clips",
+    "kind": "Clips",
+    "count_one": "{{count}} clip",
+    "count_other": "{{count}} clips",
+    "tabClips": "Clips",
+    "tabWords": "What is said",
+    "clipTitle": "Clip title",
+    "titlePlaceholder": "Write a hook title",
+    "made": "Video finished, on your computer",
+    "fromEarlier": "Start one sentence earlier",
+    "fromLater": "Start one sentence later",
+    "toEarlier": "End one sentence earlier",
+    "toLater": "End one sentence later",
+    "bySecond": {
+      "fromEarlier": "Start a second earlier",
+      "fromLater": "Start a second later",
+      "toEarlier": "End a second earlier",
+      "toLater": "End a second later"
+    },
+    "more": "Shows all the words",
+    "less": "Shows fewer words",
+    "remove": "Remove clip",
+    "removeBody": "“{{name}}” will be removed from the clips. The words stay.",
+    "changedBy": "{{name}} changed this {{when}}.",
+    "assistant": "An assistant",
+    "undo": "Take it back",
+    "none": "No clips yet",
+    "noneHint": "Open “What is said” and tap the first and last line of a good moment, or ask your assistant to choose.",
+    "noWords": "Nobody speaks in this video.",
+    "onComputer": "The video is on your computer. To see the clips and make the videos, open Clipping in the web app there: your changes are already in it.",
+    "delete": "Delete project",
+    "deleteBody": "The words and clips of “{{name}}” will be deleted from your account. A browser that has them keeps its copy.",
+    "search": "Search what is said",
+    "wordsHint": "Tap the first and the last line of a good moment to make a clip of it. Tap one line to correct it.",
+    "make": "Make a clip ({{duration}})",
+    "correct": "Correct the words",
+    "correctHint": "The captions follow what you write here.",
+    "tooLong": "A clip can be 5 minutes long at most.",
+    "tooShort": "That is too short for a clip."
   }
 }

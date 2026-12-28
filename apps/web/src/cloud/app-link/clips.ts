@@ -3,6 +3,7 @@ import { WHOLE_PICTURE, checkBrowserRenderSupport, drawHookTitle, mediaInfo, vid
 import { drawCaptions } from "@fantasmai/story-render/captions";
 import { createBackdrop, cropAround, framingAt, isStacked, splitViews } from "@fantasmai/story-render/framing";
 import { CLIP_CAPTION_BOTTOM, clipCaptions, clipTime, framingCovers, isSpeechLanguage, partsSeconds, shownParts } from "@fantasmai/transcribe";
+import { agreedToKeep } from "../clipping/account";
 import { MissingFileError, clipParts, exportClips, exportNow, sourceFile } from "../clipping/exports";
 import { findSpeaker, hookTitlePlace } from "../clipping/framing";
 import { changeLook, exportOptions, lookNow, styleOf, type Look } from "../clipping/look";
@@ -10,7 +11,7 @@ import { readFile } from "../stories/files";
 import { libraryAsset, whenFilesLoaded } from "../stories/local-store";
 import { chosenFile, runNow, startRun, stopRun } from "../transcripts/run";
 import { deleteTranscript, patchTranscript, readTranscript, readTranscripts, type Clip, type Transcript } from "../transcripts/store";
-import { clipCredits, editClips, lookChange, madeWithAi, readLines, undoneClips, viewClip, viewLook } from "./clip-edits";
+import { clipCredits, editClips, lookChange, madeWithAi, readLines, readReactions, undoneClips, viewClip, viewLook } from "./clip-edits";
 import { framesOf } from "./frames";
 import { libraryFile } from "./library";
 import { makingIn, showMaking, startMaking } from "./making";
@@ -60,7 +61,7 @@ export async function createClips(input: AppCommandInput<"create_app_project">, 
     if (running) throw new CommandProblem("already_running", "file");
     const file = await readFile(asset.id, signal), { contentLocale = "" } = input, language = [contentLocale, contentLocale.split("-")[0]!].find(isSpeechLanguage);
     if (runNow()) throw new CommandProblem("already_running", "file");
-    const listening = startRun({ file, title: input.title, kind: "video", assetId: asset.id }, { quality: "fast", ...(language ? { language } : {}) }, undefined, true), { id } = runNow()!;
+    const listening = startRun({ file, title: input.title, kind: "video", assetId: asset.id, account: agreedToKeep() }, { quality: "fast", ...(language ? { language } : {}) }, undefined, true), { id } = runNow()!;
     showMaking(`listen ${id}`, 1);
     let undone = false;
     void listening.then((outcome) => {
@@ -86,11 +87,11 @@ export async function readClips(id: string, { fromSec, find }: AppCommandInput<"
         return { id: projectId(id), kind: "clips", title: run.title, status: "listening", making: 1, ...(event?.type === "progress" ? { heardUntilSec: Math.round(event.sentences.at(-1)?.endSec ?? 0) } : {}) };
     }
     const video = await videoOf(id), { lines, nextFromSec } = readLines(video.sentences, { fromSec, find }, APP_LINK_LIMITS.transcriptChars);
-    const reactions = (video.sounds ?? []).filter(({ endSec }) => endSec > (fromSec ?? 0) && (nextFromSec === undefined || endSec <= nextFromSec)).slice(0, 60);
+    const reactions = readReactions(video.sounds, { fromSec, nextFromSec });
     return {
         ...view(video), ...(video.stoppedAtSec === undefined ? {} : { heardOnlyUntilSec: Math.round(video.stoppedAtSec) }),
         lines, ...(nextFromSec === undefined ? {} : { nextFromSec }), ...(video.sentences.length ? {} : { nobodySpeaks: true }),
-        ...(reactions.length ? { reactions: reactions.map(({ kind, startSec, endSec }) => `${kind} ${Math.round(startSec)}-${Math.round(endSec)}`) } : {}),
+        ...(reactions.length ? { reactions } : {}),
     };
 }
 

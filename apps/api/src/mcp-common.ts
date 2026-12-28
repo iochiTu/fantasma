@@ -35,6 +35,7 @@ const CODE_HINTS: Partial<Record<ApiErrorCode, string>> = {
     NOT_FOUND: "This account has nothing with that id. Look it up with list_files, list_stories, get_story or list_generations.",
     IDEMPOTENCY_KEY_REUSED: "This idempotencyKey belongs to an earlier, different request. Use a new one for new work.",
     STORY_CHANGED: "The story was changed at the same moment, perhaps on the user's phone. Read it again with get_story, then repeat.",
+    PROJECT_CHANGED: "The long video's clips were changed at the same moment. Read them again with read_app_project, then repeat.",
     ASSET_IN_USE: "An unfinished job uses this file. Wait for it, or stop it with cancel_generation.",
     STORAGE_QUOTA_EXCEEDED: "The account's cloud storage is full. Offer the user to delete files they no longer need (list_files, delete_asset).",
     STORAGE_NEEDS_CREDITS: "The account keeps more than the free amount and has no credits for it. The user can buy credits or delete files (list_files, delete_asset).",
@@ -72,6 +73,10 @@ const ISSUE_HINTS: Record<string, string> = {
     empty: "Nothing is left to make: every shot has it, it is being made, or (for clips) the shot has no keyframe yet.",
     locked: "The user marked it as final. Ask them, then send locked: false with the change.",
     not_in_cast: "No character has that name or id. Add them in cast, or fix the name.",
+    // Long videos kept in the account (clipping.ts).
+    needs_the_app: "That needs the web app with the video in it: leave it out, or ask the user to open the web app.",
+    too_many_projects: "The account keeps 200 long videos: the user can delete some in the web app or on the phone.",
+    too_much_text: "The account keeps no more text of long videos: the user can delete some in the web app or on the phone.",
     // From the user's open web app (app-link.ts).
     no_such_project: "The user's browser has no project with that id; it may be in another browser. list_app_projects shows what is there.",
     no_such_item: "Nothing on the canvas has that id. read_app_project shows the ids; one of your own works only later in the same call.",

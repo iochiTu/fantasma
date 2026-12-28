@@ -17,6 +17,7 @@
   "SYNC_CONFLICT": "Isto foi alterado em outro dispositivo nesse meio-tempo. Sincronize de novo para juntar as duas versões.",
   "ASSET_IN_USE": "Este arquivo está sendo usado por um trabalho que ainda não terminou. Tente de novo quando ele acabar.",
   "STORY_CHANGED": "Esta história foi alterada em outro lugar. Recarregue e tente de novo.",
+  "PROJECT_CHANGED": "Este projeto foi alterado em outro lugar. Recarregue e tente de novo.",
   "STORAGE_QUOTA_EXCEEDED": "Seu armazenamento na nuvem está cheio. Exclua alguns trabalhos para liberar espaço.",
   "REFERRAL_CODE_INVALID": "Esse código de convite não funciona. Confira e tente de novo.",
   "REFERRAL_NOT_ELIGIBLE": "Códigos de convite são para contas novas, e cada conta pode usar só um.",

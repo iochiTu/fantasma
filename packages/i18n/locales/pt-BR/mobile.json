@@ -649,7 +649,7 @@
     "signOut": "Sair",
     "signedInAs": "Conectado como {{email}}",
     "signInToGenerate": "Entre para gerar",
-    "signInForProjects": "Entre para continuar suas histórias de onde parou.",
+    "signInForProjects": "Entre para continuar seus projetos de onde parou.",
     "signInForLibrary": "Entre para ver as imagens e os vídeos que você criou.",
     "notConfigured": "O login não está disponível nesta versão.",
     "problems": {
@@ -753,5 +753,46 @@
       "tooLarge": "Este vídeo é grande demais para enviar."
     },
     "megabytes": "{{value}} MB"
+  },
+  "clips": {
+    "title": "Clipes",
+    "kind": "Cortes",
+    "count_one": "{{count}} clipe",
+    "count_other": "{{count}} clipes",
+    "tabClips": "Clipes",
+    "tabWords": "O que é dito",
+    "clipTitle": "Título do clipe",
+    "titlePlaceholder": "Escreva um título que prenda",
+    "made": "Vídeo pronto, no seu computador",
+    "fromEarlier": "Começar uma frase antes",
+    "fromLater": "Começar uma frase depois",
+    "toEarlier": "Terminar uma frase antes",
+    "toLater": "Terminar uma frase depois",
+    "bySecond": {
+      "fromEarlier": "Começar um segundo antes",
+      "fromLater": "Começar um segundo depois",
+      "toEarlier": "Terminar um segundo antes",
+      "toLater": "Terminar um segundo depois"
+    },
+    "more": "Mostra todo o texto",
+    "less": "Mostra menos texto",
+    "remove": "Remover clipe",
+    "removeBody": "“{{name}}” será removido dos clipes. O texto continua.",
+    "changedBy": "{{name}} alterou isto {{when}}.",
+    "assistant": "Um assistente",
+    "undo": "Desfazer a alteração",
+    "none": "Ainda não há clipes",
+    "noneHint": "Abra “O que é dito” e toque na primeira e na última linha de um bom momento, ou peça ao seu assistente para escolher.",
+    "noWords": "Ninguém fala neste vídeo.",
+    "onComputer": "O vídeo está no seu computador. Para ver os clipes e criar os vídeos, abra Cortes no app da web por lá: suas alterações já estão nele.",
+    "delete": "Excluir projeto",
+    "deleteBody": "O texto e os clipes de “{{name}}” serão excluídos da sua conta. O navegador que os tiver mantém a própria cópia.",
+    "search": "Buscar no que é dito",
+    "wordsHint": "Toque na primeira e na última linha de um bom momento para fazer um clipe. Toque em uma só linha para corrigi-la.",
+    "make": "Criar um clipe ({{duration}})",
+    "correct": "Corrigir o texto",
+    "correctHint": "As legendas seguem o que você escrever aqui.",
+    "tooLong": "Um clipe pode ter no máximo 5 minutos.",
+    "tooShort": "É curto demais para um clipe."
   }
 }

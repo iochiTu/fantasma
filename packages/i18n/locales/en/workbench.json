@@ -3214,7 +3214,20 @@
         "toEarlier": "End a second earlier",
         "toLater": "End a second later"
       },
-      "noPictureModel": "Choose a text model in Settings, or turn off the pictures to find clips by their sound alone."
+      "noPictureModel": "Choose a text model in Settings, or turn off the pictures to find clips by their sound alone.",
+      "account": {
+        "keep": "Keep the words and clips in my account",
+        "keepHint": "So your phone and your assistants can work on them too. Only text: the video stays on this computer.",
+        "offHint": "Now they are only in this browser: your phone and online assistants can't see them.",
+        "deleted": "They are deleted from your account too, so from your phone as well.",
+        "changed": "{{name}} changed this project.",
+        "assistant": "An assistant",
+        "undo": "Take it back",
+        "fine": "Keep it",
+        "undoFailed": "That couldn't be taken back. Please try again.",
+        "full": "Your account can't keep any more long videos. Delete one you no longer need. Your work is safe in this browser.",
+        "failed": "The last changes couldn't be saved in your account. They are safe in this browser."
+      }
     },
     "social": {
       "open": "Post to {{platform}}…",

@@ -4,6 +4,8 @@ import {
     assetListSchema,
     assetResponseSchema,
     browserRenderSettleResponseSchema,
+    clippingListSchema,
+    clippingProjectResponseSchema,
     browserRenderStartResponseSchema,
     contentReportResponseSchema,
     creditsResponseSchema,
@@ -30,6 +32,7 @@ import {
     type ApiErrorCode,
     type AssetKind,
     type BrowserRenderStartRequestInput,
+    type ClippingEdits,
     type ContentReportRequestInput,
     type GenerationRequest,
     type PushDevice,
@@ -172,6 +175,12 @@ export const api = {
     credits: (cursor?: string) => request(`/v1/credits?limit=25${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, creditsResponseSchema),
     /** Paginated purchase history, newest first. */
     purchases: (cursor?: string) => request(`/v1/billing/purchases?limit=25${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, purchasesResponseSchema),
+    /** Long videos whose words and clips the user keeps in the account (made in the web app). Changes name the version they were made on. */
+    clippingProjects: () => request("/v1/clipping", clippingListSchema),
+    clippingProject: (id: string) => request(`/v1/clipping/${encodeURIComponent(id)}?words=false`, clippingProjectResponseSchema),
+    editClipping: (id: string, body: ClippingEdits) => request(`/v1/clipping/${encodeURIComponent(id)}/edits?words=false`, clippingProjectResponseSchema, { method: "POST", body }),
+    undoClipping: (id: string) => request(`/v1/clipping/${encodeURIComponent(id)}/undo?words=false`, clippingProjectResponseSchema, { method: "POST" }),
+    deleteClipping: (id: string) => request(`/v1/clipping/${encodeURIComponent(id)}`, noContent, { method: "DELETE" }),
     /** The user's long-form stories, the most recently changed first. */
     stories: (cursor?: string, search?: string) => request(
         `/v1/stories?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}${search ? `&q=${encodeURIComponent(search)}` : ""}`,

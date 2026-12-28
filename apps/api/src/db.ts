@@ -910,4 +910,25 @@ export const MIGRATIONS = [
     );
     ALTER TABLE brands ENABLE ROW LEVEL SECURITY;
     `,
+    `
+    -- Clipping projects whose user keeps them in the account (clipping.ts): what is said in a long video and the clips chosen from it,
+    -- never the video. The web app chooses the ids. last_change: what an assistant changed last, so the user can take it back.
+    CREATE TABLE clipping_projects (
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        duration_sec DOUBLE PRECISION NOT NULL,
+        language TEXT NOT NULL,
+        clip_count INTEGER NOT NULL,
+        made_count INTEGER NOT NULL,
+        content JSONB NOT NULL,
+        bytes INTEGER NOT NULL,
+        version INTEGER NOT NULL,
+        last_change JSONB,
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL,
+        PRIMARY KEY (user_id, id)
+    );
+    ALTER TABLE clipping_projects ENABLE ROW LEVEL SECURITY;
+    `,
 ];

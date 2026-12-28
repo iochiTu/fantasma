@@ -148,10 +148,14 @@ export const clipEditSchema = z.object({
 }).strict();
 export type ClipEdit = z.infer<typeof clipEditSchema>;
 
-const clipsInputs = {
+/** What can be changed without the video itself: in the web app, on the phone and in the account alike. */
+export const clippingEditInputs = {
     clips: z.array(clipEditSchema).min(1).max(APP_LINK_LIMITS.clips).optional().describe("The best first."),
     corrections: z.array(z.object({ line: z.number().int().min(0).describe("The line's number in read_app_project."), text: z.string().trim().min(1).max(1000) }).strict()).min(1).max(200).optional()
         .describe("Words the transcript got wrong (names, terms): the captions follow."),
+};
+const clipsInputs = {
+    ...clippingEditInputs,
     look: z.object({
         aspectRatio: aspectRatioSchema.optional().describe("Default 9:16."),
         frame: z.enum(["follow", "fill", "blur", "fit"]).optional().describe("How a wide picture fits: follow whoever speaks, one still crop at cropX, all of it on a blurred copy (slides, screens), or all of it with black bars."),
@@ -254,6 +258,14 @@ export const APP_COMMAND_PROBLEMS = [
     "stopped_by_user", "user_is_working", "app_failed",
 ] as const;
 export type AppCommandProblem = (typeof APP_COMMAND_PROBLEMS)[number];
+
+/** A change that can't be made, as the assistant hears of it: the server adds what to do (ISSUE_HINTS in mcp-common.ts). */
+export class CommandProblem extends Error {
+    constructor(readonly issue: AppCommandProblem, readonly field = "_") {
+        super(`${field}: ${issue}`);
+        this.name = "CommandProblem";
+    }
+}
 
 const MAX_PICTURE_CHARS = 2_500_000;
 export const APP_ANSWER_MAX_BYTES = 3 * 1024 * 1024;

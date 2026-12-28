@@ -21,7 +21,7 @@ This replaces "Next: list Fantasmai in the claude.ai and ChatGPT connector direc
 | 4 | "Copy the idea" of another video | **Structure only**: hook, order, pace, shot types, caption style, kind of music. Never its footage, wording, characters, music or a real person's face or voice. The user's own videos may be reused fully | Copyright covers the expression and not the idea ([US Copyright Office](https://www.copyright.gov/help/faq/faq-protect.html)). A close copy is a risk for the user and for us |
 | 5 | Links to YouTube and TikTok as references | **No downloading**, as in CLIPPING_PLAN decision 5. The user gives a file or a permitted direct link | Both forbid it without permission ([YouTube](https://www.youtube.com/static?template=terms), [TikTok](https://www.tiktok.com/legal/page/us/terms-of-service/en)) |
 | 6 | Where people get it | **ChatGPT's directory, plus our own channels for Claude** (custom connector, own plugin marketplace, one-click file for Claude Desktop) | Claude's directory refuses us, see "What we can't change" |
-| 7 | Clipping projects in the account | **Yes, the text only**, never the video (CLIPPING_PLAN decision 2, still open) | Without it the phone and online assistants never see a clipping project |
+| 7 | Clipping projects in the account | **Yes, the text only**, never the video (CLIPPING_PLAN decision 2) | Without it the phone and online assistants never see a clipping project |
 
 ## What we can't change
 
@@ -439,6 +439,20 @@ Part 5, first half (templates, openings, series, the user's look, covers, the ch
 - The first tries found: asked about "my last short", Codex looked only in the web app, found it closed and gave up (the answer now sends it to the account first); and opening 1 was refused where a plan had no others. Both fixed.
 - Not tried: real models, claude.ai and ChatGPT against the deployed app, dubbing by a real assistant, the closing card on the deployed server with the font we ship.
 - The online server has 57 tools now; a test holds the limit of 60.
+
+Part 5, second half (clipping projects in the account), 2026-12-28:
+
+| Done when | Result |
+| --- | --- |
+| Every row of table E works from an assistant | **Yes**, "Clipping online" included: with the web app closed, online tools read a long video, choose, trim and name its clips. Looking at the clips and making them waits for the browser that has the video |
+| The phone shows a clipping project | **Yes**, under Projects: read what is said, make a clip from two lines, trim, name, correct words, take back an assistant's change. Tried as the phone app in a desktop browser, not on a phone |
+
+- Only text is kept: what is said, its times and the clips. The video, small pictures and finished files are not. A switch on the Clipping page, on at first, says so; off deletes the account's copy.
+- Changes on several devices are merged field by field, so a title from the phone and a cut from an assistant both stay. Whoever changed the same field last wins.
+- The five tools of the open web app were enough, so there are still 57.
+- Videos written down before this stay in their browser until the user turns the switch on. Own-key mode keeps nothing in an account.
+- Prompt 18 of the test ("I'm on the train with only my phone…") is this case. Codex passes it in half a minute, without a question or a credit. Prompts 13 and 14 still pass, with 11 of 11 quality checks for the three; 13 failed once before, in a run whose web app was reloading because its files were being edited.
+- Not tried: a phone, a talk of an hour or more over a slow connection, two people's browsers at the same time for longer than a minute, claude.ai and ChatGPT against the deployed app.
 
 Still to do by hand for parts 0 to 5:
 
