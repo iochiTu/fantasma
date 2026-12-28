@@ -14,7 +14,7 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 | 自己的风格、封面、检查 | `save_brand`、`make_cover`、`check_video` | 一次保存账号名、标志、颜色、声音和结束语，用在每个新视频上；制作大字封面；找出观众可能会划走的地方 |
 | 查询信息 | `get_guide`、`get_account`、`list_models`、`estimate_cost`、`get_topics` | 包含所有做法的指南、你的余额、能用的模型及其时长、尺寸和价格、开始前的请求价格，以及当前的热点和视频创意 |
 | 上传 | `upload_image`、`upload_audio`、`upload_video` | 从公开链接或文件本身添加图片（PNG、JPEG、WebP）或音乐（MP3、M4A、AAC、WAV、Ogg），最大 20 MB；也可以从公开链接添加 MP4（最大 200 MB、5 分钟），例如用代码制作的片段 |
-| 文件 | `list_files`、`view_files`、`add_music`、`delete_asset` | 查找你以前做的内容、查看图片和视频截图、添加免费的音乐和音效、删除智能体生成的文件 |
+| 文件 | `list_files`、`view_files`、`show_files`、`add_music`、`delete_asset` | 查找你以前做的内容、查看图片和视频截图、在对话里给你展示图片、片段和配音、添加免费的音乐和音效、删除智能体生成的文件 |
 | 媒体 | `generate_image`、`generate_video`、`generate_speech` | 1–4 张图片；一个几秒长的片段，可以基于首帧、首尾帧或参考图；用某个音色朗读最多 2,000 个字符 |
 | 短视频 | `draft_short`、`render_video` | 把主题写成 3–8 个镜头的脚本；把片段或静态图合成一个 MP4，支持裁剪、交叉淡化、旁白、字幕、音乐和音效 |
 | 编写故事 | `create_story`、`save_story_script`、`draft_story_script`、`draft_story_shots`、`update_story`、`update_story_cast`、`update_story_shot`、`list_stories`、`get_story` | 创建故事或系列中的一集，写出角色、地点、场次和镜头（也可以让模型起草），之后还能修改任何部分：角色、台词、画面风格、音乐或顺序 |
@@ -37,6 +37,9 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 - **在对话里：** Claude 和 ChatGPT 会显示一张卡片：先是带价格和开始按钮的方案，然后是陆续完成的图片和 <UI k="common:card.stop" />，
   最后是视频本身。按下按钮就表示同意这个价格。说*在这里给我看视频*（`show_video`），下面还会有发布文案和
   <UI k="common:card.copy" />。其他助手会用文字说明同样的内容。
+- **每个结果都有自己的页面：** 智能体会给你一个链接，在网页版里打开你的图片、片段或视频。视频制作过程中，画面会陆续出现在那里；
+  完成后可以观看，也可以 <UI k="workbench:cloud.made.download" /> 或 <UI k="workbench:cloud.made.save" />。只有登录你账号的人才能看到。
+- **接下来呢？** 最后智能体会问你还想做什么。在卡片里按一个按钮就行，例如 <UI k="common:card.after.change" /> 或 <UI k="common:card.after.cover" />。
 - **花费绝不超过你同意的价格。** 片段超出价格时，对应的镜头会改用缓慢移动的画面，智能体会告诉你。
 - **超过 500 积分时**，画面做好后会暂停一次，让你在为片段付费之前先看一看。
 - **超过 5 分钟的视频** 在你的电脑上合成，而不是在我们的服务器上：由电脑上的 Fantasmai 应用完成，或在打开了

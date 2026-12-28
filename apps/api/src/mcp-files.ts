@@ -1,16 +1,19 @@
 import {
-    BUILTIN_AUDIO_NOTES, BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, MAX_CLIP_SEC, UPLOAD_VIDEO_MAX_BYTES, assetKindSchema, builtinAudioTrack,
+    BUILTIN_AUDIO_NOTES, BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, MAX_CLIP_SEC, UPLOAD_VIDEO_MAX_BYTES, askWhatNext, assetKindSchema, builtinAudioTrack,
 } from "@fantasmai/contracts";
 import { z } from "zod";
 import { decodeCursor, encodeCursor } from "./cursor";
 import { ApiError } from "./errors";
 import { ADDS, FETCHES, READS, STARTS, agentFile, assetId, type Tools } from "./mcp-common";
+import { SHOWS_CARD } from "./video-card";
 import { assetToContract } from "./serialize";
 import { builtinSound } from "./productions";
 import type { AssetRow } from "./store";
 
 const VIEW_FILES = 4;
 const VIEW_FRAMES = 6;
+/** The most files a card in the chat shows at once. */
+const SHOWN_FILES = 8;
 /** Larger pictures are shown as their preview, and stills are taken from videos up to this size. */
 const VIEW_IMAGE_BYTES = 1024 * 1024;
 const VIEW_VIDEO_BYTES = 100 * 1024 * 1024;
@@ -23,17 +26,17 @@ export function viewTimes(durationSec: number, frames: number): number[] {
 const base64 = (bytes: Uint8Array) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
 
 /** The account's files: finding and seeing them, and putting files in. */
-export function registerFileTools({ server, run, runWithImages, services, user, apiKeyId, sign }: Tools) {
+export function registerFileTools({ server, run, runForCard, runWithImages, services, user, apiKeyId, sign }: Tools) {
     const { store, assets, blobs } = services;
     const listed = async (row: AssetRow) => {
         const asset = await assetToContract(row, sign);
         const { prompt = "", source, modelId, createdAt, urlExpiresAt } = asset;
-        return { ...agentFile(asset), ...(prompt ? { prompt: prompt.length > 300 ? `${prompt.slice(0, 299)}…` : prompt } : {}), source, ...(modelId ? { modelId } : {}), createdAt, urlExpiresAt };
+        return { ...agentFile(asset), link: services.appLink.made(asset.id), ...(prompt ? { prompt: prompt.length > 300 ? `${prompt.slice(0, 299)}…` : prompt } : {}), source, ...(modelId ? { modelId } : {}), createdAt, urlExpiresAt };
     };
 
     server.registerTool("list_files", {
         title: "Find files in the account",
-        description: "Finds images, videos and audio kept in the account, newest first: everything generated, rendered or uploaded, on any device. Each has its id (for the other tools), prompt or name, size, length and a download url. Use it when the user mentions something they made earlier, or, with ids, to get fresh urls. Free.",
+        description: "Finds images, videos and audio kept in the account, newest first: everything generated, rendered or uploaded, on any device. Each has its id (for the other tools), prompt or name, size, length, a download url that runs out, and link, its page for the user. Use it when the user mentions something they made earlier, or, with ids, to get fresh urls. Free.",
         inputSchema: {
             ids: z.array(assetId).min(1).max(50).optional().describe("Just these files; the other filters are then ignored."),
             kind: assetKindSchema.optional(),
@@ -84,6 +87,28 @@ export function registerFileTools({ server, run, runWithImages, services, user, 
             else problems.push(`${id}: no preview is available here. If you can open its url (list_files), look at it there; otherwise ask the user to.`);
         }
         return { result: { shown: images.length, ...(problems.length ? { problems } : {}) }, images };
+    }));
+
+    server.registerTool("show_files", {
+        title: "Show pictures, clips or voices in the chat",
+        description: `Shows the user up to ${SHOWN_FILES} of the account's files in the chat, where the assistant's app can: pictures side by side, clips and voices in a player, each with a button to open it. Use it to hand over pictures, clips, covers and voiceovers the user asked for, and to let them choose between versions; view_files is for your own eyes. For a video from plan_video use show_video. Free, changes nothing.`,
+        inputSchema: {
+            ids: z.array(assetId).min(1).max(SHOWN_FILES).describe("The files, in the order to show them."),
+            title: z.string().trim().min(1).max(120).optional().describe("What they are, in the user's language, e.g. \"Three covers\"."),
+        },
+        annotations: READS, _meta: SHOWS_CARD,
+    }, ({ ids, title }) => runForCard(async () => {
+        const found = new Map((await store.assetsByIds(user.id, ids)).map((row) => [row.id, row]));
+        const wanted = [...new Set(ids)], missing = wanted.filter((id) => !found.has(id));
+        const assets = await Promise.all(wanted.flatMap((id) => found.get(id) ?? []).map((row) => assetToContract(row, sign)));
+        if (!assets.length) throw new ApiError("NOT_FOUND");
+        return {
+            result: {
+                ...(title ? { title } : {}), files: assets.map((asset) => ({ ...agentFile(asset), link: services.appLink.made(asset.id) })), ...(missing.length ? { missing } : {}),
+                next: `If the user sees the card, don't list the files again. If your app shows no cards, put each picture in your message as ![what it shows](url) and give the link of each. ${askWhatNext("hosted")}`,
+            },
+            card: { at: services.now(), pictures: Object.fromEntries(assets.flatMap(({ id, kind, url, thumbnailUrl }) => kind === "image" || thumbnailUrl ? [[id, thumbnailUrl ?? url]] : [])) },
+        };
     }));
 
     const oneFile = {

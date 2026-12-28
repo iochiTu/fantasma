@@ -1,5 +1,5 @@
 import {
-    MAX_WAIT_SEC, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, SERVER_RENDER_LIMITS, agentHandOver, idempotencyKeySchema, renderPlaceSchema,
+    MAX_WAIT_SEC, RENDER_SECONDS_PER_CREDIT, SERVER_RENDER_CREDIT_MULTIPLIER, SERVER_RENDER_LIMITS, SHOW_FILES_IN_CHAT, agentHandOver, askWhatNext, idempotencyKeySchema, renderPlaceSchema,
     type ApiErrorCode, type Asset, type GenerationJob, type GenerationRequest,
 } from "@fantasmai/contracts";
 import type { I18n } from "@fantasmai/i18n";
@@ -199,14 +199,14 @@ export function jobNext(job: GenerationJob, story?: StoryTarget): string | undef
     }
     if (job.status === "failed") return `${(job.errorCode && CODE_HINTS[job.errorCode]) ?? "It failed."} What didn't succeed wasn't charged.`;
     if (job.status === "canceled") return undefined;
-    if (job.kind === "render" && job.render?.on === "device") return `The video is on the user's computer, in the web app's Assets. It has no link here: say where it is, and ${agentHandOver("hosted")}`;
+    if (job.kind === "render" && job.render?.on === "device") return `The video is on the user's computer, in the web app's Assets. The link opens Assets there, in the browser that made it: say so, and ${agentHandOver("hosted")}`;
     if (story?.target === "character" || story?.target === "location") {
         return `Look at it with view_files. If it is right, pick it: update_story_cast with kind "${story.target}", id "${story.targetId}" and refAssetIds ["${job.results[0]?.id}"] (add ids already in the list that you want to keep). Until then no shot follows it.`;
     }
     if (story && job.kind !== "render") return `${job.kind === "audio" ? "" : "Look at it with view_files. "}The shot uses it now; get_story says what comes next.`;
-    if (job.kind === "render" && story?.target !== "animatic") return `Look at it with view_files and fix what is wrong. Then ${agentHandOver("hosted")} results[].url is the link; it expires, and list_files gives a new one.`;
+    if (job.kind === "render" && story?.target !== "animatic") return `Look at it with view_files and fix what is wrong. Then ${agentHandOver("hosted")} results[].url is the file itself, but that address runs out; link doesn't.`;
     const see = job.kind === "image" ? "Look at it with view_files before building on it. " : job.kind !== "audio" ? "Check it with view_files. " : "";
-    return `${see}Use results[].id in other tools; results[].url downloads the file (the link expires, list_files gives a new one).`;
+    return `${see}Use results[].id in other tools; results[].url downloads the file (it runs out, list_files gives a new one). If this is what the user asked for, not a step on the way, let them see it: give them link, its page in Fantasmai.${SHOW_FILES_IN_CHAT} ${askWhatNext("hosted")}`;
 }
 
 export type Tools = AgentContext & {
@@ -216,8 +216,8 @@ export type Tools = AgentContext & {
     /** The same for a tool whose answer a card shows (video-card.ts): `card` is only for the card. */
     runForCard(body: () => Promise<{ result: Record<string, unknown>; card: Record<string, unknown> }>): Promise<ToolResult>;
     runWithImages(body: () => Promise<{ result: Record<string, unknown>; images: { data: string; mimeType: string; label: string }[]; /** There will be pictures, later. */ waiting?: boolean }>): Promise<ToolResult>;
-    /** A job as agents get it, with what to do next. */
-    jobResult(job: JobRow): Promise<{ job: AgentJob; next?: string }>;
+    /** A job as agents get it, with the page that shows it to the user and what to do next. */
+    jobResult(job: JobRow): Promise<{ job: AgentJob; link?: string; next?: string }>;
     start(request: GenerationRequest, key?: string): Promise<Record<string, unknown>>;
 };
 
@@ -236,8 +236,11 @@ export function toolsFor(context: AgentContext, server: McpServer): Tools {
     };
     const jobResult = async (row: JobRow) => {
         const job = await jobToContract(services.store, row, sign);
-        const next = jobNext(job, job.status === "succeeded" ? await services.store.storyTargetOfJob(row.id) : undefined);
-        return { job: agentJob(job), ...(next ? { next } : {}) };
+        const story = job.status === "succeeded" ? await services.store.storyTargetOfJob(row.id) : undefined, next = jobNext(job, story);
+        const onDevice = job.status === "succeeded" && job.kind === "render" && job.render?.on === "device";
+        const link = job.status === "failed" || job.status === "canceled" ? undefined
+            : onDevice ? services.appLink.address({ page: "library" }) : services.appLink.made(story && story.target !== "animatic" ? story.storyId : job.id);
+        return { job: agentJob(job), ...(link ? { link } : {}), ...(next ? { next } : {}) };
     };
     return {
         ...context, server, jobResult,

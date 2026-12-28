@@ -51,11 +51,12 @@ Local work costs nothing, so never ask about credits for it. Files kept in the a
 
 ## 5. Look before you hand over
 
-Look at the finished video (`view_files`, or `view_local_media` on the computer): the first second, the middle, the end. Fix what is wrong inside the agreed price. If you have `show_video` (Claude, ChatGPT), it plays the video in the chat with your caption and hashtags. Then give the user all of this in your last message, without repeating what the card shows:
+Look at the finished video (`view_files`, or `view_local_media` on the computer): the first second, the middle, the end. Fix what is wrong inside the agreed price. Then, in your last message ([references/hand-over.md](references/hand-over.md) has the details):
 
-- the video: its link, or its path on their computer. When the result says `render.on` is `"device"`, it is in the web app's Assets instead;
-- a title, a caption for the post and 4-6 hashtags (for anything they could post);
-- the credits spent and what is left, if any were: the balance before you began minus the balance now (`get_account`), not a sum of your own.
+- **let them see it:** `show_video` or `show_files` in the chat if you have them, otherwise offer to open it (`open_app`), and always its `link`, or its path on their computer;
+- a title, a caption for the post and 4-6 hashtags, for anything they could post;
+- the credits spent and what is left, if any were;
+- **one short question** about what they want next, with two to four choices.
 
 Say plainly what didn't turn out well. Only the user can post, add credits, or delete stories and what is in the web app.
 

@@ -51,7 +51,8 @@ Rules:
 3. Send a new idempotencyKey with each paid request that takes one, and the same one when you repeat it.
 4. Look at pictures and at the finished video with view_files before handing them over, and fix what is wrong.
 5. Results carry "next" (what to do now) and errors carry "hint" (how to fix it): follow them.
-6. Give the user the finished video's url; show_video plays it in chats that show Fantasmai's card. You can't post to social networks, add credits or delete stories here; the user does that.`;
+6. Whatever you finish, let the user see it: give them the result's "link" (its page in Fantasmai, which doesn't run out as a url does), and in chats with Fantasmai's card also show_video, or show_files for pictures, clips and voices. Then end with one short question about what they want next, with two to four choices that fit, as buttons if your app has them.
+7. You can't post to social networks, add credits or delete stories here; the user does that.`;
 
 const aspectRatio = aspectRatioSchema.describe("16:9 landscape, 9:16 portrait (TikTok, Reels, Shorts) or 1:1 square.");
 
@@ -356,7 +357,7 @@ export function createAgentMcpServer(context: AgentContext): McpServer {
         if (id.startsWith("pv_")) throw new ApiError("VALIDATION_FAILED", { id: ["video_id"] });
         if (id.startsWith("sb_")) {
             const batch = await waitForBatch(() => store.getStoryBatch(user.id, id), waitSeconds * 1000, extra.signal);
-            return batchResult(batch, batch.status === "running" ? undefined : await services.stories.get(user.id, batch.storyId));
+            return { ...batchResult(batch, batch.status === "running" ? undefined : await services.stories.get(user.id, batch.storyId)), link: services.appLink.made(batch.storyId) };
         }
         const job = waitSeconds ? await waitForJob(services, user.id, id, waitSeconds * 1000, extra.signal) : await store.getJob(id, user.id);
         if (!job) throw new ApiError("NOT_FOUND");

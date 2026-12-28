@@ -3244,6 +3244,29 @@
         "other": "{{platform}} 拒绝了发布。请在该平台检查你的账号，或自行发布已下载的视频。"
       },
       "yourself": "自己上传"
+    },
+    "made": {
+      "title": "为你制作",
+      "loading": "正在加载…",
+      "missing": "这里没有可显示的内容。它可能已被删除，或属于其他账号。",
+      "missingHint": "当前登录的是 {{email}}。",
+      "ownKey": "助手制作的内容保存在你的 Fantasmai 账号中。切换到 Fantasmai 的模型即可在这里查看。",
+      "making": "仍在制作中，本页会自动更新。",
+      "failed": "未能制作完成，失败的部分没有扣费。",
+      "canceled": "已停止。",
+      "onDevice": "这个视频是在你的电脑上制作的，在制作它的浏览器的资产里。",
+      "noVideo": "这里没有完成的视频。如果助手是在你的电脑上合成的，它在那台电脑的 Fantasmai 文件夹里。",
+      "pictures": "图片",
+      "openStory": "在故事中打开",
+      "openingStory": "正在打开…",
+      "openFile": "在新标签页中打开",
+      "download": "下载",
+      "save": "保存到资产",
+      "saved": "已保存到资产",
+      "openAssets": "打开资产",
+      "actionFailed": "没有成功，请重试。",
+      "image": "图片 {{number}}",
+      "askAssistant": "想修改的话，在对话里告诉你的助手。"
     }
   },
   "agent": {

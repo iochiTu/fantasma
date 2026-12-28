@@ -35,6 +35,7 @@ export const router = createBrowserRouter([
             { path: "/canvas/:id", element: <CanvasProjectPage /> },
             ...(cloudEnabled ? [
                 { path: "/stories/:id?", lazy: async () => ({ Component: (await import("@/cloud/stories/page")).StoriesRoute }) },
+                { path: "/made/:id", lazy: async () => ({ Component: (await import("@/cloud/made/page")).MadeRoute }) },
             ] : []),
             { path: "*", element: <NotFound /> },
         ],

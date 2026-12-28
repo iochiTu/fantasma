@@ -1,17 +1,19 @@
 // @ts-check
 /**
  * The card assistants show in the chat for a whole video (video-card.ts): its plan with the price and a button, how far it is, or the
- * finished video with its post text. It speaks MCP Apps (protocol 2026-01-26), which Claude and ChatGPT share, and is sent as it stands,
+ * finished video with its post text; or for single pictures, clips and voices (show_files). It speaks MCP Apps (protocol 2026-01-26), which Claude and ChatGPT share, and is sent as it stands,
  * inside the page: it may import nothing. The functions above `card` are pure (tests/video-card.test.ts).
  */
 
 /** @typedef {{ version: string, clips: number, credits: number }} Offer */
 /** @typedef {{ shot: number, shows: string, voiceover?: string, dialogue?: string, pictureAssetId?: string }} Line */
+/** @typedef {{ id: string, kind: "image" | "video" | "audio", url: string, link?: string, width?: number, height?: number }} Shown */
 /**
  * What the whole-video tools answer (mcp-productions.ts); only what is shown here.
  * @typedef {{
  *   video?: { id: string, title: string, status: string, step?: string, version: string, aspectRatio: string, lengthSec: number, made?: Record<string, string>, file?: { url: string }, onUsersComputer?: boolean, spentCredits: number },
  *   script?: Line[], price?: { total: number } | null, balance?: number, versions?: Offer[], post?: { caption: string, hashtags: string[] },
+ *   files?: Shown[], title?: string, link?: string,
  * }} Answer
  */
 /** What only the card gets, in the result's `_meta`: pictures by their asset id, why it waits, whether it is joined on the user's computer. @typedef {{ pictures?: Record<string, string>, waitingFor?: string, long?: boolean, at?: number }} Extra */
@@ -67,11 +69,18 @@ export function lookAgainIn(answer, extra) {
 /** What is posted with it. @param {Answer["post"]} post */
 export const postText = (post) => post ? [post.caption, post.hashtags.join(" ")].filter(Boolean).join("\n\n") : "";
 
+/** What the user may want next, as buttons: the words of card.after. @param {Answer} answer @returns {string[]} */
+export function choicesAfter({ video, files }) {
+    if (video) return video.status === "done" ? ["change", "language", "cover"] : [];
+    const kinds = new Set(files?.map(({ kind }) => kind));
+    return kinds.has("image") && kinds.size === 1 ? ["another", "animate"] : kinds.size ? ["another"] : [];
+}
+
 /** The answer of a tool: its data, or why there is none. @param {any} result @returns {{ answer?: Answer, extra: Extra, problem?: string }} */
 export function read(result) {
     let answer = result?.structuredContent;
     if (!answer) try { answer = JSON.parse(result?.content?.[0]?.text); } catch { /* Not ours. */ }
-    if (result?.isError || !answer?.video) return { extra: {}, problem: typeof answer?.error?.message === "string" ? answer.error.message : "" };
+    if (result?.isError || !answer?.video && !answer?.files?.length) return { extra: {}, problem: typeof answer?.error?.message === "string" ? answer.error.message : "" };
     return { answer, extra: result?._meta?.["fantasmai/card"] ?? {} };
 }
 
@@ -140,6 +149,10 @@ function card() {
         if (seconds) timer = setTimeout(() => document.hidden ? plan() : void refresh(), seconds * 1000 * Math.min(12, 2 ** failures));
     };
     const refresh = async () => {
+        if (answer?.files) {
+            try { take(await tool("show_files", { ids: answer.files.map(({ id }) => id), ...(answer.title ? { title: answer.title } : {}) })); } catch { /* The old links stay. */ }
+            return;
+        }
         if (!answer?.video) return;
         const before = answer.video.status;
         try {
@@ -191,6 +204,13 @@ function card() {
         notice = t(done ? "copied" : "selected"); draw();
     };
 
+    const openLink = (/** @type {string | undefined} */ url) => void request("ui/open-link", { url }).catch(() => { notice = t("unreachable"); draw(); });
+    /** Says it in the chat for the user, who pressed the button: the assistant answers. The library takes a list of contents, the specification's text one. */
+    const say = (/** @type {string} */ words) => act(async () => {
+        const content = { type: "text", text: words };
+        await request("ui/message", { role: "user", content: [content] }).catch((error) => { if (/invalid|expected|format|schema/i.test(error.message)) return request("ui/message", { role: "user", content }); throw error; }).catch(() => { notice = t("sayIt", { words }); });
+    });
+
     // ── What is seen ──
     const h = (/** @type {string} */ tag, /** @type {Record<string, any>} */ props = {}, /** @type {(Node | string | false | null | undefined)[]} */ ...children) => {
         const element = document.createElement(tag);
@@ -233,7 +253,31 @@ function card() {
         void refresh();
     } });
 
+    /** What to do next, once there is something to see. */
+    const after = () => {
+        const next = choicesAfter(/** @type {Answer} */ (answer)), title = answer?.video?.title || answer?.title;
+        return next.length > 0 && h("div", {}, text(t("after.ask")), h("div", { class: "actions after" }, ...next.map((key) => button(t(`after.${key}`), () => void say(title ? t("after.about", { title, words: t(`after.say.${key}`) }) : t(`after.say.${key}`))))));
+    };
+    const renew = () => { if (Date.now() - renewed < 60_000) return; renewed = Date.now(); shown = ""; pictures.clear(); void refresh(); };
+    /** One file: a picture to press, or a player. They stay as they are while the rest is drawn again. */
+    const file = (/** @type {Shown} */ item, /** @type {number} */ index) => {
+        const known = pictures.get(item.id);
+        if (known) return known;
+        const label = t("file", { number: index + 1 }), shape = item.width && item.height ? `aspect-ratio: ${item.width} / ${item.height}` : undefined;
+        const made = item.kind === "image" ? h("button", { type: "button", class: "picture", style: item.width && item.height ? `--ratio: ${item.width / item.height}` : undefined, "aria-label": t("openFile", { number: index + 1 }), onclick: () => openLink(item.link ?? item.url) }, h("img", { src: extra.pictures?.[item.id] ?? item.url, alt: label, style: shape, onerror: renew }))
+            : h(item.kind, { src: item.url, controls: true, playsinline: item.kind === "video", preload: "metadata", poster: item.kind === "video" ? extra.pictures?.[item.id] : undefined, style: item.kind === "video" ? shape : undefined, "aria-label": label, onerror: renew });
+        pictures.set(item.id, made);
+        return made;
+    };
+    const filesBody = () => {
+        const files = answer?.files ?? [], [first] = files;
+        return [answer?.title && h("h1", {}, answer.title), h("div", { class: files.length > 1 ? "files many" : "files" }, ...files.map(file)),
+            files.length === 1 && h("div", { class: "actions" }, button(t(first?.kind === "video" ? "open" : first?.kind === "audio" ? "openSound" : "openPicture"), () => openLink(first?.url), true), first?.link ? button(t("openPage"), () => openLink(first.link)) : null),
+            files.length > 1 && text(t("pressPicture")), after()];
+    };
+
     const body = () => {
+        if (answer?.files) return filesBody();
         const { video, price, balance } = /** @type {Answer} */ (answer);
         if (!video) return [];
         const facts = [t(`status.${video.status}`), clock(video.lengthSec), video.aspectRatio, ...(answer?.script?.length ? [t("shots", { count: answer.script.length })] : []), ...(video.status !== "planned" && video.spentCredits ? [t("spent", { credits: credits(video.spentCredits) })] : [])];
@@ -252,7 +296,7 @@ function card() {
                 return [head, pictureGrid(), h("div", { class: "bar", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": share, "aria-label": t("status.running") }, h("div", { style: `width: ${Math.max(3, share)}%` })),
                     video.step === "cast" ? text(t("casting")) : video.step === "render" || video.step === "check" ? text(t("joining"))
                         : h("div", { class: "counts quiet" }, ...counts.map(([part, value]) => h("span", {}, `${t(`parts.${part}`)} ${value.replace(" of ", "/")}`))),
-                    text(t(extra.long ? "keepOpen" : "closeChat")), actions(button(t("stop"), stop))];
+                    text(t(extra.long ? "keepOpen" : "closeChat")), actions(answer?.link ? button(t("watch"), () => openLink(answer?.link)) : null, button(t("stop"), stop))];
             }
             case "waiting":
                 return [head, pictureGrid(), text(waits === "pictures" ? t("lookAtPictures") : waits === "computer" && extra.long ? t("longVideo") : t(`waits.${waits}`), ""),
@@ -263,7 +307,7 @@ function card() {
             default: {
                 const words = postText(post), url = video.file?.url;
                 return [head, url ? play(url) : text(t("onComputer")), words && h("textarea", { readonly: true, rows: Math.min(8, words.split("\n").length + Math.floor(words.length / 60)), "aria-label": t("copy") }, words),
-                    actions(url ? button(t("open"), () => void request("ui/open-link", { url: answer?.video?.file?.url }).catch(() => undefined), true) : null, words ? button(t("copy"), () => void copy()) : null)];
+                    actions(url ? button(t("open"), () => openLink(answer?.video?.file?.url), true) : null, answer?.link ? button(t("openPage"), () => openLink(answer?.link)) : null, words ? button(t("copy"), () => void copy()) : null), after()];
             }
         }
     };

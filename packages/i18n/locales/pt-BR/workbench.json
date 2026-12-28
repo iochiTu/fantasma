@@ -3313,6 +3313,29 @@
         "other": "O {{platform}} recusou a postagem. Verifique sua conta lá ou poste você mesmo o vídeo baixado."
       },
       "yourself": "Enviar você mesmo"
+    },
+    "made": {
+      "title": "Feito para você",
+      "loading": "Carregando…",
+      "missing": "Nada para mostrar aqui. Pode ter sido excluído ou ser de outra conta.",
+      "missingHint": "Você entrou como {{email}}.",
+      "ownKey": "O que seus assistentes criam fica na sua conta do Fantasmai. Mude para os modelos do Fantasmai para ver aqui.",
+      "making": "Ainda está sendo criado. Esta página se atualiza sozinha.",
+      "failed": "Não foi possível criar. O que falhou não foi cobrado.",
+      "canceled": "Foi interrompido.",
+      "onDevice": "Este vídeo foi feito no seu computador. Ele está em Recursos, no navegador que o criou.",
+      "noVideo": "Não há um vídeo pronto aqui. Se o assistente o montou no seu computador, ele está na pasta Fantasmai de lá.",
+      "pictures": "Imagens",
+      "openStory": "Abrir em Histórias",
+      "openingStory": "Abrindo…",
+      "openFile": "Abrir em outra aba",
+      "download": "Baixar",
+      "save": "Salvar em Recursos",
+      "saved": "Salvo em Recursos",
+      "openAssets": "Abrir Recursos",
+      "actionFailed": "Não funcionou. Tente de novo.",
+      "image": "Imagem {{number}}",
+      "askAssistant": "Para mudar algo, diga ao seu assistente no chat."
     }
   },
   "agent": {

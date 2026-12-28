@@ -263,7 +263,31 @@
     "picture": "镜头 {{number}} 的图片",
     "unreachable": "无法连接 Fantasmai。",
     "refused": "没有成功：{{reason}}",
-    "notShown": "这里没有可显示的内容，助手会说明原因。"
+    "notShown": "这里没有可显示的内容，助手会说明原因。",
+    "watch": "查看制作过程",
+    "openPage": "在 Fantasmai 中打开",
+    "openPicture": "打开图片",
+    "openSound": "打开音频",
+    "openFile": "打开文件 {{number}}",
+    "file": "文件 {{number}}",
+    "pressPicture": "点按图片即可打开。",
+    "sayIt": "在对话里说：“{{words}}”",
+    "after": {
+      "ask": "接下来做什么？",
+      "change": "修改一处",
+      "language": "换一种语言",
+      "cover": "制作封面",
+      "another": "再做一个版本",
+      "animate": "做成视频",
+      "about": "关于“{{title}}”：{{words}}",
+      "say": {
+        "change": "我想改一处地方，请问我要改什么。",
+        "language": "我想要另一种语言的版本，请问我要哪种语言。",
+        "cover": "请为它制作一个封面。",
+        "another": "我想要另一个版本，请问我哪里要不一样。",
+        "animate": "请把它做成一段短视频，先告诉我价格。"
+      }
+    }
   },
   "chatgptDirectory": {
     "subtitle": "一句话生成视频",

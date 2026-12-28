@@ -27,7 +27,7 @@ Names and first lines only. The tools' own descriptions say what each input mean
 - `get_local_job`: A download's or render's status, progress and result.
 - `cancel_local_job`: Stops a download or render on this computer.
 - `remove_local_media`: Takes a file off the list.
-- `open_app`: Opens the Fantasmai web app, one of its pages or one canvas, in the user's own browser, and nothing else.
+- `open_app`: Opens something on the user's screen: a finished video, picture or sound of this computer in their own player, the page of something made in the account, or the Fantasmai web app, one of its pages or projects, in their browser.
 - `save_to_computer`: Downloads generated images, clips, voiceovers or uploads from the Fantasmai account to this computer, by asset id.
 - `render_local_story`: Renders a cloud story on this computer instead of the server: downloads its clips, keyframes, voice lines and music, then joins them with its captions and transitions.
 - `upload_local_file`: Uploads ONE local file to the user's Fantasmai account and returns its asset id, for tools that need it there: an image or audio file as a first frame, reference or music, or an MP4 for render_video, use_story_clip, the phone app or the web app's Library.
@@ -83,6 +83,7 @@ Names and first lines only. The tools' own descriptions say what each input mean
 - `render_story`: Joins the story into one MP4: each shot's clip with its voice line, captions, transitions and music.
 - `list_files`: Finds images, videos and audio kept in the account, newest first: everything generated, rendered or uploaded, on any device.
 - `view_files`: Shows you up to 4 of the account's images or videos as pictures, so you can check what was made before building on it: faces, hands, text, whether shots match, where to trim.
+- `show_files`: Shows the user up to 8 of the account's files in the chat, where the assistant's app can: pictures side by side, clips and voices in a player, each with a button to open it.
 - `upload_image`: Puts a PNG, JPEG or WebP image in the account, to use as a character or style reference, a clip's first or last frame, or a still in a video.
 - `upload_audio`: Puts an MP3, M4A, AAC, WAV or Ogg file in the account: the user's music or a recorded voice, for render_video or a story's music.
 - `upload_video`: Puts an MP4 in the account from a public link: the user's own footage, or a clip made with code.

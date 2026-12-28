@@ -3311,6 +3311,29 @@
         "other": "{{platform}} refused the post. Check your account there, or post the downloaded video yourself."
       },
       "yourself": "Upload it yourself"
+    },
+    "made": {
+      "title": "Made for you",
+      "loading": "Loading…",
+      "missing": "Nothing to show here. It may have been deleted, or it belongs to another account.",
+      "missingHint": "You are signed in as {{email}}.",
+      "ownKey": "What your assistants make is kept in your Fantasmai account. Switch to Fantasmai's models to see it here.",
+      "making": "Still being made. This page updates by itself.",
+      "failed": "This couldn't be made. What failed wasn't charged.",
+      "canceled": "This was stopped.",
+      "onDevice": "This video was made on your computer. It is in Assets, in the browser that made it.",
+      "noVideo": "There is no finished video here. If your assistant put it together on your computer, it is in the Fantasmai folder there.",
+      "pictures": "Pictures",
+      "openStory": "Open in Stories",
+      "openingStory": "Opening…",
+      "openFile": "Open in a new tab",
+      "download": "Download",
+      "save": "Save to Assets",
+      "saved": "Saved to Assets",
+      "openAssets": "Open Assets",
+      "actionFailed": "That didn't work. Try again.",
+      "image": "Picture {{number}}",
+      "askAssistant": "To change something, tell your assistant in the chat."
     }
   },
   "agent": {

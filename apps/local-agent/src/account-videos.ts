@@ -1,8 +1,9 @@
 import { mkdir, open, readFile, readdir, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { MAX_WAIT_SEC, SHOW_IN_CHAT, agentHandOver } from "@fantasmai/contracts";
+import { MAX_WAIT_SEC, agentHandOver } from "@fantasmai/contracts";
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { Cloud } from "./cloud";
+import { adviceHere } from "./open-app";
 import type { LocalJob, LocalJobs } from "./jobs";
 import { UserError, type Library, type LocalMedia } from "./library";
 
@@ -149,7 +150,7 @@ export class AccountVideos {
         const result = await this.deps.cloud.callTool(name, args);
         if (result.isError) return { result, answer: {} };
         // Without what is only for the hosted server's card in the chat.
-        const { next, ...rest } = (result.structuredContent ?? {}) as Answer, answer: Answer = { ...rest, ...(next === undefined ? {} : { next: next.replace(SHOW_IN_CHAT, "") }) };
+        const { next, ...rest } = (result.structuredContent ?? {}) as Answer, answer: Answer = { ...rest, ...(next === undefined ? {} : { next: adviceHere(next) }) };
         return { result: result._meta?.["fantasmai/card"] ? this.answer(answer) : result, answer };
     }
 
@@ -257,7 +258,7 @@ export class AccountVideos {
         const { onUsersComputer: _here, ...rest } = video;
         return this.answer(answer, {
             video: { ...rest, file: joined },
-            next: `Look at it with view_local_media (id "${joined.media}") before you hand it over. Fix what is wrong or in warnings with change_video, which costs only what changes. Then ${agentHandOver("both")} The video is its path.${answer.nextEpisode ? " Then offer nextEpisode." : ""}`,
+            next: `Look at it with view_local_media (id "${joined.media}") before you hand it over. Fix what is wrong or in warnings with change_video, which costs only what changes. Then ${agentHandOver("both")} The video is its path; open_app with file "${joined.media}" plays it for them.${answer.nextEpisode ? " Then offer nextEpisode." : ""}`,
         });
     }
 

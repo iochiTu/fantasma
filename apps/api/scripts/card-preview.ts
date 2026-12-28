@@ -27,6 +27,7 @@ const script = (pictures: number) => lines.map((voiceover, index) => ({ shot: in
 const video = { id: "v_1", storyId: "s_1", title: "Not born pink", version: "some_clips", aspectRatio: "9:16", language: "en", lengthSec: 31.4, spentCredits: 0, kind: "explainer" };
 const made = { pictures: "4 of 6", voices: "6 of 6", clips: "0 of 2" };
 const versions = [{ version: "pictures", clips: 0, credits: 58 }, { version: "some_clips", clips: 2, credits: 146 }, { version: "all_clips", clips: 6, credits: 410 }];
+const shownFile = (index: number) => ({ id: `a_${index}`, kind: "image", url: picture(index * 55), link: "http://localhost:3103/made/a_0", width: 90, height: 160 });
 const states: Record<string, { answer: Record<string, unknown>; card?: Record<string, unknown> }> = {
     planned: { answer: { video: { ...video, status: "planned" }, script: script(0), price: { total: 146 }, balance: 300, versions } },
     short: { answer: { video: { ...video, status: "planned" }, script: script(0), price: { total: 146 }, balance: 40, versions } },
@@ -38,6 +39,8 @@ const states: Record<string, { answer: Record<string, unknown>; card?: Record<st
     computer: { answer: { video: { ...video, status: "waiting", lengthSec: 912, spentCredits: 158 }, script: script(6), price: { total: 8 }, balance: 242 }, card: { waitingFor: "computer", long: true } },
     failed: { answer: { video: { ...video, status: "failed", message: "The provider couldn't finish this. You weren't charged.", spentCredits: 58 }, script: script(5) } },
     stopped: { answer: { video: { ...video, status: "stopped", spentCredits: 20 }, script: script(2) } },
+    picture: { answer: { title: "Your red bicycle", files: [shownFile(0)] } },
+    pictures3: { answer: { title: "Three covers", files: [shownFile(0), shownFile(1), shownFile(2)] } },
     here: { answer: { video: { ...video, status: "done", onUsersComputer: true, spentCredits: 158 }, post: { caption: "You are what you eat, and flamingos prove it.", hashtags: ["#flamingo", "#animalfacts", "#didyouknow", "#nature"] } } },
 };
 
