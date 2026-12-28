@@ -27,6 +27,8 @@ import { storyCharacterInput, storyLocationInput, type StoryEdits } from "./stor
 const id = z.string().trim().min(1).max(100);
 const text = (max: number) => z.string().trim().max(max);
 const seconds = z.number().finite().nonnegative().max(3600);
+/** How long a place's name may be (locationInputSchema). */
+const PLACE_NAME_CHARS = 60;
 
 const shotWords = {
     description: text(1000).min(1).describe("What the picture shows: who, doing what, where, framing, light. No spoken words here."),
@@ -34,7 +36,7 @@ const shotWords = {
     voiceover: text(1000).optional().describe("What the narrator says over it. One short sentence."),
     dialogue: text(1000).optional().describe("What a character says instead, as \"Name: words\". One speaker per shot."),
     characters: z.array(id).max(STORY_LIMITS.maxCast).optional().describe("Who or which product is in the picture, by name from cast."),
-    durationSec: z.number().positive().max(30).optional().describe("Leave it out: the shot is then as long as its line."),
+    durationSec: z.number().positive().max(30).optional().describe("Leave it out: the shot is then as long as its line. Rounded to a length the video model makes, usually at least 4: for 15 s write 4 shots."),
     transition: z.enum(["cut", "crossfade", "continue"]).optional(),
 };
 const shotFiles = {
@@ -67,7 +69,7 @@ export const planVideoInput = {
         cast: z.array(storyCharacterInput).max(STORY_LIMITS.maxCast).optional().describe("People, animals or products in more than one shot. With refAssetIds (the user's photos) pictures show exactly that; without, one is drawn first so it looks the same everywhere."),
         locations: z.array(storyLocationInput).max(STORY_LIMITS.maxLocations).optional(),
         scenes: z.array(z.object({
-            title: text(STORY_LIMITS.titleChars).optional(), location: id.optional().describe("By name, from locations."),
+            title: text(STORY_LIMITS.titleChars).optional(), location: id.optional().describe("By name. One that isn't in locations is added."),
             shots: z.array(z.object({ ...shotWords, ...shotFiles }).strict()).min(1).max(STORY_LIMITS.maxShotsPerScene),
         }).strict()).min(1).max(STORY_LIMITS.maxScenes).describe("A short is one scene."),
     }).strict().optional().describe("The script you wrote, which is free and usually better. Without it our text model writes one from the brief, for a few credits."),
@@ -115,6 +117,47 @@ export const changeVideoInput = {
 const changeSchema = z.object(changeVideoInput).strict();
 
 const refuse = (field: string, issue: string) => new ApiError("VALIDATION_FAILED", { [field]: [issue] });
+
+type PlanScript = NonNullable<z.infer<typeof planSchema>["script"]>;
+type Named = { id?: string; name?: string };
+const sameName = (a: string | undefined, b: string) => a?.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The list without the ids an assistant made up for its new entries ("mug"), and what each of those is called. */
+function withoutOwnIds<T extends Named>(given: T[], known: Named[], field: string): { list: T[]; nameOf: (item: string) => string } {
+    const names = new Map<string, string>();
+    const list = given.map((entry, index) => {
+        // Without a name it was meant to be one the story has: refused as such later.
+        if (!entry.id || !entry.name || known.some((item) => item.id === entry.id)) return entry;
+        const { id: own, ...rest } = entry;
+        if (names.has(own)) throw refuse(`${field}.${index}.id`, "used_twice");
+        names.set(own, entry.name);
+        return rest as T;
+    });
+    return { list, nameOf: (item) => names.get(item) ?? item };
+}
+
+/**
+ * A new script as assistants write it: with ids of their own for people and places, and places named only in a scene. Those get
+ * their names back, and such a place is added, so a plan isn't refused for something that is clear.
+ */
+export function withOwnNames(script: PlanScript, story: Pick<StoryRecord, "cast" | "locations">): PlanScript {
+    const cast = withoutOwnIds(script.cast ?? [], story.cast, "cast"), places = withoutOwnIds(script.locations ?? [], story.locations, "locations");
+    const locations = [...places.list];
+    const isKnown = (place: string) => [...story.locations, ...locations].some((item) => item.id === place || sameName(item.name, place));
+    const placeName = (given: string): string => {
+        const place = places.nameOf(given);
+        if (isKnown(place)) return place;
+        // A long one is a description: its beginning is the name.
+        const name = cutText(place, PLACE_NAME_CHARS).trim();
+        if (!isKnown(name)) locations.push({ name, ...(name === place ? {} : { description: place }) });
+        return name;
+    };
+    const scenes = script.scenes.map((scene) => ({
+        ...scene, ...(scene.location ? { location: placeName(scene.location) } : {}),
+        shots: scene.shots.map((shot) => ({ ...shot, ...(shot.characters ? { characters: shot.characters.map(cast.nameOf) } : {}) })),
+    }));
+    return { ...script, ...(script.cast ? { cast: cast.list } : {}), ...(locations.length ? { locations } : {}), scenes };
+}
 
 /** The work is interrupted: the user has to do something first, it can't be finished, or (neither given) the user stopped it. */
 class Halt extends Error {
@@ -233,8 +276,9 @@ export class ProductionService {
     }
 
     /** The assistant's own script, with the pictures and videos it chose put in their shots. */
-    private async saveScript(user: UserRow, story: StoryRecord, script: NonNullable<z.infer<typeof planSchema>["script"]>) {
+    private async saveScript(user: UserRow, story: StoryRecord, input: PlanScript) {
         const { edits } = this.deps;
+        const script = withOwnNames(input, story);
         const lengths = edits.shotLengths();
         const given = script.scenes.flatMap((scene) => scene.shots);
         let saved = await edits.saveScript(user, story.id, {

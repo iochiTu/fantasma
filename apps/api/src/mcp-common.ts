@@ -72,6 +72,7 @@ const ISSUE_HINTS: Record<string, string> = {
     empty: "Nothing is left to make: every shot has it, it is being made, or (for clips) the shot has no keyframe yet.",
     locked: "The user marked it as final. Ask them, then send locked: false with the change.",
     not_in_cast: "No character has that name or id. Add them in cast, or fix the name.",
+    used_twice: "Two of them have the same id. Give each its own, or leave the ids out and use names.",
     not_in_locations: "No place has that name or id. Add it in locations, or fix the name.",
     would_remove_made_shots: "These shots already have pictures, voices or clips. Name them (by id) to keep them, or pass removeMadeShots: true if the user agrees.",
     has_made_shots: "This would replace scenes whose shots already have pictures, voices or clips. Use save_story_script or update_story_shot to change parts, or pass replaceMadeShots: true if the user agrees.",

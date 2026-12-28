@@ -145,6 +145,53 @@ test("a plan that is refused leaves nothing behind", async () => {
     assert.equal((await s.services.stories.list(me.user.id, 10)).length, 0);
 });
 
+test("a script may use ids of its own, and places it lists nowhere", async () => {
+    const { s, me, call, refused } = await agent();
+    const long = "A narrow kitchen with green tiles, a gas stove and rain on the only window";
+    const plan = await call("plan_video", { ...short, script: {
+        cast: [{ id: "mug", name: "White mug", description: "white, round handle", locked: true }, { id: "ida", name: "Ida" }],
+        locations: [{ id: "desk", name: "Desk", description: "oak, by a window" }],
+        scenes: [
+            { location: "desk", shots: [shot("The mug on the desk", "Still warm.", { characters: ["mug", "Ida"] })] },
+            { location: "Garden", shots: [shot("The mug outside", "Even here.", { characters: ["White mug"] })] },
+            { location: "garden", shots: [shot("Ida drinks", "Six hours.", { characters: ["ida"] })] },
+            { location: long, shots: [shot("The mug by the stove", "Good night.", { characters: ["mug"] })] },
+        ],
+    } });
+    const story = await s.services.stories.get(me.user.id, plan.video.storyId);
+    const [mug, ida] = story.cast;
+    assert.deepEqual([mug!.name, mug!.locked, ida!.name, story.cast.length], ["White mug", true, "Ida", 2]);
+    assert.ok(mug!.id !== "mug", "the story's ids are its own");
+    assert.deepEqual(story.scenes.map((scene) => scene.shots[0]!.characterIds), [[mug!.id, ida!.id], [mug!.id], [ida!.id], [mug!.id]]);
+    const [desk, garden, kitchen] = story.locations;
+    assert.deepEqual([desk!.name, desk!.description, garden!.name, story.locations.length], ["Desk", "oak, by a window", "Garden", 3], "one garden, however it is written");
+    assert.deepEqual([kitchen!.name.length <= 60, long.startsWith(kitchen!.name), kitchen!.description], [true, true, long]);
+    assert.deepEqual(story.scenes.map((scene) => scene.locationId), [desk!.id, garden!.id, garden!.id, kitchen!.id]);
+
+    // The story's own ids go on working, and a new script leaves its places as they are.
+    const again = await call("plan_video", { ...short, storyId: story.id, script: { cast: [{ id: ida!.id, description: "60, red glasses" }], scenes: [{ location: "DESK", shots: [shot("Ida at the desk", "Hello.", { characters: [ida!.id] })] }] } });
+    const changed = await s.services.stories.get(me.user.id, again.video.storyId);
+    assert.deepEqual([changed.cast.length, changed.cast[1]!.description, changed.locations.length, changed.locations[0]!.description], [2, "60, red glasses", 3, "oak, by a window"]);
+
+    // What can't be meant is still refused: nobody by that name, one id for two, and an id the story doesn't have.
+    const one = (cast: object[], characters: string[]) => ({ ...short, script: { cast, scenes: [{ shots: [shot("A mug", "Hi.", { characters })] }] } });
+    assert.deepEqual((await refused("plan_video", one([{ id: "mug", name: "Mug" }], ["cup"]))).error.fields, { "scenes.0.shots.0.characters": ["not_in_cast: cup"] });
+    const twice = await refused("plan_video", one([{ id: "x", name: "Mug" }, { id: "x", name: "Cup" }], ["x"]));
+    assert.deepEqual(twice.error.fields, { "cast.1.id": ["used_twice"] });
+    assert.match(twice.hint!, /leave the ids out/);
+    assert.deepEqual((await refused("plan_video", one([{ id: "ch_nope", description: "red" }], []))).error.fields, { "cast.0.id": ["not_found"] });
+});
+
+test("a plan that is too long says what to do, and doing it helps", async () => {
+    const { call } = await agent();
+    const lines = ["Coffee shouldn't rush you.", "Enjoy it warm for six hours.", "A little more time for it.", "Meet your new daily mug.", "Twenty-nine euros."];
+    const plan = await call("plan_video", { brief: "An ad for a mug", kind: "ad", targetSec: 15, script: { scenes: [{ location: "Kitchen", shots: lines.map((line) => shot("The mug", line, { durationSec: 3 })) }] } });
+    assert.equal(plan.video.lengthSec, 20);
+    assert.match(plan.warnings!.join(" "), /All 5 shots can't be shorter: 4 s is the least.*At most 4 of the 5 shots fit in 15 s/);
+    const shorter = await call("change_video", { id: plan.video.id, shots: [{ shot: 4, remove: true }] });
+    assert.deepEqual([shorter.video.lengthSec, shorter.warnings], [16, undefined]);
+});
+
 test("people in several shots are drawn once and followed; products follow the user's photo", async () => {
     const { s, me, call, settle, media } = await agent();
     const made = await call<{ job: { id: string } }>("generate_image", { prompt: "a blue lamp on white" });

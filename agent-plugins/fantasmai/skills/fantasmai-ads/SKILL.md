@@ -23,10 +23,12 @@ Price, address, date, features and what the product looks like come from the use
 
 | Seconds | Shot | Line |
 | --- | --- | --- |
-| 0-3 | the problem, or the product in a surprising place | the pain in one short sentence |
-| 3-9 | the product doing the thing, two shots | the one benefit, with its number |
-| 9-12 | somebody happy with it, or the real photo | proof or feeling |
-| 12-15 | the real photo, clean background | name, price, where to get it |
+| 0-4 | the problem, or the product in a surprising place | the pain in one short sentence |
+| 4-8 | the product doing the thing | the one benefit, with its number |
+| 8-12 | somebody happy with it, or the real photo | proof or feeling |
+| 12-16 | the real photo, clean background | name, price, where to get it |
+
+Four shots, not five: in `plan_video` a shot lasts at least 4 seconds. Only shots cut from the user's own footage can be shorter.
 
 [references/ads.md](references/ads.md) has more shapes: launch, restaurant, listing, event, app.
 

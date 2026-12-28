@@ -80,6 +80,25 @@ test("weak scripts and finished videos with faults are named", () => {
     assert.match(done, /Shot 1: no picture.*Shots 1 and 3: the line is only a caption.*Shot 2: the end of the line is cut off.*lasts 40 s; 20 s/);
 });
 
+test("a plan that is too long says which shots can't be shorter, and why", () => {
+    const why = (shots: Shot[], targetSec: number, more: object = {}, clipShotIds: string[] = []) => scriptWarnings(story(shots, { targetSec }), { ...plan(more), clipShotIds }, models).at(-1)!;
+    const five = ["a", "b", "c", "d", "e"].map((id) => shot(id));
+    assert.equal(why(five, 15), "It will last about 20 s, not the 15 s asked for. All 5 shots can't be shorter: 4 s is the least a shot lasts, whatever durationSec says. "
+        + "At most 4 of the 5 shots fit in 15 s: take out the others (remove: true) and move what matters in their lines to those that stay.");
+    assert.equal(why(five, 15, {}, ["a", "e"]), why(five, 15), "AI clips are no shorter");
+    assert.deepEqual(scriptWarnings(story(five.slice(0, 4), { targetSec: 15 }), { ...plan(), clipShotIds: [] }, models), [], "and what it says fits, fits");
+
+    const wordy = "One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen.";
+    const mixed = why([shot("a"), shot("b", { durationSec: 10 }), shot("c", { voiceover: wordy }), shot("d", { clipAssetId: "a_1", clipSec: 15 })], 15);
+    assert.match(mixed, /Shot 2 can be shorter: durationSec becomes the nearest of 4, 6, 8, 10, 15\. Shot 4 plays a video: .*startSec.* Shot 3 can't be shorter than its line: say it in fewer words\. Shot 1 can't be shorter: 4 s/);
+    assert.doesNotMatch(mixed, /At most/, "with shorter lines and parts all of them fit");
+    assert.match(why([shot("a", { voiceover: wordy }), shot("b", { voiceover: wordy })], 5, {}, ["a"]), /All 2 shots can't be shorter than their lines.*At most 1 of the 2 shots/);
+    const own = why(five, 12, { ownShotIds: ["b", "c"] });
+    assert.match(own, /Shots 2 and 3 play the user's files: they count as at least 4 s here, .* Shots 1, 4 and 5 can't be shorter/);
+    assert.doesNotMatch(own, /At most/, "three pictures and two short parts of files fit");
+    assert.match(why(five, 60), /Add shots or lines\.$/);
+});
+
 test("every kind has defaults the app knows and can make", () => {
     for (const kind of PRODUCTION_KINDS) {
         const defaults = PRODUCTION_DEFAULTS[kind];

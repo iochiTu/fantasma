@@ -243,6 +243,39 @@ export function productionOffers(story: PlannedStory, plan: Parameters<typeof ch
 
 const numbers = (list: number[]) => list.length > 1 ? `Shots ${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : `Shot ${list[0]}`;
 
+/** "Shot 2 plays", "Shots 1 and 3 play", "All 5 shots play": some of a video's shots, with the words that follow them. */
+const shotsThat = (list: number[], all: number, one: string, more: string) => `${list.length > 1 && list.length === all ? `All ${all} shots` : numbers(list)} ${list.length > 1 ? more : one}`;
+
+/**
+ * Why a video stays longer than asked, shot by shot. A shot has a shortest length: the video model's, or its line's. Asking for
+ * less changes nothing, which an assistant can't know unless it is told.
+ */
+function howToShorten(shots: Shot[], targetSec: number, plan: Pick<ProductionPlan, "ownShotIds">, clips: ReadonlySet<string>, models: Models): string[] {
+    const lengths = [...storyClipLengths(models)].sort((a, b) => a - b), least = lengths[0]!;
+    const why = shots.map((shot) => {
+        const asClip = clips.has(shot.id);
+        if (plan.ownShotIds.includes(shot.id)) return "own";
+        if (shot.clipAssetId && !asClip) return "video";
+        const shortest = plannedSeconds({ ...shot, durationSec: least }, asClip, models);
+        return plannedSeconds(shot, asClip, models) > shortest + 0.05 ? "longer" : shortest > least + 0.05 ? "line" : "least";
+    });
+    const say = (reason: string, one: string, more = one) => {
+        const at = why.flatMap((item, index) => item === reason ? [index + 1] : []);
+        return at.length ? [`${shotsThat(at, shots.length, one, more)}.`] : [];
+    };
+    // What fits when every line is short; a video can be cut down to about a second.
+    const videos = why.filter((item) => item === "video" || item === "own").length;
+    const fit = Math.max(1, videos + Math.floor((targetSec + least / 2 - videos) / least));
+    return [
+        ...say("longer", `can be shorter: durationSec becomes the nearest of ${lengths.join(", ")}`),
+        ...say("video", "plays a video: give videoAssetId again with a shorter part (startSec, endSec)", "play videos: give videoAssetId again with a shorter part (startSec, endSec)"),
+        ...say("own", `plays the user's file: it counts as at least ${least} s here, but in the video exactly the part you chose plays`, `play the user's files: they count as at least ${least} s here, but in the video exactly the parts you chose play`),
+        ...say("line", "can't be shorter than its line: say it in fewer words", "can't be shorter than their lines: say them in fewer words"),
+        ...say("least", `can't be shorter: ${least} s is the least a shot lasts, whatever durationSec says`),
+        ...(fit < shots.length ? [`At most ${fit} of the ${shots.length} shots fit in ${targetSec} s: take out the others (remove: true) and move what matters in their lines to those that stay.`] : []),
+    ];
+}
+
 /** What would make a planned video weak, found before anything is paid for. In English, for the assistant to act on. */
 export function scriptWarnings(story: PlannedStory & Pick<Story, "targetSec" | "aspect">, plan: Pick<ProductionPlan, "clipShotIds" | "ownShotIds" | "redo">, models: Models): string[] {
     const shots = storyShots(story).filter((shot) => !shot.hidden), first = shots[0];
@@ -256,7 +289,7 @@ export function scriptWarnings(story: PlannedStory & Pick<Story, "targetSec" | "
         ...(!shotVoiceLine(first) && shots.some((shot) => shotVoiceLine(shot)) ? ["Nothing is said in shot 1, so the hook is only a picture. Give it the strongest line."] : []),
         ...(long.length ? [`${numbers(long)}: the line takes more than ${longest} s to say. Split it over two shots.`] : []),
         ...(speakers.length ? [`${numbers(speakers)}: narrator and dialogue in one shot are read in one voice. Give each a shot of its own.`] : []),
-        ...(Math.abs(length - story.targetSec) > Math.max(4, story.targetSec * 0.3) ? [`It will last about ${Math.round(length)} s, not the ${story.targetSec} s asked for. ${length > story.targetSec ? "Cut or shorten shots." : "Add shots or lines."}`] : []),
+        ...(Math.abs(length - story.targetSec) > Math.max(4, story.targetSec * 0.3) ? [`It will last about ${Math.round(length)} s, not the ${story.targetSec} s asked for. ${length > story.targetSec ? howToShorten(shots, story.targetSec, plan, new Set(clipsToMake(story, plan).map((shot) => shot.id)), models).join(" ") : "Add shots or lines."}`] : []),
     ];
 }
 

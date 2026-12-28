@@ -374,9 +374,11 @@ Part 2, 2026-12-28, the same prompts and checks, again with Codex and our practi
 - The check that failed: in the ad the assistant asked `view_files`, an account tool, for photos on the computer, was told in a side note that there were none, and
   went on without having seen them. In the local app `view_files` now shows files on the computer too, and seeing nothing is an error. After
   that fix the ad was run once more and passed all 3 of its quality checks.
-- Found in that second run, not fixed yet: `plan_video` refuses an id the assistant made up for a new person, and a place that a scene names but the script doesn't
-  list. And when a plan stays longer than asked (20 seconds instead of 15), it doesn't say which shots can't be shorter, or why. After five refused calls the
-  assistant left `plan_video` and made the ad from the user's photos on the computer, for 0 credits.
+- In that second run the assistant left `plan_video` after five refused calls and made the ad from the user's photos on the computer, for 0 credits. Three causes, all
+  fixed: `plan_video` refused an id the assistant made up for a new person or product; it refused a place that a scene named but the script didn't list; and the plan
+  stayed at 20 seconds instead of 15 without saying why (a shot lasts at least 4 seconds, and our own ad skill taught five shots of 3).
+- Third run, after that: the ad was made with `plan_video` and `start_video` in 10 tool calls, none refused, 16 seconds long, for 80 credits and with one question. It passed
+  3 of 3 quality checks. It used a made-up id; the unlisted place and the message about length are covered by tests only.
 - Limits, failures, refused shots and two servers at once are covered by `apps/api/tests/productions.test.ts`, on PGlite and on a real Postgres.
 - Left out on purpose: reference formats (part 3) and templates (part 5) in `plan_video`.
 - Not tried yet: real models, and a found free video from its download to the finished file.
