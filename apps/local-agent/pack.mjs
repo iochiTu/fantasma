@@ -1,0 +1,111 @@
+// What people install to use Fantasmai from their assistant, made from the built local agent (build.mjs):
+//   Fantasmai.mcpb        Claude Desktop: opened with a double click; brings the local agent and a form for the key
+//   fantasmai-plugin.zip  Claude (upload), Claude Code: the skills with the online and the local server
+//   claude-plugins.json   the list Claude Code installs that zip from (`claude plugin install … --marketplace <its address>`)
+//   dist/plugin-repo/     the same plugin as a repository, for Codex and claude.ai, which take only Git (`pnpm agents:pack`)
+// agent-plugins/fantasmai/plugin.json is the only manifest written by hand; the web app's build serves the three files.
+import { createHash } from "node:crypto";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { dirname, join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { strToU8, zipSync } from "fflate";
+import { buildLocalAgent } from "./build.mjs";
+
+const HERE = fileURLToPath(new URL(".", import.meta.url));
+const PLUGIN = join(HERE, "../../agent-plugins/fantasmai");
+const LOCALES = join(HERE, "../../packages/i18n/locales");
+const SERVER = "server/fantasmai-local.mjs";
+
+const json = (value) => strToU8(`${JSON.stringify(value, null, 2)}\n`);
+const withoutSlash = (url) => url?.replace(/\/+$/, "");
+/** The same files give the same bytes, so an unchanged build keeps its checksum. */
+const zip = (files) => zipSync(files, { level: 9, mtime: new Date("2026-01-01T00:00:00") });
+
+const manifest = async () => JSON.parse(await readFile(join(PLUGIN, "plugin.json"), "utf8"));
+
+async function folder(root) {
+    const entries = (await readdir(root, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile() && !entry.name.startsWith(".")).map((entry) => join(entry.parentPath, entry.name)).sort();
+    return Object.fromEntries(await Promise.all(entries.map(async (path) => [relative(root, path).split(sep).join("/"), new Uint8Array(await readFile(path))])));
+}
+
+/** Claude Desktop's file. Without an API address it works on this computer only, and doesn't ask for a key. */
+export async function desktopFile({ agent, apiUrl }) {
+    const plugin = await manifest(), texts = Object.fromEntries(await Promise.all((await readdir(LOCALES)).map(async (locale) => [locale, JSON.parse(await readFile(join(LOCALES, locale, "common.json"), "utf8")).desktopFile])));
+    const url = withoutSlash(apiUrl);
+    const described = ({ description, longDescription, keyTitle, keyDescription }) => ({
+        description, long_description: longDescription, ...(url ? { user_config: { api_key: { title: keyTitle, description: keyDescription } } } : {}),
+    });
+    const { en, ...others } = texts, english = described(en);
+    return zip({
+        "manifest.json": json({
+            manifest_version: "0.3", name: plugin.name, display_name: "Fantasmai", version: plugin.version, ...english,
+            author: plugin.author, icon: "icon.png", license: plugin.license, keywords: plugin.keywords,
+            localization: { resources: "mcpb-resources/${locale}.json", default_locale: "en" },
+            server: {
+                type: "node", entry_point: SERVER,
+                mcp_config: { command: "node", args: [`\${__dirname}/${SERVER}`], env: url ? { FANTASMAI_API_URL: url, FANTASMAI_API_KEY: "${user_config.api_key}" } : {} },
+            },
+            tools_generated: true, prompts_generated: true,
+            compatibility: { platforms: ["darwin", "win32"], runtimes: { node: ">=22.0.0" } },
+            ...(url ? { privacy_policies: [`${url}/legal/privacy`], user_config: { api_key: { type: "string", ...english.user_config.api_key, sensitive: true, required: false, default: "" } } } : {}),
+        }),
+        ...Object.fromEntries(Object.entries(others).map(([locale, text]) => [`mcpb-resources/${locale}.json`, json(described(text))])),
+        "icon.png": new Uint8Array(await readFile(join(PLUGIN, "assets/icon.png"))),
+        [SERVER]: agent,
+    });
+}
+
+/** The plugin with everything in it. Claude reads .claude-plugin and .mcp.json; Codex and ChatGPT read plugin.json and mcp.json. */
+export async function pluginFiles({ agent, apiUrl }) {
+    const plugin = await manifest(), url = withoutSlash(apiUrl), { name, version, description, author, license, keywords } = plugin;
+    const servers = (type, root, local) => ({
+        ...(url ? { fantasmai: { type, url: `${url}/mcp` } } : {}),
+        "fantasmai-local": { ...local, command: "node", args: [`\${${root}}/${SERVER}`] },
+    });
+    return {
+        ...await folder(PLUGIN),
+        ".claude-plugin/plugin.json": json({ name, displayName: plugin.extensions["com.openai"].interface.displayName, version, description, author, license, keywords }),
+        ".mcp.json": json({ mcpServers: servers("http", "CLAUDE_PLUGIN_ROOT", {}) }),
+        "mcp.json": json({ $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json", mcpServers: servers("streamable-http", "PLUGIN_ROOT", { type: "stdio" }) }),
+        [SERVER]: agent,
+    };
+}
+
+export const pluginZip = async (settings) => zip(await pluginFiles(settings));
+
+const claudeList = ({ name, version, description }, source) => ({ name, description, owner: { name: "Fantasmai" }, plugins: [{ name, version, description, source }] });
+
+/** The list Claude Code reads from the web app. Its zip must be on https. */
+export const claudeMarketplace = async ({ plugin, webUrl }) =>
+    claudeList(await manifest(), { source: "archive", url: `${withoutSlash(webUrl)}/fantasmai-plugin.zip`, sha256: createHash("sha256").update(plugin).digest("hex") });
+
+/** The files of a repository that holds nothing but the plugin. */
+export async function pluginRepository(settings) {
+    const plugin = await manifest(), files = await pluginFiles(settings), place = `plugins/${plugin.name}`;
+    return {
+        ".claude-plugin/marketplace.json": json(claudeList(plugin, `./${place}`)),
+        ".agents/plugins/marketplace.json": json({
+            name: plugin.name, interface: { displayName: "Fantasmai" },
+            plugins: [{ name: plugin.name, source: { source: "local", path: `./${place}` }, policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" }, category: plugin.extensions["com.openai"].interface.category }],
+        }),
+        "README.md": files["README.md"],
+        ...Object.fromEntries(Object.entries(files).map(([path, body]) => [`${place}/${path}`, body])),
+    };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    const { values } = parseArgs({ options: { "api-url": { type: "string", default: process.env.VITE_API_URL }, "web-url": { type: "string", default: process.env.VITE_WEB_URL }, out: { type: "string", default: join(HERE, "dist") } } });
+    const settings = { agent: new Uint8Array(await readFile(await buildLocalAgent())), apiUrl: values["api-url"] }, repository = join(values.out, "plugin-repo");
+    const plugin = await pluginZip(settings);
+    await mkdir(values.out, { recursive: true });
+    await writeFile(join(values.out, "Fantasmai.mcpb"), await desktopFile(settings));
+    await writeFile(join(values.out, "fantasmai-plugin.zip"), plugin);
+    if (values["web-url"]) await writeFile(join(values.out, "claude-plugins.json"), JSON.stringify(await claudeMarketplace({ plugin, webUrl: values["web-url"] }), null, 2));
+    await rm(repository, { recursive: true, force: true });
+    for (const [path, body] of Object.entries(await pluginRepository(settings))) {
+        await mkdir(dirname(join(repository, path)), { recursive: true });
+        await writeFile(join(repository, path), body);
+    }
+    console.log(`Written to ${values.out}: Fantasmai.mcpb, fantasmai-plugin.zip${values["web-url"] ? ", claude-plugins.json" : ""}, plugin-repo/${settings.apiUrl ? "" : "\nWithout --api-url they work on this computer only."}`);
+}

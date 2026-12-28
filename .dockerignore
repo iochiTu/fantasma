@@ -27,3 +27,5 @@ apps/web/out
 **/.expo
 # Claude Code's local settings and its worktrees (whole copies of the repo, other sessions' work in progress).
 .claude
+# What the assistant tests made on this computer (apps/agent-evals).
+apps/agent-evals/results

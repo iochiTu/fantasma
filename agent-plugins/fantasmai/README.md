@@ -1,42 +1,30 @@
-# Fantasmai Agent Plugin
+# Fantasmai
 
-Let Codex, Claude Code, Claude Desktop, Cursor, or ChatGPT create vertical short videos (TikTok, Instagram Reels, Shorts) and multi-scene dramas (短剧) on your Fantasmai account.
+Tell your assistant what you want in one sentence, and it makes the video with Fantasmai: shorts, dramas and series, ads, clips
+from long videos, edits of your own footage, and new videos from the idea of another one.
 
-## Setup
+## Install
 
-To use your own videos and make videos on your computer for free, open **Account → Agents & API → On this computer** and follow the steps there (`fantasmai-local`). For the hosted server:
+In Fantasmai's web app open the account menu, then **Agents & API**, and choose your assistant. The page has everything ready
+to copy or download:
 
-In Fantasmai Web, open **Account → Agents & API** to copy your MCP URL (`https://<your-api>/mcp`) or create a personal API key (`fm_…`).
+- **Claude Desktop**: download `Fantasmai.mcpb` and open it.
+- **Claude Code**: `claude plugin install fantasmai --marketplace https://YOUR_SITE/claude-plugins.json`
+- **Claude on the web**: add Fantasmai's address as a custom connector, then upload this plugin as a zip for the skills.
+- **Codex**: `codex mcp add fantasmai --url https://YOUR_API_HOST/mcp`
 
-### Codex CLI
+Then ask: *What can you do with Fantasmai?* It costs nothing.
 
-Connect using OAuth (no API key needed if your MCP endpoint uses Supabase OAuth):
+## What is inside
 
-```bash
-codex mcp add fantasmai --url https://YOUR_API_HOST/mcp
-```
+- **Eight skills**: where to start (`fantasmai`), shorts, stories, remakes, clips, edits, ads and mood boards, each with complete
+  examples.
+- **`fantasmai`**, the online tools. They make new pictures, clips and voices with the credits of your Fantasmai account. You sign
+  in once, and can set a limit.
+- **`fantasmai-local`**, the tools for your computer. They cut, caption and join your own videos, free. Needs Node.js 22 or newer,
+  and Google Chrome or Microsoft Edge.
 
-Or with a personal API key in `~/.codex/config.toml`:
+## Your data
 
-```toml
-[mcp_servers.fantasmai]
-url = "https://YOUR_API_HOST/mcp"
-bearer_token_env_var = "FANTASMAI_API_KEY"
-```
-
-To enable the `fantasmai-video` skill in Codex, install this plugin from `agent-plugins/fantasmai/` or copy `skills/fantasmai-video` into `~/.agents/skills/fantasmai-video`.
-
-### Claude Code
-
-```bash
-claude mcp add --transport http fantasmai https://YOUR_API_HOST/mcp --header "Authorization: Bearer fm_YOUR_KEY"
-```
-
-### claude.ai & ChatGPT
-
-Add a custom MCP connector with your Fantasmai MCP URL and sign in to approve access (no manual API key needed).
-
-## Example Prompts
-
-- *"Use Fantasmai to create a 30s 9:16 vertical short drama for TikTok about an undercover barista with voiceover and bold captions."*
-- *"Create a 60s 9:16 Fantasmai story with two recurring characters and render the final video."*
+The local tools upload nothing by themselves. Your assistant sees the still pictures and the text it asks for. What you make
+online is kept in your Fantasmai account until you delete it.

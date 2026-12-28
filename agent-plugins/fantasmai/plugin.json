@@ -1,0 +1,46 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "fantasmai",
+  "version": "0.2.0",
+  "description": "Make shorts, dramas, ads, clips from long videos and edits of your own footage with Fantasmai, from one sentence.",
+  "author": {
+    "name": "Fantasmai"
+  },
+  "license": "MIT",
+  "keywords": [
+    "fantasmai",
+    "video",
+    "shorts",
+    "tiktok",
+    "reels",
+    "drama",
+    "clips",
+    "ads",
+    "captions",
+    "voiceover"
+  ],
+  "extensions": {
+    "com.openai": {
+      "onboardingSkill": "./skills/fantasmai/SKILL.md",
+      "interface": {
+        "displayName": "Fantasmai",
+        "shortDescription": "One sentence becomes a finished video: shorts, dramas, ads, clips and edits.",
+        "longDescription": "Say what you want in your own words. Your assistant writes the script, makes pictures, clips, voices, captions and music with Fantasmai, looks at the result and hands you a finished video with a caption to post. On your computer it also cuts long videos into short clips and edits your own footage, free and without uploading anything.",
+        "developerName": "Fantasmai",
+        "category": "Media & Video",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "defaultPrompt": [
+          "What can you do with Fantasmai?",
+          "Make a 30-second video about why flamingos are pink",
+          "Find the best moments of this talk and make short clips"
+        ],
+        "brandColor": "#112440",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      }
+    }
+  }
+}

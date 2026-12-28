@@ -53,7 +53,7 @@ export function registerStoryTools({ server, run, jobResult, services, user, api
 
     server.registerTool("create_story", {
         title: "Create story",
-        description: "Starts a multi-scene story, short drama or series episode: use it for recurring characters and places over several scenes, or for videos of a minute or more (at least ${STORY_LIMITS.minTargetSec} s; one shorter video is a short: topic \"shorts\"). Vertical 9:16 unless told otherwise. For the next episode give previousStoryId, which keeps the cast, places and style. Free; the result says what to do next.",
+        description: `Starts a multi-scene story, short drama or series episode: use it for recurring characters and places over several scenes, or for videos of a minute or more (at least ${STORY_LIMITS.minTargetSec} s; one shorter video is a short: topic "shorts"). Vertical 9:16 unless told otherwise. For the next episode give previousStoryId, which keeps the cast, places and style. Free; the result says what to do next.`,
         inputSchema: {
             idea: z.string().min(1).max(STORY_LIMITS.ideaChars).describe("What it is about: premise, characters, tone, ending."),
             title: z.string().max(STORY_LIMITS.titleChars).optional(),

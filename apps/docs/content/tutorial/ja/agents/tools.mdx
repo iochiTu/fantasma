@@ -62,18 +62,24 @@ description: Fantasmai の MCP サーバーが提供するツール、エージ�
 
 ## すぐ使えるプロンプト
 
-<UI k="cloud.agents.title" /> には、MCP アドレスが最初から入った 4 つのプリセットがあり、そのまま貼り付けられます。
+<UI k="cloud.agents.title" /> には、コピーして使える文があります。題材を変えて送ってください。
 
-- <UI k="cloud.agents.promptPresets.drama.label" plain />
-- <UI k="cloud.agents.promptPresets.season.label" plain />
-- <UI k="cloud.agents.promptPresets.storytime.label" plain />
-- <UI k="cloud.agents.promptPresets.promo.label" plain />
+- <UI k="cloud.agents.promptPresets.drama.label" />: *<UI k="cloud.agents.promptPresets.drama.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.season.label" />: *<UI k="cloud.agents.promptPresets.season.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.storytime.label" />: *<UI k="cloud.agents.promptPresets.storytime.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.promo.label" />: *<UI k="cloud.agents.promptPresets.promo.prompt" plain />*
+
+次の文はパソコンのファイルを使うので、[ローカルエージェント](/docs/agents/local)が必要です。
+
+- <UI k="cloud.agents.promptPresets.clips.label" />: *<UI k="cloud.agents.promptPresets.clips.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.remake.label" />: *<UI k="cloud.agents.promptPresets.remake.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.footage.label" />: *<UI k="cloud.agents.promptPresets.footage.prompt" plain />*
 
 Claude Code など、MCP プロンプトを表示するアシスタントでは、すぐに使えるコマンドも利用できます。`make_short`、`make_story`、
-`video_ideas` があり、[ローカルエージェント](/docs/agents/local)では `clip_long_video` と `edit_my_footage` も加わります。Claude Code では
-`/` を入力して *fantasmai* を探してください。
+`make_ad`、`make_board`、`translate_video`、`remake_video`、`video_ideas`、`what_can_you_do` があり、ローカルエージェントでは
+`clip_long_video` と `edit_my_footage` も加わります。Claude Code では `/` を入力して *fantasmai* を探してください。
 
-自分で書くこともできます。よいプロンプトには次のことが書かれています。
+一文だけで十分です。残りはアシスタントが決め、質問は多くても 1 回、料金と一緒に聞きます。自分で決めたいときは、次のことを伝えてください。
 
 - **プラットフォームと形式**：*TikTok 向けの 30 秒、9:16 の縦型動画*
 - **ストーリーやメッセージ**と**トーン**
@@ -87,8 +93,19 @@ Claude Code など、MCP プロンプトを表示するアシスタントでは�
 
 エージェントが作るのはメディアまでです。TikTok、Instagram、YouTube への投稿は、あなた自身かエージェント自身のツールで行います。
 
-## fantasmai-video スキル
+## スキル [#skills]
 
-Codex と Claude Code には、Fantasmai の基本設定（9:16 の構図、ナレーション、字幕、シリーズ）をエージェントに教える
-任意のスキル `fantasmai-video` があります。Fantasmai のワークスペースを管理している人に `agent-plugins/fantasmai`
-パッケージをもらうか、そこからエージェントのスキルフォルダにスキルをインストールしてください。
+スキルは、Fantasmai の使い方をアシスタントに教えます。良い冒頭のつくり方、同じ顔を保つ方法、仕上がりの確認方法などです。
+[Claude Code のプラグイン](/docs/agents/connect)に含まれ、Claude にはプラグインとしてアップロードできます。ほかのアシスタントは、
+同じ内容を `get_guide` から得ます。
+
+| スキル | 用途 |
+| --- | --- |
+| `fantasmai` | 始め方、料金、できること |
+| `fantasmai-short` | 1 分未満の動画 |
+| `fantasmai-story` | 同じ人物が出るドラマやシリーズ |
+| `fantasmai-remake` | ほかの動画のアイデアから新しい動画をつくる |
+| `fantasmai-clips` | 長い動画から短いクリップをつくる |
+| `fantasmai-edit` | 自分の映像、タイトル、グラフ |
+| `fantasmai-ads` | 商品の動画 |
+| `fantasmai-canvas` | ムードボードと、画像のたくさんのバリエーション |

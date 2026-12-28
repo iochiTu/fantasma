@@ -264,6 +264,13 @@ The portal's page allows API calls only to the origins of `VITE_API_URL` and `VI
 (its Content-Security-Policy is built from them, [admin-security-headers.conf](admin-security-headers.conf)), so a
 change there needs an admin deploy. It is served with `X-Robots-Tag: noindex` and a `robots.txt` that disallows all.
 
+**What assistants install.** The web build also makes `Fantasmai.mcpb` (Claude Desktop), `fantasmai-plugin.zip` and
+`claude-plugins.json` (Claude Code), with the addresses in web.toml: keep `VITE_WEB_URL` the site's own address. Codex and
+claude.ai's marketplace need the plugin in a public Git repository instead. `pnpm agents:pack --api-url … --web-url …` writes
+that repository's files to `apps/local-agent/dist/plugin-repo/`; once they are published, set `VITE_AGENT_PLUGIN_REPO` to
+`<owner>/<repo>` in web.toml and the page offers it. Raise the version in `agent-plugins/fantasmai/plugin.json` when the skills
+or the local agent change, or installed plugins don't update.
+
 ## 7. Check it
 
 - Open `https://fantasmai-web-staging.fly.dev`, sign in with the emailed code, and draw something on a canvas.

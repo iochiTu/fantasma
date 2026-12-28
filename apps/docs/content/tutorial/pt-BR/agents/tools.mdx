@@ -61,19 +61,24 @@ clipes, imagens e falas que os seus agentes fizerem também são copiados para <
 
 ## Prompts prontos
 
-<UI k="cloud.agents.title" /> oferece quatro modelos prontos que já incluem o seu endereço MCP, então você pode colá-los
-como estão:
+<UI k="cloud.agents.title" /> tem frases que você pode copiar. Troque o assunto e envie:
 
-- <UI k="cloud.agents.promptPresets.drama.label" plain />
-- <UI k="cloud.agents.promptPresets.season.label" plain />
-- <UI k="cloud.agents.promptPresets.storytime.label" plain />
-- <UI k="cloud.agents.promptPresets.promo.label" plain />
+- <UI k="cloud.agents.promptPresets.drama.label" />: *<UI k="cloud.agents.promptPresets.drama.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.season.label" />: *<UI k="cloud.agents.promptPresets.season.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.storytime.label" />: *<UI k="cloud.agents.promptPresets.storytime.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.promo.label" />: *<UI k="cloud.agents.promptPresets.promo.prompt" plain />*
 
-No Claude Code e em outros assistentes que mostram prompts de MCP, o servidor também traz comandos prontos: `make_short`, `make_story`
-e `video_ideas`, além de `clip_long_video` e `edit_my_footage` com o [agente local](/docs/agents/local). No Claude Code, digite
-`/` e procure por *fantasmai*.
+Estas usam arquivos do seu computador, então precisam do [agente local](/docs/agents/local):
 
-Ou escreva o seu. Bons prompts dizem:
+- <UI k="cloud.agents.promptPresets.clips.label" />: *<UI k="cloud.agents.promptPresets.clips.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.remake.label" />: *<UI k="cloud.agents.promptPresets.remake.prompt" plain />*
+- <UI k="cloud.agents.promptPresets.footage.label" />: *<UI k="cloud.agents.promptPresets.footage.prompt" plain />*
+
+No Claude Code e em outros assistentes que mostram prompts de MCP, o servidor também traz comandos prontos: `make_short`, `make_story`,
+`make_ad`, `make_board`, `translate_video`, `remake_video`, `video_ideas` e `what_can_you_do`, além de `clip_long_video` e
+`edit_my_footage` com o agente local. No Claude Code, digite `/` e procure por *fantasmai*.
+
+Uma frase basta. O assistente escolhe o resto e pergunta no máximo uma vez, com o preço. Para decidir mais, diga:
 
 - a **plataforma e o formato**: *vídeo vertical 9:16 de 30 segundos para o TikTok*,
 - a **história ou mensagem** e o **tom**,
@@ -87,8 +92,19 @@ Ou escreva o seu. Bons prompts dizem:
 
 O agente faz a mídia; postar no TikTok, Instagram ou YouTube fica por sua conta ou das ferramentas do próprio agente.
 
-## A skill fantasmai-video
+## Skills
 
-Para o Codex e o Claude Code existe uma skill opcional, `fantasmai-video`, que ensina ao agente os padrões do Fantasmai
-(enquadramento 9:16, narrações, legendas, séries). Peça o pacote `agent-plugins/fantasmai` a quem cuida do seu espaço do
-Fantasmai, ou instale a skill a partir dele na pasta de skills do seu agente.
+As skills ensinam o assistente a trabalhar com o Fantasmai: o que faz um bom gancho, como manter os mesmos rostos, como
+conferir o resultado. O [plugin do Claude Code](/docs/agents/connect) já as traz, e o Claude as aceita como plugin enviado. Os
+outros assistentes recebem o mesmo conhecimento de `get_guide`.
+
+| Skill | Para |
+| --- | --- |
+| `fantasmai` | Por onde começar, quanto custa, o que é possível |
+| `fantasmai-short` | Um vídeo de menos de um minuto |
+| `fantasmai-story` | Dramas e séries com os mesmos personagens |
+| `fantasmai-remake` | Um vídeo novo a partir da ideia de outro |
+| `fantasmai-clips` | Cortes curtos de um vídeo longo |
+| `fantasmai-edit` | Suas próprias gravações, títulos e gráficos |
+| `fantasmai-ads` | Vídeos de produto |
+| `fantasmai-canvas` | Painéis de referências e muitas variações de uma imagem |

@@ -27,7 +27,7 @@ import type { StoryBatchRow } from "./store";
 
 const INSTRUCTIONS = `Fantasmai makes images, video clips, voiceovers, captioned short videos (TikTok, Reels, Shorts) and multi-scene stories in the user's account. Use it whenever the user wants a picture, clip, voiceover, short, ad, drama or series made, or wants to go on with something they made in Fantasmai.
 
-Start with get_guide (topic "shorts" or "stories" for step-by-step recipes). You do the thinking and writing; the tools make the media.
+Start with get_guide (topic "shorts", "stories" or "remake" for step-by-step recipes, "examples" for what people ask). You do the thinking and writing; the tools make the media.
 
 Which way:
 - One picture, clip or voiceover: generate_image, generate_video, generate_speech.
@@ -36,7 +36,7 @@ Which way:
 - Something they made before: list_files, list_stories. Ideas and trends: get_topics.
 
 Rules:
-1. Making media spends the user's credits. Say what you will make and its price (estimate_cost, or make_story_takes with estimateOnly) and get a yes before anything large; clips cost far more than stills. Writing, reading, editing stories and add_music are free.
+1. Making media spends the user's credits. If they named a budget and your plan fits it, say the price in one line and start. Otherwise ask once, with the script, the price (estimate_cost, or make_story_takes with estimateOnly) and a cheaper way, and then work through to the end; clips cost far more than stills. Don't ask for what you can choose yourself. Writing, reading, editing stories and add_music are free.
 2. Paid tools return a job at once. Call get_generation with waitSeconds ${MAX_WAIT_SEC} until status is succeeded, failed or canceled (completed, for a batch from make_story_takes); clips take minutes. A few jobs run at a time, and RATE_LIMITED means wait for one.
 3. Send a new idempotencyKey with each paid request, and the same one when you repeat it (make_story_takes needs none: it makes only what is missing).
 4. Look at pictures with view_files before animating them, and at the finished video before handing it over.

@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "pack": "node pack.mjs",
     "test": "node --import tsx --test tests/*.test.ts",
     "test:browser": "node build.mjs && node --import tsx --test tests/browser/*.test.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p host"
@@ -23,6 +24,7 @@
   "devDependencies": {
     "@types/node": "^24",
     "esbuild": "^0.28.2",
+    "fflate": "^0.8.3",
     "tsx": "^4.19.0",
     "typescript": "^5",
     "vite": "^7.3.0"

@@ -1,7 +1,7 @@
 import { mkdir, rename, rm, stat, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
-    AGENT_GUIDE_TOPICS, AI_GENERATED_TAG, BUILTIN_AUDIO_NOTES, BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, RENDER_LIMITS, RENDER_RESOLUTIONS, UPLOAD_VIDEO_MAX_BYTES, agentGuide, aspectRatioSchema, builtinAudioTrack, renderAssetIds, renderRequestSchema, renderSize, storyRenderPlan, storyRenderWarnings, storyShots, synthesizeBuiltinAudio,
+    AGENT_GUIDE_TOPICS, AI_GENERATED_TAG, BUILTIN_AUDIO_NOTES, BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, RENDER_LIMITS, RENDER_RESOLUTIONS, UPLOAD_VIDEO_MAX_BYTES, agentGuide, agentHandOver, aspectRatioSchema, builtinAudioTrack, renderAssetIds, renderRequestSchema, renderSize, storyRenderPlan, storyRenderWarnings, storyShots, synthesizeBuiltinAudio,
     type AgentGuideMode, type CaptionCue, type RenderRequest,
 } from "@fantasmai/contracts";
 import { CLIP_CAPTION_BOTTOM, CLIP_LENGTHS, SPEECH_LANGUAGES, SPEECH_QUALITIES, findReactions, hearAround, heardInside, isSpeechLanguage, modelBytes, partsSeconds, reactionClips, reallySaid, replacePauses, shortClock, toPlainText, withoutVoice, type ClipLength } from "@fantasmai/transcribe";
@@ -19,7 +19,7 @@ import { UserError, describe, type Library, type LocalMedia } from "./library";
 import { clipCutaways, clipFraming, clipHookTitle, clipParts, clipRequest, makeClipsInput, planClips, secondsShown } from "./make-clips";
 import { localRenderInput, planAttribution, planLocalRender, planMediaIds, storyEndInput, withStoryEnds } from "./plan";
 import { findFaces, findSounds, transcribeMedia, type SpeechPage } from "./speech";
-import { parseSubtitles } from "./subtitles";
+import { parseSubtitles, subtitlesBeside } from "./subtitles";
 import { besideTranscript, readTranscript, saveTranscript } from "./transcripts";
 
 const tenths = (seconds: number) => Math.round(seconds * 10) / 10;
@@ -77,7 +77,8 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
     const followed = async ({ id }: Pick<LocalJob, "id">, wait = 25, more: Record<string, unknown> = {}) => {
         const job = await jobs.get(id, wait);
         const next = job.status === "queued" || job.status === "running" ? `Call get_local_job with id "${job.id}" and waitSeconds ${MAX_WAIT_SEC} until status is succeeded or failed.`
-            : job.status === "succeeded" && job.kind === "render" ? "Look at it with view_local_media before you use it or hand it over, then give the user its path." : undefined;
+            : job.status === "succeeded" && job.kind === "render" ? `Look at it with view_local_media before you use it. If it is the finished video, ${agentHandOver(mode)} The video is its path.`
+            : job.status === "failed" && job.kind === "transcript" ? "Without the words, don't guess what is said and don't cut the video at equal lengths. Use a subtitle file if the user has one (add_local_files, then read_transcript), try again, or tell the user what is wrong and ask for the text." : undefined;
         return ok({ job, ...more, ...(next ? { next } : {}) });
     };
 
@@ -156,7 +157,13 @@ export function localTools({ library, jobs, cloud, page, speech }: Deps): LocalT
                 }
             }
             const result = await library.add([...new Set(found)], aiGenerated ? { ai: true } : {});
-            return ok({ files: result.added.map(describe), ...(refused.length || result.refused.length ? { refused: [...refused, ...result.refused] } : {}) });
+            const known = new Set(result.added.map((item) => item.path));
+            const beside = (await Promise.all(result.added.filter((item) => item.kind === "video" || item.kind === "audio").map(async (item) => (await subtitlesBeside(item.path)).filter((path) => !known.has(path)).map((path) => ({ media: item.id, path }))))).flat();
+            return ok({
+                files: result.added.map(describe),
+                ...(beside.length ? { subtitlesBeside: beside, next: "Subtitles lie beside these files. Add them with add_local_files and read them with read_transcript: that is quicker than transcribe_media, and often more exact." } : {}),
+                ...(refused.length || result.refused.length ? { refused: [...refused, ...result.refused] } : {}),
+            });
         });
 
     tool("find_free_videos", "Find free videos online", "Searches Wikimedia Commons for videos that are openly licensed or in the public domain, with a direct link, licence and author for each. Pass those to download_media. For other sources use your own web search and give download_media a direct file link.",

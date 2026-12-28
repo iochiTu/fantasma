@@ -1497,7 +1497,7 @@
     },
     "agents": {
       "title": "エージェントと API",
-      "intro": "Claude や ChatGPT などの AI エージェントに、あなたのアカウントで画像や動画をつくらせることができます。エージェントはあなたのクレジットを使うため、エージェントごとに専用のキーを発行し、必要に応じて上限を設定してください。",
+      "intro": "Claude や ChatGPT などのアシスタントに、つくりたいものを一文で伝えるだけで、Fantasmai を使って動画をつくってくれます。",
       "pillLabel": "AI エージェント",
       "pillTooltip": "Codex・Claude・ChatGPT で動画を生成",
       "spotlight": {
@@ -1507,29 +1507,41 @@
         "sidebarTitle": "MCP · AI エージェント",
         "sidebarSubtitle": "Codex · Claude · ChatGPT"
       },
-      "bannerTitle": "Codex や Claude、ChatGPT に話しかけて動画をつくりたいですか？",
-      "bannerHint": "MCP リンク入りのプロンプトを 1 クリックでコピーして貼るだけで、台本・音声・字幕付き動画を生成できます。",
       "copyPromptAction": "エージェント用プロンプトをコピー",
       "connectAction": "AI エージェントを接続",
-      "promptCardTitle": "1. そのまま使えるプロンプトをコピー",
-      "promptCardHint": "Fantasmai を接続したあと（または MCP リンクを使って接続しながら）Codex・Claude・ChatGPT・Cursor に貼り付けてください。",
-      "promptCopied": "Fantasmai MCP とサイト URL 入りプロンプトをコピーしました。",
+      "promptCardTitle": "頼めることの例",
+      "promptCardHint": "コピーして題材を変え、アシスタントに送ってください。",
+      "promptCopied": "プロンプトを、接続に必要なアドレスと一緒にコピーしました。",
+      "promptLink": "これには Fantasmai を使ってください。まだ接続していない場合、MCP アドレスは {{mcpUrl}} です。接続方法：{{siteUrl}} のアカウントメニュー「エージェントと API」。",
+      "needsComputer": "パソコンのファイルを使います。ブラウザー版やスマートフォンの Claude・ChatGPT ではできません。",
       "promptPresets": {
         "drama": {
-          "label": "30秒ショートドラマ",
-          "prompt": "Fantasmai（{{siteUrl}} · MCP: {{mcpUrl}}）に接続して、TikTok / Reels 向けの 30 秒 9:16 縦型ショートドラマを作成してください。テーマは「静かなカフェのバリスタが実は会社の新オーナーで、横柄な VIP 客を驚かせる」です。台本を作成し、一貫した映像と自然な音声ナレーションを私の言語で生成し、読みやすい太字字幕を焼き込んでサーバーで MP4 に書き出し、ダウンロードリンクと投稿用キャプション・ハッシュタグを教えてください。"
+          "label": "ショートドラマ",
+          "prompt": "Fantasmai で 30 秒の縦型ドラマをつくってください。横柄な客が、無口なバリスタこそカフェのオーナーだと知る話です。どの場面も同じ顔で、音声と字幕は日本語にしてください。始める前に料金を教えてください。"
         },
         "season": {
-          "label": "3話連続ドラマシリーズ",
-          "prompt": "Fantasmai（{{siteUrl}} · MCP: {{mcpUrl}}）に接続して、create_story（previousStoryId を Ep1 → Ep2 → Ep3 に引き継ぎ）でキャストと舞台を共通にした全 3 話の 9:16 縦型ショートドラマシリーズを制作してください。設定シートを固定し、ポップアニメーション字幕（captionStyle.animation: \"pop\"）を焼き込み、第 1・2 話は引きの強いクリフハンガーで締め、サーバーで各話 MP4 を書き出して全 3 話のリンクと投稿文案を返してください。"
+          "label": "全 3 話のドラマ",
+          "prompt": "Fantasmai で、灯台を相続した姉妹の短いドラマを全 3 話でつくってください。3 話とも同じ登場人物にし、1 話と 2 話は続きが気になる終わり方にしてください。始める前に料金を教えてください。"
         },
         "storytime": {
-          "label": "TikTok ストーリー",
-          "prompt": "Fantasmai（{{siteUrl}} · MCP: {{mcpUrl}}）に接続して、Instagram Reels / TikTok 向けの 30 秒 9:16 縦型ナレーション動画を作成してください。テーマは「真夜中すぎにだけ開く小さなパン屋」です。フックとカット割りを作成し、映像と音声を生成し、中央配置の目立つ黄色い字幕を付けてサーバーで MP4 に書き出し、ダウンロード URL と投稿文を返してください。"
+          "label": "ナレーション動画",
+          "prompt": "Fantasmai で、終電がいつも遅れる小さな駅の話を、TikTok 向けの 30 秒のナレーション動画にしてください。落ち着いた声と、大きな黄色い字幕で。投稿文とハッシュタグもお願いします。"
         },
         "promo": {
-          "label": "15秒商品 PR",
-          "prompt": "Fantasmai（{{siteUrl}} · MCP: {{mcpUrl}}）に接続して、洗練されたスマートデスクランプが心地よいデスク空間を変える 15 秒 9:16 縦型 PR 動画を作成してください。各カットを生成し、親しみやすい音声とすっきりした字幕を追加してサーバーで MP4 に書き出し、ダウンロードリンクと投稿文案を共有してください。"
+          "label": "商品の広告",
+          "prompt": "Fantasmai で、私のデスクランプの 15 秒の広告をつくってください。温かい光、木製の台座、触れると明るさが変わります。夜のくつろいだ部屋で見せ、親しみやすい声を付けてください。"
+        },
+        "clips": {
+          "label": "長い動画から切り抜き",
+          "prompt": "Fantasmai で、「ビデオ」フォルダーにあるポッドキャストからいちばん良い場面を 5 つ見つけ、字幕付きの縦型クリップにしてください。"
+        },
+        "remake": {
+          "label": "この動画のように",
+          "prompt": "Fantasmai で、「ダウンロード」フォルダーの example.mp4 を見てください。同じアイデアとテンポで、私の花屋の新しい動画をつくってください。映像と言葉はオリジナルでお願いします。"
+        },
+        "footage": {
+          "label": "自分の動画",
+          "prompt": "Fantasmai で、「旅行」フォルダーの動画を音楽とタイトル付きの 1 分にまとめてください。みんなが笑っている場面は残してください。"
         }
       },
       "keys": "API キー",
@@ -1563,37 +1575,74 @@
       "confirmRevoke": "キーを無効化",
       "cancel": "キャンセル",
       "connect": {
-        "title": "エージェントを接続",
-        "intro": "エージェントはここでクリップをつくり、ダウンロードしてから、編集や投稿などの残りの作業を自分のツールで行います。",
-        "apiTab": "HTTP API",
-        "claudeCode": "ターミナルで次を実行してください：",
-        "claudeDesktop": "Claude Desktop で「Settings」→「Developer」→「Edit Config」を開き、claude_desktop_config.json に次を追加してアプリを再起動してください。Node.js が必要です。",
-        "cursor": "~/.cursor/mcp.json（またはプロジェクトの .cursor/mcp.json）に次を追加してください：",
-        "chatgpt": "カスタム GPT で「Configure」→「Actions」→「Create new action」→「Import from URL」を開き、次を貼り付けてください：",
-        "chatgptAuth": "次に Authentication を API Key、Auth Type を Bearer に設定し、キーを貼り付けてください。",
-        "api": "クリップを開始し、完了を待ってから各結果の url をダウンロードします：",
-        "connectorTab": "claude.ai · ChatGPT",
-        "connector": "次のアドレスでカスタムコネクタ（MCP サーバー）を追加してください：",
-        "connectorAuth": "Fantasmai にサインインしてアプリを承認します。クレジット上限も設定できます。API キーは不要です。",
-        "codex": "ターミナルで次を実行して Codex を OAuth 接続するか、~/.codex/config.toml に API キーを設定してください：",
-        "codexSkill": "任意：agent-plugins/fantasmai の fantasmai-video スキルを入れると、Codex が自動で 9:16 構図・音声・字幕を最適化します。",
+        "title": "どのアシスタントを使っていますか？",
+        "claudeWeb": "Claude（Web・スマホ）",
+        "other": "その他",
+        "reaches": {
+          "desktop": "このパソコンの動画を、無料で、アップロードせずに扱えます。キーがあれば、クレジットを使って新しい AI 画像・クリップ・音声もつくれます。",
+          "online": "クレジットを使って、オンラインで新しい動画をつくります。パソコンのファイルは見られません。",
+          "both": "クレジットを使ってオンラインで新しい動画をつくり、このパソコンの動画は無料で扱えます。"
+        },
+        "createKey": "キーを作成",
+        "needsNode": "このパソコン用のツールには、Node.js 22 以降と、Chrome または Edge が必要です。",
+        "desktop": {
+          "download": "Claude Desktop 用のファイルをダウンロードします。",
+          "downloadAction": "Fantasmai.mcpb をダウンロード",
+          "install": "ファイルを開き、「Install」をクリックします。",
+          "installHint": "何も開かない場合は、Claude Desktop で Settings → Desktop app → Extensions → Manage を開き、ファイルをドラッグしてください。このパソコンに Google Chrome または Microsoft Edge が必要です。",
+          "key": "新しい AI 画像・クリップ・音声もつくりたい場合だけ：キーを作成し、拡張機能の設定の「Fantasmai のキー」欄に貼り付けます。"
+        },
+        "claude": {
+          "add": "Claude で Add → Add custom connector を選び、このアドレスを貼り付けます。",
+          "open": "Claude のコネクタを開く",
+          "signIn": "「Connect」をクリックし、Fantasmai にサインインして承認します。クレジットの上限もそこで設定できます。",
+          "skills": "任意：良い動画のつくり方を Claude に教えるスキルを追加します。ダウンロードしてから、Claude で Add → Upload plugin を選んでください。付属のコネクタは、いま追加したものと同じなので接続不要です。",
+          "skillsAction": "スキルをダウンロード",
+          "openPlugins": "Claude のプラグインを開く"
+        },
+        "chatgpt": {
+          "add": "Web 版 ChatGPT のプラグインページでプラスボタンを押し、Add custom MCP server を選んで、このアドレスを貼り付けます。",
+          "open": "ChatGPT のプラグインを開く",
+          "missing": "ボタンが見つからない場合、お使いのプランまたはワークスペースでは許可されていません。",
+          "create": "OAuth を選び、警告を確認して Create as a plugin を選択します。続けてインストールし、Fantasmai にサインインして承認します。",
+          "chat": "新しいチャットで @ を入力し、Fantasmai を選びます。"
+        },
+        "codex": {
+          "run": "ターミナルで次を実行します。ブラウザーが開いたら、Fantasmai にサインインして承認してください。"
+        },
+        "claudeCode": {
+          "run": "ターミナルで次を実行します。",
+          "version": "オンラインのツール、このパソコン用のツール、スキルが追加されます。--marketplace が使えない場合は、先に claude update を実行してください。",
+          "signIn": "Claude Code で /mcp と入力し、fantasmai を選んでサインインします。"
+        },
+        "cursor": {
+          "key": "Cursor 用のキーを作成します。下の設定に自動で入ります。",
+          "add": "~/.cursor/mcp.json（またはプロジェクトの .cursor/mcp.json）に次を追加します。"
+        },
+        "any": {
+          "address": "このアドレスを MCP サーバー（Streamable HTTP）として追加します。",
+          "key": "サインイン（OAuth）できる場合はサインインします。キーを求められた場合は作成してください。",
+          "more": "そのほかの接続方法：",
+          "customGpt": "カスタム GPT",
+          "customGptImport": "Configure → Actions → Create new action → Import from URL を開き、次を貼り付けます。",
+          "customGptAuth": "次に Authentication を API Key、Auth Type を Bearer に設定し、キーを貼り付けてください。",
+          "api": "HTTP API（自分のプログラム用）",
+          "apiHint": "クリップを開始し、完了を待ってから各結果の url をダウンロードします："
+        },
         "local": {
-          "tab": "このパソコン",
-          "intro": "エージェントがこのパソコンで作業します。手持ちの動画を使い、ネットで見つけた動画をダウンロードし、字幕・音声・音楽を付けて、完成動画までここで作ります。この作業は無料で、動画はアップロードされません。",
-          "download": "1. ローカルエージェントを「ダウンロード」フォルダーに保存します。Node.js 22 以降と、Chrome または Edge が必要です。",
+          "title": "このパソコンの動画も使う",
+          "intro": "アシスタントが起動する小さなプログラムです。自分の動画のカット、字幕、結合をこのパソコンで無料で行い、何もアップロードしません。",
+          "download": "「ダウンロード」フォルダーに保存します。Node.js 22 以降と、Chrome または Edge が必要です。",
           "downloadAction": "ローカルエージェントをダウンロード",
-          "run": "2. 接続します。Claude Code または Codex の場合は、ターミナル（Windows では PowerShell）でどちらかを実行します。",
-          "desktop": "Claude Desktop または Cursor の場合は、これを実行し、表示された内容をアプリの MCP 設定に貼り付けて、アプリを再起動します。",
-          "noKey": "キーを設定すると、クレジットを使って新しい AI 画像・クリップ・音声も作れます。無料のローカルツールだけを使う場合は、アドレスとキーを省いてください。",
-          "try": "3. 試してみましょう。パスは自分の動画に変更してください。",
-          "example": "fantasmai-local を使ってください。C:\\Users\\me\\Videos\\talk.mp4 の動画を見て、いちばん良い 20 秒を元の音声付きで残し、ネットで無料の海の動画を探して続けてください。中央に太い字幕を入れ、9:16 で作り、完成したファイルの場所とクレジット表記を教えてください。",
-          "code": "エージェントはコード（three.js、React、HTML）でもクリップを描き、AI クリップと組み合わせられます。例：",
-          "codeExample": "fantasmai-local を使ってください。光の速さについての 20 秒の 9:16 動画を作ってください。動くタイトルとグラフはコードで描き、宇宙のリアルなクリップを MiniMax H3 で 1 本作り、タイトルを背景透過で重ね、字幕を付けて全部つなげてください。クレジットを使う前に料金を教えてください。",
-          "browsers": "ブラウザー版の ChatGPT と claude.ai は、パソコンのプログラムを起動できません。ほかのタブの方法で接続してください。"
-        }
+          "run": "続けて、ターミナル（Windows では PowerShell）で次を実行します。",
+          "settings": "続けて、ターミナル（Windows では PowerShell）で次を実行し、表示された内容をアシスタントの MCP 設定に追加して再起動します。"
+        },
+        "try": "試してみましょう。これは無料です。",
+        "tryPrompt": "Fantasmai で何ができますか？",
+        "tryAction": "質問をコピー"
       },
       "apps": "接続済みのアプリ",
-      "noApps": "接続済みのアプリはありません。claude.ai や ChatGPT で Fantasmai をコネクタとして追加すると（下記参照）、ここで承認できます。キーは不要です。",
+      "noApps": "接続済みのアプリはありません。上の手順で Claude や ChatGPT に Fantasmai を追加し、一度承認すると、ここに表示されます。キーは不要です。",
       "disconnect": "接続を解除",
       "disconnectNamed": "{{name}} の接続を解除",
       "confirmDisconnect": "アプリの接続を解除",

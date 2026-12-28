@@ -1,0 +1,86 @@
+<!-- Made by `pnpm agents:skills` from the tools themselves. Don't edit it by hand. -->
+# Every tool
+
+Names and first lines only. The tools' own descriptions say what each input means. Prices and models change: `list_models` and `estimate_cost` have today's.
+
+## On the user's computer (free)
+
+`save_to_computer`, `render_local_story` and `upload_local_file` are there only with an API key.
+
+- `get_guide`: Read this first.
+- `add_local_files`: Lets you use videos, images, audio or subtitle files that are on this computer: give full paths, or a folder to add its media files.
+- `find_free_videos`: Searches Wikimedia Commons for videos that are openly licensed or in the public domain, with a direct link, licence and author for each.
+- `download_media`: Saves a video, image, audio or subtitle file from a direct public link to this computer, ready to use in a render.
+- `list_local_media`: The files you can use here, newest first, with their ids and paths.
+- `view_local_media`: Shows you frames of a local video, each with its time in seconds, or an image, so you can choose what to use, trim well, write captions that fit the picture, and check a finished render.
+- `save_local_image`: Saves a picture on this computer: a moment of a local video, or of a web page you wrote.
+- `add_local_music`: Saves one of Fantasmai's own royalty-free sounds on this computer and returns its id.
+- `transcribe_media`: Writes down the speech in a local video or sound, sentence by sentence with times: to summarise or quote it, find the best moments, or caption it.
+- `read_transcript`: Gives you a transcript, or any subtitle file, as lines with their times.
+- `preview_code_clip`: Opens a web page you wrote and shows you how it looks at the moments you ask for, with any errors it reported.
+- `render_code_clip`: Turns a web page you wrote into a video clip on this computer, frame by frame at exact times, so it is always smooth.
+- `add_frame_sequence`: Makes a clip from a folder of numbered pictures, as Blender, After Effects, Manim and other tools render.
+- `render_local_video`: Trims and joins local videos and images, in order, into one MP4 on this computer: footage, AI clips and clips made with code in any mix, with see-through graphics on top, on-screen captions, subtitle files, voiceovers, music, sound effects, crossfades and a watermark.
+- `find_reactions`: Listens to a local video for laughter, applause, cheering, shouting and loud action, and answers when they are, strongest first, each with a clip around it that shows mostly what came before.
+- `make_clips`: Makes short captioned videos out of the best moments of ONE long local video, each saved as its own MP4 on this computer.
+- `get_local_job`: A download's or render's status, progress and result.
+- `cancel_local_job`: Stops a download or render on this computer.
+- `remove_local_media`: Takes a file off the list.
+- `save_to_computer`: Downloads generated images, clips, voiceovers or uploads from the Fantasmai account to this computer, by asset id.
+- `render_local_story`: Renders a cloud story on this computer instead of the server: downloads its clips, keyframes, voice lines and music, then joins them with its captions and transitions.
+- `upload_local_file`: Uploads ONE local file to the user's Fantasmai account and returns its asset id, for tools that need it there: an image or audio file as a first frame, reference or music, or an MP4 for render_video, use_story_clip, the phone app or the web app's Library.
+
+## Online (the user's account, some spend credits)
+
+- `get_account`: The account's credit balance, the cloud storage it uses and what that costs, and the credit cap of this key or connected app.
+- `list_models`: The image, video and speech models this account can use now, with what each can do, its lengths, resolutions, shapes and prices in credits.
+- `estimate_cost`: The credits a request would cost, and whether its model takes it, without starting anything: kind "video" or "image", "audio", or "render".
+- `get_topics`: Current trends, news, app updates and ready video ideas that Fantasmai's team publishes for creators, newest first, each with a short summary, a topic line to build a video on, and a link.
+- `generate_image`: Makes 1-4 images from a prompt: pictures, product shots, thumbnails and covers, stills for a video, or the first frame of a clip.
+- `generate_video`: Makes one AI video clip of a few seconds from a prompt, best from a first frame you made and checked, or following reference images.
+- `generate_speech`: Reads up to 2000 characters aloud as an audio file: one line per shot works best, so each fits its clip.
+- `draft_short`: A text model turns an idea into a short's script: a title and 3-8 shots, each with a picture prompt, a spoken line or caption, and a length.
+- `render_video`: Joins the account's videos and images, in order, into one captioned MP4: trims, stills that slowly zoom, crossfades, a voiceover per clip, captions, music and sound effects.
+- `create_story`: Starts a multi-scene story, short drama or series episode: use it for recurring characters and places over several scenes, or for videos of a minute or more.
+- `save_story_script`: Saves a script you wrote yourself: title, logline, characters, places, and scenes with their shots.
+- `draft_story_script`: A text model writes the title, logline, characters, places and scenes from the story's idea, replacing its scenes.
+- `draft_story_shots`: A text model writes one scene's shots, replacing the scene's shots.
+- `update_story`: Changes a story's settings: title, language, visual style, narrator's voice, music, and caption look.
+- `update_story_cast`: Adds, changes or removes one character or place: its name, look, voice and reference images.
+- `update_story_shot`: Changes one shot: what it shows, camera, length, characters, dialogue, voiceover, how it joins the shot before, which keyframe or clip it uses, which part of its clip plays, and whether it is in the video.
+- `list_stories`: The user's stories, last changed first: id, title, idea, shape, how many scenes and shots, length and a cover.
+- `get_story`: A whole story: style, characters, places, and scenes with their shots, each with the asset ids of its keyframe, voice line and clip, what is being made or failed, how many of each are missing and what they cost, and what to do next.
+- `make_story_sheet`: Draws a reference sheet of one character or place, from its description, the story's style and the images already in its refAssetIds, so it looks the same in every shot.
+- `make_story_takes`: Makes what is still missing across the story in one go: kind "keyframe", "voice" or "clip".
+- `make_story_keyframe`: Draws one shot's still from its description, its place, its characters' reference images and the story's style: to try again with a note, or after changing the shot.
+- `make_story_voice_line`: Reads one shot's voiceover and dialogue in the character's or story's voice and language.
+- `make_story_clip`: Turns one shot's keyframe into a silent video clip at the shot's length: to try again with a note, or after changing its keyframe.
+- `use_story_clip`: Plays one of the account's videos in a shot instead of an AI clip: the user's footage, a clip made with code, or any generated clip.
+- `render_story_animatic`: A preview of the story before paying for clips: each keyframe held for its shot with a slow zoom, its voice line, captions and music.
+- `render_story`: Joins the story into one MP4: each shot's clip with its voice line, captions, transitions and music.
+- `list_files`: Finds images, videos and audio kept in the account, newest first: everything generated, rendered or uploaded, on any device.
+- `view_files`: Shows you up to 4 of the account's images or videos as pictures, so you can check what was made before building on it: faces, hands, text, whether shots match, where to trim.
+- `upload_image`: Puts a PNG, JPEG or WebP image in the account, to use as a character or style reference, a clip's first or last frame, or a still in a video.
+- `upload_audio`: Puts an MP3, M4A, AAC, WAV or Ogg file in the account: the user's music or a recorded voice, for render_video or a story's music.
+- `upload_video`: Puts an MP4 in the account from a public link: the user's own footage, or a clip made with code.
+- `add_music`: Puts one of Fantasmai's own royalty-free sounds in the account and returns asset.id.
+- `delete_asset`: Deletes a file from the account for good: links to it stop working and it drops out of stories.
+- `get_generation`: Where a job is: status, progress, results and what to do next.
+- `list_generations`: The account's latest jobs, newest first, with status, results and credits: to pick up work after a break, or to check whether a paid call started before repeating it.
+- `cancel_generation`: Stops a job, or a batch from make_story_takes.
+
+## Limits and costs
+- A finished video: up to 300 s, 60 clips, 500 captions, 720p or 1080p, 16:9, 9:16 or 1:1, 30 fps MP4.
+- Clips made with code: up to 300 s, 60 fps, no sound of their own. Overlays: up to 30, only in render_local_video.
+- Local renders, transcripts and downloads are free. A file on this computer may be of any size; a download, up to 10 GB. One render or transcript runs at a time.
+- Transcripts: the first one downloads a speech model (80 MB, or 252 MB for accurate) and a 14 MB part. An hour of video takes roughly 10-30 minutes with fast, two to three times as long with accurate.
+- Local rendering needs Google Chrome or Microsoft Edge. Windows and macOS work; Chrome on Linux usually can't make the sound track.
+- Generating costs credits: held when a job starts, charged only for what succeeds. estimate_cost says how many before you start.
+- Joining in the cloud costs 2 credits per started 10 s on the server, or 1 in the user's open web app.
+- Files kept in the account use its cloud storage. Past a free amount they can cost credits every 30 days: get_account shows storage.usedBytes and, when storage has a price, storage.pricing. Tell the user before uploading files there, and offer to delete_asset the ones they no longer need. Files on their computer cost nothing.
+- An account runs about 4 jobs at a time. RATE_LIMITED means wait for one; make_story_takes paces itself.
+- Pass an idempotencyKey to every paid call that has one, so trying again never pays twice.
+- Links to files stop working after some hours; list_files with ids gives new ones.
+- Prompts and generated media are checked for safety. If something is refused, change the request; don't look for a way around it.
+- Never put real people into made-up situations, or use footage, music or voices the user has no right to.
+- Finished videos that contain AI-generated media are labelled as AI-generated in the file. Also tell the user to use the platform's AI label when they post.

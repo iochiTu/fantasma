@@ -328,9 +328,17 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `GET /v1/openapi.json` describes the REST side for GPT Actions, and a test keeps its operations equal to `KEY_ROUTES`. `POST /v1/generations` takes an
   `Idempotency-Key`, `GET /v1/generations/:id?wait=50` long-polls, and `POST /v1/assets` also takes JSON `{url}` (public
   addresses only, `remote.ts`) or `{data}` (base64). The platform only makes media; agents post to social networks themselves.
-  `apps/web/src/cloud/agents.tsx` leads with the connection guide (OAuth connector, Codex CLI/`config.toml`, Claude Code, Claude Desktop, Cursor,
-  ChatGPT, HTTP API, plus a copyable prompt example); `agent-plugins/fantasmai/` ships the Codex plugin and `fantasmai-video` skill for turning
-  plain prompts into 9:16 shorts and multi-scene dramas.
+  `apps/web/src/cloud/agent-setup.tsx` (in Agents & API) asks "Which assistant do you use?" and shows one path for each, ending with a question that costs nothing; what people paste comes from
+  `agent-setup-commands.ts` (pure, tested). Buttons in other companies' apps are named in English, as those apps show them; check their docs before changing a step. The example sentences under it
+  (`cloud.agents.promptPresets`) are plain requests, the same in the tutorial.
+  `agent-plugins/fantasmai/` is one plugin for Claude, Codex and ChatGPT: `plugin.json` (the only manifest written by hand; its version is everyone's) and eight skills with examples. `pnpm agents:skills` writes
+  `skills/fantasmai/references/tools.md` from the real tools; `apps/agent-evals/tests/skills.test.ts` checks that every tool, input and example call in the skills is valid, so run both after changing a tool.
+  Money rule, in the guide, the instructions, the prompts and the skills alike: at most one question, with the price; none when the user named a budget and the plan fits; once more above `ASK_AGAIN_ABOVE_CREDITS` before clips.
+  `apps/local-agent/pack.mjs` (`pnpm agents:pack --api-url … --web-url …`) makes what people install: `Fantasmai.mcpb` (Claude Desktop, which brings Node; texts from `common:desktopFile`), `fantasmai-plugin.zip`,
+  `claude-plugins.json` (the list Claude Code installs that zip from by its checksum; needs `VITE_WEB_URL`) and `dist/plugin-repo/` (for a public repository, which Codex and claude.ai's marketplace need; name it in
+  `VITE_AGENT_PLUGIN_REPO`). The web build runs it and serves the first three. An empty key field arrives from Claude Desktop as `${user_config.api_key}`, which `Cloud.fromEnv` reads as no key.
+  `apps/agent-evals` says 12 everyday prompts to a real assistant against a practice server and scores what it made: `pnpm agents:eval [--agent codex|claude] [--only 1,5] [--no-skills]`. No credits, but it uses the
+  assistant's own plan and takes about 10 minutes. The skills and the guide may not mention the prompts' subjects (tested), or the score would mean nothing.
   What Fantasmai can do, for agents, is one text: `agentGuide(topic, mode)` in contracts `agent-guide.ts` (hosted and local `get_guide`,
   `GET /v1/agent-guide`, the site's `/llms.txt`). Tests check it names every tool, so a new tool or app feature needs a line there.
   Local agent (`apps/local-agent`): a stdio MCP server the user's assistant starts on their computer, built into one file

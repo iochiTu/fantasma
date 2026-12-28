@@ -6,32 +6,46 @@ import type { Plugin } from "vite";
 import { SPEECH_HEADERS, buildSpeechPage, speechFileType } from "../../packages/transcribe/build.mjs";
 import { workbenchViteConfig } from "../../packages/workbench/vite";
 
+/** What people install from Agents & API: the local agent, and the same packed for Claude Desktop and as a plugin with the skills. */
+const AGENT_DOWNLOADS = {
+    "fantasmai-local.mjs": "text/javascript; charset=utf-8",
+    "Fantasmai.mcpb": "application/octet-stream",
+    "fantasmai-plugin.zip": "application/zip",
+    "claude-plugins.json": "application/json; charset=utf-8",
+};
+
 /**
- * Fantasmai: files for AI agents. `/fantasmai-local.mjs` is the local agent (apps/local-agent), downloaded from Agents &
- * API; `/llms.txt` is what Fantasmai can do, for assistants that read the site.
+ * Fantasmai: files for AI agents, packed by apps/local-agent/pack.mjs for this site (VITE_API_URL and VITE_WEB_URL);
+ * `/llms.txt` is what Fantasmai can do, for assistants that read the site.
  */
 function agentFiles(): Plugin {
-    const localAgent = () => {
-        execFileSync(process.execPath, [fileURLToPath(new URL("../local-agent/build.mjs", import.meta.url))], { stdio: ["ignore", "ignore", "inherit"] });
-        return readFileSync(fileURLToPath(new URL("../local-agent/dist/fantasmai-local.mjs", import.meta.url)), "utf8");
+    let env: Record<string, string | undefined> = {};
+    const pack = () => {
+        const urls = [["--api-url", env.VITE_API_URL], ["--web-url", env.VITE_WEB_URL]].flatMap(([name, url]) => (url ? [name!, url] : []));
+        execFileSync(process.execPath, [fileURLToPath(new URL("../local-agent/pack.mjs", import.meta.url)), ...urls], { stdio: ["ignore", "ignore", "inherit"] });
     };
+    // Claude Code's list names the plugin by its full address, so there is none without VITE_WEB_URL.
+    const downloads = () => Object.entries(AGENT_DOWNLOADS).filter(([name]) => name !== "claude-plugins.json" || env.VITE_WEB_URL);
+    const packed = (name: string) => readFileSync(fileURLToPath(new URL(`../local-agent/dist/${name}`, import.meta.url)));
     const guide = async () => {
         const { agentGuide } = await tsImport("@fantasmai/contracts", import.meta.url) as typeof import("@fantasmai/contracts");
-        const api = process.env.VITE_API_URL;
-        const connect = `# Connect\n- On the user's computer: save /fantasmai-local.mjs from this site and add it as an MCP server run with Node.js (\`node fantasmai-local.mjs\`).\n- Hosted MCP server: ${api ? `${api.replace(/\/$/, "")}/mcp` : "the address is in the app"} (sign in, or an API key).\n- Both are explained in the app: account menu, Agents & API.`;
+        const api = env.VITE_API_URL;
+        const connect = `# Connect\n- Claude Desktop: open /Fantasmai.mcpb from this site.\n- On the user's computer, in other assistants: save /fantasmai-local.mjs from this site and add it as an MCP server run with Node.js (\`node fantasmai-local.mjs\`).\n- Hosted MCP server: ${api ? `${api.replace(/\/$/, "")}/mcp` : "the address is in the app"} (sign in, or an API key).\n- Both are explained in the app: account menu, Agents & API.`;
         return `${agentGuide("all", "both")}\n\n${connect}\n`;
     };
     return {
         name: "fantasmai-agent-files",
+        configResolved(resolved) { env = resolved.env as typeof env; },
         async generateBundle() {
-            this.emitFile({ type: "asset", fileName: "fantasmai-local.mjs", source: localAgent() });
+            pack();
+            for (const [name] of downloads()) this.emitFile({ type: "asset", fileName: name, source: packed(name) });
             this.emitFile({ type: "asset", fileName: "llms.txt", source: await guide() });
         },
         configureServer(server) {
-            const serve = (path: string, type: string, read: () => string | Promise<string>) => server.middlewares.use(`${server.config.base}${path}`, (_req, res, next) => {
+            const serve = (path: string, type: string, read: () => string | Uint8Array | Promise<string>) => server.middlewares.use(`${server.config.base}${path}`, (_req, res, next) => {
                 void (async () => { const body = await read(); res.setHeader("Content-Type", type); res.end(body); })().catch(next);
             });
-            serve("fantasmai-local.mjs", "text/javascript; charset=utf-8", localAgent);
+            for (const [name, type] of downloads()) serve(name, type, () => { pack(); return packed(name); });
             serve("llms.txt", "text/plain; charset=utf-8", guide);
         },
     };
