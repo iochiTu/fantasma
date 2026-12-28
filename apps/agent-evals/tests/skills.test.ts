@@ -64,6 +64,11 @@ test("the examples and the guide say nothing about the test's own subjects, or t
     assert.doesNotMatch(agentGuide("all", "both") + agentGuide("all", "hosted") + agentGuide("all", "local"), subjects);
 });
 
+test("the test cases for ChatGPT's directory name only online tools", async () => {
+    const online = new Set(tools.online.map((tool) => tool.name)), { testCases } = JSON.parse(await readFile(new URL("../../../agent-plugins/chatgpt-directory.json", import.meta.url), "utf8")) as { testCases: { positive: { tools_triggered: string[] }[] } };
+    assert.deepEqual(testCases.positive.flatMap((item) => item.tools_triggered).filter((name) => !online.has(name)), []);
+});
+
 test("the list of tools and the numbers in the skills are today's", async () => {
     assert.equal(await readFile(TOOL_LIST, "utf8"), toolList(tools), "Run `pnpm agents:skills` and commit the result.");
     const body = (name: string) => skills.find((skill) => skill.name === name)!.body;

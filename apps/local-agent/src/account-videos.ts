@@ -1,6 +1,6 @@
 import { mkdir, open, readFile, readdir, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { MAX_WAIT_SEC, agentHandOver } from "@fantasmai/contracts";
+import { MAX_WAIT_SEC, SHOW_IN_CHAT, agentHandOver } from "@fantasmai/contracts";
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { Cloud } from "./cloud";
 import type { LocalJob, LocalJobs } from "./jobs";
@@ -147,7 +147,10 @@ export class AccountVideos {
 
     private async hosted(name: string, args: Args): Promise<{ result: CallToolResult; answer: Answer }> {
         const result = await this.deps.cloud.callTool(name, args);
-        return { result, answer: result.isError ? {} : (result.structuredContent ?? {}) as Answer };
+        if (result.isError) return { result, answer: {} };
+        // Without what is only for the hosted server's card in the chat.
+        const { next, ...rest } = (result.structuredContent ?? {}) as Answer, answer: Answer = { ...rest, ...(next === undefined ? {} : { next: next.replace(SHOW_IN_CHAT, "") }) };
+        return { result: result._meta?.["fantasmai/card"] ? this.answer(answer) : result, answer };
     }
 
     private answer(answer: Answer, more: Args = {}): CallToolResult {

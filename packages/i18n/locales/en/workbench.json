@@ -1141,9 +1141,12 @@
         "emailInvalid": "Enter a valid email address.",
         "codeInvalid": "That code is wrong or has expired.",
         "tooManyRequests": "Too many attempts. Wait a minute and try again.",
-        "unknown": "Couldn't sign in. Please try again."
+        "unknown": "Couldn't sign in. Please try again.",
+        "passwordInvalid": "That password is wrong."
       },
-      "agreement": "By continuing, you agree to the <terms>Terms of Use</terms> and confirm you have read the <privacy>Privacy Policy</privacy>."
+      "agreement": "By continuing, you agree to the <terms>Terms of Use</terms> and confirm you have read the <privacy>Privacy Policy</privacy>.",
+      "passwordIntro": "This account signs in with a password.",
+      "passwordLabel": "Password"
     },
     "landing": {
       "pageTitle": "Fantasmai: AI agents that make your videos",

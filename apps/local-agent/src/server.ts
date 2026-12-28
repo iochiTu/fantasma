@@ -42,7 +42,10 @@ const PREFER_LOCAL: Record<string, string> = {
 };
 
 /** Not offered here: studying a video on the server knows nothing of its words, and study_video does. */
-const NOT_HERE = new Set(["study_upload"]);
+const NOT_HERE = new Set(["study_upload", "show_video"]);
+
+/** The hosted tool without its card, whose page only the hosted server has, and without a promise about answers that are put together anew here. */
+const plain = ({ _meta: _card, outputSchema: _answer, ...tool }: Tool): Tool => tool;
 
 /** The MCP server: local tools, plus the hosted ones passed through as they are. */
 export function createLocalServer(tools: LocalTool[], cloud: Cloud | null): Server {
@@ -51,7 +54,7 @@ export function createLocalServer(tools: LocalTool[], cloud: Cloud | null): Serv
     server.setRequestHandler(ListToolsRequestSchema, async () => {
         const local = tools.filter((tool) => !tool.hosted).map(({ name, title, description, input, annotations }): Tool => ({ name, title, description, annotations, inputSchema: toJsonSchemaCompat(z.object(input) as never) as Tool["inputSchema"] }));
         const hosted = (await cloud?.listTools() ?? []).filter((tool) => !NOT_HERE.has(tool.name) && (byName.get(tool.name)?.hosted || !byName.has(tool.name)))
-            .map((tool) => byName.get(tool.name)?.hosted?.(tool) ?? { ...tool, description: `${PREFER_LOCAL[tool.name] ?? ""}${tool.description ?? ""}` });
+            .map(plain).map((tool) => byName.get(tool.name)?.hosted?.(tool) ?? { ...tool, description: `${PREFER_LOCAL[tool.name] ?? ""}${tool.description ?? ""}` });
         // The ones that make a whole video come first: some assistants read only the beginning of a long list.
         const whole = (tool: Tool) => /^(plan|start|get|change|stop|study)_video$/.test(tool.name);
         const all = [...local, ...hosted];

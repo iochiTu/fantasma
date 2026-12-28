@@ -173,6 +173,7 @@ test("an agent writes, looks after and finishes a whole story over MCP", async (
     // The mock's clips are 2 s whatever was asked, shorter than the lines over them.
     assert.match(warnings!.join(), /cut off/);
     await settle();
+    await s.services.runner.rendersDone();
     const done = await call<{ job: GenerationJob; next: string }>("get_generation", { id: job.id });
     assert.equal(done.job.status, "succeeded");
     assert.match(done.next, /view_files.*post caption.*hashtags.*credits spent and left/, "what the last message holds is said when the video is finished");
@@ -265,6 +266,8 @@ test("an agent finds, sees and joins the account's files, with captions that tim
     assert.ok(latest && !("parentAssetIds" in latest));
     assert.match((await refused("delete_asset", { id: "st_1" })).hint!, /phone app/);
     assert.match((await refused("generate_video", { prompt: "x", referenceAssetIds: [picture.id], firstFrameAssetId: picture.id })).hint!, /not both/);
+    // Renders still running would lose their database when the test ends.
+    await s.services.runner.rendersDone();
 });
 
 test("get_topics gives what staff published, and prompts are ready to use", async () => {

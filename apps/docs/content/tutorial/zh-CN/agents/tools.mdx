@@ -9,7 +9,7 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
 
 | 类别 | 工具 | 作用 |
 | --- | --- | --- |
-| 完整视频 | `plan_video`、`start_video`、`get_video`、`change_video`、`stop_video` | 规划一个带脚本和价格的视频；自动完成全部制作，绝不超过你同意的价格；查看进度；修改某个镜头、画面风格、声音或语言；停止制作 |
+| 完整视频 | `plan_video`、`start_video`、`get_video`、`show_video`、`change_video`、`stop_video` | 规划一个带脚本和价格的视频；自动完成全部制作，绝不超过你同意的价格；查看进度；修改某个镜头、画面风格、声音或语言；停止制作 |
 | 做一个类似的视频 | `study_upload`、`save_format`、`list_formats`、`delete_format` | 测量账户里某个视频的结构；存成一种格式；以后再找出来；删除。之后 `plan_video` 会按这个格式来规划 |
 | 自己的风格、封面、检查 | `save_brand`、`make_cover`、`check_video` | 一次保存账号名、标志、颜色、声音和结束语，用在每个新视频上；制作大字封面；找出观众可能会划走的地方 |
 | 查询信息 | `get_guide`、`get_account`、`list_models`、`estimate_cost`、`get_topics` | 包含所有做法的指南、你的余额、能用的模型及其时长、尺寸和价格、开始前的请求价格，以及当前的热点和视频创意 |
@@ -34,6 +34,9 @@ description: Fantasmai MCP 服务器提供的工具、智能体如何把它们�
    视频做好后，手机应用会通知你。
 4. `get_video` 把成片交给智能体，`change_video` 只修改你想改的部分。只有改动的部分才会再次消耗积分。
 
+- **在对话里：** Claude 和 ChatGPT 会显示一张卡片：先是带价格和开始按钮的方案，然后是陆续完成的图片和 <UI k="common:card.stop" />，
+  最后是视频本身。按下按钮就表示同意这个价格。说*在这里给我看视频*（`show_video`），下面还会有发布文案和
+  <UI k="common:card.copy" />。其他助手会用文字说明同样的内容。
 - **花费绝不超过你同意的价格。** 片段超出价格时，对应的镜头会改用缓慢移动的画面，智能体会告诉你。
 - **超过 500 积分时**，画面做好后会暂停一次，让你在为片段付费之前先看一看。
 - **超过 5 分钟的视频** 在你的电脑上合成，而不是在我们的服务器上：由电脑上的 Fantasmai 应用完成，或在打开了

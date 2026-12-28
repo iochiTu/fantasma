@@ -35,6 +35,8 @@ export type ApiConfig = {
     corsOrigins: string[];
     /** The web app's address, for links assistants give their user. */
     webUrl: string;
+    /** OPENAI_APPS_CHALLENGE: the token OpenAI asks this address to show before it lists the plugin in ChatGPT (deploy/fly/README.md). */
+    openAiChallenge?: string;
     /** Space each user's synced web workspace may use. */
     syncQuotaBytes: number;
     /** Space each user's uploaded/generated assets may use (free accounts, and accounts with a paid purchase). */
@@ -217,6 +219,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         maxActiveTextPerUser: int(env.MAX_ACTIVE_TEXT_PER_USER, 6),
         corsOrigins,
         webUrl: (env.WEB_URL || corsOrigins[0] || "http://localhost:3100").replace(/\/+$/, ""),
+        ...(env.OPENAI_APPS_CHALLENGE?.trim() ? { openAiChallenge: env.OPENAI_APPS_CHALLENGE.trim() } : {}),
         syncQuotaBytes: int(env.SYNC_QUOTA_MB, 2048) * 1024 * 1024,
         assetQuotaBytes: int(env.ASSET_QUOTA_MB, 2048) * 1024 * 1024,
         paidAssetQuotaBytes: int(env.ASSET_QUOTA_PAID_MB, 20_480) * 1024 * 1024,

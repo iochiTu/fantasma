@@ -1141,9 +1141,12 @@
         "emailInvalid": "Digite um endereço de e-mail válido.",
         "codeInvalid": "Esse código está errado ou expirou.",
         "tooManyRequests": "Muitas tentativas. Aguarde um minuto e tente de novo.",
-        "unknown": "Não foi possível entrar. Tente de novo."
+        "unknown": "Não foi possível entrar. Tente de novo.",
+        "passwordInvalid": "Senha incorreta."
       },
-      "agreement": "Ao continuar, você aceita os <terms>Termos de Uso</terms> e confirma que leu a <privacy>Política de Privacidade</privacy>."
+      "agreement": "Ao continuar, você aceita os <terms>Termos de Uso</terms> e confirma que leu a <privacy>Política de Privacidade</privacy>.",
+      "passwordIntro": "Esta conta entra com senha.",
+      "passwordLabel": "Senha"
     },
     "landing": {
       "pageTitle": "Fantasmai: agentes de IA que fazem seus vídeos",

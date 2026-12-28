@@ -1,11 +1,12 @@
 import {
-    ASK_AGAIN_ABOVE_CREDITS, MAX_WAIT_SEC, SERVER_RENDER_LIMITS, STORY_LIMITS, agentHandOver, clipsToMake, formatWarnings, picturesToMake, plannedLength, plannedShotLengths, productionOffers, productionPrice, scriptWarnings, serverCanJoin, shotVoiceLine, spokenWords, storyClipLengths, voicesToMake,
+    ASK_AGAIN_ABOVE_CREDITS, MAX_WAIT_SEC, SERVER_RENDER_LIMITS, SHOW_IN_CHAT, STORY_LIMITS, agentHandOver, clipsToMake, formatWarnings, picturesToMake, plannedLength, plannedShotLengths, productionOffers, productionPrice, scriptWarnings, serverCanJoin, shotVoiceLine, spokenWords, storyClipLengths, voicesToMake,
     type ProductionWait, type Shot, type StoryRecord,
 } from "@fantasmai/contracts";
 import { z } from "zod";
 import { ADDS, CHANGES, LONG_VIDEO_NOTE, READS, STARTS, agentFile, type Tools } from "./mcp-common";
 import { assetToContract } from "./serialize";
 import type { ProductionRow } from "./production-store";
+import { SHOWS_CARD } from "./video-card";
 import { changeVideoInput, planVideoInput, productionMoney, startVideoInput, videoShots } from "./productions";
 
 const videoId = z.string().min(1).max(100);
@@ -15,7 +16,7 @@ const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "
 /** What to do about a video that waits, in words for the assistant. */
 const WAITING: Record<ProductionWait, string> = {
     pictures: "Its pictures and voices are ready; the clips aren't paid for yet. Look at the pictures with view_files, show them to the user and ask once whether to go on. Yes: start_video with this id. Something looks wrong: change_video. Too expensive: start_video with version \"pictures\".",
-    credits: "The account has too few credits to go on. Only the user can buy them (Fantasmai app, account menu, Buy credits). Then start_video with this id goes on; or with version \"pictures\", which needs far fewer.",
+    credits: "The account has too few credits to go on. Only the user can add some, in Fantasmai itself (account menu). Then start_video with this id goes on; or with version \"pictures\", which needs far fewer.",
     limit: "It reached the limit the user agreed to. Tell them what is missing and ask for a new one, then start_video with this id and that maxCredits (counted from the beginning).",
     key_limit: "This key or connected app has spent the credits its user allowed it. Only they can raise the cap (Fantasmai web app, account menu, Agents & API); then start_video goes on.",
     computer: "Everything is made. It plays files from the user's computer, so it can only be joined there: call get_video with the local Fantasmai app.",
@@ -28,7 +29,7 @@ const WAITING_LONG = `Everything is made and safe in the account. ${LONG_VIDEO_N
 type View = { row: ProductionRow; story: StoryRecord; details?: boolean };
 
 /** Videos made from start to finish: plan, start, follow, change, stop. */
-export function registerProductionTools({ server, run, services, user, apiKeyId, sign, i18n }: Tools) {
+export function registerProductionTools({ server, run, runForCard, services, user, apiKeyId, sign, i18n }: Tools) {
     const { store, stories, productions, catalog } = services;
     const options = { locale: i18n.language, apiKeyId };
 
@@ -53,7 +54,7 @@ export function registerProductionTools({ server, run, services, user, apiKeyId,
         switch (row.status) {
             case "planned": {
                 if (!price) return "A model it needs is switched off or has no price now: see list_models, or try again later.";
-                const short = price.total > balance ? ` The account has only ${balance} credits: offer a cheaper version, a shorter video, or that the user buys credits (Fantasmai app, account menu, Buy credits).` : "";
+                const short = price.total > balance ? ` The account has only ${balance} credits: offer a cheaper version or a shorter video. Only the user can add credits, in Fantasmai itself (account menu).` : "";
                 return `Fix what warnings names first (change_video, free). ${row.plan.openings ? "Show the user the openings side by side in one line each and say which you would take; start_video with opening makes the chosen one. If they asked you to decide, choose. " : ""}Then: if the user already named a budget that price.total fits, start_video with maxCredits = that budget, without asking. Otherwise tell them in a few lines what happens in the video and that it costs ${price.total} credits, mention a version from versions if it suits, and ask once whether to make it; on yes, start_video with maxCredits ${price.total}.${short}`;
             }
             case "running": return row.step === "render" && row.plan.joinOn === "computer" ? `Everything is made. The local Fantasmai app joins it now on the user's computer.${long ? "" : " If it doesn't within a few minutes, the server does."} Call get_video there.` : wait;
@@ -63,7 +64,7 @@ export function registerProductionTools({ server, run, services, user, apiKeyId,
             case "done": {
                 const { season, episode = 1 } = row.plan, following = season?.episodes[episode];
                 const series = !season ? "" : following ? ` It is episode ${episode} of ${season.episodes.length} of "${season.title}". Offer nextEpisode, "${following.title}": plan_video with previousVideoId "${row.id}", its people and look come along.` : ` It was the last planned episode of "${season.title}".`;
-                return `Look at it with view_files before you hand it over. Fix what is wrong or in warnings with change_video, which costs only what changes. Then ${agentHandOver("hosted")}${series}`;
+                return `Look at it with view_files before you hand it over. Fix what is wrong or in warnings with change_video, which costs only what changes. Then ${agentHandOver("hosted")}${SHOW_IN_CHAT}${series}`;
             }
         }
     };
@@ -121,22 +122,28 @@ export function registerProductionTools({ server, run, services, user, apiKeyId,
             next: next({ row, most, price, balance: balance.available, long }),
         };
     };
-    const show = async (row: ProductionRow, details = false) => view({ row, story: await stories.get(user.id, row.storyId), details });
+    /** The answer, and beside it what only the card in the chat needs: links to small pictures, which would fill the assistant's memory. */
+    const show = async (row: ProductionRow, details = false, more: Record<string, unknown> = {}) => {
+        const story = await stories.get(user.id, row.storyId), ids = videoShots(story).flatMap(({ keyframeAssetId }) => keyframeAssetId ?? []).slice(0, 12);
+        const [result, assets] = await Promise.all([view({ row, story, details }), ids.length ? store.assetsByIds(user.id, ids) : []]);
+        const pictures = Object.fromEntries(await Promise.all(assets.map(async (asset) => [asset.id, (await sign(asset.thumbnailKey ?? asset.storageKey)).url])));
+        return { result: { ...result, ...more }, card: { at: services.now(), pictures, ...(row.waitingFor ? { waitingFor: row.waitingFor } : {}), ...(serverCanJoin(story, row.plan, catalog.publicEntries()) ? {} : { long: true }) } };
+    };
 
     server.registerTool("plan_video", {
         title: "Plan a video",
         description: `Start here for any new video up to ${STORY_LIMITS.maxTargetSec / 60} minutes: a short, ad, explainer, drama, documentary or the next episode. Give the user's wish as brief and, best, a script you write yourself (free); the plan answers with the script, the look, what it costs and cheaper or better versions. Nothing is made and nothing is charged yet (a script our text model writes costs a few credits). template gives a proven order of shots, openings lets the user compare hooks, season plans a series. Over ${SERVER_RENDER_LIMITS.maxDurationSec / 60} minutes it is joined on the user's computer. `
             + "A good script: shot 1 stops the scroll in under 3 seconds of speech; 5-8 shots for 30 s; one clear action and one short sentence (at most 14 words) per shot; describe people, places and light so exactly that each picture stands alone; the last line pays off the first. Put people and products that return in cast, with the user's photos as refAssetIds if there are any.",
         inputSchema: planVideoInput,
-        annotations: ADDS,
-    }, (input) => run(async () => show(await productions.plan(user, input, options), true)));
+        annotations: ADDS, _meta: SHOWS_CARD,
+    }, (input) => runForCard(async () => show(await productions.plan(user, input, options), true)));
 
     server.registerTool("start_video", {
         title: "Make the video",
         description: `Makes a planned video from start to finish: characters, pictures, voices, clips, captions, music and the finished file. It charges credits, never more than maxCredits, which the user must have agreed to; parts that fail aren't charged, and what no longer fits becomes a moving picture instead of a clip. It goes on when the chat is closed. Above ${ASK_AGAIN_ABOVE_CREDITS} credits it stops once with the pictures before clips are paid for. Also goes on with a video that waits, stopped or failed. Calling it twice starts it once.`,
         inputSchema: startVideoInput,
-        annotations: STARTS,
-    }, (input) => run(async () => show(await productions.start(user, input, options))));
+        annotations: STARTS, _meta: SHOWS_CARD,
+    }, (input) => runForCard(async () => show(await productions.start(user, input, options))));
 
     server.registerTool("get_video", {
         title: "Follow a video",
@@ -147,17 +154,7 @@ export function registerProductionTools({ server, run, services, user, apiKeyId,
             script: z.boolean().optional().describe("true: also the script, with each shot's picture and clip."),
         },
         annotations: READS,
-    }, ({ id, waitSeconds = 0, script }, extra) => run(async () => {
-        if (!id) {
-            const rows = await productions.db.latest(user.id, 5);
-            return {
-                videos: await Promise.all(rows.map(async (row) => {
-                    const story = await stories.get(user.id, row.storyId);
-                    return { id: row.id, storyId: row.storyId, title: story.title || story.idea.slice(0, 80), status: row.status, ...(row.waitingFor ? { waitingFor: row.waitingFor } : {}), updatedAt: row.updatedAt };
-                })),
-                next: rows.length ? "get_video with an id shows one." : "No videos yet: plan_video.",
-            };
-        }
+    }, ({ id, waitSeconds = 0, script }, extra) => id ? runForCard(async () => {
         const deadline = Date.now() + waitSeconds * 1000;
         const joining = (row: ProductionRow) => row.step === "render" && row.plan.joinOn === "computer" && !row.state.parts["render:video"];
         for (;;) {
@@ -166,14 +163,38 @@ export function registerProductionTools({ server, run, services, user, apiKeyId,
             if (row.status !== "running" || joining(row) || left <= 0 || extra.signal.aborted) return show(row, script);
             await new Promise((resolve) => setTimeout(resolve, Math.min(left, 2000)));
         }
+    }) : run(async () => {
+        const rows = await productions.db.latest(user.id, 5);
+        return {
+            videos: await Promise.all(rows.map(async (row) => {
+                const story = await stories.get(user.id, row.storyId);
+                return { id: row.id, storyId: row.storyId, title: story.title || story.idea.slice(0, 80), status: row.status, ...(row.waitingFor ? { waitingFor: row.waitingFor } : {}), updatedAt: row.updatedAt };
+            })),
+            next: rows.length ? "get_video with an id shows one." : "No videos yet: plan_video.",
+        };
+    }));
+
+    server.registerTool("show_video", {
+        title: "Show a video in the chat",
+        description: "Shows the user one of their videos in the chat, where the assistant's app can: the finished video in a player with your post text to copy, or how far it is. Use it once to hand over a finished video, with the caption and hashtags you wrote, and when the user asks to see one. Free, changes nothing.",
+        inputSchema: {
+            id: videoId.describe("The video's id."),
+            caption: z.string().trim().max(2200).optional().describe("The post caption you wrote, in the video's language, without the hashtags."),
+            hashtags: z.array(z.string().trim().min(1).max(60)).max(15).optional().describe("4-6 of them, e.g. \"#catfacts\"."),
+        },
+        annotations: READS, _meta: SHOWS_CARD,
+    }, ({ id, caption = "", hashtags = [] }) => runForCard(async () => {
+        const row = await productions.get(user.id, id), done = row.status === "done";
+        const post = caption || hashtags.length ? { post: { caption, hashtags: hashtags.map((tag) => `#${tag.replace(/^#+/, "").replace(/\s+/g, "")}`) } } : {};
+        return show(row, true, { ...post, ...(done ? { next: "If the user sees the card, don't repeat what is in it: say in a line or two what you made, what it cost and what to check. If your app shows no cards, give them the link, title, caption and hashtags as text." } : {}) });
     }));
 
     server.registerTool("change_video", {
         title: "Change a video",
         description: "Changes a planned, stopped or finished video and says what that costs; start_video then makes only what changed. \"Make shot 2 darker\": {shots: [{shot: 2, note: \"darker, at night\"}]}. \"A shorter hook\": {shots: [{shot: 1, voiceover: \"…\"}]}. \"In Spanish\": copyInLanguage \"es\" with every shot's line translated, which keeps this one and reuses its pictures and clips. \"The same with another hook, to compare\": copy true and shot 1's new line. To add or reorder shots use save_story_script on its storyId, then plan_video with that storyId. Free until it is started.",
         inputSchema: changeVideoInput,
-        annotations: CHANGES,
-    }, (input) => run(async () => show(await productions.change(user, input, options), true)));
+        annotations: CHANGES, _meta: SHOWS_CARD,
+    }, (input) => runForCard(async () => show(await productions.change(user, input, options), true)));
 
     server.registerTool("stop_video", {
         title: "Stop a video",
@@ -183,5 +204,5 @@ export function registerProductionTools({ server, run, services, user, apiKeyId,
             joinedOnComputerSec: z.number().positive().max(3600).optional().describe("Only the local Fantasmai app sends this: it joined the video on the user's computer, and this is its length."),
         },
         annotations: CHANGES,
-    }, ({ id, joinedOnComputerSec }) => run(async () => show(joinedOnComputerSec ? await productions.joinedOnComputer(user, id, joinedOnComputerSec) : await productions.stop(user, id))));
+    }, ({ id, joinedOnComputerSec }) => runForCard(async () => show(joinedOnComputerSec ? await productions.joinedOnComputer(user, id, joinedOnComputerSec) : await productions.stop(user, id))));
 }

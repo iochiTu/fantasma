@@ -1112,9 +1112,12 @@
         "emailInvalid": "有効なメールアドレスを入力してください。",
         "codeInvalid": "コードが正しくないか、有効期限が切れています。",
         "tooManyRequests": "試行回数が多すぎます。1 分ほど待ってからもう一度お試しください。",
-        "unknown": "サインインできませんでした。もう一度お試しください。"
+        "unknown": "サインインできませんでした。もう一度お試しください。",
+        "passwordInvalid": "パスワードが正しくありません。"
       },
-      "agreement": "続行すると、<terms>利用規約</terms>に同意し、<privacy>プライバシーポリシー</privacy>を読んだことを確認したものとみなされます。"
+      "agreement": "続行すると、<terms>利用規約</terms>に同意し、<privacy>プライバシーポリシー</privacy>を読んだことを確認したものとみなされます。",
+      "passwordIntro": "このアカウントはパスワードでサインインします。",
+      "passwordLabel": "パスワード"
     },
     "landing": {
       "pageTitle": "Fantasmai：動画をつくる AI エージェント",

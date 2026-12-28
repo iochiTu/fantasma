@@ -210,5 +210,63 @@
     "longDescription": "用一句话说出你想要的，Claude 就会把视频做好：查看你的文件、写下讲话内容、剪辑，加上字幕、标题和音乐，并检查成片。一切都在这台电脑上免费完成，不会上传任何内容。填入 Fantasmai 密钥后，还能生成新的图片、AI 片段和配音，这会使用你的 Fantasmai 积分。\n\n需要 Google Chrome 或 Microsoft Edge。",
     "keyTitle": "Fantasmai 密钥（可选）",
     "keyDescription": "仅在生成新的 AI 图片、片段和配音时需要。在 Fantasmai 网页版的账户菜单“智能体与 API”中创建。只用自己的视频时留空即可，免费。"
+  },
+  "card": {
+    "label": "Fantasmai 视频",
+    "loading": "正在加载…",
+    "untitled": "未命名视频",
+    "shots_other": "{{count}} 个镜头",
+    "more_other": "还有 {{count}} 个",
+    "status": {
+      "planned": "方案",
+      "running": "制作中",
+      "waiting": "等你确认",
+      "stopped": "已停止",
+      "failed": "未完成",
+      "done": "已完成"
+    },
+    "versions": {
+      "legend": "动态程度",
+      "pictures": "动态图片",
+      "some_clips": "部分 AI 片段",
+      "all_clips": "全部 AI 片段"
+    },
+    "make": "开始制作 · {{credits}}",
+    "starting": "正在开始…",
+    "balance": "你有 {{credits}}。点击按钮之前不会扣费。",
+    "short": "需要 {{needed}}，你有 {{credits}}。",
+    "noPrice": "现在无法制作，请稍后再试。",
+    "changed": "方案有变动，请重新查看后再开始。",
+    "parts": {
+      "pictures": "图片",
+      "voices": "配音",
+      "clips": "片段"
+    },
+    "joining": "正在合成…",
+    "casting": "正在绘制角色…",
+    "closeChat": "可以关闭这个对话，制作会自动继续。",
+    "keepOpen": "视频在你的电脑上合成，请保持 Fantasmai 网页版或助手应用打开。",
+    "longVideo": "这么长的视频在你的电脑上合成：由打开的 Fantasmai 网页版，或供助手使用的 Fantasmai 应用完成。",
+    "lookAtPictures": "图片已就绪。接下来制作花费最多的片段。",
+    "goOn": "继续",
+    "goOnFor": "继续 · {{credits}}",
+    "tryAgain": "重试",
+    "stop": "停止",
+    "stopped": "已完成的部分会保留，也只收取这部分的费用。",
+    "failed": "有些部分没能做出来，这些不收费。",
+    "spent": "已用 {{credits}}",
+    "open": "打开视频",
+    "copy": "复制发布文案",
+    "copied": "已复制",
+    "selected": "已选中，请用键盘或菜单复制。",
+    "onComputer": "视频在你的电脑上，可在 Fantasmai 网页版的“资产”中找到。",
+    "picture": "镜头 {{number}} 的图片",
+    "unreachable": "无法连接 Fantasmai。",
+    "refused": "没有成功：{{reason}}",
+    "notShown": "这里没有可显示的内容，助手会说明原因。"
+  },
+  "chatgptDirectory": {
+    "subtitle": "一句话生成视频",
+    "description": "用自己的话说出想要的内容，ChatGPT 就会用 Fantasmai 制作视频：先写脚本，给你看带价格的方案，再生成图片、AI 片段、配音、字幕和音乐。你可以在对话中查看进度，直接观看成片，还会得到发布文案和话题标签。\n\n适合短视频、知识讲解、产品视频、小短剧和系列内容，支持中文、英语、西班牙语、日语、葡萄牙语等语言。之后可以只改一个镜头、风格或语言，只重新制作有变化的部分。\n\n需要 Fantasmai 账号。制作会使用账号中的积分，在你同意价格之前不会开始。"
   }
 }

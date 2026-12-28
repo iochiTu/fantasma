@@ -16,6 +16,7 @@ import { registerBrandTools, viewBrand } from "./mcp-brand";
 import { registerFormatTools } from "./mcp-formats";
 import { registerProductionTools } from "./mcp-productions";
 import { batchResult, registerStoryTools } from "./mcp-stories";
+import { registerVideoCard } from "./video-card";
 import { jobsToContract } from "./serialize";
 import type { StoryBatchRow } from "./store";
 
@@ -50,7 +51,7 @@ Rules:
 3. Send a new idempotencyKey with each paid request that takes one, and the same one when you repeat it.
 4. Look at pictures and at the finished video with view_files before handing them over, and fix what is wrong.
 5. Results carry "next" (what to do now) and errors carry "hint" (how to fix it): follow them.
-6. Give the user the finished video's url. You can't post to social networks, buy credits or delete stories here; the user does that.`;
+6. Give the user the finished video's url; show_video plays it in chats that show Fantasmai's card. You can't post to social networks, add credits or delete stories here; the user does that.`;
 
 const aspectRatio = aspectRatioSchema.describe("16:9 landscape, 9:16 portrait (TikTok, Reels, Shorts) or 1:1 square.");
 
@@ -84,10 +85,21 @@ const speechInput = {
 
 const captionLooks = Object.keys(CAPTION_LOOKS) as [keyof typeof CAPTION_LOOKS, ...(keyof typeof CAPTION_LOOKS)[]];
 
+/** Tools without structured data in their answer: pictures, which some clients would drop for it (runWithImages), and the guide, which is text. */
+const UNSTRUCTURED = new Set(["get_guide", "study_upload", "view_app_project", "view_files"]);
+
+/** ChatGPT's directory asks for an output schema wherever a tool answers with structured data. What is in ours depends on the call, so it only says that much. */
+function declareAnswers(server: McpServer) {
+    const register = server.registerTool.bind(server) as (name: string, config: object, call: unknown) => ReturnType<McpServer["registerTool"]>;
+    server.registerTool = ((name: string, config: object, call: unknown) => register(name, UNSTRUCTURED.has(name) ? config : { ...config, outputSchema: z.object({}).passthrough() }, call)) as McpServer["registerTool"];
+}
+
 export function createAgentMcpServer(context: AgentContext): McpServer {
     const { services, user, apiKeyId, sign, i18n } = context;
     const { catalog, store, jobs } = services;
     const server = new McpServer({ name: "fantasmai", version: "1.2.0" }, { capabilities: { tools: {}, prompts: {} }, instructions: INSTRUCTIONS });
+    declareAnswers(server);
+    registerVideoCard(server, context);
     const tools = toolsFor(context, server);
     const { run, jobResult, start } = tools;
 

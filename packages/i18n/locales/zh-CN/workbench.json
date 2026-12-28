@@ -1112,9 +1112,12 @@
         "emailInvalid": "请输入有效的邮箱地址。",
         "codeInvalid": "验证码错误或已过期。",
         "tooManyRequests": "尝试次数过多，请稍等一分钟再试。",
-        "unknown": "登录失败，请重试。"
+        "unknown": "登录失败，请重试。",
+        "passwordInvalid": "密码不正确。"
       },
-      "agreement": "继续即表示你同意<terms>使用条款</terms>，并确认已阅读<privacy>隐私政策</privacy>。"
+      "agreement": "继续即表示你同意<terms>使用条款</terms>，并确认已阅读<privacy>隐私政策</privacy>。",
+      "passwordIntro": "此账号使用密码登录。",
+      "passwordLabel": "密码"
     },
     "landing": {
       "pageTitle": "Fantasmai：让 AI 智能体替你做视频",
