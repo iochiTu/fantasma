@@ -270,7 +270,31 @@
     "picture": "Picture of shot {{number}}",
     "unreachable": "Fantasmai couldn't be reached.",
     "refused": "That didn't work: {{reason}}",
-    "notShown": "There is nothing to show here. Your assistant says why."
+    "notShown": "There is nothing to show here. Your assistant says why.",
+    "watch": "Watch it being made",
+    "openPage": "Open in Fantasmai",
+    "openPicture": "Open the picture",
+    "openSound": "Open the sound",
+    "openFile": "Open file {{number}}",
+    "file": "File {{number}}",
+    "pressPicture": "Press a picture to open it.",
+    "sayIt": "Say it in the chat: “{{words}}”",
+    "after": {
+      "ask": "What next?",
+      "change": "Change something",
+      "language": "Another language",
+      "cover": "Make a cover",
+      "another": "Make another version",
+      "animate": "Turn it into a video",
+      "about": "About “{{title}}”: {{words}}",
+      "say": {
+        "change": "I'd like to change something. Ask me what.",
+        "language": "I'd like it in another language. Ask me which one.",
+        "cover": "Make a cover for it.",
+        "another": "I'd like another version. Ask me what should be different.",
+        "animate": "Turn it into a short video clip. Tell me the price first."
+      }
+    }
   },
   "chatgptDirectory": {
     "subtitle": "Videos from one sentence",

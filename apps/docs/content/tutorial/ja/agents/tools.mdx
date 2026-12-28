@@ -15,7 +15,7 @@ description: Fantasmai の MCP サーバーが提供するツール、エージ�
 | 自分らしい見た目、表紙、チェック | `save_brand`、`make_cover`、`check_video` | ユーザー名、ロゴ、色、声、締めの言葉を一度保存し、新しい動画すべてに使う、大きな文字の表紙を作る、見るのをやめられそうな場所を見つける |
 | 情報を調べる | `get_guide`、`get_account`、`list_models`、`estimate_cost`、`get_topics` | すべての手順が載ったガイド、残高、使えるモデルとその長さ・サイズ・価格、開始前のリクエストの価格、いまのトレンドや動画のアイデア |
 | アップロード | `upload_image`、`upload_audio`、`upload_video` | 画像（PNG、JPEG、WebP）や音楽（MP3、M4A、AAC、WAV、Ogg）を最大 20 MB まで、公開リンクまたはファイルそのものから追加。コードで作ったクリップなどの MP4（最大 200 MB、5 分）は公開リンクから追加 |
-| ファイル | `list_files`、`view_files`、`add_music`、`delete_asset` | 以前作ったものを探す、画像や動画の静止画を見る、無料の音楽や効果音を追加する、エージェントが作ったファイルを削除する |
+| ファイル | `list_files`、`view_files`、`show_files`、`add_music`、`delete_asset` | 以前作ったものを探す、画像や動画の静止画を見る、画像・クリップ・音声をチャットに表示する、無料の音楽や効果音を追加する、エージェントが作ったファイルを削除する |
 | メディア | `generate_image`、`generate_video`、`generate_speech` | 画像 1〜4 枚。数秒のクリップ 1 本（最初のフレーム、最初と最後のフレーム、参照画像からも可）。最大 2,000 文字をいずれかの声で読み上げ |
 | ショート動画 | `draft_short`、`render_video` | テーマを 3〜8 ショットの台本にする。クリップや静止画を、トリミング、クロスフェード、ナレーション、字幕、音楽、効果音付きで 1 本の MP4 にまとめる |
 | ストーリーを書く | `create_story`、`save_story_script`、`draft_story_script`、`draft_story_shots`、`update_story`、`update_story_cast`、`update_story_shot`、`list_stories`、`get_story` | ストーリーやシリーズの 1 話を作成し、登場人物、場所、シーン、ショットを書く（下書きを任せることも可能）。あとからキャラクター、セリフ、見た目、音楽、順番を変える |
@@ -39,6 +39,9 @@ description: Fantasmai の MCP サーバーが提供するツール、エージ�
 - **チャットの中で:** Claude と ChatGPT ではカードが表示されます。最初は料金と開始ボタンの付いたプラン、次にできあがっていく画像と
   <UI k="common:card.stop" />、最後に動画そのものです。ボタンを押すと、その料金に同意したことになります。*ここで動画を見せて*と頼むと
   （`show_video`）、投稿文と <UI k="common:card.copy" /> も下に表示されます。ほかのアシスタントは同じ内容を文章で伝えます。
+- **結果ごとのページ:** エージェントは、画像・クリップ・動画を Web アプリで開くリンクを渡します。動画の作成中は、できた画像が順に表示されます。
+  完成後は再生でき、<UI k="workbench:cloud.made.download" /> や <UI k="workbench:cloud.made.save" /> も使えます。見られるのは、アカウントにログインしたあなただけです。
+- **次はどうする？** 最後にエージェントが次の希望をたずねます。カードでは <UI k="common:card.after.change" /> や <UI k="common:card.after.cover" /> などのボタンを押します。
 - **同意した価格を超えることはありません。** クリップが価格に収まらないときは、そのショットをゆっくり動く静止画にし、エージェントがそれを伝えます。
 - **500 クレジットを超える場合**は、画像ができた時点で一度止まります。クリップに支払う前に画像を確認できます。
 - **5 分を超える動画** は、サーバーではなくお使いのコンピューターで仕上げます。コンピューターの Fantasmai アプリか、

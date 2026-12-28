@@ -270,7 +270,31 @@
     "picture": "Imagen del plano {{number}}",
     "unreachable": "No se pudo conectar con Fantasmai.",
     "refused": "No funcionó: {{reason}}",
-    "notShown": "Aquí no hay nada que mostrar. Tu asistente explica por qué."
+    "notShown": "Aquí no hay nada que mostrar. Tu asistente explica por qué.",
+    "watch": "Ver cómo se crea",
+    "openPage": "Abrir en Fantasmai",
+    "openPicture": "Abrir la imagen",
+    "openSound": "Abrir el audio",
+    "openFile": "Abrir el archivo {{number}}",
+    "file": "Archivo {{number}}",
+    "pressPicture": "Pulsa una imagen para abrirla.",
+    "sayIt": "Dilo en el chat: «{{words}}»",
+    "after": {
+      "ask": "¿Qué hacemos ahora?",
+      "change": "Cambiar algo",
+      "language": "Otro idioma",
+      "cover": "Crear una portada",
+      "another": "Hacer otra versión",
+      "animate": "Convertirla en video",
+      "about": "Sobre «{{title}}»: {{words}}",
+      "say": {
+        "change": "Quiero cambiar algo. Pregúntame qué.",
+        "language": "Lo quiero en otro idioma. Pregúntame en cuál.",
+        "cover": "Haz una portada.",
+        "another": "Quiero otra versión. Pregúntame qué debe cambiar.",
+        "animate": "Conviértela en un clip de video corto. Dime primero el precio."
+      }
+    }
   },
   "chatgptDirectory": {
     "subtitle": "Videos con una sola frase",

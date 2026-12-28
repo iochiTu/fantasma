@@ -188,7 +188,7 @@ export function registerStoryTools({ server, run, jobResult, services, user, api
         if (isAppStoryId(id)) return inApp(id, async (app) => { const story = await app.read(id); return { story: viewStory(story, { credits: app.answered.credits, sceneId, takes }) }; });
         const story = await stories.get(user.id, id);
         if (sceneId && !story.scenes.some((scene) => scene.id === sceneId)) throw new ApiError("VALIDATION_FAILED", { sceneId: ["not_found"] });
-        return { story: viewStory(story, { credits: credits(story), sceneId, takes }) };
+        return { story: viewStory(story, { credits: credits(story), sceneId, takes }), link: services.appLink.made(id) };
     }));
 
     // ── Making ──
@@ -223,7 +223,7 @@ export function registerStoryTools({ server, run, jobResult, services, user, api
         if (!estimateOnly && !input.shotIds) {
             const running = story.batches.find((batch) => batch.status === "running" && batch.kind === input.kind);
             const row = running && await store.getStoryBatch(user.id, running.id);
-            if (row) return { ...batchResult(row), existing: true };
+            if (row) return { ...batchResult(row), link: services.appLink.made(id), existing: true };
         }
         const { shotIds, modelId, credits } = await stories.planBatch(user, id, input, { ahead: estimateOnly });
         if (estimateOnly) {
@@ -235,7 +235,7 @@ export function registerStoryTools({ server, run, jobResult, services, user, api
             };
         }
         const { batch } = await stories.startBatch(user, id, { ...input, notify: false }, options());
-        return { ...batchResult((await store.getStoryBatch(user.id, batch.id))!), estimatedCredits: credits };
+        return { ...batchResult((await store.getStoryBatch(user.id, batch.id))!), link: services.appLink.made(id), estimatedCredits: credits };
     }));
 
     server.registerTool("make_story_keyframe", {

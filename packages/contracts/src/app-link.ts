@@ -305,6 +305,17 @@ export function projectAt(link: string): string | undefined {
     return project.success ? project.data : undefined;
 }
 
+/**
+ * What was made in the account has a page of its own in the web app: a file (a_…), a job with all its results (job_…), or a story with its
+ * finished video (st_…). Unlike a file's own link, the page's address goes on working; only its owner, signed in, sees anything there.
+ */
+export const MADE_PATH = "/made";
+export const madeIdSchema = z.string().regex(/^(a|job|st)_[A-Za-z0-9-]{1,100}$/);
+
+export function madeAddress(webUrl: string, id: string): string {
+    return `${webUrl.replace(/\/+$/, "")}${MADE_PATH}/${encodeURIComponent(id)}`;
+}
+
 /** The address of a page or project of the web app. */
 export function appAddress(webUrl: string, target: { page?: AppPage; project?: string }): string {
     return `${webUrl.replace(/\/+$/, "")}${target.project ? appProjectPath(target.project) : APP_PAGES[target.page ?? "home"]}`;

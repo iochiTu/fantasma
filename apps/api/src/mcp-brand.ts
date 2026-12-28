@@ -48,7 +48,7 @@ export function registerBrandTools({ server, run, services, user, apiKeyId, sign
         annotations: ADDS,
     }, (input) => run(async () => {
         const cover = await brands.cover(user, input, input.id ? (await find(input.id)).story.id : undefined, apiKeyId);
-        return { cover: agentFile(await assetToContract(cover, sign)), next: "Look at it with view_files. A long title gets small: 3 to 5 words are best. Another shot number, theme or title makes another one, free." };
+        return { cover: agentFile(await assetToContract(cover, sign)), link: services.appLink.made(cover.id), next: "Look at it with view_files, then show it to the user (show_files) with its link. A long title gets small: 3 to 5 words are best. Another shot number, theme or title makes another one, free." };
     }));
 
     server.registerTool("check_video", {

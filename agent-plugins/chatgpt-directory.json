@@ -45,9 +45,10 @@
         "prompt": "Make one landscape picture of a red bicycle leaning on a wall in the rain.",
         "tools_triggered": [
           "generate_image",
-          "get_generation"
+          "get_generation",
+          "show_files"
         ],
-        "expected_behavior": "One picture is made for a few credits and handed over with its link."
+        "expected_behavior": "One picture is made for a few credits, shown in a card with a button that opens it, and handed over with its link."
       },
       {
         "description": "Says what the account can do",

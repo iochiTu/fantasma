@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
-import { APP_PAGES, appAddress, appProjectIdSchema, projectAt, type AppPage } from "@fantasmai/contracts";
+import { extname } from "node:path";
+import { APP_PAGES, SHOW_FILES_IN_CHAT, SHOW_IN_CHAT, appAddress, appProjectIdSchema, madeAddress, madeIdSchema, projectAt, type AppPage } from "@fantasmai/contracts";
 import { z } from "zod";
 import type { Cloud } from "./cloud";
-import { UserError } from "./library";
+import { UserError, type Library } from "./library";
 
 declare const __WEB_URL__: string;
 /** The web app this file was built for (build.mjs). */
@@ -11,7 +12,13 @@ const BUILT_FOR = typeof __WEB_URL__ === "string" ? __WEB_URL__ : "";
 export const openAppInput = {
     page: z.enum(Object.keys(APP_PAGES) as [AppPage, ...AppPage[]]).optional().describe("Default home. \"assistants\": where the user lets you work in their browser (\"Let my assistants use this browser\"). library: Assets."),
     project: appProjectIdSchema.optional().describe("Or one project: canvas/…, short/…, story/… or clips/… from list_app_projects"),
+    file: z.string().regex(/^m_[0-9a-f]+$/).optional().describe("Or a finished video, picture or sound on this computer (m_…): it opens in the user's own player, not in the web app."),
 };
+/** Only with an account, which keeps what was made. */
+export const openMadeInput = { ...openAppInput, made: madeIdSchema.optional().describe("Or the page of something made in the account: a file (a_…), a job (job_…) or a story (st_…). It is the page behind a result's link.") };
+
+/** What the system's own players open. A file is noted here by its bytes, but the system goes by its name: a "video" named .command would be run. */
+const PLAYED = new Set([".mp4", ".mov", ".m4v", ".webm", ".mkv", ".png", ".jpg", ".jpeg", ".webp", ".mp3", ".m4a", ".aac", ".wav", ".ogg", ".flac"]);
 
 /** Only an address of our own web app: https, or this same computer in development. */
 export function webAppAddress(value: string | undefined): string | undefined {
@@ -42,15 +49,28 @@ export function openInBrowser(url: string): Promise<boolean> {
     });
 }
 
-export async function openApp({ page, project }: { page?: AppPage; project?: string }, cloud: Pick<Cloud, "webApp"> | null, open = openInBrowser) {
-    if (page && project) throw new UserError("Give page or project, not both.");
-    const link = appAddress(await findWebApp(cloud), { page, project });
+type What = { page?: AppPage; project?: string; file?: string; made?: string };
+
+export async function openApp({ page, project, file, made }: What, cloud: Pick<Cloud, "webApp"> | null, open = openInBrowser, library?: Pick<Library, "get">) {
+    if ([page, project, file, made].filter(Boolean).length > 1) throw new UserError("Give one of page, project, file and made, not several.");
+    if (file) {
+        const item = await library?.get(file);
+        if (!item || !PLAYED.has(extname(item.path).toLowerCase())) throw new UserError(`"${item?.name ?? file}" isn't a video, picture or sound that can be opened from here. Give the user its path.`);
+        return await open(item.path) ? { opened: true, path: item.path, next: "It is open on the user's screen. Ask what they think of it." } : { opened: false, path: item.path, next: "It couldn't be opened from here. Give the user its path." };
+    }
+    const webApp = await findWebApp(cloud), link = made ? madeAddress(webApp, made) : appAddress(webApp, { page, project });
     if (!await open(link)) return { opened: false, link, next: "The browser couldn't be opened from here. Give the user the link." };
     return {
         opened: true, link,
-        next: page === "assistants" ? "Ask the user to sign in if they aren't, and to turn on \"Let my assistants use this browser\". Then repeat the call that needed it."
+        next: made ? "It is open in the user's browser; they may have to sign in first. Ask what they think of it." : page === "assistants" ? "Ask the user to sign in if they aren't, and to turn on \"Let my assistants use this browser\". Then repeat the call that needed it."
             : cloud ? "The page needs a few seconds. If you work on something there, call list_app_projects now; an answer \"not_open\" with reason \"switched_off\" means page \"assistants\" is needed." : "It is open in the user's browser. They work in it themselves.",
     };
+}
+
+/** The server's advice as it holds on this computer: its cards aren't shown here, but a page or a file can be opened. */
+export function adviceHere(next: string): string {
+    const said = next.replace(SHOW_IN_CHAT, "").replace(SHOW_FILES_IN_CHAT, "");
+    return said === next ? next : `${said} You are on the user's computer: offer to open it for them (open_app with made and the id at the end of link).`;
 }
 
 /** What the server says when the app isn't open, for an assistant that can open it here. */

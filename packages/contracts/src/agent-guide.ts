@@ -19,19 +19,25 @@ export type AgentGuideMode = "hosted" | "local" | "both";
 /** Above this many credits an assistant shows the pictures and asks a second time before it makes the clips (AGENT_PLATFORM_PLAN.md, decision 3). */
 export const ASK_AGAIN_ABOVE_CREDITS = 500;
 
+/** How every finished piece of work ends: the user sees it, and is asked what comes next. */
+export const askWhatNext = (mode: AgentGuideMode) =>
+    `End with one short question about what they want next, with two to four choices that fit (${mode === "hosted" ? "" : "open it, "}change one thing, another version or language, a cover, the next one), as buttons if your app can ask that way.`;
+
 /** What the last message holds. Also said with every finished video, since the guide was read long before that. */
 export const agentHandOver = (mode: AgentGuideMode) =>
-    `hand over all of it in one message: the video, a title, a post caption, 4-6 hashtags${mode === "local" ? "" : ", and the credits spent and left (the difference in get_account's balance, not a sum of your own)"}.`;
+    `hand over all of it in one message: the video${mode === "local" ? "" : ` with its link (the result's "link": its page in Fantasmai, where they watch and download it)`}, a title, a post caption, 4-6 hashtags${mode === "local" ? "" : ", and the credits spent and left (the difference in get_account's balance, not a sum of your own)"}. ${askWhatNext(mode)}`;
 
 /** Said by the hosted tools about a finished video. The local app takes it out: it has no cards. */
 export const SHOW_IN_CHAT = " In Claude and ChatGPT, show_video puts the video with your caption and hashtags in the chat.";
+/** The same about single pictures, clips and voices. The local app says how to open them instead. */
+export const SHOW_FILES_IN_CHAT = " In Claude and ChatGPT, show_files puts it in the chat; elsewhere put a picture in your message as ![what it shows](results[].url).";
 
 /** What an assistant does about money: one question at most, none when the user already named a budget. */
 const MONEY = `- One question about money at most. If the user named a budget and your plan fits it, say the price in one line and start. If they named none, show the script in a few lines with its price and a cheaper way (still pictures that move instead of AI clips), and wait for a yes. Then work through to the finished video without asking at every step, and never spend more than agreed.
 - Above ${ASK_AGAIN_ABOVE_CREDITS} credits, stop once more when the pictures are ready and before the clips are made: clips cost the most.`;
 
 const HOSTED_TOOLS = (mode: AgentGuideMode) => `## Cloud tools (need a Fantasmai account; they spend its credits)
-- A whole video, from one sentence: plan_video (script and price, before anything is paid for), start_video (makes all of it by itself, never above the agreed limit), get_video (follow it, get the file), change_video (one shot, the look, the voice, another language), stop_video.${mode === "hosted" ? " show_video plays the finished one in the chat, with your caption and hashtags to copy (Claude, ChatGPT)." : ""}
+- A whole video, from one sentence: plan_video (script and price, before anything is paid for), start_video (makes all of it by itself, never above the agreed limit), get_video (follow it, get the file), change_video (one shot, the look, the voice, another language), stop_video.${mode === "hosted" ? " show_video plays the finished one in the chat, with your caption and hashtags to copy, and show_files shows single pictures, clips and voices there (Claude, ChatGPT)." : ""}
 ${mode === "hosted" ? "- One like another video (topic \"remake\"): study_upload (measures a video in the account), save_format, list_formats, delete_format; then plan_video with formatId.\n" : ""}\
 - Better and more theirs (topic "templates"): save_brand (handle, logo, colors, voice and closing words, once for every video), make_cover (a thumbnail with large words), check_video (what makes people leave, shot by shot).
 - Find out: get_account (balance), list_models (models, lengths, sizes, prices), estimate_cost (price before starting), get_topics (trends, news and video ideas).
@@ -60,7 +66,7 @@ ${mode === "local" ? "- A whole video at once: plan_video (you write the shots: 
 - list_local_media, view_local_media (look at frames of a video or an image), remove_local_media.
 - render_local_video: trim and join everything into one MP4 with see-through graphics on top, captions, voiceovers and music, using this computer's Chrome or Edge.
 - get_local_job (follow a download, render or transcript), cancel_local_job.
-- open_app: open the web app, one of its pages or a project in the user's browser.`;
+- open_app: open a finished video or picture in the user's own player (file), the web app, one of its pages, a project, or the page of something made in the account (made).`;
 
 const BRIDGE_TOOLS = `## Between the cloud and this computer (need an API key)
 - save_to_computer: bring a generated image, clip or voiceover here.
@@ -87,6 +93,9 @@ ${mode === "local" ? "" : `- Part by part instead (topics "shorts" and "stories"
 - One sentence from them is enough. Choose what they didn't say (their language, 9:16, about 30 seconds, a look that fits) and tell them in one line what you chose. Ask only when you can't start without the answer.
 ${mode === "local" ? "- Work here is free and can be done again, so don't ask for permission first: make it, show it, and offer one thing to change." : MONEY}
 - Look at what was made (${mode === "local" ? "view_local_media" : mode === "both" ? "view_files, view_local_media" : "view_files"}) before you build on it or hand it over. Say plainly when something didn't turn out well, and offer to redo that part.
+- Keep them in the picture. While something is made, say in one short line when a part is ready ("the pictures are done, now the voices")${mode === "local" ? "" : `, and give a video's "link" as soon as it is started: its pictures appear there as they are made`}.
+- Whatever you finish, let them see it, not only read about it: ${mode === "hosted" ? `show_video or show_files in the chat where you have cards, a picture in your message where you don't, and always the result's "link". It opens in the web app and goes on working, while a file's url runs out.` : mode === "both" ? `offer to open it (open_app with file for what is on this computer, with made for what is in the account), and give the result's "link" or the file's path.` : "offer to open it (open_app with file), and give its path."}
+- ${askWhatNext(mode)} Once for each piece of work they asked for, not at every step on the way. When they choose, do it at once; only a new price needs their yes.
 - Speak and write in the user's language. Prompts for pictures work best in English; spoken lines and captions are in the video's language.
 
 More: call get_guide with a topic: ${AGENT_GUIDE_TOPICS.filter((topic) => topic !== "overview").join(", ")}.`,
@@ -282,7 +291,7 @@ get_story shows a story and its "next" field always says what to do now.
 6. make_story_takes kind "voice". If a line is longer than its shot, shorten it or lengthen the shot (update_story_shot); get_story marks such shots with "problem".
 7. ${mode === "both" ? "render_local_story with preview: true" : "render_story_animatic"} shows the whole story from stills. Agree on it with the user: clips cost the most.
 8. make_story_takes kind "clip" (estimateOnly first). use_story_clip puts any other video in a shot: footage, or a clip made with code. Shots without a clip show their still.
-9. ${mode === "both" ? "render_local_story makes the finished video on this computer, free." : "render_story, wait, view_files, and give the user the url."}
+9. ${mode === "both" ? "render_local_story makes the finished video on this computer, free." : "render_story, wait, view_files, and give the user the link."}
 Title card, end card: ${mode === "both" ? "intro and outro in render_local_story, a clip made with code (topic \"code\") or a picture. They aren't shots, so nothing is drawn for them." : "a shot of its own that plays your video (upload_video, use_story_clip), left out of make_story_takes with shotIds."}
 Sound effects: stories have none; ${mode === "both" ? "put the finished file in render_local_video with soundEffects" : "join the finished video once more in render_video with audioCues"}.
 Transitions: "continue" makes a shot's clip start where the clip before ends (one unbroken action), so it needs no keyframe except for the preview; "crossfade" for time passing; else "cut".

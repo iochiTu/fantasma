@@ -4,10 +4,11 @@ import { SUPPORTED_LOCALES } from "@fantasmai/i18n";
 import { ResourceTemplate, type McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { i18nFor } from "./i18n";
 import type { Signer } from "./serialize";
+import type { Services } from "./services";
 
 /**
  * The card a chat shows for a whole video: the plan with its price and a button, its progress, the finished video with its post text
- * (AGENT_PLATFORM_PLAN.md, G). One page (video-card/) for every assistant that speaks MCP Apps, as Claude and ChatGPT do; the others read
+ * (AGENT_PLATFORM_PLAN.md, G); or for single pictures, clips and voices (show_files). One page (video-card/) for every assistant that speaks MCP Apps, as Claude and ChatGPT do; the others read
  * the tools' text as before. Its buttons call the same tools as the assistant, so the server checks them in the same way.
  */
 
@@ -39,9 +40,9 @@ export const SHOWS_CARD = { ui: { resourceUri: VIDEO_CARD_URI } };
  * The card as a resource. It may load files only from where this server keeps them. ChatGPT wants the plugin's own address in `ui.domain`;
  * Claude takes only a name of its own there, so it is left out for everybody else.
  */
-export function registerVideoCard(server: McpServer, { sign, address }: { sign: Signer; address?: string }) {
+export function registerVideoCard(server: McpServer, { sign, address, services }: { sign: Signer; address?: string; services: Pick<Services, "appLink"> }) {
     const answer = async (uri: URL, extra: { _meta?: Record<string, unknown>; requestInfo?: { headers: Record<string, string | string[] | undefined> } }) => {
-        const files = new URL((await sign("card/origin")).url).origin;
+        const files = new URL((await sign("card/origin")).url).origin, webApp = new URL(services.appLink.address()).origin;
         const chatGpt = extra._meta?.["openai/userAgent"] !== undefined || /openai|chatgpt/i.test(String(extra.requestInfo?.headers["user-agent"] ?? ""));
         return {
             contents: [{
@@ -49,12 +50,12 @@ export function registerVideoCard(server: McpServer, { sign, address }: { sign: 
                 _meta: {
                     ui: { csp: { connectDomains: [], resourceDomains: [files] }, permissions: { clipboardWrite: {} }, prefersBorder: true, ...(chatGpt && address ? { domain: address } : {}) },
                     // Links out of the card can only be allowed here.
-                    "openai/widgetCSP": { connect_domains: [], resource_domains: [files], redirect_domains: [files] },
+                    "openai/widgetCSP": { connect_domains: [], resource_domains: [files], redirect_domains: [...new Set([files, webApp])] },
                 },
             }],
         };
     };
-    const about = { title: "Fantasmai video", description: "A video's plan, progress or player, shown in the chat.", mimeType: CARD_MIME_TYPE };
+    const about = { title: "Fantasmai video", description: "A video's plan, progress or player, or pictures, clips and voices, shown in the chat.", mimeType: CARD_MIME_TYPE };
     server.registerResource("video-card", VIDEO_CARD_URI, about, (uri, extra) => answer(uri, extra));
     // Chats from before the last change ask for the page by its old address.
     server.registerResource("video-card-earlier", new ResourceTemplate("ui://fantasmai/video-{version}.html", { list: undefined }), about, (uri, _variables, extra) => answer(uri, extra));

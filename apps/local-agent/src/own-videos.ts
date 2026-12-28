@@ -413,7 +413,7 @@ export class OwnVideos {
             ...(video.warnings.length ? { warnings: video.warnings } : {}),
             next: planned ? "Fix what warnings names first, with change_video. Then start_video: it is free, so don't ask."
                 : status === "running" ? `Call get_video with this id and waitSeconds ${MAX_WAIT_SEC} until status isn't "running".`
-                : status === "done" ? `Look at it with view_local_media (id "${result?.media}") before you hand it over. A found video that doesn't fit its line: change_video with another: true or other words in find, then start_video; only that is made again. Then ${agentHandOver("local")} The video is its path.`
+                : status === "done" ? `Look at it with view_local_media (id "${result?.media}") before you hand it over. A found video that doesn't fit its line: change_video with another: true or other words in find, then start_video; only that is made again. Then ${agentHandOver("local")} The video is its path; open_app with file "${result?.media}" plays it for them.`
                 : status === "failed" ? "Fix what error says with change_video, then start_video: what is ready is used again." : "Stopped. start_video goes on; what is ready is used again.",
         };
     }

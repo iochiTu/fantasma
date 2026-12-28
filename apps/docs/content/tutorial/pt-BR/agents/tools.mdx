@@ -15,7 +15,7 @@ exatamente o que você quer e a entender o que o assistente está fazendo.
 | Seu estilo, capas, uma revisão | `save_brand`, `make_cover`, `check_video` | Salva uma vez seu usuário, logotipo, cores, voz e palavras finais para todos os vídeos novos; cria uma capa com letras grandes; encontra onde as pessoas parariam de assistir |
 | Consultas | `get_guide`, `get_account`, `list_models`, `estimate_cost`, `get_topics` | O guia com todas as receitas, seu saldo, os modelos que você pode usar com durações, tamanhos e preços, o preço de um pedido antes de começar, e tendências e ideias de vídeos atuais |
 | Envios | `upload_image`, `upload_audio`, `upload_video` | Adicionar uma imagem (PNG, JPEG, WebP) ou música (MP3, M4A, AAC, WAV, Ogg), de até 20 MB, a partir de um link público ou do próprio arquivo; ou um MP4 (de até 200 MB e 5 minutos), como um clipe feito com código, a partir de um link público |
-| Arquivos | `list_files`, `view_files`, `add_music`, `delete_asset` | Encontrar o que você fez antes, ver imagens e quadros de vídeos, adicionar música e efeitos sonoros grátis, e excluir um arquivo que o agente fez |
+| Arquivos | `list_files`, `view_files`, `show_files`, `add_music`, `delete_asset` | Encontrar o que você fez antes, ver imagens e quadros de vídeos, mostrar imagens, clipes e vozes no chat, adicionar música e efeitos sonoros grátis, e excluir um arquivo que o agente fez |
 | Mídia | `generate_image`, `generate_video`, `generate_speech` | De 1 a 4 imagens; um clipe de poucos segundos, opcionalmente a partir de um primeiro quadro, do primeiro e do último, ou de imagens de referência; até 2.000 caracteres lidos em voz alta em uma das vozes |
 | Shorts | `draft_short`, `render_video` | Transformar um tema em um roteiro de 3 a 8 tomadas; juntar clipes ou imagens paradas em um MP4 com cortes, transições suaves, narrações, legendas, música e efeitos sonoros |
 | Escrever histórias | `create_story`, `save_story_script`, `draft_story_script`, `draft_story_shots`, `update_story`, `update_story_cast`, `update_story_shot`, `list_stories`, `get_story` | Criar uma história ou um episódio de série, escrever elenco, locais, cenas e tomadas (ou pedir um rascunho) e mudar qualquer coisa depois: um personagem, uma fala, o visual, a música ou a ordem |
@@ -39,6 +39,9 @@ Para qualquer vídeo novo de até 20 minutos (um short, um anúncio, uma explica
 - **No chat:** o Claude e o ChatGPT mostram um cartão. Primeiro ele tem o plano com o preço e um botão para começar, depois as imagens conforme
   ficam prontas, com <UI k="common:card.stop" />, e no fim o próprio vídeo. Apertar o botão é o seu sim para aquele preço. *Mostre o vídeo aqui*
   (`show_video`) também coloca embaixo o texto para publicar, com <UI k="common:card.copy" />. Outros assistentes dizem o mesmo em palavras.
+- **Uma página para cada resultado:** o agente dá um link para sua imagem, clipe ou vídeo no app web. Enquanto um vídeo é criado, as imagens vão aparecendo ali;
+  depois você assiste e tem <UI k="workbench:cloud.made.download" /> e <UI k="workbench:cloud.made.save" />. Só você vê, com sua conta.
+- **E agora?** No fim o agente pergunta o que você quer fazer. No cartão, você aperta um botão, como <UI k="common:card.after.change" /> ou <UI k="common:card.after.cover" />.
 - **Nunca custa mais do que você aceitou.** Quando os clipes não cabem no preço, essas tomadas viram imagens que se movem devagar, e o agente avisa você.
 - **Acima de 500 créditos** ele para uma vez quando as imagens ficam prontas, para você vê-las antes de pagar pelos clipes.
 - **Com mais de 5 minutos,** o vídeo pronto é unido no seu computador, não no nosso servidor: pelo app do Fantasmai nele, ou no app web aberto com

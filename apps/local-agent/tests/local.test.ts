@@ -331,8 +331,19 @@ test("the web app is opened in the user's browser, and no other address", async 
     assert.match((await openApp({ page: "assistants" }, account("https://app.example"), open(true))).next, /Let my assistants use this browser/);
     assert.deepEqual(opened, ["https://app.example/canvas/abc", "https://app.example/?assistants=link"]);
     assert.match((await openApp({}, account("https://app.example"), open(false))).next, /Give the user the link/);
-    await assert.rejects(openApp({ page: "home", project: "canvas/abc" }, account("https://app.example"), open(true)), /not both/);
+    await assert.rejects(openApp({ page: "home", project: "canvas/abc" }, account("https://app.example"), open(true)), /not several/);
     await assert.rejects(openApp({ project: "../evil" }, account("https://app.example"), open(true)));
+
+    // Something finished: its page, or the file itself in the user's own player.
+    const page = await openApp({ made: "st_1-a" }, account("https://app.example"), open(true));
+    assert.deepEqual([page.link, opened.at(-1)], ["https://app.example/made/st_1-a", "https://app.example/made/st_1-a"]);
+    const files: Record<string, string> = { m_1: "/videos/tides.mp4", m_2: "/videos/tides.command", m_3: "/videos/tides.srt" };
+    const library = { get: (id: string) => Promise.resolve({ name: id, path: files[id]! } as LocalMedia) };
+    const film = await openApp({ file: "m_1" }, null, open(true), library);
+    assert.deepEqual([film.opened, "path" in film && film.path, opened.at(-1)], [true, "/videos/tides.mp4", "/videos/tides.mp4"]);
+    const before = opened.length;
+    for (const file of ["m_2", "m_3"]) await assert.rejects(openApp({ file }, null, open(true), library), /can't be opened|isn't a video/, "the system might run it");
+    assert.equal(opened.length, before);
     for (const platform of ["darwin", "win32", "linux"] as const) assert.equal(openCommand("https://app.example/?a=1&b=2", platform)[1].at(-1), "https://app.example/?a=1&b=2", "one argument, no shell");
 
     // The server's answer says to give the user a link; here the assistant can open it.

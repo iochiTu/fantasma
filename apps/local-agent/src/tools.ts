@@ -19,7 +19,7 @@ import { findFreeVideos } from "./free-videos";
 import type { FramingPart, HookTitle, RenderOverlay } from "@fantasmai/story-render";
 import type { LocalJob, LocalJobs } from "./jobs";
 import { UserError, describe, type Library, type LocalMedia } from "./library";
-import { openApp, openAppInput } from "./open-app";
+import { openApp, openAppInput, openMadeInput } from "./open-app";
 import { clipCutaways, clipFraming, clipHookTitle, clipParts, clipRequest, makeClipsInput, planClips, secondsShown } from "./make-clips";
 import { LEAST_SHOT_SEC, OwnVideos, changeOwnVideoInput, planOwnVideoInput } from "./own-videos";
 import { localRenderInput, planAttribution, planLocalRender, planMediaIds, storyEndInput, withStoryEnds, type LocalRenderInput } from "./plan";
@@ -98,7 +98,7 @@ export function localTools({ library, jobs, cloud, page, speech, ended }: Deps):
     const followed = async ({ id }: Pick<LocalJob, "id">, wait = 25, more: Record<string, unknown> = {}) => {
         const job = await jobs.get(id, wait);
         const next = job.status === "queued" || job.status === "running" ? `Call get_local_job with id "${job.id}" and waitSeconds ${MAX_WAIT_SEC} until status is succeeded or failed.`
-            : job.status === "succeeded" && job.kind === "render" ? `Look at it with view_local_media before you use it. If it is the finished video, ${agentHandOver(mode)} The video is its path.`
+            : job.status === "succeeded" && job.kind === "render" ? `Look at it with view_local_media before you use it. If it is the finished video, ${agentHandOver(mode)} The video is its path; open_app with file and its media id plays it for them.`
             : job.status === "failed" && job.kind === "transcript" ? "Without the words, don't guess what is said and don't cut the video at equal lengths. Use a subtitle file if the user has one (add_local_files, then read_transcript), try again, or tell the user what is wrong and ask for the text." : undefined;
         return ok({ job, ...more, ...(next ? { next } : {}) });
     };
@@ -579,8 +579,8 @@ export function localTools({ library, jobs, cloud, page, speech, ended }: Deps):
             return ok({ removed: item.id, path: item.path, fileDeleted: deleted });
         });
 
-    tool("open_app", "Open the web app", `Opens the Fantasmai web app, one of its pages or one canvas, in the user's own browser, and nothing else. Use it when the user wants to go on by hand${cloud ? ", or when a canvas tool answers \"not_open\"" : ""}.`,
-        openAppInput, { ...writes, idempotentHint: true, openWorldHint: true }, async (input) => ok(await openApp(input, cloud)));
+    tool("open_app", "Open a result or the web app", `Opens something on the user's screen: a finished video, picture or sound of this computer in their own player (file)${cloud ? ", the page of something made in the account (made)" : ""}, or the Fantasmai web app, one of its pages or projects, in their browser. Offer it whenever something is finished, and do it when they say yes. Also use it when the user wants to go on by hand${cloud ? ", or when a canvas tool answers \"not_open\"" : ""}. It opens nothing else.`,
+        cloud ? openMadeInput : openAppInput, { ...writes, idempotentHint: true, openWorldHint: true }, async (input) => ok(await openApp(input, cloud, undefined, library)));
 
     if (cloud) {
         // Assistants also ask the account's tool for files that are here, and would go on without having seen them.

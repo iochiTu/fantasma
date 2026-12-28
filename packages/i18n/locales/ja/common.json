@@ -263,7 +263,31 @@
     "picture": "ショット {{number}} の画像",
     "unreachable": "Fantasmai に接続できませんでした。",
     "refused": "うまくいきませんでした: {{reason}}",
-    "notShown": "表示できるものがありません。理由はアシスタントが説明します。"
+    "notShown": "表示できるものがありません。理由はアシスタントが説明します。",
+    "watch": "作成の様子を見る",
+    "openPage": "Fantasmai で開く",
+    "openPicture": "画像を開く",
+    "openSound": "音声を開く",
+    "openFile": "ファイル {{number}} を開く",
+    "file": "ファイル {{number}}",
+    "pressPicture": "画像を押すと開きます。",
+    "sayIt": "チャットでこう伝えてください：「{{words}}」",
+    "after": {
+      "ask": "次はどうしますか？",
+      "change": "一部を変更",
+      "language": "別の言語にする",
+      "cover": "カバーを作る",
+      "another": "別のバージョンを作る",
+      "animate": "動画にする",
+      "about": "「{{title}}」について：{{words}}",
+      "say": {
+        "change": "変更したいところがあります。どこを変えるか聞いてください。",
+        "language": "別の言語にしたいです。どの言語か聞いてください。",
+        "cover": "カバーを作ってください。",
+        "another": "別のバージョンがほしいです。何を変えるか聞いてください。",
+        "animate": "短い動画クリップにしてください。先に価格を教えてください。"
+      }
+    }
   },
   "chatgptDirectory": {
     "subtitle": "一文から動画を作成",

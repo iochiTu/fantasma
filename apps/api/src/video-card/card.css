@@ -33,11 +33,24 @@ button:disabled { opacity: .5; cursor: default; }
 .pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; }
 .pictures > * { width: 100%; aspect-ratio: var(--shape, 1); border-radius: var(--round); object-fit: cover; background: var(--soft); }
 .pictures .more { display: grid; place-items: center; color: var(--quiet); }
+.after { margin-top: 8px; }
+.after button { font-weight: 500; }
+/* No heights in vh here: the chat makes the frame as high as the card says it is, so the two would chase each other. */
+.files { display: grid; gap: 10px; justify-items: center; }
+.files.many { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); align-items: start; }
+@media (max-width: 360px) { .files.many { grid-template-columns: 1fr 1fr; } }
+.files.many audio { grid-column: 1 / -1; }
+.files > * { max-width: 100%; }
+.files audio { width: 100%; }
+button.picture { display: block; padding: 0; border: 0; min-height: 0; overflow: hidden; background: var(--soft); }
+.files > button.picture { width: min(100%, calc(460px * var(--ratio, 1))); }
+.files.many > button.picture { width: 100%; }
+button.picture img { display: block; width: 100%; max-height: 460px; object-fit: contain; }
 .bar { height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; }
 .bar > div { height: 100%; background: var(--text); border-radius: 3px; transition: width .4s; }
 .counts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-video { display: block; width: 100%; max-height: min(460px, 80vh); border-radius: var(--round); background: #000; }
-textarea { width: 100%; resize: none; font: inherit; color: var(--text); background: var(--soft); border: 0; border-radius: var(--round); padding: 10px 12px; }
+video { display: block; width: 100%; max-height: 460px; border-radius: var(--round); background: #000; }
+textarea { width: 100%; resize: none; field-sizing: content; font: inherit; color: var(--text); background: var(--soft); border: 0; border-radius: var(--round); padding: 10px 12px; }
 .wait { height: 14px; border-radius: 7px; background: var(--soft); animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .wait, .bar > div { animation: none; transition: none; } }

@@ -1,5 +1,5 @@
 import {
-    ASK_AGAIN_ABOVE_CREDITS, MAX_WAIT_SEC, SERVER_RENDER_LIMITS, SHOW_IN_CHAT, STORY_LIMITS, agentHandOver, clipsToMake, formatWarnings, picturesToMake, plannedLength, plannedShotLengths, productionOffers, productionPrice, scriptWarnings, serverCanJoin, shotVoiceLine, spokenWords, storyClipLengths, voicesToMake,
+    ASK_AGAIN_ABOVE_CREDITS, MAX_WAIT_SEC, SERVER_RENDER_LIMITS, SHOW_IN_CHAT, STORY_LIMITS, agentHandOver, askWhatNext, clipsToMake, formatWarnings, picturesToMake, plannedLength, plannedShotLengths, productionOffers, productionPrice, scriptWarnings, serverCanJoin, shotVoiceLine, spokenWords, storyClipLengths, voicesToMake,
     type ProductionWait, type Shot, type StoryRecord,
 } from "@fantasmai/contracts";
 import { z } from "zod";
@@ -47,7 +47,7 @@ export function registerProductionTools({ server, run, runForCard, services, use
     };
 
     const next = ({ row, most, price, balance, long }: { row: ProductionRow; most?: number; price: { total: number } | null; balance: number; long: boolean }): string => {
-        const wait = `Call get_video with this id and waitSeconds ${MAX_WAIT_SEC} until status isn't "running". ${row.plan.ownShotIds.length
+        const wait = `Call get_video with this id and waitSeconds ${MAX_WAIT_SEC} until status isn't "running". Give the user link once, now: the pictures appear on that page as they are made. In between, say in one short line when a part of made is complete. ${row.plan.ownShotIds.length
             ? "The server makes the parts by itself; the video is then joined on the user's computer, where its own files are, so the assistant app there has to stay open."
             : long ? "The server makes the parts by itself, also when this chat is closed; the video is then joined on the user's computer, in their open web app or by the local app, so one of them has to be open at the end."
                 : "The server finishes it by itself: the user may close this chat, and their phone app gets a message."}`;
@@ -119,6 +119,8 @@ export function registerProductionTools({ server, run, runForCard, services, use
             ...(row.status === "done" && plan.season?.episodes[plan.episode ?? 1] ? { nextEpisode: { episode: (plan.episode ?? 1) + 1, ...plan.season.episodes[plan.episode ?? 1], previousVideoId: row.id } } : {}),
             // For the local app, which joins it with the user's own files.
             ...(row.step === "render" && making && plan.joinOn === "computer" ? { joinOnComputer: { storyId: story.id, ownShots: shots.flatMap((shot, index) => plan.ownShotIds.includes(shot.id) ? [{ shot: index + 1, shotId: shot.id }] : []) } } : {}),
+            // Its page in the web app: the pictures as they are made, then the video.
+            ...(planned ? {} : { link: services.appLink.made(story.id) }),
             next: next({ row, most, price, balance: balance.available, long }),
         };
     };
@@ -186,7 +188,7 @@ export function registerProductionTools({ server, run, runForCard, services, use
     }, ({ id, caption = "", hashtags = [] }) => runForCard(async () => {
         const row = await productions.get(user.id, id), done = row.status === "done";
         const post = caption || hashtags.length ? { post: { caption, hashtags: hashtags.map((tag) => `#${tag.replace(/^#+/, "").replace(/\s+/g, "")}`) } } : {};
-        return show(row, true, { ...post, ...(done ? { next: "If the user sees the card, don't repeat what is in it: say in a line or two what you made, what it cost and what to check. If your app shows no cards, give them the link, title, caption and hashtags as text." } : {}) });
+        return show(row, true, { ...post, ...(done ? { next: `If the user sees the card, don't repeat what is in it: say in a line or two what you made, what it cost and what to check. If your app shows no cards, give them the link, title, caption and hashtags as text. ${askWhatNext("hosted")}` } : {}) });
     }));
 
     server.registerTool("change_video", {

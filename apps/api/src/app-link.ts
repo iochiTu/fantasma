@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-    appAddress, appAnswerSchema, estimateCredits, generationRequestSchema,
+    appAddress, appAnswerSchema, estimateCredits, generationRequestSchema, madeAddress,
     type AppAnswer, type AppCommand, type AppCommandTool, type AppLinkState, type AppPage,
 } from "@fantasmai/contracts";
 import type { Catalog } from "./catalog";
@@ -120,6 +120,11 @@ export class AppLink {
 
     address(target: { page?: AppPage; project?: string } = {}, origin?: string): string {
         return appAddress(origin ?? this.deps.config.webUrl, target);
+    }
+
+    /** The page in the web app that shows a file, a job's results or a story made in the account. */
+    made(id: string): string {
+        return madeAddress(this.deps.config.webUrl, id);
     }
 
     private notOpen(reason: NotOpen["reason"], project?: string, origin?: string): NotOpen {
