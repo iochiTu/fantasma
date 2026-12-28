@@ -45,7 +45,7 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   settings, not code (PLAN.md §4.3): a key turns on a preset (`COMPSHARE_H3_API_KEY`, `MINIMAX_API_KEY`, `BFL_API_KEY`, `FAL_KEY`,
   and `OPENAI_API_KEY` for OpenAI images), `PROVIDER_<NAME>="<protocol> <base URL> [name=value…]"` adds any provider that speaks a
   gateway protocol (`minimax-v2`, `minimax-speech`, `openai-speech`, `openai-image` for OpenAI-style `/images/generations`+`/edits`
-  relays such as new-api, `fal` for fal.ai's queue, `compshare-image`, `bfl`), and `MODEL_<ID>` (the id uppercased, `-`/`.` as `_`)
+  relays such as new-api, `fal` for fal.ai's queue, `compshare-image`, `compshare-speech`, `bfl`), and `MODEL_<ID>` (the id uppercased, `-`/`.` as `_`)
   picks which provider serves a model. An API setting of its own that starts with `PROVIDER_` (`PROVIDER_FAILOVER`…) must be listed in
   `NOT_PROVIDER_SETTINGS` (`packages/model-gateway/src/providers.ts`), or the API reads it as a provider and won't start. A model's routes are in order of preference: new jobs go to the first one set up, and a task its
   provider can't serve moves to the next (`JobRunner.failOver`, `movesToNextRoute`; `PROVIDER_FAILOVER=0` turns it off): at once for
@@ -73,7 +73,9 @@ AI creation app (images, short video, long-form "Story" video) built on a fork o
   `voices=openai`; e.g. `PROVIDER_INFISTAR="openai-speech https://infistar.ai/v1"` with `MODEL_MINIMAX_SPEECH="infistar:speech-2.8-turbo"`;
   its answer has no length, so the runner measures the file). Compshare sells MiniMax speech on ModelVerse in MiniMax's own format:
   `PROVIDER_MODELVERSE="minimax-speech https://api.modelverse.cn"` with a ModelVerse key (console.compshare.cn → API keys, not the
-  `sk-ml-` video key) and `MODEL_MINIMAX_SPEECH="modelverse:speech-2.8-turbo"`. 15 credits per 1,000 characters. Without the key
+  `sk-ml-` video key) and `MODEL_MINIMAX_SPEECH="modelverse:speech-2.8-turbo"`. That video key reads lines itself with `indextts-2.5` (protocol `compshare-speech`, IndexTTS 2.5):
+  Chinese, English, Japanese, Spanish and Arabic; any other language, Portuguese included, is refused with `NOT_FOUND`, so another route may take it. Its preset voices' ids are in `COMPSHARE_VOICES`. Stories read with
+  `minimax-speech` (quality) while that is enabled, so turn it off in the portal when its provider can't serve our voices (infistar's has two Chinese ones). Both cost 15 credits per 1,000 characters. Without the key
   development answers from a mock WAV of beeps (about 15 characters a second, after ~1.5 s).
   Renders (`POST /v1/renders`, render worker v1; used for agent/MCP renders and phones that can't render themselves): a job of kind `render` that joins the user's clips in order with FFmpeg,
   burns in captions and mixes a music bed (an uploaded audio asset), saving a video whose lineage is its clips. A clip may also be

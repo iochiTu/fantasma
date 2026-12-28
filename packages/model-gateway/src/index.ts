@@ -1,6 +1,7 @@
 export { FLUX_SIZES, createBflAdapter, type BflOptions } from "./bfl";
 export { GATEWAY_ERROR_CODES, GatewayError, errorFromStatus, type GatewayErrorCode } from "./errors";
 export { createCompshareImageAdapter, type CompshareImageOptions } from "./compshare-image";
+export { COMPSHARE_VOICES, compshareLanguage, createCompshareSpeechAdapter, type CompshareSpeechOptions } from "./compshare-speech";
 export { createFalAdapter, type FalOptions } from "./fal";
 export { imageInfo } from "./image-info";
 export { createMinimaxAdapter, type MinimaxOptions } from "./minimax";

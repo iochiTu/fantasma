@@ -148,11 +148,12 @@ test("providers come from presets that need only a key, or PROVIDER_<NAME> setti
     assert.deepEqual(configs.map(({ name, protocol, baseUrl }) => [name, protocol, baseUrl]), [
         ["compshare", "minimax-v2", "https://cp.compshare.cn/minimax"],
         ["compshare-image", "compshare-image", "https://cp.compshare.cn"],
+        ["compshare-speech", "compshare-speech", "https://cp.compshare.cn"],
         ["packy", "minimax-v2", "https://cf.api.fan"],
         ["self-hosted", "compshare-image", "https://gpu.internal"],
     ]);
     assert.deepEqual(configs[0].options, { audio: "mute_audio" });
-    const packy = createProviderAdapter(configs[2]);
+    const packy = createProviderAdapter(configs[3]);
     assert.equal(packy.provider, "packy");
     assert.equal(packy.maxConcurrent, 3);
     const minimax = providerConfigsFromEnv({ MINIMAX_API_KEY: "m", MINIMAX_BASE_URL: "https://api.minimaxi.com" });

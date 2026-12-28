@@ -20,7 +20,7 @@ const MAX_REFERENCES = 10;
 const MAX_REFERENCE_BYTES = 30 * 1024 * 1024;
 
 /** Compshare answers some errors with HTTP 200 and a non-zero `RetCode`. */
-function checkRetCode(json: Json) {
+export function checkRetCode(json: Json) {
     const retCode = Number(json.RetCode ?? 0);
     if (retCode) throw new GatewayError("PROVIDER_FAILED", `${retCode} ${asString(json.Message)}`.trim(), { retryable: false });
 }
