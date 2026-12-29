@@ -23,10 +23,11 @@ O agente local é um pequeno programa que seu assistente inicia no seu computado
 | Usar mídia de IA da sua conta (precisa de uma chave) | `save_to_computer`, `render_local_story`, `upload_local_file` |
 | Abrir um vídeo ou imagem pronto no seu player, ou o app web ou uma das páginas dele no seu navegador | `open_app` |
 | Ver o que seu computador consegue fazer e escolher o que roda nele | `check_computer`, `choose_local_services` |
+| Criar imagens de IA na sua própria placa de vídeo | `generate_local_image` |
 | Criar clipes de IA na sua própria placa de vídeo | `generate_local_video` |
 | Saber tudo o que o Fantasmai faz | `get_guide` |
 
-Com uma chave de API, o agente também recebe todas as [ferramentas na nuvem](/docs/agents/tools) pela mesma conexão. Imagens, clipes e vozes novas de IA continuam sendo criados pelos modelos na nuvem e gastam créditos.
+Com uma chave de API, o agente também recebe todas as [ferramentas na nuvem](/docs/agents/tools) pela mesma conexão. Imagens, clipes e vozes novas de IA continuam sendo criados pelos modelos na nuvem e gastam créditos. Com uma placa de vídeo potente, seu computador também pode [criar imagens e clipes sozinho](/docs/agents/local#own-card), de graça.
 
 ## Configure
 
@@ -77,6 +78,7 @@ Na primeira vez que seu assistente inicia o agente, ele testa seu computador em 
 | Legendas e transcrições | O modelo preciso, o rápido ou não fazer neste computador |
 | Clipes de vídeos longos | 1080p, 720p ou não fazer neste computador |
 | Vídeos prontos | 1080p, 720p ou on-line, com uma chave de API |
+| Imagens de IA, com uma boa placa de vídeo | FLUX.2 klein ou não fazer neste computador |
 | Clipes de IA, com uma placa de vídeo potente | Wan 2.2, MiniMax H3 ou não fazer neste computador |
 
 - **Só em um computador:** legendas, transcrições e clipes não têm versão on-line. Se você os desativar, use um arquivo de legenda ou o app web em um computador mais potente.
@@ -121,18 +123,19 @@ Seu agente pode desenhar com código uma parte do vídeo, ou ele todo: títulos 
 - **Limites:** um clipe feito com código não tem som próprio, então o agente adiciona vozes e música ao juntar o vídeo. Instale você mesmo o Blender, o Remotion e ferramentas parecidas; valem as licenças de cada um.
 - **Segurança:** as páginas rodam em um navegador separado e vazio. Elas podem carregar arquivos públicos, mas nada mais do seu computador ou da sua rede. Mesmo assim, execute só código escrito por você ou pelo seu agente.
 
-## Clipes de IA na sua própria placa de vídeo
+## Imagens e clipes de IA na sua própria placa de vídeo [#own-card]
 
-Se o seu computador tem uma placa de vídeo potente, ele mesmo pode criar vídeo com IA: de graça, sem créditos e sem enviar nada. Pergunte ao seu assistente "Meu computador consegue criar vídeo com IA?" e ele verifica.
+Se o seu computador tem uma placa de vídeo potente, ele mesmo pode criar imagens e vídeo com IA: de graça, sem créditos e sem enviar nada. Pergunte ao seu assistente "Meu computador consegue criar imagens e vídeo com IA?" e ele verifica.
 
 | Modelo | O que cria | Do que precisa |
 | --- | --- | --- |
+| FLUX.2 klein | Imagens a partir de texto ou de até 4 imagens suas | Uma placa NVIDIA com 8 GB de memória e 16 GB de RAM; 13 GB de arquivos |
 | Wan 2.2 | Clipes sem som de 2 a 5 segundos, 720p | Uma placa NVIDIA com 12 GB de memória (com 8 GB é lento) e 16 GB de RAM; 18 GB de arquivos |
 | MiniMax H3 | Clipes de 5 a 15 segundos com vozes e som, 768p | Uma placa NVIDIA com 24 GB de memória e 64 GB de RAM (com 12 ou 16 GB é muito lento); 42 GB de arquivos |
 
 1. Instale o [ComfyUI](https://www.comfy.org/download), um programa gratuito que executa modelos de IA, e deixe-o aberto.
 2. No ComfyUI, abra Templates, encontre o modelo pelo nome que o seu assistente informar e baixe os arquivos que faltam.
-3. Peça um clipe: "Faça no meu computador um clipe de 5 segundos de uma raposa correndo na neve". Cada um leva de um a muitos minutos. O primeiro mostra quanto tempo leva no seu computador.
+3. Peça um clipe: "Faça no meu computador um clipe de 5 segundos de uma raposa correndo na neve". Cada um leva de um a muitos minutos. O primeiro mostra quanto tempo leva no seu computador. Se uma pessoa ou um produto precisa ter a mesma aparência em todos os clipes, peça primeiro uma imagem e faça os clipes começarem por ela.
 
 A licença do MiniMax H3 não permite usar o modelo nem mostrar seus clipes nos Estados Unidos, na União Europeia, no Reino Unido ou na Coreia do Sul. Seu assistente pergunta sobre isso antes. O Wan 2.2 pode ser usado em qualquer lugar. No Mac, só o Wan 2.2 é oferecido, e é lento.
 

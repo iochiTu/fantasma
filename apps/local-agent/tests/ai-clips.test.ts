@@ -10,15 +10,16 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { studioHere } from "../src/ai-clips";
 import { Comfy, comfyAddresses, failure } from "../src/comfy";
 import { findGraphics, nvidiaCards, windowsCards } from "../src/graphics";
+import { IMAGE_MODELS } from "../src/image-models";
 import { LocalJobs } from "../src/jobs";
 import { Library } from "../src/library";
 import { Computer, adviseServices } from "../src/performance";
 import { createLocalServer } from "../src/server";
 import { localTools } from "../src/tools";
-import { LOCAL_VIDEO_MODELS, VIDEO_MODELS, modelFiles, nearestShape, newEnough, type Graphics, type Graph } from "../src/video-models";
+import { LOCAL_VIDEO_MODELS, VIDEO_MODELS, modelFiles, nearestShape, newEnough, type Graphics, type Graph, type ModelFile } from "../src/video-models";
 
 const card = (memoryGb: number, maker: Graphics["maker"] = "nvidia"): Graphics => ({ name: "Card", memoryGb, maker });
-const ALL = Object.values(VIDEO_MODELS).flatMap(({ files }) => Object.values(files));
+const ALL = [...Object.values(VIDEO_MODELS), ...Object.values(IMAGE_MODELS)].flatMap(({ files }) => Object.values(files) as ModelFile[]);
 const everything = (folder: string) => ALL.filter((file) => file.folder === folder).map(({ names }) => names[0]!);
 
 test("a graphics card is found on each system, the one with the most memory first", async () => {
@@ -49,6 +50,20 @@ test("only a strong graphics card is offered AI clips, and never by itself the m
     assert.equal(measured.recommended, "wan-2.2", "real work says more than the card's name");
 });
 
+test("pictures need less of a card than clips", () => {
+    const works = (graphics: Graphics | undefined, memoryGb: number, more = {}) => {
+        const { recommended, options } = adviseServices({ test: { version: 1, facts: { processor: "x", cores: 16, memoryGb, system: "Windows", arch: "x64" } } }, { cloud: false, graphics, comfyui: true, ...more }).aiPictures;
+        return [recommended, options[0]!.works];
+    };
+    assert.deepEqual(works({ name: "NVIDIA GeForce RTX 4070 Ti SUPER", memoryGb: 16, maker: "nvidia" }, 32), ["flux-2-klein", "well"]);
+    assert.deepEqual(works(card(8), 16), ["flux-2-klein", "well"]);
+    assert.deepEqual(works(card(8), 16, { comfyui: false }), ["off", "well"]);
+    assert.deepEqual(works(card(6), 16), ["off", "slow"]);
+    assert.deepEqual(works(card(4), 32), ["off", "no"]);
+    assert.deepEqual(works(card(32, "apple"), 32), ["off", "slow"]);
+    assert.deepEqual(works(undefined, 64), ["off", "no"]);
+});
+
 test("clips get lengths and shapes their model can make", () => {
     assert.deepEqual([2, 3.3, 5].map(VIDEO_MODELS["wan-2.2"].frames), [49, 81, 121]);
     assert.deepEqual([5, 8, 15].map(VIDEO_MODELS["minimax-h3"].frames), [124, 192, 362]);
@@ -59,7 +74,7 @@ test("clips get lengths and shapes their model can make", () => {
 
 test("a graph names only its own nodes and the files that are there", () => {
     for (const model of LOCAL_VIDEO_MODELS) for (const pictures of [{}, { firstFrame: "a.png" }, { firstFrame: "a.png", ...(VIDEO_MODELS[model].lastFrame ? { lastFrame: "b.png" } : {}) }]) {
-        const { files } = modelFiles(model, { diffusion_models: everything("diffusion_models"), text_encoders: everything("text_encoders"), vae: everything("vae"), loras: everything("loras") });
+        const { files } = modelFiles(VIDEO_MODELS[model].files, { diffusion_models: everything("diffusion_models"), text_encoders: everything("text_encoders"), vae: everything("vae"), loras: everything("loras") });
         const graph = VIDEO_MODELS[model].graph({ prompt: "x", width: 704, height: 1280, frames: 121, seed: 1, ...pictures }, files);
         for (const [id, { inputs }] of Object.entries(graph)) for (const [name, value] of Object.entries(inputs)) {
             assert.notEqual(value, undefined, `${model} ${id}.${name}`);
@@ -67,7 +82,23 @@ test("a graph names only its own nodes and the files that are there", () => {
         }
         assert.equal(Object.values(graph).filter(({ class_type }) => class_type === "LoadImage").length, Object.keys(pictures).length);
     }
-    const { files, missing } = modelFiles("minimax-h3", { diffusion_models: ["video\\minimax_h3_fl2va_pruned_w6a8.safetensors", "minimax_h3_fl2va_bf16.safetensors"], vae: everything("vae") });
+    for (const references of [[], ["a.png"], ["a.png", "b.png", "c.png"]]) {
+        const { files, missing } = modelFiles(IMAGE_MODELS["flux-2-klein"].files, { diffusion_models: ["flux/flux-2-klein-4b.safetensors"], text_encoders: everything("text_encoders"), vae: everything("vae") });
+        assert.equal(missing.length, 0, "the larger build does too");
+        const graph = IMAGE_MODELS["flux-2-klein"].graph({ prompt: "x", width: 864, height: 1536, seed: 1, references }, files);
+        for (const [id, { inputs }] of Object.entries(graph)) for (const [name, value] of Object.entries(inputs)) {
+            assert.notEqual(value, undefined, `${id}.${name}`);
+            if (Array.isArray(value)) assert.ok(graph[value[0]], `${id}.${name} -> ${value[0]}`);
+        }
+        // Back from the guide, each side passes every reference once.
+        for (const [side, words] of [["positive", "wanted"], ["negative", "avoid"]] as const) {
+            const passed: unknown[] = [];
+            let at = (graph.guide!.inputs[side] as [string, number])[0];
+            for (; graph[at]!.class_type === "ReferenceLatent"; at = (graph[at]!.inputs.conditioning as [string, number])[0]) passed.unshift((graph[at]!.inputs.latent as [string, number])[0]);
+            assert.deepEqual([at, passed], [words, references.map((_, index) => `seen${index}`)]);
+        }
+    }
+    const { files, missing } = modelFiles(VIDEO_MODELS["minimax-h3"].files, { diffusion_models: ["video\\minimax_h3_fl2va_pruned_w6a8.safetensors", "minimax_h3_fl2va_bf16.safetensors"], vae: everything("vae") });
     assert.equal(files.video, "video\\minimax_h3_fl2va_pruned_w6a8.safetensors", "another build does, also in a folder of its own");
     assert.deepEqual(missing.map(({ folder }) => folder), ["text_encoders"], "the quick mode isn't needed");
 });
@@ -82,9 +113,10 @@ test("only an address of ComfyUI's is taken, and its errors are said in plain wo
 });
 
 const body = async (request: IncomingMessage) => { const parts: Buffer[] = []; for await (const part of request) parts.push(part as Buffer); return Buffer.concat(parts); };
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(100)]);
 /** Just enough of ComfyUI. */
 async function fakeComfy(t: TestContext) {
-    const state = { files: true, version: "0.50.0", never: false, error: "", graphs: [] as Graph[], uploads: 0, stopped: [] as string[], running: "" };
+    const state = { files: true, version: "0.50.0", never: false, error: "", graphs: [] as Graph[], uploads: 0, picture: false, stopped: [] as string[], running: "" };
     const server = createServer((request, response) => void (async () => {
         const url = new URL(request.url!, "http://x"), json = (value: unknown, status = 200) => response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(value));
         if (url.pathname === "/system_stats") return json({ system: { comfyui_version: state.version, ram_total: 64e9 }, devices: [{ name: "cuda:0 NVIDIA GeForce RTX 4090 : cudaMallocAsync", type: "cuda", vram_total: 24 * 1024 ** 3 }] });
@@ -100,11 +132,13 @@ async function fakeComfy(t: TestContext) {
             const id = url.pathname.slice(9);
             if (state.never) return json({});
             if (state.error) return json({ [id]: { status: { status_str: "error", messages: [["execution_error", { exception_message: state.error }]] } } });
+            if (state.picture) return json({ [id]: { status: { status_str: "success", messages: [] }, outputs: { save: { images: [{ filename: "Fantasmai_00001_.png", subfolder: "", type: "output" }] } } } });
             return json({ [id]: { status: { status_str: "success", messages: [] }, outputs: { save: { images: [{ filename: "Fantasmai_00001_.mp4", subfolder: "video", type: "output" }], animated: [true] } } } });
         }
         if (url.pathname === "/queue" && request.method === "GET") return json({ queue_running: state.running ? [[0, state.running]] : [], queue_pending: [] });
         if (url.pathname === "/queue" || url.pathname === "/interrupt") { state.stopped.push(`${url.pathname} ${await body(request)}`); return json({}); }
         // The start of an MP4 file is all the library looks at.
+        if (url.pathname === "/view" && state.picture) return response.writeHead(200).end(PNG);
         if (url.pathname === "/view") return response.writeHead(200).end(Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypisom"), Buffer.alloc(200)]));
         return json({}, 404);
     })());
@@ -175,6 +209,36 @@ test("from the first question to a finished clip", async (t) => {
     assert.deepEqual(state.stopped, [`/queue {"delete":["${state.running}"]}`, `/interrupt {"prompt_id":"${state.running}"}`], "only this one is stopped");
     await call("choose_local_services", { userDecided: true, aiClips: "off" });
     assert.match((await call("generate_local_video", { prompt: "x" })).text, /chose not to make AI clips/);
+});
+
+test("pictures are made here too, and a clip starts from one", async (t) => {
+    const { state, find } = await fakeComfy(t), { home, call } = await agent(t, find);
+    state.picture = true;
+    const asked = await call("generate_local_image", { prompt: "A red fox in snow" });
+    assert.deepEqual([asked.answer.started, state.graphs.length], [false, 0]);
+    assert.match(asked.answer.next!, /user's decision.*aiPictures/s);
+    assert.equal((await call("choose_local_services", { userDecided: true, recommended: true })).answer.chosen!.aiPictures, "flux-2-klein", "recommended where the card is good and ComfyUI is open");
+    const first = await call("generate_local_image", { prompt: "A red fox in snow", seed: 5, waitSeconds: 20 }), fox = first.answer.job!.result!.file;
+    assert.equal(first.answer.job!.status, "succeeded", first.text);
+    assert.deepEqual([fox.kind, fox.ai, fox.seed, state.uploads], ["image", true, 5, 0]);
+    assert.match(String(fox.path), /images.A red fox in snow\.png$/);
+    assert.match(first.answer.next!, /view_local_media.*generate_local_video/s);
+    assert.deepEqual([state.graphs[0]!.start!.inputs.width, state.graphs[0]!.start!.inputs.height], [864, 1536]);
+    assert.ok(JSON.parse(await readFile(join(home, "performance.json"), "utf8")).measured["flux-2-klein"] > 0);
+
+    const second = await call("generate_local_image", { prompt: "The fox from image 1 by a river", references: [fox.id, fox.id], aspectRatio: "16:9", waitSeconds: 20 });
+    assert.equal(second.answer.job!.status, "succeeded", second.text);
+    assert.deepEqual([state.uploads, state.graphs[1]!.start!.inputs.width], [2, 1536]);
+    assert.match((await call("generate_local_image", { prompt: "x", references: ["m_none"] })).text, /no local file/);
+
+    state.picture = false;
+    await call("choose_local_services", { userDecided: true, aiClips: "wan-2.2" });
+    const clip = await call("generate_local_video", { prompt: "The fox runs", image: fox.id, waitSeconds: 20 });
+    assert.equal(clip.answer.job!.status, "succeeded", clip.text);
+    // A picture is asked for, a video comes: said, not saved as a picture.
+    assert.match((await call("generate_local_image", { prompt: "x", waitSeconds: 20 })).answer.job!.error!, /finished without a picture/);
+    await call("choose_local_services", { userDecided: true, aiPictures: "off" });
+    assert.match((await call("generate_local_image", { prompt: "x" })).text, /chose not to make AI pictures/);
 });
 
 test("MiniMax H3 is used only once the user has answered for its licence", async (t) => {

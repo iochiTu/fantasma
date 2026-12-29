@@ -3,7 +3,7 @@ import { z } from "zod";
 import { runInBrowser } from "./browser";
 import type { LocalJobs } from "./jobs";
 import { UserError } from "./library";
-import { LOCAL_CHOICES, type Computer, type ComputerDeps, type LocalChoices, type LocalService } from "./performance";
+import { LOCAL_CHOICES, needsCard, type Computer, type ComputerDeps, type LocalChoices, type LocalService } from "./performance";
 
 /** Most of the wait for a slow computer's test video, at each size. */
 const MOST_TEST_MS = 20_000;
@@ -38,6 +38,7 @@ const NAMES: Record<LocalService, string> = {
     captions: "Captions and transcripts: writing down what is said in videos and voices",
     clips: "Clipping: cutting a long video into short captioned clips",
     videos: "Finished videos: joining clips, voices, captions and music into one MP4",
+    aiPictures: "AI pictures: new pictures from words or from other pictures, made on this computer's graphics card, free",
     aiClips: "AI clips: new video from words or a picture, made on this computer's graphics card, free",
 };
 
@@ -47,17 +48,18 @@ export const choicesInput = {
     captions: z.enum(LOCAL_CHOICES.captions).optional().describe("Writing down speech: the accurate or the fast model, or off. Always on this computer; there is no online version."),
     clips: z.enum(LOCAL_CHOICES.clips).optional().describe("Clipping long videos: the size to make clips in, or off."),
     videos: z.enum(LOCAL_CHOICES.videos).optional().describe("Joining videos: the size to make them in here, or online (Fantasmai's server, for videos made in the account; costs credits)."),
+    aiPictures: z.enum(LOCAL_CHOICES.aiPictures).optional().describe("The model that makes AI pictures on this computer's graphics card, in ComfyUI, or off."),
     aiClips: z.enum(LOCAL_CHOICES.aiClips).optional().describe("The model that makes AI clips on this computer's graphics card, in ComfyUI, or off."),
     acceptsLicence: z.boolean().optional().describe("Only for a model with conditions (minimax-h3): true if the user said that they aren't in a place its licence leaves out, and accept it."),
 };
 
-/** What this computer can do and what was chosen, in a shape the assistant can put to the user. AI clips are for few computers, so the others only hear of them when they ask (`all`). */
+/** What this computer can do and what was chosen, in a shape the assistant can put to the user. AI pictures and clips are for few computers, so the others only hear of them when they ask (`all`). */
 export async function describeComputer(computer: Computer, problem?: string, all = false): Promise<Record<string, unknown>> {
     const [{ computer: facts, services }, chosen] = [await computer.advice(), await computer.choices()];
-    const clipsToo = all || chosen?.aiClips || services.aiClips.options.some(({ choice, works }) => choice !== "off" && works === "well");
+    const worthSaying = (service: LocalService) => !needsCard(service) || all || Boolean(chosen?.[service]) || (services[service].options as { choice: string; works: string }[]).some(({ choice, works }) => choice !== "off" && works === "well");
     return {
         computer: facts, ...(problem ? { problem } : {}),
-        services: (Object.keys(NAMES) as LocalService[]).filter((service) => service !== "aiClips" || clipsToo).map((service) => ({ service, what: NAMES[service], recommended: services[service].recommended, ...(chosen?.[service] ? { chosen: chosen[service] } : {}), options: services[service].options })),
+        services: (Object.keys(NAMES) as LocalService[]).filter(worthSaying).map((service) => ({ service, what: NAMES[service], recommended: services[service].recommended, ...(chosen?.[service] ? { chosen: chosen[service] } : {}), options: services[service].options })),
     };
 }
 
