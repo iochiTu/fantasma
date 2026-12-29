@@ -20,6 +20,12 @@ Names and first lines only. The tools' own descriptions say what each input mean
 - `add_local_music`: Saves one of Fantasmai's own royalty-free sounds on this computer and returns its id.
 - `transcribe_media`: Writes down the speech in a local video or sound, sentence by sentence with times: to summarise or quote it, find the best moments, or caption it.
 - `read_transcript`: Gives you a transcript, or any subtitle file, as lines with their times.
+- `list_recipes`: The recipes there are for kinds of video: the user's own, kept on this computer, and the built-in ones.
+- `read_recipe`: One of the user's recipes in full: its steps, and the pages and other text files that belong to it.
+- `save_recipe`: Writes down how a kind of video is made, so that it takes minutes the next time, and so that the user can pass it on.
+- `share_recipe`: Puts one of the user's recipes into a single file that they can send to anyone, like a plug-in: in a chat, by email, or as a download on a site.
+- `add_recipe`: Adds a recipe the user got from someone else or found online: a .recipe.zip, a RECIPE.md, an unpacked folder, a direct link, or pasted text.
+- `delete_recipe`: Deletes one of the user's recipes from this computer for good, with its files.
 - `preview_code_clip`: Opens a web page you wrote and shows you how it looks at the moments you ask for, with any errors it reported.
 - `render_code_clip`: Turns a web page you wrote into a video clip on this computer, frame by frame at exact times, so it is always smooth.
 - `generate_local_image`: Makes a new picture from words, or from up to 4 pictures, on the graphics card of this computer: free, without an account, and nothing is uploaded.

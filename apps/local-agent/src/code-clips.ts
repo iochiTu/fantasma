@@ -4,9 +4,12 @@ import { capturePage, devServerUrl, type Capture } from "./capture";
 import { runInBrowser } from "./browser";
 import { serveFolder } from "./content-server";
 import { UserError, expandPath, safeName, sniffFile, type Library } from "./library";
+import { hostsForPage } from "./recipes";
 
 /** Where a page's code is: exactly one of these. */
 export type CodeSource = { file?: string; html?: string; url?: string };
+/** The page as it is opened for filming, with what limits it. */
+export type OpenedCode = Pick<Capture, "url" | "hosts">;
 
 /** Pictures passed from what draws them to what encodes them, a few at a time, so neither runs ahead of the other. */
 export class Handover {
@@ -51,9 +54,9 @@ export class Handover {
 }
 
 /** Opens the code for as long as `work` needs it: from its folder, from text (saved first), or from the user's dev server. */
-export async function withCode<Result>(library: Library, { file, html, url }: CodeSource, name: string, work: (url: string) => Promise<Result>): Promise<Result> {
+export async function withCode<Result>(library: Library, { file, html, url }: CodeSource, name: string, work: (code: OpenedCode) => Promise<Result>): Promise<Result> {
     if ([file, html, url].filter((value) => value !== undefined).length !== 1) throw new UserError("Give the code in exactly one way: file, html or url.");
-    if (url !== undefined) return work(devServerUrl(url));
+    if (url !== undefined) return work({ url: devServerUrl(url) });
     let path: string;
     if (html !== undefined) {
         // Kept, so it can be changed and rendered again.
@@ -71,9 +74,9 @@ export async function withCode<Result>(library: Library, { file, html, url }: Co
         if (!(await stat(path).catch(() => null))?.isFile()) throw new UserError(`Nothing is at ${path}.`);
         path = await realpath(path);
     }
-    const server = await serveFolder(dirname(path));
+    const hosts = await hostsForPage(path), server = await serveFolder(dirname(path));
     try {
-        return await work(`${server.origin}/${encodeURIComponent(basename(path))}`);
+        return await work({ url: `${server.origin}/${encodeURIComponent(basename(path))}`, hosts });
     } finally {
         server.close();
     }
@@ -83,7 +86,7 @@ type ClipSize = { width: number; height: number; scale: number };
 
 /** Captures a page and encodes it at the same time. Returns what was written to `outputPath` and the page's errors. */
 export async function captureClip({ page, outputPath, frames, signal, onProgress, ...capture }:
-    ClipSize & Pick<Capture, "url" | "fps" | "transparent"> & { page: string; outputPath: string; frames: number; signal: AbortSignal; onProgress(progress: number): void }) {
+    ClipSize & OpenedCode & Pick<Capture, "fps" | "transparent"> & { page: string; outputPath: string; frames: number; signal: AbortSignal; onProgress(progress: number): void }) {
     const link = new AbortController(), either = AbortSignal.any([signal, link.signal]), pictures = new Handover();
     const drawing = capturePage({ ...capture, frames: Array.from({ length: frames }, (_, index) => index), signal: either, onFrame: (index, png) => pictures.put(index, png) });
     const encoding = runInBrowser({

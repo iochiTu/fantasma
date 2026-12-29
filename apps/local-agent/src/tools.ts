@@ -1,8 +1,8 @@
 import { mkdir, rename, rm, stat, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import {
     AGENT_GUIDE_TOPICS, AI_GENERATED_TAG, BUILTIN_AUDIO_NOTES, BUILTIN_BGM_IDS, BUILTIN_SFX_IDS, MAX_CLIP_SEC, RENDER_LIMITS, RENDER_RESOLUTIONS, UPLOAD_VIDEO_MAX_BYTES, agentGuide, agentHandOver, aspectRatioSchema, builtinAudioTrack, renderAssetIds, renderRequestSchema, renderSize, storyRenderPlan, storyRenderWarnings, storyShots, synthesizeBuiltinAudio,
-    DELETE_FORMAT, LIST_FORMATS, SAVE_FORMAT, VIDEO_OWNERS, VIDEO_OWNER_NOTE, formatIdInput, formatLine, listFormatsInput, saveFormatInput, viewFormat,
+    DELETE_FORMAT, GUIDE_RECIPES, LIST_FORMATS, SAVE_FORMAT, VIDEO_OWNERS, VIDEO_OWNER_NOTE, formatIdInput, formatLine, listFormatsInput, saveFormatInput, viewFormat,
     type AgentGuideMode, type BuiltinAudioId, type CaptionCue, type RenderRequest,
 } from "@fantasmai/contracts";
 import { CLIP_CAPTION_BOTTOM, CLIP_LENGTHS, SPEECH_LANGUAGES, SPEECH_QUALITIES, findReactions, hearAround, heardInside, modelBytes, partsSeconds, reactionClips, reallySaid, replacePauses, shortClock, toPlainText, withoutVoice, speechLanguage, type ClipLength } from "@fantasmai/transcribe";
@@ -16,7 +16,7 @@ import type { Cloud } from "./cloud";
 import { captureClip, sequenceClip, sequenceFiles, withCode } from "./code-clips";
 import { askBesidePlan, askToChoose, choicesInput, chosenOr, describeComputer, refuseOff, testVideos } from "./computer-tools";
 import type { Comfy } from "./comfy";
-import { downloadFile } from "./download";
+import { downloadBytes, downloadFile } from "./download";
 import { Formats } from "./formats";
 import { findFreeVideos } from "./free-videos";
 import type { FramingPart, HookTitle, RenderOverlay } from "@fantasmai/story-render";
@@ -29,6 +29,7 @@ import { LEAST_SHOT_SEC, OwnVideos, changeOwnVideoInput, planOwnVideoInput } fro
 import { localRenderInput, planAttribution, planLocalRender, planMediaIds, storyEndInput, withStoryEnds, type LocalRenderInput } from "./plan";
 import { Computer, type Option } from "./performance";
 import { findFaces, findSounds, transcribeMedia, type SpeechPage } from "./speech";
+import { FROM_OTHERS, KEEP_AS_RECIPE, RECIPE_LIMITS, Recipes, addRecipeInput, readRecipeInput, recipeIdInput, recipeLine, saveRecipeInput } from "./recipes";
 import { showStudy, studyVideo } from "./study";
 import { parseSubtitles, subtitlesBeside } from "./subtitles";
 import { besideTranscript, keepTranscript, readTranscript, spokenWordTimes } from "./transcripts";
@@ -103,13 +104,15 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
     const tool = <Shape extends ZodRawShape>(name: string, title: string, description: string, input: Shape, annotations: ToolAnnotations, run: (args: z.objectOutputType<Shape, z.ZodTypeAny>, signal?: AbortSignal) => Promise<CallToolResult>) => {
         tools.push({ name, title, description, input, annotations, run });
     };
-    const formats = new Formats(library.home, page);
+    const formats = new Formats(library.home, page), recipes = new Recipes(library);
+    /** Finished videos with parts drawn with code: what is worth a recipe, if there was none. */
+    const drawn = new Set<string>();
     const waitSeconds = z.number().int().min(0).max(MAX_WAIT_SEC).optional().describe(`Wait up to this long for it to finish (at most ${MAX_WAIT_SEC}). Default 25.`);
     /** A job after waiting for it, with what to do now. */
     const followed = async ({ id }: Pick<LocalJob, "id">, wait = 25, more: Record<string, unknown> = {}) => {
         const job = await jobs.get(id, wait);
         const next = job.status === "queued" || job.status === "running" ? `Call get_local_job with id "${job.id}" and waitSeconds ${MAX_WAIT_SEC} until status is succeeded or failed.`
-            : job.status === "succeeded" && job.kind === "render" ? `Look at it with view_local_media before you use it. If it is the finished video, ${agentHandOver(mode)} The video is its path; open_app with file and its media id plays it for them.`
+            : job.status === "succeeded" && job.kind === "render" ? `Look at it with view_local_media before you use it. If it is the finished video, ${agentHandOver(mode)} The video is its path; open_app with file and its media id plays it for them.${drawn.has(id) ? ` ${KEEP_AS_RECIPE}` : ""}`
             : job.status === "succeeded" && job.kind === "clip" ? `Look at it with view_local_media. What doesn't fit: say it differently and make it again. Then use it by its id, in render_local_video${cloud ? ", in a shot's videoAssetId in plan_video," : ", in a shot's media in plan_video,"} like any video.`
             : job.status === "succeeded" && job.kind === "picture" ? `Look at it with view_local_media: faces, hands, and whether it still looks like the references. What doesn't fit: say it differently and make it again. Then use it by its id: as a still in render_local_video, as image in generate_local_video to make it move${cloud ? ", or as a shot's pictureAssetId in plan_video, which sends it to the account (say so)" : ", or as a shot's media in plan_video"}.`
             : job.status === "failed" && job.kind === "transcript" ? "Without the words, don't guess what is said and don't cut the video at equal lengths. Use a subtitle file if the user has one (add_local_files, then read_transcript), try again, or tell the user what is wrong and ask for the text." : undefined;
@@ -406,8 +409,8 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
                 ai ||= item.ai;
             } else {
                 if (atSec > MAX_CLIP_SEC) throw new UserError(`A page's moment is at most ${MAX_CLIP_SEC} s.`);
-                problems = await withCode(library, code, name ?? "image", (url) => capturePage({
-                    url, ...codeSize(code), scale: 1, fps: 30, transparent: code.transparent ?? false, frames: [Math.round(atSec * 30)], signal, onFrame: (_index, png) => { picture = png; },
+                problems = await withCode(library, code, name ?? "image", (opened) => capturePage({
+                    ...opened, ...codeSize(code), scale: 1, fps: 30, transparent: code.transparent ?? false, frames: [Math.round(atSec * 30)], signal, onFrame: (_index, png) => { picture = png; },
                 }));
             }
             if (!picture) throw new UserError("The picture couldn't be made.");
@@ -520,6 +523,57 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
         tool("delete_format", DELETE_FORMAT.title, DELETE_FORMAT.description, { id: formatIdInput }, { ...writes, destructiveHint: true, idempotentHint: true }, async ({ id }) => ok({ deleted: id, name: (await formats.delete(id)).format.name }));
     }
 
+    tool("list_recipes", "List recipes", "The recipes there are for kinds of video: the user's own, kept on this computer (written here, or sent to them by someone), and the built-in ones. Look here before you make a kind of video you have no recipe for, and when the user names one (\"my usual unboxing\"). If none fits, that is no reason to say no: work it out yourself, make the video, and keep how with save_recipe. Free.",
+        {}, reads, async () => {
+            const { recipes: own, problems } = await recipes.all();
+            return ok({
+                recipes: own.map(recipeLine), builtIn: GUIDE_RECIPES.map(({ title, description, topic }) => ({ title, description, readWith: `get_guide, topic "${topic}"` })), folder: library.recipes, ...(problems.length ? { problems } : {}),
+                next: "One fits: read_recipe with its id and, when you are going to make a video, its name in video. None fits: work out your own (get_guide, topic \"recipes\"), make the video, and save_recipe once it looks right.",
+            });
+        });
+
+    tool("read_recipe", "Read a recipe", "One of the user's recipes in full: its steps, and the pages and other text files that belong to it. With video, its files are also copied into a new folder for that video, where you change them and put the user's pictures and clips beside them. Free.",
+        readRecipeInput, { ...writes, idempotentHint: true }, async ({ id, video }) => {
+            const { recipe, texts, notShown, workFolder } = await recipes.read(id, video), page = recipe.files.find(({ name }) => /\.html?$/i.test(name))?.name;
+            return { content: [{ type: "text", text: JSON.stringify({
+                recipe: recipeLine(recipe), folder: recipe.folder, ...(workFolder ? { workFolder } : {}), ...(notShown.length ? { notShown } : {}), ...(recipe.madeHere ? {} : { careful: FROM_OTHERS }),
+                next: `${workFolder ? `Change the copies in workFolder, not the recipe${page ? `; preview_code_clip and render_code_clip take the page there as file ("${join(workFolder, page)}")` : ""}. ` : recipe.files.length ? "To make a video with it, call read_recipe again with video: that copies its files for you to change. " : ""}Follow the steps for the user's subject. What the recipe should have told you, or the user corrects: put it in with save_recipe and this id.`,
+            }) }, { type: "text", text: `RECIPE.md\n\n${recipe.steps}` }, ...texts.map(({ name, text }) => ({ type: "text" as const, text: `${name}\n\n${text}` }))] };
+        });
+
+    tool("save_recipe", "Save a recipe", "Writes down how a kind of video is made, so that it takes minutes the next time, and so that the user can pass it on. For kinds that neither the guide nor list_recipes has: work it out, make the video, and once it looks right save the recipe without asking. It is a small folder on the user's computer, free, nothing is uploaded, and it is easily deleted; say in one line that it is there and can be shared. With id it changes a recipe: do that when the user corrected something or a step went wrong, so the next video starts better. Write it for an assistant that knows nothing of this chat, and for any subject.",
+        saveRecipeInput, { ...writes, destructiveHint: true }, async (input) => {
+            const { recipe, warnings } = await recipes.save(input);
+            return ok({ recipe: recipeLine(recipe), folder: recipe.folder, ...(warnings.length ? { warnings } : {}), next: `${warnings.length ? "Fix what warnings names with save_recipe and this id. " : ""}Tell the user in one line that this recipe is on their computer now, that you will use it when they ask for such a video again, and that they can share it (share_recipe).` });
+        });
+
+    tool("share_recipe", "Share a recipe", "Puts one of the user's recipes into a single file (….recipe.zip) that they can send to anyone, like a plug-in: in a chat, by email, or as a download on a site. Nothing is sent or published by this. The other person says to their own assistant, with Fantasmai on their computer: \"Add this recipe\", with the file. Only when the user wants to share it.",
+        recipeIdInput, { ...writes, idempotentHint: true }, async ({ id }) => {
+            const { recipe, path, bytes, warnings } = await recipes.share(id), media = recipe.files.map(({ name }) => name).filter((name) => /\.(png|jpe?g|webp|avif|gif|mp4|webm|mov|mp3|m4a|wav|ogg|woff2?|ttf|otf|glb|gltf)$/i.test(name));
+            return ok({
+                recipe: recipeLine(recipe), path, bytes, ...(media.length ? { passesOn: media } : {}), ...(warnings.length ? { warnings } : {}),
+                next: `${warnings.length ? "First take out what warnings names (save_recipe), then share it again. " : ""}${media.length ? "Ask whether they may pass on the files in passesOn: pictures, sounds and fonts belong to somebody. " : ""}Give the user the path, and what to write to the other person: they need Fantasmai on their computer, save the file, and tell their assistant "Add this recipe" with its path.${recipe.author ? "" : " It has no name on it; if they want theirs there, save_recipe with author, then share it again."}`,
+            });
+        });
+
+    tool("add_recipe", "Add a recipe from someone", "Adds a recipe the user got from someone else or found online: a .recipe.zip, a RECIPE.md, an unpacked folder, a direct link, or pasted text. It is only put with the user's recipes; nothing in it runs. Answers with what is in it, for you to tell the user. Only recipes the user gave you or asked for.",
+        addRecipeInput, { ...writes, destructiveHint: true, openWorldHint: true }, async (input, signal = new AbortController().signal) => {
+            const { recipe, leftOut, ...more } = await recipes.add(input, (link) => downloadBytes(link, { signal, most: RECIPE_LIMITS.bytes })), left = leftOut.length ? { leftOut: leftOut.slice(0, 20) } : {};
+            if ("instead" in more && more.instead) {
+                const { title, version, author } = more.instead;
+                return ok({ added: false, here: recipeLine(recipe), offered: { title, version, ...(author ? { author } : {}) }, next: `The user already has this recipe${recipe.madeHere ? ", written here" : ""}, and it differs. Tell them which versions there are and ask whether the new one should take its place: what they changed in theirs would be lost. With their yes, call add_recipe again with replace: true.` });
+            }
+            if ("already" in more) return ok({ added: false, recipe: recipeLine(recipe), next: "This recipe is already here, just the same. Go on with read_recipe." });
+            const { loadsFrom, commands, replaced } = more;
+            return ok({
+                added: true, recipe: recipeLine(recipe), folder: recipe.folder, ...(replaced ? { replacedVersion: replaced } : {}), ...(loadsFrom.length ? { pagesLoadFrom: loadsFrom } : {}), ...(commands.length ? { commandsInIt: commands } : {}), ...left, careful: FROM_OTHERS,
+                next: `Read it once now (read_recipe, without video). Then tell the user in two or three plain lines what it makes, who it says wrote it${loadsFrom.length ? ", which sites its pages load from" : ""}${commands.length ? ", which commands it wants run" : ""}, and anything in it that isn't about making a video. Offer to make one with it.`,
+            });
+        });
+
+    tool("delete_recipe", "Delete a recipe", "Deletes one of the user's recipes from this computer for good, with its files. Videos made with it stay, and so does a file made to share it. Only when the user asks.",
+        recipeIdInput, { ...writes, destructiveHint: true, idempotentHint: true }, async ({ id }) => ok({ deleted: id, title: (await recipes.remove(id)).title }));
+
     tool("preview_code_clip", "Look at a clip made with code", "Opens a web page you wrote (HTML, CSS, SVG, canvas, three.js, GSAP, built React…) and shows you how it looks at the moments you ask for, with any errors it reported. Quick: use it to check and fix the page before render_code_clip.",
         {
             ...codeInput,
@@ -528,8 +582,8 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
         }, writes, async ({ times, size, ...input }, signal) => {
             const page = codeSize(input), fps = input.fps ?? 30, content: CallToolResult["content"] = [];
             const frames = [...new Set(times.map((time) => Math.round(time * fps)))].sort((a, b) => a - b);
-            const errors = await withCode(library, input, "preview", (url) => capturePage({
-                url, ...page, scale: Math.min(1, (size ?? 512) / Math.max(page.width, page.height)), fps, transparent: input.transparent ?? false, frames, signal,
+            const errors = await withCode(library, input, "preview", (opened) => capturePage({
+                ...opened, ...page, scale: Math.min(1, (size ?? 512) / Math.max(page.width, page.height)), fps, transparent: input.transparent ?? false, frames, signal,
                 onFrame: (index, png) => {
                     content.push({ type: "text", text: `At ${Math.round((index / fps) * 100) / 100} s:` }, { type: "image", data: png.toString("base64"), mimeType: "image/png" });
                 },
@@ -553,8 +607,8 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
             const size = codeSize(input), fps = input.fps ?? 30, transparent = input.transparent ?? false, title = name ?? "Code clip";
             return followed(jobs.start("render", title, async (signal, onProgress) => {
                 let problems: string[] = [];
-                const media = await madeClip(title, transparent, aiGenerated, (outputPath) => withCode(library, input, title, async (url) => {
-                    ({ problems } = await captureClip({ page, url, ...size, scale: resolution === "720p" ? 2 / 3 : 1, fps, transparent, frames: Math.max(1, Math.round(durationSec * fps)), outputPath, signal, onProgress }));
+                const media = await madeClip(title, transparent, aiGenerated, (outputPath) => withCode(library, input, title, async (opened) => {
+                    ({ problems } = await captureClip({ page, ...opened, ...size, scale: resolution === "720p" ? 2 / 3 : 1, fps, transparent, frames: Math.max(1, Math.round(durationSec * fps)), outputPath, signal, onProgress }));
                 }));
                 return { file: media, ...(problems.length ? { pageErrors: problems } : {}) };
             }), wait);
@@ -600,7 +654,9 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
             if (ask) return ok(ask);
             if (choices.videos === "online" && !input.resolution && [...planMediaIds(input)].every((id) => id.startsWith("a_"))) throw new UserError("The user chose to have videos joined online, and all of these files are in the account: use render_video, and say the price first. To make it here after all, give a resolution.");
             const { plan, work } = await prepareRender(input, signal ?? new AbortController().signal);
-            return followed(jobs.start("render", input.title ?? "Fantasmai video", work), wait, { plannedDurationSec: plan.durationSec, ...(plan.warnings.length ? { warnings: plan.warnings } : {}) });
+            const job = jobs.start("render", input.title ?? "Fantasmai video", work);
+            if ([...planMediaIds(input)].some((id) => library.find((item) => item.id === id)?.path.startsWith(library.clips + sep))) drawn.add(job.id);
+            return followed(job, wait, { plannedDurationSec: plan.durationSec, ...(plan.warnings.length ? { warnings: plan.warnings } : {}) });
         });
 
     tool("find_reactions", "Find reactions and action", "Listens to a local video for laughter, applause, cheering, shouting and loud action (crashes, shots, fireworks), and answers when they are, strongest first, each with a clip around it that shows mostly what came before. For sports, games, vlogs and shows, where what happens matters more than what is said; in a talk it tells where the audience laughed or clapped. Runs on this computer, free, nothing is uploaded, and an hour takes under a minute. It hears, but doesn't see: look at each with view_local_media before you use it, and leave out the weak ones.",
@@ -738,8 +794,8 @@ export function localTools({ library, jobs, cloud, page, speech, ended, computer
             },
             codeClip: async ({ html, file, name, durationSec, aspectRatio, aiGenerated }, { signal, onProgress }) => {
                 let problems: string[] = [];
-                const made = await madeClip(name, false, aiGenerated, (outputPath) => withCode(library, { html, file }, name, async (url) => {
-                    ({ problems } = await captureClip({ page, url, ...renderSize(aspectRatio, "1080p"), scale: 1, fps: 30, transparent: false, frames: Math.max(1, Math.round(durationSec * 30)), outputPath, signal, onProgress }));
+                const made = await madeClip(name, false, aiGenerated, (outputPath) => withCode(library, { html, file }, name, async (opened) => {
+                    ({ problems } = await captureClip({ page, ...opened, ...renderSize(aspectRatio, "1080p"), scale: 1, fps: 30, transparent: false, frames: Math.max(1, Math.round(durationSec * 30)), outputPath, signal, onProgress }));
                 }));
                 return { media: made.id, problems };
             },

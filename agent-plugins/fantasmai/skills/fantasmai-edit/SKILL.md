@@ -1,6 +1,6 @@
 ---
 name: fantasmai-edit
-description: Edits the user's own videos and photos on their computer into one finished video, with trims, music, captions, titles and voice, and makes titles, charts and animations with code. Use for holiday videos, event recaps, vlogs, product demos, before-and-after, adding captions or music to a video, animated text and graphs, an animated explainer drawn with code, an explainer on an animated map (how a metro line, a border or a trade route changed), a cat meme with cut-out green-screen clips in one picture (POV memes), or a ranking of real funny clips ("Ranking the funniest cat moments").
+description: Edits the user's own videos and photos on their computer into one finished video, with trims, music, captions, titles and voice, and makes titles, charts and animations with code. Use for holiday videos, event recaps, vlogs, product demos, before-and-after, adding captions or music to a video, animated text and graphs, an animated explainer drawn with code, an explainer on an animated map (how a metro line, a border or a trade route changed), a cat meme with cut-out green-screen clips in one picture (POV memes), or a ranking of real funny clips ("Ranking the funniest cat moments"). Also for a kind of video nothing here describes, and to save, share or add recipes for videos.
 ---
 
 # Cutting the user's own footage
@@ -21,6 +21,7 @@ On the user's computer, free, nothing uploaded, their files never changed. `get_
    - A meme with several cut-out cats in one room, with names and "POV: …" on top: a page takes the green out of the clips and draws all of it, then a sound for every reaction ([example](examples/cut-out-meme.md)).
    - A ranking ("the funniest dog moments", 5 to 1): real videos, never generated ones. Find about three times as many as you need, watch every one, keep the few that are really funny, and lay the list over them ([example](examples/ranking.md)).
    - A map explainer (how a metro, a border or a route changed): the facts from sources first, then a page with real map data on which lines grow and trains or ships move, with drawn scenes in between. Never a generated map ([example](examples/map-explainer.md)).
+   - **Another kind, that nothing here describes:** `list_recipes` first, since the user may have a recipe for it (`read_recipe`). If not, take the kind apart, try its hardest part, make it, and keep how with `save_recipe` ([example](examples/own-recipe.md)).
 6. `render_local_video`. `hasAiMedia` is true only if something in it was made by AI.
 7. Look at the result, fix it, and give the user the path. If it is something to post, add a title, a caption and 4-6 hashtags.
 
@@ -28,4 +29,4 @@ It is free and can be done again, so don't ask before the first version. Show it
 
 Something is missing, such as a picture of the place? `find_free_videos` has openly licensed ones; give the user the credit line from the result.
 
-Whole runs: [examples/birthday.md](examples/birthday.md), [examples/title-over-video.md](examples/title-over-video.md), [examples/drawn-to-the-voice.md](examples/drawn-to-the-voice.md), [examples/cut-out-meme.md](examples/cut-out-meme.md), [examples/ranking.md](examples/ranking.md), [examples/map-explainer.md](examples/map-explainer.md).
+Whole runs: [examples/birthday.md](examples/birthday.md), [examples/title-over-video.md](examples/title-over-video.md), [examples/drawn-to-the-voice.md](examples/drawn-to-the-voice.md), [examples/cut-out-meme.md](examples/cut-out-meme.md), [examples/ranking.md](examples/ranking.md), [examples/map-explainer.md](examples/map-explainer.md), [examples/own-recipe.md](examples/own-recipe.md).

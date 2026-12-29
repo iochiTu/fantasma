@@ -17,6 +17,7 @@ O agente local é um pequeno programa que seu assistente inicia no seu computado
 | Encontrar risadas, aplausos, torcida e ação pelo som | `find_reactions` |
 | Transformar um vídeo longo em clipes curtos com legendas | `make_clips` |
 | Estudar um vídeo para fazer um parecido | `study_video`, `save_format`, `list_formats`, `delete_format` |
+| Guardar como se faz um tipo de vídeo, compartilhar ou adicionar o de outra pessoa | `list_recipes`, `read_recipe`, `save_recipe`, `share_recipe`, `add_recipe`, `delete_recipe` |
 | Desenhar clipes com código ou juntar quadros renderizados | `preview_code_clip`, `render_code_clip`, `add_frame_sequence` |
 | Adicionar música e efeitos sonoros grátis, salvar um quadro ou uma página como capa | `add_local_music`, `save_local_image` |
 | Criar o vídeo: cortes, legendas, arquivos de legenda, vozes, música e transições suaves | `render_local_video`, `get_local_job`, `cancel_local_job` |
@@ -121,7 +122,25 @@ Seu agente pode desenhar com código uma parte do vídeo, ou ele todo: títulos 
 - **No ritmo de uma voz:** o agente cria a voz primeiro, consulta quando cada palavra é dita (`transcribe_media` e depois `read_transcript` com `words`) e desenha cada cena nesses tempos, para que as coisas apareçam quando são citadas.
 - **Custo:** desenhar e juntar é grátis. Novos clipes de IA, e arquivos guardados na sua conta além da quantidade grátis, gastam créditos.
 - **Limites:** um clipe feito com código não tem som próprio, então o agente adiciona vozes e música ao juntar o vídeo. Instale você mesmo o Blender, o Remotion e ferramentas parecidas; valem as licenças de cada um.
-- **Segurança:** as páginas rodam em um navegador separado e vazio. Elas podem carregar arquivos públicos, mas nada mais do seu computador ou da sua rede. Mesmo assim, execute só código escrito por você ou pelo seu agente.
+- **Segurança:** as páginas rodam em um navegador separado e vazio. Elas podem carregar arquivos públicos, mas nada mais do seu computador ou da sua rede. Mesmo assim, execute só código escrito por você ou pelo seu agente, ou uma [receita](#recipes) de alguém em quem você confia.
+
+## Suas próprias receitas [#recipes]
+
+O agente conhece receitas para alguns tipos de vídeo, como memes de gatos, rankings e explicações em um mapa. Quando não tem receita para um tipo, ele cria uma, faz o vídeo e guarda no seu computador como foi feito. O próximo vídeo desse tipo fica pronto mais rápido e já parte de tudo o que você corrigiu.
+
+| Você quer | Diga |
+| --- | --- |
+| Fazer um tipo novo de vídeo | *Faça uma daquelas histórias de mensagens de texto, em que duas pessoas conversam* |
+| Guardar como um vídeo foi feito | *Salve isto como receita* |
+| Usar uma de novo | *Faça outro com a minha receita de mensagens, sobre uma chave perdida* |
+| Ver as que você tem | *Quais receitas eu tenho?* |
+| Passar uma adiante | *Compartilhe a receita de mensagens* |
+| Adicionar a de um amigo | *Adicione esta receita: C:\Users\me\Downloads\Text message story.recipe.zip* |
+
+- **Compartilhar:** o agente cria um único arquivo, `….recipe.zip`, na pasta `recipes to share`. Envie para quem tem o agente local. Nada é publicado, e seus vídeos e fotos não vão junto, a menos que você os coloque lá. Para adicionar uma receita, um link de download direto também serve.
+- **Onde ficam:** cada receita é uma pasta em `Fantasmai/recipes`, na sua pasta pessoal. O `RECIPE.md` traz os passos em texto comum, e você pode editá-lo. Copie a pasta para ter um backup: as receitas não ficam na sua conta.
+- **Receitas de outras pessoas:** adicione só as de quem você confia, como faria com um plugin. O agente diz o que há nela, de quais sites as páginas carregam dados e quais comandos ela pede. Programas são deixados de fora, as páginas não conseguem carregar nada de endereços que não estejam escritos nelas, e o agente é instruído a perguntar antes de executar um comando, instalar algo ou gastar créditos por causa de uma receita.
+- **Chats no navegador ou no celular** não conseguem guardar receitas. Neles, peça ao agente que escreva a receita como texto e cole-a no próximo chat.
 
 ## Imagens e clipes de IA na sua própria placa de vídeo [#own-card]
 

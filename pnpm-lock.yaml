@@ -504,6 +504,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(supports-color@8.1.1)(zod@3.25.76)
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       zod:
         specifier: ^3.25.76
         version: 3.25.76
@@ -514,9 +517,6 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
-      fflate:
-        specifier: ^0.8.3
-        version: 0.8.3
       tsx:
         specifier: ^4.19.0
         version: 4.23.15
