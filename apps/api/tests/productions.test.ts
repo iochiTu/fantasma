@@ -142,7 +142,55 @@ test("people in several shots are drawn once and followed; products follow the u
     assert.deepEqual(lamp!.refAssetIds, [photo!.id]);
     const pictures = (await s.services.store.jobsByIds(me.user.id, (await s.services.store.listJobs(me.user.id, 50)).filter((job) => job.kind === "image").map((job) => job.id)));
     const second = pictures.find((job) => job.prompt.includes("switches on"))!;
-    assert.deepEqual([...(second.request as { referenceAssetIds: string[] }).referenceAssetIds].sort(), [ida!.refAssetIds[0]!, photo!.id].sort());
+    const first = story.scenes[0]!.shots[0]!.keyframeAssetId!;
+    assert.deepEqual((second.request as { referenceAssetIds: string[] }).referenceAssetIds, [ida!.refAssetIds[0]!, photo!.id, first]);
+    for (const part of ["Ida (reference image 1): ", "Lamp (reference image 2): ", "reference image 3, which is another shot of this scene.", "Take only its visual style"]) assert.ok(second.prompt.includes(part), `${part} in ${second.prompt}`);
+});
+
+test("a scene's pictures follow its first; a new look starts over, and one made again follows the rest", async () => {
+    const { s, me, call, settle } = await agent();
+    const plan = await call("plan_video", { ...short, version: "pictures" });
+    const pictures = async (known: Set<string>) => (await s.services.store.listJobs(me.user.id, 100)).filter((job) => job.kind === "image" && !known.has(job.id));
+    const made = async () => (await s.services.stories.get(me.user.id, plan.video.storyId)).scenes[0]!.shots.map((item) => item.keyframeAssetId!);
+    /** Which shot's picture each new one follows, by shot. */
+    const follows = async (jobs: Awaited<ReturnType<typeof pictures>>, shown: string[]) => short.script.scenes[0]!.shots.map((item) => {
+        const job = jobs.find((entry) => entry.prompt.includes(item.description));
+        return job && job.parentAssetIds.map((id) => shown.indexOf(id) + 1);
+    });
+    await call("start_video", { id: plan.video.id, maxCredits: plan.price!.total });
+    await s.advance(0);
+    assert.equal((await pictures(new Set())).length, 1, "the others wait for the first");
+    assert.equal((await settle(plan.video.id)).video.status, "done");
+    const first = await made(), firstJobs = await pictures(new Set());
+    assert.deepEqual(await follows(firstJobs, first), [[], [1], [1], [1]]);
+
+    const look = await call("change_video", { id: plan.video.id, look: { palette: "grey and gold" } });
+    await call("start_video", { id: plan.video.id, maxCredits: look.price!.total });
+    assert.equal((await settle(plan.video.id)).video.status, "done");
+    const second = await made(), known = new Set(firstJobs.map((job) => job.id)), secondJobs = await pictures(known);
+    assert.deepEqual(await follows(secondJobs, second), [[], [1], [1], [1]], "all of them follow the new first picture, and none an old one");
+
+    const again = await call("change_video", { id: plan.video.id, shots: [{ shot: 1, note: "darker" }] });
+    await call("start_video", { id: plan.video.id, maxCredits: again.price!.total });
+    assert.equal((await settle(plan.video.id)).video.status, "done");
+    const third = await pictures(new Set([...known, ...secondJobs.map((job) => job.id)]));
+    assert.deepEqual(await follows(third, second), [[2], undefined, undefined, undefined], "the one made again follows those that stay");
+});
+
+test("when a scene's first picture can't be made, or only at the second try, the others follow the next", async () => {
+    for (const [code, calls] of [["INVALID_INPUT", Infinity], ["PROVIDER_FAILED", 5]] as const) {
+        let failed = 0;
+        const media = provider((task) => { if ("prompt" in task && task.prompt.includes("Waves on black rocks") && failed++ < calls) throw new GatewayError(code, "no"); });
+        const { s, me, call, settle } = await agent({ adapters: media.adapters });
+        const plan = await call("plan_video", { ...short, version: "pictures" });
+        await call("start_video", { id: plan.video.id, maxCredits: plan.price!.total });
+        const done = await settle(plan.video.id);
+        assert.equal(done.video.status, "done", JSON.stringify(done));
+        const shots = (await s.services.stories.get(me.user.id, plan.video.storyId)).scenes[0]!.shots, jobs = await s.services.store.listJobs(me.user.id, 100);
+        assert.deepEqual([1, 2, 3].map((index) => jobs.find((job) => job.kind === "image" && job.prompt.includes(shots[index]!.description))!.parentAssetIds), [[], [shots[1]!.keyframeAssetId], [shots[1]!.keyframeAssetId]]);
+        const again = jobs.find((job) => job.kind === "image" && job.status === "succeeded" && job.prompt.includes(shots[0]!.description));
+        assert.deepEqual(again?.parentAssetIds, code === "INVALID_INPUT" ? undefined : [shots[1]!.keyframeAssetId], "so does the first, once it works");
+    }
 });
 
 test("the limit decides what moves, and is refused when even pictures don't fit", async () => {

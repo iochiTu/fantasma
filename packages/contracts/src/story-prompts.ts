@@ -2,9 +2,9 @@ import type { AspectRatio, ModelCatalogEntry } from "./catalog";
 import { languageName, snapDuration } from "./shorts";
 export { languageName };
 import {
-    SHOT_TRANSITIONS, STORY_LIMITS,
+    SHOT_TRANSITIONS, STORY_LIMITS, hasPicture, pictureToFollow,
     type Character, type CharacterFields, type CharacterInput, type Location, type LocationFields, type LocationInput,
-    type Scene, type SceneInput, type Shot, type Story, type StoryDraftContext, type StoryOutlineDraft, type StyleBible,
+    type Scene, type SceneInput, type SceneShot, type Shot, type Story, type StoryDraftContext, type StoryOutlineDraft, type StyleBible,
 } from "./story";
 
 /**
@@ -75,40 +75,71 @@ function shotCast(story: Pick<Story, "cast" | "locations">, scene: Pick<Scene, "
 }
 
 /**
- * The reference images for a shot's keyframe, at most `max`: the first image of each character in it, of the place and
- * of the style, then the second of each, and so on, so every one of them is shown even when the model takes few.
+ * What a shot's keyframe is asked for with: the frame its clip starts from, showing what the shot describes, at the scene's
+ * place, with the characters in it as their looks and reference images have them, in the story's style.
+ *
+ * `refs` are its reference images, at most `maxRefs`: the first image of each character in it, of the place, the picture of
+ * its scene it follows (`pictureToFollow`) and the first of the style, then the second of each, and so on, so every one of
+ * them is shown even when the model takes few. The prompt says by number, in the order of `refs`, what each one is.
+ *
+ * `outdated`: shots whose picture isn't to be followed. `mayTakeNone`: the model may take no images at all (one of the user's
+ * own channel), so the scene's picture goes only with others, which such a model would be asked for anyway.
  */
-export function keyframeRefs(story: PromptStory, scene: Pick<Scene, "locationId">, shot: Pick<Shot, "characterIds">, max: number): string[] {
+export function keyframeTake(
+    story: PromptStory,
+    scene: Pick<Scene, "title" | "summary" | "locationId"> & { shots: SceneShot[] },
+    shot: Pick<Shot, "id" | "description" | "camera" | "characterIds">,
+    { maxRefs, note, outdated = [], mayTakeNone = false }: { maxRefs: number; note?: string; outdated?: readonly string[]; mayTakeNone?: boolean },
+): { prompt: string; refs: string[] } {
     const { people, place } = shotCast(story, scene, shot);
-    const groups = [...people.map((character) => character.refAssetIds), place?.refAssetIds ?? [], story.style.refAssetIds];
+    const own = [...people.flatMap((character) => character.refAssetIds), ...(place?.refAssetIds ?? [])], style = story.style.refAssetIds;
+    const followed = mayTakeNone && !own.length && !style.length ? undefined : pictureToFollow(scene, shot, (item) => hasPicture(item) && !outdated.includes(item.id));
+    const groups = [...people.map((character) => character.refAssetIds), place?.refAssetIds ?? [], followed ? [followed.keyframeAssetId!] : [], style];
     const longest = Math.max(0, ...groups.map((ids) => ids.length));
     const refs: string[] = [];
     for (let index = 0; index < longest; index++) {
-        for (const ids of groups) if (ids[index] && !refs.includes(ids[index]) && refs.length < max) refs.push(ids[index]);
+        for (const ids of groups) if (ids[index] && !refs.includes(ids[index]) && refs.length < maxRefs) refs.push(ids[index]);
     }
-    return refs;
-}
 
-/**
- * The prompt for a shot's keyframe: the frame its clip starts from, showing what the shot describes, at the scene's
- * place, with the characters in it as their looks and reference images have them, in the story's style.
- */
-export function keyframePrompt(story: PromptStory, scene: Pick<Scene, "title" | "summary" | "locationId">, shot: Pick<Shot, "description" | "camera" | "characterIds">, { note, withRefs }: { note?: string; withRefs: boolean }): string {
-    const { people, place } = shotCast(story, scene, shot);
+    const images = (ids: string[]) => {
+        const numbers = ids.map((id) => refs.indexOf(id) + 1).filter(Boolean);
+        return numbers.length ? `reference image${numbers.length > 1 ? "s" : ""} ${numbers.join(", ")}` : "";
+    };
+    const named = ({ name, description, refAssetIds }: Pick<Character, "name" | "description" | "refAssetIds">) => `${name}${images(refAssetIds) && ` (${images(refAssetIds)})`}: ${description || name}`;
+    const kept = [
+        ...(people.some((character) => images(character.refAssetIds)) ? ["each character's face, hair, body and clothes"] : []),
+        // Only when it has an image of its own: else the scene's other picture is taken for it, and copied with its camera view.
+        ...(place && images(place.refAssetIds) ? ["the place's layout, objects and colors"] : []),
+    ];
+    const styled = images(style.filter((id) => !own.includes(id))), followedImage = followed ? images([followed.keyframeAssetId!]) : "";
     const scenePart = [scene.title, scene.summary].filter(Boolean).join(": ");
-    return cutText([
+    const prompt = cutText([
         "Keyframe for a shot in a video story: a single still frame, the first frame of the shot, framed as the camera sees it.",
-        `Shot: ${shot.description}`,
         ...(shot.camera ? [`Camera: ${shot.camera}`] : []),
+        `Shot: ${shot.description}`,
         ...(scenePart ? [`Scene: ${cutText(scenePart, 600)}`] : []),
-        ...(place ? [`Place: ${placeLine(place)}`] : []),
-        ...(people.length ? [`Characters: ${people.map((character) => `${character.name}: ${character.description || character.name}`).join("; ")}`] : []),
-        ...(withRefs ? ["Keep each character's face, hair, body and clothes, and the place's layout, objects and colors, exactly as in the reference images; use them for nothing else."] : []),
+        ...(place ? [`Place: ${named(place)}`] : []),
+        ...(people.length ? [`Characters: ${people.map(named).join("; ")}`] : []),
+        ...(kept.length ? [`Keep ${kept.join(", and ")}, exactly as in their own reference images, and use each image only for what it is named for. Several images of one character show the same one.`] : []),
+        ...(followedImage ? [followLine(followedImage, Boolean(place), shot.camera)] : []),
         "No text, captions, subtitles or watermarks.",
-        `Style: ${styleLine(story.style)}`,
+        `Style: ${styleLine(story.style)}${styled && ` (as in ${styled}: only the style, not what is in it)`}`,
         ...(note ? [`Also: ${note}`] : []),
         ...(story.style.negative ? [`Avoid: ${story.style.negative}`] : []),
     ].join("\n"), 4000);
+    return { prompt, refs };
+}
+
+/**
+ * What to take from the scene's other picture. Shots of a scene without a place may be anywhere, so they share only the look.
+ * People go by what the shots say, not by `characterIds`: many shots describe someone without naming them there.
+ * It says where the camera is now rather than what not to copy: image models keep a reference's whole view when only told not to.
+ */
+function followLine(image: string, samePlace: boolean, camera: string): string {
+    const lead = `Draw a new picture, not an edit of ${image}, which is another shot of this scene.`, same = "Anyone who is in both shots looks and is dressed the same.";
+    return samePlace
+        ? `${lead} The camera has moved since: frame this one as asked above${camera && ` (${camera})`}, from another position, so that another part of the place is behind it and things are in other positions and sizes than in that image. It is the same place, with the same objects, materials, light and colors, unless the shot above says otherwise. ${same} Add nobody who isn't in the shot above.`
+        : `${lead} Take only its visual style and color treatment: the place, light, framing and poses are this shot's own, as asked above. ${same}`;
 }
 
 /**

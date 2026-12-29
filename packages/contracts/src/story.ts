@@ -463,6 +463,38 @@ export function shotNeedsKeyframe(shot: Pick<Shot, "keyframeAssetId" | "clipAsse
     return !shot.keyframeAssetId && !shot.clipAssetId && !shot.takes.some(takeIsRunning);
 }
 
+/** What deciding which picture of a scene the others follow reads from a shot. */
+export type SceneShot = Pick<Shot, "id" | "order" | "keyframeAssetId" | "hidden">;
+export const hasPicture = (shot: Pick<Shot, "keyframeAssetId">) => Boolean(shot.keyframeAssetId);
+
+/** The scene's main picture is that of the first shot, of those the video shows, that `counts`. */
+function mainShot<T extends SceneShot>(scene: { shots: T[] }, counts: (shot: T) => boolean): T | undefined {
+    return [...scene.shots].sort((a, b) => a.order - b.order).find((shot) => !shot.hidden && counts(shot));
+}
+
+/**
+ * The shot of its scene whose picture this one is drawn after, so that the scene keeps its place, light and look: the first
+ * that has one. None for that shot itself: drawing it again is how a scene gets another look.
+ */
+export function pictureToFollow<T extends SceneShot>(scene: { shots: T[] }, shot: { id: string }, has: (shot: T) => boolean = hasPicture): T | undefined {
+    const main = mainShot(scene, has);
+    return main && main.id !== shot.id ? main : undefined;
+}
+
+/** Where a shot's picture is, for whoever makes several: there, still to be made or being made, or failed this time. */
+export type PictureState = "there" | "coming" | "failed" | undefined;
+
+/**
+ * The shot whose picture has to be there before this one is drawn: the scene's main one, while it is still coming. When it
+ * fails the next one leads; once two have failed none waits any more, or a scene would fail one shot after another while the
+ * model is down. Whatever starts several pictures asks this, so all of them agree.
+ */
+export function pictureToWaitFor<T extends SceneShot>(scene: { shots: T[] }, shot: { id: string }, state: (shot: T) => PictureState): T | undefined {
+    if (scene.shots.filter((item) => state(item) === "failed").length > 1) return undefined;
+    const main = mainShot(scene, (item) => state(item) === "there" || state(item) === "coming");
+    return main && main.id !== shot.id && state(main) === "coming" ? main : undefined;
+}
+
 /** A shot whose line still has to be read: it has one, it isn't read as it is now, and no reading is running. */
 export function shotNeedsVoice(shot: Pick<Shot, "dialogue" | "voiceover" | "voiceAssetId" | "voiceTakes">): boolean {
     return Boolean(shotVoiceLine(shot)) && !shot.voiceAssetId && !shot.voiceTakes.some(takeIsRunning);

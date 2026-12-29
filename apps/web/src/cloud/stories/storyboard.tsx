@@ -1,5 +1,5 @@
 import {
-    STORY_LIMITS, clippableShots, continuesFrom, shotClipCredits, shotClipRunning, shotNeedsKeyframe, shotNeedsVoice, shotVoiceLine, speechCredits,
+    STORY_LIMITS, clippableShots, continuesFrom, hasPicture, pictureToWaitFor, shotClipCredits, shotClipRunning, shotNeedsKeyframe, shotNeedsVoice, shotVoiceLine, speechCredits,
     storyImageModel, storySpeechModel, storyVideoModel, takeIsRunning, type ModelCatalogEntry, type Shot, type StoryRecord, type Take, ASPECT_RATIO_KEYS,
 } from "@fantasmai/contracts";
 import { formatDuration, formatNumber } from "@fantasmai/i18n";
@@ -232,10 +232,16 @@ function Board({ story, apply, failure, setFailure, failureRef, onBack, reload }
         : clippable.has(shot.id) && !shot.clipAssetId && !shotClipRunning(shot);
 
     // "Make missing …" starts takes from this page a few at a time (the rest wait here, and are dropped if it closes).
-    // A "continue" shot's clip waits for the clip before it, whose last frame it starts from.
+    // A "continue" shot's clip waits for the clip before it, whose last frame it starts from, and a scene's pictures for its
+    // main one, which they follow.
     const queue = useStartQueue<Kind>({
         shots, running: keyframesRunning + voicesRunning + clipsRunning, needs,
         ready: (kind, shot, pending) => {
+            if (kind === "keyframe") {
+                return !pictureToWaitFor(story.scenes.find((scene) => scene.shots.some((entry) => entry.id === shot.id))!, shot,
+                    (entry) => entry.takes.some(takeIsRunning) || pending.some((item) => item.kind === "keyframe" && item.shotId === entry.id) ? "coming"
+                        : hasPicture(entry) ? "there" : entry.takes[0]?.status === "failed" ? "failed" : undefined);
+            }
             const previous = kind === "clip" ? continuesFrom(shots, shot) : undefined;
             if (!previous || previous.clipAssetId) return true;
             return !shotClipRunning(previous) && !pending.some((item) => item.kind === "clip" && item.shotId === previous.id);

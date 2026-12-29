@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import {
     FALLBACK_CLIP_SECONDS, RENDER_MODEL_ID, STORY_LIMITS, animaticPlan, browserRenderSettleResponseSchema, browserRenderStartResponseSchema,
-    clipPrompt, generationJobResponseSchema, isFinishedStatus, keyframePrompt, keyframeRefs, newStoryId, renderAssetIds,
+    clipPrompt, generationJobResponseSchema, isFinishedStatus, keyframeTake, newStoryId, renderAssetIds,
     renderRequestSchema, renderSize, sheetPrompt, shotClipSeconds, shotVoice, shotVoiceLine, snapDuration, storyAnimaticRequestSchema,
     storyAspectFor, storyClipRequestSchema, storyClipResolution, storyImageModel, storyKeyframeRequestSchema,
     storyRenderPlan, storyRenderRequestSchema, storySheetRequestSchema, storyShots, storySpeechModel, storyVideoModel,
@@ -254,9 +254,9 @@ export async function generateKeyframe(storyId: string, shotId: string, input: u
         const modelValue = pickOwnKeyModel(config, "image", request.modelId);
         if (!modelValue) throw refused("MODEL_UNAVAILABLE");
         const call = resolveModelRequestConfig(config, modelValue);
-        const refs = keyframeRefs(story, scene, shot, mostRefs(modelValue));
+        // What a channel's own model takes isn't known; one on this computer says.
+        const { prompt, refs } = keyframeTake(story, scene, shot, { maxRefs: mostRefs(modelValue), note: request.note, mayTakeNone: !isLocalModel(modelValue) });
         const images = refs.map(localMediaInput);
-        const prompt = keyframePrompt(story, scene, shot, { note: request.note, withRefs: refs.length > 0 });
         const size = imageSizePresets["1k"][story.aspect] ?? "1024x1024";
         return runOwnKeyTake(
             storyId,
@@ -269,9 +269,8 @@ export async function generateKeyframe(storyId: string, shotId: string, input: u
         );
     }
     const model = imageModel(request.modelId);
-    const refs = keyframeRefs(story, scene, shot, model.maxReferenceImages ?? STORY_LIMITS.maxRefAssets);
+    const { prompt, refs } = keyframeTake(story, scene, shot, { maxRefs: model.maxReferenceImages ?? STORY_LIMITS.maxRefAssets, note: request.note });
     const uploaded = await upload(refs);
-    const prompt = keyframePrompt(story, scene, shot, { note: request.note, withRefs: refs.length > 0 });
     const job = await submit({
         kind: "image", modelId: model.id, prompt, referenceAssetIds: refs.map((id) => uploaded.get(id)!), aspectRatio: storyAspectFor(model, story.aspect), count: 1,
     }, payer);

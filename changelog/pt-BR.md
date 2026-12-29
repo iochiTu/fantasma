@@ -14,6 +14,7 @@
 + [Changed] A biblioteca de prompts mostra os prompts no seu idioma, com títulos e tags traduzidos.
 + [Changed] Os plugins vêm da fonte de plugins do Fantasmai e mostram nomes, guias e configurações no seu idioma.
 + [Changed] Com o Fantasmai Cloud, a geração usa só modelos do Fantasmai: seus próprios canais, chaves de API e instalações de plugins ficam desativados.
++ [Changed] Nas histórias e nos vídeos completos, as imagens de uma cena agora combinam melhor entre si: a primeira é criada antes, e as outras seguem o lugar, a luz e o visual dela. O modelo de imagem também recebe a indicação de qual imagem de referência mostra cada personagem, lugar ou estilo.
 
 ## v1.1.0 - 2026-12-19
 

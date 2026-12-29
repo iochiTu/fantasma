@@ -14,6 +14,7 @@
 + [Changed] The prompt library shows prompts in your language, with translated titles and tags.
 + [Changed] Plugins come from the Fantasmai plugin source and show their names, guides and settings in your language.
 + [Changed] With Fantasmai Cloud, generation runs on Fantasmai models only: your own channels, API keys and plugin installs are turned off.
++ [Changed] In stories and whole videos, the pictures of a scene now match each other better: the first one is made first, and the others follow its place, light and look. The image model is also told which reference image shows which character, place or style.
 
 ## v1.1.0 - 2026-12-19
 
