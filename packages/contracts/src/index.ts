@@ -11,6 +11,7 @@ export * from "./brand";
 export * from "./builtin-audio";
 export * from "./catalog";
 export * from "./clipping";
+export * from "./collage-page";
 export * from "./credits";
 export * from "./cuts";
 export * from "./errors";
